@@ -20,7 +20,15 @@ import {
 } from './schema';
 import { PLATFORM_ID_RE, formatSpecPath, specSchema, type SpecIssue } from './spec';
 import { CONTAINER_CLASS_ID_RE } from './containerClasses';
-import { MAX_VARIANT_GROUP_LENGTH, READING_DIRECTIONS, type JsonValue } from './types';
+import { creationParents } from './creationRule';
+import { natureOf } from './nature';
+import { projectIndex } from './projectIndex';
+import {
+  MAX_VARIANT_GROUP_LENGTH,
+  READING_DIRECTIONS,
+  type JsonValue,
+  type Project,
+} from './types';
 
 // Format of the change proposal (stage 4): `proposals/<id>/proposal.json`, `formatVersion` 4 on
 // creation, 5 with `revisions`, 6 with the drawing mode and 7 with the container density (only
@@ -31,7 +39,11 @@ import { MAX_VARIANT_GROUP_LENGTH, READING_DIRECTIONS, type JsonValue } from './
 export const PROPOSAL_FORMAT = 'mapping-proposal';
 export const PROPOSAL_FORMAT_VERSION = 4;
 /**
- * Versions read, from 1 to 14: 14 adds the container's `variantGroup` (the container's `variantGroup` field and
+ * Versions read, from 1 to 15: 15 adds the stored structure of the materialized markings (the marking's `parent`
+ * field, `{ parentId, slot? }`, and the `slot` in the value of a created or removed marking, schema v27; the
+ * `parentId` of a created materialized marking is applied, no longer recomputed) and is only written when the
+ * proposal uses it (it includes what 14 and the earlier ones have; a proposal at 14 or earlier applies the
+ * creation rule); 14 adds the container's `variantGroup` (the container's `variantGroup` field and
  * the `variantGroup` in the value of a created or removed container, schema v26) and is only written when the
  * proposal uses it (it includes what 13 and the earlier ones have); 13 adds the marking's `decorative` flag (the marking's `decorative` field and
  * `decorative: true` in the value of a created or removed marking, schema v25) and is only written when the
@@ -59,7 +71,7 @@ export const PROPOSAL_FORMAT_VERSION = 4;
  * mode).
  */
 export const PROPOSAL_FORMAT_VERSIONS = [
-  1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14,
+  1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
 ] as const;
 
 /**
@@ -264,6 +276,56 @@ function hasVariantGroup(value: JsonValue): boolean {
 }
 
 /**
+ * Proposal version that carries the stored structure of the materialized markings (schema v27, stage #3087):
+ * the marking's `parent` field (`{ parentId, slot? }`, `parentId` null when it is loose) and the `slot` in the
+ * value of a created or removed marking. In this version the `parentId` and `slot` of a created materialized
+ * marking are applied as they come; an earlier version would recompute the parent from the geometry (the
+ * creation rule), so a proposal whose created materialized marking has a parent or a slot, or that changes the
+ * parent of one, is written as 15. A proposal that never touches the structure keeps the version it had.
+ */
+export const PROPOSAL_STRUCTURE_FORMAT_VERSION = 15;
+
+/**
+ * Does the proposal use the stored structure through what its changes say alone: a `parent` change of a
+ * marking, or a `slot` in the value of a created or removed marking? (`proposalFormatVersionFor` also reads a
+ * created materialized marking with a parent, which only the proposed project knows.)
+ */
+export function usesStructure(changes: readonly Change[]): boolean {
+  return changes.some(
+    (c) =>
+      c.entity === 'marking' &&
+      (c.field === 'parent' || hasSlot(c.to) || hasSlot(c.from)),
+  );
+}
+
+function hasSlot(value: JsonValue): boolean {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    !Array.isArray(value) &&
+    typeof (value as { readonly slot?: JsonValue }).slot === 'string'
+  );
+}
+
+/**
+ * The created markings of `changes` that are materialized in `after` and whose stored structure the creation
+ * rule would not reproduce: they have a slot or a parent, or they are loose where the geometry gives one.
+ */
+function createsStructure(changes: readonly Change[], after: Project): boolean {
+  const ids = changes
+    .filter((c) => c.entity === 'marking' && c.kind === 'create')
+    .map((c) => c.entityId)
+    .filter((id) => natureOf(after, id) === 'materialized');
+  if (ids.length === 0) return false;
+  const rule = creationParents(after, ids);
+  const byId = projectIndex(after).markings;
+  return ids.some((id) => {
+    const m = byId.get(id);
+    return m !== undefined && (m.parentId !== null || (rule.get(id) ?? null) !== null);
+  });
+}
+
+/**
  * Proposal version that carries the marking's decorative flag (schema v25): the `decorative` field of a
  * marking and `decorative: true` in the value of a created or removed marking. An earlier version would
  * silently drop the flag of a created marking (the reader ignores unknown keys), so a proposal that uses
@@ -317,15 +379,23 @@ function hasContainerClasses(value: JsonValue): boolean {
 }
 
 /**
- * The `formatVersion` that creation or revision writes: 14 with a variant group, 13 with a decorative marking, 12 with a drawing mode map, 11 with container classes, 10 with pages, 9 with an anchor, 8 with a direction, 7
+ * The `formatVersion` that creation or revision writes: 15 with a stored structure, 14 with a variant group, 13 with a decorative marking, 12 with a drawing mode map, 11 with container classes, 10 with pages, 9 with an anchor, 8 with a direction, 7
  * with a density, 6 with a drawing mode, otherwise `fallback` (4 on creation, 5 on revision).
- * `current` is the version of the proposal being rewritten: a 6, 7, 8, 9, 10, 11, 12, 13 or 14 never goes down.
+ * `current` is the version of the proposal being rewritten: a 6 to 15 never goes down. `after` is the
+ * proposed project: with it, a created materialized marking that has a parent also asks for 15.
  */
 export function proposalFormatVersionFor(
   changes: readonly Change[],
   fallback: number,
   current = 0,
+  after?: Project,
 ): (typeof PROPOSAL_FORMAT_VERSIONS)[number] {
+  if (current === PROPOSAL_STRUCTURE_FORMAT_VERSION || usesStructure(changes)) {
+    return PROPOSAL_STRUCTURE_FORMAT_VERSION;
+  }
+  if (after !== undefined && createsStructure(changes, after)) {
+    return PROPOSAL_STRUCTURE_FORMAT_VERSION;
+  }
   for (const [version, uses] of VERSIONS_BY_FEATURE) {
     if (current === version || uses(changes)) return version;
   }
@@ -452,7 +522,8 @@ export const IMAGE_FIELDS = [
  * Fields altered on a marking. `space` is the change of space (`{ containerId, rect }`, a null
  * `containerId` is the canvas): it becomes a single change so the reviewer does not accept half
  * of it; `rect` is only a separate field when the space does not change. `floating` is
- * compared; `parentId` is derived (the settle recomputes it) and is not compared. `containerId`
+ * compared; `parent` (formatVersion 15, `{ parentId, slot? }`) is the stored parent of a materialized marking, and
+ * the `parentId` of an observation marking is derived (the settle recomputes it) and is not compared. `containerId`
  * alone is the format from before v13, still accepted when reading. `position`: index among the
  * siblings (same space and same parent), only when the relative order changes. `page` is the
  * page change of a canvas marking (`{ pageId, position }`, the position being the `rect` on the
@@ -470,6 +541,7 @@ export const MARKING_FIELDS = [
   'anchor',
   'page',
   'decorative',
+  'parent',
 ] as const;
 /**
  * The arrow (v13, ME4) only has creation and removal (`create-arrow`, `delete-arrow`): no field
@@ -811,6 +883,8 @@ const markingFieldSchemas: Record<(typeof MARKING_FIELDS)[number], z.ZodType> = 
   anchor: anchorSchema.nullable(),
   page: z.object({ pageId: id, position: looseRect }),
   decorative: z.boolean(),
+  // The stored structure (formatVersion 15): the parent (`null` = loose) and, in a slot, which one.
+  parent: z.object({ parentId: id.nullable(), slot: id.optional() }).strict(),
 };
 
 const pageFieldSchemas: Record<(typeof PAGE_FIELDS)[number], z.ZodType> = {
@@ -1121,6 +1195,26 @@ function checkVariantGroupVersion(
 }
 
 /**
+ * The stored structure exists from formatVersion 15: an earlier file with the `parent` field or a `slot` in a
+ * created or removed marking is refused (a reader of an earlier version would drop the slot of a created
+ * marking without a trace and recompute its parent).
+ */
+function checkStructureVersion(
+  p: { readonly formatVersion: number; readonly changes: readonly Change[] },
+  add: AddIssue,
+): void {
+  if (p.formatVersion >= PROPOSAL_STRUCTURE_FORMAT_VERSION) return;
+  p.changes.forEach((c, i) => {
+    if (usesStructure([c])) {
+      add(
+        ['changes', i, 'entity'],
+        'the stored structure only exists in formatVersion 15 or later',
+      );
+    }
+  });
+}
+
+/**
  * Rules of the revision history (formatVersion 5): `revisions` is required in 5 and does not
  * exist before; a withdrawn change is no longer in `changes`; a new change enters the history
  * only once. Ids cited in `changed`, `added` and `notes` that no longer exist are history.
@@ -1175,8 +1269,9 @@ export const proposalSchema = z
         z.literal(12),
         z.literal(13),
         z.literal(14),
+        z.literal(15),
       ],
-      { error: 'must be 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13 or 14' },
+      { error: 'must be 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14 or 15' },
     ),
     id: proposalId,
     title: z.string().trim().min(1, 'cannot be empty'),
@@ -1236,6 +1331,7 @@ export const proposalSchema = z
     checkBackgroundTokenVersion(p, add);
     checkDecorativeVersion(p, add);
     checkVariantGroupVersion(p, add);
+    checkStructureVersion(p, add);
     const noteIds = new Set<string>();
     p.notes.forEach((n, i) => {
       if (noteIds.has(n.id)) add(['notes', i, 'id'], `duplicate id "${n.id}"`);

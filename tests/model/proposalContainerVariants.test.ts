@@ -63,12 +63,12 @@ const variantChanges = (proposal: Proposal) =>
   proposal.changes.filter((c) => c.entity === 'image' && c.field === 'variantGroup');
 
 describe('proposal with the variantGroup field', () => {
-  it('without variants the proposal keeps its version and 14 is a readable version', () => {
+  it('without variants the proposal keeps its version and 14 stays a readable version', () => {
     const proposal = build(base, base);
     expect(proposal.formatVersion).toBe(PROPOSAL_FORMAT_VERSION);
     expect(usesVariantGroup(proposal.changes)).toBe(false);
     expect(PROPOSAL_VARIANT_GROUP_FORMAT_VERSION).toBe(14);
-    expect(PROPOSAL_FORMAT_VERSIONS.at(-1)).toBe(14);
+    expect(PROPOSAL_FORMAT_VERSIONS).toContain(14);
   });
 
   it('linking two existing containers is two field changes, written in 14', () => {
