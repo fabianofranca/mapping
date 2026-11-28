@@ -39,9 +39,11 @@ import {
   type FloatingNearTarget,
 } from './markings';
 import type { Size } from './geometry';
+import { natureOf } from './nature';
 import { projectIndex } from './projectIndex';
 import { setImageSource, setMarkingSource } from './sources';
 import { findSpecType } from './specLookup';
+import { setMarkingParent } from './structure';
 import { typeSlots } from './specSlots';
 import type {
   AnnotationTypeRef,
@@ -405,17 +407,25 @@ function checkInsideSlot(
   );
 }
 
+/** The target of `inside`: where it is, and whether it is an observation marking (no slot) or a component with slots. */
+interface InsideTarget {
+  readonly id: string;
+  readonly containerId: string | null;
+  readonly observation: boolean;
+}
+
 /**
- * Target of the `inside` of `create_marking`: a marking (from the batch or the project) that draws a
- * component with a slot. It only positions: the stored parent comes from the geometry. `container`, if
- * given, must be the target's.
+ * Target of the `inside` of `create_marking` (stage #3087, decision 14): a marking (from the batch or the
+ * project) that is either a materialized one that draws a component with a slot (`slot` picks the slot) or an
+ * observation marking (`slot` is refused). The stored parent is the target. `container`, if given, must be the
+ * target's.
  */
 function insideTarget(
   ctx: MarkingContext,
   p: Project,
   args: CreateMarkingArgs,
   containerRef: string | undefined,
-): { id: string; containerId: string | null } {
+): InsideTarget {
   if (args.near !== undefined) {
     refuse('`inside` and `near` are two placements: provide only one');
   }
@@ -426,10 +436,14 @@ function insideTarget(
   }
   const id = ctx.refs.marking(args.inside!);
   const target = projectIndex(p).markings.get(id);
-  if (target === undefined || !hasComponentSlot(p, ctx.catalog, id, ctx.measurer)) {
+  const observation = target !== undefined && natureOf(p, id) === 'observation';
+  if (
+    target === undefined ||
+    (!observation && !hasComponentSlot(p, ctx.catalog, id, ctx.measurer))
+  ) {
     throw new ModelError(
       'invalid-parent',
-      '`inside` must be a marking that draws a component with a slot (see list_components: only a component with a slot, such as Column or Row, receives children)',
+      '`inside` must be an observation marking or a marking that draws a component with a slot (see list_components: only a component with a slot, such as Column or Row, receives children)',
       { explained: true },
     );
   }
@@ -443,14 +457,19 @@ function insideTarget(
       { explained: true },
     );
   }
+  if (observation && args.slot !== undefined) {
+    refuse(
+      '`slot` only applies when `inside` is a marking that draws a component with slots: an observation marking has none',
+    );
+  }
   checkInsideSlot(ctx, p, args.slot, id);
-  return { id, containerId: target.containerId };
+  return { id, containerId: target.containerId, observation };
 }
 
 /** What `create_marking` resolves before it creates anything. */
 interface Target {
   readonly markingId: string;
-  readonly inside: { id: string; containerId: string | null } | null;
+  readonly inside: InsideTarget | null;
   readonly containerId: string | null;
   readonly typeRef: AnnotationTypeRef | null;
   readonly component: ComponentType | null;
@@ -600,6 +619,36 @@ function anchoredRect(
   return placed.rect;
 }
 
+/**
+ * Rectangle of a child of an observation marking: the `rect` as given (the stored parent is the target, wherever
+ * the rectangle is) or, without it, the component's size centered in the target.
+ */
+function observationInsideRect(
+  ctx: MarkingContext,
+  p: Project,
+  args: CreateMarkingArgs,
+  target: Target,
+): Rect {
+  if (args.rect !== undefined) return args.rect;
+  const parent = projectIndex(p).markings.get(target.inside!.id)!;
+  return componentPlacement(
+    p,
+    ctx.catalog,
+    {
+      containerId: target.containerId,
+      parentId: null,
+      ...(target.pageId === undefined ? {} : { pageId: target.pageId }),
+      ...target.typeRef!,
+      center: {
+        x: Math.round(parent.rect.x + parent.rect.width / 2),
+        y: Math.round(parent.rect.y + parent.rect.height / 2),
+      },
+      ...initialValuesArg(args.annotation?.values),
+    },
+    ctx.measurer,
+  );
+}
+
 /** Rectangle of the child in the target's slot; the step's `rect` supplies only the size (x and y are ignored). */
 function insideRect(
   ctx: MarkingContext,
@@ -609,6 +658,7 @@ function insideRect(
 ): Rect {
   const { rect } = args;
   const { minSize, typeRef } = target;
+  if (target.inside!.observation) return observationInsideRect(ctx, p, args, target);
   if (
     rect !== undefined &&
     minSize !== null &&
@@ -814,7 +864,7 @@ function createComponentMarking(
 ): { project: Project; annotationId: string; autoPlaced: boolean } {
   const typeRef = target.typeRef!;
   const annotationId = crypto.randomUUID();
-  // The parent comes from the geometry (the model settles on creation): without `rect`, in the center of the container.
+  // Without `inside`, the creation rule gives the parent (once); without `rect`, the marking is in the center of the container.
   // The size came from the component (not from the request): the batch's table rows did not
   // exist yet when it was measured, so `refitToRows` redoes it after `setValues`.
   const rectFromComponent =
@@ -834,6 +884,7 @@ function createComponentMarking(
           containerId: target.containerId,
           ...(target.pageId === undefined ? {} : { pageId: target.pageId }),
           parentId: target.inside?.id ?? null,
+          ...(args.slot === undefined ? {} : { slot: args.slot }),
           ...typeRef,
           rect,
           name: args.name ?? null,
@@ -851,7 +902,7 @@ function createComponentMarking(
     target.anchor === null &&
     args.near === undefined &&
     target.component!.floating !== true;
-  if (target.inside) {
+  if (target.inside && !target.inside.observation) {
     noteInsideFit(ctx, notes, p, project, target.inside.id, {
       id: target.markingId,
       rect,
@@ -1026,6 +1077,13 @@ export interface UpdateMarkingArgs {
   readonly rect?: Rect | undefined;
   /** `null` removes the anchor. */
   readonly anchor?: AnchorArgs | null | undefined;
+  /**
+   * The stored parent of a materialized marking (stage #3087): a marking of its space, or `null` (loose). The
+   * marking goes after the last child of the slot; with a `rect`, it is the rectangle in the parent's pixels.
+   */
+  readonly parent?: string | null | undefined;
+  /** The slot of `parent` that holds the marking (required when the parent has several; an observation parent has none). */
+  readonly slot?: string | undefined;
   readonly confirmReview?: boolean | undefined;
   readonly locked?: boolean | undefined;
 }
@@ -1167,6 +1225,54 @@ function applyDecorative(
   return project;
 }
 
+/**
+ * `parent` (and `slot`): the stored parent of a materialized marking (`setMarkingParent`: one change, the
+ * parent's space takes the marking and its subtree; `rect` is the new place there). `null` makes it loose.
+ */
+function applyParent(
+  ctx: MarkingContext,
+  p: Project,
+  id: string,
+  args: UpdateMarkingArgs,
+  changes: string[],
+): Project {
+  const parentRef = args.parent!;
+  const parentId = parentRef === null ? null : ctx.refs.marking(parentRef);
+  const project = setMarkingParent(
+    p,
+    ctx.catalog,
+    ctx.measurer,
+    id,
+    parentId === null
+      ? null
+      : { parentId, ...(args.slot === undefined ? {} : { slot: args.slot }) },
+    {
+      minSizeOf: minSizeOfAll(ctx, p),
+      ...(args.rect === undefined ? {} : { rect: args.rect }),
+    },
+  );
+  changes.push(
+    parentId === null
+      ? 'no parent (loose)'
+      : `parent "${ctx.refs.markingLabel(project, parentId)}"${
+          args.slot === undefined ? '' : ` slot ${quotedLabel(args.slot)}`
+        }`,
+  );
+  return project;
+}
+
+/** The rules about the arguments of `parent` alone, before anything changes. */
+function checkParentArgs(args: UpdateMarkingArgs): void {
+  if (args.slot !== undefined && (args.parent === undefined || args.parent === null)) {
+    refuse('`slot` only applies with `parent` (the marking whose slot holds this one)');
+  }
+  if (args.parent !== undefined && args.container !== undefined) {
+    refuse(
+      "`parent` and `container` are two ways to change the space: with `parent` the marking goes to the parent's space (and `rect` is its place there); with `parent: null` it stays where it is",
+    );
+  }
+}
+
 /** `anchor`: sets the anchor (`null` removes it). */
 function applyAnchor(
   ctx: MarkingContext,
@@ -1186,7 +1292,7 @@ function applyAnchor(
 }
 
 /**
- * `update_marking`: name, source, move, floating, decorative, container and rectangle, anchor, lock and review of one
+ * `update_marking`: name, source, move, floating, decorative, parent (or container) and rectangle, anchor, lock and review of one
  * marking, in that order. Returns the project and what changed (the caller writes the step's description).
  */
 export function updateBatchMarking(
@@ -1195,6 +1301,7 @@ export function updateBatchMarking(
   id: string,
   args: UpdateMarkingArgs,
 ): { readonly project: Project; readonly changes: string[] } {
+  checkParentArgs(args);
   const label = ctx.refs.markingLabel(p, id);
   const changes: string[] = [];
   let project = applyFlags(p, id, args, changes, 'before');
@@ -1207,7 +1314,9 @@ export function updateBatchMarking(
   if (args.decorative === true) {
     project = applyDecorative(ctx, project, id, true, changes);
   }
-  if (args.container !== undefined) {
+  if (args.parent !== undefined) {
+    project = applyParent(ctx, project, id, args, changes);
+  } else if (args.container !== undefined) {
     const moved = changeSpace(ctx, project, id, args, label);
     project = moved.project;
     changes.push(moved.change);

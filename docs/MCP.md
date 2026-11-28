@@ -309,6 +309,16 @@ A marking can be **decorative**: a child like any marking that is never a parent
 - **Proposals.** A proposal that creates or changes a decorative marking is written at proposal `formatVersion` 13 (only then; a proposal that never touches the flag keeps its version).
 - **Compatibility.** A server earlier than 0.62.0 does not know schema v25: it opens a project that holds the flag as read-only (`read-only`).
 
+### Change in 0.74.0 — stored structure (schema v27, stage #3087)
+
+Proposal `formatVersion` 15. No tool is new. A marking now has a **nature**: a **materialized** one (an instance of a type with a component) keeps a stored `parent` (and a `slot` when the parent has several); an **observation** one (everything else) still takes its parent from the geometry.
+
+- **`create_marking` `inside`** stores the parent: a component marking with a slot (`slot` picks it; the slot is written with the parent) or, new, an observation marking, where the child is born at the component's size centered in it (a `rect` gives its rectangle). `slot` with an observation target is `invalid-arguments`. Without `inside`, the creation rule applies: the smallest marking that fully contains the rectangle, of either nature, becomes the stored parent once (`import_measured` and `import_format` included). `create_marking` `parent` stays accepted with an `ignored-argument` warning and ignored.
+- **`update_marking` `parent` and `slot`** (new `slot`) set the stored parent of a materialized marking, after the last child of that slot; `parent: null` makes it loose. A parent in another space takes the marking and its children there. Errors: `parent-by-geometry` (an observation marking), `slot-missing`, `invalid-parent` and `locked` when the space or the rectangle changes. `parent` no longer gives `ignored-argument` there. `move_marking` `index` orders the siblings.
+- **`get_marking`** gains `nature` (`materialized` or `observation`) and, on a child of a materialized marking, `slot` with `slotStored` (`false` while the slot is only read from the geometry); `members` are the stored children of a materialized marking and the geometric ones of an observation marking.
+- **`arrange_marking`** clamps into the image only, never into the parent's rectangle: a child that goes past its slot stays its child, with `component-overflow` unless the slot declares `childOverflow: "intended"`.
+- **Proposals.** A proposal that carries a `parent` change, or a created materialized marking with a stored parent or slot, is written in `formatVersion` 15; an earlier app or MCP rejects it. **Update the MCP first.** A proposal at 14 or earlier applies the creation rule to what it creates.
+
 ### Change in 0.73.1 — neutral wording in the agent guide (#3124)
 
 - The embedded agent guide (`docs/AGENT-GUIDE.md`) and this page cite a custom library font in neutral terms.
