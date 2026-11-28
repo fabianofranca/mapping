@@ -12,7 +12,12 @@ import type { SlotFlow } from '../../src/model/slotFlow';
 // pointer, else the innermost observation marking that contains the dropped rectangle within the tolerance, else
 // none; and the insertion index along the slot's main axis.
 
-const ROW: SlotFlow = { type: 'row', reverse: false, rtl: false, orientation: 'vertical' };
+const ROW: SlotFlow = {
+  type: 'row',
+  reverse: false,
+  rtl: false,
+  orientation: 'vertical',
+};
 const COLUMN: SlotFlow = { ...ROW, type: 'column' };
 const GRID: SlotFlow = { ...ROW, type: 'grid' };
 const NONE: SlotFlow = { ...ROW, type: 'none' };
@@ -94,7 +99,11 @@ describe('structuralDropTarget: which target', () => {
   it('prefers a slot under the pointer to an observation marking that holds the rectangle', () => {
     const observation: DropObservation = { id: 'O', rect: r(-50, -50, 300, 300) };
     const target = structuralDropTarget(
-      input({ slots: [strip(ROW)], observations: [observation], point: { x: 40, y: 20 } }),
+      input({
+        slots: [strip(ROW)],
+        observations: [observation],
+        point: { x: 40, y: 20 },
+      }),
     );
     expect(target).toMatchObject({ kind: 'slot', parentId: 'P' });
   });
@@ -121,7 +130,9 @@ describe('structuralDropTarget: which target', () => {
     expect(none).toBeNull();
     const observation: DropObservation = { id: 'dragged', rect: r(0, 0, 100, 100) };
     expect(
-      structuralDropTarget(input({ observations: [observation], dropped: r(10, 10, 5, 5) })),
+      structuralDropTarget(
+        input({ observations: [observation], dropped: r(10, 10, 5, 5) }),
+      ),
     ).toBeNull();
   });
 
@@ -141,11 +152,19 @@ describe('structuralDropTarget: which target', () => {
   it('holds the rectangle within the snap tolerance', () => {
     const area: DropObservation = { id: 'O', rect: r(0, 0, 100, 100) };
     const near = structuralDropTarget(
-      input({ observations: [area], point: { x: 500, y: 500 }, dropped: r(80, 80, 30, 30) }),
+      input({
+        observations: [area],
+        point: { x: 500, y: 500 },
+        dropped: r(80, 80, 30, 30),
+      }),
     );
     expect(near).toMatchObject({ kind: 'observation', parentId: 'O' });
     const far = structuralDropTarget(
-      input({ observations: [area], point: { x: 500, y: 500 }, dropped: r(80, 80, 50, 50) }),
+      input({
+        observations: [area],
+        point: { x: 500, y: 500 },
+        dropped: r(80, 80, 50, 50),
+      }),
     );
     expect(far).toBeNull();
   });
@@ -231,7 +250,9 @@ describe('structuralDropTarget: the insertion index', () => {
 
   it('draws the insertion line between the neighbors, across the slot', () => {
     const slot = strip(ROW);
-    const between = structuralDropTarget(input({ slots: [slot], point: { x: 45, y: 20 } }));
+    const between = structuralDropTarget(
+      input({ slots: [slot], point: { x: 45, y: 20 } }),
+    );
     expect(between).toMatchObject({
       kind: 'slot',
       insertAt: 2,
@@ -247,8 +268,13 @@ describe('structuralDropTarget: the insertion index', () => {
     const column = structuralDropTarget(
       input({ slots: [stack(COLUMN)], point: { x: 20, y: 45 } }),
     );
-    expect(column).toMatchObject({ insertAt: 2, line: { y1: 55, y2: 55, x1: 10, x2: 30 } });
-    const none = structuralDropTarget(input({ slots: [strip(NONE)], point: { x: 20, y: 20 } }));
+    expect(column).toMatchObject({
+      insertAt: 2,
+      line: { y1: 55, y2: 55, x1: 10, x2: 30 },
+    });
+    const none = structuralDropTarget(
+      input({ slots: [strip(NONE)], point: { x: 20, y: 20 } }),
+    );
     expect(none).toMatchObject({ kind: 'slot', insertAt: 3, line: null });
   });
 

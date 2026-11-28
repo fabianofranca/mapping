@@ -64,7 +64,11 @@ function setup() {
     spaceDown: () => false,
   });
   const unbind = input.bind();
-  const fire = (type: 'pointerdown' | 'pointermove' | 'pointerup', x: number, y: number) =>
+  const fire = (
+    type: 'pointerdown' | 'pointermove' | 'pointerup',
+    x: number,
+    y: number,
+  ) =>
     container.dispatchEvent(
       new PointerEvent(type, {
         pointerId: 1,
@@ -129,11 +133,17 @@ describe('the structural drop of a single drag', () => {
     const right = s.slotBox('P', 'right');
     s.ui.selection.value = { kind: 'marking', id: 'T' };
     const to: [number, number] = [right.x + 2, right.y + right.height / 2];
-    let during: ReturnType<typeof createInteractionState>['moveStructure']['value'] = null;
+    let during: ReturnType<typeof createInteractionState>['moveStructure']['value'] =
+      null;
     drag(s, [140, 520], to, () => {
       during = s.state.moveStructure.value;
     });
-    expect(during).toMatchObject({ kind: 'slot', parentId: 'P', slot: 'right', insertAt: 0 });
+    expect(during).toMatchObject({
+      kind: 'slot',
+      parentId: 'P',
+      slot: 'right',
+      insertAt: 0,
+    });
     expect(s.state.moveStructure.value).toBeNull();
     expect(s.marking('T')).toMatchObject({ parentId: 'P', slot: 'right' });
     const ids = s.store.project.peek()!.markings.map((m) => m.id);
@@ -159,7 +169,8 @@ describe('the structural drop of a single drag', () => {
   it('drops into an observation marking that holds it', () => {
     const s = setup();
     s.ui.selection.value = { kind: 'marking', id: 'T' };
-    let during: ReturnType<typeof createInteractionState>['moveStructure']['value'] = null;
+    let during: ReturnType<typeof createInteractionState>['moveStructure']['value'] =
+      null;
     drag(s, [140, 520], [640, 220], () => {
       during = s.state.moveStructure.value;
     });
@@ -185,7 +196,8 @@ describe('the structural drop of a single drag', () => {
     const s = setup();
     const left = s.slotBox('P', 'left');
     s.ui.selection.value = { kind: 'marking', id: 'B' };
-    let during: ReturnType<typeof createInteractionState>['moveStructure']['value'] = null;
+    let during: ReturnType<typeof createInteractionState>['moveStructure']['value'] =
+      null;
     drag(s, [130, 615], [left.x + 30, left.y + 20], () => {
       during = s.state.moveStructure.value;
     });

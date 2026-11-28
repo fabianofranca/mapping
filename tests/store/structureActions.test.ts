@@ -108,7 +108,10 @@ describe('finishMarkingMove with a structural target', () => {
     expect(undoDepth(ctx.store)).toBe(depth + 1);
     ctx.store.undo();
     const before = current(ctx.store);
-    expect(get(before, 'T')).toMatchObject({ parentId: null, rect: box(100, 500, 80, 40) });
+    expect(get(before, 'T')).toMatchObject({
+      parentId: null,
+      rect: box(100, 500, 80, 40),
+    });
     expect(get(before, 'T').slot).toBeUndefined();
   });
 
