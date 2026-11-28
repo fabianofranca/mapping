@@ -25,6 +25,7 @@ import {
   type ArrowShape,
 } from '../arrowGeometry';
 import { visibleArea, type Frame } from '../frame';
+import type { DropLine } from '../structuralDrop';
 import { CORNERS, cornerPoint, type Corner } from '../imageGeometry';
 import { isDrawableRect, markingCanvasRect, placementOfSpace } from '../markingGeometry';
 import { LockBadge } from './lockBadge';
@@ -87,6 +88,8 @@ export class OverlayRenderer {
   readonly selectionOutline = new KonvaRect({ visible: false });
   readonly draftRect = new KonvaRect({ visible: false });
   readonly dropRect = new KonvaRect({ visible: false });
+  /** Insertion line of a drop into a slot (`DropTarget.line`), with the `select` token like the drop rectangle. */
+  readonly dropLine: KonvaLine = new KonvaLine({ visible: false, listening: false });
   /** Selection rectangle by Shift+drag (Shift+drag adds what is inside). */
   readonly marqueeRect = new KonvaRect({ visible: false, listening: false });
   /** `cv-halo` halo under the rectangle's border, like that of the selection and the draft. */
@@ -143,6 +146,7 @@ export class OverlayRenderer {
       this.selectionOutline,
       this.draftRect,
       this.dropRect,
+      this.dropLine,
       this.marqueeHalo,
       this.marqueeRect,
     );
@@ -275,9 +279,11 @@ export class OverlayRenderer {
       ? index?.containers.get(target.containerId)
       : undefined;
     const rect =
-      marking && project
+      target?.box ??
+      (marking && project
         ? markingCanvasRectOf(project, marking)
-        : image && imageCanvasRect(image, image.placement);
+        : image && imageCanvasRect(image, image.placement));
+    this.renderDropLine(target?.line ?? null, frame);
     if (!rect) {
       this.dropRect.visible(false);
       return;
@@ -288,6 +294,20 @@ export class OverlayRenderer {
       stroke: tokens.select,
       strokeWidth: (3 * SELECTION_STROKE) / zoom,
       dash: [10 / zoom, 6 / zoom],
+    });
+  }
+
+  /** The insertion line of a drop into a slot: solid, in the `select` token; hidden without one. */
+  private renderDropLine(line: DropLine | null, frame: OverlayFrame): void {
+    if (line === null) {
+      this.dropLine.visible(false);
+      return;
+    }
+    this.dropLine.setAttrs({
+      points: [line.x1, line.y1, line.x2, line.y2],
+      visible: true,
+      stroke: frame.tokens.select,
+      strokeWidth: (3 * SELECTION_STROKE) / frame.viewport.scale,
     });
   }
 
@@ -577,7 +597,6 @@ export class OverlayRenderer {
       const line = new KonvaLine({
         visible: false,
         listening: false,
-        lineCap: 'round',
         lineJoin: 'round',
       });
       const head = new KonvaLine({

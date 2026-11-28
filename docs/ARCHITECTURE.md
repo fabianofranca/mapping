@@ -208,7 +208,23 @@ never fails (if it fails, it settles the last valid preview).
   person does not have to hit the exact pixel.
 - **Absorption:** when resizing a marking, whatever ended up **almost** entirely inside it lights up and, on release, the
   marking grows until it covers it; the item becomes a member. The tolerance is `ABSORB_TOLERANCE` (in screen pixels, in `src/canvas/`):
-  it is an **interaction** rule, never the model's, and so it is never stored nor applied by a proposal or by MCP.
+  it is an **interaction** rule, never the model's, and so it is never stored nor applied by a proposal or by MCP. It takes **observation
+  markings only** (`absorbCandidates`): a materialized marking is never absorbed, and resizing a materialized marking absorbs nothing, because its
+  children are stored, not taken by geometry. To group materialized markings that already exist under a new region, use Wrap.
+- **The drop target of a materialized marking (stage #3087, MS4, decision 12):** dragging **one** materialized marking, the canvas computes where it
+  would go (`src/canvas/structuralDrop.ts`, pure; the context of slots and observation markings is read once, when the drag starts, and the dragged
+  marking and its descendants are never targets). The target is the **innermost slot box** under the pointer (the box comes from the drawing,
+  `dropSlotsOf`), else the innermost **observation marking** that holds the dropped rectangle within `ABSORB_TOLERANCE`, else none. A slot target lights
+  up its slot (`DropTarget` carries `slot`, `insertAt`, the box and the `line`) with an **insertion line** at the index nearest the pointer along the
+  slot's main axis: x in a `row`, y in a `column`, the reading order in a `grid` (or a wrapping line), with `reverse` and `rtl` accounted for
+  (`slotFlows`, `src/model/slotFlow.ts`, resolves the layout the drawing uses); a `none` slot inserts last and draws no line. An observation target lights up
+  like the container snap, and a slot or observation target takes the place of the container highlight. On release the target means the move and
+  `setMarkingParent` in **one** undo entry (`finishMarkingMove` with the target: the marking leaves its stored parent, moves as a loose one and then
+  enters the target where it was dropped); no target makes it loose, and the container snap still decides its space. Dropping on its own slot only
+  reorders. Only a **single** drag changes the parent: a joint drag, the keyboard arrows, a floating marking, an observation marking and an open
+  perspective never do (containment stays Full's). The Palette follows the same idea without the line: a drop on a slot stores the slot under the pointer
+  (`componentDropTarget`), and **Add** with a component that has a slot selected lets the placement pick the slot (`slotForPlacement`), both written with
+  the parent.
 - Moving a marking **inside a container** carries the descendants; on the **canvas** it moves only it (the members stay where they are and
   containment is redone). Nothing ties the marking to the container: it can leave it and become a canvas marking, or enter
   another container with the `rect` converted. A marking that draws a component keeps its size in units when it changes space

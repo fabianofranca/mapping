@@ -202,6 +202,13 @@ export function createProjectActions(store: ProjectStore, deps: ActionDeps = {})
   };
   const measure = deps.measure ?? (() => textMeasurer.peek());
   /**
+   * The nature-change options of the annotation and specialization operations (stage #3087, decision 7): with the
+   * catalog and the measurer a marking that becomes materialized stores the slot the geometry gives it.
+   */
+  const natureOptions = (): model.NatureOptions => ({
+    slotOf: model.slotReader(catalog(), measure()),
+  });
+  /**
    * Did the new component land in free space (decision 5 of #1891)? Only automatic placement counts:
    * a floating type, `near` and `anchorTo` do not look for a spot, so they are always free. The check
    * is `placementIsFree` on the project from before, with the rectangle that was stored.
@@ -325,6 +332,42 @@ export function createProjectActions(store: ProjectStore, deps: ActionDeps = {})
     const min = model.componentMinSize(p, catalog(), markingId);
     const base = view.shownRect(p, viewFor(p), markingId);
     return min && base ? clampToMinSize(rect, base, min) : rect;
+  };
+  /**
+   * The final move of a marking with the drop target of its drag (stage #3087, decision 12). With a target (or
+   * `null`: loose) the marking first leaves its stored parent, moves as a loose one (the geometry decides its space,
+   * the container snap included) and then enters the target where it was dropped: the target, not the geometry, is
+   * what decides the parent. Without one (`undefined`) it is the plain move, which keeps the stored parent.
+   */
+  const movedAndParented = (
+    base: Project,
+    markingId: string,
+    x: number,
+    y: number,
+    parent: model.ParentTarget | null | undefined,
+  ): Project => {
+    if (parent === undefined) {
+      return model.moveMarking(base, markingId, x, y, rectOptions(base, markingId));
+    }
+    const options = settleOptions(base);
+    const loose = model.setMarkingParent(
+      base,
+      catalog(),
+      measure(),
+      markingId,
+      null,
+      options,
+    );
+    const moved = model.moveMarking(
+      loose,
+      markingId,
+      x,
+      y,
+      rectOptions(loose, markingId),
+    );
+    return parent === null
+      ? moved
+      : model.setMarkingParent(moved, catalog(), measure(), markingId, parent, options);
   };
   /**
    * Final operation of a gesture: repeats the operation with the final values and `settle: true` on
@@ -647,16 +690,41 @@ export function createProjectActions(store: ProjectStore, deps: ActionDeps = {})
      * Final of moving the marking: `dx`, `dy` are the final offset in the marking's source
      * space (the pointer's, plus the snap the canvas computed). It settles the space (converts its
      * `rect` and its descendants', with the components' `minSize`) and the membership.
+     * `parent` is the drop target of a single drag of a **materialized** marking (stage #3087, decision 12): a
+     * slot or an observation marking, or `null` for released over nothing (loose); absent, the stored parent is
+     * not touched (an observation marking, a joint drag). The move and the parent are one project change.
      */
-    finishMarkingMove: (markingId: string, dx: number, dy: number): ActionResult =>
+    finishMarkingMove: (
+      markingId: string,
+      dx: number,
+      dy: number,
+      parent?: model.ParentTarget | null,
+    ): ActionResult =>
       guarded(() =>
         finishGesture((base) => {
           const [x, y] = [Math.round(dx), Math.round(dy)];
           return (
             view.markingMoveInView(base, viewFor(base), markingId, x, y) ??
-            model.moveMarking(base, markingId, x, y, rectOptions(base, markingId))
+            movedAndParented(base, markingId, x, y, parent)
           );
         }),
+      ),
+    /**
+     * Sets the parent of a materialized marking (`setMarkingParent`): a slot of another materialized marking, an
+     * observation marking, or `null` (loose). One undo entry. An observation marking has no parent to choose.
+     */
+    setMarkingParent: (markingId: string, target: model.ParentTarget | null) =>
+      guarded(() =>
+        store.apply((p) =>
+          model.setMarkingParent(
+            p,
+            catalog(),
+            measure(),
+            markingId,
+            target,
+            settleOptions(p),
+          ),
+        ),
       ),
     /** Resize preview of the marking. */
     previewMarkingRect: (markingId: string, rect: Rect) =>
@@ -953,6 +1021,8 @@ export function createProjectActions(store: ProjectStore, deps: ActionDeps = {})
       /** Instance container; `null` = the canvas (`center` in canvas units). */
       readonly containerId: string | null;
       readonly parentId: string | null;
+      /** The parent's slot (`slotKey`) the instance goes to; absent, the first one that takes its type. */
+      readonly slot?: string;
       readonly specId: string;
       readonly typeId: string;
       readonly center?: Point;
@@ -1042,7 +1112,7 @@ export function createProjectActions(store: ProjectStore, deps: ActionDeps = {})
     renameAnnotation: (annotationId: string, name: string | null) =>
       store.apply((p) => model.renameAnnotation(p, annotationId, name)),
     removeAnnotation: (annotationId: string) =>
-      store.apply((p) => model.removeAnnotation(p, annotationId)),
+      store.apply((p) => model.removeAnnotation(p, annotationId, natureOptions())),
     setAnnotationParent: (annotationId: string, ownerId: string | null) =>
       store.apply((p) => model.setAnnotationParent(p, annotationId, ownerId)),
     setAnnotationRole: (annotationId: string, role: string | null) =>
@@ -1088,10 +1158,13 @@ export function createProjectActions(store: ProjectStore, deps: ActionDeps = {})
           newId,
           texts,
           packageSpecName: packageSpecNameIn(spec, packageFiles),
+          ...natureOptions(),
         }),
       ),
     removeSpecialization: (specId: string, mode: SpecRemovalMode, texts?: LabelTexts) =>
-      store.apply((p) => model.removeSpecialization(p, specId, mode, { newId, texts })),
+      store.apply((p) =>
+        model.removeSpecialization(p, specId, mode, { newId, texts, ...natureOptions() }),
+      ),
 
     /**
      * Import from a format (stage #2035, AF4, decisions 4 and 12): applies the plugin's result, already
@@ -1133,14 +1206,18 @@ export function createProjectActions(store: ProjectStore, deps: ActionDeps = {})
     ) =>
       create(
         (id) => (p) =>
-          model.addTypedAnnotation(p, {
-            id,
-            markingId,
-            layerId,
-            type,
-            parentAnnotationId,
-            parentRole,
-          }),
+          model.addTypedAnnotation(
+            p,
+            {
+              id,
+              markingId,
+              layerId,
+              type,
+              parentAnnotationId,
+              parentRole,
+            },
+            natureOptions(),
+          ),
       ),
     setFieldValue: (annotationId: string, key: string, value: JsonValue) =>
       store.apply((p) => model.setFieldValue(p, annotationId, key, value)),
@@ -1168,7 +1245,11 @@ export function createProjectActions(store: ProjectStore, deps: ActionDeps = {})
       store.apply((p) => model.moveTableRow(p, annotationId, key, rowId, toIndex)),
     convertAnnotationToFree: (annotationId: string, texts?: LabelTexts) =>
       store.apply((p) =>
-        model.convertAnnotationToFree(p, annotationId, { newId, texts }),
+        model.convertAnnotationToFree(p, annotationId, {
+          newId,
+          texts,
+          ...natureOptions(),
+        }),
       ),
 
     // Platform repositories (stage 3b): each call is one history entry.

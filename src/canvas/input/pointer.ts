@@ -58,6 +58,13 @@ import {
   rectFromPoints,
   resizeMarkingRect,
 } from '../markingGeometry';
+import {
+  parentTargetOf,
+  sameTarget,
+  structuralContext,
+  structuralDropTarget,
+  type StructuralContext,
+} from '../structuralDrop';
 import { wheelZoomFactor, type Point } from '../viewport';
 import type { ViewportController } from '../viewportController';
 import { isMultiSelectClick } from '../../utils/platform';
@@ -212,6 +219,7 @@ export class PointerInput {
     state.preview.value = null;
     state.draft.value = null;
     state.moveTarget.value = null;
+    state.moveStructure.value = null;
     if (state.arrowDraft.peek() !== null) state.arrowDraft.value = null;
     if (state.marquee.peek() !== null) state.marquee.value = null;
     if (state.absorb.peek().length > 0) state.absorb.value = [];
@@ -421,6 +429,7 @@ export class PointerInput {
         g.dx = Math.round((c.x - g.startCanvas.x) / g.scale);
         g.dy = Math.round((c.y - g.startCanvas.y) / g.scale);
         actions.previewMarkingMove(g.markingId, g.dx, g.dy);
+        this.updateStructure(g, c);
         this.updateMoveTarget(g);
         return;
       }
@@ -602,10 +611,48 @@ export class PointerInput {
     return { snap, origin: marking.containerId };
   }
 
+  /**
+   * What a single drag of a materialized marking can be dropped on, read when the drag starts; `null` when the drag
+   * does not choose a parent (an observation marking, a floating one, an open perspective: containment is Main's).
+   */
+  private structureFor(markingId: string): StructuralContext | null {
+    const project = this.project();
+    if (!project || this.o.perspectiveOpen?.()) return null;
+    const { derived } = this.o;
+    return structuralContext(
+      project,
+      derived.catalog.peek(),
+      derived.drawingsOf(project),
+      markingId,
+    );
+  }
+
+  /** Where the dragged materialized marking would go if released at `point` (canvas): lights it up. */
+  private updateStructure(
+    g: Extract<Gesture, { kind: 'move-marking' }>,
+    point: Point,
+  ): void {
+    const project = this.project();
+    const marking = this.markingNow(g.markingId);
+    if (!g.structure || !project || !marking) return;
+    g.target = structuralDropTarget({
+      ...g.structure,
+      draggedId: g.markingId,
+      point,
+      dropped: markingCanvasRectOf(project, marking),
+      tolerance: ABSORB_TOLERANCE / this.o.viewport.scale,
+    });
+    if (!sameTarget(this.o.state.moveStructure.peek(), g.target)) {
+      this.o.state.moveStructure.value = g.target;
+    }
+  }
+
   /** Lights up the target container while the marking is dragged (if it is not the origin one). */
   private updateMoveTarget(g: Extract<Gesture, { kind: 'move-marking' }>): void {
     const { snap, origin } = this.moveSnap(g);
-    const next = snap && snap.containerId !== origin ? snap.containerId : null;
+    // A structural target (a slot or an observation marking) lights up in place of the container snap.
+    const next =
+      snap && snap.containerId !== origin && g.target === null ? snap.containerId : null;
     if (this.o.state.moveTarget.peek() !== next) this.o.state.moveTarget.value = next;
   }
 
@@ -648,6 +695,9 @@ export class PointerInput {
     if (!started) return { kind: 'pan', pointerId, last: start };
     this.grabSelection(intent);
     if (started.draft) state.draft.value = started.draft;
+    if (started.gesture.kind === 'move-marking') {
+      started.gesture.structure = this.structureFor(started.gesture.markingId);
+    }
     return started.gesture;
   }
 
@@ -740,12 +790,15 @@ export class PointerInput {
         actions.finishItemsMove(g.items, g.dx, g.dy);
         return;
       case 'move-marking': {
-        // Snap: nearly entirely in a container, the marking is carried into it.
-        const { snap } = this.moveSnap(g);
+        // Snap: nearly entirely in a container, the marking is carried into it. With a structural target
+        // (a slot or an observation marking) the target decides the space and there is no snap.
+        const parent = g.structure ? parentTargetOf(g.target) : undefined;
+        const snap = parent ? null : this.moveSnap(g).snap;
         actions.finishMarkingMove(
           g.markingId,
           g.dx + (snap?.dx ?? 0),
           g.dy + (snap?.dy ?? 0),
+          parent,
         );
         return;
       }

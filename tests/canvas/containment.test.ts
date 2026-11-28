@@ -17,6 +17,7 @@ import {
   type ProjectContainer,
 } from '../../src/model';
 import { emptyProject } from '../model/fixtures';
+import { addObservation, addStructured, structureBase } from '../support/structureLibrary';
 
 // Two containers: A 1000×800 at (0, 0) at scale 1; B 500×500 at (1100, 0) at scale 0.5
 // (takes up 250×250 on the canvas, from 1100 to 1350 × 0 to 250).
@@ -287,5 +288,15 @@ describe('absorbCandidates: decorative markings (stage #2826 DM4)', () => {
     const ids = absorbCandidates(p, 'A', new Set()).map((c) => c.id);
     expect(ids).toContain('N');
     expect(ids).not.toContain('D');
+  });
+});
+
+describe('absorbCandidates and the nature (stage #3087, MS4)', () => {
+  it('takes observation markings only: a materialized marking is never absorbed', () => {
+    let p = addObservation(structureBase, 'Obs', { x: 10, y: 10, width: 100, height: 100 });
+    p = addStructured(p, 'Tile', 'tile', { rect: { x: 300, y: 300, width: 80, height: 40 } });
+    p = addStructured(p, 'Panel', 'panel', { rect: { x: 500, y: 300, width: 300, height: 100 } });
+    const ids = absorbCandidates(p, 'I1', new Set()).map((c) => c.id);
+    expect(ids).toEqual(['Obs']);
   });
 });
