@@ -18,3 +18,4 @@
 - `addComponentMarking` with a `parentId` no longer needs the rectangle inside the parent (`rect-outside-parent` is not reported for a materialized child), and writes the slot when the parent has several.
 - **Arrange no longer clamps a child into its parent's rectangle**, only into the image: a child that the layout puts past its slot's edge stays there, still its child, drawn cut by the slot's `clip`, with `component-overflow` unless the slot declares `childOverflow: "intended"`. This replaces the clamp that #2919 asked to avoid.
 - **Absorption takes observation markings only**: drawing or resizing a marking no longer absorbs a materialized marking, and resizing a materialized marking absorbs nothing (to group materialized markings that already exist, use Wrap).
+- The `dist/index.html` ceiling rose 16 KiB, from 2834432 to 2850816, by the budget rule; above the limits, `bug` for the owner to review.
