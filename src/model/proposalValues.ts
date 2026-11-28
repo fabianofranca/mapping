@@ -111,6 +111,8 @@ export function markingValue(m: Marking, withPage = false): JsonValue {
     ...(m.anchor == null ? {} : { anchor: m.anchor }),
     // Only when decorative (formatVersion 13): without it the value is that of before the flag.
     ...(m.decorative ? { decorative: true } : {}),
+    // Only in a slot of a materialized parent (formatVersion 15): without it the value is that of before it.
+    ...(m.slot == null ? {} : { slot: m.slot }),
     // Only when the proposal carries pages (formatVersion 10).
     ...(withPage && m.containerId === null && m.pageId !== null
       ? { pageId: m.pageId }
@@ -189,7 +191,8 @@ export function platformRepoValue(r: PlatformRepo): JsonValue {
 /**
  * Fields the review compares in each entity (those of `annotation` are the fixed ones). On the
  * marking, `space` (`{ containerId, rect }`) replaces `rect` when it changes space
- * (`markingFieldsFor`); `parentId` is derived from settling and is not included.
+ * (`markingFieldsFor`); the `parent` of a materialized marking (`{ parentId, slot? }`, formatVersion 15) is
+ * compared, the `parentId` of an observation marking is derived from settling and is not.
  */
 export const COMPARED_FIELDS = {
   image: [
@@ -218,6 +221,7 @@ export const COMPARED_FIELDS = {
     'source',
     'anchor',
     'page',
+    'parent',
   ],
   // The arrow is only created and removed: none of its fields is compared (see `ARROW_FIELDS`).
   arrow: [],
@@ -233,15 +237,19 @@ export const COMPARED_FIELDS = {
  * separate field. A marking that also leaves its container for the canvas of another page carries
  * only `page` (applying it also puts the marking on the canvas), so no partial acceptance is
  * incoherent. `pageBefore` is the page it was on (its container's, for a marking in a container).
+ * `materialized`: the marking is materialized in the proposed project, so its stored `parent` is compared
+ * (an observation marking's parent is derived).
  */
 export function markingFieldsFor(
   before: Pick<Marking, 'containerId'>,
   after: Pick<Marking, 'containerId' | 'pageId'>,
   pageBefore: string | null,
+  materialized = false,
 ): readonly string[] {
   const moved = before.containerId !== after.containerId;
   const paged = after.containerId === null && after.pageId !== pageBefore;
   return COMPARED_FIELDS.marking.filter((f) => {
+    if (f === 'parent') return materialized;
     if (f === 'page') return paged;
     // A marking that leaves its container for the canvas of another page is one `page` change.
     if (f === 'space') return moved && !paged;
@@ -312,7 +320,13 @@ const MARKING_FIELD_READERS: Readonly<Record<string, (m: Marking) => JsonValue>>
   locked: (m) => m.locked,
   source: (m) => toJson(m.source),
   anchor: (m) => toJson(m.anchor ?? null),
+  parent: (m) => parentValue(m),
 };
+
+/** The stored parent as a proposal carries it: `parentId` (`null` when loose) and, in a slot, which one. */
+export function parentValue(m: Pick<Marking, 'parentId' | 'slot'>): JsonValue {
+  return toJson({ parentId: m.parentId, ...(m.slot == null ? {} : { slot: m.slot }) });
+}
 
 export function markingField(
   p: Project,
@@ -529,7 +543,9 @@ function entityRefs(entity: ChangeEntity, value: JsonValue): ValueRef[] {
 function fieldRefs(entity: ChangeEntity, name: string, value: JsonValue): ValueRef[] {
   const out: ValueRef[] = [];
   if (entity === 'marking') {
-    // `parentId` is derived (not a field): only the space cites a container.
+    // The `parentId` of an observation marking is derived (not a field): the space cites a container, the
+    // stored `parent` (formatVersion 15) cites the marking that holds it.
+    if (name === 'parent') push(out, 'marking', str(field(value, 'parentId')));
     if (name === 'containerId') push(out, 'image', str(value));
     if (name === 'space') push(out, 'image', str(field(value, 'containerId')));
     if (name === 'anchor') push(out, 'marking', str(field(value, 'to')));

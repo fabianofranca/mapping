@@ -6,8 +6,11 @@ import {
   changeType,
   createArrow,
   createMarking,
+  approximateMeasurer,
   linkVariant,
+  renameMarking,
   setContainerClass,
+  setMarkingParent,
   setBackgroundContainer,
   setContainerDensity,
   setMarkingAnchor,
@@ -30,6 +33,12 @@ import {
 } from '../../src/ui/review/changeText';
 import { emptyProject, sampleProject } from '../model/fixtures';
 import { propose } from '../model/proposalFixtures';
+import {
+  addObservation,
+  addStructured,
+  structureBase,
+  structureCatalog,
+} from '../support/structureLibrary';
 import { cadastroProject, loadExample } from '../model/specFixtures';
 
 // Stage 6 (6.4), finding 6: the type name of a created annotation has the same casing in the
@@ -645,5 +654,59 @@ describe('changeTitle and changeSummary: the variants (decision 9 of #2034)', ()
     locale.value = 'pt-BR';
     const [line] = changesOf(named, linkVariant(named, 'c1', 'c2'));
     expect(line).toBe('c1|Variantes: Sem variantes → Variante de: Expanded');
+  });
+});
+
+describe('changeTitle and changeSummary: the stored parent (stage #3087, MS5)', () => {
+  beforeEach(() => {
+    locale.value = 'en-US';
+  });
+  const base = (() => {
+    let p = addObservation(structureBase, 'Area', {
+      x: 10,
+      y: 10,
+      width: 900,
+      height: 700,
+    });
+    p = addStructured(p, 'P', 'panel', { center: { x: 300, y: 200 } });
+    p = addStructured(p, 'T1', 'tile', { center: { x: 700, y: 500 } });
+    p = renameMarking(p, 'P', 'Panel');
+    return setMarkingParent(p, structureCatalog, approximateMeasurer, 'T1', null);
+  })();
+  const into = (parent: string | null, slot?: string): Project =>
+    setMarkingParent(
+      base,
+      structureCatalog,
+      approximateMeasurer,
+      'T1',
+      parent === null ? null : { parentId: parent, ...(slot ? { slot } : {}) },
+    );
+  const line = (before: Project, after: Project): string => {
+    const proposal = propose(before, after);
+    const change = proposal.changes.find((c) => c.field === 'parent');
+    if (!change) throw new Error('no parent change');
+    const names = { current: before, preview: null, proposal };
+    return `${changeTitle(names, change)}: ${changeSummary(names, change)}`;
+  };
+
+  it('shows "Parent: None → <name> · <slot>" and the way back', () => {
+    const inLeft = into('P', 'left');
+    expect(line(base, inLeft)).toBe('Parent: None → Panel · left');
+    expect(line(inLeft, base)).toBe('Parent: Panel · left → None');
+  });
+
+  it('a parent without a slot (an observation marking) shows only its name', () => {
+    const inArea = renameMarking(base, 'Area', 'Screen');
+    const after = setMarkingParent(inArea, structureCatalog, approximateMeasurer, 'T1', {
+      parentId: 'Area',
+    });
+    expect(line(inArea, after)).toBe('Parent: None → Screen');
+  });
+
+  it('the field and the values come from t(), in en-US and in pt-BR', () => {
+    const inLeft = into('P', 'left');
+    locale.value = 'pt-BR';
+    expect(line(base, inLeft)).toBe('Pai: Nenhum → Panel · left');
+    expect(t('review.field.parent')).toBe('Pai');
   });
 });
