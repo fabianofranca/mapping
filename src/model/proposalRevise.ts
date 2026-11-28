@@ -266,13 +266,21 @@ function structure(p: Project): string {
     if (group) group.push(m.id);
     else groups.set(key, [m.id]);
   }
-  const parents = (items: readonly { id: string; parentId: string | null }[]) =>
+  const parents = (
+    items: readonly { id: string; parentId: string | null; slot?: string | null }[],
+  ) =>
     items
-      .map((i): [string, string | null] => [i.id, i.parentId])
+      .map((i): [string, string | null, string | null] => [
+        i.id,
+        i.parentId,
+        i.slot ?? null,
+      ])
       .sort(([a], [b]) => (a < b ? -1 : 1));
   return JSON.stringify([
-    parents(p.markings),
-    p.markings.map((m) => [m.id, m.slot ?? null]),
+    // The slot rides with the parent, so the list stays sorted by id like the others.
+    parents(
+      p.markings.map((m) => ({ id: m.id, parentId: m.parentId, slot: m.slot ?? null })),
+    ),
     parents(p.containers),
     [...groups].sort(([a], [b]) => (a < b ? -1 : 1)),
   ]);

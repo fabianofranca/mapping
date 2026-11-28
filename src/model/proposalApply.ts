@@ -326,7 +326,7 @@ function withField(
       if (field === 'source')
         return { ...m, source: to as unknown as ExternalSource | null };
       // The stored parent (formatVersion 15): `{ parentId, slot? }`; the settle drops an invalid one.
-      if (field === 'parent' && isRecord(to)) return withParent(m, to);
+      if (field === 'parent') return isRecord(to) ? withParent(m, to) : null;
       return { ...m, [field]: to };
     }
     case 'page': {
@@ -551,7 +551,7 @@ function loose(m: Marking): Marking {
   return { ...rest, parentId: null };
 }
 
-/** The settled markings with the parent the geometry gives each of `ids` (the slot is the geometry's too). */
+/** The settled markings with the parent the geometry gives each of `ids` (no slot is stored: it reads by geometry). */
 function ruleParents(settled: Project, ids: ReadonlySet<string>): Marking[] {
   const parents = creationParents(settled, ids);
   return settled.markings.map((m) =>

@@ -596,7 +596,6 @@ function compact(value: JsonValue): string {
   return json.length > 80 ? `${json.slice(0, 79)}…` : json;
 }
 
-/** A marking's anchor: "above/start of Button" (what was not said is "default") and the offset, if any. */
 /** The stored parent (formatVersion 15): "<name> · <slot>", or "None" when the marking is loose. */
 function parentText(names: ReviewNames, value: JsonValue): string {
   if (!isRecord(value) || typeof value.parentId !== 'string') {
@@ -608,6 +607,7 @@ function parentText(names: ReviewNames, value: JsonValue): string {
     : name;
 }
 
+/** A marking's anchor: "above/start of Button" (what was not said is "default") and the offset, if any. */
 function anchorText(names: ReviewNames, value: JsonValue): string {
   if (!isRecord(value) || typeof value.to !== 'string') return compact(value);
   const word = (kind: 'side' | 'align', v: JsonValue | undefined): string =>
