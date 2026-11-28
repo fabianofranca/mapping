@@ -54,6 +54,7 @@ export * from './componentCatalog';
 export * from './nature';
 export * from './creationRule';
 export * from './structure';
+export * from './slotFlow';
 export * from './structural';
 export * from './componentValues';
 export * from './componentDrawings';
