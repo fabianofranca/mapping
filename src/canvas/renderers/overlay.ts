@@ -597,6 +597,7 @@ export class OverlayRenderer {
       const line = new KonvaLine({
         visible: false,
         listening: false,
+        lineCap: 'round',
         lineJoin: 'round',
       });
       const head = new KonvaLine({

@@ -1,11 +1,25 @@
 import { describe, expect, it } from 'vitest';
 import {
+  dropObservationsOf,
+  dropSlotsOf,
   structuralDropTarget,
   type DropObservation,
   type DropSlot,
   type StructuralDropInput,
 } from '../../src/canvas/structuralDrop';
-import type { Rect } from '../../src/model';
+import {
+  approximateMeasurer,
+  createDrawingCache,
+  type MarkingVisibility,
+  type Project,
+  type Rect,
+} from '../../src/model';
+import {
+  addObservation,
+  addStructured,
+  structureBase,
+  structureCatalog,
+} from '../support/structureLibrary';
 import type { SlotFlow } from '../../src/model/slotFlow';
 
 // The drop target of a dragged materialized marking (stage #3087, MS4, decision 12): the innermost slot box under the
@@ -287,5 +301,58 @@ describe('structuralDropTarget: the insertion index', () => {
     expect(
       structuralDropTarget(input({ slots: [mirrored], point: { x: 40, y: 20 } })),
     ).toMatchObject({ insertAt: 0, line: { x1: 100, x2: 100 } });
+  });
+});
+
+// What the slots and the observation markings offer to a drop: only what `setMarkingParent` accepts and what shows.
+describe('the drop candidates of a project', () => {
+  const withPanel = (over: Record<string, unknown> = {}): Project => {
+    const p = addStructured(structureBase, 'P', 'panel', {
+      rect: { x: 100, y: 100, width: 300, height: 100 },
+    });
+    return {
+      ...p,
+      markings: p.markings.map((m) => (m.id === 'P' ? { ...m, ...over } : m)),
+    };
+  };
+  const slotsOf = (
+    p: Project,
+    options?: Parameters<typeof dropSlotsOf>[3],
+  ): readonly DropSlot[] =>
+    dropSlotsOf(
+      p,
+      structureCatalog,
+      createDrawingCache()(p, structureCatalog, approximateMeasurer, 0),
+      options,
+    );
+  const hidden = new Map<string, MarkingVisibility>([['P', 'hidden']]);
+
+  it('offers the slots of a solid, visible marking', () => {
+    expect(slotsOf(withPanel()).map((s) => s.slot)).toEqual(['left', 'right']);
+  });
+
+  it('offers no slot of a floating or decorative marking: it cannot be a parent', () => {
+    expect(slotsOf(withPanel({ floating: true }))).toEqual([]);
+    expect(slotsOf(withPanel({ decorative: true }))).toEqual([]);
+  });
+
+  it('offers no slot of a hidden marking', () => {
+    expect(slotsOf(withPanel(), { visibility: hidden })).toEqual([]);
+  });
+
+  it('with `only`, offers the slots of that marking alone', () => {
+    const p = addStructured(withPanel(), 'Q', 'panel', {
+      rect: { x: 500, y: 100, width: 300, height: 100 },
+    });
+    expect(new Set(slotsOf(p).map((s) => s.parentId))).toEqual(new Set(['P', 'Q']));
+    expect(new Set(slotsOf(p, { only: 'Q' }).map((s) => s.parentId))).toEqual(
+      new Set(['Q']),
+    );
+  });
+
+  it('offers no observation marking that is hidden', () => {
+    const p = addObservation(structureBase, 'O', { x: 0, y: 0, width: 50, height: 50 });
+    expect(dropObservationsOf(p, new Set()).map((o) => o.id)).toEqual(['O']);
+    expect(dropObservationsOf(p, new Set(), new Map([['O', 'hidden']]))).toEqual([]);
   });
 });

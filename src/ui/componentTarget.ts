@@ -210,9 +210,10 @@ function slotDropTarget(
   marking: Pick<Marking, 'id' | 'containerId'>,
 ): ComponentDropTarget {
   const { project, catalog, drawings, point } = input;
-  const own = dropSlotsOf(project, catalog, drawings).filter(
-    (slot) => slot.parentId === marking.id,
-  );
+  const own = dropSlotsOf(project, catalog, drawings, {
+    only: marking.id,
+    visibility: input.visibility,
+  });
   const hit = structuralDropTarget({
     slots: own,
     observations: [],

@@ -12,6 +12,7 @@ import {
   type ComponentCatalog,
   type ComponentDrawing,
   type Marking,
+  type MarkingVisibility,
   type Placement,
   type Project,
   type Rect,
@@ -312,6 +313,27 @@ function placementOfSpace(project: Project, containerId: string | null): Placeme
   );
 }
 
+/** What narrows the slots a drop can use. */
+export interface DropSlotOptions {
+  /** The visibility of each marking: a hidden one is no target. */
+  readonly visibility?: ReadonlyMap<string, MarkingVisibility>;
+  /** Only the slots of this marking (the Palette drop already knows the owner). */
+  readonly only?: string;
+}
+
+/** The owners a drop can go into: solid (never floating or decorative: `setMarkingParent` refuses them) and shown. */
+function canTakeDrop(
+  owner: Marking | undefined,
+  visibility: ReadonlyMap<string, MarkingVisibility> | undefined,
+): owner is Marking {
+  return (
+    owner !== undefined &&
+    !owner.floating &&
+    !owner.decorative &&
+    visibility?.get(owner.id) !== 'hidden'
+  );
+}
+
 /**
  * The slots the drawings show, in canvas units: the boxes the drawn scene gives (a hidden slot is no target)
  * and the children each one holds. A marking that draws in screen pixels has no slot to drop on.
@@ -320,12 +342,17 @@ export function dropSlotsOf(
   project: Project,
   catalog: ComponentCatalog,
   drawings: ReadonlyMap<string, ComponentDrawing>,
+  options: DropSlotOptions = {},
 ): readonly DropSlot[] {
   const { markings } = projectIndex(project);
   const out: DropSlot[] = [];
-  for (const drawing of drawings.values()) {
+  const candidates =
+    options.only === undefined
+      ? drawings.values()
+      : [drawings.get(options.only)].filter((d) => d !== undefined);
+  for (const drawing of candidates) {
     const owner = markings.get(drawing.markingId);
-    if (owner === undefined || drawing.slots.length === 0) continue;
+    if (!canTakeDrop(owner, options.visibility) || drawing.slots.length === 0) continue;
     const placement = placementOfSpace(project, owner.containerId);
     const flows = flowsOf(project, catalog, drawing);
     const depth = depthOf(markings, owner);
@@ -351,14 +378,15 @@ export function dropSlotsOf(
 
 /**
  * The observation markings that can take a dropped marking: solid ones (not floating or decorative) whose type
- * draws nothing. `materialized` is the set of materialized markings.
+ * draws nothing, and shown. `materialized` is the set of materialized markings.
  */
 export function dropObservationsOf(
   project: Project,
   materialized: ReadonlySet<string>,
+  visibility?: ReadonlyMap<string, MarkingVisibility>,
 ): readonly DropObservation[] {
   return project.markings.flatMap((m) =>
-    m.floating || m.decorative || materialized.has(m.id)
+    !canTakeDrop(m, visibility) || materialized.has(m.id)
       ? []
       : [{ id: m.id, rect: markingCanvasRectOf(project, m) }],
   );
@@ -382,14 +410,15 @@ export function structuralContext(
   catalog: ComponentCatalog,
   drawings: ReadonlyMap<string, ComponentDrawing>,
   markingId: string,
+  visibility?: ReadonlyMap<string, MarkingVisibility>,
 ): StructuralContext | null {
   const marking = projectIndex(project).markings.get(markingId);
   const materialized = materializedIds(project);
   if (marking === undefined || marking.floating || !materialized.has(markingId))
     return null;
   return {
-    slots: dropSlotsOf(project, catalog, drawings),
-    observations: dropObservationsOf(project, materialized),
+    slots: dropSlotsOf(project, catalog, drawings, { visibility }),
+    observations: dropObservationsOf(project, materialized, visibility),
     excluded: new Set([markingId, ...descendantIds(project, markingId)]),
   };
 }

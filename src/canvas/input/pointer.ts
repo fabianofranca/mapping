@@ -624,6 +624,7 @@ export class PointerInput {
       derived.catalog.peek(),
       derived.drawingsOf(project),
       markingId,
+      derived.markingVisibility.peek(),
     );
   }
 
