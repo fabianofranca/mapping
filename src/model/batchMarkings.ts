@@ -447,16 +447,7 @@ function insideTarget(
       { explained: true },
     );
   }
-  if (
-    containerRef !== undefined &&
-    ctx.refs.container(containerRef, p) !== target.containerId
-  ) {
-    throw new ModelError(
-      'invalid-parent',
-      '`container` is not the container of the `inside` target: omit `container` (it comes from the target)',
-      { explained: true },
-    );
-  }
+  checkInsideContainer(ctx, p, containerRef, target.containerId);
   if (observation && args.slot !== undefined) {
     refuse(
       '`slot` only applies when `inside` is a marking that draws a component with slots: an observation marking has none',
@@ -464,6 +455,22 @@ function insideTarget(
   }
   checkInsideSlot(ctx, p, args.slot, id);
   return { id, containerId: target.containerId, observation };
+}
+
+/** `container`, if given with `inside`, must be the target's own. */
+function checkInsideContainer(
+  ctx: MarkingContext,
+  p: Project,
+  containerRef: string | undefined,
+  targetContainerId: string | null,
+): void {
+  if (containerRef === undefined) return;
+  if (ctx.refs.container(containerRef, p) === targetContainerId) return;
+  throw new ModelError(
+    'invalid-parent',
+    '`container` is not the container of the `inside` target: omit `container` (it comes from the target)',
+    { explained: true },
+  );
 }
 
 /** What `create_marking` resolves before it creates anything. */
