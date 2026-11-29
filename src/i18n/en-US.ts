@@ -148,6 +148,9 @@ export const enUS = {
   'marking.error.rect-out-of-image': 'The marking must stay inside the image.',
   'marking.error.rect-outside-parent': 'The marking must stay inside its parent marking.',
   'marking.error.invalid-parent': 'That marking cannot be the parent.',
+  'marking.error.parent-by-geometry':
+    'The parent of an observation marking comes from the geometry.',
+  'marking.error.slot-missing': 'The parent has no such slot.',
   'marking.error.invalid-space': 'Only a canvas marking can be floating.',
   'marking.error.decorative-floating':
     'A marking cannot be both floating and decorative.',
@@ -471,6 +474,7 @@ export const enUS = {
   'invariant.rect-out-of-image': 'rectangle outside the image',
   'invariant.parent-other-image': 'parent in another image',
   'invariant.rect-outside-parent': "outside the parent's rectangle",
+  'invariant.slot-without-parent': 'a slot with no materialized parent to sit in',
   'invariant.hierarchy-cycle': 'cycle in the hierarchy',
   'invariant.container-parent-missing': "container's parent marking does not exist",
   'invariant.container-parent-not-canvas':
@@ -524,6 +528,7 @@ export const enUS = {
   'repair.page-set': 'goes to the first page',
   'repair.page-cleared': 'the page is cleared (the container decides)',
   'repair.decorative-cleared': 'the decorative flag is turned off (it stays floating)',
+  'repair.slot-cleared': 'the slot is removed (the marking has no materialized parent)',
   'error.invalid-zip': 'The file is not a valid zip.',
   'error.missing-mapping': 'The zip has no mapping.json.',
   'error.not-found': 'Project not found.',
@@ -1101,6 +1106,8 @@ export const enUS = {
   'issue.slot-not-accepted': 'the slot {slot} of {owner} does not accept {type}',
   'issue.slot-full': 'the slot {slot} of {owner} takes {max}',
   'issue.slot-hidden': 'the slot {slot} of {owner} is hidden',
+  'issue.slot-missing':
+    '{owner} has no slot {slot}: the marking is drawn where its rectangle lies',
   'issue.accessible-label-missing': 'missing accessible label',
   'issue.accessible-label-missing-field': 'Missing accessible label: {field}',
   'issue.accessible-label-missing-part': 'Missing accessible label on the part {part}',

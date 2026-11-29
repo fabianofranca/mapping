@@ -293,6 +293,30 @@ describe('round-guide.mjs: step range (RB1, decision 1c)', () => {
     await expect(buildFrom(FIXTURE, ['R2.1-R2.9'])).rejects.toThrow(/R2\.9/);
   });
 
+  it('a directed range carries the prerequisite steps of its script (F11 of #3143: R9.1-R9.2, R9.18, R37.1-R37.13)', async () => {
+    const out = await build(['R9.3-R9.8', 'R9.24-R9.28', 'R37.14-R37.24']);
+    const rows = (code: string) =>
+      out.split('\n').filter((l) => l.startsWith(`| ${code} |`));
+    for (const code of [
+      'R9.1',
+      'R9.2',
+      'R9.18',
+      'R9.3',
+      'R9.24',
+      'R37.1',
+      'R37.13',
+      'R37.14',
+    ]) {
+      expect(rows(code), code).toHaveLength(1);
+    }
+    // Only what the ranges and their prerequisites need: R9.9 and R9.19 are not carried.
+    expect(rows('R9.9')).toHaveLength(0);
+    expect(rows('R9.19')).toHaveLength(0);
+    // A range that needs no prerequisite of its own brings none (R9.3-R9.8 needs R9.1-R9.2 only).
+    const early = await build(['R9.3-R9.8']);
+    expect(early).not.toMatch(/^\| R9\.18 \|/m);
+  });
+
   it('in the real guide, R6.3-R6.7 carries only those steps of R6', async () => {
     const out = await build(['R6.3-R6.7']);
     for (const p of ['R6.3', 'R6.3b', 'R6.4', 'R6.5', 'R6.6', 'R6.7']) {

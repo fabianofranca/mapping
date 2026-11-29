@@ -31,6 +31,8 @@ import {
   pick,
   rng,
   same,
+  structuredBaseProject,
+  structuredOps,
   tryOp,
   unexpressible,
   type Rand,
@@ -48,6 +50,8 @@ import {
 
 const CASES = 1000;
 const SEED = 644;
+const STRUCTURED_CASES = 400;
+const STRUCTURED_SEED = 3087;
 const AT = '2026-11-07T10:00:00.000Z';
 
 /** A random model operation; `tag` keeps the new ids distinct between the phases. */
@@ -204,17 +208,31 @@ function frozenCheck(
   return { ...(same ? {} : { problem: 'frozen ids' }), byAnchor: anchor };
 }
 
-describe('proposal revision: fuzz (#644)', () => {
-  it(`${CASES} cases: frozen refuses, fidelity to the batch and untouched ones identical`, () => {
-    const r = rng(SEED);
+/** What a fuzz run draws its projects and batches from. */
+interface Generator {
+  readonly base: (r: Rand) => Project;
+  readonly ops: (p: Project, r: Rand, tag: string, count: number) => Project;
+}
+
+const OBSERVED: Generator = { base: baseProject, ops: applyOps };
+/** Materialized markings with a stored structure (stage #3087, MS5) among observation markings. */
+const STRUCTURED: Generator = { base: structuredBaseProject, ops: structuredOps };
+
+function fuzz(
+  gen: Generator,
+  seed: number,
+  cases: number,
+): { readonly tally: Tally; readonly failures: string[]; readonly exception: number[] } {
+  {
+    const r = rng(seed);
     const tally: Tally = {};
     const count = (key: string) => (tally[key] = (tally[key] ?? 0) + 1);
     const failures: string[] = [];
     const exception: number[] = [];
 
-    for (let n = 0; n < CASES; n++) {
-      const base = baseProject(r);
-      const proposed0 = applyOps(base, r, 'P', 1 + int(r, 4));
+    for (let n = 0; n < cases; n++) {
+      const base = gen.base(r);
+      const proposed0 = gen.ops(base, r, 'P', 1 + int(r, 4));
       if (json(proposed0) === json(base)) {
         count('no-proposal');
         continue;
@@ -237,7 +255,7 @@ describe('proposal revision: fuzz (#644)', () => {
       const prep = prepareRevision(base, p, drop);
       let after: Project | undefined;
       if (prep.ok) {
-        after = applyOps(prep.proposed, r, 'R', int(r, 4));
+        after = gen.ops(prep.proposed, r, 'R', int(r, 4));
         if (json(after) === json(prep.proposed)) after = undefined;
       } else if (prep.error.code === 'change-frozen') {
         const closure = [...drop, ...dependentChanges(p, drop)];
@@ -313,6 +331,13 @@ describe('proposal revision: fuzz (#644)', () => {
         failures.push(`${n}: does not read back: ${parsed.errors[0] ?? ''}`);
     }
 
+    return { tally, failures, exception };
+  }
+}
+
+describe('proposal revision: fuzz (#644)', () => {
+  it(`${CASES} cases: frozen refuses, fidelity to the batch and untouched ones identical`, () => {
+    const { tally, failures, exception } = fuzz(OBSERVED, SEED, CASES);
     expect(failures.slice(0, 15)).toEqual([]);
     // Seed 644 (1,000 cases): 734 revised (52 with replaced, 548 with new, 557 with dropped),
     // 96 no-changes, 114 change-frozen and 56 without a proposal; no exception of #625. The anchor that
@@ -325,6 +350,21 @@ describe('proposal revision: fuzz (#644)', () => {
     expect(tally['with-dropped']).toBeGreaterThan(0);
     expect(tally['replaced-only-by-anchor']).toBeGreaterThan(0);
     expect(tally['frozen-by-anchor']).toBeGreaterThan(0);
+    expect(exception).toEqual([]);
+  });
+});
+
+describe('proposal revision: fuzz with a stored structure (#3087)', () => {
+  it(`${STRUCTURED_CASES} cases: the revised proposal keeps the parents, the slots and the order`, () => {
+    const { tally, failures, exception } = fuzz(
+      STRUCTURED,
+      STRUCTURED_SEED,
+      STRUCTURED_CASES,
+    );
+    expect(failures.slice(0, 15)).toEqual([]);
+    expect((tally['revised'] ?? 0) / STRUCTURED_CASES).toBeGreaterThan(0.4);
+    expect(tally['with-new']).toBeGreaterThan(0);
+    expect(tally['with-dropped']).toBeGreaterThan(0);
     expect(exception).toEqual([]);
   });
 });

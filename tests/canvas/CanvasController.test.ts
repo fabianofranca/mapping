@@ -522,6 +522,56 @@ describe('CanvasController', () => {
       controller.destroy();
     });
 
+    it('a structural drop target lights up the slot box with its insertion line, or the observation marking', () => {
+      const { controller } = setup();
+      const internals = controller as unknown as {
+        state: InteractionState;
+        overlay: {
+          dropRect: { visible(): boolean; x(): number; width(): number };
+          dropLine: { visible(): boolean; points(): number[] };
+        };
+      };
+      flush();
+      // A slot: its box (not the owner's rectangle) and the line at the insertion point.
+      internals.state.moveStructure.value = {
+        kind: 'slot',
+        parentId: 'M2',
+        slot: 'body',
+        insertAt: 1,
+        box: { x: 30, y: 40, width: 120, height: 60 },
+        line: { x1: 90, y1: 40, x2: 90, y2: 100 },
+      };
+      flush();
+      expect(internals.overlay.dropRect.visible()).toBe(true);
+      expect(internals.overlay.dropRect.x()).toBe(30);
+      expect(internals.overlay.dropRect.width()).toBe(120);
+      expect(internals.overlay.dropLine.visible()).toBe(true);
+      expect(internals.overlay.dropLine.points()).toEqual([90, 40, 90, 100]);
+      // The target replaces the container highlight while it exists.
+      internals.state.moveTarget.value = 'I2';
+      flush();
+      expect(internals.overlay.dropRect.width()).toBe(120);
+      // An observation marking: its own rectangle, no line.
+      internals.state.moveStructure.value = {
+        kind: 'observation',
+        parentId: 'M2',
+        rect: { x: 0, y: 0, width: 1, height: 1 },
+      };
+      flush();
+      expect(internals.overlay.dropRect.visible()).toBe(true);
+      expect(internals.overlay.dropRect.width()).not.toBe(120);
+      expect(internals.overlay.dropLine.visible()).toBe(false);
+      // The gesture ends: the container highlight comes back, then everything goes off.
+      internals.state.moveStructure.value = null;
+      flush();
+      expect(internals.overlay.dropRect.width()).toBe(500);
+      internals.state.moveTarget.value = null;
+      flush();
+      expect(internals.overlay.dropRect.visible()).toBe(false);
+      expect(internals.overlay.dropLine.visible()).toBe(false);
+      controller.destroy();
+    });
+
     it('the items to be absorbed light up on the overlay and go off when the gesture ends', () => {
       const { controller } = setup();
       const internals = controller as unknown as {

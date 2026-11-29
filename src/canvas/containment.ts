@@ -9,6 +9,7 @@ import {
   containsRect,
   containsRectApprox,
   imageCanvasRect,
+  materializedIds,
   rectsOverlap,
   right,
   type Placement,
@@ -122,9 +123,10 @@ export interface Absorption {
 }
 
 /**
- * Items that a space's marking can absorb: the markings of the same space (minus the
- * floating and decorative ones (a decorative marking is never a parent) and those in `exclude`: itself and its ancestors) and, on the canvas (`containerId`
- * null), also the containers (rectangle on the canvas). Those that already contain the rectangle
+ * Items that a space's marking can absorb: the **observation** markings of the same space (a materialized
+ * marking is never absorbed: its parent is stored, stage #3087), minus the floating and decorative ones (a
+ * decorative marking is never a parent) and those in `exclude`: itself and its ancestors) and, on the canvas
+ * (`containerId` null), also the containers (rectangle on the canvas). Those that already contain the rectangle
  * are left out in
  * `absorbInto`, which sees them at the moment.
  */
@@ -134,8 +136,15 @@ export function absorbCandidates(
   exclude: ReadonlySet<string>,
 ): AbsorbCandidate[] {
   const out: AbsorbCandidate[] = [];
+  const materialized = materializedIds(project);
   for (const m of project.markings) {
-    if (m.containerId !== containerId || m.floating || m.decorative || exclude.has(m.id))
+    if (
+      m.containerId !== containerId ||
+      m.floating ||
+      m.decorative ||
+      exclude.has(m.id) ||
+      materialized.has(m.id)
+    )
       continue;
     out.push({ kind: 'marking', id: m.id, rect: m.rect });
   }
