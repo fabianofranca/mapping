@@ -376,13 +376,18 @@ describe('derived: "component does not fit" issue', () => {
 
   it('goes away when the marking comes to fit or stops existing', () => {
     const { derived, actions } = withWide();
-    expect(derived.incompleteCount.value).toBe(1);
+    // The hand-written rectangles also differ from their layout (`size-differs`): only the
+    // overflow item is under test here.
+    const overflows = () =>
+      (derived.issues.value.get('A_W') ?? []).some(
+        (i) => i.code === 'component-overflow',
+      );
+    expect(overflows()).toBe(true);
     // Wider: the two 80 boxes fit in a line of 160 or more.
     expect(actions.setMarkingRect('W', box(500, 100, 200, 40)).ok).toBe(true);
-    expect(derived.issues.value.has('A_W')).toBe(false);
-    expect(derived.incompleteCount.value).toBe(0);
+    expect(overflows()).toBe(false);
     actions.setMarkingRect('W', box(500, 100, 100, 40));
-    expect(derived.incompleteCount.value).toBe(1);
+    expect(overflows()).toBe(true);
     actions.removeMarking('W');
     expect(derived.incompleteCount.value).toBe(0);
   });
