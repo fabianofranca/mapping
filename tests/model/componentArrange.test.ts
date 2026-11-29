@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  EMPTY_CATALOG,
   addComponentMarking,
   applySpecialization,
   approximateMeasurer,
@@ -108,12 +109,30 @@ describe('canArrange and not-arrangeable', () => {
     expect(canArrange(p, catalog, 'P')).toBe(false);
   });
 
-  it('arrangeMarking throws not-arrangeable', () => {
+  // Decision 12 of #3136: `arrangeMarking` is the layout of one tree and never refuses a materialized marking.
+  it('arrangeMarking lays out a tree whose slot has no layout or no children, with no error', () => {
     const p = withKids('box', box(100, 100, 300, 100), [box(100, 100, 100, 40)]);
-    expect(() => arrange(p, 'C')).toThrow('not-arrangeable');
-    expect(() => arrange(p, 'T1')).toThrow('not-arrangeable');
-    expect(() => arrangeMarking(p, catalog, 'C', approximateMeasurer)).toThrow(
-      'not-arrangeable',
+    // The component's `size` is 300 × 200 and its slot keeps the child's offset (0, 0).
+    const boxed = arrange(p, 'C').project;
+    expect(rectOf(boxed, 'C')).toEqual(box(100, 100, 300, 200));
+    expect(rectOf(boxed, 'T1')).toEqual(box(100, 100, 100, 40));
+    // A leaf is the size of its component.
+    expect(rectOf(arrange(p, 'T1').project, 'T1')).toEqual(box(100, 100, 100, 40));
+    // An empty slot is laid out like any other.
+    const empty = add(p, 'E', 'row', box(500, 500, 60, 40));
+    expect(rectOf(arrange(empty, 'E').project, 'E')).toEqual(box(500, 500, 300, 100));
+  });
+
+  it('a marking that draws no component, or whose component the catalog lacks, keeps its rectangle', () => {
+    const p = withKids('row', box(100, 100, 300, 100), [box(100, 100, 100, 40)]);
+    const plain = createMarking(p, {
+      id: 'P',
+      containerId: 'I1',
+      rect: box(0, 0, 50, 50),
+    });
+    expect(arrange(plain, 'P').project).toBe(plain);
+    expect(arrangeMarking(plain, EMPTY_CATALOG, 'C', approximateMeasurer).project).toBe(
+      plain,
     );
   });
 });
@@ -171,8 +190,9 @@ describe('arrangeMarking: row and column', () => {
       box(250, 130, 80, 30),
     ]);
     const { project } = arrange(p, 'C');
+    // The main axis is the child's materialized width (the text's `size`, 100: decision 1 of #3136).
     expect(rectOf(project, 'T1')).toEqual(box(100, 100, 100, 100));
-    expect(rectOf(project, 'T2')).toEqual(box(208, 100, 80, 100));
+    expect(rectOf(project, 'T2')).toEqual(box(208, 100, 100, 100));
   });
 
   it('justify space-between distributes the slack', () => {
@@ -201,9 +221,10 @@ describe('arrangeMarking: row and column', () => {
     // A bare marking over a materialized one is no member of it (stage #3087): it stays where it is.
     expect(marking(p, 'Deep').parentId).toBeNull();
     const { project } = arrange(p, 'C');
-    // B goes to the start of the slot (100,100): offset (-50,-50).
-    expect(rectOf(project, 'B')).toEqual(box(100, 100, 100, 100));
-    expect(rectOf(project, 'BT')).toEqual(box(110, 110, 80, 30));
+    // B goes to the start of the slot (100,100): offset (-50,-50). Both are their component's size
+    // (decision 1 of #3136) and BT keeps its offset (10, 10) in B's plain `none` slot (decision 16).
+    expect(rectOf(project, 'B')).toEqual(box(100, 100, 300, 200));
+    expect(rectOf(project, 'BT')).toEqual(box(110, 110, 100, 40));
     expect(rectOf(project, 'Deep')).toEqual(box(170, 200, 20, 20));
     expectValid(project);
   });
@@ -237,15 +258,20 @@ describe('arrangeMarking: hug', () => {
   });
 
   it('never below the minSize', () => {
+    // An empty hug slot lays out at the floor of decision 11 of #3136: minSize 40×20 of the component.
+    const p = add(componentProject(), 'C', 'rowhug', box(100, 100, 200, 60));
+    expect(rectOf(arrange(p, 'C').project, 'C')).toEqual(box(100, 100, 40, 20));
+  });
+
+  it('a child that is its component size (a text of 100 × 40) is not made smaller by a stored rectangle', () => {
     let p = add(componentProject(), 'C', 'rowhug', box(100, 100, 200, 60));
     p = createMarking(p, { id: 'Small', containerId: 'I1', rect: box(105, 105, 10, 10) });
     // A bare marking is no member of a materialized one: the child is materialized and stored in C.
     p = adopt(materialize(p, 'Small'), 'Small', 'C');
     expect(marking(p, 'Small').parentId).toBe('C');
     const { project } = arrange(p, 'C');
-    // minSize 40×20 of the component.
-    expect(rectOf(project, 'C')).toEqual(box(100, 100, 40, 20));
-    expect(rectOf(project, 'Small')).toEqual(box(100, 100, 10, 10));
+    expect(rectOf(project, 'Small')).toEqual(box(100, 100, 100, 40));
+    expect(rectOf(project, 'C')).toEqual(box(100, 100, 100, 40));
   });
 
   it('a fixed axis does not change: warns when the content does not fit', () => {
@@ -273,12 +299,14 @@ describe('arrangeMarking: hug', () => {
       box(900, 110, 100, 40),
     ]);
     const { project, warnings } = arrange(p, 'C');
-    // Requested width 208 from 900: clamped at 1000.
-    expect(rectOf(project, 'C')).toEqual(box(900, 100, 100, 40));
-    expect(rectOf(project, 'T1')).toEqual(box(900, 100, 100, 40));
+    // The width the content needs is 208, which fits the image: the box slides back from the edge (decision 14
+    // of #3136) and takes its children along.
+    expect(rectOf(project, 'C')).toEqual(box(792, 100, 208, 40));
+    expect(rectOf(project, 'T1')).toEqual(box(792, 100, 100, 40));
     expect(rectOf(project, 'T2')).toEqual(box(900, 100, 100, 40));
     expect(warnings.map((w) => w.text)).toContain('Row: does not fit in I1');
-    expect(warnings.map((w) => w.text)).toContain('T2: does not fit in I1');
+    // The children fit in the slid container: only the container is reported.
+    expect(warnings.map((w) => w.text)).not.toContain('T2: does not fit in I1');
     expectValid(project);
   });
 
@@ -351,11 +379,12 @@ describe('arrangeMarking: nested', () => {
   it('deepest first: the inner one fits the content and the outer one fits the inner one', () => {
     const { project, warnings } = arrange(nested(), 'Outer');
     expect(rectOf(project, 'T1')).toEqual(box(50, 50, 100, 40));
-    expect(rectOf(project, 'T2')).toEqual(box(158, 50, 60, 30));
-    expect(rectOf(project, 'Inner')).toEqual(box(50, 50, 168, 40));
+    // Every member is the size its component gives (decision 1 of #3136): the second text is 100 × 40 too.
+    expect(rectOf(project, 'T2')).toEqual(box(158, 50, 100, 40));
+    expect(rectOf(project, 'Inner')).toEqual(box(50, 50, 208, 40));
     expect(rectOf(project, 'T3')).toEqual(box(50, 98, 100, 40));
-    // width = the largest (168), height = 40 + 8 + 40.
-    expect(rectOf(project, 'Outer')).toEqual(box(50, 50, 168, 88));
+    // width = the largest (208), height = 40 + 8 + 40.
+    expect(rectOf(project, 'Outer')).toEqual(box(50, 50, 208, 88));
     expect(warnings).toEqual([]);
     expectValid(project);
   });
@@ -363,9 +392,9 @@ describe('arrangeMarking: nested', () => {
   it('the chosen container can be the inner one: only its subtree changes', () => {
     const p = nested();
     const { project } = arrange(p, 'Inner');
-    expect(rectOf(project, 'Inner')).toEqual(box(80, 80, 168, 40));
+    expect(rectOf(project, 'Inner')).toEqual(box(80, 80, 208, 40));
     expect(rectOf(project, 'T1')).toEqual(box(80, 80, 100, 40));
-    expect(rectOf(project, 'T2')).toEqual(box(188, 80, 60, 30));
+    expect(rectOf(project, 'T2')).toEqual(box(188, 80, 100, 40));
     expect(rectOf(project, 'Outer')).toEqual(rectOf(p, 'Outer'));
     expect(rectOf(project, 'T3')).toEqual(rectOf(p, 'T3'));
     expectValid(project);
@@ -376,11 +405,11 @@ describe('arrangeMarking: nested', () => {
     p = add(p, 'Row', 'rowhug', box(50, 50, 150, 50), 'Col');
     p = add(p, 'T1', 'text', box(50, 50, 100, 40), 'Row');
     const { project } = arrange(p, 'Col');
-    // The row takes the column width (stretch) and hugs the content height.
-    expect(rectOf(project, 'Row')).toEqual(box(50, 50, 300, 40));
+    // The column is `fill` in width: loose in the container, it takes the room to the image's edge (decision 13
+    // of #3136: 1000 − 50) and is `hug` in height. The row takes the column width (stretch) and hugs the content height.
+    expect(rectOf(project, 'Row')).toEqual(box(50, 50, 950, 40));
     expect(rectOf(project, 'T1')).toEqual(box(50, 50, 100, 40));
-    // The column is fill in width and hug in height.
-    expect(rectOf(project, 'Col')).toEqual(box(50, 50, 300, 40));
+    expect(rectOf(project, 'Col')).toEqual(box(50, 50, 950, 40));
     expectValid(project);
     // Stable: arranging again changes nothing.
     expect(arrange(project, 'Col').project).toBe(project);
@@ -388,14 +417,18 @@ describe('arrangeMarking: nested', () => {
 });
 
 describe('arrangeMarking: lock, idempotence and history', () => {
-  it('locked container: throws locked when something would change', () => {
+  // Decision 18 of #3136: a lock stops the person's and the agent's geometry, never the layout.
+  it('a locked container is laid out', () => {
     const p = withKids('row', box(100, 100, 300, 100), [box(150, 150, 100, 40)]);
-    expect(() => arrange(setMarkingLocked(p, 'C', true), 'C')).toThrow('locked');
+    const laid = arrange(setMarkingLocked(p, 'C', true), 'C').project;
+    expect(rectOf(laid, 'T1')).toEqual(box(100, 100, 100, 40));
   });
 
-  it('a locked child that would change: throws locked; one already in place passes', () => {
+  it('a locked child that would change is laid out; one already in place passes', () => {
     const p = withKids('row', box(100, 100, 300, 100), [box(150, 150, 100, 40)]);
-    expect(() => arrange(setMarkingLocked(p, 'T1', true), 'C')).toThrow('locked');
+    const laid = arrange(setMarkingLocked(p, 'T1', true), 'C').project;
+    expect(rectOf(laid, 'T1')).toEqual(box(100, 100, 100, 40));
+    expect(marking(laid, 'T1').locked).toBe(true);
     const placed = withKids('row', box(100, 100, 300, 100), [box(100, 100, 100, 40)]);
     const locked = setMarkingLocked(placed, 'T1', true);
     expect(arrange(locked, 'C').project).toBe(locked);
@@ -526,8 +559,8 @@ describe('arrangeMarking: Material 3', () => {
     expect(rectOf(project, 'C1')).toEqual(box(20, 20, 48, 32));
     expect(rectOf(project, 'C2')).toEqual(box(76, 20, 63, 32));
     expect(rectOf(project, 'C3')).toEqual(box(147, 20, 63, 32));
-    // fill width (stays), hug height: the chips' height.
-    expect(rectOf(project, 'Row')).toEqual(box(20, 20, 380, 32));
+    // fill width (the room to the image's edge, decision 13 of #3136), hug height: the chips' height.
+    expect(rectOf(project, 'Row')).toEqual(box(20, 20, 780, 32));
     expect(warnings).toEqual([]);
     expectValid(project);
     expect(arrange(project, 'Row', m3Catalog).project).toBe(project);
@@ -572,9 +605,11 @@ describe('arrangeMarking: Material 3', () => {
     expect(arrange(long, 'Row', m3Catalog).project).toBe(long);
   });
 
-  it('hug child with locked geometry: Arrange fails with locked', () => {
+  it('hug child with locked geometry: the layout still fits it (decision 18 of #3136)', () => {
     const p = setMarkingLocked(chipRow('Up'), 'C2', true);
-    expect(() => arrange(p, 'Row', m3Catalog)).toThrow('locked');
+    const laid = arrange(p, 'Row', m3Catalog).project;
+    expect(marking(laid, 'C2').locked).toBe(true);
+    expect(rectOf(laid, 'C2').width).toBeLessThan(96);
   });
 
   /** Hug column › card (hug height) › button: the card's supporting text decides the height. */
@@ -1024,6 +1059,8 @@ describe('arrangeMarking: wrap in the slot (MC4, decision 12)', () => {
     const slot = base.template.children[0];
     if (slot === undefined) throw new Error('no slot');
     slot.layout = { ...slot.layout, wrap: 'wrap', lineGap: 12, ...layout };
+    // The container is its component's size (decision 1 of #3136): the 320 × 300 the lines are counted in.
+    (base as { size?: unknown }).size = { width: 320, height: 300 };
     return testCatalog({ ...COMPONENTS, [id]: base });
   }
 

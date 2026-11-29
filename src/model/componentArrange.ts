@@ -1,5 +1,6 @@
 import {
   contentExtent,
+  fillOutsideSlot,
   layoutChildren,
   isPlainNone,
   resolveSlotLayout,
@@ -9,29 +10,20 @@ import {
 } from './components/arrange';
 import { assignSlots, componentSlots, slotKey } from './components/slots';
 import { slotInputsOf } from './componentSlotInputs';
-import type {
-  ComponentFile,
-  FieldValues,
-  IntrinsicSize,
-} from './components/componentFormat';
+import type { ComponentFile, FieldValues } from './components/componentFormat';
 import type { InstanceAnchor } from './components/anchor';
 import { withContainer, type InstanceContainer } from './components/container';
-import { intrinsicModeOf } from './components/layoutValues';
 import {
-  expressionPx,
   fitComponentSize,
   followedAxes,
   resolveSizing,
   resolveWeight,
   resolveWeightLimits,
-  type ResolvedAxis,
-  type ResolvedSizing,
 } from './components/sizing';
 import type { NamedTokenLookup, ResolvedTokens } from './components/tokens';
 import {
   approximateMeasurer,
   instantiate,
-  measureComponent,
   type InstantiateOptions,
   type TextMeasurer,
 } from './components/instantiate';
@@ -50,6 +42,10 @@ import {
   type AnchorDefaultsSource,
 } from './anchorPlacement';
 import { withAnchoredFollowers } from './anchors';
+import { markingAnchorDefaults } from './anchorDefaults';
+import { sizeNode } from './materializedSizing';
+import { treeMembers } from './materializedTrees';
+import { sizeFieldWarnings, writeEmptySizeFields } from './sizeFields';
 import { drawingValues } from './componentValues';
 import {
   componentForDrawing,
@@ -58,7 +54,7 @@ import {
   measuringAnchor,
 } from './drawingMode';
 import { effectiveDirection } from './direction';
-import { fail } from './errors';
+import { ModelError, fail } from './errors';
 import {
   MIN_STORED_MARKING_SIZE,
   bottom,
@@ -180,37 +176,62 @@ function kidsBySlot(
   );
 }
 
-function containerOf(
-  p: Project,
-  catalog: ComponentCatalog,
-  markingId: string,
-  measure: TextMeasurer = approximateMeasurer,
-): Container | null {
-  const mc = markingComponent(p, catalog, markingId);
-  if (mc === null) return null;
-  const marking = projectIndex(p).markings.get(markingId);
-  if (marking === undefined) return null;
-  const drawn = {
-    ...componentForDrawing(p, mc.component, marking.containerId, mc.specId),
-    anchor: measuringAnchor(p, marking, mc.component),
-  };
-  const templates = componentSlots(drawn.component);
-  if (templates.length === 0) return null;
-  const kids = projectIndex(p).children.get(markingId) ?? [];
-  if (kids.length === 0) return null;
-  const values = withContainer(
-    drawingValues(p, mc.annotation, mc.type).values,
-    drawn.container,
-  );
-  const bySlot = kidsBySlot(p, catalog, marking, mc, drawn, values, kids, measure);
-  const slots = templates.flatMap((template): ContainerSlot[] => {
+const NO_KIDS: ReadonlyMap<string, readonly Marking[]> = new Map();
+
+/** The slots that hold children, in template order, with each slot's layout and the children it holds. */
+function slotsWithKids(
+  templates: ReturnType<typeof componentSlots>,
+  bySlot: ReadonlyMap<string, readonly Marking[]>,
+  values: FieldValues,
+): ContainerSlot[] {
+  return templates.flatMap((template): ContainerSlot[] => {
     const id = slotKey(template);
     const own = bySlot.get(id) ?? [];
     return own.length === 0
       ? []
       : [{ id, layout: resolveSlotLayout(template, values), kids: own }];
   });
-  if (slots.every((slot) => isPlainNone(slot.layout))) return null;
+}
+
+/** What the legacy question (`canArrange`, `canFit`) refuses: no slot, no child, or only plain `none` slots. */
+function refusedByLegacy(
+  templates: ReturnType<typeof componentSlots>,
+  kids: readonly Marking[],
+): boolean {
+  return templates.length === 0 || kids.length === 0;
+}
+
+/**
+ * The marking as the layout sees it. `relaxed` (the layout of a materialized tree, decision 9 of #3136) returns
+ * every marking that draws a component, with no slot, no child or only plain `none` slots; the legacy answer
+ * (`canArrange`, `canFit`) stays `null` for those.
+ */
+function containerOf(
+  p: Project,
+  catalog: ComponentCatalog,
+  markingId: string,
+  measure: TextMeasurer,
+  relaxed: boolean,
+): Container | null {
+  const mc = markingComponent(p, catalog, markingId);
+  const marking = projectIndex(p).markings.get(markingId);
+  if (mc === null || marking === undefined) return null;
+  const drawn = {
+    ...componentForDrawing(p, mc.component, marking.containerId, mc.specId),
+    anchor: measuringAnchor(p, marking, mc.component),
+  };
+  const templates = componentSlots(drawn.component);
+  const kids = projectIndex(p).children.get(markingId) ?? [];
+  if (!relaxed && refusedByLegacy(templates, kids)) return null;
+  const values = withContainer(
+    drawingValues(p, mc.annotation, mc.type).values,
+    drawn.container,
+  );
+  const bySlot = refusedByLegacy(templates, kids)
+    ? NO_KIDS
+    : kidsBySlot(p, catalog, marking, mc, drawn, values, kids, measure);
+  const slots = slotsWithKids(templates, bySlot, values);
+  if (!relaxed && slots.every((slot) => isPlainNone(slot.layout))) return null;
   return {
     id: markingId,
     component: drawn.component,
@@ -222,7 +243,7 @@ function containerOf(
     slots,
     slotOf: new Map(slots.flatMap((slot) => slot.kids.map((kid) => [kid.id, slot.id]))),
     kids,
-    label: marking?.name ?? mc.type.name,
+    label: marking.name ?? mc.type.name,
   };
 }
 
@@ -232,7 +253,7 @@ export function canArrange(
   catalog: ComponentCatalog,
   markingId: string,
 ): boolean {
-  return containerOf(p, catalog, markingId) !== null;
+  return containerOf(p, catalog, markingId, approximateMeasurer, false) !== null;
 }
 
 /** Does the slot's space decide the lines (`wrap`) or the tracks (`minColumnWidth`/`minRowHeight`)? */
@@ -345,95 +366,6 @@ function sameRect(a: Rect, b: Rect): boolean {
   return a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
 }
 
-/** Integer rounded up, without floating-point noise adding a pixel. */
-function ceilFit(value: number): number {
-  return Math.ceil(value - 1e-6);
-}
-
-/**
- * What the `sizing` does on an axis: measure the content (`hug`, `min-content` or `max-content`;
- * `mode` says which intrinsic measure, none = the `hug`), give a px by expression, or nothing.
- */
-interface AxisPlan {
-  readonly hug: boolean;
-  readonly mode: IntrinsicSize | null;
-  readonly px: number | undefined;
-}
-
-function axisPlan(axis: ResolvedAxis, stretched: boolean): AxisPlan {
-  const intrinsic = intrinsicModeOf(axis.spec);
-  return {
-    hug: (axis.spec === 'hug' || intrinsic !== null) && !stretched,
-    mode: intrinsic,
-    px: stretched ? undefined : expressionPx(axis),
-  };
-}
-
-/** The final value of an axis: the measured one (rounded up), the expression's px or the current one, never below the minimum. */
-function axisValue(
-  plan: AxisPlan,
-  current: number,
-  measured: number,
-  min: number | undefined,
-): number {
-  const raw = plan.hug ? ceilFit(measured) : (plan.px ?? current);
-  return plan.hug || plan.px !== undefined
-    ? Math.max(raw, min ?? 0, MIN_STORED_MARKING_SIZE)
-    : raw;
-}
-
-/**
- * The axes that `measureComponent` receives: the `hug` is measured (`null`), the
- * `min-content`/`max-content` by the intrinsic measure; the other takes the px the expression
- * gives, or what it already has. `undefined` when no axis is measured (nothing to measure).
- */
-function fixedSizes(
-  rect: Rect,
-  w: AxisPlan,
-  h: AxisPlan,
-):
-  | { width: number | IntrinsicSize | null; height: number | IntrinsicSize | null }
-  | undefined {
-  if (!w.hug && !h.hug) return undefined;
-  return {
-    width: w.hug ? w.mode : (w.px ?? rect.width),
-    height: h.hug ? h.mode : (h.px ?? rect.height),
-  };
-}
-
-/** The axis changes in the fit: it measures the content or takes an expression px. */
-const acts = (plan: AxisPlan): boolean => plan.hug || plan.px !== undefined;
-
-/** What the evaluated `sizing` asks of a component: the new rectangle, or `undefined` if nothing changes. */
-function applySizing(
-  rect: Rect,
-  sizing: ResolvedSizing,
-  stretched: { readonly width: boolean; readonly height: boolean },
-  min: { readonly width: number; readonly height: number } | undefined,
-  measure: (fixed: {
-    width: number | IntrinsicSize | null;
-    height: number | IntrinsicSize | null;
-  }) => {
-    width: number;
-    height: number;
-  },
-): { rect: Rect; hugW: boolean; hugH: boolean } | undefined {
-  const w = axisPlan(sizing.width, stretched.width);
-  const h = axisPlan(sizing.height, stretched.height);
-  if (!acts(w) && !acts(h)) return undefined;
-  const fixed = fixedSizes(rect, w, h);
-  const measured = fixed === undefined ? rect : measure(fixed);
-  return {
-    rect: {
-      ...rect,
-      width: axisValue(w, rect.width, measured.width, min?.width),
-      height: axisValue(h, rect.height, measured.height, min?.height),
-    },
-    hugW: w.hug && w.mode === null,
-    hugH: h.hug,
-  };
-}
-
 /** `inner` clamped inside `outer`. `push` pushes (and shrinks only if larger); `shrink` keeps x and y and cuts the excess. */
 function clampRect(inner: Rect, outer: Rect, mode: 'push' | 'shrink'): Rect {
   if (mode === 'shrink') {
@@ -496,28 +428,76 @@ function workingAnchor(
   });
 }
 
+/** Where a child of a plain `none` slot sits, from the slot box's top-left corner, in component units. */
+export type NoneOffsets = ReadonlyMap<string, { readonly x: number; readonly y: number }>;
+
+export interface ArrangeOptions extends SettleOptions {
+  /**
+   * The offsets a plain `none` slot keeps for its children (decision 16 of #3136), read from the project before
+   * the operation (`layoutChanged`); without an entry a child keeps the offset it has now.
+   */
+  readonly noneOffsets?: NoneOffsets;
+}
+
+/** The box of a slot in an instance drawn at `rect`; `undefined` when the slot is not drawn. */
+function slotOrigin(
+  info: Container,
+  rect: Rect,
+  slotId: string,
+  measure: TextMeasurer,
+  anchor: InstanceAnchor | undefined,
+): { x: number; y: number } | undefined {
+  const { root } = instantiate(info.component, info.values, rect, {
+    measure,
+    idPrefix: info.id,
+    ...drawOptions({ ...info, anchor }),
+  });
+  const box = slotBoxOfScene(root, slotId);
+  return box === undefined ? undefined : { x: box.x, y: box.y };
+}
+
+/** The extent of the children of a plain `none` slot: each child's offset from the slot box plus its size. */
+function noneContent(
+  kids: readonly Marking[],
+  offsetOf: (kid: Marking) => { x: number; y: number },
+  rectOf: (kid: Marking) => Rect,
+): { width: number; height: number } {
+  let width = 0;
+  let height = 0;
+  for (const kid of kids) {
+    const offset = offsetOf(kid);
+    const rect = rectOf(kid);
+    width = Math.max(width, offset.x + rect.width);
+    height = Math.max(height, offset.y + rect.height);
+  }
+  return { width, height };
+}
+
 /**
- * Arranges the chosen component with a slot and the components with a slot inside it (the
- * subtree). From the deepest to the shallowest, each component with a slot positions the children
- * in the slot's box (the order is the array's; the size on the main axis stays (minus that of the
- * `hug` children, remeasured), `align: stretch` stretches the cross axis, `justify` distributes)
- * and, if the component is `hug` on an axis, fits the component with a slot to the content (never
- * below `minSize`; the position stays). A fixed axis does not change: if the content does not
- * fit, it warns. Moving a child takes its descendants along. At the end, every marking is whole
- * and inside the parent and the image: whatever would go past is clamped, with a warning (a canvas
- * root has no limit). Settles at the end (the children moved: containment is redone). Returns the
- * same `Project` when nothing changes; fails with `not-arrangeable` (not a component with a
- * `row`/`column` slot with children) and `locked` (some rectangle that would change has locked
- * geometry).
+ * Lays out one materialized tree from its root (decision 9 of #3136): every member's rectangle is the size its
+ * materialization gives (`sizing`: fixed, `$field`, `hug`, `fill`), and the children of each slot take the
+ * positions the slot's layout gives (`row`, `column`, `grid` and aligned `none`, in the order of the siblings;
+ * a plain `none` slot keeps each child's offset from the slot box). The root's top-left corner stays. From the
+ * deepest to the shallowest, each member positions its children in the slot's box (the order is the array's, the
+ * main-axis size stays except for the `hug` children, remeasured, `align: stretch` stretches the cross axis,
+ * `justify` distributes) and sizes itself by its `sizing`, then the passes repeat until the sizes stabilize.
+ * Moving a child takes its descendants along. At the end every marking is whole and inside the image (a box that
+ * grows past the edge slides back, one larger than the image is cut), and an anchored marking whose size
+ * changed is snapped to its anchor again. An empty `$field` axis first takes the current size into its field.
+ * Settles at the end. Returns the same `Project` when nothing changes; a marking whose component the catalog
+ * does not have is not laid out. A lock does not stop it (decision 18).
  */
 export function arrangeMarking(
   p: Project,
   catalog: ComponentCatalog,
   markingId: string,
   measure: TextMeasurer,
-  options?: SettleOptions,
+  options?: ArrangeOptions,
 ): ArrangeResult {
-  if (containerOf(p, catalog, markingId) === null) fail('not-arrangeable', markingId);
+  if (containerOf(p, catalog, markingId, measure, true) === null)
+    return { project: p, warnings: [] };
+  const base = writeEmptySizeFields(p, catalog, treeMembers(p, markingId));
+  p = base;
   const index = projectIndex(p);
   const rects = new Map<string, Rect>();
   const childrenOf = (id: string): readonly Marking[] => index.children.get(id) ?? [];
@@ -530,8 +510,8 @@ export function arrangeMarking(
     topDownIds.push(id);
     queue.push(...childrenOf(id).map((c) => c.id));
   }
-  // Arrange runs in component units (the density of the root's container: the subtree is all in
-  // the same space) and goes back to image pixels before clamping to the image and the parent.
+  // The layout runs in component units (the density of the root's container: the subtree is all in
+  // the same space) and goes back to image pixels before clamping to the image.
   const density = effectiveDensity(
     p,
     (index.markings.get(markingId) as Marking).containerId,
@@ -551,7 +531,8 @@ export function arrangeMarking(
 
   const containers = new Map<string, Container | null>();
   const containerAt = (id: string): Container | null => {
-    if (!containers.has(id)) containers.set(id, containerOf(p, catalog, id, measure));
+    if (!containers.has(id))
+      containers.set(id, containerOf(p, catalog, id, measure, true));
     return containers.get(id) ?? null;
   };
   /** The anchor of a marking of the subtree, from the working rectangles (decision 5 of #1893). */
@@ -591,46 +572,57 @@ export function arrangeMarking(
     );
   };
 
-  // By text, so the same warning is not repeated across passes.
+  /** The marking sits in a slot of a laid-out parent: the slot owns the room a `fill` axis could take. */
+  const inSlot = (id: string): boolean => {
+    const { parentId } = index.markings.get(id) as Marking;
+    return parentId !== null && containerAt(parentId) !== null;
+  };
+
+  /** The image of the marking's container, in component units (`undefined` on the canvas). */
+  const imageUnits = (id: string): Rect | undefined => {
+    const { containerId } = index.markings.get(id) as Marking;
+    const container =
+      containerId === null ? undefined : index.containers.get(containerId);
+    return container === undefined
+      ? undefined
+      : rectToUnits(imagePixelRect(container), density);
+  };
+
+  /** The room a `fill` axis takes outside a slot (decision 13): the parent's box, the image, or the canvas `size`. */
+  const roomOf = (
+    id: string,
+    component: ComponentFile,
+  ): Partial<Record<'width' | 'height', number>> => {
+    if (inSlot(id)) return {};
+    const marking = index.markings.get(id) as Marking;
+    const { x, y } = rects.get(id) as Rect;
+    const parent =
+      marking.parentId === null ? undefined : index.markings.get(marking.parentId);
+    const bounds =
+      parent === undefined ? imageUnits(id) : rectToUnits(parent.rect, density);
+    const canvasSize = (axis: 'width' | 'height'): number | undefined =>
+      typeof component.size[axis] === 'number'
+        ? (component.size[axis] as number)
+        : undefined;
+    const out: Partial<Record<'width' | 'height', number>> = {};
+    const width = fillOutsideSlot(x, bounds && right(bounds), canvasSize('width'));
+    const height = fillOutsideSlot(y, bounds && bottom(bounds), canvasSize('height'));
+    if (width !== undefined) out.width = width;
+    if (height !== undefined) out.height = height;
+    return out;
+  };
+
+  /** The room to the image's right edge, which limits a `hug` width (decision 14). */
+  const edgeOf = (id: string): number | undefined => {
+    const image = inSlot(id) ? undefined : imageUnits(id);
+    return image === undefined ? undefined : right(image) - (rects.get(id) as Rect).x;
+  };
+
+  // By text, so the same warning is not repeated across passes. The ones that depend only on the project come first.
+  const fixed = topDownIds.flatMap((id) => sizeFieldWarnings(p, catalog, id));
   let warnings = new Map<string, ModelMessage>();
   const warn = (message: ModelMessage): void => {
     warnings.set(message.text, message);
-  };
-
-  /**
-   * Remeasures the leaf children whose component is `hug` on an axis: the axis becomes the measured
-   * size (rounded up, never below `minSize`). A child component with a slot already fit itself in
-   * its own pass (from the deepest to the shallowest). The axis the parent's `stretch` stretches stays.
-   */
-  const remeasureHugKids = (kids: readonly Marking[]) => {
-    for (const kid of kids) {
-      if (containerAt(kid.id) !== null) continue;
-      const mc = markingComponent(p, catalog, kid.id);
-      if (mc === null || mc.component.sizing === undefined) continue;
-      const values = drawingValues(p, mc.annotation, mc.type).values;
-      const drawn = {
-        ...componentForDrawing(p, mc.component, kid.containerId, mc.specId),
-        anchor: anchorOf(kid.id),
-      };
-      const sizing = resolveSizing(mc.component, values, drawn.tokens, drawn);
-      sizing.messages.forEach(warn);
-      const rect = rects.get(kid.id) as Rect;
-      const fitted = applySizing(
-        rect,
-        sizing,
-        {
-          width: stretchedByParent(kid.id, 'width'),
-          height: stretchedByParent(kid.id, 'height'),
-        },
-        mc.component.minSize,
-        (fixed) =>
-          measureComponent(drawn.component, values, fixed, {
-            measure,
-            ...drawOptions(drawn),
-          }),
-      );
-      if (fitted !== undefined) rects.set(kid.id, fitted.rect);
-    }
   };
 
   /** The first baseline of a child's drawing (the slot's `align: "baseline"`). */
@@ -674,27 +666,59 @@ export function arrangeMarking(
     return { slot, children, content: paddedContent(layout, children, null) };
   };
 
+  /** Moves a child to `target` (and its descendants with it). */
+  const place = (kid: Marking, target: Rect): void => {
+    const before = rects.get(kid.id) as Rect;
+    if (sameRect(before, target)) return;
+    rects.set(kid.id, target);
+    translate(kid.id, target.x - before.x, target.y - before.y);
+  };
+
   const arrangeOne = (id: string) => {
     const info = containerAt(id);
     if (info === null) return;
-    const { component, values, kids } = info;
-    remeasureHugKids(kids);
+    const { component, values } = info;
     // What the children ask of each slot (the component's `hug`): a single line, or, with `wrap`, the
     // lines by the main-axis space the slot has (the drawing with the single-line request gives the space).
     const work = info.slots
       .filter((slot) => !isPlainNone(slot.layout))
       .map((slot) => workOf(slot));
-    const filled = new Set(
-      info.slots.filter((slot) => isPlainNone(slot.layout)).map((slot) => slot.id),
-    );
+    const plain = info.slots.filter((slot) => isPlainNone(slot.layout));
     const contents = new Map(work.map((w) => [w.slot.id, w.content]));
-    // The marking's own anchor, at its working rectangle at the moment of each use (the fit moves it).
+    // A plain `none` slot keeps each child's offset from the slot box (decision 16): what it asks is the
+    // extent of the children from that corner.
+    const origins = new Map<string, { x: number; y: number }>();
+    for (const slot of plain) {
+      const origin = slotOrigin(
+        info,
+        rects.get(id) as Rect,
+        slot.id,
+        measure,
+        anchorOf(id),
+      );
+      if (origin !== undefined) origins.set(slot.id, origin);
+    }
+    const offsetOf =
+      (slot: ContainerSlot) =>
+      (kid: Marking): { x: number; y: number } => {
+        const given = options?.noneOffsets?.get(kid.id);
+        if (given !== undefined) return given;
+        const origin = origins.get(slot.id) ?? { x: 0, y: 0 };
+        const at = rects.get(kid.id) as Rect;
+        return { x: at.x - origin.x, y: at.y - origin.y };
+      };
+    for (const slot of plain) {
+      contents.set(
+        slot.id,
+        noneContent(slot.kids, offsetOf(slot), (kid) => rects.get(kid.id) as Rect),
+      );
+    }
+    // The marking's own anchor, at its working rectangle at the moment of each use (the size moves it).
     const drawnNow = () => ({ ...info, anchor: anchorOf(id) });
     const slotOptions = (): InstantiateOptions => ({
       measure,
       idPrefix: id,
       slotContent: contents,
-      filledSlots: filled,
       ...drawOptions(drawnNow()),
     });
     if (work.some((w) => needsAvailable(w.slot.layout))) {
@@ -718,37 +742,32 @@ export function arrangeMarking(
       }
     }
 
-    let rect = rects.get(id) as Rect;
-    const measuring = drawnNow();
-    const sizing = resolveSizing(component, values, info.tokens, measuring);
-    sizing.messages.forEach(warn);
-    const fitted = applySizing(
-      rect,
-      sizing,
-      { width: stretchedByParent(id, 'width'), height: stretchedByParent(id, 'height') },
-      component.minSize,
-      (fixed) =>
-        measureComponent(component, values, fixed, {
-          measure,
-          slotContent: contents,
-          filledSlots: filled,
-          ...drawOptions(measuring),
-        }),
-    );
-    const hugW = fitted?.hugW ?? false;
-    const hugH = fitted?.hugH ?? false;
-    if (fitted !== undefined) {
-      rect = fitted.rect;
-      rects.set(id, rect);
-    }
+    // The size of the marking: its `sizing` (decision 1), with the floors and the room of decisions 11 to 14.
+    const sized = sizeNode({
+      component,
+      values,
+      options: { measure, slotContent: contents, ...drawOptions(drawnNow()) },
+      rect: rects.get(id) as Rect,
+      owned: {
+        width: stretchedByParent(id, 'width'),
+        height: stretchedByParent(id, 'height'),
+      },
+      room: roomOf(id, component),
+      edge: edgeOf(id),
+      least: MIN_STORED_MARKING_SIZE / density,
+    });
+    sized.messages.forEach(warn);
+    const rect = sized.rect;
+    rects.set(id, rect);
+    if (info.slots.length === 0) return;
 
     const { root } = instantiate(component, values, rect, slotOptions());
     for (const w of work) {
       const box = slotBoxOfScene(root, w.slot.id);
       if (box === undefined) continue;
       if (
-        (!hugW && w.content.width > box.width + 0.5) ||
-        (!hugH && w.content.height > box.height + 0.5)
+        (!sized.hugW && w.content.width > box.width + 0.5) ||
+        (!sized.hugH && w.content.height > box.height + 0.5)
       ) {
         warn(
           modelMessage(
@@ -759,20 +778,23 @@ export function arrangeMarking(
         );
       }
       const targets = layoutChildren(box, w.slot.layout, w.children, info.direction);
-      w.slot.kids.forEach((kid, i) => {
-        const target = targets[i] as Rect;
-        const before = rects.get(kid.id) as Rect;
-        if (sameRect(before, target)) return;
-        rects.set(kid.id, target);
-        translate(kid.id, target.x - before.x, target.y - before.y);
-      });
+      w.slot.kids.forEach((kid, i) => place(kid, targets[i] as Rect));
+    }
+    for (const slot of plain) {
+      const box = slotBoxOfScene(root, slot.id);
+      if (box === undefined) continue;
+      const offset = offsetOf(slot);
+      for (const kid of slot.kids) {
+        const { x, y } = offset(kid);
+        place(kid, { ...(rects.get(kid.id) as Rect), x: box.x + x, y: box.y + y });
+      }
     }
   };
 
   const snapshot = () => postOrder.map((id) => rects.get(id) as Rect);
   for (let pass = 0; pass < MAX_PASSES; pass++) {
     const before = snapshot();
-    warnings = new Map();
+    warnings = new Map(fixed.map((message) => [message.text, message]));
     for (const id of postOrder) arrangeOne(id);
     const after = snapshot();
     if (after.every((r, i) => sameRect(r, before[i] as Rect))) break;
@@ -785,10 +807,11 @@ export function arrangeMarking(
     );
   }
 
-  // Invariants: whole numbers and inside the image. The root shrinks, the others are pushed inside and only
-  // shrink if they are larger than the image. The parent's rectangle does not limit a child (the stored
-  // structure, decision 11 of #3087): a child the layout puts past its slot's edge stays there, drawn cut by
-  // the slot's `clip`. A canvas marking has no image: nothing limits it.
+  // Invariants: whole numbers and inside the image. The root slides back when its growth went past the
+  // edge (one larger than the image is cut there); the others are pushed inside and only shrink if they
+  // are larger than the image. The parent's rectangle does not limit a child (the stored structure,
+  // decision 11 of #3087): a child the layout puts past its slot's edge stays there, drawn cut by the
+  // slot's `clip`. A canvas marking has no image: nothing limits it.
   for (const id of topDownIds) {
     const marking = index.markings.get(id) as Marking;
     const rect = rects.get(id) as Rect;
@@ -796,7 +819,8 @@ export function arrangeMarking(
     const container = index.containers.get(marking.containerId);
     const outer = imagePixelRect(container ?? { width: 0, height: 0 });
     const where = container?.name ?? marking.containerId;
-    const fixed = clampRect(rect, outer, id === markingId ? 'shrink' : 'push');
+    const fixed =
+      id === markingId ? slideRect(rect, outer) : clampRect(rect, outer, 'push');
     if (sameRect(rect, fixed)) continue;
     rects.set(id, fixed);
     translate(id, fixed.x - rect.x, fixed.y - rect.y);
@@ -807,22 +831,102 @@ export function arrangeMarking(
     (id) => !sameRect(rects.get(id) as Rect, (index.markings.get(id) as Marking).rect),
   );
   if (changed.length === 0) return { project: p, warnings: [...warnings.values()] };
-  const locks = markingLockStates(p);
-  if (changed.some((id) => locks.has(id))) fail('locked');
   const next = new Set(changed);
+  const laid = settleFrom(
+    p,
+    {
+      ...p,
+      markings: p.markings.map((m) =>
+        next.has(m.id) ? { ...m, rect: rects.get(m.id) as Rect } : m,
+      ),
+    },
+    options,
+  );
   return {
-    project: settleFrom(
-      p,
-      {
-        ...p,
-        markings: p.markings.map((m) =>
-          next.has(m.id) ? { ...m, rect: rects.get(m.id) as Rect } : m,
-        ),
-      },
-      options,
-    ),
+    project: snapAnchored(laid, catalog, changed, index.markings, options),
     warnings: [...warnings.values()],
   };
+}
+
+/**
+ * An anchored marking whose size the layout changed is snapped to its anchor again, in the same pass, with its
+ * side, alignment and offset (and the component's defaults); its followers move with it (decision 17 of #3136).
+ */
+function snapAnchored(
+  laid: Project,
+  catalog: ComponentCatalog,
+  changed: readonly string[],
+  was: ReadonlyMap<string, Marking>,
+  options: SettleOptions | undefined,
+): Project {
+  const now = projectIndex(laid).markings;
+  let project = laid;
+  for (const id of changed) {
+    const marking = now.get(id);
+    const old = was.get(id);
+    if (marking?.anchor == null || old === undefined) continue;
+    if (marking.rect.width === old.rect.width && marking.rect.height === old.rect.height)
+      continue;
+    try {
+      project = snapToAnchor(project, id, {
+        ...options,
+        defaults: markingAnchorDefaults(project, catalog),
+      }).project;
+    } catch (error) {
+      // An anchor that cannot be followed (the target is gone) leaves the marking where the layout put it.
+      if (!(error instanceof ModelError)) throw error;
+    }
+  }
+  return project;
+}
+
+/** `rect` slid back inside `outer` when its growth went past the far edge; one larger than `outer` is cut at it. */
+function slideRect(rect: Rect, outer: Rect): Rect {
+  const across = slideInto(rect.x, rect.width, outer.x, right(outer));
+  const down = slideInto(rect.y, rect.height, outer.y, bottom(outer));
+  return {
+    x: Math.max(across.start, outer.x),
+    y: Math.max(down.start, outer.y),
+    width: Math.max(1, across.size),
+    height: Math.max(1, down.size),
+  };
+}
+
+/**
+ * The offsets the plain `none` slots of the trees keep for their children (decision 16 of #3136): for each child
+ * that has the same stored parent in `after`, its rectangle minus the slot box's top-left corner, as the slot
+ * is drawn in `before`, in component units. `layoutChanged` hands them to the layout of `after`.
+ */
+export function plainNoneOffsets(
+  before: Project,
+  after: Project,
+  catalog: ComponentCatalog,
+  measure: TextMeasurer,
+  roots: readonly string[],
+): NoneOffsets {
+  const out = new Map<string, { x: number; y: number }>();
+  const was = projectIndex(before).markings;
+  const now = projectIndex(after).markings;
+  for (const root of roots) {
+    for (const id of treeMembers(before, root)) {
+      const info = containerOf(before, catalog, id, measure, true);
+      const marking = was.get(id);
+      if (info === null || marking === undefined) continue;
+      const density = effectiveDensity(before, marking.containerId);
+      const rect = rectToUnits(marking.rect, density);
+      for (const slot of info.slots.filter((s) => isPlainNone(s.layout))) {
+        const anchor = measuringAnchor(before, marking, info.component);
+        const origin = slotOrigin(info, rect, slot.id, measure, anchor);
+        if (origin === undefined) continue;
+        for (const kid of slot.kids) {
+          if (now.get(kid.id)?.parentId !== id) continue;
+          const at = rectToUnits(kid.rect, density);
+          out.set(kid.id, { x: at.x - origin.x, y: at.y - origin.y });
+        }
+      }
+    }
+  }
+  return out;
 }
 
 /** What fitting to the content needs from a component marking with no children in the slot. */
@@ -850,7 +954,8 @@ function fitTargetOf(
   catalog: ComponentCatalog,
   marking: Marking,
 ): FitTarget | null {
-  if (containerOf(p, catalog, marking.id) !== null) return null;
+  if (containerOf(p, catalog, marking.id, approximateMeasurer, false) !== null)
+    return null;
   const mc = markingComponent(p, catalog, marking.id);
   if (mc === null) return null;
   // Children in a slot without a `row`/`column` layout do not fit either: measuring without them
@@ -877,7 +982,10 @@ function fitTargetOf(
     container: drawn.container,
     anchor,
     values,
-    parent: marking.parentId === null ? null : containerOf(p, catalog, marking.parentId),
+    parent:
+      marking.parentId === null
+        ? null
+        : containerOf(p, catalog, marking.parentId, approximateMeasurer, false),
   };
 }
 
@@ -906,7 +1014,7 @@ export function arrangesByFit(
   markingId: string,
 ): boolean {
   return (
-    containerOf(p, catalog, markingId) === null &&
+    containerOf(p, catalog, markingId, approximateMeasurer, false) === null &&
     markingComponent(p, catalog, markingId) !== null
   );
 }

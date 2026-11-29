@@ -1,0 +1,413 @@
+import { describe, expect, it } from 'vitest';
+import {
+  EMPTY_CATALOG,
+  approximateMeasurer,
+  createMarking,
+  fitToMaterialization,
+  layoutChanged,
+  layoutTrees,
+  setFieldValue,
+  setMarkingLocked,
+  type Project,
+  type Rect,
+} from '../../src/model';
+import {
+  addSized,
+  libraryWith,
+  rectOf,
+  sizeBase,
+  sizeCatalog,
+  type ComponentEdit,
+  type SizeLibrary,
+  type SizeType,
+} from '../support/materializedSizeLibrary';
+
+// The layout engine of stage #3136 (MZ1): a materialized marking is always the size of its materialization.
+// Every test states the rectangle the layout must give; the markings are added with wrong rectangles.
+
+const std: SizeLibrary = { catalog: sizeCatalog, base: sizeBase };
+const r = (x: number, y: number, width: number, height: number): Rect => ({
+  x,
+  y,
+  width,
+  height,
+});
+const lay = (lib: SizeLibrary, p: Project, roots?: readonly string[]) =>
+  layoutTrees(p, lib.catalog, approximateMeasurer, roots);
+const layout = (lib: SizeLibrary, p: Project): Project => lay(lib, p).project;
+const changed = (lib: SizeLibrary, before: Project, after: Project) =>
+  layoutChanged(before, after, lib.catalog, approximateMeasurer);
+
+/** A `box` with two `label`s: wrong rectangles, as a person or an agent might have left them. */
+function boxWithLabels(lib: SizeLibrary = std): Project {
+  let p = addSized(lib, lib.base, 'B', 'box', r(20, 20, 10, 10));
+  p = addSized(lib, p, 'L1', 'label', r(28, 28, 5, 5), { parentId: 'B' });
+  p = addSized(lib, p, 'L2', 'label', r(40, 28, 5, 5), { parentId: 'B' });
+  return p;
+}
+const setText = (p: Project, annotation: string, text: string): Project =>
+  setFieldValue(p, annotation, 'text', text);
+const LONG = 'A much longer label that makes its box and its sibling move';
+
+describe('layoutTrees: a box with two labels', () => {
+  const laid = layout(std, boxWithLabels());
+
+  it('sizes every member by its content and lays the labels out in the row', () => {
+    const [b, l1, l2] = [rectOf(laid, 'B'), rectOf(laid, 'L1'), rectOf(laid, 'L2')];
+    expect(l1.x).toBe(b.x + 8);
+    expect(l1.y).toBe(b.y + 8);
+    expect(l2.x).toBe(l1.x + l1.width + 8);
+    expect(b.width).toBe(8 + l1.width + 8 + l2.width + 8);
+    expect(b.height).toBe(8 + Math.max(l1.height, l2.height) + 8);
+    expect([b.x, b.y]).toEqual([20, 20]);
+  });
+
+  it('changes the label, the box and the second label in one call when a text changes', () => {
+    const before = laid;
+    const after = setText(before, 'A_L1', LONG);
+    const result = changed(std, before, after).project;
+    const [l1Was, l1] = [rectOf(before, 'L1'), rectOf(result, 'L1')];
+    expect(l1.width).toBeGreaterThan(l1Was.width);
+    expect(rectOf(result, 'B').width).toBe(
+      rectOf(before, 'B').width + (l1.width - l1Was.width),
+    );
+    expect(rectOf(result, 'L2').x).toBe(l1.x + l1.width + 8);
+    expect(rectOf(result, 'B').x).toBe(20);
+  });
+
+  it('is the identity on a laid-out project', () => {
+    expect(lay(std, laid).project).toBe(laid);
+  });
+});
+
+describe('floors and caps (decision 11)', () => {
+  const boxEdit =
+    (extra: Record<string, unknown>, root: Record<string, unknown> = {}): ComponentEdit =>
+    (c) => ({
+      ...c,
+      ...extra,
+      template: { ...(c.template as object), ...root },
+    });
+
+  it('an empty hug slot lays out at the component minSize', () => {
+    const lib = libraryWith({ box: boxEdit({ minSize: { width: 50, height: 30 } }) });
+    const p = layout(lib, addSized(lib, lib.base, 'B', 'box', r(10, 10, 99, 99)));
+    expect(rectOf(p, 'B')).toEqual(r(10, 10, 50, 30));
+  });
+
+  it('an empty hug slot lays out at the root minWidth/minHeight', () => {
+    const lib = libraryWith({ box: boxEdit({}, { minWidth: 70, minHeight: 33 }) });
+    const p = layout(lib, addSized(lib, lib.base, 'B', 'box', r(10, 10, 99, 99)));
+    expect(rectOf(p, 'B')).toEqual(r(10, 10, 70, 33));
+  });
+
+  it('the larger of minSize and the root minimum wins', () => {
+    const lib = libraryWith({
+      box: boxEdit(
+        { minSize: { width: 50, height: 60 } },
+        { minWidth: 70, minHeight: 33 },
+      ),
+    });
+    const p = layout(lib, addSized(lib, lib.base, 'B', 'box', r(10, 10, 99, 99)));
+    expect(rectOf(p, 'B')).toEqual(r(10, 10, 70, 60));
+  });
+
+  it('an empty hug slot with nothing declared is never below one pixel and is not refused', () => {
+    const p = layout(std, addSized(std, std.base, 'B', 'box', r(10, 10, 99, 99)));
+    const rect = rectOf(p, 'B');
+    expect(rect.width).toBeGreaterThanOrEqual(1);
+    expect(rect.height).toBeGreaterThanOrEqual(1);
+    expect(rect.width).toBeLessThan(99);
+  });
+
+  it('a root maxWidth caps a hug width', () => {
+    const lib = libraryWith({ box: boxEdit({}, { maxWidth: 60 }) });
+    let p = addSized(lib, lib.base, 'B', 'box', r(10, 10, 5, 5));
+    p = addSized(lib, p, 'L1', 'label', r(18, 18, 5, 5), { parentId: 'B' });
+    p = setText(p, 'A_L1', LONG);
+    expect(rectOf(layout(lib, p), 'B').width).toBe(60);
+  });
+
+  it('a sized marking stays between the minSize and the root maxWidth', () => {
+    let p = addSized(std, std.base, 'S', 'sized', r(10, 10, 100, 60));
+    p = setFieldValue(setFieldValue(p, 'A_S', 'w', 5), 'A_S', 'h', 5);
+    expect(rectOf(layout(std, p), 'S')).toEqual(r(10, 10, 20, 20));
+    p = setFieldValue(p, 'A_S', 'w', 900);
+    expect(rectOf(layout(std, p), 'S').width).toBe(400);
+  });
+});
+
+describe('fill outside a slot (decision 13)', () => {
+  it('with an observation parent: from where it starts to the far edge of the parent', () => {
+    let p = createMarking(std.base, {
+      id: 'O',
+      containerId: 'I1',
+      rect: r(100, 100, 300, 200),
+    });
+    p = addSized(std, p, 'BAR', 'bar', r(150, 120, 10, 10), { parentId: 'O' });
+    expect(rectOf(layout(std, p), 'BAR')).toEqual(r(150, 120, 250, 48));
+  });
+
+  it('with an observation parent smaller than the child: the floor', () => {
+    const lib = libraryWith({
+      bar: (c) => ({ ...c, minSize: { width: 40, height: 10 } }),
+    });
+    let p = createMarking(lib.base, {
+      id: 'O',
+      containerId: 'I1',
+      rect: r(100, 100, 30, 200),
+    });
+    p = addSized(lib, p, 'BAR', 'bar', r(110, 120, 50, 12), { parentId: 'O' });
+    expect(rectOf(layout(lib, p), 'BAR').width).toBe(40);
+  });
+
+  it('loose in a container: to the far edge of the image', () => {
+    const p = addSized(std, std.base, 'BAR', 'bar', r(40, 700, 10, 10));
+    expect(rectOf(layout(std, p), 'BAR')).toEqual(r(40, 700, 960, 48));
+  });
+
+  it('on the canvas: the size of the component', () => {
+    const p = addSized(std, std.base, 'BAR', 'bar', r(5000, 5000, 10, 10), {
+      containerId: null,
+    });
+    expect(rectOf(layout(std, p), 'BAR')).toEqual(r(5000, 5000, 360, 48));
+  });
+
+  it('in a slot: the slot owns it as today (its stored width stays)', () => {
+    let p = addSized(std, std.base, 'B', 'box', r(20, 20, 10, 10));
+    p = addSized(std, p, 'BAR', 'bar', r(28, 28, 77, 5), { parentId: 'B' });
+    const laid = layout(std, p);
+    expect(rectOf(laid, 'BAR').width).toBe(77);
+    expect(rectOf(laid, 'BAR').height).toBe(48);
+    expect(rectOf(laid, 'B').width).toBe(8 + 77 + 8);
+  });
+});
+
+describe('growth in a container (decision 14)', () => {
+  it('a hug width is limited by the room to the edge: the text wraps', () => {
+    let p = addSized(std, std.base, 'L', 'label', r(900, 10, 5, 5));
+    p = setText(p, 'A_L', LONG);
+    const free = rectOf(
+      layout(std, addSized(std, std.base, 'F', 'label', r(0, 10, 5, 5))),
+      'F',
+    );
+    expect(free.width).toBeGreaterThan(0);
+    const laid = rectOf(layout(std, p), 'L');
+    expect(laid.x + laid.width).toBeLessThanOrEqual(1000);
+    expect(laid.x).toBe(900);
+    expect(laid.height).toBeGreaterThan(
+      rectOf(layout(std, addSized(std, std.base, 'F2', 'label', r(900, 10, 5, 5))), 'F2')
+        .height,
+    );
+  });
+
+  it('a box past the bottom edge slides back inside the image', () => {
+    const p = addSized(std, std.base, 'S', 'sized', r(10, 780, 30, 20));
+    const set = setFieldValue(setFieldValue(p, 'A_S', 'w', 100), 'A_S', 'h', 60);
+    expect(rectOf(layout(std, set), 'S')).toEqual(r(10, 740, 100, 60));
+  });
+
+  it('a box larger than the image is cut at the edge', () => {
+    const lib = libraryWith({
+      sized: (c) => ({
+        ...c,
+        template: { ...(c.template as object), maxWidth: undefined },
+      }),
+    });
+    let p = addSized(lib, lib.base, 'S', 'sized', r(100, 10, 30, 30));
+    p = setFieldValue(setFieldValue(p, 'A_S', 'w', 2000), 'A_S', 'h', 60);
+    expect(rectOf(layout(lib, p), 'S')).toEqual(r(100, 10, 900, 60));
+  });
+});
+
+describe('a $field axis (decision 15)', () => {
+  const sizedAt = (rect: Rect, lib: SizeLibrary = std): Project =>
+    addSized(lib, lib.base, 'S', 'sized', rect);
+  const valuesOf = (p: Project): Record<string, unknown> =>
+    (p.annotations.find((a) => a.markingId === 'S')?.values ?? {}) as Record<
+      string,
+      unknown
+    >;
+
+  it('direct: the width and the height are the fields', () => {
+    let p = sizedAt(r(10, 10, 30, 30));
+    p = setFieldValue(setFieldValue(p, 'A_S', 'w', 150), 'A_S', 'h', 90);
+    expect(rectOf(layout(std, p), 'S')).toEqual(r(10, 10, 150, 90));
+  });
+
+  it('through a $switch: the branch the values pick', () => {
+    const lib = libraryWith(
+      {
+        sized: (c) => ({
+          ...c,
+          sizing: {
+            width: {
+              $switch: 'mode',
+              cases: { fixed: { $field: 'w' } },
+              default: 'hug',
+            },
+            height: { $field: 'h' },
+          },
+        }),
+      },
+      {
+        spec: (spec) => {
+          const s = JSON.parse(JSON.stringify(spec)) as {
+            layers: { annotationTypes: { id: string; fields: unknown[] }[] }[];
+          };
+          const type = s.layers[0]?.annotationTypes.find((t) => t.id === 'sized');
+          type?.fields.push({
+            key: 'mode',
+            type: 'enum',
+            options: ['fixed', 'hug'],
+            default: 'fixed',
+          });
+          return s;
+        },
+      },
+    );
+    let p = sizedAt(r(10, 10, 30, 30), lib);
+    p = setFieldValue(setFieldValue(p, 'A_S', 'w', 150), 'A_S', 'h', 90);
+    expect(rectOf(layout(lib, p), 'S')).toEqual(r(10, 10, 150, 90));
+    const written = layout(lib, sizedAt(r(10, 10, 123, 77), lib));
+    expect(valuesOf(written)['w']).toBe(123);
+  });
+
+  it('an empty field takes the current size, rounded, in units × density, with no warning', () => {
+    const lib = libraryWith({}, { density: 2 });
+    const p = sizedAt(r(10, 10, 247, 154), lib);
+    const result = lay(lib, p);
+    expect(valuesOf(result.project)['w']).toBe(124);
+    expect(valuesOf(result.project)['h']).toBe(77);
+    expect(result.warnings).toEqual([]);
+    expect(rectOf(result.project, 'S').width).toBe(248);
+    expect(rectOf(result.project, 'S').height).toBe(154);
+  });
+
+  it('an empty field keeps a stretched rectangle as it is (the library gains the field)', () => {
+    const p = sizedAt(r(10, 10, 123, 77));
+    const laid = layout(std, p);
+    expect(rectOf(laid, 'S')).toEqual(r(10, 10, 123, 77));
+    expect(valuesOf(laid)).toMatchObject({ w: 123, h: 77 });
+  });
+
+  it('a non-number value falls back to the size, with the warning', () => {
+    const p = sizedAt(r(10, 10, 30, 30));
+    const broken: Project = {
+      ...p,
+      annotations: p.annotations.map((a) =>
+        a.markingId === 'S' && a.values !== null
+          ? { ...a, values: { ...a.values, w: 'wide', h: 40 } }
+          : a,
+      ),
+    };
+    const result = lay(std, broken);
+    expect(rectOf(result.project, 'S')).toEqual(r(10, 10, 100, 40));
+    expect(result.warnings.map((m) => m.text).join('\n')).toContain('sizing.width');
+  });
+});
+
+describe('a plain none slot (decision 16)', () => {
+  const noneLib = (): SizeLibrary =>
+    libraryWith({
+      box: (c) => ({
+        ...c,
+        template: {
+          type: 'frame',
+          layout: {
+            type: 'row',
+            padding: { $field: 'padding', default: 8 },
+          },
+          fill: '#F3EDF7',
+          children: [
+            {
+              type: 'slot',
+              id: 'items',
+              name: 'items',
+              width: 'fill',
+              height: 'fill',
+              layout: { type: 'none' },
+            },
+          ],
+        },
+      }),
+    });
+
+  it('keeps a child offset from the slot box when the slot box moves', () => {
+    const lib = noneLib();
+    let p = addSized(lib, lib.base, 'B', 'box', r(20, 20, 200, 100));
+    p = addSized(lib, p, 'L1', 'label', r(60, 50, 5, 5), { parentId: 'B' });
+    const before = layout(lib, p);
+    const offset = {
+      x: rectOf(before, 'L1').x - rectOf(before, 'B').x,
+      y: rectOf(before, 'L1').y - rectOf(before, 'B').y,
+    };
+    const after = setFieldValue(before, 'A_B', 'padding', 20);
+    const result = changed(lib, before, after).project;
+    expect(rectOf(result, 'L1').x - rectOf(result, 'B').x).toBe(offset.x + 12);
+    expect(rectOf(result, 'L1').y - rectOf(result, 'B').y).toBe(offset.y + 12);
+  });
+});
+
+describe('anchors (decision 17)', () => {
+  it('re-snaps an anchored marking whose size the layout changed, in the same call', () => {
+    let p = addSized(std, std.base, 'S', 'sized', r(500, 100, 100, 60));
+    p = setFieldValue(setFieldValue(p, 'A_S', 'w', 100), 'A_S', 'h', 60);
+    p = addSized(std, p, 'L', 'label', r(300, 100, 5, 5), {
+      anchor: { to: 'S', side: 'start', align: 'start' },
+    });
+    const before = layout(std, p);
+    expect(rectOf(before, 'L').x + rectOf(before, 'L').width).toBe(500);
+    const after = setText(before, 'A_L', LONG);
+    const result = changed(std, before, after).project;
+    const label = rectOf(result, 'L');
+    expect(label.width).toBeGreaterThan(rectOf(before, 'L').width);
+    expect(label.x + label.width).toBe(500);
+  });
+});
+
+describe('locks and a missing component', () => {
+  it('lays a locked member out (decision 18)', () => {
+    const locked = setMarkingLocked(boxWithLabels(), 'L1', true);
+    const result = layout(std, locked);
+    expect(rectOf(result, 'L1')).not.toEqual(r(28, 28, 5, 5));
+  });
+
+  it('keeps the rectangle of a marking whose component the catalog lacks', () => {
+    const p = boxWithLabels();
+    expect(layoutTrees(p, EMPTY_CATALOG, approximateMeasurer).project).toBe(p);
+  });
+});
+
+describe('fitToMaterialization', () => {
+  it('lays out the tree of the marking and returns the same project when nothing changes', () => {
+    const p = boxWithLabels();
+    const fitted = fitToMaterialization(p, std.catalog, 'L1', approximateMeasurer);
+    expect(rectOf(fitted.project, 'B')).not.toEqual(r(20, 20, 10, 10));
+    const again = fitToMaterialization(
+      fitted.project,
+      std.catalog,
+      'L2',
+      approximateMeasurer,
+    );
+    expect(again.project).toBe(fitted.project);
+  });
+
+  it('refuses an observation marking with not-fittable', () => {
+    const p = createMarking(std.base, {
+      id: 'O',
+      containerId: 'I1',
+      rect: r(1, 1, 50, 50),
+    });
+    expect(() => fitToMaterialization(p, std.catalog, 'O', approximateMeasurer)).toThrow(
+      /not-fittable|fit/i,
+    );
+  });
+});
+
+describe('types helper', () => {
+  it('keeps the library types in the order of the fixture', () => {
+    const order: SizeType[] = ['label', 'box', 'bar', 'sized'];
+    expect(order).toHaveLength(4);
+  });
+});
