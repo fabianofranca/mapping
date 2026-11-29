@@ -3,18 +3,18 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { t } from '../../src/i18n';
 import type { AnnotationIssue } from '../../src/model/issues';
 import { locale } from '../../src/store/settings';
-import { arrangeMarking } from '../../src/ui/arrange';
+import { fitMarking } from '../../src/ui/fit';
 import type { EditorContextValue } from '../../src/ui/EditorContext';
 import { libraryHarness } from './libraryHarness';
 
-// V.1: "Nothing to arrange" never shows while the component still "does not fit".
+// V.1: "Already the size of its materialization" never shows while the component still "does not fit".
 
 beforeEach(() => {
   locale.value = 'en-US';
 });
 
-describe('Arrange notice on a component that does not fit', () => {
-  async function arranged(overflow: boolean) {
+describe('Fit notice on a component that does not fit', () => {
+  async function fitted(overflow: boolean) {
     const harness = await libraryHarness();
     const added = harness.actions.addComponent({
       containerId: 'I1',
@@ -34,17 +34,17 @@ describe('Arrange notice on a component that does not fit', () => {
       ...harness.context,
       derived: { ...harness.context.derived, issues: signal(issues) },
     } as unknown as EditorContextValue;
-    arrangeMarking(editor, markingId);
+    fitMarking(editor, markingId);
     return harness.ui.toast.value;
   }
 
-  it('nothing changes and it does not fit: says so instead of "Nothing to arrange"', async () => {
-    const toast = await arranged(true);
-    expect(toast).toBe(t('arrange.stillOverflow'));
-    expect(toast).not.toBe(t('arrange.nothing'));
+  it('nothing changes and it does not fit: says so instead of "Already the size of its materialization"', async () => {
+    const toast = await fitted(true);
+    expect(toast).toBe(t('fit.stillOverflow'));
+    expect(toast).not.toBe(t('fit.nothing'));
   });
 
-  it('nothing changes and it fits: "Nothing to arrange"', async () => {
-    expect(await arranged(false)).toBe(t('arrange.nothing'));
+  it('nothing changes and it fits: "Already the size of its materialization"', async () => {
+    expect(await fitted(false)).toBe(t('fit.nothing'));
   });
 });

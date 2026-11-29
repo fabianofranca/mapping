@@ -4,7 +4,6 @@ import {
   addComponentMarking,
   approximateMeasurer,
   arrangeMarking,
-  canArrange,
   setContainerDensity,
   setFieldValue,
   type ComponentCatalog,
@@ -66,12 +65,6 @@ function withKids(
 const kidAt = (i: number) => box(100 + i, 100 + i, 100, 40);
 
 describe('arrangeMarking: grid slot', () => {
-  it('a container with a grid slot can be arranged', () => {
-    const catalog = gridCatalog('row', { columns: 3 }, { width: 340, height: 200 });
-    const p = withKids(catalog, box(100, 100, 340, 200), [kidAt(0)]);
-    expect(canArrange(p, catalog, 'C')).toBe(true);
-  });
-
   it('writes the children into the cells: 3 columns, 7 children', () => {
     const catalog = gridCatalog('row', { columns: 3 }, { width: 340, height: 400 });
     const kids = Array.from({ length: 7 }, (_, i) => kidAt(i));
