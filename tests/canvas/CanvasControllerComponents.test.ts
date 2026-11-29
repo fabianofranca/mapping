@@ -205,14 +205,16 @@ describe('CanvasController: components', () => {
     controller.destroy();
   });
 
-  it('resizing below the component minimum clamps to the minimum, without refusing the gesture', () => {
+  it('a component with no field axis is not resized by a rectangle: it is always its materialized size (decision 19 of #3136)', () => {
     const { controller, drawing, actions, store } = setup();
+    const before = store.project.value?.markings.find((m) => m.id === 'T1')?.rect;
     actions.beginGesture();
-    // The text minimum is 60×24; the pointer asks for 10×10.
+    // The pointer asks for 10×10: there is no handle for it, and the rectangle is not the marking's to change.
     actions.previewMarkingRect('T1', { x: 20, y: 20, width: 10, height: 10 });
     flush();
-    const rect = store.project.value?.markings.find((m) => m.id === 'T1')?.rect;
-    expect(rect).toMatchObject({ width: 60, height: 24 });
+    expect(store.project.value?.markings.find((m) => m.id === 'T1')?.rect).toEqual(
+      before,
+    );
     expect(drawing('T1')).toBeDefined();
     actions.commitGesture();
     controller.destroy();

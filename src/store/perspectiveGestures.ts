@@ -301,6 +301,26 @@ export function markingMoveInView(
 }
 
 /**
+ * How the store changes a marking's size: a marking that draws a component is resized by the number field its
+ * `sizing` reads (stage #3136, MZ4), so the perspective hands the size over instead of writing the rectangle.
+ */
+export type ResizeRect = (
+  p: Project,
+  markingId: string,
+  rect: Rect,
+  options: RectOptions,
+) => Project;
+
+/** The same for the fine adjustment of one rectangle field. */
+export type AdjustRect = (
+  p: Project,
+  markingId: string,
+  field: keyof Rect,
+  value: number,
+  options: RectOptions,
+) => Project;
+
+/**
  * Change the rectangle (IN THE VIEW) of the canvas marking. The floating one is a root: the size goes to the
  * project (the Main one's x/y stay) and the requested position to the perspective item. One that is not
  * floating decides membership, so it is only resized in the Main one (`principal-only`;
@@ -312,6 +332,7 @@ export function markingRectInView(
   markingId: string,
   rect: Rect,
   options: RectOptions,
+  resize: ResizeRect,
 ): Project | null {
   if (perspective === null) return null;
   const marking = markingOrFail(p, markingId);
@@ -323,7 +344,7 @@ export function markingRectInView(
       ? refusePrincipalOnly()
       : markingMoveFrom(p, perspective, markingId, rect, shown);
   const { x, y } = marking.rect;
-  const sized = model.setMarkingRect(
+  const sized = resize(
     p,
     markingId,
     { x, y, width: rect.width, height: rect.height },
@@ -357,6 +378,7 @@ export function markingAdjustInView(
   field: keyof Rect,
   value: number,
   options: RectOptions,
+  adjust: AdjustRect,
 ): Project | null {
   if (perspective === null) return null;
   const marking = markingOrFail(p, markingId);
@@ -374,7 +396,7 @@ export function markingAdjustInView(
     );
   }
   if (!marking.floating) return refusePrincipalOnly();
-  return model.adjustMarkingRect(p, markingId, field, value, options);
+  return adjust(p, markingId, field, value, options);
 }
 
 // ---------------------------------------------------------------------------

@@ -1118,6 +1118,9 @@ export const ptBR: Dictionary = {
   'marking.section': 'Marcação',
   'marking.position': 'Posição',
   'marking.size': 'Tamanho',
+  'marking.sizeFromComponentHint':
+    'O tamanho vem do componente. Edite um campo do componente para mudá-lo.',
+  'marking.placedByLayoutHint': 'Posicionado pelo layout do slot em que está.',
   'marking.pixelsHint': 'Em pixels do container',
   'marking.canvasUnitsHint': 'Em unidades do canvas',
   'marking.widthShort': 'L',

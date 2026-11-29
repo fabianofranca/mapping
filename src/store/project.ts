@@ -93,36 +93,6 @@ export type MoveRootsResult =
     };
 
 /**
- * Clamps the requested rectangle to the component's minimum size, instead of refusing: the
- * resize gesture does not lock up midway. The edge the gesture does not move (the one opposite the
- * handle) stays where it was at the start of the gesture (`base`); if no edge stayed, it anchors at
- * x and y.
- */
-export function clampToMinSize(
-  rect: Rect,
-  base: Rect,
-  min: { readonly width: number; readonly height: number },
-): Rect {
-  const fit = (
-    start: number,
-    size: number,
-    minimum: number,
-    baseStart: number,
-    baseSize: number,
-  ): [number, number] => {
-    // An axis the gesture did not move stays as it is, even below the minimum (old marking).
-    if (size >= minimum || (start === baseStart && size === baseSize))
-      return [start, size];
-    // Only the bottom/right edge stayed where it was: the handle is the top/left one.
-    const anchorFar = start + size === baseStart + baseSize && start !== baseStart;
-    return [anchorFar ? start + size - minimum : start, minimum];
-  };
-  const [x, width] = fit(rect.x, rect.width, min.width, base.x, base.width);
-  const [y, height] = fit(rect.y, rect.height, min.height, base.y, base.height);
-  return { x, y, width, height };
-}
-
-/**
  * Files of a library package: path relative to the package folder
  * (`components/button.json`) → text (`.json`, `.md`) or bytes (fonts).
  */
@@ -304,11 +274,49 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
     ...settleOptions(p),
     defaults: model.markingAnchorDefaults(p, catalog()),
   });
-  /** The requested rectangle clamped to the component's minimum size (the gesture does not lock up). */
-  const wantedRect = (p: Project, markingId: string, rect: Rect): Rect => {
-    const min = model.componentMinSize(p, catalog(), markingId);
-    const base = view.shownRect(p, viewFor(p), markingId);
-    return min && base ? clampToMinSize(rect, base, min) : rect;
+  /**
+   * A resize of the marking to `rect` (stage #3136, decision 19). A marking that draws a component is resized by
+   * editing the number field its `sizing` reads, within the floors (`resizeByField`): its rectangle is not what is
+   * stored, the layout is, so nothing else applies (not the minimum clamp). One with no field axis is not resized
+   * (it has no handles); an observation marking changes its rectangle, as before.
+   */
+  const resized = (
+    p: Project,
+    markingId: string,
+    rect: Rect,
+    options: model.RectOptions,
+  ): Project =>
+    model.markingComponent(p, catalog(), markingId) !== null
+      ? model.resizeByField(p, catalog(), markingId, rect, options)
+      : model.setMarkingRect(p, markingId, rect, options);
+  /**
+   * The fine adjustment of a rectangle field (Details). A marking that draws a component takes its Width and Height as
+   * the number field the axis reads (clamped to the floors); an axis with no field changes nothing (Details shows it
+   * read-only). X and Y move the marking like any other.
+   */
+  const adjusted = (
+    p: Project,
+    markingId: string,
+    field: keyof Rect,
+    value: number,
+  ): Project => {
+    const options = rectOptions(p, markingId);
+    const marking = model.projectIndex(p).markings.get(markingId);
+    if (
+      marking === undefined ||
+      field === 'x' ||
+      field === 'y' ||
+      model.markingComponent(p, catalog(), markingId) === null
+    )
+      return model.adjustMarkingRect(p, markingId, field, value, options);
+    if (!Number.isInteger(value)) model.fail('rect-not-integer');
+    return model.resizeByField(
+      p,
+      catalog(),
+      markingId,
+      { ...marking.rect, [field]: value },
+      options,
+    );
   };
   /**
    * The final move of a marking with the drop target of its drag (stage #3087, decision 12). With a target (or
@@ -791,11 +799,10 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
     previewMarkingRect: (markingId: string, rect: Rect) =>
       guarded(() =>
         store.updateGesture((p) => {
-          const wanted = wantedRect(p, markingId, rect);
           const options = { ...rectOptions(p, markingId), settle: false };
           return (
-            view.markingRectInView(p, viewFor(p), markingId, wanted, options) ??
-            model.setMarkingRect(p, markingId, wanted, options)
+            view.markingRectInView(p, viewFor(p), markingId, rect, options, resized) ??
+            resized(p, markingId, rect, options)
           );
         }),
       ),
@@ -807,11 +814,16 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
     finishMarkingRect: (markingId: string, rect: Rect): ActionResult =>
       guarded(() =>
         finishGesture((base) => {
-          const wanted = wantedRect(base, markingId, rect);
           const options = rectOptions(base, markingId);
           return (
-            view.markingRectInView(base, viewFor(base), markingId, wanted, options) ??
-            model.setMarkingRect(base, markingId, wanted, options)
+            view.markingRectInView(
+              base,
+              viewFor(base),
+              markingId,
+              rect,
+              options,
+              resized,
+            ) ?? resized(base, markingId, rect, options)
           );
         }),
       ),
@@ -914,6 +926,7 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
               markingId,
               rect,
               rectOptions(p, markingId),
+              resized,
             ) ?? model.setMarkingRect(p, markingId, rect, rectOptions(p, markingId)),
         ),
       ),
@@ -929,14 +942,8 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
               field,
               value,
               rectOptions(p, markingId),
-            ) ??
-            model.adjustMarkingRect(
-              p,
-              markingId,
-              field,
-              value,
-              rectOptions(p, markingId),
-            ),
+              adjusted,
+            ) ?? adjusted(p, markingId, field, value),
         ),
       ),
     moveMarking: (markingId: string, dx: number, dy: number) =>

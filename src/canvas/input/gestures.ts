@@ -21,7 +21,7 @@ import { existingItems, type SelectionItem } from '../../store/ui';
 import { arrowShape, elbowLanePoints, type ArrowShape } from '../arrowGeometry';
 import { absorbCandidates, type AbsorbCandidate } from '../containment';
 import type { Draft } from '../frame';
-import type { Corner } from '../imageGeometry';
+import type { Corner, Handle } from '../imageGeometry';
 import type { StructuralContext, StructuralTarget } from '../structuralDrop';
 import { canvasToImagePixel, rectFromPoints, type RectLimits } from '../markingGeometry';
 import type { Point } from '../viewport';
@@ -89,7 +89,8 @@ export type Gesture =
       readonly kind: 'resize-marking';
       readonly pointerId: number;
       readonly markingId: string;
-      readonly corner: Corner;
+      /** The corner or edge being dragged; the opposite one stays where it was. */
+      readonly handle: Handle;
       /** Position of the marking's space: the container's or the identity, on the canvas. */
       readonly placement: Placement;
       readonly startRect: Rect;
@@ -366,7 +367,7 @@ export function startGesture(
           kind: 'resize-marking',
           pointerId,
           markingId: marking.id,
-          corner: intent.corner,
+          handle: intent.handle,
           placement: space.placement,
           startRect: marking.rect,
           limits: { outer: space.bounds },

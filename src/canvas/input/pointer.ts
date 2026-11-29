@@ -112,6 +112,9 @@ export interface PointerInputOptions {
   readonly openPageId?: () => string | undefined;
 }
 
+/** The least a field-resized rectangle asks of the gesture, in image pixels (the model's floors apply on write). */
+const MATERIALIZED_MIN = { width: 1, height: 1 };
+
 /** Gestures that drag items: the cursor is the move one. */
 const MOVE_GESTURES: ReadonlySet<Gesture['kind']> = new Set([
   'move-image',
@@ -254,6 +257,7 @@ export class PointerInput {
       selection: ui.selection.peek(),
       items: existingItems(project, peekSelectedItems(ui)),
       visibility: derived.markingVisibility.peek(),
+      resizeAxes: derived.resizableAxes.peek(),
       arrows: this.arrowShapes(project),
       titles: this.o.containerTitles?.(),
       zoom: this.o.viewport.scale,
@@ -435,14 +439,16 @@ export class PointerInput {
       }
       case 'resize-marking': {
         const pixel = canvasToImagePixel(g.placement, viewport.toCanvas(p));
+        // A materialized marking has no minimum here: the model floors the field it writes (decision 19 of #3136).
+        const materialized = this.o.derived.resizableAxes.peek().has(g.markingId);
         actions.previewMarkingRect(
           g.markingId,
           resizeMarkingRect(
             g.startRect,
-            g.corner,
+            g.handle,
             pixel,
             g.limits,
-            this.o.derived.componentMinSizes.peek().get(g.markingId),
+            materialized ? MATERIALIZED_MIN : undefined,
           ),
         );
         const marking = this.markingNow(g.markingId);

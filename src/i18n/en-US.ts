@@ -1118,6 +1118,9 @@ export const enUS = {
   'marking.section': 'Marking',
   'marking.position': 'Position',
   'marking.size': 'Size',
+  'marking.sizeFromComponentHint':
+    'Its size comes from the component. Edit a field of the component to change it.',
+  'marking.placedByLayoutHint': 'Placed by the layout of the slot it is in.',
   'marking.pixelsHint': 'In container pixels',
   'marking.canvasUnitsHint': 'In canvas units',
   'marking.widthShort': 'W',

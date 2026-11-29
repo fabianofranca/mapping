@@ -14,7 +14,6 @@ import {
   changeType,
   checkRemoteImageUrl,
   compareProposals,
-  componentMinSize,
   componentTypes,
   createDrawingCache,
   filterChanges,
@@ -28,6 +27,7 @@ import {
   createLayoutCache,
   layoutAfterOperation,
   previewProject,
+  sizeFieldsOf,
   sizeDifferences,
   projectIndex,
   structuralMarkingIds,
@@ -70,6 +70,7 @@ import {
   type MarkingVisibility,
   type PatchResult,
   type Project,
+  type ResizeAxes,
   type ProjectContainer,
   type Proposal,
   type ProposalApplied,
@@ -204,10 +205,12 @@ export interface EditorDerived {
    * in project order. Free and data-only ones do not enter. List of the view mode panel.
    */
   readonly drawingLayers: ReadonlySignal<readonly Layer[]>;
-  /** Minimum size of each marking that draws a component: its `minSize` or 1×1. */
-  readonly componentMinSizes: ReadonlySignal<
-    ReadonlyMap<string, { readonly width: number; readonly height: number }>
-  >;
+  /**
+   * The axes of each marking that draws a component that are resized by a number field (stage #3136, decision 19):
+   * only those have handles, and dragging one writes the field. A marking with no field axis has an entry with both
+   * `false` (no handles); an observation marking has no entry (four corners). The same map while no axis changes.
+   */
+  readonly resizableAxes: ReadonlySignal<ReadonlyMap<string, ResizeAxes>>;
   /**
    * Floating markings of the project in view (v13): drawn above everything. The same set
    * while none changes, so the canvas does not rebuild the components layer needlessly.
@@ -338,10 +341,7 @@ const NO_LAYERS: readonly Layer[] = [];
 const NO_MARKINGS: ReadonlySet<string> = new Set();
 const NO_LOCKS: ReadonlyMap<string, MarkingLockState> = new Map();
 const NO_DRAWN: ReadonlySet<string> = new Set();
-const NO_MIN_SIZES: ReadonlyMap<
-  string,
-  { readonly width: number; readonly height: number }
-> = new Map();
+const NO_RESIZE_AXES: ReadonlyMap<string, ResizeAxes> = new Map();
 const NO_COMPONENT_TYPES: readonly ComponentType[] = [];
 const NO_DENSITY_SUGGESTIONS: ReadonlyMap<string, DensitySuggestion> = new Map();
 
@@ -935,25 +935,32 @@ export function createEditorDerived(
     return lastPending;
   });
 
-  let lastMinSizes = NO_MIN_SIZES;
-  const componentMinSizes = computed(() => {
+  let lastAxes = NO_RESIZE_AXES;
+  const resizableAxes = computed(() => {
     const p = project.value;
     const all = scenes.value;
-    if (!p || all.size === 0) return NO_MIN_SIZES;
-    const next = new Map<string, { readonly width: number; readonly height: number }>();
+    if (!p || all.size === 0) return NO_RESIZE_AXES;
+    const next = new Map<string, ResizeAxes>();
     for (const id of all.keys()) {
-      const min = componentMinSize(p, components.catalog.value, id);
-      if (min !== null) next.set(id, min);
+      const fields = sizeFieldsOf(p, components.catalog.value, id);
+      next.set(id, {
+        width: fields.width !== undefined,
+        height: fields.height !== undefined,
+      });
     }
     const same =
-      next.size === lastMinSizes.size &&
-      [...next].every(([id, min]) => {
-        const before = lastMinSizes.get(id);
-        return before?.width === min.width && before.height === min.height;
+      next.size === lastAxes.size &&
+      [...next].every(([id, axes]) => {
+        const before = lastAxes.get(id);
+        return (
+          before !== undefined &&
+          before.width === axes.width &&
+          before.height === axes.height
+        );
       });
-    if (same) return lastMinSizes;
-    lastMinSizes = next.size === 0 ? NO_MIN_SIZES : next;
-    return lastMinSizes;
+    if (same) return lastAxes;
+    lastAxes = next.size === 0 ? NO_RESIZE_AXES : next;
+    return lastAxes;
   });
 
   let lastTypes = NO_COMPONENT_TYPES;
@@ -1042,7 +1049,7 @@ export function createEditorDerived(
     drawingsOf,
     drawnMarkings,
     drawingLayers,
-    componentMinSizes,
+    resizableAxes,
     remoteImageOrigins,
     pendingImageOrigins,
     componentTypes: types,
