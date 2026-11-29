@@ -5,7 +5,7 @@ import type { EditorDialogs } from '../../src/app/useEditorDialogs';
 import type { ProjectCommands } from '../../src/app/useProjectCommands';
 import { useEditorShortcuts } from '../../src/app/useEditorShortcuts';
 import { t } from '../../src/i18n';
-import { modelMessage, rawMessage, siblingPosition } from '../../src/model';
+import { modelMessage, rawMessage, siblingPosition, type Rect } from '../../src/model';
 import { locale } from '../../src/store/settings';
 import { CanvasContextMenu } from '../../src/ui/CanvasContextMenu';
 import { EditorContext } from '../../src/ui/EditorContext';
@@ -56,6 +56,19 @@ async function scene(options: { readOnly?: boolean } = {}): Promise<Scene> {
 
 const rectOf = (harness: LibraryHarness, id: string) =>
   harness.project().markings.find((m) => m.id === id)!.rect;
+
+/**
+ * Writes a rectangle straight into the project, as a file edited by hand or by another tool would (stage #3136, MZ2):
+ * the layout runs after every operation of the store, so only a project that comes from outside can hold a
+ * materialized marking away from its materialization. History starts over (`load`).
+ */
+function overwriteRect(harness: LibraryHarness, id: string, rect: Rect): void {
+  const project = harness.project();
+  harness.store.load({
+    ...project,
+    markings: project.markings.map((m) => (m.id === id ? { ...m, rect } : m)),
+  });
+}
 
 /** Puts a long label on the button (the width `hug` now asks for another size). */
 function lengthen(harness: LibraryHarness, markingId: string): void {
@@ -128,13 +141,18 @@ describe('Details: Order field', () => {
 describe('Arrange', () => {
   it('the button only shows on a container that can be arranged and announces the result', async () => {
     const { harness, column, first } = await scene();
-    // Moves the button out of place so there is something to arrange.
+    const arranged = rectOf(harness, first);
+    // The layout runs after every operation: a move of the button inside the column is put back in its slot.
     harness.actions.moveMarking(first, 3, 3);
+    expect(rectOf(harness, first)).toEqual(arranged);
+    // A project that came from outside with the button out of place: now there is something to arrange.
+    overwriteRect(harness, first, { ...arranged, x: arranged.x + 3, y: arranged.y + 3 });
     const user = renderPanel(harness, column);
     await user.click(
       screen.getByRole('button', { name: new RegExp(t('arrange.action')) }),
     );
     expect(harness.ui.toast.value).toBe(t('arrange.done'));
+    expect(rectOf(harness, first)).toEqual(arranged);
 
     // Already arranged: nothing changes.
     await user.click(
@@ -153,19 +171,28 @@ describe('Arrange', () => {
 
   it('a marking without a slot with an adjustable axis (button with hug width) has the button and adjusts in a single entry (MC3)', async () => {
     const { harness, first } = await scene();
+    const fitted = rectOf(harness, first);
     lengthen(harness, first);
+    // The layout runs after the edit: the width `hug` already follows the longer label.
     const grown = rectOf(harness, first);
+    expect(grown.width).toBeGreaterThan(fitted.width);
+    // A project that came from outside keeps the old width under the long label: now there is something to fit.
+    overwriteRect(harness, first, { ...grown, width: fitted.width });
+    const stale = rectOf(harness, first);
     const user = renderPanel(harness, first);
     await user.click(
       screen.getByRole('button', { name: new RegExp(t('arrange.action')) }),
     );
     expect(harness.ui.toast.value).toBe(t('arrange.done'));
-    const fitted = rectOf(harness, first);
-    expect(fitted.width).toBeGreaterThan(grown.width);
-    expect(fitted).toMatchObject({ x: grown.x, y: grown.y, height: grown.height });
+    expect(rectOf(harness, first)).toEqual(grown);
+    expect(rectOf(harness, first)).toMatchObject({
+      x: stale.x,
+      y: stale.y,
+      height: stale.height,
+    });
     // Ctrl+Z undoes the whole adjustment, in a single entry.
     harness.store.undo();
-    expect(rectOf(harness, first)).toEqual(grown);
+    expect(rectOf(harness, first)).toEqual(stale);
     // Adjusted again: "nothing to arrange".
     harness.store.redo();
     await user.click(
@@ -243,7 +270,8 @@ describe('Arrange', () => {
 
   it('the canvas menu offers Arrange on the container', async () => {
     const { harness, column, first } = await scene();
-    harness.actions.moveMarking(first, 3, 3);
+    const arranged = rectOf(harness, first);
+    overwriteRect(harness, first, { ...arranged, x: arranged.x + 3, y: arranged.y + 3 });
     render(
       <EditorContext.Provider value={harness.context}>
         <CanvasContextMenu />
@@ -255,6 +283,7 @@ describe('Arrange', () => {
     await user.click(within(menu).getByRole('menuitem', { name: t('arrange.action') }));
     expect(harness.ui.canvasMenu.value).toBeNull();
     expect(harness.ui.toast.value).toBe(t('arrange.done'));
+    expect(rectOf(harness, first)).toEqual(arranged);
   });
 
   it('the canvas menu of a leaf without an adjustable axis does not offer Arrange', async () => {
@@ -273,8 +302,10 @@ describe('Arrange', () => {
 
   it('the canvas menu offers Arrange on the marking without a slot with an adjustable axis (MC3)', async () => {
     const { harness, first } = await scene();
+    const fitted = rectOf(harness, first);
     lengthen(harness, first);
     const grown = rectOf(harness, first);
+    overwriteRect(harness, first, { ...grown, width: fitted.width });
     render(
       <EditorContext.Provider value={harness.context}>
         <CanvasContextMenu />
@@ -285,7 +316,7 @@ describe('Arrange', () => {
     const menu = await screen.findByRole('menu');
     await user.click(within(menu).getByRole('menuitem', { name: t('arrange.action') }));
     expect(harness.ui.toast.value).toBe(t('arrange.done'));
-    expect(rectOf(harness, first).width).toBeGreaterThan(grown.width);
+    expect(rectOf(harness, first)).toEqual(grown);
   });
 });
 
@@ -311,7 +342,8 @@ describe('Arrange: Alt+Shift+A shortcut', () => {
 
   it('arranges the selected container and announces it', async () => {
     const { harness, column, first } = await scene();
-    harness.actions.moveMarking(first, 3, 3);
+    const arranged = rectOf(harness, first);
+    overwriteRect(harness, first, { ...arranged, x: arranged.x + 3, y: arranged.y + 3 });
     harness.ui.selection.value = { kind: 'marking', id: column };
     render(
       <EditorContext.Provider value={harness.context}>
@@ -321,15 +353,16 @@ describe('Arrange: Alt+Shift+A shortcut', () => {
     const before = harness.project().markings.find((m) => m.id === first)?.rect;
     press();
     expect(harness.ui.toast.value).toBe(t('arrange.done'));
-    expect(harness.project().markings.find((m) => m.id === first)?.rect).not.toEqual(
-      before,
-    );
+    expect(rectOf(harness, first)).not.toEqual(before);
+    expect(rectOf(harness, first)).toEqual(arranged);
   });
 
   it('fits the marking without a slot with an adjustable axis to the content (MC3)', async () => {
     const { harness, first } = await scene();
+    const fitted = rectOf(harness, first);
     lengthen(harness, first);
     const grown = rectOf(harness, first);
+    overwriteRect(harness, first, { ...grown, width: fitted.width });
     harness.ui.selection.value = { kind: 'marking', id: first };
     render(
       <EditorContext.Provider value={harness.context}>
@@ -338,7 +371,7 @@ describe('Arrange: Alt+Shift+A shortcut', () => {
     );
     press();
     expect(harness.ui.toast.value).toBe(t('arrange.done'));
-    expect(rectOf(harness, first).width).toBeGreaterThan(grown.width);
+    expect(rectOf(harness, first)).toEqual(grown);
   });
 
   it('on a leaf without an adjustable axis or in read-only does nothing', async () => {

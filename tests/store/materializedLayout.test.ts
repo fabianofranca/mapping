@@ -17,6 +17,7 @@ import { createLayoutHook } from '../../src/store/layoutHook';
 import { createProjectActions } from '../../src/store/project';
 import {
   addSized,
+  libraryWith,
   rectOf,
   sizeBase,
   sizeCatalog,
@@ -133,6 +134,53 @@ describe('the store lays out after every operation', () => {
     );
     expect(moved.rect).toMatchObject({ x: 340, width: 660 });
     expect(undoDepth(store)).toBe(1);
+  });
+
+  it('a child is created inside an empty hug container that the layout shrank to its floor', () => {
+    // The box hugs its (empty) slot, so after its creation it is as small as its padding; the child has a floor
+    // larger than that, and the room it is clamped to must not be the shrunk slot.
+    const lib = libraryWith({
+      label: (c) => ({
+        ...c,
+        size: { width: 60, height: 40 },
+        minSize: { width: 60, height: 40 },
+      }),
+    });
+    const store = createProjectStore({
+      now: () => '2026-11-29T00:00:00.000Z',
+      layout: createLayoutHook({
+        catalog: () => lib.catalog,
+        measure: () => approximateMeasurer,
+      }),
+    });
+    let n = 0;
+    const actions = createProjectActions(store, {
+      newId: () => `N${++n}`,
+      components: () => lib.catalog,
+      measure: () => approximateMeasurer,
+    });
+    store.load(lib.base);
+    const box = actions.addComponent({
+      containerId: 'I1',
+      parentId: null,
+      specId: 'materialized-size',
+      typeId: 'box',
+      center: { x: 300, y: 300 },
+    });
+    if (!box.ok) throw new Error(box.error);
+    const label = actions.addComponent({
+      containerId: 'I1',
+      parentId: box.value.markingId,
+      specId: 'materialized-size',
+      typeId: 'label',
+    });
+    expect(label.ok, JSON.stringify(label)).toBe(true);
+    if (!label.ok) return;
+    const after = current(store);
+    const [b, l] = [box.value.markingId, label.value.markingId];
+    expect(rectOf(after, l)).toMatchObject({ width: 60, height: 40 });
+    expect(rectOf(after, b).width).toBe(8 + 60 + 8);
+    expect(rectOf(after, l).x).toBe(rectOf(after, b).x + 8);
   });
 
   it('loading, undo, redo and a reload change no rectangle', () => {

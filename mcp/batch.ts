@@ -569,7 +569,12 @@ class Batch {
         this.refreshCatalog(op, step);
         // The continuous layout (stage #3136, decision 10): each operation leaves the trees it touched at their
         // materialization, with the catalog the operation left (a library applied in this step included).
-        this.p = layoutAfterOperation(before, this.p, this.catalog, this.measurer).project;
+        this.p = layoutAfterOperation(
+          before,
+          this.p,
+          this.catalog,
+          this.measurer,
+        ).project;
         for (const [name, target] of step.rowAliases ?? [])
           this.aliases.set(name, target);
         for (const [n, item] of (step.created ?? []).entries()) {

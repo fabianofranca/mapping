@@ -86,7 +86,9 @@ describe('minimum of 1 px with a component', () => {
     const result = await run([BOX]);
     expect(result.errors).toEqual([]);
     const marking = result.project.markings.find((m) => m.containerId === PHOTO);
-    expect(marking?.rect).toEqual(SMALL);
+    // Accepted (no `rect-too-small`); the layout then materializes the box: it fills the width from x = 10
+    // to the container edge (200) and hugs its empty slot, down to the 1 px floor of a component with no `minSize`.
+    expect(marking?.rect).toEqual({ x: 10, y: 10, width: 190, height: 1 });
   });
 
   it('update_marking 3×3 on a marking with a component without minSize is accepted', async () => {
@@ -95,9 +97,13 @@ describe('minimum of 1 px with a component', () => {
       { op: 'update_marking', marking: '$box', rect: SMALL },
     ]);
     expect(result.errors).toEqual([]);
-    expect(result.project.markings.find((m) => m.containerId === PHOTO)?.rect).toEqual(
-      SMALL,
-    );
+    // The 3×3 passes the minimum check; the box then lays out as in the creation test above (fill × hug, floor 1).
+    expect(result.project.markings.find((m) => m.containerId === PHOTO)?.rect).toEqual({
+      x: 10,
+      y: 10,
+      width: 190,
+      height: 1,
+    });
   });
 
   it('without a component 3×3 stays refused, with minimum 8×8', async () => {

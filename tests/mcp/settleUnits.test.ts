@@ -9,6 +9,10 @@ import { codeOf, connect, type Connection } from './workspace';
 // Stage #2210 (UN1): a component marking that the settle moves between spaces keeps its size in
 // units. Through the batch: a Text created on the canvas over a density-2 container enters it with
 // twice the size, and `floating: true` takes it back to the canvas at half.
+//
+// The Text (`notas/texto`) hugs its content on both axes, so the layout of a materialized marking gives it the size
+// of its text (the `rect` of a `create_marking` only says where): "Label" measures 35 × 17 on the canvas (density 1)
+// and the same size in units, 70 × 34, in a density-2 container.
 
 interface MembershipEntry {
   kind: 'marking' | 'container';
@@ -91,10 +95,10 @@ describe('a Text over a density-2 container', () => {
     const label = byName(after, 'Label');
     expect(label.containerId).toBe(before.containers[0]!.id);
     expect(label.floating ?? false).toBe(false);
-    expect(label.rect).toMatchObject({ x: 20, y: 20, width: 160, height: 40 });
+    expect(label.rect).toMatchObject({ x: 20, y: 20, width: 70, height: 34 });
     const data = await read(label.id);
     expect(data.space).toBe('container');
-    expect(data.rect).toMatchObject({ width: 160, height: 40 });
+    expect(data.rect).toMatchObject({ width: 70, height: 34 });
   });
 
   it('floating: true halves it on the canvas, with the same top-left corner on screen', async () => {
@@ -109,10 +113,10 @@ describe('a Text over a density-2 container', () => {
     const floated = byName(after, 'Label');
     expect(floated.containerId).toBeNull();
     expect(floated.floating).toBe(true);
-    expect(floated.rect).toMatchObject({ x: 20, y: 20, width: 80, height: 20 });
+    expect(floated.rect).toMatchObject({ x: 20, y: 20, width: 35, height: 17 });
     const data = await read(label.id);
     expect(data).toMatchObject({ space: 'canvas', floating: true });
-    expect(data.rect).toMatchObject({ width: 80, height: 20 });
+    expect(data.rect).toMatchObject({ width: 35, height: 17 });
     expect(data.ref).toContain(codeOf(label.id));
   });
 
@@ -134,9 +138,9 @@ describe('a Text over a density-2 container', () => {
     const after = acceptAllAndApply(dir, proposed.proposal.id);
     expect(byName(after, 'Label')).toMatchObject({
       containerId: p.containers[0]!.id,
-      rect: { x: 20, y: 20, width: 160, height: 40 },
+      rect: { x: 20, y: 20, width: 70, height: 34 },
     });
-    expect((await read(label.id)).rect).toMatchObject({ width: 160, height: 40 });
+    expect((await read(label.id)).rect).toMatchObject({ width: 70, height: 34 });
   });
 });
 
@@ -156,7 +160,7 @@ describe('`update_marking` with `move` converts by units too', () => {
     const before = acceptAllAndApply(dir, seeded.proposal.id);
     expect(byName(before, 'Loose')).toMatchObject({
       containerId: null,
-      rect: { x: 500, y: 20, width: 80, height: 20 },
+      rect: { x: 500, y: 20, width: 39, height: 17 },
     });
     const operations = [
       {
@@ -172,7 +176,7 @@ describe('`update_marking` with `move` converts by units too', () => {
     const after = acceptAllAndApply(dir, proposed.proposal.id);
     expect(byName(after, 'Loose')).toMatchObject({
       containerId: before.containers[0]!.id,
-      rect: { x: 20, y: 20, width: 160, height: 40 },
+      rect: { x: 20, y: 20, width: 78, height: 34 },
     });
   });
 });
@@ -214,7 +218,7 @@ describe('a plain area carries its Text and the set scales as a whole', () => {
     expect(byName(after, 'Kid2')).toMatchObject({
       containerId: null,
       parentId: area.id,
-      rect: { x: 530, y: 110, width: 80, height: 20 },
+      rect: { x: 530, y: 110, width: 29, height: 17 },
     });
   });
 });
