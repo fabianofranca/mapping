@@ -24,7 +24,7 @@ import { CopyButtons } from './CopyActions';
 import { useDetailsExtension } from './DetailsExtension';
 import { DetailsIdentity } from './DetailsIdentity';
 import { Section } from './DetailsSection';
-import { arrangeHintKey, arrangeMarking, canArrangeMarking } from './arrange';
+import { canFitMarking, fitMarking } from './fit';
 import { useEditor } from './EditorContext';
 import { Notice } from './Notice';
 import { keepFocusAfterAction } from './focus';
@@ -134,8 +134,8 @@ export function MarkingPanel({
   const containerName = image ? imageLabel(image) : t('canvas.name');
   const identity = ext?.identity(marking.id) ?? null;
   const order = siblingPosition(project, marking.id);
-  const arrangeable = canArrangeMarking(editor, marking.id);
-  const arrangeBlocked = usePrincipalOnly('arrange');
+  const fittable = canFitMarking(editor, marking.id);
+  const fitBlocked = usePrincipalOnly('fit');
   const deleteBlocked = usePrincipalOnly('delete', [marking.id]);
   // Position and size are a single change (`rect`): with a marker, the two rows become
   // one, with a two-line label and a bracket (HANDOFF-REVIEW-DETAILS 2.2).
@@ -375,19 +375,14 @@ export function MarkingPanel({
       {ext?.others(marking.id)}
 
       <div class="row">
-        {arrangeable && (
+        {fittable && (
           <IconButton
-            icon="arrange"
-            label={t('arrange.action')}
-            text={t('arrange.action')}
-            tooltip={t(
-              arrangeBlocked
-                ? 'perspective.principalOnly'
-                : arrangeHintKey(editor, marking.id),
-            )}
-            shortcut={SHORTCUT_LABELS.arrange}
-            disabled={readOnly || arrangeBlocked}
-            onClick={() => arrangeMarking(editor, marking.id)}
+            icon="fit-layout"
+            label={t('fit.action')}
+            text={t('fit.action')}
+            tooltip={t(fitBlocked ? 'perspective.principalOnly' : 'fit.hint')}
+            disabled={readOnly || fitBlocked}
+            onClick={() => fitMarking(editor, marking.id)}
           />
         )}
         <Button
