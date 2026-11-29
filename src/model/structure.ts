@@ -5,6 +5,7 @@ import {
 } from './componentCatalog';
 import { componentSlots, slotKey } from './components/slots';
 import type { TextMeasurer } from './components/instantiate';
+import { slotAssignment } from './componentMarkings';
 import { creationParents } from './creationRule';
 import { fail } from './errors';
 import {
@@ -98,9 +99,16 @@ function checkParent(p: Project, marking: Marking, parent: Marking): void {
   }
 }
 
-/** Is `m` a child of `parentId` in the slot `slot` (absent: no stored slot)? */
-const inSlot = (m: Marking, parentId: string, slot: string | undefined): boolean =>
-  m.parentId === parentId && m.slot === slot;
+/** The slot a child counts in: the one it is stored in, else the one the drawing gives it (`slotAssignment`). */
+type SlotOf = (m: Marking) => string | undefined;
+
+/** Is `m` a child of `parentId` in the slot `slot` (absent: the parent has a single slot or is an observation marking)? */
+const inSlot = (
+  m: Marking,
+  parentId: string,
+  slot: string | undefined,
+  slotOf: SlotOf,
+): boolean => m.parentId === parentId && slotOf(m) === slot;
 
 /**
  * The array with the marking at the place `index` says among the children of its slot: before the one that
@@ -112,13 +120,14 @@ function placed(
   markings: readonly Marking[],
   id: string,
   index: number | undefined,
+  slotOf: SlotOf,
 ): readonly Marking[] {
   const marking = markings.find((m) => m.id === id) as Marking;
   if (index !== undefined && (!Number.isInteger(index) || index < 0))
     fail('invalid-index');
   const list = markings.filter((m) => m.id !== id);
   const { parentId, slot } = marking;
-  const kids = list.filter((m) => inSlot(m, parentId as string, slot));
+  const kids = list.filter((m) => inSlot(m, parentId as string, slot, slotOf));
   const target = index === undefined ? undefined : kids[index];
   let at: number;
   if (target !== undefined) at = list.indexOf(target);
@@ -255,12 +264,29 @@ function planParent(
   };
 }
 
+/**
+ * The slot each child of the target parent counts in when the index is read: the stored one, else the one the
+ * drawing gives it, so the position means what the drop line showed (a parent with several slots only).
+ */
+function effectiveSlots(
+  p: Project,
+  catalog: ComponentCatalog,
+  measure: TextMeasurer,
+  target: ParentTarget | null,
+  slot: string | undefined,
+): SlotOf {
+  if (target === null || slot === undefined) return (m) => m.slot;
+  const drawn = slotAssignment(p, catalog, measure, target.parentId);
+  return (m) => m.slot ?? drawn.get(m.id);
+}
+
 /** The markings with `id` at its stored structure and in the place `index` asks for (or in place, if it already sits in that slot). */
 function structured(
   markings: readonly Marking[],
   marking: Marking,
   target: ParentTarget | null,
   slot: string | undefined,
+  slotOf: SlotOf,
 ): readonly Marking[] {
   const staged = markings.map((m) => {
     if (m.id !== marking.id) return m;
@@ -268,8 +294,9 @@ function structured(
     return slot === undefined ? loose : { ...loose, slot };
   });
   if (target === null) return staged;
-  const keepsPlace = target.index === undefined && inSlot(marking, target.parentId, slot);
-  return keepsPlace ? staged : placed(staged, marking.id, target.index);
+  const keepsPlace =
+    target.index === undefined && inSlot(marking, target.parentId, slot, slotOf);
+  return keepsPlace ? staged : placed(staged, marking.id, target.index, slotOf);
 }
 
 const sameIds = (a: readonly Marking[], b: readonly Marking[]): boolean =>
@@ -291,7 +318,7 @@ const sameIds = (a: readonly Marking[], b: readonly Marking[]): boolean =>
 export function setMarkingParent(
   p: Project,
   catalog: ComponentCatalog,
-  _measure: TextMeasurer,
+  measure: TextMeasurer,
   markingId: string,
   target: ParentTarget | null,
   options: SetParentOptions = {},
@@ -301,7 +328,8 @@ export function setMarkingParent(
   if (plan.moves) requireUnlocked(canEditMarkingGeometry(p, markingId));
   const settleOptions = withMinSizes(p, catalog, options);
   const base = movedInto(p, marking, plan, settleOptions);
-  const markings = structured(base.markings, marking, target, plan.slot);
+  const slotOf = effectiveSlots(p, catalog, measure, target, plan.slot);
+  const markings = structured(base.markings, marking, target, plan.slot, slotOf);
   if (!plan.moves && sameStructure(marking, p.markings, markings)) return p;
   return settleFrom(p, { ...base, markings }, settleOptions);
 }
@@ -374,10 +402,15 @@ export function applyNatureChanges(
   const became = [...changed].filter((id) => now.has(id));
   const parents = creationParents(next, became);
   const stored = new Set(became);
+  // A parent that stopped being materialized holds no slot: its stored children keep it as parent only.
+  const lost = new Set([...changed].filter((id) => !now.has(id)));
   const staged: Project = {
     ...next,
     markings: next.markings.map((m) => {
-      if (!changed.has(m.id)) return m;
+      if (!changed.has(m.id)) {
+        const orphaned = m.slot !== undefined && lost.has(m.parentId ?? '');
+        return orphaned ? withoutSlot(m) : m;
+      }
       if (!stored.has(m.id)) return withoutSlot(m);
       return withoutSlot({ ...m, parentId: parents.get(m.id) ?? null });
     }),

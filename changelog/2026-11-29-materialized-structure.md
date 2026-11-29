@@ -24,3 +24,11 @@
 - The `dist/index.html` ceiling rose 16 KiB, from 2834432 to 2850816, by the budget rule; above the limits, `bug` #3173 for the owner to review.
 - The `dist/index.html` ceiling rose another 16 KiB, from 2850816 to 2867200, by the budget rule, after bringing `main` in; above the limits, `bug` #3216 for the owner to review.
 - **A child moved to another slot of the same parent no longer gives a false `component-overflow`**: a hug slot (like `actions`) measures the size of the children whose rectangle lies away from it, not the gap to the ones that sit in it; the child keeps its `rect`. `Ctrl+Z` and `Ctrl+Shift+Z` now reach the editor with the focus on a checkbox or radio (they stay with a text field).
+
+## Corrigido
+
+- **A stored child moved past the edge of its container stops at the edge**: moving a materialized child (the MCP's `move_marking`, Details' x and y) beyond the image, or moving a parent whose overhanging child would leave the image, no longer leaves a rectangle outside the image (`rect-out-of-image`); the move stops where the set touches the edge, and the child keeps its parent and its slot.
+- **A marking that stops being a component no longer leaves a slot behind on its children**: removing its component annotation, converting it to a free one, or a library update or removal that drops its component now clears the `slot` of its stored children (they stay its children), so the project no longer reports `slot-without-parent`. Deleting a layer that cascades to a component annotation does the same, and the deletion preview counts the same result.
+- **The position among the children of a slot counts the children whose slot is read from the geometry** (projects from before the stored slot): `update_marking` with `parent`, `slot` and an index, or dropping at the insertion line, now lands where the line was shown instead of after those children.
+- **A marking that becomes a component can no longer take one of its own children as its parent** (the parent rule of a new or newly typed component, a paste and a proposal's created markings leave the marking's own stored subtree out), which used to drop the parent of both.
+- **`update_marking` with both `parent` and `rect` now describes both in the step** (it used to mention only the parent).

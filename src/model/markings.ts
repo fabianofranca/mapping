@@ -28,6 +28,7 @@ import {
 } from './hierarchySettle';
 import { canDeleteMarking, canEditMarkingGeometry, requireUnlocked } from './locks';
 import { findById, normalizeOptionalName, updateById } from './project';
+import { materializedIds } from './nature';
 import { projectIndex, idInUse } from './projectIndex';
 import { countBrokenRefs } from './refs';
 import {
@@ -288,6 +289,52 @@ export function checkArrowsStayOnPage(
   }
 }
 
+/** Does the marking sit in the stored structure of its space: a materialized one under a solid parent of that space? */
+function followsStoredParent(p: Project, m: Marking): boolean {
+  if (m.parentId === null || m.floating || !materializedIds(p).has(m.id)) return false;
+  const parent = projectIndex(p).markings.get(m.parentId);
+  return (
+    parent !== undefined &&
+    !parent.floating &&
+    !parent.decorative &&
+    parent.containerId === m.containerId &&
+    parent.pageId === m.pageId
+  );
+}
+
+/**
+ * The offset a move takes, stopped at the container's limit when the marking stays in its space (stage #3087): a
+ * stored child cannot leave the space of its parent, and the ones that travel with a marking that stays (stored
+ * children may overhang their parent) must not end outside the image. A marking that leaves its container
+ * takes the whole set with it, so the offset is kept; so it is on the canvas, which has no limit.
+ */
+function fittedShift(
+  p: Project,
+  marking: Marking,
+  affected: ReadonlySet<string>,
+  want: { readonly dx: number; readonly dy: number },
+): { readonly dx: number; readonly dy: number } {
+  const bounds = spaceOf(p, marking).bounds;
+  if (bounds === null) return want;
+  const leaves =
+    !followsStoredParent(p, marking) &&
+    !containsRect(bounds, translateRect(marking.rect, want.dx, want.dy));
+  if (leaves) return want;
+  let [lowX, highX, lowY, highY] = [-Infinity, Infinity, -Infinity, Infinity];
+  for (const id of affected) {
+    const m = projectIndex(p).markings.get(id);
+    if (m === undefined || m.containerId !== marking.containerId) continue;
+    lowX = Math.max(lowX, bounds.x - m.rect.x);
+    highX = Math.min(highX, right(bounds) - right(m.rect));
+    lowY = Math.max(lowY, bounds.y - m.rect.y);
+    highY = Math.min(highY, bottom(bounds) - bottom(m.rect));
+  }
+  return {
+    dx: lowX > highX ? want.dx : clamp(want.dx, lowX, highX),
+    dy: lowY > highY ? want.dy : clamp(want.dy, lowY, highY),
+  };
+}
+
 /**
  * Moves the marking by the (integer) offset. Inside a container, it also takes all the
  * descendants along (locked ones included: the relative position between them and the marking
@@ -306,18 +353,22 @@ export function moveMarking(
   options?: RectOptions,
 ): Project {
   if (!Number.isInteger(dx) || !Number.isInteger(dy)) fail('rect-not-integer');
-  findById(p.markings, markingId);
+  const marking = findById(p.markings, markingId);
   if (dx === 0 && dy === 0) return p;
   requireUnlocked(canEditMarkingGeometry(p, markingId));
   // Takes the descendants (in a container) and the anchored ones, with their descendants and
   // anchored ones.
   const affected = withAnchoredFollowers(p, [markingId]);
+  const shift = fittedShift(p, marking, affected, { dx, dy });
+  if (shift.dx === 0 && shift.dy === 0) return p;
   return settled(
     p,
     {
       ...p,
       markings: p.markings.map((m) =>
-        affected.has(m.id) ? { ...m, rect: translateRect(m.rect, dx, dy) } : m,
+        affected.has(m.id)
+          ? { ...m, rect: translateRect(m.rect, shift.dx, shift.dy) }
+          : m,
       ),
     },
     markingId,

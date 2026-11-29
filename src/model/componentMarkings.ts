@@ -1297,26 +1297,37 @@ function namedSlotsOf(p: Project, catalog: ComponentCatalog, parent: Marking): s
 }
 
 /**
- * Reads the slot a child of a materialized parent is in (`assignSlots`: the stored one, else the one the geometry
- * gives; a child with no stored slot reads today's assignment): only a parent with several slots has one to read;
- * `undefined` otherwise. The structure operations write it
+ * The slot each child of a materialized parent is in, as the drawing assigns it (`assignSlots`: the stored one,
+ * else the one the geometry gives; a child with no stored slot reads today's assignment), by child id: only a
+ * parent with several slots has any; empty otherwise.
+ */
+export function slotAssignment(
+  p: Project,
+  catalog: ComponentCatalog,
+  measure: TextMeasurer,
+  parentId: string,
+): ReadonlyMap<string, string> {
+  const out = new Map<string, string>();
+  const parent = projectIndex(p).markings.get(parentId);
+  if (parent === undefined) return out;
+  const mc = markingComponent(p, catalog, parentId);
+  const drawn = drawnWithSlots(p, mc, parent.containerId);
+  if (mc === null || drawn === null || namedSlotsOf(p, catalog, parent).length === 0) {
+    return out;
+  }
+  const scene = sceneOfSlots(p, catalog, parent, mc, drawn, measure, undefined);
+  for (const [key, kids] of scene.kids) for (const kid of kids) out.set(kid.id, key);
+  return out;
+}
+
+/**
+ * Reads the slot a child of a materialized parent is in (`slotAssignment`): only a parent with several slots has
+ * one to read; `undefined` otherwise. The structure operations write it
  * along with the parent when the catalog is at hand (stage #3087, decision 2).
  */
 export function slotReader(catalog: ComponentCatalog, measure: TextMeasurer): SlotReader {
-  return (p, parentId, childId) => {
-    const parent = projectIndex(p).markings.get(parentId);
-    if (parent === undefined) return undefined;
-    const mc = markingComponent(p, catalog, parentId);
-    const drawn = drawnWithSlots(p, mc, parent.containerId);
-    if (mc === null || drawn === null || namedSlotsOf(p, catalog, parent).length === 0) {
-      return undefined;
-    }
-    const scene = sceneOfSlots(p, catalog, parent, mc, drawn, measure, undefined);
-    for (const [key, kids] of scene.kids) {
-      if (kids.some((kid) => kid.id === childId)) return key;
-    }
-    return undefined;
-  };
+  return (p, parentId, childId) =>
+    slotAssignment(p, catalog, measure, parentId).get(childId);
 }
 
 /**

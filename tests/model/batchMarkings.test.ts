@@ -20,6 +20,7 @@ import { SPEC_ID, componentProject, testCatalog } from './componentFixtures';
 import { emptyProject, marking, sampleProject } from './fixtures';
 import { notesCatalog, notesProject, NOTES_SPEC_ID } from './notesFixtures';
 import { slotsLibrary, slotsProject } from '../mcp/slotsProject';
+import { r, raw, structureProject } from '../support/structureFixtures';
 
 // The marking rules of the MCP batch (`add_container` with a background, `create_marking`, `update_marking`)
 // live in `src/model/batchMarkings.ts`: pure functions over the project, the component catalog, the text
@@ -440,6 +441,24 @@ describe('updateBatchMarking', () => {
     const released = update(anchored.project, 'M5', { anchor: null });
     expect(marking(released.project, 'M5').anchor ?? null).toBeNull();
     expect(released.changes).toEqual(['remove the anchor']);
+  });
+
+  it('`parent` with `rect` describes both the parent and the new rectangle', () => {
+    const p = structureProject(
+      [raw('P', r(0, 0, 600, 500)), raw('C', r(20, 20, 100, 50), { parentId: 'P' })],
+      ['C'],
+    );
+    const loose = update(p, 'C', { parent: null, rect: r(500, 300, 100, 50) });
+    expect(marking(loose.project, 'C')).toMatchObject({
+      parentId: null,
+      rect: r(500, 300, 100, 50),
+    });
+    expect(loose.changes).toEqual([
+      'no parent (loose)',
+      'rectangle x 500, y 300, 100×50',
+    ]);
+    const inside = update(loose.project, 'C', { parent: 'P', rect: r(40, 40, 100, 50) });
+    expect(inside.changes).toEqual(['parent "P"', 'rectangle x 40, y 40, 100×50']);
   });
 
   it('`slot` without `parent`, and `parent` with `container`, are refused', () => {

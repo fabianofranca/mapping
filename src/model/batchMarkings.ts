@@ -1165,8 +1165,13 @@ function changeRect(
   );
   return {
     project,
-    change: `rectangle x ${rect.x}, y ${rect.y}, ${rect.width}×${rect.height}`,
+    change: rectChange(rect),
   };
+}
+
+/** The step text of a new rectangle. */
+function rectChange(rect: Rect): string {
+  return `rectangle x ${rect.x}, y ${rect.y}, ${rect.width}×${rect.height}`;
 }
 
 /** The fields of `update_marking` that change the item's own data (name, source, lock and review). */
@@ -1279,6 +1284,7 @@ function applyParent(
           args.slot === undefined ? '' : ` slot ${quotedLabel(args.slot)}`
         }`,
   );
+  if (args.rect !== undefined) changes.push(rectChange(args.rect));
   return project;
 }
 

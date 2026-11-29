@@ -1,3 +1,4 @@
+import { projectIndex } from './projectIndex';
 import { canContain, equalRectRanks, pickParent, type Entry } from './settleParent';
 import type { Marking, Project } from './types';
 
@@ -12,9 +13,25 @@ import type { Marking, Project } from './types';
 const spaceKeyOf = (m: Pick<Marking, 'containerId' | 'pageId'>): string =>
   m.containerId ?? `\u0000canvas:${m.pageId ?? ''}`;
 
+/** The marking and its stored descendants (a visited set, so a cycle in an invalid file ends the walk). */
+function subtreeOf(p: Project, id: string): ReadonlySet<string> {
+  const { children } = projectIndex(p);
+  const seen = new Set<string>([id]);
+  const stack = [id];
+  while (stack.length > 0) {
+    for (const kid of children.get(stack.pop() as string) ?? []) {
+      if (seen.has(kid.id)) continue;
+      seen.add(kid.id);
+      stack.push(kid.id);
+    }
+  }
+  return seen;
+}
+
 /**
  * The parent the geometry gives each of `ids` now. A floating marking has none; a marking whose
- * space holds no larger or earlier one that contains it has none (`null`). Same tie rules as the settle
+ * space holds no larger or earlier one that contains it has none (`null`). Never one of its own stored subtree (a
+ * parent there would close a cycle). Same tie rules as the settle
  * (`pickParent`): of the candidates of least area, the current parent if it is one of them, else the innermost.
  */
 export function creationParents(
@@ -44,8 +61,12 @@ export function creationParents(
     for (const e of group) {
       if (!wanted.has(e.m.id)) continue;
       const own = rankOf(e.m.id);
+      const subtree = subtreeOf(p, e.m.id);
       const candidates = group.filter(
-        (c) => !c.m.decorative && canContain(c.m.rect, rankOf(c.m.id), e.m.rect, own),
+        (c) =>
+          !c.m.decorative &&
+          !subtree.has(c.m.id) &&
+          canContain(c.m.rect, rankOf(c.m.id), e.m.rect, own),
       );
       out.set(e.m.id, pickParent(candidates, e.m.parentId, rankOf));
     }
