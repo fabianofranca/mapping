@@ -36,13 +36,13 @@ const proposalPath = (id: string) => join(dir(), proposalFilePath(id));
 const AT = '2026-11-29T12:00:00.000Z';
 
 /** Writes what the merge driver writes: the merged `mapping.json` and the merge proposal `id`. */
-function writeMerge(id: string): void {
+function writeMerge(id: string, status: 'open' | 'rejected' = 'open'): void {
   const before: Project = readProject(dir());
   const marking = before.markings[0]!;
   const result = mergeProjects(
     before,
-    renameMarking(before, marking.id, 'Ours'),
-    renameMarking(before, marking.id, 'Theirs'),
+    renameMarking(before, marking.id, `Ours ${id}`),
+    renameMarking(before, marking.id, `Theirs ${id}`),
   );
   if ('refused' in result) throw new Error('merge refused');
   writeFileSync(join(dir(), 'mapping.json'), serialize(result.project));
@@ -51,7 +51,7 @@ function writeMerge(id: string): void {
     { id, createdAt: AT },
   );
   mkdirSync(join(dir(), proposalDir(id)), { recursive: true });
-  writeFileSync(proposalPath(id), serializeProposal(proposal));
+  writeFileSync(proposalPath(id), serializeProposal({ ...proposal, status }));
 }
 
 const refOf = (id: string) => `p/${id}`;
@@ -135,6 +135,37 @@ describe('a merge proposal over the MCP', () => {
     expect(hashOf(proposalPath('MERGE2'))).toBe(before);
     expect(hashOf(join(dir(), 'mapping.json'))).toBe(mapping);
     expect(readProposal(dir(), 'MERGE2').merge).toBeDefined();
+  });
+
+  it('get_proposal_review never tells the agent to supersede or revise a merge proposal', async () => {
+    writeMerge('MERGE4', 'rejected');
+    const rejected = ok(
+      await mcp.call<{ hint: string; revisable: boolean }>('get_proposal_review', {
+        project: 'loja',
+        ref: refOf('MERGE4'),
+      }),
+    );
+    expect(rejected.revisable).toBe(false);
+    expect(rejected.hint).not.toContain('supersedes');
+    expect(rejected.hint).toContain('git add');
+    writeMerge('MERGE5');
+    ok(await mcp.call('withdraw_proposal', { project: 'loja', ref: refOf('MERGE5') }));
+    const withdrawn = ok(
+      await mcp.call<{ hint: string }>('get_proposal_review', {
+        project: 'loja',
+        ref: refOf('MERGE5'),
+      }),
+    );
+    expect(withdrawn.hint).not.toContain('supersedes');
+    expect(withdrawn.hint).not.toContain('wait for the review to finish');
+    writeMerge('MERGE6');
+    const open = ok(
+      await mcp.call<{ hint: string }>('get_proposal_review', {
+        project: 'loja',
+        ref: refOf('MERGE6'),
+      }),
+    );
+    expect(open.hint).toContain('wait for the review to finish');
   });
 
   it('withdraw_proposal works as usual', async () => {

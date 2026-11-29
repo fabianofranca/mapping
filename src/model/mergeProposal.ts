@@ -17,12 +17,11 @@ export interface MergeProposalArgs {
   readonly createdAt: string;
 }
 
-/** What a kept item says in the description: the entity (and field) the merge left as ours. */
+/** What a kept item says in the description: the entity, its id and the field the merge left as ours. */
 function keptLine(k: MergeKept): string {
-  const what = k.entity === 'projectInfo' ? 'project info' : k.entity;
-  const field = k.field === null ? '' : `, field ${k.field}`;
-  const subject = k.entity === 'projectInfo' ? what : `${what} ${k.id}${field}`;
-  return `Kept as ours, not reviewable here: ${subject}`;
+  const entity = k.entity === 'projectInfo' ? 'project info' : k.entity;
+  const field = k.field === null ? '' : ` (field ${k.field})`;
+  return `Kept as ours, not reviewable here: ${entity} ${k.id}${field}`;
 }
 
 /**

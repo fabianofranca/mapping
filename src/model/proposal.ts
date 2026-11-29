@@ -297,9 +297,28 @@ export const PROPOSAL_STRUCTURE_FORMAT_VERSION = 15;
  */
 export const PROPOSAL_MERGE_FORMAT_VERSION = 16;
 
+/** The entities a merge can keep as ours: the change entities, plus what the proposal does not compare. */
+export const MERGE_KEPT_ENTITIES = [
+  'specialization',
+  'platformRepo',
+  'docRepo',
+  'project',
+  'layer',
+  'page',
+  'image',
+  'marking',
+  'arrow',
+  'annotation',
+  'perspective',
+  'arrival',
+  'projectInfo',
+] as const satisfies readonly (
+  ChangeEntity | 'perspective' | 'arrival' | 'projectInfo'
+)[];
+
 /** What a merge kept as ours, with no review, as the `merge` marker lists it (`MergeKept`, `projectMerge.ts`). */
 export interface ProposalMergeKept {
-  readonly entity: ChangeEntity | 'perspective' | 'arrival' | 'projectInfo';
+  readonly entity: (typeof MERGE_KEPT_ENTITIES)[number];
   readonly id: string;
   readonly field: string | null;
 }
@@ -1346,18 +1365,9 @@ export const proposalSchema = z
       .object({
         kept: z.array(
           z.object({
-            entity: z.enum(
-              [
-                ...CHANGE_ENTITIES,
-                'perspective',
-                'arrival',
-                'projectInfo',
-              ] as unknown as [string, ...string[]],
-              {
-                error:
-                  'must be a change entity, "perspective", "arrival" or "projectInfo"',
-              },
-            ),
+            entity: z.enum(MERGE_KEPT_ENTITIES, {
+              error: 'must be a change entity, "perspective", "arrival" or "projectInfo"',
+            }),
             id,
             field: z.string().nullable(),
           }),
