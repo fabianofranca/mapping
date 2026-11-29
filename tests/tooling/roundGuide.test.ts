@@ -664,7 +664,7 @@ describe('round-guide.mjs: base, index and excerpts (#1232, GL1)', () => {
       const steps = out.split('\n').filter((l) => l.startsWith('Steps ('));
       expect(steps).toHaveLength(9);
       const sum = steps.reduce((n, l) => n + Number(/^Steps \((\d+)\)/.exec(l)?.[1]), 0);
-      expect(sum).toBe(82);
+      expect(sum).toBe(83);
       expect(out).not.toMatch(/^\| R12\.\d/m);
     });
 

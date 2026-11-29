@@ -10,9 +10,11 @@ import {
   pinch,
   revealRect,
   screenToCanvas,
-  wheelZoomFactor,
+  WHEEL_ZOOM_STEP,
+  wheelAction,
   zoomAt,
 } from '../../src/canvas/viewport';
+import { shortcutFor } from '../../src/app/shortcuts';
 
 const close = (a: { x: number; y: number }, b: { x: number; y: number }) => {
   expect(a.x).toBeCloseTo(b.x, 6);
@@ -84,11 +86,89 @@ describe('viewport', () => {
     );
     expect(next).toEqual({ x: 105, y: 55, scale: 2 });
   });
+});
 
-  it('wheel: up zooms in, down zooms out', () => {
-    expect(wheelZoomFactor(-100, 0, false)).toBeGreaterThan(1);
-    expect(wheelZoomFactor(100, 0, false)).toBeLessThan(1);
-    expect(wheelZoomFactor(3, 1, false)).toBeCloseTo(wheelZoomFactor(48, 0, false));
+describe('wheelAction', () => {
+  const ev = (o: Partial<Parameters<typeof wheelAction>[0]> = {}) => ({
+    deltaX: 0,
+    deltaY: 0,
+    deltaMode: 0,
+    ctrlKey: false,
+    metaKey: false,
+    shiftKey: false,
+    ...o,
+  });
+  const factorOf = (a: ReturnType<typeof wheelAction>) =>
+    a.kind === 'zoom' ? a.factor : NaN;
+
+  it('a plain wheel pans by (−deltaX, −deltaY) and never zooms', () => {
+    expect(wheelAction(ev({ deltaX: 12, deltaY: 40 }), false)).toEqual({
+      kind: 'pan',
+      dx: -12,
+      dy: -40,
+    });
+  });
+
+  it('Shift on a vertical-only wheel pans sideways; with a deltaX it does not swap', () => {
+    expect(wheelAction(ev({ deltaY: 40, shiftKey: true }), false)).toEqual({
+      kind: 'pan',
+      dx: -40,
+      dy: 0,
+    });
+    expect(wheelAction(ev({ deltaX: 5, deltaY: 40, shiftKey: true }), false)).toEqual({
+      kind: 'pan',
+      dx: -5,
+      dy: -40,
+    });
+  });
+
+  it('Ctrl and ⌘ with a 100 px click zoom ×1.25', () => {
+    for (const k of ['ctrlKey', 'metaKey'] as const) {
+      const a = wheelAction(ev({ deltaY: -100, [k]: true }), false);
+      expect(factorOf(a)).toBeCloseTo(1.25, 3);
+    }
+  });
+
+  it('a pinch-size Ctrl event zooms by exp(0.05)', () => {
+    expect(factorOf(wheelAction(ev({ deltaY: -5, ctrlKey: true }), false))).toBeCloseTo(
+      Math.exp(0.05),
+      6,
+    );
+  });
+
+  it('deltaMode 1 (lines) is 16× the pixels', () => {
+    expect(wheelAction(ev({ deltaY: 3, deltaMode: 1 }), false)).toEqual({
+      kind: 'pan',
+      dx: -0,
+      dy: -48,
+    });
+  });
+
+  it('with the option on, a plain wheel zooms as before and Shift still pans', () => {
+    expect(factorOf(wheelAction(ev({ deltaY: -100 }), true))).toBeCloseTo(
+      Math.exp(100 * 0.0015),
+      6,
+    );
+    expect(wheelAction(ev({ deltaY: 40, shiftKey: true }), true).kind).toBe('pan');
+  });
+
+  it('Alt changes nothing', () => {
+    const base = ev({ deltaY: 40 });
+    expect(wheelAction({ ...base, altKey: true } as typeof base, false)).toEqual(
+      wheelAction(base, false),
+    );
+  });
+
+  it('the Ctrl/⌘ click factor equals the Ctrl+= factor', () => {
+    const key = shortcutFor({
+      key: '=',
+      code: 'Equal',
+      ctrlKey: true,
+      metaKey: false,
+      shiftKey: false,
+      altKey: false,
+    });
+    expect(key).toEqual({ kind: 'zoom', factor: WHEEL_ZOOM_STEP });
   });
 });
 

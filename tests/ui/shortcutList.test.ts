@@ -116,6 +116,24 @@ describe('Help shortcut list (P10)', () => {
     expect(row?.label).toBe(t('shortcuts.selectRect'));
   });
 
+  it('lists the wheel, pan and pointer-zoom rows in the view group', () => {
+    const view = groups.find((g) => g.id === 'view');
+    const wheel = t('shortcuts.key.wheel');
+    const find = (label: string) => view?.rows.find((r) => r.label === label);
+    expect(find(t('shortcuts.pan'))?.combos.map(comboText)).toEqual([
+      wheel,
+      t('shortcuts.key.twoFingers'),
+    ]);
+    expect(find(t('shortcuts.panSideways'))?.combos.map(comboText)).toEqual([
+      `Shift + ${wheel}`,
+    ]);
+    expect(find(t('shortcuts.zoomPointer'))?.combos.map(comboText)).toEqual([
+      `Ctrl + ${wheel}`,
+      `⌘ + ${wheel}`,
+      t('shortcuts.key.pinch'),
+    ]);
+  });
+
   it('lists the Esc that closes Details or Comments, right after the selection Esc', () => {
     const edit = groups.find((g) => g.id === 'edit');
     const labels = edit?.rows.map((r) => r.label) ?? [];

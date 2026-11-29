@@ -5,6 +5,8 @@ import { t } from '../../src/i18n';
 import {
   locale,
   setShowComponentsOnPhotos,
+  setWheelZooms,
+  wheelZooms,
   showComponentsOnPhotos,
   theme,
 } from '../../src/store/settings';
@@ -576,6 +578,23 @@ describe('SettingsDialog', () => {
     expect(localStorage.getItem('mapping.showComponentsOnPhotos')).toBe('on');
     await userEvent.click(box);
     expect(showComponentsOnPhotos.value).toBe(false);
+  });
+
+  it('Mouse wheel zooms: turns on, turns off and saves', async () => {
+    localStorage.clear();
+    setWheelZooms(false);
+    render(<SettingsDialog onClose={vi.fn()} onShowShortcuts={vi.fn()} />);
+    const box = within(dialogEl()).getByRole<HTMLInputElement>('checkbox', {
+      name: new RegExp(t('view.wheelZooms')),
+      hidden: true,
+    });
+    expect(box.checked).toBe(false);
+    await userEvent.click(box);
+    expect(wheelZooms.value).toBe(true);
+    expect(box.checked).toBe(true);
+    expect(localStorage.getItem('mapping.wheelZooms')).toBe('on');
+    await userEvent.click(box);
+    expect(wheelZooms.value).toBe(false);
   });
 
   it('link to the shortcuts', async () => {

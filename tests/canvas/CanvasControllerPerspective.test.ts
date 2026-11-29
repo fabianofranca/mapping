@@ -199,7 +199,7 @@ describe('CanvasController: open perspective', () => {
     flush();
     rafCalls = 0;
     container.dispatchEvent(
-      new WheelEvent('wheel', { deltaY: -40, clientX: 600, clientY: 450 }),
+      new WheelEvent('wheel', { deltaY: -40, ctrlKey: true, clientX: 600, clientY: 450 }),
     );
     controller.centerOnPoint({ x: 100, y: 2100 });
     expect(rafCalls).toBe(1);

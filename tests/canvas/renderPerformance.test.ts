@@ -167,6 +167,7 @@ describe('canvas rendering with the large project', () => {
         container.dispatchEvent(
           new WheelEvent('wheel', {
             deltaY: i % 2 ? 40 : -40,
+            ctrlKey: true,
             clientX: 190,
             clientY: 350,
           }),
@@ -206,6 +207,7 @@ describe('canvas rendering with the large project', () => {
         container.dispatchEvent(
           new WheelEvent('wheel', {
             deltaY: i % 2 ? 40 : -40,
+            ctrlKey: true,
             clientX: 190,
             clientY: 350,
           }),
