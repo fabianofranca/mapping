@@ -12,11 +12,7 @@ import type { SpecContainerClassSet } from './containerClasses';
 import { type Library, type TextFile, loadLibrary } from './components/library';
 import { type Origin, screenFromSource } from './components/origin';
 import type { IconSet } from './components/icons';
-import {
-  fitComponentSize,
-  resolveSizing,
-  resolveWeight,
-} from './components/sizing';
+import { fitComponentSize, resolveSizing, resolveWeight } from './components/sizing';
 import {
   MODE_AXIS,
   createTokenTables,
