@@ -1,4 +1,4 @@
-# Empty values of migrated fields — 2026-11-29 (épico `epic/migration-empty-values`, PR #0, MCP 0.75.1, schema v27, unchanged)
+# Empty values of migrated fields — 2026-11-29 (épico `epic/migration-empty-values`, PR #3257, MCP 0.75.1, schema v27, unchanged)
 
 ## Corrigido
 
