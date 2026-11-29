@@ -132,6 +132,12 @@ describe('split of the full round into blocks (stages #424, #841, #2024 and #262
     expect(blocks.map((b) => b.n)).toEqual([1, 2, 3, 4, 5, 6, 7]);
   });
 
+  it('docs/TESTING.md has a single "On-demand scripts" heading, so no main script falls below it (finding 3 of #3314)', () => {
+    const headings = GUIDE.split('\n').filter((l) => /^### On-demand scripts/.test(l));
+    expect(headings).toHaveLength(1);
+    expect(steps.filter((s) => s.startsWith('R60.'))).toHaveLength(9);
+  });
+
   it('every step from R0 to R68 is in exactly one block, and R0 in all of them', () => {
     for (const s of steps) {
       const where = blockOf(s);
