@@ -149,7 +149,7 @@ export const templatePtBR: {
   'model.library.draw.exampleMode':
     'tipo "{typeId}", o exemplo "{name}", modo {mode}, tamanho inicial {size}: {reason}',
   'model.library.sizingField':
-    'tipo "{typeId}": o {axis} do `sizing` lê o campo "{key}", que não é um campo numérico; o eixo não pode ser redimensionado',
+    'tipo "{typeId}": o {axis} do sizing lê o campo "{key}", que não é um campo numérico; o eixo não pode ser redimensionado',
   'model.library.drawFailed': 'falha ao desenhar: {error}',
   'model.library.buildFailed':
     'não foi possível montar a biblioteca para provar os exemplos de sistema externo: {reason}',

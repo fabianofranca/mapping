@@ -156,7 +156,7 @@ export const libraryMessages = {
     'type "{typeId}", the example "{name}", mode {mode}, initial size {size}: {reason}',
   // A `sizing` axis that reads a field that is not a `number` one (decision 22 of #3136).
   'library.sizingField':
-    'type "{typeId}": the {axis} of the `sizing` reads the field "{key}", which is not a number field; the axis cannot be resized',
+    'type "{typeId}": the {axis} of the sizing reads the field "{key}", which is not a number field; the axis cannot be resized',
   'library.drawFailed': 'failed to draw: {error}',
   'library.buildFailed':
     'could not build the library to prove the external system examples: {reason}',
