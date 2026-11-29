@@ -1,0 +1,45 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "initials-avatar",
+  "name": "Initials avatar",
+  "size": { "width": 160, "height": 48 },
+  "sizing": { "width": 160, "height": 48 },
+  "preview": { "name": "  ana" },
+  "template": {
+    "type": "frame",
+    "layout": { "type": "row", "gap": 8, "align": "center" },
+    "children": [
+      {
+        "type": "frame",
+        "name": "disc",
+        "width": 48,
+        "height": 48,
+        "layout": { "type": "none" },
+        "children": [
+          { "type": "ellipse", "width": 48, "height": 48, "fill": "#2563EB" },
+          {
+            "type": "text",
+            "name": "initial",
+            "width": 48,
+            "height": 48,
+            "color": "#FFFFFF",
+            "font": { "size": 24, "align": "center", "verticalAlign": "middle" },
+            "text": {
+              "$upper": { "$charAt": [{ "$trim": { "$field": "name" } }, 0] }
+            }
+          }
+        ]
+      },
+      {
+        "type": "text",
+        "name": "handle",
+        "color": "#0F172A",
+        "font": { "size": 16 },
+        "text": {
+          "$concat": ["@", { "$lower": { "$trim": { "$field": "name" } } }]
+        }
+      }
+    ]
+  }
+}

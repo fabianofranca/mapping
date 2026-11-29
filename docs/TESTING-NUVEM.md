@@ -7,7 +7,7 @@ The session is created by the **orchestrator** of the automated flow (`docs/PROC
 - **Directed by a list of scripts or steps:** "Read `docs/TESTING-NUVEM.md` and run in `modo dirigido`: R0 and R2. Branch `epic/x`, commit `abc1234`. `Relato na sub-issue #123`. `Coordenador: session_…`."
 - **Directed by the findings of a previous report:** "… in `modo dirigido`: findings 2 to 5 of the report at <comment link>. `<tail>`" (finding number or code, such as "A1 to A3")
 - **Directed by the phases of a stage:** "… in `modo dirigido`: phases X and Y of stage #301. `<tail>`"
-- **Full:** "Read `docs/TESTING-NUVEM.md` and run the `modo completo`. Branch `epic/x`, commit `abc1234`. `Relato na sub-issue #123`. `Coordenador: session_…`." (R0 to R66; order in "What to run")
+- **Full:** "Read `docs/TESTING-NUVEM.md` and run the `modo completo`. Branch `epic/x`, commit `abc1234`. `Relato na sub-issue #123`. `Coordenador: session_…`." (R0 to R68; order in "What to run")
 - **Full, in a block:** "Read `docs/TESTING-NUVEM.md` and run the `modo completo, bloco k de n`. `<tail>`" (only the scripts of block k in the table of "Full round in blocks")
 - **Directed, in a group:** "… in `modo dirigido`, `grupo k de n`: R12. `<tail>`" (only the scripts of group k from `round-guide.mjs --grupos`; see "Directed round in groups")
 - **Only a link to a Mapping PR** ("Test <link>"): treat it as directed by the scripts the PR touches; read the PR body and files, build the list and follow the usual mode.
@@ -93,7 +93,7 @@ Rules of this session:
 
 ## What to run
 
-**Full round (default).** All the scripts, **R0 to R66** (without RP, RF, RA, RB, RT and RQ), in the order of the guide's "Start here" table and with the dependencies at the beginning of section 8: R0, R1, R2, section 6 (test repository and MCP), R3, R4, R6, R7, R5, R8 and R9 to R66. Section 9 of the guide does not come in. With `bloco k de n` in the message, you run only block k (see "Full round in blocks").
+**Full round (default).** All the scripts, **R0 to R68** (without RP, RF, RA, RB, RT and RQ), in the order of the guide's "Start here" table and with the dependencies at the beginning of section 8: R0, R1, R2, section 6 (test repository and MCP), R3, R4, R6, R7, R5, R8 and R9 to R68. Section 9 of the guide does not come in. With `bloco k de n` in the message, you run only block k (see "Full round in blocks").
 
 **R21 and the release tag; a step that requires the owner.** Before R21, or before a step that only a person could do: `node scripts/testing/cloud.mjs secao consulta.regras`. R21 tests the real release and uses the tag in the message (`sem R21` takes it out of the round).
 
@@ -115,25 +115,26 @@ In the three cases, **do not ask for confirmation**: build the list and put it a
 - **Retest** (mode 1, findings of a previous report): only the windows and dialogs cited in the findings of the report, never the default list nor the one in the message.
 - **Full round:** the default list; if the message brings `Passada visual: <list>`, use that one instead of the default.
 - **Directed round in groups:** the `Passada visual: <list>` line of the message applies to the group that receives it; the coordinator puts it in one group only, and in the others the message says `nenhuma` (same report line).
-- **Full round in blocks:** only **block 4** does the visual pass (default list, or the one in the message); in blocks 1, 2, 3, 5, 6 and 7, the report says "Visual pass: in block 4".
+- **Full round in blocks:** only **block 4** does the visual pass (default list, or the one in the message); in blocks 1, 2, 3, 5, 6, 7 and 8, the report says "Visual pass: in block 4".
 
 **Visual pass detail** (default list, focus, Perspectives, Content outside the image): `node scripts/testing/cloud.mjs secao consulta.passada`.
 
 ## Full round in blocks
 
-The full round (R0 to R66) runs in **simultaneous sessions, one per block of the table**. Each sets up the environment, runs the whole R0 and its block's scripts and delivers its own report; a coordinator (the stage's orchestrator or the owner's standalone chat, see [`docs/FLOW.md`](FLOW.md)) creates them and summarizes.
+The full round (R0 to R68) runs in **simultaneous sessions, one per block of the table**. Each sets up the environment, runs the whole R0 and its block's scripts and delivers its own report; a coordinator (the stage's orchestrator or the owner's standalone chat, see [`docs/FLOW.md`](FLOW.md)) creates them and summarizes.
 
 | Block | Scripts, in the order of the guide                                                           | Steps |
 | ----- | -------------------------------------------------------------------------------------------- | ----- |
 | 1     | R0, R1, section 6, R2, R3, R6.3 to R6.7, R6.12 to R6.14, R7, R5, R8, R14, R26, R27 and R56   | 185   |
-| 2     | R0, section 6, R25, R52 and R66                                                              | 161   |
+| 2     | R0, section 6, R25, R52 and R68                                                              | 164   |
 | 3     | R0, section 6, R12, R15, R31, R40, R44, R45 and R55                                          | 174   |
 | 4     | R0, section 6, R4, R6.8a to R6.11, R9, R10, R13, R16, R22, R24, R43, R49 and the visual pass | 185   |
 | 5     | R0, section 6, R17, R21, R23, R29, R46, R51 and R53                                          | 155   |
-| 6     | R0, section 6, R11, R18, R32, R37, R38, R39, R42, R48, R50 and R57                           | 169   |
+| 6     | R0, section 6, R11, R18, R32, R37, R38, R39, R42, R48, R50, R57 and R60                      | 178   |
 | 7     | R0, section 6, R19, R20, R28, R30, R41, R47, R54 and R65                                     | 174   |
+| 8     | R0, section 6 and R66                                                                        | 14    |
 
-There are 7 blocks: 5 by the owner, the 6th by #2024, the 7th by #2625. The visual pass stays in block 4. The limit (`MAX_BLOCK_GUIDE_CHARS`), sizes, dependencies and baselines: `cloud.mjs secao consulta.historico`.
+There are 8 blocks. The visual pass stays in block 4. The limit (`MAX_BLOCK_GUIDE_CHARS`), sizes, dependencies and baselines: `cloud.mjs secao consulta.historico`.
 
 **Mode `modo completo, bloco k de n`.** The message "run the `modo completo, bloco k de n`" (k from 1 to n) tells you to:
 

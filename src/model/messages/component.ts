@@ -36,6 +36,7 @@ export const componentMessages = {
   'component.expectedOperands': 'expected a list of operands',
   'component.needsOperands': 'needs {min} operands',
   'component.needsOperandsOrMore': 'needs {min} or more operands',
+  'component.needsOperandsRange': 'needs {min} or {max} operands',
   'component.opOnlyNumber': '{op} is only valid where a number is expected',
   'component.expectedWidthHeight': 'expected "width" or "height"',
   'component.tokenOnlyWhere':
