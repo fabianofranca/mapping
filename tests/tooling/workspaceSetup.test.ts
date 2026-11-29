@@ -23,7 +23,7 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { buildWorkspaceAssets } from '../../scripts/release/workspaceAssets.mjs';
 
 const REPO = process.cwd();
@@ -1090,5 +1090,176 @@ describe('release download (stage #877)', () => {
     const result = run(env);
     expect(result.status).not.toBe(0);
     expect(result.err).toContain('does not include mapping-mcp.js (HTTP 404)');
+  });
+});
+
+// Stage #3220, phase MG4: inside a git work tree, `setup.sh` registers the `mapping` merge driver
+// (`.gitattributes` line + local git config) and prints one summary line.
+describe('merge driver (stage #3220, MG4)', () => {
+  const LINE = 'mapping.json merge=mapping';
+  // A run from a git hook carries GIT_DIR and friends: they would point git at the real repository.
+  const GIT_VARS = ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_PREFIX'];
+  const saved: Record<string, string | undefined> = {};
+  beforeAll(() => {
+    for (const name of GIT_VARS) {
+      saved[name] = process.env[name];
+      delete process.env[name];
+    }
+  });
+  afterAll(() => {
+    for (const name of GIT_VARS) {
+      if (saved[name] !== undefined) process.env[name] = saved[name];
+    }
+  });
+  const gitRun = (cwd: string, args: string[]) =>
+    spawnSync('git', args, { cwd, encoding: 'utf8' });
+  const gitInit = (dir: string): void => {
+    const init = gitRun(dir, ['init', '-q']);
+    expect(init.status, init.stderr).toBe(0);
+  };
+  const gitConfig = (env: Env, key: string): string =>
+    gitRun(env.ws, ['config', '--local', '--get', key]).stdout.trim();
+  /** A workspace that starts without the skeleton's own `.gitattributes`, as a new one does. */
+  const fresh = (): Env => {
+    const env = setup();
+    rmSync(join(env.ws, '.gitattributes'), { force: true });
+    return env;
+  };
+
+  it('in a git work tree: writes .gitattributes and the git config, then prints "installed"', () => {
+    const env = fresh();
+    gitInit(env.ws);
+    const result = run(env);
+    expect(result.status, result.all).toBe(0);
+    expect(result.out).toContain('Merge driver: installed');
+    expect(read(env, '.gitattributes')).toBe(`${LINE}\n`);
+    expect(gitConfig(env, 'merge.mapping.name')).toBe('Mapping project merge');
+    expect(gitConfig(env, 'merge.mapping.driver')).toBe(
+      'node tools/mapping-mcp.js --merge-driver %O %A %B %P',
+    );
+    expect(leftovers(env)).toEqual([]);
+  });
+
+  it('second run: "no change", and neither .gitattributes nor the git config move', () => {
+    const env = fresh();
+    gitInit(env.ws);
+    run(env);
+    const attributes = read(env, '.gitattributes');
+    const config = read(env, '.git/config');
+    const result = run(env);
+    expect(result.status, result.all).toBe(0);
+    expect(result.out).toContain('Merge driver: no change');
+    expect(read(env, '.gitattributes')).toBe(attributes);
+    expect(read(env, '.git/config')).toBe(config);
+  });
+
+  it('the line already in .gitattributes (as in the skeleton) but no git config: installs the config only', () => {
+    const env = setup();
+    expect(read(env, '.gitattributes')).toContain(LINE);
+    gitInit(env.ws);
+    const result = run(env);
+    expect(result.out).toContain('Merge driver: installed');
+    expect(
+      read(env, '.gitattributes')
+        .split('\n')
+        .filter((l) => l === LINE),
+    ).toHaveLength(1);
+    expect(gitConfig(env, 'merge.mapping.driver')).toContain(
+      '--merge-driver %O %A %B %P',
+    );
+  });
+
+  it('outside a git work tree: skipped, with no .gitattributes created', () => {
+    const env = fresh();
+    const result = run(env);
+    expect(result.status, result.all).toBe(0);
+    expect(result.out).toContain('Merge driver: skipped (not a git repository)');
+    expect(existsSync(join(env.ws, '.gitattributes'))).toBe(false);
+    expect(leftovers(env)).toEqual([]);
+  });
+
+  it('an existing .gitattributes keeps its lines; the line is appended once', () => {
+    const env = fresh();
+    gitInit(env.ws);
+    const mine = '# mine\n*.png binary\nmapping.json.bak -diff\n*.txt text eol=lf';
+    write(env, '.gitattributes', mine); // no final newline, on purpose
+    const first = run(env);
+    expect(first.out).toContain('Merge driver: installed');
+    const after = read(env, '.gitattributes');
+    expect(after).toBe(`${mine}\n${LINE}\n`);
+    expect(run(env).out).toContain('Merge driver: no change');
+    expect(read(env, '.gitattributes')).toBe(after);
+  });
+
+  it('a workspace inside a subfolder of the repository: the driver path carries the prefix', () => {
+    const base = setup();
+    const repo = tmp('repo');
+    gitInit(repo);
+    const ws = join(repo, 'maps/ws');
+    mkdirSync(join(repo, 'maps'), { recursive: true });
+    cpSync(base.ws, ws, { recursive: true });
+    const env: Env = { ...base, ws };
+    rmSync(join(ws, '.gitattributes'), { force: true });
+    const result = run(env);
+    expect(result.status, result.all).toBe(0);
+    expect(result.out).toContain('Merge driver: installed');
+    expect(
+      gitRun(repo, ['config', '--local', '--get', 'merge.mapping.driver']).stdout.trim(),
+    ).toBe('node maps/ws/tools/mapping-mcp.js --merge-driver %O %A %B %P');
+    expect(existsSync(join(repo, '.gitattributes'))).toBe(false);
+    expect(read(env, '.gitattributes')).toBe(`${LINE}\n`);
+  });
+
+  it('a workspace path with a space is quoted in the driver command, so git can run it', () => {
+    const base = setup();
+    const repo = tmp('repo');
+    gitInit(repo);
+    const ws = join(repo, 'My Maps/ws');
+    mkdirSync(join(repo, 'My Maps'), { recursive: true });
+    cpSync(base.ws, ws, { recursive: true });
+    const env: Env = { ...base, ws };
+    rmSync(join(ws, '.gitattributes'), { force: true });
+    const result = run(env);
+    expect(result.status, result.all).toBe(0);
+    const driver = gitRun(repo, [
+      'config',
+      '--local',
+      '--get',
+      'merge.mapping.driver',
+    ]).stdout.trim();
+    expect(driver).toBe(
+      "node 'My Maps/ws/tools/mapping-mcp.js' --merge-driver %O %A %B %P",
+    );
+    // The shell git uses splits the command into the script and its four arguments.
+    const argv = spawnSync(
+      'sh',
+      ['-c', `set -- ${driver.replace(/^node /, '')}; echo "$1"; echo $#`],
+      {
+        encoding: 'utf8',
+      },
+    ).stdout.split('\n');
+    // The script and its five arguments: --merge-driver, %O, %A, %B, %P.
+    expect(argv.slice(0, 2)).toEqual(['My Maps/ws/tools/mapping-mcp.js', '6']);
+    expect(run(env).out).toContain('Merge driver: no change');
+  });
+
+  it('a step that cannot write does not stop the setup: the summary says so and AGENTS.md still updates', () => {
+    const env = fresh();
+    gitInit(env.ws);
+    mkdirSync(join(env.ws, '.gitattributes')); // a directory: the append fails even as root
+    write(env, 'AGENTS.md', `# Mine\n\n${BEGIN}\nold block\n${END}\n`);
+    const result = run(env);
+    expect(result.status, result.all).toBe(0);
+    expect(result.out).toContain('Merge driver: skipped (could not write');
+    expect(read(env, 'AGENTS.md')).toContain(BLOCK.trim().split('\n')[1] ?? '');
+    expect(read(env, 'AGENTS.md')).not.toContain('old block');
+    expect(gitConfig(env, 'merge.mapping.driver')).toBe('');
+  });
+
+  it('the header lists .gitattributes and the local git config under "Touches"', () => {
+    const header = REAL_SETUP.slice(0, REAL_SETUP.indexOf('set -euo pipefail'));
+    const touches = header.slice(header.indexOf('# Touches:'));
+    expect(touches).toContain('.gitattributes');
+    expect(touches).toContain('git config');
   });
 });

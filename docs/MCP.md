@@ -27,7 +27,7 @@ Only **folder** projects are within the MCP's reach; projects stored in the brow
 
 Test outside the client: `node tools/mapping-mcp.js --version` and `--help`.
 
-**Git merge driver (optional).** `mapping-mcp.js` is also the merge driver for `mapping.json`: when two branches change the same project, `git merge` and `git rebase` merge it by entity and field instead of joining it as text. The workspace's `setup.sh` installs it. By hand, in a repository without a workspace:
+**Git merge driver (optional).** `mapping-mcp.js` is also the merge driver for `mapping.json`: when two branches change the same project, `git merge` and `git rebase` merge it by entity and field instead of joining it as text. The workspace's `setup.sh` installs it (see "Merging branches" in [`examples/workspace/README.md`](../examples/workspace/README.md)). By hand, in a repository without a workspace:
 
 1. In `.gitattributes` at the repository root, add the line `mapping.json merge=mapping` (it matches the file in any folder).
 2. Register the driver in the repository's git config, with the path of the file relative to the repository root:
