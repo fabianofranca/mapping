@@ -20,7 +20,7 @@ import {
 } from './proposal';
 import { proposalIndex } from './proposalReview';
 import { isRecord } from './refs';
-import type { Spec } from './spec';
+import type { Spec, SpecAnnotationType } from './spec';
 import { expandTokenSuggestions } from './specSuggestions';
 import { fieldOf, findTypeInSpec } from './specLookup';
 import { projectIndex } from './projectIndex';
@@ -203,6 +203,72 @@ function typeHasField(
   return resolved === null || fieldOf(resolved.type, key) !== null;
 }
 
+const NO_KEYS: ReadonlySet<string> = new Set();
+
+/** The annotation type in the copy's spec; `null` if the copy or the type is not there. */
+function typeInCopy(copy: Entity | undefined, typeId: string): SpecAnnotationType | null {
+  const spec = (copy as ProjectSpecialization | undefined)?.spec;
+  return (spec && findTypeInSpec(spec, typeId)?.type) || null;
+}
+
+/**
+ * The field keys the old copy's type has and the new copy's type no longer has. Empty when the
+ * patch leaves the copy as it was, creates or removes it, or when the type does not resolve in
+ * one of the two copies (a renamed or removed type: its `type` change carries the whole `values`).
+ */
+function removedFieldKeys(
+  before: ReadonlyMap<string, ProjectSpecialization>,
+  after: ReadonlyMap<string, Entity>,
+  ref: AnnotationTypeRef,
+): ReadonlySet<string> {
+  const old = before.get(ref.specId);
+  const now = after.get(ref.specId);
+  if (old === undefined || now === undefined || old === now) return NO_KEYS;
+  const oldType = typeInCopy(old, ref.typeId);
+  const newType = typeInCopy(now, ref.typeId);
+  if (oldType === null || newType === null) return NO_KEYS;
+  return new Set(
+    oldType.fields.filter((f) => fieldOf(newType, f.key) === null).map((f) => f.key),
+  );
+}
+
+/**
+ * The empty (`null`) value of a field the update removed or renamed leaves `values`. The proposal
+ * has no change for it (`values.<key>` absent is `null`, so `null` → `null` is no change), and the
+ * model's `updateSpecialization` drops the key, so `plan_changes` predicts a project without it.
+ * Runs once after the change loop, against the specializations as the patch leaves them, so it
+ * does not depend on the order in which the changes (or two applies) reach the annotation. A value
+ * with content leaves only through its own `values.<key>` change (`withField`); a key that was
+ * already orphan before the update (not a field of the type in the old copy) stays. Each type is
+ * resolved once per `specId/typeId`.
+ */
+function dropEmptyRemovedFields(
+  p: Project,
+  changes: readonly Change[],
+  specializations: ReadonlyMap<string, Entity>,
+  annotations: Map<string, Entity>,
+): void {
+  if (!changes.some((c) => c.entity === 'specialization' && c.kind === 'update')) return;
+  const before = new Map(p.specializations.map((s) => [s.id, s]));
+  const removed = new Map<string, ReadonlySet<string>>();
+  for (const [id, entity] of annotations) {
+    const a = entity as Annotation;
+    if (a.type === null || a.values === null) continue;
+    const typeKey = `${a.type.specId}/${a.type.typeId}`;
+    let keys = removed.get(typeKey);
+    if (keys === undefined) {
+      keys = removedFieldKeys(before, specializations, a.type);
+      removed.set(typeKey, keys);
+    }
+    if (keys.size === 0) continue;
+    const entries = Object.entries(a.values);
+    const kept = entries.filter(([key, value]) => value !== null || !keys.has(key));
+    if (kept.length < entries.length) {
+      annotations.set(id, { ...a, values: Object.fromEntries(kept) as TypedValues });
+    }
+  }
+}
+
 /**
  * File swap in the same proposal: `needsReview` does not become a change, so the marking whose
  * `rect` is not the pure rescale (it grew up to the minimum) or whose aspect changed gets it here,
@@ -340,7 +406,8 @@ function withField(
         if (!typeHasField(specializations, a.type, key)) {
           // Clearing (`to: null`) a key the type no longer has only drops the orphan value (e.g.
           // the field left in a `remove-field`/`rename-field` migration of the same proposal): the
-          // key leaves `values`. With a new value, a key outside the type does not fit.
+          // key leaves `values`. With a new value, a key outside the type does not fit. The empty
+          // value of such a key has no change at all: `dropEmptyRemovedFields` drops it.
           if (to !== null) return null;
           const rest = Object.fromEntries(
             Object.entries(a.values).filter(([k]) => k !== key),
@@ -501,7 +568,10 @@ export interface PatchResult {
  * Touching a marking or container settles ownership (`settleHierarchy`) before the positions: the
  * parent always comes from the geometry, never from the proposal, and the siblings are those of
  * the space and parent already settled. The created arrow enters with `points: []`, and the
- * arrow that already existed loses its waypoints if an end changes space.
+ * arrow that already existed loses its waypoints if an end changes space. The key of a field the
+ * updated specialization removed or renamed leaves `values` by two paths: the cleared value of a
+ * `values.<key>` change (`withField`, which drops the orphan key) and the empty one, which has no
+ * change (`dropEmptyRemovedFields`, once after the change loop).
  */
 export function patchProject(p: Project, changes: readonly Change[]): PatchResult {
   const maps: Record<ChangeEntity, Map<string, Entity>> = {
@@ -558,6 +628,7 @@ export function patchProject(p: Project, changes: readonly Change[]): PatchResul
     }
   }
 
+  dropEmptyRemovedFields(p, ordered, maps.specialization, maps.annotation);
   assignPages(
     p,
     maps.image as Map<string, ProjectContainer>,
