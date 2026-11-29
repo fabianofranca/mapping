@@ -60,13 +60,14 @@ export function put(p: Project, args: Partial<NewComponentArgs> & { markingId: s
   );
 }
 
-export function base(): Project {
+/** The project with the Material 3 specialization and the 600 × 800 container `I1` (`width`: a narrower one). */
+export function base(width = 600): Project {
   let n = 0;
   let p = applySpecialization(emptyProject(), spec, {
     newId: () => `LA${++n}`,
     packageSpecName: 'material3-compose.spec.json',
   });
-  p = addContainer(p, { id: 'I1', file: null, width: 600, height: 800 } as never);
+  p = addContainer(p, { id: 'I1', file: null, width, height: 800 } as never);
   return p;
 }
 
@@ -76,8 +77,10 @@ export function withButtons(
   rect: Rect,
   values: NewComponentArgs['values'],
   n: number,
+  /** The image width: a `fill` container takes the room up to the image edge (decision 13 of #3136). */
+  imageWidth = 600,
 ): Project {
-  let p = put(base(), { markingId: 'C', typeId, rect, values });
+  let p = put(base(imageWidth), { markingId: 'C', typeId, rect, values });
   for (let i = 0; i < n; i++)
     p = put(p, {
       markingId: `B${i + 1}`,
