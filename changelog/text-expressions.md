@@ -1,4 +1,4 @@
-# Text expressions — [Não lançado] (épico `epic/text-expressions`, PR #0, MCP 0.79.0, schema v27)
+# Text expressions — [Não lançado] (épico `epic/text-expressions`, PR #3301, MCP 0.79.0, schema v27)
 
 ## Adicionado
 
