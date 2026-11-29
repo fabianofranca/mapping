@@ -917,6 +917,22 @@ function createEngine(
     return allowed.includes(value as T) ? (value as T) : fallback;
   };
 
+  /**
+   * The scene keys of a text's decoration: `decoration` when it is not `none`, and `decorationStyle`
+   * only with a decoration and a style other than `solid` (so a solid text's scene is unchanged).
+   */
+  const decorationOf = (
+    decoration: 'none' | 'underline' | 'line-through',
+    styleExpr: Expr<'solid' | 'dotted' | 'dashed'> | undefined,
+  ): {
+    decoration?: 'underline' | 'line-through';
+    decorationStyle?: 'dotted' | 'dashed';
+  } => {
+    if (decoration === 'none') return {};
+    const style = oneOf(styleExpr, ['solid', 'dotted', 'dashed'], 'solid');
+    return style === 'solid' ? { decoration } : { decoration, decorationStyle: style };
+  };
+
   const isVisible = (node: TemplateNode) =>
     (options.revealSlots === true && holdsSlot(node)) ||
     (bool(node.visible, true) && !(node.type === 'component' && componentIdEmpty(node)));
@@ -1181,7 +1197,7 @@ function createEngine(
       fontWeight: num(run.weight, font.weight),
       italic: bool(run.italic, font.italic),
       color: str(run.color, str(node.color, '#000000')),
-      ...(decoration === 'none' ? {} : { decoration }),
+      ...decorationOf(decoration, run.decorationStyle ?? node.font?.decorationStyle),
       ...(shift === 0 ? {} : { baselineShift: shift }),
       ...(isNone(background)
         ? {}
@@ -4092,7 +4108,7 @@ function createEngine(
       'none',
     );
     return {
-      ...(decoration === 'none' ? {} : { decoration }),
+      ...decorationOf(decoration, font0.decorationStyle),
       ...(font.wrap === 'none' ? { wrap: 'none' as const } : {}),
       ...(font.ellipsis === true ? { ellipsis: true } : {}),
       ...(font.maxLines !== undefined ? { maxLines: font.maxLines } : {}),

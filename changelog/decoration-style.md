@@ -2,4 +2,4 @@
 
 ## Adicionado
 
-- Text decoration style (issue #3287); the details are filled in as the phases land.
+- A text decoration can be dotted or dashed: `font.decorationStyle` and a run's `decorationStyle` (`solid`, `dotted`, `dashed`) (#3287).
