@@ -1,4 +1,4 @@
-# A canceled MCP snapshot no longer blocks the next ones — [Não lançado] (épico `epic/snapshot-orphan-draft`, PR #0, MCP unchanged, schema v27)
+# A canceled MCP snapshot no longer blocks the next ones — 2026-11-29 (épico `epic/snapshot-orphan-draft`, PR #3278, MCP unchanged, schema v27)
 
 ## Corrigido
 
