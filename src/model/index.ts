@@ -113,6 +113,7 @@ export * from './proposal';
 export * from './proposalChanges';
 export * from './proposalReview';
 export * from './proposalApply';
+export * from './projectMerge';
 export * from './proposalOrder';
 export * from './membership';
 export * from './proposalCompare';
