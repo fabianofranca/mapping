@@ -134,7 +134,7 @@ The full round (R0 to R68) runs in **simultaneous sessions, one per block of the
 | 7     | R0, section 6, R19, R20, R28, R30, R41, R47, R54 and R65                                     | 174   |
 | 8     | R0, section 6 and R66                                                                        | 14    |
 
-There are 8 blocks: 5 by the owner, the 6th by #2024, the 7th by #2625, the 8th by #3287 (R66 did not fit any of the 7 blocks within the limit). The visual pass stays in block 4. The limit (`MAX_BLOCK_GUIDE_CHARS`), sizes, dependencies and baselines: `cloud.mjs secao consulta.historico`.
+There are 8 blocks. The visual pass stays in block 4. The limit (`MAX_BLOCK_GUIDE_CHARS`), sizes, dependencies and baselines: `cloud.mjs secao consulta.historico`.
 
 **Mode `modo completo, bloco k de n`.** The message "run the `modo completo, bloco k de n`" (k from 1 to n) tells you to:
 
