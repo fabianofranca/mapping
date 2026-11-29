@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
-import { dirname } from 'node:path';
+import { dirname, posix } from 'node:path';
 import {
+  PROPOSALS_DIR,
   buildMergeProposal,
   deserialize,
   mergeProjects,
@@ -102,22 +103,25 @@ function summary(
 ): string | null {
   const parts: string[] = [];
   if (result.fallback) {
-    parts.push(
-      'the automatic merge was not valid, so ours stays and every change from theirs is in the proposal',
-    );
+    const where =
+      proposal === null ? '' : ' and every change from theirs is in the proposal';
+    parts.push(`the automatic merge was not valid, so ours stays${where}`);
   } else if (result.merged > 0) {
     parts.push(`merged ${result.merged} changes from theirs`);
   }
   if (proposal !== null) {
-    const git = `git add ${path} proposals/${proposal}`;
+    // The folder is next to the project, so the path git needs is the project's folder plus `proposals/<id>`.
+    const folder = posix.join(dirname(path), PROPOSALS_DIR, proposal);
     parts.push(
-      `${result.conflicts.length} conflicts in proposals/${proposal}/ (review them in the app, then ${git})`,
+      `${result.conflicts.length} conflicts in ${folder}/ (review them in the app, then git add ${path} ${folder})`,
     );
   }
   if (result.kept.length > 0) {
-    parts.push(
-      `${result.kept.length} kept from ours: ${result.kept.map(keptText).join(', ')}`,
-    );
+    const list = result.kept.map(keptText).join(', ');
+    // With no proposal there is nothing to apply: the person only checks the kept items.
+    const hint =
+      proposal === null ? ` (review the kept items, then git add ${path})` : '';
+    parts.push(`${result.kept.length} kept from ours: ${list}${hint}`);
   }
   return parts.length === 0 ? null : line(path, parts.join('; '));
 }
@@ -163,7 +167,8 @@ async function merge(args: MergeDriverArgs, now: Date): Promise<DriverOutcome> {
   try {
     await writeMergeResult(args.ours, serialize(result.project));
   } catch (error) {
-    if (id !== null) await removeMergeProposal(projectDir, id);
+    // The cleanup must not hide the real cause.
+    if (id !== null) await removeMergeProposal(projectDir, id).catch(() => undefined);
     throw error;
   }
   const clean =

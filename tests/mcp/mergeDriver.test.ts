@@ -222,8 +222,8 @@ describe('the merge driver under git (real bundle, real git)', () => {
     const lines = run.stderr.split('\n').filter((l) => l.startsWith('mapping-merge:'));
     expect(lines).toEqual([
       `mapping-merge: ${PROJECT}: merged 1 changes from theirs; 1 conflicts in ` +
-        `proposals/${id}/ (review them in the app, then git add ${PROJECT} ` +
-        `proposals/${id}); 1 kept from ours: perspective P1`,
+        `${PROPOSALS}/${id}/ (review them in the app, then git add ${PROJECT} ` +
+        `${PROPOSALS}/${id}); 1 kept from ours: perspective P1`,
     ]);
     expect(run.stdout).not.toContain('mapping-merge');
   });
@@ -285,7 +285,9 @@ describe('the merge driver under git (real bundle, real git)', () => {
     expect(run.status).toBe(1);
     expect(mergeProposals(dir)).toEqual([]);
     expect(readMerged(dir).perspectives[0]?.name).toBe('Ours view');
-    expect(run.stderr).toContain('1 kept from ours: perspective P1');
+    expect(run.stderr).toContain(
+      `1 kept from ours: perspective P1 (review the kept items, then git add ${PROJECT})`,
+    );
     expect(run.stderr).not.toContain('conflicts in');
   });
 });

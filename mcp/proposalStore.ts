@@ -412,11 +412,22 @@ export async function writeMergeProposal(
       await writeNewFile(join(dir, PROPOSAL_FILE), serializeProposal(build(id)));
     } catch (error) {
       await rm(dir, { recursive: true, force: true });
+      await removeEmptyProposals(projectDir);
       throw error;
     }
     return id;
   }
+  await removeEmptyProposals(projectDir);
   throw new Error('could not find a free proposal id');
+}
+
+/** Removes `proposals/` when a failed merge leaves it empty (no noise in the work tree). */
+async function removeEmptyProposals(projectDir: string): Promise<void> {
+  const folder = join(projectDir, PROPOSALS_DIR);
+  const entries = await readdir(folder).catch(() => null);
+  if (entries !== null && entries.length === 0) {
+    await rm(folder, { recursive: true, force: true });
+  }
 }
 
 /** The merge driver reads each side git hands it (`%O`, `%A`, `%B`) as text. */
@@ -429,6 +440,7 @@ export const writeMergeResult = (file: string, text: string): Promise<void> =>
 /** Removes a proposal folder that `writeMergeProposal` created (the merge driver, when its result file cannot be written). */
 export async function removeMergeProposal(projectDir: string, id: string): Promise<void> {
   await rm(join(projectDir, proposalDir(id)), { recursive: true, force: true });
+  await removeEmptyProposals(projectDir);
 }
 
 /**
