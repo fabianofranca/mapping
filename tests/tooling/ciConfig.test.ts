@@ -724,6 +724,22 @@ describe('mcp-prerelease.yml', () => {
     for (const body of runBodies(pre)) expect(body).not.toContain('${{');
   });
 
+  // Issue #2905: a canceled run leaves a draft `mcp-snapshot-pr<N>` with no tag, and the
+  // `PATCH git/refs/tags` of the "already exists" branch then fails with 422 on every later push.
+  it('the snapshot deletes a draft release with no tag before the "already exists" branch', () => {
+    const job = jobOf(pre, 'snapshot-publish');
+    const tagCheck = job.indexOf('git/refs/tags/${tag}"');
+    const orphanDelete = job.indexOf('gh release delete "$tag"');
+    const patch = job.indexOf('-X PATCH');
+    expect(tagCheck, 'the tag is looked up').toBeGreaterThan(-1);
+    expect(orphanDelete, 'the orphan draft is deleted').toBeGreaterThan(tagCheck);
+    expect(patch, 'the tag is only moved after that').toBeGreaterThan(orphanDelete);
+    expect(
+      job.indexOf('gh release view "$tag"'),
+      'the release is looked up',
+    ).toBeLessThan(orphanDelete);
+  });
+
   it('workspaceAssets runs once per job and there is no sed of the version', () => {
     for (const name of ['snapshot-build', 'rc-build']) {
       const job = jobOf(pre, name);
