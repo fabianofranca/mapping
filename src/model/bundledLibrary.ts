@@ -38,12 +38,17 @@ export interface AppliedBundledLibrary {
   readonly packageFiles: ReadonlyMap<string, string>;
 }
 
+const parsedSpecs = new WeakMap<BundledLibrary, Spec>();
+
 function readSpec(library: BundledLibrary): Spec {
+  const cached = parsedSpecs.get(library);
+  if (cached !== undefined) return cached;
   const text = library.files.get(library.specFile);
   if (text === undefined) return fail('not-found', library.specFile);
   const parsed = parseSpecText(text);
   // An invalid bundled package is a build bug (the package test catches it): it never reaches the person.
   if (!parsed.ok) return fail('not-found', `${library.id}: ${parsed.errors.join('; ')}`);
+  parsedSpecs.set(library, parsed.spec);
   return parsed.spec;
 }
 

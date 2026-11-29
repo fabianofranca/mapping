@@ -572,8 +572,6 @@ export function openSession(options: SessionOptions): ProjectSession {
     for (const [path, data] of files) if (path !== specName) copy.set(path, data);
     packageCache.set(packageKey(spec), copy);
   };
-  // Packages that only exist in memory: in the cache and outside `writtenPackages`, so the first
-  // save writes them (the `trackPackages` above would take them as written).
   // Package folders of the loaded project that the opened one no longer uses (the notes library
   // moved from `specs/notas/` to `specs/notes/`): tracked as written, with nothing to snapshot, so the
   // first save removes them through the same path as a removed specialization.
@@ -582,6 +580,8 @@ export function openSession(options: SessionOptions): ProjectSession {
     packageCache.set(key, new Map());
     writtenPackages.set(dir, { key, specRel: '' });
   }
+  // Packages that only exist in memory: in the cache and outside `writtenPackages`, so the first
+  // save writes them (the `trackPackages` above would take them as written).
   for (const staged of options.stagedPackages ?? []) {
     cachePackage(staged.spec, staged.files);
     for (const s of options.project.specializations) {
