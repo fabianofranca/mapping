@@ -457,7 +457,7 @@ describe('component node: instance swap, level 2', () => {
     });
     expect(
       errorsAt(report, OUTER).filter(([, , message]) =>
-        message.startsWith('component cycle'),
+        (message ?? '').startsWith('component cycle'),
       ),
     ).toEqual([[OUTER, `${AT}.id`, 'component cycle: outer → z → outer']]);
   });

@@ -305,6 +305,7 @@ function cycleIssues(
   for (const cycle of env.cycles) {
     if (cycle[0] !== typeId) continue;
     const next = cycle[1];
+    if (next === undefined) continue;
     const at = nodes.find((ref) =>
       componentNodeIds(ref.node, fields, ref.tables).ids.includes(next),
     );
