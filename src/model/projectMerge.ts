@@ -487,6 +487,13 @@ function mergeArrows(
   out: { kept: MergeKept[]; taken: MergeKept[] },
 ): Arrow[] {
   const [b, o, t] = [base, ours, theirs].map((p) => projectIndex(p).arrows);
+  for (const [id, ab] of b ?? []) {
+    const at = t?.get(id);
+    if (o?.has(id) || !at) continue;
+    for (const field of ARROW_FIELDS) {
+      if (!sameJson(ab[field], at[field])) out.kept.push({ entity: 'arrow', id, field });
+    }
+  }
   return patched.arrows.map((a) => {
     const [ab, ao, at] = [b?.get(a.id), o?.get(a.id), t?.get(a.id)];
     return ab && ao && at ? mergeArrow(a, ab, ao, at, out) : a;

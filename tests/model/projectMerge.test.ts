@@ -256,6 +256,18 @@ describe('mergeProjects: fixes of the code review', () => {
     ).toBeDefined();
   });
 
+  it('ours removed an arrow that theirs edited: the removal stays and theirs edit is reported as kept', () => {
+    const b = withArrow();
+    const ours: Project = { ...b, arrows: [] };
+    const theirs: Project = {
+      ...b,
+      arrows: b.arrows.map((a) => ({ ...a, name: 'Theirs' })),
+    };
+    const r = merge(b, ours, theirs);
+    expect(r.project.arrows).toEqual([]);
+    expect(r.kept).toEqual([{ entity: 'arrow', id: 'AR1', field: 'name' }]);
+  });
+
   it('theirs creates a marking inside one ours removed: it merges, the settle gives it a parent', () => {
     const b = base();
     const ours = removeMarking(b, 'M2');
