@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { UsageError, parseArgs } from '../../mcp/args';
+import { USAGE, UsageError, parseArgs } from '../../mcp/args';
 
 describe('parseArgs', () => {
   it('reads one or more roots, in both forms', () => {
@@ -46,5 +46,33 @@ describe('parseArgs', () => {
       '--scratch needs a folder',
     );
     expect(() => parseArgs(['--root', 'a', '--scratch='])).toThrow(UsageError);
+  });
+
+  it('reads --merge-driver with its four values and needs no root', () => {
+    const options = parseArgs(['--merge-driver', '.m1', '.m2', '.m3', 'a/mapping.json']);
+    expect(options.mergeDriver).toEqual({
+      base: '.m1',
+      ours: '.m2',
+      theirs: '.m3',
+      path: 'a/mapping.json',
+    });
+    expect(parseArgs(['--root', 'a']).mergeDriver).toBeNull();
+  });
+
+  it('--merge-driver with a wrong count is a usage error', () => {
+    expect(() => parseArgs(['--merge-driver'])).toThrow(UsageError);
+    expect(() => parseArgs(['--merge-driver', 'a', 'b', 'c'])).toThrow(
+      '--merge-driver needs <base> <ours> <theirs> <path>',
+    );
+    expect(() => parseArgs(['--merge-driver', 'a', 'b', '--no-http', 'd'])).toThrow(
+      UsageError,
+    );
+    expect(() => parseArgs(['--merge-driver', 'a', 'b', 'c', 'd', 'e'])).toThrow(
+      UsageError,
+    );
+  });
+
+  it('documents --merge-driver in the usage text', () => {
+    expect(USAGE).toContain('--merge-driver <base> <ours> <theirs> <path>');
   });
 });
