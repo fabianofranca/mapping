@@ -59,6 +59,13 @@ beforeAll(async () => {
   base = mkdtempSync(join(tmpdir(), 'mapping-structure-'));
   mkdirSync(join(dir(), 'specs'), { recursive: true });
   cpSync(LIBRARY, join(dir(), 'specs', 'structure'), { recursive: true });
+  // The tile gets a component minimum in this copy only (the shared fixture has none).
+  const tileFile = join(dir(), 'specs', 'structure', 'components', 'tile.json');
+  const tile = JSON.parse(readFileSync(tileFile, 'utf8')) as Record<string, unknown>;
+  writeFileSync(
+    tileFile,
+    JSON.stringify({ ...tile, minSize: { width: 40, height: 20 } }, null, 2),
+  );
   writeFileSync(join(dir(), 'mapping.json'), serialize(project()));
   roots = new Roots([base]);
   loaded = await loadProject(roots, await findProject(roots, 'estrutura'));
@@ -134,6 +141,30 @@ describe('create_marking `inside` stores the parent', () => {
     expect(panel.slot).toBeUndefined();
     // The component's size (300 × 100), centered in the area (10, 10, 560 × 300).
     expect(panel.rect).toEqual({ x: 140, y: 110, width: 300, height: 100 });
+  });
+
+  it('inside a floating or decorative marking is invalid-parent, explained', async () => {
+    for (const flag of ['floating', 'decorative'] as const) {
+      const result = await run([
+        SCREEN,
+        {
+          op: 'create_marking',
+          as: '$flagged',
+          container: '$screen',
+          rect: { x: 10, y: 10, width: 300, height: 200 },
+        },
+        { op: 'update_marking', marking: '$flagged', [flag]: true },
+        {
+          op: 'create_marking',
+          inside: '$flagged',
+          annotation: type('panel'),
+        },
+      ]);
+      expect(
+        result.errors.map((e) => e.code),
+        flag,
+      ).toEqual(['invalid-parent']);
+    }
   });
 
   it('inside an observation marking, `slot` is invalid-arguments', async () => {
@@ -317,6 +348,20 @@ describe('update_marking `parent` and `slot`', () => {
       },
     ]);
     expect(result.errors.map((e) => e.code)).toEqual(['locked']);
+  });
+
+  it('`parent` with a `rect` under the component minimum is rect-too-small, as `rect` alone', async () => {
+    const result = await run([
+      ...LOOSE,
+      {
+        op: 'update_marking',
+        marking: '$tile',
+        parent: '$panel',
+        slot: 'right',
+        rect: { x: 30, y: 30, width: 10, height: 10 },
+      },
+    ]);
+    expect(result.errors.map((e) => e.code)).toEqual(['rect-too-small']);
   });
 
   it('`slot` without `parent` is invalid-arguments', async () => {

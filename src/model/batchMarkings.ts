@@ -447,6 +447,7 @@ function insideTarget(
       { explained: true },
     );
   }
+  checkInsideKind(target);
   checkInsideContainer(ctx, p, containerRef, target.containerId);
   if (observation && args.slot !== undefined) {
     refuse(
@@ -455,6 +456,19 @@ function insideTarget(
   }
   checkInsideSlot(ctx, p, args.slot, id);
   return { id, containerId: target.containerId, observation };
+}
+
+/** A floating or decorative marking never holds children: refused before a placement is computed. */
+function checkInsideKind(target: {
+  readonly floating: boolean;
+  readonly decorative: boolean;
+}): void {
+  if (!target.floating && !target.decorative) return;
+  throw new ModelError(
+    'invalid-parent',
+    '`inside` cannot be a floating or decorative marking: neither holds children',
+    { explained: true },
+  );
 }
 
 /** `container`, if given with `inside`, must be the target's own. */

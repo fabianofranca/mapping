@@ -140,9 +140,14 @@ const sameRectOf = (a: Rect, b: Rect): boolean =>
   a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
 
 /** The rectangle the options give, checked as the other rectangle operations do, in the space of `at`. */
-function checkedRect(p: Project, at: Pick<Marking, 'containerId'>, rect: Rect): Rect {
+function checkedRect(
+  p: Project,
+  at: Pick<Marking, 'containerId'>,
+  rect: Rect,
+  componentMin: { width: number; height: number } | null,
+): Rect {
   if (!isIntegerRect(rect)) fail('rect-not-integer');
-  checkRectSize(rect);
+  checkRectSize(rect, componentMin);
   const container =
     at.containerId === null ? undefined : projectIndex(p).containers.get(at.containerId);
   if (container && !containsRect(imagePixelRect(container), rect)) {
@@ -236,7 +241,10 @@ function planParent(
   const parent = target === null ? null : findById(p.markings, target.parentId);
   if (parent !== null) checkParent(p, marking, parent);
   const slot = target === null ? undefined : slotToStore(p, catalog, target);
-  const place = rect === undefined ? undefined : checkedRect(p, parent ?? marking, rect);
+  const place =
+    rect === undefined
+      ? undefined
+      : checkedRect(p, parent ?? marking, rect, componentMinSize(p, catalog, marking.id));
   const space = parent !== null && otherSpace(marking, parent);
   return {
     parent,
