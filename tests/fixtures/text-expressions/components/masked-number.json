@@ -1,0 +1,24 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "masked-number",
+  "name": "Masked number",
+  "size": { "width": 200, "height": 32 },
+  "sizing": { "width": 200, "height": 32 },
+  "preview": { "number": "1234567812345678" },
+  "template": {
+    "type": "frame",
+    "layout": { "type": "none" },
+    "children": [
+      {
+        "type": "text",
+        "name": "mask",
+        "width": 200,
+        "height": 32,
+        "color": "#0F172A",
+        "font": { "size": 20, "verticalAlign": "middle" },
+        "text": { "$concat": ["•••• ", { "$slice": [{ "$field": "number" }, -4] }] }
+      }
+    ]
+  }
+}

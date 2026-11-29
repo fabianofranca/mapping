@@ -1,0 +1,53 @@
+{
+  "format": "mapping-spec",
+  "formatVersion": 27,
+  "id": "text-expressions",
+  "name": "Test text expressions",
+  "version": 1,
+  "layers": [
+    {
+      "id": "ui",
+      "name": "Interface",
+      "color": "#2563EB",
+      "annotationTypes": [
+        {
+          "id": "pin-input",
+          "name": "PIN input",
+          "component": "components/pin-input.json",
+          "fields": [
+            { "key": "code", "label": "Code", "type": "string" },
+            { "key": "cells", "label": "Cells", "type": "number", "default": 4 },
+            {
+              "key": "hidden",
+              "label": "Hidden",
+              "type": "enum",
+              "options": ["sim", "não"],
+              "default": "não"
+            }
+          ]
+        },
+        {
+          "id": "initials-avatar",
+          "name": "Initials avatar",
+          "component": "components/initials-avatar.json",
+          "fields": [{ "key": "name", "label": "Name", "type": "string" }]
+        },
+        {
+          "id": "char-counter",
+          "name": "Character counter",
+          "component": "components/char-counter.json",
+          "fields": [
+            { "key": "text", "label": "Text", "type": "string" },
+            { "key": "max", "label": "Maximum", "type": "number", "default": 2 }
+          ]
+        },
+        {
+          "id": "masked-number",
+          "name": "Masked number",
+          "component": "components/masked-number.json",
+          "fields": [{ "key": "number", "label": "Number", "type": "string" }]
+        }
+      ]
+    }
+  ]
+}

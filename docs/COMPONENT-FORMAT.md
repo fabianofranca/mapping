@@ -1217,18 +1217,20 @@ The drawing follows the container: choosing a class or resizing the container re
 
 Almost every attribute accepts, in place of a literal, an **expression** over the annotation's fields.
 
-| Expression                                                                      | Result                                                                                                                                                                                                                                                       |
-| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `{ "$field": "label", "default": "Button" }`                                    | The field's value. If the field is empty (`null`, missing or only whitespace), the `default` applies; without a `default`, the attribute's default applies.                                                                                                  |
-| `{ "$if": <condition>, "then": …, "else": … }`                                  | `then` if the condition holds; otherwise `else` (optional; without it the attribute's default applies). `then` and `else` are expressions.                                                                                                                   |
-| `{ "$switch": "variant", "cases": { "a": …, "b": … }, "default": … }`           | The case whose name is the field's value; `default` (optional) if there is no such case or the field is empty.                                                                                                                                               |
-| `{ "$concat": ["R$ ", { "$field": "preco" }] }`                                 | Text only: joins the parts (numbers become text).                                                                                                                                                                                                            |
-| `{ "$add": […] }`, `{ "$mul": […] }`, `{ "$sin": … }`…                          | `formatVersion` 4. Number math (see "Math and comparisons").                                                                                                                                                                                                 |
-| `{ "$rows": "items" }`, `{ "$size": "width" }`                                  | `formatVersion` 4. The number of rows of a `table` field and the width or height of the instance (see "Math and comparisons").                                                                                                                               |
-| `{ "$lines": "msg" }`                                                           | `formatVersion` 4. The number of **measured** lines of the `text` node named `msg` (see "Math and comparisons" and "Height from content").                                                                                                                   |
-| `{ "$token": "primary" }`                                                       | `formatVersion` 4. The value of the specialization's token in the drawing's mode (see "Design tokens (`$token`)"). Only where a color, number or font family is expected.                                                                                    |
-| `{ "$provided": "content-color", "default": { "$token": "on-surface" } }`       | `formatVersion` 4. The value that an ancestor offers through its slot's `provide` (only in a color position); with no ancestor offering it, the `default` applies (an expression), and without a `default`, the attribute's default (see "Inherited color"). |
-| `{ "$tokenNamed": { "$field": "cor" }, "default": { "$token": "on-surface" } }` | `formatVersion` 4. The token a **field value** names (see "A token named by a field value (`$tokenNamed`)"); only where a color or a font family is expected. With no such token the text itself, when it is a color or a family, else the `default`.        |
+| Expression                                                                           | Result                                                                                                                                                                                                                                                       |
+| ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `{ "$field": "label", "default": "Button" }`                                         | The field's value. If the field is empty (`null`, missing or only whitespace), the `default` applies; without a `default`, the attribute's default applies.                                                                                                  |
+| `{ "$if": <condition>, "then": …, "else": … }`                                       | `then` if the condition holds; otherwise `else` (optional; without it the attribute's default applies). `then` and `else` are expressions.                                                                                                                   |
+| `{ "$switch": "variant", "cases": { "a": …, "b": … }, "default": … }`                | The case whose name is the field's value; `default` (optional) if there is no such case or the field is empty.                                                                                                                                               |
+| `{ "$concat": ["R$ ", { "$field": "preco" }] }`                                      | Text only: joins the parts (numbers become text).                                                                                                                                                                                                            |
+| `{ "$add": […] }`, `{ "$mul": […] }`, `{ "$sin": … }`…                               | `formatVersion` 4. Number math (see "Math and comparisons").                                                                                                                                                                                                 |
+| `{ "$rows": "items" }`, `{ "$size": "width" }`                                       | `formatVersion` 4. The number of rows of a `table` field and the width or height of the instance (see "Math and comparisons").                                                                                                                               |
+| `{ "$length": <text> }`                                                              | `formatVersion` 4. The number of characters of a text (empty text, 0); a number, so it applies wherever `$rows` does (see "Text operations").                                                                                                                |
+| `{ "$charAt": [<text>, <index>] }`, `{ "$slice": […] }`, `$upper`, `$lower`, `$trim` | `formatVersion` 4. Text operations: one character, a substring, upper case, lower case and trimmed text; valid wherever `$concat` is (see "Text operations").                                                                                                |
+| `{ "$lines": "msg" }`                                                                | `formatVersion` 4. The number of **measured** lines of the `text` node named `msg` (see "Math and comparisons" and "Height from content").                                                                                                                   |
+| `{ "$token": "primary" }`                                                            | `formatVersion` 4. The value of the specialization's token in the drawing's mode (see "Design tokens (`$token`)"). Only where a color, number or font family is expected.                                                                                    |
+| `{ "$provided": "content-color", "default": { "$token": "on-surface" } }`            | `formatVersion` 4. The value that an ancestor offers through its slot's `provide` (only in a color position); with no ancestor offering it, the `default` applies (an expression), and without a `default`, the attribute's default (see "Inherited color"). |
+| `{ "$tokenNamed": { "$field": "cor" }, "default": { "$token": "on-surface" } }`      | `formatVersion` 4. The token a **field value** names (see "A token named by a field value (`$tokenNamed`)"); only where a color or a font family is expected. With no such token the text itself, when it is a color or a family, else the `default`.        |
 
 ```json
 {
@@ -1280,6 +1282,86 @@ In `formatVersion` 4 expressions **compute**. Each operand is a number expressio
 - **`$lines`.** `{ "$lines": "<text node>" }` is the **number of measured lines** of the `text` node with that `name` (at most `maxLines`; empty text, 0). It applies wherever a number applies and in comparisons (`{ "$gt": [{ "$lines": "msg" }, 1] }`). The name must be that of a unique `text` node of the template: `text node "msg" does not exist` and `more than one text node "msg"` are validation errors, at the `$lines` path; inside a `repeat` the node of the same row applies (from outside the `repeat`, citing a node that is inside it is an error: `text node "cell" is inside a repeat`). `$lines` inside the cited node itself (in its `width`, for example) is an error (`the node cannot depend on its own lines`). See "Height from content".
 - **Cited fields.** The fields inside an operation, a `$rows` or a comparison count for redrawing as in any other expression. `{ "$field": "$index" }` (the row index of a `repeat`) is not a field of the type.
 - **Compute instead of enumerating.** Do not write a `$switch` with dozens of cases over a number (nor one `$eq` per value): use the math. In a `formatVersion` lower than 4, each new key is the error `only allowed with formatVersion 4`, at its path (`template.width.$mul`).
+
+### Text operations (`formatVersion` 4)
+
+In `formatVersion` 4 expressions also **take text apart**: `{ "$length": <text> }` is the number of characters; `{ "$charAt": [<text>, <index>] }` is one character; `{ "$slice": [<text>, <start>, <end>?] }` is a substring; `{ "$upper": <text> }`, `{ "$lower": <text> }` and `{ "$trim": <text> }` change the case or remove the whitespace at both ends. They replace the numbered fields (`digit1`, `digit2`, `digit3`…) and the cases per letter.
+
+- **A character is a grapheme cluster** (`Intl.Segmenter('en', { granularity: 'grapheme' })`, a fixed locale, so the split does not depend on the language of the browser or of Node; where `Segmenter` does not exist, code points, and the grapheme rules follow the ICU of each host). An "e" followed by U+0301, a family emoji and a flag are one character each.
+- **The text operand** is read like a `$concat` part: a number becomes its text (`12.5` is `"12.5"`), an empty field (`null`, missing or only whitespace) is empty text unless its `default` applies, and a `table` value is empty text. Any expression works as an operand (`$field`, `$concat`, `$if`, another text operation, `$var`).
+- **Indexes** are numbers: only the integer part counts (`1.9` is 1, `-1.5` is -1). A negative index counts from the end (`-1` is the last character). `$charAt` out of range gives no value. `$slice` is JavaScript's `slice` over the characters: `start` and `end` are clamped, a missing `end` means to the end of the text, and a `start` at or after `end` gives empty text. An index with no value (empty, non-numeric text, an operation with no value) makes the **whole operation produce no value**.
+- **Case and trim.** `$upper` and `$lower` use the plain `toUpperCase()` and `toLowerCase()` (no locale): `"ß"` becomes `"SS"`, so the length can change. `$trim` is `trim()`: the Unicode whitespace at both ends.
+- **Results.** The five text operations give text. An empty result (out of range, empty text, a `$trim` of only spaces) is **no value**, like an empty `$field` without `default`: the default of the spot applies (in a `$concat` it is empty text, in a `text` node an empty text). `$length` is a **number** and never gives no value: empty text is 0, so `{ "$lt": [{ "$field": "$index" }, { "$length": { "$field": "code" } }] }` is false in every cell of an empty PIN.
+- **Where they are valid.** `$length` is valid where `$rows` is: where a number is expected, as an operand of the math and of the comparisons, as a `$concat` part, and in a `text`, `provide` or `component` value; anywhere else it is `$length is only valid where a number is expected`. The five text operations are valid wherever `$concat` is. The image `src` refuses them as it refuses `$concat` (`src only accepts literal text or { "$field": "<field>" }`). They work inside `let`/`$var`, in `sizing` and in the root `weight`; `$size` and `$lines` stay forbidden there.
+- **Cited fields.** A `$field` inside a text operation is a cited field like any other: the drawing redraws when it changes, an undeclared field is the usual library error, and a field read only inside a text operation counts as used. Inside a `repeat` template, `{ "$field": "$index" }` is the row index.
+
+A PIN or one-time code: a counted `repeat` with one cell per digit; each cell shows the character of `code` at its own index, and the filled look follows the length. Do not declare `digit1`, `digit2`… fields:
+
+```json
+{
+  "type": "repeat",
+  "count": 4,
+  "layout": { "type": "row", "gap": 8 },
+  "template": {
+    "type": "frame",
+    "width": 40,
+    "height": 48,
+    "cornerRadius": 8,
+    "fill": {
+      "$if": { "$lt": [{ "$field": "$index" }, { "$length": { "$field": "code" } }] },
+      "then": "#E8DEF8",
+      "else": "#FFFFFF"
+    },
+    "stroke": { "color": "#79747E", "width": 1, "align": "inside" },
+    "layout": { "type": "row", "align": "center", "justify": "center" },
+    "children": [
+      {
+        "type": "text",
+        "text": { "$charAt": [{ "$field": "code" }, { "$field": "$index" }] },
+        "font": { "size": 22 }
+      }
+    ]
+  }
+}
+```
+
+A masked number, only the last four characters visible (a negative start counts from the end; a number shorter than four keeps what it has):
+
+```json
+{
+  "type": "text",
+  "text": { "$concat": ["•••• ", { "$slice": [{ "$field": "number" }, -4] }] }
+}
+```
+
+The initial of a name, in capitals, ignoring leading spaces (`$trim`, then the character at 0, then `$upper`):
+
+```json
+{
+  "type": "text",
+  "text": { "$upper": { "$charAt": [{ "$trim": { "$field": "name" } }, 0] } }
+}
+```
+
+This gives one initial ("A" from "ana souza"). The initials of two words ("AS" from "Ana Souza") are out: there is no `$split` or `$words`, so draw the first initial and let the type carry a second field when the design needs both.
+
+A character counter, red when over the limit:
+
+```json
+{
+  "type": "text",
+  "text": {
+    "$concat": [{ "$length": { "$field": "message" } }, "/", { "$field": "limit" }]
+  },
+  "color": {
+    "$if": { "$gt": [{ "$length": { "$field": "message" } }, { "$field": "limit" }] },
+    "then": "#B3261E",
+    "else": "#49454F"
+  }
+}
+```
+
+An app or MCP from before this stage refuses `{ "$length": … }` with `unknown key: $length` (the same for the other five keys): update it first.
 
 ### Design tokens (`$token`, `formatVersion` 4)
 
@@ -1835,6 +1917,7 @@ Whoever reads a warning ending in **`(approximate)`** (the library validator's d
 - **Runs table (`runs[i]` = `{ field, template }`, `formatVersion` 4):** in a version lower than 4 the whole `runs` is `only allowed with formatVersion 4`, at the `runs` path. A key other than `field` and `template` is `template.children[0].runs[0].count: unknown key: count`; a `field` that is not text is `template.children[0].runs[0].field: expected text`; a missing one is `…runs[0].field: required field`; a missing `template` is `template.children[0].runs[0].template: required field`, and the `template` is checked like a run (`…runs[0].template.bold: unknown key: bold`). A runs table inside the `template` of a `repeat` is `a runs table cannot be inside a repeat`, at the item's path. The library validator (level 2) reads the item like a `repeat`: the table field counts as used, a `field` that is not a `table` is `library.repeatNotTable` at `…runs[i].field`, and a name that is neither a column nor a field of the type is `library.repeatRowUnknownColumn` (or `library.repeatRowUnknown`) inside `…runs[i].template`; a type field read inside the `template` counts as used.
 - **Shrink to fit (`font.fit` and `font.fitSizes`, `formatVersion` 4):** in a version lower than 4 they are `only allowed with formatVersion 4`, at the key's path (`template.children[0].font.fit`, `template.children[0].font.fitSizes`). The other problems: a literal `fit: "shrink"` without `fitSizes` is `font.fitSizes: required with fit "shrink"`; a literal list that does not go from the largest to the smallest is `font.fitSizes: expected sizes from the largest to the smallest`; a `fitSizes` that is not a list of 1 to 8 items is `font.fitSizes: expected a list of 1 to 8 sizes`; an item that is not a number greater than 0 (or a number expression) is `font.fitSizes[i]: expected a number greater than 0`; a literal `fit: "shrink"` on a node with `runs` is `font.fit: does not combine with runs`. Warnings: a candidate that is not greater than 0, or not smaller than the previous one kept, is skipped with `invalid value in font.fitSizes: <value>`; a `fit` that comes from an expression on a node with `runs` keeps `font.size` with `invalid value in font.fit: shrink`. An app or MCP from before this stage refuses both keys with `unknown key: fit` / `unknown key: fitSizes`.
 - **Colors (warnings only).** The colors the format writes are `#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`, `rgb()`/`rgba()` and `hsl()`/`hsla()` (hue in `deg`, `grad`, `rad` or `turn`), plus `none` and `transparent`; one reader (`parseFormatColor` in `src/model/components/tokens.ts`) serves the engine (token `alpha`/`over`, the filter) and the MCP PNG, so `hsl()` is painted in the PNG like in the app. A **literal** that is not one of them (`"banana"`, `red`) is the warning `component.colorUnknown` at its path (`template.fill`, `template.fill.stops[1].color`, `template.stroke.color`, `…color` of a `text` or `icon`, `…shadow.color` and `…shadow[1].color`, a run's `…runs[0].color` and `…runs[0].background`): `not a color of the format: "red" (use #rrggbb, rgb(), hsl(), transparent or none)`. Nothing is refused. A value inside an expression (`$switch`, `$if`, `$field`, `$token`) and the value of a token are not checked. The app and the viewer still draw a named color; the MCP PNG does not paint it.
+- **Text operations (`$length`, `$charAt`, `$slice`, `$upper`, `$lower`, `$trim`, `formatVersion` 4):** in a version lower than 4 each key is `only allowed with formatVersion 4`, at its path (`template.text.$length: only allowed with formatVersion 4`). `$length`, `$upper`, `$lower` and `$trim` take **one** operand, not a list: a list is `needs 1 operand`. `$charAt` takes a list of exactly 2 (`expected a list of operands` when it is not a list, `needs 2 operands` for another count); `$slice` takes a list of 2 or 3 (`expected a list of operands`, `needs 2 or 3 operands`). A text operand literal that is not text or a number is `expected text or a number` (`template.text.$upper: expected text or a number`), and an index literal that is not a number is `must be a number` (`template.text.$charAt[1]: must be a number`). `$length` outside a place that expects a number is `template.fill: $length is only valid where a number is expected`; the image `src` refuses the other five as it refuses `$concat` (`src only accepts literal text or { "$field": "<field>" }`).
 - `parseComponentText(text)` reads the JSON text (invalid JSON becomes a problem with an empty path) and `validateComponent(json)` returns only the `string[]` list.
 - `docs/component.schema.json` mirrors the structure (for editors and generators); it does **not** replace the parser, and the code is the source of truth.
 - The **library validator** (`src/model/library.ts`, see [`SPEC-FORMAT.md`](SPEC-FORMAT.md), "Library validation") runs `parseComponent` on each component of the package and checks what depends on more than one file (the field cited by the drawing exists in the type, the declared `slot` exists in the template; in a `repeat`, the `field` is a `table` of the type and each key cited in the `template` is a column of it or a field of the type; the `preview` of a `table` is a list of rows with columns that exist).
@@ -1868,7 +1951,8 @@ Whoever reads a warning ending in **`(approximate)`** (the library validator's d
 - **The `component` node in an old MCP.** The node enters `formatVersion` 4 without bumping the version. An MCP earlier than the one that brought it rejects the unknown node type at its path (`template…type`), and never draws it wrongly; update the MCP before opening a library that uses it.
 - **New `formatVersion` 4 key in an old MCP.** Format 4 gains keys without bumping the version (`font.align: justify`, `over` on the `$token`, the new `fit`s, `shadow.spread`, `shadow.inner`, the shadow list, `stroke.gap`, `stroke.cornerRadius`, `provide` and `$provided`, the `radial` and `angular` gradient types, and an expression in each `cornerRadius` item, in `image.fit` and in `shadow.x`, `y`, `blur` and `spread`). An MCP earlier than the one that brought them reads a component that uses them and rejects the unknown key or value at its path (`expected one of: …`, `unknown key: over`, `expected "linear"` at `fill.type` for the new gradients; an MCP before 0.57.0 rejects `radial` and `angular`; an older MCP rejects an expression in a `cornerRadius` item or in a shadow number with `expected a number` and in `image.fit` with `expected one of: cover, contain, …`); update the MCP before opening a library that uses them. It also applies to `provide` on the slot and `$provided` (the inherited color): the old MCP rejects the unknown key (`unknown key: provide`). The same goes for `align`/`justify` on `none` and for `clip` on the slot: an old MCP that reads a new v4 rejects the unknown key at its path (`unknown key: clip`). The same goes for `overlay` (`unknown key: overlay`) and for `backdropBlur` (`unknown key: backdropBlur`). The same goes for the grid (`layout.type: "grid"` and the keys `columns`, `minColumnWidth`, `rows`, `minRowHeight`), `span`, `weight` and `repeat.layout`: the old MCP rejects the unknown value or key at its path (`expected one of: none, row, column`, `unknown key: span`).
 - **`let` and `$var` in an earlier MCP or app.** Variables enter `formatVersion` 4 without bumping the version (decision of stage #1504). An MCP earlier than 0.38.0, or an app earlier than it, reads a component that uses them and rejects `unknown key: let` (and `unknown key: $var` where they appear); update the MCP before opening a library that uses them. Variables have no parameter (they are not functions), do not apply outside a `frame`, and are not shared between components nor declared in the specialization.
-- **Math only with numbers, no dates or text.** The operations (`$add`, `$mul`, `$sin`…), the comparisons (`$gt`…), `$rows`, `$size`, the `repeat` by `count` with `$index` and the anchors by expression apply only in the component's `formatVersion` 4 and only over numbers: there is no date function (`$weekday`), nor text formatting beyond the number (fixed decimal places, leading zero, thousands separator). An MCP earlier than this version rejects the new key at its path.
+- **Math only with numbers, no dates; text only through the text operations.** The operations (`$add`, `$mul`, `$sin`…), the comparisons (`$gt`…), `$rows`, `$size`, the `repeat` by `count` with `$index` and the anchors by expression apply only in the component's `formatVersion` 4 and only over numbers: there is no date function (`$weekday`), nor text formatting beyond the number (fixed decimal places, leading zero, thousands separator). An MCP earlier than this version rejects the new key at its path.
+- **What the text operations leave out.** There is no `$split`, `$words`, regular expression, `$replace`, `$indexOf`, `$padStart` or number formatting, so the initials of two words stay out. A case change that depends on the language (the Turkish dotted İ and the dotless ı) follows the plain Unicode mapping of `toUpperCase()` and `toLowerCase()`. The grapheme rules come from the ICU of the browser and of Node: a very new emoji sequence may count differently between an old browser and a new Node, which changes `$length` and `$charAt` for that text. An app or MCP from before the text operations refuses a component that uses them with `unknown key: $length` (the same for the other five keys): update it first.
 - **Inherited color only applies between parent and child markings of the same drawing.** Only the component's first `slot` offers (its `provide` applies); the value is text or number, resolved in the parent, and there is no lookup between siblings or downward. A floating marking and a canvas marking without a parent always use the `default`.
 - **An anchor that resizes is left out.** `$anchor.width` and `$anchor.height` let the template follow the anchor's size (the menu with the field's width), but the marking's rectangle does not change by itself: the anchor only **positions** (by action, "Snap to anchor"), never gives the size. Resizing the anchor also does not move the anchored one.
 - **`filter.grayscale` only turns the colors the format writes: `#rgb`, `#rrggbb`, `#rrggbbaa`, `rgb()`/`rgba()` and `hsl()`/`hsla()`.** A CSS named color (`red`) is not a color of the format: the app and the viewer draw it (Konva understands it) but `filter.grayscale` leaves it in color, and the MCP PNG does not paint it at all (`parseColor` is `null`). The validator warns about it (`component.colorUnknown`, see "Validation"); write hex, `rgb()` or `hsl()`.
