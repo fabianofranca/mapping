@@ -248,6 +248,11 @@ function urlsOfScene(root: SceneNode): readonly string[] {
 /** What the session hands to the derived state about the components (`session.components`). */
 export interface ComponentSources {
   readonly catalog: ReadonlySignal<ComponentCatalog>;
+  /**
+   * The catalog the proposal preview is laid out with when it differs from `catalog` (the Proposed view's, in
+   * either view): absent = `catalog`.
+   */
+  readonly layoutCatalog?: ReadonlySignal<ComponentCatalog>;
   /** Rises on every font registration: the drawings are remeasured. */
   readonly fontsEpoch: ReadonlySignal<number>;
   /** The package images of the applied libraries (absent = every package image is the placeholder). */
@@ -1256,8 +1261,8 @@ export interface ReviewDerived {
    */
   readonly proposedProject: ReadonlySignal<Project | null>;
   /**
-   * `proposedProject` before it is laid out: what the Proposed view's catalog reads the versions of the
-   * specializations from (the layout needs that catalog, so it cannot depend on the layout).
+   * The open proposal's preview before it is laid out, in either view: what the proposal's catalog reads the versions
+   * of the specializations from (the layout needs that catalog, so it cannot depend on the layout).
    */
   readonly proposedBase: ReadonlySignal<Project | null>;
   /**
@@ -1607,7 +1612,7 @@ export function createReviewDerived(
     const laid = layoutAfterOperation(
       current,
       raw.project,
-      components.catalog.value,
+      (components.layoutCatalog ?? components.catalog).value,
       memoizedTextMeasurer(textMeasurer.value, components.fontsEpoch.value),
     ).project;
     return laid === raw.project ? raw : { ...raw, project: laid };
@@ -1637,9 +1642,7 @@ export function createReviewDerived(
       : (preview.value?.project ?? null),
   );
   const proposedBase = computed((): Project | null =>
-    sources.proposalId.value === null || sources.view.value === 'current'
-      ? null
-      : (unlaidPreview.value?.project ?? null),
+    sources.proposalId.value === null ? null : (unlaidPreview.value?.project ?? null),
   );
 
   const fullPreview = computed((): Project | null => {
@@ -1654,7 +1657,7 @@ export function createReviewDerived(
       ? layoutAfterOperation(
           current,
           full,
-          components.catalog.value,
+          (components.layoutCatalog ?? components.catalog).value,
           memoizedTextMeasurer(textMeasurer.value, components.fontsEpoch.value),
         ).project
       : full;

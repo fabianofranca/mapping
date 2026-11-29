@@ -421,6 +421,11 @@ export function createReviewState(session: ProjectSession): ReviewState {
       catalog: computed(
         () => proposedComponents.value?.catalog.value ?? session.components.catalog.value,
       ),
+      layoutCatalog: computed(
+        () =>
+          proposedComponents.value?.layoutCatalog.value ??
+          session.components.catalog.value,
+      ),
       fontsEpoch: computed(
         () =>
           proposedComponents.value?.fontsEpoch.value ??

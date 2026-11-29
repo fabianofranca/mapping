@@ -6,6 +6,7 @@ import {
   NO_FILTERS,
   setFieldValue,
   setMarkingRect,
+  type ComponentCatalog,
   type Project,
   type Proposal,
   type Rect,
@@ -136,6 +137,17 @@ describe('the store lays out after every operation', () => {
     expect(undoDepth(store)).toBe(1);
   });
 
+  it('a non-geometry action on a project with materialized markings is one entry and moves nothing', () => {
+    const { store, actions } = setup();
+    const before = current(store);
+    expect(actions.renameMarking('BAR', 'Progress').ok).toBe(true);
+    const after = current(store);
+    expect(after.markings.map((m) => [m.id, m.containerId, m.rect])).toEqual(
+      before.markings.map((m) => [m.id, m.containerId, m.rect]),
+    );
+    expect(undoDepth(store)).toBe(1);
+  });
+
   it('a child is created inside an empty hug container that the layout shrank to its floor', () => {
     // The box hugs its (empty) slot, so after its creation it is as small as its padding; the child has a floor
     // larger than that, and the room it is clamped to must not be the shrunk slot.
@@ -224,17 +236,29 @@ describe('the Proposed view and the apply of a proposal', () => {
   const proposalOf = (base: Project): Proposal =>
     propose(base, setFieldValue(base, 'A_L1', 'text', LONG));
 
-  function reviewed(base: Project, withComponents = true) {
+  function reviewed(
+    base: Project,
+    withComponents = true,
+    view: ReviewView = 'proposed',
+    catalog: ComponentCatalog = sizeCatalog,
+    layoutCatalog?: ComponentCatalog,
+  ) {
     const store = createProjectStore({ now: () => '2026-11-29T00:00:00.000Z' });
     store.load(base);
     const derived = createReviewDerived(store, {
       proposals: signal([proposalOf(base)]),
       proposalId: signal('P1'),
-      view: signal<ReviewView>('proposed'),
+      view: signal<ReviewView>(view),
       filters: signal(NO_FILTERS),
       seen: signal(new Set<string>()),
       ...(withComponents
-        ? { components: { catalog: signal(sizeCatalog), fontsEpoch: signal(0) } }
+        ? {
+            components: {
+              catalog: signal(catalog),
+              ...(layoutCatalog ? { layoutCatalog: signal(layoutCatalog) } : {}),
+              fontsEpoch: signal(0),
+            },
+          }
         : {}),
     });
     return derived;
@@ -257,6 +281,14 @@ describe('the Proposed view and the apply of a proposal', () => {
     store.apply(() => setFieldValue(base, 'A_L1', 'text', LONG));
     for (const id of ['B', 'L1', 'L2', 'BAR'])
       expect(rectOf(current(store), id)).toEqual(rectOf(shown, id));
+  });
+
+  it('lays the full preview out with the proposal catalog even when the view shows the Current one', () => {
+    const base = laidProject();
+    const derived = reviewed(base, true, 'current', new Map(), sizeCatalog);
+    const full = derived.fullPreview.value as Project;
+    expect(rectOf(full, 'L1').width).toBeGreaterThan(rectOf(base, 'L1').width);
+    expect(rectOf(full, 'B').width).toBeGreaterThan(rectOf(base, 'B').width);
   });
 
   it('without components it is the plain preview', () => {

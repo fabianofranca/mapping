@@ -11,6 +11,7 @@ import type {
   JsonValue,
   LabelTexts,
   Layer,
+  Marking,
   Perspective,
   Placement,
   PlatformRepoInput,
@@ -266,6 +267,12 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
    * operations ask for no settle, the layout runs, and the settle follows on the laid-out geometry (stage #3136).
    */
   let deferSettle = false;
+  /** Set when an operation consulted the settle options while `deferSettle` was on: it is a geometry operation. */
+  let deferUsed = false;
+  const consultDeferred = (): boolean => {
+    if (deferSettle) deferUsed = true;
+    return deferSettle;
+  };
   /** Component minimum of each marking of `p`: applies when converting the `rect` to another space. */
   const minSizeOf = (p: Project) => (id: string) =>
     model.componentMinSize(p, catalog(), id);
@@ -275,7 +282,7 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
    * difference up to it.
    */
   const settleOptions = (p: Project): model.SettleOptions => ({
-    settle: !deferSettle,
+    settle: !consultDeferred(),
     before: p,
     minSizeOf: minSizeOf(p),
   });
@@ -290,7 +297,7 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
       minSize === null
         ? { minSizeOf: minSizeOf(p) }
         : { minSize, minSizeOf: minSizeOf(p) };
-    return deferSettle ? { ...options, settle: false } : options;
+    return consultDeferred() ? { ...options, settle: false } : options;
   };
   /** Snap options: the usual settle and the `anchor` defaults that the component declares. */
   const snapOptions = (p: Project): model.SnapToAnchorOptions => ({
@@ -422,12 +429,15 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
     if (components.size === 0 || model.materializedIds(base).size === 0)
       return op(base, last);
     deferSettle = true;
+    deferUsed = false;
     let raw: Project;
     try {
       raw = op(base, last);
     } finally {
       deferSettle = false;
     }
+    // An operation that never asked for the settle options is not geometry (rename, lock, density…): as it comes.
+    if (!deferUsed) return raw;
     const laid = model.layoutChanged(base, raw, components, measure(), {
       settle: false,
       before: base,
@@ -445,20 +455,30 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
     }
     return model.settleHierarchy(laid, settleOptions(base));
   };
-  /** Did the layout move a materialized root that the operation moved? (It is the image's clamp: the drop was outside.) */
+  /** Is `r` (a marking's rectangle) fully inside `b`? */
+  const inside = (r: Rect, b: Rect): boolean =>
+    r.x >= b.x &&
+    r.y >= b.y &&
+    r.x + r.width <= b.x + b.width &&
+    r.y + r.height <= b.y + b.height;
+  /**
+   * Did the layout clamp a materialized root that the operation moved? (The image's clamp: the drop was outside it.)
+   * A root that the layout repositioned for another reason (an anchor snap) stays where the layout put it.
+   */
   const slidBack = (base: Project, raw: Project, laid: Project): boolean => {
     const ids = model.materializedIds(raw);
     const [was, rawAt, now] = [base, raw, laid].map(
       (p) => model.projectIndex(p).markings,
     );
-    const at = (id: string) =>
-      [was!.get(id)?.rect, rawAt!.get(id), now!.get(id)?.rect] as const;
-    return [...ids].some((id) => {
-      const [b, r, l] = at(id);
-      if (b === undefined || r === undefined || l === undefined) return false;
-      if (r.parentId !== null && ids.has(r.parentId)) return false;
+    const clamped = (b: Rect, r: Marking, l: Rect): boolean => {
+      const bounds = model.spaceOf(raw, r).bounds;
       const moved = r.rect.x !== b.x || r.rect.y !== b.y;
-      return moved && (l.x !== r.rect.x || l.y !== r.rect.y);
+      return moved && bounds !== null && !inside(r.rect, bounds) && inside(l, bounds);
+    };
+    return [...ids].some((id) => {
+      const [b, r, l] = [was!.get(id)?.rect, rawAt!.get(id), now!.get(id)?.rect];
+      const root = r !== undefined && (r.parentId === null || !ids.has(r.parentId));
+      return root && b !== undefined && l !== undefined && clamped(b, r, l);
     });
   };
 
