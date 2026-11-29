@@ -123,7 +123,7 @@ describe('CanvasController: quick review', () => {
 
   const wheel = (container: HTMLElement, deltaY: number) =>
     container.dispatchEvent(
-      new WheelEvent('wheel', { deltaY, clientX: 190, clientY: 350 }),
+      new WheelEvent('wheel', { deltaY, ctrlKey: true, clientX: 190, clientY: 350 }),
     );
 
   it('keeps the five layers and puts one non-listening ghost group at the bottom of the overlay layer', () => {

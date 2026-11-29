@@ -876,6 +876,10 @@ export class CanvasController {
       if (shape) this.view.reveal(shape.bounds);
       return;
     }
+    if (selected?.kind === 'image') {
+      this.view.reveal(imageCanvasRect(selected.image, selected.image.placement));
+      return;
+    }
     if (selected?.kind !== 'marking') return;
     this.view.reveal(markingCanvasRect(selected.space.placement, selected.marking.rect));
   }

@@ -51,3 +51,15 @@ export function goToAnnotationOnAnyPage(
     editor.canvas.current?.centerSelection();
   }
 }
+
+/**
+ * Selects an item of the page in view and pans to it only when it is out of view, never
+ * changing the zoom (#2810). Tree, List and breadcrumbs.
+ */
+export function selectInView(
+  editor: EditorContextValue,
+  selection: NonNullable<ReturnType<EditorContextValue['ui']['selection']['peek']>>,
+): void {
+  editor.ui.selection.value = selection;
+  editor.canvas.current?.revealSelection();
+}

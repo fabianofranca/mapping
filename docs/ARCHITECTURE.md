@@ -460,8 +460,8 @@ Applies to every image that enters through the app (file, camera, paste, drag an
   in the first frame in which it is drawn (visible, level of detail ≠ `hidden`, inside the screen area); otherwise there is no
   node, and `node(id)` and `headers.get(id)` return `undefined` (the overlay and anything else that reads them handle `undefined`). The created node
   stays until the marking leaves the project (it is not destroyed when it leaves the screen), is created already under the right parent (`parentFor`, the
-  drag group if it is moving) and only existing nodes count in the stack order. Selecting a marking with no node (Tree, List) takes
-  the canvas to it (`centerSelection`), and the next frame creates it. `MarkingRenderer.shown` counts the drawn ones and
+  drag group if it is moving) and only existing nodes count in the stack order. Selecting a marking out of view (Tree, List) pans
+  the canvas to it (`revealSelection`, no zoom change; the jumps of "Go to" use `centerSelection`), and the next frame creates it. `MarkingRenderer.shown` counts the drawn ones and
   `CanvasController` publishes it in `data-drawn-markings` on the `.canvas-host`. Effect: opening already zoomed in creates only the nodes in view
   (65 of 2,000 in the test scenario, ~50 ms against ~175 to 285 ms per frame); with **Fit all** every marking is above 2 px and
   every one gets a node, so opening fully in view is not shorter (`tests/canvas/lazyNodes.test.ts`).

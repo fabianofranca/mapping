@@ -696,11 +696,11 @@ export const ptBR: Dictionary = {
   'help.noResults': 'Nada encontrado para "{query}".',
   'help.shortcuts.title': 'Atalhos de teclado',
   'help.shortcuts.intro':
-    'Os atalhos valem no editor do desktop, com o foco fora de um campo de texto. No macOS use Ctrl, não Cmd (só o clique da seleção usa Cmd). O Alt+número é um atalho extra: só funciona onde o navegador não o usa (no Chrome do Linux, só com a app instalada).',
+    'Os atalhos valem no editor do desktop, com o foco fora de um campo de texto. No macOS use Ctrl, não Cmd (só o clique da seleção e o ⌘+roda usam Cmd). O Alt+número é um atalho extra: só funciona onde o navegador não o usa (no Chrome do Linux, só com a app instalada).',
   'shortcuts.or': 'ou',
   'shortcuts.group.windows': 'Janelas',
   'shortcuts.group.edit': 'Edição e seleção',
-  'shortcuts.group.view': 'Zoom',
+  'shortcuts.group.view': 'Zoom e pan',
   'shortcuts.group.project': 'Projeto',
   'shortcuts.toggleWindow': 'Ir para {window} (com o foco, esconde)',
   'shortcuts.hideWindow': 'Esconder a janela em foco',
@@ -714,6 +714,10 @@ export const ptBR: Dictionary = {
   'shortcuts.zoomIn': 'Aproximar',
   'shortcuts.zoomOut': 'Afastar',
   'shortcuts.zoomReset': 'Zoom em 100%',
+  'shortcuts.pan':
+    'Deslocar o canvas (com Configurações › Roda do mouse dá zoom ligado, a roda dá zoom)',
+  'shortcuts.panSideways': 'Deslocar para o lado',
+  'shortcuts.zoomPointer': 'Zoom no ponteiro',
   'shortcuts.fitAll': 'Enquadrar tudo',
   'shortcuts.fitSelection': 'Enquadrar a seleção',
   'shortcuts.export': 'Exportar o projeto',
@@ -1534,6 +1538,9 @@ export const ptBR: Dictionary = {
   'multi.deleteArrows': '{arrows} seta(s) ligada(s) também saem.',
   'view.arrows': 'Mostrar setas',
   'view.arrowsHint': 'Desenha no canvas as setas que ligam as marcações',
+  'view.wheelZooms': 'Roda do mouse dá zoom',
+  'view.wheelZoomsHint':
+    'Ligado: a roda sem Ctrl ou ⌘ dá zoom em vez de deslocar. No trackpad, dois dedos também dão zoom (o navegador não os distingue). A pinça sempre dá zoom.',
   'multi.selectWithContents': 'Selecionar com o conteúdo',
   'shortcuts.shiftClick':
     'Acrescentar ou tirar da seleção (Shift ou Ctrl/Cmd+clique no canvas e na Árvore)',
@@ -1542,6 +1549,9 @@ export const ptBR: Dictionary = {
   'shortcuts.escapeToPrimary': 'Com vários itens selecionados, voltar ao item principal',
   'shortcuts.selectRect': 'Selecionar por retângulo (soma os itens inteiros dentro dele)',
   'shortcuts.key.click': 'clique',
+  'shortcuts.key.wheel': 'roda',
+  'shortcuts.key.twoFingers': 'dois dedos',
+  'shortcuts.key.pinch': 'pinça',
   'shortcuts.key.drag': 'arrasto',
   'shortcuts.key.doubleClick': 'duplo clique',
 };

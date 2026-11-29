@@ -196,7 +196,10 @@ async function measure(size) {
   };
   const zoom = await sample(8, async (i) => {
     await page.mouse.move(cx, cy);
+    // Control makes the wheel zoom (a plain wheel pans; #2810).
+    await page.keyboard.down('Control');
     await page.mouse.wheel(0, i % 2 ? 40 : -40);
+    await page.keyboard.up('Control');
   });
   const pan = await sample(8, async (i) => {
     await page

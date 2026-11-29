@@ -8,10 +8,12 @@ import {
   setLocale,
   setShowArrows,
   setShowComponentsOnPhotos,
+  setWheelZooms,
   showArrows,
   showComponentsOnPhotos,
   setTheme,
   theme,
+  wheelZooms,
 } from '../store/settings';
 import { Choice, Segmented, Select } from './controls';
 
@@ -58,6 +60,12 @@ export function SettingsBar() {
         hint={t('view.arrowsHint')}
         checked={showArrows.value}
         onChange={(e) => setShowArrows(e.currentTarget.checked)}
+      />
+      <Choice
+        label={t('view.wheelZooms')}
+        hint={t('view.wheelZoomsHint')}
+        checked={wheelZooms.value}
+        onChange={(e) => setWheelZooms(e.currentTarget.checked)}
       />
     </div>
   );
