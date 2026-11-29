@@ -1238,7 +1238,8 @@ describe('merge driver (stage #3220, MG4)', () => {
         encoding: 'utf8',
       },
     ).stdout.split('\n');
-    expect(argv.slice(0, 2)).toEqual(['My Maps/ws/tools/mapping-mcp.js', '5']);
+    // The script and its five arguments: --merge-driver, %O, %A, %B, %P.
+    expect(argv.slice(0, 2)).toEqual(['My Maps/ws/tools/mapping-mcp.js', '6']);
     expect(run(env).out).toContain('Merge driver: no change');
   });
 
