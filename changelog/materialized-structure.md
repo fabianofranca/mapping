@@ -23,3 +23,4 @@
 - **Absorption takes observation markings only**: drawing or resizing a marking no longer absorbs a materialized marking, and resizing a materialized marking absorbs nothing (to group materialized markings that already exist, use Wrap).
 - The `dist/index.html` ceiling rose 16 KiB, from 2834432 to 2850816, by the budget rule; above the limits, `bug` #3173 for the owner to review.
 - The `dist/index.html` ceiling rose another 16 KiB, from 2850816 to 2867200, by the budget rule, after bringing `main` in; above the limits, `bug` #3216 for the owner to review.
+- **A child moved to another slot of the same parent no longer gives a false `component-overflow`**: a hug slot (like `actions`) measures the size of the children whose rectangle lies away from it, not the gap to the ones that sit in it; the child keeps its `rect`. `Ctrl+Z` and `Ctrl+Shift+Z` now reach the editor with the focus on a checkbox or radio (they stay with a text field).
