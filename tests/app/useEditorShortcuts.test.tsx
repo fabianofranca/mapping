@@ -52,6 +52,7 @@ interface Fake {
     cancelInteraction: ReturnType<typeof vi.fn>;
     isInteracting: ReturnType<typeof vi.fn>;
     centerSelection: ReturnType<typeof vi.fn>;
+    revealSelection: ReturnType<typeof vi.fn>;
     zoomBy: ReturnType<typeof vi.fn>;
     zoomTo: ReturnType<typeof vi.fn>;
     fitAll: ReturnType<typeof vi.fn>;
@@ -93,6 +94,7 @@ function setup({
     cancelInteraction: vi.fn(() => false),
     isInteracting: vi.fn(() => false),
     centerSelection: vi.fn(),
+    revealSelection: vi.fn(),
     zoomBy: vi.fn(),
     zoomTo: vi.fn(),
     fitAll: vi.fn(),
@@ -427,7 +429,8 @@ describe('useEditorShortcuts: walking the selection (Alt+↑ / Alt+↓)', () => 
     s.press('ArrowUp', { alt: true });
     s.press('ArrowUp', { alt: true });
     expect(s.harness.ui.selection.value).toEqual({ kind: 'image', id: 'I1' });
-    expect(s.canvas.centerSelection).toHaveBeenCalledTimes(3);
+    expect(s.canvas.revealSelection).toHaveBeenCalledTimes(3);
+    expect(s.canvas.centerSelection).not.toHaveBeenCalled();
   });
 
   it('Alt+↓ goes down to the first child; from the image, to the first root marking', () => {
@@ -437,6 +440,8 @@ describe('useEditorShortcuts: walking the selection (Alt+↑ / Alt+↓)', () => 
     expect(s.harness.ui.selection.value).toEqual({ kind: 'marking', id: 'M1' });
     s.press('ArrowDown', { alt: true });
     expect(s.harness.ui.selection.value).toEqual({ kind: 'marking', id: 'M2' });
+    expect(s.canvas.revealSelection).toHaveBeenCalledTimes(2);
+    expect(s.canvas.centerSelection).not.toHaveBeenCalled();
   });
 
   it('without children, Alt+↓ does not change the selection; without a selection, nothing happens', () => {
@@ -448,6 +453,7 @@ describe('useEditorShortcuts: walking the selection (Alt+↑ / Alt+↓)', () => 
     s.press('ArrowUp', { alt: true });
     expect(s.harness.ui.selection.value).toBeNull();
     expect(s.canvas.centerSelection).not.toHaveBeenCalled();
+    expect(s.canvas.revealSelection).not.toHaveBeenCalled();
   });
 
   it('the image without markings has nowhere to go down to', () => {

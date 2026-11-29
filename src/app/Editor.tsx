@@ -11,7 +11,7 @@ import { CanvasContextMenu } from '../ui/CanvasContextMenu';
 import { Minimap } from '../ui/Minimap';
 import { PerspectiveNotices } from '../ui/PerspectiveNotices';
 import { StatusBar } from '../ui/StatusBar';
-import { goToAnnotationOnAnyPage } from '../ui/pageNavigation';
+import { goToAnnotationOnAnyPage, selectInView } from '../ui/pageNavigation';
 import { useMediaQuery } from '../ui/useMediaQuery';
 import type { OpenProject } from './controller';
 import { CanvasNotices } from './CanvasNotices';
@@ -54,7 +54,7 @@ export function Editor({ open }: { readonly open: OpenProject }) {
  */
 export function EditorScreen() {
   const editor = useEditor();
-  const { store, ui, canvas, review } = editor;
+  const { store, review } = editor;
   const narrow = useNarrowWindow();
   // Compact desktop band (900 to 1199px): below it the window is narrow.
   const compact = useMediaQuery(
@@ -95,11 +95,8 @@ export function EditorScreen() {
   const onGoToAnnotation = (annotation: AnnotationLocation) =>
     goToAnnotationOnAnyPage(editor, annotation);
 
-  /** Choosing in the tree, the list or the breadcrumbs selects and centers the canvas. */
-  const onSelect = (next: NonNullable<Selection>) => {
-    ui.selection.value = next;
-    canvas.current?.centerSelection();
-  };
+  /** Choosing in the tree, the list or the breadcrumbs selects and, when it is out of view, pans the canvas to it. */
+  const onSelect = (next: NonNullable<Selection>) => selectInView(editor, next);
 
   const panel: EditorPanelProps = {
     busy,
