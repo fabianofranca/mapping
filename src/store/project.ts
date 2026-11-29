@@ -261,6 +261,11 @@ export function createProjectActions(store: ProjectStore, deps: ActionDeps = {})
       throw e;
     }
   };
+  /**
+   * On while the final operation of a gesture runs on a project with materialized markings (`finishGesture`): the
+   * operations ask for no settle, the layout runs, and the settle follows on the laid-out geometry (stage #3136).
+   */
+  let deferSettle = false;
   /** Component minimum of each marking of `p`: applies when converting the `rect` to another space. */
   const minSizeOf = (p: Project) => (id: string) =>
     model.componentMinSize(p, catalog(), id);
@@ -270,7 +275,7 @@ export function createProjectActions(store: ProjectStore, deps: ActionDeps = {})
    * difference up to it.
    */
   const settleOptions = (p: Project): model.SettleOptions => ({
-    settle: true,
+    settle: !deferSettle,
     before: p,
     minSizeOf: minSizeOf(p),
   });
@@ -281,9 +286,11 @@ export function createProjectActions(store: ProjectStore, deps: ActionDeps = {})
    */
   const rectOptions = (p: Project, markingId: string): model.RectOptions => {
     const minSize = model.componentMinSize(p, catalog(), markingId);
-    return minSize === null
-      ? { minSizeOf: minSizeOf(p) }
-      : { minSize, minSizeOf: minSizeOf(p) };
+    const options: model.RectOptions =
+      minSize === null
+        ? { minSizeOf: minSizeOf(p) }
+        : { minSize, minSizeOf: minSizeOf(p) };
+    return deferSettle ? { ...options, settle: false } : options;
   };
   /** Snap options: the usual settle and the `anchor` defaults that the component declares. */
   const snapOptions = (p: Project): model.SnapToAnchorOptions => ({
@@ -378,10 +385,42 @@ export function createProjectActions(store: ProjectStore, deps: ActionDeps = {})
   const finishGesture = (op: (base: Project, last: Project) => Project): ActionResult => {
     const last = store.project.peek();
     if (!last) return { ok: false, error: 'no-project' };
-    const result = store.updateGesture((base) => op(base, last));
+    const result = store.updateGesture((base) => settledAfterLayout(base, last, op), {
+      final: true,
+    });
     if (result.ok) return result;
-    store.updateGesture((base) => model.settleHierarchy(last, settleOptions(base)));
+    store.updateGesture((base) => model.settleHierarchy(last, settleOptions(base)), {
+      final: true,
+    });
     return result;
+  };
+  /**
+   * The final operation with materialized markings around: it runs with no settle, each tree it changed is laid out,
+   * and only then the settle decides the spaces and the membership. A `fill` marking moved to the right still has the
+   * old width when the operation settles, and that width would take it past the image's edge, out of its container.
+   * Without a catalog or a materialized marking it is the operation as it comes.
+   */
+  const settledAfterLayout = (
+    base: Project,
+    last: Project,
+    op: (base: Project, last: Project) => Project,
+  ): Project => {
+    const components = catalog();
+    if (components.size === 0 || model.materializedIds(base).size === 0)
+      return op(base, last);
+    deferSettle = true;
+    let raw: Project;
+    try {
+      raw = op(base, last);
+    } finally {
+      deferSettle = false;
+    }
+    const laid = model.layoutChanged(base, raw, components, measure(), {
+      settle: false,
+      before: base,
+      minSizeOf: minSizeOf(raw),
+    }).project;
+    return model.settleHierarchy(laid, settleOptions(base));
   };
 
   /**

@@ -3,6 +3,7 @@ import { ModelError, type ModelErrorCode } from '../model/errors';
 import { touchProject } from '../model/project';
 import type { Project } from '../model/types';
 import { reportError } from '../utils/report';
+import { sameProject } from './sameProject';
 
 /** Limit of entries on the undo stack. */
 export const HISTORY_LIMIT = 100;
@@ -54,6 +55,11 @@ export interface ApplyOptions {
   readonly link?: HistoryLink;
 }
 
+export interface GestureOptions {
+  /** The final operation of the gesture (it settles); the other previews do not. */
+  readonly final?: boolean;
+}
+
 /** A history entry: the project from before the transition and its effect. */
 interface Frame {
   readonly project: Project;
@@ -71,9 +77,22 @@ export interface HistoryStep {
   readonly to: Project;
 }
 
+/**
+ * The continuous layout of the materialized trees (stage #3136, decision 10): the project `after` an operation,
+ * with each tree whose inputs changed since `before` laid out again (`src/store/layoutHook.ts`). `settle` is
+ * `false` only in a gesture preview. It never runs on load, undo or redo.
+ */
+export type ProjectLayout = (
+  before: Project,
+  after: Project,
+  options: { readonly settle: boolean },
+) => Project;
+
 export interface ProjectStoreDeps {
   /** ISO date used in `project.updatedAt`. */
   readonly now?: () => string;
+  /** Lays out the trees an operation or a gesture preview changed, in the same history entry. */
+  readonly layout?: ProjectLayout;
   /** Called right after an undo or redo changed the project (the session tells the open page). */
   readonly onStep?: (step: HistoryStep) => void;
 }
@@ -147,16 +166,28 @@ export interface ProjectStore {
    * Gesture preview: applies `op` to the project from the start of the gesture. If the
    * operation fails, the project stays at the last valid preview.
    */
-  updateGesture(op: Operation): ActionResult;
+  updateGesture(op: Operation, options?: GestureOptions): ActionResult;
   /** Ends the gesture producing a single history entry (if anything changed). */
   commitGesture(): void;
   /** Discards the gesture and goes back to the project from its start. */
   cancelGesture(): void;
 }
 
-function run(op: Operation, p: Project): ActionResult<Project> {
+/**
+ * Runs the operation and then the layout of the trees it changed. A result that equals the project it came from
+ * (the layout put everything back) is that same project: it makes no entry.
+ */
+function run(
+  op: Operation,
+  p: Project,
+  layout: ProjectLayout | undefined,
+  settle: boolean,
+): ActionResult<Project> {
   try {
-    return { ok: true, value: op(p) };
+    const next = op(p);
+    if (layout === undefined || next === p) return { ok: true, value: next };
+    const laid = layout(p, next, { settle });
+    return { ok: true, value: laid !== next && sameProject(p, laid) ? p : laid };
   } catch (e) {
     if (e instanceof ModelError) return { ok: false, error: e.code };
     throw e;
@@ -327,7 +358,7 @@ export function createProjectStore(deps: ProjectStoreDeps = {}): ProjectStore {
       const link = options.link ?? null;
       const current = guard(link !== null);
       if (!current.ok) return current;
-      const result = run(op, current.value);
+      const result = run(op, current.value, deps.layout, true);
       if (!result.ok) return result;
       if (result.value !== current.value) commit(current.value, result.value, link);
       return { ok: true, value: undefined };
@@ -421,10 +452,10 @@ export function createProjectStore(deps: ProjectStoreDeps = {}): ProjectStore {
       return { ok: true, value: undefined };
     },
 
-    updateGesture(op) {
+    updateGesture(op, options = {}) {
       const base = gestureBase.value;
       if (!base) return { ok: false, error: 'no-project' };
-      const result = run(op, base);
+      const result = run(op, base, deps.layout, options.final === true);
       if (!result.ok) return result;
       project.value = result.value;
       return { ok: true, value: undefined };

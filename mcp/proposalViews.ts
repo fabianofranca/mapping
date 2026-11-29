@@ -1,4 +1,5 @@
 import {
+  layoutAfterOperation,
   patchOptionsOf,
   patchProject,
   projectIndex,
@@ -19,6 +20,7 @@ import {
   type ReviewNode,
   type ReviewTree,
 } from '../src/model';
+import { builtinFontBook, measurerFor } from './image/textMeasurer';
 import { Refs } from './items';
 import type { LoadedProject } from './projects';
 import { isRecord } from './shared';
@@ -296,9 +298,21 @@ export function noteView(p: Proposal, note: ProposalNote, labels: ProposalLabels
   };
 }
 
-/** The project with all the proposal's changes (to label created and removed items). */
-export function proposedProject(project: Project, p: Proposal): Project {
-  return patchProject(project, p.changes, patchOptionsOf(p)).project;
+/**
+ * The project with all the proposal's changes (to label created and removed items), laid out as the app's Proposed
+ * view shows it (stage #3136, decision 10): the trees the changes touch, with the components of the loaded project.
+ */
+export function proposedProject(
+  loaded: Pick<LoadedProject, 'project' | 'catalog' | 'fonts'>,
+  p: Proposal,
+): Project {
+  const patched = patchProject(loaded.project, p.changes, patchOptionsOf(p)).project;
+  return layoutAfterOperation(
+    loaded.project,
+    patched,
+    loaded.catalog,
+    measurerFor(loaded.fonts ?? builtinFontBook()),
+  ).project;
 }
 
 const REVISE_HINT =
