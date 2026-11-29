@@ -451,6 +451,17 @@ describe('component node: instance swap, level 2', () => {
     ]);
   });
 
+  it('a cycle that starts at a swap node is reported at that node, once', () => {
+    const report = swap(bySwitch({ a: 'a', z: 'z' }), {
+      z: { ...typeB, component: component('z', [node('outer')]) },
+    });
+    expect(
+      errorsAt(report, OUTER).filter(([, , message]) =>
+        message.startsWith('component cycle'),
+      ),
+    ).toEqual([[OUTER, `${AT}.id`, 'component cycle: outer → z → outer']]);
+  });
+
   it('a key that no candidate has is an error at values.<key>', () => {
     const report = swap(
       bySwitch({ a: 'a', b: 'b' }, { values: { label: 'L', ghost: 1 } }),

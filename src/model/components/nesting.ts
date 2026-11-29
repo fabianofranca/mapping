@@ -115,7 +115,7 @@ function collectField(expr: IdExpr, scope: IdScope): boolean {
       : undefined;
   if (options === undefined) return false;
   scope.out.push(...options);
-  return expr.default === undefined || collectLiteral(expr.default, scope);
+  return expr.default === undefined || collectIds(expr.default, scope);
 }
 
 /** `{ $switch }`: the literal results of its cases and `default`. */

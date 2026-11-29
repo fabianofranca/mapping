@@ -154,6 +154,17 @@ describe('componentNodeIds', () => {
     ]);
   });
 
+  it('a $field default that is itself an expression adds its candidates', () => {
+    const id = {
+      $field: 'kind',
+      default: { $switch: 'kind', cases: { a: 'x' }, default: 'y' },
+    };
+    expect(componentNodeIds(node(id), [kind])).toEqual({
+      ids: ['a', 'b', 'c', 'x', 'y'],
+      open: false,
+    });
+  });
+
   it('a $switch gives the literal results in document order, an empty one is not a candidate', () => {
     const id = {
       $switch: 'kind',

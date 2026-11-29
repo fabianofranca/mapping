@@ -1,4 +1,8 @@
-import type { ComponentFile, ComponentNodeTemplate } from './components/componentFormat';
+import type {
+  ComponentFile,
+  ComponentNodeTemplate,
+  ResolvedComponentField,
+} from './components/componentFormat';
 import {
   componentNodeIds,
   componentNodes,
@@ -70,7 +74,7 @@ export function componentNodeIssues(
       out.push(libraryIssue('error', file, `${path}.id`, 'library.componentNodeIdOpen'));
     out.push(...candidateIssues(env, type, file, path, node, ids));
   }
-  out.push(...cycleIssues(env, type, file, nodes));
+  out.push(...cycleIssues(env, file, type.id, fields, nodes));
   return out;
 }
 
@@ -288,15 +292,22 @@ function tableValueOk(outer: SpecAnnotationType, value: unknown): boolean {
 /** The cycles that start at this type, each once, at the node that draws the cycle's next type. */
 function cycleIssues(
   env: NestingEnv,
-  type: SpecAnnotationType,
   file: string,
-  nodes: readonly { path: string; node: ComponentNodeTemplate }[],
+  typeId: string,
+  fields: readonly ResolvedComponentField[],
+  nodes: readonly {
+    path: string;
+    node: ComponentNodeTemplate;
+    tables: readonly string[];
+  }[],
 ): LibraryIssue[] {
   const out: LibraryIssue[] = [];
   for (const cycle of env.cycles) {
-    if (cycle[0] !== type.id) continue;
+    if (cycle[0] !== typeId) continue;
     const next = cycle[1];
-    const at = nodes.find((ref) => ref.node.id === next);
+    const at = nodes.find((ref) =>
+      componentNodeIds(ref.node, fields, ref.tables).ids.includes(next),
+    );
     if (at === undefined) continue;
     out.push(
       libraryIssue('error', file, `${at.path}.id`, 'library.componentNodeCycle', {
