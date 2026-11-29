@@ -71,10 +71,16 @@ export function fitAllMarkings(editor: EditorContextValue): void {
     return;
   }
   const [first] = result.value;
+  // Count what the action really fixed: a tree clamped by the image edge can keep the item.
+  const fixed = ids.length - markingsToFit(editor).length;
+  if (fixed <= 0) {
+    showToast(ui, t('fit.nothing'));
+    return;
+  }
   showToast(
     ui,
     first === undefined
-      ? t('fit.allDone', { count: ids.length })
+      ? t('fit.allDone', { count: fixed })
       : t('fit.doneWarnings', { count: result.value.length, first: messageText(first) }),
   );
 }

@@ -382,7 +382,11 @@ export function MarkingPanel({
             text={t('fit.action')}
             tooltip={t(fitBlocked ? 'perspective.principalOnly' : 'fit.hint')}
             disabled={readOnly || fitBlocked}
-            onClick={() => fitMarking(editor, marking.id)}
+            onClick={() => {
+              // The button leaves with the item it fixes: keep focus in the panel.
+              keepFocusAfterAction();
+              fitMarking(editor, marking.id);
+            }}
           />
         )}
         <Button
