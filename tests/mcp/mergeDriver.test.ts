@@ -1,0 +1,327 @@
+import { spawnSync } from 'node:child_process';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import {
+  PROPOSAL_ID_RE,
+  addPerspective,
+  deserialize,
+  mergeProjects,
+  parseProposalText,
+  renameMarking,
+  renamePerspective,
+  serialize,
+  setMarkingRect,
+  type Project,
+} from '../../src/model';
+import { expectValid, sampleProject } from '../model/fixtures';
+
+// The git merge driver in the real bundle (stage #3220, MG3): `mapping-mcp.js --merge-driver %O
+// %A %B %P` run by a real `git merge` and `git rebase` in a temporary repository. The bundle is
+// built by `tests/mcp/globalSetup.ts`, as `bundle.test.ts` uses it.
+
+const bundle = resolve('dist-mcp/mapping-mcp.js');
+const PROJECT = 'projects/demo/mapping.json';
+const PROPOSALS = 'projects/demo/proposals';
+
+interface Run {
+  readonly status: number | null;
+  readonly stdout: string;
+  readonly stderr: string;
+}
+
+const folders: string[] = [];
+afterEach(() => {
+  for (const folder of folders.splice(0))
+    rmSync(folder, { recursive: true, force: true });
+});
+
+function git(cwd: string, ...args: string[]): Run {
+  const run = spawnSync('git', args, {
+    cwd,
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      GIT_CONFIG_GLOBAL: '/dev/null',
+      GIT_CONFIG_NOSYSTEM: '1',
+      GIT_TERMINAL_PROMPT: '0',
+    },
+  });
+  return { status: run.status, stdout: run.stdout, stderr: run.stderr };
+}
+
+function gitOk(cwd: string, ...args: string[]): string {
+  const run = git(cwd, ...args);
+  if (run.status !== 0) throw new Error(`git ${args.join(' ')}: ${run.stderr}`);
+  return run.stdout;
+}
+
+/** The base: the sample project with one perspective (to have something both sides can keep). */
+function baseProject(): Project {
+  const base = expectValid(sampleProject());
+  return expectValid(
+    addPerspective(base, {
+      id: 'P1',
+      name: 'Original',
+      hiddenLayers: [],
+      items: base.containers.map((c, i) => ({ root: c.id, x: i * 6000, y: 0 })),
+    }),
+  );
+}
+
+interface Repo {
+  readonly dir: string;
+  readonly base: Project;
+}
+
+/** A repository on `main` with the base committed, the driver registered and `theirs` branched from it. */
+function makeRepo(
+  ours: (p: Project) => Project | string,
+  theirs: (p: Project) => Project | string,
+  options: { driver?: boolean } = {},
+): Repo {
+  const dir = mkdtempSync(join(tmpdir(), 'mapping-merge-driver-'));
+  folders.push(dir);
+  const base = baseProject();
+  const write = (value: Project | string) => {
+    const text = typeof value === 'string' ? value : serialize(value);
+    mkdirSync(join(dir, 'projects/demo'), { recursive: true });
+    writeFileSync(join(dir, PROJECT), text);
+  };
+  gitOk(dir, 'init', '-q', '-b', 'main');
+  gitOk(dir, 'config', 'user.name', 'Test');
+  gitOk(dir, 'config', 'user.email', 'test@example.com');
+  gitOk(dir, 'config', 'commit.gpgsign', 'false');
+  writeFileSync(join(dir, '.gitattributes'), 'mapping.json merge=mapping\n');
+  if (options.driver !== false) {
+    gitOk(dir, 'config', 'merge.mapping.name', 'Mapping project merge');
+    gitOk(
+      dir,
+      'config',
+      'merge.mapping.driver',
+      `node "${bundle}" --merge-driver %O %A %B %P`,
+    );
+  }
+  write(base);
+  gitOk(dir, 'add', '-A');
+  gitOk(dir, 'commit', '-q', '-m', 'base');
+  gitOk(dir, 'checkout', '-q', '-b', 'theirs');
+  write(theirs(base));
+  gitOk(dir, 'commit', '-q', '-am', 'theirs');
+  gitOk(dir, 'checkout', '-q', 'main');
+  write(ours(base));
+  gitOk(dir, 'commit', '-q', '-am', 'ours');
+  return { dir, base };
+}
+
+const readMerged = (dir: string): Project => {
+  const read = deserialize(readFileSync(join(dir, PROJECT), 'utf8'));
+  if (!read.ok) throw new Error(`unreadable result: ${JSON.stringify(read.error)}`);
+  return read.project;
+};
+
+const mergeProposals = (dir: string): string[] =>
+  existsSync(join(dir, PROPOSALS))
+    ? readdirSync(join(dir, PROPOSALS)).filter((name) => name.startsWith('merge-'))
+    : [];
+
+const readProposal = (dir: string, id: string) => {
+  const parsed = parseProposalText(
+    readFileSync(join(dir, PROPOSALS, id, 'proposal.json'), 'utf8'),
+  );
+  if (!parsed.ok) throw new Error(parsed.errors.join('; '));
+  return parsed.proposal;
+};
+
+/** A conflicting pair: the name of M1 on both sides, M2's rectangle by theirs, P1's name on both sides. */
+const conflictingOurs = (b: Project): Project =>
+  renamePerspective(renameMarking(b, 'M1', 'Ours door'), 'P1', 'Ours view');
+const conflictingTheirs = (b: Project): Project =>
+  renamePerspective(
+    setMarkingRect(renameMarking(b, 'M1', 'Theirs door'), 'M2', {
+      x: 1250,
+      y: 1250,
+      width: 300,
+      height: 150,
+    }),
+    'P1',
+    'Theirs view',
+  );
+
+describe('the merge driver under git (real bundle, real git)', () => {
+  it('a clean merge exits 0, merges both sides into the working tree and writes no proposal', () => {
+    const { dir, base } = makeRepo(
+      (b) => renameMarking(b, 'M1', 'Ours door'),
+      (b) => setMarkingRect(b, 'M2', { x: 1250, y: 1250, width: 300, height: 150 }),
+    );
+    const run = git(dir, 'merge', 'theirs', '--no-edit');
+    expect(run.status).toBe(0);
+    const merged = readMerged(dir);
+    expect(merged.markings.find((m) => m.id === 'M1')?.name).toBe('Ours door');
+    expect(merged.markings.find((m) => m.id === 'M2')?.rect).toEqual({
+      x: 1250,
+      y: 1250,
+      width: 300,
+      height: 150,
+    });
+    expect(merged.revision).toBe(base.revision + 1);
+    expect(mergeProposals(dir)).toEqual([]);
+    expect(readFileSync(join(dir, PROJECT), 'utf8')).not.toContain('<<<<<<<');
+    expect(git(dir, 'status', '--porcelain').stdout).toBe('');
+  });
+
+  it('a conflicting merge exits 1, leaves the file unmerged but valid, and writes the merge proposal', () => {
+    const { dir } = makeRepo(conflictingOurs, conflictingTheirs);
+    const run = git(dir, 'merge', 'theirs', '--no-edit');
+    expect(run.status).toBe(1);
+    expect(git(dir, 'status', '--porcelain').stdout).toContain(`UU ${PROJECT}`);
+    const text = readFileSync(join(dir, PROJECT), 'utf8');
+    expect(text).not.toContain('<<<<<<<');
+    const merged = readMerged(dir);
+    // Ours at the conflicting points, theirs where nothing conflicts.
+    expect(merged.markings.find((m) => m.id === 'M1')?.name).toBe('Ours door');
+    expect(merged.markings.find((m) => m.id === 'M2')?.rect.width).toBe(300);
+    expect(merged.perspectives[0]?.name).toBe('Ours view');
+    const ids = mergeProposals(dir);
+    expect(ids).toHaveLength(1);
+    const id = ids[0]!;
+    expect(id).toMatch(/^merge-\d{8}-\d{6}-[0-9a-f]{4}$/);
+    expect(id).toMatch(PROPOSAL_ID_RE);
+    const proposal = readProposal(dir, id);
+    expect(proposal.merge).toEqual({
+      kept: [{ entity: 'perspective', id: 'P1', field: null }],
+    });
+    expect(proposal.status).toBe('open');
+    expect(proposal.baseRevision).toBe(merged.revision);
+    expect(proposal.changes.map((c) => [c.entity, c.entityId, c.field])).toEqual([
+      ['marking', 'M1', 'name'],
+    ]);
+  });
+
+  it('the result matches mergeProjects over the three sides', () => {
+    const { dir, base } = makeRepo(conflictingOurs, conflictingTheirs);
+    git(dir, 'merge', 'theirs', '--no-edit');
+    const result = mergeProjects(base, conflictingOurs(base), conflictingTheirs(base));
+    if ('refused' in result) throw new Error('refused');
+    expect(readFileSync(join(dir, PROJECT), 'utf8')).toBe(serialize(result.project));
+  });
+
+  it('prints one stderr line with the counts, the proposal path and the kept items', () => {
+    const { dir } = makeRepo(conflictingOurs, conflictingTheirs);
+    const run = git(dir, 'merge', 'theirs', '--no-edit');
+    const [id] = mergeProposals(dir);
+    const lines = run.stderr.split('\n').filter((l) => l.startsWith('mapping-merge:'));
+    expect(lines).toEqual([
+      `mapping-merge: ${PROJECT}: merged 1 changes from theirs; 1 conflicts in ` +
+        `proposals/${id}/ (review them in the app, then git add ${PROJECT} ` +
+        `proposals/${id}); 1 kept from ours: perspective P1`,
+    ]);
+    expect(run.stdout).not.toContain('mapping-merge');
+  });
+
+  it('a side with a newer schemaVersion leaves the file as ours, exits 1 and writes no proposal', () => {
+    const newer = (b: Project) =>
+      JSON.stringify({ ...JSON.parse(serialize(b)), schemaVersion: 9999 }, null, 2);
+    const { dir } = makeRepo((b) => renameMarking(b, 'M1', 'Ours door'), newer);
+    const run = git(dir, 'merge', 'theirs', '--no-edit');
+    expect(run.status).toBe(1);
+    expect(git(dir, 'status', '--porcelain').stdout).toContain(`UU ${PROJECT}`);
+    expect(readFileSync(join(dir, PROJECT), 'utf8')).toBe(
+      gitOk(dir, 'show', `:2:${PROJECT}`),
+    );
+    expect(mergeProposals(dir)).toEqual([]);
+    expect(run.stderr).toMatch(new RegExp(`mapping-merge: ${PROJECT}: .*theirs`));
+  });
+
+  it('a side with invalid JSON leaves the file as ours, exits 1 and writes no proposal', () => {
+    const { dir } = makeRepo(
+      (b) => renameMarking(b, 'M1', 'Ours door'),
+      () => '{ nope',
+    );
+    const run = git(dir, 'merge', 'theirs', '--no-edit');
+    expect(run.status).toBe(1);
+    expect(readFileSync(join(dir, PROJECT), 'utf8')).toBe(
+      gitOk(dir, 'show', `:2:${PROJECT}`),
+    );
+    expect(mergeProposals(dir)).toEqual([]);
+    expect(run.stderr).toContain('mapping-merge:');
+    expect(run.stderr).toContain('not valid JSON');
+  });
+
+  it('git rebase runs the driver the same way', () => {
+    const { dir } = makeRepo(conflictingOurs, conflictingTheirs);
+    gitOk(dir, 'checkout', '-q', '-b', 'work', 'main');
+    const run = git(dir, 'rebase', 'theirs');
+    expect(run.status).toBe(1);
+    expect(git(dir, 'status', '--porcelain').stdout).toContain(PROJECT);
+    expect(readFileSync(join(dir, PROJECT), 'utf8')).not.toContain('<<<<<<<');
+    expect(readMerged(dir).markings.find((m) => m.id === 'M2')?.rect.width).toBe(300);
+    expect(mergeProposals(dir)).toHaveLength(1);
+  });
+
+  it('without merge.mapping.driver in the config, git falls back to its text merge', () => {
+    const { dir } = makeRepo(conflictingOurs, conflictingTheirs, { driver: false });
+    const run = git(dir, 'merge', 'theirs', '--no-edit');
+    expect(run.status).toBe(1);
+    expect(readFileSync(join(dir, PROJECT), 'utf8')).toContain('<<<<<<<');
+    expect(mergeProposals(dir)).toEqual([]);
+  });
+
+  it('only ours kept: exits 1 with the merged file and no proposal', () => {
+    const { dir } = makeRepo(
+      (b) => renamePerspective(b, 'P1', 'Ours view'),
+      (b) => renamePerspective(b, 'P1', 'Theirs view'),
+    );
+    const run = git(dir, 'merge', 'theirs', '--no-edit');
+    expect(run.status).toBe(1);
+    expect(mergeProposals(dir)).toEqual([]);
+    expect(readMerged(dir).perspectives[0]?.name).toBe('Ours view');
+    expect(run.stderr).toContain('1 kept from ours: perspective P1');
+    expect(run.stderr).not.toContain('conflicts in');
+  });
+});
+
+describe('the merge driver, run by hand', () => {
+  function runDriver(args: string[], cwd: string): Run {
+    const run = spawnSync(process.execPath, [bundle, '--merge-driver', ...args], {
+      cwd,
+      encoding: 'utf8',
+    });
+    return { status: run.status, stdout: run.stdout, stderr: run.stderr };
+  }
+
+  it('a wrong count is a usage error: exit 2, stdout empty', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'mapping-merge-driver-'));
+    folders.push(dir);
+    const run = runDriver(['a', 'b', 'c'], dir);
+    expect(run.status).toBe(2);
+    expect(run.stdout).toBe('');
+    expect(run.stderr).toContain('--merge-driver needs <base> <ours> <theirs> <path>');
+  });
+
+  it('sides of different projects: ours untouched, exit 1, no proposal', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'mapping-merge-driver-'));
+    folders.push(dir);
+    const base = baseProject();
+    const other = { ...base, project: { ...base.project, id: 'another-project' } };
+    writeFileSync(join(dir, 'base'), serialize(base));
+    writeFileSync(join(dir, 'ours'), serialize(base));
+    writeFileSync(join(dir, 'theirs'), serialize(other));
+    const run = runDriver(['base', 'ours', 'theirs', 'p/mapping.json'], dir);
+    expect(run.status).toBe(1);
+    expect(run.stdout).toBe('');
+    expect(run.stderr).toContain('mapping-merge: p/mapping.json: ');
+    expect(run.stderr).toContain('different projects');
+    expect(readFileSync(join(dir, 'ours'), 'utf8')).toBe(serialize(base));
+    expect(existsSync(join(dir, 'p'))).toBe(false);
+  });
+});

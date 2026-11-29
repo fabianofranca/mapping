@@ -68,6 +68,8 @@ Conversations take a side path with no history and no autosave: the Conversation
 
 The session (`src/store/session.ts`) is the **only** code that reads and writes the `mapping.json` of an open project (ESLint rule `sessionStorageSyntaxRules` in `eslint.config.js`; the exceptions are `storage/loadProject.ts`, which opens and reloads, and, in the controller, the creation of the folder project; existence checks use `hasMappingFile` from `storage/folder.ts`, without `loadMapping`). What is **not** part of `mapping.json` also goes through it: the "Only me" perspectives go to IndexedDB through `localSync` (below).
 
+**The one exception: the git merge driver** (stage #3220, `mcp/mergeDriver.ts`, `mapping-mcp.js --merge-driver %O %A %B %P`). When git merges two branches that changed the same `mapping.json`, the driver writes the merged project into `%A`, git's temporary result file, which git then puts in the working tree, and, with conflicts, a new `proposals/<id>/` folder next to the project. It never writes the working-tree `mapping.json`, an open session's file, `.git` or the index, and it writes `revision` = the larger of ours and theirs + 1. The session sees the result as any external change: a reload or the "Project changed outside the app" dialog, through the check above. The merge itself is the pure `mergeProjects` (`src/model/projectMerge.ts`); a side that does not read leaves `%A` as ours and exits 1.
+
 ### `AutoSaver` (`src/storage/autosave.ts`)
 
 | State          | Meaning                                                                                                                                                                                  |

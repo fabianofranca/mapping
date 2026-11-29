@@ -384,6 +384,46 @@ export async function writeNewFile(
   }
 }
 
+/** How many times a taken id is replaced by a new one before `writeMergeProposal` gives up. */
+const MERGE_ID_ATTEMPTS = 5;
+
+/**
+ * The git merge driver's proposal (stage #3220): creates a NEW `proposals/<id>/` folder under
+ * `projectDir` and writes its `proposal.json` without overwriting. An existing folder is never
+ * reused (`mkdir` without `recursive` fails on it, and `newId` draws another id). On a failure the
+ * new folder is removed whole. Returns the id.
+ */
+export async function writeMergeProposal(
+  projectDir: string,
+  newId: () => string,
+  build: (id: string) => Proposal,
+): Promise<string> {
+  await mkdir(join(projectDir, PROPOSALS_DIR), { recursive: true });
+  for (let attempt = 0; attempt < MERGE_ID_ATTEMPTS; attempt++) {
+    const id = newId();
+    const dir = join(projectDir, proposalDir(id));
+    try {
+      await mkdir(dir);
+    } catch (error) {
+      if (errnoCode(error) === 'EEXIST') continue;
+      throw error;
+    }
+    try {
+      await writeNewFile(join(dir, PROPOSAL_FILE), serializeProposal(build(id)));
+    } catch (error) {
+      await rm(dir, { recursive: true, force: true });
+      throw error;
+    }
+    return id;
+  }
+  throw new Error('could not find a free proposal id');
+}
+
+/** Removes a proposal folder that `writeMergeProposal` created (the merge driver, when its result file cannot be written). */
+export async function removeMergeProposal(projectDir: string, id: string): Promise<void> {
+  await rm(join(projectDir, proposalDir(id)), { recursive: true, force: true });
+}
+
 /**
  * Path of a library package file in the proposal folder: the final path
  * (`specs/<folder>/<relative>`) under `proposals/<id>/`. Refuses what is not from a package folder
