@@ -23,6 +23,7 @@ import {
 } from '../../model/components/textWrap';
 import { canvasFontFamily } from '../../model/components/fontFamily';
 import { parseFormatColor } from '../../model/components/tokens';
+import { konvaDash, type DecorationStyle } from '../../model/components/decoration';
 import Konva from 'konva/lib/Core';
 import { Ellipse as KonvaEllipse } from 'konva/lib/shapes/Ellipse';
 import { Image as KonvaImage } from 'konva/lib/shapes/Image';
@@ -30,6 +31,7 @@ import { Line as KonvaLine } from 'konva/lib/shapes/Line';
 import { Path as KonvaPath } from 'konva/lib/shapes/Path';
 import { Rect as KonvaRect } from 'konva/lib/shapes/Rect';
 import { PixelRect } from './pixelRect';
+import type { Context, SceneContext } from 'konva/lib/Context';
 import { Shape as KonvaShape } from 'konva/lib/Shape';
 import { Text as KonvaText, type TextConfig } from 'konva/lib/shapes/Text';
 import {
@@ -478,6 +480,7 @@ class Renderer {
           wrap: style.wrap === 'none' ? 'none' : 'word',
           ellipsis: style.ellipsis === true,
           ...(style.direction === 'rtl' ? { direction: 'rtl' as const } : {}),
+          ...decorationDash(style.decoration, style.decorationStyle, style.fontSize),
         };
         // `wrap: none` without `ellipsis` in a fixed box: the Text gets no `width` (Konva would
         // drop the whole letter) and the group clips by pixel in the box; the `align` belongs to
@@ -522,7 +525,7 @@ class Renderer {
           shapes.push(...this.fillShape(anchor(new KonvaText(attrs)), paint, box));
         }
         if (node.stroke) {
-          const shape = anchor(new KonvaText(attrs));
+          const shape = anchor(new KonvaText(outlineAttrs(attrs, node.fills.length > 0)));
           this.applyStroke(shape, node.stroke, 'path');
           shapes.push(shape);
         }
@@ -1136,7 +1139,52 @@ function runTextShape(
     wrap: 'none',
     fill: runFill(run.color),
     ...(node.style.direction === 'rtl' ? { direction: 'rtl' as const } : {}),
+    ...decorationDash(run.decoration, run.decorationStyle, run.fontSize),
   });
+}
+
+/**
+ * The scene function of a dotted or dashed decoration (stage #3287): Konva strokes the line itself, inside
+ * its own `save()`/`restore()`, so a dash set on the context before Konva's drawing is inherited by that stroke (and
+ * the glyphs, a fill, take none). Konva's `textDecoration` stays: it still decides where the line goes.
+ */
+function decorationSceneFunc(
+  style: DecorationStyle,
+  fontSize: number,
+): (this: KonvaText, context: Context) => void {
+  const { dash, offset, cap } = konvaDash(style, fontSize);
+  return function (this: KonvaText, context: Context): void {
+    context.save();
+    context.setLineDash([...dash]);
+    context.lineDashOffset = offset;
+    context.lineCap = cap;
+    // A scene function always receives the scene context (the hit one has its own function).
+    KonvaText.prototype._sceneFunc.call(this, context as SceneContext);
+    context.restore();
+  };
+}
+
+/**
+ * The attributes of the outline copy of a text with a stroke. Its glyphs are stroked, so a dotted or dashed decoration's
+ * dash would break the outline: it gets no scene function. When the fills already draw the decoration, the outline
+ * copy leaves it out, so a solid line does not cover the pattern.
+ */
+function outlineAttrs(attrs: TextConfig, filled: boolean): TextConfig {
+  if (attrs.sceneFunc === undefined) return attrs;
+  return { ...attrs, sceneFunc: undefined, ...(filled ? { textDecoration: '' } : {}) };
+}
+
+/**
+ * The `Text` attributes of a dotted or dashed decoration: the custom scene function, or nothing for a solid line
+ * (no style, no decoration), which Konva draws as always.
+ */
+function decorationDash(
+  decoration: 'underline' | 'line-through' | undefined,
+  style: DecorationStyle | undefined,
+  fontSize: number,
+): Pick<TextConfig, 'sceneFunc'> {
+  if (decoration === undefined || style === undefined) return {};
+  return { sceneFunc: decorationSceneFunc(style, fontSize) };
 }
 
 /**
