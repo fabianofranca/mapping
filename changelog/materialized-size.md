@@ -15,6 +15,7 @@
 - The `dist/index.html` ceiling rose 16 KiB, from 2867200 to 2883584, by the budget rule; above the limits, `bug` #3299 for the owner to review.
 - The `dist/index.html` ceiling rose 16 KiB, from 2883584 to 2899968, by the budget rule; above the limits, `bug` #3322 for the owner to review.
 - The notes library is version 8, in English: the id `notes` (formerly `notas`), the types `note`, `text`, `frame`, `bracket` and `line`, with English keys (`title`, `text`, `rows` with `key` and `value`, `textAfter`, `color`, `size`, `weight`, `family`, `align`, `thickness`, `style`, `radius`, `fill`, `open`, `orientation`). The `note` and the `frame`, `bracket` and `line` types take number fields `width` and `height`; `text` takes `fixedWidth`, visible when `width` is `fixed`. The library is updated on open from `notas` at any version, and also through Specializations › Update and through `plan_library_update` and `update_specialization` with `builtin`.
+- The library drawing proof runs at the materialized size (phase MZ6, absorbs #2985): each case is proved once per mode, with the `hug` axes measured by its values, a field axis at its value and the fixed and `fill` axes at `size`, so a `hug` example taller than `size` no longer warns `content larger than the box`. The second "fitted size" pass and the `library.drawFitted.*` codes are gone; the new warning `library.sizingField` flags a `sizing` `$field` that is not a `number` field.
 
 ## Removido
 

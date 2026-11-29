@@ -171,6 +171,14 @@ describe('the drawing proof at the materialized size (#2985)', () => {
     ]);
   });
 
+  it('a `sizing` with an invalid value warns once (without `approximate`) and falls back to `size`', () => {
+    const out = textMessages({ sizing: { height: { $field: 'msg' } } });
+    expect(out).toContain(
+      `type "t", the default values, initial size 200×50: invalid value in sizing.height: ${LONG}`,
+    );
+    expect(out.filter((m) => m.includes('invalid value in sizing'))).toHaveLength(1);
+  });
+
   it('`library.sizingField`: a `$field` that names a string field cannot resize the axis', () => {
     const report = validateLibrary({
       files: textLibrary({ sizing: { width: { $field: 'msg' } } }, 'number'),
