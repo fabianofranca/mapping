@@ -10,9 +10,18 @@ import {
   type Marking,
   type Placement,
   type Rect,
+  type ResizeAxes,
   type Size,
 } from '../model';
-import { pointInRect, type Corner } from './imageGeometry';
+import {
+  CORNERS,
+  EDGES,
+  cornerPoint,
+  edgePoint,
+  pointInRect,
+  type Corner,
+  type Handle,
+} from './imageGeometry';
 import type { Point } from './viewport';
 
 /** The marking's rectangle on the canvas, given the image position. */
@@ -153,38 +162,99 @@ export interface RectLimits {
 }
 
 /**
- * Resizes by the `corner` (the opposite corner stays fixed), following the
- * pointer in the marking's space (container pixels or canvas units). The result is an
- * integer, has the minimum size and stays inside `outer`, if any.
+ * The handles a marking shows: the four corners of an observation marking (`axes` absent); for a materialized one,
+ * the two edges of each axis with a field, plus the corners when both have one, and none otherwise.
+ */
+export function handlesFor(axes: ResizeAxes | undefined): readonly Handle[] {
+  if (axes === undefined) return CORNERS;
+  const edges = EDGES.filter((e) => (e === 'e' || e === 'w' ? axes.width : axes.height));
+  return axes.width === true && axes.height === true ? [...CORNERS, ...edges] : edges;
+}
+
+/** The point of the rectangle a handle sits on: the corner itself or the middle of the edge. */
+export function handlePoint(rect: Rect, handle: Handle): Point {
+  return handle.length === 2
+    ? cornerPoint(rect, handle as Corner)
+    : edgePoint(rect, handle as 'n' | 'e' | 's' | 'w');
+}
+
+/** The closest of `handles` within `radius` (canvas) of the point, or `null`. */
+export function handleAt(
+  rect: Rect,
+  p: Point,
+  radius: number,
+  handles: readonly Handle[],
+): Handle | null {
+  let best: Handle | null = null;
+  let bestDistance = Infinity;
+  for (const handle of handles) {
+    const c = handlePoint(rect, handle);
+    const d = Math.max(Math.abs(c.x - p.x), Math.abs(c.y - p.y));
+    if (d <= radius && d < bestDistance) {
+      best = handle;
+      bestDistance = d;
+    }
+  }
+  return best;
+}
+
+/** The edge of an axis a handle moves: the low one (left/top), the high one (right/bottom) or none. */
+type Moved = 'low' | 'high' | null;
+
+/** The edges each handle moves, per axis: a corner moves one edge of each axis, an edge one edge of its own axis. */
+const MOVED: Readonly<Record<Handle, { readonly x: Moved; readonly y: Moved }>> = {
+  nw: { x: 'low', y: 'low' },
+  ne: { x: 'high', y: 'low' },
+  sw: { x: 'low', y: 'high' },
+  se: { x: 'high', y: 'high' },
+  n: { x: null, y: 'low' },
+  s: { x: null, y: 'high' },
+  w: { x: 'low', y: null },
+  e: { x: 'high', y: null },
+};
+
+/** One axis of a resize: the moved edge follows the pointer within `[low, high]` and the minimum; the other stays. */
+function resizeAxis(
+  start: readonly [number, number],
+  moved: Moved,
+  pointer: number,
+  limit: readonly [number, number],
+  min: number,
+): readonly [number, number] {
+  const [first, last] = start;
+  if (moved === 'high') return [first, clamp(pointer, first + min, limit[1])];
+  if (moved === 'low') return [clamp(pointer, limit[0], last - min), last];
+  return start;
+}
+
+/**
+ * Resizes by the `handle` (the opposite corner or edge stays fixed), following the pointer in the marking's space
+ * (container pixels or canvas units). A corner moves two edges, an edge only its own. The result is an integer, has
+ * the minimum size and stays inside `outer`, if any.
  */
 export function resizeMarkingRect(
   start: Rect,
-  corner: Corner,
+  handle: Handle,
   pointer: Point,
   limits: RectLimits,
   min: Size = DEFAULT_MIN_SIZE,
 ): Rect {
   const { outer } = limits;
-  const lowX = outer ? outer.x : -Infinity;
-  const highX = outer ? right(outer) : Infinity;
-  const lowY = outer ? outer.y : -Infinity;
-  const highY = outer ? bottom(outer) : Infinity;
-  const px = Math.round(pointer.x);
-  const py = Math.round(pointer.y);
-  let x0 = start.x;
-  let x1 = right(start);
-  let y0 = start.y;
-  let y1 = bottom(start);
-  if (corner === 'ne' || corner === 'se') {
-    x1 = clamp(px, x0 + min.width, highX);
-  } else {
-    x0 = clamp(px, lowX, x1 - min.width);
-  }
-  if (corner === 'sw' || corner === 'se') {
-    y1 = clamp(py, y0 + min.height, highY);
-  } else {
-    y0 = clamp(py, lowY, y1 - min.height);
-  }
+  const moved = MOVED[handle];
+  const [x0, x1] = resizeAxis(
+    [start.x, right(start)],
+    moved.x,
+    Math.round(pointer.x),
+    outer ? [outer.x, right(outer)] : [-Infinity, Infinity],
+    min.width,
+  );
+  const [y0, y1] = resizeAxis(
+    [start.y, bottom(start)],
+    moved.y,
+    Math.round(pointer.y),
+    outer ? [outer.y, bottom(outer)] : [-Infinity, Infinity],
+    min.height,
+  );
   return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
 }
 

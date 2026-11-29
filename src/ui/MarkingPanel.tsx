@@ -5,6 +5,7 @@ import {
   projectIndex,
   canDeleteMarking,
   canEditMarkingGeometry,
+  placedByLayout,
   siblingPosition,
   type Marking,
   type Project,
@@ -107,24 +108,40 @@ export function MarkingPanel({
       ? t('lock.inheritedNotice', { parent: markingLabel(project, lockedAncestor) })
       : null;
 
-  const rectField = (key: keyof Rect, short: string, label: string) => (
-    <label class="props-pair-item" title={label}>
-      <span class="props-pair-label" aria-hidden="true">
-        {short}
-      </span>
-      <TextField
-        size="sm"
-        type="number"
-        inputMode="numeric"
-        step={1}
-        {...(image ? { min: 0 } : {})}
-        aria-label={label}
-        disabled={readOnly || !geometryEditable}
-        value={String(marking.rect[key])}
-        onCommit={(text) => commitRect(key, text)}
-      />
-    </label>
-  );
+  // A materialized marking is always the size of its materialization (decision 19 of #3136): Width and Height edit
+  // the number field their axis reads, and are read-only on an axis without one; X and Y are the layout's for a child
+  // of a slot that arranges. An observation marking (no entry in `resizableAxes`) edits every value.
+  const axes = derived.resizableAxes.value.get(marking.id);
+  const layoutPlaced = placedByLayout(project, derived.catalog.value, marking.id);
+  const fixedHint = (key: keyof Rect): string | undefined => {
+    if (key === 'x' || key === 'y')
+      return layoutPlaced ? t('marking.placedByLayoutHint') : undefined;
+    return axes !== undefined && axes[key] !== true
+      ? t('marking.sizeFromComponentHint')
+      : undefined;
+  };
+
+  const rectField = (key: keyof Rect, short: string, label: string) => {
+    const hint = fixedHint(key);
+    return (
+      <label class="props-pair-item" title={hint ?? label}>
+        <span class="props-pair-label" aria-hidden="true">
+          {short}
+        </span>
+        <TextField
+          size="sm"
+          type="number"
+          inputMode="numeric"
+          step={1}
+          {...(image ? { min: 0 } : {})}
+          aria-label={label}
+          disabled={readOnly || !geometryEditable || hint !== undefined}
+          value={String(marking.rect[key])}
+          onCommit={(text) => commitRect(key, text)}
+        />
+      </label>
+    );
+  };
 
   // Belonging is resolved by geometry (read-only): the settled parent, if any.
   const parent =

@@ -14,7 +14,7 @@ import {
   type Rect,
 } from '../../src/model';
 import { createProjectStore, type ProjectStore } from '../../src/store/history';
-import { createProjectActions, clampToMinSize } from '../../src/store/project';
+import { createProjectActions } from '../../src/store/project';
 import { SPEC_ID, componentProject, testCatalog } from '../model/componentFixtures';
 import { FIT_SPEC_ID, LONG_LABEL, fitCatalog, fitProject } from '../model/fitFixtures';
 import { emptyProject, marking } from '../model/fixtures';
@@ -669,43 +669,12 @@ describe('minimum size of the component', () => {
     expect(marking(current(store), 'P').rect).toEqual(box(0, 0, 10, 10));
   });
 
-  it('the gesture preview clamps to the minimum, keeping the edge opposite to the handle', () => {
+  it('a materialized marking with no field axis is not resized by a rectangle (it has no handles)', () => {
     const { store, actions } = withText();
     expect(actions.beginGesture().ok).toBe(true);
-    // Right handle: the left side stays.
     expect(actions.previewMarkingRect('T', box(100, 100, 20, 40)).ok).toBe(true);
-    expect(marking(current(store), 'T').rect).toEqual(box(100, 100, 60, 40));
-    // Left handle: the right side (x + width = 200) stays.
-    expect(actions.previewMarkingRect('T', box(180, 100, 20, 40)).ok).toBe(true);
-    expect(marking(current(store), 'T').rect).toEqual(box(140, 100, 60, 40));
-    // Bottom and top handle.
-    expect(actions.previewMarkingRect('T', box(100, 100, 100, 5)).ok).toBe(true);
-    expect(marking(current(store), 'T').rect).toEqual(box(100, 100, 100, 24));
-    expect(actions.previewMarkingRect('T', box(100, 135, 100, 5)).ok).toBe(true);
-    expect(marking(current(store), 'T').rect).toEqual(box(100, 116, 100, 24));
+    expect(marking(current(store), 'T').rect).toEqual(box(100, 100, 100, 40));
     actions.commitGesture();
-    expect(undoDepth(store)).toBe(1);
-  });
-});
-
-describe('clampToMinSize', () => {
-  const base = box(100, 100, 100, 40);
-  const min = { width: 60, height: 24 };
-
-  it('what already fits does not change', () => {
-    expect(clampToMinSize(box(90, 100, 120, 40), base, min)).toEqual(
-      box(90, 100, 120, 40),
-    );
-  });
-
-  it('an axis the gesture did not touch stays, even below the minimum', () => {
-    const tiny = box(100, 100, 50, 10);
-    expect(clampToMinSize(tiny, tiny, min)).toEqual(tiny);
-  });
-
-  it('without a known edge, anchors at x and y', () => {
-    expect(clampToMinSize(box(120, 110, 10, 10), base, min)).toEqual(
-      box(120, 110, 60, 24),
-    );
+    expect(undoDepth(store)).toBe(0);
   });
 });

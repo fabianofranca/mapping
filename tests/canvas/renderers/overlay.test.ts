@@ -83,6 +83,81 @@ describe('OverlayRenderer', () => {
     expect(handles().every((h) => h.visible())).toBe(true);
   });
 
+  describe('handles of a materialized marking (stage #3136, MZ4, decision 19)', () => {
+    // M2 is (200, 200, 100 × 100): the middle of its east edge is (300, 250), of its north edge (250, 200).
+    const SELECTED = { kind: 'marking', id: 'M2' } as const;
+    const shown = (overlay: { handles: Map<string, { visible(): boolean }> }) =>
+      [...overlay.handles].filter(([, h]) => h.visible()).map(([k]) => k);
+    const shownEdges = (overlay: { edgeHandles: Map<string, { visible(): boolean }> }) =>
+      [...overlay.edgeHandles].filter(([, h]) => h.visible()).map(([k]) => k);
+
+    it('an observation marking shows the four corners and no edge', () => {
+      const { overlay, render } = setup();
+      render({ selection: SELECTED });
+      expect(shown(overlay)).toHaveLength(4);
+      expect(shownEdges(overlay)).toEqual([]);
+    });
+
+    it('both axes with a field: the four edges and the four corners', () => {
+      const { overlay, render } = setup();
+      render({
+        selection: SELECTED,
+        resizeAxes: new Map([['M2', { width: true, height: true }]]),
+      });
+      expect(shown(overlay)).toHaveLength(4);
+      expect(shownEdges(overlay).sort()).toEqual(['e', 'n', 's', 'w']);
+      expect(overlay.edgeHandles.get('e')?.getAttrs()).toMatchObject({
+        x: 300 - 5,
+        y: 250 - 5,
+        width: 10,
+        fill: TOKENS.line,
+        stroke: TOKENS.select,
+      });
+      expect(overlay.edgeHandles.get('n')?.getAttrs()).toMatchObject({
+        x: 250 - 5,
+        y: 200 - 5,
+      });
+    });
+
+    it('a width field only: east and west, no corner', () => {
+      const { overlay, render } = setup();
+      render({
+        selection: SELECTED,
+        resizeAxes: new Map([['M2', { width: true, height: false }]]),
+      });
+      expect(shown(overlay)).toEqual([]);
+      expect(shownEdges(overlay).sort()).toEqual(['e', 'w']);
+    });
+
+    it('a height field only: north and south', () => {
+      const { overlay, render } = setup();
+      render({
+        selection: SELECTED,
+        resizeAxes: new Map([['M2', { width: false, height: true }]]),
+      });
+      expect(shown(overlay)).toEqual([]);
+      expect(shownEdges(overlay).sort()).toEqual(['n', 's']);
+    });
+
+    it('no field axis: no handle at all', () => {
+      const { overlay, render } = setup();
+      render({
+        selection: SELECTED,
+        resizeAxes: new Map([['M2', { width: false, height: false }]]),
+      });
+      expect(shown(overlay)).toEqual([]);
+      expect(shownEdges(overlay)).toEqual([]);
+    });
+
+    it('the edge handles hide with the selection', () => {
+      const { overlay, render } = setup();
+      const axes = new Map([['M2', { width: true, height: true }]]);
+      render({ selection: SELECTED, resizeAxes: axes });
+      render({ selection: null, resizeAxes: axes });
+      expect(shownEdges(overlay)).toEqual([]);
+    });
+  });
+
   it('larger handle with touch (size-handle-touch)', () => {
     const { overlay, render } = setup();
     render({
