@@ -1145,8 +1145,14 @@ describe('merge driver (stage #3220, MG4)', () => {
     gitInit(env.ws);
     const result = run(env);
     expect(result.out).toContain('Merge driver: installed');
-    expect(read(env, '.gitattributes').split('\n').filter((l) => l === LINE)).toHaveLength(1);
-    expect(gitConfig(env, 'merge.mapping.driver')).toContain('--merge-driver %O %A %B %P');
+    expect(
+      read(env, '.gitattributes')
+        .split('\n')
+        .filter((l) => l === LINE),
+    ).toHaveLength(1);
+    expect(gitConfig(env, 'merge.mapping.driver')).toContain(
+      '--merge-driver %O %A %B %P',
+    );
   });
 
   it('outside a git work tree: skipped, with no .gitattributes created', () => {
@@ -1183,9 +1189,9 @@ describe('merge driver (stage #3220, MG4)', () => {
     const result = run(env);
     expect(result.status, result.all).toBe(0);
     expect(result.out).toContain('Merge driver: installed');
-    expect(gitRun(repo, ['config', '--local', '--get', 'merge.mapping.driver']).stdout.trim()).toBe(
-      'node maps/ws/tools/mapping-mcp.js --merge-driver %O %A %B %P',
-    );
+    expect(
+      gitRun(repo, ['config', '--local', '--get', 'merge.mapping.driver']).stdout.trim(),
+    ).toBe('node maps/ws/tools/mapping-mcp.js --merge-driver %O %A %B %P');
     expect(existsSync(join(repo, '.gitattributes'))).toBe(false);
     expect(read(env, '.gitattributes')).toBe(`${LINE}\n`);
   });
