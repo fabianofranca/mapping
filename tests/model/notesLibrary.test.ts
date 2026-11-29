@@ -1430,6 +1430,24 @@ describe('Size fields of the notes library', () => {
     );
   }
 
+  it('a Frame born from the Palette gets width and height equal to its size', () => {
+    const p = addComponentMarking(
+      notesProject(),
+      catalog,
+      {
+        markingId: 'X1',
+        annotationId: 'AX1',
+        containerId: null,
+        parentId: null,
+        specId: NOTES_ID,
+        typeId: 'frame',
+      },
+      approximateMeasurer,
+    );
+    const values = p.annotations.find((a) => a.id === 'AX1')?.values;
+    expect(values).toMatchObject({ width: 160, height: 120 });
+  });
+
   it.each(['frame', 'bracket', 'line', 'note'])('%s resizes on both axes', (typeId) => {
     expect(sizeFieldsOf(marked(typeId, {}), catalog, 'X1')).toEqual({
       width: 'width',
