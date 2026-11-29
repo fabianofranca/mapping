@@ -29,7 +29,8 @@ permissions:
   contents: read
 
 # One group per PR: closing (`cleanup`) cancels a snapshot in progress, including between
-# `snapshot-build` and `snapshot-publish`, and no `mcp-snapshot-pr<N>` pre-release is left orphaned.
+# `snapshot-build` and `snapshot-publish`. A run canceled in the middle of `gh release create` can leave
+# a draft `mcp-snapshot-pr<N>` with no tag: `snapshot-publish` deletes it before publishing (#2905).
 # `workflow_dispatch` (rc only) has its own group per run; the rc serializes separately.
 concurrency:
   group: ${{ github.event.pull_request.number && format('mcp-snapshot-pr{0}', github.event.pull_request.number) || format('mcp-dispatch-{0}', github.run_id) }}
@@ -138,6 +139,23 @@ jobs:
           title="$tag"
           assets=(release-assets/*)
           notes="Provisional build of PR #${PR}, for testing before it enters the epic. Commit ${HEAD_SHA:0:7}. Overwritten on every push and deleted when the PR closes. It also brings the workspace's \`setup.sh\`, the \`SKILL.md\` skill, the \`AGENTS.mapping.md\` rules and the \`watch-comments.mjs\` watcher, the \`watch-conversations.SKILL.md\` skill that wakes the agent in the same chat, and the \`mapping-signature.mjs\` signature extractor, each with its \`.sha256\`. Installation: \`./setup.sh ${tag}\` (examples/workspace/) or download \`mapping-mcp.js\` and check it with the \`.sha256\`. To update a workspace that still has the old \`setup.sh\`, once: \`curl -fsSL https://github.com/${GITHUB_REPOSITORY}/releases/download/${tag}/setup.sh -o setup.sh && chmod +x setup.sh && ./setup.sh\`."
+          # A run canceled between `gh release create` (a draft, which has no tag) and the end of the
+          # upload leaves a draft release with no tag: moving the tag would fail with 422 on every later
+          # push. Delete that draft, so the step creates the release again.
+          # `git/ref/tags/<name>` (singular) is an exact lookup; only a 404 means "no tag" (any other
+          # error stops the step, instead of deleting a healthy release).
+          if gh release view "$tag" > /dev/null 2>&1; then
+            status=0
+            out="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${tag}" 2>&1)" || status=$?
+            if [ "$status" -ne 0 ]; then
+              if ! printf '%s' "$out" | grep -q 'HTTP 404'; then
+                echo "Could not read the tag ${tag}: $out" >&2
+                exit 1
+              fi
+              echo "Draft release ${tag} has no tag (canceled run): deleting it."
+              gh release delete "$tag" --yes
+            fi
+          fi
           if gh release view "$tag" > /dev/null 2>&1; then
             # It already exists: move the tag to the new commit and replace the files.
             gh api -X PATCH "repos/${GITHUB_REPOSITORY}/git/refs/tags/${tag}" \

@@ -327,6 +327,11 @@ A marking can be **decorative**: a child like any marking that is never a parent
 - **Proposals.** A proposal that creates or changes a decorative marking is written at proposal `formatVersion` 13 (only then; a proposal that never touches the flag keeps its version).
 - **Compatibility.** A server earlier than 0.62.0 does not know schema v25: it opens a project that holds the flag as read-only (`read-only`).
 
+### Change in 0.76.1 — an open proposal that creates a page and a container on it (stage #3004)
+
+- **Other batches plan while such a proposal is open** (#3004). A proposal that creates a page and a container on it (`[add_page $p, add_container page:$p]`) held a stand-in for the container on a page that the project does not have yet, and every other batch (`plan_changes`, `propose_changes`, `revise_proposal` and the render previews) failed with `invariantIssues: page-missing: <stand-in id>`. The reserve now leaves out a stand-in whose page is not in the project: it holds no space of any container that exists.
+- **No tool, parameter, error code, schema or format change.**
+
 ### Change in 0.75.1 — empty values of removed or renamed fields (stage #3160)
 
 - A proposal that updates a library no longer leaves the empty (`null`) value of a field that a `remove-field` or `rename-field` step took out of the type as an `unknown-field` pending item: once the proposal is applied, the key leaves `values` in every annotation, so the project matches what `plan_changes` predicted. The open-proposal views (`get_proposal`, `render_container`, `render_marking`) show the same project.
