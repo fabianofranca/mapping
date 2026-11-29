@@ -42,6 +42,8 @@ import { reportError } from '../utils/report';
 import { createComponentLibrary, type ComponentLibrary } from './componentLibrary';
 import { libraryInputFiles } from './packageValidation';
 import { createProjectCatalogs, type ProjectCatalogs } from './projectCatalogs';
+import { createLayoutHook } from './layoutHook';
+import { memoizedTextMeasurer, textMeasurer } from './textMeasure';
 import { createProjectStore, type ActionResult, type ProjectStore } from './history';
 import {
   attachLocalSync,
@@ -410,6 +412,13 @@ export function openSession(options: SessionOptions): ProjectSession {
     now: options.now,
     // Undo and redo never switch the page; the page state says where the change was.
     onStep: (step) => page.noteStep(step),
+    // The continuous layout (stage #3136): the catalog and the fonts epoch are read at the time of use, as the
+    // drawings do, so the layout measures with the measurer the drawing measures with.
+    layout: createLayoutHook({
+      catalog: () => components.catalog.peek(),
+      measure: () =>
+        memoizedTextMeasurer(textMeasurer.peek(), components.fontsEpoch.peek()),
+    }),
   });
   // The components are read further below (they need the package cache); the actions only ask for
   // the catalog at the time of use.

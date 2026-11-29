@@ -177,7 +177,9 @@ describe('create_marking with annotation', () => {
     const noteId = (result.aliases.get('$rowNote') as { id: string }).id;
     const rowMarking = p.markings.find((m) => m.id === rowId)!;
     const button = p.markings.find((m) => m.id === buttonId)!;
-    expect(rowMarking.rect).toMatchObject({ width: 380, height: 48 });
+    // The row is born centered at its component size (x 5), then the layout materializes it: `fill` width takes
+    // the rest of the 390 px screen from x = 5 (385) and the `hug` height follows the 40 px button in its slot.
+    expect(rowMarking.rect).toMatchObject({ x: 5, width: 385, height: 40 });
     expect(button.parentId).toBe(rowId);
     // `hug` width: the new instance is born with the measured size of the `preview` label (MC3), not the `size` (120). The 91 is the measured width of the label "Sign in": relabel the fixture and this number changes with it (it was 87 for the Portuguese "Entrar").
     expect(button.rect).toMatchObject({ width: 91, height: 40 });
@@ -323,8 +325,10 @@ describe('get_marking_image in a container with components', () => {
       drawing: 'rendered',
       drawingNote: expect.stringContaining('real text'),
       container: { file: null, background: '#FFEBEE' },
-      width: 180,
-      height: 76,
+      // The given 160 × 56 rect is only a hint: the button materializes at 91 × 40 (hug width of "Sign in",
+      // fixed 40 px height), and the crop adds the 10 px padding on each side.
+      width: 111,
+      height: 60,
     });
     const { raster } = await decodeImage(out.image.bytes);
     const at = (x: number, y: number) => [
@@ -332,10 +336,11 @@ describe('get_marking_image in a container with components', () => {
     ];
     // The margin is the screen background; the button has another color, and the text a third one (bar).
     expect(at(2, 2)).toEqual([0xff, 0xeb, 0xee]);
-    const fill = at(14, 38);
+    // The button spans x 10..101 and y 10..50 of the crop; row 30 crosses its fill and its label.
+    const fill = at(14, 30);
     expect(fill).not.toEqual([0xff, 0xeb, 0xee]);
     const colors = new Set<string>();
-    for (let x = 12; x < 168; x++) colors.add(at(x, 38).join(','));
+    for (let x = 12; x < 100; x++) colors.add(at(x, 30).join(','));
     expect(colors.size).toBeGreaterThan(1);
   });
 
@@ -488,7 +493,6 @@ describe('create_marking with inside (child in the slot)', () => {
       [83, 40],
       [83, 40],
     ]);
-    expect(result.deprecations).toEqual([]);
     // The plan_changes and propose_changes use the same prepared batch (`prepareBatch`).
     const plan = await planChanges(roots, loaded.location, batch, () => Date.parse(NOW));
     expect(plan.valid).toBe(true);
@@ -496,9 +500,11 @@ describe('create_marking with inside (child in the slot)', () => {
     expect((plan.summary as string[]).map(hex)).toEqual(
       result.steps.map((s) => hex(`${s.index}. ${s.description}`)),
     );
+    // The Column hugs its children, so nothing is left outside its slot: no warning at all.
+    expect(result.deprecations).toEqual([]);
   });
 
-  it('with rect, the rect gives only the size (x and y are ignored)', async () => {
+  it('with rect, x and y are ignored (and the layout gives the size)', async () => {
     const result = await run([
       SCREEN,
       COLUMN,
@@ -506,11 +512,12 @@ describe('create_marking with inside (child in the slot)', () => {
     ]);
     expect(result.errors).toEqual([]);
     const column = marking(result, '$col');
+    // The Button is `max-content` wide (the 83 px of its label) and 40 high: the 200 × 60 asked for does not stay.
     expect(marking(result, '$b1').rect).toEqual({
       x: column.rect.x,
       y: column.rect.y,
-      width: 200,
-      height: 60,
+      width: 83,
+      height: 40,
     });
   });
 
@@ -523,33 +530,48 @@ describe('create_marking with inside (child in the slot)', () => {
     expect(codes(result)).toEqual(['rect-too-small']);
   });
 
+  // A Bottom app bar has a fixed 390 × 80 size: its `actions` slot (a `row`, `hug` width) runs out of room after
+  // a few Buttons, and the last ones land over the previous one. The hug Column of the tests above cannot be full.
+  const BAR = {
+    op: 'create_marking',
+    as: '$bar',
+    container: '$screen',
+    annotation: { type: 'material3/m3-bottom-app-bar' },
+  } as const;
+  const action = (as: string): Operation =>
+    ({
+      op: 'create_marking',
+      as,
+      inside: '$bar',
+      slot: 'actions',
+      annotation: { type: 'material3/m3-button' },
+    }) as Operation;
+  const FULL_BAR = [
+    SCREEN,
+    BAR,
+    ...['$a1', '$a2', '$a3', '$a4', '$a5', '$a6'].map(action),
+  ];
+
   it('full slot: accepts, attached to the component, with the warning that it did not fit', async () => {
-    // The `$b1` takes the whole width and leaves only 20 of height: there is no free room left for `$b2` (40).
-    const result = await run([
-      SCREEN,
-      COLUMN,
-      child('$b1', { rect: { x: 0, y: 0, width: 380, height: 180 } }),
-      child('$b2'),
-    ]);
+    const result = await run(FULL_BAR);
     expect(result.errors).toEqual([]);
-    const warning = result.deprecations.find((d) => d.index === 3);
+    // Index 7 is the sixth Button: the slot has no room left for it (each one is 83 px wide, the bar 390).
+    const warning = result.deprecations.find((d) => d.index === 7);
     expect(warning).toMatchObject({ code: 'ignored-argument', op: 'create_marking' });
     expect(warning?.message).toMatch(/did not fit in the slot of/);
     expect(warning?.message).toMatch(/enlarge the component or use Arrange in the app/);
+    expect(marking(result, '$a6').parentId).toBe(idOf(result, '$bar'));
   });
 
   it('full slot and the child lands over a sibling: the stored parent is still the one requested (stage #3087)', async () => {
-    const result = await run([
-      SCREEN,
-      COLUMN,
-      child('$b1', { rect: { x: 0, y: 0, width: 380, height: 200 } }),
-      child('$b2'),
-    ]);
+    const result = await run(FULL_BAR);
     expect(result.errors).toEqual([]);
-    // A sibling is materialized: the geometry no longer moves the child inside it, so the warning has no
-    // "it ended up inside" part and the parent stays the component that was asked for.
-    expect(marking(result, '$b2').parentId).toBe(idOf(result, '$col'));
-    const warning = result.deprecations.find((d) => d.index === 3);
+    // The last Button is born over the fifth, which is materialized: the geometry no longer moves the child
+    // inside it, so the warning has no "it ended up inside" part and the parent stays the component asked for.
+    expect(marking(result, '$a6').rect).toEqual(marking(result, '$a5').rect);
+    expect(marking(result, '$a6').parentId).toBe(idOf(result, '$bar'));
+    expect(marking(result, '$a5').parentId).toBe(idOf(result, '$bar'));
+    const warning = result.deprecations.find((d) => d.index === 7);
     expect(warning?.message).toMatch(/did not fit in the slot of/);
     expect(warning?.message ?? '').not.toMatch(/it ended up inside/);
   });
@@ -580,16 +602,22 @@ describe('create_marking with inside (child in the slot)', () => {
   });
 
   it('rect larger than the slot: the size shrinks to the slot, with a warning', async () => {
+    // A Checkbox is `fill` wide (and 40 high), so it takes the slot width; the Button of the other tests hugs.
     const result = await run([
       SCREEN,
       COLUMN,
-      child('$b1', { rect: { x: 0, y: 0, width: 900, height: 40 } }),
+      child('$b1', {
+        rect: { x: 0, y: 0, width: 900, height: 40 },
+        annotation: { type: 'material3/m3-checkbox' },
+      }),
     ]);
     expect(result.errors).toEqual([]);
     expect(marking(result, '$b1').rect.width).toBe(marking(result, '$col').rect.width);
-    const warning = result.deprecations.find((d) => d.index === 2);
+    expect(marking(result, '$b1').rect.width).toBeLessThan(900);
+    const warning = result.deprecations.find(
+      (d) => d.index === 2 && /900×40/.test(d.message),
+    );
     expect(warning).toMatchObject({ code: 'ignored-argument', op: 'create_marking' });
-    expect(warning?.message).toMatch(/900×40/);
   });
 
   it('target that does not draw a component with a slot: invalid-parent', async () => {

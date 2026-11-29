@@ -141,14 +141,17 @@ describe('finishMarkingMove with a structural target', () => {
     const after = drop(ctx, 'L2', 0, 0, { parentId: 'P', slot: 'left', index: 0 });
     expect(get(after, 'L2')).toMatchObject({ parentId: 'P', slot: 'left' });
     expect(order(after).indexOf('L2')).toBeLessThan(order(after).indexOf('L1'));
-    expect(get(after, 'L2').rect).toEqual(box(160, 110, 40, 40));
+    // Laid out in the slot of its parent (continuous layout, #3136): first of the slot, at its materialized size.
+    expect(get(after, 'L2').rect).toEqual(box(110, 130, 80, 40));
+    expect(get(after, 'L1').rect).toEqual(box(194, 130, 80, 40));
     expect(undoDepth(ctx.store)).toBe(depth + 1);
   });
 
   it('without a target a materialized marking keeps its stored parent and slot', () => {
     const after = drop(ctx, 'L1', 5, 5);
     expect(get(after, 'L1')).toMatchObject({ parentId: 'P', slot: 'left' });
-    expect(get(after, 'L1').rect).toMatchObject({ x: 115, y: 115 });
+    // The nudge does not place it: the layout puts it back where its slot holds it (continuous layout, #3136).
+    expect(get(after, 'L1').rect).toEqual(box(110, 130, 80, 40));
   });
 });
 

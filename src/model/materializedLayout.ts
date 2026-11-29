@@ -1,5 +1,9 @@
 import { arrangeMarking, plainNoneOffsets, type NoneOffsets } from './componentArrange';
-import { markingComponent, type ComponentCatalog } from './componentCatalog';
+import {
+  componentMinSize,
+  markingComponent,
+  type ComponentCatalog,
+} from './componentCatalog';
 import type { TextMeasurer } from './components/instantiate';
 import { fail } from './errors';
 import type { SettleOptions } from './hierarchySettle';
@@ -58,6 +62,27 @@ export function layoutChanged(
   if (roots.length === 0) return { project: after, warnings: [] };
   const noneOffsets = plainNoneOffsets(before, after, catalog, measure, roots);
   return layoutTrees(after, catalog, measure, roots, { ...options, noneOffsets });
+}
+
+/**
+ * The layout that follows an operation (decision 10): the trees whose inputs changed between `before` (the project the
+ * operation started from) and `after` (its result), with the settle options of an operation (`before` for the
+ * perspectives, the components' minimum sizes). The store's hook, the MCP batch and the previews all lay out
+ * through this one. The same `Project` when no tree changed or the catalog is empty.
+ */
+export function layoutAfterOperation(
+  before: Project,
+  after: Project,
+  catalog: ComponentCatalog,
+  measure: TextMeasurer,
+  settle = true,
+): LayoutResult {
+  if (catalog.size === 0) return { project: after, warnings: [] };
+  return layoutChanged(before, after, catalog, measure, {
+    settle,
+    before,
+    minSizeOf: (id) => componentMinSize(after, catalog, id),
+  });
 }
 
 /**

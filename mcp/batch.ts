@@ -64,8 +64,10 @@ import {
   normalizeId,
   effectiveDensity,
   componentMinSize,
+  EMPTY_CATALOG,
   arrangeMarking,
   fitMarking,
+  layoutAfterOperation,
   snapToAnchor,
   markingAnchorDefaults,
   componentTypes,
@@ -487,7 +489,7 @@ class Batch {
     private readonly io: BatchIo,
   ) {
     this.p = loaded.project;
-    this.catalog = loaded.catalog;
+    this.catalog = loaded.catalog ?? EMPTY_CATALOG;
     this.measurer = measurerFor(loaded.fonts ?? builtinFontBook());
   }
 
@@ -516,6 +518,7 @@ class Batch {
         if (alias !== undefined && alias === secondAlias) {
           throw new ToolError('duplicate-alias', `alias repeated in the batch: ${alias}`);
         }
+        const before = this.p;
         const step = await this.apply(op);
         this.checkRowAliases(step, [alias, secondAlias]);
         this.p = step.project;
@@ -564,6 +567,14 @@ class Batch {
         for (const [file, data] of step.imageFiles ?? []) this.imageFiles.set(file, data);
         this.takePackage(index, step);
         this.refreshCatalog(op, step);
+        // The continuous layout (stage #3136, decision 10): each operation leaves the trees it touched at their
+        // materialization, with the catalog the operation left (a library applied in this step included).
+        this.p = layoutAfterOperation(
+          before,
+          this.p,
+          this.catalog,
+          this.measurer,
+        ).project;
         for (const [name, target] of step.rowAliases ?? [])
           this.aliases.set(name, target);
         for (const [n, item] of (step.created ?? []).entries()) {

@@ -25,6 +25,7 @@ import {
   markingVisibility,
   memoByProject,
   auditedCount,
+  layoutAfterOperation,
   previewProject,
   projectIndex,
   structuralMarkingIds,
@@ -247,6 +248,11 @@ function urlsOfScene(root: SceneNode): readonly string[] {
 /** What the session hands to the derived state about the components (`session.components`). */
 export interface ComponentSources {
   readonly catalog: ReadonlySignal<ComponentCatalog>;
+  /**
+   * The catalog the proposal preview is laid out with when it differs from `catalog` (the Proposed view's, in
+   * either view): absent = `catalog`.
+   */
+  readonly layoutCatalog?: ReadonlySignal<ComponentCatalog>;
   /** Rises on every font registration: the drawings are remeasured. */
   readonly fontsEpoch: ReadonlySignal<number>;
   /** The package images of the applied libraries (absent = every package image is the placeholder). */
@@ -1035,6 +1041,12 @@ export interface ReviewSources {
    * perspective (stage #883, decision 16). Without it (editor tests), the whole project.
    */
   readonly pageId?: ReadonlySignal<string>;
+  /**
+   * The catalog (that of the Proposed view: the applied libraries plus the packages the proposal creates) and the
+   * fonts epoch the previewed project is laid out with (stage #3136, decision 10): the Proposed view shows each
+   * materialized tree at its materialization, as the apply will leave it. Without it, the plain preview.
+   */
+  readonly components?: ComponentSources;
 }
 
 /** Counts of the open proposal (the review strip and the Proposals window). */
@@ -1248,6 +1260,11 @@ export interface ReviewDerived {
    * (`PageState.setProposed`), so the review can open a page the proposal creates (stage #2177, PF3).
    */
   readonly proposedProject: ReadonlySignal<Project | null>;
+  /**
+   * The open proposal's preview before it is laid out, in either view: what the proposal's catalog reads the versions
+   * of the specializations from (the layout needs that catalog, so it cannot depend on the layout).
+   */
+  readonly proposedBase: ReadonlySignal<Project | null>;
   /**
    * The "as it would be" with all the changes not yet applied, ignoring the decisions: what
    * a rejected creation proposed (the Details show it even outside the two views).
@@ -1580,10 +1597,25 @@ export function createReviewDerived(
     );
   });
 
-  const preview = computed((): PatchResult | null => {
+  const unlaidPreview = computed((): PatchResult | null => {
     const p = proposal.value;
     const current = project.value;
     return p && current ? previewProject(current, p) : null;
+  });
+  // The previewed project laid out as the apply will leave it (decision 10 of #3136). The base is the
+  // confirmed project, which is laid out where its inputs did not change.
+  const preview = computed((): PatchResult | null => {
+    const raw = unlaidPreview.value;
+    const current = project.value;
+    const components = sources.components;
+    if (!raw || !current || !components) return raw;
+    const laid = layoutAfterOperation(
+      current,
+      raw.project,
+      (components.layoutCatalog ?? components.catalog).value,
+      memoizedTextMeasurer(textMeasurer.value, components.fontsEpoch.value),
+    ).project;
+    return laid === raw.project ? raw : { ...raw, project: laid };
   });
 
   // The project in view: the confirmed one or the proposal's "as it would be", clipped by the open
@@ -1609,6 +1641,9 @@ export function createReviewDerived(
       ? null
       : (preview.value?.project ?? null),
   );
+  const proposedBase = computed((): Project | null =>
+    sources.proposalId.value === null ? null : (unlaidPreview.value?.project ?? null),
+  );
 
   const fullPreview = computed((): Project | null => {
     const changes = changesOf.value;
@@ -1616,7 +1651,16 @@ export function createReviewDerived(
     const current = project.value;
     const p = untracked(() => proposal.value);
     if (!changes || !applied || !current || !p) return null;
-    return previewProject(current, { ...p, decisions: NO_DECISIONS }).project;
+    const full = previewProject(current, { ...p, decisions: NO_DECISIONS }).project;
+    const components = sources.components;
+    return components
+      ? layoutAfterOperation(
+          current,
+          full,
+          (components.layoutCatalog ?? components.catalog).value,
+          memoizedTextMeasurer(textMeasurer.value, components.fontsEpoch.value),
+        ).project
+      : full;
   });
 
   const fieldIndex = computed((): FieldChangeIndex => {
@@ -1692,6 +1736,7 @@ export function createReviewDerived(
     shownProject,
     shownAcrossPages,
     proposedProject,
+    proposedBase,
     fullPreview,
     fieldIndex,
     visibleIds,

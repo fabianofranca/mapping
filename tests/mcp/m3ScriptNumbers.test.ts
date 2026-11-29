@@ -120,7 +120,7 @@ describe('R9.24 to R9.26: children in the slot of a Column', () => {
 
   it('R9.24: three buttons stacked, 91×40, +0 +48 +96', async () => {
     const reply = await plan('telas', column(160));
-    expect(reply.valid).toBe(true);
+    expect(reply.valid, JSON.stringify(reply)).toBe(true);
     expect(reply.warnings).toBeUndefined();
     expect(reply.summary.slice(1).map(rectOf)).toEqual([
       [20, 20, 91, 40],
@@ -129,32 +129,54 @@ describe('R9.24 to R9.26: children in the slot of a Column', () => {
     ]);
   });
 
-  it('R9.26a: the third button goes to a second column, at the bottom of the slot', async () => {
-    const reply = await plan('telas', column(100));
-    expect(reply.valid).toBe(true);
+  // The Column of the script hugs its children now, so it is never short of room. A LazyColumn is the Column with
+  // a `fill` height (the rest of the Card from `y`), so its slot is the fixed-size one these scripts are about.
+  const lazy = (x: number, y: number, children: number) => [
+    {
+      op: 'create_marking',
+      container: 'Card',
+      as: '$col',
+      annotation: { type: `${M3}/lazy-column`, values: { spacing: 8 } },
+      rect: { x, y, width: 10, height: 10 },
+    },
+    ...Array.from({ length: children }, () => ({
+      op: 'create_marking',
+      inside: '$col',
+      annotation: BUTTON,
+    })),
+  ];
+
+  it('R9.26a: in a fixed-height Column (LazyColumn) the three buttons that fit stack the same way', async () => {
+    const reply = await plan('telas', lazy(20, 20, 3));
+    expect(reply.valid, JSON.stringify(reply)).toBe(true);
     expect(reply.warnings).toBeUndefined();
-    expect(rectOf(reply.summary[3])).toEqual([119, 80, 91, 40]);
+    expect(reply.summary.slice(1).map(rectOf)).toEqual([
+      [20, 20, 91, 40],
+      [20, 68, 91, 40],
+      [20, 116, 91, 40],
+    ]);
   });
 });
 
 describe('R9.26b: no free spot in the slot (CL1-F13)', () => {
-  it('the third button is still created, over the second, and the warning says it did not fit', async () => {
+  it('the second button is still created, over the first, and the warning says it did not fit', async () => {
+    // A LazyColumn at (200, 160) has a 100 × 40 slot (the rest of the 300 × 200 Card): one Button fills it.
     const reply = await plan('telas', [
       {
         op: 'create_marking',
         container: 'Card',
         as: '$col',
-        annotation: { type: `${M3}/column`, values: { spacing: 8 } },
-        rect: { x: 20, y: 20, width: 100, height: 100 },
+        annotation: { type: `${M3}/lazy-column`, values: { spacing: 8 } },
+        rect: { x: 200, y: 160, width: 10, height: 10 },
       },
-      ...[1, 2, 3].map(() => ({
+      ...[1, 2].map(() => ({
         op: 'create_marking',
         inside: '$col',
         annotation: BUTTON,
       })),
     ]);
-    expect(reply.valid).toBe(true);
-    // The third button sits over the second, so their touch areas meet: one overlap finding per annotation of the
+    expect(reply.valid, JSON.stringify(reply)).toBe(true);
+    // The second button sits over the first, so their touch areas meet: one overlap finding per annotation of the
     // pair (stage #1998).
     expect(reply.warnings?.map((w) => w.code)).toEqual([
       'ignored-argument',
@@ -162,10 +184,10 @@ describe('R9.26b: no free spot in the slot (CL1-F13)', () => {
       'touch-target-overlap',
     ]);
     expect(reply.warnings?.[0]?.message).toMatch(/did not fit in the slot/);
-    const [second, third] = [rectOf(reply.summary[2]), rectOf(reply.summary[3])];
+    const [first, second] = [rectOf(reply.summary[1]), rectOf(reply.summary[2])];
     // Overlap: the slot has no free spot, so the marking is created where the slot put it.
     expect(
-      third[1]! < second[1]! + second[3]! && second[1]! < third[1]! + third[3]!,
+      second[1]! < first[1]! + first[3]! && first[1]! < second[1]! + second[3]!,
     ).toBe(true);
   });
 });
@@ -238,10 +260,12 @@ describe('R12.39: a failed anchor operation leaves nothing behind (CL1-F10)', ()
         const batch = await plan('ancora', [...before, resize(x, y)]);
         expect(batch.errors).toHaveLength(1);
         expect(overflows(batch)).toBe(overflows(alone));
+        expect(batch.issues?.new).toEqual(alone.issues?.new);
       }
     }
-    // Snapped to the anchor the tooltip fits; away from it the arrow needs more room (expected).
+    // The tooltip is a materialized marking: the layout keeps it snapped to its anchor and hugging its content,
+    // so a rectangle given by hand, near the anchor or far from it, never leaves the arrow short of room.
     expect(overflows(await plan('ancora', [resize(126, 108)]))).toBe(false);
-    expect(overflows(await plan('ancora', [resize(10, 10)]))).toBe(true);
+    expect(overflows(await plan('ancora', [resize(10, 10)]))).toBe(false);
   });
 });

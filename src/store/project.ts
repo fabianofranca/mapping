@@ -11,6 +11,7 @@ import type {
   JsonValue,
   LabelTexts,
   Layer,
+  Marking,
   Perspective,
   Placement,
   PlatformRepoInput,
@@ -192,7 +193,7 @@ function crossingOf(e: ModelError): {
  * Gestures (drag/resize) use `store.beginGesture/updateGesture/commitGesture`
  * with the same operations, to produce a single history entry.
  */
-export function createProjectActions(store: ProjectStore, deps: ActionDeps = {}) {
+export function createProjectActions(projectStore: ProjectStore, deps: ActionDeps = {}) {
   const newId = deps.newId ?? (() => crypto.randomUUID());
   const catalog = deps.components ?? (() => model.EMPTY_CATALOG);
   /** The page that what is created lands on: the open one (the first when nobody says). */
@@ -261,6 +262,17 @@ export function createProjectActions(store: ProjectStore, deps: ActionDeps = {})
       throw e;
     }
   };
+  /**
+   * On while the final operation of a gesture runs on a project with materialized markings (`finishGesture`): the
+   * operations ask for no settle, the layout runs, and the settle follows on the laid-out geometry (stage #3136).
+   */
+  let deferSettle = false;
+  /** Set when an operation consulted the settle options while `deferSettle` was on: it is a geometry operation. */
+  let deferUsed = false;
+  const consultDeferred = (): boolean => {
+    if (deferSettle) deferUsed = true;
+    return deferSettle;
+  };
   /** Component minimum of each marking of `p`: applies when converting the `rect` to another space. */
   const minSizeOf = (p: Project) => (id: string) =>
     model.componentMinSize(p, catalog(), id);
@@ -270,7 +282,7 @@ export function createProjectActions(store: ProjectStore, deps: ActionDeps = {})
    * difference up to it.
    */
   const settleOptions = (p: Project): model.SettleOptions => ({
-    settle: true,
+    settle: !consultDeferred(),
     before: p,
     minSizeOf: minSizeOf(p),
   });
@@ -281,9 +293,11 @@ export function createProjectActions(store: ProjectStore, deps: ActionDeps = {})
    */
   const rectOptions = (p: Project, markingId: string): model.RectOptions => {
     const minSize = model.componentMinSize(p, catalog(), markingId);
-    return minSize === null
-      ? { minSizeOf: minSizeOf(p) }
-      : { minSize, minSizeOf: minSizeOf(p) };
+    const options: model.RectOptions =
+      minSize === null
+        ? { minSizeOf: minSizeOf(p) }
+        : { minSize, minSizeOf: minSizeOf(p) };
+    return consultDeferred() ? { ...options, settle: false } : options;
   };
   /** Snap options: the usual settle and the `anchor` defaults that the component declares. */
   const snapOptions = (p: Project): model.SnapToAnchorOptions => ({
@@ -370,6 +384,19 @@ export function createProjectActions(store: ProjectStore, deps: ActionDeps = {})
       : model.setMarkingParent(moved, catalog(), measure(), markingId, parent, options);
   };
   /**
+   * The store the actions write to: with the layout hook installed, `apply` runs each operation with the settle deferred past the layout
+   * (`settledAfterLayout`), so a `fill` marking moved by an arrow key or the Details panel takes its new width
+   * before the containment is decided, as a gesture's final operation does.
+   */
+  const store: ProjectStore = projectStore.laysOut
+    ? Object.create(projectStore, {
+        apply: {
+          value: (op: Operation, options?: Parameters<ProjectStore['apply']>[1]) =>
+            projectStore.apply((p) => settledAfterLayout(p, p, op), options),
+        },
+      })
+    : projectStore;
+  /**
    * Final operation of a gesture: repeats the operation with the final values and `settle: true` on
    * the project from the start of the gesture (`updateGesture` always starts from it). The final
    * one can never fail: if it did, `commitGesture` would record the preview without settling; so it
@@ -378,10 +405,81 @@ export function createProjectActions(store: ProjectStore, deps: ActionDeps = {})
   const finishGesture = (op: (base: Project, last: Project) => Project): ActionResult => {
     const last = store.project.peek();
     if (!last) return { ok: false, error: 'no-project' };
-    const result = store.updateGesture((base) => op(base, last));
+    const result = store.updateGesture((base) => settledAfterLayout(base, last, op), {
+      final: true,
+    });
     if (result.ok) return result;
-    store.updateGesture((base) => model.settleHierarchy(last, settleOptions(base)));
+    store.updateGesture((base) => model.settleHierarchy(last, settleOptions(base)), {
+      final: true,
+    });
     return result;
+  };
+  /**
+   * The final operation with materialized markings around: it runs with no settle, each tree it changed is laid out,
+   * and only then the settle decides the spaces and the membership. A `fill` marking moved to the right still has the
+   * old width when the operation settles, and that width would take it past the image's edge, out of its container.
+   * Without a catalog or a materialized marking it is the operation as it comes.
+   */
+  const settledAfterLayout = (
+    base: Project,
+    last: Project,
+    op: (base: Project, last: Project) => Project,
+  ): Project => {
+    const components = catalog();
+    if (components.size === 0 || model.materializedIds(base).size === 0)
+      return op(base, last);
+    deferSettle = true;
+    deferUsed = false;
+    let raw: Project;
+    try {
+      raw = op(base, last);
+    } finally {
+      deferSettle = false;
+    }
+    // An operation that never asked for the settle options is not geometry (rename, lock, density…): as it comes.
+    if (!deferUsed) return raw;
+    const laid = model.layoutChanged(base, raw, components, measure(), {
+      settle: false,
+      before: base,
+      minSizeOf: minSizeOf(raw),
+    }).project;
+    // A root the layout slid back inside its image was dropped outside it (a move to the canvas, to another
+    // container): that one is decided by the settle first, as an operation always did.
+    if (slidBack(base, raw, laid)) {
+      const settled = op(base, last);
+      return model.layoutChanged(base, settled, components, measure(), {
+        settle: true,
+        before: base,
+        minSizeOf: minSizeOf(settled),
+      }).project;
+    }
+    return model.settleHierarchy(laid, settleOptions(base));
+  };
+  /** Is `r` (a marking's rectangle) fully inside `b`? */
+  const inside = (r: Rect, b: Rect): boolean =>
+    r.x >= b.x &&
+    r.y >= b.y &&
+    r.x + r.width <= b.x + b.width &&
+    r.y + r.height <= b.y + b.height;
+  /**
+   * Did the layout clamp a materialized root that the operation moved? (The image's clamp: the drop was outside it.)
+   * A root that the layout repositioned for another reason (an anchor snap) stays where the layout put it.
+   */
+  const slidBack = (base: Project, raw: Project, laid: Project): boolean => {
+    const ids = model.materializedIds(raw);
+    const [was, rawAt, now] = [base, raw, laid].map(
+      (p) => model.projectIndex(p).markings,
+    );
+    const clamped = (b: Rect, r: Marking, l: Rect): boolean => {
+      const bounds = model.spaceOf(raw, r).bounds;
+      const moved = r.rect.x !== b.x || r.rect.y !== b.y;
+      return moved && bounds !== null && !inside(r.rect, bounds) && inside(l, bounds);
+    };
+    return [...ids].some((id) => {
+      const [b, r, l] = [was!.get(id)?.rect, rawAt!.get(id), now!.get(id)?.rect];
+      const root = r !== undefined && (r.parentId === null || !ids.has(r.parentId));
+      return root && b !== undefined && l !== undefined && clamped(b, r, l);
+    });
   };
 
   /**
