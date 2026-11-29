@@ -30,11 +30,11 @@ import {
   ANCHOR_FIELDS,
   COMPARISON_OPS,
   NUMERIC_OPS,
-  TEXT_OPS,
   isAnchorFieldName,
   isContainerFieldName,
   isContainerFieldShape,
   isNumericOp,
+  isTextOp,
   referencedFields,
 } from './expressions';
 import {
@@ -506,20 +506,23 @@ function checkCountExpr(
     add(out, at, 'expected "width" or "height"');
 }
 
-/** The operand count of each text operation: the text operand first, then the indexes (`$length`, `$upper`, `$lower` and `$trim` take one operand, not a list). */
-const TEXT_OP_ARITY: Readonly<Record<string, { min: number; max: number }>> = {
-  $length: { min: 1, max: 1 },
-  $upper: { min: 1, max: 1 },
-  $lower: { min: 1, max: 1 },
-  $trim: { min: 1, max: 1 },
+/** The operand count of the two list operations: the text first, then the indexes (the other four take one operand, not a list). */
+const TEXT_LIST_ARITY: Readonly<
+  Record<'$charAt' | '$slice', { min: number; max: number }>
+> = {
   $charAt: { min: 2, max: 2 },
   $slice: { min: 2, max: 3 },
 };
 
 /** `$charAt` and `$slice`: a list of 2 (or 2 to 3) operands, the text first and then the indexes. */
-function checkTextListOperands(op: string, operand: unknown, at: string, out: Ctx): void {
+function checkTextListOperands(
+  op: '$charAt' | '$slice',
+  operand: unknown,
+  at: string,
+  out: Ctx,
+): void {
   if (!Array.isArray(operand)) return add(out, at, 'expected a list of operands');
-  const arity = TEXT_OP_ARITY[op] as { min: number; max: number };
+  const arity = TEXT_LIST_ARITY[op];
   if (operand.length < arity.min || operand.length > arity.max) {
     if (arity.min === arity.max) return add(out, at, `needs ${arity.min} operands`);
     return add(out, at, `needs ${arity.min} or ${arity.max} operands`);
@@ -697,8 +700,7 @@ function checkExpr(value: unknown, path: string, check: Check, out: Ctx): void {
   if (isNumericOp(op)) return checkNumericExpr(op, value, path, check, out);
   if (op === '$rows' || op === '$size' || op === '$lines')
     return checkCountExpr(op, value, path, check, out);
-  if ((TEXT_OPS as readonly string[]).includes(op))
-    return checkTextExpr(op, value, path, check, out);
+  if (isTextOp(op)) return checkTextExpr(op, value, path, check, out);
   switch (op) {
     case '$field':
       checkKeys(value, ['$field', 'default'], path, out);
@@ -2301,7 +2303,7 @@ function isV4OnlyOp(key: string): boolean {
     key === '$lines' ||
     key === '$provided' ||
     key === '$tokenNamed' ||
-    (TEXT_OPS as readonly string[]).includes(key) ||
+    isTextOp(key) ||
     key === '$direction' ||
     (COMPARISON_OPS as readonly string[]).includes(key)
   );

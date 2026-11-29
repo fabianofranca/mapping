@@ -45,6 +45,10 @@ export const TEXT_OPS = [
   '$lower',
   '$trim',
 ] as const;
+/** The key is a text operation (`$length`, `$charAt`…). */
+export function isTextOp(key: string): boolean {
+  return (TEXT_OPS as readonly string[]).includes(key);
+}
 /** Numeric comparisons: `[a, b]`. */
 export const COMPARISON_OPS = ['$gt', '$gte', '$lt', '$lte'] as const;
 
