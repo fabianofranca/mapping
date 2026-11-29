@@ -6,7 +6,7 @@ import type { CitationTarget } from '../../src/model';
 import { locale } from '../../src/store/settings';
 import { selectedThreadId } from '../../src/store/threadUi';
 import { hideToolWindow } from '../../src/store/toolWindows';
-import { goToAnnotationOnAnyPage } from '../../src/ui/pageNavigation';
+import { goToAnnotationOnAnyPage, selectInView } from '../../src/ui/pageNavigation';
 import { goToCitation } from '../../src/ui/comments/citationNav';
 import { CommentsWindow } from '../../src/ui/comments/CommentsWindow';
 import { sampleThread } from '../model/threadFixtures';
@@ -185,5 +185,21 @@ describe('conversations on other pages', () => {
     expect(h.ui.selection.value).toEqual({ kind: 'marking', id: 'M5' });
     expect(selectedThreadId(h.ui)).toBe('cx5');
     expect(center).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('selectInView (Tree, List and breadcrumbs)', () => {
+  it('selects the item and reveals it without centering or zooming', () => {
+    const h = createHarness(pagesProject());
+    const center = vi.fn();
+    const reveal = vi.fn();
+    h.context.canvas.current = {
+      centerSelection: center,
+      revealSelection: reveal,
+    } as unknown as CanvasController;
+    selectInView(h.context, { kind: 'marking', id: 'M2' });
+    expect(h.ui.selection.value).toEqual({ kind: 'marking', id: 'M2' });
+    expect(reveal).toHaveBeenCalledTimes(1);
+    expect(center).not.toHaveBeenCalled();
   });
 });
