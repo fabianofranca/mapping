@@ -198,6 +198,8 @@ describe('dictionaries', () => {
       'review.value.backgroundToken',
       // "{set}: {class}": two parameters and a colon, the same in both languages (variants section, #2034).
       'variants.classEntry',
+      // "{name} · {slot}": two parameters and a separator, the same in both languages (stored parent, MS5 of #3087).
+      'review.value.parent',
       // The product name is "Mapping" in both languages.
       'app.title',
       'editor.appName',

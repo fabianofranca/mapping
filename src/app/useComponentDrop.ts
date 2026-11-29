@@ -39,6 +39,7 @@ export function useComponentDrop({
         project,
         catalog: derived.catalog.peek(),
         visibility: derived.markingVisibility.peek(),
+        drawings: derived.drawingsOf(project),
         point: controller.canvasPointAt(e.clientX, e.clientY),
         zoom: view.viewport.peek().scale,
         type,
@@ -78,6 +79,7 @@ export function useComponentDrop({
     const result = actions.addComponent({
       containerId: target.containerId,
       parentId: target.parentId,
+      ...(target.slot === undefined ? {} : { slot: target.slot }),
       specId: dragged.specId,
       typeId: dragged.typeId,
       ...(target.center ? { center: target.center } : {}),

@@ -531,16 +531,13 @@ class Batch {
             message: 'the `image` argument of create_marking is old: use `container`',
           });
         }
-        if (
-          (op.op === 'create_marking' || op.op === 'update_marking') &&
-          op.parent !== undefined
-        ) {
+        if (op.op === 'create_marking' && op.parent !== undefined) {
           this.deprecations.push({
             index,
             op: op.op,
             code: 'ignored-argument',
             message:
-              "the `parent` argument was ignored: the marking's parent comes from the geometry (the innermost one that contains it)",
+              'the `parent` argument of create_marking was ignored: to store the parent at creation use `inside` (and `slot`); the parent of an observation marking comes from the geometry',
           });
         }
         if (
@@ -1938,8 +1935,8 @@ class Batch {
   }
 
   /**
-   * Creates a marking per typed node of the measured tree, each one through `create_marking` (the parent
-   * comes from the geometry, never from the tree). A node that cannot be created (minimum size, for example)
+   * Creates a marking per typed node of the measured tree, each one through `create_marking` (without `inside`, the creation rule
+   * gives the parent from the geometry, never the tree). A node that cannot be created (minimum size, for example)
    * becomes a warning and the others carry on; the CF10 drawing proof looks at what the batch created.
    */
   private async importMeasuredOp(

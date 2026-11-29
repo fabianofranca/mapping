@@ -15,6 +15,7 @@ import type { ArrowShape } from './arrowGeometry';
 import type { ArrivalMarks } from './arrivals';
 import type { PinPlace } from './commentPins';
 import type { QuickGhost } from './quickGhost';
+import type { DropLine, StructuralTarget } from './structuralDrop';
 import type { ReviewCanvas } from './reviewMarks';
 import type { CanvasTokens } from './theme';
 import type { Point, Size, Viewport } from './viewport';
@@ -31,6 +32,15 @@ export type DropTarget = {
   readonly containerId: string | null;
   /** Marking (component with a slot) that would receive the item: its rectangle lights up. */
   readonly markingId?: string;
+  /**
+   * The slot of `markingId` that would receive the item (stage #3087, decision 12): `box` (canvas units) lights
+   * up instead of the marking's rectangle, and `insertAt` is the position among the slot's other children.
+   */
+  readonly slot?: string;
+  readonly insertAt?: number;
+  readonly box?: Rect;
+  /** The insertion line at `insertAt`, in canvas units; `null` in a slot with no order. */
+  readonly line?: DropLine | null;
 } | null;
 
 /** Locked item under the mouse: gets the padlock badge while the cursor is on it. */
@@ -75,6 +85,12 @@ export interface InteractionState {
    */
   readonly moveTarget: Signal<string | null>;
   /**
+   * Where a dragged **materialized** marking would be put if released now (stage #3087, decision 12): the slot
+   * with the insertion line, or the observation marking that would hold it; `null` when over nothing (it would
+   * be loose). Lights up in place of the container snap.
+   */
+  readonly moveStructure: Signal<StructuralTarget>;
+  /**
    * Items that would be absorbed if the drawing or the resize ended now (they light up),
    * in canvas units. Written only when it changes.
    */
@@ -93,6 +109,7 @@ export function createInteractionState(): InteractionState {
     hoverLock: signal<HoverLock | null>(null),
     hoverMarking: signal<string | null>(null),
     moveTarget: signal<string | null>(null),
+    moveStructure: signal<StructuralTarget>(null),
     absorb: signal<readonly Rect[]>([]),
     arrowDraft: signal<ArrowDraft | null>(null),
     marquee: signal<Rect | null>(null),
