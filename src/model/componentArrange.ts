@@ -894,7 +894,7 @@ function slideRect(rect: Rect, outer: Rect): Rect {
 
 /**
  * The offsets the plain `none` slots of the trees keep for their children (decision 16 of #3136): for each child
- * that has the same stored parent in `after`, its rectangle minus the slot box's top-left corner, as the slot
+ * that has the same stored parent and the same rectangle in `after`, its rectangle minus the slot box's top-left corner, as the slot
  * is drawn in `before`, in component units. `layoutChanged` hands them to the layout of `after`.
  */
 export function plainNoneOffsets(
@@ -905,28 +905,39 @@ export function plainNoneOffsets(
   roots: readonly string[],
 ): NoneOffsets {
   const out = new Map<string, { x: number; y: number }>();
-  const was = projectIndex(before).markings;
+  for (const root of roots)
+    for (const id of treeMembers(before, root))
+      collectNoneOffsets(before, after, catalog, measure, id, out);
+  return out;
+}
+
+/** The plain `none` slots of marking `id`: the offset of each child that kept its parent and its rectangle. */
+function collectNoneOffsets(
+  before: Project,
+  after: Project,
+  catalog: ComponentCatalog,
+  measure: TextMeasurer,
+  id: string,
+  out: Map<string, { x: number; y: number }>,
+): void {
+  const marking = projectIndex(before).markings.get(id);
+  const info = containerOf(before, catalog, id, measure, true);
+  if (info === null || marking === undefined) return;
   const now = projectIndex(after).markings;
-  for (const root of roots) {
-    for (const id of treeMembers(before, root)) {
-      const info = containerOf(before, catalog, id, measure, true);
-      const marking = was.get(id);
-      if (info === null || marking === undefined) continue;
-      const density = effectiveDensity(before, marking.containerId);
-      const rect = rectToUnits(marking.rect, density);
-      for (const slot of info.slots.filter((s) => isPlainNone(s.layout))) {
-        const anchor = measuringAnchor(before, marking, info.component);
-        const origin = slotOrigin(info, rect, slot.id, measure, anchor);
-        if (origin === undefined) continue;
-        for (const kid of slot.kids) {
-          if (now.get(kid.id)?.parentId !== id) continue;
-          const at = rectToUnits(kid.rect, density);
-          out.set(kid.id, { x: at.x - origin.x, y: at.y - origin.y });
-        }
-      }
+  const density = effectiveDensity(before, marking.containerId);
+  const rect = rectToUnits(marking.rect, density);
+  const anchor = measuringAnchor(before, marking, info.component);
+  for (const slot of info.slots.filter((s) => isPlainNone(s.layout))) {
+    const origin = slotOrigin(info, rect, slot.id, measure, anchor);
+    if (origin === undefined) continue;
+    for (const kid of slot.kids) {
+      const next = now.get(kid.id);
+      // A child whose rectangle changed (a move) keeps the place it was given: the layout reads it from `after`.
+      if (next?.parentId !== id || next.rect !== kid.rect) continue;
+      const at = rectToUnits(kid.rect, density);
+      out.set(kid.id, { x: at.x - origin.x, y: at.y - origin.y });
     }
   }
-  return out;
 }
 
 /** What fitting to the content needs from a component marking with no children in the slot. */

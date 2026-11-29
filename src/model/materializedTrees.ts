@@ -38,8 +38,9 @@ export function treeMembers(p: Project, rootId: string): readonly string[] {
   const { children } = projectIndex(p);
   const out: string[] = [];
   const queue = [rootId];
-  while (queue.length > 0) {
-    const id = queue.shift() as string;
+  // An index cursor, not `shift()`: the walk stays linear in the size of the tree.
+  for (let i = 0; i < queue.length; i++) {
+    const id = queue[i] as string;
     out.push(id);
     for (const child of children.get(id) ?? [])
       if (ids.has(child.id)) queue.push(child.id);

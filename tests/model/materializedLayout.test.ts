@@ -6,8 +6,10 @@ import {
   fitToMaterialization,
   layoutChanged,
   layoutTrees,
+  removeAnnotation,
   setFieldValue,
   setMarkingLocked,
+  setMarkingRect,
   type Project,
   type Rect,
 } from '../../src/model';
@@ -346,6 +348,52 @@ describe('a plain none slot (decision 16)', () => {
     const result = changed(lib, before, after).project;
     expect(rectOf(result, 'L1').x - rectOf(result, 'B').x).toBe(offset.x + 12);
     expect(rectOf(result, 'L1').y - rectOf(result, 'B').y).toBe(offset.y + 12);
+  });
+});
+
+describe('a plain none slot after a move or an annotation removal (review of MZ1)', () => {
+  it('keeps the place a person moved a plain none child to', () => {
+    const lib = libraryWith({
+      box: (c) => ({
+        ...c,
+        template: {
+          type: 'frame',
+          layout: { type: 'row', padding: 8 },
+          fill: '#F3EDF7',
+          children: [
+            {
+              type: 'slot',
+              id: 'items',
+              name: 'items',
+              width: 'fill',
+              height: 'fill',
+              layout: { type: 'none' },
+            },
+          ],
+        },
+      }),
+    });
+    let p = addSized(lib, lib.base, 'B', 'box', r(20, 20, 200, 100));
+    p = addSized(lib, p, 'L1', 'label', r(60, 50, 5, 5), { parentId: 'B' });
+    const before = layout(lib, p);
+    const moved = rectOf(before, 'L1');
+    const after = setMarkingRect(before, 'L1', {
+      ...moved,
+      x: moved.x + 30,
+      y: moved.y + 10,
+    });
+    const result = changed(lib, before, after).project;
+    expect(rectOf(result, 'L1').x).toBe(moved.x + 30);
+    expect(rectOf(result, 'L1').y).toBe(moved.y + 10);
+  });
+
+  it('lays the parent out again when a child stops being materialized', () => {
+    const before = layout(std, boxWithLabels());
+    const after = removeAnnotation(before, 'A_L2');
+    const result = changed(std, before, after).project;
+    const l1 = rectOf(result, 'L1');
+    expect(rectOf(result, 'B').width).toBe(8 + l1.width + 8);
+    expect(rectOf(result, 'B').width).toBeLessThan(rectOf(before, 'B').width);
   });
 });
 
