@@ -230,6 +230,9 @@
     "lit_decoration": {
       "enum": ["none", "underline", "line-through"]
     },
+    "lit_decorationStyle": {
+      "enum": ["solid", "dotted", "dashed"]
+    },
     "expr_number": {
       "description": "Literal or expression ($field, $if, $switch, $concat, $token).",
       "anyOf": [
@@ -2073,6 +2076,93 @@
         }
       ]
     },
+    "expr_decorationStyle": {
+      "description": "Literal or expression ($field, $if, $switch, $concat).",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/lit_decorationStyle"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["$field"],
+          "properties": {
+            "$field": {
+              "$ref": "#/$defs/fieldKey"
+            },
+            "default": {
+              "$ref": "#/$defs/lit_decorationStyle"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["$if", "then"],
+          "properties": {
+            "$if": {
+              "$ref": "#/$defs/condition"
+            },
+            "then": {
+              "$ref": "#/$defs/expr_decorationStyle"
+            },
+            "else": {
+              "$ref": "#/$defs/expr_decorationStyle"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["$switch", "cases"],
+          "properties": {
+            "$switch": {
+              "$ref": "#/$defs/fieldKey"
+            },
+            "cases": {
+              "type": "object",
+              "additionalProperties": {
+                "$ref": "#/$defs/expr_decorationStyle"
+              }
+            },
+            "default": {
+              "$ref": "#/$defs/expr_decorationStyle"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["$concat"],
+          "properties": {
+            "$concat": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expr_textOrNumber"
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["$provided"],
+          "properties": {
+            "$provided": {
+              "description": "Name of a color or value offered by an ancestor (formatVersion 4): the nearest ancestor that offers the name wins; with no ancestor, the default applies.",
+              "type": "string",
+              "minLength": 1
+            },
+            "default": {
+              "$ref": "#/$defs/expr_decorationStyle"
+            }
+          }
+        },
+        {
+          "$ref": "#/$defs/varRef"
+        }
+      ]
+    },
     "condition": {
       "description": "Condition: exactly one operator.",
       "anyOf": [
@@ -2562,6 +2652,10 @@
         "decoration": {
           "$ref": "#/$defs/expr_decoration"
         },
+        "decorationStyle": {
+          "description": "formatVersion 4. solid (default), dotted or dashed; only with a decoration.",
+          "$ref": "#/$defs/expr_decorationStyle"
+        },
         "wrap": {
           "description": "formatVersion 4. word (default) breaks by word; none is one line per paragraph.",
           "$ref": "#/$defs/expr_wrap"
@@ -2609,6 +2703,10 @@
         },
         "decoration": {
           "$ref": "#/$defs/expr_decoration"
+        },
+        "decorationStyle": {
+          "description": "formatVersion 4. solid (default), dotted or dashed; only with a decoration.",
+          "$ref": "#/$defs/expr_decorationStyle"
         },
         "family": {
           "$ref": "#/$defs/expr_string"

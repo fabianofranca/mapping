@@ -296,6 +296,12 @@ export interface FontSpec {
   /** `cap-middle` centers by the capital letter's height (formatVersion 4 only). */
   readonly verticalAlign?: Expr<'top' | 'middle' | 'bottom' | 'cap-middle'>;
   readonly decoration?: Expr<'none' | 'underline' | 'line-through'>;
+  /**
+   * How the `decoration` line is drawn, like CSS `text-decoration-style`: `solid` (the default),
+   * `dotted` or `dashed`. It has no effect without a `decoration` (or with `none`). A run takes
+   * this one unless it declares its own. formatVersion 4 only.
+   */
+  readonly decorationStyle?: Expr<'solid' | 'dotted' | 'dashed'>;
   /** `word` (default) wraps by word; `none` is one line per paragraph. formatVersion 4 only. */
   readonly wrap?: Expr<'word' | 'none'>;
   /** Text that does not fit ends in `…` (width with `wrap: none`; height with `maxLines`). v4. */
@@ -578,7 +584,7 @@ export interface EllipseTemplate extends TemplateNodeBase {
 /**
  * A run of rich text (`runs`, `formatVersion` 4). The runs of a node break lines as ONE text only,
  * by word; each key accepts an expression and the `text` is evaluated like the node's `text`.
- * `weight`, `italic`, `family`, `size` and `decoration` override those of the node's `font`, and
+ * `weight`, `italic`, `family`, `size`, `decoration` and `decorationStyle` override those of the node's `font`, and
  * `color` the node's `color`; `lineHeight`, `letterSpacing`, `align`, `verticalAlign`, `wrap`,
  * `ellipsis` and `maxLines` remain the node's only. With `background`, the run becomes an inline
  * box (the "chip"): an unbreakable block with `padding` (a number for both axes or `[vertical,
@@ -591,6 +597,8 @@ export interface TextRunText {
   readonly italic?: BoolExpr;
   readonly color?: Expr<Color>;
   readonly decoration?: Expr<'none' | 'underline' | 'line-through'>;
+  /** `solid` (default), `dotted` or `dashed`; overrides the node's `font.decorationStyle`. No effect without a `decoration`. */
+  readonly decorationStyle?: Expr<'solid' | 'dotted' | 'dashed'>;
   readonly family?: Expr<string>;
   readonly size?: Expr<number>;
   /** Background color of the inline box (`none` = no box). */
