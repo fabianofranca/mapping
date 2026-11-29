@@ -304,43 +304,6 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
     ...settleOptions(p),
     defaults: model.markingAnchorDefaults(p, catalog()),
   });
-  /**
-   * A marking's Arrange: the arrangement of the children or the fit to the content and, with an
-   * anchor, the snap afterwards (the size is already the new one). An anchored marking that is
-   * neither arranged nor fitted only snaps; without an anchor, today's rule (and its errors).
-   */
-  const arrangeAndSnap = (
-    p: Project,
-    markingId: string,
-  ): { project: Project; warnings: readonly model.ModelMessage[] } => {
-    const components = catalog();
-    const anchored = model.projectIndex(p).markings.get(markingId)?.anchor != null;
-    const skipsArrange =
-      anchored &&
-      !model.canArrange(p, components, markingId) &&
-      !model.canFit(p, components, markingId);
-    let next = p;
-    let warnings: readonly model.ModelMessage[] = [];
-    if (!skipsArrange && model.arrangesByFit(p, components, markingId)) {
-      next = model.fitMarking(p, components, markingId, measure(), settleOptions(p));
-    } else if (!skipsArrange) {
-      const arranged = model.arrangeMarking(
-        p,
-        components,
-        markingId,
-        measure(),
-        settleOptions(p),
-      );
-      next = arranged.project;
-      warnings = arranged.warnings;
-    }
-    if (!anchored) return { project: next, warnings };
-    const snapped = model.snapToAnchor(next, markingId, {
-      ...snapOptions(next),
-      before: p,
-    });
-    return { project: snapped.project, warnings: [...warnings, ...snapped.warnings] };
-  };
   /** The requested rectangle clamped to the component's minimum size (the gesture does not lock up). */
   const wantedRect = (p: Project, markingId: string, rect: Rect): Rect => {
     const min = model.componentMinSize(p, catalog(), markingId);
@@ -1172,19 +1135,27 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
       return result.ok ? { ok: true, value: { markingId, free } } : result;
     },
     /**
-     * Arranges the container's children by the slot layout (returns the warnings) or, on the
-     * marking of a component with no children in the slot, fits it to the content (`fitMarking`,
-     * no warnings). With an anchor, the marking also snaps (R4, decision 12), in the same undo
-     * entry. With no change, there is no undo entry.
+     * Fit to materialization (stage #3136, decision 20): lays out the tree of each marking (writing the empty `$field`
+     * values, decision 15), so that its rectangles are the size its materialization gives. Returns the layout's
+     * warnings. Main only in a perspective. A lock does not stop it (decision 18). One undo entry, and none when the
+     * trees already are what their materialization gives.
      */
-    arrange: (markingId: string): ActionResult<readonly model.ModelMessage[]> => {
+    fitToMaterialization: (
+      markingIds: readonly string[],
+    ): ActionResult<readonly model.ModelMessage[]> => {
       let warnings: readonly model.ModelMessage[] = [];
       const result = guarded(() =>
         store.apply((p) => {
           view.requirePrincipal(viewFor(p));
-          const arranged = arrangeAndSnap(p, markingId);
-          warnings = arranged.warnings;
-          return arranged.project;
+          const fitted = model.fitToMaterialization(
+            p,
+            catalog(),
+            markingIds,
+            measure(),
+            settleOptions(p),
+          );
+          warnings = fitted.warnings;
+          return fitted.project;
         }),
       );
       return result.ok ? { ok: true, value: warnings } : result;

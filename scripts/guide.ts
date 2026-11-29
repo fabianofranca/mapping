@@ -244,7 +244,7 @@ function guideTexts(): unknown {
   };
 }
 
-/** The shortcut table rows: one per window (from `WINDOW_NUMBER`, 0 last) and Arrange, per language. */
+/** The shortcut table rows: one per window (from `WINDOW_NUMBER`, 0 last), per language. */
 function shortcutRows(): string {
   const order = (id: ToolWindowId) =>
     WINDOW_NUMBER[id] === 0 ? 10 : (WINDOW_NUMBER[id] ?? 11);
@@ -258,7 +258,6 @@ function shortcutRows(): string {
     const rows = windows.map(
       (id) => [`Ctrl+Shift+${WINDOW_NUMBER[id]}`, titles[id]] as [string, string],
     );
-    rows.push(['Alt+Shift+A', dict['shortcuts.arrange'] ?? '']);
     return rows.map(
       ([combo, label]) =>
         `<tr data-locale="${locale}"><td><kbd>${combo}</kbd></td><td>${escapeHtml(label)}</td></tr>`,

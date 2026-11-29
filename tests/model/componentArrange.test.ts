@@ -7,11 +7,8 @@ import {
   applySpecialization,
   approximateMeasurer,
   arrangeMarking,
-  canArrange,
-  canFit,
   createMarking,
   fitMarking,
-  arrangesByFit,
   loadSpecComponents,
   parseSpecText,
   setContainerDrawingMode,
@@ -90,25 +87,7 @@ function withKids(typeId: string, rect: Rect, kids: Rect[], padding?: number): P
   return p;
 }
 
-describe('canArrange and not-arrangeable', () => {
-  it('only a row/column container with children', () => {
-    let p = withKids('row', box(100, 100, 300, 100), [box(100, 100, 100, 40)]);
-    expect(canArrange(p, catalog, 'C')).toBe(true);
-    // Leaf, plain child and nonexistent.
-    expect(canArrange(p, catalog, 'T1')).toBe(false);
-    expect(canArrange(p, catalog, 'nothing')).toBe(false);
-    // Container without children.
-    p = add(p, 'E', 'row', box(500, 500, 300, 100));
-    expect(canArrange(p, catalog, 'E')).toBe(false);
-    // Container without a layout in the slot.
-    p = add(p, 'B', 'box', box(500, 300, 300, 100));
-    p = add(p, 'BT', 'text', box(500, 300, 100, 40), 'B');
-    expect(canArrange(p, catalog, 'B')).toBe(false);
-    // Plain marking.
-    p = createMarking(p, { id: 'P', containerId: 'I1', rect: box(0, 0, 50, 50) });
-    expect(canArrange(p, catalog, 'P')).toBe(false);
-  });
-
+describe('arrangeMarking on a tree that has nothing to lay out', () => {
   // Decision 12 of #3136: `arrangeMarking` is the layout of one tree and never refuses a materialized marking.
   it('arrangeMarking lays out a tree whose slot has no layout or no children, with no error', () => {
     const p = withKids('box', box(100, 100, 300, 100), [box(100, 100, 100, 40)]);
@@ -553,7 +532,6 @@ describe('arrangeMarking: Material 3', () => {
     p = m3(p, 'C1', 'm3-chip', box(30, 30, 96, 32), 'Row', { label: 'Up' });
     p = m3(p, 'C2', 'm3-chip', box(200, 25, 96, 32), 'Row', { label: 'Down' });
     p = m3(p, 'C3', 'm3-chip', box(100, 35, 96, 32), 'Row', { label: 'Left' });
-    expect(canArrange(p, m3Catalog, 'Row')).toBe(true);
     const { project, warnings } = arrange(p, 'Row', m3Catalog);
     // The chips are `hug` in width: each one takes the text plus the padding (never below 40).
     expect(rectOf(project, 'C1')).toEqual(box(20, 20, 48, 32));
@@ -872,10 +850,9 @@ describe('fitMarking (MC3, decision 14 of #898)', () => {
     expectValid(fitted);
   });
 
-  it('the menu item (#2164): the width follows the `fill` label, between 96 and 136, and Arrange takes the same path', () => {
+  it('the menu item (#2164): the width follows the `fill` label, between 96 and 136', () => {
     const widthOf = (label: string) => {
       const p = withLabel('menu-item', label, box(100, 100, 104, 40));
-      expect(arrangesByFit(p, fcat, 'B')).toBe(true);
       const rect = rectOf(fit(p, 'B'), 'B');
       expect(rect).toMatchObject({ x: 100, y: 100, height: 40 });
       return rect.width;
@@ -927,8 +904,6 @@ describe('fitMarking (MC3, decision 14 of #898)', () => {
       'B',
     );
     expect(free).toMatchObject({ x: 100, y: 100, width: 48, height: 40 });
-    // Arranging the same marking (arrangesByFit) takes the same path.
-    expect(arrangesByFit(p, fcat, 'B')).toBe(true);
   });
 
   it('an axis that is fill, absent or stretched by the parent stretch does not change', () => {
@@ -967,7 +942,6 @@ describe('fitMarking (MC3, decision 14 of #898)', () => {
     // the widest word of LONG_LABEL (8 characters): 61.6 + 16, rounded up.
     expect(min.width).toBe(78);
     expect(min.height).toBeGreaterThan(40);
-    expect(arrangesByFit(withLabel('fit-max', LONG_LABEL), fcat, 'B')).toBe(true);
   });
 
   it('the root maxHeight limits the fit', () => {
@@ -1015,19 +989,7 @@ describe('fitMarking (MC3, decision 14 of #898)', () => {
   it('a component with children in the slot, even with layout none, does not fit (found by /code-review)', () => {
     let p = addFit(fitProject(), 'R', 'fit-row-none', box(100, 100, 400, 100));
     p = addFit(p, 'B', 'fit-button', box(110, 110, 120, 40), 'R');
-    expect(canFit(p, fcat, 'R')).toBe(false);
     expect(() => fit(p, 'R')).toThrow('not-fittable');
-  });
-
-  it('canFit: only the component without a slot with a fittable axis', () => {
-    const p = addFit(fitProject(), 'B', 'fit-button', box(100, 100, 120, 40));
-    expect(canFit(p, fcat, 'B')).toBe(true);
-    const plain = addFit(fitProject(), 'B', 'fit-plain', box(100, 100, 120, 40));
-    expect(canFit(plain, fcat, 'B')).toBe(false);
-    expect(canFit(p, fcat, 'nothing')).toBe(false);
-    let row = addFit(fitProject(), 'R', 'fit-row-start', box(100, 100, 400, 100));
-    row = addFit(row, 'B', 'fit-button', box(100, 100, 120, 40), 'R');
-    expect(canFit(row, fcat, 'R')).toBe(false);
   });
 
   it('settles at the end: a bare marking that now fits inside stays free (B is materialized)', () => {

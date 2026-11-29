@@ -33,7 +33,7 @@ function refusePrincipalOnly(): never {
   throw new PrincipalOnlyError();
 }
 
-/** Refuses (`principal-only`) the arrow-route and arrange commands in a perspective. */
+/** Refuses (`principal-only`) the arrow-route, fit and snap commands in a perspective. */
 export function requirePrincipal(perspective: Perspective | null): void {
   if (perspective !== null) refusePrincipalOnly();
 }
@@ -49,12 +49,13 @@ export function refuseRootDeletion(
   }
 }
 
-export type PrincipalOnlyCommand = 'draw-canvas' | 'arrow-route' | 'arrange' | 'delete';
+export type PrincipalOnlyCommand =
+  'draw-canvas' | 'arrow-route' | 'fit' | 'snap' | 'delete';
 
 /**
  * Does the interface disable the command with the hint "only in Main"? `true` when there is a
  * perspective open in `p` and the command only applies outside it: drawing a canvas marking that is not
- * floating (`draw-canvas`), editing an arrow's route (`arrow-route`), arranging (`arrange`) and
+ * floating (`draw-canvas`), editing an arrow's route (`arrow-route`), fitting to the materialization (`fit`), snapping to the anchor (`snap`) and
  * deleting a root (`delete`, with the ids in `targets`: one being a root is enough).
  */
 export function principalOnly(

@@ -115,7 +115,10 @@ beforeEach(() => {
 describe('derived.issues: slot-not-accepted and slot-full', () => {
   it('lists both on the annotation of the child, with the slot, the owner and the max', () => {
     const { derived } = setup();
-    expect(derived.issues.value.get('A_P4')).toEqual([
+    // Hand-written rectangles also bring `size-differs`; only the slot items are under test.
+    const slotItems = (id: string) =>
+      (derived.issues.value.get(id) ?? []).filter((i) => i.code !== 'size-differs');
+    expect(slotItems('A_P4')).toEqual([
       {
         code: 'slot-full',
         slot: { id: 'actions', name: 'Actions' },
@@ -123,14 +126,14 @@ describe('derived.issues: slot-not-accepted and slot-full', () => {
         max: 3,
       },
     ]);
-    expect(derived.issues.value.get('A_R')).toEqual([
+    expect(slotItems('A_R')).toEqual([
       {
         code: 'slot-not-accepted',
         slot: { id: 'navigationIcon', name: 'Navigation icon' },
         owner: 'Bar',
       },
     ]);
-    expect(derived.issues.value.has('A_P3')).toBe(false);
+    expect(slotItems('A_P3')).toEqual([]);
   });
 
   it('the Incomplete window counts them and the list shows them', () => {

@@ -25,8 +25,10 @@ import {
   markingVisibility,
   memoByProject,
   auditedCount,
+  createLayoutCache,
   layoutAfterOperation,
   previewProject,
+  sizeDifferences,
   projectIndex,
   structuralMarkingIds,
   suggestDensities,
@@ -107,6 +109,12 @@ export interface EditorDerived {
   readonly visibleLayers: ReadonlySignal<readonly Layer[]>;
   /** Pending items per annotation (only the incomplete ones). */
   readonly issues: ReadonlySignal<ReadonlyMap<string, readonly AnnotationIssue[]>>;
+  /**
+   * The materialized markings whose stored size is not what the layout of their tree gives (`size-differs`, stage
+   * #3136, decision 20), each with its component annotation. Memoized per tree: an edit lays out only the trees it
+   * changed. The same map while nothing changes.
+   */
+  readonly sizeDiffers: ReadonlySignal<ReadonlyMap<string, string>>;
   /** Annotations of each marking, in project order. */
   readonly annotationsByMarking: ReadonlySignal<
     ReadonlyMap<string, readonly Annotation[]>
@@ -259,6 +267,7 @@ export interface ComponentSources {
   readonly images?: PackageImages;
 }
 
+const NO_SIZE_DIFFERS: ReadonlyMap<string, string> = new Map();
 const NO_ISSUES: ReadonlyMap<string, readonly AnnotationIssue[]> = new Map();
 
 /** The inactive default-content fields of each annotation that draws a component: field → slot name. */
@@ -633,6 +642,28 @@ export function createEditorDerived(
     return lastFindings;
   });
 
+  // "Size differs from its materialization" (decision 20 of #3136): the stored rectangles against the layout of each
+  // tree, memoized per tree by its inputs (the cache), and the same map while the answer does not change.
+  const layoutCache = createLayoutCache();
+  let lastDiffers: ReadonlyMap<string, string> = NO_SIZE_DIFFERS;
+  const sizeDiffers = computed((): ReadonlyMap<string, string> => {
+    const p = project.value;
+    const catalog = components.catalog.value;
+    if (p === null || catalog.size === 0) return NO_SIZE_DIFFERS;
+    const next = sizeDifferences(
+      p,
+      catalog,
+      memoizedTextMeasurer(textMeasurer.value, components.fontsEpoch.value),
+      layoutCache,
+    );
+    const same =
+      next.size === lastDiffers.size &&
+      [...next].every(([id, annotation]) => lastDiffers.get(id) === annotation);
+    if (same) return lastDiffers;
+    lastDiffers = next.size === 0 ? NO_SIZE_DIFFERS : next;
+    return lastDiffers;
+  });
+
   let lastIssues: ReadonlyMap<string, readonly AnnotationIssue[]> = NO_ISSUES;
   const issues = computed(() => {
     const base = pageIssues(project.value, threadSources.project?.value);
@@ -640,7 +671,9 @@ export function createEditorDerived(
       (d) => d.overflow || d.slotIssues.length > 0,
     );
     const accessibility = auditIssues.value;
-    if (drawn.length === 0 && accessibility.size === 0) return base;
+    const differing = sizeDiffers.value;
+    if ([drawn.length, accessibility.size, differing.size].every((n) => n === 0))
+      return base;
     const merged = new Map(base);
     const add = (annotationId: string, ...more: AnnotationIssue[]) =>
       merged.set(annotationId, [...(merged.get(annotationId) ?? []), ...more]);
@@ -648,6 +681,8 @@ export function createEditorDerived(
       if (d.overflow) add(d.annotationId, { code: 'component-overflow' });
       for (const { annotationId, ...issue } of d.slotIssues) add(annotationId, issue);
     }
+    for (const annotationId of differing.values())
+      add(annotationId, { code: 'size-differs' });
     for (const [annotationId, list] of accessibility) add(annotationId, ...list);
     if (sameIssues(merged, lastIssues)) return lastIssues;
     lastIssues = merged;
@@ -983,6 +1018,7 @@ export function createEditorDerived(
     perspective,
     visibleLayers: visible,
     issues,
+    sizeDiffers,
     annotationsByMarking,
     markingsBySpace,
     layerDots,

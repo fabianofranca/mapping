@@ -155,9 +155,7 @@ export const enUS = {
   'marking.error.decorative-floating':
     'A marking cannot be both floating and decorative.',
   'marking.error.not-fittable':
-    'Only a component whose size depends on its content (hug) and that has no markings inside can be fitted to its content.',
-  'marking.error.not-arrangeable':
-    'Only a row or column container that has markings inside can be arranged.',
+    'Only a component marking has a materialization to fit to: a plain marking is the size you draw.',
   'marking.error.anchor-missing': 'The anchor no longer exists.',
   'marking.error.anchor-self': 'A marking cannot be its own anchor.',
   'marking.error.anchor-cycle':
@@ -1102,6 +1100,7 @@ export const enUS = {
   'issue.outside-container-class': 'Not meant for {set}: {class} (meant for: {allowed})',
   'issue.broken-ref': 'broken reference',
   'issue.ref-not-accepted': 'target not accepted (lost the tag or is no longer free)',
+  'issue.size-differs': 'Size differs from its materialization',
   'issue.component-overflow': 'The component does not fit',
   'issue.slot-not-accepted': 'the slot {slot} of {owner} does not accept {type}',
   'issue.slot-full': 'the slot {slot} of {owner} takes {max}',
@@ -1363,14 +1362,19 @@ export const enUS = {
     'Position among sibling markings: the last one is drawn on top of the others.',
   'marking.orderBack': 'Move backward',
   'marking.orderFront': 'Move forward',
-  'arrange.action': 'Arrange',
-  'arrange.hint': "Arranges the inner markings by the container's layout.",
-  'arrange.hintFit': "Fits the marking's size to the component's content.",
-  'arrange.done': 'Arranged',
-  'arrange.doneWarnings': 'Arranged with {count} warning(s): {first}',
-  'arrange.nothing': 'Nothing to arrange',
-  'arrange.stillOverflow': 'Arranged, but the content still does not fit',
-  'arrange.hintAnchor': 'Snaps the marking to its anchor.',
+  // Fit to materialization (stage #3136, decision 20): the Details button, the canvas menu item and the Incomplete
+  // window's header button lay the tree out again, so that each marking is the size its materialization gives.
+  'fit.action': 'Fit to materialization',
+  'fit.hint':
+    'Lays the whole tree out again: every marking takes the size its materialization gives, in one step you can undo.',
+  'fit.done': 'Fitted to the materialization',
+  'fit.doneWarnings': 'Fitted with {count} warning(s): {first}',
+  'fit.nothing': 'Already the size of its materialization',
+  'fit.stillOverflow': 'Fitted, but the content still does not fit',
+  'fit.all': 'Fit all to materialization',
+  'fit.allHint':
+    'Lays out every tree whose size differs from its materialization, in one step you can undo.',
+  'fit.allDone': 'Fitted {count} marking(s) to the materialization',
   // Anchor between markings (stage "direction and anchor", R4)
   'anchor.section': 'Anchor',
   'anchor.target': 'Anchored to',
@@ -1408,7 +1412,6 @@ export const enUS = {
   'anchor.snapNothing': 'Already snapped',
   'anchor.snappedWarnings': 'Snapped with {count} warning(s): {first}',
   'library.addAnchored': 'Add anchored to {name}',
-  'shortcuts.arrange': 'Arrange the selected container',
   'shortcuts.wrap': 'Wrap the selection in a new marking',
   'view.componentsOnPhotos': 'Show components over photos',
   'view.componentsOnPhotosHint':

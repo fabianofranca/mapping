@@ -8,11 +8,11 @@ import type { TextMeasurer } from './components/instantiate';
 import { fail } from './errors';
 import type { SettleOptions } from './hierarchySettle';
 import { layoutDelta } from './layoutDelta';
-import { treeRootOf, treeRoots } from './materializedTrees';
+import { treeMembers, treeRootOf, treeRoots } from './materializedTrees';
 import type { ModelMessage } from './modelMessage';
 import { natureOf } from './nature';
 import { projectIndex } from './projectIndex';
-import type { Project } from './types';
+import type { Marking, Project, Rect } from './types';
 
 // The continuous layout of the materialized trees (stage #3136, decisions 9 to 18): a materialized marking is
 // always the size of its materialization. `layoutTrees` lays out whole trees, `layoutChanged` only the trees whose
@@ -86,21 +86,162 @@ export function layoutAfterOperation(
 }
 
 /**
- * Fit to materialization (decision 20): lays out the tree of the marking, writing the empty `$field` values.
- * Fails with `not-found` and `not-fittable` (an observation marking: nothing materializes it). A lock does not
- * stop it (decision 18). The same `Project` when the tree already is what its materialization gives.
+ * Fit to materialization (decision 20): lays out the tree of each marking, writing the empty `$field` values.
+ * Several markings of one tree lay it out once. Fails with `not-found` and `not-fittable` (an observation marking:
+ * nothing materializes it). A lock does not stop it (decision 18). The same `Project` when the trees already are
+ * what their materialization gives.
  */
 export function fitToMaterialization(
   p: Project,
   catalog: ComponentCatalog,
-  markingId: string,
+  markingIds: string | readonly string[],
   measure: TextMeasurer,
   options?: SettleOptions,
 ): LayoutResult {
-  if (!projectIndex(p).markings.has(markingId)) fail('not-found', markingId);
-  const root =
-    natureOf(p, markingId) === 'materialized' ? treeRootOf(p, markingId) : null;
-  if (root === null || markingComponent(p, catalog, markingId) === null)
-    fail('not-fittable', markingId);
-  return layoutTrees(p, catalog, measure, [root], options);
+  const roots = new Set<string>();
+  for (const markingId of typeof markingIds === 'string' ? [markingIds] : markingIds) {
+    if (!projectIndex(p).markings.has(markingId)) fail('not-found', markingId);
+    const root =
+      natureOf(p, markingId) === 'materialized' ? treeRootOf(p, markingId) : null;
+    if (root === null || markingComponent(p, catalog, markingId) === null)
+      fail('not-fittable', markingId);
+    roots.add(root);
+  }
+  return layoutTrees(p, catalog, measure, [...roots], options);
+}
+
+/** The most an image pixel of gap a stored size may have from the layout (the measurers' gap with a library font). */
+export const SIZE_TOLERANCE = 1;
+
+/**
+ * Memo of `sizeDifferences` per tree (decision 20), keyed by the tree's inputs by identity (the markings, annotations,
+ * specializations and containers it reads), like the drawing cache: an edit lays out only the trees it changed.
+ * It starts over when the catalog or the measurer is another.
+ */
+export interface LayoutCache {
+  catalog: ComponentCatalog | null;
+  measure: TextMeasurer | null;
+  readonly trees: Map<string, TreeEntry>;
+}
+
+interface TreeEntry {
+  readonly inputs: readonly unknown[];
+  /** The marking id → component annotation id of each member whose size differs. */
+  readonly differing: ReadonlyMap<string, string>;
+}
+
+export function createLayoutCache(): LayoutCache {
+  return { catalog: null, measure: null, trees: new Map() };
+}
+
+const NO_DIFFERENCES: ReadonlyMap<string, string> = new Map();
+
+/** What the layout of the tree rooted at `root` reads, as objects compared by identity. */
+function treeInputs(p: Project, root: string): readonly unknown[] {
+  const index = projectIndex(p);
+  const rootMarking = index.markings.get(root) as Marking;
+  const { containerId, parentId } = rootMarking;
+  const inputs: unknown[] = [
+    p.direction,
+    p.drawingMode,
+    containerId === null ? null : index.containers.get(containerId),
+    parentId === null ? null : index.markings.get(parentId),
+  ];
+  for (const id of treeMembers(p, root)) {
+    const marking = index.markings.get(id) as Marking;
+    const annotations = index.annotationsByMarking.get(id) ?? [];
+    inputs.push(marking, annotations.length);
+    for (const a of annotations)
+      inputs.push(a, a.type === null ? null : index.specializations.get(a.type.specId));
+    // An anchored marking snaps to its target, which may be outside the tree.
+    if (marking.anchor != null) inputs.push(index.markings.get(marking.anchor.to));
+  }
+  return inputs;
+}
+
+function sameInputs(a: readonly unknown[], b: readonly unknown[]): boolean {
+  return a.length === b.length && a.every((x, i) => x === b[i]);
+}
+
+/** The two rectangles differ in width or height by more than `SIZE_TOLERANCE` (the position is not compared). */
+function sizeGap(stored: Rect, wanted: Rect): boolean {
+  return (
+    Math.abs(stored.width - wanted.width) > SIZE_TOLERANCE ||
+    Math.abs(stored.height - wanted.height) > SIZE_TOLERANCE
+  );
+}
+
+/** The members of the tree whose stored size is not the layout's (more than `SIZE_TOLERANCE` px on an axis). */
+function differingMembers(
+  p: Project,
+  catalog: ComponentCatalog,
+  measure: TextMeasurer,
+  root: string,
+): ReadonlyMap<string, string> {
+  const laid = layoutTrees(p, catalog, measure, [root], { settle: false }).project;
+  if (laid === p) return NO_DIFFERENCES;
+  const [was, wanted] = [projectIndex(p).markings, projectIndex(laid).markings];
+  const found = new Map<string, string>();
+  for (const id of treeMembers(p, root)) {
+    const [stored, target] = [was.get(id), wanted.get(id)];
+    if (stored === undefined || target === undefined) continue;
+    if (!sizeGap(stored.rect, target.rect)) continue;
+    const annotation = markingComponent(p, catalog, id)?.annotation.id;
+    if (annotation !== undefined) found.set(id, annotation);
+  }
+  return found.size === 0 ? NO_DIFFERENCES : found;
+}
+
+/** The memo starts over when the catalog or the measurer is another. */
+function prepareCache(
+  cache: LayoutCache,
+  catalog: ComponentCatalog,
+  measure: TextMeasurer,
+): void {
+  if (cache.catalog === catalog && cache.measure === measure) return;
+  cache.trees.clear();
+  cache.catalog = catalog;
+  cache.measure = measure;
+}
+
+/** The memo entry of the tree: the cached one while its inputs are the same objects, else laid out again. */
+function treeEntry(
+  p: Project,
+  catalog: ComponentCatalog,
+  measure: TextMeasurer,
+  cache: LayoutCache,
+  root: string,
+): TreeEntry {
+  const inputs = treeInputs(p, root);
+  const cached = cache.trees.get(root);
+  if (cached !== undefined && sameInputs(cached.inputs, inputs)) return cached;
+  const entry = { inputs, differing: differingMembers(p, catalog, measure, root) };
+  cache.trees.set(root, entry);
+  return entry;
+}
+
+/**
+ * "Size differs from its materialization" (decision 20, `size-differs`): the materialized markings whose stored
+ * size is not what the layout of their tree gives (more than `SIZE_TOLERANCE` px on an axis), each with the id of
+ * its component annotation. A tree whose component the catalog lacks is not laid out, so it has none. The model does
+ * not make the pending item from it: `src/store/derived.ts` and the MCP do, like `component-overflow`. With a
+ * `cache`, a tree whose inputs did not change since the last call is not laid out again.
+ */
+export function sizeDifferences(
+  p: Project,
+  catalog: ComponentCatalog,
+  measure: TextMeasurer,
+  cache: LayoutCache = createLayoutCache(),
+): ReadonlyMap<string, string> {
+  if (catalog.size === 0) return NO_DIFFERENCES;
+  prepareCache(cache, catalog, measure);
+  const seen = new Set<string>();
+  const found = new Map<string, string>();
+  for (const root of treeRoots(p)) {
+    seen.add(root);
+    for (const [id, annotation] of treeEntry(p, catalog, measure, cache, root).differing)
+      found.set(id, annotation);
+  }
+  for (const root of cache.trees.keys()) if (!seen.has(root)) cache.trees.delete(root);
+  return found;
 }

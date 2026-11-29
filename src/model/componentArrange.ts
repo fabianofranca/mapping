@@ -193,7 +193,7 @@ function slotsWithKids(
   });
 }
 
-/** What the legacy question (`canArrange`, `canFit`) refuses: no slot, no child, or only plain `none` slots. */
+/** What the legacy question (`fitMarking`'s target) refuses: no slot, no child, or only plain `none` slots. */
 function refusedByLegacy(
   templates: ReturnType<typeof componentSlots>,
   kids: readonly Marking[],
@@ -204,7 +204,7 @@ function refusedByLegacy(
 /**
  * The marking as the layout sees it. `relaxed` (the layout of a materialized tree, decision 9 of #3136) returns
  * every marking that draws a component, with no slot, no child or only plain `none` slots; the legacy answer
- * (`canArrange`, `canFit`) stays `null` for those.
+ * (`fitMarking`'s target) stays `null` for those.
  */
 function containerOf(
   p: Project,
@@ -245,15 +245,6 @@ function containerOf(
     kids,
     label: marking.name ?? mc.type.name,
   };
-}
-
-/** Can be arranged: the marking is a component with a `row`/`column` slot that has children. */
-export function canArrange(
-  p: Project,
-  catalog: ComponentCatalog,
-  markingId: string,
-): boolean {
-  return containerOf(p, catalog, markingId, approximateMeasurer, false) !== null;
 }
 
 /** Does the slot's space decide the lines (`wrap`) or the tracks (`minColumnWidth`/`minRowHeight`)? */
@@ -998,36 +989,6 @@ function fitTargetOf(
         ? null
         : containerOf(p, catalog, marking.parentId, approximateMeasurer, false),
   };
-}
-
-/**
- * Can be fit to the content: the marking is of a component with no children in the slot whose
- * `sizing` (hug or expression) depends on the content on an axis. It measures nothing (the
- * menu's and the button's question).
- */
-export function canFit(
-  p: Project,
-  catalog: ComponentCatalog,
-  markingId: string,
-): boolean {
-  const marking = projectIndex(p).markings.get(markingId);
-  return marking !== undefined && fitTargetOf(p, catalog, marking) !== null;
-}
-
-/**
- * Arrange on a marking fits it to the content (`fitMarking`) and does not arrange children: it is
- * of a component that is not arranged (no `row`/`column` slot with children). A marking with no
- * component stays with `arrangeMarking` (and its `not-arrangeable`).
- */
-export function arrangesByFit(
-  p: Project,
-  catalog: ComponentCatalog,
-  markingId: string,
-): boolean {
-  return (
-    containerOf(p, catalog, markingId, approximateMeasurer, false) === null &&
-    markingComponent(p, catalog, markingId) !== null
-  );
 }
 
 function optionalMaxWidth(value: number | undefined): { maxWidth?: number } {
