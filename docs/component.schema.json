@@ -298,6 +298,9 @@
           }
         },
         {
+          "$ref": "#/$defs/textOps"
+        },
+        {
           "type": "object",
           "additionalProperties": false,
           "required": ["$token"],
@@ -396,6 +399,9 @@
               }
             }
           }
+        },
+        {
+          "$ref": "#/$defs/textOps"
         },
         {
           "type": "object",
@@ -498,6 +504,9 @@
           }
         },
         {
+          "$ref": "#/$defs/textOps"
+        },
+        {
           "type": "object",
           "additionalProperties": false,
           "required": ["$token"],
@@ -598,6 +607,9 @@
           }
         },
         {
+          "$ref": "#/$defs/textOps"
+        },
+        {
           "type": "object",
           "additionalProperties": false,
           "required": ["$token"],
@@ -696,6 +708,9 @@
               }
             }
           }
+        },
+        {
+          "$ref": "#/$defs/textOps"
         },
         {
           "type": "object",
@@ -809,6 +824,9 @@
           }
         },
         {
+          "$ref": "#/$defs/textOps"
+        },
+        {
           "$ref": "#/$defs/numericOps"
         },
         {
@@ -897,6 +915,9 @@
               }
             }
           }
+        },
+        {
+          "$ref": "#/$defs/textOps"
         },
         {
           "type": "object",
@@ -1028,6 +1049,9 @@
           }
         },
         {
+          "$ref": "#/$defs/textOps"
+        },
+        {
           "$ref": "#/$defs/condition"
         },
         {
@@ -1101,6 +1125,9 @@
               }
             }
           }
+        },
+        {
+          "$ref": "#/$defs/textOps"
         },
         {
           "type": "object",
@@ -1232,6 +1259,9 @@
           }
         },
         {
+          "$ref": "#/$defs/textOps"
+        },
+        {
           "type": "object",
           "additionalProperties": false,
           "required": ["$token"],
@@ -1330,6 +1360,9 @@
               }
             }
           }
+        },
+        {
+          "$ref": "#/$defs/textOps"
         },
         {
           "type": "object",
@@ -1432,6 +1465,9 @@
           }
         },
         {
+          "$ref": "#/$defs/textOps"
+        },
+        {
           "type": "object",
           "additionalProperties": false,
           "required": ["$token"],
@@ -1532,6 +1568,9 @@
           }
         },
         {
+          "$ref": "#/$defs/textOps"
+        },
+        {
           "type": "object",
           "additionalProperties": false,
           "required": ["$provided"],
@@ -1617,6 +1656,9 @@
               }
             }
           }
+        },
+        {
+          "$ref": "#/$defs/textOps"
         },
         {
           "type": "object",
@@ -1706,6 +1748,9 @@
           }
         },
         {
+          "$ref": "#/$defs/textOps"
+        },
+        {
           "type": "object",
           "additionalProperties": false,
           "required": ["$provided"],
@@ -1791,6 +1836,9 @@
               }
             }
           }
+        },
+        {
+          "$ref": "#/$defs/textOps"
         },
         {
           "type": "object",
@@ -1880,6 +1928,9 @@
           }
         },
         {
+          "$ref": "#/$defs/textOps"
+        },
+        {
           "type": "object",
           "additionalProperties": false,
           "required": ["$provided"],
@@ -1967,6 +2018,9 @@
           }
         },
         {
+          "$ref": "#/$defs/textOps"
+        },
+        {
           "type": "object",
           "additionalProperties": false,
           "required": ["$provided"],
@@ -2052,6 +2106,9 @@
               }
             }
           }
+        },
+        {
+          "$ref": "#/$defs/textOps"
         },
         {
           "type": "object",
@@ -3948,6 +4005,9 @@
           }
         },
         {
+          "$ref": "#/$defs/textOps"
+        },
+        {
           "type": "object",
           "additionalProperties": false,
           "required": ["$provided"],
@@ -4033,6 +4093,9 @@
               }
             }
           }
+        },
+        {
+          "$ref": "#/$defs/textOps"
         },
         {
           "type": "object",
@@ -4260,6 +4323,9 @@
           }
         },
         {
+          "$ref": "#/$defs/textOps"
+        },
+        {
           "type": "object",
           "additionalProperties": false,
           "required": ["$provided"],
@@ -4347,6 +4413,9 @@
           }
         },
         {
+          "$ref": "#/$defs/textOps"
+        },
+        {
           "type": "object",
           "additionalProperties": false,
           "required": ["$provided"],
@@ -4432,6 +4501,9 @@
               }
             }
           }
+        },
+        {
+          "$ref": "#/$defs/textOps"
         },
         {
           "type": "object",
@@ -4532,6 +4604,9 @@
               }
             }
           }
+        },
+        {
+          "$ref": "#/$defs/textOps"
         },
         {
           "type": "object",
@@ -4680,6 +4755,9 @@
           }
         },
         {
+          "$ref": "#/$defs/textOps"
+        },
+        {
           "type": "object",
           "additionalProperties": false,
           "required": ["$provided"],
@@ -4767,6 +4845,9 @@
           }
         },
         {
+          "$ref": "#/$defs/textOps"
+        },
+        {
           "type": "object",
           "additionalProperties": false,
           "required": ["$provided"],
@@ -4852,6 +4933,9 @@
               }
             }
           }
+        },
+        {
+          "$ref": "#/$defs/textOps"
         },
         {
           "type": "object",
@@ -4950,6 +5034,9 @@
               }
             }
           }
+        },
+        {
+          "$ref": "#/$defs/textOps"
         },
         {
           "type": "object",
@@ -5052,6 +5139,9 @@
           }
         },
         {
+          "$ref": "#/$defs/textOps"
+        },
+        {
           "type": "object",
           "additionalProperties": false,
           "required": ["$token"],
@@ -5152,6 +5242,9 @@
           }
         },
         {
+          "$ref": "#/$defs/textOps"
+        },
+        {
           "type": "object",
           "additionalProperties": false,
           "required": ["$token"],
@@ -5210,7 +5303,7 @@
       "$ref": "#/$defs/expr_number"
     },
     "numericOps": {
-      "description": "Numeric operations (formatVersion 4): $add, $sub, $mul, $div, $mod, $round, $floor, $ceil, $abs, $min, $max, $clamp, $sin and $cos (in degrees). An operand with no value (empty, non-numeric text, division by zero) makes the operation produce no value. $rows (number of rows of a table field; with no rows, 0), $size (\"width\" or \"height\" of the instance in image px; in the drawing proof and in hug, the component's size) and $lines (the number of measured lines of a text node) also produce a number.",
+      "description": "Numeric operations (formatVersion 4): $add, $sub, $mul, $div, $mod, $round, $floor, $ceil, $abs, $min, $max, $clamp, $sin and $cos (in degrees). An operand with no value (empty, non-numeric text, division by zero) makes the operation produce no value. $rows (number of rows of a table field; with no rows, 0), $size (\"width\" or \"height\" of the instance in image px; in the drawing proof and in hug, the component's size) and $lines (the number of measured lines of a text node) also produce a number, and so does $length (the number of characters of a text, formatVersion 4; empty text is 0).",
       "anyOf": [
         {
           "type": "object",
@@ -5417,6 +5510,17 @@
               "description": "Name of a unique text node of the template: its number of measured lines (at most maxLines; empty text, 0). The engine lays out in two passes (formatVersion 4).",
               "type": "string",
               "minLength": 1
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["$length"],
+          "properties": {
+            "$length": {
+              "description": "Text operand, read as a $concat part. Counts grapheme clusters; empty text is 0.",
+              "$ref": "#/$defs/expr_textOrNumber"
             }
           }
         }
@@ -5715,6 +5819,9 @@
           }
         },
         {
+          "$ref": "#/$defs/textOps"
+        },
+        {
           "type": "object",
           "additionalProperties": false,
           "required": ["$token"],
@@ -5744,6 +5851,86 @@
         },
         {
           "$ref": "#/$defs/varRef"
+        }
+      ]
+    },
+    "textOps": {
+      "description": "Text operations (formatVersion 4), valid wherever $concat is: $charAt ([text, index]), $slice ([text, start, end?]), $upper, $lower and $trim (one operand, not a list). A character is a grapheme cluster; a negative index counts from the end. An empty result is no value, so the default of the place applies. ($length is a number: see numericOps.)",
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["$charAt"],
+          "properties": {
+            "$charAt": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "prefixItems": [
+                {
+                  "$ref": "#/$defs/expr_textOrNumber"
+                },
+                {
+                  "$ref": "#/$defs/operand"
+                }
+              ],
+              "items": false
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["$slice"],
+          "properties": {
+            "$slice": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 3,
+              "prefixItems": [
+                {
+                  "$ref": "#/$defs/expr_textOrNumber"
+                },
+                {
+                  "$ref": "#/$defs/operand"
+                },
+                {
+                  "$ref": "#/$defs/operand"
+                }
+              ],
+              "items": false
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["$upper"],
+          "properties": {
+            "$upper": {
+              "$ref": "#/$defs/expr_textOrNumber"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["$lower"],
+          "properties": {
+            "$lower": {
+              "$ref": "#/$defs/expr_textOrNumber"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["$trim"],
+          "properties": {
+            "$trim": {
+              "$ref": "#/$defs/expr_textOrNumber"
+            }
+          }
         }
       ]
     }

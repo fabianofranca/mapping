@@ -314,6 +314,12 @@ export const EXPR_OPS = [
   '$size',
   '$lines',
   '$provided',
+  '$length',
+  '$charAt',
+  '$slice',
+  '$upper',
+  '$lower',
+  '$trim',
 ] as const;
 export const CONDITION_OPS = [
   '$field',
@@ -560,6 +566,9 @@ function sizeFeature(value: unknown, prefix: 'size' | 'sizing'): string | undefi
   return undefined;
 }
 
+/** The text operations (TX1 of #3288): each one is detected and its operands are walked. */
+const TEXT_OP_KEYS = ['$length', '$charAt', '$slice', '$upper', '$lower', '$trim'];
+
 /** Expression and condition operators anywhere in the value. */
 function exprFeatures(value: unknown, out: Set<string>, inCondition = false): void {
   if (Array.isArray(value)) {
@@ -600,6 +609,12 @@ function exprFeatures(value: unknown, out: Set<string>, inCondition = false): vo
   if ('$concat' in value) {
     out.add('expr.$concat');
     exprFeatures(value.$concat, out);
+    return;
+  }
+  for (const op of TEXT_OP_KEYS) {
+    if (!(op in value)) continue;
+    out.add(`expr.${op}`);
+    exprFeatures(value[op], out);
     return;
   }
   for (const op of ['$rows', '$size', '$lines']) if (op in value) out.add(`expr.${op}`);

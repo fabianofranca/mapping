@@ -129,6 +129,29 @@ export type Expr<T> =
   | { readonly $clamp: readonly [Expr<number>, Expr<number>, Expr<number>] }
   | { readonly $sin: Expr<number> }
   | { readonly $cos: Expr<number> }
+  /**
+   * Text operations (v4, TX1 of #3288). A character is a grapheme cluster ("e" + U+0301, a family emoji and a flag
+   * are one each; code points where `Intl.Segmenter` does not exist). The text operand is read as a `$concat` part:
+   * a number becomes its text, an empty field or a table value is empty text. An index is its integer part, a
+   * negative one counts from the end (`-1` is the last character); an index with no value makes the operation
+   * produce no value. The five text-valued operations give no value for an empty result (the spot's default
+   * applies); `$length` always gives a number (empty text is 0). An older app or MCP refuses these keys as unknown.
+   */
+  /** `$length`: the number of characters of the text (a number: valid where `$rows` is). */
+  | { readonly $length: Expr<string | number> }
+  /** `$charAt`: the character at the index (no value out of range). */
+  | { readonly $charAt: readonly [Expr<string | number>, Expr<number>] }
+  /** `$slice`: the substring from `start` to `end` (JS `slice` over the characters; without `end`, to the end). */
+  | {
+      readonly $slice:
+        | readonly [Expr<string | number>, Expr<number>]
+        | readonly [Expr<string | number>, Expr<number>, Expr<number>];
+    }
+  /** `$upper`, `$lower`: the whole text in the plain Unicode case mapping, no locale (`"ß"` becomes `"SS"`). */
+  | { readonly $upper: Expr<string | number> }
+  | { readonly $lower: Expr<string | number> }
+  /** `$trim`: the text without the Unicode whitespace at both ends (only spaces gives no value). */
+  | { readonly $trim: Expr<string | number> }
   /** Number of rows of the `table` field (v4; with no rows, 0). */
   | { readonly $rows: string }
   /** Width or height of the instance in image px (v4; in the drawing proof and in `hug`, `size`). */
