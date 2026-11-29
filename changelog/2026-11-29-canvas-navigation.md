@@ -1,4 +1,4 @@
-# Canvas navigation — [Não lançado] (épico `epic/canvas-navigation`, PR #3217, MCP unchanged, schema v26 unchanged)
+# Canvas navigation — 2026-11-29 (épico `epic/canvas-navigation`, PR #3270, MCP unchanged, schema v26 unchanged)
 
 ## Alterado
 
