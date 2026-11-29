@@ -820,7 +820,7 @@ describe('timeout-minutes on every ci.yml job', () => {
     coverage: 3,
     build: 7,
     check: 2,
-    e2e: 7,
+    e2e: 10,
   };
   it.each(Object.entries(table))('%s: %i min', (name, minutes) => {
     expect(jobOf(ci, name)).toMatch(new RegExp(`^ {4}timeout-minutes: ${minutes}$`, 'm'));

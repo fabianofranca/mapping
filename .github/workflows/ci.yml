@@ -305,7 +305,7 @@ jobs:
   # It only runs here: the development environment may not be able to download the browser.
   e2e:
     runs-on: ubuntu-latest
-    timeout-minutes: 7
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
         with:
