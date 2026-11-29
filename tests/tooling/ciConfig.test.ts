@@ -728,7 +728,9 @@ describe('mcp-prerelease.yml', () => {
   // `PATCH git/refs/tags` of the "already exists" branch then fails with 422 on every later push.
   it('the snapshot deletes a draft release with no tag before the "already exists" branch', () => {
     const job = jobOf(pre, 'snapshot-publish');
-    const tagCheck = job.indexOf('git/refs/tags/${tag}"');
+    // The exact (singular) lookup: `git/refs/tags/<name>` matches by prefix. Only a 404 deletes.
+    const tagCheck = job.indexOf('git/ref/tags/${tag}"');
+    expect(job).toContain("grep -q 'HTTP 404'");
     const orphanDelete = job.indexOf('gh release delete "$tag"');
     const patch = job.indexOf('-X PATCH');
     expect(tagCheck, 'the tag is looked up').toBeGreaterThan(-1);

@@ -142,10 +142,19 @@ jobs:
           # A run canceled between `gh release create` (a draft, which has no tag) and the end of the
           # upload leaves a draft release with no tag: moving the tag would fail with 422 on every later
           # push. Delete that draft, so the step creates the release again.
-          if gh release view "$tag" > /dev/null 2>&1 &&
-            ! gh api "repos/${GITHUB_REPOSITORY}/git/refs/tags/${tag}" > /dev/null 2>&1; then
-            echo "Draft release ${tag} has no tag (canceled run): deleting it."
-            gh release delete "$tag" --yes
+          # `git/ref/tags/<name>` (singular) is an exact lookup; only a 404 means "no tag" (any other
+          # error stops the step, instead of deleting a healthy release).
+          if gh release view "$tag" > /dev/null 2>&1; then
+            status=0
+            out="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${tag}" 2>&1)" || status=$?
+            if [ "$status" -ne 0 ]; then
+              if ! printf '%s' "$out" | grep -q 'HTTP 404'; then
+                echo "Could not read the tag ${tag}: $out" >&2
+                exit 1
+              fi
+              echo "Draft release ${tag} has no tag (canceled run): deleting it."
+              gh release delete "$tag" --yes
+            fi
           fi
           if gh release view "$tag" > /dev/null 2>&1; then
             # It already exists: move the tag to the new commit and replace the files.
