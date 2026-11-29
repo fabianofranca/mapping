@@ -399,6 +399,54 @@ describe('round trip of every migration step (c)', () => {
   }
 });
 
+describe('table columns with an empty cell (code review)', () => {
+  it('a removed or renamed column leaves no `null` cell, as in the model', () => {
+    const base = libProject(libSpec(1), [
+      {
+        id: 'B1',
+        type: 'button',
+        values: { rows: [row('r1', { col: 'x', kind: null, extra: null })] },
+      },
+    ]);
+    const tableOf = (edit: (c: { key: string }) => unknown) =>
+      buttonType().fields.map((f) =>
+        f.type === 'table' ? { ...f, columns: f.columns.map(edit) } : f,
+      );
+    const removed = next([{ op: 'remove-field', type: 'button', field: 'rows.extra' }], {
+      c: [
+        buttonType({
+          fields: buttonType().fields.map((f) =>
+            f.type === 'table'
+              ? { ...f, columns: f.columns.filter((c) => c.key !== 'extra') }
+              : f,
+          ),
+        }),
+        badgeType(),
+      ],
+      e: [chipType()],
+    });
+    const renamed = next(
+      [{ op: 'rename-field', type: 'button', from: 'rows.col', to: 'rows.name' }],
+      {
+        c: [
+          buttonType({
+            fields: tableOf((c) =>
+              c.key === 'col' ? { ...c, key: 'name' } : c,
+            ) as never,
+          }),
+          badgeType(),
+        ],
+        e: [chipType()],
+      },
+    );
+    for (const v2 of [removed, renamed]) {
+      const { model, applied: got } = applied(base, v2);
+      expect(valuesOf(got, 'B1').rows).toEqual(valuesOf(model, 'B1').rows);
+      annotationsEqual(model, got);
+    }
+  });
+});
+
 // ---------------------------------------------------------------------------
 // (d) Order across two applies
 
