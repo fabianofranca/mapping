@@ -79,7 +79,8 @@ export function markingSlotsView(refs: Refs, marking: Marking): Json {
 }
 
 /**
- * `slot` of a child marking: `{ id, name }` of the slot its mother holds it in, or `null` when the mother's slot
+ * `slot` of a child marking: `{ id, name }` of the slot its mother holds it in (and `slotStored`: whether the slot is
+ * written in the project or only read from the geometry), or `null` when the mother's slot
  * has no `id` or no slot receives the child. Empty object when the mother is not a component with slots.
  */
 export function childSlotView(refs: Refs, marking: Marking): Json {
@@ -88,10 +89,12 @@ export function childSlotView(refs: Refs, marking: Marking): Json {
       ? undefined
       : projectDrawings(refs.loaded).get(marking.parentId);
   if (drawing === undefined || drawing.slots.every((slot) => slot.id === '')) return {};
+  // `slotStored`: the slot is the one written in the project; `false` while it is only read from the geometry.
+  const slotStored = marking.slot !== undefined;
   const id = drawing.slotOf.get(marking.id) ?? '';
   const slot = id === '' ? undefined : drawing.slots.find((s) => s.id === id);
-  if (slot === undefined) return { slot: null };
+  if (slot === undefined) return { slot: null, slotStored };
   const mother = projectIndex(refs.project).markings.get(marking.parentId!)!;
   const names = declaredNames(refs, mother);
-  return { slot: { id: slot.id, name: names.get(slot.id) ?? slot.name } };
+  return { slot: { id: slot.id, name: names.get(slot.id) ?? slot.name }, slotStored };
 }

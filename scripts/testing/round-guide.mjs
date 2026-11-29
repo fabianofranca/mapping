@@ -134,6 +134,29 @@ function cutRanges(lines, ranges, id) {
   });
 }
 
+/**
+ * Steps that a directed range of a script cannot run without (F11 of #3143): the state they build is read by
+ * the steps listed in `when` (step numbers of the script). A range inside `when` brings `needs` along, so the
+ * round guide carries their text and the tester does not have to look it up in docs/TESTING.md.
+ */
+export const PREREQUISITES = [
+  { id: 'R9', needs: { from: '1', to: '2' }, when: { from: 3, to: Infinity } },
+  { id: 'R9', needs: { from: '18', to: '18' }, when: { from: 19, to: 28 } },
+  { id: 'R37', needs: { from: '1', to: '13' }, when: { from: 14, to: Infinity } },
+];
+
+/** Adds the `PREREQUISITES` of the ranges requested (a whole script already carries them). */
+function addPrerequisites(whole, ranges) {
+  for (const { id, needs, when } of PREREQUISITES) {
+    const list = ranges.get(id);
+    if (!list || whole.has(id)) continue;
+    const needed = list.some(
+      (r) => parseInt(r.to, 10) >= when.from && parseInt(r.from, 10) <= when.to,
+    );
+    if (needed) list.push(needs);
+  }
+}
+
 /** Splits the arguments into whole scripts and ranges per script. */
 function parseRequest(requested, existing) {
   const whole = new Set();
@@ -168,6 +191,7 @@ function parseRequest(requested, existing) {
       throw new Error(`Nonexistent script: ${id}. Existing: ${existing.join(', ')}.`);
     }
   }
+  addPrerequisites(whole, ranges);
   return { whole, ranges };
 }
 

@@ -4,6 +4,7 @@ import { annotationWithLinked } from './links';
 import { pruneHiddenLayers } from './perspectiveReconcile';
 import { findById, moveItem, updateById } from './project';
 import { countBrokenRefs } from './refs';
+import { applyNatureChanges } from './structure';
 import type { Layer, Project } from './types';
 
 /** Color of the first layer of a new project. */
@@ -99,6 +100,17 @@ function doomedByLayer(p: Project, layerId: string): Set<string> {
 }
 
 /**
+ * The project without the doomed annotations. A marking that loses its component annotation changes nature
+ * (stage #3087, decision 7): its children lose the slot, as with any removal of an annotation.
+ */
+function withoutAnnotations(p: Project, doomed: ReadonlySet<string>): Project {
+  return applyNatureChanges(p, {
+    ...p,
+    annotations: p.annotations.filter((a) => !doomed.has(a.id)),
+  });
+}
+
+/**
  * Effect of deleting the layer: `annotations` is the total and `byLayer` the count per
  * layer (includes the layer itself and the others reached by the link).
  */
@@ -112,7 +124,8 @@ export function layerDeletionImpact(
   for (const a of p.annotations) {
     if (doomed.has(a.id)) byLayer.set(a.layerId, (byLayer.get(a.layerId) ?? 0) + 1);
   }
-  const after = { ...p, annotations: p.annotations.filter((a) => !doomed.has(a.id)) };
+  // The same result `removeLayer` gives, so the count never drifts from what the deletion does.
+  const after = withoutAnnotations(p, doomed);
   return { annotations: doomed.size, byLayer, brokenRefs: countBrokenRefs(p, after) };
 }
 
@@ -123,10 +136,9 @@ export function layerDeletionImpact(
 export function removeLayer(p: Project, layerId: string): Project {
   checkFreeLayer(p, layerId);
   if (p.layers.length === 1) fail('last-layer');
-  const doomed = doomedByLayer(p, layerId);
+  const without = withoutAnnotations(p, doomedByLayer(p, layerId));
   return pruneHiddenLayers({
-    ...p,
+    ...without,
     layers: p.layers.filter((l) => l.id !== layerId),
-    annotations: p.annotations.filter((a) => !doomed.has(a.id)),
   });
 }

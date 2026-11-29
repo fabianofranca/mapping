@@ -1,10 +1,22 @@
 import {
+  approximateMeasurer,
   createMarking,
+  moveMarking,
+  removeMarking,
+  reorderMarking,
+  setMarkingParent,
+  setMarkingRect,
+  siblingPosition,
   type Project,
   type ProjectContainer,
   type Rect,
 } from '../../src/model';
 import { simulateApplied } from '../../src/model/proposalAnchors';
+import {
+  addStructured,
+  structureBase,
+  structureCatalog,
+} from '../support/structureLibrary';
 
 // Helpers of the proposal fuzz tests (fidelity, #549; revision, #644): deterministic generator,
 // small grid of rectangles (to force ties), the shape of the project (parents and order among
@@ -88,6 +100,8 @@ export function shape(p: Project) {
   }
   return {
     markings: byId(p.markings.map((m) => [m.id, m.parentId])),
+    // The stored slot of a materialized child (stage #3087): part of the structure the guarantee covers.
+    slots: byId(p.markings.map((m) => [m.id, m.slot ?? null])),
     containers: byId(p.containers.map((c) => [c.id, c.parentId])),
     siblings: Object.fromEntries([...groups].sort(([a], [b]) => a.localeCompare(b))),
   };
@@ -134,4 +148,92 @@ export function unexpressible({
     if (sameParents(simulateApplied(base, after, anchors), after)) return false;
   }
   return true;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Materialized markings with a stored structure (stage #3087, MS5): the `structure` library's `panel` (two
+// slots), `strip` and `tile` on the 1000 × 800 container `I1`, with observation markings among them.
+
+const SLOT_IDS = ['left', 'right'] as const;
+const KINDS = ['panel', 'strip', 'tile'] as const;
+
+/** The project every structured case starts from: the container `I1` and the applied library. */
+export const STRUCTURED_BASE: Project = structureBase;
+
+/** A random rectangle on the `I1` grid (step 100 × 50). */
+function structuredRect(r: Rand): Rect {
+  const x = int(r, 8) * 100;
+  const y = int(r, 8) * 50;
+  return { x, y, width: 100 * (1 + int(r, 2)), height: 50 * (1 + int(r, 3)) };
+}
+
+/** Creates an observation or a materialized marking; a materialized one may name its parent and slot. */
+export function structuredCreate(p: Project, r: Rand, id: string): Project {
+  const kind = int(r, 4);
+  if (kind === 0) {
+    return tryOp(p, () =>
+      createMarking(p, { id, containerId: 'I1', rect: structuredRect(r) }),
+    );
+  }
+  const type = pick(r, KINDS);
+  const center = { x: 100 + int(r, 800), y: 100 + int(r, 600) };
+  const parent = p.markings.length > 0 && kind === 3 ? pick(r, p.markings) : null;
+  return tryOp(p, () =>
+    addStructured(p, id, type, {
+      center,
+      ...(parent === null ? {} : { parentId: parent.id, slot: pick(r, SLOT_IDS) }),
+    }),
+  );
+}
+
+/** A random structure operation: set the parent (or make it loose), place, move, reorder, remove or create. */
+export function structuredOp(
+  p: Project,
+  r: Rand,
+  tag: string,
+  nextId: () => string,
+): Project {
+  if (p.markings.length === 0 || r() < 0.2) {
+    return structuredCreate(p, r, `${tag}${nextId()}`);
+  }
+  const m = pick(r, p.markings);
+  switch (int(r, 6)) {
+    case 0:
+    case 1: {
+      const other = pick(r, p.markings);
+      const target = r() < 0.2 ? null : { parentId: other.id, slot: pick(r, SLOT_IDS) };
+      return tryOp(p, () =>
+        setMarkingParent(p, structureCatalog, approximateMeasurer, m.id, target),
+      );
+    }
+    case 2:
+      return tryOp(p, () => setMarkingRect(p, m.id, structuredRect(r)));
+    case 3:
+      return tryOp(p, () =>
+        moveMarking(p, m.id, (int(r, 3) - 1) * 50, (int(r, 3) - 1) * 50),
+      );
+    case 4: {
+      const { count } = siblingPosition(p, m.id);
+      return tryOp(p, () => reorderMarking(p, m.id, int(r, count)));
+    }
+    default:
+      return tryOp(p, () => removeMarking(p, m.id));
+  }
+}
+
+/** A base with a few markings of both natures. */
+export function structuredBaseProject(r: Rand): Project {
+  let p = STRUCTURED_BASE;
+  const size = 3 + int(r, 4);
+  for (let i = 0; i < size; i++) p = structuredCreate(p, r, `B${i}`);
+  return p;
+}
+
+/** `ops` random structure operations over `p`. */
+export function structuredOps(p: Project, r: Rand, tag: string, ops: number): Project {
+  let n = 0;
+  const nextId = () => `${n++}`;
+  let out = p;
+  for (let i = 0; i < ops; i++) out = structuredOp(out, r, tag, nextId);
+  return out;
 }

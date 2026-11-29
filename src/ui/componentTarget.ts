@@ -3,6 +3,7 @@ import { ABSORB_TOLERANCE, snapTarget } from '../canvas/containment';
 import { imageAt, pointInRect } from '../canvas/imageGeometry';
 import { hitChain } from '../canvas/input/intents';
 import { canvasToImagePixel } from '../canvas/markingGeometry';
+import { dropSlotsOf, structuralDropTarget } from '../canvas/structuralDrop';
 import type { Point } from '../canvas/viewport';
 import { t } from '../i18n';
 import {
@@ -12,6 +13,7 @@ import {
   markingComponent,
   projectIndex,
   type ComponentCatalog,
+  type ComponentDrawings,
   type ComponentType,
   type FloatingNearTarget,
   type Marking,
@@ -178,6 +180,11 @@ export function addLabel(target: ComponentTarget | null): string {
 export interface ComponentDropTarget {
   readonly containerId: string | null;
   readonly parentId: string | null;
+  /**
+   * The slot of `parentId` under the pointer (`slotKey`), stored with the parent. Absent when the pointer is over the
+   * marking but outside every slot: the placement then picks the first slot that takes the type.
+   */
+  readonly slot?: string;
   readonly center?: { readonly x: number; readonly y: number };
   readonly highlight: NonNullable<DropTarget>;
 }
@@ -186,6 +193,8 @@ export interface ComponentDropInput {
   readonly project: Project;
   readonly catalog: ComponentCatalog;
   readonly visibility: ReadonlyMap<string, MarkingVisibility>;
+  /** The drawings of the project: where the slots are (their boxes). */
+  readonly drawings: ComponentDrawings;
   /** Pointer, in canvas units. */
   readonly point: Point;
   readonly zoom: number;
@@ -193,7 +202,49 @@ export interface ComponentDropInput {
 }
 
 /**
- * Where a component dropped at `point` is born: in the slot of the innermost marking under the
+ * The drop into the marking `marking` (it draws a component with a slot): the slot under the pointer, stored with the
+ * parent and lit up by its box; without one under it, the marking alone (the placement picks the slot).
+ */
+function slotDropTarget(
+  input: ComponentDropInput,
+  marking: Pick<Marking, 'id' | 'containerId'>,
+): ComponentDropTarget {
+  const { project, catalog, drawings, point } = input;
+  const own = dropSlotsOf(project, catalog, drawings, {
+    only: marking.id,
+    visibility: input.visibility,
+  });
+  const hit = structuralDropTarget({
+    slots: own,
+    observations: [],
+    excluded: new Set(),
+    draggedId: '',
+    point,
+    dropped: { x: point.x, y: point.y, width: 0, height: 0 },
+    tolerance: 0,
+  });
+  if (hit?.kind !== 'slot') {
+    return {
+      containerId: marking.containerId,
+      parentId: marking.id,
+      highlight: { containerId: marking.containerId, markingId: marking.id },
+    };
+  }
+  return {
+    containerId: marking.containerId,
+    parentId: marking.id,
+    slot: hit.slot,
+    highlight: {
+      containerId: marking.containerId,
+      markingId: marking.id,
+      slot: hit.slot,
+      box: hit.box,
+    },
+  };
+}
+
+/**
+ * Where a component dropped at `point` is born: in the slot (under the pointer) of the innermost marking under the
  * pointer that draws a component with a slot; otherwise in the container under the pointer
  * (centered in it); otherwise, in the empty space, in the container where the rectangle of the
  * component centered on the pointer fits almost entirely (snap); otherwise on the canvas. No
@@ -219,11 +270,7 @@ export function componentDropTarget(input: ComponentDropInput): ComponentDropTar
     if (!marking) continue;
     const drawn = markingComponent(project, catalog, marking.id);
     if (drawn && hasSlotComponent(drawn.component)) {
-      return {
-        containerId: marking.containerId,
-        parentId: marking.id,
-        highlight: { containerId: marking.containerId, markingId: marking.id },
-      };
+      return slotDropTarget(input, marking);
     }
   }
 

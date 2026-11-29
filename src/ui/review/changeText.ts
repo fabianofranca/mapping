@@ -324,6 +324,7 @@ const FIELD_KEYS: Readonly<Record<string, TranslationKey>> = {
   'marking.source': 'review.field.source',
   'marking.position': 'review.field.position',
   'marking.anchor': 'review.field.anchor',
+  'marking.parent': 'review.field.parent',
   'image.name': 'review.field.name',
   'image.file': 'review.field.file',
   'image.background': 'review.field.background',
@@ -595,6 +596,17 @@ function compact(value: JsonValue): string {
   return json.length > 80 ? `${json.slice(0, 79)}…` : json;
 }
 
+/** The stored parent (formatVersion 15): "<name> · <slot>", or "None" when the marking is loose. */
+function parentText(names: ReviewNames, value: JsonValue): string {
+  if (!isRecord(value) || typeof value.parentId !== 'string') {
+    return t('review.value.parentNone');
+  }
+  const name = markingName(names, value.parentId);
+  return typeof value.slot === 'string'
+    ? t('review.value.parent', { name, slot: value.slot })
+    : name;
+}
+
 /** A marking's anchor: "above/start of Button" (what was not said is "default") and the offset, if any. */
 function anchorText(names: ReviewNames, value: JsonValue): string {
   if (!isRecord(value) || typeof value.to !== 'string') return compact(value);
@@ -824,6 +836,7 @@ export function valueParts(
   if (field === 'page' && isRecord(value))
     return [{ text: pageValueText(names, value, value === c.to) }];
   if (field === 'anchor' && value !== null) return [{ text: anchorText(names, value) }];
+  if (field === 'parent') return [{ text: parentText(names, value) }];
   if (value === null) return [{ text: t('review.value.empty') }];
   if (field.startsWith(VALUES_FIELD_PREFIX)) {
     const typedParts = typedValueParts(names, value);

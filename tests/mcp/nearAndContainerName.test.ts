@@ -111,14 +111,14 @@ describe('container by name', () => {
   });
 });
 
-describe('parent ignorado', () => {
+describe('create_marking parent ignored', () => {
   it('the warning comes out with the code ignored-argument', async () => {
     const result = await plan([
       {
-        op: 'update_marking',
-        marking: readProject(dir).markings.find((m) => m.name === 'Button')!.id,
-        parent: 'qualquer',
-        name: 'Button',
+        op: 'create_marking',
+        container: 'Home',
+        rect: { x: 100, y: 100, width: 30, height: 30 },
+        parent: 'whatever',
       },
     ]);
     expect(result.warnings?.[0]).toMatchObject({ code: 'ignored-argument', op: 0 });

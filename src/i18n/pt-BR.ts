@@ -149,6 +149,9 @@ export const ptBR: Dictionary = {
   'marking.error.rect-out-of-image': 'A marcação precisa ficar dentro da imagem.',
   'marking.error.rect-outside-parent': 'A marcação precisa ficar dentro da marcação pai.',
   'marking.error.invalid-parent': 'Essa marcação não pode ser a pai.',
+  'marking.error.parent-by-geometry':
+    'O pai de uma marcação de observação vem da geometria.',
+  'marking.error.slot-missing': 'O pai não tem esse slot.',
   'marking.error.invalid-space': 'Só uma marcação do canvas pode ser flutuante.',
   'marking.error.decorative-floating':
     'Uma marcação não pode ser flutuante e decorativa ao mesmo tempo.',
@@ -472,6 +475,7 @@ export const ptBR: Dictionary = {
   'invariant.rect-out-of-image': 'retângulo fora da imagem',
   'invariant.parent-other-image': 'pai em outra imagem',
   'invariant.rect-outside-parent': 'fora do retângulo do pai',
+  'invariant.slot-without-parent': 'slot sem um pai materializado em que ficar',
   'invariant.hierarchy-cycle': 'ciclo na hierarquia',
   'invariant.container-parent-missing': 'marcação pai do container inexistente',
   'invariant.container-parent-not-canvas':
@@ -525,6 +529,7 @@ export const ptBR: Dictionary = {
   'repair.page-set': 'vai para a primeira página',
   'repair.page-cleared': 'a página é limpa (quem decide é o container)',
   'repair.decorative-cleared': 'a marcação decorativa é desligada (continua flutuante)',
+  'repair.slot-cleared': 'o slot é removido (a marcação não tem pai materializado)',
   'error.invalid-zip': 'O arquivo não é um zip válido.',
   'error.missing-mapping': 'O zip não contém um mapping.json.',
   'error.not-found': 'Projeto não encontrado.',
@@ -1098,6 +1103,8 @@ export const ptBR: Dictionary = {
   'issue.slot-not-accepted': 'o slot {slot} de {owner} não aceita {type}',
   'issue.slot-full': 'o slot {slot} de {owner} aceita {max}',
   'issue.slot-hidden': 'o slot {slot} de {owner} está oculto',
+  'issue.slot-missing':
+    '{owner} não tem o slot {slot}: a marcação é desenhada onde seu retângulo está',
   'issue.accessible-label-missing': 'sem rótulo acessível',
   'issue.accessible-label-missing-field': 'Sem rótulo acessível: {field}',
   'issue.accessible-label-missing-part': 'Sem rótulo acessível na parte {part}',

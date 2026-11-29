@@ -6,6 +6,7 @@ import {
   canEditArrow,
   canMoveItems,
   markingCanvasRectOf,
+  natureOf,
   projectIndex,
   spaceOf,
   type ArrowEnd,
@@ -21,6 +22,7 @@ import { arrowShape, elbowLanePoints, type ArrowShape } from '../arrowGeometry';
 import { absorbCandidates, type AbsorbCandidate } from '../containment';
 import type { Draft } from '../frame';
 import type { Corner } from '../imageGeometry';
+import type { StructuralContext, StructuralTarget } from '../structuralDrop';
 import { canvasToImagePixel, rectFromPoints, type RectLimits } from '../markingGeometry';
 import type { Point } from '../viewport';
 import type { Intent } from './intents';
@@ -61,6 +63,14 @@ export type Gesture =
       /** Last offset shown in the preview (units of the marking's space, integers). */
       dx: number;
       dy: number;
+      /**
+       * What a materialized marking can be dropped on (stage #3087, decision 12); `null` for one whose parent is not
+       * chosen by a drop. Filled by the pointer when the drag starts, so the gesture itself stays a pure function
+       * of the project.
+       */
+      structure: StructuralContext | null;
+      /** Where the release would put it: the last target computed (`null`: over nothing, loose). */
+      target: StructuralTarget;
     }
   /**
    * Joint drag (ME2): the whole selection moves together. `dx`, `dy` hold the last **valid**
@@ -349,6 +359,8 @@ export function startGesture(
           scale: space.placement.scale,
           dx: 0,
           dy: 0,
+          structure: null,
+          target: null,
         }
       : {
           kind: 'resize-marking',
@@ -360,9 +372,12 @@ export function startGesture(
           limits: { outer: space.bounds },
           // Absorbs what crosses the rectangle, except itself and the ancestors (which contain it). The
           // floating one absorbs nothing: it stays outside the membership tree both ways. The
-          // decorative one is never a parent, so it absorbs nothing either.
+          // decorative one is never a parent, so it absorbs nothing either. Neither does a materialized one:
+          // its children are stored, not taken by geometry (stage #3087; to group them, Wrap).
           candidates:
-            marking.floating || marking.decorative
+            marking.floating ||
+            marking.decorative ||
+            natureOf(project, marking.id) === 'materialized'
               ? []
               : absorbCandidates(
                   project,

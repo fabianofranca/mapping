@@ -200,6 +200,28 @@ describe('useEditorShortcuts: editing', () => {
     expect(s.harness.project().layers[0]?.name).toBe('Pintura');
   });
 
+  it('Ctrl+Z and Ctrl+Shift+Z reach the editor with the focus on a checkbox, a radio or a button (F3)', () => {
+    const s = setup();
+    s.harness.actions.renameLayer('L1', 'Pintura');
+    const checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
+    const radio = document.createElement('input');
+    radio.type = 'radio';
+    const button = document.createElement('button');
+    document.body.append(checkbox, radio, button);
+    for (const target of [checkbox, radio, button]) {
+      expect(pressOn(target, 'z', { ctrl: true }).defaultPrevented).toBe(true);
+      expect(s.harness.project().layers[0]?.name).toBe('Lataria');
+      expect(pressOn(target, 'z', { ctrl: true, shift: true }).defaultPrevented).toBe(
+        true,
+      );
+      expect(s.harness.project().layers[0]?.name).toBe('Pintura');
+    }
+    checkbox.remove();
+    radio.remove();
+    button.remove();
+  });
+
   it('Esc without a gesture in progress clears the selection; with a gesture, it only cancels the gesture', () => {
     const s = setup();
     s.harness.ui.selection.value = { kind: 'marking', id: 'M1' };
