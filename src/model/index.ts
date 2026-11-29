@@ -60,6 +60,8 @@ export * from './componentValues';
 export * from './componentDrawings';
 export * from './componentMarkings';
 export * from './componentArrange';
+export * from './materializedLayout';
+export * from './layoutDelta';
 export * from './locks';
 export * from './annotations';
 export * from './links';

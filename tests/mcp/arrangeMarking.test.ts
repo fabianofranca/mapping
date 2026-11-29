@@ -259,7 +259,7 @@ describe('arrange_marking in the batch (decision 7)', () => {
 });
 
 describe('arrange_marking: errors and summary', () => {
-  it('not-arrangeable on a chip and on a plain marking, with the hint naming fit_marking', async () => {
+  it('a chip and a plain marking are no longer refused: `not-arrangeable` left (decision 12 of #3136)', async () => {
     const plain: Operation = {
       op: 'create_marking',
       as: '$plain',
@@ -280,23 +280,16 @@ describe('arrange_marking: errors and summary', () => {
         chip,
         { op: 'arrange_marking', marking } as Operation,
       ]);
-      expect(result.errors).toHaveLength(1);
-      expect(result.errors[0]).toMatchObject({
-        index: 3,
-        op: 'arrange_marking',
-        code: 'not-arrangeable',
-      });
-      expect(result.errors[0]!.message).toContain('component with a slot');
-      expect(result.errors[0]!.hint).toContain('fit_marking');
+      expect(result.errors, marking).toEqual([]);
     }
   });
 
-  it('a component with a slot and no children is not arrangeable either', async () => {
+  it('a component with a slot and no children lays out like any other: it is never refused (decision 11)', async () => {
     const result = await run([...creation('centered-row', 20, 20, []), ARRANGE]);
-    expect(result.errors[0]).toMatchObject({ code: 'not-arrangeable' });
+    expect(result.errors).toEqual([]);
   });
 
-  it('locked: a child with locked geometry that would move', async () => {
+  it('locked: a child with locked geometry does not stop the layout (decision 18)', async () => {
     const built = await run(creation('centered-row', 20, 20, ['chip', 'chip', 'chip']));
     const lockedId = idOf(built, '$c0');
     const project = setMarkingLocked(built.project, lockedId, true);
@@ -308,11 +301,7 @@ describe('arrange_marking: errors and summary', () => {
         project,
       },
     );
-    expect(result.errors[0]).toMatchObject({
-      index: 0,
-      op: 'arrange_marking',
-      code: 'locked',
-    });
+    expect(result.errors).toEqual([]);
   });
 
   it('an unknown alias and an unknown id are errors of the step', async () => {

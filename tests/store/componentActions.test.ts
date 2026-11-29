@@ -546,16 +546,12 @@ describe('arrange', () => {
     expect(store.canUndo.value).toBe(false);
   });
 
-  it('refuses what is not a container with children, and the locked geometry', () => {
-    const { store, actions } = rowWithKids();
-    const before = current(store);
-    // A component without a slot nor adjustable axis: `not-fittable`; a marking without a component: `not-arrangeable`.
+  it('refuses a component without a slot nor adjustable axis; a locked child does not stop the layout (decision 18 of #3136)', () => {
+    const { actions } = rowWithKids();
+    // A component without a slot nor adjustable axis: `not-fittable`.
     expect(actions.arrange('T1')).toEqual({ ok: false, error: 'not-fittable' });
     actions.setMarkingLocked('T1', true);
-    const locked = current(store);
-    expect(actions.arrange('C')).toEqual({ ok: false, error: 'locked' });
-    expect(current(store)).toBe(locked);
-    expect(before).not.toBe(locked);
+    expect(actions.arrange('C').ok).toBe(true);
   });
 });
 
@@ -605,14 +601,14 @@ describe('arrange on a marking without a slot: fit to the content (MC3)', () => 
     const { store, actions } = fitSetup();
     actions.arrange('B');
     const fitted = current(store);
-    expect(actions.arrange('B').ok).toBe(true);
+    expect(actions.arrange('B')).toMatchObject({ ok: true });
     expect(current(store)).toBe(fitted);
     expect(undoDepth(store)).toBe(1);
   });
 
-  it('locked geometry and component without an adjustable axis refuse; marking without a component is not-arrangeable', () => {
+  it('a plain marking is no longer refused (decision 12 of #3136); fitting a locked one still is (`fitMarking` stays until MZ7)', () => {
     const { store, actions } = fitSetup();
-    expect(actions.arrange('P')).toEqual({ ok: false, error: 'not-arrangeable' });
+    expect(actions.arrange('P')).toMatchObject({ ok: true });
     actions.setMarkingLocked('B', true);
     const locked = current(store);
     expect(actions.arrange('B')).toEqual({ ok: false, error: 'locked' });
