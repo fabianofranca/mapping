@@ -102,7 +102,7 @@ function buildIndex(changes: readonly Change[]): ProposalIndex {
 const indexCache = new WeakMap<readonly Change[], ProposalIndex>();
 
 /** Index of the changes, memoized by the list (deciding does not change the list). */
-export function proposalIndex(p: Proposal): ProposalIndex {
+export function proposalIndex(p: Pick<Proposal, 'changes'>): ProposalIndex {
   const cached = indexCache.get(p.changes);
   if (cached) return cached;
   const index = buildIndex(p.changes);
@@ -129,12 +129,18 @@ function closure(
 }
 
 /** Changes required (transitively) by `changeIds`, not counting themselves. */
-export function requiredChanges(p: Proposal, changeIds: readonly string[]): string[] {
+export function requiredChanges(
+  p: Pick<Proposal, 'changes'>,
+  changeIds: readonly string[],
+): string[] {
   return closure(changeIds, proposalIndex(p).requires);
 }
 
 /** Changes that depend (transitively) on `changeIds`, not counting themselves. */
-export function dependentChanges(p: Proposal, changeIds: readonly string[]): string[] {
+export function dependentChanges(
+  p: Pick<Proposal, 'changes'>,
+  changeIds: readonly string[],
+): string[] {
   return closure(changeIds, proposalIndex(p).dependents);
 }
 

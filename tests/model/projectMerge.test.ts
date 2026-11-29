@@ -1,0 +1,604 @@
+import { describe, expect, it } from 'vitest';
+import {
+  addAnnotation,
+  addLayer,
+  addPerspective,
+  createMarking,
+  createPage,
+  moveLayer,
+  patchProject,
+  removeMarking,
+  renameLayer,
+  renameMarking,
+  renamePage,
+  renamePerspective,
+  replaceContainer,
+  requiredChanges,
+  setMarkingRect,
+  validateProject,
+  mergeProjects,
+  type Change,
+  type MergeResult,
+  type Project,
+} from '../../src/model';
+import { deserialize, serialize } from '../../src/model';
+import { expectValid, sampleProject } from './fixtures';
+
+// The three-way merge of two versions of a project (stage #3220, MG1): `mergeProjects(base, ours,
+// theirs)` merges by entity and field what does not conflict and turns the rest into the changes
+// of a merge proposal. One test per case of the phase's plan, then the guarantees of decision 8.
+
+/** The merge of three projects that are the same project: never refused. */
+function merge(base: Project, ours: Project, theirs: Project): MergeResult {
+  const result = mergeProjects(base, ours, theirs);
+  if ('refused' in result) throw new Error(`merge refused: ${result.refused}`);
+  return result;
+}
+
+const find = (changes: readonly Change[], pick: Partial<Change>): Change | undefined =>
+  changes.find((c) =>
+    (Object.keys(pick) as (keyof Change)[]).every((k) => c[k] === pick[k]),
+  );
+
+function base(): Project {
+  return expectValid(sampleProject());
+}
+
+/** `base` with three layers, to reorder them. */
+function withLayers(): Project {
+  return expectValid(addLayer(base(), { id: 'L3', name: 'Lights', color: '#43A047' }));
+}
+
+const marking = (p: Project, id: string) => p.markings.find((m) => m.id === id);
+const annotation = (p: Project, id: string) => p.annotations.find((a) => a.id === id);
+
+describe('mergeProjects: merging what does not conflict', () => {
+  it('different fields of one marking on each side: both merge, no conflict', () => {
+    const b = base();
+    const ours = renameMarking(b, 'M4', 'Ours');
+    const theirs = setMarkingRect(b, 'M4', { x: 10, y: 10, width: 50, height: 50 });
+    const r = merge(b, ours, theirs);
+    expect(r.conflicts).toEqual([]);
+    expect(r.kept).toEqual([]);
+    expect(r.fallback).toBe(false);
+    expect(r.merged).toBe(1);
+    expect(marking(r.project, 'M4')).toMatchObject({
+      name: 'Ours',
+      rect: { x: 10, y: 10, width: 50, height: 50 },
+    });
+    expect(validateProject(r.project)).toEqual([]);
+  });
+
+  it('the same field to the same value: merged, no conflict', () => {
+    const b = base();
+    const ours = renameMarking(b, 'M4', 'Same');
+    const theirs = renameMarking(b, 'M4', 'Same');
+    const r = merge(b, ours, theirs);
+    expect(r.conflicts).toEqual([]);
+    expect(r.kept).toEqual([]);
+    expect(r.merged).toBe(1);
+    expect(marking(r.project, 'M4')?.name).toBe('Same');
+  });
+
+  it('the same field to different values: one conflict with from = base, and the result has ours', () => {
+    const b = base();
+    const r = merge(b, renameMarking(b, 'M1', 'Ours'), renameMarking(b, 'M1', 'Theirs'));
+    expect(r.conflicts).toHaveLength(1);
+    expect(r.conflicts[0]).toMatchObject({
+      kind: 'update',
+      entity: 'marking',
+      entityId: 'M1',
+      field: 'name',
+      from: 'Porta',
+      to: 'Theirs',
+    });
+    expect(r.merged).toBe(0);
+    expect(marking(r.project, 'M1')?.name).toBe('Ours');
+  });
+
+  it('only theirs changes: the result has theirs values and no conflicts (ours = base)', () => {
+    const b = base();
+    const theirs = renameMarking(
+      setMarkingRect(b, 'M4', { x: 5, y: 5, width: 20, height: 20 }),
+      'M4',
+      'T',
+    );
+    const r = merge(b, b, theirs);
+    expect(r.conflicts).toEqual([]);
+    expect(r.kept).toEqual([]);
+    expect(marking(r.project, 'M4')).toEqual(marking(theirs, 'M4'));
+  });
+});
+
+describe('mergeProjects: one side removed what the other changed', () => {
+  it('ours removed a marking that theirs renamed: the proposal has the creation of theirs marking and of its annotations', () => {
+    const b = base();
+    const ours = removeMarking(b, 'M4');
+    const theirs = renameMarking(b, 'M4', 'Renamed');
+    const r = merge(b, ours, theirs);
+    expect(marking(r.project, 'M4')).toBeUndefined();
+    const creation = find(r.conflicts, {
+      kind: 'create',
+      entity: 'marking',
+      entityId: 'M4',
+    });
+    expect(creation).toBeDefined();
+    expect(creation?.to).toMatchObject({ id: 'M4', name: 'Renamed' });
+    expect(
+      find(r.conflicts, { kind: 'create', entity: 'annotation', entityId: 'A4' }),
+    ).toBeDefined();
+    // The rename is not a separate update: the creation carries it.
+    expect(
+      find(r.conflicts, { kind: 'update', entity: 'marking', entityId: 'M4' }),
+    ).toBeUndefined();
+    // Accepting everything brings the marking back with theirs name and its annotation.
+    const applied = patchProject(r.project, r.conflicts);
+    expect(applied.problems).toEqual([]);
+    expect(marking(applied.project, 'M4')?.name).toBe('Renamed');
+    expect(annotation(applied.project, 'A4')).toBeDefined();
+    expect(validateProject(applied.project)).toEqual([]);
+  });
+
+  it('ours renamed a marking that theirs removed: the proposal has theirs removal', () => {
+    const b = base();
+    const ours = renameMarking(b, 'M4', 'Ours');
+    const theirs = removeMarking(b, 'M4');
+    const r = merge(b, ours, theirs);
+    expect(marking(r.project, 'M4')?.name).toBe('Ours');
+    const removal = find(r.conflicts, {
+      kind: 'remove',
+      entity: 'marking',
+      entityId: 'M4',
+    });
+    expect(removal).toBeDefined();
+    expect(removal?.from).toMatchObject({ id: 'M4', name: null });
+    // What goes with the marking goes with its removal: nothing is left half done.
+    expect(
+      find(r.conflicts, { kind: 'remove', entity: 'annotation', entityId: 'A4' }),
+    ).toBeDefined();
+    expect(annotation(r.project, 'A4')).toBeDefined();
+    const applied = patchProject(r.project, r.conflicts);
+    expect(applied.problems).toEqual([]);
+    expect(marking(applied.project, 'M4')).toBeUndefined();
+    expect(validateProject(applied.project)).toEqual([]);
+  });
+
+  it('both removed the same marking: dropped, nothing to review', () => {
+    const b = base();
+    const r = merge(b, removeMarking(b, 'M4'), removeMarking(b, 'M4'));
+    expect(r.conflicts).toEqual([]);
+    expect(marking(r.project, 'M4')).toBeUndefined();
+    expect(r.merged).toBeGreaterThan(0);
+  });
+
+  it('theirs creates an annotation on a marking that ours removed: a conflict (dependency), not an invalid result', () => {
+    const b = base();
+    const ours = removeMarking(b, 'M4');
+    const theirs = addAnnotation(b, {
+      id: 'A9',
+      markingId: 'M4',
+      layerId: 'L1',
+      name: 'New',
+    });
+    const r = merge(b, ours, theirs);
+    expect(r.fallback).toBe(false);
+    expect(validateProject(r.project)).toEqual([]);
+    expect(annotation(r.project, 'A9')).toBeUndefined();
+    const created = find(r.conflicts, {
+      kind: 'create',
+      entity: 'annotation',
+      entityId: 'A9',
+    });
+    expect(created).toBeDefined();
+    // Accepting the annotation accepts the marking it needs.
+    const marked = find(r.conflicts, {
+      kind: 'create',
+      entity: 'marking',
+      entityId: 'M4',
+    });
+    expect(marked).toBeDefined();
+    const proposal = { changes: r.conflicts } as const;
+    expect(requiredChanges(proposal, [created?.id as string])).toContain(marked?.id);
+    const applied = patchProject(r.project, r.conflicts);
+    expect(applied.problems).toEqual([]);
+    expect(validateProject(applied.project)).toEqual([]);
+    expect(annotation(applied.project, 'A9')?.name).toBe('New');
+  });
+
+  it('ours added an annotation to a marking that theirs removed: theirs removal is the conflict, no orphan', () => {
+    const b = base();
+    const ours = addAnnotation(b, { id: 'A9', markingId: 'M4', layerId: 'L1' });
+    const theirs = removeMarking(b, 'M4');
+    const r = merge(b, ours, theirs);
+    expect(r.fallback).toBe(false);
+    expect(validateProject(r.project)).toEqual([]);
+    expect(marking(r.project, 'M4')).toBeDefined();
+    expect(
+      find(r.conflicts, { kind: 'remove', entity: 'marking', entityId: 'M4' }),
+    ).toBeDefined();
+  });
+});
+
+describe('mergeProjects: fixes of the code review', () => {
+  const withArrow = (): Project => {
+    const b = createMarking(base(), {
+      id: 'M5',
+      containerId: 'I2',
+      rect: { x: 200, y: 200, width: 100, height: 100 },
+    });
+    return {
+      ...b,
+      arrows: [
+        {
+          id: 'AR1',
+          from: 'M4',
+          to: 'M5',
+          fromSide: null,
+          toSide: null,
+          points: [],
+          style: 'curve',
+          name: null,
+          locked: false,
+        } as Project['arrows'][number],
+      ],
+    };
+  };
+
+  it('ours edited an arrow field that theirs removed: theirs removal is the conflict, ours edit is not lost', () => {
+    const b = withArrow();
+    const ours: Project = { ...b, arrows: b.arrows.map((a) => ({ ...a, name: 'Ours' })) };
+    const theirs: Project = { ...b, arrows: [] };
+    const r = merge(b, ours, theirs);
+    expect(r.fallback).toBe(false);
+    expect(r.project.arrows[0]?.name).toBe('Ours');
+    expect(
+      find(r.conflicts, { kind: 'remove', entity: 'arrow', entityId: 'AR1' }),
+    ).toBeDefined();
+  });
+
+  it('theirs creates a marking inside one ours removed: it merges, the settle gives it a parent', () => {
+    const b = base();
+    const ours = removeMarking(b, 'M2');
+    const theirs = createMarking(b, {
+      id: 'M5',
+      containerId: 'I1',
+      rect: { x: 1450, y: 1250, width: 100, height: 100 },
+    });
+    expect(marking(theirs, 'M5')?.parentId).toBe('M2');
+    const r = merge(b, ours, theirs);
+    expect(r.fallback).toBe(false);
+    expect(r.conflicts).toEqual([]);
+    expect(validateProject(r.project)).toEqual([]);
+    expect(marking(r.project, 'M5')).toBeDefined();
+    expect(marking(r.project, 'M5')?.parentId).not.toBe('M2');
+  });
+
+  it('the fallback drops only the kept field of an entity, not its other changes', () => {
+    const b = expectValid(createPage(base(), { id: 'PG2', name: 'Second' }));
+    const file = (p: Project, name: string): Project =>
+      replaceContainer(p, 'I2', { file: name, width: 1000, height: 1000 });
+    const ours = renamePage(file(b, 'images/ours.jpg'), 'PG1', 'Same');
+    const named: Project = {
+      ...file(b, 'images/theirs.jpg'),
+      containers: file(b, 'images/theirs.jpg').containers.map((c) =>
+        c.id === 'I2' ? { ...c, name: 'Theirs' } : c,
+      ),
+    };
+    const theirs = renamePage(named, 'PG2', 'same');
+    const r = merge(b, ours, theirs);
+    expect(r.fallback).toBe(true);
+    expect(r.kept).toContainEqual({ entity: 'image', id: 'I2', field: 'file' });
+    expect(
+      find(r.conflicts, { entity: 'image', entityId: 'I2', field: 'name', to: 'Theirs' }),
+    ).toBeDefined();
+  });
+});
+
+describe('mergeProjects: the order of the layers', () => {
+  it('both reorder the same layers: a position conflict, ours order stays', () => {
+    const b = withLayers();
+    const ours = moveLayer(b, 'L1', 1);
+    const theirs = moveLayer(b, 'L3', 0);
+    const r = merge(b, ours, theirs);
+    expect(r.conflicts.every((c) => c.entity === 'layer' && c.field === 'position')).toBe(
+      true,
+    );
+    expect(r.conflicts.length).toBeGreaterThan(0);
+    expect(r.project.layers.map((l) => l.id)).toEqual(ours.layers.map((l) => l.id));
+  });
+
+  it('only theirs reorders: theirs order, with ours rename kept', () => {
+    const b = withLayers();
+    const ours = renameLayer(b, 'L1', 'Renamed');
+    const theirs = moveLayer(b, 'L3', 0);
+    const r = merge(b, ours, theirs);
+    expect(r.conflicts).toEqual([]);
+    expect(r.project.layers.map((l) => l.id)).toEqual(theirs.layers.map((l) => l.id));
+    expect(r.project.layers.find((l) => l.id === 'L1')?.name).toBe('Renamed');
+  });
+});
+
+describe('mergeProjects: what the proposal does not compare', () => {
+  const root = (p: Project) =>
+    p.containers.map((c, i) => ({ root: c.id, x: i * 6000, y: 0 }));
+  const withPerspective = (): Project =>
+    expectValid(
+      addPerspective(base(), {
+        id: 'P1',
+        name: 'Original',
+        hiddenLayers: [],
+        items: root(base()),
+      }),
+    );
+
+  it('a perspective both changed: in kept, ours on disk', () => {
+    const b = withPerspective();
+    const r = merge(
+      b,
+      renamePerspective(b, 'P1', 'Ours'),
+      renamePerspective(b, 'P1', 'Theirs'),
+    );
+    expect(r.kept).toEqual([{ entity: 'perspective', id: 'P1', field: null }]);
+    expect(r.conflicts).toEqual([]);
+    expect(r.project.perspectives[0]?.name).toBe('Ours');
+  });
+
+  it('a perspective only theirs changed: theirs', () => {
+    const b = withPerspective();
+    const r = merge(b, b, renamePerspective(b, 'P1', 'Theirs'));
+    expect(r.kept).toEqual([]);
+    expect(r.project.perspectives[0]?.name).toBe('Theirs');
+  });
+
+  it('a perspective theirs created: it comes in', () => {
+    const b = base();
+    const theirs = addPerspective(b, {
+      id: 'P2',
+      name: 'New',
+      hiddenLayers: [],
+      items: root(b),
+    });
+    const r = merge(b, renameMarking(b, 'M4', 'Ours'), theirs);
+    expect(r.project.perspectives.map((x) => x.id)).toEqual(['P2']);
+    expect(r.kept).toEqual([]);
+  });
+
+  it('the project name: three-way, ours kept in kept when both changed it differently', () => {
+    const b = base();
+    const named = (p: Project, name: string): Project => ({
+      ...p,
+      project: { ...p.project, name },
+    });
+    const only = merge(b, b, named(b, 'Theirs'));
+    expect(only.project.project.name).toBe('Theirs');
+    expect(only.kept).toEqual([]);
+    const both = merge(b, named(b, 'Ours'), named(b, 'Theirs'));
+    expect(both.project.project.name).toBe('Ours');
+    expect(both.kept).toEqual([{ entity: 'projectInfo', id: 'project', field: 'name' }]);
+  });
+
+  it('an arrow field only theirs changed: theirs; both changed differently: kept, ours', () => {
+    let b = createMarking(base(), {
+      id: 'M5',
+      containerId: 'I2',
+      rect: { x: 200, y: 200, width: 100, height: 100 },
+    });
+    b = {
+      ...b,
+      arrows: [
+        {
+          id: 'AR1',
+          from: 'M4',
+          to: 'M5',
+          fromSide: null,
+          toSide: null,
+          points: [],
+          style: b.arrows[0]?.style ?? 'solid',
+          name: null,
+          locked: false,
+        } as Project['arrows'][number],
+      ],
+    };
+    const label = (p: Project, name: string): Project => ({
+      ...p,
+      arrows: p.arrows.map((a) => ({ ...a, name })),
+    });
+    const only = merge(b, b, label(b, 'Theirs'));
+    expect(only.project.arrows[0]?.name).toBe('Theirs');
+    expect(only.kept).toEqual([]);
+    const both = merge(b, label(b, 'Ours'), label(b, 'Theirs'));
+    expect(both.project.arrows[0]?.name).toBe('Ours');
+    expect(both.kept).toEqual([{ entity: 'arrow', id: 'AR1', field: 'name' }]);
+  });
+});
+
+describe('mergeProjects: conflicts that cannot be reviewed stay as ours', () => {
+  it('a specialization changed on both: in kept', () => {
+    const spec = { id: 'S1', version: 1, file: 'specs/s1.json', spec: null };
+    const b: Project = { ...base(), specializations: [spec] };
+    const versioned = (version: number): Project => ({
+      ...b,
+      specializations: [{ ...spec, version }],
+    });
+    const r = merge(b, versioned(2), versioned(3));
+    expect(r.kept).toEqual([{ entity: 'specialization', id: 'S1', field: null }]);
+    expect(r.conflicts).toEqual([]);
+    expect(r.project.specializations[0]?.version).toBe(2);
+  });
+
+  it('a docRepo changed on both: in kept', () => {
+    const b: Project = { ...base(), docRepos: { D1: { localPath: '../docs' } } };
+    const path = (localPath: string): Project => ({
+      ...b,
+      docRepos: { D1: { localPath } },
+    });
+    const r = merge(b, path('../ours'), path('../theirs'));
+    expect(r.kept).toEqual([{ entity: 'docRepo', id: 'D1', field: null }]);
+    expect(r.conflicts).toEqual([]);
+    expect(r.project.docRepos.D1?.localPath).toBe('../ours');
+  });
+
+  it('a platformRepo changed on both: in kept', () => {
+    const b: Project = { ...base(), platformRepos: { android: { localPath: '../app' } } };
+    const path = (localPath: string): Project => ({
+      ...b,
+      platformRepos: { android: { localPath } },
+    });
+    const r = merge(b, path('../ours'), path('../theirs'));
+    expect(r.kept).toEqual([{ entity: 'platformRepo', id: 'android', field: null }]);
+    expect(r.conflicts).toEqual([]);
+    expect(r.project.platformRepos.android?.localPath).toBe('../ours');
+  });
+
+  it("a container's file changed on both: in kept", () => {
+    const b = base();
+    const ours = replaceContainer(b, 'I2', {
+      file: 'images/ours.jpg',
+      width: 1000,
+      height: 1000,
+    });
+    const theirs = replaceContainer(b, 'I2', {
+      file: 'images/theirs.jpg',
+      width: 1000,
+      height: 1000,
+    });
+    const r = merge(b, ours, theirs);
+    expect(r.kept).toEqual([{ entity: 'image', id: 'I2', field: 'file' }]);
+    expect(r.conflicts).toEqual([]);
+    expect(r.project.containers.find((c) => c.id === 'I2')?.file).toBe('images/ours.jpg');
+  });
+
+  it('the same new id on both sides with different values: in kept', () => {
+    const b = base();
+    const created = (width: number): Project =>
+      createMarking(b, {
+        id: 'N1',
+        containerId: 'I2',
+        rect: { x: 500, y: 500, width, height: 100 },
+      });
+    const r = merge(b, created(100), created(200));
+    expect(r.kept).toEqual([{ entity: 'marking', id: 'N1', field: null }]);
+    expect(r.conflicts).toEqual([]);
+    expect(marking(r.project, 'N1')?.rect.width).toBe(100);
+  });
+
+  it('the same new id on both sides with the same value: merged', () => {
+    const b = base();
+    const created = createMarking(b, {
+      id: 'N1',
+      containerId: 'I2',
+      rect: { x: 500, y: 500, width: 100, height: 100 },
+    });
+    const r = merge(b, created, created);
+    expect(r.kept).toEqual([]);
+    expect(r.conflicts).toEqual([]);
+    expect(marking(r.project, 'N1')).toBeDefined();
+  });
+});
+
+describe('mergeProjects: validity and fallback', () => {
+  it('an auto-merge that breaks an invariant: fallback, the project is ours and every theirs change goes to the proposal', () => {
+    const b = expectValid(createPage(base(), { id: 'PG2', name: 'Second' }));
+    // Each side renames a different page; together the names collide (`page-duplicate-name`).
+    const ours = renamePage(b, 'PG1', 'Same');
+    const theirs = renameMarking(renamePage(b, 'PG2', 'same'), 'M4', 'Theirs');
+    expect(validateProject(ours)).toEqual([]);
+    expect(validateProject(theirs)).toEqual([]);
+    const r = merge(b, ours, theirs);
+    expect(r.fallback).toBe(true);
+    expect(validateProject(r.project)).toEqual([]);
+    expect(r.project.pages.map((g) => g.name)).toEqual(['Same', 'Second']);
+    expect(marking(r.project, 'M4')?.name).toBeNull();
+    expect(
+      find(r.conflicts, { entity: 'page', entityId: 'PG2', field: 'name', to: 'same' }),
+    ).toBeDefined();
+    expect(
+      find(r.conflicts, {
+        entity: 'marking',
+        entityId: 'M4',
+        field: 'name',
+        to: 'Theirs',
+      }),
+    ).toBeDefined();
+    expect(r.conflicts.every((c) => c.kind === 'update' && c.from !== undefined)).toBe(
+      true,
+    );
+  });
+
+  it('different project.id: refused', () => {
+    const b = base();
+    const other: Project = { ...b, project: { ...b.project, id: 'another-project' } };
+    expect(mergeProjects(b, b, other)).toEqual({ refused: 'different-projects' });
+    expect(mergeProjects(b, other, b)).toEqual({ refused: 'different-projects' });
+  });
+});
+
+describe('mergeProjects: revision and updatedAt', () => {
+  const at = (p: Project, revision: number, updatedAt: string): Project => ({
+    ...p,
+    revision,
+    project: { ...p.project, updatedAt },
+  });
+
+  it('revision is the larger of ours and theirs plus 1, updatedAt the later one', () => {
+    const b = base();
+    const ours = at(renameMarking(b, 'M4', 'A'), 5, '2026-10-01T00:00:00.000Z');
+    const theirs = at(renameMarking(b, 'M1', 'B'), 7, '2026-10-02T00:00:00.000Z');
+    const r = merge(b, ours, theirs);
+    expect(r.project.revision).toBe(8);
+    expect(r.project.project.updatedAt).toBe('2026-10-02T00:00:00.000Z');
+    const flipped = merge(
+      b,
+      at(renameMarking(b, 'M4', 'A'), 9, '2026-10-03T00:00:00.000Z'),
+      theirs,
+    );
+    expect(flipped.project.revision).toBe(10);
+    expect(flipped.project.project.updatedAt).toBe('2026-10-03T00:00:00.000Z');
+  });
+
+  it('the fallback carries the same revision and updatedAt', () => {
+    const b = expectValid(createPage(base(), { id: 'PG2', name: 'Second' }));
+    const ours = at(renamePage(b, 'PG1', 'Same'), 3, '2026-10-01T00:00:00.000Z');
+    const theirs = at(renamePage(b, 'PG2', 'same'), 4, '2026-10-02T00:00:00.000Z');
+    const r = merge(b, ours, theirs);
+    expect(r.fallback).toBe(true);
+    expect(r.project.revision).toBe(5);
+    expect(r.project.project.updatedAt).toBe('2026-10-02T00:00:00.000Z');
+  });
+});
+
+describe('mergeProjects: guarantees (decision 8)', () => {
+  it('theirs = base: the result is ours, only revision and updatedAt change', () => {
+    const b = base();
+    const ours = renameMarking(
+      setMarkingRect(b, 'M4', { x: 1, y: 1, width: 9, height: 9 }),
+      'M4',
+      'O',
+    );
+    const r = merge(b, ours, b);
+    expect(r.conflicts).toEqual([]);
+    expect(r.kept).toEqual([]);
+    expect({
+      ...r.project,
+      revision: ours.revision,
+      project: { ...r.project.project, updatedAt: ours.project.updatedAt },
+    }).toEqual(ours);
+    expect(r.project.revision).toBe(ours.revision + 1);
+  });
+
+  it('accepting every change of the proposal gives theirs value at the conflicting points', () => {
+    const b = base();
+    const r = merge(b, renameMarking(b, 'M1', 'Ours'), renameMarking(b, 'M1', 'Theirs'));
+    const applied = patchProject(r.project, r.conflicts);
+    expect(applied.problems).toEqual([]);
+    expect(marking(applied.project, 'M1')?.name).toBe('Theirs');
+  });
+
+  it('the result goes through serialize and deserialize unchanged', () => {
+    const b = base();
+    const r = merge(b, renameMarking(b, 'M4', 'O'), renameMarking(b, 'M1', 'T'));
+    const read = deserialize(serialize(r.project));
+    expect(read.ok).toBe(true);
+    if (read.ok) expect(read.project).toEqual(r.project);
+  });
+});
