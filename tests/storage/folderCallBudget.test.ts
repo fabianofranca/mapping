@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it } from 'vitest';
-import { NOTES_LIBRARY } from '../../libraries/notas';
+import { NOTES_LIBRARY } from '../../libraries/notes';
 import {
   applyAccepted,
   applyBundledLibrary,
@@ -54,7 +54,7 @@ import { MemoryDirectory } from './memoryFs';
 // `npx vitest run tests/storage/folderCallBudget.test.ts --silent=false` prints the lines.
 
 const FIXED_NOW = '2026-10-09T14:00:00.000Z';
-// pt-BR kept: shared fixture data asserted by tests/model and tests/components: the spec id 'notas' of libraries/notas
+// pt-BR kept: shared fixture data asserted by tests/model and tests/components: the spec id 'notas' of libraries/notes
 const PACKAGE_DIR = 'specs/notas';
 
 /** The notes library package completed with extra docs, up to 12 files on disk. */

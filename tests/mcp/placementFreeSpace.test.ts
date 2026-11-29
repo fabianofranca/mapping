@@ -19,7 +19,7 @@ import {
   type Project,
   type Rect,
 } from '../../src/model';
-import { NOTES_FILES, NOTES_LIBRARY } from '../../libraries/notas';
+import { NOTES_FILES, NOTES_LIBRARY } from '../../libraries/notes';
 import { runBatch, type BatchResult } from '../../mcp/batch';
 import { planChanges, prepareBatch } from '../../mcp/changes';
 import type { Operation } from '../../mcp/operations';

@@ -14,7 +14,7 @@ Button and menu names are the app's English texts. On the home screen: **Open fo
 
 ## Ready-made libraries (`libraries/`)
 
-### `libraries/notas/`
+### `libraries/notes/`
 
 **What it is.** Loose notes on the canvas: the sticky **Note** (title, text, an optional key-value table and a closing text, in six colors) and the plain **Text**. The note is floating; the text is not.
 

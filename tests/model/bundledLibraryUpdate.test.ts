@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { NOTES_ID, NOTES_LIBRARY, NOTES_SPEC_FILE } from '../../libraries/notas';
+import { NOTES_ID, NOTES_LIBRARY, NOTES_SPEC_FILE } from '../../libraries/notes';
 import {
   addTypedAnnotation,
   applyBundledLibrary,

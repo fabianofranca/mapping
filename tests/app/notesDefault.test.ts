@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { NOTES_LIBRARY } from '../../libraries/notas';
+import { NOTES_LIBRARY } from '../../libraries/notes';
 import {
   applyBundledLibrary,
   bundledLibraryDiskFiles,

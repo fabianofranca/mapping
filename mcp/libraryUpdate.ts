@@ -27,6 +27,7 @@ import { Refs } from './items';
 import {
   MAX_ISSUES,
   issueView,
+  builtinRenameFrom,
   builtinSpecInput,
   checkBuiltinArgument,
   ignoredPathsIssues,
@@ -141,7 +142,8 @@ export function requireValid(report: LibraryReport): readonly LibraryIssue[] {
  * available) is refused with the list of what is missing.
  */
 export function checkUpdate(p: Project, spec: Spec): SpecUpdateImpact {
-  const applied = getSpecialization(p, spec.id);
+  const renameFrom = builtinRenameFrom(p, spec);
+  const applied = getSpecialization(p, renameFrom ?? spec.id);
   if (!applied) {
     throw new ToolError(
       'not-found',
@@ -149,8 +151,10 @@ export function checkUpdate(p: Project, spec: Spec): SpecUpdateImpact {
       { specId: spec.id },
     );
   }
-  if (spec.version <= applied.version) fail('spec-not-newer', spec.id);
-  const impact = specializationUpdateImpact(p, spec);
+  if (renameFrom === undefined && spec.version <= applied.version) {
+    fail('spec-not-newer', spec.id);
+  }
+  const impact = specializationUpdateImpact(p, spec, { renameFrom });
   if (impact.refused) {
     throw new ToolError(
       'spec-missing-migrations',
@@ -462,8 +466,9 @@ export async function planLibraryUpdate(
     }
   }
 
-  const decision = checkSpecApply(p, spec);
-  const applied = getSpecialization(p, spec.id);
+  const renameFrom = builtinRenameFrom(p, spec);
+  const decision = checkSpecApply(p, spec, renameFrom);
+  const applied = getSpecialization(p, renameFrom ?? spec.id);
 
   // Validation: the v4 package with the three levels (and the version contract, when it is an update);
   // a v1 to v3 file only has the specialization's warnings.
@@ -522,7 +527,7 @@ export async function planLibraryUpdate(
           : `the version (v${spec.version}) is not greater than the applied one (v${applied?.version}): raise the package's \`version\` to update`,
     };
   }
-  const impact = specializationUpdateImpact(p, spec);
+  const impact = specializationUpdateImpact(p, spec, { renameFrom });
   return {
     ...base,
     ...identity,

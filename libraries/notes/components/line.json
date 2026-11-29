@@ -1,7 +1,7 @@
 {
   "format": "mapping-component",
   "formatVersion": 4,
-  "id": "linha",
+  "id": "line",
   "name": "Line",
   "description": "A straight line through the middle of the marking, along its whole width (horizontal, the default) or its whole height (vertical). Solid or dashed, any width. Decorative: it never contains other markings.",
   "size": {
@@ -9,16 +9,20 @@
     "height": 8
   },
   "sizing": {
-    "width": "fill",
-    "height": "fill"
+    "width": {
+      "$field": "width"
+    },
+    "height": {
+      "$field": "height"
+    }
   },
   "preview": {
-    "cor": "#79747E",
-    "orientacao": "horizontal"
+    "color": "#79747E",
+    "orientation": "horizontal"
   },
   "template": {
     "type": "frame",
-    "name": "linha",
+    "name": "line",
     "layout": {
       "type": "none"
     },
@@ -31,11 +35,11 @@
         },
         "visible": {
           "$not": {
-            "$eq": ["orientacao", "vertical"]
+            "$eq": ["orientation", "vertical"]
           }
         },
         "height": {
-          "$field": "espessura",
+          "$field": "thickness",
           "default": 1
         },
         "anchors": {
@@ -48,7 +52,7 @@
             "$if": {
               "$lte": [
                 {
-                  "$field": "espessura",
+                  "$field": "thickness",
                   "default": 1
                 },
                 0
@@ -57,20 +61,20 @@
             "then": "none",
             "else": {
               "$tokenNamed": {
-                "$field": "cor"
+                "$field": "color"
               },
               "default": "#79747E"
             }
           },
           "width": {
-            "$field": "espessura",
+            "$field": "thickness",
             "default": 1
           },
           "align": "inside",
           "dash": {
-            "$switch": "estilo",
+            "$switch": "style",
             "cases": {
-              "tracejado": [6, 4]
+              "dashed": [6, 4]
             },
             "default": []
           },
@@ -85,10 +89,10 @@
           "type": "none"
         },
         "visible": {
-          "$eq": ["orientacao", "vertical"]
+          "$eq": ["orientation", "vertical"]
         },
         "width": {
-          "$field": "espessura",
+          "$field": "thickness",
           "default": 1
         },
         "anchors": {
@@ -101,7 +105,7 @@
             "$if": {
               "$lte": [
                 {
-                  "$field": "espessura",
+                  "$field": "thickness",
                   "default": 1
                 },
                 0
@@ -110,20 +114,20 @@
             "then": "none",
             "else": {
               "$tokenNamed": {
-                "$field": "cor"
+                "$field": "color"
               },
               "default": "#79747E"
             }
           },
           "width": {
-            "$field": "espessura",
+            "$field": "thickness",
             "default": 1
           },
           "align": "inside",
           "dash": {
-            "$switch": "estilo",
+            "$switch": "style",
             "cases": {
-              "tracejado": [6, 4]
+              "dashed": [6, 4]
             },
             "default": []
           },

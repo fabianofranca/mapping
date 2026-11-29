@@ -1,29 +1,31 @@
 {
   "format": "mapping-component",
   "formatVersion": 4,
-  "id": "texto",
+  "id": "text",
   "name": "Text",
-  "description": "Plain text with no background, border or shadow: a label, a title or a caption. Size, weight, color, font family and alignment are optional; the width follows the text (auto) or is the marking's, wrapping the lines (fixa). The color and the family may name a token of an applied library.",
+  "description": "Plain text with no background, border or shadow: a label, a title or a caption. Size, weight, color, font family and alignment are optional; the width follows the text (auto) or is the Fixed width field's, wrapping the lines (fixed). The color and the family may name a token of an applied library.",
   "size": {
     "width": 120,
     "height": 20
   },
   "sizing": {
     "width": {
-      "$switch": "largura",
+      "$switch": "width",
       "cases": {
-        "fixa": "fill"
+        "fixed": {
+          "$field": "fixedWidth"
+        }
       },
       "default": "hug"
     },
     "height": "hug"
   },
   "preview": {
-    "texto": "Text"
+    "text": "Text"
   },
   "template": {
     "type": "frame",
-    "name": "texto",
+    "name": "text",
     "layout": {
       "type": "none"
     },
@@ -32,23 +34,23 @@
         "type": "text",
         "name": "text",
         "text": {
-          "$field": "texto"
+          "$field": "text"
         },
         "width": {
-          "$switch": "largura",
+          "$switch": "width",
           "cases": {
-            "fixa": "fill"
+            "fixed": "fill"
           },
           "default": "hug"
         },
         "height": "hug",
         "font": {
           "size": {
-            "$field": "tamanho",
+            "$field": "size",
             "default": 14
           },
           "weight": {
-            "$switch": "peso",
+            "$switch": "weight",
             "cases": {
               "medium": 500,
               "semibold": 600,
@@ -57,22 +59,22 @@
             "default": 400
           },
           "wrap": {
-            "$switch": "largura",
+            "$switch": "width",
             "cases": {
-              "fixa": "word"
+              "fixed": "word"
             },
             "default": "none"
           },
           "family": {
             "$tokenNamed": {
-              "$field": "familia"
+              "$field": "family"
             },
             "default": {
               "$token": "font-sans"
             }
           },
           "align": {
-            "$switch": "alinhamento",
+            "$switch": "align",
             "cases": {
               "center": "center",
               "end": "end"
@@ -82,7 +84,7 @@
         },
         "color": {
           "$tokenNamed": {
-            "$field": "cor"
+            "$field": "color"
           },
           "default": "#1F1F1F"
         }

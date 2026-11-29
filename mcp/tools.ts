@@ -282,7 +282,7 @@ export function registerTools(
     'create_project',
     {
       description:
-        'Creates an empty Mapping project (mapping.json and .gitignore; images/ is created with the first image applied) in a folder inside a root, already with the notes library applied (the `Notes` layer and specs/notas/; `notes: false` skips it). The folder name becomes the <project> of the references.',
+        'Creates an empty Mapping project (mapping.json and .gitignore; images/ is created with the first image applied) in a folder inside a root, already with the notes library applied (the `Notes` layer and specs/notes/; `notes: false` skips it). The folder name becomes the <project> of the references.',
       inputSchema: {
         path: z
           .string()
@@ -304,7 +304,7 @@ export function registerTools(
           .boolean()
           .optional()
           .describe(
-            'Applies the bundled notes library (floating post-its: the `Notes` layer and the specs/notas/ folder). Default: true; false creates the project without it.',
+            'Applies the bundled notes library (floating post-its: the `Notes` layer and the specs/notes/ folder). Default: true; false creates the project without it.',
           ),
       },
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
@@ -1279,7 +1279,7 @@ export function registerTools(
           .string()
           .optional()
           .describe(
-            'Id of a library built into the server (today `notas`): previews the update to its built-in version. Exactly one of `path` and `builtin`.',
+            'Id of a library built into the server (today `notes`; `notas`, its former id, is accepted): previews the update to its built-in version. Exactly one of `path` and `builtin`.',
           ),
       },
       annotations: READ_ONLY,

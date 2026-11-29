@@ -1,4 +1,4 @@
-import { NOTES_FILES, NOTES_SPEC_FILE } from '../../libraries/notas';
+import { NOTES_FILES, NOTES_SPEC_FILE } from '../../libraries/notes';
 import { parseSpecText } from '../../src/model';
 import { libraryHarness, type LibraryHarness } from './libraryHarness';
 

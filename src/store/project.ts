@@ -1228,12 +1228,14 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
       spec: Spec,
       texts?: LabelTexts,
       packageFiles?: SpecPackageFiles,
+      renameFrom?: string,
     ) =>
       store.apply((p) =>
         model.updateSpecialization(p, spec, {
           newId,
           texts,
           packageSpecName: packageSpecNameIn(spec, packageFiles),
+          ...(renameFrom === undefined ? {} : { renameFrom }),
           ...natureOptions(),
         }),
       ),

@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:f
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { NOTES_FILES } from '../../libraries/notas';
+import { NOTES_FILES } from '../../libraries/notes';
 import { deserialize } from '../../src/model';
 import { decodeImage } from '../../mcp/image/codecs';
 import { acceptAllAndApply, errorOf, ok, propose, readProject } from './proposalSupport';

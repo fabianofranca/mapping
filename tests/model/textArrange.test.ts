@@ -15,7 +15,7 @@ import {
   type Project,
   type Rect,
 } from '../../src/model';
-import { NOTES_ID } from '../../libraries/notas';
+import { NOTES_ID } from '../../libraries/notes';
 import { notesCatalog, notesProject } from './notesFixtures';
 
 const catalog = notesCatalog();

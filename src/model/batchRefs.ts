@@ -143,7 +143,7 @@ export function resolveType(p: Project, text: string): AnnotationTypeRef {
       foldName(type.name) === wanted,
   );
   // Strongest first: `specId/typeId`, then the type `id`, then the name. A type named like the id of
-  // another one (`notas/texto` is named "Text", `sdui/text` has the id `text`) does not make the id ambiguous.
+  // another one (`notes/text` is named "Text", `sdui/text` has the id `text`) does not make the id ambiguous.
   const tiers = [
     ({ spec, type }: (typeof matches)[number]) =>
       foldName(`${spec.id}/${type.id}`) === wanted,

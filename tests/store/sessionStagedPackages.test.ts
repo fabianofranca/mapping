@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { NOTES_LIBRARY } from '../../libraries/notas';
+import { NOTES_LIBRARY } from '../../libraries/notes';
 import { applyBundledLibrary, deserialize, serialize } from '../../src/model';
 import { createFolderStorage } from '../../src/storage/folder';
 import { openSession, type ProjectSession } from '../../src/store/session';

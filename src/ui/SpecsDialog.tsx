@@ -77,6 +77,8 @@ type Step =
       /** `null`: the package has no readable specialization (errors only). */
       readonly spec: Spec | null;
       readonly decision: 'apply' | 'update';
+      /** The copy is under this former id (a built-in package that changed its id). */
+      readonly renameFrom?: string;
       readonly report: LibraryReport;
       readonly files: SpecPackageFiles;
     };
@@ -175,6 +177,7 @@ export function SpecsDialog({
     spec: Spec,
     expectedId: string | null,
     beforeDecision?: () => boolean,
+    renameFrom?: string,
   ): 'apply' | 'update' | null => {
     if (expectedId !== null && spec.id !== expectedId) {
       info(t('spec.invalidTitle'), [
@@ -183,7 +186,7 @@ export function SpecsDialog({
       return null;
     }
     if (beforeDecision?.()) return null;
-    const decision = checkSpecApply(project, spec);
+    const decision = checkSpecApply(project, spec, renameFrom);
     if (decision !== 'not-newer') return decision;
     const current = project.specializations.find((s) => s.id === spec.id);
     info(t('spec.notNewerTitle'), [
@@ -210,6 +213,7 @@ export function SpecsDialog({
   const reviewPackage = async (
     read: () => Promise<PackageReadResult>,
     expectedId: string | null = expected.current,
+    renameFrom?: string,
   ) => {
     setBusy(true);
     try {
@@ -241,17 +245,19 @@ export function SpecsDialog({
         });
         return;
       }
-      const decision = gate(spec, expectedId);
+      const decision = gate(spec, expectedId, undefined, renameFrom);
       if (decision === null) return;
       const previous =
         decision === 'update'
-          ? (project.specializations.find((s) => s.id === spec.id)?.spec ?? undefined)
+          ? (project.specializations.find((s) => s.id === (renameFrom ?? spec.id))
+              ?.spec ?? undefined)
           : undefined;
       await nextFrame();
       setStep({
         kind: 'package',
         spec,
         decision,
+        ...(renameFrom === undefined ? {} : { renameFrom }),
         report: await validate(files, previous, imageBytes),
         files,
       });
@@ -265,11 +271,12 @@ export function SpecsDialog({
   };
 
   /** Opens the package review with the built-in version of `library` (the same flow as a zip). */
-  const reviewBundled = (library: BundledLibrary) => {
+  const reviewBundled = (library: BundledLibrary, renameFrom?: string) => {
     reset();
     void reviewPackage(
       () => Promise.resolve({ ok: true, files: library.files }),
       library.id,
+      renameFrom,
     );
   };
 
@@ -369,16 +376,16 @@ export function SpecsDialog({
 
   const confirmPackage = (step: Extract<Step, { kind: 'package' }>) => {
     setStep(null);
-    const { spec, decision, files } = step;
+    const { spec, decision, files, renameFrom } = step;
     if (!spec) return;
     setIgnored(null);
     if (decision === 'update') {
-      const impact = specializationUpdateImpact(project, spec);
+      const impact = specializationUpdateImpact(project, spec, { renameFrom });
       if (impact.refused) {
         setMessage(failureFeedback('spec-missing-migrations'));
         return;
       }
-      const result = actions.updateSpecialization(spec, labelTexts(), files);
+      const result = actions.updateSpecialization(spec, labelTexts(), files, renameFrom);
       setMessage(updateFeedback(result, spec, impact.pending.length));
       return;
     }
@@ -394,9 +401,11 @@ export function SpecsDialog({
   /** The built-in package newer than the project's copy of `specId`, if any. */
   const builtinUpdate = (specId: string) => {
     for (const library of bundled) {
-      if (library.id !== specId) continue;
+      if (library.id !== specId && !library.formerIds?.includes(specId)) continue;
       const result = bundledLibraryUpdate(project, library);
-      if (result.decision === 'update') return { library, to: result.to };
+      if (result.decision === 'update') {
+        return { library, to: result.to, renameFrom: result.renameFrom };
+      }
     }
     return null;
   };
@@ -547,7 +556,10 @@ export function SpecsDialog({
                   {builtinUpdate(entry.id) && (
                     <Button
                       disabled={readOnly || busy}
-                      onClick={() => reviewBundled(builtinUpdate(entry.id)!.library)}
+                      onClick={() => {
+                        const update = builtinUpdate(entry.id)!;
+                        reviewBundled(update.library, update.renameFrom);
+                      }}
                     >
                       {t('spec.updateBundled', {
                         version: builtinUpdate(entry.id)!.to,
@@ -677,8 +689,12 @@ function PackageReview({
 }) {
   const { spec, report, decision } = step;
   const impact =
-    spec && decision === 'update' ? specializationUpdateImpact(project, spec) : null;
-  const current = project.specializations.find((s) => s.id === spec?.id)?.version ?? 0;
+    spec && decision === 'update'
+      ? specializationUpdateImpact(project, spec, { renameFrom: step.renameFrom })
+      : null;
+  const current =
+    project.specializations.find((s) => s.id === (step.renameFrom ?? spec?.id))
+      ?.version ?? 0;
   const blocked = spec === null || report.errors.length > 0 || impact?.refused === true;
   const { summary } = report;
   return (

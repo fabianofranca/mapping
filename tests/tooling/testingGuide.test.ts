@@ -1213,7 +1213,7 @@ describe('GT2 — guide aligned with the app (stage #482)', () => {
   });
 
   it('R3.1: the Notes version is the one in notas.spec.json', () => {
-    const spec = JSON.parse(read('libraries/notas/notas.spec.json')) as {
+    const spec = JSON.parse(read('libraries/notes/notas.spec.json')) as {
       version: number;
     };
     const row = guide.split('\n').find((l) => /^\| R3\.1 \|/.test(l)) ?? '';

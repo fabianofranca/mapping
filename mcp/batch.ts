@@ -156,6 +156,7 @@ import {
   validatePackage,
 } from './libraryUpdate';
 import {
+  builtinRenameFrom,
   builtinSpecInput,
   checkBuiltinArgument,
   type ReadPackage,
@@ -847,7 +848,9 @@ class Batch {
     const { spec, specName } = parsePackage(input.pkg);
     const impact = mode === 'update' ? checkUpdate(p, spec) : undefined;
     const previous =
-      mode === 'update' ? (getSpecialization(p, spec.id)?.spec ?? undefined) : undefined;
+      mode === 'update'
+        ? (getSpecialization(p, builtinRenameFrom(p, spec) ?? spec.id)?.spec ?? undefined)
+        : undefined;
     const warnings = requireValid(validatePackage(input.pkg, previous));
     return {
       spec,
@@ -1177,7 +1180,11 @@ class Batch {
         );
         const { spec } = loaded;
         const impact = loaded.impact!;
-        const project = updateSpecialization(p, spec, this.specOptions(loaded));
+        const renameFrom = builtinRenameFrom(p, spec);
+        const project = updateSpecialization(p, spec, {
+          ...this.specOptions(loaded),
+          ...(renameFrom === undefined ? {} : { renameFrom }),
+        });
         const before = new Set(p.layers.map((l) => l.id));
         const added = project.layers.filter((l) => !before.has(l.id));
         const parts = updateSummary(impact);

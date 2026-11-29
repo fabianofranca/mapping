@@ -1,10 +1,16 @@
+import { loadSpecComponents } from './componentCatalog';
 import { fail } from './errors';
 import { packageDirOf } from './libraryPackage';
+import { writeEmptySizeFields } from './sizeFields';
 import { serializeSpec } from './serialization';
 import { parseSpecText, type Spec } from './spec';
-import { applySpecialization, type SpecOpOptions } from './specializations';
+import {
+  applySpecialization,
+  updateSpecialization,
+  type SpecOpOptions,
+} from './specializations';
 import { getSpecialization } from './specLookup';
-import type { Project } from './types';
+import type { Project, ProjectSpecialization } from './types';
 
 // Library bundled into the build (Spatial markings stage, ME3): an ordinary package (the
 // specialization's folder) that the app and the MCP apply by default. The core does not know what
@@ -14,9 +20,14 @@ import type { Project } from './types';
 /** A bundled package: `files` maps the path inside the package folder to the text. */
 export interface BundledLibrary {
   readonly id: string;
-  /** Specialization file inside `files` (`notas.spec.json`). */
+  /** Specialization file inside `files` (`notes.spec.json`). */
   readonly specFile: string;
   readonly files: ReadonlyMap<string, string>;
+  /**
+   * Ids the package had before (`notas` for the notes library): a project whose copy is under one
+   * of them is updated to the built-in version under the current id (`renameSpecialization`).
+   */
+  readonly formerIds?: readonly string[];
 }
 
 /** What `applyBundledLibrary` returns: the project and the package for the session cache. */
@@ -39,9 +50,9 @@ function readSpec(library: BundledLibrary): Spec {
 /** Does the project already have the package's specialization (applied by default or by the person)? */
 export function hasBundledLibrary(
   p: Project,
-  library: Pick<BundledLibrary, 'id'>,
+  library: Pick<BundledLibrary, 'id' | 'formerIds'>,
 ): boolean {
-  return getSpecialization(p, library.id) !== null;
+  return appliedCopy(p, library) !== null;
 }
 
 /**
@@ -65,7 +76,7 @@ export function applyBundledLibrary(
 
 /**
  * All the package files as they sit on the project's disk: path from the root
- * (`specs/notas/notas.spec.json`, `specs/notas/docs/nota.md`…) → text. To create the project
+ * (`specs/notes/notes.spec.json`, `specs/notes/docs/note.md`…) → text. To create the project
  * with the library already written (new project), without waiting for the session's first write.
  */
 export function bundledLibraryDiskFiles(
@@ -97,7 +108,23 @@ export type BundledLibraryUpdate =
       readonly spec: Spec;
       /** The package files **without** the specialization one, as in `AppliedBundledLibrary`. */
       readonly packageFiles: ReadonlyMap<string, string>;
+      /** The copy is under this former id: pass it as `renameFrom` to the update. */
+      readonly renameFrom?: string;
     };
+
+/** The applied copy of the package: under its id, or else under one of its former ids. */
+function appliedCopy(
+  p: Project,
+  library: Pick<BundledLibrary, 'id' | 'formerIds'>,
+): { readonly copy: ProjectSpecialization; readonly renamed: boolean } | null {
+  const own = getSpecialization(p, library.id);
+  if (own !== null) return { copy: own, renamed: false };
+  for (const former of library.formerIds ?? []) {
+    const copy = getSpecialization(p, former);
+    if (copy !== null) return { copy, renamed: true };
+  }
+  return null;
+}
 
 /**
  * Can the project's copy of the bundled package move to the built-in version? `not-applied`: the
@@ -108,10 +135,12 @@ export function bundledLibraryUpdate(
   p: Project,
   library: BundledLibrary,
 ): BundledLibraryUpdate {
-  const current = getSpecialization(p, library.id);
-  if (current === null) return { decision: 'not-applied' };
+  const found = appliedCopy(p, library);
+  if (found === null) return { decision: 'not-applied' };
+  const current = found.copy;
   const spec = readSpec(library);
-  if (spec.version <= current.version) {
+  // A copy under a former id always moves: the id change is the update.
+  if (!found.renamed && spec.version <= current.version) {
     return { decision: 'not-newer', from: current.version };
   }
   const packageFiles = new Map(library.files);
@@ -122,5 +151,65 @@ export function bundledLibraryUpdate(
     to: spec.version,
     spec,
     packageFiles,
+    ...(found.renamed ? { renameFrom: current.id } : {}),
   };
+}
+
+/** What `updateBundledLibrary` returns: the updated project and the package for the session cache. */
+export interface UpdatedBundledLibrary extends AppliedBundledLibrary {
+  /** The package folder the update left (the former id's `specs/<id>/`), to remove on the next save. */
+  readonly supersededDir: string | null;
+}
+
+/**
+ * Updates the project's copy of the bundled package to the built-in version, as the update on open
+ * does (stage #3136, MZ5, decisions 21 and 28): the id change when the copy is under a former id,
+ * the version chain, and then each marking's current size into the `$field`s its new `sizing` reads
+ * (`writeEmptySizeFields`; no rectangle moves and nothing is laid out). `null` when there is nothing
+ * to update (not applied, or already at the built-in version).
+ */
+export function updateBundledLibrary(
+  p: Project,
+  library: BundledLibrary,
+  options: SpecOpOptions = {},
+): UpdatedBundledLibrary | null {
+  const plan = bundledLibraryUpdate(p, library);
+  if (plan.decision !== 'update') return null;
+  const former =
+    plan.renameFrom === undefined ? null : getSpecialization(p, plan.renameFrom);
+  const updated = updateSpecialization(p, plan.spec, {
+    ...options,
+    packageSpecName: library.specFile,
+    ...(plan.renameFrom === undefined ? {} : { renameFrom: plan.renameFrom }),
+  });
+  const entry = getSpecialization(updated, plan.spec.id);
+  const dir = entry === null ? null : packageDirOf(entry.file);
+  const formerDir = former === null ? null : packageDirOf(former.file);
+  return {
+    project:
+      entry === null ? updated : withSizeFields(updated, library, plan.spec, entry.file),
+    spec: plan.spec,
+    packageFiles: plan.packageFiles,
+    supersededDir: formerDir !== null && formerDir !== dir ? formerDir : null,
+  };
+}
+
+/** Writes the empty size fields of every marking typed by the package, reading its components from `library`. */
+function withSizeFields(
+  p: Project,
+  library: BundledLibrary,
+  spec: Spec,
+  specFile: string,
+): Project {
+  const dir = packageDirOf(specFile);
+  const readText = (path: string) =>
+    dir !== null && path.startsWith(`${dir}/`)
+      ? library.files.get(path.slice(dir.length + 1))
+      : undefined;
+  const catalog = new Map([
+    [spec.id, loadSpecComponents(spec, specFile, spec.version, readText)],
+  ]);
+  const ids = new Set<string>();
+  for (const a of p.annotations) if (a.type?.specId === spec.id) ids.add(a.markingId);
+  return writeEmptySizeFields(p, catalog, [...ids]);
 }
