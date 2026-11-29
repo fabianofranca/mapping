@@ -33,6 +33,8 @@ fi
 
 # A run from a git hook carries GIT_DIR and friends: they would point git at another repository.
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX
+# The user's own git config (hooks, autocrlf, templates) must not change the fixture commits.
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 
 mkdir -p "$target"
 cd "$target"
