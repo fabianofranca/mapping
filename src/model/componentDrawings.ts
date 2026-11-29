@@ -33,6 +33,7 @@ import {
   type HugAxes,
   type SlotAssignment,
   type SlotChild,
+  type SlotInput,
 } from './components/slots';
 import { typeSlots, type TypeSlot } from './specSlots';
 import { slotInputsOf, type RevealedSlot } from './componentSlotInputs';
@@ -175,12 +176,18 @@ export interface ComponentDrawing {
   readonly anchor?: DrawingAnchor;
 }
 
-/** A child that a slot does not accept (`slot-not-accepted`) or that goes past its `max` (`slot-full`). */
+/**
+ * A child that a slot does not accept (`slot-not-accepted`), that goes past its `max` (`slot-full`), that is in a slot
+ * hidden by `visible` (`slot-hidden`) or whose stored slot the component does not have (`slot-missing`).
+ */
 export interface DrawingSlotIssue {
   /** The child's annotation that has the component (the one the cache draws). */
   readonly annotationId: string;
-  readonly code: 'slot-not-accepted' | 'slot-full' | 'slot-hidden';
-  /** The slot the geometry put the child in (`name`: the type's, else the label, else the `id`). */
+  readonly code: 'slot-not-accepted' | 'slot-full' | 'slot-hidden' | 'slot-missing';
+  /**
+   * The slot the child is in (`name`: the type's, else the label, else the `id`); with `slot-missing`, the stored one
+   * the component lacks (`name` is the `id`: nothing names it).
+   */
   readonly slot: { readonly id: string; readonly name: string };
   /** The name of this marking's type (the owner of the slot). */
   readonly owner: string;
@@ -323,6 +330,7 @@ function sameKids(a: readonly DrawKid[], b: readonly DrawKid[]): boolean {
       return (
         kid.id === other.id &&
         kid.typeId === other.typeId &&
+        kid.slot === other.slot &&
         kid.annotationId === other.annotationId &&
         sameRect(kid.rect, other.rect)
       );
@@ -544,6 +552,7 @@ export function slotOverflowKey(slotId: string): string {
 }
 
 const NO_HUG: HugAxes = { x: false, y: false };
+const NO_AWAY: ReadonlySet<Rect> = new Set();
 
 /**
  * How much the worst child goes past the slot's box (with the rounding tolerance); 0 = fits. On a
@@ -555,11 +564,19 @@ function slotExcess(
   box: Rect,
   childRects: readonly Rect[],
   hug: HugAxes = NO_HUG,
+  away: ReadonlySet<Rect> = NO_AWAY,
 ): number {
+  const measured =
+    hug.x || hug.y
+      ? contentRects(
+          childRects.filter((r) => !away.has(r)),
+          childRects.filter((r) => away.has(r)),
+        )
+      : childRects;
   const worst = Math.max(
     0,
-    axisExcess(childRects, box.x, box.width, hug.x, 'x', 'width'),
-    axisExcess(childRects, box.y, box.height, hug.y, 'y', 'height'),
+    axisExcess(childRects, measured, box.x, box.width, hug.x, 'x', 'width'),
+    axisExcess(childRects, measured, box.y, box.height, hug.y, 'y', 'height'),
   );
   return worst > 0 ? worst + SLOT_TOLERANCE : 0;
 }
@@ -567,6 +584,7 @@ function slotExcess(
 /** The excess on one axis: positions against the box, or, on a `hug` axis, the children's extent against its size. */
 function axisExcess(
   rects: readonly Rect[],
+  measured: readonly Rect[],
   start: number,
   size: number,
   hug: boolean,
@@ -576,8 +594,8 @@ function axisExcess(
   if (rects.length === 0) return 0;
   if (hug) {
     const extent =
-      Math.max(...rects.map((r) => r[at] + r[length])) -
-      Math.min(...rects.map((r) => r[at]));
+      Math.max(...measured.map((r) => r[at] + r[length])) -
+      Math.min(...measured.map((r) => r[at]));
     return extent - size - SLOT_TOLERANCE;
   }
   return Math.max(
@@ -588,6 +606,21 @@ function axisExcess(
       ),
     ),
   );
+}
+
+/** How far the children of a drawn slot go past it (0: none), the displaced ones not counting by their place. */
+function excessOfSlot(
+  slot: DrawnSlot,
+  rectOf: ReadonlyMap<string, Rect>,
+  hug: HugAxes | undefined,
+  displaced: ReadonlySet<string>,
+): number {
+  const rects = slot.children.flatMap((id) => rectOf.get(id) ?? []);
+  if (rects.length === 0) return 0;
+  const away = new Set(
+    slot.children.filter((id) => displaced.has(id)).flatMap((id) => rectOf.get(id) ?? []),
+  );
+  return slotExcess(slot.box, rects, hug, away);
 }
 
 /**
@@ -601,6 +634,7 @@ function overflowsOf(
   density: number,
   hugOf: ReadonlyMap<string, HugAxes> = new Map(),
   intended: ReadonlySet<string> = new Set(),
+  displaced: ReadonlySet<string> = new Set(),
 ): Record<string, number> {
   const found: Record<string, number> = {};
   const shortfalls = instantiated.shortfalls ?? {};
@@ -608,8 +642,7 @@ function overflowsOf(
     found[w] = (shortfalls[w] ?? 0) * density;
   const checked = slots.filter((slot) => !slot.hidden && !intended.has(slot.id));
   for (const slot of checked) {
-    const rects = slot.children.flatMap((id) => rectOf.get(id) ?? []);
-    const excess = rects.length > 0 ? slotExcess(slot.box, rects, hugOf.get(slot.id)) : 0;
+    const excess = excessOfSlot(slot, rectOf, hugOf.get(slot.id), displaced);
     if (excess > 0) found[slotOverflowKey(slot.id)] = excess;
   }
   return found;
@@ -719,6 +752,19 @@ function contentSize(
   };
 }
 
+/**
+ * The rectangles a hug slot measures. A child stored in the slot that the geometry puts in another one (moved
+ * there through the structure, "whatever its rectangle") says nothing about the slot's content through its place:
+ * its size counts, not the gap to the children that sit in the slot, so the ones away from it are brought onto the
+ * corner of those in it (all of them away: left as they are).
+ */
+function contentRects(inside: readonly Rect[], away: readonly Rect[]): readonly Rect[] {
+  if (away.length === 0 || inside.length === 0) return [...inside, ...away];
+  const dx = Math.min(...inside.map((r) => r.x)) - Math.min(...away.map((r) => r.x));
+  const dy = Math.min(...inside.map((r) => r.y)) - Math.min(...away.map((r) => r.y));
+  return [...inside, ...away.map((r) => ({ ...r, x: r.x + dx, y: r.y + dy }))];
+}
+
 /** The slot template with that key, with the tokens applied (its `padding` can be a token). */
 function tokenizedSlot(
   component: ComponentFile,
@@ -741,6 +787,8 @@ interface SlotPlan {
   readonly filled: ReadonlySet<string>;
   /** Is the probe not the final drawing (a filled slot has a `fallback` or measures its children)? */
   readonly needsFinal: boolean;
+  /** The children stored in a slot other than the one their rectangle falls in. */
+  readonly displaced: ReadonlySet<string>;
 }
 
 function planSlots(
@@ -765,6 +813,11 @@ function planSlots(
   const assignment = assignSlots(inputs, kids);
   const templates = new Map(componentSlots(mc.component).map((s) => [slotKey(s), s]));
   const rectOf = new Map(kids.map((k) => [k.id, k.rect]));
+  const rectsOf = (childId: string): Rect[] => {
+    const rect = rectOf.get(childId);
+    return rect === undefined ? [] : [rect];
+  };
+  const displaced = displacedKids(inputs, kids, assignment);
   const content = new Map<string, SlotSize>();
   const filled = new Set<string>();
   let needsFinal = false;
@@ -781,13 +834,34 @@ function planSlots(
     content.set(
       id,
       contentSize(
-        ids.flatMap((childId) => rectOf.get(childId) ?? []),
+        contentRects(
+          ids.filter((childId) => !displaced.has(childId)).flatMap(rectsOf),
+          ids.filter((childId) => displaced.has(childId)).flatMap(rectsOf),
+        ),
         padding,
         space.density,
       ),
     );
   }
-  return { assignment, revealed, content, filled, needsFinal };
+  return { assignment, revealed, content, filled, needsFinal, displaced };
+}
+
+/** The children stored in a slot other than the one their rectangle falls in. */
+function displacedKids(
+  inputs: readonly SlotInput[],
+  kids: readonly SlotChild[],
+  assignment: SlotAssignment,
+): ReadonlySet<string> {
+  if (!kids.some((k) => k.slot !== undefined)) return new Set();
+  const byGeometry = assignSlots(
+    inputs,
+    kids.map((k) => ({ ...k, slot: undefined })),
+  ).slotOf;
+  return new Set(
+    kids
+      .filter((k) => byGeometry.get(k.id) !== assignment.slotOf.get(k.id))
+      .map((k) => k.id),
+  );
 }
 
 /** The radius of a shape in image pixels (× the density). */
@@ -889,6 +963,25 @@ function slotIssuesOf(
   return out.length === 0 ? NO_ISSUES : out;
 }
 
+/** The `slot-missing` of each child that stores a slot in a component that has no slot. */
+function missingSlotIssues(
+  mc: MarkingComponent,
+  kids: readonly DrawKid[],
+): readonly DrawingSlotIssue[] {
+  return kids.flatMap((kid): DrawingSlotIssue[] =>
+    kid.slot === undefined || kid.annotationId === undefined
+      ? []
+      : [
+          {
+            annotationId: kid.annotationId,
+            code: 'slot-missing',
+            slot: { id: kid.slot, name: kid.slot },
+            owner: mc.type.name,
+          },
+        ],
+  );
+}
+
 interface DrawInput {
   readonly mc: MarkingComponent;
   readonly markingId: string;
@@ -972,7 +1065,11 @@ function slotFacts(
   root: FrameNode,
   space: UnitSpace,
 ): SlotFacts {
-  if (plan === undefined) return NO_FACTS;
+  if (plan === undefined)
+    // The kids of a component with no slot are the ones that store one: each has nowhere to be.
+    return input.kids.length === 0
+      ? NO_FACTS
+      : { ...NO_FACTS, slotIssues: missingSlotIssues(input.mc, input.kids) };
   const { mc, kids, slotDefs } = input;
   return {
     slots: drawnSlots(mc.component, root, space, plan),
@@ -1063,6 +1160,7 @@ function draw(input: DrawInput): Drawn {
           space.density,
           hugAxesOf(mc.component),
           intendedSlotsOf(mc.component),
+          plan?.displaced,
         )
       : {};
   const drawing: ComponentDrawing = {
@@ -1087,7 +1185,10 @@ function draw(input: DrawInput): Drawn {
   };
 }
 
-const NO_KIDS: readonly DrawKid[] = [];
+const NO_CHILDREN: readonly Marking[] = [];
+
+/** Does the child store the slot it is in (`Marking.slot`)? */
+const stores = (child: Marking): boolean => child.slot !== undefined;
 
 /** The previous clips and shapes of a slot when they equal the new ones (stable identity). */
 function stableSlotClips(
@@ -1194,15 +1295,17 @@ export function createDrawingCache(): DrawingCache {
         mc.type,
         { ...DEFAULT_LABEL_TEXTS, untitled },
       );
-      const kids =
-        screen || componentSlots(mc.component).length === 0
-          ? NO_KIDS
-          : (children.get(marking.id) ?? []).map((c) => ({
-              id: c.id,
-              rect: c.rect,
-              typeId: componentOf(c.id)?.type.id,
-              annotationId: componentOf(c.id)?.annotation.id,
-            }));
+      // A component with no slot has no assignment, but a child that stores a slot gets `slot-missing`.
+      const own = screen ? NO_CHILDREN : (children.get(marking.id) ?? NO_CHILDREN);
+      const kids = (
+        componentSlots(mc.component).length === 0 ? own.filter(stores) : own
+      ).map((c) => ({
+        id: c.id,
+        rect: c.rect,
+        typeId: componentOf(c.id)?.type.id,
+        slot: c.slot,
+        annotationId: componentOf(c.id)?.annotation.id,
+      }));
       // The slots of the type decide which child goes where, so they are an input of the drawing; only
       // a marking with children has an assignment.
       const slotDefs =

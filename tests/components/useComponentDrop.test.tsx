@@ -114,10 +114,12 @@ describe('dropping a palette type on the canvas', () => {
 
     setDraggedComponent({ specId: 'material3', typeId: 'm3-button' });
     s.handlers().onDragOver(event('dragover', inside));
-    expect(s.setDropTarget).toHaveBeenLastCalledWith({
-      containerId: column?.containerId,
-      markingId: column?.id,
-    });
+    expect(s.setDropTarget).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        containerId: column?.containerId,
+        markingId: column?.id,
+      }),
+    );
     s.handlers().onDrop(event('drop', inside));
     expect(s.harness.project().markings.at(-1)?.parentId).toBe(column?.id);
   });

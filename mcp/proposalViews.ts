@@ -1,4 +1,5 @@
 import {
+  patchOptionsOf,
   patchProject,
   projectIndex,
   proposalIndex,
@@ -297,7 +298,7 @@ export function noteView(p: Proposal, note: ProposalNote, labels: ProposalLabels
 
 /** The project with all the proposal's changes (to label created and removed items). */
 export function proposedProject(project: Project, p: Proposal): Project {
-  return patchProject(project, p.changes).project;
+  return patchProject(project, p.changes, patchOptionsOf(p)).project;
 }
 
 const REVISE_HINT =

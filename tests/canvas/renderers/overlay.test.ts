@@ -345,6 +345,43 @@ describe('OverlayRenderer', () => {
     expect(container.classList.contains('canvas-host--drop')).toBe(false);
   });
 
+  it('drop target with a slot: lights up the slot box and draws the insertion line with the select token', () => {
+    const { overlay, render } = setup();
+    render({
+      dropTarget: {
+        containerId: 'I1',
+        markingId: 'M1',
+        slot: 'left',
+        insertAt: 1,
+        box: { x: 10, y: 20, width: 100, height: 40 },
+        line: { x1: 50, y1: 20, x2: 50, y2: 60 },
+      },
+    });
+    expect(overlay.dropRect.visible()).toBe(true);
+    expect(overlay.dropRect.getAttrs()).toMatchObject({
+      x: 10,
+      y: 20,
+      width: 100,
+      height: 40,
+    });
+    expect(overlay.dropLine.visible()).toBe(true);
+    expect(overlay.dropLine.points()).toEqual([50, 20, 50, 60]);
+    expect(overlay.dropLine.stroke()).toBe(TOKENS.select);
+    render({
+      dropTarget: {
+        containerId: 'I1',
+        markingId: 'M1',
+        slot: 'left',
+        insertAt: 3,
+        box: { x: 10, y: 20, width: 100, height: 40 },
+        line: null,
+      },
+    });
+    expect(overlay.dropLine.visible()).toBe(false);
+    render();
+    expect(overlay.dropLine.visible()).toBe(false);
+  });
+
   it('drop target with a marking: lights up its rectangle, without the background', () => {
     const { container, overlay, render } = setup();
     render({ dropTarget: { containerId: null, markingId: 'M1' } });

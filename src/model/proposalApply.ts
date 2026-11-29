@@ -4,13 +4,16 @@ import { withoutDensity } from './density';
 import { snapPlacement } from './geometry';
 import { setProjectDirection } from './direction';
 import { setProjectDrawingMode } from './drawingMode';
+import { creationParents } from './creationRule';
 import { clearArrowRoutes, settleHierarchy } from './hierarchySettle';
+import { materializedIds, natureChanges } from './nature';
 import { reconcilePerspectives } from './perspectiveReconcile';
 import { anchorsOfChanges, placeCreatedMarkings } from './proposalOrder';
 import { validateProject, type InvariantCode } from './invariants';
 import { packageDirOf } from './libraryPackage';
 import {
   ENTRIES_FIELD_PREFIX,
+  PROPOSAL_STRUCTURE_FORMAT_VERSION,
   VALUES_FIELD_PREFIX,
   proposalImagePath,
   proposalPackageDir,
@@ -293,6 +296,18 @@ function sameRect(a: Rect, b: Rect): boolean {
   return a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
 }
 
+/** The marking with the stored parent (and slot) of a `parent` change; a slot only comes with its parent. */
+function withParent(m: Marking, to: Readonly<Record<string, JsonValue>>): Marking {
+  const { slot, ...rest } = m;
+  void slot;
+  const parentId = typeof to.parentId === 'string' ? to.parentId : null;
+  return {
+    ...rest,
+    parentId,
+    ...(parentId !== null && typeof to.slot === 'string' ? { slot: to.slot } : {}),
+  };
+}
+
 /** The entity with the change's field applied; `null` if the field does not fit it. */
 function withField(
   entity: ChangeEntity,
@@ -376,6 +391,8 @@ function withField(
       }
       if (field === 'source')
         return { ...m, source: to as unknown as ExternalSource | null };
+      // The stored parent (formatVersion 15): `{ parentId, slot? }`; the settle drops an invalid one.
+      if (field === 'parent') return isRecord(to) ? withParent(m, to) : null;
       return { ...m, [field]: to };
     }
     case 'page': {
@@ -559,6 +576,58 @@ export interface PatchResult {
   readonly problems: readonly PatchProblem[];
 }
 
+/** How a proposal is applied beyond its changes. */
+export interface PatchOptions {
+  /**
+   * Apply the creation rule (stage #3087, decision 7) to the materialized markings the proposal creates, as a
+   * proposal at 14 or earlier means it: the parent is the one the geometry gives, once, whatever the value says. Absent: the stored `parentId` and `slot` are applied as they come (formatVersion 15).
+   */
+  readonly creationRule?: boolean;
+}
+
+/** The patch options of a proposal: before formatVersion 15 the creation rule decides the parent. */
+export function patchOptionsOf(p: Pick<Proposal, 'formatVersion'>): PatchOptions {
+  return p.formatVersion < PROPOSAL_STRUCTURE_FORMAT_VERSION
+    ? { creationRule: true }
+    : {};
+}
+
+/**
+ * The materialized markings a proposal before formatVersion 15 creates: their parent is the geometry's
+ * (creation rule), as it was when the geometry decided every parent. A marking that already exists keeps the
+ * parent it has: only the `parent` change of formatVersion 15 can move it.
+ */
+function creationRuleIds(
+  draft: Project,
+  changes: readonly Change[],
+  markings: readonly Marking[],
+): ReadonlySet<string> {
+  const solid = materializedIds({ ...draft, markings: [...markings] });
+  return new Set(
+    changes
+      .filter((c) => c.entity === 'marking' && c.kind === 'create')
+      .map((c) => c.entityId)
+      .filter((id) => solid.has(id)),
+  );
+}
+
+/** The marking loose: its stored parent and slot are for the creation rule to choose again. */
+function loose(m: Marking): Marking {
+  const { slot, ...rest } = m;
+  void slot;
+  return { ...rest, parentId: null };
+}
+
+/** The settled markings with the parent the geometry gives each of `ids` (no slot is stored: it reads by geometry). */
+function ruleParents(settled: Project, ids: ReadonlySet<string>): Marking[] {
+  const parents = creationParents(settled, ids);
+  return settled.markings.map((m) =>
+    ids.has(m.id) && (parents.get(m.id) ?? null) !== m.parentId
+      ? { ...m, parentId: parents.get(m.id) ?? null }
+      : m,
+  );
+}
+
 /**
  * Applies `changes` to the project, without validating the result: creations go to the end of
  * the lists (a marking before the `insertBefore` anchor, if it has one and it is in the list),
@@ -566,14 +635,19 @@ export interface PatchResult {
  * ascending order), and the repositioned markings of the same group of siblings, all together
  * (`placeAmongSiblings`). What could not be applied comes back in `problems` and stays out.
  * Touching a marking or container settles ownership (`settleHierarchy`) before the positions: the
- * parent always comes from the geometry, never from the proposal, and the siblings are those of
- * the space and parent already settled. The created arrow enters with `points: []`, and the
+ * parent of an observation marking always comes from the geometry, and that of a materialized one is the
+ * stored one the proposal carries (`options.creationRule`: the geometry's, for a proposal before
+ * formatVersion 15), and the siblings are those of the space and parent already settled. The created arrow enters with `points: []`, and the
  * arrow that already existed loses its waypoints if an end changes space. The key of a field the
  * updated specialization removed or renamed leaves `values` by two paths: the cleared value of a
  * `values.<key>` change (`withField`, which drops the orphan key) and the empty one, which has no
  * change (`dropEmptyRemovedFields`, once after the change loop).
  */
-export function patchProject(p: Project, changes: readonly Change[]): PatchResult {
+export function patchProject(
+  p: Project,
+  changes: readonly Change[],
+  options: PatchOptions = {},
+): PatchResult {
   const maps: Record<ChangeEntity, Map<string, Entity>> = {
     specialization: new Map(p.specializations.map((s) => [s.id, s])),
     platformRepo: new Map(Object.entries(p.platformRepos)),
@@ -644,10 +718,25 @@ export function patchProject(p: Project, changes: readonly Change[]): PatchResul
   );
   let containers = [...maps.image.values()] as ProjectContainer[];
   let arrows = [...maps.arrow.values()] as Arrow[];
-  if (changes.some((c) => c.entity === 'marking' || c.entity === 'image')) {
+  const annotations = [...maps.annotation.values()] as Annotation[];
+  const specializations = [...maps.specialization.values()] as ProjectSpecialization[];
+  // The nature of a marking is read from the annotations and specializations of the result, which the
+  // proposal may create: the settle keeps the stored parent of what is materialized there.
+  const draft = { ...p, annotations, specializations };
+  // An annotation that gives or takes a component type changes the nature, and with it who decides the parent.
+  const natureMoved = natureChanges(p, draft).size > 0;
+  if (
+    natureMoved ||
+    changes.some((c) => c.entity === 'marking' || c.entity === 'image')
+  ) {
+    const legacy = options.creationRule
+      ? creationRuleIds(draft, changes, markings)
+      : null;
+    if (legacy !== null)
+      markings = markings.map((m) => (legacy.has(m.id) ? loose(m) : m));
     // The perspectives are reconciled only once, at the end, with the final project (below).
     const settled = settleHierarchy({
-      ...p,
+      ...draft,
       perspectives: [],
       arrivals: [],
       containers,
@@ -655,6 +744,7 @@ export function patchProject(p: Project, changes: readonly Change[]): PatchResul
       arrows,
     });
     markings = [...settled.markings];
+    if (legacy !== null) markings = ruleParents(settled, legacy);
     containers = [...settled.containers];
     arrows = [...settled.arrows];
     // An end that changed space (by the proposal's `space` or by the settle) takes the arrow
@@ -667,7 +757,7 @@ export function patchProject(p: Project, changes: readonly Change[]): PatchResul
   const projectEntity = maps.project.get('project') as ProjectModeEntity | undefined;
   const assembled: Project = {
     ...p,
-    specializations: [...maps.specialization.values()] as ProjectSpecialization[],
+    specializations,
     platformRepos: Object.fromEntries(maps.platformRepo) as Record<string, PlatformRepo>,
     docRepos: Object.fromEntries(maps.docRepo) as Record<string, DocRepo>,
     layers,
@@ -675,7 +765,7 @@ export function patchProject(p: Project, changes: readonly Change[]): PatchResul
     containers,
     markings,
     arrows,
-    annotations: [...maps.annotation.values()] as Annotation[],
+    annotations,
   };
   // A removed container leaves no group of one behind (decision 4 of #2034); the rest is kept as accepted.
   const removed = new Set(
@@ -844,6 +934,7 @@ interface Outcome {
 let lastOutcome: {
   project: Project;
   pending: readonly Change[];
+  creationRule: boolean;
   outcome: Outcome;
 } | null = null;
 
@@ -854,11 +945,16 @@ let lastOutcome: {
  * identity of the project and of the changes (the project is immutable), and `validateProject`
  * does not run again.
  */
-function validateOutcome(project: Project, pending: readonly Change[]): Outcome {
+function validateOutcome(
+  project: Project,
+  pending: readonly Change[],
+  options: PatchOptions,
+): Outcome {
   const last = lastOutcome;
   if (
     last &&
     last.project === project &&
+    last.creationRule === (options.creationRule === true) &&
     last.pending.length === pending.length &&
     last.pending.every((c, i) => c === pending[i])
   ) {
@@ -866,7 +962,9 @@ function validateOutcome(project: Project, pending: readonly Change[]): Outcome 
   }
   // Nothing to apply: the same project (the store does not create an undo entry).
   const { project: result, problems } =
-    pending.length === 0 ? { project, problems: [] } : patchProject(project, pending);
+    pending.length === 0
+      ? { project, problems: [] }
+      : patchProject(project, pending, options);
   const key = (code: string, id: string, otherId?: string) =>
     `${code}|${id}|${otherId ?? ''}`;
   const before = new Set(
@@ -885,7 +983,12 @@ function validateOutcome(project: Project, pending: readonly Change[]): Outcome 
   );
   const freshAnchors = anchorsReleasedByPages(project, result, pending);
   const outcome = { project: result, problems, fresh, freshSpecs, freshAnchors };
-  lastOutcome = { project, pending, outcome };
+  lastOutcome = {
+    project,
+    pending,
+    creationRule: options.creationRule === true,
+    outcome,
+  };
   return outcome;
 }
 
@@ -914,7 +1017,7 @@ export function validateAccepted(project: Project, p: Proposal): AcceptedValidat
     fresh,
     freshSpecs,
     freshAnchors,
-  } = validateOutcome(project, pending);
+  } = validateOutcome(project, pending, patchOptionsOf(p));
   const byEntity = new Map<string, Change[]>();
   for (const c of p.changes) {
     if (Object.hasOwn(p.applied, c.id)) continue;
@@ -1087,5 +1190,6 @@ export function previewProject(project: Project, p: Proposal): PatchResult {
     p.changes.filter(
       (c) => p.decisions[c.id]?.state !== 'rejected' && !Object.hasOwn(p.applied, c.id),
     ),
+    patchOptionsOf(p),
   );
 }

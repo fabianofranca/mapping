@@ -441,7 +441,7 @@ describe('addComponentMarking', () => {
     expect(rectOf(p, 'M1')).toEqual(rect);
   });
 
-  it('explicit rectangle: respects minSize, the image and the parent', () => {
+  it('explicit rectangle: respects minSize and the image; a stored parent needs no rect inside it', () => {
     let p = add(componentProject(), 'C', 'row', {
       rect: { x: 100, y: 100, width: 300, height: 100 },
     });
@@ -451,12 +451,16 @@ describe('addComponentMarking', () => {
     expect(() =>
       add(p, 'M1', 'text', { rect: { x: 950, y: 20, width: 100, height: 40 } }),
     ).toThrow('rect-out-of-image');
-    expect(() =>
-      add(p, 'M1', 'text', {
-        parentId: 'C',
-        rect: { x: 350, y: 120, width: 100, height: 40 },
-      }),
-    ).toThrow('rect-outside-parent');
+    // The stored parent (stage #3087): the rect no longer has to be inside it, so there is no `rect-outside-parent`.
+    expect(
+      marking(
+        add(p, 'M1', 'text', {
+          parentId: 'C',
+          rect: { x: 350, y: 120, width: 100, height: 40 },
+        }),
+        'M1',
+      ).parentId,
+    ).toBe('C');
     p = add(p, 'M2', 'text', {
       parentId: 'C',
       rect: { x: 120, y: 120, width: 100, height: 40 },
@@ -464,21 +468,24 @@ describe('addComponentMarking', () => {
     expect(marking(p, 'M2').parentId).toBe('C');
   });
 
-  it('the stored parent is the one the geometry gives, never the requested one', () => {
+  it('the stored parent is the one requested; without one, the rect gives it once (stage #3087)', () => {
     let p = add(componentProject(), 'C', 'box', {
       rect: { x: 400, y: 300, width: 300, height: 200 },
     });
-    // No parent requested, but the image center falls inside C: C is the parent.
+    // No parent and no rect: free placement skips the materialized C, so it lands outside it, with no parent.
     p = add(p, 'M1', 'text');
-    expect(marking(p, 'M1').parentId).toBe('C');
-    // C requested as the placement target; the instance falls inside D (inside C): D is the parent.
+    expect(marking(p, 'M1').parentId).toBeNull();
     p = add(p, 'D', 'box', { rect: { x: 420, y: 320, width: 100, height: 100 } });
     expect(marking(p, 'D').parentId).toBe('C');
+    // C requested as the target; the instance falls inside D, but the requested C is the one stored.
     p = add(p, 'M2', 'text', {
       parentId: 'C',
       rect: { x: 430, y: 330, width: 60, height: 30 },
     });
-    expect(marking(p, 'M2').parentId).toBe('D');
+    expect(marking(p, 'M2').parentId).toBe('C');
+    // Without a parent, the rect gives the smallest marking around it: D.
+    p = add(p, 'M3', 'text', { rect: { x: 425, y: 390, width: 60, height: 24 } });
+    expect(marking(p, 'M3').parentId).toBe('D');
     expectValid(p);
   });
 
@@ -1288,11 +1295,13 @@ describe('decorative type (stage #2826, DM2)', () => {
   });
 
   it('decorative overrides the type: false makes an instance of the decorative type ordinary, true makes an ordinary one decorative', () => {
-    let p = addDeco(base, 'T1', 'text', {
+    let p = addDeco(base, 'F1', 'frame', { rect: AROUND, decorative: false });
+    expect(marking(p, 'F1').decorative).toBe(false);
+    // Not decorative, so it can be a stored parent (a decorative one never is).
+    p = addDeco(p, 'T1', 'text', {
+      parentId: 'F1',
       rect: { x: 150, y: 150, width: 100, height: 40 },
     });
-    p = addDeco(p, 'F1', 'frame', { rect: AROUND, decorative: false });
-    expect(marking(p, 'F1').decorative).toBe(false);
     expect(marking(p, 'T1').parentId).toBe('F1');
     p = addDeco(p, 'T2', 'text', {
       rect: { x: 600, y: 600, width: 100, height: 40 },

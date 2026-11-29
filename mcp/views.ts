@@ -8,6 +8,7 @@ import {
   arrowsOf,
   markingComponent,
   siblingPosition,
+  natureOf,
   annotationShortLabel,
   getBacklinks,
   type AnnotationRef,
@@ -479,6 +480,8 @@ export async function markingView(
     ],
     container: image ? containerSummary(refs, image) : null,
     space: marking.containerId === null ? 'canvas' : 'container',
+    // The nature (stage #3087): a materialized marking's parent is stored; an observation marking's comes from the geometry.
+    nature: natureOf(p, marking.id),
     floating: marking.floating,
     decorative: marking.decorative,
     ...rootInfo(refs, marking.id),
@@ -501,8 +504,8 @@ export async function markingView(
     anchoredBy: (index.anchoredBy.get(marking.id) ?? []).map((m) => refs.ref('m', m.id)),
     children: childRows,
     ...(children.length > LIST_LIMIT ? { childrenTotal: children.length } : {}),
-    // Who has this marking as parent (derived from the geometry): markings in the same space and,
-    // on a canvas marking, the containers it contains.
+    // Who has this marking as parent (stored for a materialized child, derived from the geometry for an
+    // observation one): markings in the same space and, on a canvas marking, the containers it contains.
     members: {
       markings: childRows,
       containers: memberContainers.slice(0, LIST_LIMIT).map((c) => ({
