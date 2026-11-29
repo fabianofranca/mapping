@@ -80,6 +80,23 @@ describe('renameSpecialization', () => {
     });
   });
 
+  it('a layer named like the library follows the new id; another layer id stays', () => {
+    const parsed = parseSpecText(spec('same').replace('"id":"main"', '"id":"same"'));
+    if (!parsed.ok) throw new Error(parsed.errors.join('\n'));
+    const p = applySpecialization(emptyProject(), parsed.spec, {
+      newId: () => 'LS',
+      packageSpecName: 'same.spec.json',
+    });
+    expect(
+      renameSpecialization(p, 'same', 'next').layers.find((l) => l.id === 'LS')?.spec,
+    ).toEqual({
+      specId: 'next',
+      layerId: 'next',
+    });
+    const other = renameSpecialization(sample(), 'old', 'new');
+    expect(other.layers.find((l) => l.id === 'LAYER-old')?.spec?.layerId).toBe('main');
+  });
+
   it('leaves the annotations of other specializations and the free ones alone', () => {
     const before = sample();
     const after = renameSpecialization(before, 'old', 'new');

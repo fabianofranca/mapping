@@ -17,7 +17,8 @@ function renamedFile(file: string, from: string, to: string): string {
 
 /**
  * Renames the applied specialization `from` to `to`: its entry (`id`, `file` and the parsed copy's
- * `id`), each layer's `spec.specId` and each annotation's `type.specId`. Annotations of other
+ * `id`), each layer's `spec.specId` (and its `layerId` when it equals `from`, the library's own
+ * layer) and each annotation's `type.specId`. Annotations of other
  * specializations and free ones keep their identity. `spec-already-applied` if `to` is already
  * applied, `not-found` if `from` is not; nothing changes then.
  */
@@ -38,7 +39,13 @@ export function renameSpecialization(p: Project, from: string, to: string): Proj
           },
     ),
     layers: p.layers.map((l) =>
-      l.spec?.specId === from ? { ...l, spec: { ...l.spec, specId: to } } : l,
+      l.spec?.specId === from
+        ? {
+            ...l,
+            // A layer named like its library (the notes library's `notas` layer) follows the id.
+            spec: { specId: to, layerId: l.spec.layerId === from ? to : l.spec.layerId },
+          }
+        : l,
     ),
     annotations: p.annotations.map((a) =>
       a.type?.specId === from ? { ...a, type: { ...a.type, specId: to } } : a,

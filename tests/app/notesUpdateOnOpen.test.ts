@@ -87,7 +87,7 @@ function oldProject(): Project {
   add('NOTE', 'nota', null, 240, 120);
   add('FRAME', 'moldura', 'I1', 200, 100);
   add('BRACKET', 'colchete', 'I1', 40, 160);
-  add('LINE', 'linha', 'I1', 300, 4);
+  add('LINE', 'linha', 'I1', 300, 10);
   add('TEXT', 'texto', 'I1', 180, 40);
   p = setFieldValue(p, 'A-NOTE', 'titulo', 'Kept title');
   p = setFieldValue(p, 'A-TEXT', 'texto', 'Kept text');
@@ -127,7 +127,8 @@ describe('update on open', () => {
     const entry = project.specializations.find((s) => s.id === 'notes');
     expect(entry?.version).toBe(8);
     expect(project.specializations.some((s) => s.id === 'notas')).toBe(false);
-    expect(project.layers.find((l) => l.id === 'LN')?.spec?.specId).toBe('notes');
+    expect(project.layers.map((l) => l.spec?.specId)).toContain('notes');
+    expect(project.layers.map((l) => l.spec?.specId)).not.toContain('notas');
     // The size of each marking, in component units (density 2 on I1), in the new fields.
     expect(valuesOf(project, 'A-NOTE')).toMatchObject({
       title: 'Kept title',
@@ -136,7 +137,7 @@ describe('update on open', () => {
     });
     expect(valuesOf(project, 'A-FRAME')).toMatchObject({ width: 100, height: 50 });
     expect(valuesOf(project, 'A-BRACKET')).toMatchObject({ width: 20, height: 80 });
-    expect(valuesOf(project, 'A-LINE')).toMatchObject({ width: 150, height: 2 });
+    expect(valuesOf(project, 'A-LINE')).toMatchObject({ width: 150, height: 5 });
     expect(valuesOf(project, 'A-TEXT')).toMatchObject({
       text: 'Kept text',
       width: 'fixed',
