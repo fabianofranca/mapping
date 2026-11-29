@@ -49,7 +49,8 @@ export function refuseRootDeletion(
   }
 }
 
-export type PrincipalOnlyCommand = 'draw-canvas' | 'arrow-route' | 'fit' | 'snap' | 'delete';
+export type PrincipalOnlyCommand =
+  'draw-canvas' | 'arrow-route' | 'fit' | 'snap' | 'delete';
 
 /**
  * Does the interface disable the command with the hint "only in Main"? `true` when there is a

@@ -672,7 +672,7 @@ export function createEditorDerived(
     );
     const accessibility = auditIssues.value;
     const differing = sizeDiffers.value;
-    if (drawn.length === 0 && accessibility.size === 0 && differing.size === 0)
+    if ([drawn.length, accessibility.size, differing.size].every((n) => n === 0))
       return base;
     const merged = new Map(base);
     const add = (annotationId: string, ...more: AnnotationIssue[]) =>
@@ -681,7 +681,8 @@ export function createEditorDerived(
       if (d.overflow) add(d.annotationId, { code: 'component-overflow' });
       for (const { annotationId, ...issue } of d.slotIssues) add(annotationId, issue);
     }
-    for (const annotationId of differing.values()) add(annotationId, { code: 'size-differs' });
+    for (const annotationId of differing.values())
+      add(annotationId, { code: 'size-differs' });
     for (const [annotationId, list] of accessibility) add(annotationId, ...list);
     if (sameIssues(merged, lastIssues)) return lastIssues;
     lastIssues = merged;

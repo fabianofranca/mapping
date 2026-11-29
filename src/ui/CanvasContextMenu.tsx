@@ -253,9 +253,7 @@ export function CanvasContextMenu({
   const copyTarget: ItemCopyTarget | null =
     target && target.kind !== 'arrow' ? { kind: target.kind, id: target.id } : null;
   const fitId =
-    target?.kind === 'm' &&
-    !editor.store.locked.value &&
-    canFitMarking(editor, target.id)
+    target?.kind === 'm' && !editor.store.locked.value && canFitMarking(editor, target.id)
       ? target.id
       : null;
   const selectable = target?.kind === 'm';

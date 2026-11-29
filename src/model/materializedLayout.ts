@@ -12,7 +12,7 @@ import { treeMembers, treeRootOf, treeRoots } from './materializedTrees';
 import type { ModelMessage } from './modelMessage';
 import { natureOf } from './nature';
 import { projectIndex } from './projectIndex';
-import type { Marking, Project } from './types';
+import type { Marking, Project, Rect } from './types';
 
 // The continuous layout of the materialized trees (stage #3136, decisions 9 to 18): a materialized marking is
 // always the size of its materialization. `layoutTrees` lays out whole trees, `layoutChanged` only the trees whose
@@ -163,6 +163,14 @@ function sameInputs(a: readonly unknown[], b: readonly unknown[]): boolean {
   return a.length === b.length && a.every((x, i) => x === b[i]);
 }
 
+/** The two rectangles differ in width or height by more than `SIZE_TOLERANCE` (the position is not compared). */
+function sizeGap(stored: Rect, wanted: Rect): boolean {
+  return (
+    Math.abs(stored.width - wanted.width) > SIZE_TOLERANCE ||
+    Math.abs(stored.height - wanted.height) > SIZE_TOLERANCE
+  );
+}
+
 /** The members of the tree whose stored size is not the layout's (more than `SIZE_TOLERANCE` px on an axis). */
 function differingMembers(
   p: Project,
@@ -172,18 +180,44 @@ function differingMembers(
 ): ReadonlyMap<string, string> {
   const laid = layoutTrees(p, catalog, measure, [root], { settle: false }).project;
   if (laid === p) return NO_DIFFERENCES;
-  const was = projectIndex(p).markings;
+  const [was, wanted] = [projectIndex(p).markings, projectIndex(laid).markings];
   const found = new Map<string, string>();
   for (const id of treeMembers(p, root)) {
-    const [stored, wanted] = [was.get(id), projectIndex(laid).markings.get(id)];
-    if (stored === undefined || wanted === undefined || stored === wanted) continue;
-    const gap = (axis: 'width' | 'height') =>
-      Math.abs(stored.rect[axis] - wanted.rect[axis]) > SIZE_TOLERANCE;
-    if (!gap('width') && !gap('height')) continue;
+    const [stored, target] = [was.get(id), wanted.get(id)];
+    if (stored === undefined || target === undefined) continue;
+    if (!sizeGap(stored.rect, target.rect)) continue;
     const annotation = markingComponent(p, catalog, id)?.annotation.id;
     if (annotation !== undefined) found.set(id, annotation);
   }
   return found.size === 0 ? NO_DIFFERENCES : found;
+}
+
+/** The memo starts over when the catalog or the measurer is another. */
+function prepareCache(
+  cache: LayoutCache,
+  catalog: ComponentCatalog,
+  measure: TextMeasurer,
+): void {
+  if (cache.catalog === catalog && cache.measure === measure) return;
+  cache.trees.clear();
+  cache.catalog = catalog;
+  cache.measure = measure;
+}
+
+/** The memo entry of the tree: the cached one while its inputs are the same objects, else laid out again. */
+function treeEntry(
+  p: Project,
+  catalog: ComponentCatalog,
+  measure: TextMeasurer,
+  cache: LayoutCache,
+  root: string,
+): TreeEntry {
+  const inputs = treeInputs(p, root);
+  const cached = cache.trees.get(root);
+  if (cached !== undefined && sameInputs(cached.inputs, inputs)) return cached;
+  const entry = { inputs, differing: differingMembers(p, catalog, measure, root) };
+  cache.trees.set(root, entry);
+  return entry;
 }
 
 /**
@@ -200,22 +234,13 @@ export function sizeDifferences(
   cache: LayoutCache = createLayoutCache(),
 ): ReadonlyMap<string, string> {
   if (catalog.size === 0) return NO_DIFFERENCES;
-  if (cache.catalog !== catalog || cache.measure !== measure) {
-    cache.trees.clear();
-    cache.catalog = catalog;
-    cache.measure = measure;
-  }
+  prepareCache(cache, catalog, measure);
   const seen = new Set<string>();
   const found = new Map<string, string>();
   for (const root of treeRoots(p)) {
     seen.add(root);
-    const inputs = treeInputs(p, root);
-    let entry = cache.trees.get(root);
-    if (entry === undefined || !sameInputs(entry.inputs, inputs)) {
-      entry = { inputs, differing: differingMembers(p, catalog, measure, root) };
-      cache.trees.set(root, entry);
-    }
-    for (const [id, annotation] of entry.differing) found.set(id, annotation);
+    for (const [id, annotation] of treeEntry(p, catalog, measure, cache, root).differing)
+      found.set(id, annotation);
   }
   for (const root of cache.trees.keys()) if (!seen.has(root)) cache.trees.delete(root);
   return found;

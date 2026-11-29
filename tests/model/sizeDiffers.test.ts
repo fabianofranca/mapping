@@ -130,9 +130,9 @@ describe('createLayoutCache: an edit recomputes only its tree', () => {
     const full = counting.calls();
     const edited = setFieldValue(p, 'A_T1', 'text', 'A longer text for the first label');
     const before = counting.calls();
-    expect([...sizeDifferences(edited, std.catalog, counting.measure, cache).keys()]).toEqual(
-      ['B1', 'T1'].sort(),
-    );
+    expect([
+      ...sizeDifferences(edited, std.catalog, counting.measure, cache).keys(),
+    ]).toEqual(['B1', 'T1'].sort());
     const one = counting.calls() - before;
     expect(one).toBeGreaterThan(0);
     // One tree of the two: well below measuring both again.
