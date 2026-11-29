@@ -139,7 +139,7 @@ Why: the limit is the **size of each block's generated guide**: up to 200 thousa
 
 **R54 of #2913 (SM1, 2026-11-27):** the new script R54 (Intended overflow and absolute children, 10 steps, 14,622 characters) did not fit any block after `main` took R52 (block 7 with R54 measured 234,952; the other blocks, 212,606 to 220,778 without it). R2 went from block 7 to block 1, R52 from block 7 to block 2 and R54 entered block 7 (the chains of section 8 stay in block 1 and block 4); block 2 with R52 measures 221,569, so the ceiling went from 221,000 to 222,000 (`MAX_BLOCK_GUIDE_CHARS`). The blocks have 169, 153, 158, 175, 144, 165 and 161 steps.
 
-**R56 of #3087 (MS7, 2026-11-28):** the new script R56 (Stored structure, 14 steps) went into block 1, the one with the most room (231,835 after trimming R56; no block fit it otherwise): 183 steps.
+**R57 of #3087 (MS7, 2026-11-28):** the new script R57 (Stored structure, 14 steps) went into block 1, the one with the most room (231,835 after trimming R57; no block fit it otherwise): 183 steps.
 
 **Baseline of the lean flow (stage #1533, commit `7a11ccb`, reports at [#1543](https://github.com/fabianofranca/mapping/issues/1543); cost and context measurement of stage #1712, read from `get_session` on 2026-11-13):** the final context is the `context_usage.used_tokens` and the cost is the `cost_usd` of each "Testador — testador-enxuto, bloco k de 5" session; the retests are "Reteste — testador-enxuto (CL1, #1603)" and "(CL2, #1606)". Block 4's context, which the session itself did not measure (`used_tokens` 0), is the one read from `get_session` afterwards.
 

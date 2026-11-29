@@ -17,7 +17,7 @@
 ## Alterado
 
 - In progress: stored structure (parent, slot, order) for materialized markings (#3087).
-- **Test scripts for the stored structure** (phase MS7 of #3087): the new script R56 (Stored structure, 14 steps, in block 1 of the full round), the steps whose results changed with the stored structure rewritten (R3.22, R9, R12.60, R28 and R50) and the schema number of every step that states the current one raised to 27.
+- **Test scripts for the stored structure** (phase MS7 of #3087): the new script R57 (Stored structure, 14 steps, in block 1 of the full round), the steps whose results changed with the stored structure rewritten (R3.22, R9, R12.60, R28 and R50) and the schema number of every step that states the current one raised to 27.
 - `addComponentMarking` with a `parentId` no longer needs the rectangle inside the parent (`rect-outside-parent` is not reported for a materialized child), and writes the slot when the parent has several.
 - **Arrange no longer clamps a child into its parent's rectangle**, only into the image: a child that the layout puts past its slot's edge stays there, still its child, drawn cut by the slot's `clip`, with `component-overflow` unless the slot declares `childOverflow: "intended"`. This replaces the clamp that #2919 asked to avoid.
 - **Absorption takes observation markings only**: drawing or resizing a marking no longer absorbs a materialized marking, and resizing a materialized marking absorbs nothing (to group materialized markings that already exist, use Wrap).
