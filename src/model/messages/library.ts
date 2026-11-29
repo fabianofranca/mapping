@@ -140,7 +140,8 @@ export const libraryMessages = {
     'the icon "{name}" cannot be checked: the specialization does not declare icons',
   'library.iconOptionMissing':
     'the option "{option}" of the field "{key}" is not in the icon set; the drawing falls back to the placeholder',
-  // Drawing proof: one code per case (default values, preview, example), with and without mode.
+  // Drawing proof, at the size the case's marking has once materialized: one code per case (default values,
+  // preview, example), with and without mode.
   // The inner message (the engine's warning, with a code) goes into `{reason}`.
   'library.draw.defaults':
     'type "{typeId}", the default values, initial size {size}: {reason}',
@@ -153,19 +154,9 @@ export const libraryMessages = {
     'type "{typeId}", the example "{name}", initial size {size}: {reason}',
   'library.draw.exampleMode':
     'type "{typeId}", the example "{name}", mode {mode}, initial size {size}: {reason}',
-  // The same case at the size fitted to the content (the fit of decision 14 of #898).
-  'library.drawFitted.defaults':
-    'type "{typeId}", the default values, fitted size {size}: {reason}',
-  'library.drawFitted.defaultsMode':
-    'type "{typeId}", the default values, mode {mode}, fitted size {size}: {reason}',
-  'library.drawFitted.preview':
-    'type "{typeId}", the preview, fitted size {size}: {reason}',
-  'library.drawFitted.previewMode':
-    'type "{typeId}", the preview, mode {mode}, fitted size {size}: {reason}',
-  'library.drawFitted.example':
-    'type "{typeId}", the example "{name}", fitted size {size}: {reason}',
-  'library.drawFitted.exampleMode':
-    'type "{typeId}", the example "{name}", mode {mode}, fitted size {size}: {reason}',
+  // A `sizing` axis that reads a field that is not a `number` one (decision 22 of #3136).
+  'library.sizingField':
+    'type "{typeId}": the {axis} of the `sizing` reads the field "{key}", which is not a number field; the axis cannot be resized',
   'library.drawFailed': 'failed to draw: {error}',
   'library.buildFailed':
     'could not build the library to prove the external system examples: {reason}',
