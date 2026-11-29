@@ -1,0 +1,277 @@
+{
+  "schemaVersion": 27,
+  "revision": 1,
+  "app": "mapping",
+  "coordinateSystem": "image-pixels-exif-oriented",
+  "project": {
+    "id": "5892150f-0294-4218-8198-99e8e74c6acb",
+    "name": "Decoration style",
+    "createdAt": "2026-11-29T23:18:21.961Z",
+    "updatedAt": "2026-11-29T23:19:08.813Z"
+  },
+  "specializations": [
+    {
+      "id": "decoration-style",
+      "version": 1,
+      "file": "specs/decoration-style/decoration-style.spec.json"
+    }
+  ],
+  "platformRepos": {},
+  "docRepos": {},
+  "pages": [
+    {
+      "id": "a864904d-6182-45b0-8fad-5d8bdd3b925c",
+      "name": "Page 1"
+    }
+  ],
+  "layers": [
+    {
+      "id": "e225690b-d327-4810-92be-c2e93482ff10",
+      "name": "Layer 1",
+      "color": "#D32F2F",
+      "spec": null
+    },
+    {
+      "id": "db060009-8f1a-4e60-9220-e41b5239f721",
+      "name": "Decoration",
+      "color": "#0B5FFF",
+      "spec": {
+        "specId": "decoration-style",
+        "layerId": "decoration"
+      }
+    }
+  ],
+  "containers": [
+    {
+      "id": "27a1f78a-69d1-4891-bc58-b3330cb658c9",
+      "name": "Screens",
+      "file": null,
+      "width": 520,
+      "height": 360,
+      "placement": {
+        "x": 0,
+        "y": 0,
+        "scale": 1.92307692308
+      },
+      "parentId": null,
+      "pageId": "a864904d-6182-45b0-8fad-5d8bdd3b925c",
+      "markingColor": null,
+      "locked": false,
+      "source": null,
+      "background": "#FFFFFF"
+    }
+  ],
+  "markings": [
+    {
+      "id": "b4f903b3-c796-48ea-8e10-0bcfd3e7a43e",
+      "containerId": "27a1f78a-69d1-4891-bc58-b3330cb658c9",
+      "parentId": null,
+      "pageId": null,
+      "name": "Solid",
+      "rect": {
+        "x": 10,
+        "y": 10,
+        "width": 240,
+        "height": 48
+      },
+      "needsReview": false,
+      "locked": false,
+      "floating": false,
+      "source": null
+    },
+    {
+      "id": "f696e7e0-4309-4d7f-9a8c-2abc2dcab21d",
+      "containerId": "27a1f78a-69d1-4891-bc58-b3330cb658c9",
+      "parentId": null,
+      "pageId": null,
+      "name": "Dotted",
+      "rect": {
+        "x": 10,
+        "y": 70,
+        "width": 240,
+        "height": 48
+      },
+      "needsReview": false,
+      "locked": false,
+      "floating": false,
+      "source": null
+    },
+    {
+      "id": "0c168883-3d03-45fa-b856-2ebd2674dc25",
+      "containerId": "27a1f78a-69d1-4891-bc58-b3330cb658c9",
+      "parentId": null,
+      "pageId": null,
+      "name": "Dashed",
+      "rect": {
+        "x": 10,
+        "y": 130,
+        "width": 240,
+        "height": 48
+      },
+      "needsReview": false,
+      "locked": false,
+      "floating": false,
+      "source": null
+    },
+    {
+      "id": "79ad0164-c268-43df-b1b6-014ccf27ec22",
+      "containerId": "27a1f78a-69d1-4891-bc58-b3330cb658c9",
+      "parentId": null,
+      "pageId": null,
+      "name": "Strike",
+      "rect": {
+        "x": 10,
+        "y": 190,
+        "width": 240,
+        "height": 48
+      },
+      "needsReview": false,
+      "locked": false,
+      "floating": false,
+      "source": null
+    },
+    {
+      "id": "7518e9ad-d055-4be7-9d76-184301f28534",
+      "containerId": "27a1f78a-69d1-4891-bc58-b3330cb658c9",
+      "parentId": null,
+      "pageId": null,
+      "name": "None",
+      "rect": {
+        "x": 10,
+        "y": 250,
+        "width": 240,
+        "height": 48
+      },
+      "needsReview": false,
+      "locked": false,
+      "floating": false,
+      "source": null
+    },
+    {
+      "id": "403f6cc1-791c-4378-bd74-c0ef0a83f37b",
+      "containerId": "27a1f78a-69d1-4891-bc58-b3330cb658c9",
+      "parentId": null,
+      "pageId": null,
+      "name": "Runs",
+      "rect": {
+        "x": 270,
+        "y": 10,
+        "width": 240,
+        "height": 96
+      },
+      "needsReview": false,
+      "locked": false,
+      "floating": false,
+      "source": null
+    }
+  ],
+  "arrows": [],
+  "perspectives": [],
+  "arrivals": [],
+  "annotations": [
+    {
+      "id": "1839310e-9502-4f51-819c-99880aeab8b5",
+      "markingId": "b4f903b3-c796-48ea-8e10-0bcfd3e7a43e",
+      "layerId": "db060009-8f1a-4e60-9220-e41b5239f721",
+      "name": null,
+      "parentAnnotationId": null,
+      "parentRole": null,
+      "type": {
+        "specId": "decoration-style",
+        "typeId": "styled-label"
+      },
+      "values": {
+        "label": "Helper label",
+        "line": "underline",
+        "style": "solid"
+      },
+      "entries": []
+    },
+    {
+      "id": "e9c62b1e-5832-4496-bea8-2e8cdcc5f572",
+      "markingId": "f696e7e0-4309-4d7f-9a8c-2abc2dcab21d",
+      "layerId": "db060009-8f1a-4e60-9220-e41b5239f721",
+      "name": null,
+      "parentAnnotationId": null,
+      "parentRole": null,
+      "type": {
+        "specId": "decoration-style",
+        "typeId": "styled-label"
+      },
+      "values": {
+        "label": "Helper label",
+        "line": "underline",
+        "style": "dotted"
+      },
+      "entries": []
+    },
+    {
+      "id": "b5988157-e70b-4671-a2f8-79dcbcafc5f0",
+      "markingId": "0c168883-3d03-45fa-b856-2ebd2674dc25",
+      "layerId": "db060009-8f1a-4e60-9220-e41b5239f721",
+      "name": null,
+      "parentAnnotationId": null,
+      "parentRole": null,
+      "type": {
+        "specId": "decoration-style",
+        "typeId": "styled-label"
+      },
+      "values": {
+        "label": "Helper label",
+        "line": "underline",
+        "style": "dashed"
+      },
+      "entries": []
+    },
+    {
+      "id": "49bb12ad-f3d8-4a9f-af92-11c4cd80d4d2",
+      "markingId": "79ad0164-c268-43df-b1b6-014ccf27ec22",
+      "layerId": "db060009-8f1a-4e60-9220-e41b5239f721",
+      "name": null,
+      "parentAnnotationId": null,
+      "parentRole": null,
+      "type": {
+        "specId": "decoration-style",
+        "typeId": "styled-label"
+      },
+      "values": {
+        "label": "Helper label",
+        "line": "line-through",
+        "style": "dotted"
+      },
+      "entries": []
+    },
+    {
+      "id": "9ee15e30-e663-49ab-9342-fe9ad036db7c",
+      "markingId": "7518e9ad-d055-4be7-9d76-184301f28534",
+      "layerId": "db060009-8f1a-4e60-9220-e41b5239f721",
+      "name": null,
+      "parentAnnotationId": null,
+      "parentRole": null,
+      "type": {
+        "specId": "decoration-style",
+        "typeId": "styled-label"
+      },
+      "values": {
+        "label": "Helper label",
+        "line": "none",
+        "style": "dotted"
+      },
+      "entries": []
+    },
+    {
+      "id": "d4761353-77f3-48fb-aa04-172393857244",
+      "markingId": "403f6cc1-791c-4378-bd74-c0ef0a83f37b",
+      "layerId": "db060009-8f1a-4e60-9220-e41b5239f721",
+      "name": null,
+      "parentAnnotationId": null,
+      "parentRole": null,
+      "type": {
+        "specId": "decoration-style",
+        "typeId": "styled-runs"
+      },
+      "values": {},
+      "entries": []
+    }
+  ]
+}
