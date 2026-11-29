@@ -153,7 +153,7 @@ describe('the text-expressions fixture', () => {
     expect(textOf(avatar, 'handle').text).toBe('@ana');
   });
 
-  it('the counter counts grapheme clusters: "é👍" (e + U+0301) is 2/2, gray', () => {
+  it('the counter counts grapheme clusters: e + U+0301 and a thumbs-up is 2/2, gray', () => {
     const counter = draw('char-counter', { text: 'é👍', max: 2 });
     expect(textOf(counter, 'count')).toEqual({ text: '2/2', color: '#475569' });
   });
