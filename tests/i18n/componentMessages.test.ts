@@ -181,6 +181,19 @@ const COMPONENT_CASES: readonly ((c: Raw) => void)[] = [
       ],
     };
   },
+  // The text operations (TX1 of #3288): the operand counts, including `needs {min} or {max} operands`.
+  (c) => {
+    c.template = {
+      type: 'frame',
+      children: [
+        { type: 'text', text: { $slice: [{ $field: 'a' }] } },
+        { type: 'text', text: { $charAt: [{ $field: 'a' }] } },
+        { type: 'text', text: { $upper: [{ $field: 'a' }] } },
+        { type: 'text', text: { $charAt: 'x' } },
+        { type: 'rect', fill: { $length: { $field: 'a' } } },
+      ],
+    };
+  },
   // Row wrapping (MC4): `lineGap`, `maxPerLine` and `maxLines` without `wrap`.
   (c) => {
     c.template = {
