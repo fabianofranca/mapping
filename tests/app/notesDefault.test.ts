@@ -15,8 +15,8 @@ import { MemoryDirectory } from '../storage/memoryFs';
 
 // ME3: the bundled notes library is applied by default. A new project (local and in a folder)
 // is born with it; a project with a schema earlier than 13 gets it on opening (in memory, no
-// undo, and the first save writes `specs/notas/`); a project already on v14 stays as it is.
-// Library ids and paths kept verbatim: `notas`, `nota` (the layer name is now "Notes")
+// undo, and the first save writes `specs/notes/`); a project already on v14 stays as it is.
+// Library ids and paths: `notes`, `note` (the layer name is "Notes")
 
 const pickDirectory = vi.fn<() => Promise<DirectoryHandleLike | null>>();
 
@@ -55,12 +55,12 @@ afterEach(async () => {
   clearReportedErrors();
 });
 
-const SPEC_DIR = 'specs/notas';
-const SPEC_FILE = `${SPEC_DIR}/notas.spec.json`;
+const SPEC_DIR = 'specs/notes';
+const SPEC_FILE = `${SPEC_DIR}/notes.spec.json`;
 const PACKAGE_PATHS = [
   SPEC_FILE,
-  `${SPEC_DIR}/components/nota.json`,
-  `${SPEC_DIR}/docs/nota.md`,
+  `${SPEC_DIR}/components/note.json`,
+  `${SPEC_DIR}/docs/note.md`,
 ];
 
 async function openedSession(): Promise<NonNullable<typeof app.openProject.value>> {
@@ -75,7 +75,7 @@ function projectOf(opened: NonNullable<typeof app.openProject.value>): Project {
   return p;
 }
 
-const notesLayers = (p: Project) => p.layers.filter((l) => l.spec?.specId === 'notas');
+const notesLayers = (p: Project) => p.layers.filter((l) => l.spec?.specId === 'notes');
 
 /** The mapping.json of a schema 12 project: today's with the old version (the migration is the real one). */
 function v12Text(p: Project): string {
@@ -98,18 +98,18 @@ function withNotes() {
 }
 
 describe('new project', () => {
-  it('local: is born with the notas specialization, the Notes layer and specs/notas/ in storage', async () => {
+  it('local: is born with the notes specialization, the Notes layer and specs/notes/ in storage', async () => {
     expect((await app.createLocalProject('New')).ok).toBe(true);
     const opened = await openedSession();
     const project = projectOf(opened);
     expect(project.specializations).toEqual([
-      expect.objectContaining({ id: 'notas', file: SPEC_FILE }),
+      expect.objectContaining({ id: 'notes', file: SPEC_FILE }),
     ]);
     // The first layer takes the name in the interface language; the notes one comes from the library.
     expect(project.layers).toHaveLength(2);
     expect(project.layers.at(-1)?.name).toBe('Notes');
     expect(notesLayers(project)).toHaveLength(1);
-    expect(project.layers.at(-1)?.spec).toEqual({ specId: 'notas', layerId: 'notas' });
+    expect(project.layers.at(-1)?.spec).toEqual({ specId: 'notes', layerId: 'notes' });
     expect(opened.session.store.canUndo.value).toBe(false);
 
     for (const path of PACKAGE_PATHS) {
@@ -121,9 +121,9 @@ describe('new project', () => {
     );
     expect(
       await (
-        await opened.session.storage.readSpecFile(`${SPEC_DIR}/docs/nota.md`)
+        await opened.session.storage.readSpecFile(`${SPEC_DIR}/docs/note.md`)
       )?.text(),
-    ).toBe(NOTES_LIBRARY.files.get('docs/nota.md'));
+    ).toBe(NOTES_LIBRARY.files.get('docs/note.md'));
 
     // Reopening from storage keeps everything and the component catalog reads the package.
     const id = opened.localId ?? '';
@@ -133,18 +133,18 @@ describe('new project', () => {
     expect(projectOf(reopened).specializations).toHaveLength(1);
     await reopened.session.components.whenIdle();
     expect(
-      reopened.session.components.catalog.value.get('notas')?.byType.has('nota'),
+      reopened.session.components.catalog.value.get('notes')?.byType.has('note'),
     ).toBe(true);
   });
 
-  it('in a folder: writes specs/notas/ before mapping.json, which cites the specialization', async () => {
+  it('in a folder: writes specs/notes/ before mapping.json, which cites the specialization', async () => {
     const root = new MemoryDirectory('my-folder');
     expect((await app.createFolderProject(root, 'P', [])).ok).toBe(true);
 
     for (const path of PACKAGE_PATHS) {
       expect(await root.read(path), path).not.toBeNull();
     }
-    const notesDir = root.dirs.get('specs')?.dirs.get('notas');
+    const notesDir = root.dirs.get('specs')?.dirs.get('notes');
     const mappingTick = root.modified.get('mapping.json') ?? 0;
     expect(mappingTick).toBeGreaterThan(0);
     for (const [name, tick] of notesDir?.modified ?? []) {
@@ -156,7 +156,7 @@ describe('new project', () => {
     const saved = deserialize((await root.read('mapping.json')) ?? '');
     if (!saved.ok) throw new Error('invalid mapping');
     expect(saved.project.specializations).toEqual([
-      expect.objectContaining({ id: 'notas', file: SPEC_FILE }),
+      expect.objectContaining({ id: 'notes', file: SPEC_FILE }),
     ]);
     expect(saved.project.layers).toHaveLength(2);
     expect(saved.project.layers.at(-1)?.name).toBe('Notes');
@@ -169,7 +169,7 @@ describe('new project', () => {
 });
 
 describe('open existing project', () => {
-  it('v12 without notes: opens with the library in memory, no undo; the first save writes specs/notas/, the backup and a v16 mapping', async () => {
+  it('v12 without notes: opens with the library in memory, no undo; the first save writes specs/notes/, the backup and a v16 mapping', async () => {
     const original = v12Text(sampleProject());
     const root = folderOf(original);
     pickDirectory.mockResolvedValue(root);
@@ -178,7 +178,7 @@ describe('open existing project', () => {
     const opened = await openedSession();
     const project = projectOf(opened);
     expect(project.specializations).toEqual([
-      expect.objectContaining({ id: 'notas', file: SPEC_FILE }),
+      expect.objectContaining({ id: 'notes', file: SPEC_FILE }),
     ]);
     expect(notesLayers(project)).toHaveLength(1);
     // In memory: no undo and nothing on disk yet.
@@ -188,7 +188,7 @@ describe('open existing project', () => {
     expect(root.dirs.has('backups')).toBe(false);
     // The catalog already sees the note type.
     await opened.session.components.whenIdle();
-    expect(opened.session.components.catalog.value.get('notas')?.byType.has('nota')).toBe(
+    expect(opened.session.components.catalog.value.get('notes')?.byType.has('note')).toBe(
       true,
     );
 
@@ -203,7 +203,7 @@ describe('open existing project', () => {
     expect(saved.project.schemaVersion).toBe(27);
     expect(saved.project.project.name).toBe('Renamed');
     expect(saved.project.specializations).toEqual([
-      expect.objectContaining({ id: 'notas', file: SPEC_FILE }),
+      expect.objectContaining({ id: 'notes', file: SPEC_FILE }),
     ]);
     expect(notesLayers(saved.project)).toHaveLength(1);
     const backups = [...(root.dirs.get('backups')?.files.keys() ?? [])];
@@ -221,7 +221,7 @@ describe('open existing project', () => {
     expect(opened.session.store.canUndo.value).toBe(false);
   });
 
-  it('v12 local: storage receives specs/notas/ on the first save', async () => {
+  it('v12 local: storage receives specs/notes/ on the first save', async () => {
     const library = await local.openLocalLibrary();
     await library?.create('v12', {
       mapping: v12Text(sampleProject()),
@@ -245,7 +245,7 @@ describe('open existing project', () => {
     library?.close();
   });
 
-  it('already on v14 without the notas specialization: does not add it', async () => {
+  it('already on v14 without the notes specialization: does not add it', async () => {
     const root = folderOf(serialize(sampleProject()));
     pickDirectory.mockResolvedValue(root);
     expect((await app.openFolder()).ok).toBe(true);
@@ -259,7 +259,7 @@ describe('open existing project', () => {
     expect(root.dirs.has('specs')).toBe(false);
   });
 
-  it('v12 that already has the notas specialization (applied by the person): does not duplicate', async () => {
+  it('v12 that already has the notes specialization (applied by the person): does not duplicate', async () => {
     const { project, files } = withNotes();
     const root = folderOf(v12Text(project), files);
     pickDirectory.mockResolvedValue(root);
@@ -277,12 +277,12 @@ describe('open existing project', () => {
     // The person's copy remains the one on disk, without rewriting the package over it.
     const before = root.dirs
       .get('specs')
-      ?.dirs.get('notas')
-      ?.modified.get('notas.spec.json');
+      ?.dirs.get('notes')
+      ?.modified.get('notes.spec.json');
     opened.session.actions.renameProject('Renamed');
     await opened.session.flush();
     expect(
-      root.dirs.get('specs')?.dirs.get('notas')?.modified.get('notas.spec.json'),
+      root.dirs.get('specs')?.dirs.get('notes')?.modified.get('notes.spec.json'),
     ).toBe(before);
     const saved = deserialize((await root.read('mapping.json')) ?? '');
     if (!saved.ok) throw new Error('invalid mapping');

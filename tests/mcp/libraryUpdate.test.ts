@@ -5,6 +5,7 @@ import {
   mkdtempSync,
   readFileSync,
   readdirSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
@@ -899,20 +900,38 @@ describe('propose_changes with the package folder', () => {
   });
 });
 
-// `builtin` (stage #2081, TX2): the notes library at version 4 moves to the built-in version 7
-// (FN3: version 5 added nothing to the table, version 6 folded it into the note).
+// `builtin` (stage #2081, TX2; renamed in stage #3136, MZ5): the notes library at version 4 or 5
+// (then still the `notas` library) moves to the built-in version 8 of `notes`, with the id change.
 describe('builtin: update to the built-in version of the notes library', () => {
   const name = 'projetos/notes-v4';
   let dir: string;
   const fixtures = join('tests', 'model', 'fixtures');
 
-  /** Writes the old copy (`spec`, and the table files it still had) over a project created with the current notes library. */
+  /**
+   * Turns a project created with the current notes library into an old `notas` project: the old
+   * spec (and the table files it still had) under `specs/notas/`, the id `notas` in `mapping.json`.
+   */
   function downgradeTo(spec: string, version: number, withText: boolean): void {
+    renameSync(join(dir, 'specs', 'notes'), join(dir, 'specs', 'notas'));
     const notes = join(dir, 'specs', 'notas');
+    rmSync(join(notes, 'notes.spec.json'));
     writeFileSync(
       join(notes, 'notas.spec.json'),
       readFileSync(join(fixtures, spec), 'utf8'),
     );
+    for (const [dirName, ext, old] of [
+      ['components', 'json', { note: 'nota', text: 'texto' }],
+      ['docs', 'md', { note: 'nota', text: 'texto' }],
+    ] as const) {
+      renameSync(
+        join(notes, dirName, `note.${ext}`),
+        join(notes, dirName, `${old.note}.${ext}`),
+      );
+      renameSync(
+        join(notes, dirName, `text.${ext}`),
+        join(notes, dirName, `${old.text}.${ext}`),
+      );
+    }
     writeFileSync(
       join(notes, 'components', 'tabela.json'),
       readFileSync(join(fixtures, 'notas-tabela', 'tabela.json'), 'utf8'),
@@ -927,9 +946,18 @@ describe('builtin: update to the built-in version of the notes library', () => {
     }
     const file = join(dir, 'mapping.json');
     const project = JSON.parse(readFileSync(file, 'utf8')) as {
-      specializations: { id: string; version: number }[];
+      specializations: { id: string; version: number; file: string }[];
+      layers: { spec: { specId: string; layerId: string } | null }[];
     };
-    for (const s of project.specializations) if (s.id === 'notas') s.version = version;
+    for (const s of project.specializations) {
+      if (s.id !== 'notes') continue;
+      s.id = 'notas';
+      s.file = 'specs/notas/notas.spec.json';
+      s.version = version;
+    }
+    for (const l of project.layers) {
+      if (l.spec?.specId === 'notes') l.spec = { specId: 'notas', layerId: 'notas' };
+    }
     writeFileSync(file, JSON.stringify(project, null, 2));
   }
 
@@ -941,24 +969,51 @@ describe('builtin: update to the built-in version of the notes library', () => {
     downgradeToV4();
   });
 
-  it('plan_library_update with builtin: update from 4 to 7, not additive, builtin in the response', async () => {
+  it('plan_library_update with builtin: update from 4 to 8, not additive, builtin in the response', async () => {
     const plan = ok(
       await mcp.call<Plan & { builtin?: string; path?: string }>('plan_library_update', {
+        project: name,
+        builtin: 'notes',
+      }),
+    );
+    expect(plan.decision).toBe('update');
+    expect(plan.specId).toBe('notes');
+    expect(plan.from).toBe(4);
+    expect(plan.to).toBe(8);
+    expect(plan.additive).toBe(false);
+    expect(plan.builtin).toBe('notes');
+    expect(plan.path).toBeUndefined();
+    expect(plan.validation.valid).toBe(true);
+    expect(plan.hint).toContain('builtin');
+    expect(plan.steps?.map((s) => s.step)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ op: 'rename-type', from: 'nota', to: 'note' }),
+      ]),
+    );
+  });
+
+  it('the former id notas gives the same plan as notes', async () => {
+    const byNew = ok(
+      await mcp.call<Plan & { builtin?: string }>('plan_library_update', {
+        project: name,
+        builtin: 'notes',
+      }),
+    );
+    const byOld = ok(
+      await mcp.call<Plan & { builtin?: string }>('plan_library_update', {
         project: name,
         builtin: 'notas',
       }),
     );
-    expect(plan.decision).toBe('update');
-    expect(plan.from).toBe(4);
-    expect(plan.to).toBe(7);
-    expect(plan.additive).toBe(false);
-    expect(plan.builtin).toBe('notas');
-    expect(plan.path).toBeUndefined();
-    expect(plan.validation.valid).toBe(true);
-    expect(plan.hint).toContain('builtin');
+    expect(byOld.decision).toBe('update');
+    expect(byOld.specId).toBe('notes');
+    expect(byOld.from).toBe(4);
+    expect(byOld.to).toBe(8);
+    expect(byOld.steps).toEqual(byNew.steps);
+    expect(byOld.validation).toEqual(byNew.validation);
   });
 
-  it('plan_library_update with builtin on a v5 project: from 5 to 7, not additive, lists the rename-type step', async () => {
+  it('plan_library_update with builtin on a v5 project: from 5 to 8, not additive, lists the rename steps', async () => {
     const v5 = 'projetos/notes-v5';
     ok(await mcp.call('create_project', { path: v5, name: 'Notes v5' }));
     const previous = dir;
@@ -968,23 +1023,27 @@ describe('builtin: update to the built-in version of the notes library', () => {
     const plan = ok(
       await mcp.call<Plan & { builtin?: string }>('plan_library_update', {
         project: v5,
-        builtin: 'notas',
+        builtin: 'notes',
       }),
     );
     expect(plan.decision).toBe('update');
+    expect(plan.specId).toBe('notes');
     expect(plan.from).toBe(5);
-    expect(plan.to).toBe(7);
+    expect(plan.to).toBe(8);
     expect(plan.additive).toBe(false);
     expect(plan.validation.valid).toBe(true);
     expect(plan.missingMigrations ?? []).toEqual([]);
-    expect(plan.steps?.map((s) => s.step)).toEqual([
-      expect.objectContaining({ op: 'rename-type', from: 'tabela', to: 'nota' }),
-    ]);
+    expect(plan.steps?.map((s) => s.step)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ op: 'rename-type', from: 'tabela', to: 'note' }),
+        expect.objectContaining({ op: 'rename-type', from: 'nota', to: 'note' }),
+      ]),
+    );
   });
 
-  it('propose_changes: update_specialization builtin and create_marking notas/texto in the same batch', async () => {
+  it('propose_changes: update_specialization builtin and create_marking notes/text in the same batch', async () => {
     const result = await propose(mcp, name, [
-      { op: 'update_specialization', builtin: 'notas' },
+      { op: 'update_specialization', builtin: 'notes' },
       {
         op: 'add_container',
         name: 'Screen',
@@ -995,51 +1054,56 @@ describe('builtin: update to the built-in version of the notes library', () => {
       {
         op: 'create_marking',
         container: 'Screen',
-        annotation: { type: 'notas/texto', values: { texto: 'Hello' } },
+        annotation: { type: 'notes/text', values: { text: 'Hello' } },
         name: 'Label',
       },
     ]);
     expect(result.proposed, JSON.stringify(result)).toBe(true);
-    expect(result.summary[0]).toMatch(/Update the specialization "notas" to v7/);
+    expect(result.summary[0]).toMatch(/Update the specialization "notes" to v8/);
     expect(result.files.packages).toEqual([
       expect.objectContaining({ files: 11 }) as unknown,
     ]);
     const id = result.proposal.id;
     const proposal = readProposal(dir, id);
-    const texto = proposal.changes.find(
+    const text = proposal.changes.find(
       (c) =>
         c.entity === 'annotation' &&
-        JSON.stringify(c.to).includes('"texto"') &&
+        JSON.stringify(c.to).includes('"text"') &&
         JSON.stringify(c.to).includes('Hello'),
     );
-    expect(texto).toBeDefined();
+    expect(text).toBeDefined();
     reviewDecide(dir, id, { level: 'proposal', id: null }, 'accepted');
     const applied = applyAccepted(readProject(dir), readProposal(dir, id), NOW);
     if (!applied.ok) throw new Error(JSON.stringify(applied.issues));
-    expect(applied.project.specializations.find((s) => s.id === 'notas')?.version).toBe(
-      7,
+    expect(applied.project.specializations.find((s) => s.id === 'notes')?.version).toBe(
+      8,
     );
+    expect(applied.project.specializations.some((s) => s.id === 'notas')).toBe(false);
     expect(applied.packages).toHaveLength(1);
+    expect(applied.packages[0]).toMatchObject({ specId: 'notes', version: 8 });
+    expect(
+      applied.project.specializations.find((s) => s.id === 'notes')?.file,
+    ).toBe('specs/notes/notes.spec.json');
     expect(readdirSync(join(dir, applied.packages[0]!.from)).sort()).toEqual([
       'components',
       'docs',
-      'notas.spec.json',
+      'notes.spec.json',
     ]);
     expect(
       readdirSync(join(dir, applied.packages[0]!.from, 'components')).sort(),
-    ).toEqual(['colchete.json', 'linha.json', 'moldura.json', 'nota.json', 'texto.json']);
+    ).toEqual(['bracket.json', 'frame.json', 'line.json', 'note.json', 'text.json']);
   });
 
-  it('builtin with path/file, neither, or an unknown id: invalid-arguments listing notas', async () => {
+  it('builtin with path/file, neither, or an unknown id: invalid-arguments listing notes', async () => {
     const expectInvalid = (failure: ReturnType<typeof errorOf>) => {
       expect(failure.code).toBe('invalid-arguments');
-      expect(failure.builtin).toEqual(['notas']);
+      expect(failure.builtin).toEqual(expect.arrayContaining(['notes']));
     };
     expectInvalid(
       errorOf(
         await mcp.call('plan_library_update', {
           project: name,
-          builtin: 'notas',
+          builtin: 'notes',
           path: 'lib/material3',
         }),
       ),
@@ -1049,7 +1113,7 @@ describe('builtin: update to the built-in version of the notes library', () => {
       errorOf(await mcp.call('plan_library_update', { project: name, builtin: 'xyz' })),
     );
     for (const op of [
-      { op: 'update_specialization', builtin: 'notas', file: 'lib/material3' },
+      { op: 'update_specialization', builtin: 'notes', file: 'lib/material3' },
       { op: 'update_specialization' },
       { op: 'update_specialization', builtin: 'xyz' },
     ]) {
@@ -1057,7 +1121,7 @@ describe('builtin: update to the built-in version of the notes library', () => {
         errors?: { code: string; detail?: { builtin?: string[] } }[];
       }>('propose_changes', { project: name, title: 'x', operations: [op] });
       expect(JSON.stringify(failed), JSON.stringify(op)).toContain('invalid-arguments');
-      expect(JSON.stringify(failed)).toContain('notas');
+      expect(JSON.stringify(failed)).toContain('notes');
     }
   });
 });

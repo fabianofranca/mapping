@@ -63,10 +63,10 @@ beforeAll(async () => {
   writeFileSync(join(dir, 'mapping.json'), serialize(project()));
   roots = new Roots([base]);
   loaded = await loadProject(roots, await findProject(roots, 'screens'));
-  // Project with the notes library (type `nota`, floating), with the `specs/notas/` folder beside it.
-  const notesDir = join(base, 'notas');
+  // Project with the notes library (type `note`, floating), with the `specs/notes/` folder beside it.
+  const notesDir = join(base, 'notes');
   for (const [path, text] of NOTES_FILES) {
-    const file = join(notesDir, 'specs', 'notas', ...path.split('/'));
+    const file = join(notesDir, 'specs', 'notes', ...path.split('/'));
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, text);
   }
@@ -79,7 +79,7 @@ beforeAll(async () => {
     join(notesDir, 'mapping.json'),
     serialize(applyBundledLibrary(bare, NOTES_LIBRARY, { newId: () => 'LN' }).project),
   );
-  notes = await loadProject(roots, await findProject(roots, 'notas'));
+  notes = await loadProject(roots, await findProject(roots, 'notes'));
 });
 
 afterAll(() => {
@@ -178,7 +178,7 @@ describe('create_marking without rect: free space', () => {
         {
           op: 'create_marking',
           as: '$note',
-          annotation: { type: 'notas/nota' },
+          annotation: { type: 'notes/note' },
         } as Operation,
       ],
       notes,
@@ -197,7 +197,7 @@ describe('create_marking without rect: free space', () => {
         {
           op: 'create_marking',
           as: '$note',
-          annotation: { type: 'notas/nota' },
+          annotation: { type: 'notes/note' },
           near: '$screen',
         } as Operation,
       ],

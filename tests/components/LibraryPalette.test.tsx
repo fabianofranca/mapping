@@ -277,8 +277,8 @@ describe('Library palette: floating type (notes)', () => {
     const created = project.markings.at(-1);
     expect(created).toMatchObject({ floating: true, containerId: null, parentId: null });
     expect(project.annotations.find((a) => a.markingId === created?.id)?.type).toEqual({
-      specId: 'notas',
-      typeId: 'nota',
+      specId: 'notes',
+      typeId: 'note',
     });
     expect(harness.ui.selection.value).toEqual({ kind: 'marking', id: created?.id });
   });

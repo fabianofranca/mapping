@@ -475,7 +475,11 @@ export async function planLibraryUpdate(
   let valid = true;
   let validation: Json;
   if (input.kind === 'package') {
-    const previous = decision === 'update' ? (applied?.spec ?? undefined) : undefined;
+    // A copy under a former id has no version contract with the new id: the rename is the update.
+    const previous =
+      decision === 'update' && renameFrom === undefined
+        ? (applied?.spec ?? undefined)
+        : undefined;
     const report = validatePackage(input.pkg, previous);
     const errors = issuesView(report.errors);
     // The external document is checked by the clone the project already keeps (`docRepos`).

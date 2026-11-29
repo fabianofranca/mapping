@@ -10,7 +10,7 @@ import { codeOf, connect, type Connection } from './workspace';
 // units. Through the batch: a Text created on the canvas over a density-2 container enters it with
 // twice the size, and `floating: true` takes it back to the canvas at half.
 //
-// The Text (`notas/texto`) hugs its content on both axes, so the layout of a materialized marking gives it the size
+// The Text (`notes/text`) hugs its content on both axes, so the layout of a materialized marking gives it the size
 // of its text (the `rect` of a `create_marking` only says where): "Label" measures 35 × 17 on the canvas (density 1)
 // and the same size in units, 70 × 34, in a density-2 container.
 
@@ -75,7 +75,7 @@ const createText = (): unknown[] => [
   {
     op: 'create_marking',
     rect: { x: 20, y: 20, width: 80, height: 20 },
-    annotation: { type: 'notas/texto', values: { texto: 'Label' } },
+    annotation: { type: 'notes/text', values: { text: 'Label' } },
     name: 'Label',
   },
 ];
@@ -149,7 +149,7 @@ describe('`update_marking` with `move` converts by units too', () => {
     {
       op: 'create_marking',
       rect: { x: 500, y: 20, width: 80, height: 20 },
-      annotation: { type: 'notas/texto', values: { texto: 'Loose' } },
+      annotation: { type: 'notes/text', values: { text: 'Loose' } },
       name: 'Loose',
     },
   ];
@@ -194,7 +194,7 @@ describe('a plain area carries its Text and the set scales as a whole', () => {
         op: 'create_marking',
         container: 'Screen',
         rect: { x: 40, y: 120, width: 160, height: 40 },
-        annotation: { type: 'notas/texto', values: { texto: 'Kid2' } },
+        annotation: { type: 'notes/text', values: { text: 'Kid2' } },
         name: 'Kid2',
       },
     ]);

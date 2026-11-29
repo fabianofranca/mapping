@@ -450,7 +450,7 @@ describe('derived: floating note over a photo', () => {
       containerId: null,
       parentId: null,
       specId: NOTES_SPEC_ID,
-      typeId: 'nota',
+      typeId: 'note',
       // Over photo I1.
       center: { x: photo.placement.x + 100, y: photo.placement.y + 100 },
     });

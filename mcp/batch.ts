@@ -847,9 +847,10 @@ class Batch {
     }
     const { spec, specName } = parsePackage(input.pkg);
     const impact = mode === 'update' ? checkUpdate(p, spec) : undefined;
+    // A copy under a former id has no version contract with the new id: the rename is the update.
     const previous =
-      mode === 'update'
-        ? (getSpecialization(p, builtinRenameFrom(p, spec) ?? spec.id)?.spec ?? undefined)
+      mode === 'update' && builtinRenameFrom(p, spec) === undefined
+        ? (getSpecialization(p, spec.id)?.spec ?? undefined)
         : undefined;
     const warnings = requireValid(validatePackage(input.pkg, previous));
     return {

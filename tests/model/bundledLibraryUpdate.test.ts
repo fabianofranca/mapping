@@ -1,5 +1,6 @@
 // `bundledLibraryUpdate` (stage #2081, TX2): can a project with an older copy of the notes
-// library move to the built-in version? The v4 copy is the spec of the `mcp-v0.43.0` tag.
+// library move to the built-in version? The v4 copy is the spec of the `mcp-v0.43.0` tag, under
+// its former id `notas`: updating it also renames it to `notes`.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -13,7 +14,7 @@ import {
   getSpecialization,
   parseSpecText,
   setFieldValue,
-  updateSpecialization,
+  updateBundledLibrary,
   type Project,
 } from '../../src/model';
 import { emptyProject } from './fixtures';
@@ -27,21 +28,22 @@ function v4Project(): Project {
 }
 
 describe('bundledLibraryUpdate', () => {
-  it('update: notes at version 4 move to 7 with the spec and the package files', () => {
+  it('update: notes at version 4 move to 8 with the spec and the package files', () => {
     const result = bundledLibraryUpdate(v4Project(), NOTES_LIBRARY);
     if (result.decision !== 'update') throw new Error(result.decision);
     expect(result.from).toBe(4);
-    expect(result.to).toBe(7);
-    expect(result.spec.version).toBe(7);
+    expect(result.to).toBe(8);
+    expect(result.renameFrom).toBe('notas');
+    expect(result.spec.version).toBe(8);
     expect(result.packageFiles.has(NOTES_SPEC_FILE)).toBe(false);
-    expect(result.packageFiles.has('components/texto.json')).toBe(true);
+    expect(result.packageFiles.has('components/text.json')).toBe(true);
   });
 
-  it('not-newer: the library applied at version 7 changes nothing', () => {
+  it('not-newer: the library applied at version 8 changes nothing', () => {
     const { project } = applyBundledLibrary(emptyProject(), NOTES_LIBRARY);
     expect(bundledLibraryUpdate(project, NOTES_LIBRARY)).toEqual({
       decision: 'not-newer',
-      from: 7,
+      from: 8,
     });
   });
 
@@ -51,9 +53,9 @@ describe('bundledLibraryUpdate', () => {
     });
   });
 
-  it('the result: updating brings the texto type and loses no annotation', () => {
+  it('the result: updating brings the text type and loses no annotation', () => {
     let p = v4Project();
-    const layer = p.layers.find((l) => l.spec?.specId === NOTES_ID)!.id;
+    const layer = p.layers.find((l) => l.spec?.specId === 'notas')!.id;
     p = createMarking(p, {
       id: 'N1',
       containerId: null,
@@ -64,19 +66,20 @@ describe('bundledLibraryUpdate', () => {
       id: 'AN1',
       markingId: 'N1',
       layerId: layer,
-      type: { specId: NOTES_ID, typeId: 'nota' },
+      type: { specId: 'notas', typeId: 'nota' },
     });
     p = setFieldValue(p, 'AN1', 'texto', 'Kept');
-    const result = bundledLibraryUpdate(p, NOTES_LIBRARY);
-    if (result.decision !== 'update') throw new Error(result.decision);
-    const updated = updateSpecialization(p, result.spec);
+    const result = updateBundledLibrary(p, NOTES_LIBRARY);
+    if (result === null) throw new Error('no update');
+    const updated = result.project;
+    expect(getSpecialization(updated, 'notas')).toBeNull();
     const entry = getSpecialization(updated, NOTES_ID);
-    expect(entry?.version).toBe(7);
+    expect(entry?.version).toBe(8);
     const types = entry?.spec?.layers.flatMap((l) => l.annotationTypes.map((t) => t.id));
-    expect(types).toContain('texto');
+    expect(types).toContain('text');
     expect(updated.annotations).toHaveLength(p.annotations.length);
-    expect(updated.annotations.find((a) => a.id === 'AN1')?.values).toEqual(
-      p.annotations.find((a) => a.id === 'AN1')?.values,
-    );
+    const kept = updated.annotations.find((a) => a.id === 'AN1');
+    expect(kept?.type).toEqual({ specId: NOTES_ID, typeId: 'note' });
+    expect(kept?.values).toMatchObject({ text: 'Kept' });
   });
 });

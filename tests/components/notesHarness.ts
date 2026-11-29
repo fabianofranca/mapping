@@ -2,12 +2,12 @@ import { NOTES_FILES, NOTES_SPEC_FILE } from '../../libraries/notes';
 import { parseSpecText } from '../../src/model';
 import { libraryHarness, type LibraryHarness } from './libraryHarness';
 
-/** The floating `nota` type of the embedded notes library. */
-export const NOTE = { specId: 'notas', typeId: 'nota' } as const;
+/** The floating `note` type of the embedded notes library. */
+export const NOTE = { specId: 'notes', typeId: 'note' } as const;
 
 /**
  * `libraryHarness` (Material 3 applied) with the notes library also applied: there are
- * common types (`m3-button`, `m3-column`) and the floating one (`nota`).
+ * common types (`m3-button`, `m3-column`) and the floating one (`note`).
  */
 export async function notesHarness(): Promise<LibraryHarness> {
   const harness = await libraryHarness();
