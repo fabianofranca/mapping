@@ -1,0 +1,28 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "styled-label",
+  "name": "Styled label",
+  "description": "A helper label whose decoration (`none`, `underline` or `line-through`) and decoration style (`solid`, `dotted` or `dashed`) come from fields.",
+  "size": { "width": 240, "height": 48 },
+  "preview": { "label": "Helper label", "line": "underline", "style": "dotted" },
+  "template": {
+    "type": "frame",
+    "name": "box",
+    "layout": { "type": "column", "align": "start", "justify": "center" },
+    "children": [
+      {
+        "type": "text",
+        "name": "fill",
+        "width": "fill",
+        "text": { "$field": "label" },
+        "color": "#1F2937",
+        "font": {
+          "size": 28,
+          "decoration": { "$field": "line" },
+          "decorationStyle": { "$field": "style" }
+        }
+      }
+    ]
+  }
+}

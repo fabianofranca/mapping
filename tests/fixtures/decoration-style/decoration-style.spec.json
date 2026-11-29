@@ -1,0 +1,43 @@
+{
+  "format": "mapping-spec",
+  "formatVersion": 24,
+  "id": "decoration-style",
+  "name": "Decoration style",
+  "version": 1,
+  "description": "The test library of the decoration-style stage (script R66). The Styled label (`styled-label`) draws its `label` with a `line` (none, underline or line-through) in the `style` of its `font.decorationStyle` (solid, dotted or dashed). The Styled runs (`styled-runs`) draws a wrapping text whose fixed runs carry their own dotted and dashed underlines.",
+  "layers": [
+    {
+      "id": "decoration",
+      "name": "Decoration",
+      "color": "#0B5FFF",
+      "annotationTypes": [
+        {
+          "id": "styled-label",
+          "name": "Styled label",
+          "component": "components/styled-label.json",
+          "fields": [
+            { "key": "label", "type": "string", "default": "Helper label" },
+            {
+              "key": "line",
+              "type": "enum",
+              "options": ["none", "underline", "line-through"],
+              "default": "underline"
+            },
+            {
+              "key": "style",
+              "type": "enum",
+              "options": ["solid", "dotted", "dashed"],
+              "default": "dotted"
+            }
+          ]
+        },
+        {
+          "id": "styled-runs",
+          "name": "Styled runs",
+          "component": "components/styled-runs.json",
+          "fields": []
+        }
+      ]
+    }
+  ]
+}

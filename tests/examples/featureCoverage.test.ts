@@ -72,6 +72,11 @@ const PENDING_AFTER_REMOVAL: string[] = [];
  * ('Out' decision of #486); the feature is covered by tests/model/specV10.test.ts and by script R18.
  */
 const MISSING_TODAY: string[] = [
+  // `decorationStyle` on a font and on a run (component formatVersion 4, stage #3287, DS3; decision 9): the stage
+  // adds no example package (each one needs its `examples/README.md` section, held by #1905), so the keys have no
+  // example today. Covered by tests/fixtures/decoration-style/, the DS1 and DS2 tests and script R66.
+  'component:font.decorationStyle',
+  'component:run.decorationStyle',
   // `except` in a slot's `accepts` clause (formatVersion 26, stage #2918, FG1; decision 11): the stage adds no
   // example package (each one needs its `examples/README.md` section, held by #1905), so the key has no example
   // today; #2951 brings a real one. Covered by tests/model/specSlotExcept.test.ts and, for the app, by
