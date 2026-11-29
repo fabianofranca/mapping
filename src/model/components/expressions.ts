@@ -11,6 +11,7 @@ import type {
   FieldValues,
 } from './componentFormat';
 import { isRowsNode, isRunsKey } from './componentFormat';
+import { textUnits } from './textUnits';
 
 /** Numeric operations (format 4): the key and the arity (list of `min` or more, or fixed). */
 export const NUMERIC_OPS: Readonly<
@@ -34,6 +35,19 @@ export const NUMERIC_OPS: Readonly<
 /** The key is a numeric operation (only its own: `constructor` and the like do not count). */
 export function isNumericOp(key: string): boolean {
   return Object.hasOwn(NUMERIC_OPS, key);
+}
+/** The text operations (format 4, TX1 of #3288): `$length` gives a number, the other five give text. */
+export const TEXT_OPS = [
+  '$length',
+  '$charAt',
+  '$slice',
+  '$upper',
+  '$lower',
+  '$trim',
+] as const;
+/** The key is a text operation (`$length`, `$charAt`…). */
+export function isTextOp(key: string): boolean {
+  return (TEXT_OPS as readonly string[]).includes(key);
 }
 /** Numeric comparisons: `[a, b]`. */
 export const COMPARISON_OPS = ['$gt', '$gte', '$lt', '$lte'] as const;
@@ -275,6 +289,7 @@ const EXPR_KEYS = [
   '$lines',
   '$provided',
   '$tokenNamed',
+  ...TEXT_OPS,
 ];
 
 function isExprObject(value: unknown): value is Record<string, unknown> {
@@ -372,12 +387,20 @@ function namedTokenValue(raw: unknown, ctx: EvalContext | undefined): string | u
   return ctx?.tokenNamed?.(name, kind) ?? literalOfKind(name, kind);
 }
 
-/** `$rows`, `$size`, `$lines`, the numeric operations and `$concat`: what needs no context. */
+/** `$rows`, `$size`, `$lines`, the numeric and text operations and `$concat`: what needs no context. */
 function evaluateComputed<T>(expr: object, values: FieldValues, fallback: T): T {
   if ('$rows' in expr || '$size' in expr || '$lines' in expr) {
     const n = evaluateCount(expr as Record<string, unknown>, values);
     return (n === undefined ? fallback : n) as T;
   }
+  const textOp = TEXT_OPS.find((op) => op in expr);
+  if (textOp !== undefined)
+    return evaluateTextOp(
+      textOp,
+      (expr as Record<string, unknown>)[textOp],
+      values,
+      fallback,
+    );
   const numericOp = Object.keys(expr).find(isNumericOp);
   if (numericOp !== undefined) {
     const n = evaluateNumeric(
@@ -391,6 +414,66 @@ function evaluateComputed<T>(expr: object, values: FieldValues, fallback: T): T 
   return parts
     .map((part) => partText(evaluate<string | number>(part, values, '')))
     .join('') as T;
+}
+
+/**
+ * The text of an operand, read as a `$concat` part: a number becomes its text; an empty field (and a table value)
+ * is empty text.
+ */
+function textOperand(expr: unknown, values: FieldValues): string {
+  const value = evaluate<unknown>(expr as Expr<unknown>, values, undefined);
+  if (value === undefined || value === null || Array.isArray(value)) return '';
+  return partText(value);
+}
+
+/** An index operand: its integer part, or none (empty, non-numeric text, an operation with no value). */
+function indexOperand(expr: unknown, values: FieldValues): number | undefined {
+  const n = toNumber(evaluate<unknown>(expr as Expr<unknown>, values, undefined));
+  return n === undefined ? undefined : Math.trunc(n);
+}
+
+/** `$charAt`: the unit at the index (negative from the end), none out of range. */
+function charAtOp(list: readonly unknown[], values: FieldValues): string | undefined {
+  const index = indexOperand(list[1], values);
+  if (index === undefined) return undefined;
+  return textUnits(textOperand(list[0], values)).at(index);
+}
+
+/** `$slice`: JS `slice` over the units; an end operand with no value gives none. */
+function sliceOp(list: readonly unknown[], values: FieldValues): string | undefined {
+  const start = indexOperand(list[1], values);
+  if (start === undefined) return undefined;
+  const end = list.length > 2 ? indexOperand(list[2], values) : undefined;
+  if (list.length > 2 && end === undefined) return undefined;
+  return textUnits(textOperand(list[0], values)).slice(start, end).join('');
+}
+
+type TextFn = (operand: unknown, values: FieldValues) => string | undefined;
+
+const asList = (operand: unknown): readonly unknown[] =>
+  Array.isArray(operand) ? (operand as unknown[]) : [operand];
+
+const TEXT_FNS: Readonly<Record<string, TextFn>> = {
+  $charAt: (operand, values) => charAtOp(asList(operand), values),
+  $slice: (operand, values) => sliceOp(asList(operand), values),
+  $upper: (operand, values) => textOperand(operand, values).toUpperCase(),
+  $lower: (operand, values) => textOperand(operand, values).toLowerCase(),
+  $trim: (operand, values) => textOperand(operand, values).trim(),
+};
+
+/**
+ * A text operation (`$length`, `$charAt`, `$slice`, `$upper`, `$lower`, `$trim`). `$length` is always a number
+ * (empty text is 0); the others give text, and an empty result is no value (the place's `fallback`).
+ */
+function evaluateTextOp<T>(
+  op: (typeof TEXT_OPS)[number],
+  operand: unknown,
+  values: FieldValues,
+  fallback: T,
+): T {
+  if (op === '$length') return textUnits(textOperand(operand, values)).length as T;
+  const result = (TEXT_FNS[op] as TextFn)(operand, values);
+  return (result === undefined || result === '' ? fallback : result) as T;
 }
 
 const CONDITION_KEYS = [
