@@ -12,6 +12,19 @@ import { canvasProject, editorFor, installFakeCanvas } from './harness';
 const WIDTH = 380;
 const HEIGHT = 700;
 
+/** Screen box of a canvas rectangle in the current view. */
+function screenBox(
+  view: { x: number; y: number; scale: number },
+  rect: { x: number; y: number; width: number; height: number },
+) {
+  return {
+    x: rect.x * view.scale + view.x,
+    y: rect.y * view.scale + view.y,
+    width: rect.width * view.scale,
+    height: rect.height * view.scale,
+  };
+}
+
 describe('CanvasController: fitSelection', () => {
   const frames: FrameRequestCallback[] = [];
   const flush = () => {
@@ -44,19 +57,6 @@ describe('CanvasController: fitSelection', () => {
     });
     flush();
     return { ...editor, container, controller };
-  }
-
-  /** Screen box of a canvas rectangle in the current view. */
-  function screenBox(
-    view: { x: number; y: number; scale: number },
-    rect: { x: number; y: number; width: number; height: number },
-  ) {
-    return {
-      x: rect.x * view.scale + view.x,
-      y: rect.y * view.scale + view.y,
-      width: rect.width * view.scale,
-      height: rect.height * view.scale,
-    };
   }
 
   it('fits a marking inside a container, centered and with the Fit all margin', () => {
@@ -168,6 +168,116 @@ describe('CanvasController: fitSelection', () => {
     controller.fitSelection();
     flush();
     expect(view.viewport.value.scale).toBeCloseTo((WIDTH - 2 * FIT_PADDING) / 100);
+    controller.destroy();
+  });
+});
+
+// Reveal selection (canvas navigation stage, TZ1): `revealSelection()` only pans, never zooms,
+// and does nothing when the item is already in view.
+
+describe('CanvasController: revealSelection', () => {
+  const frames: FrameRequestCallback[] = [];
+  const flush = () => {
+    while (frames.length > 0) for (const frame of frames.splice(0)) frame(0);
+  };
+
+  beforeAll(() => {
+    installFakeCanvas();
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+      frames.push(cb);
+      return frames.length;
+    });
+    vi.stubGlobal('cancelAnimationFrame', () => undefined);
+  });
+  afterAll(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  function setup() {
+    const editor = editorFor(canvasProject());
+    const container = document.createElement('div');
+    Object.defineProperty(container, 'clientWidth', { value: WIDTH });
+    Object.defineProperty(container, 'clientHeight', { value: HEIGHT });
+    document.body.append(container);
+    const controller = new CanvasController({
+      container,
+      display: createDisplayImages<ImageBitmap>(() => new Promise(() => undefined)),
+      ...editor,
+    });
+    flush();
+    return { ...editor, container, controller };
+  }
+
+  it('a marking already in view: the view does not move', () => {
+    const { controller, ui, view } = setup();
+    controller.zoomTo(1);
+    controller.centerOnPoint({ x: 250, y: 250 });
+    flush();
+    const before = view.viewport.value;
+    selectItems(ui, [{ kind: 'marking', id: 'M2' }]);
+    controller.revealSelection();
+    flush();
+    expect(view.viewport.value).toEqual(before);
+    controller.destroy();
+  });
+
+  it('a marking out of view: pans until it is in view, without changing the zoom', () => {
+    const { controller, ui, view } = setup();
+    controller.zoomTo(1);
+    controller.centerOnPoint({ x: 5000, y: 5000 });
+    flush();
+    const scale = view.viewport.value.scale;
+    selectItems(ui, [{ kind: 'marking', id: 'M2' }]);
+    controller.revealSelection();
+    flush();
+    const box = screenBox(view.viewport.value, {
+      x: 200,
+      y: 200,
+      width: 100,
+      height: 100,
+    });
+    expect(view.viewport.value.scale).toBe(scale);
+    expect(box.x).toBeGreaterThanOrEqual(FIT_PADDING - 1e-6);
+    expect(box.x + box.width).toBeLessThanOrEqual(WIDTH - FIT_PADDING + 1e-6);
+    expect(box.y).toBeGreaterThanOrEqual(FIT_PADDING - 1e-6);
+    expect(box.y + box.height).toBeLessThanOrEqual(HEIGHT - FIT_PADDING + 1e-6);
+    controller.destroy();
+  });
+
+  it('a container out of view: pans to it without changing the zoom', () => {
+    const { controller, ui, view } = setup();
+    controller.zoomTo(0.5);
+    controller.centerOnPoint({ x: 9000, y: 9000 });
+    flush();
+    const scale = view.viewport.value.scale;
+    selectItems(ui, [{ kind: 'image', id: 'I2' }]);
+    controller.revealSelection();
+    flush();
+    const box = screenBox(view.viewport.value, {
+      x: 1100,
+      y: 0,
+      width: 500,
+      height: 500,
+    });
+    expect(view.viewport.value.scale).toBe(scale);
+    expect(box.x + box.width).toBeGreaterThan(0);
+    expect(box.x).toBeLessThan(WIDTH);
+    expect(box.y + box.height).toBeGreaterThan(0);
+    expect(box.y).toBeLessThan(HEIGHT);
+    controller.destroy();
+  });
+
+  it('a container already in view: the view does not move', () => {
+    const { controller, ui, view } = setup();
+    controller.zoomTo(0.1);
+    controller.centerOnPoint({ x: 1350, y: 250 });
+    flush();
+    const before = view.viewport.value;
+    selectItems(ui, [{ kind: 'image', id: 'I2' }]);
+    controller.revealSelection();
+    flush();
+    expect(view.viewport.value).toEqual(before);
     controller.destroy();
   });
 });

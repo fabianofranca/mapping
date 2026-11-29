@@ -15,8 +15,11 @@ import { describe, expect, it } from 'vitest';
 // DM5 of #2826 raised the ceiling by 1,000 (220,000 -> 221,000): the notes package at version 7 rewrote steps in block 3 (220,045).
 // SM1 of #2913 raised the ceiling by 1,000 (221,000 -> 222,000): R54 (14,622) and R52 (12,121) did not fit the 7 blocks of 221,000 (block 2 with R52 measures 221,569).
 // VR3 of #2034 raised it by 10,000 (222,000 -> 232,000): R53 (11.4 thousand) did not fit any of the 7 blocks of 222,000 (block 5 with R53 measures 231,050).
+// TZ1 of #2810 raised it by 1,000 (232,000 -> 233,000): R12.31b (Tree and Alt+↑/↓ keep the zoom) took block 3 to 232,762.
+// WH1 of #2810 raised it by 2,000 (233,000 -> 235,000): R12.31c (wheel and two fingers pan, Ctrl/⌘+wheel zooms) took block 3 from 232,762 to 233,810.
 // MG5 of #3220 raised the ceiling by 6,000 (232,000 -> 238,000): R65 (about 17.4 thousand) did not fit any of the 7 blocks of 232,000 (block 7, the one with the most room, with R65 measures 237,200).
-const MAX_BLOCK_GUIDE_CHARS = 238_000;
+// SM1 of #3220 raised it by 2,000 (238,000 -> 240,000): after merging main (the R12.31b/c and guide edits from main) block 7 with R65 measures 239,433.
+const MAX_BLOCK_GUIDE_CHARS = 240_000;
 
 /**
  * Stage #1533 (TE1, decisions 3 and 5): the limit above measures what the tester reads, the block's guide without the

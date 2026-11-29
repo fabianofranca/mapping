@@ -694,11 +694,11 @@ export const enUS = {
   'help.noResults': 'Nothing found for "{query}".',
   'help.shortcuts.title': 'Keyboard shortcuts',
   'help.shortcuts.intro':
-    'Shortcuts work in the desktop editor, with focus outside a text field. On macOS use Ctrl, not Cmd (only the selection click uses Cmd). Alt+number is an extra shortcut: it only works where the browser does not use it (in Chrome on Linux, only with the app installed).',
+    'Shortcuts work in the desktop editor, with focus outside a text field. On macOS use Ctrl, not Cmd (only the selection click and ⌘+wheel use Cmd). Alt+number is an extra shortcut: it only works where the browser does not use it (in Chrome on Linux, only with the app installed).',
   'shortcuts.or': 'or',
   'shortcuts.group.windows': 'Windows',
   'shortcuts.group.edit': 'Editing and selection',
-  'shortcuts.group.view': 'Zoom',
+  'shortcuts.group.view': 'Zoom and pan',
   'shortcuts.group.project': 'Project',
   'shortcuts.toggleWindow': 'Go to {window} (hides when focused)',
   'shortcuts.hideWindow': 'Hide the focused window',
@@ -712,6 +712,10 @@ export const enUS = {
   'shortcuts.zoomIn': 'Zoom in',
   'shortcuts.zoomOut': 'Zoom out',
   'shortcuts.zoomReset': 'Zoom to 100%',
+  'shortcuts.pan':
+    'Pan the canvas (with Settings › Mouse wheel zooms on, the wheel zooms)',
+  'shortcuts.panSideways': 'Pan sideways',
+  'shortcuts.zoomPointer': 'Zoom at the pointer',
   'shortcuts.fitAll': 'Fit all',
   'shortcuts.fitSelection': 'Fit the selection',
   'shortcuts.export': 'Export the project',
@@ -1540,6 +1544,9 @@ export const enUS = {
   'multi.deleteArrows': '{arrows} attached arrow(s) also go away.',
   'view.arrows': 'Show arrows',
   'view.arrowsHint': 'Draws the arrows that link markings on the canvas',
+  'view.wheelZooms': 'Mouse wheel zooms',
+  'view.wheelZoomsHint':
+    'On: the wheel without Ctrl or ⌘ zooms instead of panning. On a trackpad, two fingers then zoom too (the browser does not tell them apart). Pinch always zooms.',
   'multi.selectWithContents': 'Select with contents',
   'shortcuts.shiftClick':
     'Add to or remove from the selection (Shift or Ctrl/Cmd+click on the canvas and in the Tree)',
@@ -1548,6 +1555,9 @@ export const enUS = {
   'shortcuts.escapeToPrimary': 'With several items selected, go back to the main item',
   'shortcuts.selectRect': 'Select by rectangle (adds the items fully inside it)',
   'shortcuts.key.click': 'click',
+  'shortcuts.key.wheel': 'wheel',
+  'shortcuts.key.twoFingers': 'two fingers',
+  'shortcuts.key.pinch': 'pinch',
   'shortcuts.key.drag': 'drag',
   'shortcuts.key.doubleClick': 'double click',
 };

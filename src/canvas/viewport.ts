@@ -96,17 +96,50 @@ export function pinch(v: Viewport, a0: Point, b0: Point, a1: Point, b1: Point): 
   return d0 > 0 ? zoomAt(panned, m1, d1 / d0) : panned;
 }
 
-/** Zoom factor for a wheel event (`ctrlKey` = trackpad pinch). */
-export function wheelZoomFactor(
-  deltaY: number,
-  deltaMode: number,
-  ctrlKey: boolean,
-): number {
-  // deltaMode 1 = lines, 2 = pages; normalizes to pixels.
-  const pixels = deltaMode === 1 ? deltaY * 16 : deltaMode === 2 ? deltaY * 400 : deltaY;
-  const sensitivity = ctrlKey ? 0.01 : 0.0015;
-  const limited = Math.max(-200, Math.min(200, pixels));
-  return Math.exp(-limited * sensitivity);
+/** One Ctrl/⌘+wheel click (about 100 px) zooms by this factor; it matches `ZOOM_STEP` of `src/app/shortcuts.ts` (`Ctrl+=`). */
+export const WHEEL_ZOOM_STEP = 1.25;
+
+/** The event fields `wheelAction` reads. */
+export interface WheelInfo {
+  readonly deltaX: number;
+  readonly deltaY: number;
+  readonly deltaMode: number;
+  readonly ctrlKey: boolean;
+  readonly metaKey: boolean;
+  readonly shiftKey: boolean;
+}
+
+/** What a wheel event does: zoom by `factor` at the pointer, or pan by `(dx, dy)` screen pixels. */
+export type WheelAction =
+  | { readonly kind: 'zoom'; readonly factor: number }
+  | { readonly kind: 'pan'; readonly dx: number; readonly dy: number };
+
+const MODIFIER_SENSITIVITY = 0.01;
+const MODIFIER_CAP = Math.log(WHEEL_ZOOM_STEP) / MODIFIER_SENSITIVITY;
+const PLAIN_SENSITIVITY = 0.0015;
+const PLAIN_CAP = 200;
+
+/** deltaMode 1 = lines, 2 = pages; normalizes to pixels. */
+function wheelPixels(delta: number, deltaMode: number): number {
+  return deltaMode === 1 ? delta * 16 : deltaMode === 2 ? delta * 400 : delta;
+}
+
+function wheelZoom(pixels: number, cap: number, sensitivity: number): WheelAction {
+  const limited = Math.max(-cap, Math.min(cap, pixels));
+  return { kind: 'zoom', factor: Math.exp(-limited * sensitivity) };
+}
+
+/**
+ * The wheel rule (#2810): Ctrl/⌘ (pinch included) zooms at the pointer; with `wheelZooms` on, a plain
+ * wheel zooms too; otherwise it pans, and Shift swaps a vertical-only wheel to sideways.
+ */
+export function wheelAction(e: WheelInfo, wheelZooms: boolean): WheelAction {
+  const x = wheelPixels(e.deltaX, e.deltaMode);
+  const y = wheelPixels(e.deltaY, e.deltaMode);
+  if (e.ctrlKey || e.metaKey) return wheelZoom(y, MODIFIER_CAP, MODIFIER_SENSITIVITY);
+  if (wheelZooms && !e.shiftKey) return wheelZoom(y, PLAIN_CAP, PLAIN_SENSITIVITY);
+  if (e.shiftKey && x === 0) return { kind: 'pan', dx: -y, dy: 0 };
+  return { kind: 'pan', dx: -x, dy: -y };
 }
 
 /**

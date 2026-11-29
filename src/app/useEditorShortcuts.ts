@@ -189,7 +189,7 @@ export function useEditorShortcuts(
       }
       if (!next) return;
       ui.selection.value = next;
-      canvas.current?.centerSelection();
+      canvas.current?.revealSelection();
     };
 
     /**

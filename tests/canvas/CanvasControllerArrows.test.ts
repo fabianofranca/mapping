@@ -136,7 +136,7 @@ describe('CanvasController: arrows', () => {
     ui.selection.value = { kind: 'arrow', id: 'r1' };
     flush();
     container.dispatchEvent(
-      new WheelEvent('wheel', { deltaY: -40, clientX: 190, clientY: 350 }),
+      new WheelEvent('wheel', { deltaY: -40, ctrlKey: true, clientX: 190, clientY: 350 }),
     );
     flush();
     // The shape is the same: zoom only changes the thickness and the tip, at paint time.

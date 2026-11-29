@@ -327,6 +327,11 @@ A marking can be **decorative**: a child like any marking that is never a parent
 - **Proposals.** A proposal that creates or changes a decorative marking is written at proposal `formatVersion` 13 (only then; a proposal that never touches the flag keeps its version).
 - **Compatibility.** A server earlier than 0.62.0 does not know schema v25: it opens a project that holds the flag as read-only (`read-only`).
 
+### Change in 0.75.1 — empty values of removed or renamed fields (stage #3160)
+
+- A proposal that updates a library no longer leaves the empty (`null`) value of a field that a `remove-field` or `rename-field` step took out of the type as an `unknown-field` pending item: once the proposal is applied, the key leaves `values` in every annotation, so the project matches what `plan_changes` predicted. The open-proposal views (`get_proposal`, `render_container`, `render_marking`) show the same project.
+- **No tool, parameter, error code, schema or format change.**
+
 ### Change in 0.75.0 — stored structure (schema v27, stage #3087)
 
 Proposal `formatVersion` 15. No tool is new. A marking now has a **nature**: a **materialized** one (an instance of a type with a component) keeps a stored `parent` (and a `slot` when the parent has several); an **observation** one (everything else) still takes its parent from the geometry.
@@ -607,6 +612,7 @@ The stage `epic/format-gaps` raises the **icons file** (`format: "mapping-icons"
 The component format 4 gains the `component` node (another component of the same library, with `values` and `provide`; no new `formatVersion`). The tools do not change.
 
 - **`validate_library`** checks the node at levels 1 and 2, at the node's path in the component file: `the type "<id>" does not exist in the specialization`, `the type "<id>" has no component`, `the component of the type "<id>" has a slot and cannot be drawn by a component node`, `the component of the type "<id>" draws in screen pixels and cannot be drawn by a component node`, `the type "<id>" has no field "<key>"`, `required field missing in values: <key>`, `"<value>" is not an option of the field "<key>"`, `the table field "<key>" only accepts { "$field": … } of a table field`, `the ref field "<key>" cannot be given in values` and `component cycle: a → b → a`. In a `formatVersion` 1 to 3 component the node is `only allowed with formatVersion 4`.
+- **Instance swap** (`id` by expression; component `formatVersion` 4, MCP 0.76.0, no new tool, parameter or error code). The `id` of the node can be a `$field` of an `enum` field, or a `$switch` or `$if` with literal results; `validate_library` checks every type the node can draw and adds `the id of a component node must resolve to a known list of types: a literal, $field of an enum field, or $switch/$if with literal results`, `no type this node can draw has the field "<key>"` and `required field of "<id>" missing in values: <key>`. `render_marking`, `render_container`, `get_marking` and `plan_changes` draw and report the chosen type; the choosing field is an ordinary `enum`, edited by `update_annotation`. An empty choice draws nothing and warns nothing. An MCP earlier than 0.76.0 refuses an object `id` with `expected text matching …`. See `COMPONENT-FORMAT.md`, "Instance swap".
 - **Reads:** `list_components` and `get_component` read format 4 files with the node. Drawing it comes in the next phase of the stage.
 - **Update the MCP first:** a version earlier than 0.48.0 rejects the unknown node type at its path; update it before opening a library that uses the node. See `COMPONENT-FORMAT.md`, "`component`".
 
