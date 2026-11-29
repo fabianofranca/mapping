@@ -191,4 +191,23 @@ describe('a dotted or dashed decoration in Konva (rich text runs)', () => {
     expect(shapes[0]?.attrs.sceneFunc).toBeUndefined();
     expectDash(drawLog(shapes[1] as Konva.Text), 'dashed', 20);
   });
+
+  it('a text with a stroke: the outline copy gets no dash, so the glyph outline stays solid', () => {
+    const shapes = texts({
+      font: {
+        size: 20,
+        lineHeight: 24,
+        decoration: 'underline',
+        decorationStyle: 'dotted',
+      },
+      stroke: { color: '#ff0000', width: 1 },
+    });
+    const outline = shapes.filter((shape) => shape.hasStroke());
+    const filled = shapes.filter((shape) => !shape.hasStroke());
+    expect(outline.length).toBeGreaterThan(0);
+    expect(outline.every((shape) => shape.attrs.sceneFunc === undefined)).toBe(true);
+    expect(filled.every((shape) => typeof shape.attrs.sceneFunc === 'function')).toBe(
+      true,
+    );
+  });
 });

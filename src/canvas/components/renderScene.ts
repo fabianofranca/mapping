@@ -525,7 +525,7 @@ class Renderer {
           shapes.push(...this.fillShape(anchor(new KonvaText(attrs)), paint, box));
         }
         if (node.stroke) {
-          const shape = anchor(new KonvaText(attrs));
+          const shape = anchor(new KonvaText(outlineAttrs(attrs, node.fills.length > 0)));
           this.applyStroke(shape, node.stroke, 'path');
           shapes.push(shape);
         }
@@ -1162,6 +1162,16 @@ function decorationSceneFunc(
     KonvaText.prototype._sceneFunc.call(this, context as SceneContext);
     context.restore();
   };
+}
+
+/**
+ * The attributes of the outline copy of a text with a stroke. Its glyphs are stroked, so a dotted or dashed decoration's
+ * dash would break the outline: it gets no scene function. When the fills already draw the decoration, the outline
+ * copy leaves it out, so a solid line does not cover the pattern.
+ */
+function outlineAttrs(attrs: TextConfig, filled: boolean): TextConfig {
+  if (attrs.sceneFunc === undefined) return attrs;
+  return { ...attrs, sceneFunc: undefined, ...(filled ? { textDecoration: '' } : {}) };
 }
 
 /**
