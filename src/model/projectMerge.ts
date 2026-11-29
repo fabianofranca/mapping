@@ -86,11 +86,23 @@ function newlyCited(c: Change): string[] {
     .map((r) => r.key);
 }
 
-function indexOurs(changes: readonly Change[], ours: Project): OursIndex {
+/** Arrows whose own fields ours changed: `computeChanges` does not compare them, so a removal must still see them. */
+function editedArrows(base: Project, ours: Project): string[] {
+  const before = projectIndex(base).arrows;
+  return ours.arrows
+    .filter((a) => {
+      const was = before.get(a.id);
+      return was !== undefined && ARROW_FIELDS.some((f) => !sameJson(was[f], a[f]));
+    })
+    .map((a) => entityKey('arrow', a.id));
+}
+
+function indexOurs(changes: readonly Change[], base: Project, ours: Project): OursIndex {
   const byEntity = new Map<string, Change[]>();
   const removed = new Set<string>();
   const cited = new Set<string>();
   const reordered = new Set<string>();
+  for (const key of editedArrows(base, ours)) cited.add(key);
   for (const c of changes) {
     const list = byEntity.get(ownKey(c));
     if (list) list.push(c);
@@ -149,10 +161,23 @@ function updateVerdict(
   return 'merge';
 }
 
+/** The `parentId` a marking creation carries: derived, so the settle gives it again when it is gone. */
+function derivedParentKey(c: Change): string | null {
+  if (c.kind !== 'create' || c.entity !== 'marking') return null;
+  const parent =
+    c.to !== null && typeof c.to === 'object'
+      ? (c.to as { parentId?: unknown }).parentId
+      : null;
+  return typeof parent === 'string' ? `marking:${parent}` : null;
+}
+
 /** Theirs cites an entity ours removed: a dependency conflict (a specialization cannot be put back: kept). */
 function dependencyVerdict(t: Change, ours: OursIndex): Verdict {
   if (t.kind === 'remove') return 'merge';
-  const cited = toSideRefs(t).filter((r) => r.strong && ours.removed.has(r.key));
+  const parent = derivedParentKey(t);
+  const cited = toSideRefs(t).filter(
+    (r) => r.strong && r.key !== parent && ours.removed.has(r.key),
+  );
   if (cited.length === 0) return 'merge';
   return cited.some((r) => r.key.startsWith('specialization:')) ? 'kept' : 'conflict';
 }
@@ -196,6 +221,8 @@ interface Plan {
   readonly kept: MergeKept[];
   readonly already: number;
 }
+
+const keptKey = (k: MergeKept): string => `${k.entity}|${k.id}|${k.field ?? ''}`;
 
 function keptOf(c: Change): MergeKept {
   return { entity: c.entity, id: c.entityId, field: c.field };
@@ -310,13 +337,10 @@ function creationsOf(theirs: Project, set: ReadonlyMap<string, Ref>): Change[] {
 
 /** What a creation cites that ours removed (the marking's parent is derived: the settle gives it again). */
 function citedRemoved(c: Change, ours: OursIndex, theirs: Project): Ref[] {
-  const parent =
-    c.entity === 'marking' && c.to !== null && typeof c.to === 'object'
-      ? (c.to as { parentId?: unknown }).parentId
-      : null;
+  const parent = derivedParentKey(c);
   return toSideRefs(c)
     .filter((r) => r.strong && ours.removed.has(r.key))
-    .filter((r) => typeof parent !== 'string' || r.key !== `marking:${parent}`)
+    .filter((r) => r.key !== parent)
     .map((r) => resolveRef(r.key, theirs))
     .filter((r): r is Ref => r !== null);
 }
@@ -393,24 +417,30 @@ function mergeList<T>(
   theirsList: readonly T[],
   idOf: (item: T) => string,
 ): { list: T[]; kept: string[]; taken: string[] } {
-  const find = (list: readonly T[], id: string) => list.find((x) => idOf(x) === id);
+  const byId = (list: readonly T[]) => new Map(list.map((x) => [idOf(x), x] as const));
+  const [inBase, inOurs, inTheirs, inPatched] = [
+    baseList,
+    oursList,
+    theirsList,
+    patched,
+  ].map(byId) as [Map<string, T>, Map<string, T>, Map<string, T>, Map<string, T>];
   const ids = [...new Set([...patched, ...theirsList, ...baseList].map(idOf))];
   const chosen = new Map<string, T | undefined>();
   const kept: string[] = [];
   const taken: string[] = [];
   for (const id of ids) {
-    const side = threeWay(find(baseList, id), find(oursList, id), find(theirsList, id));
+    const side = threeWay(inBase.get(id), inOurs.get(id), inTheirs.get(id));
     if (side === 'theirs') {
-      chosen.set(id, find(theirsList, id));
+      chosen.set(id, inTheirs.get(id));
       taken.push(id);
     } else {
-      chosen.set(id, find(patched, id));
+      chosen.set(id, inPatched.get(id));
       if (side === 'kept') kept.push(id);
     }
   }
   const order = [
     ...patched.map(idOf),
-    ...theirsList.map(idOf).filter((id) => !patched.some((x) => idOf(x) === id)),
+    ...theirsList.map(idOf).filter((id) => !inPatched.has(id)),
   ];
   const list = [...new Set(order)]
     .map((id) => chosen.get(id))
@@ -550,7 +580,7 @@ function stamped(p: Project, ours: Project, theirs: Project): Project {
 function uniqueKept(items: readonly MergeKept[]): MergeKept[] {
   const seen = new Set<string>();
   return items.filter((k) => {
-    const key = `${k.entity}|${k.id}|${k.field ?? ''}`;
+    const key = keptKey(k);
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
@@ -572,9 +602,8 @@ function fallbackResult(
   const reviewable = pending.filter((c) => !unreviewable(c));
   const blocked = pending.filter(unreviewable).map(keptOf);
   const already = theirsChanges.length - pending.length;
-  const conflicts = reviewable.filter(
-    (c) => !plan.kept.some((k) => k.entity === c.entity && k.id === c.entityId),
-  );
+  const keptKeys = new Set(plan.kept.map(keptKey));
+  const conflicts = reviewable.filter((c) => !keptKeys.has(keptKey(keptOf(c))));
   return {
     project: stamped(ours, ours, theirs),
     conflicts: numbered([], conflicts),
@@ -602,7 +631,7 @@ export function mergeProjects(
   }
   const oursChanges = computeChanges(base, ours);
   const theirsChanges = computeChanges(base, theirs);
-  const index = indexOurs(oursChanges, ours);
+  const index = indexOurs(oursChanges, base, ours);
   const plan = planChanges(theirsChanges, index, theirs);
   const patched = patchProject(ours, plan.merging);
   const whole = mergeWhole(patched.project, base, ours, theirs);

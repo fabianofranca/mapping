@@ -219,6 +219,81 @@ describe('mergeProjects: one side removed what the other changed', () => {
   });
 });
 
+describe('mergeProjects: fixes of the code review', () => {
+  const withArrow = (): Project => {
+    const b = createMarking(base(), {
+      id: 'M5',
+      containerId: 'I2',
+      rect: { x: 200, y: 200, width: 100, height: 100 },
+    });
+    return {
+      ...b,
+      arrows: [
+        {
+          id: 'AR1',
+          from: 'M4',
+          to: 'M5',
+          fromSide: null,
+          toSide: null,
+          points: [],
+          style: 'curve',
+          name: null,
+          locked: false,
+        } as Project['arrows'][number],
+      ],
+    };
+  };
+
+  it('ours edited an arrow field that theirs removed: theirs removal is the conflict, ours edit is not lost', () => {
+    const b = withArrow();
+    const ours: Project = { ...b, arrows: b.arrows.map((a) => ({ ...a, name: 'Ours' })) };
+    const theirs: Project = { ...b, arrows: [] };
+    const r = merge(b, ours, theirs);
+    expect(r.fallback).toBe(false);
+    expect(r.project.arrows[0]?.name).toBe('Ours');
+    expect(
+      find(r.conflicts, { kind: 'remove', entity: 'arrow', entityId: 'AR1' }),
+    ).toBeDefined();
+  });
+
+  it('theirs creates a marking inside one ours removed: it merges, the settle gives it a parent', () => {
+    const b = base();
+    const ours = removeMarking(b, 'M2');
+    const theirs = createMarking(b, {
+      id: 'M5',
+      containerId: 'I1',
+      rect: { x: 1450, y: 1250, width: 100, height: 100 },
+    });
+    expect(marking(theirs, 'M5')?.parentId).toBe('M2');
+    const r = merge(b, ours, theirs);
+    expect(r.fallback).toBe(false);
+    expect(r.conflicts).toEqual([]);
+    expect(validateProject(r.project)).toEqual([]);
+    expect(marking(r.project, 'M5')).toBeDefined();
+    expect(marking(r.project, 'M5')?.parentId).not.toBe('M2');
+  });
+
+  it('the fallback drops only the kept field of an entity, not its other changes', () => {
+    const b = expectValid(createPage(base(), { id: 'PG2', name: 'Second' }));
+    const file = (p: Project, name: string): Project =>
+      replaceContainer(p, 'I2', { file: name, width: 1000, height: 1000 });
+    const ours = renamePage(file(b, 'images/ours.jpg'), 'PG1', 'Same');
+    const named: Project = {
+      ...file(b, 'images/theirs.jpg'),
+      containers: file(b, 'images/theirs.jpg').containers.map((c) =>
+        c.id === 'I2' ? { ...c, name: 'Theirs' } : c,
+      ),
+    };
+    const theirs = renamePage(named, 'PG2', 'same');
+    const r = merge(b, ours, theirs);
+    expect(r.fallback).toBe(true);
+    expect(r.kept).toContainEqual({ entity: 'image', id: 'I2', field: 'file' });
+    expect(
+      find(r.conflicts, { entity: 'image', entityId: 'I2', field: 'name', to: 'Theirs' }),
+    ).toBeDefined();
+  });
+});
+
 describe('mergeProjects: the order of the layers', () => {
   it('both reorder the same layers: a position conflict, ours order stays', () => {
     const b = withLayers();
