@@ -54,7 +54,7 @@ export function Editor({ open }: { readonly open: OpenProject }) {
  */
 export function EditorScreen() {
   const editor = useEditor();
-  const { store, ui, canvas, review } = editor;
+  const { store, review } = editor;
   const narrow = useNarrowWindow();
   // Compact desktop band (900 to 1199px): below it the window is narrow.
   const compact = useMediaQuery(
