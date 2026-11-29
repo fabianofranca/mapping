@@ -446,6 +446,19 @@ type CreateMarkingValues = NonNullable<
   Extract<Operation, { op: 'create_marking' }>['annotation']
 >['values'];
 
+/**
+ * The applied copy the version contract compares an update with. A copy under a former id has no
+ * contract with the new id: the rename is the update (`specializationUpdateImpact` checks the migrations).
+ */
+function previousCopy(
+  p: Project,
+  spec: Spec,
+  mode: 'apply' | 'update',
+): Spec | undefined {
+  if (mode !== 'update' || builtinRenameFrom(p, spec) !== undefined) return undefined;
+  return getSpecialization(p, spec.id)?.spec ?? undefined;
+}
+
 class Batch {
   private p: Project;
   /** Aliases of the batch; an `import_format` step swaps in its own while its operations run. */
@@ -847,12 +860,9 @@ class Batch {
     }
     const { spec, specName } = parsePackage(input.pkg);
     const impact = mode === 'update' ? checkUpdate(p, spec) : undefined;
-    // A copy under a former id has no version contract with the new id: the rename is the update.
-    const previous =
-      mode === 'update' && builtinRenameFrom(p, spec) === undefined
-        ? (getSpecialization(p, spec.id)?.spec ?? undefined)
-        : undefined;
-    const warnings = requireValid(validatePackage(input.pkg, previous));
+    const warnings = requireValid(
+      validatePackage(input.pkg, previousCopy(p, spec, mode)),
+    );
     return {
       spec,
       ...(impact ? { impact } : {}),

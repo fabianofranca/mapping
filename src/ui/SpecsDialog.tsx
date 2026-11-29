@@ -85,6 +85,20 @@ type Step =
 
 const MB = 1024 * 1024;
 
+/**
+ * The applied copy the version contract compares an update with. A copy under a former id has no
+ * contract with the new id: `specializationUpdateImpact` checks its migrations instead.
+ */
+function appliedSpecFor(
+  project: Project,
+  spec: Spec,
+  decision: 'apply' | 'update',
+  renameFrom: string | undefined,
+): Spec | undefined {
+  if (decision !== 'update' || renameFrom !== undefined) return undefined;
+  return project.specializations.find((s) => s.id === spec.id)?.spec ?? undefined;
+}
+
 /** Lets the browser paint the "validating" state before the synchronous level 3 work. */
 const nextFrame = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
@@ -247,11 +261,7 @@ export function SpecsDialog({
       }
       const decision = gate(spec, expectedId, undefined, renameFrom);
       if (decision === null) return;
-      const previous =
-        decision === 'update'
-          ? (project.specializations.find((s) => s.id === (renameFrom ?? spec.id))
-              ?.spec ?? undefined)
-          : undefined;
+      const previous = appliedSpecFor(project, spec, decision, renameFrom);
       await nextFrame();
       setStep({
         kind: 'package',

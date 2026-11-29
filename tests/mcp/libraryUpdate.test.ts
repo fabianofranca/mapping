@@ -1081,9 +1081,9 @@ describe('builtin: update to the built-in version of the notes library', () => {
     expect(applied.project.specializations.some((s) => s.id === 'notas')).toBe(false);
     expect(applied.packages).toHaveLength(1);
     expect(applied.packages[0]).toMatchObject({ specId: 'notes', version: 8 });
-    expect(
-      applied.project.specializations.find((s) => s.id === 'notes')?.file,
-    ).toBe('specs/notes/notes.spec.json');
+    expect(applied.project.specializations.find((s) => s.id === 'notes')?.file).toBe(
+      'specs/notes/notes.spec.json',
+    );
     expect(readdirSync(join(dir, applied.packages[0]!.from)).sort()).toEqual([
       'components',
       'docs',

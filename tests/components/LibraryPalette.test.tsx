@@ -261,7 +261,6 @@ describe('Library palette: floating type (notes)', () => {
     const harness = await notesHarness();
     harness.ui.selection.value = { kind: 'image', id: 'I1' };
     const { user } = renderLibrary(harness);
-    // pt-BR kept: type name of the shared notes library data (libraries/notes)
     const note = addButton('Note');
     expect(note.textContent).toBe(t('library.addToCanvas'));
     // The common type still points to the selected container.
