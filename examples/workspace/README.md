@@ -48,7 +48,7 @@ The rules for the agent live in a **managed block**, between the lines `<!-- map
 
 ### What `setup.sh` touches and what it does not
 
-Touches: `tools/mapping-mcp.js` and `tools/mapping-signature.mjs` (and the `.sha256` files), `.agents/skills/spec-author/`, `.claude/skills/spec-author`, `.agents/skills/watch-conversations/`, `.claude/skills/watch-conversations`, `watch-comments.mjs` (in the root) and the `AGENTS.md` block (with the backup when the structure changes). **Never touches:** `projects/`, `specializations/`, an existing `CLAUDE.md`, `.mcp.json` and the configurations of the other clients (you may have other servers registered in them).
+Touches: `tools/mapping-mcp.js` and `tools/mapping-signature.mjs` (and the `.sha256` files), `.agents/skills/spec-author/`, `.claude/skills/spec-author`, `.agents/skills/watch-conversations/`, `.claude/skills/watch-conversations`, `watch-comments.mjs` (in the root) and the `AGENTS.md` block (with the backup when the structure changes); inside a git work tree it also touches the `.gitattributes` at the workspace root (it appends the line `mapping.json merge=mapping` once and never rewrites another line) and the repository's local git config (`merge.mapping.name` and `merge.mapping.driver`). **Never touches:** `projects/`, `specializations/`, an existing `CLAUDE.md`, `.mcp.json` and the configurations of the other clients (you may have other servers registered in them).
 
 ### Security
 
@@ -115,6 +115,16 @@ node watch-comments.mjs --emit --state .mapping-watch/state.json --quiet 1 --roo
 - Only wakes the agent if there is an **open** conversation whose last message is from a person (it awaits the agent). A resolved conversation, or one that awaits a person, triggers nothing.
 - Each conversation and last-message pair is handled once, so a conversation the agent left unanswered does not become a loop. In the command mode it runs **one command at a time**: a change during the run waits for it to finish and is reevaluated.
 - `--root <folder>` changes the watched folder (default: `projects/` next to the script, or `projetos/` if that is the only one). The start log names the root and how many project folders it found. Ctrl+C stops it.
+
+## Merging branches
+
+Inside a git repository, `setup.sh` registers the Mapping **merge driver** for `mapping.json` (the `.gitattributes` line and the local git config; the summary line says `Merge driver: installed`, `no change` or `skipped (not a git repository)`). When two branches changed the same project, `git merge` and `git rebase` then run `tools/mapping-mcp.js --merge-driver` instead of joining the file as text:
+
+- **What it does.** It merges by entity and field what does not conflict, so `mapping.json` stays valid, with no conflict markers. What really conflicts (the same field changed to different values, something one side removed and the other changed) stays as in your branch and goes to a **merge proposal** in `proposals/merge-<id>/`, and git marks the file as conflicted.
+- **What you do.** Open the project in the app, review the merge proposal (Overwrite gives the other branch's value, Keep current gives yours) and apply it. Then `git add` the `mapping.json` and the proposal folder and commit. An agent does not review it for you: it only runs the `git add` and the commit after you finish.
+- **Without conflicts** it writes no proposal and the merge goes on as any other.
+- **The GitHub website does not run the driver:** a merge or a conflict resolved there falls back to git's text merge, as before. Merge locally to get the driver.
+- **Does not apply** to a clone where `setup.sh` has not run: the git config lives in each clone's `.git/config`, so run `./setup.sh` once after cloning. The `.gitattributes` line travels with the repository.
 
 ## Renaming the folders
 
