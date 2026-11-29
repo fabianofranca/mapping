@@ -1,5 +1,10 @@
 import type { ComponentFile, ComponentNodeTemplate } from './components/componentFormat';
-import { componentNodes, findComponentCycles } from './components/nesting';
+import {
+  componentNodeIds,
+  componentNodes,
+  findComponentCycles,
+  resolvedFields,
+} from './components/nesting';
 import { componentSlots } from './components/slots';
 import type { LibraryIssue } from './library';
 import { libraryIssue } from './libraryIssue';
@@ -35,12 +40,15 @@ export function nestingEnv(
     return type === undefined ? undefined : validComponent(type);
   };
   const graph = new Map<string, string[]>();
-  for (const id of types.keys()) {
+  for (const [id, type] of types) {
     const component = componentOf(id);
     if (component === undefined) continue;
+    const fields = resolvedFields(type.fields);
     graph.set(
       id,
-      componentNodes(component.template).map((ref) => ref.node.id),
+      componentNodes(component.template).flatMap(
+        (ref) => componentNodeIds(ref.node, fields, ref.tables).ids,
+      ),
     );
   }
   return { types, componentOf, cycles: findComponentCycles(graph) };
@@ -55,12 +63,39 @@ export function componentNodeIssues(
 ): LibraryIssue[] {
   const out: LibraryIssue[] = [];
   const nodes = componentNodes(component.template);
-  for (const { path, node } of nodes) {
-    const inner = env.types.get(node.id);
+  const fields = resolvedFields(type.fields);
+  for (const { path, node, tables } of nodes) {
+    const { ids, open } = componentNodeIds(node, fields, tables);
+    if (open)
+      out.push(libraryIssue('error', file, `${path}.id`, 'library.componentNodeIdOpen'));
+    out.push(...candidateIssues(env, type, file, path, node, ids));
+  }
+  out.push(...cycleIssues(env, type, file, nodes));
+  return out;
+}
+
+/**
+ * Every candidate of a node gets the errors a literal `id` gets (decision 2 of #3132); `values` is
+ * checked against the ones that can be drawn (decision 3).
+ */
+function candidateIssues(
+  env: NestingEnv,
+  type: SpecAnnotationType,
+  file: string,
+  path: string,
+  node: ComponentNodeTemplate,
+  ids: readonly string[],
+): LibraryIssue[] {
+  const out: LibraryIssue[] = [];
+  const drawable: SpecAnnotationType[] = [];
+  let unknown = false;
+  for (const id of ids) {
+    const inner = env.types.get(id);
     if (inner === undefined) {
+      unknown = true;
       out.push(
         libraryIssue('error', file, `${path}.id`, 'library.componentNodeTypeMissing', {
-          typeId: node.id,
+          typeId: id,
         }),
       );
       continue;
@@ -68,9 +103,12 @@ export function componentNodeIssues(
     const rootCause = innerTypeIssues(env, inner, file, path);
     out.push(...rootCause);
     // A type that cannot be drawn is the whole problem: its fields would only add noise.
-    if (rootCause.length === 0) out.push(...valuesIssues(type, inner, node, file, path));
+    if (rootCause.length === 0) drawable.push(inner);
+    else unknown = true;
   }
-  out.push(...cycleIssues(env, type, file, nodes));
+  const known = ids.flatMap((id) => env.types.get(id) ?? []);
+  const scope = { file, path, several: ids.length > 1, unknown };
+  out.push(...valuesIssues(type, known, drawable, node, scope));
   return out;
 }
 
@@ -95,46 +133,117 @@ function innerTypeIssues(
   return [];
 }
 
-/** `values` against the inner type's fields: known keys, the required ones, enum options, `table` and `ref`. */
+/** Where a node's `values` are checked, and what is known about its candidates. */
+interface ValuesScope {
+  readonly file: string;
+  readonly path: string;
+  /** More than one candidate: the messages that name the type. */
+  readonly several: boolean;
+  /** A candidate is missing or cannot be drawn: its fields are unknown. */
+  readonly unknown: boolean;
+}
+
+/**
+ * `values` against the candidates' fields: known keys (a key is a field of at least one candidate),
+ * the required ones of each drawable candidate, enum options, `table` and `ref`. `known` are the
+ * candidates that exist; `drawable` the ones that can be drawn (the only ones whose values and
+ * required fields are checked). Each problem of a key is reported once, with the first candidate
+ * in document order that has it.
+ */
 function valuesIssues(
   outer: SpecAnnotationType,
-  inner: SpecAnnotationType,
+  known: readonly SpecAnnotationType[],
+  drawable: readonly SpecAnnotationType[],
   node: ComponentNodeTemplate,
-  file: string,
-  path: string,
+  scope: ValuesScope,
 ): LibraryIssue[] {
   const out: LibraryIssue[] = [];
   const values = node.values ?? {};
-  const fields = new Map(inner.fields.map((field) => [field.key, field]));
   for (const [key, value] of Object.entries(values)) {
-    const at = `${path}.values.${key}`;
-    const field = fields.get(key);
-    if (field === undefined) {
-      out.push(
-        libraryIssue('error', file, at, 'library.componentNodeNoField', {
-          typeId: inner.id,
-          key,
-        }),
-      );
+    const at = `${scope.path}.values.${key}`;
+    const owners = known.filter((inner) => inner.fields.some((f) => f.key === key));
+    if (owners.length === 0) {
+      if (!scope.unknown && known.length > 0)
+        out.push(noFieldIssue(known, key, scope.file, at));
       continue;
     }
-    const problem = valueIssue(outer, field, value, file, at);
+    const problem = firstValueIssue(outer, drawable, owners, key, value, scope.file, at);
     if (problem !== undefined) out.push(problem);
   }
-  for (const field of inner.fields) {
-    // A `ref` field cannot be given, so its absence is not an error.
-    if (
-      field.required === true &&
-      field.type !== 'ref' &&
-      !Object.hasOwn(values, field.key)
-    )
-      out.push(
-        libraryIssue('error', file, `${path}.values`, 'library.componentNodeRequired', {
-          key: field.key,
-        }),
-      );
-  }
+  for (const inner of drawable) out.push(...requiredIssues(inner, values, scope));
   return out;
+}
+
+/** The key is a field of no candidate: today's message for one candidate, the "no type" one for several. */
+function noFieldIssue(
+  known: readonly SpecAnnotationType[],
+  key: string,
+  file: string,
+  at: string,
+): LibraryIssue {
+  const [only] = known;
+  return known.length === 1 && only !== undefined
+    ? libraryIssue('error', file, at, 'library.componentNodeNoField', {
+        typeId: only.id,
+        key,
+      })
+    : libraryIssue('error', file, at, 'library.componentNodeNoFieldAny', { key });
+}
+
+/** The first problem of `value` for the key among the drawable candidates that have it. */
+function firstValueIssue(
+  outer: SpecAnnotationType,
+  drawable: readonly SpecAnnotationType[],
+  owners: readonly SpecAnnotationType[],
+  key: string,
+  value: unknown,
+  file: string,
+  at: string,
+): LibraryIssue | undefined {
+  for (const inner of owners) {
+    if (!drawable.includes(inner)) continue;
+    const field = inner.fields.find((f) => f.key === key) as SpecField;
+    const problem = valueIssue(outer, field, value, file, at);
+    if (problem !== undefined) return problem;
+  }
+  return undefined;
+}
+
+/** The required fields of a candidate that `values` does not give (a `ref` field cannot be given, so it is not required). */
+function requiredIssues(
+  inner: SpecAnnotationType,
+  values: Readonly<Record<string, unknown>>,
+  scope: ValuesScope,
+): LibraryIssue[] {
+  return inner.fields
+    .filter(
+      (field) =>
+        field.required === true &&
+        field.type !== 'ref' &&
+        !Object.hasOwn(values, field.key),
+    )
+    .map((field) =>
+      scope.several
+        ? libraryIssue(
+            'error',
+            scope.file,
+            `${scope.path}.values`,
+            'library.componentNodeRequiredOf',
+            {
+              typeId: inner.id,
+              key: field.key,
+            },
+          )
+        : libraryIssue(
+            'error',
+            scope.file,
+            `${scope.path}.values`,
+            'library.componentNodeRequired',
+            {
+              key: field.key,
+            },
+          ),
+    );
 }
 
 /** The problem of one value for its field, if any. */

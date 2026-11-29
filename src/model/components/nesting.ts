@@ -14,6 +14,8 @@ import type {
 export interface ComponentNodeRef {
   readonly path: string;
   readonly node: ComponentNodeTemplate;
+  /** The `table` fields of the `repeat`s around the node, outermost first (their columns shadow the fields). */
+  readonly tables: readonly string[];
 }
 
 /**
@@ -25,16 +27,132 @@ export function componentNodes(
   node: TemplateNode,
   path = 'template',
   out: ComponentNodeRef[] = [],
+  tables: readonly string[] = [],
 ): ComponentNodeRef[] {
-  if (node.type === 'component') out.push({ path, node });
-  if (node.type === 'frame')
-    (node.children ?? []).forEach((child, i) =>
-      componentNodes(child, `${path}.children[${i}]`, out),
-    );
-  else if (node.type === 'repeat') componentNodes(node.template, `${path}.template`, out);
-  else if (node.type === 'slot' && node.fallback !== undefined)
-    componentNodes(node.fallback, `${path}.fallback`, out);
+  if (node.type === 'component') out.push({ path, node, tables });
+  for (const [child, at, inside] of nestedNodes(node, path, tables))
+    componentNodes(child, at, out, inside);
   return out;
+}
+
+/** The nodes a node holds, with their paths and the tables of the `repeat`s around them. */
+function nestedNodes(
+  node: TemplateNode,
+  path: string,
+  tables: readonly string[],
+): [TemplateNode, string, readonly string[]][] {
+  if (node.type === 'frame')
+    return (node.children ?? []).map((child, i) => [
+      child,
+      `${path}.children[${i}]`,
+      tables,
+    ]);
+  if (node.type === 'repeat')
+    return [
+      [
+        node.template,
+        `${path}.template`,
+        node.field === undefined ? tables : [...tables, node.field],
+      ],
+    ];
+  if (node.type === 'slot' && node.fallback !== undefined)
+    return [[node.fallback, `${path}.fallback`, tables]];
+  return [];
+}
+
+/** The types a node's `id` can draw (its literal leaves and the options of the `enum` it cites), and whether the form is a closed list. */
+export interface ComponentNodeIds {
+  /** The candidates in document order, without repeats. */
+  readonly ids: readonly string[];
+  /** The `id` is not one of the closed forms (`componentNodeIdOpen` at level 2). */
+  readonly open: boolean;
+}
+
+type IdExpr = Record<string, unknown>;
+
+const isIdExpr = (value: unknown): value is IdExpr =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/**
+ * The options of the `enum` that `key` names for an `id`: the innermost column of the `repeat`s
+ * around the node (it shadows the fields), else a top-level field. `undefined` when it is not an enum.
+ */
+function enumOptionsOf(
+  key: string,
+  fields: readonly ResolvedComponentField[],
+  tables: readonly string[],
+): readonly string[] | undefined {
+  for (const table of [...tables].reverse()) {
+    const column = fields
+      .find((field) => field.key === table && field.type === 'table')
+      ?.columns?.find((candidate) => candidate.key === key);
+    if (column !== undefined) return column.options;
+  }
+  const field = fields.find((candidate) => candidate.key === key);
+  return field?.type === 'enum' ? field.options : undefined;
+}
+
+/** What an `id` expression is resolved against: the outer fields and the tables around the node. */
+interface IdScope {
+  readonly fields: readonly ResolvedComponentField[];
+  readonly tables: readonly string[];
+  readonly out: string[];
+}
+
+/** An `id` result that is a literal: a type id (a candidate), or empty (`null`, `""`). `false` for anything else. */
+function collectLiteral(expr: unknown, scope: IdScope): boolean {
+  if (expr === null || expr === '') return true;
+  if (typeof expr !== 'string') return false;
+  scope.out.push(expr);
+  return true;
+}
+
+/** `{ $field }`: the options of the `enum` it names, then the literal `default`. */
+function collectField(expr: IdExpr, scope: IdScope): boolean {
+  const options =
+    typeof expr.$field === 'string'
+      ? enumOptionsOf(expr.$field, scope.fields, scope.tables)
+      : undefined;
+  if (options === undefined) return false;
+  scope.out.push(...options);
+  return expr.default === undefined || collectLiteral(expr.default, scope);
+}
+
+/** `{ $switch }`: the literal results of its cases and `default`. */
+function collectSwitch(expr: IdExpr, scope: IdScope): boolean {
+  const cases = isIdExpr(expr.cases) ? Object.values(expr.cases) : [];
+  return [...cases, expr.default].every(
+    (result) => result === undefined || collectLiteral(result, scope),
+  );
+}
+
+/** One node of an `id` expression: its candidates go to `scope.out`; `false` when the form is not a closed list. */
+function collectIds(expr: unknown, scope: IdScope): boolean {
+  if (!isIdExpr(expr)) return collectLiteral(expr, scope);
+  const ops = Object.keys(expr).filter((key) => key.startsWith('$'));
+  const op = ops.length === 1 ? ops[0] : undefined;
+  if (op === '$field') return collectField(expr, scope);
+  if (op === '$switch') return collectSwitch(expr, scope);
+  if (op === '$if')
+    return [expr.then, expr.else].every(
+      (result) => result === undefined || collectIds(result, scope),
+    );
+  return false;
+}
+
+/**
+ * The candidates of a `component` node (instance swap, decisions 1 and 2 of #3132): the types its
+ * `id` can draw, in document order and without repeats. A literal `id` has one. `fields` are the
+ * outer type's resolved fields; `tables` are the `table` fields of the `repeat`s around the node.
+ */
+export function componentNodeIds(
+  node: ComponentNodeTemplate,
+  fields: readonly ResolvedComponentField[] = [],
+  tables: readonly string[] = [],
+): ComponentNodeIds {
+  const out: string[] = [];
+  const closed = collectIds(node.id, { fields, tables, out });
+  return { ids: [...new Set(out)], open: !closed };
 }
 
 /** Most cycles listed by the enumeration, and steps it may take (a dense group must not blow up). */
@@ -208,10 +326,16 @@ export function attachResolvedComponents(
   fieldsOf: (typeId: string) => readonly ResolvedComponentField[] | undefined,
 ): Map<string, ComponentFile> {
   const refs = new Map<string, string[]>();
-  for (const [id, component] of components)
+  for (const [id, component] of components) {
+    const fields = fieldsOf(id) ?? [];
     refs.set(id, [
-      ...new Set(componentNodes(component.template).map((ref) => ref.node.id)),
+      ...new Set(
+        componentNodes(component.template).flatMap(
+          (ref) => componentNodeIds(ref.node, fields, ref.tables).ids,
+        ),
+      ),
     ]);
+  }
   const cyclic = new Set(findComponentCycles(refs).flat());
   const resolved = new Map<string, ComponentFile>();
   const resolve = (id: string): ComponentFile => {
@@ -240,6 +364,12 @@ export function resolvedFields(
     readonly type: ResolvedComponentField['type'];
     readonly required?: boolean;
     readonly default?: unknown;
+    readonly options?: readonly string[];
+    readonly columns?: readonly {
+      readonly key: string;
+      readonly type: string;
+      readonly options?: readonly string[];
+    }[];
   }[],
 ): ResolvedComponentField[] {
   return fields.map((field) => ({
@@ -248,6 +378,19 @@ export function resolvedFields(
     required: field.required === true,
     ...(typeof field.default === 'string' || typeof field.default === 'number'
       ? { default: field.default }
+      : {}),
+    ...(field.type === 'enum' && field.options !== undefined
+      ? { options: field.options }
+      : {}),
+    ...(field.type === 'table' && field.columns !== undefined
+      ? {
+          columns: field.columns.map((column) => ({
+            key: column.key,
+            ...(column.type === 'enum' && column.options !== undefined
+              ? { options: column.options }
+              : {}),
+          })),
+        }
       : {}),
   }));
 }

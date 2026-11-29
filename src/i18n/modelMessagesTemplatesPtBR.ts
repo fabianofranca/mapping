@@ -124,6 +124,12 @@ export const templatePtBR: {
     'o campo table "{key}" só aceita { "$field": … } de um campo table',
   'model.library.componentNodeRef': 'o campo ref "{key}" não pode ser dado em values',
   'model.library.componentNodeCycle': 'ciclo de componentes: {cycle}',
+  'model.library.componentNodeIdOpen':
+    'o id de um nó component deve resolver para uma lista conhecida de tipos: um literal, $field de um campo enum, ou $switch/$if com resultados literais',
+  'model.library.componentNodeNoFieldAny':
+    'nenhum tipo que este nó pode desenhar tem o campo "{key}"',
+  'model.library.componentNodeRequiredOf':
+    'campo obrigatório de "{typeId}" ausente em values: {key}',
   'model.library.iconMissing':
     'o ícone "{name}" não existe no conjunto de ícones ({path})',
   'model.library.iconUnverifiable':

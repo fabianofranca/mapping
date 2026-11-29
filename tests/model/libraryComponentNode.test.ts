@@ -35,6 +35,8 @@ interface Setup {
   readonly outer: Raw[];
   /** Extra types: id → { fields, component (JSON or null for none) }. */
   readonly types?: Record<string, { fields?: Raw[]; component: Raw | null }>;
+  /** The outer type's fields (default: `OUTER_FIELDS`). */
+  readonly outerFields?: Raw[];
 }
 
 const INNER_FIELDS: Raw[] = [
@@ -73,7 +75,12 @@ function build(setup: Setup) {
   };
   const files: { path: string; text: string }[] = [];
   const annotationTypes: Raw[] = [
-    { id: 'outer', name: 'Outer', component: OUTER, fields: OUTER_FIELDS },
+    {
+      id: 'outer',
+      name: 'Outer',
+      component: OUTER,
+      fields: setup.outerFields ?? OUTER_FIELDS,
+    },
   ];
   for (const [id, def] of Object.entries(types)) {
     annotationTypes.push({
@@ -374,5 +381,182 @@ describe('component node: fields of the outer type', () => {
         'the drawing uses the field "ghost", which the type "outer" does not declare',
       ],
     ]);
+  });
+});
+
+// Instance swap (stage #3132, IS1): the `id` is an expression and every candidate is checked.
+describe('component node: instance swap, level 2', () => {
+  const swapFields = [
+    ...OUTER_FIELDS,
+    { key: 'kind', type: 'enum', options: ['a', 'b'] },
+  ];
+  const typeA = { fields: [{ key: 'label', type: 'string', required: true }] };
+  const typeB = { fields: [{ key: 'size', type: 'number' }] };
+  const swapTypes = {
+    a: { ...typeA, component: component('a', [text('label')]) },
+    b: { ...typeB, component: component('b', [text('size')]) },
+  };
+  const bySwitch = (cases: Raw, extra: Raw = {}): Raw =>
+    node('', {
+      id: { $switch: 'kind', cases },
+      values: { label: 'L', size: 3 },
+      ...extra,
+    });
+  const swap = (swapNode: Raw, types: Setup['types'] = {}, outerFields = swapFields) =>
+    build({ outer: [swapNode], outerFields, types: { ...swapTypes, ...types } });
+
+  it('a $switch with literal results, checked for each candidate, passes', () => {
+    expect(swap(bySwitch({ a: 'a', b: 'b' })).errors).toEqual([]);
+  });
+
+  it('a $field of an enum field draws its options', () => {
+    const report = swap(node('', { id: { $field: 'kind' }, values: { label: 'L' } }));
+    expect(errorsAt(report)).toEqual([]);
+  });
+
+  it('an option of the enum that names no type is an error at the id, with the type id', () => {
+    const fields = [
+      ...OUTER_FIELDS,
+      { key: 'kind', type: 'enum', options: ['a', 'ghost'] },
+    ];
+    const report = swap(
+      node('', { id: { $field: 'kind' }, values: { label: 'L' } }),
+      {},
+      fields,
+    );
+    expect(errorsAt(report)).toEqual([
+      [OUTER, `${AT}.id`, 'the type "ghost" does not exist in the specialization'],
+    ]);
+  });
+
+  it('each candidate gets the errors of a literal id, at the id', () => {
+    const report = swap(bySwitch({ a: 'a', b: 'nope', c: 'bare', d: 'slotty' }), {});
+    expect(errorsAt(report)).toEqual([
+      [OUTER, `${AT}.id`, 'the type "nope" does not exist in the specialization'],
+      [OUTER, `${AT}.id`, 'the type "bare" has no component'],
+      [
+        OUTER,
+        `${AT}.id`,
+        'the component of the type "slotty" has a slot and cannot be drawn by a component node',
+      ],
+    ]);
+  });
+
+  it('a candidate that nests the outer type is a cycle, at the id', () => {
+    const report = swap(bySwitch({ a: 'a', b: 'b' }), {
+      b: { ...typeB, component: component('b', [node('outer')]) },
+    });
+    expect(errorsAt(report, 'components/b.json')).toEqual([
+      ['components/b.json', `${AT}.id`, 'component cycle: b → outer → b'],
+    ]);
+  });
+
+  it('a key that no candidate has is an error at values.<key>', () => {
+    const report = swap(
+      bySwitch({ a: 'a', b: 'b' }, { values: { label: 'L', ghost: 1 } }),
+    );
+    expect(errorsAt(report)).toEqual([
+      [OUTER, `${AT}.values.ghost`, 'no type this node can draw has the field "ghost"'],
+    ]);
+  });
+
+  it('a node with a single candidate keeps the message with the type', () => {
+    const report = swap(bySwitch({ a: 'a' }, { values: { label: 'L', ghost: 1 } }));
+    expect(errorsAt(report)).toEqual([
+      [OUTER, `${AT}.values.ghost`, 'the type "a" has no field "ghost"'],
+    ]);
+  });
+
+  it('the required field of any candidate must be given, naming the type', () => {
+    const report = swap(bySwitch({ a: 'a', b: 'b' }, { values: { size: 3 } }));
+    expect(errorsAt(report)).toEqual([
+      [OUTER, `${AT}.values`, 'required field of "a" missing in values: label'],
+    ]);
+  });
+
+  it('a value that fails for a candidate that has the key is reported once', () => {
+    const both = {
+      a: {
+        fields: [{ key: 'tone', type: 'enum', options: ['calm'] }],
+        component: component('a', [text('tone')]),
+      },
+      b: {
+        fields: [{ key: 'tone', type: 'enum', options: ['loud'] }],
+        component: component('b', [text('tone')]),
+      },
+    };
+    const report = swap(bySwitch({ a: 'a', b: 'b' }, { values: { tone: 'wild' } }), both);
+    expect(errorsAt(report)).toEqual([
+      [OUTER, `${AT}.values.tone`, '"wild" is not an option of the field "tone"'],
+    ]);
+  });
+
+  it('the forms that are not a closed list of types are an error at the id', () => {
+    const open = [
+      { $concat: ['a', 'b'] },
+      { $field: 'title' },
+      { $field: 'n' },
+      { $field: 'missing' },
+      { $if: { $field: 'kind' }, then: { $concat: ['a'] }, else: 'a' },
+      { $switch: 'kind', cases: { a: { $field: 'kind' } } },
+    ];
+    for (const id of open) {
+      const report = swap(node('', { id, values: { label: 'L' } }));
+      expect(errorsAt(report).filter(([, path]) => path === `${AT}.id`)).toContainEqual([
+        OUTER,
+        `${AT}.id`,
+        'the id of a component node must resolve to a known list of types: a literal, $field of an enum field, or $switch/$if with literal results',
+      ]);
+    }
+  });
+
+  it('a $if with literal results and a nested $switch is a closed list', () => {
+    const id = {
+      $if: { $field: 'n' },
+      then: { $switch: 'kind', cases: { a: 'a' }, default: 'b' },
+      else: 'a',
+    };
+    expect(errorsAt(swap(node('', { id, values: { label: 'L' } })))).toEqual([]);
+  });
+
+  it('an empty result is not a type: no error', () => {
+    const id = { $switch: 'kind', cases: { a: 'a', b: null, c: '' } };
+    expect(errorsAt(swap(node('', { id, values: { label: 'L' } })))).toEqual([]);
+  });
+
+  it('inside a repeat, an enum column is a closed list and a column that is not an enum is open', () => {
+    const items = (columns: Raw[]): Raw[] => [
+      ...OUTER_FIELDS.filter((f) => f.key !== 'items'),
+      { key: 'kind', type: 'enum', options: ['a', 'b'] },
+      { key: 'items', type: 'table', columns },
+    ];
+    const repeat = (id: Raw): Raw => ({
+      type: 'repeat',
+      field: 'items',
+      template: {
+        type: 'frame',
+        children: [node('', { id, values: { label: 'L' } })],
+      },
+    });
+    const at = 'template.children[0].template.children[0].id';
+    const closed = build({
+      outer: [repeat({ $field: 'k' })],
+      outerFields: items([{ key: 'k', type: 'enum', options: ['a'] }]),
+      types: swapTypes,
+    });
+    expect(errorsAt(closed)).toEqual([]);
+    // the column shadows the top-level enum field of the same name
+    const shadowed = build({
+      outer: [repeat({ $field: 'kind' })],
+      outerFields: items([{ key: 'kind', type: 'string' }]),
+      types: swapTypes,
+    });
+    expect(errorsAt(shadowed).map(([, path]) => path)).toEqual([at]);
+    const plain = build({
+      outer: [repeat({ $field: 'k' })],
+      outerFields: items([{ key: 'k', type: 'string' }]),
+      types: swapTypes,
+    });
+    expect(errorsAt(plain).map(([, path]) => path)).toEqual([at]);
   });
 });
