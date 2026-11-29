@@ -141,6 +141,8 @@ Why: the limit is the **size of each block's generated guide**: up to 200 thousa
 
 **R57 of #3087:** R57 (14 steps) went into block 6 and R43 from 6 to 4: 185 and 169 steps.
 
+**R65 of #3220 (MG5):** the new script R65 (Merge of mapping.json by entity, 12 steps with its own visual pass; R57 was the last number on this epic, and #3241 (stage #3219) planned R65 too, so whichever lands second takes R66) did not fit any block: R65 adds about 17.4 thousand characters (guides measured before it: 228,441, 221,568, 231,983, 231,472, 231,559, 224,351 and 219,822 against 232,000). It went into block 7, the one with the most room (12,178 of margin, rule for new scripts above), which with R65 measures 237,200, so the ceiling is 238,000 (`MAX_BLOCK_GUIDE_CHARS`, +6,000, as VR3 did). R65 depends on no other script and needs no section 6; block 7 becomes `R0, section 6, R19, R20, R28, R30, R41, R47, R54 and R65` (173 steps); the other six blocks are unchanged.
+
 **Baseline of the lean flow (stage #1533, commit `7a11ccb`, reports at [#1543](https://github.com/fabianofranca/mapping/issues/1543); cost and context measurement of stage #1712, read from `get_session` on 2026-11-13):** the final context is the `context_usage.used_tokens` and the cost is the `cost_usd` of each "Testador — testador-enxuto, bloco k de 5" session; the retests are "Reteste — testador-enxuto (CL1, #1603)" and "(CL2, #1606)". Block 4's context, which the session itself did not measure (`used_tokens` 0), is the one read from `get_session` afterwards.
 
 | Session    | Final context | Cost      | Steps, time, `run`, checks                                                                                                       |
