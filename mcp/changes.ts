@@ -255,8 +255,12 @@ function withReserved(
   reserved: readonly ProjectContainer[],
 ): { start: Project; held: ProjectContainer[] } {
   const first = firstPageId(base);
+  const pages = new Set(base.pages.map((page) => page.id));
+  // A stand-in on a page the base does not have yet (the open proposal creates the page too, #3004)
+  // holds no space of any container of the base, and would raise `page-missing` in every batch.
   const held = reserved
     .filter((c) => !base.containers.some((other) => other.id === c.id))
+    .filter((c) => c.pageId === '' || pages.has(c.pageId))
     .map((c) => (c.pageId === '' ? { ...c, pageId: first } : c));
   const start =
     held.length === 0 ? base : { ...base, containers: [...base.containers, ...held] };
