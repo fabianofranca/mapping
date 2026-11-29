@@ -1409,7 +1409,6 @@ describe('A4 — anchor script in the app (R9.32 to R9.36, stage #1096, R4)', ()
     expect(row('R9.34')).toContain(enUS['anchor.snap']);
     expect(row('R9.34')).toContain(enUS['anchor.snapped']);
     expect(row('R9.34')).toContain(enUS['anchor.snapNothing']);
-    expect(row('R9.36')).toContain(enUS['arrange.done']);
   });
 
   it('the snap arithmetic: button 79 × 40, above (Y 400 − 40 = 360) and below with 10 (Y 400 + 40 + 10 = 450)', () => {

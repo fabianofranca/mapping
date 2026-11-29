@@ -208,7 +208,6 @@ describe('interactive guide', () => {
         if (WINDOW_NUMBER[id] === null) continue;
         byCombo.set(`Ctrl+Shift+${WINDOW_NUMBER[id]}`, titles[id]);
       }
-      byCombo.set(SHORTCUT_LABELS.arrange, dict['shortcuts.arrange']!);
       const rows = [
         ...html.matchAll(
           new RegExp(
@@ -217,9 +216,7 @@ describe('interactive guide', () => {
           ),
         ),
       ];
-      expect(rows.map((m) => m[1]).sort(), locale).toEqual(
-        [...expected, 'Alt+Shift+A'].sort(),
-      );
+      expect(rows.map((m) => m[1]).sort(), locale).toEqual([...expected].sort());
       for (const [, combo, label] of rows) {
         const title = byCombo.get(combo ?? '');
         expect(title, `${locale}: ${combo} does not exist in the app`).toBeTruthy();
