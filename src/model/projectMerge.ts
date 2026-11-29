@@ -1,4 +1,4 @@
-import type { Change, ChangeEntity } from './proposal';
+import type { Change, ChangeEntity, ProposalMergeKept } from './proposal';
 import { validateProject, type InvariantIssue } from './invariants';
 import { computeChanges } from './proposalChanges';
 import { patchProject } from './proposalApply';
@@ -24,7 +24,7 @@ import type { Arrival, Arrow, JsonValue, Perspective, Project } from './types';
 
 /** What a merge keeps as ours without review: an entity (or a field of one) the proposal cannot carry. */
 export interface MergeKept {
-  readonly entity: ChangeEntity | 'perspective' | 'arrival' | 'projectInfo';
+  readonly entity: ProposalMergeKept['entity'];
   readonly id: string;
   readonly field: string | null;
 }

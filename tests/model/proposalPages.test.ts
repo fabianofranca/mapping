@@ -568,14 +568,14 @@ describe('the reader and the version', () => {
     ) as Record<string, unknown>;
   };
 
-  it('refuses 16 with the usual version message', () => {
+  it('refuses 17 with the usual version message', () => {
     const json = written();
-    json.formatVersion = 16;
+    json.formatVersion = 17;
     const r = parseProposal(json);
     expect(r.ok).toBe(false);
     if (!r.ok) {
       expect(r.errors).toContain(
-        'formatVersion: must be 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14 or 15',
+        'formatVersion: must be 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15 or 16',
       );
     }
   });
