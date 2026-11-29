@@ -17,7 +17,7 @@ describe('textUnits', () => {
     expect(textUnits('')).toEqual([]);
   });
 
-  it('"é" as e + U+0301 is one unit', () => {
+  it('an e plus a combining accent (U+0301) is one unit', () => {
     expect(textUnits('é')).toEqual(['é']);
   });
 

@@ -46,7 +46,7 @@ describe('$length', () => {
     expect(num(len(f('t')), { t: [{ a: 'x' }] })).toBe(0);
   });
 
-  it('counts graphemes: "é👍" is 2', () => {
+  it('counts graphemes: an e with an accent plus an emoji is 2', () => {
     expect(num(len(f('t')), { t: 'é\u{1F44D}' })).toBe(2);
   });
 
