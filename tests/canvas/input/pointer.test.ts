@@ -19,7 +19,7 @@ import {
   type Project,
 } from '../../../src/model';
 import { t } from '../../../src/i18n';
-import { setShowArrows } from '../../../src/store/settings';
+import { setShowArrows, setWheelZooms } from '../../../src/store/settings';
 import {
   peekSelectedItems,
   selectItems,
@@ -302,18 +302,57 @@ describe('PointerInput', () => {
     s.cleanup();
   });
 
-  it('mouse wheel zooms at the point', () => {
+  it('a plain wheel pans and never zooms', () => {
     const s = setup();
+    const before = s.viewport.viewport.value;
     const wheel = new WheelEvent('wheel', {
-      deltaY: -100,
+      deltaY: 100,
       clientX: 100,
       clientY: 100,
       cancelable: true,
     });
     s.container.dispatchEvent(wheel);
     expect(wheel.defaultPrevented).toBe(true);
-    expect(s.viewport.viewport.value.scale).toBeGreaterThan(1);
+    const after = s.viewport.viewport.value;
+    expect(after.scale).toBe(before.scale);
+    expect(after.y).toBeCloseTo(before.y - 100);
+    expect(after.x).toBeCloseTo(before.x);
+    s.cleanup();
+  });
+
+  it('Ctrl+wheel zooms at the point', () => {
+    const s = setup();
+    const wheel = new WheelEvent('wheel', {
+      deltaY: -100,
+      ctrlKey: true,
+      clientX: 100,
+      clientY: 100,
+      cancelable: true,
+    });
+    s.container.dispatchEvent(wheel);
+    expect(wheel.defaultPrevented).toBe(true);
+    expect(s.viewport.viewport.value.scale).toBeCloseTo(1.25, 3);
     expect(s.viewport.toCanvas({ x: 100, y: 100 }).x).toBeCloseTo(100);
+    s.cleanup();
+  });
+
+  it('with "Mouse wheel zooms" on, a plain wheel zooms at the point', () => {
+    const s = setup();
+    setWheelZooms(true);
+    try {
+      s.container.dispatchEvent(
+        new WheelEvent('wheel', {
+          deltaY: -100,
+          clientX: 100,
+          clientY: 100,
+          cancelable: true,
+        }),
+      );
+      expect(s.viewport.viewport.value.scale).toBeGreaterThan(1);
+      expect(s.viewport.toCanvas({ x: 100, y: 100 }).x).toBeCloseTo(100);
+    } finally {
+      setWheelZooms(false);
+    }
     s.cleanup();
   });
 

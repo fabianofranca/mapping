@@ -2,7 +2,9 @@
 
 ## Pendências
 
-None from TZ1 (#2860). Its files cross the triggers of `docs/DESIGN-SYSTEM.md` (`Editor*.tsx`, `src/app/useEditorShortcuts.ts`), but nothing on screen and no row of the shortcut list changes: DS impact is none.
+- None from TZ1 (#2860): DS impact is none.
+- `SettingsDialog` (WH1): the new **Mouse wheel zooms** `Choice` and its hint (`src/ui/SettingsBar.tsx`). No token, icon or control look changes.
+- `Atalhos.md` (WH1): the "Zoom and pan" title and the three new rows (`src/ui/shortcutList.ts`).
 
 ## Sincronização
 

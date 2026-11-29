@@ -136,7 +136,12 @@ describe('CanvasController', () => {
     };
     const zoom = count(() =>
       container.dispatchEvent(
-        new WheelEvent('wheel', { deltaY: -40, clientX: 190, clientY: 350 }),
+        new WheelEvent('wheel', {
+          deltaY: -40,
+          ctrlKey: true,
+          clientX: 190,
+          clientY: 350,
+        }),
       ),
     );
     const pan = count(() => {

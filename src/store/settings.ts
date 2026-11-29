@@ -84,3 +84,13 @@ export function setShowArrows(value: boolean): void {
   showArrows.value = value;
   writeSetting(ARROWS_KEY, value ? 'on' : 'off');
 }
+
+const WHEEL_ZOOMS_KEY = 'mapping.wheelZooms';
+
+/** A plain mouse wheel zooms instead of panning (off by default; #2810). Per device, it does not go into the project. */
+export const wheelZooms = signal<boolean>(readSetting(WHEEL_ZOOMS_KEY) === 'on');
+
+export function setWheelZooms(value: boolean): void {
+  wheelZooms.value = value;
+  writeSetting(WHEEL_ZOOMS_KEY, value ? 'on' : 'off');
+}
