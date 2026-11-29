@@ -9,4 +9,4 @@
 ## Alterado
 
 - A materialized marking follows its content and its parent (phase MZ2): after every operation (an edit of a value, a child, the parent or slot, the library, the container's size or density) the app's store hook, the MCP batch and the previews lay out the affected trees, in the same undo entry as the operation. `plan_changes`, `propose_changes` and the proposal's `changes` carry the laid-out rectangles, and the Proposed view and the renders of an open proposal draw them. A drag's final operation settles after the layout, so a moved `fill` marking takes its new width before the containment is decided. `arrange_marking` and `fit_marking` are no longer needed to follow a text.
-- The `dist/index.html` ceiling rose 16 KiB, from 2867200 to 2883584, by the budget rule; above the limits, `bug` for the owner to review.
+- The `dist/index.html` ceiling rose 16 KiB, from 2867200 to 2883584, by the budget rule; above the limits, `bug` #3299 for the owner to review.
