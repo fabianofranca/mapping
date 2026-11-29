@@ -145,6 +145,8 @@ export interface ProjectStore {
   close(): void;
   /** Turns on the review of the proposal with id `tag`, or turns it off with `null`. */
   setReviewing(tag: string | null): void;
+  /** Is the layout hook installed? (The actions defer the settle past the layout only when it is.) */
+  readonly laysOut: boolean;
   /** Applies the operation and creates a history entry. */
   apply(op: Operation, options?: ApplyOptions): ActionResult;
   /**
@@ -352,6 +354,8 @@ export function createProjectStore(deps: ProjectStoreDeps = {}): ProjectStore {
     setReviewing(tag) {
       reviewTag.value = tag;
     },
+
+    laysOut: deps.layout !== undefined,
 
     apply(op, options = {}) {
       if (gestureBase.value) return { ok: false, error: 'gesture-active' };

@@ -416,7 +416,8 @@ export function openSession(options: SessionOptions): ProjectSession {
     // drawings do, so the layout measures with the measurer the drawing measures with.
     layout: createLayoutHook({
       catalog: () => components.catalog.peek(),
-      measure: () => memoizedTextMeasurer(textMeasurer.peek(), components.fontsEpoch.peek()),
+      measure: () =>
+        memoizedTextMeasurer(textMeasurer.peek(), components.fontsEpoch.peek()),
     }),
   });
   // The components are read further below (they need the package cache); the actions only ask for

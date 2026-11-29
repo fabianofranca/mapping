@@ -192,7 +192,7 @@ function crossingOf(e: ModelError): {
  * Gestures (drag/resize) use `store.beginGesture/updateGesture/commitGesture`
  * with the same operations, to produce a single history entry.
  */
-export function createProjectActions(store: ProjectStore, deps: ActionDeps = {}) {
+export function createProjectActions(projectStore: ProjectStore, deps: ActionDeps = {}) {
   const newId = deps.newId ?? (() => crypto.randomUUID());
   const catalog = deps.components ?? (() => model.EMPTY_CATALOG);
   /** The page that what is created lands on: the open one (the first when nobody says). */
@@ -377,6 +377,19 @@ export function createProjectActions(store: ProjectStore, deps: ActionDeps = {})
       : model.setMarkingParent(moved, catalog(), measure(), markingId, parent, options);
   };
   /**
+   * The store the actions write to: with the layout hook installed, `apply` runs each operation with the settle deferred past the layout
+   * (`settledAfterLayout`), so a `fill` marking moved by an arrow key or the Details panel takes its new width
+   * before the containment is decided, as a gesture's final operation does.
+   */
+  const store: ProjectStore = projectStore.laysOut
+    ? Object.create(projectStore, {
+        apply: {
+          value: (op: Operation, options?: Parameters<ProjectStore['apply']>[1]) =>
+            projectStore.apply((p) => settledAfterLayout(p, p, op), options),
+        },
+      })
+    : projectStore;
+  /**
    * Final operation of a gesture: repeats the operation with the final values and `settle: true` on
    * the project from the start of the gesture (`updateGesture` always starts from it). The final
    * one can never fail: if it did, `commitGesture` would record the preview without settling; so it
@@ -420,7 +433,32 @@ export function createProjectActions(store: ProjectStore, deps: ActionDeps = {})
       before: base,
       minSizeOf: minSizeOf(raw),
     }).project;
+    // A root the layout slid back inside its image was dropped outside it (a move to the canvas, to another
+    // container): that one is decided by the settle first, as an operation always did.
+    if (slidBack(base, raw, laid)) {
+      const settled = op(base, last);
+      return model.layoutChanged(base, settled, components, measure(), {
+        settle: true,
+        before: base,
+        minSizeOf: minSizeOf(settled),
+      }).project;
+    }
     return model.settleHierarchy(laid, settleOptions(base));
+  };
+  /** Did the layout move a materialized root that the operation moved? (It is the image's clamp: the drop was outside.) */
+  const slidBack = (base: Project, raw: Project, laid: Project): boolean => {
+    const was = model.projectIndex(base).markings;
+    const rawMarkings = model.projectIndex(raw).markings;
+    const now = model.projectIndex(laid).markings;
+    const ids = model.materializedIds(raw);
+    for (const id of ids) {
+      const [b, r, l] = [was.get(id), rawMarkings.get(id), now.get(id)];
+      if (b === undefined || r === undefined || l === undefined) continue;
+      if (r.parentId !== null && ids.has(r.parentId)) continue;
+      const moved = r.rect.x !== b.rect.x || r.rect.y !== b.rect.y;
+      if (moved && (l.rect.x !== r.rect.x || l.rect.y !== r.rect.y)) return true;
+    }
+    return false;
   };
 
   /**

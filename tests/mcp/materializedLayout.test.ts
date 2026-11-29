@@ -183,6 +183,11 @@ describe('the proposal and its renders carry the laid-out rectangles', () => {
     expect(box!.width).toBe(8 + a!.width + 8 + b!.width + 8);
   });
 
+  const staleRect = (to: { rect: Rect }) => ({
+    ...to,
+    rect: { ...to.rect, width: 5, height: 5 },
+  });
+
   it('the render of an open proposal draws the laid-out rectangles', async () => {
     const proposed = await propose(mcp, 'tamanho', creation(SHORT));
     const path = join(dir(), proposalFilePath(proposed.proposal.id));
@@ -194,10 +199,7 @@ describe('the proposal and its renders carry the laid-out rectangles', () => {
       ...stored,
       changes: stored.changes.map((c) =>
         c.entity === 'marking' && c.kind === 'create'
-          ? ({
-              ...c,
-              to: { ...c.to, rect: { ...c.to.rect, width: 5, height: 5 } },
-            } as typeof c)
+          ? { ...c, to: staleRect(c.to as unknown as { rect: Rect }) }
           : c,
       ),
     };

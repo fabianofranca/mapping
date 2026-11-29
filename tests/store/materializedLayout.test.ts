@@ -89,7 +89,9 @@ describe('the store lays out after every operation', () => {
     const after = current(store);
     expect(rectOf(after, 'L1').width).toBeGreaterThan(rectOf(before, 'L1').width);
     expect(rectOf(after, 'B').width).toBeGreaterThan(rectOf(before, 'B').width);
-    expect(rectOf(after, 'L2').x).toBe(rectOf(after, 'L1').x + rectOf(after, 'L1').width + 8);
+    expect(rectOf(after, 'L2').x).toBe(
+      rectOf(after, 'L1').x + rectOf(after, 'L1').width + 8,
+    );
     expect(undoDepth(store)).toBe(1);
     store.undo();
     for (const id of ['B', 'L1', 'L2', 'BAR'])
@@ -121,6 +123,18 @@ describe('the store lays out after every operation', () => {
     expect(rectOf(current(store), 'BAR')).toEqual(rectOf(before, 'BAR'));
   });
 
+  it('a move through an action (not a gesture) of the bar stays in its container with the new width', () => {
+    const { store, actions } = setup();
+    const before = current(store);
+    expect(actions.moveMarking('BAR', 300, 0).ok).toBe(true);
+    const moved = current(store).markings.find((m) => m.id === 'BAR')!;
+    expect(moved.containerId).toBe(
+      before.markings.find((m) => m.id === 'BAR')!.containerId,
+    );
+    expect(moved.rect).toMatchObject({ x: 340, width: 660 });
+    expect(undoDepth(store)).toBe(1);
+  });
+
   it('loading, undo, redo and a reload change no rectangle', () => {
     const laid = laidProject();
     // A rectangle left by hand (an old project): nothing lays it out until one of its inputs changes.
@@ -148,7 +162,9 @@ describe('the store lays out after every operation', () => {
     const { store } = setup();
     const before = current(store);
     // A nudge of a label in a row slot: the layout puts it back where it was.
-    const moved = store.apply((p) => setMarkingRect(p, 'L2', { ...rectOf(p, 'L2'), y: rectOf(p, 'L2').y + 3 }));
+    const moved = store.apply((p) =>
+      setMarkingRect(p, 'L2', { ...rectOf(p, 'L2'), y: rectOf(p, 'L2').y + 3 }),
+    );
     expect(moved.ok).toBe(true);
     expect(current(store)).toBe(before);
     expect(store.canUndo.value).toBe(false);
@@ -181,7 +197,9 @@ describe('the Proposed view and the apply of a proposal', () => {
     const shown = reviewed(base).proposedProject.value as Project;
     expect(rectOf(shown, 'L1').width).toBeGreaterThan(rectOf(base, 'L1').width);
     expect(rectOf(shown, 'B').width).toBeGreaterThan(rectOf(base, 'B').width);
-    expect(rectOf(shown, 'L2').x).toBe(rectOf(shown, 'L1').x + rectOf(shown, 'L1').width + 8);
+    expect(rectOf(shown, 'L2').x).toBe(
+      rectOf(shown, 'L1').x + rectOf(shown, 'L1').width + 8,
+    );
   });
 
   it('is the project the apply gives, rectangle by rectangle', () => {
