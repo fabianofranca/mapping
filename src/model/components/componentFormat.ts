@@ -858,7 +858,9 @@ export interface IconTemplate extends Omit<TemplateNodeBase, 'name'> {
 
 /**
  * A component of the same specialization drawn inside this one (`formatVersion` 4). `id` is the id
- * of an annotation type of the specialization (its `component` draws the node); `values` gives the
+ * of an annotation type of the specialization (its `component` draws the node), or an expression
+ * that chooses it (instance swap: a literal, `$field` of an `enum` field, or a `$switch`/`$if` with
+ * literal results; an empty result draws nothing); `values` gives the
  * inner type's fields, each an expression evaluated in the OUTER component's scope (a `table`
  * field only accepts `{ "$field": "<outer table field>" }`, a `ref` field cannot be given);
  * `provide` offers inherited values (`$provided`) to the inner drawing, like a slot's. The node has
@@ -867,7 +869,7 @@ export interface IconTemplate extends Omit<TemplateNodeBase, 'name'> {
  */
 export interface ComponentNodeTemplate extends TemplateNodeBase {
   readonly type: 'component';
-  readonly id: string;
+  readonly id: Expr<string>;
   readonly values?: Readonly<Record<string, Expr<string | number | boolean | null>>>;
   readonly provide?: Readonly<Record<string, Expr<string | number>>>;
 }
@@ -1012,6 +1014,16 @@ export interface ResolvedComponentField {
   readonly required: boolean;
   /** The field's `default`: what the inner drawing gets when the node's `values` does not give it. */
   readonly default?: FieldValue;
+  /** The options of an `enum` field: the types a node's `id` may draw when it cites the field (instance swap). */
+  readonly options?: readonly string[];
+  /** The columns of a `table` field (a `repeat` template's `id` may cite an `enum` column, which shadows the field). */
+  readonly columns?: readonly ResolvedComponentColumn[];
+}
+
+/** A column of a `table` field, as an `id` expression needs it: its key and, for an `enum`, its options. */
+export interface ResolvedComponentColumn {
+  readonly key: string;
+  readonly options?: readonly string[];
 }
 
 /** The inner component of a `component` node (with its own `resolvedComponents`) and its type's fields. */

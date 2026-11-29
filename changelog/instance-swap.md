@@ -1,0 +1,5 @@
+# Instance swap — [Não lançado] (épico `epic/instance-swap`, PR #0, MCP 0.75.0, schema v26 unchanged; specialization formatVersion 27 and component formatVersion 4 unchanged)
+
+## Adicionado
+
+- Instance swap in the component format: the `id` of a `component` node can be an expression that chooses the type to draw: a `$field` of an `enum` field (its options are the types), or a `$switch` or `$if` with literal results (an `enum` column inside a `repeat`'s template works the same). An empty choice (`null`, `""`, a `$switch` with no matching case and no `default`, a false `$if` with no `else`) draws nothing, takes no space and warns nothing. `validate_library` checks every type the node can draw like a literal `id` today, and adds `library.componentNodeIdOpen` (an `id` that is not a closed list of types), `library.componentNodeNoFieldAny` (a `values` key that no candidate has) and `library.componentNodeRequiredOf` (a required field of one of several candidates), in both languages; a library with only literal ids validates and draws as before. An app or MCP from before this change refuses an object `id` with `expected text matching …` (#3132).

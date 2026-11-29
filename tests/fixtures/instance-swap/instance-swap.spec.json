@@ -1,0 +1,65 @@
+{
+  "format": "mapping-spec",
+  "formatVersion": 27,
+  "id": "instance-swap",
+  "name": "Test instance swap",
+  "version": 1,
+  "layers": [
+    {
+      "id": "ui",
+      "name": "Interface",
+      "color": "#2563EB",
+      "annotationTypes": [
+        {
+          "id": "list-item",
+          "name": "List item",
+          "component": "components/list-item.json",
+          "fields": [
+            { "key": "title", "label": "Title", "type": "string", "default": "Title" },
+            {
+              "key": "leading",
+              "label": "Leading",
+              "type": "enum",
+              "options": ["none", "icon", "avatar", "badge"],
+              "default": "icon"
+            },
+            {
+              "key": "initial",
+              "label": "Initial",
+              "type": "string",
+              "visibleWhen": { "leading": "avatar" }
+            },
+            {
+              "key": "badgeLabel",
+              "label": "Badge label",
+              "type": "string",
+              "visibleWhen": { "leading": "badge" }
+            }
+          ]
+        },
+        {
+          "id": "lead-icon",
+          "name": "Lead icon",
+          "component": "components/lead-icon.json",
+          "fields": []
+        },
+        {
+          "id": "lead-avatar",
+          "name": "Lead avatar",
+          "component": "components/lead-avatar.json",
+          "fields": [
+            { "key": "initial", "label": "Initial", "type": "string", "required": true }
+          ]
+        },
+        {
+          "id": "lead-badge",
+          "name": "Lead badge",
+          "component": "components/lead-badge.json",
+          "fields": [
+            { "key": "label", "label": "Label", "type": "string", "default": "New" }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "lead-avatar",
+  "name": "Lead avatar",
+  "size": { "width": 32, "height": 32 },
+  "sizing": { "width": 32, "height": 32 },
+  "preview": { "initial": "A" },
+  "template": {
+    "type": "frame",
+    "layout": { "type": "none" },
+    "children": [
+      {
+        "type": "ellipse",
+        "name": "disc",
+        "width": 32,
+        "height": 32,
+        "fill": "#16A34A"
+      },
+      {
+        "type": "text",
+        "name": "initial",
+        "text": { "$field": "initial" },
+        "color": "#FFFFFF",
+        "font": { "size": 14, "align": "center", "verticalAlign": "middle" },
+        "width": 32,
+        "height": 32
+      }
+    ]
+  }
+}

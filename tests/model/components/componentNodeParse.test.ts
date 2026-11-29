@@ -143,6 +143,45 @@ describe('component node: shape', () => {
   });
 });
 
+describe('component node: id by expression (instance swap)', () => {
+  const check = (id: unknown): string[] => validateComponent(withChild(node({ id })));
+
+  it('accepts a $field, a $switch and a $if whose results are type ids or empty', () => {
+    expect(check({ $field: 'kind' })).toEqual([]);
+    expect(check({ $field: 'kind', default: 'chip' })).toEqual([]);
+    expect(
+      check({ $switch: 'kind', cases: { a: 'chip', b: null, c: '' }, default: 'dot' }),
+    ).toEqual([]);
+    expect(
+      check({ $if: { $has: 'kind' }, then: { $field: 'kind' }, else: 'chip' }),
+    ).toEqual([]);
+  });
+
+  it('a result outside the type id pattern is expected text, at its own path', () => {
+    const message = 'expected text matching ^[a-z0-9][a-z0-9_-]*$';
+    expect(check({ $switch: 'kind', cases: { a: 'Chip' } })).toEqual([
+      `${AT}.id.cases.a: ${message}`,
+    ]);
+    expect(check({ $field: 'kind', default: 'No pe' })).toEqual([
+      `${AT}.id.default: ${message}`,
+    ]);
+    expect(check({ $if: { $has: 'k' }, then: 'a', else: 3 })).toEqual([
+      `${AT}.id.else: ${message}`,
+    ]);
+  });
+
+  it('other expressions pass level 1 (level 2 refuses them) and an object with no operator is not a type id', () => {
+    expect(check({ $concat: ['a', 'b'] })).toEqual([]);
+    expect(check({ nope: 1 })).toEqual([
+      `${AT}.id: expected text matching ^[a-z0-9][a-z0-9_-]*$`,
+    ]);
+  });
+
+  it("a literal id keeps today's message and an empty literal is still refused", () => {
+    expect(check('')).toEqual([`${AT}.id: expected text matching ^[a-z0-9][a-z0-9_-]*$`]);
+  });
+});
+
 describe('component node: values', () => {
   it('must be an object', () => {
     expect(validateComponent(withChild(node({ values: [] })))).toEqual([
