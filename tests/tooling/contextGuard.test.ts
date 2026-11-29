@@ -1999,7 +1999,7 @@ describe('CX3 — the texts of the tester gate (decisions 10 and 11)', () => {
     const paragraph = full.slice(full.indexOf('**Context up to 300 thousand.**'));
     expect(paragraph.startsWith('**Context up to 300 thousand.**')).toBe(true);
     expect(paragraph).toContain('the gate of "How to act" keeps the steps there');
-    expect(full).toContain('There are 7 blocks');
+    expect(full).toContain('There are 8 blocks');
   });
 
   it('"Subagent per batch" always passes model "sonnet" and says why', () => {

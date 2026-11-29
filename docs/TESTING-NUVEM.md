@@ -115,7 +115,7 @@ In the three cases, **do not ask for confirmation**: build the list and put it a
 - **Retest** (mode 1, findings of a previous report): only the windows and dialogs cited in the findings of the report, never the default list nor the one in the message.
 - **Full round:** the default list; if the message brings `Passada visual: <list>`, use that one instead of the default.
 - **Directed round in groups:** the `Passada visual: <list>` line of the message applies to the group that receives it; the coordinator puts it in one group only, and in the others the message says `nenhuma` (same report line).
-- **Full round in blocks:** only **block 4** does the visual pass (default list, or the one in the message); in blocks 1, 2, 3, 5, 6 and 7, the report says "Visual pass: in block 4".
+- **Full round in blocks:** only **block 4** does the visual pass (default list, or the one in the message); in blocks 1, 2, 3, 5, 6, 7 and 8, the report says "Visual pass: in block 4".
 
 **Visual pass detail** (default list, focus, Perspectives, Content outside the image): `node scripts/testing/cloud.mjs secao consulta.passada`.
 
@@ -129,11 +129,12 @@ The full round (R0 to R68) runs in **simultaneous sessions, one per block of the
 | 2     | R0, section 6, R25, R52 and R68                                                              | 164   |
 | 3     | R0, section 6, R12, R15, R31, R40, R44, R45 and R55                                          | 174   |
 | 4     | R0, section 6, R4, R6.8a to R6.11, R9, R10, R13, R16, R22, R24, R43, R49 and the visual pass | 185   |
-| 5     | R0, section 6, R17, R21, R23, R29, R46, R51, R53 and R66                                     | 163   |
+| 5     | R0, section 6, R17, R21, R23, R29, R46, R51 and R53                                                | 155   |
 | 6     | R0, section 6, R11, R18, R32, R37, R38, R39, R42, R48, R50, R57 and R60                      | 178   |
 | 7     | R0, section 6, R19, R20, R28, R30, R41, R47, R54 and R65                                     | 174   |
+| 8     | R0, section 6 and R66                                                                        | 14    |
 
-There are 7 blocks: 5 by the owner, the 6th by #2024, the 7th by #2625. The visual pass stays in block 4. The limit (`MAX_BLOCK_GUIDE_CHARS`), sizes, dependencies and baselines: `cloud.mjs secao consulta.historico`.
+There are 8 blocks: 5 by the owner, the 6th by #2024, the 7th by #2625, the 8th by #3287 (R66 did not fit any of the 7 blocks within the limit). The visual pass stays in block 4. The limit (`MAX_BLOCK_GUIDE_CHARS`), sizes, dependencies and baselines: `cloud.mjs secao consulta.historico`.
 
 **Mode `modo completo, bloco k de n`.** The message "run the `modo completo, bloco k de n`" (k from 1 to n) tells you to:
 
