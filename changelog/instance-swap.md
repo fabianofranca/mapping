@@ -1,4 +1,4 @@
-# Instance swap — [Não lançado] (épico `epic/instance-swap`, MCP minor, schema unchanged, specialization formatVersion 27 and component formatVersion 4 unchanged)
+# Instance swap — [Não lançado] (épico `epic/instance-swap`, PR #0, MCP 0.75.0, schema v26 unchanged; specialization formatVersion 27 and component formatVersion 4 unchanged)
 
 ## Adicionado
 
