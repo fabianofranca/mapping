@@ -447,18 +447,19 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
   };
   /** Did the layout move a materialized root that the operation moved? (It is the image's clamp: the drop was outside.) */
   const slidBack = (base: Project, raw: Project, laid: Project): boolean => {
-    const was = model.projectIndex(base).markings;
-    const rawMarkings = model.projectIndex(raw).markings;
-    const now = model.projectIndex(laid).markings;
     const ids = model.materializedIds(raw);
-    for (const id of ids) {
-      const [b, r, l] = [was.get(id), rawMarkings.get(id), now.get(id)];
-      if (b === undefined || r === undefined || l === undefined) continue;
-      if (r.parentId !== null && ids.has(r.parentId)) continue;
-      const moved = r.rect.x !== b.rect.x || r.rect.y !== b.rect.y;
-      if (moved && (l.rect.x !== r.rect.x || l.rect.y !== r.rect.y)) return true;
-    }
-    return false;
+    const [was, rawAt, now] = [base, raw, laid].map(
+      (p) => model.projectIndex(p).markings,
+    );
+    const at = (id: string) =>
+      [was!.get(id)?.rect, rawAt!.get(id), now!.get(id)?.rect] as const;
+    return [...ids].some((id) => {
+      const [b, r, l] = at(id);
+      if (b === undefined || r === undefined || l === undefined) return false;
+      if (r.parentId !== null && ids.has(r.parentId)) return false;
+      const moved = r.rect.x !== b.x || r.rect.y !== b.y;
+      return moved && (l.x !== r.rect.x || l.y !== r.rect.y);
+    });
   };
 
   /**
