@@ -208,10 +208,11 @@ const MISSING_TODAY: string[] = [
   // tests/model/components/tokenNamedParse.test.ts, tokenNamedEngine.test.ts, tests/model/projectTokens.test.ts
   // and tests/mcp/tokenNamed.test.ts.
   'component:expr.$tokenNamed',
-  // The text operations (stage #3288, TX1): no example package adopts them in this stage, because each package
-  // needs its `examples/README.md` section, held by #1905. Covered by the unit tests (tests/model/components/
-  // textOps.test.ts, textOpsParse.test.ts, textUnits.test.ts and tests/model/libraryTextOps.test.ts) and, once
-  // TX2 lands, by tests/fixtures/text-expressions/ and script R68 (TX2 writes the final reason).
+  // The text operations (stage #3288, TX1 and TX2): no example package adopts them, because each package needs its
+  // `examples/README.md` section, held by #1905. Covered by the unit tests (tests/model/components/textOps.test.ts,
+  // textOpsParse.test.ts, textUnits.test.ts and tests/model/libraryTextOps.test.ts), by the fixture
+  // tests/fixtures/text-expressions/ (pinned by tests/model/textExpressionsFixture.test.ts) and, in the app and
+  // the MCP, by script R68.
   'component:expr.$length',
   'component:expr.$charAt',
   'component:expr.$slice',
