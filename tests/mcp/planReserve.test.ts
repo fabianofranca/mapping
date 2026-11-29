@@ -217,7 +217,13 @@ describe('an open proposal that creates a page and a container on it (#3004)', (
     expect(open.proposed, JSON.stringify(open)).toBe(true);
 
     const simple = [
-      { op: 'add_container', name: 'Simple', width: 100, height: 100, background: '#FFFFFF' },
+      {
+        op: 'add_container',
+        name: 'Simple',
+        width: 100,
+        height: 100,
+        background: '#FFFFFF',
+      },
     ];
     const planned = ok(
       await mcp.call<Result>('plan_changes', { project: 'newpage', operations: simple }),
