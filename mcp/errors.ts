@@ -63,6 +63,7 @@ export const MCP_ERROR_CODES = [
   'outside-roots',
   'package-too-large',
   'page-not-found',
+  'merge-proposal',
   'path-not-found',
   'platform-not-declared',
   'plugin-failed',

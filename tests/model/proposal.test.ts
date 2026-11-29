@@ -6,6 +6,8 @@ import {
   createMarking,
   parseProposal,
   parseProposalText,
+  PROPOSAL_FORMAT_VERSIONS,
+  PROPOSAL_MERGE_FORMAT_VERSION,
   PROPOSAL_STATUSES,
   proposalFilePath,
   proposalImagePath,
@@ -102,8 +104,8 @@ describe('proposal format', () => {
     ],
     [
       'wrong formatVersion',
-      (p) => (p.formatVersion = 16),
-      'formatVersion: must be 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14 or 15',
+      (p) => (p.formatVersion = 17),
+      'formatVersion: must be 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15 or 16',
     ],
     ['id with a slash', (p) => (p.id = '../outside'), 'id: invalid id'],
     ['empty title', (p) => (p.title = '  '), 'title: cannot be empty'],
@@ -320,5 +322,65 @@ describe('comparison with the proposal that replaces it', () => {
     const first = propose(base, renameMarking(base, 'M4', 'Lighthouse'));
     const second = propose(base, removeMarking(base, 'M4'), { id: 'P2' });
     expect([...compareProposals(first, second).values()]).toEqual(['different']);
+  });
+});
+
+describe('proposal: the merge marker (formatVersion gate, stage #3220)', () => {
+  const marker = { kept: [{ entity: 'perspective', id: 'P1', field: null }] };
+  const file = (formatVersion: number, merge?: unknown) => {
+    const base = sampleProject();
+    const p = propose(base, renameMarking(base, 'M4', 'Lighthouse'));
+    return {
+      ...JSON.parse(serializeProposal(p)),
+      formatVersion,
+      ...(merge === undefined ? {} : { merge }),
+    };
+  };
+
+  it('the merge version is the next one after the last on main (16) and is listed', () => {
+    expect(PROPOSAL_MERGE_FORMAT_VERSION).toBe(16);
+    expect(PROPOSAL_FORMAT_VERSIONS).toContain(PROPOSAL_MERGE_FORMAT_VERSION);
+  });
+
+  it('refuses `merge` below the merge version, at `merge`, never dropping it', () => {
+    for (const version of [1, 4, 5, 14, PROPOSAL_MERGE_FORMAT_VERSION - 1]) {
+      const r = parseProposal(
+        version === 5
+          ? { ...file(version, marker), revisions: [] }
+          : file(version, marker),
+      );
+      expect(r.ok).toBe(false);
+      if (r.ok) continue;
+      expect(r.issues).toContainEqual({
+        path: 'merge',
+        message: `the merge marker only exists in formatVersion ${PROPOSAL_MERGE_FORMAT_VERSION} or later`,
+      });
+    }
+  });
+
+  it('reads `merge` from the merge version on, with the marker intact', () => {
+    const r = parseProposal(file(PROPOSAL_MERGE_FORMAT_VERSION, marker));
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.proposal.merge).toEqual(marker);
+  });
+
+  it('rejects a malformed marker', () => {
+    expect(
+      parseProposal(file(PROPOSAL_MERGE_FORMAT_VERSION, { kept: [{ id: 'P1' }] })).ok,
+    ).toBe(false);
+    expect(parseProposal(file(PROPOSAL_MERGE_FORMAT_VERSION, { kept: 'x' })).ok).toBe(
+      false,
+    );
+  });
+
+  it('versions 1 to 15 without `merge` still read, and the marker is not written when absent', () => {
+    for (const version of PROPOSAL_FORMAT_VERSIONS.filter(
+      (v) => v < PROPOSAL_MERGE_FORMAT_VERSION && v !== 5,
+    )) {
+      expect(parseProposal(file(version)).ok, `formatVersion ${version}`).toBe(true);
+    }
+    const base = sampleProject();
+    const p = propose(base, renameMarking(base, 'M4', 'Lighthouse'));
+    expect(JSON.parse(serializeProposal(p))).not.toHaveProperty('merge');
   });
 });

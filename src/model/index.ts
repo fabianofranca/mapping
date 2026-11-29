@@ -109,6 +109,7 @@ export * from './codeParams';
 export * from './signatures';
 export * from './sources';
 export * from './remoteImages';
+export * from './mergeProposal';
 export * from './proposal';
 export * from './proposalChanges';
 export * from './proposalReview';

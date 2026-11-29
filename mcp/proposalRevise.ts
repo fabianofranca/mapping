@@ -241,6 +241,15 @@ export async function reviseOnDisk(
   resolved: ResolvedProposal,
   args: ReviseArgs,
 ): Promise<Json> {
+  if (resolved.stored.proposal.merge !== undefined) {
+    throw new ToolError(
+      'merge-proposal',
+      'a merge proposal is reviewed by the person; it is not revised',
+      {
+        hint: 'tell the person to review it in the app; after the review, git add mapping.json and commit. To drop it, use withdraw_proposal',
+      },
+    );
+  }
   if ((args.drop?.length ?? 0) === 0 && (args.operations?.length ?? 0) === 0) {
     throw new ToolError(
       'invalid-arguments',
