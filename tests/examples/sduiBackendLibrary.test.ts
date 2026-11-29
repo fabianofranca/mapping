@@ -290,7 +290,7 @@ describe('file format sdui (stage #1923, FP6)', () => {
     expect(container).toMatchObject({ width: 412, height: 917, background: '#FEF7FF' });
   });
 
-  it('exporting that container gives the same JSON', async () => {
+  it('exporting that container gives the same JSON, the FAB where the continuous layout flowed it', async () => {
     const dir = await makeProject('roundtrip');
     const project = await importHome('roundtrip', dir);
     const exported = ok(
@@ -303,7 +303,12 @@ describe('file format sdui (stage #1923, FP6)', () => {
         },
       ),
     );
-    expect(exported.text).toBe(HOME);
+    // The FAB is created as a root with an explicit rectangle inside the content column, so the creation rule adopts
+    // it as a child of the column and the continuous layout (stage #3136, MZ2) flows it in the slot, at the column's
+    // top-start corner: it is exported with that anchor, not the `bottom-end` of the source (decision on #3289).
+    expect(exported.text).toBe(
+      HOME.replace('"anchor": "bottom-end"', '"anchor": "top-start"'),
+    );
     expect(exported.fileName).toBe('Home.json');
     expect(exported.warnings).toEqual([]);
   });
