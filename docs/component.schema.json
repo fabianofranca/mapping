@@ -5452,6 +5452,74 @@
         "$ref": "#/$defs/provide_value"
       }
     },
+    "typeId_result": {
+      "description": "A result of an expression that chooses a type: a type id, an empty result (null or \"\") or another such expression.",
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string",
+          "pattern": "^([a-z0-9][a-z0-9_-]*)?$"
+        },
+        {
+          "$ref": "#/$defs/expr_typeId"
+        }
+      ]
+    },
+    "expr_typeId": {
+      "description": "Expression that chooses an annotation type (instance swap): $field, $if or $switch.",
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["$field"],
+          "properties": {
+            "$field": {
+              "$ref": "#/$defs/fieldKey"
+            },
+            "default": {
+              "$ref": "#/$defs/typeId_result"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["$if", "then"],
+          "properties": {
+            "$if": {
+              "$ref": "#/$defs/condition"
+            },
+            "then": {
+              "$ref": "#/$defs/typeId_result"
+            },
+            "else": {
+              "$ref": "#/$defs/typeId_result"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["$switch", "cases"],
+          "properties": {
+            "$switch": {
+              "$ref": "#/$defs/fieldKey"
+            },
+            "cases": {
+              "type": "object",
+              "additionalProperties": {
+                "$ref": "#/$defs/typeId_result"
+              }
+            },
+            "default": {
+              "$ref": "#/$defs/typeId_result"
+            }
+          }
+        }
+      ]
+    },
     "node_component": {
       "type": "object",
       "additionalProperties": false,
@@ -5462,9 +5530,16 @@
           "const": "component"
         },
         "id": {
-          "description": "Annotation type id of the same specialization that has a component (the type pattern). The type's fields are the ones values fills.",
-          "type": "string",
-          "pattern": "^[a-z0-9][a-z0-9_-]*$"
+          "description": "Annotation type id of the same specialization that has a component (the type pattern), or an expression that chooses it (instance swap): $field of an enum field, or $switch/$if with literal results. An empty result (null, \"\") draws nothing. The type's fields are the ones values fills. Which forms resolve to a known list of types is validate_library's job (library.componentNodeIdOpen).",
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9_-]*$"
+            },
+            {
+              "$ref": "#/$defs/expr_typeId"
+            }
+          ]
         },
         "name": {
           "type": "string"

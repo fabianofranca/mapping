@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { t } from '../src/i18n';
 import { enUS } from '../src/i18n/en-US';
 import { ptBR } from '../src/i18n/pt-BR';
@@ -8,8 +8,10 @@ import {
   setLocale,
   setShowComponentsOnPhotos,
   setTheme,
+  setWheelZooms,
   showComponentsOnPhotos,
   theme,
+  wheelZooms,
 } from '../src/store/settings';
 import { bindDocumentSettings } from '../src/theme/apply';
 
@@ -75,5 +77,35 @@ describe('components over photos', () => {
     expect(localStorage.getItem('mapping.showComponentsOnPhotos')).toBe('on');
     setShowComponentsOnPhotos(false);
     expect(localStorage.getItem('mapping.showComponentsOnPhotos')).toBe('off');
+  });
+});
+
+describe('wheelZooms', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    setWheelZooms(false);
+    localStorage.clear();
+  });
+
+  it('starts off, persists on/off', () => {
+    expect(wheelZooms.value).toBe(false);
+    setWheelZooms(true);
+    expect(wheelZooms.value).toBe(true);
+    expect(localStorage.getItem('mapping.wheelZooms')).toBe('on');
+    setWheelZooms(false);
+    expect(localStorage.getItem('mapping.wheelZooms')).toBe('off');
+  });
+
+  it('does not throw when localStorage throws', () => {
+    const spy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+    try {
+      expect(() => setWheelZooms(true)).not.toThrow();
+      expect(wheelZooms.value).toBe(true);
+    } finally {
+      spy.mockRestore();
+      setWheelZooms(false);
+    }
   });
 });

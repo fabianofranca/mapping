@@ -91,6 +91,22 @@ describe('component.schema.json', () => {
         ).toBeGreaterThan(0);
     });
 
+    it('accepts an id by expression and rejects a result outside the pattern', () => {
+      const forms = [
+        { $field: 'kind', default: 'chip' },
+        { $switch: 'kind', cases: { a: 'chip', b: null, c: '' }, default: 'dot' },
+        { $if: { $has: 'kind' }, then: { $field: 'kind' }, else: 'chip' },
+      ];
+      for (const id of forms) {
+        expect(checkSchema(schema, v4(node({ id }))), JSON.stringify(id)).toEqual([]);
+        expect(parseComponent(v4(node({ id }))).ok, JSON.stringify(id)).toBe(true);
+      }
+      expect(
+        checkSchema(schema, v4(node({ id: { $switch: 'kind', cases: { a: 'Bad' } } })))
+          .length,
+      ).toBeGreaterThan(0);
+    });
+
     it('rejects a node without id and an id outside the pattern', () => {
       const bare = node();
       delete bare.id;

@@ -1,9 +1,17 @@
 // CC1: walking the `component` nodes of a template and finding the cycles between types.
 import { describe, expect, it } from 'vitest';
-import type { TemplateNode } from '../../../src/model/components/componentFormat';
+import type {
+  ComponentFile,
+  ComponentNodeTemplate,
+  ResolvedComponentField,
+  TemplateNode,
+} from '../../../src/model/components/componentFormat';
 import {
+  attachResolvedComponents,
+  componentNodeIds,
   componentNodes,
   findComponentCycles,
+  resolvedFields,
 } from '../../../src/model/components/nesting';
 
 const comp = (id: string): TemplateNode => ({ type: 'component', id });
@@ -115,5 +123,184 @@ describe('findComponentCycles: bounds', () => {
         ]),
       ),
     ).toEqual([['b', 'b']]);
+  });
+});
+
+// Instance swap (stage #3132, IS1): the candidates of a node and the nesting graph.
+describe('componentNodeIds', () => {
+  const field = (
+    key: string,
+    extra: Partial<ResolvedComponentField> = {},
+  ): ResolvedComponentField => ({ key, type: 'string', required: false, ...extra });
+  const kind = field('kind', { type: 'enum', options: ['a', 'b', 'c'] });
+  const node = (id: unknown): ComponentNodeTemplate =>
+    ({ type: 'component', id }) as ComponentNodeTemplate;
+
+  it('a literal id is the only candidate', () => {
+    expect(componentNodeIds(node('chip'))).toEqual({ ids: ['chip'], open: false });
+  });
+
+  it('a $field of an enum field gives its options, then the default, with no repeats', () => {
+    expect(componentNodeIds(node({ $field: 'kind', default: 'z' }), [kind]).ids).toEqual([
+      'a',
+      'b',
+      'c',
+      'z',
+    ]);
+    expect(componentNodeIds(node({ $field: 'kind', default: 'b' }), [kind]).ids).toEqual([
+      'a',
+      'b',
+      'c',
+    ]);
+  });
+
+  it('a $field default that is itself an expression adds its candidates', () => {
+    const id = {
+      $field: 'kind',
+      default: { $switch: 'kind', cases: { a: 'x' }, default: 'y' },
+    };
+    expect(componentNodeIds(node(id), [kind])).toEqual({
+      ids: ['a', 'b', 'c', 'x', 'y'],
+      open: false,
+    });
+  });
+
+  it('a $switch gives the literal results in document order, an empty one is not a candidate', () => {
+    const id = {
+      $switch: 'kind',
+      cases: { a: 'x', b: null, c: '', d: 'y', e: 'x' },
+      default: 'z',
+    };
+    expect(componentNodeIds(node(id))).toEqual({ ids: ['x', 'y', 'z'], open: false });
+  });
+
+  it('a $if gives its results, which can be the other forms', () => {
+    const id = {
+      $if: { $has: 'k' },
+      then: { $switch: 'kind', cases: { a: 'x' } },
+      else: { $field: 'kind' },
+    };
+    expect(componentNodeIds(node(id), [kind])).toEqual({
+      ids: ['x', 'a', 'b', 'c'],
+      open: false,
+    });
+  });
+
+  it('every other form is open', () => {
+    const open = [
+      { $concat: ['a', 'b'] },
+      { $field: 'title' },
+      { $field: 'missing' },
+      { $switch: 'kind', cases: { a: { $field: 'kind' } } },
+      { $field: 'kind', default: { $concat: ['x'] } },
+      { $var: 'k' },
+    ];
+    const fields = [kind, field('title')];
+    for (const id of open)
+      expect(componentNodeIds(node(id), fields).open, JSON.stringify(id)).toBe(true);
+  });
+
+  it('inside a repeat the enum column shadows the field, and a column that is not an enum is open', () => {
+    const items = field('items', {
+      type: 'table',
+      columns: [{ key: 'kind', options: ['row-a', 'row-b'] }, { key: 'name' }],
+    });
+    const fields = [kind, items];
+    expect(componentNodeIds(node({ $field: 'kind' }), fields, ['items']).ids).toEqual([
+      'row-a',
+      'row-b',
+    ]);
+    expect(componentNodeIds(node({ $field: 'name' }), fields, ['items']).open).toBe(true);
+    // outside the repeat the field is the top-level one
+    expect(componentNodeIds(node({ $field: 'kind' }), fields).ids).toEqual([
+      'a',
+      'b',
+      'c',
+    ]);
+  });
+});
+
+describe('resolvedFields', () => {
+  it('carries the options of an enum and the columns of a table', () => {
+    expect(
+      resolvedFields([
+        { key: 'kind', type: 'enum', options: ['a', 'b'] },
+        {
+          key: 'items',
+          type: 'table',
+          columns: [
+            { key: 'k', type: 'enum', options: ['x'] },
+            { key: 'n', type: 'string' },
+          ],
+        },
+        { key: 'title', type: 'string' },
+      ]),
+    ).toEqual([
+      { key: 'kind', type: 'enum', required: false, options: ['a', 'b'] },
+      {
+        key: 'items',
+        type: 'table',
+        required: false,
+        columns: [{ key: 'k', options: ['x'] }, { key: 'n' }],
+      },
+      { key: 'title', type: 'string', required: false },
+    ]);
+  });
+});
+
+describe('attachResolvedComponents with a swapped id', () => {
+  const file = (id: string, template: Record<string, unknown>): ComponentFile =>
+    ({
+      format: 'mapping-component',
+      formatVersion: 4,
+      id,
+      name: id,
+      size: { width: 10, height: 10 },
+      template,
+    }) as unknown as ComponentFile;
+  const leaf = (id: string, fill = '#000000'): ComponentFile =>
+    file(id, { type: 'frame', fill });
+  const swapper = (): ComponentFile =>
+    file('outer', {
+      type: 'frame',
+      children: [
+        { type: 'component', id: { $switch: 'kind', cases: { a: 'one', b: 'two' } } },
+      ],
+    });
+  const fieldsOf = (id: string): ResolvedComponentField[] | undefined =>
+    id === 'outer'
+      ? [{ key: 'kind', type: 'enum', required: false, options: ['a', 'b'] }]
+      : [];
+  const attach = (two: ComponentFile) =>
+    attachResolvedComponents(
+      new Map([
+        ['outer', swapper()],
+        ['one', leaf('one')],
+        ['two', two],
+      ]),
+      fieldsOf,
+    );
+
+  it('attaches every candidate to the outer component', () => {
+    const outer = attach(leaf('two')).get('outer')!;
+    expect(Object.keys(outer.resolvedComponents ?? {}).sort()).toEqual(['one', 'two']);
+  });
+
+  it('an edit of a candidate that is not chosen gives the outer component a new identity', () => {
+    const before = attach(leaf('two', '#111111')).get('outer')!;
+    const after = attach(leaf('two', '#222222')).get('outer')!;
+    expect(after).not.toBe(before);
+    expect(after.resolvedComponents?.two?.component).not.toEqual(
+      before.resolvedComponents?.two?.component,
+    );
+  });
+
+  it('a cycle through a candidate leaves it out of every table', () => {
+    const cyclic = file('two', {
+      type: 'frame',
+      children: [{ type: 'component', id: 'outer' }],
+    });
+    const outer = attach(cyclic).get('outer')!;
+    expect(Object.keys(outer.resolvedComponents ?? {})).toEqual(['one']);
   });
 });

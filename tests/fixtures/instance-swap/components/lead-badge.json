@@ -1,0 +1,34 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "lead-badge",
+  "name": "Lead badge",
+  "size": { "width": 48, "height": 20 },
+  "sizing": { "width": "hug", "height": 20 },
+  "preview": { "label": "New" },
+  "template": {
+    "type": "frame",
+    "layout": { "type": "row", "align": "center", "justify": "center" },
+    "children": [
+      {
+        "type": "frame",
+        "name": "pill",
+        "height": 20,
+        "width": "hug",
+        "fill": "#DC2626",
+        "cornerRadius": 10,
+        "layout": { "type": "row", "padding": [0, 6], "align": "center" },
+        "children": [
+          {
+            "type": "text",
+            "name": "label",
+            "text": { "$field": "label", "default": "New" },
+            "color": "#FFFFFF",
+            "font": { "size": 12 },
+            "width": "hug"
+          }
+        ]
+      }
+    ]
+  }
+}

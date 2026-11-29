@@ -21,7 +21,7 @@ import { t } from '../../i18n';
 import type { EditorDerived } from '../../store/derived';
 import type { ProjectStore } from '../../store/history';
 import type { ProjectActions } from '../../store/project';
-import { showArrows } from '../../store/settings';
+import { showArrows, wheelZooms } from '../../store/settings';
 import {
   addSelectedItems,
   existingItems,
@@ -65,7 +65,7 @@ import {
   structuralDropTarget,
   type StructuralContext,
 } from '../structuralDrop';
-import { wheelZoomFactor, type Point } from '../viewport';
+import { wheelAction, type Point } from '../viewport';
 import type { ViewportController } from '../viewportController';
 import { isMultiSelectClick } from '../../utils/platform';
 import {
@@ -1056,7 +1056,11 @@ export class PointerInput {
 
   private onWheel(e: WheelEvent): void {
     e.preventDefault();
-    const factor = wheelZoomFactor(e.deltaY, e.deltaMode, e.ctrlKey);
-    this.o.viewport.zoomAt(this.o.viewport.screenPoint(e), factor);
+    const action = wheelAction(e, wheelZooms.peek());
+    if (action.kind === 'zoom') {
+      this.o.viewport.zoomAt(this.o.viewport.screenPoint(e), action.factor);
+    } else {
+      this.o.viewport.panBy(action.dx, action.dy);
+    }
   }
 }

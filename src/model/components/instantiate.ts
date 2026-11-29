@@ -918,7 +918,8 @@ function createEngine(
   };
 
   const isVisible = (node: TemplateNode) =>
-    (options.revealSlots === true && holdsSlot(node)) || bool(node.visible, true);
+    (options.revealSlots === true && holdsSlot(node)) ||
+    (bool(node.visible, true) && !(node.type === 'component' && componentIdEmpty(node)));
 
   // --- text -----------------------------------------------------------------------------
 
@@ -1887,25 +1888,59 @@ function createEngine(
     return out;
   };
 
-  const componentPlans = new Map<ComponentNodeTemplate, ComponentPlan | null>();
+  /** The plans per node and resolved id (instance swap: the same node can draw another type once a field changes). */
+  const componentPlans = new Map<
+    ComponentNodeTemplate,
+    Map<string, ComponentPlan | null>
+  >();
+
+  /**
+   * The type id the node draws now: its literal `id`, or the expression evaluated in the node's scope
+   * (the row's inside a `repeat`). Empty (`''`) when the choice is empty: `null`, `""`, a `$switch`
+   * without a matching case and without `default`, or a false `$if` without `else`.
+   */
+  const componentTypeId = (node: ComponentNodeTemplate): string => {
+    if (typeof node.id === 'string') return node.id;
+    const value = ev<unknown>(node.id as Expr<unknown>, null);
+    if (value === null || value === undefined) return '';
+    return typeof value === 'string' ? value : String(value);
+  };
+
+  /** An empty choice: the node is not visible, takes no space and warns nothing (decision 4 of #3132). */
+  const componentIdEmpty = (node: ComponentNodeTemplate): boolean =>
+    componentTypeId(node) === '';
+
+  /** The plans of one node, by resolved id. */
+  const plansOf = (node: ComponentNodeTemplate): Map<string, ComponentPlan | null> => {
+    let byId = componentPlans.get(node);
+    if (byId === undefined) {
+      byId = new Map();
+      componentPlans.set(node, byId);
+    }
+    return byId;
+  };
+
+  /** The attached inner component of a type id; none past the nesting limit. */
+  const attachedComponent = (id: string): ResolvedComponent | undefined => {
+    const resolved = original.resolvedComponents;
+    if (componentDepth >= MAX_COMPONENT_DEPTH || resolved === undefined) return undefined;
+    return Object.hasOwn(resolved, id) ? resolved[id] : undefined;
+  };
 
   /** The node's inner component; one that is not available warns once and draws nothing. */
   const componentPlan = (node: ComponentNodeTemplate): ComponentPlan | undefined => {
-    const known = componentPlans.get(node);
+    const id = componentTypeId(node);
+    if (id === '') return undefined;
+    const byId = plansOf(node);
+    const known = byId.get(id);
     if (known !== undefined) return known ?? undefined;
-    const resolved = original.resolvedComponents;
-    const entry =
-      componentDepth >= MAX_COMPONENT_DEPTH || resolved === undefined
-        ? undefined
-        : Object.hasOwn(resolved, node.id)
-          ? resolved[node.id]
-          : undefined;
-    if (entry === undefined) warn('engine.componentUnavailable', { id: node.id });
+    const entry = attachedComponent(id);
+    if (entry === undefined) warn('engine.componentUnavailable', { id });
     const plan =
       entry === undefined
         ? null
         : { component: entry.component, values: componentValues(node, entry) };
-    componentPlans.set(node, plan);
+    byId.set(id, plan);
     return plan ?? undefined;
   };
 

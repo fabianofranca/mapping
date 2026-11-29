@@ -1588,11 +1588,31 @@ function checkComponentNode(
 ): void {
   checkKeys(value, [...COMPONENT_NODE_BASE_KEYS, 'id', 'values', 'provide'], path, out);
   checkComponentBase(value, path, out, parent);
-  if (!('id' in value)) add(out, join(path, 'id'), 'required field');
-  else if (typeof value.id !== 'string' || !ID_PATTERN.test(value.id))
-    add(out, join(path, 'id'), `expected text matching ${ID_PATTERN.source}`);
+  checkComponentId(value, path, out);
   if ('values' in value) checkComponentValues(value.values, join(path, 'values'), out);
   if ('provide' in value) checkProvide(value.provide, join(path, 'provide'), out);
+}
+
+/** A type id, or (inside an `id` expression) an empty result: `null` or `""`. */
+const checkTypeIdResult: Check = (value, path, out) => {
+  if (value === null || value === '') return;
+  checkTypeId(value, path, out);
+};
+
+function checkTypeId(value: unknown, path: string, out: Ctx): void {
+  if (typeof value !== 'string' || !ID_PATTERN.test(value))
+    add(out, path, `expected text matching ${ID_PATTERN.source}`);
+}
+
+/**
+ * The `id` of a `component` node: a type id (literal) or an expression whose results are type ids
+ * (instance swap, decision 1 of #3132). Which forms are closed lists is level 2's business.
+ */
+function checkComponentId(value: Rec, path: string, out: Ctx): void {
+  const at = join(path, 'id');
+  if (!('id' in value)) add(out, at, 'required field');
+  else if (isExprObject(value.id)) checkExpr(value.id, at, checkTypeIdResult, out);
+  else checkTypeId(value.id, at, out);
 }
 
 /** `overlay` (v4): a literal boolean; on the root it is rejected by the root check, in the version before 4 by `V4_NODE_KEYS`. */
