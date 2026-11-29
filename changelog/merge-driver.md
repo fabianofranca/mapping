@@ -1,4 +1,4 @@
-# Merge of mapping.json by entity — [Não lançado] (épico `epic/merge-driver`, MCP minor (provisional 0.76.0), schema v27 unchanged, proposal formatVersion next free)
+# Merge of mapping.json by entity — [Não lançado] (épico `epic/merge-driver`, PR #0, MCP 0.76.0, schema v27)
 
 ## Adicionado
 

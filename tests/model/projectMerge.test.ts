@@ -46,7 +46,7 @@ function base(): Project {
 
 /** `base` with three layers, to reorder them. */
 function withLayers(): Project {
-  return expectValid(addLayer(base(), { id: 'L3', name: 'Faróis', color: '#43A047' }));
+  return expectValid(addLayer(base(), { id: 'L3', name: 'Lights', color: '#43A047' }));
 }
 
 const marking = (p: Project, id: string) => p.markings.find((m) => m.id === id);
