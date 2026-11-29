@@ -32,8 +32,10 @@ import { acceptAllAndApply, ok, propose } from './proposalSupport';
 import { connect, type Connection } from './workspace';
 
 // AR1 (decisions 1 to 7 of #2927): `arrange_marking` in the batch is the model's Arrange. The batch creates the
-// parent and its children with `inside` (born at the start of the slot) and ends with one `arrange_marking`
-// on the outermost parent; the rectangles must be the ones `arrangeMarking` gives in the app.
+// parent and its children with `inside` and ends with one `arrange_marking` on the outermost parent; the
+// rectangles must be the ones `arrangeMarking` gives in the app. Since the materialized layout runs after every
+// operation (#3136, MZ2), the children are already arranged by the creation alone, so the closing
+// `arrange_marking` finds the tree laid out and says nothing changes.
 
 const LIBRARY = resolve('tests/fixtures/arrange-slots');
 const LAYER = 'cccccccc-0000-4000-8000-000000000001';
@@ -145,10 +147,8 @@ interface Case {
   parent: string;
   at: [number, number];
   kinds: string[];
-  /** `[x, y, width, height]` of each child after `arrange_marking`. */
+  /** `[x, y, width, height]` of each child: the numbers of decision 7, the same with `inside` alone and after `arrange_marking`. */
   arranged: number[][];
-  /** The same with `inside` alone (decision 7 gives the numbers of the first case only). */
-  started?: number[][];
 }
 
 const CASES: Case[] = [
@@ -161,11 +161,6 @@ const CASES: Case[] = [
       [72, 38, 60, 24],
       [140, 38, 60, 24],
       [208, 38, 60, 24],
-    ],
-    started: [
-      [28, 38, 60, 24],
-      [96, 38, 60, 24],
-      [164, 38, 60, 24],
     ],
   },
   {
@@ -227,18 +222,18 @@ describe('arrange_marking in the batch (decision 7)', () => {
     const children = c.kinds.map((_, i) => `$c${i}`);
     const create = creation(c.parent, c.at[0], c.at[1], c.kinds);
 
-    // (c) `inside` alone: the children start in the slot.
+    // (c) `inside` alone: the layout after each operation already puts the children where the arrange does.
     const before = await run(create);
     expect(before.errors).toEqual([]);
-    if (c.started !== undefined) expect(pos(before, children)).toEqual(c.started);
+    expect(pos(before, children)).toEqual(c.arranged);
 
-    // (a) the numbers of decision 7.
+    // (a) the numbers of decision 7; the closing step finds the tree arranged.
     const after = await run([...create, ARRANGE]);
     expect(after.errors).toEqual([]);
     expect(after.invariantIssues).toEqual([]);
     expect(pos(after, children)).toEqual(c.arranged);
     expect(after.steps.at(-1)!.description).toMatch(
-      /^Arrange the marking ".*": \d+ marking\(s\) moved or resized$/,
+      /^The marking ".*" is already arranged: nothing changes$/,
     );
 
     // (b) every rectangle of the subtree is `arrangeMarking`'s, called directly on the project before the step.
@@ -304,6 +299,29 @@ describe('arrange_marking: errors and summary', () => {
     expect(result.errors).toEqual([]);
   });
 
+  it('a child displaced outside the batch (a project written by hand) is put back by the step', async () => {
+    const built = await run(creation('centered-row', 20, 20, ['chip', 'chip', 'chip']));
+    const displacedId = idOf(built, '$c0');
+    const wanted = rectOf(built, '$c0');
+    const project: Project = {
+      ...built.project,
+      markings: built.project.markings.map((m) =>
+        m.id === displacedId ? { ...m, rect: { ...m.rect, x: 300, y: 400 } } : m,
+      ),
+    };
+    const result = await run(
+      [{ op: 'arrange_marking', marking: idOf(built, '$p') } as Operation],
+      { ...loaded, project },
+    );
+    expect(result.errors).toEqual([]);
+    expect(result.steps[0]!.description).toMatch(
+      /^Arrange the marking ".*": \d+ marking\(s\) moved or resized$/,
+    );
+    expect(result.project.markings.find((m) => m.id === displacedId)!.rect).toEqual(
+      wanted,
+    );
+  });
+
   it('an unknown alias and an unknown id are errors of the step', async () => {
     const alias = await run([{ op: 'arrange_marking', marking: '$nobody' } as Operation]);
     expect(alias.errors).toHaveLength(1);
@@ -346,9 +364,8 @@ describe('arrange_marking in the preview, the render and the proposal (decision 
     );
     expect(plan.valid).toBe(true);
     const summary = (plan.summary as string[]).join('\n');
-    expect(summary).toMatch(
-      /Arrange the marking ".*": \d+ marking\(s\) moved or resized/,
-    );
+    // The creations already laid the chips out, so the closing step has nothing left to move.
+    expect(summary).toMatch(/The marking ".*" is already arranged: nothing changes/);
     const twice = await planChanges(
       roots,
       loaded.location,
@@ -374,7 +391,7 @@ describe('arrange_marking in the preview, the render and the proposal (decision 
       const i = (y * raster.width + x) * 4;
       return [...raster.data.slice(i, i + 3)];
     };
-    // The first chip is at x 72..132, y 38..62 after the arrange (28..88 before it): the center is (102, 50).
+    // The first chip is at x 72..132, y 38..62 (laid out, centered in the row): the center is (102, 50).
     expect(at(102, 50)).toEqual([0x67, 0x50, 0xa4]);
     expect(at(40, 50)).toEqual([255, 255, 255]);
   });

@@ -40,7 +40,10 @@ import { connect, type Connection } from './workspace';
 
 // MC3 (decisions 14 to 18 of #898): `fit_marking` in the MCP. The server never writes the project, so "direct"
 // is the preview (`plan_changes`) and the batch (`runBatch`); the proposal takes the fit to the review as the
-// usual Position change.
+// usual Position change. Since the materialized layout runs after every operation (#3136, MZ2), an edit that
+// changes the content already re-lays out the rectangle, so `fit_marking` finds the tree laid out and says
+// nothing changes; a project whose stored rectangle is stale (written before the layout ran after every
+// operation) is what `fit_marking` still fits.
 
 const IMAGE = 'bbbbbbbb-0000-4000-8000-000000000001';
 const LAYER = 'cccccccc-0000-4000-8000-000000000001';
@@ -150,32 +153,54 @@ const io = {
   now: () => new Date(NOW),
 };
 
-const run = (operations: Operation[]): Promise<BatchResult> =>
-  runBatch(loaded, operations, io);
+const run = (
+  operations: Operation[],
+  from: LoadedProject = loaded,
+): Promise<BatchResult> => runBatch(from, operations, io);
 const rectOf = (result: BatchResult, id: string) =>
   result.project.markings.find((m) => m.id === id)!.rect;
 const fit = (marking = BUTTON): Operation =>
   ({ op: 'fit_marking', marking }) as Operation;
 const relabel = (label: string, annotation = BUTTON_A): Operation =>
   ({ op: 'update_annotation', annotation, values: { label } }) as Operation;
+/** The project with the long label stored but the rectangle still 120×40: the state `fit_marking` exists to fix. */
+const stale = (): LoadedProject => ({
+  ...loaded,
+  project: setFieldValue(loaded.project, BUTTON_A, 'label', LONG_LABEL),
+});
 
 describe('fit_marking in the batch', () => {
-  it('after changing the label, fits the height; the summary gives the rectangle before and after', async () => {
+  it('after changing the label the height already follows: fit_marking finds the marking fitted', async () => {
     const result = await run([relabel(LONG_LABEL), fit()]);
     expect(result.errors).toEqual([]);
     const rect = rectOf(result, BUTTON);
     expect(rect).toMatchObject({ x: 20, y: 20, width: 120 });
     expect(rect.height).toBeGreaterThanOrEqual(76);
     const step = result.steps.find((s) => s.index === 1)!;
+    expect(step.description).toContain('is already the size of its content');
+    expect(step.description).toContain(`120×${rect.height} px at (20, 20)`);
+    expect(step.description).toContain('nothing changes');
+    expect(result.invariantIssues).toEqual([]);
+  });
+
+  it('a stale stored rectangle is fitted; the summary gives the rectangle before and after', async () => {
+    const result = await run([fit()], stale());
+    expect(result.errors).toEqual([]);
+    const rect = rectOf(result, BUTTON);
+    expect(rect).toMatchObject({ x: 20, y: 20, width: 120 });
+    expect(rect.height).toBeGreaterThanOrEqual(76);
+    const step = result.steps.find((s) => s.index === 0)!;
     expect(step.description).toContain('Fit the marking');
     expect(step.description).toContain('120×40 px at (20, 20)');
     expect(step.description).toContain(`120×${rect.height} px at (20, 20)`);
     expect(result.invariantIssues).toEqual([]);
   });
 
-  it('just changing the value does not change the rectangle (nothing fits by itself)', async () => {
+  it('changing the value alone already re-lays out the rectangle (nothing waits for fit_marking)', async () => {
     const result = await run([relabel(LONG_LABEL)]);
-    expect(rectOf(result, BUTTON)).toMatchObject({ width: 120, height: 40 });
+    const rect = rectOf(result, BUTTON);
+    expect(rect).toMatchObject({ x: 20, y: 20, width: 120 });
+    expect(rect.height).toBeGreaterThanOrEqual(76);
   });
 
   it('nothing to change: the summary says so and the project is the same', async () => {
@@ -188,6 +213,9 @@ describe('fit_marking in the batch', () => {
   it('fitting twice: the second changes nothing', async () => {
     const result = await run([relabel(LONG_LABEL), fit(), fit()]);
     expect(result.steps[2]!.description).toContain('nothing changes');
+    const fromStale = await run([fit(), fit()], stale());
+    expect(fromStale.steps[0]!.description).toContain('Fit the marking');
+    expect(fromStale.steps[1]!.description).toContain('nothing changes');
   });
 
   it('the errors: not-fittable (with the hint), locked and unknown reference', async () => {
@@ -223,12 +251,22 @@ describe('fit_marking in the batch', () => {
 });
 
 describe('fit_marking on a weighted child of a row (LG6, decision 10 of #2829)', () => {
-  it('fits the other axis and keeps the width the weight owns', async () => {
-    const result = await run([relabel(LONG_LABEL, EXPAND_ITEM_A), fit(EXPAND_ITEM)]);
+  it('the weight owns the width (the whole 400-wide slot) and the height follows the label', async () => {
+    // Twice the long label: it wraps in the 384 px of text the slot leaves (one LONG_LABEL fits in one line).
+    const result = await run([
+      relabel(`${LONG_LABEL} ${LONG_LABEL}`, EXPAND_ITEM_A),
+      fit(EXPAND_ITEM),
+    ]);
     expect(result.errors).toEqual([]);
     const rect = rectOf(result, EXPAND_ITEM);
-    expect(rect.width).toBe(120);
+    expect(rect.width).toBe(400);
     expect(rect.height).toBeGreaterThan(40);
+    expect(result.steps[1]!.description).toContain('nothing changes');
+  });
+
+  it('a label that fits in one line in the weighted width keeps the minimum height', async () => {
+    const result = await run([relabel(LONG_LABEL, EXPAND_ITEM_A)]);
+    expect(rectOf(result, EXPAND_ITEM)).toMatchObject({ width: 400, height: 40 });
   });
 
   it('the same item outside a weighted slot fits its width to the label', async () => {
@@ -279,10 +317,22 @@ describe('create_marking without rect: born with the measured size (decision 16)
     expect(created(result)).toMatchObject({ width: 120, height: 40 });
   });
 
-  it('with a given rect, it wins', async () => {
+  it('with a given rect, the rect is the position and the materialization sizes it', async () => {
     const rect = { x: 300, y: 300, width: 120, height: 40 };
     const result = await run([create({ values: { label: LONG_LABEL } }, { rect })]);
-    expect(created(result)).toEqual(rect);
+    const made = created(result);
+    expect(made).toMatchObject({ x: 300, y: 300, width: 120 });
+    expect(made.height).toBeGreaterThanOrEqual(76);
+  });
+
+  it('with a given rect of another size, a plain marking keeps it and the component takes its sizing', async () => {
+    const rect = { x: 300, y: 300, width: 200, height: 70 };
+    const typed = await run([create({ values: { label: 'Ok' } }, { rect })]);
+    expect(created(typed)).toEqual({ x: 300, y: 300, width: 120, height: 40 });
+    const plain = await run([
+      { op: 'create_marking', as: '$new', container: IMAGE, rect } as Operation,
+    ]);
+    expect(created(plain)).toEqual(rect);
   });
 });
 
@@ -309,8 +359,9 @@ describe('the menu item: a hug width with a fill label (decision 6 of #2164)', (
     expect(await widthFor(LONG_LABEL)).toMatchObject({ width: 136, height: 40 });
   });
 
-  it('fit_marking takes a 104-wide item to the width of its label', async () => {
-    const rect = { x: 20, y: 100, width: 104, height: 40 };
+  it('a 104-wide item is born the width of its label: fit_marking finds it fitted', async () => {
+    // Away from the weighted row (20..420 × 100..200): a rect inside it would adopt the item as a child.
+    const rect = { x: 20, y: 300, width: 104, height: 40 };
     const result = await run([
       {
         op: 'create_marking',
@@ -323,7 +374,8 @@ describe('the menu item: a hug width with a fill label (decision 6 of #2164)', (
     ]);
     expect(result.errors).toEqual([]);
     const id = (result.aliases.get('$item') as { id: string }).id;
-    expect(rectOf(result, id)).toMatchObject({ x: 20, y: 100, width: 136, height: 40 });
+    expect(rectOf(result, id)).toMatchObject({ x: 20, y: 300, width: 136, height: 40 });
+    expect(result.steps[1]!.description).toContain('nothing changes');
   });
 
   it('measure_component gives the same size as the creation and the fit', async () => {
@@ -340,7 +392,7 @@ describe('the menu item: a hug width with a fill label (decision 6 of #2164)', (
 });
 
 describe('plan_changes: the direct preview of fit_marking', () => {
-  it('validates, summarizes the rectangle before and after and writes nothing', async () => {
+  it('validates, summarizes that the laid-out rectangle is already fitted and writes nothing', async () => {
     const plan = await planChanges(
       roots,
       loaded.location,
@@ -348,7 +400,10 @@ describe('plan_changes: the direct preview of fit_marking', () => {
       () => Date.parse(NOW),
     );
     expect(plan.valid).toBe(true);
-    expect((plan.summary as string[]).join('\n')).toContain('Fit the marking');
+    const summary = (plan.summary as string[]).join('\n');
+    expect(summary).toContain('Change the annotation');
+    expect(summary).toContain('is already the size of its content');
+    expect(summary).toContain('nothing changes');
     const again = await planChanges(roots, loaded.location, [fit(PLAIN)], () =>
       Date.parse(NOW),
     );
@@ -363,7 +418,7 @@ describe('plan_changes: the direct preview of fit_marking', () => {
       }),
     );
     expect(plan.valid).toBe(true);
-    expect(plan.summary.join('\n')).toContain('Fit the marking');
+    expect(plan.summary.join('\n')).toContain('is already the size of its content');
     const failed = await mcp.call<{ valid: boolean; errors: { code: string }[] }>(
       'plan_changes',
       { project: 'telas', operations: [fit(PLAIN)] },
