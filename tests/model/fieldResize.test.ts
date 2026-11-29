@@ -5,6 +5,7 @@ import {
   resizeByField,
   setFieldValue,
   setMarkingLocked,
+  setProjectDrawingAxis,
   sizeFieldsOf,
   type Project,
   type Rect,
@@ -179,6 +180,18 @@ describe('resizeByField', () => {
     expect(rectOf(resized, 'S')).toEqual(r(100, 100, 20, 20));
   });
 
+  it('a container smaller than the floor writes the field and leaves the rectangle to the layout', () => {
+    const small = { container: { width: 30, height: 30 } };
+    const p = sizedWith(libraryWith({}, small), 25, 25, r(0, 0, 25, 25));
+    const lib = libraryWith(
+      { sized: (c) => ({ ...c, minSize: { width: 40, height: 40 } }) },
+      small,
+    );
+    const resized = resizeByField(p, lib.catalog, 'S', r(0, 0, 5, 5));
+    expect(valuesOf(resized)).toMatchObject({ w: 40, h: 40 });
+    expect(rectOf(resized, 'S')).toEqual(r(0, 0, 25, 25));
+  });
+
   it('the floor of a west drag keeps the opposite edge', () => {
     const p = sizedWith(std, 100, 60);
     const resized = resizeByField(p, std.catalog, 'S', r(195, 100, 5, 60));
@@ -199,6 +212,29 @@ describe('resizeByField', () => {
     const resized = resizeByField(p, std.catalog, 'S', r(100, 100, 900, 60));
     expect(valuesOf(resized)['w']).toBe(400);
     expect(rectOf(resized, 'S').width).toBe(400);
+  });
+
+  it("the root's maxWidth is read with the tokens of the drawing mode", () => {
+    const lib = libraryWith(
+      {
+        sized: (c) => ({
+          ...c,
+          template: { ...(c['template'] as object), maxWidth: { $token: 'cap' } },
+        }),
+      },
+      {
+        spec: (spec) => ({
+          ...spec,
+          tokens: {
+            axes: { theme: ['light', 'dark'] },
+            values: { cap: { $axis: 'theme', light: 400, dark: 200 } },
+          },
+        }),
+      },
+    );
+    const dark = setProjectDrawingAxis(sizedWith(lib, 100, 60), 'theme', 'dark');
+    const resized = resizeByField(dark, lib.catalog, 'S', r(100, 100, 900, 60));
+    expect(valuesOf(resized)['w']).toBe(200);
   });
 
   it('the root maxWidth is in units too: density 2 allows 800 px', () => {

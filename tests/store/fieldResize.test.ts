@@ -5,6 +5,7 @@ import {
   createMarking,
   layoutTrees,
   setFieldValue,
+  setMarkingFloating,
   setMarkingLocked,
   type Project,
   type Rect,
@@ -278,5 +279,51 @@ describe('Details: adjustMarkingRect on a materialized marking', () => {
   it('is the lock of the model: a locked marking keeps its field', () => {
     const locked = setMarkingLocked(project(), 'S', true);
     expect(valuesOf(locked, 'S')).toMatchObject({ w: 100 });
+  });
+});
+
+describe('a floating marking in a perspective', () => {
+  /** `S` turned into a floating canvas marking, with a perspective `P` open that shows it. */
+  function inPerspective() {
+    const lib = std;
+    const store = createProjectStore({
+      now: () => '2026-11-29T00:00:00.000Z',
+      layout: createLayoutHook({
+        catalog: () => lib.catalog,
+        measure: () => approximateMeasurer,
+      }),
+    });
+    const actions = createProjectActions(store, {
+      newId: () => 'N1',
+      components: () => lib.catalog,
+      measure: () => approximateMeasurer,
+      perspective: () => 'P',
+    });
+    const floated = setMarkingFloating(project(lib), 'S', true);
+    store.load({
+      ...floated,
+      perspectives: [
+        { id: 'P', name: 'View', hiddenLayers: [], items: [{ root: 'S', x: 0, y: 0 }] },
+      ],
+    });
+    return { store, actions };
+  }
+
+  it('the drag writes the size field, like on the Main view', () => {
+    const { store, actions } = inPerspective();
+    const rect = rectOf(current(store), 'S');
+    const wanted = { ...rect, width: 200 };
+    actions.beginGesture();
+    expect(actions.previewMarkingRect('S', wanted).ok).toBe(true);
+    expect(actions.finishMarkingRect('S', wanted).ok).toBe(true);
+    actions.commitGesture();
+    expect(valuesOf(current(store), 'S')).toMatchObject({ w: 200 });
+    expect(rectOf(current(store), 'S').width).toBe(200);
+  });
+
+  it("Details' Width writes the size field", () => {
+    const { store, actions } = inPerspective();
+    expect(actions.adjustMarkingRect('S', 'width', 180).ok).toBe(true);
+    expect(valuesOf(current(store), 'S')).toMatchObject({ w: 180 });
   });
 });

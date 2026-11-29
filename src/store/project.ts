@@ -801,7 +801,7 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
         store.updateGesture((p) => {
           const options = { ...rectOptions(p, markingId), settle: false };
           return (
-            view.markingRectInView(p, viewFor(p), markingId, rect, options) ??
+            view.markingRectInView(p, viewFor(p), markingId, rect, options, resized) ??
             resized(p, markingId, rect, options)
           );
         }),
@@ -816,8 +816,14 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
         finishGesture((base) => {
           const options = rectOptions(base, markingId);
           return (
-            view.markingRectInView(base, viewFor(base), markingId, rect, options) ??
-            resized(base, markingId, rect, options)
+            view.markingRectInView(
+              base,
+              viewFor(base),
+              markingId,
+              rect,
+              options,
+              resized,
+            ) ?? resized(base, markingId, rect, options)
           );
         }),
       ),
@@ -920,6 +926,7 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
               markingId,
               rect,
               rectOptions(p, markingId),
+              resized,
             ) ?? model.setMarkingRect(p, markingId, rect, rectOptions(p, markingId)),
         ),
       ),
@@ -935,6 +942,7 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
               field,
               value,
               rectOptions(p, markingId),
+              adjusted,
             ) ?? adjusted(p, markingId, field, value),
         ),
       ),

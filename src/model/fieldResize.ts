@@ -4,6 +4,7 @@ import {
   type ComponentCatalog,
 } from './componentCatalog';
 import { drawingValues } from './componentValues';
+import { componentForDrawing, measuringAnchor } from './drawingMode';
 import { isPlainNone, resolveSlotLayout } from './components/arrange';
 import { componentSlots, slotKey } from './components/slots';
 import { resolveWeightLimits, type SizingAxis } from './components/sizing';
@@ -43,15 +44,17 @@ function ceilingUnits(
   markingId: string,
   axis: SizingAxis,
 ): number {
-  const drawn = markingComponent(p, catalog, markingId);
-  if (drawn === null) return Infinity;
-  const { values } = drawingValues(p, drawn.annotation, drawn.type);
-  return resolveWeightLimits(
-    drawn.component,
-    values,
-    axis,
-    drawn.component.resolvedTokens,
-  ).max;
+  const mc = markingComponent(p, catalog, markingId);
+  const marking = projectIndex(p).markings.get(markingId);
+  if (mc === null || marking === undefined) return Infinity;
+  // The same component, tokens and reserved values as the layout reads the ceiling with (and `sizeFieldsOf` the axes).
+  const drawn = componentForDrawing(p, mc.component, marking.containerId, mc.specId);
+  const { values } = drawingValues(p, mc.annotation, mc.type);
+  return resolveWeightLimits(mc.component, values, axis, drawn.tokens, {
+    anchor: measuringAnchor(p, marking, mc.component),
+    direction: drawn.direction,
+    container: drawn.container,
+  }).max;
 }
 
 /**
@@ -105,10 +108,20 @@ function resizedAxis(
   return { start: fromFarEdge ? farEdge - size : rect[start], size, units };
 }
 
-/** The new rectangle inside the marking's bounds (a component past the image edge is the layout's to slide back). */
-function insideBounds(p: Project, markingId: string, rect: Rect): Rect {
+/**
+ * The new rectangle inside the marking's bounds (a component past the image edge is the layout's to slide back).
+ * `null` when the bounds cannot hold the floor (a library edited after the marking was drawn): no rectangle is valid,
+ * so the field is written and the rectangle is the layout's.
+ */
+function insideBounds(
+  p: Project,
+  markingId: string,
+  rect: Rect,
+  floor: { readonly width: number; readonly height: number },
+): Rect | null {
   const bounds = markingBounds(p, markingId);
   if (bounds === null) return rect;
+  if (bounds.width < floor.width || bounds.height < floor.height) return null;
   const width = Math.min(rect.width, bounds.width);
   const height = Math.min(rect.height, bounds.height);
   return {
@@ -191,7 +204,8 @@ export function resizeByField(
   for (const axis of asked)
     next[axis] = resizedAxis(p, catalog, marking, rect, axis, density, floor[axis]);
   const written = writeFields(p, catalog, markingId, fields, next);
-  const wanted = insideBounds(written, markingId, rectAfter(marking, next));
+  const wanted = insideBounds(written, markingId, rectAfter(marking, next), floor);
+  if (wanted === null) return written;
   return setMarkingRect(written, markingId, wanted, {
     ...options,
     minSize: options?.minSize ?? floor,
