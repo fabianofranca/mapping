@@ -1,5 +1,6 @@
 import { area, containsRect, containsRectApprox, imageCanvasRect } from './geometry';
 import { settleHierarchy } from './hierarchySettle';
+import { materializedIds } from './nature';
 import { insertAnchors, placeCreatedMarkings } from './proposalOrder';
 import type { Marking, Project, Rect } from './types';
 
@@ -19,8 +20,9 @@ const rectKey = (r: Rect): string => `${r.x},${r.y},${r.width},${r.height}`;
 /**
  * The project that `patchProject` would give with all the changes, only in what matters to
  * membership and order: the markings that stay, in the base's order, with the proposed
- * geometry and the base's parent; the created ones (with the proposed parent) before the
- * anchor; the containers with the base's parent. Settled.
+ * geometry and the base's parent (a materialized one has its stored parent and slot, which the `parent`
+ * change carries); the created ones (with the proposed parent) before the anchor; the containers with the
+ * base's parent. Settled.
  */
 export function simulateApplied(
   base: Project,
@@ -29,9 +31,12 @@ export function simulateApplied(
 ): Project {
   const afterById = new Map(after.markings.map((m) => [m.id, m]));
   const baseIds = new Set(base.markings.map((m) => m.id));
+  const solid = materializedIds(after);
   const kept = base.markings.flatMap((m) => {
     const next = afterById.get(m.id);
-    return next ? [{ ...next, parentId: m.parentId }] : [];
+    if (!next) return [];
+    // The stored parent is applied as it is proposed; the geometry's parent is the base's until the settle.
+    return [solid.has(m.id) ? next : { ...next, parentId: m.parentId }];
   });
   const created = after.markings.filter((m) => !baseIds.has(m.id));
   const baseContainers = new Map(base.containers.map((c) => [c.id, c]));
@@ -157,14 +162,21 @@ function areaTies(
 
 /**
  * The ties of a space: the groups of equal rectangles and the candidates of the same area. A decorative
- * marking is never a parent (the settle leaves it out of the candidates), so it only counts as a child.
+ * marking is never a parent (the settle leaves it out of the candidates), so it only counts as a child, and a
+ * materialized one is neither a parent by geometry nor given one by it (`solid`).
  */
-function spaceTies(ties: Ties, group: readonly Marking[]): void {
-  const parents = group.filter((m) => !m.decorative);
+function spaceTies(
+  ties: Ties,
+  group: readonly Marking[],
+  solid: ReadonlySet<string>,
+): void {
+  // A materialized marking is neither a candidate nor ruled by geometry: its stored parent is not a tie.
+  const parents = group.filter((m) => !m.decorative && !solid.has(m.id));
   for (const bucket of groupBy(parents, (m) => rectKey(m.rect)).values()) {
     chainTies(ties, bucket);
   }
   for (const m of group) {
+    if (solid.has(m.id)) continue;
     const candidates = parents.filter(
       (c) => area(c.rect) > area(m.rect) && containsRect(c.rect, m.rect),
     );
@@ -177,14 +189,15 @@ function tieConstraints(base: Project, after: Project): Before[] {
   const ties = new Ties(base, after);
   const placed = after.markings.filter((m) => !m.floating);
   const bySpace = groupBy(placed, (m) => m.containerId ?? '');
-  for (const group of bySpace.values()) spaceTies(ties, group);
+  const solid = materializedIds(after);
+  for (const group of bySpace.values()) spaceTies(ties, group, solid);
   // The container's parent: the smallest canvas marking that contains it, with the same tie-break.
   const baseContainers = new Map(base.containers.map((c) => [c.id, c.parentId]));
   const canvas = placed.filter((m) => m.containerId === null);
   for (const c of after.containers) {
     const rect = imageCanvasRect(c, c.placement);
     const candidates = canvas.filter(
-      (m) => !m.decorative && containsRectApprox(m.rect, rect),
+      (m) => !m.decorative && !solid.has(m.id) && containsRectApprox(m.rect, rect),
     );
     areaTies(ties, candidates, c.parentId, baseContainers.get(c.id) ?? null);
   }

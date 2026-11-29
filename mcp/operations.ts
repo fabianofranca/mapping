@@ -556,16 +556,16 @@ export const operationSchema = z.discriminatedUnion('op', [
       .describe(
         'Only for a floating annotation type: the marking is created in a free spot on the margin of this container or marking, stacked from top to bottom (reference, id or alias). It positions it, and the `rect`, if given, supplies only the size (x and y are ignored). For a non-floating type or marking, it is ignored with a warning.',
       ),
-    inside: item('Component with a slot')
+    inside: item('Parent marking')
       .optional()
       .describe(
-        "Places the child in this component's slot, after the last child (reference, id or alias of a marking in the batch or in the project); the parent still comes from the geometry. Requires `annotation` of a type with a component and a target that draws a component with a slot (`invalid-parent` if it does not, or if `container` is another one). With `rect`, the `rect` supplies only the size (x and y are ignored). Full slot: the child stays attached to the component, with an `ignored-argument` warning. Does not apply with `near`.",
+        "Stores this marking as the parent of the new one (reference, id or alias of a marking in the batch or in the project): either a component marking with a slot, where the child goes after the last child (`slot` picks the slot), or an observation marking (a plain one, or a type without a component), where the child is born at the component's size, centered in it, unless `rect` gives its rectangle. Requires `annotation` of a type with a component (`invalid-parent` if the target can neither receive it nor be a parent, or if `container` is another one). With a component target, `rect` supplies only the size (x and y are ignored). Full slot: the child stays attached to the component, with an `ignored-argument` warning. Does not apply with `near`. Without `inside`, the parent is the one the geometry gives at creation (the smallest marking that fully contains the rectangle, of either nature) and is stored from then on.",
       ),
     slot: z
       .string()
       .optional()
       .describe(
-        "Only with `inside`: the `id` of the target's slot the child goes to (see `slots` in `get_marking` and `get_component`). Without it, the child goes to the first slot that takes its type and is not full. `invalid-arguments` without `inside` or with a slot the target does not have (the target's slots come in `detail`); a type the slot does not accept is created, with `slot-not-accepted` in the step's issues.",
+        "Only with `inside`: the `id` of the target's slot the child goes to (see `slots` in `get_marking` and `get_component`). Without it, the child goes to the first slot that takes its type and is not full. `invalid-arguments` without `inside`, with an observation target (it has no slots) or with a slot the target does not have (the target's slots come in `detail`); a type the slot does not accept is created, with `slot-not-accepted` in the step's issues.",
       ),
     page: rootPage.describe(
       'Only for a canvas marking (without `container` or `inside`): its page (id, name or alias `$name`). Required when the project has more than one page, unless `near` or an `anchor` already says it (the page of the target). With `container` it fails with `invalid-arguments`: a marking in a container has no page of its own.',
@@ -592,7 +592,7 @@ export const operationSchema = z.discriminatedUnion('op', [
       .nullable()
       .optional()
       .describe(
-        'Old: accepted with a warning and ignored. The parent comes from the geometry (the innermost marking that contains the rectangle).',
+        'Old: accepted with a warning and ignored. To store a parent at creation use `inside` (and `slot`); to change it afterwards, `update_marking` with `parent`.',
       ),
     annotation: z
       .object({
@@ -710,7 +710,7 @@ export const operationSchema = z.discriminatedUnion('op', [
   z.object({
     op: z.literal('arrange_marking'),
     marking: item('Marking').describe(
-      "A component marking with a slot (row, column, grid or an aligned `none` slot) that holds children: the app's **Arrange**. It recomputes the rectangles of the children by the slot's layout (`justify` `center`/`end`/`space-*`, `align`, the aligned `none` slot of a Box, `wrap`, grid, `reverse`, the root `weight`) and fits a `hug` parent, with exactly the app's rectangles (the same model function), and it arranges the whole subtree: the nested components with a slot too, the deepest first. What would go past the parent or the image is clamped, with a warning in the step's `notes`. `create_marking` with `inside` only places a child at the start of the slot (after the last one) and ignores `justify`, so: create the parent, create each child with `inside`, then call `arrange_marking` **once**, on the outermost parent, after the last child. A marking with no children in a slot (or with no slot) is not arranged by this operation: use `fit_marking` for a slotless component that hugs its content; a marking that is anchored (see `update_marking`) also needs `snap_to_anchor` after it. The summary gives how many markings of the subtree moved or were resized (or says that nothing changed). It fails with `not-found`, `not-arrangeable` (not a component with a slot that holds children to arrange) and `locked` (locked geometry that would change).",
+      "A component marking with a slot (row, column, grid or an aligned `none` slot) that holds children: the app's **Arrange**. It recomputes the rectangles of the children by the slot's layout (`justify` `center`/`end`/`space-*`, `align`, the aligned `none` slot of a Box, `wrap`, grid, `reverse`, the root `weight`) and fits a `hug` parent, with exactly the app's rectangles (the same model function), and it arranges the whole subtree: the nested components with a slot too, the deepest first. It clamps into the image only, never into the parent's rectangle: a child that the layout puts past its slot's edge stays its child, drawn cut by the slot's `clip`, with `component-overflow` in the step's `issues` unless the slot declares `childOverflow: \"intended\"`; what would go past the image is clamped, with a warning in the step's `notes`. `create_marking` with `inside` only places a child at the start of the slot (after the last one) and ignores `justify`, so: create the parent, create each child with `inside`, then call `arrange_marking` **once**, on the outermost parent, after the last child. A marking with no children in a slot (or with no slot) is not arranged by this operation: use `fit_marking` for a slotless component that hugs its content; a marking that is anchored (see `update_marking`) also needs `snap_to_anchor` after it. The summary gives how many markings of the subtree moved or were resized (or says that nothing changed). It fails with `not-found`, `not-arrangeable` (not a component with a slot that holds children to arrange) and `locked` (locked geometry that would change).",
     ),
   }),
   z.object({
@@ -761,7 +761,13 @@ export const operationSchema = z.discriminatedUnion('op', [
       .nullable()
       .optional()
       .describe(
-        'Old: accepted with a warning and ignored. The parent comes from the geometry (move or resize to change it).',
+        "Sets the stored parent of a **materialized** marking (an instance of a type with a component; see `nature` in `get_marking`): a component marking with a slot (use `slot`) or an observation marking. The marking goes after the last child of the slot and, if the parent is in another container or on another page, takes the marking and its children there with the sizes kept in component units (`rect` is its place in the parent's pixels; without it, the same place converted). `null` makes it loose: it keeps its place and has no parent. Never aim a rectangle to change a parent: the stored parent does not follow the geometry. Errors: `parent-by-geometry` (the marking is an observation one: its parent comes from the geometry), `slot-missing`, `invalid-parent` (itself, a descendant, a floating or decorative marking) and `locked` when the space or the rectangle changes. Does not apply with `container`.",
+      ),
+    slot: z
+      .string()
+      .optional()
+      .describe(
+        "Only with `parent`: the `id` of the parent's slot that holds the marking (see `slots` in `get_marking` and `get_component`). Required when the parent has several slots; an observation parent has none (`slot-missing`). `invalid-arguments` without `parent`.",
       ),
     locked: z.boolean().optional(),
     confirmReview: z

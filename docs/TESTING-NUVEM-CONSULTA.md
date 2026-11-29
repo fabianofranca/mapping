@@ -139,6 +139,8 @@ Why: the limit is the **size of each block's generated guide**: up to 200 thousa
 
 **R54 of #2913 (SM1, 2026-11-27):** the new script R54 (Intended overflow and absolute children, 10 steps, 14,622 characters) did not fit any block after `main` took R52. R2 went from block 7 to block 1, R52 from block 7 to block 2 and R54 entered block 7; block 2 with R52 measures 221,569, so the ceiling went from 221,000 to 222,000 (`MAX_BLOCK_GUIDE_CHARS`). The blocks have 169, 153, 158, 175, 144, 165 and 161 steps.
 
+**R57 of #3087:** R57 (14 steps) went into block 6 and R43 from 6 to 4: 185 and 169 steps.
+
 **Baseline of the lean flow (stage #1533, commit `7a11ccb`, reports at [#1543](https://github.com/fabianofranca/mapping/issues/1543); cost and context measurement of stage #1712, read from `get_session` on 2026-11-13):** the final context is the `context_usage.used_tokens` and the cost is the `cost_usd` of each "Testador — testador-enxuto, bloco k de 5" session; the retests are "Reteste — testador-enxuto (CL1, #1603)" and "(CL2, #1606)". Block 4's context, which the session itself did not measure (`used_tokens` 0), is the one read from `get_session` afterwards.
 
 | Session    | Final context | Cost      | Steps, time, `run`, checks                                                                                                       |
@@ -161,4 +163,4 @@ Of the 5 blocks: total cost US$ 72.33 and median US$ 13.19; final context from 4
 
 **Previous baseline (3 blocks; time measured per block, stage #482, commit `159f46d`):** block 1 43:44, block 2 36:33 (with the visual pass) and block 3 33:52 ([summary](https://github.com/fabianofranca/mapping/issues/485#issuecomment-6643772361)); that of stage #424 was 47:18, 35:13 and 38:11 ([summary](https://github.com/fabianofranca/mapping/issues/424)). Indicative goal of 45 min, not a failure criterion.
 
-**R56 of #2144 (TA5):** R56 (Touch area overlap and spacing, 16 steps; renumbered from R55) went into block 1, which becomes 185 steps.
+**R56 of #2144:** R56 (16 steps) went into block 1: 185 steps.

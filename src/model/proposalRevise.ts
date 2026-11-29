@@ -9,6 +9,7 @@ import {
   type RevisedPriorState,
   type RevisionDropped,
 } from './proposal';
+import { materializedIds } from './nature';
 import { computeChanges } from './proposalChanges';
 import { patchProject, validateAccepted, type ProposalIssue } from './proposalApply';
 import { dependentChanges, proposalIndex } from './proposalReview';
@@ -151,7 +152,9 @@ function changeKey(c: Change): string {
   return c.kind === 'update' ? `${head}|${c.field ?? ''}` : `${head}|${c.kind}`;
 }
 
-const MARKING_GEOMETRY = new Set(['rect', 'space', 'containerId', 'page']);
+// The stored parent (formatVersion 15) goes with the geometry: a batch that puts a marking in another space or
+// parent counts as touching the one the other change describes.
+const MARKING_GEOMETRY = new Set(['rect', 'space', 'containerId', 'page', 'parent']);
 const IMAGE_GEOMETRY = new Set(['placement', 'page']);
 
 /**
@@ -193,16 +196,23 @@ function wasTouched(
   return c.kind !== 'update' || set.has('*') || set.has(family(c));
 }
 
-/** The `parentId` is derived from geometry and informational only: left out of the creation comparison. */
+/** The `parentId` of what is observed is derived from geometry and informational only: left out of the creation comparison. */
 function withoutParent(value: JsonValue): JsonValue {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return value;
   return Object.fromEntries(Object.entries(value).filter(([key]) => key !== 'parentId'));
 }
 
-function sameTo(old: Change, next: Change): boolean {
-  const derived =
-    old.kind === 'create' && (old.entity === 'marking' || old.entity === 'image');
-  return derived
+/**
+ * Is the `parentId` of this creation derived (left out of the comparison)? A container's and an observation
+ * marking's is; the one of a materialized marking is stored (formatVersion 15), and so is its `slot`.
+ */
+function derivesParent(c: Change, solid: ReadonlySet<string>): boolean {
+  if (c.kind !== 'create') return false;
+  return c.entity === 'image' || (c.entity === 'marking' && !solid.has(c.entityId));
+}
+
+function sameTo(old: Change, next: Change, solid: ReadonlySet<string>): boolean {
+  return derivesParent(old, solid)
     ? jsonEqual(withoutParent(old.to), withoutParent(next.to))
     : jsonEqual(old.to, next.to);
 }
@@ -226,6 +236,7 @@ function classify(
   kept: readonly Change[],
   net: readonly Change[],
   batch: readonly Change[],
+  solid: ReadonlySet<string>,
 ): Classification {
   const byKey = new Map(net.map((n) => [changeKey(n), n]));
   const touched = touchedBy(batch);
@@ -234,7 +245,7 @@ function classify(
     const next = byKey.get(changeKey(old));
     if (next && !used.has(next)) {
       used.add(next);
-      return sameTo(old, next)
+      return sameTo(old, next, solid)
         ? { kind: 'same', old, next }
         : { kind: 'swapped', old, next };
     }
@@ -246,7 +257,7 @@ function classify(
 // ---------------------------------------------------------------------------
 // Assembling the revised proposal
 
-/** Parents (markings and containers) and siblings in order: what the anchor and `position` guarantee. */
+/** Parents (markings and containers), slots and siblings in order: what the anchor and `position` guarantee. */
 function structure(p: Project): string {
   const groups = new Map<string, string[]>();
   for (const m of p.markings) {
@@ -255,12 +266,21 @@ function structure(p: Project): string {
     if (group) group.push(m.id);
     else groups.set(key, [m.id]);
   }
-  const parents = (items: readonly { id: string; parentId: string | null }[]) =>
+  const parents = (
+    items: readonly { id: string; parentId: string | null; slot?: string | null }[],
+  ) =>
     items
-      .map((i): [string, string | null] => [i.id, i.parentId])
+      .map((i): [string, string | null, string | null] => [
+        i.id,
+        i.parentId,
+        i.slot ?? null,
+      ])
       .sort(([a], [b]) => (a < b ? -1 : 1));
   return JSON.stringify([
-    parents(p.markings),
+    // The slot rides with the parent, so the list stays sorted by id like the others.
+    parents(
+      p.markings.map((m) => ({ id: m.id, parentId: m.parentId, slot: m.slot ?? null })),
+    ),
     parents(p.containers),
     [...groups].sort(([a], [b]) => (a < b ? -1 : 1)),
   ]);
@@ -416,8 +436,9 @@ export interface ReviseSummary {
  * Classification, no heuristics:
  * - `N = computeChanges(project, after)` is the net effect of the result over the current
  *   project; `B = computeChanges(proposed, after)`, what the batch touched;
- * - a change that remained and has its key in `N` is untouched (same `to`; in marking and
- *   container creations the `parentId` is left out of the comparison) or swapped (another `to`);
+ * - a change that remained and has its key in `N` is untouched (same `to`; in the creation of a container or
+ *   an observation marking the `parentId` is left out of the comparison, the stored one of a materialized
+ *   marking is not) or swapped (another `to`);
  * - without its key in `N`: dropped if `B` touched the entity (the field or its family),
  *   untouched if it did not (the project changed from outside);
  * - each change in `N` without a pair is new, with `from` taken from the current project.
@@ -437,7 +458,7 @@ export function reviseProposal(
   const after = args.after ?? prep.proposed;
   const net = computeChanges(project, after);
   const batch = args.after ? computeChanges(prep.proposed, after) : [];
-  const classified = classify(kept, net, batch);
+  const classified = classify(kept, net, batch, materializedIds(after));
   const { fresh } = classified;
   const verdicts = settleAnchors(project, after, net, classified);
 
@@ -454,6 +475,7 @@ export function reviseProposal(
     return fail('no-changes', 'The revision does not change any change of the proposal.');
   }
   return finish(project, proposal, args, {
+    after,
     net,
     verdicts,
     fresh,
@@ -463,6 +485,8 @@ export function reviseProposal(
 }
 
 interface Plan {
+  /** The proposed project: what a created materialized marking's parent is read from. */
+  readonly after: Project;
   readonly net: readonly Change[];
   readonly verdicts: readonly Verdict[];
   readonly fresh: readonly Change[];
@@ -509,6 +533,7 @@ function finish(
         changes,
         PROPOSAL_REVISED_FORMAT_VERSION,
         proposal.formatVersion,
+        plan.after,
       ),
       changes,
       decisions,

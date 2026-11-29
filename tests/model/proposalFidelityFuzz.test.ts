@@ -22,6 +22,8 @@ import {
   same,
   tryOp,
   unexpressible,
+  structuredBaseProject,
+  structuredOps,
   type Rand,
 } from './proposalFuzzSupport';
 
@@ -123,5 +125,48 @@ describe('proposal: the applied result equals the proposed (fuzz, #549)', () => 
     // Before the fix (seed 549): 6 divergent batches and 6 with a redundant position.
     // The two of the exception remain (about 1 batch in 1,000).
     expect(exception).toEqual([182, 300]);
+  });
+});
+
+// Materialized markings with a stored structure (stage #3087, MS5): the same guarantee with the `structure`
+// library's panels, strips and tiles among observation markings, set loose or into a slot by
+// `setMarkingParent`. The result has the same parents, the same slots and the same order among siblings as the
+// proposed project, whatever the parent's rectangle says (a child past the edge stays the child).
+const STRUCTURED_BATCHES = 400;
+const STRUCTURED_SEED = 3087;
+
+describe('proposal: the applied result equals the proposed with a stored structure (fuzz, #3087)', () => {
+  it(`${STRUCTURED_BATCHES} batches: same parents, slots and order among siblings`, () => {
+    const r = rng(STRUCTURED_SEED);
+    const unstable: number[] = [];
+    const divergent: number[] = [];
+    const redundant: number[] = [];
+    const exception: number[] = [];
+    let withSlots = 0;
+    let withParents = 0;
+    for (let batch = 0; batch < STRUCTURED_BATCHES; batch++) {
+      const base = structuredBaseProject(r);
+      const after = structuredOps(base, r, 'N', 1 + int(r, 5));
+      const changes = computeChanges(base, after);
+      const c = { batch, base, after, changes };
+      if (settleHierarchy(after) !== after) unstable.push(batch);
+      if (after.markings.some((m) => m.slot !== undefined)) withSlots++;
+      if (after.markings.some((m) => m.parentId !== null)) withParents++;
+      const applied = patchProject(base, changes);
+      if (applied.problems.length > 0) divergent.push(batch);
+      else if (!same(applied.project, after)) {
+        if (unexpressible(c)) exception.push(batch);
+        else divergent.push(batch);
+      } else if (hasRedundantPosition(c)) redundant.push(batch);
+    }
+    expect({ unstable, divergent, redundant }).toEqual({
+      unstable: [],
+      divergent: [],
+      redundant: [],
+    });
+    // The generator reaches the structure: batches with a stored parent and with a stored slot.
+    expect(withParents).toBeGreaterThan(STRUCTURED_BATCHES / 4);
+    expect(withSlots).toBeGreaterThan(STRUCTURED_BATCHES / 10);
+    expect(exception).toEqual([]);
   });
 });

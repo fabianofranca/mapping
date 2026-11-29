@@ -62,13 +62,15 @@ import {
   placementLevel,
 } from './freePlacement';
 import { childrenOf } from './hierarchy';
+import { settleFrom } from './hierarchySettle';
 import { createMarking, placeFloatingNear, type FloatingNearTarget } from './markings';
 import { findById } from './project';
 import { projectIndex } from './projectIndex';
 import { firstPageId } from './spaces';
 import type { SpecAnnotationType } from './spec';
 import { findSpecType, projectLayerFor } from './specLookup';
-import { addTypedAnnotation, setFieldValue } from './typed';
+import type { SlotReader } from './structure';
+import { addTypedAnnotation, setFieldValue, withTypedAnnotation } from './typed';
 import type {
   Marking,
   MarkingAnchor,
@@ -141,17 +143,16 @@ export interface NewComponentArgs {
    */
   readonly pageId?: string;
   /**
-   * **Target** component with a slot, where the instance is positioned (inside the slot); `null` = outside
-   * any slot. It is only the destination of the positioning: the stored parent is always what the settle
-   * decides by geometry (the smallest marking of the space that contains the instance), never the request.
+   * The parent of the instance (stage #3087): a component with a slot, where the instance is positioned
+   * (inside the slot), or an observation marking; the stored parent is the one named, and the rectangle no
+   * longer has to be inside it. `null` = no parent named: the creation rule gives the parent the geometry gives, once.
    */
   readonly parentId: string | null;
   /**
    * The slot of the target (`parentId`) the instance goes to (`slotKey`; its `id`). The slot asked
    * for wins; absent, the first visible slot that accepts the new child's type (`typeId`) and is not
    * full (the `accepts` and `max` of the type, via `typeSlots`), as `slotToUse` decides. A slot the
-   * target does not have fails with `invalid-parent`. Only the position depends on it: the stored
-   * parent is still what the settle decides.
+   * target does not have fails with `invalid-parent`. It is stored (`slot`) when the target has several.
    */
   readonly slot?: string;
   readonly specId: string;
@@ -363,6 +364,7 @@ function sceneOfSlots(
       id: kid.id,
       rect: kid.rect,
       typeId: markingComponent(p, catalog, kid.id)?.type.id,
+      slot: kid.slot,
     })),
   );
   return {
@@ -663,7 +665,7 @@ function initialValues(
     source: null,
   };
   let next: Project = { ...p, markings: [...p.markings, scratch] };
-  next = addTypedAnnotation(next, {
+  next = withTypedAnnotation(next, {
     id: SCRATCH_ANNOTATION,
     markingId: SCRATCH_MARKING,
     layerId: layer.id,
@@ -1283,11 +1285,96 @@ export function componentAnchoredPlacement(
   return { rect, warnings: [outsideWarning(label, where)] };
 }
 
+/** The slot keys of a materialized parent that has several (the others never store a slot), or `[]`. */
+function namedSlotsOf(p: Project, catalog: ComponentCatalog, parent: Marking): string[] {
+  const drawn = drawnWithSlots(
+    p,
+    markingComponent(p, catalog, parent.id),
+    parent.containerId,
+  );
+  const keys = drawn === null ? [] : componentSlots(drawn.component).map(slotKey);
+  return keys.length > 1 ? keys : [];
+}
+
+/**
+ * The slot each child of a materialized parent is in, as the drawing assigns it (`assignSlots`: the stored one,
+ * else the one the geometry gives; a child with no stored slot reads today's assignment), by child id: only a
+ * parent with several slots has any; empty otherwise.
+ */
+export function slotAssignment(
+  p: Project,
+  catalog: ComponentCatalog,
+  measure: TextMeasurer,
+  parentId: string,
+): ReadonlyMap<string, string> {
+  const out = new Map<string, string>();
+  const parent = projectIndex(p).markings.get(parentId);
+  if (parent === undefined) return out;
+  const mc = markingComponent(p, catalog, parentId);
+  const drawn = drawnWithSlots(p, mc, parent.containerId);
+  if (mc === null || drawn === null || namedSlotsOf(p, catalog, parent).length === 0) {
+    return out;
+  }
+  const scene = sceneOfSlots(p, catalog, parent, mc, drawn, measure, undefined);
+  for (const [key, kids] of scene.kids) for (const kid of kids) out.set(kid.id, key);
+  return out;
+}
+
+/**
+ * Reads the slot a child of a materialized parent is in (`slotAssignment`): only a parent with several slots has
+ * one to read; `undefined` otherwise. The structure operations write it
+ * along with the parent when the catalog is at hand (stage #3087, decision 2).
+ */
+export function slotReader(catalog: ComponentCatalog, measure: TextMeasurer): SlotReader {
+  return (p, parentId, childId) =>
+    slotAssignment(p, catalog, measure, parentId).get(childId);
+}
+
+/**
+ * The new component marking is materialized (stage #3087): it already took the parent the geometry gives, of either
+ * nature (the creation rule, in `addTypedAnnotation`); the parent the caller named replaces it. The slot goes
+ * along when the parent has several: the one asked for, else the one the geometry gives.
+ */
+function storeStructure(
+  created: Project,
+  catalog: ComponentCatalog,
+  measure: TextMeasurer,
+  args: NewComponentArgs,
+): Project {
+  const marking = findById(created.markings, args.markingId);
+  const parentId = args.parentId ?? marking.parentId;
+  if (parentId === null) return created;
+  const parent = findById(created.markings, parentId);
+  const staged: Project = {
+    ...created,
+    markings: created.markings.map((m) => (m.id === marking.id ? { ...m, parentId } : m)),
+  };
+  const keys = namedSlotsOf(staged, catalog, parent);
+  const asked = args.parentId === null ? undefined : args.slot;
+  if (asked !== undefined && keys.length > 0 && !keys.includes(asked)) {
+    fail('invalid-parent', asked);
+  }
+  const slot =
+    asked !== undefined && keys.length > 0
+      ? asked
+      : slotReader(catalog, measure)(staged, parentId, marking.id);
+  const stored: Project =
+    slot === undefined
+      ? staged
+      : {
+          ...staged,
+          markings: staged.markings.map((m) =>
+            m.id === marking.id ? { ...m, slot } : m,
+          ),
+        };
+  return settleFrom(created, stored);
+}
+
 /**
  * Creates the marking and the typed annotation that draws it, in a single operation (the store makes one
  * undo entry). `parentId` is the target component with a slot where the instance is positioned;
- * the stored parent is what the settle decides by geometry (`createMarking` settles), never the
- * request. The annotation goes in the project layer that came from the layer of the
+ * the new marking is materialized, so the parent the caller names is the one stored (the settle
+ * no longer picks it by geometry, stage #3087). The annotation goes in the project layer that came from the layer of the
  * type's specialization, with the component's `preview` in the fields that `args.values` does not
  * specify and the values of `args.values` on top (`table` and `ref` fields stay at the `default`). The component's minimum
  * size applies from the creation.
@@ -1359,8 +1446,14 @@ export function addComponentMarking(
     );
   if (args.parentId !== null) {
     const parent = findById(p.markings, args.parentId);
-    if (parent.containerId !== args.containerId) fail('invalid-parent', parent.id);
-    if (!containsRect(parent.rect, rect)) fail('rect-outside-parent');
+    // The same edge the settle accepts (`validEdge`): otherwise it would drop the parent without an error.
+    if (
+      parent.containerId !== args.containerId ||
+      parent.pageId !== (pageId ?? null) ||
+      parent.floating ||
+      parent.decorative
+    )
+      fail('invalid-parent', parent.id);
   }
 
   let next = createMarking(
@@ -1384,6 +1477,7 @@ export function addComponentMarking(
     layerId: layer.id,
     type: { specId: args.specId, typeId: args.typeId },
   });
+  next = storeStructure(next, catalog, measure, args);
 
   next = applyPreview(
     next,
