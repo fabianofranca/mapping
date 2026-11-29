@@ -106,6 +106,7 @@ describe('componentDropTarget: floating type', () => {
       project,
       catalog: h.context.derived.catalog.value,
       visibility: h.context.derived.markingVisibility.value,
+      drawings: h.context.derived.drawingsOf(project),
       point,
       zoom: 1,
     };

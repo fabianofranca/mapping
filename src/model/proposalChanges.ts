@@ -31,6 +31,7 @@ import {
   toJson,
 } from './proposalValues';
 import { siblingPosition } from './markings';
+import { materializedIds } from './nature';
 import { proposalAnchors, simulateApplied } from './proposalAnchors';
 import { projectIndex } from './projectIndex';
 import type { Annotation, JsonValue, Marking, Page, Project } from './types';
@@ -374,6 +375,8 @@ function markingChanges(
   const baseMarkings = byId(base.markings);
   const afterMarkings = byId(after.markings);
   const basePage = projectIndex(base).pageOf;
+  // The stored parent is compared only on what is materialized in the proposed project.
+  const materialized = materializedIds(after);
   for (const m of union(after.markings, base.markings, afterMarkings)) {
     const before = baseMarkings.get(m.id);
     const next = afterMarkings.get(m.id);
@@ -385,7 +388,14 @@ function markingChanges(
       before,
       next,
       (marking) => markingValue(marking, carries(marking.pageId ?? '')),
-      before && next ? markingFieldsFor(before, next, basePage.get(m.id) ?? null) : [],
+      before && next
+        ? markingFieldsFor(
+            before,
+            next,
+            basePage.get(m.id) ?? null,
+            materialized.has(m.id),
+          )
+        : [],
       (marking, f) => markingField(marking === before ? base : after, marking, f),
     );
   }
@@ -552,7 +562,7 @@ export function buildProposal(
   const changes = computeChanges(base, after);
   return {
     format: PROPOSAL_FORMAT,
-    formatVersion: proposalFormatVersionFor(changes, PROPOSAL_FORMAT_VERSION),
+    formatVersion: proposalFormatVersionFor(changes, PROPOSAL_FORMAT_VERSION, 0, after),
     id: args.id ?? crypto.randomUUID(),
     title: args.title.trim(),
     description: clean(args.description),

@@ -1,9 +1,24 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import type { Project } from '../../src/model';
+import {
+  approximateMeasurer,
+  componentTypes,
+  createDrawingCache,
+  type Project,
+  type Rect,
+} from '../../src/model';
 import { locale } from '../../src/store/settings';
-import { addLabel, slotTargetName } from '../../src/ui/componentTarget';
+import {
+  addLabel,
+  componentDropTarget,
+  slotTargetName,
+} from '../../src/ui/componentTarget';
 import { marking, sampleProject } from '../model/fixtures';
 import { withNoteInstance } from '../model/notesFixtures';
+import {
+  addStructured,
+  structureBase,
+  structureCatalog,
+} from '../support/structureLibrary';
 
 // Label of Add with a target in a component with a slot (ME2 test round, R12.12):
 // reuses the label of the marking (name; with no name, the one of the type it draws).
@@ -41,5 +56,53 @@ describe('Add label inside a component with a slot', () => {
     locale.value = 'en-US';
     const p = project();
     expect(slotTargetName(p, marking(p, 'M4'))).toBe('Unnamed marking');
+  });
+});
+
+// Dropping a palette type on a slot (stage #3087, MS4, decision 12): the drop target carries the slot under the
+// pointer, which the creation then stores with the parent.
+describe('componentDropTarget with slots', () => {
+  const panel = (): Project =>
+    addStructured(structureBase, 'P', 'panel', {
+      rect: { x: 100, y: 100, width: 300, height: 100 },
+    });
+  const tile = componentTypes(structureBase, structureCatalog).find(
+    (c) => c.typeId === 'tile',
+  )!;
+  const dropAt = (p: Project, point: { x: number; y: number }) => {
+    const drawings = createDrawingCache()(p, structureCatalog, approximateMeasurer, 0);
+    return componentDropTarget({
+      project: p,
+      catalog: structureCatalog,
+      visibility: new Map(),
+      drawings,
+      point,
+      zoom: 1,
+      type: tile,
+    });
+  };
+  const slotBox = (p: Project, slot: string): Rect =>
+    createDrawingCache()(p, structureCatalog, approximateMeasurer, 0)
+      .get('P')!
+      .slots.find((s) => s.id === slot)!.box;
+
+  it('carries the slot under the pointer and lights up its box', () => {
+    const p = panel();
+    const right = slotBox(p, 'right');
+    const target = dropAt(p, { x: right.x + 5, y: right.y + 5 });
+    expect(target).toMatchObject({ containerId: 'I1', parentId: 'P', slot: 'right' });
+    expect(target.highlight).toMatchObject({
+      markingId: 'P',
+      slot: 'right',
+      box: right,
+    });
+  });
+
+  it('over the marking but outside every slot, the slot is left to the placement', () => {
+    const p = panel();
+    const target = dropAt(p, { x: 101, y: 101 });
+    expect(target.parentId).toBe('P');
+    expect(target.slot).toBeUndefined();
+    expect(target.highlight).toEqual({ containerId: 'I1', markingId: 'P' });
   });
 });

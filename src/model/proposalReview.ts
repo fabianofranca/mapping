@@ -163,7 +163,8 @@ function nodeKey(level: ReviewLevel, id: string | null): string {
 
 /**
  * Parent of each marking cited by the proposal, to nest the items: the proposed one
- * (creation; the `parentId` of an update is derived and does not come in the proposal), else
+ * (creation, or the `parent` change of a materialized marking; the `parentId` of an observation marking is
+ * derived and does not come in the proposal), else
  * the current one, else the previous one (removed marking). An arrow's "parent" is the origin
  * marking (ME4): the arrow sits under it when the origin also has changes, otherwise under the
  * container (or the Canvas).
@@ -185,6 +186,9 @@ function parentLookup(
     }
     if (c.entity !== 'marking') continue;
     if (c.kind === 'create' && isRecord(c.to)) {
+      proposed.set(c.entityId, typeof c.to.parentId === 'string' ? c.to.parentId : null);
+    } else if (c.kind === 'update' && c.field === 'parent' && isRecord(c.to)) {
+      // The stored parent (formatVersion 15) is proposed: the item sits under its new parent.
       proposed.set(c.entityId, typeof c.to.parentId === 'string' ? c.to.parentId : null);
     } else if (c.kind === 'remove' && isRecord(c.from)) {
       removed.set(

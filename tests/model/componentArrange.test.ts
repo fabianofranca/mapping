@@ -6,7 +6,6 @@ import {
   applySpecialization,
   approximateMeasurer,
   arrangeMarking,
-  modelMessage,
   canArrange,
   canFit,
   createMarking,
@@ -18,6 +17,7 @@ import {
   setFieldValue,
   setProjectDrawingMode,
   setMarkingLocked,
+  settleHierarchy,
   type ComponentCatalog,
   type NewComponentArgs,
   type Project,
@@ -31,6 +31,7 @@ import {
   tokenSlotCatalog,
 } from './componentFixtures';
 import { FIT_SPEC_ID, LONG_LABEL, fitCatalog, fitProject } from './fitFixtures';
+import { materialize } from '../support/structureFixtures';
 import { emptyProject, expectValid, marking } from './fixtures';
 
 const catalog = testCatalog();
@@ -69,6 +70,12 @@ const box = (x: number, y: number, width: number, height: number): Rect => ({
   height,
 });
 const rectOf = (p: Project, id: string): Rect => marking(p, id).rect;
+/** Stores `parentId` on the marking (what an operation of the stored structure does), settled. */
+const adopt = (p: Project, id: string, parentId: string): Project =>
+  settleHierarchy({
+    ...p,
+    markings: p.markings.map((m) => (m.id === id ? { ...m, parentId } : m)),
+  });
 const arrange = (p: Project, id: string, cat: ComponentCatalog = catalog) =>
   arrangeMarking(p, cat, id, approximateMeasurer);
 
@@ -191,12 +198,13 @@ describe('arrangeMarking: row and column', () => {
     p = add(p, 'B', 'box', box(150, 150, 100, 100), 'C');
     p = add(p, 'BT', 'text', box(160, 160, 80, 30), 'B');
     p = createMarking(p, { id: 'Deep', containerId: 'I1', rect: box(170, 200, 20, 20) });
-    expect(marking(p, 'Deep').parentId).toBe('B');
+    // A bare marking over a materialized one is no member of it (stage #3087): it stays where it is.
+    expect(marking(p, 'Deep').parentId).toBeNull();
     const { project } = arrange(p, 'C');
     // B goes to the start of the slot (100,100): offset (-50,-50).
     expect(rectOf(project, 'B')).toEqual(box(100, 100, 100, 100));
     expect(rectOf(project, 'BT')).toEqual(box(110, 110, 80, 30));
-    expect(rectOf(project, 'Deep')).toEqual(box(120, 150, 20, 20));
+    expect(rectOf(project, 'Deep')).toEqual(box(170, 200, 20, 20));
     expectValid(project);
   });
 });
@@ -231,6 +239,8 @@ describe('arrangeMarking: hug', () => {
   it('never below the minSize', () => {
     let p = add(componentProject(), 'C', 'rowhug', box(100, 100, 200, 60));
     p = createMarking(p, { id: 'Small', containerId: 'I1', rect: box(105, 105, 10, 10) });
+    // A bare marking is no member of a materialized one: the child is materialized and stored in C.
+    p = adopt(materialize(p, 'Small'), 'Small', 'C');
     expect(marking(p, 'Small').parentId).toBe('C');
     const { project } = arrange(p, 'C');
     // minSize 40×20 of the component.
@@ -249,16 +259,11 @@ describe('arrangeMarking: hug', () => {
     expect(warnings.map((w) => w.text)).toContain(
       'Row: content is larger than the container',
     );
-    // The third would go past 400: it is pushed inside the container, with a warning.
-    expect(rectOf(project, 'T3')).toEqual(box(300, 100, 100, 40));
-    expect(warnings.map((w) => w.text)).toContain('T3: does not fit in Row');
-    expect(warnings).toContainEqual(
-      modelMessage(
-        'arrange.outside',
-        { label: 'T3', where: 'Row' },
-        'T3: does not fit in Row',
-      ),
-    );
+    // The third goes past 400, the row's right edge: it stays there, still the row's child (only the image
+    // limits a child, decision 11 of #3087), and the slot's clip cuts what passes.
+    expect(rectOf(project, 'T3')).toEqual(box(316, 100, 100, 40));
+    expect(marking(project, 'T3').parentId).toBe('C');
+    expect(warnings.map((w) => w.text)).not.toContain('T3: does not fit in Row');
     expectValid(project);
   });
 
@@ -273,11 +278,11 @@ describe('arrangeMarking: hug', () => {
     expect(rectOf(project, 'T1')).toEqual(box(900, 100, 100, 40));
     expect(rectOf(project, 'T2')).toEqual(box(900, 100, 100, 40));
     expect(warnings.map((w) => w.text)).toContain('Row: does not fit in I1');
-    expect(warnings.map((w) => w.text)).toContain('T2: does not fit in Row');
+    expect(warnings.map((w) => w.text)).toContain('T2: does not fit in I1');
     expectValid(project);
   });
 
-  it('a container that would grow past its parent is clamped to the parent', () => {
+  it('a container that would grow past its parent is not clamped to the parent (only the image limits it)', () => {
     let p = add(componentProject(), 'Outer', 'box', box(100, 100, 150, 100), null, {
       name: 'Parent',
     });
@@ -287,8 +292,9 @@ describe('arrangeMarking: hug', () => {
     p = add(p, 'T2', 'text', box(100, 110, 100, 40), 'C');
     expect(marking(p, 'T2').parentId).toBe('C');
     const { project, warnings } = arrange(p, 'C');
-    expect(rectOf(project, 'C')).toEqual(box(100, 100, 150, 40));
-    expect(warnings.map((w) => w.text)).toContain('Row: does not fit in Parent');
+    expect(rectOf(project, 'C')).toEqual(box(100, 100, 208, 40));
+    expect(marking(project, 'C').parentId).toBe('Outer');
+    expect(warnings.map((w) => w.text)).not.toContain('Row: does not fit in Parent');
     expectValid(project);
   });
 });
@@ -989,11 +995,11 @@ describe('fitMarking (MC3, decision 14 of #898)', () => {
     expect(canFit(row, fcat, 'R')).toBe(false);
   });
 
-  it('settles at the end: a marking that now fits inside becomes a child', () => {
+  it('settles at the end: a bare marking that now fits inside stays free (B is materialized)', () => {
     let p = withLabel('fit-button', LONG_LABEL);
     p = createMarking(p, { id: 'S', containerId: 'I1', rect: box(110, 145, 20, 10) });
     expect(marking(p, 'S').parentId).toBeNull();
-    expect(marking(fit(p, 'B'), 'S').parentId).toBe('B');
+    expect(marking(fit(p, 'B'), 'S').parentId).toBeNull();
   });
 
   it('gesture previews do not settle (settle: false)', () => {
