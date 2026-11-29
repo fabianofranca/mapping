@@ -1,4 +1,4 @@
-# Empty values of migrated fields — [Não lançado] (épico `epic/migration-empty-values`)
+# Empty values of migrated fields — 2026-11-29 (épico `epic/migration-empty-values`)
 
 ## Pendências
 
