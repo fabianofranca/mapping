@@ -65,7 +65,8 @@ Mapping is a web app to mark rectangular areas on images, organize them into lay
 | 53 | R55 — Drawing fidelity | the `examples/libraries/drawing-fidelity/` package (the shell copies it and makes edited copies), the shell, ImageMagick, `jq`, the MCP over stdio (section 6), Playwright over CDP and the app | 45 min |
 | 54 | R56 — Touch area overlap and spacing | the `examples/material3-compose.zip` package and a copy of `tests/fixtures/accessibility/` (the shell edits it), the shell, the MCP over stdio (section 6), Playwright over CDP and the app; with its own visual pass | 40 min |
 | 55 | R57 — Stored structure | the `tests/fixtures/structure/` library (the shell copies it and makes edited copies), the shell, `python3`, the MCP over stdio (section 6), Playwright over CDP and the app | 40 min |
-| 55 | R60 — Instance swap | the `tests/fixtures/instance-swap/` package (the shell copies it and makes edited copies), the shell, ImageMagick, the MCP over stdio (section 6), Playwright over CDP and the app | 30 min |
+| 56 | R60 — Instance swap | the `tests/fixtures/instance-swap/` package (the shell copies it and makes edited copies), the shell, ImageMagick, the MCP over stdio (section 6), Playwright over CDP and the app | 30 min |
+| 57 | R65 — Merge of mapping.json by entity | the `tests/fixtures/git-merge/` fixture and `scripts/testing/merge-repo.sh` (the shell builds a git repository from them), a local release built from the commit, git, `python3`, the MCP over stdio, Playwright over CDP and the app; no section 6; with its own visual pass | 45 min |
 | on demand | RP — Installed app (PWA), in the **on-demand scripts (manual)** | main version or preview (`https:`) and the installable app; only when the owner asks | 15 min |
 | on demand | RF — `index.html` over `file://` (formerly R0.5), in the **on-demand scripts (manual)** | shell with access to GitHub Pages and the computer's Chrome; only when the owner asks | 10 min |
 | on demand | RA — Close the tab in the middle of a save (formerly R6.2), in the **on-demand scripts (manual)** | the `principal` folder and a `tela2.png`; only when the owner asks | 10 min |
@@ -73,7 +74,7 @@ Mapping is a web app to mark rectangular areas on images, organize them into lay
 | on demand | RT — Folder on an Android tablet, in the **on-demand scripts (manual)** | an Android tablet with Chrome and a real project folder; only when the owner asks | 15 min |
 | on demand | RQ — Concept question in a clean Claude Code session (formerly R3.6a), in the **on-demand scripts (manual)** | section 6, the `principal` from R1 moved into the test repository and a new Claude Code session; only when the owner asks | 5 min |
 
-The times are approximate (by number of steps); record the real time in the report. Without the MCP, do only step 2 of section 6 from row 4 (the test repository and the folders, without the `mapping-mcp.js`), run R3.1 to R3.5 and skip R3.6, R3.21, R3.23 and R5, marking them "not executed (no MCP)". The main scripts (R0 to R60) are made for the cloud agent to run **alone**. The **on-demand scripts (manual)**, today RP, RF, RA, RB, RT and RQ, are not part of the full round or the directed one: they run apart, in an on-demand session, only when the owner asks (end of section 8). The dependencies between the scripts are at the start of section 8. Section 9 (advanced manual testing) is a script of its own, after a full round without high or medium findings.
+The times are approximate (by number of steps); record the real time in the report. Without the MCP, do only step 2 of section 6 from row 4 (the test repository and the folders, without the `mapping-mcp.js`), run R3.1 to R3.5 and skip R3.6, R3.21, R3.23 and R5, marking them "not executed (no MCP)". The main scripts (R0 to R65) are made for the cloud agent to run **alone**. The **on-demand scripts (manual)**, today RP, RF, RA, RB, RT and RQ, are not part of the full round or the directed one: they run apart, in an on-demand session, only when the owner asks (end of section 8). The dependencies between the scripts are at the start of section 8. Section 9 (advanced manual testing) is a script of its own, after a full round without high or medium findings.
 
 What this guide **does not** test: whether a panel is easy to find or whether a text is clear to someone who has not read the documentation. That is left to people, in real use.
 
@@ -273,7 +274,7 @@ Also counted as a finding: noticeable slowness (more than a second to respond), 
 - _Italics at the end of the Expected_ mark a **known regression**: something that already broke in a previous round and is checked again, not the goal of the step.
 - **[person]** marks the steps the cloud agent does not do alone (appendix A); whoever tests by hand can ignore the mark. The "or `action`" names the recipe that replaces the person in native dialogs (`select_folder`, `save_file`, `open_file`, `accept_permission_prompt`, `cancel_dialog`; each name is a recipe in appendix A, "Native dialogs in the cloud (Xvfb)") and the MCP client over stdio in the requests to Claude Code. In the main scripts no step is left without a substitute (a test checks).
 - **Who changes the guide: marked passages.** `round-guide.mjs` generates the guide with only the requested scripts (also by step range, `R6.3-R6.7`). A passage of this introduction or of appendix A that only certain scripts use goes between `<!-- roteiros: R12 R22 -->` and `<!-- /roteiros -->`, on their own lines; it only enters the guide if one of them is requested. Without a mark, it goes in all of them (when in doubt, do not mark).
-- **Rule for whoever changes the scripts (agents and people).** The main scripts (R0 to R60) are made for the cloud agent to run **alone**: every new or changed step needs a way for the cloud agent to do it (cloud recipe from appendix A, Playwright over CDP, shell or MCP client over stdio) and must say so in the Action.
+- **Rule for whoever changes the scripts (agents and people).** The main scripts (R0 to R65) are made for the cloud agent to run **alone**: every new or changed step needs a way for the cloud agent to do it (cloud recipe from appendix A, Playwright over CDP, shell or MCP client over stdio) and must say so in the Action.
 - **A test that needs the owner.** If a test needs interaction from the owner (no cloud recipe does it) and **is not very relevant**, it goes to the **on-demand scripts (manual)** (end of this section), which the owner does by hand.
 - **A test that needs the owner and is very relevant.** If it needs interaction from the owner and **is very relevant** (risk of data loss, integrity of the `mapping.json`, security), the agent **does not decide alone**: it warns the owner, in the conversation and in the PR description, so they decide together; until they decide, the step stays where it is, marked as **pending decision**.
 
@@ -540,10 +541,14 @@ Also counted as a finding: noticeable slowness (more than a second to respond), 
 - R57 uses folders of its own (`estrutura` and its copies `estrutura-gone`, `estrutura-bad` and `estrutura-v26`, built by the shell and the MCP from `REPO/tests/fixtures/structure/`), the shell, `python3`, the MCP client over stdio, Playwright over CDP and the app; the steps follow in sequence (R57.1 creates the project the rest use) and depend on no other script.
 
 <!-- /roteiros -->
-
 <!-- roteiros: R60 -->
 
 - R60 uses folders of its own (`instance-swap`, its copies `is-*`, and the project `swap`, built from `REPO/tests/fixtures/instance-swap/`), the shell, ImageMagick, the MCP client over stdio, Playwright over CDP and the app; the steps follow in sequence (R60.3 applies the package and adds the `Row` that R60.4 to R60.9 use) and do not depend on any other script. Without the MCP, mark R60.1, R60.2 and R60.8 "not executed (no MCP)"; the app part of R60.9 still runs, and its MCP probe is "not executed".
+
+<!-- /roteiros -->
+<!-- roteiros: R65 -->
+
+- R65 uses its own folder `merge-r65` (the repository `repo`, built by `merge-repo.sh`, and `fresh` and `plain` for R65.2), git, `python3`, the MCP client over stdio, Playwright over CDP and the app, and a local release built from the commit (as R40, so no release tag); the folder must not be inside a git work tree. The steps follow in sequence (R65.1 builds the repository) and depend on no other script. Without the MCP, mark R65.6 and R65.7 "not executed (no MCP)".
 
 <!-- /roteiros -->
 <!-- roteiros: R24 -->
@@ -2290,7 +2295,7 @@ The package of R20.19 (`docs-gerais`, `formatVersion` 21) has `docRepos` with `d
 
 **What it covers:** the Workspace updated stage (WA1 and WA2): the `setup.sh` of `examples/workspace/` that each MCP release publishes together with `mapping-mcp.js`, the `SKILL.md` skill, the `AGENTS.mapping.md` block and `watch-comments.mjs` (the conversation watcher, which `setup.sh` installs at the workspace root), `watch-conversations.SKILL.md` (the `watch-conversations` skill, which `setup.sh` installs in `.agents/skills/watch-conversations/` with its `.claude/skills/` link) and `mapping-signature.mjs` (the signature extractor, which `setup.sh` installs in `tools/`) (each file with its `.sha256`). The steps check, against the **real release on GitHub**, the new workspace through the single line, the migration of the old workspace through the transition line (the old skeleton's `AGENTS.md` becomes the block between `mapping:begin` and `mapping:end`, with a backup and the "Para que servem" section intact), the `setup.sh` self-update and `--no-self-update`, the repeat with no change, the updated copy of the skill in `.claude/skills/`, the `sha256` check of every file before replacing any of them, the workspace server answering through the stdio client and, with a local server that imitates GitHub, the commit's `setup.sh` showing the reason for a download failure (HTTP 504 and 404) and using the assets API when the release's direct download answers 5xx (stage #877). It uses neither the app nor the browser.
 
-**Setup.** Only shell and the MCP client over stdio (appendix A: `WS=<workspace> node scripts/testing/mcp-stdio-client.mjs calls.json`). `REPO` is the Mapping clone (recipe 1 of appendix A). Each step works in its own subfolder of `W21`. The `TAG` comes from the tester's message (the epic's release candidate); in a full round on `main`, it is the latest stable. R21 downloads from the **real** release, not from the local build: with no network to `github.com`, mark them all "not executed (no network to the release)"; if the release for `TAG` does not have `setup.sh`, mark them all "not executed (the release does not ship setup.sh)". `setup.sh`'s summary has the lines `Server:`, `Skill:`, `Watch skill:` (`installed`, `updated`, `no change` or a skip with a warning when the release has no such file), `AGENTS.md:` (this one says `created`, `updated`, `migrated`, `no change` or `not recognized…`) and `Watcher:` (`installed`, `updated`, `no change` or `not updated (release without the watcher)`); warnings go to stderr, which is why the output is saved with `2>&1`.
+**Setup.** Only shell and the MCP client over stdio (appendix A: `WS=<workspace> node scripts/testing/mcp-stdio-client.mjs calls.json`). `REPO` is the Mapping clone (recipe 1 of appendix A). Each step works in its own subfolder of `W21`. The `TAG` comes from the tester's message (the epic's release candidate); in a full round on `main`, it is the latest stable. R21 downloads from the **real** release, not from the local build: with no network to `github.com`, mark them all "not executed (no network to the release)"; if the release for `TAG` does not have `setup.sh`, mark them all "not executed (the release does not ship setup.sh)". `setup.sh`'s summary has the lines `Server:`, `Skill:`, `Watch skill:` (`installed`, `updated`, `no change` or a skip with a warning when the release has no such file), `AGENTS.md:` (this one says `created`, `updated`, `migrated`, `no change` or `not recognized…`) `Watcher:` (`installed`, `updated`, `no change` or `not updated (release without the watcher)`), `Extractor:` and `Merge driver:` (`installed`, `no change`, `skipped (not a git repository)` or a skip with a warning when the files cannot be written; the release's `setup.sh` registers the git merge driver of stage #3220 only inside a git work tree, so `W21` must not be inside one; a release from before stage #3220 has no such line: mark that check "not executed (release without the merge driver)"); warnings go to stderr, which is why the output is saved with `2>&1`.
 
 ```bash
 export W21=<work folder>/release-ws && mkdir -p "$W21" && cd "$W21"
@@ -2323,6 +2328,7 @@ test -L .claude/skills/watch-conversations && echo watch-link
 cmp tools/mapping-signature.mjs ../downloaded/mapping-signature.mjs
 node tools/mapping-signature.mjs --help > /dev/null; echo "signature-exit=$?"
 node watch-comments.mjs > ../out-watcher.txt 2>&1; echo "watcher-exit=$?"; cat ../out-watcher.txt
+grep '^Merge driver:' ../out-new.txt; ls -a | grep -c '^\.gitattributes$'
 test -L .claude/skills/spec-author && echo link
 grep -c 'mapping:begin' AGENTS.md; grep -c 'mapping:end' AGENTS.md
 grep -n '^# Mappings\|^## What these mappings are for' AGENTS.md
@@ -2446,7 +2452,7 @@ cat out-r11.txt; snap ws-r11 > after-r11.txt && diff before-r11.txt after-r11.tx
 
 | Step | Action | Expected |
 | --- | --- | --- |
-| R21.1 | **New workspace through the single line.** Run the R21.1 shell (empty `ws-new` folder, the `setup.sh` downloaded from the release and run with the tag). | **Disk:** `exit=0`; `mapping-mcp.js: OK`; the two `--version` equal and starting with the tag's number; `cmp` with no output (the skill, `watch-comments.mjs`, the `watch-conversations` skill and `tools/mapping-signature.mjs`); `watch-link`; `mapping-signature.mjs: OK` and `signature-exit=0`; `watcher-exit=2` and the watcher's usage message (`usage: node watch-comments.mjs …`); `link`; both counts `1`; the `grep` finds `# Mappings` and `## What these mappings are for`. **Response:** the summary has `Server:` (the same version), `Skill:` citing the release, `Watch skill: installed`, `AGENTS.md: created`, `Watcher: installed` and `Extractor: installed`. |
+| R21.1 | **New workspace through the single line.** Run the R21.1 shell (empty `ws-new` folder, the `setup.sh` downloaded from the release and run with the tag). | **Disk:** `exit=0`; `mapping-mcp.js: OK`; the two `--version` equal and starting with the tag's number; `cmp` with no output (the skill, `watch-comments.mjs`, the `watch-conversations` skill and `tools/mapping-signature.mjs`); `watch-link`; `mapping-signature.mjs: OK` and `signature-exit=0`; `watcher-exit=2` and the watcher's usage message (`usage: node watch-comments.mjs …`); `link`; both counts `1`; the `grep` finds `# Mappings` and `## What these mappings are for`. **Response:** the summary has `Server:` (the same version), `Skill:` citing the release, `Watch skill: installed`, `AGENTS.md: created`, `Watcher: installed`, `Extractor: installed` and `Merge driver: skipped (not a git repository)` (`ws-new` is not a git repository, so `.gitattributes` does not exist: the `ls -a | grep -c`prints`0`). |
 | R21.2 | **Old workspace migrated through the transition line.** Run the R21.2 shell (builds `ws-old` from the history, with the owner's text in "Para que servem" (the old skeleton's heading), and runs the transition line) and its check. | **Disk:** `exit=0`; `setup.sh` is the release's (`cmp` with no output; the line's download already replaced it, so there is **no** "setup.sh updated"); **one** `AGENTS.md.bak-YYYYMMDD-HHMMSS`, equal to the copy; `1` `mapping:begin` marker; `block-same`; the owner's section byte-for-byte identical (`cmp` with no output) and with the text (`1`); `## Structure` once (inside the block) and none of the old sections outside it; `note.txt: OK` and `CLAUDE.md: OK`; `watch-comments.mjs` arrived equal to the release's (`cmp watch-comments.mjs ../downloaded/watch-comments.mjs`, no output). **Response:** the summary says `AGENTS.md: migrated` and `Watcher: installed`; `setup.sh` warns once (`see "Renaming the folders" in README.md`) because `projetos/` exists. **Disk:** no `projects/` was created next to `projetos/demo` (and `projetos/demo/note.txt` did not move). |
 | R21.3 | **`setup.sh` self-update.** Run the R21.3 shell (a copy of `ws-new` with the old `setup.sh`, run with the tag). | **Disk:** `exit=0`; `setup.sh` equal to the release's (`cmp` with no output). **Response:** "setup.sh updated" appears **once** and the summary (`Server:`) also **once**: the script ran again only once; `AGENTS.md: no change`. |
 | R21.4 | **Run again with no change.** Run the first part of the R21.4/R21.5 shell (`snap` of `ws-old`, `./setup.sh "$TAG"` and `snap` again). | **Disk:** `exit=0`; `same` (no file changed or appeared; if the script leaves a temporary directory in the folder, name which one in the report); `ls` shows the same single backup as R21.2; `0` occurrences of "setup.sh updated". **Response:** `AGENTS.md: no change`. |
@@ -4375,9 +4381,144 @@ To read the disk, after **Saved** (call it **read the markings**): `python3 -c "
 | R57.13 | **A stored slot that no longer exists, and a slot with no parent.** In the shell: `cp -r ROOT/estrutura ROOT/estrutura-gone` and set `slot` of `TR` to `gone` in its `mapping.json` (`python3`, `json.dump(d,open(f,'w'),indent=2)`); `cp -r ROOT/estrutura ROOT/estrutura-bad` and add `"slot": "left"` to `Bare`. **Open folder** `ROOT/estrutura-gone` **[person]** (or `select_folder`); select `TR`; open **Incomplete**. Then **Open folder** `ROOT/estrutura-bad`; read the dialog; **Repair and open**; rename `Area` to `Area2` and wait for **Saved**; **read the markings** (with `ROOT/estrutura-bad`). | **`estrutura-gone`:** the Details of `TR` and the **Incomplete** list show the pending item `slot-missing` and `TR` is drawn where its rectangle lies. **`estrutura-bad`:** the dialog "Project with inconsistent data" lists `slot-without-parent` for `Bare`; after **Repair and open** and the edit, `Bare` has no `slot` key and a copy of the original is in `backups/`. |
 | R57.14 | **A schema 26 project opens migrated.** In the shell: `cp -r ROOT/estrutura ROOT/estrutura-v26` and `python3 -c "import json;f='ROOT/estrutura-v26/mapping.json';d=json.load(open(f));d['schemaVersion']=26;[m.pop('slot',None) for m in d['markings']];json.dump(d,open(f,'w'),indent=2)"`; `cp ROOT/estrutura-v26/mapping.json "$W56/v26-original.json"`. **Open folder** `ROOT/estrutura-v26` **[person]** (or `select_folder`); take the crop of the `Panel` (select it, `Shift+2`, `page.screenshot` of the `.canvas-host`); read the status bar; rename `Area` to `Area3` (Enter); wait for **Saved**; `ls ROOT/estrutura-v26/backups`; **read the markings**. | **Screen:** opens with no error, the status bar shows `schema v27`, and the `Panel` draws its two tiles in the same slots as in R57.1. **Disk:** before the edit the file is still schema 26; after **Saved**: `backups/mapping.v26.<date-time>.json` equal to `v26-original.json`, the new `mapping.json` with `"schemaVersion": 27` and a greater `revision`, and the same `parent=` of every marking as in R57.1. |
 
+### R65 — Merge of mapping.json by entity
+
+**What it covers:** the merge stage (#3220; MCP minor, proposal `formatVersion` 16): the commit's `setup.sh` registering the `mapping` git merge driver (once, only inside a git work tree); `git merge` of a branch that touches other markings (exit 0, no proposal) and of one that conflicts (a valid file marked unmerged, what does not conflict merged, the conflicts in a **merge proposal**, the items the review cannot show kept as ours in `merge.kept`); the MCP reading of that proposal and its refusal to be revised (`merge-proposal`); its review in the app; `git add` and commit; a side with a newer `schemaVersion`; and `git rebase`.
+
+**Setup.** The shell, git (2.28 or later), Node, `python3`, the MCP client over stdio and, from R65.8, Playwright over CDP and the app (appendix A). `REPO` is the Mapping clone (recipe 1 of appendix A). R65 uses the **commit's** files (the `setup.sh` of `examples/workspace/` and a local release built from the commit, as R40): no release tag and no network. `W65` is its own folder and must not be inside a git work tree. `REPO/scripts/testing/merge-repo.sh` builds the repository from `REPO/tests/fixtures/git-merge/`: one base commit and the branches `main` (ours, tagged `ours`), `theirs`, `clean` and `newer`, all on `projects/demo/mapping.json` (one container; `Door` M1 with `Handle` M2 inside it, `Lock` M3, `Mirror` M4, `Window` M5; the layers `Body` and `Glass`; the perspective `Original`). Define in the shell:
+
+```bash
+export W65=<work folder>/merge-r65 && mkdir -p "$W65" && cd "$REPO"
+npm run build:mcp
+node scripts/release/workspaceAssets.mjs "$W65/release" > /dev/null
+cp dist-mcp/mapping-mcp.js dist-mcp/mapping-signature.mjs "$W65/release/"
+(cd "$W65/release" && for f in mapping-mcp.js mapping-signature.mjs; do sha256sum "$f" > "$f.sha256"; done && sha256sum -c *.sha256)
+export MAPPING_RELEASE_BASE="file://$W65/release"
+cat > "$W65/show.py" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1] if len(sys.argv) > 1 else 'projects/demo/mapping.json'))
+print('revision', d['revision'], 'updatedAt', d['project']['updatedAt'])
+for m in d['markings']:
+    r = m['rect']
+    print(m['id'], m['name'], [r['x'], r['y'], r['width'], r['height']])
+print('layers', [(l['id'], l['name']) for l in d['layers']])
+print('perspectives', [(p['id'], p['name']) for p in d['perspectives']])
+for a in d['annotations']:
+    print(a['id'], a['markingId'], a['name'], [(e['key'], e['value']) for e in a['entries']])
+PY
+cat > "$W65/mcp.py" <<'PY'
+import json, os, subprocess, sys
+tool, args = sys.argv[1], sys.argv[2]
+calls = os.path.join(os.environ['W65'], 'call.json')
+json.dump([{"name": tool, "args": json.loads(args)}], open(calls, 'w'))
+env = dict(os.environ, WS=os.path.join(os.environ['W65'], 'repo'))
+out = subprocess.run(['node', os.path.join(os.environ['REPO'], 'scripts/testing/mcp-stdio-client.mjs'), calls, '--',
+                      'tools/mapping-mcp.js', '--root', 'projects'], cwd=env['WS'], env=env, capture_output=True, text=True).stdout
+try:
+    print(json.dumps(json.loads(json.loads(out.split('=== ' + tool + '\n', 1)[1])[0]), indent=1))
+except (IndexError, KeyError, ValueError):
+    print(out)   # the server did not start or answered with a protocol error: show it as it came
+PY
+show() { python3 -I "$W65/show.py" "$@"; }
+mcp() { python3 -I "$W65/mcp.py" "$1" "$2"; }   # mcp <tool> '<args as JSON>': prints the response's JSON
+```
+
+R65.1 builds the repository and runs the commit's `setup.sh` in it (the workspace files `setup.sh` leaves are kept out of git with `.git/info/exclude`, so every branch keeps the server):
+
+```bash
+cd "$W65" && bash "$REPO/scripts/testing/merge-repo.sh" repo && cd repo
+git log --all --oneline --graph; git tag; git config --local --get merge.mapping.driver; echo "driver-config=$?"
+cp "$REPO/examples/workspace/setup.sh" . && chmod +x setup.sh
+./setup.sh > ../out-setup1.txt 2>&1; echo "exit=$?"; cat ../out-setup1.txt
+grep -c '^mapping.json merge=mapping$' .gitattributes
+git config --local --get merge.mapping.name; git config --local --get merge.mapping.driver
+grep -c "A merge proposal is the person's" AGENTS.md
+printf '%s\n' /.agents/ /.claude/ /AGENTS.md /setup.sh /tools/ /watch-comments.mjs >> .git/info/exclude
+git status --porcelain; show
+```
+
+R65.2 runs it again, in a new repository and outside git:
+
+```bash
+cd "$W65/repo" && cp .gitattributes ../gitattributes.before
+./setup.sh > ../out-setup2.txt 2>&1; echo "exit=$?"; grep '^Merge driver:' ../out-setup2.txt
+cmp .gitattributes ../gitattributes.before; echo "cmp=$?"; git status --porcelain
+cd "$W65" && mkdir fresh && cd fresh && git init -q && cp "$REPO/examples/workspace/setup.sh" . && chmod +x setup.sh
+./setup.sh > ../out-fresh.txt 2>&1; echo "exit=$?"; grep '^Merge driver:' ../out-fresh.txt; cat .gitattributes
+cd "$W65" && mkdir plain && cd plain && cp "$REPO/examples/workspace/setup.sh" . && chmod +x setup.sh
+git rev-parse --is-inside-work-tree 2>&1 | head -1
+./setup.sh > ../out-plain.txt 2>&1; echo "exit=$?"; grep '^Merge driver:' ../out-plain.txt; ls -a | grep -c '^\.gitattributes$'
+```
+
+R65.3 merges the branch that touches other markings, and R65.4 and R65.5 the one that conflicts (R65.4 has the stderr in `out-theirs.txt`):
+
+```bash
+# R65.3
+cd "$W65/repo" && git merge clean --no-edit > ../out-clean.txt 2>&1; echo "exit=$?"; cat ../out-clean.txt
+git status --porcelain; ls projects/demo/proposals 2>&1 | head -1; git log --oneline -2; show
+# R65.4
+git merge theirs --no-edit > ../out-theirs.txt 2>&1; echo "exit=$?"; cat ../out-theirs.txt
+git status --porcelain; grep -c '<<<<<<<' projects/demo/mapping.json; ls projects/demo/proposals
+python3 -I -c "import json;d=json.load(open('projects/demo/mapping.json'));print('parses', d['schemaVersion'])"
+# R65.5
+show
+```
+
+R65.6 and R65.7 use the server that `setup.sh` installed, from the repository:
+
+```bash
+cd "$W65/repo"
+mcp list_proposals '{"project":"demo"}'
+REF=$(mcp list_proposals '{"project":"demo"}' | python3 -I -c "import json,sys;print(json.load(sys.stdin)['proposals'][0]['ref'])"); echo "$REF"
+mcp get_proposal "{\"ref\":\"$REF\"}" | python3 -I -c "
+import json, sys
+d = json.load(sys.stdin)
+print(d['proposal']['title'], '|', d['proposal']['origin'], '|', d['proposal']['merge'], '| conflicts', d['conflicts'])
+for c in d['changes']:
+    print(c['id'], c['kind'], c['entity'], c['target'], c.get('field'), '|', c.get('from') if c['kind'] == 'update' else '', '->', c.get('to') if c['kind'] == 'update' else '', '| current', c['conflict']['current'] if 'conflict' in c else '-')
+"
+# R65.7
+sha256sum projects/demo/mapping.json projects/demo/proposals/*/proposal.json > ../before-revise.sha256
+mcp revise_proposal "{\"ref\":\"$REF\",\"drop\":[\"c1\"]}"; sha256sum -c ../before-revise.sha256
+```
+
+R65.10 to R65.12 finish the merge, then merge the branch with a newer schema and rebase:
+
+```bash
+# R65.10
+cd "$W65/repo" && git add projects/demo/mapping.json projects/demo/proposals && git commit --no-edit -q; echo "commit=$?"
+git status --porcelain; git log --oneline --graph -4; git ls-files projects/demo/proposals
+# R65.11
+git merge newer --no-edit > ../out-newer.txt 2>&1; echo "exit=$?"; cat ../out-newer.txt
+git status --porcelain; cmp projects/demo/mapping.json <(git show :2:projects/demo/mapping.json); echo "cmp=$?"; ls projects/demo/proposals
+git merge --abort; git status --porcelain
+# R65.12
+git switch -q -c work ours && git rebase theirs > ../out-rebase.txt 2>&1; echo "exit=$?"; cat ../out-rebase.txt
+git status --porcelain; grep -c '<<<<<<<' projects/demo/mapping.json; ls projects/demo/proposals; show
+git rebase --abort; git switch -q main; git status --porcelain
+git clean -fdq projects/demo/proposals; git status --porcelain
+```
+
+| Step | Action | Expected |
+| --- | --- | --- |
+| R65.1 | **Setup.** Run the R65.1 shell (the repository, then the commit's `setup.sh` in it). | **Disk:** before `setup.sh`, three branches and `main`, the tag `ours`, and no `merge.mapping.driver` (`driver-config=1`). After it: `exit=0`; the summary has `Merge driver: installed` (with `Server:`, `Skill:`, `Watch skill:`, `AGENTS.md:`, `Watcher:` and `Extractor:` before it); the `.gitattributes` line `mapping.json merge=mapping` counts `1` (the base commit already had it, and `setup.sh` did not add a second one); `merge.mapping.name` is `Mapping project merge` and `merge.mapping.driver` is `node tools/mapping-mcp.js --merge-driver %O %A %B %P`; the `AGENTS.md` block has the rule "A merge proposal is the person's" (`1`); `git status` is empty; `show` gives revision `5` with `Ours door`, `Handle` at `[1100, 1100, 400, 200]`, no `Lock`, `Ours window`, the perspective `Ours view` and the annotations `A1` and `A3`. |
+| R65.2 | **Second run.** Run the R65.2 shell: `setup.sh` again in `repo`, then in a new `git init` folder and in a folder outside git. | **Disk:** in `repo`: `Merge driver: no change`, `cmp=0` (the `.gitattributes` is byte for byte the same) and an empty `git status`. In `fresh`: `Merge driver: installed` and `.gitattributes` is the single line `mapping.json merge=mapping`. In `plain`: `rev-parse` says `fatal: not a git repository`, the summary has `Merge driver: skipped (not a git repository)`, `exit=0` and no `.gitattributes` (`0`). |
+| R65.3 | **A clean merge.** Run the R65.3 shell: `git merge clean`. | **Disk:** `exit=0`; the only `mapping-merge:` line is `merged 3 changes from theirs` (no conflicts, no kept); `git status` is empty and there is no `proposals/` folder; the last commit is `Merge branch 'clean'`. `show`: revision `6` (the larger of the two sides, `5` and `5`, plus 1), `Ours door` (ours), `Mirror` renamed `Clean mirror` at `[3100, 250, 300, 300]` and a new `M7 Badge` (clean's), `Ours window`, `Ours view`. |
+| R65.4 | **A conflicting merge.** Run the R65.4 shell: `git merge theirs`. | **Disk:** `exit=1` and git says `CONFLICT (content): Merge conflict in projects/demo/mapping.json`; `git status` lists `UU projects/demo/mapping.json` and `?? projects/demo/proposals/`; the file has no conflict markers (`0`) and parses (`parses 27`). **stderr:** one `mapping-merge: projects/demo/mapping.json:` line with `merged 2 changes from theirs; 6 conflicts in projects/demo/proposals/merge-<yyyyMMdd-HHmmss>-<4 hex>/ (review them in the app, then git add projects/demo/mapping.json projects/demo/proposals/merge-…); 1 kept from ours: perspective P1`. `proposals/` holds one folder `merge-…` with only a `proposal.json`. |
+| R65.5 | **The automatic part.** Run `show`. | **Disk:** theirs' changes that do not conflict are in the file: a new `M6 Antenna` at `[3400, 100, 100, 100]` and the layer `L2` renamed `Glass (theirs)`; clean's from R65.3 stay (`Clean mirror`, `Badge`). The conflicting points are ours: `Ours door`, `Handle` at `[1100, 1100, 400, 200]`, `Ours window` (with its annotation `A3`), no `Lock` (and no `A2`), and the perspective `Ours view` (the kept item). The `revision` is `8` (the larger of `6` and theirs' `7`, plus 1) and `updatedAt` is theirs' (`2026-11-02T10:00:00.000Z`, the later one). |
+| R65.6 | **The proposal through the MCP.** Run the R65.6 shell: `list_proposals`, then `get_proposal` of its `ref`. In the stdio client the `ref` is `mapping://demo/p/…` (printed by the shell). | **`list_proposals`:** one proposal, `status` `open`, titled `Merge of mapping.json: 6 conflicting changes`, `origin` `git merge`, `author` `null`, `baseRevision` `8`, `progress.total` `6`, `conflicts` `3` and `merge.kept` `[{"entity":"perspective","id":"P1","field":null}]`. **`get_proposal`:** six changes: `c1` create marking `M3` and `c2` create annotation `A2` (theirs' whole entity, because ours removed it: the name `Theirs lock`, the entry `state` = `repaired`); `c3` update marking `M1` `name` `Door` → `Theirs door`, current `Ours door`; `c4` update marking `M2` `rect` `{x:1200,y:1200,width:400,height:200}` → `{x:1250,y:1250,width:300,height:150}`, current `{x:1100,y:1100,…}`; `c5` remove marking `M5` and `c6` remove annotation `A3` (ours edited it, theirs removed it), current `Ours window`. No change for `M6`, the layer or `M4` (they merged on their own), and none for the perspective. |
+| R65.7 | **No revision.** Run the R65.7 shell: `revise_proposal` of the merge proposal (`drop` `c1`). | **Response:** the error `merge-proposal`, message "a merge proposal is reviewed by the person; it is not revised", with a hint that points to the review and to `withdraw_proposal`. **Disk:** `sha256sum -c` says `OK` for `mapping.json` and `proposal.json`: nothing was written. |
+| R65.8 | **The review in the app.** Open the app (section 1) with Playwright over CDP and **Open folder** `$W65/repo/projects/demo` **[person]** (or `select_folder`; allow editing in the permission prompt). Open **Proposals** and select the proposal; click **Review**. In the review list select **Door** (`M1`), read **Details**, and hover the amber ⚠ on **Name** (or reach it with Tab). Then select **Handle** and read the same for its position. Capture (light theme, 1280×720, `deviceScaleFactor` 2): the Proposals list, and the review with the Name box open. | **Screen:** the project opens at revision `8`. In **Proposals**, one row titled `Merge of mapping.json: 6 conflicting changes`, with `git merge` in its meta line and the conflict count `3`. In the review: the creation of `Lock` (with its annotation), the **Name** change of `Door`, the position change of `Handle`, and the removal of `Window` (with its annotation); the name, position and removal rows show **Conflict**. On **Name** the box shows the current value `Ours door`, the previous `Door` and the proposed `Theirs door`, with **Overwrite** and **Keep current**; the position box shows `Handle`'s three values the same way. The perspective is not in the list (it is `merge.kept`). Attach the two captures to the report. |
+| R65.9 | **Deciding.** In the box of **Name**, click **Overwrite**; in the box of **Handle**'s position, **Keep current**. **Accept** the creation of `Lock` (its annotation is decided together; accept it too if it stays undecided). **Reject** the removal of `Window` (and of its annotation, the same way). Click **Apply accepted** and wait for **Saved**; **Exit review**. Then, in the shell, `cd "$W65/repo" && show`. | **Screen:** **Apply accepted** shows the accepted count (the name, the creation and its annotation) and the notice that those changes were applied. **Disk:** `revision` `9` (the app wrote `8` + 1); `M1` is `Theirs door`; `M2` is still `[1100, 1100, 400, 200]` (ours); `M3` is back, named `Theirs lock`, at `[1300, 1250, 50, 50]`, and `A2` is on it with `state` = `repaired` and `severity` = `high`; `M5` is still `Ours window` with `A3`; the perspective is still `Ours view`; `M6`, `Clean mirror` and `Badge` are untouched. |
+| R65.10 | **Finishing the merge.** Run the R65.10 shell: `git add` of the file and `proposals/`, then `git commit --no-edit`. | **Disk:** `commit=0`; `git status` is empty; the log graph shows `Merge branch 'theirs'` on top of `main`; `git ls-files` lists `projects/demo/proposals/merge-…/proposal.json` (the proposal, with the applied and rejected decisions, travels in the merge commit). |
+| R65.11 | **A newer side.** Run the R65.11 shell: `git merge newer`, read the file, then `git merge --abort`. | **Disk:** `exit=1`; the `mapping-merge:` line says `theirs has a newer schemaVersion than this driver reads (update mapping-mcp.js)`; `git status` has `UU projects/demo/mapping.json`; `cmp=0`: the file is byte for byte ours (`:2:`); no new `merge-…` folder (only the one from R65.4); after the abort `git status` is empty and the file is the merge commit's. |
+| R65.12 | **A rebase.** Run the R65.12 shell: from a new branch `work` at the tag `ours`, `git rebase theirs`; then abort it. | **Disk:** the rebase stops (`exit=1`, "could not apply … ours") with one `mapping-merge:` line (`6 conflicts in projects/demo/proposals/merge-<new id>/`, `1 kept from ours: perspective P1`: in a rebase, git's "ours" is the branch being rebased onto, `theirs`); `git status` has `UU projects/demo/mapping.json` and `?? projects/demo/proposals/`; the file has no conflict markers (`0`) and parses; `show` gives the values of `theirs` where nothing conflicts (`Antenna`, `Glass (theirs)`) and at the kept item (`Theirs view`), and the proposal folder is a new one (the one from R65.4 is not on this branch). After `git rebase --abort` and `git switch -q main`, the new proposal folder is still there as an untracked folder (`?? …`) and `git clean` removes it: the last `git status` is empty. |
+
+R65.1 to R65.7 and R65.10 to R65.12 are shell and MCP only; R65.8 and R65.9 use the app and are the script's own visual pass (the captures of R65.8).
+
 ### On-demand scripts (manual)
 
-**Entry criterion.** The main test scripts (R0 to R60) are made for the cloud agent to run on its own. A test goes here when it needs the owner's interaction and is **not very relevant** (the rule is in the conventions at the start of this section). These test scripts **only run when the owner asks**, in an on-demand session: they never enter the full round or the directed one, and outside the requested session they do not even appear in the report. The codes and the content do not change. R0.5, R6.2 and R3.6a have already moved here (RF, RA and RQ), by the owner's decision, after not working on their own in a round without interaction.
+**Entry criterion.** The main test scripts (R0 to R65) are made for the cloud agent to run on its own. A test goes here when it needs the owner's interaction and is **not very relevant** (the rule is in the conventions at the start of this section). These test scripts **only run when the owner asks**, in an on-demand session: they never enter the full round or the directed one, and outside the requested session they do not even appear in the report. The codes and the content do not change. R0.5, R6.2 and R3.6a have already moved here (RF, RA and RQ), by the owner's decision, after not working on their own in a round without interaction.
 
 ### R60 — Instance swap
 
@@ -4401,7 +4542,7 @@ R60.6 leaves `Row` at `none`; R60.8 puts `avatar` back and R60.9 ends with `badg
 
 ### On-demand scripts (manual)
 
-**Entry criterion.** The main test scripts (R0 to R60) are made for the cloud agent to run on its own. A test goes here when it needs the owner's interaction and is **not very relevant** (the rule is in the conventions at the start of this section). These test scripts **only run when the owner asks**, in an on-demand session: they never enter the full round or the directed one, and outside the requested session they do not even appear in the report. The codes and the content do not change. R0.5, R6.2 and R3.6a have already moved here (RF, RA and RQ), by the owner's decision, after not working on their own in a round without interaction.
+**Entry criterion.** The main test scripts (R0 to R65) are made for the cloud agent to run on its own. A test goes here when it needs the owner's interaction and is **not very relevant** (the rule is in the conventions at the start of this section). These test scripts **only run when the owner asks**, in an on-demand session: they never enter the full round or the directed one, and outside the requested session they do not even appear in the report. The codes and the content do not change. R0.5, R6.2 and R3.6a have already moved here (RF, RA and RQ), by the owner's decision, after not working on their own in a round without interaction.
 
 #### RP — Installed app (PWA)
 

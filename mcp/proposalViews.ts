@@ -150,9 +150,14 @@ export function revisionsView(p: Proposal): Json {
   return { revisions: { count: p.revisions!.length, last } };
 }
 
-/** Can be revised by the agent: open and with nothing applied. */
+/** The merge marker of a merge proposal (`merge.kept`: what the merge kept as ours); nothing on an ordinary one. */
+export function mergeView(p: Proposal): Json {
+  return p.merge === undefined ? {} : { merge: { kept: p.merge.kept } };
+}
+
+/** Can be revised by the agent: open and with nothing applied; never a merge proposal (the person reviews it). */
 export const isRevisable = (p: Proposal): boolean =>
-  p.status === 'open' && Object.keys(p.applied).length === 0;
+  p.status === 'open' && p.merge === undefined && Object.keys(p.applied).length === 0;
 
 /** A change: state, target and values before and after (and conflict/lock, if any). */
 export function changeView(
@@ -306,12 +311,28 @@ const REVISE_HINT =
 const SUPERSEDE_HINT =
   'correct only what was rejected (and the conflicts) by reading the current project, and send with propose_changes and supersedes pointing to this proposal';
 
+/**
+ * Hint of a merge proposal: the person reviews it; the agent never revises or supersedes it. A closed one
+ * (rejected, withdrawn, superseded) has nothing left to wait for; an applied or finished one only needs the commit.
+ */
+function mergeHint(p: Proposal, progress: { complete: boolean }): string {
+  const finish = 'finish the merge with git add mapping.json and a commit';
+  if (p.status === 'open' && !progress.complete) {
+    return 'a merge proposal is reviewed by the person; it is not revised: tell them and wait for the review to finish, then git add mapping.json and commit';
+  }
+  if (p.status === 'withdrawn' || p.status === 'superseded') {
+    return `the merge proposal is closed (${p.status}): there is nothing to revise or send again; ${finish} if the person asks`;
+  }
+  return `the review of the merge proposal finished: nothing to fix or send again here; ${finish} (the person does it, or you if they ask)`;
+}
+
 /** Text of the `get_proposal_review` hint: revise in the same proposal or supersede it. */
 export function reviewHint(
   p: Proposal,
   progress: { complete: boolean; undecided: number; acceptedPending: number },
   toFix: number,
 ): string {
+  if (p.merge !== undefined) return mergeHint(p, progress);
   if (p.status === 'rejected')
     return 'the user rejected every change and concluded the review: to propose again, send a new proposal (propose_changes with supersedes) that takes the notes into account';
   const revisable = isRevisable(p);

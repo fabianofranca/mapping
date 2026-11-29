@@ -52,6 +52,7 @@ export const MCP_ERROR_CODES = [
   'layer-required',
   'library-in-project',
   'marking-outside-image',
+  'merge-proposal',
   'message-too-long',
   'missing-query',
   'nested-project',

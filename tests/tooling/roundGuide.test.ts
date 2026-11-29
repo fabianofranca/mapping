@@ -869,9 +869,11 @@ describe('round-guide.mjs: mandatory base and secao (#1533, TE1)', () => {
 
   it('the consulta.* keys read TESTING-NUVEM-CONSULTA.md', async () => {
     const { guideSection } = await load();
-    const out = guideSection('', ['consulta.grupos', 'consulta.historico'], CONSULTA);
-    expect(out).toContain('## Directed round in groups');
-    expect(out).toContain('Baseline');
+    // One key per call: the two sections together no longer fit the 25,000 characters of an excerpt.
+    expect(guideSection('', ['consulta.grupos'], CONSULTA)).toContain(
+      '## Directed round in groups',
+    );
+    expect(guideSection('', ['consulta.historico'], CONSULTA)).toContain('Baseline');
     expect(() => guideSection('', ['consulta.grupos'])).toThrow(/consulta/);
   });
 

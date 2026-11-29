@@ -17,7 +17,9 @@ import { describe, expect, it } from 'vitest';
 // VR3 of #2034 raised it by 10,000 (222,000 -> 232,000): R53 (11.4 thousand) did not fit any of the 7 blocks of 222,000 (block 5 with R53 measures 231,050).
 // TZ1 of #2810 raised it by 1,000 (232,000 -> 233,000): R12.31b (Tree and Alt+↑/↓ keep the zoom) took block 3 to 232,762.
 // WH1 of #2810 raised it by 2,000 (233,000 -> 235,000): R12.31c (wheel and two fingers pan, Ctrl/⌘+wheel zooms) took block 3 from 232,762 to 233,810.
-const MAX_BLOCK_GUIDE_CHARS = 235_000;
+// MG5 of #3220 raised the ceiling by 6,000 (232,000 -> 238,000): R65 (about 17.4 thousand) did not fit any of the 7 blocks of 232,000 (block 7, the one with the most room, with R65 measures 237,200).
+// SM1 of #3220 raised it by 2,000 (238,000 -> 240,000): after merging main (the R12.31b/c and guide edits from main) block 7 with R65 measures 239,433.
+const MAX_BLOCK_GUIDE_CHARS = 240_000;
 
 /**
  * Stage #1533 (TE1, decisions 3 and 5): the limit above measures what the tester reads, the block's guide without the
@@ -31,7 +33,7 @@ const CLOUD = readFileSync('docs/TESTING-NUVEM.md', 'utf8');
 
 const STEP_RE = /^\|\s*(?:\*\*)?(R\d+\.\d+[a-z]?)(?:\*\*)?[^|]*\|/;
 
-/** The steps of the main test scripts (R0 to R60), in the order of the guide, outside the on-demand test scripts. */
+/** The steps of the main test scripts (R0 to R65), in the order of the guide, outside the on-demand test scripts. */
 function guideSteps(): string[] {
   const lines = GUIDE.split('\n');
   const start = lines.findIndex((l) => /^## 8\. Test scripts/.test(l));
@@ -123,14 +125,14 @@ const blockOf = (step: string): number[] =>
   blocks.filter((b) => b.steps.includes(step)).map((b) => b.n);
 
 describe('split of the full round into blocks (stages #424, #841, #2024 and #2625)', () => {
-  it('the guide has the steps from R0 to R60 and the table has 7 blocks numbered 1 to 7', () => {
+  it('the guide has the steps from R0 to R65 and the table has 7 blocks numbered 1 to 7', () => {
     expect(steps.length).toBeGreaterThan(200);
     expect(steps.some((s) => s.startsWith('R17.'))).toBe(true);
     expect(steps.some((s) => s.startsWith('R26.'))).toBe(true);
     expect(blocks.map((b) => b.n)).toEqual([1, 2, 3, 4, 5, 6, 7]);
   });
 
-  it('every step from R0 to R60 is in exactly one block, and R0 in all of them', () => {
+  it('every step from R0 to R65 is in exactly one block, and R0 in all of them', () => {
     for (const s of steps) {
       const where = blockOf(s);
       if (scriptOf(s) === 'R0') expect(where, s).toEqual([1, 2, 3, 4, 5, 6, 7]);
