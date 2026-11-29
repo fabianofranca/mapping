@@ -442,6 +442,17 @@ describe('updateBatchMarking', () => {
     expect(released.changes).toEqual(['remove the anchor']);
   });
 
+  it('`slot` without `parent`, and `parent` with `container`, are refused', () => {
+    const slotOnly = refusal(() => update(two(), 'M5', { slot: 'left' }));
+    expect(slotOnly.code).toBe('invalid-arguments');
+    expect(slotOnly.message).toContain('`slot` only applies with `parent`');
+    const nullParent = refusal(() => update(two(), 'M5', { parent: null, slot: 'left' }));
+    expect(nullParent.code).toBe('invalid-arguments');
+    const both = refusal(() => update(two(), 'M5', { parent: 'M1', container: 'I2' }));
+    expect(both.code).toBe('invalid-arguments');
+    expect(both.message).toContain('`parent` and `container`');
+  });
+
   it('changing `container` without `rect` is refused', () => {
     const error = refusal(() => update(two(), 'M5', { container: 'I2' }));
     expect(error.code).toBe('invalid-arguments');

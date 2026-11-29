@@ -373,7 +373,7 @@ describe('canvas marking and parent by geometry (ME1)', () => {
     expect(markingRow(refs, marking)).toMatchObject({ container: 'Canvas' });
   });
 
-  it('`parent` in create_marking and update_marking raises a warning and the parent is the one from the geometry', async () => {
+  it('`parent` in create_marking raises a warning and the parent of an observation marking is the one from the geometry', async () => {
     const result = await run([
       SCREEN,
       {
@@ -395,14 +395,12 @@ describe('canvas marking and parent by geometry (ME1)', () => {
         rect: { x: 10, y: 10, width: 50, height: 50 },
         parent: '$b',
       },
-      { op: 'update_marking', marking: '$c', parent: null },
     ]);
     expect(result.errors).toEqual([]);
     const c = result.project.markings.find((m) => m.id === idOf(result, '$c'))!;
     expect(c.parentId).toBe(idOf(result, '$a'));
     expect(result.deprecations.map((d) => [d.index, d.op])).toEqual([
       [3, 'create_marking'],
-      [4, 'update_marking'],
     ]);
   });
 
@@ -603,7 +601,7 @@ describe('create_marking with inside (child in the slot)', () => {
     expect(codes(result)).toEqual(['invalid-parent']);
   });
 
-  it('target without a component annotation (plain marking): invalid-parent', async () => {
+  it('target without a component annotation (plain marking) is an observation marking: the child is stored in it', async () => {
     const result = await run([
       SCREEN,
       {
@@ -614,7 +612,8 @@ describe('create_marking with inside (child in the slot)', () => {
       },
       child('$b1'),
     ]);
-    expect(codes(result)).toEqual(['invalid-parent']);
+    expect(codes(result)).toEqual([]);
+    expect(marking(result, '$b1').parentId).toBe(idOf(result, '$col'));
   });
 
   it('container given and different from the target one: invalid-parent; same as the target one is valid', async () => {
