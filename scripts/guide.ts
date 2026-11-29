@@ -38,12 +38,12 @@ const MIME: Readonly<Record<string, string>> = {
   '.webp': 'image/webp',
 };
 
-/** Name of the marking that arrived; a loose note has no name, its annotation's `titulo` stands in. */
+/** Name of the marking that arrived; a loose note has no name, its annotation's `title` stands in. */
 function arrivalName(project: Project, rootId: string): string {
   const marking = project.markings.find((m) => m.id === rootId);
   if (marking?.name) return marking.name;
   for (const a of project.annotations) {
-    const title = a.markingId === rootId ? a.values?.['titulo'] : undefined;
+    const title = a.markingId === rootId ? a.values?.['title'] : undefined;
     if (typeof title === 'string' && title !== '') return title;
   }
   return '';

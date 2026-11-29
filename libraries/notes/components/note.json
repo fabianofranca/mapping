@@ -1,7 +1,7 @@
 {
   "format": "mapping-component",
-  "formatVersion": 2,
-  "id": "nota",
+  "formatVersion": 4,
+  "id": "note",
   "name": "Note",
   "description": "Sticky note in one of six colors (yellow by default) with an optional bold title, a text, rows of key and value and a text after the rows; each part is hidden while it is empty.",
   "size": {
@@ -13,12 +13,16 @@
     "height": 96
   },
   "sizing": {
-    "width": "fill",
-    "height": "fill"
+    "width": {
+      "$field": "width"
+    },
+    "height": {
+      "$field": "height"
+    }
   },
   "preview": {
-    "titulo": "Title",
-    "texto": "Write your comment here."
+    "title": "Title",
+    "text": "Write your comment here."
   },
   "template": {
     "type": "frame",
@@ -30,7 +34,7 @@
     },
     "cornerRadius": 2,
     "fill": {
-      "$switch": "cor",
+      "$switch": "color",
       "cases": {
         "blue": "#D6E8FF",
         "green": "#D7F5DC",
@@ -51,7 +55,7 @@
         "type": "text",
         "name": "title",
         "text": {
-          "$field": "titulo"
+          "$field": "title"
         },
         "font": {
           "size": 14,
@@ -59,7 +63,7 @@
           "lineHeight": 20
         },
         "color": {
-          "$switch": "cor",
+          "$switch": "color",
           "cases": {
             "blue": "#0B2E59",
             "green": "#0E3B17",
@@ -70,7 +74,7 @@
           "default": "#3B3200"
         },
         "visible": {
-          "$has": "titulo"
+          "$has": "title"
         },
         "width": "fill"
       },
@@ -78,7 +82,7 @@
         "type": "text",
         "name": "text",
         "text": {
-          "$field": "texto"
+          "$field": "text"
         },
         "font": {
           "size": 13,
@@ -86,7 +90,7 @@
           "lineHeight": 18
         },
         "color": {
-          "$switch": "cor",
+          "$switch": "color",
           "cases": {
             "blue": "#0B2E59",
             "green": "#0E3B17",
@@ -97,14 +101,14 @@
           "default": "#3B3200"
         },
         "visible": {
-          "$has": "texto"
+          "$has": "text"
         },
         "width": "fill"
       },
       {
         "type": "repeat",
         "name": "rows",
-        "field": "linhas",
+        "field": "rows",
         "direction": "column",
         "gap": 4,
         "template": {
@@ -119,7 +123,7 @@
               "type": "text",
               "name": "key",
               "text": {
-                "$field": "chave"
+                "$field": "key"
               },
               "font": {
                 "size": 12,
@@ -127,7 +131,7 @@
                 "lineHeight": 16
               },
               "color": {
-                "$switch": "cor",
+                "$switch": "color",
                 "cases": {
                   "blue": "#0B2E59",
                   "green": "#0E3B17",
@@ -143,7 +147,7 @@
               "type": "text",
               "name": "value",
               "text": {
-                "$field": "valor"
+                "$field": "value"
               },
               "font": {
                 "size": 12,
@@ -152,7 +156,7 @@
                 "align": "right"
               },
               "color": {
-                "$switch": "cor",
+                "$switch": "color",
                 "cases": {
                   "blue": "#0B2E59",
                   "green": "#0E3B17",
@@ -171,7 +175,7 @@
         "type": "text",
         "name": "text-after",
         "text": {
-          "$field": "textoDepois"
+          "$field": "textAfter"
         },
         "font": {
           "size": 13,
@@ -179,7 +183,7 @@
           "lineHeight": 18
         },
         "color": {
-          "$switch": "cor",
+          "$switch": "color",
           "cases": {
             "blue": "#0B2E59",
             "green": "#0E3B17",
@@ -190,7 +194,7 @@
           "default": "#3B3200"
         },
         "visible": {
-          "$has": "textoDepois"
+          "$has": "textAfter"
         },
         "width": "fill"
       }

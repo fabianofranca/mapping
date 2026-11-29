@@ -85,7 +85,9 @@ describe('sizeDifferences', () => {
 
   it('flags a `$field` marking stretched by hand only when its field has a value', () => {
     // No `w`/`h` yet: the layout takes the current size into the fields, so a stretched rectangle is what it asks.
-    const stretched = withRect(scene(), 'S', r(20, 150, 123, 77));
+    let empty = setFieldValue(scene(), 'A_S', 'w', null);
+    empty = setFieldValue(empty, 'A_S', 'h', null);
+    const stretched = withRect(empty, 'S', r(20, 150, 123, 77));
     expect(diffs(stretched)).not.toContain('S');
     // With the field written (by the layout or by a person) the rectangle must follow it.
     let withField = setFieldValue(scene(), 'A_S', 'w', 100);

@@ -2,14 +2,14 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:f
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { NOTES_FILES } from '../../libraries/notas';
+import { NOTES_FILES } from '../../libraries/notes';
 import { deserialize } from '../../src/model';
 import { decodeImage } from '../../mcp/image/codecs';
 import { acceptAllAndApply, errorOf, ok, propose, readProject } from './proposalSupport';
 import { connect, type Connection } from './workspace';
 
 // The embedded notes library (ME3) through `create_project`: applied by default, with the folder
-// `specs/notas/` written before the `mapping.json`; `notes: false` creates the project as before.
+// `specs/notes/` written before the `mapping.json`; `notes: false` creates the project as before.
 
 let base: string;
 let root: string;
@@ -28,7 +28,7 @@ afterAll(async () => {
 });
 
 describe('create_project with the notes library', () => {
-  it('default: Notas layer, specialization applied and specs/notas/ identical to the package', async () => {
+  it('default: Notas layer, specialization applied and specs/notes/ identical to the package', async () => {
     const created = ok(
       await mcp.call<{ counts: { layers: number } }>('create_project', {
         path: 'with-notes',
@@ -39,11 +39,11 @@ describe('create_project with the notes library', () => {
     const dir = join(root, 'with-notes');
     for (const [path, text] of NOTES_FILES) {
       const onDisk = readFileSync(
-        join(dir, 'specs', 'notas', ...path.split('/')),
+        join(dir, 'specs', 'notes', ...path.split('/')),
         'utf8',
       );
       // The specialization JSON is rewritten by the model serialization; the rest is the package.
-      if (path === 'notas.spec.json') {
+      if (path === 'notes.spec.json') {
         expect(JSON.parse(onDisk)).toEqual(JSON.parse(text));
       } else {
         expect(onDisk, path).toBe(text);
@@ -53,15 +53,15 @@ describe('create_project with the notes library', () => {
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
     expect(parsed.project.specializations).toEqual([
-      expect.objectContaining({ id: 'notas', file: 'specs/notas/notas.spec.json' }),
+      expect.objectContaining({ id: 'notes', file: 'specs/notes/notes.spec.json' }),
     ]);
     expect(parsed.project.layers.map((l) => [l.name, l.spec])).toEqual([
       ['Layer 1', null],
-      ['Notes', { specId: 'notas', layerId: 'notas' }],
+      ['Notes', { specId: 'notes', layerId: 'notes' }],
     ]);
   });
 
-  it('get_project reads the created project: notas specialization available and Notas layer', async () => {
+  it('get_project reads the created project: notas specialization available and Notes layer', async () => {
     const project = ok(
       await mcp.call<{
         layers: { name: string; spec: unknown; annotations: number }[];
@@ -71,7 +71,7 @@ describe('create_project with the notes library', () => {
     );
     expect(project.specializations).toEqual([
       expect.objectContaining({
-        id: 'notas',
+        id: 'notes',
         name: 'Notes',
         available: true,
         annotations: 0,
@@ -82,7 +82,7 @@ describe('create_project with the notes library', () => {
     expect(project.issues.total).toBe(0);
   });
 
-  it('get_specialization returns notas: formatVersion 25, the floating note and the plain text', async () => {
+  it('get_specialization returns notes: formatVersion 26, the floating note and the plain text', async () => {
     const data = ok(
       await mcp.call<{
         id: string;
@@ -94,21 +94,15 @@ describe('create_project with the notes library', () => {
             annotationTypes: { id: string; floating?: boolean; component?: string }[];
           }[];
         };
-      }>('get_specialization', { project: 'with-notes', specId: 'notas' }),
+      }>('get_specialization', { project: 'with-notes', specId: 'notes' }),
     );
-    expect(data).toMatchObject({ id: 'notas', file: 'specs/notas/notas.spec.json' });
-    expect(data.spec.formatVersion).toBe(25);
+    expect(data).toMatchObject({ id: 'notes', file: 'specs/notes/notes.spec.json' });
+    expect(data.spec.formatVersion).toBe(26);
     const types = data.spec.layers.flatMap((l) => l.annotationTypes);
-    expect(types.map((t) => t.id)).toEqual([
-      'nota',
-      'texto',
-      'moldura',
-      'colchete',
-      'linha',
-    ]);
+    expect(types.map((t) => t.id)).toEqual(['note', 'text', 'frame', 'bracket', 'line']);
     expect(types[0]).toMatchObject({
       floating: true,
-      component: 'components/nota.json',
+      component: 'components/note.json',
     });
   });
 
@@ -140,7 +134,7 @@ describe('create_project with the notes library', () => {
       errorOf(
         await mcp.call('get_specialization', {
           project: 'without-notes',
-          specId: 'notas',
+          specId: 'notes',
         }),
       ).code,
     ).toBe('not-found');
@@ -193,17 +187,11 @@ describe('the Text type of the notes library through the MCP', () => {
     const data = ok(
       await mcp.call<{
         spec: { layers: { annotationTypes: { id: string; floating?: boolean }[] }[] };
-      }>('get_specialization', { project: name, specId: 'notas' }),
+      }>('get_specialization', { project: name, specId: 'notes' }),
     );
     const types = data.spec.layers.flatMap((l) => l.annotationTypes);
-    expect(types.map((t) => t.id)).toEqual([
-      'nota',
-      'texto',
-      'moldura',
-      'colchete',
-      'linha',
-    ]);
-    expect(types.find((t) => t.id === 'texto')?.floating).toBeUndefined();
+    expect(types.map((t) => t.id)).toEqual(['note', 'text', 'frame', 'bracket', 'line']);
+    expect(types.find((t) => t.id === 'text')?.floating).toBeUndefined();
   });
 
   const operations = (): unknown[] => [
@@ -211,12 +199,12 @@ describe('the Text type of the notes library through the MCP', () => {
       op: 'create_marking',
       container: 'Screen',
       rect: { x: 20, y: 20, width: 80, height: 20 },
-      annotation: { type: 'notas/texto', values: { texto: 'In the container' } },
+      annotation: { type: 'notes/text', values: { text: 'In the container' } },
       name: 'Inside',
     },
     {
       op: 'create_marking',
-      annotation: { type: 'notas/texto', values: { texto: 'On the canvas' } },
+      annotation: { type: 'notes/text', values: { text: 'On the canvas' } },
       name: 'Loose',
     },
   ];

@@ -406,7 +406,7 @@ export const operationSchema = z.discriminatedUnion('op', [
       .string()
       .optional()
       .describe(
-        'Id of a library built into the server (today `notas`): updates to its built-in version, as a package folder would. Exactly one of `file` and `builtin`.',
+        'Id of a library built into the server (today `notes`; `notas`, its former id, is accepted): updates to its built-in version, as a package folder would. Exactly one of `file` and `builtin`.',
       ),
   }),
   z.object({

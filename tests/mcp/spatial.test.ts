@@ -133,7 +133,7 @@ describe('canvas marking read with space, floating, members and arrows', () => {
       {
         op: 'create_marking',
         near: screen.id,
-        annotation: { type: 'notas/nota' },
+        annotation: { type: 'notes/note' },
         name: 'Note',
       },
       {

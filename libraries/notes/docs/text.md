@@ -9,13 +9,14 @@ Plain text on the canvas or inside a container: no background, no border and no 
 - **Weight** (optional): `regular` (400), `medium` (500), `semibold` (600) or `bold` (700). Empty draws `regular`.
 - **Color** (optional): the name of a **color token** of an applied library (such as `on-surface`, so the text follows the theme) or a literal color as `#RRGGBB`. Empty draws `#1F1F1F`. A name that no applied library declares and that is not a color (such as `banana`) draws `#1F1F1F` too.
 - **Width** (optional): the width mode, see below. Empty draws `auto`.
+- **Fixed width** (optional, shown while **Width** is `fixed`): the width of the box, in the units of the component. Dragging the side handles or typing it in Details writes it.
 - **Family** (optional): the font family. Write the name of a **font-family token** of an applied library (such as `font-mono`, the embedded Mapping Mono) or a family or CSS stack (such as `Roboto Mono`). Empty draws `font-sans`, the embedded Mapping Sans.
-- **Alignment** (optional): `start`, `center` or `end`, the side the lines gather at inside the box. It shows when the box is wider than the text, so `center` with `largura` `fixa` centers every line. Empty is `start`.
+- **Alignment** (optional): `start`, `center` or `end`, the side the lines gather at inside the box. It shows when the box is wider than the text, so `center` with `width` `fixed` centers every line. Empty is `start`.
 
 ## The two width modes
 
 - **`auto`** (default): the box follows the text. A line breaks only where a line break was typed (Shift+Enter), so the width is that of the longest line and the height is one line per typed line. A creation without a rectangle, **Arrange** in the app and `fit_marking` in the MCP give the box that size. Resizing the box by hand does not wrap the text.
-- **`fixa`**: the text wraps at the marking's width, which **Arrange** and `fit_marking` keep. Only the height follows the content. Use it for a description or a paragraph.
+- **`fixed`**: the text wraps at the width of the **Fixed width** field, which the side handles and Details write. Only the height follows the content. Use it for a description or a paragraph.
 
 ## Where it lives
 
@@ -39,4 +40,4 @@ As a marking that is not floating, a text becomes the parent of what its rectang
 
 ## For the agent
 
-Read the text with `get_marking`: the content and the options are in the values of the `texto` annotation (`texto`, `tamanho`, `peso`, `cor`, `largura`, `familia` and `alinhamento`), and `floating` is `false` unless it was turned on. This is the mapping's **own** text, a label or a title of the design page: for the text the screen really has, use the text type of the screen's library.
+Read the text with `get_marking`: the content and the options are in the values of the `text` annotation (`text`, `size`, `weight`, `color`, `width`, `fixedWidth`, `family` and `align`), and `floating` is `false` unless it was turned on. This is the mapping's **own** text, a label or a title of the design page: for the text the screen really has, use the text type of the screen's library.

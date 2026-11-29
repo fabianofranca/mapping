@@ -4,6 +4,7 @@ import {
   layoutTrees,
   type Perspective,
   type Project,
+  setFieldValue,
   type Rect,
 } from '../../src/model';
 import { createProjectStore, type ProjectStore } from '../../src/store/history';
@@ -36,7 +37,9 @@ function stale(): Project {
   p = addSized(std, p, 'B2', 'box', r(20, 300, 10, 10));
   p = addSized(std, p, 'L2', 'label', r(28, 308, 5, 5), { parentId: 'B2' });
   p = addSized(std, p, 'S', 'sized', r(20, 600, 123, 77));
-  return p;
+  // A rectangle drawn by hand has no value in its size fields (a new instance starts with them written).
+  p = setFieldValue(p, 'A_S', 'w', null);
+  return setFieldValue(p, 'A_S', 'h', null);
 }
 
 function setup(initial: Project = stale(), perspective: string | null = null) {

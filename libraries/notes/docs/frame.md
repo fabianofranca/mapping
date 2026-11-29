@@ -6,9 +6,10 @@ A rectangular frame drawn on its whole box: an outline on the four sides and, wh
 
 - **Color** (optional): the color of the outline, the name of a **color token** of an applied library (such as `outline`, so the frame follows the theme) or a literal color as `#RRGGBB`. Empty, or a name that is not a color, draws `#79747E`.
 - **Thickness** (optional): the stroke width, in the units of the component. Empty draws **1**; **0** draws no outline at all.
-- **Style** (optional): `solido` (default) or `tracejado`, a dashed stroke (6 on, 4 off).
+- **Style** (optional): `solid` (default) or `dashed`, a dashed stroke (6 on, 4 off).
 - **Radius** (optional): the corner radius. Empty draws 0.
 - **Fill** (optional): the fill of the box, a color token name or `#RRGGBB`. Empty, or a name that is not a color, draws no fill.
+- **Width** and **Height** (optional): the size of the marking, in the units of the component. Dragging its handles or typing them in Details writes them; empty draws the default size.
 
 ## Decorative
 
@@ -18,4 +19,4 @@ It is born at the back, below its siblings. A frame with **Fill** and **Thicknes
 
 ## For the agent
 
-Read it with `get_marking`: the values are in the `moldura` annotation and `decorative` is `true`. Create it with `create_marking` and the annotation of the type; it is born decorative and at the back.
+Read it with `get_marking`: the values are in the `frame` annotation and `decorative` is `true`. Create it with `create_marking` and the annotation of the type; it is born decorative and at the back.

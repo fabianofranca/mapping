@@ -80,7 +80,8 @@ const MISSING_TODAY: string[] = [
   // `fieldGroups`, `group` and `visibleWhen` (formatVersion 26, stage #2918, FG2; decision 11): no example package
   // either (each one needs its `examples/README.md` section, held by #1905); #2951 brings a real one. Covered by
   // tests/model/specFieldDisplay.test.ts and tests/model/fieldDisplay.test.ts and, for the app, by
-  // tests/fixtures/field-display/ and script R52.
+  // tests/fixtures/field-display/ and script R52. The field `visibleWhen` has its example since the notes
+  // library 8 (`fixedWidth` of the Text, stage #3136).
   'spec:layers[].annotationTypes[].fieldGroups',
   'spec:layers[].annotationTypes[].fieldGroups[].description',
   'spec:layers[].annotationTypes[].fieldGroups[].id',
@@ -89,7 +90,6 @@ const MISSING_TODAY: string[] = [
   'spec:layers[].annotationTypes[].fields[].group',
   'spec:layers[].annotationTypes[].fields[].columns[].group',
   'spec:layers[].annotationTypes[].fields[].columns[].visibleWhen',
-  'spec:layers[].annotationTypes[].fields[].visibleWhen',
   // `$tokens` in a table column's `suggestions` (formatVersion 23, stage #1900, NV1): `examples/libraries/analytics`
   // covers `$tokens` on fields (`event.name`, `transition.event`) only; the column case is covered by
   // tests/model/namedValuesSuggestions.test.ts.

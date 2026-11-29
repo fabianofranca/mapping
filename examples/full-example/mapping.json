@@ -26,9 +26,9 @@
       "file": "specs/material3-compose/material3-compose.spec.json"
     },
     {
-      "id": "notas",
-      "version": 7,
-      "file": "specs/notas/notas.spec.json"
+      "id": "notes",
+      "version": 8,
+      "file": "specs/notes/notes.spec.json"
     }
   ],
   "platformRepos": {},
@@ -120,8 +120,8 @@
       "name": "Notes",
       "color": "#F5C400",
       "spec": {
-        "specId": "notas",
-        "layerId": "notas"
+        "specId": "notes",
+        "layerId": "notes"
       }
     }
   ],
@@ -1657,12 +1657,14 @@
       "parentAnnotationId": null,
       "parentRole": null,
       "type": {
-        "specId": "notas",
-        "typeId": "nota"
+        "specId": "notes",
+        "typeId": "note"
       },
       "values": {
-        "titulo": "Sign up",
-        "texto": "The Register button should only enable when name, age and email are filled in and the email is valid. After submitting, the app takes the person to the Login screen."
+        "title": "Sign up",
+        "text": "The Register button should only enable when name, age and email are filled in and the email is valid. After submitting, the app takes the person to the Login screen.",
+        "width": 240,
+        "height": 120
       },
       "entries": []
     }

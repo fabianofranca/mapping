@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, realpath, stat } from 'node:fs/promises';
 import { basename, dirname, join, relative } from 'node:path';
-import { NOTES_LIBRARY } from '../libraries/notas';
+import { NOTES_LIBRARY } from '../libraries/notes';
 import {
   DEFAULT_LAYER_COLOR,
   GITIGNORE_FILE,
@@ -76,7 +76,7 @@ export interface CreateProjectArgs {
   readonly root?: string;
   readonly firstLayerName?: string;
   /**
-   * Applies the bundled notes library (the `Notes` layer, `specs/notas/`). Default `true`; `false`
+   * Applies the bundled notes library (the `Notes` layer, `specs/notes/`). Default `true`; `false`
    * creates the project without it.
    */
   readonly notes?: boolean;

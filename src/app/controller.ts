@@ -3,7 +3,7 @@
 // saving on page exit in `pageLifecycle.ts` and the result types in `appResult.ts`
 // (phase 8.4); this module re-exports what `Home` and the tests use from them.
 import { signal, type Signal } from '@preact/signals';
-import { NOTES_LIBRARY } from '../../libraries/notas';
+import { NOTES_LIBRARY } from '../../libraries/notes';
 import { t } from '../i18n';
 import {
   DEFAULT_LAYER_COLOR,
@@ -11,6 +11,7 @@ import {
   bundledLibraryDiskFiles,
   createProject,
   hasBundledLibrary,
+  updateBundledLibrary,
   deserialize,
   migrations,
   serialize,
@@ -124,7 +125,7 @@ function newProject(name: string): Project {
   return applyBundledLibrary(blank, NOTES_LIBRARY).project;
 }
 
-/** `specs/` files of a new project (`specs/notas/…`), to be written along with it. */
+/** `specs/` files of a new project (`specs/notes/…`), to be written along with it. */
 function newProjectSpecFiles(project: Project): Map<string, string> {
   return bundledLibraryDiskFiles(project, NOTES_LIBRARY);
 }
@@ -225,6 +226,9 @@ async function openLoaded(
     readOnly: loaded.readOnly,
     loadedText: loaded.text,
     ...(notes.staged.length === 0 ? {} : { stagedPackages: notes.staged }),
+    ...(notes.supersededDirs.length === 0
+      ? {}
+      : { supersededPackageDirs: notes.supersededDirs }),
     ...(loaded.migratedFrom === null
       ? {}
       : { migratedFrom: { version: loaded.migratedFrom, text: loaded.text } }),
@@ -277,9 +281,11 @@ const NOTES_SINCE_SCHEMA = 13;
 /**
  * A project opened from a schema older than 13 gets the notes library on opening, before
  * entering the store (no undo entry): the package goes to the session cache and the first
- * save writes `specs/notas/` along with the `mapping.json` and the migration backup. A project already
+ * save writes `specs/notes/` along with the `mapping.json` and the migration backup. A project already
  * at v13 (without the library because the person removed it, or created without it) stays as it is;
- * so does a read-only one.
+ * so does a read-only one. A copy older than the built-in version (the former `notas` id at any
+ * version, or `notes` below 8) is updated the same way (stage #3136, decisions 21 and 28), and the
+ * first save also removes `specs/notas/`.
  */
 function withDefaultNotes(
   project: Project,
@@ -290,23 +296,35 @@ function withDefaultNotes(
     readonly spec: { readonly id: string; readonly version: number };
     readonly files: ReadonlyMap<string, string>;
   }[];
+  /** Package folders the project left (`specs/notas/`): the first save removes them. */
+  readonly supersededDirs: readonly string[];
 } {
-  const eligible =
-    !loaded.readOnly &&
-    loaded.migratedFrom !== null &&
-    loaded.migratedFrom < NOTES_SINCE_SCHEMA &&
-    !hasBundledLibrary(project, NOTES_LIBRARY);
-  if (!eligible) return { project, staged: [] };
+  if (loaded.readOnly) return { project, staged: [], supersededDirs: [] };
   try {
+    // A copy older than the built-in one (a `notas` copy at any version, or `notes` below 8) is
+    // updated to it: the id change, the chain and each note's size into its fields.
+    if (hasBundledLibrary(project, NOTES_LIBRARY)) {
+      const updated = updateBundledLibrary(project, NOTES_LIBRARY);
+      if (updated === null) return { project, staged: [], supersededDirs: [] };
+      return {
+        project: updated.project,
+        staged: [{ spec: updated.spec, files: updated.packageFiles }],
+        supersededDirs: updated.supersededDir === null ? [] : [updated.supersededDir],
+      };
+    }
+    if (loaded.migratedFrom === null || loaded.migratedFrom >= NOTES_SINCE_SCHEMA) {
+      return { project, staged: [], supersededDirs: [] };
+    }
     const applied = applyBundledLibrary(project, NOTES_LIBRARY);
     return {
       project: applied.project,
       staged: [{ spec: applied.spec, files: applied.packageFiles }],
+      supersededDirs: [],
     };
   } catch (e) {
     // The notes library cannot prevent the project from opening.
     reportError('open.notes', e);
-    return { project, staged: [] };
+    return { project, staged: [], supersededDirs: [] };
   }
 }
 

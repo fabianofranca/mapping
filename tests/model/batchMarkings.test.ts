@@ -276,7 +276,7 @@ describe('createBatchMarking', () => {
     const p = notesProject();
     const result = create(notesCatalog(), p, {
       near: 'I1',
-      annotation: { type: `${NOTES_SPEC_ID}/nota` },
+      annotation: { type: `${NOTES_SPEC_ID}/note` },
     });
     expect(result.marking.floating).toBe(true);
     expect(result.marking.containerId).toBeNull();

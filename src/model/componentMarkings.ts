@@ -67,6 +67,7 @@ import { settleFrom } from './hierarchySettle';
 import { createMarking, placeFloatingNear, type FloatingNearTarget } from './markings';
 import { findById } from './project';
 import { projectIndex } from './projectIndex';
+import { writeEmptySizeFields } from './sizeFields';
 import { firstPageId } from './spaces';
 import type { SpecAnnotationType } from './spec';
 import { findSpecType, projectLayerFor } from './specLookup';
@@ -1546,6 +1547,8 @@ export function addComponentMarking(
   for (const [key, value] of Object.entries(args.values ?? {})) {
     next = setFieldValue(next, args.annotationId, key, value);
   }
+  // A new instance whose library declares size fields starts with them written (stage #3136, decision 15).
+  next = writeEmptySizeFields(next, catalog, [args.markingId]);
   // The settle may have put the new one in a different space than the target: the anchor is released, the creation does not fail.
   return args.anchor ? setNewMarkingAnchor(next, args.markingId, args.anchor) : next;
 }

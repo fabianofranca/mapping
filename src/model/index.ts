@@ -82,6 +82,7 @@ export * from './notices';
 export * from './noticeList';
 export * from './specLookup';
 export * from './specSlots';
+export * from './renameSpecialization';
 export * from './specializations';
 export * from './libraryPackage';
 export {

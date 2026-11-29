@@ -1,7 +1,7 @@
 {
   "format": "mapping-component",
   "formatVersion": 4,
-  "id": "moldura",
+  "id": "frame",
   "name": "Frame",
   "description": "A rectangular frame that fills the marking: an outline on the four sides (solid or dashed, any width, with an optional corner radius) and an optional fill. Decorative: it never contains other markings.",
   "size": {
@@ -9,26 +9,30 @@
     "height": 120
   },
   "sizing": {
-    "width": "fill",
-    "height": "fill"
+    "width": {
+      "$field": "width"
+    },
+    "height": {
+      "$field": "height"
+    }
   },
   "preview": {
-    "cor": "#79747E",
-    "estilo": "tracejado"
+    "color": "#79747E",
+    "style": "dashed"
   },
   "template": {
     "type": "frame",
-    "name": "moldura",
+    "name": "frame",
     "layout": {
       "type": "none"
     },
     "cornerRadius": {
-      "$field": "raio",
+      "$field": "radius",
       "default": 0
     },
     "fill": {
       "$tokenNamed": {
-        "$field": "fundo"
+        "$field": "fill"
       },
       "default": "none"
     },
@@ -37,7 +41,7 @@
         "$if": {
           "$lte": [
             {
-              "$field": "espessura",
+              "$field": "thickness",
               "default": 1
             },
             0
@@ -46,20 +50,20 @@
         "then": "none",
         "else": {
           "$tokenNamed": {
-            "$field": "cor"
+            "$field": "color"
           },
           "default": "#79747E"
         }
       },
       "width": {
-        "$field": "espessura",
+        "$field": "thickness",
         "default": 1
       },
       "align": "inside",
       "dash": {
-        "$switch": "estilo",
+        "$switch": "style",
         "cases": {
-          "tracejado": [6, 4]
+          "dashed": [6, 4]
         },
         "default": []
       }

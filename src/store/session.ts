@@ -114,6 +114,12 @@ export interface SessionOptions {
     readonly spec: { readonly id: string; readonly version: number };
     readonly files: ReadonlyMap<string, string | Blob>;
   }[];
+  /**
+   * Package folders (`specs/<dir>`) of the loaded project that `options.project` no longer cites (the
+   * built-in notes library changed its id, stage #3136): the first save removes them with the
+   * `mapping.json`, as removing a specialization does.
+   */
+  readonly supersededPackageDirs?: readonly string[];
   /** The change proposals read from storage on open (see `loadProposals`). */
   readonly proposals?: LoadedProposals;
   /** The conversations read from storage on open (see `loadThreads`). */
@@ -566,6 +572,14 @@ export function openSession(options: SessionOptions): ProjectSession {
     for (const [path, data] of files) if (path !== specName) copy.set(path, data);
     packageCache.set(packageKey(spec), copy);
   };
+  // Package folders of the loaded project that the opened one no longer uses (the notes library
+  // moved from `specs/notas/` to `specs/notes/`): tracked as written, with nothing to snapshot, so the
+  // first save removes them through the same path as a removed specialization.
+  for (const dir of options.supersededPackageDirs ?? []) {
+    const key = `superseded:${dir}`;
+    packageCache.set(key, new Map());
+    writtenPackages.set(dir, { key, specRel: '' });
+  }
   // Packages that only exist in memory: in the cache and outside `writtenPackages`, so the first
   // save writes them (the `trackPackages` above would take them as written).
   for (const staged of options.stagedPackages ?? []) {
@@ -1034,8 +1048,13 @@ export function openSession(options: SessionOptions): ProjectSession {
       if (result.ok && packageFiles) cachePackage(spec, packageFiles);
       return saveNow(result);
     },
-    updateSpecialization: (spec, texts, packageFiles) => {
-      const result = baseActions.updateSpecialization(spec, texts, packageFiles);
+    updateSpecialization: (spec, texts, packageFiles, renameFrom) => {
+      const result = baseActions.updateSpecialization(
+        spec,
+        texts,
+        packageFiles,
+        renameFrom,
+      );
       if (result.ok && packageFiles) cachePackage(spec, packageFiles);
       return saveNow(result);
     },
