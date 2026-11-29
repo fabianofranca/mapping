@@ -74,6 +74,7 @@ WATCHER_SUMMARY=""
 WATCH_SKILL_SUMMARY=""
 EXTRACTOR_SUMMARY=""
 MERGE_SUMMARY=""
+MERGE_CHANGED=0
 HAVE_SETUP=0
 HAVE_BLOCK=0
 HAVE_WATCHER=0
@@ -497,30 +498,47 @@ ensure_folders() {
 
 # Registers the Mapping merge driver (`mapping.json merge=mapping`) inside a git work tree:
 # the line in the root .gitattributes (created, or appended once; other lines are never rewritten)
-# and the local git config. Outside git it does nothing.
+# and the local git config. Outside git it does nothing. The step is best effort: a file or config
+# that cannot be written leaves a summary line, never a half-finished setup.
+write_merge_driver() {
+  local line='mapping.json merge=mapping' name='Mapping project merge' script driver prefix
+  prefix="$(git rev-parse --show-prefix)" || return 1
+  script="${prefix}tools/mapping-mcp.js"
+  # git runs the driver through a shell: a path with a space or a quote needs quotes.
+  case "$script" in
+    *[!A-Za-z0-9_./-]*) script="'$(printf '%s' "$script" | sed "s/'/'\\\\''/g")'" ;;
+  esac
+  driver="node $script --merge-driver %O %A %B %P"
+  if ! grep -qxF "$line" .gitattributes 2>/dev/null; then
+    # A last line without a newline gets one first, so the new line never joins it.
+    if [ -s .gitattributes ] && [ -n "$(tail -c 1 .gitattributes)" ]; then printf '\n' >>.gitattributes || return 1; fi
+    printf '%s\n' "$line" >>.gitattributes || return 1
+    MERGE_CHANGED=1
+  fi
+  if [ "$(git config --local --get merge.mapping.name 2>/dev/null || true)" != "$name" ]; then
+    git config --local merge.mapping.name "$name" || return 1
+    MERGE_CHANGED=1
+  fi
+  if [ "$(git config --local --get merge.mapping.driver 2>/dev/null || true)" != "$driver" ]; then
+    git config --local merge.mapping.driver "$driver" || return 1
+    MERGE_CHANGED=1
+  fi
+}
+
 install_merge_driver() {
-  local line='mapping.json merge=mapping' name='Mapping project merge' driver prefix changed=0
   if [ "$(git rev-parse --is-inside-work-tree 2>/dev/null || true)" != "true" ]; then
     MERGE_SUMMARY="skipped (not a git repository)"
     return 0
   fi
-  if ! grep -qxF "$line" .gitattributes 2>/dev/null; then
-    # A last line without a newline gets one first, so the new line never joins it.
-    if [ -s .gitattributes ] && [ -n "$(tail -c 1 .gitattributes)" ]; then printf '\n' >>.gitattributes; fi
-    printf '%s\n' "$line" >>.gitattributes
-    changed=1
+  MERGE_CHANGED=0
+  if ! write_merge_driver; then
+    warn "could not write .gitattributes or the git config; the merge driver is not installed."
+    MERGE_SUMMARY="skipped (could not write .gitattributes or the git config)"
+  elif [ "$MERGE_CHANGED" = 1 ]; then
+    MERGE_SUMMARY="installed"
+  else
+    MERGE_SUMMARY="no change"
   fi
-  prefix="$(git rev-parse --show-prefix)"
-  driver="node ${prefix}tools/mapping-mcp.js --merge-driver %O %A %B %P"
-  if [ "$(git config --local --get merge.mapping.name 2>/dev/null || true)" != "$name" ]; then
-    git config --local merge.mapping.name "$name"
-    changed=1
-  fi
-  if [ "$(git config --local --get merge.mapping.driver 2>/dev/null || true)" != "$driver" ]; then
-    git config --local merge.mapping.driver "$driver"
-    changed=1
-  fi
-  if [ "$changed" = 1 ]; then MERGE_SUMMARY="installed"; else MERGE_SUMMARY="no change"; fi
 }
 
 # --- main ----------------------------------------------------------------------------------
