@@ -129,6 +129,11 @@ export const libraryMessages = {
     'the table field "{key}" only accepts { "$field": … } of a table field',
   'library.componentNodeRef': 'the ref field "{key}" cannot be given in values',
   'library.componentNodeCycle': 'component cycle: {cycle}',
+  'library.componentNodeIdOpen':
+    'the id of a component node must resolve to a known list of types: a literal, $field of an enum field, or $switch/$if with literal results',
+  'library.componentNodeNoFieldAny': 'no type this node can draw has the field "{key}"',
+  'library.componentNodeRequiredOf':
+    'required field of "{typeId}" missing in values: {key}',
   // Icons
   'library.iconMissing': 'the icon "{name}" does not exist in the icon set ({path})',
   'library.iconUnverifiable':

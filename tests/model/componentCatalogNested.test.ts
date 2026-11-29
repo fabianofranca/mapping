@@ -232,3 +232,93 @@ describe('withHostTokens and buildCatalog attach it too', () => {
     expect(ping.component?.resolvedComponents).toBeUndefined();
   });
 });
+
+// Instance swap (stage #3132, IS1): every candidate of an `id` expression is attached.
+describe('a node whose id is an expression', () => {
+  const SWAP_FILE = 'specs/swap/swap.spec.json';
+  const swapSpecJson = {
+    format: 'mapping-spec',
+    formatVersion: 4,
+    id: 'swap',
+    name: 'Swap',
+    version: 1,
+    layers: [
+      {
+        id: 'components',
+        name: 'Components',
+        color: '#6750A4',
+        annotationTypes: [
+          {
+            id: 'host',
+            name: 'host',
+            component: 'components/host.json',
+            fields: [
+              { key: 'kind', type: 'enum', options: ['one', 'two'], default: 'one' },
+            ],
+          },
+          { id: 'one', name: 'one', component: 'components/one.json', fields: [] },
+          { id: 'two', name: 'two', component: 'components/two.json', fields: [] },
+        ],
+      },
+    ],
+  };
+  const host = component('host', {
+    type: 'frame',
+    layout: { type: 'none' },
+    children: [{ type: 'component', id: { $field: 'kind' }, width: 80, height: 40 }],
+  });
+  const files = (twoColor: string): Map<string, string> =>
+    new Map([
+      ['specs/swap/components/host.json', JSON.stringify(host)],
+      [
+        'specs/swap/components/one.json',
+        JSON.stringify(component('one', { type: 'frame', fill: '#111111' })),
+      ],
+      [
+        'specs/swap/components/two.json',
+        JSON.stringify(component('two', { type: 'frame', fill: twoColor })),
+      ],
+    ]);
+  const load = (twoColor: string) => {
+    const parsed = parseSpec(swapSpecJson);
+    if (!parsed.ok) throw new Error(parsed.errors.join('\n'));
+    const texts = files(twoColor);
+    const loaded = loadSpecComponents(parsed.spec, SWAP_FILE, 1, (path) =>
+      texts.get(path),
+    );
+    if (loaded.problems.length > 0) throw new Error(loaded.problems.join('\n'));
+    return loaded;
+  };
+
+  it('attaches every option of the enum, chosen or not', () => {
+    const outer = load('#222222').byType.get('host')!;
+    expect(Object.keys(outer.resolvedComponents ?? {}).sort()).toEqual(['one', 'two']);
+  });
+
+  it('an edit of the option that is not chosen gives the outer component a new identity', () => {
+    const before = load('#222222').byType.get('host')!;
+    const after = load('#333333').byType.get('host')!;
+    expect(after).not.toBe(before);
+    const fillOf = (outer: typeof before) => {
+      const two = outer.resolvedComponents?.two?.component.template;
+      return two !== undefined && 'fill' in two ? two.fill : undefined;
+    };
+    expect(fillOf(after)).toBe('#333333');
+  });
+
+  it('buildCatalog attaches them too', () => {
+    const texts = files('#222222');
+    const catalog = buildCatalog([
+      { path: 'swap.spec.json', text: JSON.stringify(swapSpecJson) },
+      ...[...texts].map(([path, text]) => ({
+        path: path.replace('specs/swap/', ''),
+        text,
+      })),
+    ]);
+    const entry = catalog.layers[0]!.entries.find((e) => e.type.id === 'host')!;
+    expect(Object.keys(entry.component?.resolvedComponents ?? {}).sort()).toEqual([
+      'one',
+      'two',
+    ]);
+  });
+});

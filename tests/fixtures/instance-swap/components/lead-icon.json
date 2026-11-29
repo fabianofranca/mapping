@@ -1,0 +1,21 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "lead-icon",
+  "name": "Lead icon",
+  "size": { "width": 24, "height": 24 },
+  "sizing": { "width": 24, "height": 24 },
+  "template": {
+    "type": "frame",
+    "layout": { "type": "none" },
+    "children": [
+      {
+        "type": "ellipse",
+        "name": "dot",
+        "width": 24,
+        "height": 24,
+        "fill": "#2563EB"
+      }
+    ]
+  }
+}

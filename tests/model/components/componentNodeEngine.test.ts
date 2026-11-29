@@ -817,3 +817,143 @@ describe('component node: pre-merge review findings of #2292', () => {
     expect(gapsOf(gapped({ type: 'component', id: 'chip' }))).toEqual(withRect);
   });
 });
+
+// Instance swap (stage #3132, IS1): the node's `id` is an expression; the engine draws the type it
+// resolves to in the node's scope, and an empty choice draws nothing and takes no space.
+describe('component node: instance swap', () => {
+  const dot = (): ComponentFile =>
+    file('dot', { size: { width: 20, height: 20 } }, { type: 'frame', fill: '#00ff00' });
+  const types = {
+    chip: entry(chip(), ...chipFields),
+    dot: entry(dot()),
+  };
+  const holder = (id: unknown, children: Json[] = [], layout: Json = { type: 'row' }) =>
+    ({
+      ...file(
+        'holder',
+        { size: { width: 200, height: 80 } },
+        {
+          type: 'frame',
+          layout,
+          children: [
+            { type: 'component', name: 'swap', id, values: { label: 'L' } },
+            ...children,
+          ],
+        },
+      ),
+      resolvedComponents: types,
+    }) as ComponentFile;
+  const bySwitch = { $switch: 'kind', cases: { a: 'chip', b: 'dot' } };
+  const swapped = (root: FrameNode): FrameNode | undefined =>
+    root.children.find((node) => node.name !== 'tail') as FrameNode | undefined;
+
+  it('draws the type each choice resolves to, at its own size', () => {
+    const a = run(holder(bySwitch), { kind: 'a' });
+    expect(a.warnings).toEqual([]);
+    expect(texts(a.root)).toEqual(['L']);
+    expect(swapped(a.root)).toMatchObject({ width: 60, height: 24 });
+    const b = run(holder(bySwitch), { kind: 'b' });
+    expect(b.warnings).toEqual([]);
+    expect(texts(b.root)).toEqual([]);
+    expect(colorOf(swapped(b.root)!)).toBe('#00ff00');
+    expect(swapped(b.root)).toMatchObject({ width: 20, height: 20 });
+  });
+
+  it('draws the options of an enum field cited by $field', () => {
+    const drawn = run(holder({ $field: 'kind' }), { kind: 'dot' });
+    expect(drawn.warnings).toEqual([]);
+    expect(colorOf(swapped(drawn.root)!)).toBe('#00ff00');
+  });
+
+  it.each([
+    ['a $switch with no matching case and no default', bySwitch, { kind: 'zzz' }],
+    ['null', { $switch: 'kind', cases: { a: null } }, { kind: 'a' }],
+    ['an empty text', { $field: 'kind' }, { kind: '' }],
+    ['a false $if without else', { $if: { $has: 'kind' }, then: 'chip' }, { kind: null }],
+  ])(
+    'an empty choice (%s) draws nothing, takes no space and warns nothing',
+    (_, id, values) => {
+      const tail: Json = { type: 'text', name: 'tail', text: 'T', width: 'hug' };
+      const drawn = run(holder(id, [tail]), values as FieldValues);
+      expect(drawn.warnings).toEqual([]);
+      expect(drawn.root.children.map((node) => node.name)).toEqual(['tail']);
+      expect(drawn.root.children[0]!.transform[4]).toBe(0);
+    },
+  );
+
+  it('a choice that is not an attached type warns and draws nothing', () => {
+    const drawn = run(holder({ $field: 'kind' }), { kind: 'ghost' });
+    expect(drawn.warnings).toEqual(['component not available: ghost']);
+    expect(drawn.root.children).toHaveLength(0);
+  });
+
+  it('inside a repeat an enum column chooses the type of each row', () => {
+    const rows = {
+      ...file(
+        'rows',
+        { size: { width: 200, height: 80 } },
+        {
+          type: 'frame',
+          layout: { type: 'row', gap: 4 },
+          children: [
+            {
+              type: 'repeat',
+              field: 'items',
+              template: {
+                type: 'component',
+                id: { $field: 'kind' },
+                values: { label: { $field: 'name' } },
+              },
+            },
+          ],
+        },
+      ),
+      resolvedComponents: types,
+    } as ComponentFile;
+    const drawn = run(rows, {
+      items: [
+        { kind: 'chip', name: 'A' },
+        { kind: 'dot', name: 'B' },
+        { kind: 'chip', name: 'C' },
+      ],
+    });
+    expect(drawn.warnings).toEqual([]);
+    expect(texts(drawn.root)).toEqual(['A', 'C']);
+    expect(drawn.root.children).toHaveLength(1);
+    const kids = (drawn.root.children[0] as FrameNode).children as FrameNode[];
+    expect(kids.map((kid) => kid.width)).toEqual([60, 20, 60]);
+  });
+
+  it('hug measures the chosen type', () => {
+    const padded = chip(
+      {},
+      { layout: { type: 'row', align: 'center', justify: 'center', padding: [0, 30] } },
+    );
+    const choice = { $switch: 'kind', cases: { a: 'chip', b: 'padded' } };
+    const hug = (kind: string): number => {
+      const root = run(
+        {
+          ...holder(choice),
+          template: {
+            type: 'frame',
+            layout: { type: 'row' },
+            children: [
+              {
+                type: 'component',
+                id: choice,
+                width: 'hug',
+                height: 24,
+                values: { label: 'L' },
+              },
+            ],
+          },
+          resolvedComponents: { ...types, padded: entry(padded, ...chipFields) },
+        } as unknown as ComponentFile,
+        { kind },
+      ).root;
+      return (root.children[0] as FrameNode).width;
+    };
+    // 30 px of padding on each side instead of 8
+    expect(hug('b') - hug('a')).toBeCloseTo(44, 5);
+  });
+});
