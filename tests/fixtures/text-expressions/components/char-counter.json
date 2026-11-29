@@ -1,0 +1,39 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "char-counter",
+  "name": "Character counter",
+  "size": { "width": 200, "height": 32 },
+  "sizing": { "width": 200, "height": 32 },
+  "preview": { "text": "é👍", "max": 2 },
+  "template": {
+    "type": "frame",
+    "layout": { "type": "none" },
+    "children": [
+      {
+        "type": "text",
+        "name": "count",
+        "width": 200,
+        "height": 32,
+        "font": { "size": 20, "verticalAlign": "middle" },
+        "color": {
+          "$if": {
+            "$gt": [
+              { "$length": { "$field": "text" } },
+              { "$field": "max", "default": 2 }
+            ]
+          },
+          "then": "#DC2626",
+          "else": "#475569"
+        },
+        "text": {
+          "$concat": [
+            { "$length": { "$field": "text" } },
+            "/",
+            { "$field": "max", "default": 2 }
+          ]
+        }
+      }
+    ]
+  }
+}
