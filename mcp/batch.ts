@@ -64,6 +64,7 @@ import {
   normalizeId,
   effectiveDensity,
   componentMinSize,
+  EMPTY_CATALOG,
   arrangeMarking,
   fitMarking,
   layoutAfterOperation,
@@ -488,7 +489,7 @@ class Batch {
     private readonly io: BatchIo,
   ) {
     this.p = loaded.project;
-    this.catalog = loaded.catalog;
+    this.catalog = loaded.catalog ?? EMPTY_CATALOG;
     this.measurer = measurerFor(loaded.fonts ?? builtinFontBook());
   }
 
