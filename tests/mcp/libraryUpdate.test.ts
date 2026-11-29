@@ -19,6 +19,7 @@ import {
   applySpecialization,
   createMarking,
   createProject,
+  getAnnotationIssues,
   parseSpecText,
   serialize,
   setFieldValue,
@@ -91,6 +92,7 @@ const ids = {
   marking: 'eeeeeeee-0000-4000-8000-000000000001',
   field: 'ffffffff-0000-4000-8000-000000000001',
   chip: 'ffffffff-0000-4000-8000-000000000002',
+  emptyField: 'ffffffff-0000-4000-8000-000000000003',
 };
 
 let base: string;
@@ -146,6 +148,18 @@ function projectWithLibrary(): Project {
     type: { specId: 'material3', typeId: 'm3-chip' },
   });
   return p;
+}
+
+/** One more `m3-text-field` next to `ids.field`, with `supporting` left empty (`null`, the default). */
+function withEmptySupporting(p: Project): Project {
+  const layer = p.layers.find((l) => l.spec?.specId === 'material3')!;
+  const withField = addTypedAnnotation(p, {
+    id: ids.emptyField,
+    markingId: ids.marking,
+    layerId: layer.id,
+    type: { specId: 'material3', typeId: 'm3-text-field' },
+  });
+  return setFieldValue(withField, ids.emptyField, 'label', 'Empty supporting');
 }
 
 function writeProject(dir: string, p: Project, withSpecs: boolean): void {
@@ -374,6 +388,12 @@ beforeAll(async () => {
   }
 
   writeProject(join(root, 'projetos', 'screens'), projectWithLibrary(), true);
+  // Its own copy (stage #3160): one more text field with `supporting` empty, so the counts above stay.
+  writeProject(
+    join(root, 'projetos', 'screens-empty-values'),
+    withEmptySupporting(projectWithLibrary()),
+    true,
+  );
   // Project without the library, with a container.
   let empty = createProject({
     name: 'Empty',
@@ -748,6 +768,40 @@ describe('propose_changes with the package folder', () => {
       { op: 'update_specialization', file: 'v2-remove/material3' },
     ]);
     expect(result.summary[0]).toMatch(/1 value lost/);
+  });
+
+  it('remove-field with an empty value: no new pending item, and the applied project has no `supporting` key at all (#3160)', async () => {
+    const project = 'screens-empty-values';
+    const dir = join(root, 'projetos', project);
+    const operations = [{ op: 'update_specialization', file: 'v2-remove/material3' }];
+    const planned = ok(
+      await mcp.call<{ valid: boolean; issues: { new: unknown[] } }>('plan_changes', {
+        project,
+        operations,
+      }),
+    );
+    expect(planned.valid).toBe(true);
+    expect(planned.issues.new).toEqual([]);
+
+    const result = await propose(mcp, project, operations);
+    expect(result.proposed).toBe(true);
+    expect(result.issues.new).toEqual([]);
+    const id = result.proposal.id;
+    reviewDecide(dir, id, { level: 'proposal', id: null }, 'accepted');
+    const applied = applyAccepted(readProject(dir), readProposal(dir, id), NOW);
+    if (!applied.ok) throw new Error(JSON.stringify(applied.issues));
+    expect(applied.project.annotations.map((a) => a.id)).toEqual(
+      expect.arrayContaining([ids.field, ids.emptyField]),
+    );
+    for (const a of applied.project.annotations) {
+      expect(a.values ?? {}, a.id).not.toHaveProperty('supporting');
+      expect(
+        getAnnotationIssues(applied.project, a.id).filter(
+          (i) => i.code === 'unknown-field',
+        ),
+        a.id,
+      ).toEqual([]);
+    }
   });
 
   it('an update without a migration is refused with spec-missing-migrations and the list of what is missing', async () => {
