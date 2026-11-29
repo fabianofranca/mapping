@@ -1,4 +1,4 @@
-# Materialized size — [Não lançado] (épico `epic/materialized-size`, PR #0, MCP 0.78.0, schema v27, unchanged)
+# Materialized size — [Não lançado] (épico `epic/materialized-size`, PR #3285, MCP 0.78.0, schema v27, unchanged)
 
 ## Adicionado
 
