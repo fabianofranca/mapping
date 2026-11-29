@@ -1,4 +1,4 @@
-# Text expressions — [Não lançado] (épico `epic/text-expressions`, PR #3301, MCP 0.79.0, schema v27 unchanged, component formatVersion 4 unchanged, specialization formatVersion 27 unchanged)
+# Text expressions — 2026-11-29 (épico `epic/text-expressions`, PR #3301, MCP 0.79.0, schema v27 unchanged, component formatVersion 4 unchanged, specialization formatVersion 27 unchanged)
 
 ## Adicionado
 
