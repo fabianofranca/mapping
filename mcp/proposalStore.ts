@@ -419,6 +419,13 @@ export async function writeMergeProposal(
   throw new Error('could not find a free proposal id');
 }
 
+/** The merge driver reads each side git hands it (`%O`, `%A`, `%B`) as text. */
+export const readMergeSide = (file: string): Promise<string> => readFile(file, 'utf8');
+
+/** The merge driver writes the merged project into git's result file (`%A`), replacing it whole. */
+export const writeMergeResult = (file: string, text: string): Promise<void> =>
+  writeFileAtomic(file, text);
+
 /** Removes a proposal folder that `writeMergeProposal` created (the merge driver, when its result file cannot be written). */
 export async function removeMergeProposal(projectDir: string, id: string): Promise<void> {
   await rm(join(projectDir, proposalDir(id)), { recursive: true, force: true });

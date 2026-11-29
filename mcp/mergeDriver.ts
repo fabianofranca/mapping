@@ -1,5 +1,4 @@
 import { randomBytes } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import {
   buildMergeProposal,
@@ -11,8 +10,12 @@ import {
   type Project,
 } from '../src/model';
 import type { MergeDriverArgs } from './args';
-import { writeFileAtomic } from './paths';
-import { removeMergeProposal, writeMergeProposal } from './proposalStore';
+import {
+  readMergeSide,
+  removeMergeProposal,
+  writeMergeProposal,
+  writeMergeResult,
+} from './proposalStore';
 
 // The git merge driver (stage #3220, MG3): `mapping-mcp.js --merge-driver %O %A %B %P`, registered
 // by `.gitattributes` (`mapping.json merge=mapping`). It reads the three versions git hands it
@@ -47,7 +50,7 @@ async function readSide(
 ): Promise<{ project: Project } | { reason: string }> {
   let text: string;
   try {
-    text = await readFile(file, 'utf8');
+    text = await readMergeSide(file);
   } catch (error) {
     const why = error instanceof Error ? error.message : String(error);
     return { reason: `cannot read ${side}: ${why}` };
@@ -158,7 +161,7 @@ async function merge(args: MergeDriverArgs, now: Date): Promise<DriverOutcome> {
         )
       : null;
   try {
-    await writeFileAtomic(args.ours, serialize(result.project));
+    await writeMergeResult(args.ours, serialize(result.project));
   } catch (error) {
     if (id !== null) await removeMergeProposal(projectDir, id);
     throw error;
