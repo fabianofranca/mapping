@@ -1,4 +1,11 @@
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -6,7 +13,9 @@ import {
   applySpecialization,
   createProject,
   parseSpecText,
+  proposalFilePath,
   serialize,
+  serializeProposal,
   type Project,
   type Rect,
 } from '../../src/model';
@@ -16,6 +25,8 @@ import { Roots } from '../../mcp/paths';
 import { findProject, loadProject, type LoadedProject } from '../../mcp/projects';
 import { NOW } from '../model/fixtures';
 import { connect, type Connection } from './workspace';
+import { openPreview } from '../../mcp/renderPreview';
+import { propose, readProposal } from './proposalSupport';
 
 // The continuous layout in the MCP batch (stage #3136, MZ2, decision 10): the result of each operation is laid
 // out, so `plan_changes`, `propose_changes` and the proposal's changes carry the materialized rectangles.
@@ -124,7 +135,11 @@ describe('the batch lays out the result of each operation', () => {
   it('a created tree is at its materialization, with no arrange_marking', async () => {
     const result = await run(creation(SHORT));
     expect(result.errors).toEqual([]);
-    const [box, a, b] = [rectOf(result, '$box'), rectOf(result, '$a'), rectOf(result, '$b')];
+    const [box, a, b] = [
+      rectOf(result, '$box'),
+      rectOf(result, '$a'),
+      rectOf(result, '$b'),
+    ];
     expect(a.x).toBe(box.x + 8);
     expect(b.x).toBe(a.x + a.width + 8);
     expect(box.width).toBe(8 + a.width + 8 + b.width + 8);
@@ -148,5 +163,64 @@ describe('the batch lays out the result of each operation', () => {
     expect(rectOf(edited, '$b').x).toBe(
       rectOf(edited, '$a').x + rectOf(edited, '$a').width + 8,
     );
+  });
+});
+
+describe('the proposal and its renders carry the laid-out rectangles', () => {
+  /** The `to.rect` of every created marking, in the order the proposal lists them. */
+  const createdRects = (id: string): Rect[] =>
+    readProposal(dir(), id)
+      .changes.filter((c) => c.entity === 'marking' && c.kind === 'create')
+      .map((c) => (c as unknown as { to: { rect: Rect } }).to.rect);
+
+  it('the changes of a proposal carry the laid-out rectangles', async () => {
+    const proposed = await propose(mcp, 'tamanho', creation(SHORT));
+    const rects = createdRects(proposed.proposal.id);
+    // Created in order: the box, its two labels, the bar.
+    const [box, a, b] = rects;
+    expect(a!.x).toBe(box!.x + 8);
+    expect(b!.x).toBe(a!.x + a!.width + 8);
+    expect(box!.width).toBe(8 + a!.width + 8 + b!.width + 8);
+  });
+
+  it('the render of an open proposal draws the laid-out rectangles', async () => {
+    const proposed = await propose(mcp, 'tamanho', creation(SHORT));
+    const path = join(dir(), proposalFilePath(proposed.proposal.id));
+    const expected = createdRects(proposed.proposal.id);
+    const containerCode = proposed.created.find((c) => c.kind === 'container')!.ref!;
+    const stored = readProposal(dir(), proposed.proposal.id);
+    // Stale rectangles in the file (an agent's, or an older app's): the render still draws the layout.
+    const stale = {
+      ...stored,
+      changes: stored.changes.map((c) =>
+        c.entity === 'marking' && c.kind === 'create'
+          ? ({
+              ...c,
+              to: { ...c.to, rect: { ...c.to.rect, width: 5, height: 5 } },
+            } as typeof c)
+          : c,
+      ),
+    };
+    writeFileSync(path, serializeProposal({ ...stale, revision: stale.revision + 1 }));
+    const preview = await openPreview(new Roots([base]), () => Date.now(), {
+      ref: containerCode,
+      project: 'tamanho',
+      proposal: proposed.proposal.ref,
+    });
+    const drawn = preview.before.markings
+      .filter((m) => !loaded.project.markings.some((o) => o.id === m.id))
+      .map((m) => m.rect);
+    expect(drawn).toHaveLength(expected.length);
+    // The laid-out rectangles of the fresh proposal, not the stale ones the file carries.
+    expect(drawn.map((r) => r.width).sort()).toEqual(expected.map((r) => r.width).sort());
+    expect(drawn.some((r) => r.width === 5)).toBe(false);
+  });
+
+  it('plan_changes answers with the laid-out result', async () => {
+    const planned = await mcp.call<{ valid?: boolean }>('plan_changes', {
+      project: 'tamanho',
+      operations: creation(SHORT),
+    });
+    expect(planned.isError, JSON.stringify(planned.data)).toBe(false);
   });
 });
