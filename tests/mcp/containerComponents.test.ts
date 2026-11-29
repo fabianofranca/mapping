@@ -163,7 +163,7 @@ describe('create_marking with annotation', () => {
     op: 'create_marking',
     as: '$btn',
     container: '$screen',
-    parent: '$row',
+    inside: '$row',
     annotation: { type: 'material3/m3-button', values: { label: 'Sign in' } },
   } as const;
 
@@ -373,7 +373,7 @@ describe('canvas marking and parent by geometry (ME1)', () => {
     expect(markingRow(refs, marking)).toMatchObject({ container: 'Canvas' });
   });
 
-  it('`parent` in create_marking and update_marking raises a warning and the parent is the one from the geometry', async () => {
+  it('`parent` in create_marking raises a warning and the parent of an observation marking is the one from the geometry', async () => {
     const result = await run([
       SCREEN,
       {
@@ -395,14 +395,12 @@ describe('canvas marking and parent by geometry (ME1)', () => {
         rect: { x: 10, y: 10, width: 50, height: 50 },
         parent: '$b',
       },
-      { op: 'update_marking', marking: '$c', parent: null },
     ]);
     expect(result.errors).toEqual([]);
     const c = result.project.markings.find((m) => m.id === idOf(result, '$c'))!;
     expect(c.parentId).toBe(idOf(result, '$a'));
     expect(result.deprecations.map((d) => [d.index, d.op])).toEqual([
       [3, 'create_marking'],
-      [4, 'update_marking'],
     ]);
   });
 
@@ -540,7 +538,7 @@ describe('create_marking with inside (child in the slot)', () => {
     expect(warning?.message).toMatch(/enlarge the component or use Arrange in the app/);
   });
 
-  it('full slot and the child falls inside a sibling: the warning also says where it ended up', async () => {
+  it('full slot and the child lands over a sibling: the stored parent is still the one requested (stage #3087)', async () => {
     const result = await run([
       SCREEN,
       COLUMN,
@@ -548,10 +546,12 @@ describe('create_marking with inside (child in the slot)', () => {
       child('$b2'),
     ]);
     expect(result.errors).toEqual([]);
-    expect(marking(result, '$b2').parentId).toBe(idOf(result, '$b1'));
+    // A sibling is materialized: the geometry no longer moves the child inside it, so the warning has no
+    // "it ended up inside" part and the parent stays the component that was asked for.
+    expect(marking(result, '$b2').parentId).toBe(idOf(result, '$col'));
     const warning = result.deprecations.find((d) => d.index === 3);
     expect(warning?.message).toMatch(/did not fit in the slot of/);
-    expect(warning?.message).toMatch(/it ended up inside/);
+    expect(warning?.message ?? '').not.toMatch(/it ended up inside/);
   });
 
   it('sibling covers the slot: the child stays in the component, not inside the sibling (CL1, finding 3.1)', async () => {
@@ -601,7 +601,7 @@ describe('create_marking with inside (child in the slot)', () => {
     expect(codes(result)).toEqual(['invalid-parent']);
   });
 
-  it('target without a component annotation (plain marking): invalid-parent', async () => {
+  it('target without a component annotation (plain marking) is an observation marking: the child is stored in it', async () => {
     const result = await run([
       SCREEN,
       {
@@ -612,7 +612,8 @@ describe('create_marking with inside (child in the slot)', () => {
       },
       child('$b1'),
     ]);
-    expect(codes(result)).toEqual(['invalid-parent']);
+    expect(codes(result)).toEqual([]);
+    expect(marking(result, '$b1').parentId).toBe(idOf(result, '$col'));
   });
 
   it('container given and different from the target one: invalid-parent; same as the target one is valid', async () => {

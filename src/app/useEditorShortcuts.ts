@@ -77,7 +77,7 @@ function focusedWindow(): FocusedWindow | null {
 }
 
 /**
- * Does the keyboard belong to the focused field, not the shortcut? Alt+H applies in checkboxes and radios; Ctrl+C in a
+ * Does the keyboard belong to the focused field, not the shortcut? Alt+H, undo and redo apply in checkboxes and radios; Ctrl+C in a
  * text field of a property, with no selected text, copies its reference (with
  * a selection, or outside a property, the native copy continues).
  */
@@ -85,6 +85,9 @@ function fieldOwnsKey(shortcut: Shortcut, target: EventTarget | null): boolean {
   if (shortcut.kind === 'view-mode') return isTypingField(target);
   // Ctrl+, has no native action in a field, so Settings opens from any text field (#2226).
   if (shortcut.kind === 'settings') return false;
+  // Undo and redo have no native action in a checkbox, radio or other control that takes no text: they reach the editor.
+  if ((shortcut.kind === 'undo' || shortcut.kind === 'redo') && !isTypingField(target))
+    return false;
   if (!isTextInput(target)) return false;
   const property =
     shortcut.kind === 'copy-reference' &&

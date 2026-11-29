@@ -433,8 +433,19 @@ export class CanvasController {
       : itemsOf(this.ui.selection.value, this.ui.selectionGroup.value),
   );
 
-  /** Container that would receive the dragged marking, as a drop target. */
+  /**
+   * What would receive the dragged marking, as a drop target: the slot with its insertion line or the observation
+   * marking of a materialized marking's drop (stage #3087), else the container.
+   */
   private readonly moveTargetFrame = computed((): DropTarget => {
+    const structure = this.state.moveStructure.value;
+    if (structure?.kind === 'slot') {
+      const { parentId, slot, insertAt, box, line } = structure;
+      return { containerId: null, markingId: parentId, slot, insertAt, box, line };
+    }
+    if (structure?.kind === 'observation') {
+      return { containerId: null, markingId: structure.parentId };
+    }
     const id = this.state.moveTarget.value;
     return id === null ? null : { containerId: id };
   });
