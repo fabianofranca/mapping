@@ -202,3 +202,40 @@ test('inside a project: apply the package, open the Catalog and add a component'
   await pageDialog.getByRole('button', { name: 'Add to screen' }).click();
   await expect(host).toHaveAttribute('data-components', /^[1-9]/);
 });
+
+test('Open library: the window never scrolls, even at the end of the list and the page', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.locator('input[data-library-zip]').setInputFiles({
+    name: 'material3.zip',
+    mimeType: 'application/zip',
+    buffer: readFileSync('examples/material3-compose.zip'),
+  });
+  const screen = page.getByRole('main', { name: 'Library catalog' });
+  await screen
+    .getByRole('navigation', { name: 'Components' })
+    .locator('button[data-type-id="button"]')
+    .click();
+  await expect(screen.getByRole('article', { name: 'Button' })).toBeVisible();
+
+  for (const selector of ['.catalog-list-scroll', '.catalog-detail']) {
+    const area = page.locator(selector);
+    await area.evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+    });
+    const box = await area.boundingBox();
+    if (!box) throw new Error(`${selector} has no box`);
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    for (let i = 0; i < 10; i += 1) await page.mouse.wheel(0, 300);
+    expect(
+      await page.evaluate(
+        () => (document.scrollingElement?.scrollHeight ?? 0) <= window.innerHeight,
+      ),
+      selector,
+    ).toBe(true);
+    await expect(
+      screen.getByRole('button', { name: 'Back to the home screen' }),
+    ).toBeInViewport();
+  }
+});

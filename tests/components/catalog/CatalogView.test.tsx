@@ -868,6 +868,14 @@ describe('library notices on the component page (stage #2085)', () => {
     return utils;
   };
 
+  it('the list badge carries only the type own notices (CP1, #3302)', async () => {
+    await open('Card');
+    // Simple's only notice is on the field `draft`: no badge in the list.
+    expect(entryButton('Simple').querySelector('.notice-badge')).toBeNull();
+    expect(entryButton('Card').querySelector('.notice-pending')).not.toBeNull();
+    expect(entryButton('Legacy').querySelector('.notice-removed')).not.toBeNull();
+  });
+
   it('the Card page shows the type block with since and the source, and the field and column lines', async () => {
     await open('Card');
     const page = screen.getByRole('article', { name: 'Card' });

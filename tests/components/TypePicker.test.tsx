@@ -92,4 +92,26 @@ describe('TypePicker', () => {
       .closest('button') as HTMLElement;
     expect(within(option).getByRole('img')).toBeTruthy();
   });
+
+  it('a type whose only notice is on a field has no badge', () => {
+    const plain = (noticeSpec().layers[0]?.annotationTypes ?? []).find(
+      (x) => x.id === 'plain',
+    );
+    if (!plain) throw new Error('no plain');
+    const onField = {
+      ...plain,
+      fields: [
+        {
+          key: 'name',
+          type: 'string' as const,
+          notices: [{ kind: 'removed' as const, message: 'gone' }],
+        },
+      ],
+    };
+    render(<TypePicker types={[onField]} onChoose={vi.fn()} />);
+    const option = screen
+      .getByText('Plain', { selector: 'strong' })
+      .closest('button') as HTMLElement;
+    expect(within(option).queryByRole('img')).toBeNull();
+  });
 });
