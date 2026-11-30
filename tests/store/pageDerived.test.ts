@@ -72,10 +72,10 @@ describe('the shown project', () => {
     editor.review.dispose();
   });
 
-  it('the review stays locked on the Completa but the page is free', async () => {
+  it('the review opens on the Completa and the page is free', async () => {
     const { session, shown, ids, editor } = await setup();
     session.perspective.open('V');
-    session.perspective.setLocked(true);
+    session.perspective.openForReview();
     expect(session.perspective.id.value).toBeNull();
     expect(session.page.open('PG2')).toBe(true);
     expect(ids(shown().containers)).toEqual(['I3']);

@@ -26,7 +26,6 @@ export const perspectivesEnUS = {
   'perspective.picker.mine': 'Only mine',
   'perspective.picker.new': 'New perspective…',
   'perspective.picker.manage': 'Manage perspectives…',
-  'perspective.picker.locked': 'The review shows Full. Leave it to switch.',
 
   // New perspective
   'perspective.new.title': 'New perspective',
@@ -80,7 +79,8 @@ export const perspectivesEnUS = {
 
   // Notices of a forced switch to Main
   'perspective.notice.removed': 'The perspective {name} was deleted.',
-  'perspective.notice.review': 'The review shows Full.',
+  'perspective.notice.review': 'The review opens on Full. Switch perspective to compare.',
+  'perspective.notice.deletedInProposal': '{name} is deleted in this proposal.',
 
   // Right-click menu
   'perspective.menu.send': 'Send to perspective',
@@ -142,7 +142,6 @@ export const perspectivesPtBR: Record<keyof typeof perspectivesEnUS, string> = {
   'perspective.picker.mine': 'Só minhas',
   'perspective.picker.new': 'Nova perspectiva…',
   'perspective.picker.manage': 'Gerenciar perspectivas…',
-  'perspective.picker.locked': 'A revisão mostra a Completa. Saia dela para trocar.',
 
   'perspective.new.title': 'Nova perspectiva',
   'perspective.new.intro':
@@ -193,7 +192,9 @@ export const perspectivesPtBR: Record<keyof typeof perspectivesEnUS, string> = {
   'perspective.delete.confirm': 'Apagar perspectiva',
 
   'perspective.notice.removed': 'A perspectiva {name} foi apagada.',
-  'perspective.notice.review': 'A revisão mostra a Completa.',
+  'perspective.notice.review':
+    'A revisão abre na Completa. Troque de perspectiva para comparar.',
+  'perspective.notice.deletedInProposal': '{name} é apagada nesta proposta.',
 
   'perspective.menu.send': 'Enviar para perspectiva',
   'perspective.menu.sendHeading': 'Mostrar também em',

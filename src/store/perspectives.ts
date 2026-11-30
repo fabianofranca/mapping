@@ -1,4 +1,11 @@
-import { batch, effect, signal, type ReadonlySignal, type Signal } from '@preact/signals';
+import {
+  batch,
+  computed,
+  effect,
+  signal,
+  type ReadonlySignal,
+  type Signal,
+} from '@preact/signals';
 import { z } from 'zod';
 import type { Perspective, Project } from '../model';
 import type { RootPlacement } from '../model/perspectivePlace';
@@ -7,8 +14,12 @@ import type { ProjectStore } from './history';
 
 // Perspectives in the store (stage #659, PE2). CONTRACT shared by the fronts of the phase:
 // the session creates the state (`createPerspectiveState`), the project actions read the open
-// perspective through `openId()`, the review locks the switch and the derived state builds the project in view.
+// perspective through `openId()`, the review keeps the switch free and the derived state builds the project in view.
 //
+// - The review (stage #2802, PP4) opens on Full with the switch free. Like the pages, it hands the
+//   Proposed view's preview over (`setProposed`): a perspective only the proposal creates can be
+//   opened, that choice is never kept (`mapping.openPerspective`) and, when the preview goes away,
+//   the perspective that was open before comes back with no notice.
 // - The open perspective is UI state (it does not enter undo); `null` = Main. It is kept
 //   in this browser by `project.id` (localStorage, through `safeStorage`).
 // - The "For everyone" and the "Only me" ones stay together in `project.perspectives` IN MEMORY (so
@@ -32,6 +43,8 @@ export type PerspectiveNotice =
   | { readonly kind: 'removed'; readonly name: string }
   /** The review of a proposal opened Main. */
   | { readonly kind: 'review' }
+  /** The Proposed view lacks the open perspective (the proposal deletes it), so it shows Main. */
+  | { readonly kind: 'deletedInProposal'; readonly name: string }
   /** Going to an item that the perspective `name` does not show opened Main (`reveal.ts`, stage #883). */
   | { readonly kind: 'outside'; readonly name: string };
 
@@ -41,14 +54,30 @@ export interface PerspectiveState {
   /** The open id without tracking (for the actions, inside operations). */
   openId(): string | null;
   /**
-   * Opens the perspective (`null` = Main). Refuses (returns `false`) with the switch locked or
-   * an id the project does not have. It does not enter undo; keeps the choice in this browser.
+   * Opens the perspective (`null` = Main). Refuses (returns `false`) an id the project does not have
+   * (in the review's Proposed view: nor the preview, nor a perspective the proposal deletes). It does
+   * not enter undo; keeps the choice in this browser, except a perspective only the proposal creates.
    */
   open(id: string | null): boolean;
-  /** Switch locked (the review of a proposal shows only Main, decision 12). */
-  readonly locked: ReadonlySignal<boolean>;
-  /** Locks/unlocks the switch. Locking opens Main (with the `review` notice if it was in another). */
-  setLocked(locked: boolean): void;
+  /**
+   * The review opens on Main, in memory only (the choice kept in this browser stays), with the
+   * `review` notice if another perspective was open.
+   */
+  openForReview(): void;
+  /**
+   * The review hands over the project the Proposed view shows ("as it would be"), or `null` in the
+   * Current view and outside the review. Its perspectives become openable; when it goes away a
+   * perspective only it had stops being the open one and the one before comes back, with no notice.
+   */
+  setProposed(project: Project | null): void;
+  /** The perspectives of the view being shown: the preview's in the Proposed view, then the ones the proposal deletes. */
+  readonly perspectives: ReadonlySignal<readonly Perspective[]>;
+  /** The ids of the perspectives only the proposal creates (empty outside the review's Proposed view). */
+  readonly createdByProposal: ReadonlySignal<ReadonlySet<string>>;
+  /** The ids of the perspectives the proposal renames or whose roots it changes. */
+  readonly changedByProposal: ReadonlySignal<ReadonlySet<string>>;
+  /** The ids of the perspectives the proposal deletes. */
+  readonly deletedByProposal: ReadonlySignal<ReadonlySet<string>>;
   /** Last notice of a forced switch to Main; the interface shows it and clears it. */
   readonly notice: Signal<PerspectiveNotice | null>;
   /** The arrivals of the last operation that created roots outside Main (empty if none). */
@@ -144,6 +173,53 @@ function nameOf(p: Project | null, id: string): string | null {
   return p?.perspectives.find((x) => x.id === id)?.name ?? null;
 }
 
+const hasPerspective = (p: Project | null, id: string): boolean => nameOf(p, id) !== null;
+
+const NO_IDS: ReadonlySet<string> = new Set();
+
+/** Same roots, at the same positions. */
+function sameItems(a: Perspective, b: Perspective): boolean {
+  if (a.items.length !== b.items.length) return false;
+  const at = new Map(a.items.map((i) => [i.root, i]));
+  return b.items.every((i) => {
+    const before = at.get(i.root);
+    return before !== undefined && before.x === i.x && before.y === i.y;
+  });
+}
+
+interface ProposalDiff {
+  readonly created: ReadonlySet<string>;
+  readonly changed: ReadonlySet<string>;
+  readonly deleted: ReadonlySet<string>;
+}
+
+const NO_DIFF: ProposalDiff = { created: NO_IDS, changed: NO_IDS, deleted: NO_IDS };
+
+/** What the preview does to the committed perspectives: the ones it creates, renames or moves, and deletes. */
+function diffOf(base: Project | null, view: Project | null): ProposalDiff {
+  if (base === null || view === null) return NO_DIFF;
+  const before = new Map(base.perspectives.map((x) => [x.id, x]));
+  const after = new Map(view.perspectives.map((x) => [x.id, x]));
+  const created = new Set<string>();
+  const changed = new Set<string>();
+  for (const [id, next] of after) {
+    const prev = before.get(id);
+    if (prev === undefined) created.add(id);
+    else if (prev.name !== next.name || !sameItems(prev, next)) changed.add(id);
+  }
+  const deleted = new Set([...before.keys()].filter((id) => !after.has(id)));
+  return { created, changed, deleted };
+}
+
+/** The view's perspectives, then the committed ones the view lacks. */
+function listOf(base: Project | null, view: Project | null): readonly Perspective[] {
+  const committed = base?.perspectives ?? [];
+  if (view === null) return committed;
+  const kept = new Set(view.perspectives.map((x) => x.id));
+  const gone = committed.filter((x) => !kept.has(x.id));
+  return gone.length === 0 ? view.perspectives : [...view.perspectives, ...gone];
+}
+
 /**
  * Creates the perspectives state of a session. The open one is born from the choice kept for the
  * `project.id` (if the perspective disappeared, opens Main with the `removed` notice); an `effect`
@@ -154,8 +230,12 @@ export function createPerspectiveState(
   deps: PerspectiveStateDeps,
 ): PerspectiveStateHandle {
   const { store, projectId } = deps;
-  const openId = signal<string | null>(null);
-  const locked = signal(false);
+  /** The kept choice of the committed project (`null` = Main). */
+  const chosen = signal<string | null>(null);
+  /** The project the review's Proposed view shows; `null` outside it. */
+  const proposed = signal<Project | null>(null);
+  /** The perspective of `proposed` the person opened that the committed project lacks; never kept. */
+  const proposedChoice = signal<string | null>(null);
   const notice = signal<PerspectiveNotice | null>(null);
   const arrivals = signal<readonly ArrivalInfo[]>([]);
   const localIds = signal<ReadonlySet<string>>(deps.localIds ?? new Set());
@@ -166,7 +246,7 @@ export function createPerspectiveState(
   if (saved !== undefined) {
     const name = nameOf(store.committed.peek(), saved.id);
     if (name !== null) {
-      openId.value = saved.id;
+      chosen.value = saved.id;
       knownName = name;
     } else {
       notice.value = { kind: 'removed', name: saved.name };
@@ -174,14 +254,24 @@ export function createPerspectiveState(
     }
   }
 
+  // Never a perspective the project in view lacks: the review's choice of one only the preview has,
+  // else the kept choice; and when the preview deletes that one, Main (the effect below says so).
+  const openId = computed((): string | null => {
+    const view = proposed.value;
+    const extra = proposedChoice.value;
+    if (extra !== null && hasPerspective(view, extra)) return extra;
+    const open = chosen.value;
+    return view !== null && open !== null && !hasPerspective(view, open) ? null : open;
+  });
+
   const stop = effect(() => {
     const p = store.committed.value;
-    const id = openId.peek();
+    const id = chosen.peek();
     if (p === null || id === null) return;
     const name = nameOf(p, id);
     if (name === null) {
       batch(() => {
-        openId.value = null;
+        chosen.value = null;
         notice.value = { kind: 'removed', name: knownName };
       });
       writeOpen(projectId, null);
@@ -191,35 +281,75 @@ export function createPerspectiveState(
     }
   });
 
+  // The Proposed view lacks the open perspective: tell it once while it stays that way.
+  let announcedDeleted = false;
+  const stopDeleted = effect(() => {
+    const view = proposed.value;
+    const open = chosen.value;
+    const gone = view !== null && open !== null && !hasPerspective(view, open);
+    if (gone && !announcedDeleted) {
+      notice.value = {
+        kind: 'deletedInProposal',
+        name: nameOf(store.committed.peek(), open) ?? knownName,
+      };
+    }
+    announcedDeleted = gone;
+  });
+
+  const diff = computed(() => diffOf(store.committed.value, proposed.value));
+
+  /** Opens a perspective the committed project lacks: only the preview's, never kept. */
+  const openFromPreview = (id: string): boolean => {
+    if (!hasPerspective(proposed.peek(), id)) return false;
+    proposedChoice.value = id;
+    return true;
+  };
+
   return {
     id: openId,
     openId: () => openId.peek(),
     open(id) {
-      if (locked.peek()) return false;
-      if (id !== null) {
-        const name = nameOf(store.committed.peek(), id);
-        if (name === null) return false;
-        knownName = name;
-        openId.value = id;
-        writeOpen(projectId, { id, name });
+      if (id === null) {
+        batch(() => {
+          chosen.value = null;
+          proposedChoice.value = null;
+        });
+        knownName = '';
+        writeOpen(projectId, null);
         return true;
       }
-      openId.value = null;
-      knownName = '';
-      writeOpen(projectId, null);
+      const name = nameOf(store.committed.peek(), id);
+      if (name === null) return openFromPreview(id);
+      const view = proposed.peek();
+      if (view !== null && !hasPerspective(view, id)) return false;
+      knownName = name;
+      batch(() => {
+        chosen.value = id;
+        proposedChoice.value = null;
+      });
+      writeOpen(projectId, { id, name });
       return true;
     },
-    locked,
-    setLocked(value) {
+    openForReview() {
+      // Only the in-memory choice changes: the kept one returns when the app reopens.
       batch(() => {
-        locked.value = value;
-        // Only the in-memory choice changes: the kept one returns when the review ends and the app reopens.
-        if (value && openId.peek() !== null) {
-          openId.value = null;
-          notice.value = { kind: 'review' };
-        }
+        if (chosen.peek() === null) return;
+        chosen.value = null;
+        notice.value = { kind: 'review' };
       });
     },
+    setProposed(project) {
+      batch(() => {
+        proposed.value = project;
+        const extra = proposedChoice.peek();
+        if (extra !== null && !hasPerspective(project, extra))
+          proposedChoice.value = null;
+      });
+    },
+    perspectives: computed(() => listOf(store.committed.value, proposed.value)),
+    createdByProposal: computed(() => diff.value.created),
+    changedByProposal: computed(() => diff.value.changed),
+    deletedByProposal: computed(() => diff.value.deleted),
     notice,
     arrivals,
     localIds,
@@ -233,6 +363,9 @@ export function createPerspectiveState(
       else next.delete(id);
       localIds.value = next;
     },
-    dispose: stop,
+    dispose() {
+      stop();
+      stopDeleted();
+    },
   };
 }

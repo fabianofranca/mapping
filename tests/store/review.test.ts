@@ -823,7 +823,6 @@ describe('resume per copy and v2 blob', () => {
     h.review.setFilters({ onlyPerspective: true });
     // The review shows the Main one: nothing to narrow to yet.
     expect(h.review.derived.visibleIds.value).toEqual(all);
-    h.session.perspective.setLocked(false);
     expect(h.session.perspective.open('PS1')).toBe(true);
     const own = proposal.changes.filter((c) => c.entityId === 'PS1').map((c) => c.id);
     expect(own).toHaveLength(1);

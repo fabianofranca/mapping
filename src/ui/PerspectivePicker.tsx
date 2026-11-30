@@ -1,7 +1,7 @@
 import { useComputed } from '@preact/signals';
 import type { EditorDialogs } from '../app/useEditorDialogs';
 import { t } from '../i18n';
-import { Button, Tooltip } from './controls';
+import { Button } from './controls';
 import { useEditor } from './EditorContext';
 import { Icon } from './icons';
 import { PickerList, PickerOption } from './PickerList';
@@ -133,13 +133,13 @@ function PerspectiveList({ dialogs, close }: ListProps) {
 }
 
 export function PerspectivePicker({ dialogs }: { readonly dialogs: EditorDialogs }) {
-  const { session, store } = useEditor();
+  const { session } = useEditor();
   const shown = useComputed(() => {
     const id = session.perspective.id.value;
     const name =
       id === null
         ? t('perspective.principal')
-        : (store.committed.value?.perspectives.find((p) => p.id === id)?.name ??
+        : (session.perspective.perspectives.value.find((p) => p.id === id)?.name ??
           t('perspective.principal'));
     const who =
       id === null
@@ -149,14 +149,13 @@ export function PerspectivePicker({ dialogs }: { readonly dialogs: EditorDialogs
           : t('perspective.whoShared');
     return { name, who };
   });
-  const locked = session.perspective.locked.value;
   const { name, who } = shown.value;
   return (
     <Popover
       class="perspective-picker"
       label={t('perspective.picker.list')}
       trigger={({ open, toggle }) => {
-        const button = (
+        return (
           /* Exception to Button: select-like trigger (menu-trigger) (docs/DESIGN-SYSTEM.md, "Loose buttons") */
           <button
             type="button"
@@ -164,7 +163,6 @@ export function PerspectivePicker({ dialogs }: { readonly dialogs: EditorDialogs
             aria-label={t('perspective.picker.label', { name, who })}
             aria-haspopup="listbox"
             aria-expanded={open}
-            disabled={locked}
             onClick={toggle}
           >
             <Icon name="perspective" />
@@ -172,11 +170,6 @@ export function PerspectivePicker({ dialogs }: { readonly dialogs: EditorDialogs
             <span class="perspective-trigger-who">{who}</span>
             <Icon name="chevronDown" />
           </button>
-        );
-        return locked ? (
-          <Tooltip label={t('perspective.picker.locked')}>{button}</Tooltip>
-        ) : (
-          button
         );
       }}
     >
