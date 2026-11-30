@@ -10,4 +10,4 @@ Nothing was written to the Mapping artifact of Claude Design: the epic changes n
 
 ## Ficou sem gravar
 
-Nothing was written to the Mapping artifact of Claude Design: the epic did not change components, tokens or icons of the app.
+None.
