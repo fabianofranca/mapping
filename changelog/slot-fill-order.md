@@ -12,7 +12,7 @@
 - A component laid out at a density above 1 places its children on whole image pixels, not on whole component units (up to `density` pixels off): the second column of a Material 3 `LazyVerticalGrid` at density 2.875 starts at x 614, not 615.
 - Projects with Material 3 lists, grids and scaffolds will list several items under **Size differs from its materialization** until they are fitted (**Fit to materialization**, or `fit_marking` in the MCP). Opening a project changes nothing on screen.
 - The example project is refitted to the new sizes.
-- The `dist/index.html` ceiling went up 16 KiB, from 2,899,968 to 2,916,352 bytes, by the budget rule (the slot-fill layout engine); above the limits, `bug` for the owner to review.
+- The `dist/index.html` ceiling went up 16 KiB, from 2,899,968 to 2,916,352 bytes, by the budget rule (the slot-fill layout engine); above the limits, `bug` #3379 for the owner to review.
 
 ## Corrigido
 
