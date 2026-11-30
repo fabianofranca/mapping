@@ -135,14 +135,15 @@ describe('formatScreens', () => {
     expect(detail!.instances[0]!.box).toEqual({ x: 10, y: 20, width: 360, height: 56 });
   });
 
-  it('divides the size and the boxes by the density: density 2 gives half the size', async () => {
+  it('divides the size and the boxes by the density: the position comes from `rect`, the size from the layout', async () => {
     const result = await screensOf([
       container('$home', { density: 2 }),
       bar('$a', '$home', { rect: { x: 100, y: 60, width: 360, height: 112 } }),
     ]);
     const [screen] = result.screens;
     expect([screen!.width, screen!.height]).toEqual([400, 300]);
-    expect(screen!.instances[0]!.box).toEqual({ x: 50, y: 30, width: 180, height: 56 });
+    // `rect` gives only the position; the bar fills the screen's width (700 px at density 2).
+    expect(screen!.instances[0]!.box).toEqual({ x: 50, y: 30, width: 350, height: 56 });
   });
 
   it('carries the reading direction only when it is rtl', async () => {

@@ -123,14 +123,14 @@ describe('createBatchMarking', () => {
     );
   });
 
-  it('`rect` wins over the component size and the name goes to the marking', () => {
+  it('`rect` gives only the position (the component gives the size) and the name goes to the marking', () => {
     const result = create(catalog, componentProject(), {
       container: 'I1',
       rect: { x: 10, y: 20, width: 200, height: 80 },
       name: 'Title',
       annotation: { type: `${SPEC_ID}/text` },
     });
-    expect(result.marking.rect).toEqual({ x: 10, y: 20, width: 200, height: 80 });
+    expect(result.marking.rect).toEqual({ x: 10, y: 20, width: 100, height: 40 });
     expect(result.marking.name).toBe('Title');
   });
 
