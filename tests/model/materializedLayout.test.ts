@@ -176,13 +176,14 @@ describe('fill outside a slot (decision 13)', () => {
     expect(rectOf(layout(std, p), 'BAR')).toEqual(r(5000, 5000, 360, 48));
   });
 
-  it('in a slot: the slot owns it as today (its stored width stays)', () => {
+  it('in a slot: a fill width takes the slot content (decision 2 of #3350), not the stored width', () => {
     let p = addSized(std, std.base, 'B', 'box', r(20, 20, 10, 10));
     p = addSized(std, p, 'BAR', 'bar', r(28, 28, 77, 5), { parentId: 'B' });
     const laid = layout(std, p);
-    expect(rectOf(laid, 'BAR').width).toBe(77);
+    // The bar's width is `fill`: in a slot it is the type's size (360), whatever was stored (77).
+    expect(rectOf(laid, 'BAR').width).toBe(360);
     expect(rectOf(laid, 'BAR').height).toBe(48);
-    expect(rectOf(laid, 'B').width).toBe(8 + 77 + 8);
+    expect(rectOf(laid, 'B').width).toBe(8 + 360 + 8);
   });
 });
 

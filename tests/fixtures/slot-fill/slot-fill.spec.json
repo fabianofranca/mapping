@@ -1,0 +1,131 @@
+{
+  "format": "mapping-spec",
+  "formatVersion": 27,
+  "id": "slot-fill",
+  "name": "Slot fill",
+  "version": 1,
+  "layers": [
+    {
+      "id": "fill",
+      "name": "Fill",
+      "color": "#6750A4",
+      "annotationTypes": [
+        {
+          "id": "list",
+          "name": "List",
+          "component": "components/list.json",
+          "fields": [
+            {
+              "key": "align",
+              "type": "enum",
+              "options": ["start", "center", "end"],
+              "default": "start"
+            }
+          ],
+          "examples": [
+            {
+              "name": "start",
+              "values": {
+                "align": "start"
+              }
+            },
+            {
+              "name": "center",
+              "values": {
+                "align": "center"
+              }
+            }
+          ]
+        },
+        {
+          "id": "cells",
+          "name": "Cells",
+          "component": "components/cells.json",
+          "fields": [
+            {
+              "key": "columns",
+              "type": "number",
+              "default": 2
+            }
+          ],
+          "examples": [
+            {
+              "name": "two",
+              "values": {
+                "columns": 2
+              }
+            },
+            {
+              "name": "three",
+              "values": {
+                "columns": 3
+              }
+            }
+          ]
+        },
+        {
+          "id": "stack",
+          "name": "Stack",
+          "component": "components/stack.json",
+          "fields": []
+        },
+        {
+          "id": "row",
+          "name": "Row",
+          "component": "components/row.json",
+          "fields": []
+        },
+        {
+          "id": "panel",
+          "name": "Panel",
+          "component": "components/panel.json",
+          "fields": []
+        },
+        {
+          "id": "center",
+          "name": "Center",
+          "component": "components/center.json",
+          "fields": []
+        },
+        {
+          "id": "bar",
+          "name": "Bar",
+          "component": "components/bar.json",
+          "fields": []
+        },
+        {
+          "id": "label",
+          "name": "Label",
+          "component": "components/label.json",
+          "fields": [
+            {
+              "key": "text",
+              "type": "string",
+              "default": "Label"
+            }
+          ],
+          "examples": [
+            {
+              "name": "short",
+              "values": {
+                "text": "Ok"
+              }
+            },
+            {
+              "name": "long",
+              "values": {
+                "text": "A much longer label that the drawing proof must measure by its content, not at the type's size"
+              }
+            }
+          ]
+        },
+        {
+          "id": "dot",
+          "name": "Dot",
+          "component": "components/dot.json",
+          "fields": []
+        }
+      ]
+    }
+  ]
+}
