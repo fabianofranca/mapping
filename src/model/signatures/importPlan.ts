@@ -379,7 +379,11 @@ class Importer {
     if (unit.param.required !== true || field.required === true) return;
     // A field with a default, a nullable parameter (empty is `null`) and a text one (empty is `""`)
     // are not required in practice (decision 7).
-    if (field.default !== undefined || unit.param.type.trimEnd().endsWith('?')) return;
+    if (
+      ('default' in field && field.default !== undefined) ||
+      unit.param.type.trimEnd().endsWith('?')
+    )
+      return;
     if (unit.param.value?.kind === 'text') return;
     this.note(
       field,

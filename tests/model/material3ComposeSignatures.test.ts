@@ -237,7 +237,10 @@ describe('Material 3 (Compose): the signature sheets (decision 14 of #1079)', ()
     expect(required).toHaveLength(8);
     for (const { type, field } of required) {
       const found = fieldOf(typeOf(type), field ?? '');
-      expect(found?.default, `${type}.${field}`).toBeUndefined();
+      expect(
+        found !== undefined && 'default' in found ? found.default : undefined,
+        `${type}.${field}`,
+      ).toBeUndefined();
     }
     const names = required.map((n) => /\(`([^`]+)`\)/.exec(n.notice.message)?.[1]);
     expect(new Set(names)).toEqual(
