@@ -72,6 +72,11 @@ const PENDING_AFTER_REMOVAL: string[] = [];
  * ('Out' decision of #486); the feature is covered by tests/model/specV10.test.ts and by script R18.
  */
 const MISSING_TODAY: string[] = [
+  // `decorationStyle` on a font and on a run (component formatVersion 4, stage #3287, DS3; decision 9): the stage
+  // adds no example package (each one needs its `examples/README.md` section, held by #1905), so the keys have no
+  // example today. Covered by tests/fixtures/decoration-style/, the DS1 and DS2 tests and script R66.
+  'component:font.decorationStyle',
+  'component:run.decorationStyle',
   // `except` in a slot's `accepts` clause (formatVersion 26, stage #2918, FG1; decision 11): the stage adds no
   // example package (each one needs its `examples/README.md` section, held by #1905), so the key has no example
   // today; #2951 brings a real one. Covered by tests/model/specSlotExcept.test.ts and, for the app, by
@@ -208,6 +213,17 @@ const MISSING_TODAY: string[] = [
   // tests/model/components/tokenNamedParse.test.ts, tokenNamedEngine.test.ts, tests/model/projectTokens.test.ts
   // and tests/mcp/tokenNamed.test.ts.
   'component:expr.$tokenNamed',
+  // The text operations (stage #3288, TX1 and TX2): no example package adopts them, because each package needs its
+  // `examples/README.md` section, held by #1905. Covered by the unit tests (tests/model/components/textOps.test.ts,
+  // textOpsParse.test.ts, textUnits.test.ts and tests/model/libraryTextOps.test.ts), by the fixture
+  // tests/fixtures/text-expressions/ (pinned by tests/model/textExpressionsFixture.test.ts) and, in the app and
+  // the MCP, by script R68.
+  'component:expr.$length',
+  'component:expr.$charAt',
+  'component:expr.$slice',
+  'component:expr.$upper',
+  'component:expr.$lower',
+  'component:expr.$trim',
   // Icons (formatVersion 15, stage #747, CF7): the `icons` root and the `icon` node already have an example in the
   // Material 3 library (stage #833, M1); `icon.name`/`strokeWidth` do not yet. Covered by
   // tests/model/components/icons.test.ts, libraryIcons.test.ts, tests/mcp/libraryIcons.test.ts and

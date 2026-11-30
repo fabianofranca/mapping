@@ -1,0 +1,54 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "pin-input",
+  "name": "PIN input",
+  "size": { "width": 184, "height": 48 },
+  "sizing": { "width": "hug", "height": 48 },
+  "preview": { "code": "12", "cells": 4, "hidden": "não" },
+  "template": {
+    "type": "frame",
+    "layout": { "type": "row", "gap": 8 },
+    "children": [
+      {
+        "type": "repeat",
+        "count": { "$clamp": [{ "$field": "cells", "default": 4 }, 3, 6] },
+        "direction": "row",
+        "gap": 8,
+        "template": {
+          "type": "frame",
+          "name": "cell",
+          "width": 40,
+          "height": 48,
+          "layout": { "type": "none" },
+          "fill": "#FFFFFF",
+          "stroke": {
+            "color": {
+              "$if": {
+                "$lt": [{ "$field": "$index" }, { "$length": { "$field": "code" } }]
+              },
+              "then": "#2563EB",
+              "else": "#CBD5E1"
+            },
+            "width": 2
+          },
+          "children": [
+            {
+              "type": "text",
+              "name": "digit",
+              "width": 40,
+              "height": 48,
+              "color": "#0F172A",
+              "font": { "size": 24, "align": "center", "verticalAlign": "middle" },
+              "text": {
+                "$if": { "$eq": ["hidden", "sim"] },
+                "then": "•",
+                "else": { "$charAt": [{ "$field": "code" }, { "$field": "$index" }] }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

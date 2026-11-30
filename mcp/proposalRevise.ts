@@ -162,6 +162,8 @@ async function compute(
   args: ReviseArgs,
   current: Proposal,
 ): Promise<RevisionPlan<Computed> | RevisionStop<Computed>> {
+  // Checked again on the proposal that `reviseStored` read under its lock, not only on the earlier snapshot.
+  refuseMergeProposal(current);
   const drop = args.drop ?? [];
   const operations = args.operations ?? [];
   const prepared = await prepareBatch(roots, location, operations, {
@@ -234,6 +236,18 @@ async function compute(
   };
 }
 
+/** A merge proposal is reviewed by the person, never revised by the agent (`merge-proposal`). */
+function refuseMergeProposal(p: Proposal): void {
+  if (p.merge === undefined) return;
+  throw new ToolError(
+    'merge-proposal',
+    'a merge proposal is reviewed by the person; it is not revised',
+    {
+      hint: 'tell the person to review it in the app; after the review, git add mapping.json and commit. To drop it, use withdraw_proposal',
+    },
+  );
+}
+
 /** `revise_proposal`: validates, computes and (without `dryRun`) writes the revision in the same proposal. */
 export async function reviseOnDisk(
   roots: Roots,
@@ -241,6 +255,7 @@ export async function reviseOnDisk(
   resolved: ResolvedProposal,
   args: ReviseArgs,
 ): Promise<Json> {
+  refuseMergeProposal(resolved.stored.proposal);
   if ((args.drop?.length ?? 0) === 0 && (args.operations?.length ?? 0) === 0) {
     throw new ToolError(
       'invalid-arguments',

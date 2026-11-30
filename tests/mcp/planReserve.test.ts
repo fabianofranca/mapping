@@ -199,3 +199,43 @@ describe('an open proposal that replaces a container (#2924)', () => {
     }
   });
 });
+
+// Bug #3004: a proposal that creates a page and a container on it reserves a stand-in on a page
+// that is not in the base project; that must not raise `page-missing` in the other batches.
+describe('an open proposal that creates a page and a container on it (#3004)', () => {
+  interface Result extends Plan {
+    invariantIssues?: string[];
+    errors?: unknown[];
+  }
+
+  it('other batches plan and propose normally while it is open', async () => {
+    ok(await mcp.call('create_project', { path: 'newpage', name: 'New page' }));
+    const open = await propose(mcp, 'newpage', [
+      { op: 'add_page', name: 'Extra', as: '$p' },
+      { op: 'add_container', width: 100, height: 100, background: '#FFFFFF', page: '$p' },
+    ]);
+    expect(open.proposed, JSON.stringify(open)).toBe(true);
+
+    const simple = [
+      {
+        op: 'add_container',
+        name: 'Simple',
+        width: 100,
+        height: 100,
+        background: '#FFFFFF',
+      },
+    ];
+    const planned = ok(
+      await mcp.call<Result>('plan_changes', { project: 'newpage', operations: simple }),
+    );
+    expect(planned.invariantIssues).toBeUndefined();
+    expect(planned.errors).toBeUndefined();
+    expect(planned.valid).toBe(true);
+    const other = await propose(mcp, 'newpage', simple);
+    expect(other.proposed, JSON.stringify(other)).toBe(true);
+
+    for (const item of [other, open]) {
+      ok(await mcp.call('withdraw_proposal', { ref: item.proposal.ref }));
+    }
+  });
+});

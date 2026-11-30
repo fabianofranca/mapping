@@ -1,0 +1,233 @@
+{
+  "schemaVersion": 27,
+  "revision": 5,
+  "app": "mapping",
+  "coordinateSystem": "image-pixels-exif-oriented",
+  "project": {
+    "id": "00000000-0000-4000-8000-0000000065a1",
+    "name": "Demo",
+    "createdAt": "2026-11-01T12:00:00.000Z",
+    "updatedAt": "2026-11-02T08:00:00.000Z"
+  },
+  "specializations": [],
+  "platformRepos": {},
+  "docRepos": {},
+  "pages": [
+    {
+      "id": "PG1",
+      "name": "Page 1"
+    }
+  ],
+  "layers": [
+    {
+      "id": "L1",
+      "name": "Body",
+      "color": "#D32F2F",
+      "spec": null
+    },
+    {
+      "id": "L2",
+      "name": "Glass",
+      "color": "#1E88E5",
+      "spec": null
+    }
+  ],
+  "containers": [
+    {
+      "id": "I1",
+      "name": "Side view",
+      "file": null,
+      "width": 4000,
+      "height": 3000,
+      "placement": {
+        "x": 0,
+        "y": 0,
+        "scale": 0.25
+      },
+      "parentId": null,
+      "pageId": "PG1",
+      "markingColor": null,
+      "locked": false,
+      "source": null,
+      "background": "#EEEEEE"
+    }
+  ],
+  "markings": [
+    {
+      "id": "M1",
+      "containerId": "I1",
+      "parentId": null,
+      "pageId": null,
+      "name": "Door",
+      "rect": {
+        "x": 1000,
+        "y": 1000,
+        "width": 1000,
+        "height": 1000
+      },
+      "needsReview": false,
+      "locked": false,
+      "floating": false,
+      "source": null
+    },
+    {
+      "id": "M2",
+      "containerId": "I1",
+      "parentId": "M1",
+      "pageId": null,
+      "name": "Handle",
+      "rect": {
+        "x": 1200,
+        "y": 1200,
+        "width": 400,
+        "height": 200
+      },
+      "needsReview": false,
+      "locked": false,
+      "floating": false,
+      "source": null
+    },
+    {
+      "id": "M3",
+      "containerId": "I1",
+      "parentId": "M2",
+      "pageId": null,
+      "name": "Lock",
+      "rect": {
+        "x": 1300,
+        "y": 1250,
+        "width": 50,
+        "height": 50
+      },
+      "needsReview": false,
+      "locked": false,
+      "floating": false,
+      "source": null
+    },
+    {
+      "id": "M4",
+      "containerId": "I1",
+      "parentId": null,
+      "pageId": null,
+      "name": "Clean mirror",
+      "rect": {
+        "x": 3100,
+        "y": 250,
+        "width": 300,
+        "height": 300
+      },
+      "needsReview": false,
+      "locked": false,
+      "floating": false,
+      "source": null
+    },
+    {
+      "id": "M5",
+      "containerId": "I1",
+      "parentId": null,
+      "pageId": null,
+      "name": "Window",
+      "rect": {
+        "x": 2300,
+        "y": 300,
+        "width": 600,
+        "height": 500
+      },
+      "needsReview": false,
+      "locked": false,
+      "floating": false,
+      "source": null
+    },
+    {
+      "id": "M7",
+      "containerId": "I1",
+      "parentId": null,
+      "pageId": null,
+      "name": "Badge",
+      "rect": {
+        "x": 200,
+        "y": 200,
+        "width": 150,
+        "height": 150
+      },
+      "needsReview": false,
+      "locked": false,
+      "floating": false,
+      "source": null
+    }
+  ],
+  "arrows": [],
+  "perspectives": [
+    {
+      "id": "P1",
+      "name": "Original",
+      "hiddenLayers": [],
+      "items": [
+        {
+          "root": "I1",
+          "x": 0,
+          "y": 0
+        }
+      ]
+    }
+  ],
+  "arrivals": [],
+  "annotations": [
+    {
+      "id": "A1",
+      "markingId": "M1",
+      "layerId": "L1",
+      "name": "Dent",
+      "parentAnnotationId": null,
+      "parentRole": null,
+      "type": null,
+      "values": null,
+      "entries": [
+        {
+          "id": "E1",
+          "key": "kind",
+          "value": "dent"
+        }
+      ]
+    },
+    {
+      "id": "A2",
+      "markingId": "M3",
+      "layerId": "L1",
+      "name": "Jammed",
+      "parentAnnotationId": null,
+      "parentRole": null,
+      "type": null,
+      "values": null,
+      "entries": [
+        {
+          "id": "E2",
+          "key": "state",
+          "value": "jammed"
+        },
+        {
+          "id": "E3",
+          "key": "severity",
+          "value": "high"
+        }
+      ]
+    },
+    {
+      "id": "A3",
+      "markingId": "M5",
+      "layerId": "L2",
+      "name": "Crack",
+      "parentAnnotationId": null,
+      "parentRole": null,
+      "type": null,
+      "values": null,
+      "entries": [
+        {
+          "id": "E4",
+          "key": "kind",
+          "value": "crack"
+        }
+      ]
+    }
+  ]
+}

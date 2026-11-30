@@ -1,0 +1,660 @@
+import type { Change, ChangeEntity, ProposalMergeKept } from './proposal';
+import { validateProject, type InvariantIssue } from './invariants';
+import { computeChanges } from './proposalChanges';
+import { patchProject } from './proposalApply';
+import { dependentChanges, requiredChanges } from './proposalReview';
+import {
+  currentValue,
+  entityKey,
+  fromSideRefs,
+  jsonEqual,
+  toJson,
+  toSideRefs,
+} from './proposalValues';
+import { projectIndex } from './projectIndex';
+import type { Arrival, Arrow, JsonValue, Perspective, Project } from './types';
+
+// Three-way merge of two versions of a project (stage #3220, MG1). Pure, without I/O: it runs in
+// Node (the git merge driver) and in the browser. The units are the proposal's changes: what each
+// side did to the base is `computeChanges(base, side)`, keyed by `(entity, entityId, field)`.
+// What does not conflict is applied to ours with `patchProject`; what conflicts becomes the changes
+// of a merge proposal (theirs' changes as computed from the base, `from` = base), and the project
+// stays with ours at those points. What `computeChanges` does not compare (perspectives, arrival
+// marks, the project name, the own fields of an arrow) is merged whole per entity, three-way.
+
+/** What a merge keeps as ours without review: an entity (or a field of one) the proposal cannot carry. */
+export interface MergeKept {
+  readonly entity: ProposalMergeKept['entity'];
+  readonly id: string;
+  readonly field: string | null;
+}
+
+export interface MergeResult {
+  /** The merged project, valid; `revision` and `updatedAt` are already those of the merge. */
+  readonly project: Project;
+  /** Theirs' changes that conflict: the changes of the merge proposal (ids `c1`…). */
+  readonly conflicts: readonly Change[];
+  /** What stays as ours, with no review. */
+  readonly kept: readonly MergeKept[];
+  /** How many of theirs' changes are in the result (applied, or already there). */
+  readonly merged: number;
+  /**
+   * The automatic merge broke an invariant ours did not already break: the project is ours and
+   * every change of theirs goes to the proposal.
+   */
+  readonly fallback: boolean;
+}
+
+export interface MergeRefused {
+  readonly refused: 'different-projects';
+}
+
+type Verdict = 'merge' | 'already' | 'conflict' | 'kept';
+
+// ---------------------------------------------------------------------------
+// What ours did, indexed
+
+interface OursIndex {
+  /** Ours' changes by `entity:entityId`. */
+  readonly byEntity: ReadonlyMap<string, readonly Change[]>;
+  /** Entities ours removed (`entityKey`: an arrow shares the marking's key). */
+  readonly removed: ReadonlySet<string>;
+  /** Entities ours started to cite with a strong reference (`entityKey`). */
+  readonly cited: ReadonlySet<string>;
+  /** Lists and groups of siblings ours reordered (`positionGroup`). */
+  readonly reordered: ReadonlySet<string>;
+}
+
+const ownKey = (c: Pick<Change, 'entity' | 'entityId'>): string =>
+  `${c.entity}:${c.entityId}`;
+
+/** The list or group of siblings a `position` change belongs to, in the project the change comes from. */
+function positionGroup(c: Change, p: Project): string {
+  if (c.entity !== 'marking') return c.entity;
+  const index = projectIndex(p);
+  const m = index.markings.get(c.entityId);
+  if (!m) return `marking:${c.entityId}`;
+  const page = m.containerId === null ? (index.pageOf.get(m.id) ?? '') : '';
+  return `marking|${m.containerId ?? ''}|${m.parentId ?? ''}|${page}`;
+}
+
+/** The strong references the change adds: cited after, not before. */
+function newlyCited(c: Change): string[] {
+  const before = new Set(fromSideRefs(c).map((r) => r.key));
+  return toSideRefs(c)
+    .filter((r) => r.strong && !before.has(r.key))
+    .map((r) => r.key);
+}
+
+/** Arrows whose own fields ours changed: `computeChanges` does not compare them, so a removal must still see them. */
+function editedArrows(base: Project, ours: Project): string[] {
+  const before = projectIndex(base).arrows;
+  return ours.arrows
+    .filter((a) => {
+      const was = before.get(a.id);
+      return was !== undefined && ARROW_FIELDS.some((f) => !sameJson(was[f], a[f]));
+    })
+    .map((a) => entityKey('arrow', a.id));
+}
+
+function indexOurs(changes: readonly Change[], base: Project, ours: Project): OursIndex {
+  const byEntity = new Map<string, Change[]>();
+  const removed = new Set<string>();
+  const cited = new Set<string>();
+  const reordered = new Set<string>();
+  for (const key of editedArrows(base, ours)) cited.add(key);
+  for (const c of changes) {
+    const list = byEntity.get(ownKey(c));
+    if (list) list.push(c);
+    else byEntity.set(ownKey(c), [c]);
+    if (c.kind === 'remove') removed.add(entityKey(c.entity, c.entityId));
+    else for (const key of newlyCited(c)) cited.add(key);
+    if (c.kind === 'update' && c.field === 'position') {
+      reordered.add(positionGroup(c, ours));
+    }
+  }
+  return { byEntity, removed, cited, reordered };
+}
+
+// ---------------------------------------------------------------------------
+// Classifying theirs' changes (decisions 2 and 5)
+
+/** What the driver and the proposal cannot carry: a specialization's content, a repository, a container's image. */
+function unreviewable(c: Change): boolean {
+  if (
+    c.entity === 'specialization' ||
+    c.entity === 'platformRepo' ||
+    c.entity === 'docRepo'
+  ) {
+    return true;
+  }
+  return c.entity === 'image' && (c.field === 'file' || c.field === 'size');
+}
+
+function removalVerdict(t: Change, own: readonly Change[], ours: OursIndex): Verdict {
+  if (own.some((c) => c.kind === 'remove')) return 'already';
+  // Ours changed the entity, or started to cite it (a child, an annotation): theirs' removal is a decision.
+  return own.length > 0 || ours.cited.has(entityKey(t.entity, t.entityId))
+    ? 'conflict'
+    : 'merge';
+}
+
+function creationVerdict(t: Change, own: readonly Change[]): Verdict {
+  const created = own.find((c) => c.kind === 'create');
+  if (!created) return 'merge';
+  // The same new id on both sides: equal is already there; different cannot be accepted (`entity-exists`).
+  return jsonEqual(created.to, t.to) ? 'already' : 'kept';
+}
+
+function updateVerdict(
+  t: Change,
+  own: readonly Change[],
+  ours: OursIndex,
+  theirs: Project,
+): Verdict {
+  if (own.some((c) => c.kind === 'remove')) return 'conflict';
+  const same = own.find((c) => c.kind === 'update' && c.field === t.field);
+  if (same) return jsonEqual(same.to, t.to) ? 'already' : 'conflict';
+  if (t.field === 'position' && ours.reordered.has(positionGroup(t, theirs))) {
+    return 'conflict';
+  }
+  return 'merge';
+}
+
+/** The `parentId` a marking creation carries: derived, so the settle gives it again when it is gone. */
+function derivedParentKey(c: Change): string | null {
+  if (c.kind !== 'create' || c.entity !== 'marking') return null;
+  const parent =
+    c.to !== null && typeof c.to === 'object'
+      ? (c.to as { parentId?: unknown }).parentId
+      : null;
+  return typeof parent === 'string' ? `marking:${parent}` : null;
+}
+
+/** Theirs cites an entity ours removed: a dependency conflict (a specialization cannot be put back: kept). */
+function dependencyVerdict(t: Change, ours: OursIndex): Verdict {
+  if (t.kind === 'remove') return 'merge';
+  const parent = derivedParentKey(t);
+  const cited = toSideRefs(t).filter(
+    (r) => r.strong && r.key !== parent && ours.removed.has(r.key),
+  );
+  if (cited.length === 0) return 'merge';
+  return cited.some((r) => r.key.startsWith('specialization:')) ? 'kept' : 'conflict';
+}
+
+function classify(t: Change, ours: OursIndex, theirs: Project): Verdict {
+  const own = ours.byEntity.get(ownKey(t)) ?? [];
+  let verdict: Verdict;
+  if (t.kind === 'remove') verdict = removalVerdict(t, own, ours);
+  else if (t.kind === 'create') verdict = creationVerdict(t, own);
+  else verdict = updateVerdict(t, own, ours, theirs);
+  if (verdict === 'merge') verdict = dependencyVerdict(t, ours);
+  return verdict === 'conflict' && unreviewable(t) ? 'kept' : verdict;
+}
+
+/**
+ * A change that depends on one that conflicts (or is kept) conflicts too, and so does what a
+ * conflicting removal takes with it (the cascade): the person decides the whole, not half of it.
+ */
+function propagate(changes: readonly Change[], verdicts: Map<string, Verdict>): void {
+  const index = { changes };
+  const verdictOf = (id: string): Verdict => verdicts.get(id) ?? 'merge';
+  for (;;) {
+    const blocked = changes
+      .filter((c) => ['conflict', 'kept'].includes(verdictOf(c.id)))
+      .map((c) => c.id);
+    const removals = changes
+      .filter((c) => c.kind === 'remove' && verdictOf(c.id) === 'conflict')
+      .map((c) => c.id);
+    const pulled = [
+      ...dependentChanges(index, blocked),
+      ...requiredChanges(index, removals),
+    ].filter((id) => verdictOf(id) === 'merge');
+    if (pulled.length === 0) return;
+    for (const id of pulled) verdicts.set(id, 'conflict');
+  }
+}
+
+interface Plan {
+  readonly merging: Change[];
+  readonly conflicting: Change[];
+  readonly kept: MergeKept[];
+  readonly already: number;
+}
+
+const keptKey = (k: MergeKept): string => `${k.entity}|${k.id}|${k.field ?? ''}`;
+
+function keptOf(c: Change): MergeKept {
+  return { entity: c.entity, id: c.entityId, field: c.field };
+}
+
+function planChanges(
+  theirsChanges: readonly Change[],
+  ours: OursIndex,
+  theirs: Project,
+): Plan {
+  const verdicts = new Map(
+    theirsChanges.map((t) => [t.id, classify(t, ours, theirs)] as const),
+  );
+  propagate(theirsChanges, verdicts);
+  const plan: Plan = { merging: [], conflicting: [], kept: [], already: 0 };
+  let already = 0;
+  for (const t of theirsChanges) {
+    const verdict = verdicts.get(t.id);
+    if (verdict === 'merge') plan.merging.push(t);
+    else if (verdict === 'conflict') plan.conflicting.push(t);
+    else if (verdict === 'kept') plan.kept.push(keptOf(t));
+    else already++;
+  }
+  return { ...plan, already };
+}
+
+// ---------------------------------------------------------------------------
+// The rewrites of decision 6: what ours removed and theirs still needs comes back whole
+
+interface Ref {
+  readonly entity: ChangeEntity;
+  readonly id: string;
+}
+
+const refKey = (r: Ref): string => `${r.entity}:${r.id}`;
+
+/** The entity a reference key (`entityKey`) names in theirs, if there is one. */
+function resolveRef(key: string, theirs: Project): Ref | null {
+  const sep = key.indexOf(':');
+  const kind = key.slice(0, sep);
+  const id = key.slice(sep + 1);
+  const index = projectIndex(theirs);
+  if (kind === 'marking') {
+    if (index.markings.has(id)) return { entity: 'marking', id };
+    return index.arrows.has(id) ? { entity: 'arrow', id } : null;
+  }
+  const known: Record<string, boolean> = {
+    image: index.containers.has(id),
+    layer: index.layers.has(id),
+    annotation: index.annotations.has(id),
+    page: theirs.pages.some((g) => g.id === id),
+  };
+  return known[kind] === true ? { entity: kind as ChangeEntity, id } : null;
+}
+
+/** What ours removed that the conflicting changes need: the entity itself, or what a change cites. */
+function neededRoots(
+  conflicting: readonly Change[],
+  ours: OursIndex,
+  theirs: Project,
+): Ref[] {
+  const out: Ref[] = [];
+  const add = (key: string) => {
+    const ref = ours.removed.has(key) ? resolveRef(key, theirs) : null;
+    if (ref) out.push(ref);
+  };
+  for (const t of conflicting) {
+    if (t.kind === 'remove') continue;
+    if (t.kind === 'update') add(entityKey(t.entity, t.entityId));
+    for (const r of toSideRefs(t)) if (r.strong) add(r.key);
+  }
+  return out;
+}
+
+/** The annotations of theirs on a marking or arrow that ours lacks and theirs did not create. */
+function lostAnnotations(
+  owner: Ref,
+  ours: Project,
+  theirs: Project,
+  created: ReadonlySet<string>,
+): Ref[] {
+  if (owner.entity !== 'marking' && owner.entity !== 'arrow') return [];
+  const have = projectIndex(ours).annotations;
+  return theirs.annotations
+    .filter(
+      (a) =>
+        a.markingId === owner.id && !have.has(a.id) && !created.has(`annotation:${a.id}`),
+    )
+    .map((a) => ({ entity: 'annotation' as const, id: a.id }));
+}
+
+/** `theirs` without the entities of `set`: the base that makes their creations come out of `computeChanges`. */
+function withoutRefs(theirs: Project, set: ReadonlyMap<string, Ref>): Project {
+  const has = (entity: ChangeEntity, id: string) => set.has(`${entity}:${id}`);
+  return {
+    ...theirs,
+    pages: theirs.pages.filter((g) => !has('page', g.id)),
+    layers: theirs.layers.filter((l) => !has('layer', l.id)),
+    containers: theirs.containers.filter((c) => !has('image', c.id)),
+    markings: theirs.markings.filter((m) => !has('marking', m.id)),
+    arrows: theirs.arrows.filter((a) => !has('arrow', a.id)),
+    annotations: theirs.annotations.filter((a) => !has('annotation', a.id)),
+  };
+}
+
+/** The creations of theirs' whole entities in `set`, as `computeChanges` writes a creation. */
+function creationsOf(theirs: Project, set: ReadonlyMap<string, Ref>): Change[] {
+  return computeChanges(withoutRefs(theirs, set), theirs).filter(
+    (c) => c.kind === 'create' && set.has(ownKey(c)),
+  );
+}
+
+/** What a creation cites that ours removed (the marking's parent is derived: the settle gives it again). */
+function citedRemoved(c: Change, ours: OursIndex, theirs: Project): Ref[] {
+  const parent = derivedParentKey(c);
+  return toSideRefs(c)
+    .filter((r) => r.strong && ours.removed.has(r.key))
+    .filter((r) => r.key !== parent)
+    .map((r) => resolveRef(r.key, theirs))
+    .filter((r): r is Ref => r !== null);
+}
+
+function resurrection(
+  conflicting: readonly Change[],
+  ours: OursIndex,
+  oursProject: Project,
+  theirs: Project,
+  theirsChanges: readonly Change[],
+): { creations: Change[]; replaced: ReadonlySet<string> } {
+  const created = new Set(
+    theirsChanges.filter((c) => c.kind === 'create').map((c) => ownKey(c)),
+  );
+  const set = new Map<string, Ref>();
+  let queue = neededRoots(conflicting, ours, theirs);
+  while (queue.length > 0) {
+    const fresh = queue.filter((r) => !set.has(refKey(r)));
+    for (const r of fresh) set.set(refKey(r), r);
+    const more = fresh.flatMap((r) => lostAnnotations(r, oursProject, theirs, created));
+    const cited = creationsOf(theirs, set).flatMap((c) => citedRemoved(c, ours, theirs));
+    queue = [...more, ...cited].filter((r) => !set.has(refKey(r)));
+  }
+  const replaced = new Set(set.keys());
+  return { creations: set.size === 0 ? [] : creationsOf(theirs, set), replaced };
+}
+
+const CREATION_ORDER: readonly ChangeEntity[] = [
+  'page',
+  'layer',
+  'image',
+  'marking',
+  'arrow',
+  'annotation',
+];
+
+/** The conflicts as the proposal's changes: the creations first, then the rest in theirs' order, ids `c1`…. */
+function numbered(creations: readonly Change[], rest: readonly Change[]): Change[] {
+  const rank = (c: Change) => CREATION_ORDER.indexOf(c.entity);
+  const ordered = [...creations].sort((a, b) => rank(a) - rank(b));
+  return [...ordered, ...rest].map((c, i) => ({ ...c, id: `c${i + 1}` }));
+}
+
+// ---------------------------------------------------------------------------
+// What computeChanges does not compare (decision 4): three-way per whole entity
+
+type Side = 'ours' | 'theirs' | 'kept';
+
+function sameJson(a: unknown, b: unknown): boolean {
+  const json = (x: unknown): JsonValue | undefined =>
+    x === undefined ? undefined : toJson(x);
+  return jsonEqual(json(a), json(b));
+}
+
+/** An item changed on one side takes that side; changed on both, differently, stays as ours and is kept. */
+function threeWay(base: unknown, ours: unknown, theirs: unknown): Side {
+  if (sameJson(ours, theirs)) return 'ours';
+  if (sameJson(base, ours)) return 'theirs';
+  return sameJson(base, theirs) ? 'ours' : 'kept';
+}
+
+interface Whole {
+  readonly project: Project;
+  /** Changed on both sides: stays as ours. */
+  readonly kept: MergeKept[];
+  /** Theirs' changes taken into the project (not applied when the merge falls back). */
+  readonly taken: MergeKept[];
+}
+
+function mergeList<T>(
+  patched: readonly T[],
+  oursList: readonly T[],
+  baseList: readonly T[],
+  theirsList: readonly T[],
+  idOf: (item: T) => string,
+): { list: T[]; kept: string[]; taken: string[] } {
+  const byId = (list: readonly T[]) => new Map(list.map((x) => [idOf(x), x] as const));
+  const [inBase, inOurs, inTheirs, inPatched] = [
+    baseList,
+    oursList,
+    theirsList,
+    patched,
+  ].map(byId) as [Map<string, T>, Map<string, T>, Map<string, T>, Map<string, T>];
+  const ids = [...new Set([...patched, ...theirsList, ...baseList].map(idOf))];
+  const chosen = new Map<string, T | undefined>();
+  const kept: string[] = [];
+  const taken: string[] = [];
+  for (const id of ids) {
+    const side = threeWay(inBase.get(id), inOurs.get(id), inTheirs.get(id));
+    if (side === 'theirs') {
+      chosen.set(id, inTheirs.get(id));
+      taken.push(id);
+    } else {
+      chosen.set(id, inPatched.get(id));
+      if (side === 'kept') kept.push(id);
+    }
+  }
+  const order = [
+    ...patched.map(idOf),
+    ...theirsList.map(idOf).filter((id) => !inPatched.has(id)),
+  ];
+  const list = [...new Set(order)]
+    .map((id) => chosen.get(id))
+    .filter((x): x is T => x !== undefined);
+  return { list, kept, taken };
+}
+
+const ARROW_FIELDS = [
+  'from',
+  'to',
+  'fromSide',
+  'toSide',
+  'points',
+  'style',
+  'name',
+  'locked',
+] as const;
+
+/** The own fields of an arrow that the three versions keep: theirs where only theirs changed. */
+function mergeArrow(
+  patched: Arrow,
+  base: Arrow,
+  ours: Arrow,
+  theirs: Arrow,
+  out: { kept: MergeKept[]; taken: MergeKept[] },
+): Arrow {
+  let next = patched;
+  for (const field of ARROW_FIELDS) {
+    const side = threeWay(base[field], ours[field], theirs[field]);
+    const item: MergeKept = { entity: 'arrow', id: patched.id, field };
+    if (side === 'theirs') {
+      next = { ...next, [field]: theirs[field] };
+      out.taken.push(item);
+    } else if (side === 'kept') out.kept.push(item);
+  }
+  return next;
+}
+
+function mergeArrows(
+  patched: Project,
+  base: Project,
+  ours: Project,
+  theirs: Project,
+  out: { kept: MergeKept[]; taken: MergeKept[] },
+): Arrow[] {
+  const [b, o, t] = [base, ours, theirs].map((p) => projectIndex(p).arrows);
+  for (const [id, ab] of b ?? []) {
+    const at = t?.get(id);
+    if (o?.has(id) || !at) continue;
+    for (const field of ARROW_FIELDS) {
+      if (!sameJson(ab[field], at[field])) out.kept.push({ entity: 'arrow', id, field });
+    }
+  }
+  return patched.arrows.map((a) => {
+    const [ab, ao, at] = [b?.get(a.id), o?.get(a.id), t?.get(a.id)];
+    return ab && ao && at ? mergeArrow(a, ab, ao, at, out) : a;
+  });
+}
+
+function mergeWhole(
+  patched: Project,
+  base: Project,
+  ours: Project,
+  theirs: Project,
+): Whole {
+  const kept: MergeKept[] = [];
+  const taken: MergeKept[] = [];
+  const asItem = (entity: MergeKept['entity'], id: string): MergeKept => ({
+    entity,
+    id,
+    field: null,
+  });
+  const perspectives = mergeList<Perspective>(
+    patched.perspectives,
+    ours.perspectives,
+    base.perspectives,
+    theirs.perspectives,
+    (x) => x.id,
+  );
+  const arrivals = mergeList<Arrival>(
+    patched.arrivals,
+    ours.arrivals,
+    base.arrivals,
+    theirs.arrivals,
+    (x) => x.root,
+  );
+  kept.push(...perspectives.kept.map((id) => asItem('perspective', id)));
+  taken.push(...perspectives.taken.map((id) => asItem('perspective', id)));
+  kept.push(...arrivals.kept.map((id) => asItem('arrival', id)));
+  taken.push(...arrivals.taken.map((id) => asItem('arrival', id)));
+  const name = threeWay(base.project.name, ours.project.name, theirs.project.name);
+  const nameItem: MergeKept = { entity: 'projectInfo', id: 'project', field: 'name' };
+  if (name === 'kept') kept.push(nameItem);
+  if (name === 'theirs') taken.push(nameItem);
+  const arrows = mergeArrows(patched, base, ours, theirs, { kept, taken });
+  return {
+    project: {
+      ...patched,
+      project: {
+        ...patched.project,
+        name: name === 'theirs' ? theirs.project.name : patched.project.name,
+      },
+      perspectives: perspectives.list,
+      arrivals: arrivals.list,
+      arrows,
+    },
+    kept,
+    taken,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Validity and fallback (decision 7)
+
+const issueKey = (i: InvariantIssue): string =>
+  `${i.code}|${i.entity}|${i.id}|${i.otherId ?? ''}`;
+
+/** The merged project has an issue that ours does not already have. */
+function breaksInvariants(merged: Project, ours: Project): boolean {
+  const had = new Set(validateProject(ours).map(issueKey));
+  return validateProject(merged).some((i) => !had.has(issueKey(i)));
+}
+
+/** Ours already has what the change proposes (the fallback does not carry it). */
+function oursHas(ours: Project, c: Change): boolean {
+  const current = currentValue(ours, c);
+  if (c.kind === 'remove') return current === undefined;
+  return current !== undefined && jsonEqual(current, c.to);
+}
+
+/** The merge revision and date (decision 11): the larger revision plus one, the later `updatedAt`. */
+function stamped(p: Project, ours: Project, theirs: Project): Project {
+  const later =
+    Date.parse(theirs.project.updatedAt) > Date.parse(ours.project.updatedAt)
+      ? theirs.project.updatedAt
+      : ours.project.updatedAt;
+  return {
+    ...p,
+    revision: Math.max(ours.revision, theirs.revision) + 1,
+    project: { ...p.project, updatedAt: later },
+  };
+}
+
+function uniqueKept(items: readonly MergeKept[]): MergeKept[] {
+  const seen = new Set<string>();
+  return items.filter((k) => {
+    const key = keptKey(k);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+/**
+ * The fallback: the project is ours; every change of theirs that ours does not already have goes to
+ * the proposal, as computed from the base. What the proposal cannot carry stays in `kept`.
+ */
+function fallbackResult(
+  ours: Project,
+  theirs: Project,
+  theirsChanges: readonly Change[],
+  plan: Plan,
+  whole: Whole,
+): MergeResult {
+  const pending = theirsChanges.filter((c) => !oursHas(ours, c));
+  const reviewable = pending.filter((c) => !unreviewable(c));
+  const blocked = pending.filter(unreviewable).map(keptOf);
+  const already = theirsChanges.length - pending.length;
+  const keptKeys = new Set(plan.kept.map(keptKey));
+  const conflicts = reviewable.filter((c) => !keptKeys.has(keptKey(keptOf(c))));
+  return {
+    project: stamped(ours, ours, theirs),
+    conflicts: numbered([], conflicts),
+    kept: uniqueKept([...plan.kept, ...blocked, ...whole.kept, ...whole.taken]),
+    merged: already,
+    fallback: true,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// The merge
+
+/**
+ * Merges `ours` and `theirs`, two versions of the project that left `base`. All three must be the
+ * same project (`project.id`); otherwise it is refused. See the file's header and decisions 1 to 9
+ * of stage #3220.
+ */
+export function mergeProjects(
+  base: Project,
+  ours: Project,
+  theirs: Project,
+): MergeResult | MergeRefused {
+  if (base.project.id !== ours.project.id || ours.project.id !== theirs.project.id) {
+    return { refused: 'different-projects' };
+  }
+  const oursChanges = computeChanges(base, ours);
+  const theirsChanges = computeChanges(base, theirs);
+  const index = indexOurs(oursChanges, base, ours);
+  const plan = planChanges(theirsChanges, index, theirs);
+  const patched = patchProject(ours, plan.merging);
+  const whole = mergeWhole(patched.project, base, ours, theirs);
+  const candidate = stamped(whole.project, ours, theirs);
+  if (patched.problems.length > 0 || breaksInvariants(candidate, ours)) {
+    return fallbackResult(ours, theirs, theirsChanges, plan, whole);
+  }
+  const back = resurrection(plan.conflicting, index, ours, theirs, theirsChanges);
+  const rest = plan.conflicting.filter(
+    (c) => !(c.kind === 'update' && back.replaced.has(ownKey(c))),
+  );
+  return {
+    project: candidate,
+    conflicts: numbered(back.creations, rest),
+    kept: uniqueKept([...plan.kept, ...whole.kept]),
+    merged: plan.merging.length + plan.already,
+    fallback: false,
+  };
+}

@@ -5,6 +5,7 @@ import { USAGE, UsageError, parseArgs } from './args';
 import { MAX_MESSAGE_BYTES } from './image/formats';
 import { initShaper } from './image/harfbuzz';
 import { ImageServer } from './imageServer';
+import { runMergeDriver } from './mergeDriver';
 import { scratchOverlap } from './paths';
 import { runPlugin } from './pluginRunner';
 import { createServer } from './server';
@@ -64,6 +65,13 @@ async function main(): Promise<void> {
   }
   if (options.checkPluginRunner) {
     process.exitCode = await checkPluginRunner();
+    return;
+  }
+  if (options.mergeDriver) {
+    // Before any server, HTTP or HarfBuzz start; nothing on stdout (git reads stderr).
+    const outcome = await runMergeDriver(options.mergeDriver);
+    if (outcome.message !== null) process.stderr.write(`${outcome.message}\n`);
+    process.exitCode = outcome.code;
     return;
   }
   const roots = options.roots.map((root) => resolve(root));

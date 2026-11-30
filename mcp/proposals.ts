@@ -42,6 +42,7 @@ import {
   awaitingView,
   droppedFrom,
   isRevisable,
+  mergeView,
   progressView,
   proposedProject,
   reviewHint,
@@ -359,6 +360,7 @@ export class Proposals {
           ...(supersededBy.has(s.id) ? { supersededBy: supersededBy.get(s.id) } : {}),
           progress: progressView(p),
           conflicts,
+          ...mergeView(p),
           ...lastRevisedView(p),
         };
       });
@@ -423,6 +425,7 @@ export class Proposals {
         baseRevision: p.baseRevision,
         supersedes: p.supersedes === null ? null : refTo(all, refs, p.supersedes),
         operations: p.operations.length,
+        ...mergeView(p),
         ...revisionsView(p),
       },
       project: {

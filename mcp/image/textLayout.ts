@@ -1,4 +1,9 @@
 import { lineBaseline, type CapMetrics } from '../../src/model/components/baseline';
+import {
+  dashRanges,
+  dotCenters,
+  type DecorationStyle,
+} from '../../src/model/components/decoration';
 import type { TextMeasurer } from '../../src/model/components/instantiate';
 import type { RunLayout, RunPiece } from '../../src/model/components/richText';
 import type { SceneTextRun, TextNode } from '../../src/model/components/scene';
@@ -68,6 +73,17 @@ const rectPolygon = (x: number, y: number, w: number, h: number): Polygon => [
   { x, y: y + h },
 ];
 
+/** The segments of a dot's outline (a multiple of 4, so the box of the polygon is the circle's). */
+const DOT_SEGMENTS = 24;
+
+/** A circle as a polygon, its first vertex at angle 0. */
+function circlePolygon(cx: number, cy: number, radius: number): Polygon {
+  return Array.from({ length: DOT_SEGMENTS }, (_, i) => {
+    const angle = (2 * Math.PI * i) / DOT_SEGMENTS;
+    return { x: cx + radius * Math.cos(angle), y: cy + radius * Math.sin(angle) };
+  });
+}
+
 /**
  * The vertical metrics of the node's font (the base of `cap-middle`), read from the face that lays the node's `text`
  * out (the library font's, or the embedded one when its shaping throws).
@@ -90,6 +106,7 @@ function lineInk(
   top: number,
   lineHeight: number,
   decoration: 'underline' | 'line-through' | undefined,
+  decorationStyle?: DecorationStyle,
 ): Polygon[] {
   // The baseline is computed inside the guarded layout, from the face that lays the text out.
   const { polygons, baseline } = textPolygons(
@@ -104,21 +121,41 @@ function lineInk(
   if (decoration === undefined) return polygons;
   return [
     ...polygons,
-    decorationBar(decoration, spec, x, baseline, textWidth(book, text, spec)),
+    ...decorationBar(
+      decoration,
+      decorationStyle,
+      spec,
+      x,
+      baseline,
+      textWidth(book, text, spec),
+    ),
   ];
 }
 
+/**
+ * The decoration of a line from `x` over `width`: one solid bar (`solid` or no style), or the dots or the dashes of the
+ * shared pattern (`src/model/components/decoration.ts`) at the bar's `y` and thickness (stage #3287, decision 8).
+ */
 function decorationBar(
   decoration: 'underline' | 'line-through',
+  style: DecorationStyle | undefined,
   spec: FontSpec,
   x: number,
   baseline: number,
   width: number,
-): Polygon {
+): Polygon[] {
   const thickness = Math.max(1, spec.size / 14);
   const y =
     decoration === 'underline' ? baseline + spec.size * 0.12 : baseline - spec.size * 0.3;
-  return rectPolygon(x, y, width, thickness);
+  if (style === 'dotted')
+    return dotCenters(width, spec.size).map((c) =>
+      circlePolygon(x + c, y + thickness / 2, thickness / 2),
+    );
+  if (style === 'dashed')
+    return dashRanges(width, spec.size).map(([from, to]) =>
+      rectPolygon(x + from, y, to - from, thickness),
+    );
+  return [rectPolygon(x, y, width, thickness)];
 }
 
 /** A piece of a justified line: a word, its offsets in the line, its `x` and the direction of the run it sits in. */
@@ -183,6 +220,7 @@ function justifiedInk(
   top: number,
   lineHeight: number,
   decoration: 'underline' | 'line-through' | undefined,
+  decorationStyle?: DecorationStyle,
 ): Polygon[] {
   const spaces = line.split(' ').length - 1;
   const spaceWidth = textWidth(book, ' ', spec);
@@ -215,7 +253,10 @@ function justifiedInk(
     lineHeight,
     fontExtents(layingFace(book, line, spec), spec.size),
   );
-  return [...polygons, decorationBar(decoration, spec, 0, baseline, nodeWidth)];
+  return [
+    ...polygons,
+    ...decorationBar(decoration, decorationStyle, spec, 0, baseline, nodeWidth),
+  ];
 }
 
 function plainInk(node: TextNode, measure: TextMeasurer, book: FontBook): TextInk {
@@ -253,6 +294,7 @@ function plainInk(node: TextNode, measure: TextMeasurer, book: FontBook): TextIn
           top + i * lineHeight,
           lineHeight,
           style.decoration,
+          style.decorationStyle,
         ),
       );
       return;
@@ -266,6 +308,7 @@ function plainInk(node: TextNode, measure: TextMeasurer, book: FontBook): TextIn
         top + i * lineHeight,
         lineHeight,
         style.decoration,
+        style.decorationStyle,
       ),
     );
   });
@@ -308,6 +351,7 @@ function pieceInk(
       top + (padV ?? 0),
       piece.height - 2 * (padV ?? 0),
       run.decoration,
+      run.decorationStyle,
     ),
     color: run.color,
   });

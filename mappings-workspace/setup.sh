@@ -29,7 +29,9 @@
 # Touches: tools/mapping-mcp.js(.sha256), tools/mapping-signature.mjs(.sha256), .agents/skills/spec-author, .claude/skills/spec-author,
 # .agents/skills/watch-conversations, .claude/skills/watch-conversations,
 # watch-comments.mjs (in the root; overwritten by the release's version, no backup), setup.sh itself and the block between the mapping:begin/end markers of AGENTS.md (with a copy
-# AGENTS.md.bak-YYYYMMDD-HHMMSS when the file changes). Never changes or moves projetos/, especializacoes/,
+# AGENTS.md.bak-YYYYMMDD-HHMMSS when the file changes), and, inside a git work tree only, the root .gitattributes
+# (creates it or appends the line `mapping.json merge=mapping` once; no other line is rewritten) and the local git config
+# of the repository (merge.mapping.name and merge.mapping.driver, the Mapping merge driver). Never changes or moves projetos/, especializacoes/,
 # projects/ and specializations/ (it only creates the new-name folder of a pair when neither name exists), an existing CLAUDE.md (and does not create one), .mcp.json or the
 # configs of the other clients.
 set -euo pipefail
@@ -71,6 +73,8 @@ AGENTS_SUMMARY=""
 WATCHER_SUMMARY=""
 WATCH_SKILL_SUMMARY=""
 EXTRACTOR_SUMMARY=""
+MERGE_SUMMARY=""
+MERGE_CHANGED=0
 HAVE_SETUP=0
 HAVE_BLOCK=0
 HAVE_WATCHER=0
@@ -492,6 +496,51 @@ ensure_folders() {
   fi
 }
 
+# Registers the Mapping merge driver (`mapping.json merge=mapping`) inside a git work tree:
+# the line in the root .gitattributes (created, or appended once; other lines are never rewritten)
+# and the local git config. Outside git it does nothing. The step is best effort: a file or config
+# that cannot be written leaves a summary line, never a half-finished setup.
+write_merge_driver() {
+  local line='mapping.json merge=mapping' name='Mapping project merge' script driver prefix
+  prefix="$(git rev-parse --show-prefix)" || return 1
+  script="${prefix}tools/mapping-mcp.js"
+  # git runs the driver through a shell: a path with a space or a quote needs quotes.
+  case "$script" in
+    *[!A-Za-z0-9_./-]*) script="'$(printf '%s' "$script" | sed "s/'/'\\\\''/g")'" ;;
+  esac
+  driver="node $script --merge-driver %O %A %B %P"
+  if ! grep -qxF "$line" .gitattributes 2>/dev/null; then
+    # A last line without a newline gets one first, so the new line never joins it.
+    if [ -s .gitattributes ] && [ -n "$(tail -c 1 .gitattributes)" ]; then printf '\n' >>.gitattributes || return 1; fi
+    printf '%s\n' "$line" >>.gitattributes || return 1
+    MERGE_CHANGED=1
+  fi
+  if [ "$(git config --local --get merge.mapping.name 2>/dev/null || true)" != "$name" ]; then
+    git config --local merge.mapping.name "$name" || return 1
+    MERGE_CHANGED=1
+  fi
+  if [ "$(git config --local --get merge.mapping.driver 2>/dev/null || true)" != "$driver" ]; then
+    git config --local merge.mapping.driver "$driver" || return 1
+    MERGE_CHANGED=1
+  fi
+}
+
+install_merge_driver() {
+  if [ "$(git rev-parse --is-inside-work-tree 2>/dev/null || true)" != "true" ]; then
+    MERGE_SUMMARY="skipped (not a git repository)"
+    return 0
+  fi
+  MERGE_CHANGED=0
+  if ! write_merge_driver; then
+    warn "could not write .gitattributes or the git config; the merge driver is not installed."
+    MERGE_SUMMARY="skipped (could not write .gitattributes or the git config)"
+  elif [ "$MERGE_CHANGED" = 1 ]; then
+    MERGE_SUMMARY="installed"
+  else
+    MERGE_SUMMARY="no change"
+  fi
+}
+
 # --- main ----------------------------------------------------------------------------------
 
 main() {
@@ -506,6 +555,7 @@ main() {
   install_watch_skill
   install_watcher
   install_extractor
+  install_merge_driver
   update_agents
   echo "Server: $(node tools/mapping-mcp.js --version)"
   echo "Skill: $SKILL_FROM"
@@ -513,6 +563,7 @@ main() {
   echo "AGENTS.md: $AGENTS_SUMMARY"
   echo "Watcher: $WATCHER_SUMMARY"
   echo "Extractor: $EXTRACTOR_SUMMARY"
+  echo "Merge driver: $MERGE_SUMMARY"
   echo "Done. Open this folder in the agent and approve the 'mapping' server; fill in 'What these mappings are for' in AGENTS.md."
 }
 

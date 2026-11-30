@@ -586,6 +586,7 @@ export const templatePtBR: {
   'model.component.expectedOperands': 'esperava lista de operandos',
   'model.component.needsOperands': 'precisa de {min} operandos',
   'model.component.needsOperandsOrMore': 'precisa de {min} ou mais operandos',
+  'model.component.needsOperandsRange': 'precisa de {min} ou {max} operandos',
   'model.component.opOnlyNumber': '{op} só vale onde se espera número',
   'model.component.expectedWidthHeight': 'esperava "width" ou "height"',
   'model.component.tokenOnlyWhere':
