@@ -15,6 +15,8 @@
 - The review no longer locks the perspective: it opens on Full (with the notice "The review opens on Full. Switch perspective to compare.") and the perspective picker stays free. In the Proposed view a perspective only the proposal creates can be opened (never kept; the one open before comes back with the Current view, on exit or when the proposal closes), the session lists them (with the ones the proposal deletes after the others), and a deleted one that was open falls back to Full with "<name> is deleted in this proposal." Choosing a change whose item the open perspective does not show opens Full with the existing notice. The review stays read-only and the quick review stays on Full.
 - The interactive guide says the Full perspective is where the review of a proposal opens, not where proposals are accepted.
 - "Go to the marking" of the move-refusal dialog now brings the marking into view even when the page and the perspective do not change (a minimal pan; "Go to the arrow" still centers). In the review's perspective picker the "Changed/New/Deleted in this proposal" tag moves to the second line, so the name stays readable, and the "Perspective: <name>" line of the review rows keeps its text: it sits on its own wrapping line under the row label (full text in the tooltip).
+- The `dist/index.html` ceiling went up 16 KiB, from 2949120 to 2965504, under the budget rule; above the limits, `bug` #3399 asks the owner to review the size
+
 
 ## Corrigido
 
