@@ -99,7 +99,7 @@ describe('checkEpicVersion (job epic of ci.yml)', () => {
       'src/model/c.ts',
       'src/model/d.ts',
       'docs/AGENT-GUIDE.md',
-      'libraries/notas/index.ts',
+      'libraries/notes/index.ts',
     ];
     const r = checkEpicVersion({ version: '0.28.2', tags: TAGS, changed });
     expect(r.ok).toBe(false);

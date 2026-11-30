@@ -58,12 +58,12 @@ Reference: Compose `material3` 1.4.0, commit `5113b82a4ed6416d6344efa50e41db8cb6
 - `background` and the fill follow the theme role in both modes; `none` draws no background (`Modifier.background` is optional).
 - The `padding` insets the content area (the background covers the whole Box, like `Modifier.background(...).padding(...)`).
 - The default of `contentAlignment` is `TopStart`, that of `Box.kt`.
-- `contentAlignment` becomes the slot's `align` (vertical) and `justify` (horizontal), which is now an aligned `layout: none` (format 4): `Top*`, `Center*` and `Bottom*` give `start`, `center` and `end` in height, and `*Start`, `*Center` and `*End` give the same in width, through a `$switch` on the field. **Arrange** puts each child alone in the slot box by the alignment (the children remain overlapped, as in `BoxMeasurePolicy`, `Box.kt` lines 80 to 90 and 124 to 220, where `Alignment.align` positions each child); with `TopStart` Arrange does not move the children, each stays where the person marked it.
-- `height` `fill` or `fixed` keeps the marking height in Arrange, which is where the vertical alignment shows; with `wrap` (the default) the Box hugs the children and the height is that of the tallest.
+- `contentAlignment` becomes the slot's `align` (vertical) and `justify` (horizontal), which is now an aligned `layout: none` (format 4): `Top*`, `Center*` and `Bottom*` give `start`, `center` and `end` in height, and `*Start`, `*Center` and `*End` give the same in width, through a `$switch` on the field. The slot layout puts each child alone in the slot box by the alignment (the children remain overlapped, as in `BoxMeasurePolicy`, `Box.kt` lines 80 to 90 and 124 to 220, where `Alignment.align` positions each child); with `TopStart` the layout does not move the children, each stays where the person marked it.
+- `height` `fill` or `fixed` keeps the marking height in the layout, which is where the vertical alignment shows; with `wrap` (the default) the Box hugs the children and the height is that of the tallest.
 
 **What still differs from Compose**
 
-- The alignment only acts when the person asks for **Arrange**: when marking a new child, it stays where it was marked, and moving a child by hand takes it out of the alignment until the next Arrange. Compose aligns at every measurement.
+- The alignment acts when the slot is laid out: a child moved by hand stays where it was dropped until the next layout. Compose aligns at every measurement.
 - The per-child `Modifier.align(...)` (`BoxScope.align`, `Box.kt` line 249) does not exist: `contentAlignment` applies to all the children; for a child outside the rule, leave `TopStart` and position it by hand.
-- `weight` only shows in the label: Arrange does not read the children's fields (the format's `weight` belongs to template nodes).
+- `weight` only shows in the label: the layout does not read the children's fields (the format's `weight` belongs to template nodes).
 - `propagateMinConstraints` is a field and code, but the drawing does not use it; the parent's minimum constraints are not fields of the type.

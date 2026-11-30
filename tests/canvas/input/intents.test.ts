@@ -72,7 +72,7 @@ describe('intentAt', () => {
     expect(intentAt(c, { x: 102, y: 98 })).toEqual({
       kind: 'resize-marking',
       markingId: 'M1',
-      corner: 'nw',
+      handle: 'nw',
     });
     expect(intentAt(c, { x: 400, y: 400 })).toEqual({
       kind: 'move-marking',
@@ -113,7 +113,7 @@ describe('intentAt', () => {
     expect(intentAt(c, { x: 2002, y: 102 })).toEqual({
       kind: 'resize-marking',
       markingId: 'C2',
-      corner: 'nw',
+      handle: 'nw',
     });
     expect(intentAt(c, { x: 2100, y: 200 })).toEqual({
       kind: 'move-marking',
@@ -329,13 +329,129 @@ describe('isRepeatTap', () => {
   });
 });
 
+describe('resize handles of a materialized marking (stage #3136, MZ4, decision 19)', () => {
+  // M1 is (100, 100, 600 × 500): the middle of its east edge is (700, 350), of its north edge (400, 100).
+  const select = { kind: 'marking', id: 'M1' } as const;
+  const withAxes = (axes?: { width?: boolean; height?: boolean }) =>
+    ctx({
+      selection: select,
+      ...(axes === undefined ? {} : { resizeAxes: new Map([['M1', axes]]) }),
+    });
+
+  it('an observation marking keeps the four corners and has no edge handle', () => {
+    const c = withAxes();
+    expect(intentAt(c, { x: 102, y: 98 })).toEqual({
+      kind: 'resize-marking',
+      markingId: 'M1',
+      handle: 'nw',
+    });
+    expect(intentAt(c, { x: 698, y: 350 })).toEqual({
+      kind: 'move-marking',
+      markingId: 'M1',
+    });
+  });
+
+  it('both axes with a field: the four edges and the four corners', () => {
+    const c = withAxes({ width: true, height: true });
+    const handle = (x: number, y: number) =>
+      (intentAt(c, { x, y }) as { handle?: string }).handle;
+    expect(handle(698, 350)).toBe('e');
+    expect(handle(102, 352)).toBe('w');
+    expect(handle(402, 98)).toBe('n');
+    expect(handle(398, 602)).toBe('s');
+    expect(handle(702, 602)).toBe('se');
+    expect(handle(98, 98)).toBe('nw');
+  });
+
+  it('only the width has a field: east and west, no corners and no north or south', () => {
+    const c = withAxes({ width: true, height: false });
+    expect(intentAt(c, { x: 698, y: 350 })).toEqual({
+      kind: 'resize-marking',
+      markingId: 'M1',
+      handle: 'e',
+    });
+    expect(intentAt(c, { x: 702, y: 602 })).toMatchObject({ kind: 'pan' });
+    expect(intentAt(c, { x: 402, y: 102 })).toEqual({
+      kind: 'move-marking',
+      markingId: 'M1',
+    });
+  });
+
+  it('only the height has a field: north and south', () => {
+    const c = withAxes({ width: false, height: true });
+    expect(intentAt(c, { x: 402, y: 98 })).toMatchObject({ handle: 'n' });
+    expect(intentAt(c, { x: 698, y: 350 })).toEqual({
+      kind: 'move-marking',
+      markingId: 'M1',
+    });
+  });
+
+  it('no field axis: no handle at all, the corner is just inside the marking', () => {
+    const c = withAxes({ width: false, height: false });
+    expect(intentAt(c, { x: 102, y: 102 })).toEqual({
+      kind: 'move-marking',
+      markingId: 'M1',
+    });
+    expect(intentAt(c, { x: 698, y: 350 })).toEqual({
+      kind: 'move-marking',
+      markingId: 'M1',
+    });
+  });
+
+  it('a locked materialized marking has no handles either', () => {
+    const c = ctx({
+      project: setMarkingLocked(project, 'M1', true),
+      selection: select,
+      resizeAxes: new Map([['M1', { width: true, height: true }]]),
+    });
+    expect(intentAt(c, { x: 698, y: 350 })).toEqual({ kind: 'locked' });
+  });
+
+  it('with several items selected the primary keeps its edge handles', () => {
+    const c = ctx({
+      selection: select,
+      items: [
+        { kind: 'marking', id: 'M2' },
+        { kind: 'marking', id: 'M1' },
+      ],
+      resizeAxes: new Map([['M1', { width: true, height: true }]]),
+    });
+    expect(intentAt(c, { x: 698, y: 350 })).toEqual({
+      kind: 'resize-marking',
+      markingId: 'M1',
+      handle: 'e',
+    });
+  });
+
+  it('the cursor follows the edge', () => {
+    expect(cursorFor({ kind: 'resize-marking', markingId: 'M1', handle: 'e' })).toBe(
+      'ew-resize',
+    );
+    expect(cursorFor({ kind: 'resize-marking', markingId: 'M1', handle: 'w' })).toBe(
+      'ew-resize',
+    );
+    expect(cursorFor({ kind: 'resize-marking', markingId: 'M1', handle: 'n' })).toBe(
+      'ns-resize',
+    );
+    expect(cursorFor({ kind: 'resize-marking', markingId: 'M1', handle: 's' })).toBe(
+      'ns-resize',
+    );
+    expect(cursorFor({ kind: 'resize-marking', markingId: 'M1', handle: 'se' })).toBe(
+      'nwse-resize',
+    );
+    expect(cursorFor({ kind: 'resize-marking', markingId: 'M1', handle: 'ne' })).toBe(
+      'nesw-resize',
+    );
+  });
+});
+
 describe('dragModeOf and cursorFor', () => {
   it('classify the intent', () => {
     expect(dragModeOf({ kind: 'pan' })).toBe('pan');
     expect(dragModeOf({ kind: 'draw', containerId: 'I1' })).toBe('draw');
     expect(dragModeOf({ kind: 'draw', containerId: null })).toBe('draw');
     expect(dragModeOf({ kind: 'move-image', containerId: 'I1' })).toBe('move');
-    expect(dragModeOf({ kind: 'resize-marking', markingId: 'M1', corner: 'ne' })).toBe(
+    expect(dragModeOf({ kind: 'resize-marking', markingId: 'M1', handle: 'ne' })).toBe(
       'resize',
     );
     expect(cursorFor({ kind: 'pan' })).toBe('');
@@ -471,7 +587,7 @@ describe('intentAt: multiple selection', () => {
     expect(intentAt(c, { x: 300, y: 300 })).toEqual({
       kind: 'resize-marking',
       markingId: 'M2',
-      corner: 'se',
+      handle: 'se',
     });
     // SE corner of I2 (secondary): it is just "inside a selected item".
     expect(intentAt(c, { x: 1598, y: 498 })).toMatchObject({ kind: 'move-items' });

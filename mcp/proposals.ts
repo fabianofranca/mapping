@@ -395,7 +395,7 @@ export class Proposals {
     );
     const p = stored.proposal;
     const loaded = await loadProject(this.roots, location);
-    const labels = ProposalLabels.of(loaded, proposedProject(loaded.project, p));
+    const labels = ProposalLabels.of(loaded, proposedProject(loaded, p));
     const statuses = changeStatuses(p, loaded.project);
     const tree = reviewTree(p, loaded.project);
 
@@ -456,7 +456,7 @@ export class Proposals {
     );
     const p = stored.proposal;
     const loaded = await loadProject(this.roots, location);
-    const labels = ProposalLabels.of(loaded, proposedProject(loaded.project, p));
+    const labels = ProposalLabels.of(loaded, proposedProject(loaded, p));
     const statuses = changeStatuses(p, loaded.project);
     const index = proposalIndex(p);
     const progress = reviewProgress(p);

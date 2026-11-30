@@ -14,6 +14,9 @@ import { NOW } from '../model/fixtures';
 const LAYER = 'cccccccc-0000-4000-8000-000000000001';
 const PHOTO = 'bbbbbbbb-0000-4000-8000-000000000001';
 
+// Stage #3136: a materialized marking is always laid out by its `sizing`, so a rectangle given by hand no longer
+// makes the chip "too small". The chip takes its size from the numeric fields `w` and `h` (in units), and `chip`
+// turns the width it is given into them.
 const spec = {
   format: 'mapping-spec',
   formatVersion: 15,
@@ -26,7 +29,15 @@ const spec = {
       name: 'UI',
       color: '#6750A4',
       annotationTypes: [
-        { id: 'chip', name: 'Chip', component: 'components/chip.json', fields: [] },
+        {
+          id: 'chip',
+          name: 'Chip',
+          component: 'components/chip.json',
+          fields: [
+            { key: 'w', type: 'number' },
+            { key: 'h', type: 'number' },
+          ],
+        },
       ],
     },
   ],
@@ -38,6 +49,7 @@ const chipComponent = {
   id: 'chip',
   name: 'chip',
   size: { width: 87, height: 40 },
+  sizing: { width: { $field: 'w' }, height: { $field: 'h' } },
   template: {
     type: 'frame',
     name: 'chip',
@@ -116,7 +128,7 @@ const chip = (width: number) => ({
   as: '$m',
   container: '$screen',
   rect: { x: 10, y: 10, width, height: 40 },
-  annotation: { type: 'lib/chip' },
+  annotation: { type: 'lib/chip', values: { w: width, h: 40 } },
 });
 
 describe('drawing proof with the library applied in the same batch', () => {

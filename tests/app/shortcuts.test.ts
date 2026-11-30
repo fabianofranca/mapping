@@ -46,16 +46,11 @@ describe('editor shortcuts', () => {
     expect(shortcutFor(key('h'))).toBeNull();
   });
 
-  // B3/P7: Alt+Shift+A arranges the selected container.
-  it('Alt+Shift+A: arrange (by the physical key, because of Option on macOS)', () => {
-    expect(shortcutFor(key('a', { alt: true, shift: true }))).toEqual({
-      kind: 'arrange',
-    });
-    expect(shortcutFor(key('Å', { alt: true, shift: true }, 'KeyA'))).toEqual({
-      kind: 'arrange',
-    });
+  // Arrange left the app (stage #3136, MZ3): Alt+Shift+A is no longer a shortcut.
+  it('Alt+Shift+A does nothing (not even by the physical key)', () => {
+    expect(shortcutFor(key('a', { alt: true, shift: true }))).toBeNull();
+    expect(shortcutFor(key('Å', { alt: true, shift: true }, 'KeyA'))).toBeNull();
     expect(shortcutFor(key('a', { alt: true }))).toBeNull();
-    expect(shortcutFor(key('a', { alt: true, shift: true, ctrl: true }))).toBeNull();
   });
 
   // The active layer is gone: Alt+N is no longer a shortcut.

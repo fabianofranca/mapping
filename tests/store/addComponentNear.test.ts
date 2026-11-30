@@ -49,8 +49,7 @@ describe('addComponent with near (floating type)', () => {
       containerId: null,
       parentId: null,
       specId: NOTES_SPEC_ID,
-      // pt-BR kept: shared fixture data (notesFixtures typeId) asserted by tests/model
-      typeId: 'nota',
+      typeId: 'note',
       near: { kind: 'marking', id: 'B' },
     });
     expect(result.ok).toBe(true);
@@ -71,8 +70,7 @@ describe('addComponent with near (floating type)', () => {
       containerId: null,
       parentId: null,
       specId: NOTES_SPEC_ID,
-      // pt-BR kept: shared fixture data (notesFixtures typeId) asserted by tests/model
-      typeId: 'nota',
+      typeId: 'note',
       near: { kind: 'container', id: 'I1' },
     } as const;
     const first = actions.addComponent(args);

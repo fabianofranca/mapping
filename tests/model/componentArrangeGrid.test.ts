@@ -4,7 +4,6 @@ import {
   addComponentMarking,
   approximateMeasurer,
   arrangeMarking,
-  canArrange,
   setContainerDensity,
   setFieldValue,
   type ComponentCatalog,
@@ -66,14 +65,8 @@ function withKids(
 const kidAt = (i: number) => box(100 + i, 100 + i, 100, 40);
 
 describe('arrangeMarking: grid slot', () => {
-  it('a container with a grid slot can be arranged', () => {
-    const catalog = gridCatalog('row', { columns: 3 });
-    const p = withKids(catalog, box(100, 100, 340, 200), [kidAt(0)]);
-    expect(canArrange(p, catalog, 'C')).toBe(true);
-  });
-
   it('writes the children into the cells: 3 columns, 7 children', () => {
-    const catalog = gridCatalog('row', { columns: 3 });
+    const catalog = gridCatalog('row', { columns: 3 }, { width: 340, height: 400 });
     const kids = Array.from({ length: 7 }, (_, i) => kidAt(i));
     const p = withKids(catalog, box(100, 100, 340, 400), kids);
     const { project, warnings } = arrangeMarking(p, catalog, 'C', approximateMeasurer);
@@ -96,7 +89,11 @@ describe('arrangeMarking: grid slot', () => {
   });
 
   it('padding, lineGap and justify center apply', () => {
-    const catalog = gridCatalog('row', { columns: 2, lineGap: 10, justify: 'center' });
+    const catalog = gridCatalog(
+      'row',
+      { columns: 2, lineGap: 10, justify: 'center' },
+      { width: 300, height: 300 },
+    );
     let p = withKids(catalog, box(100, 100, 300, 300), [kidAt(0), kidAt(1), kidAt(2)]);
     p = setFieldValue(p, 'A_C', 'padding', 4);
     const { project } = arrangeMarking(p, catalog, 'C', approximateMeasurer);
@@ -107,7 +104,7 @@ describe('arrangeMarking: grid slot', () => {
   });
 
   it('rows: 2 fills columns', () => {
-    const catalog = gridCatalog('row', { rows: 2 });
+    const catalog = gridCatalog('row', { rows: 2 }, { width: 300, height: 200 });
     const p = withKids(catalog, box(100, 100, 300, 200), [kidAt(0), kidAt(1), kidAt(2)]);
     const { project } = arrangeMarking(p, catalog, 'C', approximateMeasurer);
     // track (row): (200 - 8) / 2 = 96, step 104; columns of width 100.
@@ -117,7 +114,11 @@ describe('arrangeMarking: grid slot', () => {
   });
 
   it('reverse puts the last child in the first cell', () => {
-    const catalog = gridCatalog('row', { columns: 2, reverse: true });
+    const catalog = gridCatalog(
+      'row',
+      { columns: 2, reverse: true },
+      { width: 340, height: 200 },
+    );
     const p = withKids(catalog, box(100, 100, 340, 200), [kidAt(0), kidAt(1), kidAt(2)]);
     const { project } = arrangeMarking(p, catalog, 'C', approximateMeasurer);
     expect(marking(project, 'T3').rect.x).toBe(100);
@@ -126,7 +127,11 @@ describe('arrangeMarking: grid slot', () => {
   });
 
   it('a hug container hugs the grid (columns by the largest child, rows summed)', () => {
-    const catalog = gridCatalog('rowhug', { columns: 2, lineGap: 4 });
+    const catalog = gridCatalog(
+      'rowhug',
+      { columns: 2, lineGap: 4 },
+      { width: 200, height: 60 },
+    );
     const kids = [0, 1, 2, 3].map(kidAt);
     const p = withKids(catalog, box(100, 100, 200, 60), kids, 'rowhug');
     const { project } = arrangeMarking(p, catalog, 'C', approximateMeasurer);
@@ -136,7 +141,11 @@ describe('arrangeMarking: grid slot', () => {
   });
 
   it('minColumnWidth: the hug measures with the slot space', () => {
-    const catalog = gridCatalog('row', { minColumnWidth: 100 });
+    const catalog = gridCatalog(
+      'row',
+      { minColumnWidth: 100 },
+      { width: 340, height: 300 },
+    );
     const kids = [0, 1, 2, 3].map(kidAt);
     const p = withKids(catalog, box(100, 100, 340, 300), kids);
     const { project } = arrangeMarking(p, catalog, 'C', approximateMeasurer);
@@ -146,7 +155,13 @@ describe('arrangeMarking: grid slot', () => {
   });
 
   it('minColumnWidth with hug height: the columns come from the slot width', () => {
-    const catalog = gridCatalog('columnstretch', { minColumnWidth: 100, lineGap: 2 });
+    const catalog = gridCatalog(
+      'columnstretch',
+      { minColumnWidth: 100, lineGap: 2 },
+      { width: 340, height: 300 },
+      // The width is the 340 the columns are counted in (a `fill` width would take the room to the image's edge).
+      { width: 340, height: 'hug' },
+    );
     const kids = [0, 1, 2, 3].map(kidAt);
     const p = withKids(catalog, box(100, 100, 340, 300), kids, 'columnstretch');
     const { project } = arrangeMarking(p, catalog, 'C', approximateMeasurer);
@@ -158,10 +173,14 @@ describe('arrangeMarking: grid slot', () => {
 
 describe('arrangeMarking: grid slot with a track list (DX6, decisions 21 to 24 of #1903)', () => {
   it('a list row: a 100 px column, then two 1fr columns', () => {
-    const catalog = gridCatalog('row', {
-      columns: [100, '1fr', '1fr'],
-      justify: 'stretch',
-    });
+    const catalog = gridCatalog(
+      'row',
+      {
+        columns: [100, '1fr', '1fr'],
+        justify: 'stretch',
+      },
+      { width: 332, height: 300 },
+    );
     const kids = Array.from({ length: 5 }, (_, i) => kidAt(i));
     const p = withKids(catalog, box(100, 100, 332, 300), kids);
     const { project, warnings } = arrangeMarking(p, catalog, 'C', approximateMeasurer);
@@ -177,20 +196,29 @@ describe('arrangeMarking: grid slot with a track list (DX6, decisions 21 to 24 o
   });
 
   it('a hug track measures the child markings placed in it', () => {
-    const catalog = gridCatalog('row', { columns: ['hug', '1fr'] });
+    const catalog = gridCatalog(
+      'row',
+      { columns: ['hug', '1fr'] },
+      { width: 300, height: 300 },
+    );
     const p = withKids(catalog, box(100, 100, 300, 300), [
       box(100, 100, 60, 40),
       box(170, 100, 100, 40),
       box(100, 140, 90, 40),
     ]);
     const { project } = arrangeMarking(p, catalog, 'C', approximateMeasurer);
-    // hug = max(60, 90) = 90; the second column starts at 90 + 8.
-    expect(marking(project, 'T2').rect.x).toBe(198);
-    expect(marking(project, 'T3').rect).toEqual(box(100, 140, 90, 40));
+    // Every child is the 100 × 40 of its component (decision 1 of #3136): hug = 100; the second column
+    // starts at 100 + 8.
+    expect(marking(project, 'T2').rect.x).toBe(208);
+    expect(marking(project, 'T3').rect).toEqual(box(100, 140, 100, 40));
   });
 
   it('rows as a list: the tracks are the lines', () => {
-    const catalog = gridCatalog('row', { rows: [40, '1fr'] });
+    const catalog = gridCatalog(
+      'row',
+      { rows: [40, '1fr'] },
+      { width: 300, height: 200 },
+    );
     const p = withKids(catalog, box(100, 100, 300, 200), [kidAt(0), kidAt(1), kidAt(2)]);
     const { project } = arrangeMarking(p, catalog, 'C', approximateMeasurer);
     expect(marking(project, 'T1').rect).toEqual(box(100, 100, 100, 40));
@@ -199,24 +227,32 @@ describe('arrangeMarking: grid slot with a track list (DX6, decisions 21 to 24 o
   });
 
   it('a hug container hugs px + hug tracks + gaps; with fr, the largest need ÷ n × the fr total', () => {
-    const noFr = gridCatalog('rowhug', { columns: [60, 'hug'], lineGap: 4 });
+    const noFr = gridCatalog(
+      'rowhug',
+      { columns: [60, 'hug'], lineGap: 4 },
+      { width: 200, height: 60 },
+    );
     const kids = [box(100, 100, 60, 40), box(170, 100, 70, 40)];
     const a = withKids(noFr, box(100, 100, 200, 60), kids, 'rowhug');
     expect(
       marking(arrangeMarking(a, noFr, 'C', approximateMeasurer).project, 'C').rect,
-    ).toEqual(box(100, 100, 60 + 8 + 70, 40));
-    const withFr = gridCatalog('rowhug', { columns: [60, '1fr', '2fr'] });
+    ).toEqual(box(100, 100, 60 + 8 + 100, 40));
+    const withFr = gridCatalog(
+      'rowhug',
+      { columns: [60, '1fr', '2fr'] },
+      { width: 400, height: 60 },
+    );
     const b = withKids(
       withFr,
       box(100, 100, 400, 60),
       [box(100, 100, 60, 40), box(170, 100, 80, 40), box(260, 100, 120, 40)],
       'rowhug',
     );
-    // max(80 / 1, 120 / 2) = 80 → 240; 60 + 240 + 16.
+    // The children are 100 wide (decision 1 of #3136): max(100 / 1, 100 / 2) = 100 → 300; 60 + 300 + 16.
     expect(
       marking(arrangeMarking(b, withFr, 'C', approximateMeasurer).project, 'C').rect
         .width,
-    ).toBe(316);
+    ).toBe(376);
   });
 
   it('the px tracks scale with the container density, like gap and padding', () => {

@@ -272,7 +272,7 @@ describe('example specializations generated from the sources', () => {
     expect(mapping.specializations.map((s) => s.id).sort()).toEqual([
       'data-model',
       'material3-compose',
-      'notas',
+      'notes',
       'sdui',
     ]);
     for (const s of mapping.specializations) {
@@ -296,8 +296,8 @@ describe('example specializations generated from the sources', () => {
     expect(paths).toContain('specs/sdui.json');
     expect(paths).toContain('specs/data-model.json');
     expect(paths).toContain('specs/material3-compose/material3-compose.spec.json');
-    expect(paths).toContain('specs/notas/notas.spec.json');
-    expect(paths).not.toContain('specs/notas/index.ts');
+    expect(paths).toContain('specs/notes/notes.spec.json');
+    expect(paths).not.toContain('specs/notes/index.ts');
     const sdui: unknown = JSON.parse(readFileSync('examples/specs/sdui.json', 'utf8'));
     expect(JSON.parse(view.get('specs/sdui.json')?.toString('utf8') ?? 'null')).toEqual(
       sdui,

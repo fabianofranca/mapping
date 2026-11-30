@@ -38,6 +38,7 @@ import {
   type AliasKind,
   type RefContext,
 } from './batchRefs';
+import { layoutAfterOperation } from './materializedLayout';
 import { markingTypeName, type ComponentCatalog } from './componentCatalog';
 import { componentTypes, type ComponentType } from './componentMarkings';
 import type { TextMeasurer } from './components/instantiate';
@@ -163,7 +164,16 @@ class ResultApplier {
     for (const [i, op] of result.operations.entries()) {
       this.index = i;
       try {
+        const before = this.p;
         this.apply(op);
+        // The continuous layout (stage #3136): each operation leaves the trees it touched at their
+        // materialization, like the MCP batch, so the `rect` of a result gives only a position.
+        this.p = layoutAfterOperation(
+          before,
+          this.p,
+          this.options.catalog,
+          this.options.measure,
+        ).project;
       } catch (error) {
         return { ok: false, error: this.describe(i, op.op, error) };
       }

@@ -156,9 +156,7 @@ export const ptBR: Dictionary = {
   'marking.error.decorative-floating':
     'Uma marcação não pode ser flutuante e decorativa ao mesmo tempo.',
   'marking.error.not-fittable':
-    'Só é possível ajustar ao conteúdo um componente cujo tamanho depende do conteúdo (hug) e que não tem marcações dentro.',
-  'marking.error.not-arrangeable':
-    'Só é possível arrumar um container em linha ou coluna que tenha marcações dentro.',
+    'Só uma marcação de componente tem materialização para ajustar: uma marcação comum tem o tamanho que você desenha.',
   'marking.error.anchor-missing': 'A âncora não existe mais.',
   'marking.error.anchor-self': 'A marcação não pode ser a própria âncora.',
   'marking.error.anchor-cycle': 'Essa marcação já depende desta (ciclo de âncoras).',
@@ -1103,6 +1101,7 @@ export const ptBR: Dictionary = {
   'issue.outside-container-class': 'Não é para {set}: {class} (serve em: {allowed})',
   'issue.broken-ref': 'referência quebrada',
   'issue.ref-not-accepted': 'alvo não aceito (perdeu a etiqueta ou deixou de ser livre)',
+  'issue.size-differs': 'O tamanho difere da materialização',
   'issue.component-overflow': 'O componente não cabe',
   'issue.slot-not-accepted': 'o slot {slot} de {owner} não aceita {type}',
   'issue.slot-full': 'o slot {slot} de {owner} aceita {max}',
@@ -1119,6 +1118,9 @@ export const ptBR: Dictionary = {
   'marking.section': 'Marcação',
   'marking.position': 'Posição',
   'marking.size': 'Tamanho',
+  'marking.sizeFromComponentHint':
+    'O tamanho vem do componente. Edite um campo do componente para mudá-lo.',
+  'marking.placedByLayoutHint': 'Posicionado pelo layout do slot em que está.',
   'marking.pixelsHint': 'Em pixels do container',
   'marking.canvasUnitsHint': 'Em unidades do canvas',
   'marking.widthShort': 'L',
@@ -1361,14 +1363,19 @@ export const ptBR: Dictionary = {
     'Posição entre as marcações irmãs: a última é desenhada por cima das outras.',
   'marking.orderBack': 'Mover para trás',
   'marking.orderFront': 'Mover para a frente',
-  'arrange.action': 'Arrumar',
-  'arrange.hint': 'Arruma as marcações de dentro pelo layout do container.',
-  'arrange.hintFit': 'Ajusta o tamanho da marcação ao conteúdo do componente.',
-  'arrange.done': 'Arrumado',
-  'arrange.doneWarnings': 'Arrumado com {count} aviso(s): {first}',
-  'arrange.nothing': 'Nada a arrumar',
-  'arrange.stillOverflow': 'Arrumado, mas o conteúdo ainda não cabe',
-  'arrange.hintAnchor': 'Encosta a marcação na âncora.',
+  // Fit to materialization (stage #3136, decision 20): the Details button, the canvas menu item and the Incomplete
+  // window's header button lay the tree out again, so that each marking is the size its materialization gives.
+  'fit.action': 'Ajustar à materialização',
+  'fit.hint':
+    'Refaz o layout da árvore inteira: cada marcação toma o tamanho que a materialização dá, em um passo que dá para desfazer.',
+  'fit.done': 'Ajustado à materialização',
+  'fit.doneWarnings': 'Ajustado com {count} aviso(s): {first}',
+  'fit.nothing': 'Já está no tamanho da materialização',
+  'fit.stillOverflow': 'Ajustado, mas o conteúdo ainda não cabe',
+  'fit.all': 'Ajustar tudo à materialização',
+  'fit.allHint':
+    'Refaz o layout de cada árvore cujo tamanho difere da materialização, em um passo que dá para desfazer.',
+  'fit.allDone': '{count} marcação(ões) ajustada(s) à materialização',
   'anchor.section': 'Âncora',
   'anchor.target': 'Ancorada a',
   'anchor.targetHint':
@@ -1406,7 +1413,6 @@ export const ptBR: Dictionary = {
   'anchor.snapNothing': 'Já está encostada',
   'anchor.snappedWarnings': 'Encostado com {count} aviso(s): {first}',
   'library.addAnchored': 'Adicionar ancorado a {name}',
-  'shortcuts.arrange': 'Arrumar o container selecionado',
   'shortcuts.wrap': 'Envolver a seleção numa marcação nova',
   'view.componentsOnPhotos': 'Mostrar componentes sobre fotos',
   'view.componentsOnPhotosHint':

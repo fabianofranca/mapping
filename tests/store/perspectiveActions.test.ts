@@ -354,10 +354,10 @@ describe('only on the Main one', () => {
     expect(principal.actions.setArrowRoute('r1', [{ x: 2100, y: 600 }]).ok).toBe(true);
   });
 
-  it('arrange', () => {
-    refused((a) => a.arrange('G'));
+  it('fit to materialization', () => {
+    refused((a) => a.fitToMaterialization(['G']));
     const { actions } = setup(null);
-    const result = actions.arrange('G');
+    const result = actions.fitToMaterialization(['G']);
     expect(result.ok || result.error !== 'principal-only').toBe(true);
   });
 
@@ -380,11 +380,11 @@ describe('only on the Main one', () => {
     expect(principalOnly(p, null, 'delete', ['D'])).toBe(false);
     expect(principalOnly(p, 'P', 'draw-canvas')).toBe(true);
     expect(principalOnly(p, 'P', 'arrow-route')).toBe(true);
-    expect(principalOnly(p, 'P', 'arrange')).toBe(true);
+    expect(principalOnly(p, 'P', 'fit')).toBe(true);
     expect(principalOnly(p, 'P', 'delete', ['D', 'c1'])).toBe(true);
     expect(principalOnly(p, 'P', 'delete', ['c1', 'a3'])).toBe(false);
     expect(principalOnly(p, 'P', 'delete')).toBe(false);
-    expect(principalOnly(p, 'does-not-exist', 'arrange')).toBe(false);
+    expect(principalOnly(p, 'does-not-exist', 'fit')).toBe(false);
   });
 });
 

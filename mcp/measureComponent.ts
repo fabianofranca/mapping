@@ -30,7 +30,7 @@ import { packageByPath, type PackageSource } from './library';
 
 // `measure_component` (FM3 of #2089): the size of a component for given field values, in units and
 // in pixels, with no marking created and no batch planned. Read-only. It measures with
-// `measureComponentSize`, the same function `fit_marking` and a new instance go through.
+// `measureComponentSize`, the same function the layout of a materialized marking and a new instance go through.
 
 type Json = Record<string, unknown>;
 
@@ -42,10 +42,10 @@ export interface MeasureComponentToolArgs extends ComponentArgs {
 }
 
 const EMPTY_SLOT_HINT =
-  "this is the size with the slots empty: a new instance is born at the component's `size`; add the children and fit with `arrange_marking` or `fit_marking`";
+  "this is the size with the slots empty: a new instance is born at the component's `size` and the layout follows the children once they are added, so nothing needs fitting by hand";
 
 const NOT_FOLLOWING_HINT =
-  "the component's sizing does not follow the content: this is its size (`fit_marking` would give `not-fittable`)";
+  "the component's sizing does not follow the content: this is its size (an axis that reads a `number` field is resized by that field)";
 
 /** The container's id: a reference, a short code or the full id; `null` without `container` (the canvas). */
 async function containerIdOf(

@@ -10,7 +10,7 @@ import {
   type ArrowStyle,
   type ThreadAnchor,
 } from '../model';
-import { arrangeMarking, canArrangeMarking } from './arrange';
+import { canFitMarking, fitMarking } from './fit';
 import { CiteItem } from './CiteMenuItems';
 import { CopyMenuItems } from './CopyActions';
 import { canReadClipboard } from '../utils/clipboard';
@@ -252,10 +252,8 @@ export function CanvasContextMenu({
   const arrowId = target?.kind === 'arrow' ? target.id : null;
   const copyTarget: ItemCopyTarget | null =
     target && target.kind !== 'arrow' ? { kind: target.kind, id: target.id } : null;
-  const arrangeId =
-    target?.kind === 'm' &&
-    !editor.store.locked.value &&
-    canArrangeMarking(editor, target.id)
+  const fitId =
+    target?.kind === 'm' && !editor.store.locked.value && canFitMarking(editor, target.id)
       ? target.id
       : null;
   const selectable = target?.kind === 'm';
@@ -290,7 +288,7 @@ export function CanvasContextMenu({
       // Cite in the thread applies to every item, with or without a folder.
       copyTarget !== null ||
       copyable ||
-      arrangeId !== null ||
+      fitId !== null ||
       selectable ||
       arrowId !== null ||
       wrappable ||
@@ -338,16 +336,16 @@ export function CanvasContextMenu({
       {perspectiveIds.length > 0 && (
         <MovePageMenuItems ids={perspectiveIds} close={close} />
       )}
-      {arrangeId !== null && (
+      {fitId !== null && (
         <div class="menu-items">
           <PrincipalOnlyItem
-            blocked={real !== null && blockedOutsideMain(real, openId, 'arrange')}
+            blocked={real !== null && blockedOutsideMain(real, openId, 'fit')}
             onClick={() => {
               close();
-              arrangeMarking(editor, arrangeId);
+              fitMarking(editor, fitId);
             }}
           >
-            {t('arrange.action')}
+            {t('fit.action')}
           </PrincipalOnlyItem>
         </div>
       )}

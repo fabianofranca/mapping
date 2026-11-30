@@ -24,7 +24,7 @@ const ENTRY_DATE = new Date('2026-10-18T00:00:00Z');
  */
 export const EXAMPLE_SPECS = [
   { target: 'material3-compose', source: 'libraries/material3-compose' },
-  { target: 'notas', source: 'libraries/notas', exclude: ['index.ts'] },
+  { target: 'notes', source: 'libraries/notes', exclude: ['index.ts'] },
   { target: 'sdui.json', source: 'examples/specs/sdui.json', indent: true },
   { target: 'data-model.json', source: 'examples/specs/data-model.json', indent: true },
 ];

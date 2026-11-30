@@ -128,7 +128,7 @@ describe('rect-too-small', () => {
     });
   });
 
-  it('below the component minSize: the received, the minimum and the minSize', async () => {
+  it('a component marking below its minSize is no error: rect gives only the position', async () => {
     const result = await run([
       ENTRAR,
       {
@@ -138,13 +138,8 @@ describe('rect-too-small', () => {
         annotation: { type: 'material3/m3-button' },
       },
     ]);
-    expect(result.errors).toHaveLength(1);
-    expect(result.errors[0]).toMatchObject({
-      code: 'rect-too-small',
-      minSize: { width: 48, height: 40 },
-      detail: 'received 20×20 px; minimum 48×40 px (from the component)',
-    });
-    expect(result.errors[0]?.hint).toMatch(/width.*height/);
+    expect(result.errors).toEqual([]);
+    expect(result.deprecations.some((d) => d.code === 'ignored-argument')).toBe(true);
   });
 });
 

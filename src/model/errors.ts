@@ -69,7 +69,6 @@ export type ModelErrorCode =
   // Change proposals (stage 4)
   | 'invalid-source'
   // Components (Library stage)
-  | 'not-arrangeable'
   | 'not-fittable'
   // Marking anchor (v20): `setMarkingAnchor` and `snapToAnchor`
   | 'anchor-missing'

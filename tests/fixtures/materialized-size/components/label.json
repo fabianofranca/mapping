@@ -1,0 +1,24 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "label",
+  "name": "Label",
+  "description": "A text that hugs its content on both axes: the size is the text's.",
+  "size": { "width": 80, "height": 24 },
+  "sizing": { "width": "hug", "height": "hug" },
+  "template": {
+    "type": "frame",
+    "layout": { "type": "column" },
+    "fill": "#E8DEF8",
+    "children": [
+      {
+        "type": "text",
+        "name": "text",
+        "text": { "$field": "text", "default": "" },
+        "width": "fill",
+        "height": "hug",
+        "font": { "size": 14, "lineHeight": 20 }
+      }
+    ]
+  }
+}

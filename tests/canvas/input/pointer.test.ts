@@ -29,6 +29,10 @@ import {
 } from '../../../src/store/ui';
 import { arrowProject, withArrow } from '../../model/arrowFixtures';
 import { canvasProject, editorFor, setOnlyScreens } from '../harness';
+import { signal } from '@preact/signals';
+import type { ComponentSources } from '../../../src/store/derived';
+import { setFieldValue } from '../../../src/model';
+import { addSized, libraryWith } from '../../support/materializedSizeLibrary';
 
 // Viewport 1:1 at (0, 0) and container at (0, 0) on the page: screen = canvas.
 function setup(
@@ -36,8 +40,9 @@ function setup(
   project: Project = canvasProject(),
   titles: ReadonlyMap<string, Rect> = new Map(),
   extra: Partial<PointerInputOptions> = {},
+  components?: ComponentSources,
 ) {
-  const editor = editorFor(project, readOnly);
+  const editor = editorFor(project, readOnly, components);
   const container = document.createElement('div');
   document.body.append(container);
   const viewport = new ViewportController(container, () => editor.store.project.peek());
@@ -166,6 +171,107 @@ function setup(
 
 afterEach(() => {
   vi.useRealTimers();
+});
+
+// Resizing by a field (stage #3136, MZ4, decision 19): the edge handles of a materialized marking write the number
+// field its `sizing` reads. `S` is a `sized` of the fixture library (w 100, h 60) at (100, 100) and `L` a `label`
+// (no field), both in the container I1 (1000 × 800, at the origin, scale 1: screen = canvas).
+describe('PointerInput: resizing by a field', () => {
+  const lib = libraryWith();
+  function fieldSetup() {
+    let p = addSized(lib, lib.base, 'S', 'sized', {
+      x: 100,
+      y: 100,
+      width: 100,
+      height: 60,
+    });
+    p = setFieldValue(setFieldValue(p, 'A_S', 'w', 100), 'A_S', 'h', 60);
+    p = addSized(lib, p, 'L', 'label', { x: 400, y: 100, width: 40, height: 20 });
+    const components: ComponentSources = {
+      catalog: signal(lib.catalog),
+      fontsEpoch: signal(0),
+    };
+    const s = setup(false, p, new Map(), {}, components);
+    const field = (key: string) =>
+      s.store.project.peek()?.annotations.find((a) => a.markingId === 'S')?.values?.[key];
+    return { s, field };
+  }
+
+  it('dragging the east edge handle previews the field and makes one undo entry', () => {
+    const { s, field } = fieldSetup();
+    s.ui.selection.value = { kind: 'marking', id: 'S' };
+    // The middle of the east edge: (200, 130).
+    s.fire('pointerdown', 200, 130);
+    s.fire('pointermove', 230, 130);
+    s.fire('pointermove', 260, 130);
+    expect(field('w')).toBe(160);
+    expect(s.markingRect('S')).toEqual({ x: 100, y: 100, width: 160, height: 60 });
+    s.fire('pointerup', 260, 130);
+    expect(field('w')).toBe(160);
+    expect(field('h')).toBe(60);
+    expect(s.store.undo()).toBe(true);
+    expect(field('w')).toBe(100);
+    expect(s.markingRect('S')).toEqual({ x: 100, y: 100, width: 100, height: 60 });
+    expect(s.store.canUndo.value).toBe(false);
+    s.cleanup();
+  });
+
+  it('a west edge drag keeps the east edge', () => {
+    const { s, field } = fieldSetup();
+    s.ui.selection.value = { kind: 'marking', id: 'S' };
+    s.drag([100, 130], [60, 130]);
+    expect(field('w')).toBe(140);
+    expect(s.markingRect('S')).toEqual({ x: 60, y: 100, width: 140, height: 60 });
+    s.cleanup();
+  });
+
+  it('a drag past the minSize stops at it, and one past the root maxWidth stops at it', () => {
+    const { s, field } = fieldSetup();
+    s.ui.selection.value = { kind: 'marking', id: 'S' };
+    s.drag([200, 130], [105, 130]);
+    expect(field('w')).toBe(20);
+    s.drag([120, 130], [900, 130]);
+    expect(field('w')).toBe(400);
+    s.cleanup();
+  });
+
+  it('a corner writes both fields', () => {
+    const { s, field } = fieldSetup();
+    s.ui.selection.value = { kind: 'marking', id: 'S' };
+    s.drag([200, 160], [260, 220]);
+    expect(field('w')).toBe(160);
+    expect(field('h')).toBe(120);
+    s.cleanup();
+  });
+
+  it('the cursor over an edge handle is the axis resize', () => {
+    const { s } = fieldSetup();
+    s.ui.selection.value = { kind: 'marking', id: 'S' };
+    s.fire('pointermove', 200, 130);
+    expect(s.container.style.cursor).toBe('ew-resize');
+    s.fire('pointermove', 150, 100);
+    expect(s.container.style.cursor).toBe('ns-resize');
+    s.cleanup();
+  });
+
+  it('a materialized marking with no field axis has no handles: dragging its edge moves it', () => {
+    const { s } = fieldSetup();
+    s.ui.selection.value = { kind: 'marking', id: 'L' };
+    s.drag([420, 110], [480, 110]);
+    // It moved by the drag (60 px) and kept the size its materialization gives (a hug label), not 100 px.
+    expect(s.markingRect('L')?.x).toBe(460);
+    expect(s.markingRect('L')?.width).toBeLessThan(60);
+    s.cleanup();
+  });
+
+  it('a locked marking does not resize by its edge', () => {
+    const { s, field } = fieldSetup();
+    s.actions.setMarkingLocked('S', true);
+    s.ui.selection.value = { kind: 'marking', id: 'S' };
+    s.drag([200, 130], [260, 130]);
+    expect(field('w')).toBe(100);
+    s.cleanup();
+  });
 });
 
 describe('PointerInput', () => {
