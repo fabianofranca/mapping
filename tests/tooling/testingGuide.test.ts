@@ -588,11 +588,11 @@ describe('docs/TESTING-NUVEM.md (modes, scripts and report flow)', () => {
 
     it('R17.30: the background point falls inside the corner arc, not at (5, 5)', () => {
       const line = row('R17.30');
-      // (5, 5) is outside the 12·s radius of the `surface` and gives the container white (FFFFFF).
-      expect(line).not.toMatch(/px su-app\.png 5 5/);
-      expect(line).not.toMatch(/\(5, 5\) `D0BCFF`/);
-      expect(line).toMatch(/px su-app\.png 30 30/);
-      expect(line).toContain('(30, 30)');
+      // The `surface` is now 300 × 28 with square corners (`shape` `none`): (30, 30) falls outside it
+      // (or on the text), while (5, 5) is background above the ink, with no corner arc.
+      expect(line).toMatch(/px su-app\.png 5 5/);
+      expect(line).toContain('(5, 5)');
+      expect(line).not.toMatch(/px su-app\.png 30 30/);
     });
 
     it('R25.26: the `unid` of the two `i` (with and without `family`) uses AREA=20', () => {
@@ -1535,8 +1535,9 @@ describe('ID8 — R8.6 (Portuguese sample) and R11.15 (guide in Portuguese)', ()
     expect(r).toContain(
       `page.getByLabel('${enUS['settings.language']}').selectOption('pt-BR')`,
     );
+    // scoped to the dialog: the recent projects (`idioma-*`) also match the label
     expect(r).toContain(
-      `page.getByLabel('${ptBR['settings.language']}').selectOption('en-US')`,
+      `page.getByRole('dialog', { name: '${ptBR['settings.title']}' }).getByLabel('${ptBR['settings.language']}').selectOption('en-US')`,
     );
     expect(r).toMatch(/home screen[\s\S]*status bar[\s\S]*Settings[\s\S]*Help/);
   });
