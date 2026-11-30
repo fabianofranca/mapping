@@ -19,8 +19,12 @@ interface RowProps {
   /** Items the perspective shows on the open page (stage #883, decision 7). */
   readonly pageCount: number;
   readonly selected: boolean;
+  /** "New / Changed / Deleted in this proposal" (the review's Proposed view). */
+  readonly tag?: Tag | null;
   readonly onPick: () => void;
 }
+
+type Tag = 'created' | 'changed' | 'deleted';
 
 /** "N items on this page", "1 item on this page" or "nothing on this page". */
 const pageCountText = (count: number): string =>
@@ -30,15 +34,21 @@ const pageCountText = (count: number): string =>
       ? t('page.perspectiveCount.one')
       : t('page.perspectiveCount.many', { count });
 
-function Row({ name, note, pageCount, selected, onPick }: RowProps) {
+function Row({ name, note, pageCount, selected, tag = null, onPick }: RowProps) {
   return (
     <PickerOption
       rowClass="perspective-row"
       name={name}
       selected={selected}
+      disabled={tag === 'deleted'}
       onPick={onPick}
     >
-      <span class="perspective-row-page">{pageCountText(pageCount)}</span>
+      <span class="perspective-row-trail">
+        {tag !== null && (
+          <span class="perspective-row-tag">{t(`perspective.picker.${tag}`)}</span>
+        )}
+        <span class="perspective-row-page">{pageCountText(pageCount)}</span>
+      </span>
       <span class="perspective-row-note">{note}</span>
     </PickerOption>
   );
@@ -50,8 +60,22 @@ interface ListProps {
 }
 
 function PerspectiveList({ dialogs, close }: ListProps) {
-  const { session, store } = useEditor();
+  const { session, store, review } = useEditor();
   const project = store.committed.value;
+  // The review's Proposed view lists the preview's perspectives (and the deleted ones, after them).
+  const shownProject = review.derived.proposedProject.value ?? project;
+  const inReview = review.proposalId.value !== null;
+  const created = session.perspective.createdByProposal.value;
+  const changed = session.perspective.changedByProposal.value;
+  const deleted = session.perspective.deletedByProposal.value;
+  const tagOf = (id: string): Tag | null =>
+    created.has(id)
+      ? 'created'
+      : changed.has(id)
+        ? 'changed'
+        : deleted.has(id)
+          ? 'deleted'
+          : null;
   const openId = session.perspective.id.value;
   const localIds = session.perspective.localIds.value;
   const openPage = session.page.id.value;
@@ -59,8 +83,12 @@ function PerspectiveList({ dialogs, close }: ListProps) {
   const completeCount = session.page.rootCounts.value.get(openPage) ?? 0;
 
   if (project === null) return null;
-  const shared = project.perspectives.filter((p) => !localIds.has(p.id));
-  const mine = project.perspectives.filter((p) => localIds.has(p.id));
+  const listed = session.perspective.perspectives.value;
+  const shared = listed.filter((p) => !localIds.has(p.id));
+  const mine = listed.filter((p) => localIds.has(p.id));
+  /** The project that has the perspective: the preview's, or the committed one for a deleted one. */
+  const homeOf = (id: string) =>
+    shownProject?.perspectives.some((x) => x.id === id) ? shownProject : project;
   const pick = (id: string | null) => {
     close();
     session.perspective.open(id);
@@ -78,10 +106,18 @@ function PerspectiveList({ dialogs, close }: ListProps) {
       actionsClass="perspective-actions"
       actions={
         <>
-          <Button class="perspective-action" onClick={() => run('newPerspective')}>
+          <Button
+            class="perspective-action"
+            disabled={inReview}
+            onClick={() => run('newPerspective')}
+          >
             {t('perspective.picker.new')}
           </Button>
-          <Button class="perspective-action" onClick={() => run('managePerspectives')}>
+          <Button
+            class="perspective-action"
+            disabled={inReview}
+            onClick={() => run('managePerspectives')}
+          >
             {t('perspective.picker.manage')}
           </Button>
         </>
@@ -102,9 +138,10 @@ function PerspectiveList({ dialogs, close }: ListProps) {
           <Row
             key={p.id}
             name={p.name}
-            note={perspectiveContentText(project, p)}
+            note={perspectiveContentText(homeOf(p.id), p)}
             pageCount={pageCounts.get(p.id) ?? 0}
             selected={openId === p.id}
+            tag={tagOf(p.id)}
             onPick={() => pick(p.id)}
           />
         ))}
@@ -119,10 +156,11 @@ function PerspectiveList({ dialogs, close }: ListProps) {
               key={p.id}
               name={p.name}
               note={t('perspective.noteMine', {
-                content: perspectiveContentText(project, p),
+                content: perspectiveContentText(homeOf(p.id), p),
               })}
               pageCount={pageCounts.get(p.id) ?? 0}
               selected={openId === p.id}
+              tag={tagOf(p.id)}
               onPick={() => pick(p.id)}
             />
           ))}

@@ -159,7 +159,7 @@ const enUS: GuideMessages = {
     'Click a marking in the container to see its annotations. This container has %count markings.',
   and: ' and ',
   perspectivesIntro:
-    'A <b>perspective</b> is a slice of the project: which items show, where they sit and which layers are visible. <b>{ui:perspective.principal}</b> shows everything and is where proposals are accepted. The picker above the tabs does what the app’s does; this example has ',
+    'A <b>perspective</b> is a slice of the project: which items show, where they sit and which layers are visible. <b>{ui:perspective.principal}</b> shows everything and is where the review of a proposal opens. The picker above the tabs does what the app’s does; this example has ',
   perspectivesApp:
     ': each one shows only its containers (in the tabs) and hides its layers (in the chips). In the app, <b>{ui:perspective.picker.new}</b> creates another, for <b>{ui:perspective.new.whoAll}</b> (saved in <code>mapping.json</code>) or <b>{ui:perspective.new.whoMine}</b> (stays in this browser, so it is not in the example). <b>{ui:perspective.menu.send}</b> shows an item in another one too and <b>{ui:perspective.menu.remove}</b> removes it only from there; dragging changes only the position in the open perspective. ',
   perspectivesArrival:
@@ -288,7 +288,7 @@ const ptBR: GuideMessages = {
     'Clique numa marcação do container para ver as anotações dela. Este container tem %count marcações.',
   and: ' e ',
   perspectivesIntro:
-    'Uma <b>perspectiva</b> é um recorte do projeto: quais itens aparecem, onde ficam e quais camadas se veem. A <b>{ui:perspective.principal}</b> mostra tudo e é onde as propostas são aceitas. O seletor acima das abas faz o que o da app faz; este exemplo traz ',
+    'Uma <b>perspectiva</b> é um recorte do projeto: quais itens aparecem, onde ficam e quais camadas se veem. A <b>{ui:perspective.principal}</b> mostra tudo e é onde a revisão de uma proposta abre. O seletor acima das abas faz o que o da app faz; este exemplo traz ',
   perspectivesApp:
     ': cada uma mostra só os containers dela (nas abas) e esconde as camadas dela (nos chips). Na app, <b>{ui:perspective.picker.new}</b> cria outra, para <b>{ui:perspective.new.whoAll}</b> (grava no <code>mapping.json</code>) ou <b>{ui:perspective.new.whoMine}</b> (fica neste navegador, por isso não está no exemplo). <b>{ui:perspective.menu.send}</b> mostra um item também em outra e <b>{ui:perspective.menu.remove}</b> o tira só dali; arrastar muda só a posição na perspectiva aberta. ',
   perspectivesArrival:

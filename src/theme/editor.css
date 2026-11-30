@@ -1044,7 +1044,8 @@
 }
 
 /* "New in this proposal": a page that only the review's Proposed view has */
-.page-row-tag {
+.page-row-tag,
+.perspective-row-tag {
   padding: 0 var(--space-1-5);
   font: var(--t-text-small);
   color: var(--color-accent-text);
@@ -1130,11 +1131,22 @@
   cursor: pointer;
 }
 
-.perspective-row:hover {
+.perspective-row:hover:not(:disabled) {
   background: var(--color-hover);
 }
 
-.perspective-row:active {
+.perspective-row:disabled {
+  color: var(--color-text-muted);
+  cursor: default;
+}
+
+.perspective-row-trail {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.perspective-row:active:not(:disabled) {
   background: var(--color-pressed);
 }
 

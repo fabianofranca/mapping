@@ -20,6 +20,8 @@ export interface ReviewRowProps {
   readonly label: string;
   /** The page the changed item is on (stage #883, PG4); `null`/absent when the review does not tell pages. */
   readonly page?: string | null;
+  /** The perspective a perspective change is about (stage #2802, decision 16). */
+  readonly perspective?: string | null;
   readonly state: LevelState;
   readonly counts?: DecisionCounts;
   readonly type?: ChangeType | null;
@@ -57,6 +59,7 @@ function treeitemAttrs(
     | 'selected'
     | 'label'
     | 'page'
+    | 'perspective'
     | 'revised'
     | 'position'
   >,
@@ -72,6 +75,7 @@ function treeitemAttrs(
     'aria-label': [
       r.label,
       r.page ? t('review.row.page', { name: r.page }) : null,
+      r.perspective ? t('review.row.perspective', { name: r.perspective }) : null,
       r.revised ? badgeText(r.revised) : null,
     ]
       .filter(Boolean)
@@ -84,6 +88,7 @@ export function ReviewRow({
   depth,
   label,
   page,
+  perspective,
   state,
   counts,
   type,
@@ -125,6 +130,7 @@ export function ReviewRow({
         selected,
         label,
         page,
+        perspective,
         revised,
         position,
       })}
@@ -159,6 +165,11 @@ export function ReviewRow({
         {page && (
           <span class="review-row-page" title={t('review.row.page', { name: page })}>
             {page}
+          </span>
+        )}
+        {perspective && (
+          <span class="review-row-page">
+            {t('review.row.perspective', { name: perspective })}
           </span>
         )}
         {revised && <RevisedFlag badge={revised} />}

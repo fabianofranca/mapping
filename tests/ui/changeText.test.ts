@@ -26,6 +26,7 @@ import {
   type Proposal,
 } from '../../src/model';
 import {
+  changePerspectiveName,
   changeSummary,
   changeTitle,
   droppedChangeSummary,
@@ -40,6 +41,7 @@ import {
   structureCatalog,
 } from '../support/structureLibrary';
 import { cadastroProject, loadExample } from '../model/specFixtures';
+import { pagesProject } from '../store/pageHarness';
 
 // Stage 6 (6.4), finding 6: the type name of a created annotation has the same casing in the
 // list ("Annotation Button created") and in Details, even when the annotation is not in the
@@ -708,5 +710,93 @@ describe('changeTitle and changeSummary: the stored parent (stage #3087, MS5)', 
     locale.value = 'pt-BR';
     expect(line(base, inLeft)).toBe('Pai: Nenhum → Panel · left');
     expect(t('review.field.parent')).toBe('Pai');
+  });
+});
+
+// Stage #2802 (PP5, decision 16): the six texts of a perspective change, whole numbers.
+describe('perspective changes', () => {
+  beforeEach(() => {
+    locale.value = 'en-US';
+  });
+  const base = pagesProject();
+  const change = (over: Partial<Change>): Change => ({
+    id: 'C1',
+    kind: 'update',
+    entity: 'perspective',
+    entityId: 'V',
+    imageId: null,
+    markingId: null,
+    field: null,
+    from: null,
+    to: null,
+    ...over,
+  });
+  const line = (c: Change): string => {
+    const names = { current: base, preview: null, proposal: proposalOf([c]) };
+    return [changeTitle(names, c), changeSummary(names, c)].filter(Boolean).join(' | ');
+  };
+  const cases: readonly [string, Partial<Change>, string, string][] = [
+    [
+      'creation',
+      { kind: 'create', entityId: 'N', to: { id: 'N', name: 'Mobile' } },
+      'Perspective “Mobile”: created',
+      'Perspectiva “Mobile”: criada',
+    ],
+    [
+      'removal',
+      { kind: 'remove', entityId: 'W', from: { id: 'W', name: 'Only I2', items: [] } },
+      'Perspective “Only I2”: deleted',
+      'Perspectiva “Only I2”: excluída',
+    ],
+    [
+      'rename',
+      { field: 'name', from: 'View', to: 'Renamed' },
+      'Name: View → Renamed',
+      'Nome: View → Renamed',
+    ],
+    [
+      'send',
+      { field: 'items.I2', imageId: 'I2', from: null, to: { x: 10.4, y: 20.6 } },
+      'Enters “View” at (10, 21)',
+      'Entra em “View” em (10, 21)',
+    ],
+    [
+      'leave',
+      { field: 'items.I1', imageId: 'I1', from: { x: 0, y: 0 }, to: null },
+      'Leaves “View”',
+      'Sai de “View”',
+    ],
+    [
+      'move',
+      {
+        field: 'items.I1',
+        imageId: 'I1',
+        from: { x: 0, y: 0 },
+        to: { x: 30.2, y: 40 },
+      },
+      'In “View”: (0, 0) → (30, 40)',
+      'Em “View”: (0, 0) → (30, 40)',
+    ],
+  ];
+  it.each(cases)('%s reads as decision 16 says (en-US)', (_n, over, en) => {
+    expect(line(change(over))).toBe(en);
+  });
+  it.each(cases)('%s reads as decision 16 says (pt-BR)', (_n, over, _en, pt) => {
+    locale.value = 'pt-BR';
+    expect(line(change(over))).toBe(pt);
+  });
+
+  it('the row tells its perspective by name, from the project or from the change', () => {
+    const names = { current: base, preview: null, proposal: proposalOf([]) };
+    expect(changePerspectiveName(names, change({}))).toBe('View');
+    const made = change({
+      kind: 'create',
+      entityId: 'N',
+      to: { id: 'N', name: 'Mobile' },
+    });
+    expect(changePerspectiveName({ ...names, proposal: proposalOf([made]) }, made)).toBe(
+      'Mobile',
+    );
+    expect(changePerspectiveName(names, created({}))).toBeNull();
   });
 });

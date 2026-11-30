@@ -9,6 +9,7 @@ import {
   findSpecType,
   isRecord,
   parseRefValue,
+  perspectiveItemRoot,
   projectIndex,
   proposalIndex,
   refLabel,
@@ -467,6 +468,43 @@ function perspectiveName(names: ReviewNames, id: string): string {
   return id;
 }
 
+/** A coordinate of a perspective position, as a whole number in the text (decision 16). */
+function coord(value: JsonValue | undefined, key: 'x' | 'y'): number {
+  const n = isRecord(value ?? null) ? (value as Record<string, JsonValue>)[key] : 0;
+  return typeof n === 'number' ? Math.round(n) : 0;
+}
+
+/** Name of the perspective a perspective change is about; `null` for any other change. */
+export function changePerspectiveName(names: ReviewNames, c: Change): string | null {
+  return c.entity === 'perspective' ? perspectiveName(names, c.entityId) : null;
+}
+
+/** The text of a perspective change (stage #2802, decision 16); `null` when it is not one of the six. */
+function perspectiveChangeText(names: ReviewNames, c: Change): string | null {
+  if (c.entity !== 'perspective') return null;
+  const name = perspectiveName(names, c.entityId);
+  if (c.kind === 'create') return t('review.perspective.created', { name });
+  if (c.kind === 'remove') return t('review.perspective.removed', { name });
+  if (c.field === 'name') {
+    return t('review.perspective.renamed', {
+      from: text(c.from) ?? '',
+      to: text(c.to) ?? '',
+    });
+  }
+  if (perspectiveItemRoot(c.field) === null) return null;
+  if (c.to === null) return t('review.perspective.leaves', { name });
+  const x = coord(c.to, 'x');
+  const y = coord(c.to, 'y');
+  if (c.from === null) return t('review.perspective.enters', { name, x, y });
+  return t('review.perspective.moved', {
+    name,
+    fromX: coord(c.from, 'x'),
+    fromY: coord(c.from, 'y'),
+    toX: x,
+    toY: y,
+  });
+}
+
 /** Name of the change's object, for the titles ("Annotation onClick", "Layer Events"). */
 function subjectName(names: ReviewNames, c: Change): string | null {
   switch (c.entity) {
@@ -488,6 +526,8 @@ function subjectName(names: ReviewNames, c: Change): string | null {
 
 /** Title of a change ("Position", "Annotation onClick created", "style"). */
 export function changeTitle(names: ReviewNames, c: Change): string {
+  const perspectiveText = perspectiveChangeText(names, c);
+  if (perspectiveText !== null) return perspectiveText;
   const entity = t(ENTITY_KEYS[c.entity]);
   const subject = subjectName(names, c);
   // "Repository" is masculine in Portuguese: "criado", "removido", "atualizado".
@@ -913,6 +953,8 @@ export const partsText = (parts: readonly ValuePart[]) =>
 
 /** One-line summary of the change: "y 476 → 532", "primary → secondary", "new". */
 export function changeSummary(names: ReviewNames, c: Change): string {
+  // The title of a perspective change already says it all.
+  if (perspectiveChangeText(names, c) !== null) return '';
   if (c.kind === 'create') return partsText(valueParts(names, c, c.to));
   if (c.kind === 'remove') return partsText(valueParts(names, c, c.from));
   const from = valueParts(names, c, c.from, c.to);
