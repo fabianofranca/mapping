@@ -80,6 +80,9 @@ export const perspectivesEnUS = {
   // Notices of a forced switch to Main
   'perspective.notice.removed': 'The perspective {name} was deleted.',
   'perspective.notice.review': 'The review opens on Full. Switch perspective to compare.',
+  'perspective.picker.created': 'New in this proposal',
+  'perspective.picker.changed': 'Changed in this proposal',
+  'perspective.picker.deleted': 'Deleted in this proposal',
   'perspective.notice.deletedInProposal': '{name} is deleted in this proposal.',
 
   // Right-click menu
@@ -194,6 +197,9 @@ export const perspectivesPtBR: Record<keyof typeof perspectivesEnUS, string> = {
   'perspective.notice.removed': 'A perspectiva {name} foi apagada.',
   'perspective.notice.review':
     'A revisão abre na Completa. Troque de perspectiva para comparar.',
+  'perspective.picker.created': 'Nova nesta proposta',
+  'perspective.picker.changed': 'Alterada nesta proposta',
+  'perspective.picker.deleted': 'Apagada nesta proposta',
   'perspective.notice.deletedInProposal': '{name} é apagada nesta proposta.',
 
   'perspective.menu.send': 'Enviar para perspectiva',

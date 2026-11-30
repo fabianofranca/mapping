@@ -1,4 +1,13 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import JSZip from 'jszip';
+import {
+  addPerspective,
+  buildProposal,
+  proposalFilePath,
+  serialize,
+  serializeProposal,
+} from '../../src/model';
+import { FIXTURE_IMAGES, fixtureProject } from './proposalFixture';
 import {
   createProject,
   exportMapping,
@@ -285,4 +294,65 @@ test('perspectives: create, send, move inside it, arrival in Main, delete and un
   await expect
     .poll(async () => (await readMapping(page)).perspectives.map((p) => p.name))
     .toEqual(['Review']);
+});
+
+// Stage #2802 (PP5): a review in a perspective. The proposal creates "Mobile"; the picker, in the
+// Proposed view, tags it and the list reads the creation with its perspective.
+test('review: the Proposed view tags the perspective the proposal creates', async ({
+  page,
+}) => {
+  const base = addPerspective(fixtureProject(), {
+    id: 'V',
+    name: 'Flow',
+    hiddenLayers: [],
+    items: [{ root: 'I1', x: 0, y: 0 }],
+  });
+  const after = addPerspective(base, {
+    id: 'N',
+    name: 'Mobile',
+    hiddenLayers: [],
+    items: [{ root: 'I1', x: 50, y: 60 }],
+  });
+  const proposal = buildProposal(base, after, {
+    id: 'mobile',
+    title: 'Mobile flow',
+    description: '',
+    origin: 'test',
+    author: 'Claude Code',
+    createdAt: '2026-10-09T12:00:00.000Z',
+  });
+  const zip = new JSZip();
+  zip.file('mapping.json', serialize(base));
+  zip.file('images/checkout.png', FIXTURE_IMAGES['images/checkout.png']);
+  zip.file('images/cart.png', FIXTURE_IMAGES['images/cart.png']);
+  zip.file(proposalFilePath(proposal.id), serializeProposal(proposal));
+
+  await page.goto('/');
+  await page
+    .locator('input[type=file][accept^=".zip"]:not([data-library-zip])')
+    .setInputFiles({
+      name: 'store.zip',
+      mimeType: 'application/zip',
+      buffer: await zip.generateAsync({ type: 'nodebuffer' }),
+    });
+  await expect(page.getByRole('main', { name: 'Project canvas' })).toBeVisible();
+  await page.keyboard.press('Control+Shift+7');
+  await page
+    .getByRole('button', { name: /^Review/ })
+    .first()
+    .click();
+
+  // The row of the creation reads decision 16's text and tells its perspective.
+  const row = page.getByRole('treeitem', { name: /Perspective “Mobile”: created/ });
+  await expect(row).toBeVisible();
+  await expect(row.getByText('Perspective: Mobile')).toBeVisible();
+
+  // The picker stays enabled and tags the new perspective; its actions are disabled.
+  await page.getByRole('button', { name: /^Perspective: Full/ }).click();
+  const option = page.getByRole('option', { name: /Mobile/ });
+  await expect(option.getByText('New in this proposal')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'New perspective…' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Manage perspectives…' })).toBeDisabled();
+  await option.click();
+  await expect(page.getByRole('button', { name: /^Perspective: Mobile/ })).toBeVisible();
 });

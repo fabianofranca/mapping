@@ -255,6 +255,13 @@ export const reviewEnUS = {
   'review.field.position': 'Order',
   'review.field.page': 'Page',
   'review.row.page': 'Page: {name}',
+  'review.row.perspective': 'Perspective: {name}',
+  'review.perspective.created': 'Perspective “{name}”: created',
+  'review.perspective.removed': 'Perspective “{name}”: deleted',
+  'review.perspective.renamed': 'Name: {from} → {to}',
+  'review.perspective.enters': 'Enters “{name}” at ({x}, {y})',
+  'review.perspective.leaves': 'Leaves “{name}”',
+  'review.perspective.moved': 'In “{name}”: ({fromX}, {fromY}) → ({toX}, {toY})',
   'review.field.entry': 'Pair',
   'review.rect.x': 'x',
   'review.rect.y': 'y',
@@ -528,6 +535,7 @@ export const reviewEnUS = {
   'review.revised.markHint': 'The agent revised this change. Check it before deciding.',
   'review.revised.markAdded': 'New in the revision',
   'review.filter.onlyRevised': 'Revised only ({count})',
+  'review.filter.onlyPerspective': 'Only “{name}”’s changes',
   'review.revised.hintChanged':
     'The agent replaced this change on {date}. Check it before deciding.',
   'review.revised.hintAdded':
@@ -823,6 +831,13 @@ export const reviewPtBR: Record<keyof typeof reviewEnUS, string> = {
   'review.field.position': 'Ordem',
   'review.field.page': 'Página',
   'review.row.page': 'Página: {name}',
+  'review.row.perspective': 'Perspectiva: {name}',
+  'review.perspective.created': 'Perspectiva “{name}”: criada',
+  'review.perspective.removed': 'Perspectiva “{name}”: excluída',
+  'review.perspective.renamed': 'Nome: {from} → {to}',
+  'review.perspective.enters': 'Entra em “{name}” em ({x}, {y})',
+  'review.perspective.leaves': 'Sai de “{name}”',
+  'review.perspective.moved': 'Em “{name}”: ({fromX}, {fromY}) → ({toX}, {toY})',
   'review.field.entry': 'Par',
   'review.rect.x': 'x',
   'review.rect.y': 'y',
@@ -1097,6 +1112,7 @@ export const reviewPtBR: Record<keyof typeof reviewEnUS, string> = {
   'review.revised.markHint': 'O agente revisou esta mudança. Confira antes de decidir.',
   'review.revised.markAdded': 'Nova na revisão',
   'review.filter.onlyRevised': 'Só revisadas ({count})',
+  'review.filter.onlyPerspective': 'Só as mudanças de “{name}”',
   'review.revised.hintChanged':
     'O agente trocou esta mudança em {date}. Confira antes de decidir.',
   'review.revised.hintAdded':

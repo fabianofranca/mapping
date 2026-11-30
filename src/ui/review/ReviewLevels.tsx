@@ -22,6 +22,7 @@ import { Button, Chip, Choice, IconButton, Segmented, Select } from '../controls
 import { ChangeKind, changeKindLabel } from './ChangeKind';
 import {
   changePageName,
+  changePerspectiveName,
   changeSummary,
   changeTitle,
   targetName,
@@ -152,7 +153,12 @@ export function activeFilterConditions(f: ReviewFiltersState): readonly boolean[
  * groups) opens a popover with the controls. Choosing a filter does not close the popover.
  */
 export function ReviewFilters({ names }: { readonly names: ReviewNames }) {
-  const { review } = useEditor();
+  const { review, session } = useEditor();
+  // The checkbox only exists with a perspective open (it stays while on, so it can be cleared).
+  const openPerspective = session.perspective.id.value;
+  const perspectiveName =
+    session.perspective.perspectives.value.find((x) => x.id === openPerspective)?.name ??
+    t('perspective.principal');
   const d = review.derived;
   const filters = review.filters.value;
   const counts = d.counts.value;
@@ -262,6 +268,15 @@ export function ReviewFilters({ names }: { readonly names: ReviewNames }) {
             checked={filters.onlyRevised}
             label={t('review.filter.onlyRevised', { count: counts.revised })}
             onChange={(e) => review.setFilters({ onlyRevised: e.currentTarget.checked })}
+          />
+        )}
+        {(openPerspective !== null || filters.onlyPerspective) && (
+          <Choice
+            checked={filters.onlyPerspective}
+            label={t('review.filter.onlyPerspective', { name: perspectiveName })}
+            onChange={(e) =>
+              review.setFilters({ onlyPerspective: e.currentTarget.checked })
+            }
           />
         )}
       </Popover>
@@ -498,6 +513,7 @@ export function ReviewLevels() {
         depth={depth}
         label={label}
         page={showPages ? changePageName(names, c) : null}
+        perspective={changePerspectiveName(names, c)}
         state={state}
         type={types.get(c.id) ?? null}
         expandable={false}
