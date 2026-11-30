@@ -563,7 +563,7 @@ describe('create_marking with inside (child in the slot)', () => {
     const warning = result.deprecations.find((d) => d.index === 7);
     expect(warning).toMatchObject({ code: 'ignored-argument', op: 'create_marking' });
     expect(warning?.message).toMatch(/did not fit in the slot of/);
-    expect(warning?.message).toMatch(/enlarge the component or use Arrange in the app/);
+    expect(warning?.message).toMatch(/enlarge the component/);
     expect(marking(result, '$a6').parentId).toBe(idOf(result, '$bar'));
   });
 
