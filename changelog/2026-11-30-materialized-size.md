@@ -1,4 +1,4 @@
-# Materialized size — [Não lançado] (épico `epic/materialized-size`, PR #3285, MCP 0.81.0, schema v27, unchanged)
+# Materialized size — 2026-11-30 (épico `epic/materialized-size`, PR #3285, MCP 0.81.0, schema v27, unchanged)
 
 ## Adicionado
 
