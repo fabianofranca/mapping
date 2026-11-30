@@ -91,6 +91,23 @@ describe('marking geometry on the canvas', () => {
     expect(ids(10, 10, 'I2')).toEqual(['M4']);
   });
 
+  it('chain under the point follows the drawing order: a later root over an earlier tree wins (stage #3350)', () => {
+    // R2 is a root of I1 later in the array, over M2 and M3 and not inside M1: drawn above the whole M1 tree.
+    const p = createMarking(sampleProject(), {
+      id: 'R2',
+      containerId: 'I1',
+      rect: { x: 1300, y: 900, width: 2000, height: 500 },
+    });
+    expect(marking(p, 'R2').parentId).toBeNull();
+    const ids = (x: number, y: number) =>
+      markingChainAt(p.markings, 'I1', { x, y }).map((m) => m.id);
+    expect(ids(1320, 1270)).toEqual(['R2']);
+    expect(ids(1500, 1300)).toEqual(['R2']);
+    // Outside the overlay, the tree is as before.
+    expect(ids(1100, 1100)).toEqual(['M1']);
+    expect(ids(1250, 1250)).toEqual(['M2', 'M1']);
+  });
+
   it('chain on the canvas: canvas markings by the point; container and floating ones are not included', () => {
     // Far from the images (I1 spans 0..1000 × 0..750), so they remain canvas markings.
     let p = sampleProject();

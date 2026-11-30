@@ -78,9 +78,10 @@ export function isDrawableRect(rect: Rect): boolean {
 
 /**
  * Markings of the space under the point (container pixels, or canvas units with
- * null `containerId`): the innermost first, followed by the ancestors up to the root. The
- * innermost is the deepest in the hierarchy; on a tie, the one with the smaller area and then the
- * last in the array.
+ * null `containerId`): the innermost first, followed by the ancestors up to the root. Each root's tree is
+ * drawn whole, in array order (stage #3350), so the topmost drawing is in the tree of the **latest root**
+ * that has a marking under the point. Inside that tree the innermost is the deepest in the hierarchy; on a
+ * tie, the one with the smaller area and then the last in the array.
  * Floating ones are left out (they get their turn first, in `floatingAt`): they do not belong to
  * the chain.
  */
@@ -90,23 +91,33 @@ export function markingChainAt(
   p: Point,
 ): Marking[] {
   const byId = new Map(markings.map((m) => [m.id, m]));
-  const depth = (m: Marking) => {
-    let d = 0;
-    let parentId = m.parentId;
-    while (parentId !== null && d <= byId.size) {
-      d++;
-      parentId = byId.get(parentId)?.parentId ?? null;
+  const position = new Map(markings.map((m, i) => [m.id, i]));
+  // Depth in the hierarchy and the array position of the root of the marking's tree.
+  const place = (m: Marking) => {
+    let depth = 0;
+    let root = m;
+    while (root.parentId !== null && depth <= byId.size) {
+      const parent = byId.get(root.parentId);
+      if (!parent) break;
+      depth++;
+      root = parent;
     }
-    return d;
+    return { depth, root: position.get(root.id) ?? 0 };
   };
   let best: Marking | null = null;
-  let bestDepth = -1;
+  let bestPlace = { depth: -1, root: -1 };
   for (const m of markings) {
     if (m.floating || m.containerId !== containerId || !pointInRect(p, m.rect)) continue;
-    const d = depth(m);
-    if (!best || d > bestDepth || (d === bestDepth && area(m.rect) <= area(best.rect))) {
+    const at = place(m);
+    const wins =
+      !best ||
+      at.root > bestPlace.root ||
+      (at.root === bestPlace.root &&
+        (at.depth > bestPlace.depth ||
+          (at.depth === bestPlace.depth && area(m.rect) <= area(best.rect))));
+    if (wins) {
       best = m;
-      bestDepth = d;
+      bestPlace = at;
     }
   }
   const chain: Marking[] = [];

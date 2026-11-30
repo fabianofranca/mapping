@@ -397,9 +397,9 @@ describe('MarkingRenderer: the drawing order (stage #3350)', () => {
     const renderer = new MarkingRenderer(layer);
     const editor = editorFor(p);
     renderer.render(frameOf(editor, { size: SIZE }), PLACEMENTS);
-    return ['M1', 'M2', 'R2']
-      .sort((a, b) => node(renderer, a).group.zIndex() - node(renderer, b).group.zIndex())
-      .map((id) => id);
+    return ['M1', 'M2', 'R2'].sort(
+      (a, b) => node(renderer, a).group.zIndex() - node(renderer, b).group.zIndex(),
+    );
   }
 
   it('a later root, with its outline, is above the earlier root’s children: the click selects it', () => {

@@ -550,7 +550,6 @@ describe('render_container', () => {
 });
 
 describe('render_container: the drawing order (stage #3350)', () => {
-  const BLUE = [0x20, 0x60, 0xd0];
   const RED = [0xd0, 0x30, 0x20];
   const GREEN = [0x20, 0xb0, 0x40];
 
@@ -603,7 +602,6 @@ describe('render_container: the drawing order (stage #3350)', () => {
     expect(
       await colorOver(scene([{ op: 'move_marking', marking: '$top', index: 0 }])),
     ).toEqual(RED);
-    expect(BLUE).not.toEqual(RED);
   });
 });
 

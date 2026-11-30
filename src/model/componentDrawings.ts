@@ -225,7 +225,7 @@ export interface DrawingAnchor {
   readonly rect: Rect;
 }
 
-/** By marking id, inserted in drawing order (parents before children; siblings in array order). */
+/** By marking id, inserted in drawing order (each root's tree whole, in array order: parents before children). */
 export type ComponentDrawings = ReadonlyMap<string, ComponentDrawing>;
 
 export const NO_DRAWINGS: ComponentDrawings = new Map();
