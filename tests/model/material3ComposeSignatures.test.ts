@@ -4,6 +4,16 @@
 // acceptance proof became fields and the drawing follows the new fields.
 import { describe, expect, it } from 'vitest';
 import { buildCatalog, findEntry } from '../../src/model/catalog';
+import {
+  addContainer,
+  addTypedAnnotation,
+  applySpecialization,
+  codeBlueprint,
+  createMarking,
+  setFieldValue,
+} from '../../src/model';
+import { emptyProject } from './fixtures';
+import { idGen, layerOf } from './specFixtures';
 import { parseSignatureText } from '../../src/model/signatures/parseSignature';
 import { planSignatureImport } from '../../src/model/signatures/importPlan';
 import { validateLibrary } from '../../src/model/library';
@@ -37,6 +47,9 @@ const NAMES = {
   track: 'track',
   thumb: 'handle',
 } as const;
+
+// Pinned by CP3 of #3300; R18.14 cites it.
+const PENDING_COUNT = 54;
 
 const COMMIT = '5113b82a4ed6416d6344efa50e41db8cb65928ff';
 
@@ -259,9 +272,100 @@ describe('Material 3 (Compose): the signature sheets (decision 14 of #1079)', ()
     );
   });
 
-  it('the 7 `removed` notices are still there (CP3 removes them)', () => {
-    const removed = noticesWithSheet().filter((n) => n.notice.kind === 'removed');
-    expect(removed).toHaveLength(7);
+  // CP3 (#3300, decisions 10 and 11): the state holders' links, the never-field parameters and the `pending` count.
+  it('no `removed` notice is left (the state holders are linked by calls.state)', () => {
+    expect(noticesWithSheet().filter((n) => n.notice.kind === 'removed')).toEqual([]);
+  });
+
+  it('the 6 state holder parameters are linked through `calls.state`', () => {
+    const swipe = typeOf('swipe-to-dismiss').code?.compose;
+    expect(swipe?.calls).toMatchObject({
+      state: 'androidx.compose.material3.rememberSwipeToDismissBoxState',
+    });
+    expect(swipe?.params).toMatchObject({ direction: 'state.initialValue' });
+
+    const picker = typeOf('time-picker').code?.compose;
+    expect(picker?.calls).toMatchObject({
+      state: 'androidx.compose.material3.rememberTimePickerState',
+    });
+    expect(picker?.params).toMatchObject({
+      hour: 'state.initialHour',
+      minute: 'state.initialMinute',
+      is24Hour: 'state.is24Hour',
+    });
+
+    const rail = typeOf('navigation-rail').code?.compose;
+    for (const name of ['wide', 'modal-wide']) {
+      const kase = rail?.variants?.cases[name];
+      expect(kase?.calls, name).toMatchObject({
+        state: 'androidx.compose.material3.rememberWideNavigationRailState',
+      });
+      expect(kase?.params, name).toMatchObject({ initialValue: 'state.initialValue' });
+    }
+  });
+
+  it('segmented-button `enabled` is not linked (it goes on each SegmentedButton) and has no notice', () => {
+    const type = typeOf('segmented-button');
+    expect(Object.values(type.code?.compose?.params ?? {})).not.toContain('enabled');
+    expect(Object.keys(type.code?.compose?.params ?? {})).not.toContain('enabled');
+    expect(fieldOf(type, 'enabled')?.notices ?? []).toEqual([]);
+    expect(type.code?.compose?.notes ?? '').toContain('enabled');
+  });
+
+  it('the 12 parameters that never become fields are not `pending` (they are in `ignore`)', () => {
+    const never = [
+      'windowInsets',
+      'contentWindowInsets',
+      'flingBehavior',
+      'overscrollEffect',
+      'keyboardOptions',
+      'keyboardActions',
+      'onKeyboardAction',
+      'inputTransformation',
+      'dateFormatter',
+      'pageNestedScrollConnection',
+      'properties',
+      'expandedProperties',
+    ];
+    const pending = noticesWithSheet().filter((n) => n.notice.kind === 'pending');
+    for (const name of never) {
+      for (const { type, notice } of pending)
+        expect(notice.message, `${type} ${name}`).not.toContain(`\`${name}\``);
+    }
+  });
+
+  it('get_code_hints writes the swipe-to-dismiss `state` with its remember call and the initial value', () => {
+    let p = applySpecialization(emptyProject(), spec, { newId: idGen('LV') });
+    p = addContainer(p, { id: 'I1', file: 'images/a.png', width: 1000, height: 1000 });
+    p = createMarking(p, {
+      id: 'MS',
+      containerId: 'I1',
+      rect: { x: 0, y: 0, width: 300, height: 60 },
+      name: 'Swipe',
+    });
+    const layer = spec.layers.find((l) =>
+      l.annotationTypes.some((x) => x.id === 'swipe-to-dismiss'),
+    );
+    p = addTypedAnnotation(p, {
+      id: 'SW',
+      markingId: 'MS',
+      layerId: layerOf(p, spec.id, layer?.id ?? ''),
+      type: { specId: spec.id, typeId: 'swipe-to-dismiss' },
+    });
+    p = setFieldValue(p, 'SW', 'direction', 'StartToEnd');
+    const annotation = codeBlueprint(p, 'MS', 'compose').root.annotations[0];
+    const state = annotation?.params.find((param) => param.name === 'state');
+    expect(state?.call).toBe('androidx.compose.material3.rememberSwipeToDismissBoxState');
+    expect(state?.args).toContainEqual({
+      key: 'direction',
+      name: 'initialValue',
+      value: 'SwipeToDismissBoxValue.StartToEnd',
+    });
+  });
+
+  it('the final count of `pending` notices (decision 11)', () => {
+    const pending = noticesWithSheet().filter((n) => n.notice.kind === 'pending');
+    expect(pending).toHaveLength(PENDING_COUNT);
   });
 });
 
