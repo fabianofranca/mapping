@@ -35,3 +35,29 @@ describe('name that does not fit the narrow tree item', () => {
     expect(rule).toMatch(/text-overflow:\s*ellipsis/);
   });
 });
+
+// R70.11.1 of #3350 (CL2): at 900 px the Tree is ~171 px wide and a nested name was cut. The padlock of an unlocked
+// row takes no width (it sits over the item's end); the real measure is `tests/e2e/cl2TreeName.spec.ts`.
+describe('the padlock of an unlocked row takes no width from the name', () => {
+  const slotAt = css.indexOf('\n.tree-lock-slot {');
+  const slot = css.slice(slotAt, css.indexOf('}', slotAt));
+
+  it('sits in a zero-width slot, out of the flow', () => {
+    expect(slotAt).toBeGreaterThanOrEqual(0);
+    expect(slot).toMatch(/width:\s*0\s*;/);
+    expect(css).toMatch(
+      /\.tree-lock-slot > \.tree-lock:not\(\.tree-lock-on\):not\(\.tree-lock-inherited\) \{[^}]*position:\s*absolute/,
+    );
+  });
+
+  it('a lock that is on stays in the flow', () => {
+    expect(css).toMatch(
+      /\.tree-lock-slot:has\(\.tree-lock-on, \.tree-lock-inherited\) \{[^}]*width:\s*auto/,
+    );
+  });
+
+  it('the layer dots shrink before the name does', () => {
+    const at = css.indexOf('\n.tree-dots {');
+    expect(css.slice(at, css.indexOf('}', at))).toMatch(/flex:\s*0 100 auto/);
+  });
+});
