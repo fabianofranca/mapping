@@ -279,7 +279,7 @@ export function perspectiveOp(p: Project, r: Rand, nextId: () => string): Projec
     return tryOp(p, () =>
       addPerspective(
         p,
-        buildPerspective(p, { id: `P${id}`, name: `Name ${id}`, startFrom: start }),
+        buildPerspective(p, { id: `PN${id}`, name: `Name ${id}`, startFrom: start }),
       ),
     );
   }
