@@ -721,7 +721,7 @@ In a `formatVersion` 16 specialization, the value of `code.<platform>.params` ha
 - **path** (`colors.containerColor`): the `containerColor` argument of the `calls.colors` factory. The first segment must be in `calls` (otherwise, the error `"colors" is not in calls`, at the path of the field in `params`);
 - **positional** (`#0`): the unnamed argument at position 0, Swift's external label `_` parameter (`Text("…")`).
 
-A path also reaches a **state holder's parameter**: with `calls.state` declared and the sheet's `state` parameter (role `state`) without a `factory`, `"direction": "state.initialValue"` is a valid target (`rememberXState(initialValue = …)`). The importer and `validate_library` judge a target with the same rule (`targetExists`): a path through a declared `calls` owner that the sheet has and that describes no factory exists, so it is linked, never `removed`.
+A path also reaches a **state holder's parameter**: with `calls.state` declared and the sheet's `state` parameter (role `state`) without a `factory`, `"direction": "state.initialValue"` is a valid target (`rememberXState(initialValue = …)`). The importer and `validate_library` judge a target with the same rule (`targetExists`): a path through an owner parameter that the sheet has and that describes no factory (the `state` parameter, whose `calls.state` the validator requires for any path) exists, so it is linked, never `removed`.
 
 Before 16 the value is opaque text (parameter name, JSON field name…) and nothing changes: `.` and `#0` are not interpreted.
 

@@ -508,14 +508,24 @@ class Importer {
   }
 
   /**
+   * Whether a linked target exists in a sheet. A code sheet follows the validator's rule for `params`;
+   * a design one links by the plain property name (`Icon.Leading` is a name, not a path).
+   */
+  private tester(sheet: Signature): (value: string) => boolean {
+    if (!this.design) return targetTester(sheet, this.models);
+    const names = new Set(sheet.params.map((p) => p.name));
+    return (value) => names.has(value);
+  }
+
+  /**
    * The linked parameters that left: the previous sheet had the target (by the validator's rule) and
    * the new one lacks it (decision 6). Without a previous sheet, or when neither has it, the entry stays.
    */
   private outside(): { target: string; field: string }[] {
     const previous = this.options.previous;
     if (previous === undefined) return [];
-    const now = targetTester(this.signature, this.models);
-    const before = targetTester(previous, this.models);
+    const now = this.tester(this.signature);
+    const before = this.tester(previous);
     return [...this.existing]
       .filter(([target]) => !now(target) && before(target) && !this.inherited.has(target))
       .map(([target, field]) => ({ target, field }));

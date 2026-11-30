@@ -919,6 +919,38 @@ describe('S2 review: binding, formats, variants and design', () => {
   });
 });
 
+describe('CP2 review: design sources are plain names, not `params` targets', () => {
+  const figma = (names: string[]): Signature =>
+    composeSignature(
+      names.map((name) => text(name)),
+      (s) => {
+        s.source = {
+          kind: 'design',
+          system: 'figma',
+          id: '1:2',
+          name: 'Button',
+          extractor: 'mapping-signature/figma@1',
+        };
+      },
+    );
+
+  it('a property named with a dot that left the component is still `removed`', () => {
+    const previous = figma(['Label', 'Icon.Leading']);
+    const next = figma(['Label']);
+    const first = run(librarySpec(), {
+      target: { system: 'figma' },
+      signature: previous,
+    });
+    const plan = run(first.spec, {
+      target: { system: 'figma' },
+      signature: next,
+      previous,
+    });
+    expect(plan.changes).toEqual([{ kind: 'removed', param: 'Icon.Leading' }]);
+    expect(plan.notices.map((n) => n.kind)).toContain('removed');
+  });
+});
+
 describe('fix CL1: signature platform and removed field (S5-b, S5-a)', () => {
   it('S5-b: the code signature of another platform is not accepted under the platform id', () => {
     const result = planSignatureImport(librarySpec(), {
