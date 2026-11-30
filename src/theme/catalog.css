@@ -252,8 +252,9 @@
   border-bottom: 0;
 }
 
-/* Properties table (CP1, #3302): the short columns take their content width, Options 10 % and
-   Description 45 % (the Label and Default wrap between words; Key and Options break inside a long word, CL1, F3). */
+/* Properties table (CP1, #3302): the short columns take their content width, Options 20 % and
+   Description 45 % (the Label and Default wrap between words). */
+.catalog-props th:nth-child(1),
 .catalog-props td:nth-child(3),
 .catalog-props td:nth-child(4) {
   width: 1%;
@@ -267,21 +268,16 @@
 }
 
 .catalog-props td:nth-child(5) {
-  width: 10%;
-  overflow-wrap: anywhere;
+  width: 20%;
 }
 
 .catalog-props td:nth-child(7) {
   width: 45%;
 }
 
-/* Key: up to 14 % of the table; a longer one (`disabledContainerColor`) breaks inside the word so
-   it cannot push Description under its 45 %. */
-.catalog-props th.catalog-prop-key {
-  width: 14%;
+.catalog-prop-key {
   font-weight: inherit;
-  white-space: normal;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
 }
 
 .catalog-code-list,

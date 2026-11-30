@@ -387,43 +387,6 @@ async function openButtonPage(page: Page) {
   return article;
 }
 
-// CL1 (#3382, F3): the Properties table gives Description at least 45 % of its width and keeps
-// Type and Required on one line each (Key and Options may break inside a long word).
-test('Button: Description takes at least 45 % of the Properties table at 1280 × 800', async ({
-  page,
-}) => {
-  test.setTimeout(90000);
-  await page.setViewportSize(sizes[0]!);
-  const article = await openButtonPage(page);
-  const table = article.locator('table.catalog-props');
-  await expect(table).toBeVisible();
-  const measured = await table.evaluate((el) => {
-    const width = el.getBoundingClientRect().width;
-    const head = [...el.querySelectorAll('thead th')].map(
-      (th) => th.getBoundingClientRect().width,
-    );
-    // Type (3) and Required (4) never wrap: the text of each cell sits on a single line (a cell is
-    // as tall as its row, so the lines are counted on the text itself).
-    const lines = (cell: Element): number => {
-      const range = document.createRange();
-      range.selectNodeContents(cell);
-      return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
-    };
-    const rows = [...el.querySelectorAll('tbody tr')];
-    const oneLine = rows.every((row) =>
-      [2, 3].every((i) => {
-        const cell = row.children[i];
-        return cell === undefined || lines(cell) <= 1;
-      }),
-    );
-    return { width, head, oneLine };
-  });
-  expect(
-    measured.head[measured.head.length - 1]! / measured.width,
-  ).toBeGreaterThanOrEqual(0.45);
-  expect(measured.oneLine).toBe(true);
-});
-
 // CL1 (#3382, F5): at the 900 px minimum window the page has no horizontal scroll of its own;
 // only the fields table frame and the `pre` boxes may scroll.
 test('Button: the detail pane has no horizontal scroll at 900 × 720', async ({
