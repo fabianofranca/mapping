@@ -4,6 +4,7 @@
 
 - `completion` on a `string` field and column in a new specialization `formatVersion` (28): rules (`after`, `items`, `itemsBy`, `insert`) that give the suggestions from the text before the cursor. The app's import, `validate_specialization` and `validate_library` validate it with the same code (the version gate, the pattern, the capture group, the items and the `insert` placeholders), the `{ "$tokens": … }` items expand when the specialization is read and the file keeps them as written, and `completionContext` resolves the list for a cursor (CP2).
 - The linear-time pattern engine behind `after` (a subset of the JavaScript regex syntax; no backreference, lookahead or lookbehind): the same parser validates the file and resolves the cursor, so no pattern can hang the page (CP1).
+- The completion rules in the single-line field (the Details field, table cells and the Catalog Playground): `<` lists the tags with an empty prefix, a pick writes the rule's `insert` template (`<d` gives `<div></div>` with the cursor inside), the list reopens after a pick when a rule has items, and with no matching rule the field lists `suggestions` and the `linkedRef` targets as before. A pick never saves and one confirm is one undo entry (CP3).
 
 ## Alterado
 

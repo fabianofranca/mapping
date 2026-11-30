@@ -499,11 +499,6 @@
       "count": 1
     }
   },
-  "src/ui/CommitInput.tsx": {
-    "complexity": {
-      "count": 2
-    }
-  },
   "src/ui/ContainerDialog.tsx": {
     "complexity": {
       "count": 1

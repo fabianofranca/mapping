@@ -113,3 +113,43 @@ export function mergeLinkedItems(
   const taken = new Set(targets.map((item) => item.label));
   return [...targets, ...toItems(fixed).filter((item) => !taken.has(item.label))];
 }
+
+/**
+ * Applies a completion pick (stage #3166, decision 7): the text from `prefixStart` up to the cursor is
+ * replaced by the `template` expanded (`$item` = the chosen label, repeatable; `$0` = where the cursor
+ * goes; `$$` = a literal `$`; any other `$` stays as written, the validator refuses it earlier). Without
+ * `$0` the cursor goes to the end of the inserted text. What comes after the cursor does not change.
+ */
+export function applyCompletion(
+  text: string,
+  cursor: number,
+  prefixStart: number,
+  template: string,
+  label: string,
+): { readonly text: string; readonly cursor: number } {
+  const end = Math.max(0, Math.min(cursor, text.length));
+  const start = Math.max(0, Math.min(prefixStart, end));
+  let inserted = '';
+  let at: number | null = null;
+  for (let i = 0; i < template.length; i++) {
+    const char = template[i] ?? '';
+    if (char !== '$') {
+      inserted += char;
+    } else if (template.startsWith('$item', i)) {
+      inserted += label;
+      i += 4;
+    } else if (template[i + 1] === '$') {
+      inserted += '$';
+      i += 1;
+    } else if (template[i + 1] === '0' && at === null) {
+      at = inserted.length;
+      i += 1;
+    } else {
+      inserted += '$';
+    }
+  }
+  return {
+    text: text.slice(0, start) + inserted + text.slice(end),
+    cursor: start + (at ?? inserted.length),
+  };
+}

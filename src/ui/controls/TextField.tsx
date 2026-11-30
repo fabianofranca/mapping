@@ -5,6 +5,7 @@ import type {
   TextareaHTMLAttributes,
 } from 'preact';
 import { CommitInput } from '../CommitInput';
+import type { SpecCompletion } from '../../model/specCompletion';
 import type { SuggestionInput, SuggestionItem } from '../suggestions';
 import { classes } from './classes';
 import { inputAttrs } from './nativeAttrs';
@@ -42,6 +43,8 @@ type CommitProps = CommonProps &
      * word under the cursor; does not restrict the value. Plain text or `{ label, detail? }`.
      */
     readonly suggestions?: readonly SuggestionInput[];
+    /** Completion rules of the field (stage #3166): the list comes from the rule that matches the text before the cursor. */
+    readonly completion?: SpecCompletion;
   };
 
 type TextFieldProps = PlainProps | CommitProps;
