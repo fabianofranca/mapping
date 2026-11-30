@@ -203,19 +203,50 @@ describe('the drawing is memoized by the content of the folder', () => {
 });
 
 describe('plan_changes counts what the project already had (CL1, 4.2)', () => {
-  it('a batch that only touches a marking with a pending item brings it in before, not in issues.new', async () => {
-    const rows = await refs();
-    let tiny: Row | undefined;
-    for (const r of rows) {
-      if ((await issuesOf(r.ref)).some((i) => i.code === 'component-overflow')) tiny = r;
+  async function markingWith(code: string): Promise<Row> {
+    let found: Row | undefined;
+    for (const r of await refs()) {
+      if ((await issuesOf(r.ref)).some((i) => i.code === code)) found = r;
     }
-    expect(tiny).toBeDefined();
+    expect(found).toBeDefined();
+    return found!;
+  }
+
+  it('a batch that only touches a marking with a pending item brings it in before, not in issues.new', async () => {
+    // The extra pin is the one that overflows the full `navigationIcon` slot. Touching it (a rename) lays out the
+    // bar's tree for the first time (stage #3136: nothing is laid out on load): the rounded bar drawn by hand at
+    // 30 x 30 takes its component's 200 x 80, which does not fit the bar's `actions` slot. That overflow is the
+    // only item that is new; the three that the project already had (slot-full, slot-not-accepted and the tiny
+    // bar's component-overflow) are counted in `before` and `after` and do not come back in `new`.
+    const pin = await markingWith('slot-full');
     const plan = await call('plan_changes', {
       project: 'slots',
-      operations: [{ op: 'update_marking', marking: tiny!.ref, move: { dx: 1, dy: 0 } }],
+      operations: [{ op: 'update_marking', marking: pin.ref, name: 'Second pin' }],
+    });
+    expect(plan.issues.before).toBe(3);
+    expect(plan.issues.resolved).toBe(0);
+    expect(plan.issues.after).toBe(4);
+    expect(plan.issues.new).toEqual([
+      {
+        annotation: 'mapping://slots/a/anbar',
+        issues: [expect.objectContaining({ code: 'component-overflow', kind: 'slot' })],
+      },
+    ]);
+  });
+
+  // Stage #3136: touching a materialized marking lays its tree out, and a bar is always the size of its component
+  // (360 x 56), so the 60 x 20 one drawn by hand stops overflowing: the layout resolves the item instead of keeping it.
+  it('a batch that touches the marking that overflowed lays it out at its component size and resolves the item', async () => {
+    const tiny = await markingWith('component-overflow');
+    const before = await call('get_marking', { ref: tiny.ref });
+    expect(before.rect).toMatchObject({ width: 60, height: 20 });
+    const plan = await call('plan_changes', {
+      project: 'slots',
+      operations: [{ op: 'update_marking', marking: tiny.ref, move: { dx: 1, dy: 0 } }],
     });
     expect(plan.issues.before).toBeGreaterThanOrEqual(3);
-    expect(plan.issues.before).toBe(plan.issues.after);
+    expect(plan.issues.resolved).toBe(1);
+    expect(plan.issues.after).toBe(plan.issues.before - 1);
     expect(plan.issues.new ?? []).toEqual([]);
   });
 });

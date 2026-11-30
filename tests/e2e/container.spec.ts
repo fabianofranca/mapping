@@ -149,8 +149,8 @@ test('a new project brings the notes library: Add › Note creates a floating po
   // The mapping.json keeps the note as a floating canvas marking, outside the screen, with the
   // typed annotation and the Notes layer applied by default.
   const { mapping } = await exportMapping(page);
-  expect(mapping.specializations).toEqual([expect.objectContaining({ id: 'notas' })]);
-  expect(mapping.layers.some((l) => l.spec?.specId === 'notas')).toBe(true);
+  expect(mapping.specializations).toEqual([expect.objectContaining({ id: 'notes' })]);
+  expect(mapping.layers.some((l) => l.spec?.specId === 'notes')).toBe(true);
   expect(mapping.markings).toHaveLength(1);
   expect(mapping.markings[0]).toMatchObject({
     containerId: null,
@@ -158,6 +158,6 @@ test('a new project brings the notes library: Add › Note creates a floating po
     floating: true,
   });
   expect(mapping.annotations).toHaveLength(1);
-  expect(mapping.annotations[0]?.type).toEqual({ specId: 'notas', typeId: 'nota' });
+  expect(mapping.annotations[0]?.type).toEqual({ specId: 'notes', typeId: 'note' });
   expect(mapping.containers[0]?.parentId).toBeNull();
 });

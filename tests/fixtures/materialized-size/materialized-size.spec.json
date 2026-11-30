@@ -1,0 +1,55 @@
+{
+  "format": "mapping-spec",
+  "formatVersion": 27,
+  "id": "materialized-size",
+  "name": "Materialized size",
+  "version": 1,
+  "layers": [
+    {
+      "id": "sizes",
+      "name": "Sizes",
+      "color": "#6750A4",
+      "annotationTypes": [
+        {
+          "id": "label",
+          "name": "Label",
+          "component": "components/label.json",
+          "fields": [{ "key": "text", "type": "string", "default": "Label" }],
+          "examples": [
+            { "name": "short", "values": { "text": "Ok" } },
+            {
+              "name": "long",
+              "values": {
+                "text": "A much longer label that the drawing proof must measure by its content, not at the type's size"
+              }
+            }
+          ]
+        },
+        {
+          "id": "box",
+          "name": "Box",
+          "component": "components/box.json",
+          "fields": [
+            { "key": "padding", "type": "number", "default": 8 },
+            { "key": "spacing", "type": "number", "default": 8 }
+          ]
+        },
+        {
+          "id": "bar",
+          "name": "Bar",
+          "component": "components/bar.json",
+          "fields": []
+        },
+        {
+          "id": "sized",
+          "name": "Sized",
+          "component": "components/sized.json",
+          "fields": [
+            { "key": "w", "type": "number" },
+            { "key": "h", "type": "number" }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -11,6 +11,7 @@ import type {
   JsonValue,
   LabelTexts,
   Layer,
+  Marking,
   Perspective,
   Placement,
   PlatformRepoInput,
@@ -92,36 +93,6 @@ export type MoveRootsResult =
     };
 
 /**
- * Clamps the requested rectangle to the component's minimum size, instead of refusing: the
- * resize gesture does not lock up midway. The edge the gesture does not move (the one opposite the
- * handle) stays where it was at the start of the gesture (`base`); if no edge stayed, it anchors at
- * x and y.
- */
-export function clampToMinSize(
-  rect: Rect,
-  base: Rect,
-  min: { readonly width: number; readonly height: number },
-): Rect {
-  const fit = (
-    start: number,
-    size: number,
-    minimum: number,
-    baseStart: number,
-    baseSize: number,
-  ): [number, number] => {
-    // An axis the gesture did not move stays as it is, even below the minimum (old marking).
-    if (size >= minimum || (start === baseStart && size === baseSize))
-      return [start, size];
-    // Only the bottom/right edge stayed where it was: the handle is the top/left one.
-    const anchorFar = start + size === baseStart + baseSize && start !== baseStart;
-    return [anchorFar ? start + size - minimum : start, minimum];
-  };
-  const [x, width] = fit(rect.x, rect.width, min.width, base.x, base.width);
-  const [y, height] = fit(rect.y, rect.height, min.height, base.y, base.height);
-  return { x, y, width, height };
-}
-
-/**
  * Files of a library package: path relative to the package folder
  * (`components/button.json`) → text (`.json`, `.md`) or bytes (fonts).
  */
@@ -192,7 +163,7 @@ function crossingOf(e: ModelError): {
  * Gestures (drag/resize) use `store.beginGesture/updateGesture/commitGesture`
  * with the same operations, to produce a single history entry.
  */
-export function createProjectActions(store: ProjectStore, deps: ActionDeps = {}) {
+export function createProjectActions(projectStore: ProjectStore, deps: ActionDeps = {}) {
   const newId = deps.newId ?? (() => crypto.randomUUID());
   const catalog = deps.components ?? (() => model.EMPTY_CATALOG);
   /** The page that what is created lands on: the open one (the first when nobody says). */
@@ -261,6 +232,17 @@ export function createProjectActions(store: ProjectStore, deps: ActionDeps = {})
       throw e;
     }
   };
+  /**
+   * On while the final operation of a gesture runs on a project with materialized markings (`finishGesture`): the
+   * operations ask for no settle, the layout runs, and the settle follows on the laid-out geometry (stage #3136).
+   */
+  let deferSettle = false;
+  /** Set when an operation consulted the settle options while `deferSettle` was on: it is a geometry operation. */
+  let deferUsed = false;
+  const consultDeferred = (): boolean => {
+    if (deferSettle) deferUsed = true;
+    return deferSettle;
+  };
   /** Component minimum of each marking of `p`: applies when converting the `rect` to another space. */
   const minSizeOf = (p: Project) => (id: string) =>
     model.componentMinSize(p, catalog(), id);
@@ -270,7 +252,7 @@ export function createProjectActions(store: ProjectStore, deps: ActionDeps = {})
    * difference up to it.
    */
   const settleOptions = (p: Project): model.SettleOptions => ({
-    settle: true,
+    settle: !consultDeferred(),
     before: p,
     minSizeOf: minSizeOf(p),
   });
@@ -281,9 +263,11 @@ export function createProjectActions(store: ProjectStore, deps: ActionDeps = {})
    */
   const rectOptions = (p: Project, markingId: string): model.RectOptions => {
     const minSize = model.componentMinSize(p, catalog(), markingId);
-    return minSize === null
-      ? { minSizeOf: minSizeOf(p) }
-      : { minSize, minSizeOf: minSizeOf(p) };
+    const options: model.RectOptions =
+      minSize === null
+        ? { minSizeOf: minSizeOf(p) }
+        : { minSize, minSizeOf: minSizeOf(p), sizeFromLayout: true };
+    return consultDeferred() ? { ...options, settle: false } : options;
   };
   /** Snap options: the usual settle and the `anchor` defaults that the component declares. */
   const snapOptions = (p: Project): model.SnapToAnchorOptions => ({
@@ -291,47 +275,50 @@ export function createProjectActions(store: ProjectStore, deps: ActionDeps = {})
     defaults: model.markingAnchorDefaults(p, catalog()),
   });
   /**
-   * A marking's Arrange: the arrangement of the children or the fit to the content and, with an
-   * anchor, the snap afterwards (the size is already the new one). An anchored marking that is
-   * neither arranged nor fitted only snaps; without an anchor, today's rule (and its errors).
+   * A resize of the marking to `rect` (stage #3136, decision 19). A marking that draws a component is resized by
+   * editing the number field its `sizing` reads, within the floors (`resizeByField`): its rectangle is not what is
+   * stored, the layout is, so nothing else applies (not the minimum clamp). One with no field axis is not resized
+   * (it has no handles); an observation marking changes its rectangle, as before.
    */
-  const arrangeAndSnap = (
+  const resized = (
     p: Project,
     markingId: string,
-  ): { project: Project; warnings: readonly model.ModelMessage[] } => {
-    const components = catalog();
-    const anchored = model.projectIndex(p).markings.get(markingId)?.anchor != null;
-    const skipsArrange =
-      anchored &&
-      !model.canArrange(p, components, markingId) &&
-      !model.canFit(p, components, markingId);
-    let next = p;
-    let warnings: readonly model.ModelMessage[] = [];
-    if (!skipsArrange && model.arrangesByFit(p, components, markingId)) {
-      next = model.fitMarking(p, components, markingId, measure(), settleOptions(p));
-    } else if (!skipsArrange) {
-      const arranged = model.arrangeMarking(
-        p,
-        components,
-        markingId,
-        measure(),
-        settleOptions(p),
-      );
-      next = arranged.project;
-      warnings = arranged.warnings;
-    }
-    if (!anchored) return { project: next, warnings };
-    const snapped = model.snapToAnchor(next, markingId, {
-      ...snapOptions(next),
-      before: p,
-    });
-    return { project: snapped.project, warnings: [...warnings, ...snapped.warnings] };
-  };
-  /** The requested rectangle clamped to the component's minimum size (the gesture does not lock up). */
-  const wantedRect = (p: Project, markingId: string, rect: Rect): Rect => {
-    const min = model.componentMinSize(p, catalog(), markingId);
-    const base = view.shownRect(p, viewFor(p), markingId);
-    return min && base ? clampToMinSize(rect, base, min) : rect;
+    rect: Rect,
+    options: model.RectOptions,
+  ): Project =>
+    model.markingComponent(p, catalog(), markingId) !== null
+      ? model.resizeByField(p, catalog(), markingId, rect, options)
+      : model.setMarkingRect(p, markingId, rect, options);
+  /**
+   * The resize of `setMarkingRect` in Main: by field when the store lays out (the layout would put a stored size back,
+   * dropping it silently), as the perspectives do; without the layout, the rectangle as it comes.
+   */
+  const mainResized = projectStore.laysOut ? resized : model.setMarkingRect;
+  /**
+   * The fine adjustment of a rectangle field (Details). A marking that draws a component takes its Width and Height as
+   * the number field the axis reads (clamped to the floors); an axis with no field changes nothing (Details shows it
+   * read-only). X and Y move the marking like any other.
+   */
+  const adjusted = (
+    p: Project,
+    markingId: string,
+    field: keyof Rect,
+    value: number,
+  ): Project => {
+    const options = rectOptions(p, markingId);
+    const marking = model.projectIndex(p).markings.get(markingId);
+    if (marking === undefined || model.markingComponent(p, catalog(), markingId) === null)
+      return model.adjustMarkingRect(p, markingId, field, value, options);
+    if (field === 'x' || field === 'y')
+      return model.adjustOrigin(p, markingId, field, value, options);
+    if (!Number.isInteger(value)) model.fail('rect-not-integer');
+    return model.resizeByField(
+      p,
+      catalog(),
+      markingId,
+      { ...marking.rect, [field]: value },
+      options,
+    );
   };
   /**
    * The final move of a marking with the drop target of its drag (stage #3087, decision 12). With a target (or
@@ -370,6 +357,19 @@ export function createProjectActions(store: ProjectStore, deps: ActionDeps = {})
       : model.setMarkingParent(moved, catalog(), measure(), markingId, parent, options);
   };
   /**
+   * The store the actions write to: with the layout hook installed, `apply` runs each operation with the settle deferred past the layout
+   * (`settledAfterLayout`), so a `fill` marking moved by an arrow key or the Details panel takes its new width
+   * before the containment is decided, as a gesture's final operation does.
+   */
+  const store: ProjectStore = projectStore.laysOut
+    ? Object.create(projectStore, {
+        apply: {
+          value: (op: Operation, options?: Parameters<ProjectStore['apply']>[1]) =>
+            projectStore.apply((p) => settledAfterLayout(p, p, op), options),
+        },
+      })
+    : projectStore;
+  /**
    * Final operation of a gesture: repeats the operation with the final values and `settle: true` on
    * the project from the start of the gesture (`updateGesture` always starts from it). The final
    * one can never fail: if it did, `commitGesture` would record the preview without settling; so it
@@ -378,10 +378,80 @@ export function createProjectActions(store: ProjectStore, deps: ActionDeps = {})
   const finishGesture = (op: (base: Project, last: Project) => Project): ActionResult => {
     const last = store.project.peek();
     if (!last) return { ok: false, error: 'no-project' };
-    const result = store.updateGesture((base) => op(base, last));
+    const result = store.updateGesture((base) => settledAfterLayout(base, last, op), {
+      final: true,
+    });
     if (result.ok) return result;
-    store.updateGesture((base) => model.settleHierarchy(last, settleOptions(base)));
+    store.updateGesture((base) => model.settleHierarchy(last, settleOptions(base)), {
+      final: true,
+    });
     return result;
+  };
+  /**
+   * The final operation with materialized markings around: it runs with no settle, each tree it changed is laid out,
+   * and only then the settle decides the spaces and the membership. A `fill` marking moved to the right still has the
+   * old width when the operation settles, and that width would take it past the image's edge, out of its container.
+   * Without a catalog or a materialized marking it is the operation as it comes.
+   */
+  const settledAfterLayout = (
+    base: Project,
+    last: Project,
+    op: (base: Project, last: Project) => Project,
+  ): Project => {
+    const components = catalog();
+    if (components.size === 0 || model.materializedIds(base).size === 0)
+      return op(base, last);
+    deferSettle = true;
+    deferUsed = false;
+    let raw: Project;
+    try {
+      raw = op(base, last);
+    } finally {
+      deferSettle = false;
+    }
+    // An operation that never asked for the settle options is not geometry (rename, lock, density…): as it comes.
+    if (!deferUsed) return raw;
+    const laid = model.layoutAfterOperation(
+      base,
+      raw,
+      components,
+      measure(),
+      false,
+    ).project;
+    // A root the layout slid back inside its image was dropped outside it (a move to the canvas, to another
+    // container): that one is decided by the settle first, as an operation always did.
+    if (slidBack(base, raw, laid)) {
+      const settled = op(base, last);
+      return model.layoutAfterOperation(base, settled, components, measure()).project;
+    }
+    // `base` is settled (the committed project or the gesture's start): the settle is clipped to what changed.
+    return model.settleFrom(base, laid, settleOptions(base));
+  };
+  /** Is `r` (a marking's rectangle) fully inside `b`? */
+  const inside = (r: Rect, b: Rect): boolean =>
+    r.x >= b.x &&
+    r.y >= b.y &&
+    r.x + r.width <= b.x + b.width &&
+    r.y + r.height <= b.y + b.height;
+  /**
+   * Did the layout clamp a materialized root that the operation moved? (The image's clamp: the drop was outside it.)
+   * A root that the layout repositioned for another reason (an anchor snap) stays where the layout put it.
+   */
+  const slidBack = (base: Project, raw: Project, laid: Project): boolean => {
+    const ids = model.materializedIds(raw);
+    const [was, rawAt, now] = [base, raw, laid].map(
+      (p) => model.projectIndex(p).markings,
+    );
+    const clamped = (b: Rect, r: Marking, l: Rect): boolean => {
+      const bounds = model.spaceOf(raw, r).bounds;
+      const moved = r.rect.x !== b.x || r.rect.y !== b.y;
+      return moved && bounds !== null && !inside(r.rect, bounds) && inside(l, bounds);
+    };
+    return [...ids].some((id) => {
+      const [b, r, l] = [was!.get(id)?.rect, rawAt!.get(id), now!.get(id)?.rect];
+      const root = r !== undefined && (r.parentId === null || !ids.has(r.parentId));
+      return root && b !== undefined && l !== undefined && clamped(b, r, l);
+    });
   };
 
   /**
@@ -394,6 +464,8 @@ export function createProjectActions(store: ProjectStore, deps: ActionDeps = {})
     guarded(() => {
       const arrivals: ArrivalInfo[] = [];
       const result = store.apply((p) => {
+        // The operation may run again (the settle of a root the layout slid back): only its last run arrives.
+        arrivals.length = 0;
         const next = op(p);
         const open = viewFor(p);
         if (open === null || next === p) return next;
@@ -730,11 +802,10 @@ export function createProjectActions(store: ProjectStore, deps: ActionDeps = {})
     previewMarkingRect: (markingId: string, rect: Rect) =>
       guarded(() =>
         store.updateGesture((p) => {
-          const wanted = wantedRect(p, markingId, rect);
           const options = { ...rectOptions(p, markingId), settle: false };
           return (
-            view.markingRectInView(p, viewFor(p), markingId, wanted, options) ??
-            model.setMarkingRect(p, markingId, wanted, options)
+            view.markingRectInView(p, viewFor(p), markingId, rect, options, resized) ??
+            resized(p, markingId, rect, options)
           );
         }),
       ),
@@ -746,11 +817,16 @@ export function createProjectActions(store: ProjectStore, deps: ActionDeps = {})
     finishMarkingRect: (markingId: string, rect: Rect): ActionResult =>
       guarded(() =>
         finishGesture((base) => {
-          const wanted = wantedRect(base, markingId, rect);
           const options = rectOptions(base, markingId);
           return (
-            view.markingRectInView(base, viewFor(base), markingId, wanted, options) ??
-            model.setMarkingRect(base, markingId, wanted, options)
+            view.markingRectInView(
+              base,
+              viewFor(base),
+              markingId,
+              rect,
+              options,
+              resized,
+            ) ?? resized(base, markingId, rect, options)
           );
         }),
       ),
@@ -853,7 +929,8 @@ export function createProjectActions(store: ProjectStore, deps: ActionDeps = {})
               markingId,
               rect,
               rectOptions(p, markingId),
-            ) ?? model.setMarkingRect(p, markingId, rect, rectOptions(p, markingId)),
+              resized,
+            ) ?? mainResized(p, markingId, rect, rectOptions(p, markingId)),
         ),
       ),
     /** Fine adjustment from the panel: the value is limited by the rules (see `adjustMarkingRect`). */
@@ -868,14 +945,8 @@ export function createProjectActions(store: ProjectStore, deps: ActionDeps = {})
               field,
               value,
               rectOptions(p, markingId),
-            ) ??
-            model.adjustMarkingRect(
-              p,
-              markingId,
-              field,
-              value,
-              rectOptions(p, markingId),
-            ),
+              adjusted,
+            ) ?? adjusted(p, markingId, field, value),
         ),
       ),
     moveMarking: (markingId: string, dx: number, dy: number) =>
@@ -1074,19 +1145,27 @@ export function createProjectActions(store: ProjectStore, deps: ActionDeps = {})
       return result.ok ? { ok: true, value: { markingId, free } } : result;
     },
     /**
-     * Arranges the container's children by the slot layout (returns the warnings) or, on the
-     * marking of a component with no children in the slot, fits it to the content (`fitMarking`,
-     * no warnings). With an anchor, the marking also snaps (R4, decision 12), in the same undo
-     * entry. With no change, there is no undo entry.
+     * Fit to materialization (stage #3136, decision 20): lays out the tree of each marking (writing the empty `$field`
+     * values, decision 15), so that its rectangles are the size its materialization gives. Returns the layout's
+     * warnings. Main only in a perspective. A lock does not stop it (decision 18). One undo entry, and none when the
+     * trees already are what their materialization gives.
      */
-    arrange: (markingId: string): ActionResult<readonly model.ModelMessage[]> => {
+    fitToMaterialization: (
+      markingIds: readonly string[],
+    ): ActionResult<readonly model.ModelMessage[]> => {
       let warnings: readonly model.ModelMessage[] = [];
       const result = guarded(() =>
         store.apply((p) => {
           view.requirePrincipal(viewFor(p));
-          const arranged = arrangeAndSnap(p, markingId);
-          warnings = arranged.warnings;
-          return arranged.project;
+          const fitted = model.fitToMaterialization(
+            p,
+            catalog(),
+            markingIds,
+            measure(),
+            settleOptions(p),
+          );
+          warnings = fitted.warnings;
+          return fitted.project;
         }),
       );
       return result.ok ? { ok: true, value: warnings } : result;
@@ -1152,12 +1231,14 @@ export function createProjectActions(store: ProjectStore, deps: ActionDeps = {})
       spec: Spec,
       texts?: LabelTexts,
       packageFiles?: SpecPackageFiles,
+      renameFrom?: string,
     ) =>
       store.apply((p) =>
         model.updateSpecialization(p, spec, {
           newId,
           texts,
           packageSpecName: packageSpecNameIn(spec, packageFiles),
+          ...(renameFrom === undefined ? {} : { renameFrom }),
           ...natureOptions(),
         }),
       ),

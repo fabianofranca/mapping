@@ -121,12 +121,12 @@ describe('startGesture', () => {
       project,
       1,
       at,
-      { kind: 'resize-marking', markingId: 'M2', corner: 'se' },
+      { kind: 'resize-marking', markingId: 'M2', handle: 'se' },
       begin,
     );
     expect(resize?.gesture).toMatchObject({
       kind: 'resize-marking',
-      corner: 'se',
+      handle: 'se',
       startRect: { x: 200, y: 200, width: 100, height: 100 },
       // Only the container limits; the children and the parent do not.
       limits: { outer: { x: 0, y: 0, width: 1000, height: 800 } },
@@ -198,7 +198,7 @@ describe('startGesture: spaces', () => {
       q,
       1,
       at,
-      { kind: 'resize-marking', markingId: 'C1', corner: 'se' },
+      { kind: 'resize-marking', markingId: 'C1', handle: 'se' },
       () => true,
     );
     const gesture = started?.gesture;
@@ -223,7 +223,7 @@ describe('startGesture: spaces', () => {
       q,
       1,
       at,
-      { kind: 'resize-marking', markingId: 'N1', corner: 'se' },
+      { kind: 'resize-marking', markingId: 'N1', handle: 'se' },
       () => true,
     );
     const gesture = started?.gesture;
@@ -235,7 +235,7 @@ describe('startGesture: spaces', () => {
       project,
       1,
       at,
-      { kind: 'resize-marking', markingId: 'M1', corner: 'se' },
+      { kind: 'resize-marking', markingId: 'M1', handle: 'se' },
       () => true,
     );
     const gesture = started?.gesture;

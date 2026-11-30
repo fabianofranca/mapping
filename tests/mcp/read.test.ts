@@ -870,11 +870,11 @@ describe('create_project', () => {
     ]);
     // The notes library package, written along with mapping.json.
     for (const file of [
-      'notas.spec.json',
-      join('components', 'nota.json'),
-      join('docs', 'nota.md'),
+      'notes.spec.json',
+      join('components', 'note.json'),
+      join('docs', 'note.md'),
     ]) {
-      expect(existsSync(join(dir, 'specs', 'notas', file)), file).toBe(true);
+      expect(existsSync(join(dir, 'specs', 'notes', file)), file).toBe(true);
     }
 
     const project = ok(await mcp.call('get_project', { project: 'shop' }));

@@ -5,6 +5,7 @@ import {
   projectIndex,
   canDeleteMarking,
   canEditMarkingGeometry,
+  placedByLayout,
   siblingPosition,
   type Marking,
   type Project,
@@ -24,7 +25,7 @@ import { CopyButtons } from './CopyActions';
 import { useDetailsExtension } from './DetailsExtension';
 import { DetailsIdentity } from './DetailsIdentity';
 import { Section } from './DetailsSection';
-import { arrangeHintKey, arrangeMarking, canArrangeMarking } from './arrange';
+import { canFitMarking, fitMarking } from './fit';
 import { useEditor } from './EditorContext';
 import { Notice } from './Notice';
 import { keepFocusAfterAction } from './focus';
@@ -107,24 +108,40 @@ export function MarkingPanel({
       ? t('lock.inheritedNotice', { parent: markingLabel(project, lockedAncestor) })
       : null;
 
-  const rectField = (key: keyof Rect, short: string, label: string) => (
-    <label class="props-pair-item" title={label}>
-      <span class="props-pair-label" aria-hidden="true">
-        {short}
-      </span>
-      <TextField
-        size="sm"
-        type="number"
-        inputMode="numeric"
-        step={1}
-        {...(image ? { min: 0 } : {})}
-        aria-label={label}
-        disabled={readOnly || !geometryEditable}
-        value={String(marking.rect[key])}
-        onCommit={(text) => commitRect(key, text)}
-      />
-    </label>
-  );
+  // A materialized marking is always the size of its materialization (decision 19 of #3136): Width and Height edit
+  // the number field their axis reads, and are read-only on an axis without one; X and Y are the layout's for a child
+  // of a slot that arranges. An observation marking (no entry in `resizableAxes`) edits every value.
+  const axes = derived.resizableAxes.value.get(marking.id);
+  const layoutPlaced = placedByLayout(project, derived.catalog.value, marking.id);
+  const fixedHint = (key: keyof Rect): string | undefined => {
+    if (key === 'x' || key === 'y')
+      return layoutPlaced ? t('marking.placedByLayoutHint') : undefined;
+    return axes !== undefined && axes[key] !== true
+      ? t('marking.sizeFromComponentHint')
+      : undefined;
+  };
+
+  const rectField = (key: keyof Rect, short: string, label: string) => {
+    const hint = fixedHint(key);
+    return (
+      <label class="props-pair-item" title={hint ?? label}>
+        <span class="props-pair-label" aria-hidden="true">
+          {short}
+        </span>
+        <TextField
+          size="sm"
+          type="number"
+          inputMode="numeric"
+          step={1}
+          {...(image ? { min: 0 } : {})}
+          aria-label={label}
+          disabled={readOnly || !geometryEditable || hint !== undefined}
+          value={String(marking.rect[key])}
+          onCommit={(text) => commitRect(key, text)}
+        />
+      </label>
+    );
+  };
 
   // Belonging is resolved by geometry (read-only): the settled parent, if any.
   const parent =
@@ -134,8 +151,8 @@ export function MarkingPanel({
   const containerName = image ? imageLabel(image) : t('canvas.name');
   const identity = ext?.identity(marking.id) ?? null;
   const order = siblingPosition(project, marking.id);
-  const arrangeable = canArrangeMarking(editor, marking.id);
-  const arrangeBlocked = usePrincipalOnly('arrange');
+  const fittable = canFitMarking(editor, marking.id);
+  const fitBlocked = usePrincipalOnly('fit');
   const deleteBlocked = usePrincipalOnly('delete', [marking.id]);
   // Position and size are a single change (`rect`): with a marker, the two rows become
   // one, with a two-line label and a bracket (HANDOFF-REVIEW-DETAILS 2.2).
@@ -375,19 +392,18 @@ export function MarkingPanel({
       {ext?.others(marking.id)}
 
       <div class="row">
-        {arrangeable && (
+        {fittable && (
           <IconButton
-            icon="arrange"
-            label={t('arrange.action')}
-            text={t('arrange.action')}
-            tooltip={t(
-              arrangeBlocked
-                ? 'perspective.principalOnly'
-                : arrangeHintKey(editor, marking.id),
-            )}
-            shortcut={SHORTCUT_LABELS.arrange}
-            disabled={readOnly || arrangeBlocked}
-            onClick={() => arrangeMarking(editor, marking.id)}
+            icon="fit-layout"
+            label={t('fit.action')}
+            text={t('fit.action')}
+            tooltip={t(fitBlocked ? 'perspective.principalOnly' : 'fit.hint')}
+            disabled={readOnly || fitBlocked}
+            onClick={() => {
+              // The button leaves with the item it fixes: keep focus in the panel.
+              keepFocusAfterAction();
+              fitMarking(editor, marking.id);
+            }}
           />
         )}
         <Button

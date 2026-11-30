@@ -1,0 +1,72 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "bracket",
+  "name": "Bracket",
+  "description": "A bracket that fills the marking: an outline on three sides, open on the side the field names (right by default, like \"[\"). Solid or dashed, any width. Decorative: it never contains other markings.",
+  "size": {
+    "width": 16,
+    "height": 120
+  },
+  "sizing": {
+    "width": {
+      "$field": "width"
+    },
+    "height": {
+      "$field": "height"
+    }
+  },
+  "preview": {
+    "color": "#79747E",
+    "open": "right"
+  },
+  "template": {
+    "type": "frame",
+    "name": "bracket",
+    "layout": {
+      "type": "none"
+    },
+    "stroke": {
+      "color": {
+        "$if": {
+          "$lte": [
+            {
+              "$field": "thickness",
+              "default": 1
+            },
+            0
+          ]
+        },
+        "then": "none",
+        "else": {
+          "$tokenNamed": {
+            "$field": "color"
+          },
+          "default": "#79747E"
+        }
+      },
+      "width": {
+        "$field": "thickness",
+        "default": 1
+      },
+      "align": "inside",
+      "dash": {
+        "$switch": "style",
+        "cases": {
+          "dashed": [6, 4]
+        },
+        "default": []
+      },
+      "sides": {
+        "$switch": "open",
+        "cases": {
+          "left": ["right", "top", "bottom"],
+          "bottom": ["left", "top", "right"],
+          "top": ["left", "bottom", "right"]
+        },
+        "default": ["left", "top", "bottom"]
+      }
+    },
+    "children": []
+  }
+}

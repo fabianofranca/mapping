@@ -360,7 +360,7 @@ describe('docs/TESTING-NUVEM.md (modes, scripts and report flow)', () => {
   });
 
   it('the report is a comment on the sub-issue, in parts above 65 thousand characters, with no branch nor PR', () => {
-    expect(prompt).toContain('add_issue_comment');
+    expect(prompt).toContain('issues/<n>/comments -F body=@<file>');
     expect(prompt).toContain('comment on the sub-issue');
     expect(prompt).toContain('65 thousand');
     expect(prompt).toContain('Part i of n');
@@ -588,11 +588,11 @@ describe('docs/TESTING-NUVEM.md (modes, scripts and report flow)', () => {
 
     it('R17.30: the background point falls inside the corner arc, not at (5, 5)', () => {
       const line = row('R17.30');
-      // (5, 5) is outside the 12·s radius of the `surface` and gives the container white (FFFFFF).
-      expect(line).not.toMatch(/px su-app\.png 5 5/);
-      expect(line).not.toMatch(/\(5, 5\) `D0BCFF`/);
-      expect(line).toMatch(/px su-app\.png 30 30/);
-      expect(line).toContain('(30, 30)');
+      // The `surface` is now 300 × 28 with square corners (`shape` `none`): (30, 30) falls outside it
+      // (or on the text), while (5, 5) is background above the ink, with no corner arc.
+      expect(line).toMatch(/px su-app\.png 5 5/);
+      expect(line).toContain('(5, 5)');
+      expect(line).not.toMatch(/px su-app\.png 30 30/);
     });
 
     it('R25.26: the `unid` of the two `i` (with and without `family`) uses AREA=20', () => {
@@ -1212,8 +1212,8 @@ describe('GT2 — guide aligned with the app (stage #482)', () => {
     }
   });
 
-  it('R3.1: the Notes version is the one in notas.spec.json', () => {
-    const spec = JSON.parse(read('libraries/notas/notas.spec.json')) as {
+  it('R3.1: the Notes version is the one in notes.spec.json', () => {
+    const spec = JSON.parse(read('libraries/notes/notes.spec.json')) as {
       version: number;
     };
     const row = guide.split('\n').find((l) => /^\| R3\.1 \|/.test(l)) ?? '';
@@ -1409,7 +1409,6 @@ describe('A4 — anchor script in the app (R9.32 to R9.36, stage #1096, R4)', ()
     expect(row('R9.34')).toContain(enUS['anchor.snap']);
     expect(row('R9.34')).toContain(enUS['anchor.snapped']);
     expect(row('R9.34')).toContain(enUS['anchor.snapNothing']);
-    expect(row('R9.36')).toContain(enUS['arrange.done']);
   });
 
   it('the snap arithmetic: button 79 × 40, above (Y 400 − 40 = 360) and below with 10 (Y 400 + 40 + 10 = 450)', () => {
@@ -1427,9 +1426,9 @@ describe('lean docs/TESTING-NUVEM.md and TESTING-NUVEM-CONSULTA.md (#1533, TE1)'
   const cloud = read('docs/TESTING-NUVEM.md');
   const consulta = read('docs/TESTING-NUVEM-CONSULTA.md');
 
-  // The ceiling went from 32,000 to 32,500 in stage #1712 (restoring the wording from before PR #1709), to 33,200 in #2261 (the cause rule of "Check and record"), to 33,550 in #2474 (the hook notice of "Context up to 300 thousand") and to 33,850 in #2450 (the `await check` rule, on top of the hook notice), to 34,000 in AF7 of #2035 to 34,300 in CX3 of #2783 (the tester gate of "How to act") and to 34,400 in TA5 of #2144 (R55 in block 1 widens the blocks table).
-  it('TESTING-NUVEM.md has up to 34,400 characters', () => {
-    expect(cloud.length).toBeLessThanOrEqual(34_400);
+  // The ceiling went from 32,000 to 32,500 in stage #1712 (restoring the wording from before PR #1709), to 33,200 in #2261 (the cause rule of "Check and record"), to 33,550 in #2474 (the hook notice of "Context up to 300 thousand") and to 33,850 in #2450 (the `await check` rule, on top of the hook notice), to 34,000 in AF7 of #2035 to 34,300 in CX3 of #2783 (the tester gate of "How to act") and to 34,400 in TA5 of #2144 (R55 in block 1 widens the blocks table) and to 35,350 in #3360 (the `gh api` rule, the notice that never waits and the `AGENTS.md` restore).
+  it('TESTING-NUVEM.md has up to 35,350 characters', () => {
+    expect(cloud.length).toBeLessThanOrEqual(35_350);
   });
 
   it('the CONSULTA brings the keys and TESTING-NUVEM.md points to the secao of each one', () => {
@@ -1536,8 +1535,9 @@ describe('ID8 — R8.6 (Portuguese sample) and R11.15 (guide in Portuguese)', ()
     expect(r).toContain(
       `page.getByLabel('${enUS['settings.language']}').selectOption('pt-BR')`,
     );
+    // scoped to the dialog: the recent projects (`idioma-*`) also match the label
     expect(r).toContain(
-      `page.getByLabel('${ptBR['settings.language']}').selectOption('en-US')`,
+      `page.getByRole('dialog', { name: '${ptBR['settings.title']}' }).getByLabel('${ptBR['settings.language']}').selectOption('en-US')`,
     );
     expect(r).toMatch(/home screen[\s\S]*status bar[\s\S]*Settings[\s\S]*Help/);
   });

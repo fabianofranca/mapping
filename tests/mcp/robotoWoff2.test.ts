@@ -119,11 +119,16 @@ const OPS: Operation[] = [
       { label: 'Month', icon: '', selected: 'false' },
     ],
   }),
-  // Too small for its content (R25.54): `component-overflow`.
+  // Too small for its content (R25.54): `component-overflow`. Since stage #3136 the layout gives a card its
+  // `hug` height, so it always fits; the checkbox has a fixed 40 px height, and a label this long does not fit it
+  // (the rectangle given here only sets the position: the size is the layout's).
   make(
     '$tight',
-    'card',
-    { title: 'Weekend plans', subtitle: 'Saturday and Sunday' },
+    'checkbox',
+    {
+      label:
+        'Remember this choice for every file saved to the shared folder from now on, on every device',
+    },
     { x: 200, y: 150, width: 30, height: 16 },
   ),
   { op: 'fit_marking', marking: '$button' } as Operation,

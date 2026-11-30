@@ -58,6 +58,8 @@
     "Raised to 2,834,432 (2,768 KiB) by the budget rule (2026-11-28, epic `drawing-fidelity`): excess of 2502 bytes, growth of 9490 bytes over `main`. Above the limits: raises since the owner review above 64 KiB.",
     "Raised to 2,850,816 (2,784 KiB) by the budget rule (2026-11-28, epic `materialized-structure`): excess of 3555 bytes, growth of 8301 bytes over `main`. Above the limits: raises since the owner review above 64 KiB.",
     "Raised to 2,867,200 (2,800 KiB) by the budget rule (2026-11-29, epic `materialized-structure`): excess of 11 bytes, growth of 21141 bytes over `main`. Above the limits: raises since the owner review above 64 KiB.",
+    "Raised to 2,883,584 (2,816 KiB) by the budget rule (2026-11-29, epic `materialized-size`): excess of 2100 bytes, growth of 9683 bytes over `main`. Above the limits: raises since the owner review above 64 KiB.",
+    "Raised to 2,899,968 (2,832 KiB) by the budget rule (2026-11-29, epic `materialized-size`): excess of 10010 bytes, growth of 31995 bytes over `main`. Above the limits: raises since the owner review above 64 KiB.",
     "Raised to 2,899,968 (2,832 KiB) by the budget rule (2026-11-30, epic `completion-rules`): excess of 20426 bytes, growth of 25001 bytes over `main`. Above the limits: excess above 14 KiB; raises since the owner review above 64 KiB."
   ]
 }

@@ -82,12 +82,13 @@ const BUTTON = (rect: {
 });
 
 describe('create_marking minimum with the container density', () => {
-  it('60×60 in a 3x container is refused: the m3-button minimum (48×40) is 144×120 px', async () => {
+  it('60×60 in a 3x container only gives the position: the size is the materialized one, at least 144×120 px', async () => {
     const result = await run([BUTTON({ x: 10, y: 10, width: 60, height: 60 })]);
-    expect(result.errors[0]).toMatchObject({
-      code: 'rect-too-small',
-      minSize: { width: 144, height: 120 },
-    });
+    expect(result.errors).toEqual([]);
+    const rect = result.project.markings[0]!.rect;
+    expect(rect).toMatchObject({ x: 10, y: 10 });
+    expect(rect.width).toBeGreaterThanOrEqual(144);
+    expect(rect.height).toBeGreaterThanOrEqual(120);
   });
 
   it('144×120 in a 3x container is accepted', async () => {

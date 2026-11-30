@@ -1,11 +1,13 @@
 import { t } from '../i18n';
 import type { AnnotationLocation } from '../store/ui';
 import { AnnotationTitle } from './AnnotationSummary';
-import { Choice } from './controls';
+import { Button, Choice } from './controls';
 import { useEditor } from './EditorContext';
+import { fitAllMarkings, markingsToFit } from './fit';
 import { LayerCell, MarkingCell, markingPathLabel } from './ListView';
 import { arrowText, imageLabel } from './labels';
 import { issueMessage } from './typedText';
+import { usePrincipalOnly } from './PerspectivesSection';
 
 interface IncompleteViewProps {
   /** Goes to the annotation (shows the layer, selects the marking and scrolls the panel to it). */
@@ -18,12 +20,16 @@ interface IncompleteViewProps {
  * layers only" restricts the list to the layers the canvas shows.
  */
 export function IncompleteView({ onGoToAnnotation }: IncompleteViewProps) {
-  const { review, ui, derived } = useEditor();
+  const editor = useEditor();
+  const { review, ui, derived, store } = editor;
+  const fitBlocked = usePrincipalOnly('fit');
   // The project in view, the same as `derived.incompleteList` (in the Proposed view, the preview).
   const project = review.derived.shownProject.value;
   const visibleOnly = ui.incompleteVisibleOnly.value;
   const list = derived.incompleteList.value;
   if (!project) return null;
+  // "Fit all to materialization": shown while some marking has the pending item (stage #3136, decision 20).
+  const toFit = markingsToFit(editor);
 
   return (
     <div class="list-view">
@@ -33,6 +39,15 @@ export function IncompleteView({ onGoToAnnotation }: IncompleteViewProps) {
           label={t('incomplete.visibleOnly')}
           onChange={(e) => (ui.incompleteVisibleOnly.value = e.currentTarget.checked)}
         />
+        {toFit.length > 0 && (
+          <Button
+            title={t(fitBlocked ? 'perspective.principalOnly' : 'fit.allHint')}
+            disabled={store.locked.value || fitBlocked}
+            onClick={() => fitAllMarkings(editor)}
+          >
+            {t('fit.all')}
+          </Button>
+        )}
       </div>
 
       {list.length === 0 ? (

@@ -14,7 +14,6 @@ import {
   changeType,
   checkRemoteImageUrl,
   compareProposals,
-  componentMinSize,
   componentTypes,
   createDrawingCache,
   filterChanges,
@@ -25,7 +24,11 @@ import {
   markingVisibility,
   memoByProject,
   auditedCount,
+  createLayoutCache,
+  layoutAfterOperation,
   previewProject,
+  sizeFieldsOf,
+  sizeDifferences,
   projectIndex,
   structuralMarkingIds,
   suggestDensities,
@@ -67,6 +70,7 @@ import {
   type MarkingVisibility,
   type PatchResult,
   type Project,
+  type ResizeAxes,
   type ProjectContainer,
   type Proposal,
   type ProposalApplied,
@@ -106,6 +110,12 @@ export interface EditorDerived {
   readonly visibleLayers: ReadonlySignal<readonly Layer[]>;
   /** Pending items per annotation (only the incomplete ones). */
   readonly issues: ReadonlySignal<ReadonlyMap<string, readonly AnnotationIssue[]>>;
+  /**
+   * The materialized markings whose stored size is not what the layout of their tree gives (`size-differs`, stage
+   * #3136, decision 20), each with its component annotation. Memoized per tree: an edit lays out only the trees it
+   * changed. The same map while nothing changes.
+   */
+  readonly sizeDiffers: ReadonlySignal<ReadonlyMap<string, string>>;
   /** Annotations of each marking, in project order. */
   readonly annotationsByMarking: ReadonlySignal<
     ReadonlyMap<string, readonly Annotation[]>
@@ -195,10 +205,12 @@ export interface EditorDerived {
    * in project order. Free and data-only ones do not enter. List of the view mode panel.
    */
   readonly drawingLayers: ReadonlySignal<readonly Layer[]>;
-  /** Minimum size of each marking that draws a component: its `minSize` or 1×1. */
-  readonly componentMinSizes: ReadonlySignal<
-    ReadonlyMap<string, { readonly width: number; readonly height: number }>
-  >;
+  /**
+   * The axes of each marking that draws a component that are resized by a number field (stage #3136, decision 19):
+   * only those have handles, and dragging one writes the field. A marking with no field axis has an entry with both
+   * `false` (no handles); an observation marking has no entry (four corners). The same map while no axis changes.
+   */
+  readonly resizableAxes: ReadonlySignal<ReadonlyMap<string, ResizeAxes>>;
   /**
    * Floating markings of the project in view (v13): drawn above everything. The same set
    * while none changes, so the canvas does not rebuild the components layer needlessly.
@@ -247,12 +259,18 @@ function urlsOfScene(root: SceneNode): readonly string[] {
 /** What the session hands to the derived state about the components (`session.components`). */
 export interface ComponentSources {
   readonly catalog: ReadonlySignal<ComponentCatalog>;
+  /**
+   * The catalog the proposal preview is laid out with when it differs from `catalog` (the Proposed view's, in
+   * either view): absent = `catalog`.
+   */
+  readonly layoutCatalog?: ReadonlySignal<ComponentCatalog>;
   /** Rises on every font registration: the drawings are remeasured. */
   readonly fontsEpoch: ReadonlySignal<number>;
   /** The package images of the applied libraries (absent = every package image is the placeholder). */
   readonly images?: PackageImages;
 }
 
+const NO_SIZE_DIFFERS: ReadonlyMap<string, string> = new Map();
 const NO_ISSUES: ReadonlyMap<string, readonly AnnotationIssue[]> = new Map();
 
 /** The inactive default-content fields of each annotation that draws a component: field → slot name. */
@@ -323,10 +341,7 @@ const NO_LAYERS: readonly Layer[] = [];
 const NO_MARKINGS: ReadonlySet<string> = new Set();
 const NO_LOCKS: ReadonlyMap<string, MarkingLockState> = new Map();
 const NO_DRAWN: ReadonlySet<string> = new Set();
-const NO_MIN_SIZES: ReadonlyMap<
-  string,
-  { readonly width: number; readonly height: number }
-> = new Map();
+const NO_RESIZE_AXES: ReadonlyMap<string, ResizeAxes> = new Map();
 const NO_COMPONENT_TYPES: readonly ComponentType[] = [];
 const NO_DENSITY_SUGGESTIONS: ReadonlyMap<string, DensitySuggestion> = new Map();
 
@@ -627,6 +642,28 @@ export function createEditorDerived(
     return lastFindings;
   });
 
+  // "Size differs from its materialization" (decision 20 of #3136): the stored rectangles against the layout of each
+  // tree, memoized per tree by its inputs (the cache), and the same map while the answer does not change.
+  const layoutCache = createLayoutCache();
+  let lastDiffers: ReadonlyMap<string, string> = NO_SIZE_DIFFERS;
+  const sizeDiffers = computed((): ReadonlyMap<string, string> => {
+    const p = project.value;
+    const catalog = components.catalog.value;
+    if (p === null || catalog.size === 0) return NO_SIZE_DIFFERS;
+    const next = sizeDifferences(
+      p,
+      catalog,
+      memoizedTextMeasurer(textMeasurer.value, components.fontsEpoch.value),
+      layoutCache,
+    );
+    const same =
+      next.size === lastDiffers.size &&
+      [...next].every(([id, annotation]) => lastDiffers.get(id) === annotation);
+    if (same) return lastDiffers;
+    lastDiffers = next.size === 0 ? NO_SIZE_DIFFERS : next;
+    return lastDiffers;
+  });
+
   let lastIssues: ReadonlyMap<string, readonly AnnotationIssue[]> = NO_ISSUES;
   const issues = computed(() => {
     const base = pageIssues(project.value, threadSources.project?.value);
@@ -634,7 +671,9 @@ export function createEditorDerived(
       (d) => d.overflow || d.slotIssues.length > 0,
     );
     const accessibility = auditIssues.value;
-    if (drawn.length === 0 && accessibility.size === 0) return base;
+    const differing = sizeDiffers.value;
+    if ([drawn.length, accessibility.size, differing.size].every((n) => n === 0))
+      return base;
     const merged = new Map(base);
     const add = (annotationId: string, ...more: AnnotationIssue[]) =>
       merged.set(annotationId, [...(merged.get(annotationId) ?? []), ...more]);
@@ -642,6 +681,8 @@ export function createEditorDerived(
       if (d.overflow) add(d.annotationId, { code: 'component-overflow' });
       for (const { annotationId, ...issue } of d.slotIssues) add(annotationId, issue);
     }
+    for (const annotationId of differing.values())
+      add(annotationId, { code: 'size-differs' });
     for (const [annotationId, list] of accessibility) add(annotationId, ...list);
     if (sameIssues(merged, lastIssues)) return lastIssues;
     lastIssues = merged;
@@ -894,25 +935,32 @@ export function createEditorDerived(
     return lastPending;
   });
 
-  let lastMinSizes = NO_MIN_SIZES;
-  const componentMinSizes = computed(() => {
+  let lastAxes = NO_RESIZE_AXES;
+  const resizableAxes = computed(() => {
     const p = project.value;
     const all = scenes.value;
-    if (!p || all.size === 0) return NO_MIN_SIZES;
-    const next = new Map<string, { readonly width: number; readonly height: number }>();
+    if (!p || all.size === 0) return NO_RESIZE_AXES;
+    const next = new Map<string, ResizeAxes>();
     for (const id of all.keys()) {
-      const min = componentMinSize(p, components.catalog.value, id);
-      if (min !== null) next.set(id, min);
+      const fields = sizeFieldsOf(p, components.catalog.value, id);
+      next.set(id, {
+        width: fields.width !== undefined,
+        height: fields.height !== undefined,
+      });
     }
     const same =
-      next.size === lastMinSizes.size &&
-      [...next].every(([id, min]) => {
-        const before = lastMinSizes.get(id);
-        return before?.width === min.width && before.height === min.height;
+      next.size === lastAxes.size &&
+      [...next].every(([id, axes]) => {
+        const before = lastAxes.get(id);
+        return (
+          before !== undefined &&
+          before.width === axes.width &&
+          before.height === axes.height
+        );
       });
-    if (same) return lastMinSizes;
-    lastMinSizes = next.size === 0 ? NO_MIN_SIZES : next;
-    return lastMinSizes;
+    if (same) return lastAxes;
+    lastAxes = next.size === 0 ? NO_RESIZE_AXES : next;
+    return lastAxes;
   });
 
   let lastTypes = NO_COMPONENT_TYPES;
@@ -977,6 +1025,7 @@ export function createEditorDerived(
     perspective,
     visibleLayers: visible,
     issues,
+    sizeDiffers,
     annotationsByMarking,
     markingsBySpace,
     layerDots,
@@ -1000,7 +1049,7 @@ export function createEditorDerived(
     drawingsOf,
     drawnMarkings,
     drawingLayers,
-    componentMinSizes,
+    resizableAxes,
     remoteImageOrigins,
     pendingImageOrigins,
     componentTypes: types,
@@ -1035,6 +1084,12 @@ export interface ReviewSources {
    * perspective (stage #883, decision 16). Without it (editor tests), the whole project.
    */
   readonly pageId?: ReadonlySignal<string>;
+  /**
+   * The catalog (that of the Proposed view: the applied libraries plus the packages the proposal creates) and the
+   * fonts epoch the previewed project is laid out with (stage #3136, decision 10): the Proposed view shows each
+   * materialized tree at its materialization, as the apply will leave it. Without it, the plain preview.
+   */
+  readonly components?: ComponentSources;
 }
 
 /** Counts of the open proposal (the review strip and the Proposals window). */
@@ -1248,6 +1303,11 @@ export interface ReviewDerived {
    * (`PageState.setProposed`), so the review can open a page the proposal creates (stage #2177, PF3).
    */
   readonly proposedProject: ReadonlySignal<Project | null>;
+  /**
+   * The open proposal's preview before it is laid out, in either view: what the proposal's catalog reads the versions
+   * of the specializations from (the layout needs that catalog, so it cannot depend on the layout).
+   */
+  readonly proposedBase: ReadonlySignal<Project | null>;
   /**
    * The "as it would be" with all the changes not yet applied, ignoring the decisions: what
    * a rejected creation proposed (the Details show it even outside the two views).
@@ -1580,10 +1640,25 @@ export function createReviewDerived(
     );
   });
 
-  const preview = computed((): PatchResult | null => {
+  const unlaidPreview = computed((): PatchResult | null => {
     const p = proposal.value;
     const current = project.value;
     return p && current ? previewProject(current, p) : null;
+  });
+  // The previewed project laid out as the apply will leave it (decision 10 of #3136). The base is the
+  // confirmed project, which is laid out where its inputs did not change.
+  const preview = computed((): PatchResult | null => {
+    const raw = unlaidPreview.value;
+    const current = project.value;
+    const components = sources.components;
+    if (!raw || !current || !components) return raw;
+    const laid = layoutAfterOperation(
+      current,
+      raw.project,
+      (components.layoutCatalog ?? components.catalog).value,
+      memoizedTextMeasurer(textMeasurer.value, components.fontsEpoch.value),
+    ).project;
+    return laid === raw.project ? raw : { ...raw, project: laid };
   });
 
   // The project in view: the confirmed one or the proposal's "as it would be", clipped by the open
@@ -1609,6 +1684,9 @@ export function createReviewDerived(
       ? null
       : (preview.value?.project ?? null),
   );
+  const proposedBase = computed((): Project | null =>
+    sources.proposalId.value === null ? null : (unlaidPreview.value?.project ?? null),
+  );
 
   const fullPreview = computed((): Project | null => {
     const changes = changesOf.value;
@@ -1616,7 +1694,16 @@ export function createReviewDerived(
     const current = project.value;
     const p = untracked(() => proposal.value);
     if (!changes || !applied || !current || !p) return null;
-    return previewProject(current, { ...p, decisions: NO_DECISIONS }).project;
+    const full = previewProject(current, { ...p, decisions: NO_DECISIONS }).project;
+    const components = sources.components;
+    return components
+      ? layoutAfterOperation(
+          current,
+          full,
+          (components.layoutCatalog ?? components.catalog).value,
+          memoizedTextMeasurer(textMeasurer.value, components.fontsEpoch.value),
+        ).project
+      : full;
   });
 
   const fieldIndex = computed((): FieldChangeIndex => {
@@ -1692,6 +1779,7 @@ export function createReviewDerived(
     shownProject,
     shownAcrossPages,
     proposedProject,
+    proposedBase,
     fullPreview,
     fieldIndex,
     visibleIds,

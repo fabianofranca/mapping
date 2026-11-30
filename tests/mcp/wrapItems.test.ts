@@ -106,7 +106,7 @@ beforeAll(async () => {
     {
       op: 'create_marking',
       near: '$home',
-      annotation: { type: 'notas/nota' },
+      annotation: { type: 'notes/note' },
       name: 'N',
     },
     { op: 'create_arrow', from: '$a', to: '$b', name: 'S' },
@@ -180,7 +180,7 @@ describe('wrap_items: creation', () => {
         name: 'Group',
         source: { system: 'figma', id: '1:2' },
       },
-      { op: 'create_annotation', marking: '$group', type: 'notas/nota' },
+      { op: 'create_annotation', marking: '$group', type: 'notes/note' },
     ]);
     expect(proposed.valid, JSON.stringify(proposed.errors)).toBe(true);
     expect(proposed.created.find((c) => c.alias === '$group')?.kind).toBe('marking');
