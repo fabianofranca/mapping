@@ -187,7 +187,7 @@ function destroyNode(node: MarkingNode): void {
   node.group.destroy();
 }
 
-/** Markings from top to bottom in the hierarchy, once per project version. */
+/** Markings in drawing order (each root's tree whole, in array order), once per project version. */
 const topDownMarkings = memoByProject((p: Project) => topDown(p.markings));
 
 /**

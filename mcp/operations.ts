@@ -698,7 +698,7 @@ export const operationSchema = z.discriminatedUnion('op', [
     index: int
       .min(0)
       .describe(
-        'New position among its siblings (same container and same parent): 0 = the first, drawn at the bottom; the last one is on top. The siblings are the ones in the batch state at that point, after the previous operations (an earlier `update_marking` can remove or add siblings); if the marking is already at that position, nothing changes and the summary says so.',
+        'New position among its siblings (same container and same parent): 0 = the first, drawn at the bottom; a later sibling is drawn above the earlier ones **and everything inside them** (each root's tree is drawn whole, in this order), so the last one is on top. The siblings are the ones in the batch state at that point, after the previous operations (an earlier `update_marking` can remove or add siblings); if the marking is already at that position, nothing changes and the summary says so.',
       ),
   }),
   z.object({

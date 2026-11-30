@@ -17,3 +17,4 @@
 ## Corrigido
 
 - Material 3 `Card`s in a `LazyColumn` are as wide as the list's content (1090 px in the 1182 px container at density 2.875, not 1035), and in a `LazyVerticalGrid` with 2 columns each takes its cell (522 px at x 46 and 614), so the second column no longer covers the first.
+- A loose component later in the order is drawn above an earlier list's items, in the app (drawing, outline and click) and in the MCP's PNG. Each root's tree is drawn whole, in array order; **Move backward** in Details (or `move_marking` to 0) puts it below the list again.

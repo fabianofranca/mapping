@@ -332,6 +332,7 @@ A marking can be **decorative**: a child like any marking that is never a parent
 - **The layout of `plan_changes`, `propose_changes` and the previews gives a materialized `fill` axis its slot's share.** In a `row`/`column` slot the cross axis takes the slot's content (the line's extent with `wrap`), in a `grid` the cell and the line, in a `none` slot the slot box (a plain `none`: the room from the child's offset). On a `row`/`column`'s main axis a `fill` without a root `weight` is the type's `size`. A `hug` parent counts a `fill` or stretched child by its content. A component at a density above 1 places its children on whole image pixels.
 - **A project whose markings were laid out before** lists **Size differs from its materialization** (`size-differs`) for the Material 3 lists, grids and scaffolds whose `fill` children change width, until `fit_marking` fixes them.
 - **No new tool, parameter, error code, schema or format change.**
+- **The drawing order is each root's tree whole, in array order** (phase SF2). `render_container`, `render_marking` and `get_marking_image` of a container without a file paint a later root, with everything inside it, above an earlier root's tree, so a loose overlay (a FAB) later in the order covers a list's items. `move_marking` `index` 0 puts it below again. The `index` description says that a later sibling is drawn above the earlier ones and everything inside them.
 
 ### Change in 0.81.0 — the size of a materialized marking (stage #3136)
 

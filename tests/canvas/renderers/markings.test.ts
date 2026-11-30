@@ -12,6 +12,7 @@ import {
 import {
   createMarking,
   removeMarking,
+  reorderMarking,
   setContainerMarkingColor,
   setMarkingFloating,
   type LayerDot,
@@ -381,6 +382,39 @@ describe('MarkingRenderer', () => {
 });
 
 // Canvas and floating markings (Spatial markings stage, ME1).
+describe('MarkingRenderer: the drawing order (stage #3350)', () => {
+  /** M1 › M2 in I1, then R2: a root of I1 later in the array, over M2 and not inside M1. */
+  function overlay(): Project {
+    return createMarking(canvasProject(), {
+      id: 'R2',
+      containerId: 'I1',
+      rect: { x: 150, y: 150, width: 800, height: 100 },
+    });
+  }
+
+  function zOrder(p: Project): string[] {
+    const layer = new Konva.Layer();
+    const renderer = new MarkingRenderer(layer);
+    const editor = editorFor(p);
+    renderer.render(frameOf(editor, { size: SIZE }), PLACEMENTS);
+    return ['M1', 'M2', 'R2']
+      .sort((a, b) => node(renderer, a).group.zIndex() - node(renderer, b).group.zIndex())
+      .map((id) => id);
+  }
+
+  it('a later root, with its outline, is above the earlier root’s children: the click selects it', () => {
+    const p = overlay();
+    expect(p.markings.find((m) => m.id === 'R2')?.parentId).toBeNull();
+    expect(p.markings.find((m) => m.id === 'M2')?.parentId).toBe('M1');
+    // Each root’s tree whole, in array order: M1, M2, then R2.
+    expect(zOrder(p)).toEqual(['M1', 'M2', 'R2']);
+  });
+
+  it('moved backward, the root goes below the earlier tree again', () => {
+    expect(zOrder(reorderMarking(overlay(), 'R2', 0))).toEqual(['R2', 'M1', 'M2']);
+  });
+});
+
 describe('MarkingRenderer: canvas markings', () => {
   /** A canvas marking C1 around the two images and the floating N1 over the Door. */
   function spatial(): Project {

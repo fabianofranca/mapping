@@ -121,6 +121,60 @@ const TAG = {
   },
 };
 
+// Drawing order (stage #3350): a list with a slot, an item that goes inside it and a loose overlay.
+const ORD_SPEC = {
+  format: 'mapping-spec',
+  formatVersion: 23,
+  id: 'ord',
+  name: 'Order',
+  version: 1,
+  layers: [
+    {
+      id: 'ui',
+      name: 'UI',
+      color: '#6750A4',
+      annotationTypes: [
+        { id: 'list', name: 'List', component: 'components/list.json', fields: [] },
+        { id: 'item', name: 'Item', component: 'components/item.json', fields: [] },
+        { id: 'top', name: 'Top', component: 'components/top.json', fields: [] },
+      ],
+    },
+  ],
+};
+
+const flat = (id: string, color: string, width: number, height: number) => ({
+  format: 'mapping-component',
+  formatVersion: 4,
+  id,
+  name: id,
+  size: { width, height },
+  template: { type: 'frame', fill: color, layout: { type: 'none' }, children: [] },
+});
+
+const ORD_LIST = {
+  format: 'mapping-component',
+  formatVersion: 4,
+  id: 'list',
+  name: 'List',
+  size: { width: 200, height: 150 },
+  template: {
+    type: 'frame',
+    fill: '#2060D0',
+    layout: { type: 'none' },
+    children: [
+      {
+        type: 'slot',
+        id: 'content',
+        name: 'content',
+        anchors: { left: 0, top: 0 },
+        width: 200,
+        height: 150,
+        layout: { type: 'column' },
+      },
+    ],
+  },
+};
+
 const BUTTON = {
   format: 'mapping-component',
   formatVersion: 4,
@@ -181,6 +235,18 @@ beforeAll(async () => {
   mkdirSync(join(ax, 'components'), { recursive: true });
   writeFileSync(join(ax, 'ax.spec.json'), JSON.stringify(AX_SPEC));
   writeFileSync(join(ax, 'components', 'tag.json'), JSON.stringify(TAG));
+  const ord = join(dir, 'specs', 'ord');
+  mkdirSync(join(ord, 'components'), { recursive: true });
+  writeFileSync(join(ord, 'ord.spec.json'), JSON.stringify(ORD_SPEC));
+  writeFileSync(join(ord, 'components', 'list.json'), JSON.stringify(ORD_LIST));
+  writeFileSync(
+    join(ord, 'components', 'item.json'),
+    JSON.stringify(flat('item', '#D03020', 60, 40)),
+  );
+  writeFileSync(
+    join(ord, 'components', 'top.json'),
+    JSON.stringify(flat('top', '#20B040', 120, 100)),
+  );
   writeFileSync(join(lib, 'components', 'btn.json'), JSON.stringify(BUTTON));
   writeFileSync(join(lib, 'components', 'badge.json'), JSON.stringify(BADGE));
   cpSync('tests/fixtures/icons/icons/set.json', join(lib, 'icons', 'set.json'));
@@ -220,6 +286,9 @@ beforeAll(async () => {
   const axParsed = parseSpecText(readFileSync(join(ax, 'ax.spec.json'), 'utf8'));
   if (!axParsed.ok) throw new Error(`invalid spec: ${JSON.stringify(axParsed)}`);
   p = applySpecialization(p, axParsed.spec, { packageSpecName: 'ax.spec.json' });
+  const ordParsed = parseSpecText(readFileSync(join(ord, 'ord.spec.json'), 'utf8'));
+  if (!ordParsed.ok) throw new Error(`invalid spec: ${JSON.stringify(ordParsed)}`);
+  p = applySpecialization(p, ordParsed.spec, { packageSpecName: 'ord.spec.json' });
   writeFileSync(join(dir, 'mapping.json'), serialize(p));
   roots = new Roots([base]);
   loaded = await loadProject(roots, await findProject(roots, 'telas'));
@@ -477,6 +546,64 @@ describe('render_container', () => {
       }
     }
     expect(different).toBe(0);
+  });
+});
+
+describe('render_container: the drawing order (stage #3350)', () => {
+  const BLUE = [0x20, 0x60, 0xd0];
+  const RED = [0xd0, 0x30, 0x20];
+  const GREEN = [0x20, 0xb0, 0x40];
+
+  /** A list with an item inside, then a loose overlay created over the list and let go of its parent. */
+  const scene = (extra: Operation[] = []): Operation[] => [
+    SCREEN,
+    create('$list', { x: 20, y: 20, width: 200, height: 150 }, {}, 'ord/list'),
+    {
+      op: 'create_marking',
+      as: '$item',
+      container: '$tela',
+      inside: '$list',
+      annotation: { type: 'ord/item', values: {} },
+    },
+    create('$top', { x: 20, y: 20, width: 120, height: 100 }, {}, 'ord/top'),
+    { op: 'update_marking', marking: '$top', parent: null },
+    // The adoption laid it out in the slot; it goes back over the item (the list's top-left corner).
+    {
+      op: 'update_marking',
+      marking: '$top',
+      rect: { x: 20, y: 20, width: 120, height: 100 },
+    },
+    ...extra,
+  ];
+
+  /** The color at the center of the part of the item that the overlay covers. */
+  async function colorOver(operations: Operation[]): Promise<number[]> {
+    const { refs, marking, container } = await setup(operations);
+    const item = marking('$item').rect;
+    const top = marking('$top').rect;
+    expect(marking('$top').parentId).toBeNull();
+    expect(marking('$item').parentId).toBe(marking('$list').id);
+    const x0 = Math.max(item.x, top.x);
+    const y0 = Math.max(item.y, top.y);
+    const x1 = Math.min(item.x + item.width, top.x + top.width);
+    const y1 = Math.min(item.y + item.height, top.y + top.height);
+    expect(x1).toBeGreaterThan(x0);
+    expect(y1).toBeGreaterThan(y0);
+    const out = await renderContainer(roots, refs, container('$tela'), {});
+    const { raster } = await decodeImage(out.image.bytes);
+    const at = (Math.floor((y0 + y1) / 2) * raster.width + Math.floor((x0 + x1) / 2)) * 4;
+    return [...raster.data.subarray(at, at + 3)];
+  }
+
+  it('a loose marking later in the order is painted above the list and its items', async () => {
+    expect(await colorOver(scene())).toEqual(GREEN);
+  });
+
+  it('move_marking to 0 puts it below the list again: the item shows', async () => {
+    expect(
+      await colorOver(scene([{ op: 'move_marking', marking: '$top', index: 0 }])),
+    ).toEqual(RED);
+    expect(BLUE).not.toEqual(RED);
   });
 });
 

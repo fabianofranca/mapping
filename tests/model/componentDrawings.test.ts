@@ -9,7 +9,9 @@ import {
   moveMarking,
   removeMarking,
   renameMarking,
+  reorderMarking,
   setFieldValue,
+  setMarkingParent,
   setMarkingRect,
   type ComponentCatalog,
   type NewComponentArgs,
@@ -70,11 +72,11 @@ describe('createDrawingCache: what it draws and in which order', () => {
     expect(catalog.get(SPEC_ID)?.specId).toBe(SPEC_ID);
   });
 
-  it('one drawing per marking with a component, parents before children, siblings in array order', () => {
+  it('one drawing per marking with a component, each root's tree whole, parents before children, in array order', () => {
     const p = screen();
     const drawings = createDrawingCache()(p, catalog, approximateMeasurer, 0);
-    // Roots in array order (C, T3, plain P), then the children of C (T1, T2).
-    expect([...drawings.keys()]).toEqual(['C', 'T3', 'T1', 'T2']);
+    // Each root's tree whole, in array order: C with its children (T1, T2), then T3 (the plain P draws nothing).
+    expect([...drawings.keys()]).toEqual(['C', 'T1', 'T2', 'T3']);
     const c = drawings.get('C')!;
     expect(c).toMatchObject({
       markingId: 'C',
@@ -438,6 +440,39 @@ describe('createDrawingCache: slot clip (L2)', () => {
     expect(drawings.get('T1')?.clip).toEqual(slot);
     expect(drawings.get('T2')?.clip).toEqual(slot);
     expect(drawings.get('C')?.clip).toBeUndefined();
+  });
+
+  it('a loose component later in the order is listed after the tree it overlaps; reordering it first lists it before (stage #3350)', () => {
+    const cat = clippedCatalog();
+    // The `LazyColumn`-like tree (C with a slot and two children), then a loose component over T1.
+    let p = inScreen(cat);
+    p = addComponentMarking(
+      p,
+      cat,
+      {
+        markingId: 'L',
+        annotationId: 'A_L',
+        containerId: 'I1',
+        parentId: null,
+        specId: SPEC_ID,
+        typeId: 'text',
+        rect: { x: 130, y: 130, width: 60, height: 30 },
+      },
+      approximateMeasurer,
+    );
+    // The creation rule adopts a component created over a slot: the agent's recipe lets it go (decision 11).
+    p = setMarkingParent(p, cat, approximateMeasurer, 'L', null);
+    expect(p.markings.find((m) => m.id === 'L')?.parentId).toBeNull();
+    const draw = createDrawingCache();
+    const later = draw(p, cat, approximateMeasurer, 0);
+    expect([...later.keys()]).toEqual(['C', 'T1', 'T2', 'L']);
+    const first = draw(reorderMarking(p, 'L', 0), cat, approximateMeasurer, 0);
+    expect([...first.keys()]).toEqual(['L', 'C', 'T1', 'T2']);
+    // The inherited color and the slot clip of the children do not depend on the order.
+    for (const id of ['C', 'T1', 'T2']) {
+      expect(first.get(id)).toEqual(later.get(id));
+    }
+    expect(later.get('T1')?.clip).toEqual({ x: 120, y: 120, width: 260, height: 160 });
   });
 
   it("a slot without clip (or with clip false): the child carries no clip and the drawing is today's", () => {
