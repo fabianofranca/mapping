@@ -334,6 +334,10 @@
   list-style: none;
 }
 
+.catalog-gallery-item {
+  min-width: 0;
+}
+
 .catalog-gallery-item p {
   margin: var(--space-1) 0 0;
 }
@@ -343,11 +347,15 @@
 }
 
 .catalog-image-frame {
+  position: relative;
   display: flex;
   align-items: center;
+  min-width: 0;
   min-height: var(--size-toolbar);
   padding: var(--space-2);
-  overflow: auto;
+  /* The frame does not scroll: the image shrinks to it (`max-width: 100%`) and View at 100% shows
+     it whole in a dialog. */
+  overflow: hidden;
   /* Surface, not the canvas background: the Slider's inactive track (#E8DEF8) disappears over the
      gray of the light canvas (1.04:1) and shows over the surface. */
   background: var(--color-surface);
@@ -355,16 +363,34 @@
   border-radius: var(--radius-md);
 }
 
-/* The image is generated at 2x; shows the natural size. */
+/* The image's logical width comes from its own `style` (the PNG is at 2x); it never goes past
+   the frame and keeps its proportion. */
 .catalog-image {
   display: block;
-  max-width: none;
-  zoom: 0.5;
-  /* Automatic margin in place of `justify-content: center` on the frame: centers what fits and,
-     when the image is wider than the frame, touches the left edge (reachable by
-     scrolling) instead of cutting it off. */
+  max-width: 100%;
+  height: auto;
+  /* Automatic margin in place of `justify-content: center` on the frame: it centers what fits. */
   margin-inline: auto;
   flex: none;
+}
+
+/* The same image at 100 % in the dialog: the frame scrolls only if the window is too narrow. */
+.catalog-image-frame-full {
+  overflow: auto;
+}
+
+/* View at 100%: at the frame's top-end corner, only while the pointer is over the frame or the
+   keyboard is on the button. */
+.catalog-image-expand {
+  position: absolute;
+  inset-block-start: var(--space-1);
+  inset-inline-end: var(--space-1);
+  opacity: 0;
+}
+
+.catalog-image-frame:hover .catalog-image-expand,
+.catalog-image-frame:focus-within .catalog-image-expand {
+  opacity: 1;
 }
 
 .catalog-warnings {
@@ -473,6 +499,11 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+}
+
+.catalog-format-screen {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .catalog-format-screens {

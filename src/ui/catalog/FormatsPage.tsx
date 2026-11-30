@@ -12,7 +12,9 @@ import {
   formatPluginInputOf,
 } from '../../model';
 import { reportError } from '../../utils/report';
+import type { ExampleImage } from '../../canvas/components/exampleImages';
 import { Button } from '../controls';
+import { PreviewImage } from './PreviewImage';
 import {
   type CatalogImages,
   type CatalogRenderer,
@@ -137,7 +139,10 @@ function ExampleView({
   readonly view: FormatExampleView | undefined;
   /** No runner: nothing is running, so nothing is awaited. */
   readonly idle: boolean;
-  readonly urls: readonly { readonly name: string; readonly url: string | null }[];
+  readonly urls: readonly {
+    readonly name: string;
+    readonly image: ExampleImage | null;
+  }[];
 }) {
   if (view === undefined) {
     return idle ? null : <p class="muted">{t('catalog.formats.running')}</p>;
@@ -147,11 +152,18 @@ function ExampleView({
       return (
         <ul class="catalog-format-screens">
           {urls.map((screen, i) => (
-            <li key={i} class="catalog-image-frame">
-              {screen.url === null ? (
-                <span class="muted">{t('catalog.gallery.unavailable')}</span>
+            <li key={i} class="catalog-format-screen">
+              {screen.image === null ? (
+                <div class="catalog-image-frame">
+                  <span class="muted">{t('catalog.gallery.unavailable')}</span>
+                </div>
               ) : (
-                <img class="catalog-image" src={screen.url} alt={screen.name} />
+                <PreviewImage
+                  url={screen.image.url}
+                  width={screen.image.width}
+                  height={screen.image.height}
+                  title={screen.name}
+                />
               )}
             </li>
           ))}
@@ -202,17 +214,17 @@ function Example(props: ExampleProps) {
         fontsEpoch,
         imagesEpoch,
       };
-      let url: string | null;
+      let image: ExampleImage | null;
       try {
-        url = renderer.cache.get(
+        image = renderer.cache.get(
           key,
           () => container.drawing.root,
           packageImageOptions(specId, imageSource),
         );
       } catch {
-        url = null;
+        image = null;
       }
-      return { name: container.name, url };
+      return { name: container.name, image };
     });
   }, [
     view,

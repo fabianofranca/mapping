@@ -13,10 +13,12 @@ import {
   rawMessage,
   type ModelMessage,
 } from '../../model';
+import { drawnArea } from '../../model/components/drawnArea';
 import { messageText } from '../modelMessage';
 import { Button, TextField } from '../controls';
 import { TypedForm } from '../TypedForm';
 import { drawWarningText } from './drawWarnings';
+import { PreviewImage } from './PreviewImage';
 import {
   type CatalogImages,
   type CatalogRenderer,
@@ -38,7 +40,12 @@ interface PlaygroundProps {
 }
 
 interface Drawn {
-  readonly url: string | null;
+  /** The image and its logical size (the drawn area), or `null` while there is none. */
+  readonly image: {
+    readonly url: string;
+    readonly width: number;
+    readonly height: number;
+  } | null;
   readonly warnings: readonly ModelMessage[];
 }
 
@@ -73,7 +80,7 @@ export function Playground({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [entry, component, values, manual, autoWidth, autoHeight, renderer, fontsEpoch],
   );
-  const [drawn, setDrawn] = useState<Drawn>({ url: null, warnings: [] });
+  const [drawn, setDrawn] = useState<Drawn>({ image: null, warnings: [] });
 
   useEffect(() => {
     if (component === null) return;
@@ -81,7 +88,7 @@ export function Playground({
       try {
         const drawing = drawEntry(entry, values as FieldValues, renderer.measure, size);
         if (drawing === null) {
-          setDrawn({ url: null, warnings: [] });
+          setDrawn({ image: null, warnings: [] });
           return;
         }
         const renderWarnings: ModelMessage[] = [];
@@ -90,10 +97,18 @@ export function Playground({
           onWarnings: (found) =>
             renderWarnings.push(...found.map((w) => rawMessage(drawWarningText(w)))),
         });
-        setDrawn({ url, warnings: [...drawing.warnings, ...renderWarnings] });
+        const area = drawnArea(drawing.root);
+        setDrawn({
+          image: {
+            url,
+            width: Math.max(1, area.width),
+            height: Math.max(1, area.height),
+          },
+          warnings: [...drawing.warnings, ...renderWarnings],
+        });
       } catch {
         setDrawn({
-          url: null,
+          image: null,
           warnings: [rawMessage(t('catalog.playground.drawFailed'))],
         });
       }
@@ -184,17 +199,19 @@ export function Playground({
         </Button>
       </div>
       <div class="catalog-playground-stage">
-        <div class="catalog-image-frame">
-          {drawn.url !== null ? (
-            <img
-              class="catalog-image"
-              src={drawn.url}
-              alt={t('catalog.playground.alt', { name: entry.type.name })}
-            />
-          ) : (
+        {drawn.image !== null ? (
+          <PreviewImage
+            url={drawn.image.url}
+            width={drawn.image.width}
+            height={drawn.image.height}
+            title={entry.type.name}
+            alt={t('catalog.playground.alt', { name: entry.type.name })}
+          />
+        ) : (
+          <div class="catalog-image-frame">
             <span class="muted">{t('catalog.playground.drawing')}</span>
-          )}
-        </div>
+          </div>
+        )}
         {drawn.warnings.length > 0 && (
           <ul class="catalog-warnings" aria-label={t('catalog.playground.warnings')}>
             {drawn.warnings.map((warning, i) => (

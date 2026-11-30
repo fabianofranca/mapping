@@ -19,8 +19,10 @@ import { Button } from '../controls';
 import { messageText } from '../modelMessage';
 import { NoticeBlock, NoticeLines } from '../NoticeBadge';
 import { Markdown } from '../markdown/Markdown';
+import type { ExampleImage } from '../../canvas/components/exampleImages';
 import { ExternalDoc } from './ExternalDoc';
 import { Playground } from './Playground';
+import { PreviewImage } from './PreviewImage';
 import { drawWarningText } from './drawWarnings';
 import {
   type CatalogImages,
@@ -322,7 +324,7 @@ interface GalleryItem {
   readonly key: string;
   readonly name: string;
   readonly description?: string;
-  readonly url: string | null;
+  readonly image: ExampleImage | null;
   readonly warnings: readonly ModelMessage[];
 }
 
@@ -356,8 +358,8 @@ function Gallery({
     ): GalleryItem => {
       const drawing = exampleDrawing(catalog, entry, example, renderer.measure);
       const base = { key, name, ...(description === undefined ? {} : { description }) };
-      if (drawing === null) return { ...base, url: null, warnings: [] };
-      let url: string | null;
+      if (drawing === null) return { ...base, image: null, warnings: [] };
+      let image: ExampleImage | null;
       const cacheKey = {
         specId,
         version,
@@ -369,18 +371,18 @@ function Gallery({
         imagesEpoch,
       };
       try {
-        url = renderer.cache.get(
+        image = renderer.cache.get(
           cacheKey,
           () => drawing.root,
           packageImageOptions(specId, imageSource),
         );
       } catch {
-        url = null;
+        image = null;
       }
       const renderWarnings = renderer.cache
         .warnings(cacheKey)
         .map((w) => rawMessage(drawWarningText(w)));
-      return { ...base, url, warnings: [...drawing.warnings, ...renderWarnings] };
+      return { ...base, image, warnings: [...drawing.warnings, ...renderWarnings] };
     };
     const list: GalleryItem[] = [];
     if (entry.component !== null) {
@@ -397,15 +399,20 @@ function Gallery({
     <ul class="catalog-gallery">
       {items.map((item) => (
         <li key={item.key} class="catalog-gallery-item">
-          <div class="catalog-image-frame">
-            {item.url !== null ? (
-              <img class="catalog-image" src={item.url} alt={item.name} />
-            ) : (
+          {item.image !== null ? (
+            <PreviewImage
+              url={item.image.url}
+              width={item.image.width}
+              height={item.image.height}
+              title={item.name}
+            />
+          ) : (
+            <div class="catalog-image-frame">
               <span class="muted catalog-gallery-missing">
                 {t('catalog.gallery.unavailable')}
               </span>
-            )}
-          </div>
+            </div>
+          )}
           <p class="catalog-gallery-name">{item.name}</p>
           {item.description !== undefined && <p class="muted">{item.description}</p>}
           {item.warnings.length > 0 && (

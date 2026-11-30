@@ -13,7 +13,7 @@ import {
   nodeMatrix,
 } from './scene';
 
-interface Extent {
+export interface Extent {
   left: number;
   top: number;
   right: number;
@@ -84,7 +84,7 @@ function hasRoundedCorner(node: SceneNode): boolean {
   return typeof radius === 'number' ? radius > 0 : radius.some((r) => r > 0);
 }
 
-function extentOf(node: SceneNode): Extent {
+export function extentOf(node: SceneNode): Extent {
   return maxExtent(strokeExtent(node.stroke, hasRoundedCorner(node)), shadowExtent(node));
 }
 
@@ -93,7 +93,12 @@ function isNone(e: Extent): boolean {
 }
 
 /** The box that contains the node's `local` rectangle after the `rotation` and `scale` (and the translation). */
-function boxOfLocal(node: SceneNode, local: ClipBox, ox: number, oy: number): ClipBox {
+export function boxOfLocal(
+  node: SceneNode,
+  local: ClipBox,
+  ox: number,
+  oy: number,
+): ClipBox {
   const [a, b, c, d, e, f] = nodeMatrix(node);
   const xs: number[] = [];
   const ys: number[] = [];
@@ -173,7 +178,7 @@ function rectOf(node: SceneNode, ox: number, oy: number): ClipBox {
   };
 }
 
-function grow(box: ClipBox, e: Extent): ClipBox {
+export function grow(box: ClipBox, e: Extent): ClipBox {
   return {
     x: box.x - e.left,
     y: box.y - e.top,
@@ -190,7 +195,7 @@ function intersect(a: ClipBox, b: ClipBox): ClipBox | null {
   return x1 > x0 && y1 > y0 ? { x: x0, y: y0, width: x1 - x0, height: y1 - y0 } : null;
 }
 
-function union(a: ClipBox, b: ClipBox): ClipBox {
+export function union(a: ClipBox, b: ClipBox): ClipBox {
   const x0 = Math.min(a.x, b.x);
   const y0 = Math.min(a.y, b.y);
   const x1 = Math.max(a.x + a.width, b.x + b.width);
