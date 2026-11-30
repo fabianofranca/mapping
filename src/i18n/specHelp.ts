@@ -619,6 +619,16 @@ const SUGGESTIONS_FIELD_EXCERPT = `{
   "suggestions": [{ "$tokens": "events" }, "custom"]
 }`;
 
+/** Excerpt of the completion rules (`formatVersion` 28). */
+const COMPLETION_EXCERPT = `"completion": {
+  "rules": [
+    { "after": "\\\\sclass=\\"(?:[^\\"]*\\\\s)?(\\\\w*)", "items": [{ "$tokens": "css" }] },
+    { "after": "<(?<tag>\\\\w+)[^>]*\\\\s(\\\\w*)", "itemsBy": "tag",
+      "items": { "a": ["href", "target"], "*": ["class", "id"] }, "insert": "$item=\\"$0\\"" },
+    { "after": "<(\\\\w*)", "items": ["div", "a", "span", "p"], "insert": "$item>$0</$item>" }
+  ]
+}`;
+
 const ICONS_EXCERPT = `{
   "format": "mapping-icons",
   "formatVersion": 3,
@@ -897,6 +907,7 @@ const enUS: readonly HelpSection[] = [
           'formatVersion 24 adds codeOnly: true on a field (key of the type), a deliberately non-visual property (a mask or a keyboard type that only the code uses). The library validator does not warn that the drawing leaves it out (a field the drawing does not use) and warns if the drawing uses it. Versions 1 to 23 are still accepted unchanged; adding or removing codeOnly is additive in the version contract.',
           'formatVersion 25 adds decorative: true on the annotation type, whose instance is a decorative marking: it draws something in its own space (a frame, a bracket, a divider) and is a child like any marking, never a parent (section "Decorative type"). Versions 1 to 24 are still accepted unchanged; adding or removing decorative is additive in the version contract.',
           'formatVersion 26 adds except in a clause of a slot’s accepts: { "layer": "actions", "except": ["scroll"] } takes the types of the layer (or of its groups) minus the ones listed, so a slot can accept a whole layer except some types (section "Children by layer and group"). It changes only what the slot accepts: another item of the same accepts list can still name an excluded type, and allowedChildren and accepts.annotations still refuse the key. Versions 1 to 25 are still accepted unchanged; except is outside the version contract. A type can also declare fieldGroups, a field can cite one with group, and a field or a group can take visibleWhen: the three change only what the Details panel shows (section "File format"). Raising to 26 is only needed when a library declares them; they are outside the version contract.',
+          'formatVersion 28 adds completion on a string field or column: rules that pick the suggestion list from the text before the cursor, with a pattern (a safe subset of regular expressions) whose last capture group is the typed prefix, an items list or a map of lists, and an insert template (section "Text suggestions"). It never restricts the value. Versions 1 to 27 are still accepted unchanged; only a specialization that declares completion needs 28, and the key is outside the version contract.',
           'formatVersion 27 adds touchTarget.spacing, at the root and on the type: the WCAG 2.5.8 spacing opt-in. With spacing: true, an undersized visual touch target passes when a circle of the minimum’s side, centered on it, touches no neighbor (section "Accessibility (accessibility)"). spacing needs mode visual and a width equal to the height; false is the same as no key. Versions 1 to 26 are still accepted unchanged; only a specialization that declares spacing needs 27, and the key is outside the version contract.',
           'formatVersion 24 also adds the add-field migration step: a field that a library had removed and brings back (with a new meaning) is declared with remove-field in one migration and add-field in a later one, so each version is checked against its own fields. It covers no break and moves no value. Versions 1 to 23 are still accepted unchanged.',
           'formatVersion 4 adds the library: components that draw the types, documents, examples, fonts, executable origins and the version contract (sections "Library: the package", "Version contract" and "Library validation").',
@@ -917,7 +928,7 @@ const enUS: readonly HelpSection[] = [
     blocks: [
       {
         kind: 'p',
-        text: 'At the root: format (always "mapping-spec"), formatVersion (1 to 27), id, name and version (integer ≥ 1) are required; description, platforms (with repo in version 5), containers (from version 6), containerClasses and documents (from version 21), docRepos (from version 11) and, from version 4 on, fonts, origins and migrations are optional. Each layer has id (unique), name, color (#RRGGBB) and annotationTypes and, from version 11, optional groups.',
+        text: 'At the root: format (always "mapping-spec"), formatVersion (1 to 28), id, name and version (integer ≥ 1) are required; description, platforms (with repo in version 5), containers (from version 6), containerClasses and documents (from version 21), docRepos (from version 11) and, from version 4 on, fonts, origins and migrations are optional. Each layer has id (unique), name, color (#RRGGBB) and annotationTypes and, from version 11, optional groups.',
       },
       { kind: 'p', text: 'Annotation type (annotationTypes):' },
       {
@@ -1091,6 +1102,20 @@ const enUS: readonly HelpSection[] = [
         text: 'From formatVersion 23 an item of suggestions may be { "$tokens": "<group>" }: it expands, when the specialization is parsed, to the text values of the tokens of that group ($group of the wrapper, section "Design tokens"), in file order.',
       },
       { kind: 'code', code: SUGGESTIONS_TOKENS_EXCERPT },
+      {
+        kind: 'p',
+        text: 'formatVersion 28 adds completion for structured open text (HTML, an expression), where the right list depends on what comes before the word: after < the tags, after <a the attributes of a, after class=" the classes. completion is { "rules": [...] }: the rules are tried in order and the first whose after pattern matches the text before the cursor gives the list; the last capture group of the pattern is the typed prefix. It does not restrict the value.',
+      },
+      { kind: 'code', code: COMPLETION_EXCERPT },
+      {
+        kind: 'list',
+        items: [
+          'after: 1 to 200 characters, a subset of JavaScript regular expressions with the u flag (groups, classes, quantifiers up to 100, ^ $ \\b \\B); no backreference, lookahead, lookbehind or flags. It needs a capture group. It sees the last 500 UTF-16 units before the cursor and the match must end at the cursor. The matcher is linear, so no pattern can slow the editor down.',
+          'items: a list (texts and { "$tokens": "<group>" } items, under the rules of suggestions) or a map of lists chosen by itemsBy, the name of a named group of after: the group value picks the key by exact text, the * key is the generic list and comes after the key list (repeats dropped).',
+          'insert: the template of a pick, $item by default; $0 is where the cursor ends (at most once) and $$ is a literal $. No line break. Typing <d and picking div with "$item>$0</$item>" writes <div></div> with the cursor after <div>.',
+          'With suggestions or linkedRef together: while a rule matches the list comes only from it; when none matches the field behaves as before. The errors are the ones of the section "Validation rules". completion is outside the version contract.',
+        ],
+      },
       {
         kind: 'list',
         items: [
@@ -1826,7 +1851,7 @@ const enUS: readonly HelpSection[] = [
       {
         kind: 'list',
         items: [
-          'format, formatVersion (1 to 27), id, name and version required; version an integer ≥ 1;',
+          'format, formatVersion (1 to 28), id, name and version required; version an integer ≥ 1;',
           'unique layer ids; type ids unique across the whole specialization; key unique in the type and in the columns; no key starting with _;',
           'allowedChildren only references existing types, in another layer (from formatVersion 13, also in the owner’s own layer);',
           'every type with requiresOwner: true appears in the allowedChildren of some type (in formatVersion 11, in the resolved set of children of some owner: by id, by whole layer or by group);',
@@ -1849,6 +1874,7 @@ const enUS: readonly HelpSection[] = [
           'formatVersion 25, decorative on the type: version 25 only (before it the error is only allowed with formatVersion 25, at the type path); a boolean; true together with floating: true, with structural: true or on an arrow-only type is an error, at the path of decorative;',
           'formatVersion 26, except in a slot’s accepts clause: version 26 only (before it the error is only allowed with formatVersion 26, at the except path of the clause); a non-empty list of unique type ids, each one a type that the clause covers (its layer and, with groups, one of its groups), otherwise the type "<id>" is not covered by this clause, at except[e]; allowedChildren and accepts.annotations still refuse except as an unknown property;',
           'formatVersion 26, fieldGroups, group and visibleWhen: version 26 only (before it the error is only allowed with formatVersion 26, at the path of the key); group and visibleWhen only on a top-level field (on a table column the error is only valid on a field, not on a table column); a fieldGroups id is [a-z0-9-]+ and unique, a group that no field cites is the field group "<id>" has no field, and a group that is not declared is the field group "<id>" is not declared in fieldGroups; a visibleWhen is a non-empty object whose keys are top-level enum, string or number fields of the type (the field "<key>" does not exist in the type, or visibleWhen only cites enum, string or number fields), never the field itself and, in a group, never a field of that group; required: true on a field with visibleWhen or in a group with visibleWhen is a required field cannot be hidden: remove required or visibleWhen;',
+          'formatVersion 28, completion: version 28 only (before it the error is only allowed with formatVersion 28, at completion) and only on a string field or column; rules a list of 1 to 32 rules (cannot be empty, at most 32 rules), a rule with only after, items, itemsBy and insert; after of 1 to 200 characters (at most 200 characters) in the supported subset (not supported in a completion pattern: backreference, lookahead, lookbehind or another construct; invalid pattern: <reason>; repeat count above 100) with a capture group (a rule needs a capture group for the typed text); items a list under the rules of suggestions or a map of lists (an items map needs itemsBy; itemsBy needs an items map; "<name>" is not a named group of after); insert with $item, $0 at most once and $$ (unknown placeholder: $<x>, $0 more than once, insert cannot have a line break).',
           'formatVersion 27, touchTarget.spacing at the root and on the type: version 27 only (before it the error is only allowed with formatVersion 27, at the path touchTarget.spacing, even for false); a value that is not true or false is must be true or false; true with mode "expanded" is spacing: only valid with mode "visual"; true with a width different from the height is spacing: needs width equal to height.',
           'formatVersion 24, codeOnly on a field: version 24 only (before it the error is only allowed with formatVersion 24); a boolean; on a table column the error is only valid on a field, not on a table column;',
           'formatVersion 24, add-field step in migrations: version 24 only (before it the error is only allowed with formatVersion 24, at migrations[i].steps[j].op); strict keys type, field; type is a type of this version and field is a field or a table.column of it; each version is checked against its own fields (rebuilt from the file by undoing the later migrations), so a remove-field of a field that a later add-field brings back is valid; a remove-field of X followed by add-field of X in the same migration is valid; warning: an add-field of a field that the previous version already had (library.fieldAlreadyInVersion);',
@@ -1926,6 +1952,7 @@ const ptBR: readonly HelpSection[] = [
           'A formatVersion 24 acrescenta codeOnly: true em um campo (chave do tipo), uma propriedade deliberadamente não visual (uma máscara ou um tipo de teclado que só o código usa). O validador da biblioteca não avisa que o desenho deixa o campo de fora (campo que o desenho não usa) e avisa se o desenho o usa. As versões 1 a 23 continuam aceitas sem mudança; acrescentar ou remover codeOnly é aditivo no contrato de versão.',
           'A formatVersion 25 acrescenta decorative: true no tipo de anotação, cuja instância é uma marcação decorativa: ela desenha algo no próprio espaço (uma moldura, um colchete, um divisor) e é filha como qualquer marcação, nunca pai (seção "Tipo decorativo"). As versões 1 a 24 continuam aceitas sem mudança; acrescentar ou remover decorative é aditivo no contrato de versão.',
           'A formatVersion 26 acrescenta except numa cláusula do accepts de um slot: { "layer": "actions", "except": ["scroll"] } pega os tipos da camada (ou dos seus grupos) menos os listados, e assim um slot aceita uma camada inteira menos alguns tipos (seção "Filhos por camada e grupo"). Muda só o que o slot aceita: outro item da mesma lista accepts ainda pode citar um tipo excluído, e allowedChildren e accepts.annotations continuam recusando a chave. As versões 1 a 25 continuam aceitas sem mudança; except fica fora do contrato de versão. Um tipo também pode declarar fieldGroups, um campo pode citar um com group, e um campo ou um grupo pode ter visibleWhen: as três chaves mudam só o que o painel de Detalhes mostra (seção "Formato do arquivo"). Só é preciso subir para 26 quando a biblioteca as declara; elas ficam fora do contrato de versão.',
+          'A formatVersion 28 acrescenta completion em campo ou coluna string: regras que escolhem a lista de sugestões pelo texto antes do cursor, com um padrão (um subconjunto seguro de expressões regulares) cujo último grupo de captura é o prefixo digitado, uma lista items ou um mapa de listas e um modelo insert (seção "Sugestões de texto"). Ele nunca restringe o valor. As versões 1 a 27 continuam aceitas sem mudança; só a especialização que declara completion precisa da 28, e a chave fica fora do contrato de versões.',
           'A formatVersion 27 acrescenta touchTarget.spacing, na raiz e no tipo: a adesão ao espaçamento da WCAG 2.5.8. Com spacing: true, uma área de toque visual menor que o mínimo passa quando um círculo do lado do mínimo, centrado nela, não toca nenhum vizinho (seção "Acessibilidade (accessibility)"). spacing exige mode visual e width igual a height; false é o mesmo que não ter a chave. As versões 1 a 26 continuam aceitas sem mudança; só uma especialização que declara spacing precisa da 27, e a chave fica fora do contrato de versões.',
           'A formatVersion 24 também acrescenta o passo de migração add-field: um campo que a biblioteca tinha removido e traz de volta (com outro significado) é declarado com remove-field em uma migração e add-field em outra posterior, e cada versão é conferida com os seus próprios campos. Ele não cobre nenhuma quebra e não move valor. As versões 1 a 23 continuam aceitas.',
           'A formatVersion 4 acrescenta a biblioteca: componentes que desenham os tipos, documentos, exemplos, fontes, origens executáveis e o contrato de versão (seções "Biblioteca: o pacote", "Contrato de versão" e "Validação da biblioteca").',
@@ -1946,7 +1973,7 @@ const ptBR: readonly HelpSection[] = [
     blocks: [
       {
         kind: 'p',
-        text: 'Na raiz: format (sempre "mapping-spec"), formatVersion (1 a 27), id, name e version (inteiro ≥ 1) são obrigatórios; description, platforms (com repo na versão 5), containers (a partir da versão 6), containerClasses e documents (a partir da versão 21), docRepos (a partir da versão 11) e, a partir da versão 4, fonts, origins e migrations são opcionais. Cada camada tem id (único), name, color (#RRGGBB) e annotationTypes, e, a partir da versão 11, groups opcional.',
+        text: 'Na raiz: format (sempre "mapping-spec"), formatVersion (1 a 28), id, name e version (inteiro ≥ 1) são obrigatórios; description, platforms (com repo na versão 5), containers (a partir da versão 6), containerClasses e documents (a partir da versão 21), docRepos (a partir da versão 11) e, a partir da versão 4, fonts, origins e migrations são opcionais. Cada camada tem id (único), name, color (#RRGGBB) e annotationTypes, e, a partir da versão 11, groups opcional.',
       },
       { kind: 'p', text: 'Tipo de anotação (annotationTypes):' },
       {
@@ -2117,6 +2144,20 @@ const ptBR: readonly HelpSection[] = [
         text: 'A partir da formatVersion 23 um item de suggestions pode ser { "$tokens": "<grupo>" }: ele se expande, quando a especialização é lida, nos textos dos tokens desse grupo ($group do envoltório, seção "Tokens de design"), na ordem do arquivo.',
       },
       { kind: 'code', code: SUGGESTIONS_TOKENS_EXCERPT },
+      {
+        kind: 'p',
+        text: 'A formatVersion 28 acrescenta completion para texto aberto estruturado (HTML, uma expressão), em que a lista certa depende do que vem antes da palavra: depois de < as tags, depois de <a os atributos de a, depois de class=" as classes. completion é { "rules": [...] }: as regras são tentadas em ordem e a primeira cujo padrão after combina com o texto antes do cursor dá a lista; o último grupo de captura do padrão é o prefixo digitado. Não restringe o valor.',
+      },
+      { kind: 'code', code: COMPLETION_EXCERPT },
+      {
+        kind: 'list',
+        items: [
+          'after: de 1 a 200 caracteres, um subconjunto das expressões regulares do JavaScript com a flag u (grupos, classes, quantificadores até 100, ^ $ \\b \\B); sem referência de volta, lookahead, lookbehind nem flags. Precisa de um grupo de captura. Enxerga as últimas 500 unidades UTF-16 antes do cursor e o casamento precisa terminar no cursor. O casador é linear, então nenhum padrão pode travar o editor.',
+          'items: uma lista (textos e itens { "$tokens": "<grupo>" }, com as regras de suggestions) ou um mapa de listas escolhido por itemsBy, o nome de um grupo nomeado de after: o valor do grupo escolhe a chave pelo texto exato, a chave * é a lista genérica e vem depois da lista da chave (repetidos descartados).',
+          'insert: o modelo do que a escolha escreve, $item por padrão; $0 é onde o cursor termina (no máximo uma vez) e $$ é um $ literal. Sem quebra de linha. Digitar <d e escolher div com "$item>$0</$item>" escreve <div></div> com o cursor depois de <div>.',
+          'Junto com suggestions ou linkedRef: enquanto uma regra casa, a lista vem só dela; quando nenhuma casa, o campo se comporta como antes. Os erros são os da seção "Regras de validação". completion fica fora do contrato de versão.',
+        ],
+      },
       {
         kind: 'list',
         items: [
@@ -2852,7 +2893,7 @@ const ptBR: readonly HelpSection[] = [
       {
         kind: 'list',
         items: [
-          'format, formatVersion (1 a 27), id, name e version obrigatórios; version inteiro ≥ 1;',
+          'format, formatVersion (1 a 28), id, name e version obrigatórios; version inteiro ≥ 1;',
           'ids de camada únicos; ids de tipo únicos na especialização inteira; key única no tipo e nas colunas; nenhuma key começando com _;',
           'allowedChildren só referencia tipos existentes, em outra camada (a partir da formatVersion 13, também na camada do próprio dono);',
           'todo tipo com requiresOwner: true aparece no allowedChildren de algum tipo (na formatVersion 11, no conjunto resolvido dos filhos de algum dono: por id, por camada inteira ou por grupo);',
@@ -2875,6 +2916,7 @@ const ptBR: readonly HelpSection[] = [
           'formatVersion 25, decorative no tipo: só na versão 25 (antes dela o erro é só é permitido com formatVersion 25, no caminho do tipo); um booleano; true junto com floating: true, com structural: true ou em um tipo só de seta é erro, no caminho de decorative;',
           'formatVersion 26, except na cláusula do accepts de um slot: só na versão 26 (antes dela o erro é só é permitido com formatVersion 26, no caminho except da cláusula); uma lista não vazia de ids de tipo sem repetição, cada um um tipo que a cláusula cobre (a camada dela e, com groups, um dos seus grupos), senão o tipo "<id>" não é coberto por esta cláusula, em except[e]; allowedChildren e accepts.annotations continuam recusando except como propriedade desconhecida;',
           'formatVersion 26, fieldGroups, group e visibleWhen: só na versão 26 (antes dela o erro é só é permitido com formatVersion 26, no caminho da chave); group e visibleWhen só em um campo do tipo (em coluna de table o erro é só é válido em um campo, não em uma coluna de table); o id de fieldGroups é [a-z0-9-]+ e único, um grupo que nenhum campo cita é o grupo de campos "<id>" não tem campo, e um grupo não declarado é o grupo de campos "<id>" não está declarado em fieldGroups; visibleWhen é um objeto não vazio cujas chaves são campos enum, string ou number do tipo (o campo "<key>" não existe no tipo, ou visibleWhen só cita campos enum, string ou number), nunca o próprio campo e, em um grupo, nunca um campo desse grupo; required: true em um campo com visibleWhen ou em um grupo com visibleWhen é um campo obrigatório não pode ficar oculto: tire required ou visibleWhen;',
+          'formatVersion 28, completion: só na versão 28 (antes dela o erro é only allowed with formatVersion 28, em completion) e só em campo ou coluna string; rules uma lista de 1 a 32 regras (cannot be empty, at most 32 rules), uma regra só com after, items, itemsBy e insert; after de 1 a 200 caracteres (at most 200 characters) no subconjunto aceito (not supported in a completion pattern: backreference, lookahead, lookbehind ou outra construção; invalid pattern: <motivo>; repeat count above 100) com um grupo de captura (a rule needs a capture group for the typed text); items uma lista sob as regras de suggestions ou um mapa de listas (an items map needs itemsBy; itemsBy needs an items map; "<nome>" is not a named group of after); insert com $item, $0 no máximo uma vez e $$ (unknown placeholder: $<x>, $0 more than once, insert cannot have a line break).',
           'formatVersion 27, touchTarget.spacing na raiz e no tipo: só na versão 27 (antes dela o erro é só é permitido com formatVersion 27, no caminho touchTarget.spacing, mesmo com false); um valor que não é true nem false é deve ser true ou false; true com mode "expanded" é spacing: só é válido com mode "visual"; true com width diferente de height é spacing: exige width igual a height.',
           'formatVersion 24, codeOnly em um campo: só na versão 24 (antes dela o erro é só é permitido com formatVersion 24); um booleano; em coluna de table o erro é só é válido em um campo, não em uma coluna de table;',
           'formatVersion 24, passo add-field em migrations: só na versão 24 (antes dela o erro é só é permitido com formatVersion 24, em migrations[i].steps[j].op); chaves estritas type e field; type é tipo desta versão e field é campo ou table.coluna dele; cada versão é conferida com os seus próprios campos (reconstruídos a partir do arquivo desfazendo as migrações seguintes), então um remove-field de um campo que um add-field posterior traz de volta é válido; um remove-field de X seguido de add-field de X na mesma migração é válido; aviso: um add-field de um campo que a versão anterior já tinha (library.fieldAlreadyInVersion);',

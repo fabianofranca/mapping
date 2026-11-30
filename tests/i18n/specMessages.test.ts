@@ -187,6 +187,15 @@ function accessibilityCases(): readonly (readonly [string, (s: Raw) => void])[] 
   ];
 }
 
+/** Puts a `completion` (formatVersion 28) on the first field; `rules` is what `make` returns when `raw` is set. */
+function completionCase(make: () => unknown, raw = false) {
+  return (s: Raw): void => {
+    s.formatVersion = 28;
+    type(s).fields[0].completion = { rules: raw ? make() : [make()] };
+  };
+}
+const completionRule = (rule: Raw) => completionCase(() => rule);
+
 const CASES: readonly (readonly [string, (s: Raw) => void])[] = [
   ['spec.notEmpty', (s) => (layer(s).id = '')],
   ['spec.colorInvalid', (s) => (layer(s).color = 'red')],
@@ -281,6 +290,51 @@ const CASES: readonly (readonly [string, (s: Raw) => void])[] = [
       (s.tokens = { values: { x: { $value: 1, $group: 'icon' } } }),
       (field(s).suggestions = [{ $tokens: 'icon' }])
     ),
+  ],
+  // Completion rules (formatVersion 28): the first field takes `{ rules: [rule] }`.
+  ['spec.completionRulesShape', completionCase(() => 3, true)],
+  [
+    'spec.completionRulesMax',
+    completionCase(
+      () => Array.from({ length: 33 }, () => ({ after: '(a)', items: ['x'] })),
+      true,
+    ),
+  ],
+  ['spec.completionItemsShape', completionRule({ after: '(a)', items: 'x' })],
+  [
+    'spec.completionAfterMax',
+    completionRule({ after: `(a)${'b'.repeat(200)}`, items: ['x'] }),
+  ],
+  ['spec.completionNeedsGroup', completionRule({ after: 'a', items: ['x'] })],
+  [
+    'spec.completionPatternUnsupported',
+    completionRule({ after: '(a)\\1', items: ['x'] }),
+  ],
+  ['spec.completionPatternInvalid', completionRule({ after: '(a', items: ['x'] })],
+  ['spec.completionRepeatMax', completionRule({ after: '(a){101}', items: ['x'] })],
+  [
+    'spec.completionItemsMapNeedsBy',
+    completionRule({ after: '(a)', items: { a: ['x'] } }),
+  ],
+  [
+    'spec.completionItemsByNeedsMap',
+    completionRule({ after: '(a)', items: ['x'], itemsBy: 'n' }),
+  ],
+  [
+    'spec.completionItemsByUnknown',
+    completionRule({ after: '(a)', items: { a: ['x'] }, itemsBy: 'n' }),
+  ],
+  [
+    'spec.completionInsertUnknown',
+    completionRule({ after: '(a)', items: ['x'], insert: '$z' }),
+  ],
+  [
+    'spec.completionInsertZeroMany',
+    completionRule({ after: '(a)', items: ['x'], insert: '$0$0' }),
+  ],
+  [
+    'spec.completionInsertBreak',
+    completionRule({ after: '(a)', items: ['x'], insert: 'a\nb' }),
   ],
   [
     'spec.columnTypeNotAllowed',

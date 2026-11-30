@@ -72,6 +72,25 @@ const PENDING_AFTER_REMOVAL: string[] = [];
  * ('Out' decision of #486); the feature is covered by tests/model/specV10.test.ts and by script R18.
  */
 const MISSING_TODAY: string[] = [
+  // `completion` on a `string` field and column (formatVersion 28, stage #3166, CP2; decision 15): no distributed
+  // library or example adopts it in this stage. Covered by tests/fixtures/completion/ (CP5), tests/model/specCompletion.test.ts
+  // and tests/model/completionPattern*.test.ts and, for the app, by script R64.
+  'spec:layers[].annotationTypes[].fields[].columns[].completion',
+  'spec:layers[].annotationTypes[].fields[].columns[].completion.rules',
+  'spec:layers[].annotationTypes[].fields[].columns[].completion.rules[].after',
+  'spec:layers[].annotationTypes[].fields[].columns[].completion.rules[].insert',
+  'spec:layers[].annotationTypes[].fields[].columns[].completion.rules[].items',
+  'spec:layers[].annotationTypes[].fields[].columns[].completion.rules[].itemsBy',
+  'spec:layers[].annotationTypes[].fields[].columns[].completion.rules[].items[].$tokens',
+  'spec:layers[].annotationTypes[].fields[].columns[].completion.rules[].items{}[].$tokens',
+  'spec:layers[].annotationTypes[].fields[].completion',
+  'spec:layers[].annotationTypes[].fields[].completion.rules',
+  'spec:layers[].annotationTypes[].fields[].completion.rules[].after',
+  'spec:layers[].annotationTypes[].fields[].completion.rules[].insert',
+  'spec:layers[].annotationTypes[].fields[].completion.rules[].items',
+  'spec:layers[].annotationTypes[].fields[].completion.rules[].itemsBy',
+  'spec:layers[].annotationTypes[].fields[].completion.rules[].items[].$tokens',
+  'spec:layers[].annotationTypes[].fields[].completion.rules[].items{}[].$tokens',
   // `decorationStyle` on a font and on a run (component formatVersion 4, stage #3287, DS3; decision 9): the stage
   // adds no example package (each one needs its `examples/README.md` section, held by #1905), so the keys have no
   // example today. Covered by tests/fixtures/decoration-style/, the DS1 and DS2 tests and script R66.
