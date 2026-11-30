@@ -21,6 +21,7 @@ import { findByCodeResult } from './findByCode';
 import { Refs, resolveItem } from './items';
 import { listMarkings } from './markingList';
 import { modelToolError } from './modelErrors';
+import { previewedPerspective } from './perspectivePreview';
 import { findPerspective, perspectiveDetail } from './perspectives';
 import { operationSchema } from './operations';
 import {
@@ -31,6 +32,7 @@ import {
 import {
   drawableMarking,
   hasPreview,
+  openPreview,
   previewContainer,
   previewMarking,
 } from './renderPreview';
@@ -341,14 +343,28 @@ export function registerTools(
       }),
   );
 
+  const previewArgs = {
+    proposal: z
+      .string()
+      .optional()
+      .describe(
+        "Draws an OPEN proposal (reference `mapping://<project>/p/<code>`, as get_proposal takes it) as it would be, with nothing written: the proposal's whole proposed state (every change, the rejected ones too), the same state revise_proposal starts from. Cite its items by their final reference (the `created` of propose_changes). A proposal that is not open is `not-open`, one with an applied change is `proposal-applied` (draw without `proposal`: what was applied is in the project).",
+      ),
+    ...batchOperationsArgs,
+  };
   server.registerTool(
     'get_perspective',
     {
       description:
-        'A perspective of the project (a crop per audience: which roots appear, where they sit on the canvas and which layers are hidden): `roots` (canvas root = container without a parent, canvas marking or floating one, with `ref`, `kind`, `name` and the top-left `x`/`y` position, in canvas units) and `hiddenLayers`. `id` accepts the id (see `perspectives` in get_project) or the name. Read-only: the server does not create or change perspectives (always propose in the Main one). The Main perspective (the whole project) is not a saved perspective, and the "Only me" ones stay in the browser. Every root carries the `page` (`id`, `name`) it is on; with the `page` argument (id or name) only the roots of that page are listed and `page` is echoed at the top.',
+        'A perspective of the project (a crop per audience: which roots appear, where they sit on the canvas and which layers are hidden): `roots` (canvas root = container without a parent, canvas marking or floating one, with `ref`, `kind`, `name` and the top-left `x`/`y` position, in canvas units) and `hiddenLayers`. `id` accepts the id (see `perspectives` in get_project) or the name; an unknown one is `perspective-not-found`, which lists the perspectives. The server changes the "For everyone" perspectives only through a batch (`add_perspective`, `rename_perspective`, `delete_perspective`, `send_to_perspective`, `remove_from_perspective`, `move_in_perspective`, in plan_changes, propose_changes and revise_proposal), always as a proposal for the user to review. The Main perspective (the whole project) is not a saved perspective, and the "Only me" ones stay in the browser. Every root carries the `page` (`id`, `name`) it is on; with the `page` argument (id or name) only the roots of that page are listed and `page` is echoed at the top. With `operations` or `operationsFile` (the plan_changes batch) it shows the perspective as the batch would leave it; with `proposal` as an open proposal would; with both, the batch applied over the proposal. Nothing is written. A perspective the batch creates is cited by its `$alias` in `id` and comes back with `alias` and `provisional: true`, and so do the roots it creates (`alias`, `provisional: true`); the response carries `preview`. An invalid batch is `invalid-batch`.',
       inputSchema: {
         project: projectArg,
-        id: z.string().min(1).describe('Id or name of the perspective; see get_project.'),
+        id: z
+          .string()
+          .min(1)
+          .describe(
+            'Id or name of the perspective (or the `$alias` of one the batch creates); see get_project.',
+          ),
         page: z
           .string()
           .min(1)
@@ -356,11 +372,20 @@ export function registerTools(
           .describe(
             'Only the roots on this page (id or name; see `pages` in get_project).',
           ),
+        ...previewArgs,
       },
       annotations: READ_ONLY,
     },
-    ({ project, id, page }) =>
+    ({ project, id, page, proposal, operations, operationsFile }) =>
       respond(async () => {
+        const preview = { project, proposal, operations, operationsFile };
+        if (hasPreview(preview)) {
+          return previewedPerspective(
+            await openPreview(roots, Date.now, preview),
+            id,
+            page,
+          );
+        }
         const loaded = await loadProject(roots, await findProject(roots, project));
         const refs = new Refs(loaded);
         return perspectiveDetail(refs, findPerspective(refs.project, id), page);
@@ -780,15 +805,6 @@ export function registerTools(
     .describe(
       '"image" (default): paints the container\'s file underneath (without a file, its background color); "none": transparent background, only the drawing of the components (png or webp).',
     );
-  const previewArgs = {
-    proposal: z
-      .string()
-      .optional()
-      .describe(
-        "Draws an OPEN proposal (reference `mapping://<project>/p/<code>`, as get_proposal takes it) as it would be, with nothing written: the proposal's whole proposed state (every change, the rejected ones too), the same state revise_proposal starts from. Cite its items by their final reference (the `created` of propose_changes). A proposal that is not open is `not-open`, one with an applied change is `proposal-applied` (draw without `proposal`: what was applied is in the project).",
-      ),
-    ...batchOperationsArgs,
-  };
   const PREVIEW_NOTE =
     'With `operations` or `operationsFile` (the plan_changes batch) it draws the result of the batch; with `proposal` an open proposal as it would be; with both, the batch applied over the proposal (see your fix before revise_proposal). Nothing is written. The items the batch creates are cited by their `$alias` (`as`; with `project`, which a `$alias` does not carry) and come back with `alias` and `provisional: true`; the response carries `preview`. An invalid batch is `invalid-batch` (nothing drawn: fix it with plan_changes). The fonts of a package that the batch or proposal applies or updates measure and draw the text (a declared font the package does not carry is a `warning`); the package images are still the placeholder. ';
   const RENDER_NOTE =
@@ -922,7 +938,7 @@ export function registerTools(
     {
       description:
         'Preview of a batch of changes: validates against the Mapping rules and returns whether it is valid, the errors per operation, a readable summary, the counts, the new pending items (`issues`), the new specialization notices (`notices.new`: one entry per notice that the created or changed annotations come to have, `{ type, kind, message, key?, column?, annotations }`, with `annotations` the number of annotations of the batch it affects; a notice blocks nothing), the references of the items that will be created and how many changes the user would have to review. It does NOT write anything (not even a proposal). ' +
-        'The operations are applied in order; a created item can be cited in the following ones by its `as` alias (e.g. "$door"). Locked items cannot be moved, resized or deleted. The rectangle does not follow the content on its own: after changing a value that alters it (text, a field that turns a part on or off) in a component whose `sizing` is `hug` or an expression, include `fit_marking` on the same marking (a component with a slot and children: `arrange_marking` on the outermost parent). A marking with `anchor` (`create_marking`/`update_marking`) is only linked to the target: to snap it against the target (after anchoring it or changing its size) include `snap_to_anchor`; moving the target already carries the anchored ones along. `op` (in `created` and `warnings`), `index` (in `errors`) and the numbers of `summary` are the 0-based position of the operation in the batch. Each created marking or container comes in `created` with its final place (`parent`, and `container` for a marking), and `membership` is always present (`[]` when nothing that existed changes place). To send the change to the user, use propose_changes (the agent never writes the project directly).',
+        'The operations are applied in order; a created item can be cited in the following ones by its `as` alias (e.g. "$door"). Locked items cannot be moved, resized or deleted. The rectangle does not follow the content on its own: after changing a value that alters it (text, a field that turns a part on or off) in a component whose `sizing` is `hug` or an expression, include `fit_marking` on the same marking (a component with a slot and children: `arrange_marking` on the outermost parent). A marking with `anchor` (`create_marking`/`update_marking`) is only linked to the target: to snap it against the target (after anchoring it or changing its size) include `snap_to_anchor`; moving the target already carries the anchored ones along. `op` (in `created` and `warnings`), `index` (in `errors`) and the numbers of `summary` are the 0-based position of the operation in the batch. Each created marking or container comes in `created` with its final place (`parent`, and `container` for a marking), and `membership` is always present (`[]` when nothing that existed changes place). The "For everyone" perspectives are changed in the same batch (`add_perspective`, `rename_perspective`, `delete_perspective`, `send_to_perspective`, `remove_from_perspective`, `move_in_perspective`); a root the batch creates enters no perspective unless it is sent, and `changes.perspectives` counts the perspectives created, changed and deleted. To send the change to the user, use propose_changes (the agent never writes the project directly).',
       inputSchema: {
         project: projectArg,
         ...batchOperationsArgs,
