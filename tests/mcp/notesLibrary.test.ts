@@ -195,11 +195,13 @@ describe('the Text type of the notes library through the MCP', () => {
   });
 
   /** The `ignored-argument` warnings about `container`, `near` or `floating`, not the one about the `rect` size (#3136). */
-  const ignoredPlacement = (warnings: Plan['warnings']) =>
+  const ignoredPlacement = (
+    warnings: { code: string; message?: unknown }[] | undefined,
+  ) =>
     (warnings ?? []).filter(
       (w) =>
         w.code === 'ignored-argument' &&
-        !w.message.startsWith('the `rect` gave only the position'),
+        !String(w.message).startsWith('the `rect` gave only the position'),
     );
 
   const operations = (): unknown[] => [

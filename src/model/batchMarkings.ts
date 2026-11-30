@@ -952,17 +952,24 @@ function createComponentMarking(
     });
   }
   project = fillAnnotation(ctx, project, annotationId, args, target, rectFromComponent);
-  if (args.rect !== undefined && target.inside === null && nearRect === null) {
-    const ignored = ignoredSizeNote(
-      project,
-      ctx.catalog,
-      target.markingId,
-      args.rect,
-      rect,
-    );
-    if (ignored !== null) notes.push(ignored);
+  if (target.inside === null && nearRect === null) {
+    noteIgnoredCreateRect(ctx, project, target.markingId, args.rect, rect, notes);
   }
   return { project, annotationId, autoPlaced };
+}
+
+/** The note for the width and height of a `rect` a loose marking ignored at creation (nothing when it kept the size). */
+function noteIgnoredCreateRect(
+  ctx: MarkingContext,
+  p: Project,
+  markingId: string,
+  asked: Rect | undefined,
+  kept: Rect,
+  notes: string[],
+): void {
+  if (asked === undefined) return;
+  const note = ignoredSizeNote(p, ctx.catalog, markingId, asked, kept);
+  if (note !== null) notes.push(note);
 }
 
 /** The annotation's name and values; a table redoes the size the component measured with the table empty. */
@@ -1394,6 +1401,12 @@ export function updateBatchMarking(
   return { project, changes, notes };
 }
 
+function withoutRect(args: UpdateMarkingArgs): UpdateMarkingArgs {
+  const { rect, ...rest } = args;
+  void rect;
+  return rest;
+}
+
 /**
  * The arguments of `update_marking` for a materialized marking (decision 23 of #3136): `rect` gives only the
  * position, so the size it has stays (a `rect` that asks for another size is noted), and a child of a slot with a
@@ -1410,7 +1423,7 @@ function materializedRectArgs(
   const marking = projectIndex(p).markings.get(id);
   if (rect === undefined || marking === undefined) return args;
   if (markingComponent(p, ctx.catalog, id) === null) return args;
-  const { rect: _dropped, ...rest } = args;
+  const rest = withoutRect(args);
   const movesSpace = args.parent !== undefined || args.container !== undefined;
   if (!movesSpace && placedByLayout(p, ctx.catalog, id)) {
     notes.push(ignoredSlotRectNote(rect));
