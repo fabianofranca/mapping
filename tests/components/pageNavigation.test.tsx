@@ -118,10 +118,11 @@ describe('goToCitation across pages', () => {
     expect(h.ui.selection.value).toEqual({ kind: 'image', id: 'I3' });
   });
 
-  it('with the review locking the perspective, the page switches and the Completa stays', () => {
+  it('with the review open on the Completa, the page switches and the Completa stays', () => {
     const { h } = start();
     const { session } = h.context;
-    session.perspective.setLocked(true);
+    session.perspective.open('V');
+    session.perspective.openForReview();
     go(h, { kind: 'marking', id: 'M5' });
     expect(pageOf(h)).toBe('PG2');
     expect(session.perspective.id.value).toBeNull();

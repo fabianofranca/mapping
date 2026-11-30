@@ -38,7 +38,7 @@ const NOT_FOUND: RevealOutcome = {
 };
 
 /** Does the open perspective show the item on its page (container, marking or arrow)? */
-function shownByPerspective(
+export function shownByPerspective(
   p: Project,
   perspectiveId: string,
   pageId: string,
@@ -55,8 +55,7 @@ function shownByPerspective(
 /**
  * Opens the page of the item (a container, marking or arrow id) and, if the open perspective does not
  * show it there, the Completa, leaving the `outside` notice with the perspective's name. Nothing
- * else changes: the caller selects and frames. An unknown id changes nothing. With the review
- * locking the perspective, only the page switches.
+ * else changes: the caller selects and frames. An unknown id changes nothing.
  */
 export function revealItem(session: RevealSession, itemId: string): RevealOutcome {
   const p = session.store.committed.peek();
@@ -69,10 +68,20 @@ export function revealItem(session: RevealSession, itemId: string): RevealOutcom
   if (openId === null || shownByPerspective(p, openId, pageId, itemId)) {
     return { found: true, pageChanged, perspectiveChanged: false };
   }
-  const name = p.perspectives.find((x) => x.id === openId)?.name ?? '';
-  const perspectiveChanged = session.perspective.open(null);
-  if (perspectiveChanged) session.perspective.notice.value = { kind: 'outside', name };
+  const perspectiveChanged = openFullOutside(session.perspective, p, openId);
   return { found: true, pageChanged, perspectiveChanged };
+}
+
+/** Opens the Completa, with the `outside` notice carrying the name of the perspective `openId` in `p`. */
+export function openFullOutside(
+  perspective: Pick<PerspectiveState, 'open' | 'notice'>,
+  p: Project,
+  openId: string,
+): boolean {
+  const name = p.perspectives.find((x) => x.id === openId)?.name ?? '';
+  const changed = perspective.open(null);
+  if (changed) perspective.notice.value = { kind: 'outside', name };
+  return changed;
 }
 
 /** `revealItem` for an annotation: it goes to the page of the marking or arrow that owns it. */
