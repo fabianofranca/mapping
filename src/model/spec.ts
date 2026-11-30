@@ -19,6 +19,13 @@ import {
   expandTokenSuggestions,
   MAX_SUGGESTIONS,
 } from './specSuggestions';
+import {
+  checkCompletion,
+  completionShape,
+  expandTokenCompletion,
+  type SpecCompletion,
+  type SpecCompletionSource,
+} from './specCompletion';
 import { checkTokens, NAMED_VALUES_VERSION } from './specTokens';
 import { isPackagePath, packagePathError } from './packagePaths';
 import { childSets } from './specChildren';
@@ -148,7 +155,9 @@ const PLAIN_SOURCES_VERSION = 22;
 // conditional display in Details, see `specFieldDisplay.ts`), outside the version contract;
 // version 27 is 26 plus `accessibility.touchTarget.spacing` at the root and on the type (stage
 // #1998: the opt-in of the WCAG 2.5.8 spacing audit; `true` needs mode `visual` and a square
-// minimum; see `specAccessibility.ts`), outside the version contract too.
+// minimum; see `specAccessibility.ts`), outside the version contract too; version 28 is 27 plus
+// `completion` on a `string` field and column (stage #3166: rules that give the suggestions from the text
+// before the cursor, with a linear-time pattern; see `specCompletion.ts`), outside the version contract too.
 // The zod here is the source of truth; `docs/spec.schema.json` mirrors it for those who do not
 // use TypeScript. No browser APIs: reusable by the MCP server.
 //
@@ -161,11 +170,11 @@ export const SPEC_FORMAT = 'mapping-spec';
 /** Value used before the product rename: import still accepts it. */
 export const LEGACY_SPEC_FORMAT = 'mapeador-spec';
 /** Current format version (the one that the documentation and new examples use). */
-export const SPEC_FORMAT_VERSION = 27;
+export const SPEC_FORMAT_VERSION = 28;
 /** Versions accepted on import. */
 export const SPEC_FORMAT_VERSIONS = [
   1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24,
-  25, 26, 27,
+  25, 26, 27, 28,
 ] as const;
 export type SpecFormatVersion = (typeof SPEC_FORMAT_VERSIONS)[number];
 
@@ -434,6 +443,10 @@ export type SpecSimpleColumn =
       suggestionsSource?: readonly (string | { readonly $tokens: string })[];
       /** Key of a sibling `ref` field/column whose targets also join the list (`formatVersion` 8). */
       linkedRef?: string;
+      /** Completion rules for the text before the cursor (`formatVersion` 28); the `$tokens` items are expanded. */
+      completion?: SpecCompletion;
+      /** The `completion` as written when it has `{ "$tokens": "<group>" }` items; `serializeSpec` writes it back. */
+      completionSource?: SpecCompletionSource;
     })
   | (SpecFieldBase & { type: 'number'; default?: number })
   | (SpecFieldBase & { type: 'date'; default?: string })
@@ -834,6 +847,8 @@ const fieldShape = z
       .array(z.union([z.string(), z.object({ $tokens: z.string() }).strict()]))
       .optional(),
     linkedRef: z.string().optional(),
+    // `formatVersion` 28 (the version and the type are checked by `checkCompletion`).
+    completion: completionShape.optional(),
     columns: z.array(z.unknown()).optional(),
     tags: tags.optional(),
     rowLabel: z.string().optional(),
@@ -3219,6 +3234,7 @@ export const specSchema = z
     checkRequiresOwner(spec, ctx);
     checkTokens(spec, ctx, checkTokenNotices);
     checkTokenSuggestions(spec, ctx);
+    checkCompletion(spec, ctx);
     checkIcons(spec, ctx);
     checkSignatureKeys(spec, ctx);
   });
@@ -3376,7 +3392,10 @@ function toSpecIssue(issue: z.core.$ZodIssue): SpecIssue {
 export function parseSpec(data: unknown): SpecParseResult {
   const result = specSchema.safeParse(data, REPORT_INPUT);
   if (result.success) {
-    return { ok: true, ...dropRemovedFields(expandTokenSuggestions(result.data)) };
+    return {
+      ok: true,
+      ...dropRemovedFields(expandTokenCompletion(expandTokenSuggestions(result.data))),
+    };
   }
   const issues = result.error.issues.map(toSpecIssue);
   return {
