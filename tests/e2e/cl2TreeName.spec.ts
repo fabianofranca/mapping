@@ -21,14 +21,11 @@ for (const theme of ['light', 'dark'] as const) {
       })),
     );
     expect(probe.length).toBeGreaterThan(20);
-    // R70.11: a name shows in full or with an ellipsis that leaves it readable (at least the item's floor).
-    const cut = probe.filter(
-      (p) => p.scroll > p.client && (p.ellipsis !== 'ellipsis' || p.client < 48),
-    );
+    // R70.11: a name shows in full or with an ellipsis, up to the Tree's name cap; none is cut by its item.
+    const cut = probe.filter((p) => p.scroll > p.client && p.ellipsis !== 'ellipsis');
     expect(cut).toEqual([]);
-    // The short names of the example (up to 8 characters) are never cut.
-    const short = probe.filter((p) => (p.text ?? '').length <= 8 && p.scroll > p.client);
-    expect(short).toEqual([]);
+    // The names of the example fit whole (the Tree scrolls sideways), none ends in an ellipsis.
+    expect(probe.filter((p) => p.scroll > p.client)).toEqual([]);
   });
 }
 

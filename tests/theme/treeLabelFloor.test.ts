@@ -36,23 +36,21 @@ describe('name that does not fit the narrow tree item', () => {
   });
 });
 
-// R70.11.1 of #3350 (CL2): the padlock and the ⋯ button took 52 px of the row even while hidden; at 900 px the
-// Tree is ~171 px wide and a nested name was left with 28 px. They sit over the row's end now and the item
-// reserves their room only while they show. jsdom has no layout: the real measure is `tests/e2e/cl2TreeName.spec.ts`.
-describe("row actions do not take the name's width while hidden", () => {
-  it('are out of the flow, over the row', () => {
-    const at = css.indexOf('\n.tree-actions {');
-    const actions = css.slice(at, css.indexOf('}', at));
+// R70.11.1 of #3350 (CL2): at 900 px the Tree is ~171 px wide and a nested name was cut. The Tree grows to its widest
+// row and scrolls sideways; a name only ends in an ellipsis past a token's width. jsdom has no layout: the real
+// measure is `tests/e2e/cl2TreeName.spec.ts`.
+describe('the Tree scrolls sideways instead of cutting a name', () => {
+  it('is as wide as its widest row, at least its window', () => {
+    const at = css.indexOf('\n.tree {');
+    const tree = css.slice(at, css.indexOf('}', at));
     expect(at).toBeGreaterThanOrEqual(0);
-    expect(actions).toMatch(/position:\s*absolute/);
-    const rowAt = css.indexOf('\n.tree-row {');
-    expect(css.slice(rowAt, css.indexOf('}', rowAt))).toMatch(/position:\s*relative/);
+    expect(tree).toMatch(/width:\s*max-content/);
+    expect(tree).toMatch(/min-width:\s*100%/);
   });
 
-  it('the item reserves their room only on hover, focus, the current row or a lock that is on', () => {
-    expect(css).toMatch(/\.tree-row:hover \.tree-item,[\s\S]*?padding-right:/);
-    expect(css).toMatch(
-      /\.tree-row:has\(\.tree-lock-on, \.tree-lock-inherited\) \.tree-item/,
-    );
+  it('the item does not shrink below its content and the label caps at a token', () => {
+    const itemAt = css.indexOf('\n.tree-item {');
+    expect(css.slice(itemAt, css.indexOf('}', itemAt))).toMatch(/flex:\s*1 0 auto/);
+    expect(rule).toMatch(/max-width:\s*var\(--size-tree-label-max\)/);
   });
 });

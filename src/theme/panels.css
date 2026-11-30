@@ -29,6 +29,15 @@
   padding: 0;
 }
 
+/*
+ * The Tree is as wide as its widest row (and at least its window): in a narrow window it scrolls sideways
+ * instead of cutting a nested name (R70.11.1 of #3350: at 900×720 the Tree is ~171 px wide).
+ */
+.tree {
+  width: max-content;
+  min-width: 100%;
+}
+
 /* Tree row (TreeRow): 28px. */
 .tree-row {
   display: flex;
@@ -38,37 +47,6 @@
   padding: 0 var(--space-1) 0 calc(var(--space-1) + var(--depth, 0) * var(--space-4));
   color: var(--color-text);
   border-radius: var(--radius-md);
-  position: relative;
-}
-
-/*
- * The padlock and the ⋯ button sit over the row's right end instead of taking 52 px of it while hidden:
- * at 900×720 the Tree is ~171 px wide and a nested name was left with 28 px (R70.11.1 of #3350). The item
- * reserves their room only while they show (hover, focus, the current row, a lock that is on).
- */
-.tree-actions {
-  position: absolute;
-  top: 0;
-  right: var(--space-1);
-  height: 100%;
-  display: flex;
-  align-items: center;
-}
-
-.tree-row:hover .tree-item,
-.tree-row:focus-within .tree-item,
-.tree-row-current .tree-item {
-  padding-right: calc(var(--control-height-sm) * 2 + var(--space-2));
-}
-
-.tree-row:has(.tree-lock-on, .tree-lock-inherited) .tree-item {
-  padding-right: calc(var(--control-height-sm) + var(--space-1));
-}
-
-.tree-row:hover:has(.tree-lock-on, .tree-lock-inherited) .tree-item,
-.tree-row:focus-within:has(.tree-lock-on, .tree-lock-inherited) .tree-item,
-.tree-row-current:has(.tree-lock-on, .tree-lock-inherited) .tree-item {
-  padding-right: calc(var(--control-height-sm) * 2 + var(--space-2));
 }
 
 .tree-row:hover {
@@ -114,7 +92,7 @@ button.tree-toggle:hover {
 
 /* The item keeps the name's floor (see `.tree-label`): the name shrinks inside it, so its ellipsis stays in view. */
 .tree-item {
-  flex: 1;
+  flex: 1 0 auto;
   min-width: calc(var(--size-grid-col-min) * 0.5);
   align-self: stretch;
   display: flex;
@@ -149,6 +127,7 @@ button.tree-toggle:hover {
  */
 .tree-label {
   min-width: 0;
+  max-width: var(--size-tree-label-max);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
