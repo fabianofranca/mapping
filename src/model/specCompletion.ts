@@ -227,7 +227,7 @@ function checkInsert(insert: unknown, path: Path, env: TokenEnv): void {
   let zeros = 0;
   for (let i = 0; i < insert.length; i += 1) {
     if (insert[i] !== '$') continue;
-    if (insert.startsWith('$item', i)) {
+    if (insert.startsWith('$item', i) && !/\w/u.test(insert.charAt(i + '$item'.length))) {
       i += '$item'.length - 1;
     } else if (insert[i + 1] === '0') {
       zeros += 1;
@@ -431,20 +431,24 @@ const isWordUnit = (unit: number): boolean =>
   unit === 0x5f;
 
 /**
- * Where the examined window starts: 500 UTF-16 units before the cursor, moved forward to a boundary the
- * matcher can trust. It never splits a surrogate pair, and the character before it is not a word character,
- * so `\b` and `\B` at the start of the window answer as they do in the whole text.
+ * Where the examined window starts: 500 UTF-16 units before the cursor; it never splits a surrogate pair.
+ * With `wordBoundary` (a pattern that uses `\b` or `\B`) it is also moved forward until the character
+ * before it is not a word character, so those assertions at the start of the window answer as they do in
+ * the whole text. Patterns without them keep the plain start, so a long word cannot shrink their window.
  */
-function windowStart(text: string, cursor: number): number {
+function windowStart(text: string, cursor: number, wordBoundary: boolean): number {
   let start = Math.max(0, cursor - COMPLETION_WINDOW);
   while (start > 0 && start < cursor) {
     const before = text.charCodeAt(start - 1);
     const here = text.charCodeAt(start);
-    if (!isWordUnit(before) && !(isHigh(before) && isLow(here))) break;
+    const split = isHigh(before) && isLow(here);
+    if (!split && !(wordBoundary && isWordUnit(before))) break;
     start += 1;
   }
   return start;
 }
+
+const usesWordBoundary = (after: string): boolean => /\\[bB]/u.test(after);
 
 /** The list of a rule for the match: the list itself, or the map's list for the group's value followed by `*`. */
 function itemsFor(
@@ -476,11 +480,11 @@ export function completionContext(
   cursor: number,
 ): CompletionContext | undefined {
   const end = Math.min(Math.max(cursor, 0), text.length);
-  const start = windowStart(text, end);
-  const window = text.slice(start, end);
   for (const rule of completion.rules) {
     const pattern = patternOf(rule.after);
     if (pattern === undefined) continue;
+    const start = windowStart(text, end, usesWordBoundary(rule.after));
+    const window = text.slice(start, end);
     const found = matchAtEnd(pattern, window, { atStart: start === 0 });
     if (found === undefined) continue;
     const last = found.spans[pattern.groupCount];

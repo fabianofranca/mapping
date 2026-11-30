@@ -329,6 +329,16 @@ describe('insert', () => {
     );
   });
 
+  it('refuses `$item` followed by a word character as another placeholder', () => {
+    expect(errorsOf(withRule({ ...GOOD, insert: '$items' }))).toContain(
+      `${RULE}.insert: unknown placeholder: $items`,
+    );
+    expect(errorsOf(withRule({ ...GOOD, insert: '$item2' }))).toContain(
+      `${RULE}.insert: unknown placeholder: $item2`,
+    );
+    expect(errorsOf(withRule({ ...GOOD, insert: '$item-$item.' }))).toEqual([]);
+  });
+
   it('refuses $0 more than once and a line break', () => {
     expect(errorsOf(withRule({ ...GOOD, insert: '$0$0' }))).toContain(
       `${RULE}.insert: $0 more than once`,
@@ -541,6 +551,15 @@ describe('completionContext', () => {
     expect(completionContext(c, 'ab', 2)).toMatchObject({ prefix: 'ab', prefixStart: 0 });
     const long = `${' '.repeat(600)}ab`;
     expect(completionContext(c, long, long.length)).toBeUndefined();
+  });
+
+  it('a long word does not shrink the window of a pattern without \\b or \\B', () => {
+    const c: SpecCompletion = { rules: [{ after: '\\s(\\w*)', items: ['q'] }] };
+    const text = `${'a'.repeat(600)} `;
+    expect(completionContext(c, text, text.length)).toMatchObject({ prefix: '' });
+    const b: SpecCompletion = { rules: [{ after: '\\b(\\w*)', items: ['q'] }] };
+    // Inside a word longer than the window the `\\b` cannot be trusted: no match, as in no rule.
+    expect(completionContext(b, 'a'.repeat(600), 600)).toBeUndefined();
   });
 
   it('examines only the last 500 code units, across line breaks', () => {
