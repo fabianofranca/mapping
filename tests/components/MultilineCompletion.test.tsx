@@ -184,12 +184,38 @@ describe('the list in the textarea', () => {
   });
 });
 
+describe('a stale list and the mouse', () => {
+  it('a caret moved out of the word closes the word list instead of replacing another word', async () => {
+    const { area } = mount('foo\n', {
+      field: { key: 'markup', type: 'string', suggestions: ['String', 'Int'] },
+    });
+    const u = await focusEnd(area());
+    await u.keyboard('In');
+    expect(options()).toEqual(['Int', 'String']);
+    // The caret moves with no key (a mouse click) into "foo", while the list is still open.
+    area().setSelectionRange(1, 1);
+    await u.keyboard('{Enter}');
+    expect(area().value).toBe('foo\nIn');
+    expect(screen.queryByRole('listbox')).toBeNull();
+  });
+
+  it('a click on an option picks it', async () => {
+    const { area } = mount('a\n');
+    const u = await focusEnd(area());
+    await u.keyboard('<');
+    await u.click(screen.getByRole('option', { name: 'span' }));
+    expect(area().value).toBe('a\n<span></span>');
+    expect(document.activeElement).toBe(area());
+  });
+});
+
 describe('the attributes of the textarea (decision 10)', () => {
   it('keeps the textbox role and wires the listbox with aria-activedescendant', async () => {
     const { area } = mount('a\n');
     expect(area().getAttribute('role')).toBeNull();
     expect(screen.queryByRole('combobox')).toBeNull();
     expect(area().getAttribute('aria-autocomplete')).toBe('list');
+    expect(area().getAttribute('autocomplete')).toBe('off');
     const u = await focusEnd(area());
     await u.keyboard('<');
     const listbox = screen.getByRole('listbox');
@@ -221,6 +247,27 @@ describe('the attributes of the textarea (decision 10)', () => {
     expect(area().getAttribute('aria-autocomplete')).toBeNull();
     expect(area().getAttribute('aria-controls')).toBeNull();
     expect(screen.queryByRole('listbox')).toBeNull();
+  });
+});
+
+describe('the textarea stays the same element', () => {
+  it('keeps the focus and the draft when the list becomes available while typing', async () => {
+    const onSet = vi.fn(() => ({ ok: true as const }));
+    const props = { label: 'Markup', readOnly: false, onSet: onSet as never };
+    const { rerender } = render(
+      <StringEditor
+        {...props}
+        field={{ key: 'markup', type: 'string' } as never}
+        value={'a\n'}
+      />,
+    );
+    const first = screen.getByLabelText<HTMLTextAreaElement>('Markup');
+    const u = await focusEnd(first);
+    await u.keyboard('x');
+    rerender(<StringEditor {...props} field={FIELD as never} value={'a\n'} />);
+    const second = screen.getByLabelText<HTMLTextAreaElement>('Markup');
+    expect(second).toBe(first);
+    expect(document.activeElement).toBe(second);
   });
 });
 
@@ -260,7 +307,7 @@ describe('the Shift+Enter switch', () => {
 });
 
 describe('linkedRef in the textarea', () => {
-  function setup() {
+  function setup(initial = 'a\n') {
     const harness = createHarness(
       build(1, (raw: Raw) => {
         raw.formatVersion = 8;
@@ -273,7 +320,7 @@ describe('linkedRef in the textarea', () => {
         });
       }),
     );
-    harness.actions.setFieldValue('AL', 'kind', 'a\n');
+    harness.actions.setFieldValue('AL', 'kind', initial);
     renderLive(harness, (p) => {
       const annotation = annotationOf(p, 'AL');
       const field = typeOfAnnotation(p, annotation)?.type.fields.find(
@@ -311,6 +358,24 @@ describe('linkedRef in the textarea', () => {
     expect(values(harness).principal).toEqual(R1);
     expect(harness.store.undo()).toBe(true);
     expect(values(harness).kind).toBe('a\n');
+    expect(values(harness).principal ?? null).toBeNull();
+  });
+
+  it('Enter saves the pick of a text with no line break, text and ref in one undo entry', async () => {
+    const long = `${'x'.repeat(70)} `;
+    const harness = setup(long);
+    const area = screen.getByLabelText<HTMLTextAreaElement>('Kind');
+    expect(area.tagName).toBe('TEXTAREA');
+    const u = await focusEnd(area);
+    await u.keyboard('cp{Enter}');
+    expect(area.value).toBe(`${long}cpf`);
+    expect(values(harness).kind).toBe(long);
+    // The list is closed now and the text has no break: this Enter saves.
+    await u.keyboard('{Enter}');
+    expect(values(harness).kind).toBe(`${long}cpf`);
+    expect(values(harness).principal).toEqual(R1);
+    expect(harness.store.undo()).toBe(true);
+    expect(values(harness).kind).toBe(long);
     expect(values(harness).principal ?? null).toBeNull();
   });
 

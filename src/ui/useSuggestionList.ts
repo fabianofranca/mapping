@@ -164,17 +164,22 @@ export function listAtCursor(
 
 /**
  * The text and cursor a pick of `item` gives, or `null` when the open list is stale. The caret (a click) or the
- * value (an undo, a reload) may have moved since the list opened: a list whose prefix start is no longer the one at
- * the cursor is never applied (the caller closes it).
+ * value (an undo, a reload) may have moved since the list opened: a rule list whose prefix start is no longer the
+ * one at the cursor, or a word list whose word is no longer the one under it, is never applied (the caller closes it).
  */
 export function pickResult(
   completion: SpecCompletion | undefined,
-  rule: ListRule | undefined,
+  list: OpenList | null,
   text: string,
   at: number,
   item: SuggestionItem,
 ): { readonly text: string; readonly cursor: number } | null {
-  if (rule === undefined) return replaceWord(text, at, item.label);
+  const rule = list?.rule;
+  if (rule === undefined) {
+    // A word list is stale once the caret left the word it was opened for.
+    if (list !== null && wordAtCursor(text, at).text !== list.word) return null;
+    return replaceWord(text, at, item.label);
+  }
   const now = completionList(completion, text, at, true)?.rule?.prefixStart;
   if (now !== rule.prefixStart) return null;
   return applyCompletion(text, at, rule.prefixStart, rule.insert, item.label);

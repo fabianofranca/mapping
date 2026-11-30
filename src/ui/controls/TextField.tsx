@@ -146,15 +146,15 @@ export function TextArea({
   const editable = props.readOnly !== true && props.disabled !== true;
   const withSuggestions = suggestions !== undefined && suggestions.length > 0;
   const combo = editable && (withSuggestions || completion !== undefined);
-  const control = combo ? (
-    <ListTextArea
+  // One component whatever `combo` says: a list that becomes available while typing never remounts the textarea.
+  const control = (
+    <AreaBody
       {...props}
       base={base}
+      combo={combo}
       suggestions={withSuggestions ? suggestions : []}
       completion={completion}
     />
-  ) : (
-    <PlainTextArea {...props} />
   );
   return label === undefined ? (
     control
@@ -163,31 +163,6 @@ export function TextArea({
       {label}
       {control}
     </label>
-  );
-}
-
-function PlainTextArea({
-  value,
-  invalid,
-  onInput,
-  onCommit,
-  onKeyDown,
-  textAreaRef,
-  rows = 3,
-  ...rest
-}: TextAreaProps) {
-  return (
-    <textarea
-      {...rest}
-      ref={textAreaRef}
-      rows={rows}
-      value={value}
-      class={classes('input', 'input-area', invalid === true && 'input-invalid')}
-      aria-invalid={invalid}
-      onInput={(e) => onInput?.(e.currentTarget.value)}
-      onBlur={(e) => onCommit?.(e.currentTarget.value)}
-      onKeyDown={onKeyDown && ((e) => onKeyDown(e, () => undefined))}
-    />
   );
 }
 
@@ -219,13 +194,18 @@ function assignRef<T>(ref: Ref<T> | undefined, node: T | null) {
   else if (ref) ref.current = node;
 }
 
+interface AreaBodyProps extends TextAreaProps {
+  /** The field has a list to show (it has `suggestions` or `completion` and is editable). */
+  readonly combo: boolean;
+}
+
 /**
- * The textarea with the suggestion list. The keys follow decision 10 of stage #3166: with the list open Enter
+ * The textarea, with the suggestion list when `combo`. The keys follow decision 10 of stage #3166: with the list open Enter
  * picks (no line break), ↑/↓ move, Esc closes (the next Esc reverts the draft), Tab, ←, →, Home and End close;
  * the list opens by typing, Ctrl+Space and a click on the empty field, never by ↑/↓ (they move the caret). The
  * role stays `textbox`; the list is a sibling `listbox` named by `aria-controls` and `aria-activedescendant`.
  */
-function ListTextArea({
+function AreaBody({
   value,
   base = value,
   invalid,
@@ -236,8 +216,9 @@ function ListTextArea({
   suggestions = [],
   completion,
   rows = 3,
+  combo,
   ...rest
-}: TextAreaProps) {
+}: AreaBodyProps) {
   const host = useRef<HTMLTextAreaElement | null>(null);
   const pendingCursor = useRef<number | null>(null);
   const allItems = toItems(suggestions);
@@ -258,7 +239,7 @@ function ListTextArea({
     const el = host.current;
     if (!el) return;
     const at = el.selectionStart ?? el.value.length;
-    const result = pickResult(completion, sl.list?.rule, el.value, at, item);
+    const result = pickResult(completion, sl.list, el.value, at, item);
     // A stale list (the caret or the value moved) is closed, never applied.
     if (result === null) return sl.close();
     sl.recordPick(item, base);
@@ -295,10 +276,16 @@ function ListTextArea({
 
   const keyDown = (e: AreaKeyEvent) => {
     const act = visible ? whileOpen : revertByKey;
-    if (!e.isComposing && (openByKey(e) || act(e))) return;
+    if (combo && !e.isComposing && (openByKey(e) || act(e))) return;
     onKeyDown?.(e, () => takePick(e.currentTarget.value));
   };
 
+  const comboProps = {
+    'aria-autocomplete': 'list' as const,
+    'aria-controls': listId,
+    'aria-activedescendant': active >= 0 ? `${listId}-${active}` : undefined,
+    autoComplete: 'off',
+  };
   return (
     <>
       <textarea
@@ -311,24 +298,25 @@ function ListTextArea({
         value={value}
         class={classes('input', 'input-area', invalid === true && 'input-invalid')}
         aria-invalid={invalid}
-        aria-autocomplete="list"
-        aria-controls={listId}
-        aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined}
+        {...(combo ? comboProps : {})}
         onInput={(e) => {
           const el = e.currentTarget;
           onInput?.(el.value);
-          sl.setList(listAt(el, false));
+          if (combo) sl.setList(listAt(el, false));
         }}
         onBlur={(e) => {
+          const typed = e.currentTarget.value;
+          if (!combo) return onCommit?.(typed);
           sl.close();
-          onCommit?.(e.currentTarget.value, takePick(e.currentTarget.value));
+          onCommit?.(typed, takePick(typed));
         }}
         onClick={(e) => {
-          if (e.currentTarget.value === '') sl.setList(listAt(e.currentTarget, true, 0));
+          if (combo && e.currentTarget.value === '')
+            sl.setList(listAt(e.currentTarget, true, 0));
         }}
         onKeyDown={keyDown}
       />
-      {visible && (
+      {combo && visible && (
         <SuggestionPanel
           id={listId}
           panel={sl.panel}

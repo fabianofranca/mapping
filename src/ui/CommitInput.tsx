@@ -109,7 +109,7 @@ function CommitInputBody({
     const el = inputEl.current;
     if (!el) return null;
     const at = el.selectionStart ?? el.value.length;
-    const result = pickResult(completion, sl.list?.rule, el.value, at, item);
+    const result = pickResult(completion, sl.list, el.value, at, item);
     // A stale list is closed, never applied.
     if (result === null) {
       sl.close();
