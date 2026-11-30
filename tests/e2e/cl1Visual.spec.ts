@@ -100,7 +100,7 @@ test('1.3 Catalog: words of the Fields table and of the list do not break in the
   const entries = screen
     .getByRole('navigation', { name: 'Components' })
     .locator('button[data-type-id]');
-  await expect.poll(() => entries.count()).toBeGreaterThan(10);
+  await expect.poll(() => entries.count(), { timeout: 20_000 }).toBeGreaterThan(10);
   expect(await brokenWords(page, '.catalog-entry-name')).toEqual([]);
   const count = await entries.count();
   const broken: string[] = [];

@@ -1360,7 +1360,7 @@ export const ptBR: Dictionary = {
   'marking.order': 'Ordem',
   'marking.orderValue': '{index} de {count}',
   'marking.orderHint':
-    'Posição entre as marcações irmãs: a última é desenhada por cima das outras.',
+    'Posição entre as marcações irmãs: uma irmã posterior é desenhada por cima das anteriores e de tudo o que há dentro delas.',
   'marking.orderBack': 'Mover para trás',
   'marking.orderFront': 'Mover para a frente',
   // Fit to materialization (stage #3136, decision 20): the Details button, the canvas menu item and the Incomplete

@@ -662,6 +662,44 @@ describe('hierarchy', () => {
     const reversed = [...p.markings].reverse();
     expect(topDown(reversed).map((m) => m.id)).toEqual(['M4', 'M1', 'M2', 'M3']);
   });
+
+  /** A bare marking for the traversal: only the id and the parent matter to `topDown`. */
+  const base = marking(sampleProject(), 'M1');
+  const node = (id: string, parentId: string | null) => ({ ...base, id, parentId });
+
+  it('topDown is the pre-order of each root, roots and siblings in array order (stage #3350)', () => {
+    // R1 (A (A1), B) then R2 (C), in that array order, with the children listed after both roots.
+    const markings = [
+      node('R1', null),
+      node('R2', null),
+      node('A', 'R1'),
+      node('B', 'R1'),
+      node('C', 'R2'),
+      node('A1', 'A'),
+    ];
+    expect(topDown(markings).map((m) => m.id)).toEqual(['R1', 'A', 'A1', 'B', 'R2', 'C']);
+  });
+
+  it('topDown keeps a parent before its child even when the child is earlier in the array', () => {
+    const markings = [node('A1', 'A'), node('A', 'R1'), node('R1', null)];
+    expect(topDown(markings).map((m) => m.id)).toEqual(['R1', 'A', 'A1']);
+  });
+
+  it('topDown treats a marking whose parent is missing as a root', () => {
+    const markings = [node('X', 'gone'), node('R1', null), node('Y', 'X')];
+    expect(topDown(markings).map((m) => m.id)).toEqual(['X', 'Y', 'R1']);
+  });
+
+  it('topDown is linear on a deep chain (no recursion)', () => {
+    const depth = 50_000;
+    const markings = Array.from({ length: depth }, (_, i) =>
+      node(`N${i}`, i === 0 ? null : `N${i - 1}`),
+    );
+    const ordered = topDown(markings);
+    expect(ordered).toHaveLength(depth);
+    expect(ordered[0]?.id).toBe('N0');
+    expect(ordered[depth - 1]?.id).toBe(`N${depth - 1}`);
+  });
 });
 
 describe('siblings: same parent and same space', () => {
