@@ -1,4 +1,4 @@
-# Fill in a slot and drawing order — 2026-11-30 (épico `epic/slot-fill-order`, PR #0, MCP 0.85.1, schema v27, unchanged)
+# Fill in a slot and drawing order — 2026-11-30 (épico `epic/slot-fill-order`, PR #3411, MCP 0.85.1, schema v27, unchanged)
 
 ## Adicionado
 
