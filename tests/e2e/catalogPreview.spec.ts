@@ -274,3 +274,97 @@ test('a library with no modes shows no Mode selector and a white frame', async (
   const { background } = await frameAndInk(dialog);
   expect(background).toBe('rgb(255, 255, 255)');
 });
+
+// CP7 (#3308, decision 17 of #3300): an empty layout container shows three dashed sample blocks
+// laid out by its slot, and the Playground's arrangement fields move them.
+
+/** The x of each block's vertical edges (units), read from the Playground's PNG, the slot's own edges included. */
+async function blockEdges(dialog: ReturnType<Page['getByRole']>): Promise<number[]> {
+  return dialog.locator('.catalog-playground-stage img').evaluate(async (node) => {
+    const img = node as HTMLImageElement;
+    await img.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = img.naturalWidth;
+    canvas.height = img.naturalHeight;
+    const context = canvas.getContext('2d');
+    if (context === null) return [];
+    context.drawImage(img, 0, 0);
+    const { data, width, height } = context.getImageData(
+      0,
+      0,
+      canvas.width,
+      canvas.height,
+    );
+    const scale = img.naturalWidth / img.width;
+    // The frame's surface is the commonest color (a corner pixel can be a dash).
+    const counts = new Map<number, number>();
+    for (let at = 0; at < data.length; at += 4) {
+      const key =
+        ((data[at] ?? 0) << 16) | ((data[at + 1] ?? 0) << 8) | (data[at + 2] ?? 0);
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    const common = [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 0;
+    const background = [(common >> 16) & 255, (common >> 8) & 255, common & 255];
+    const columns: number[] = [];
+    for (let x = 0; x < width; x += 1) {
+      let ink = 0;
+      for (let y = 0; y < height; y += 1) {
+        const at = (y * width + x) * 4;
+        const differs =
+          Math.abs((data[at] ?? 0) - (background[0] ?? 0)) +
+            Math.abs((data[at + 1] ?? 0) - (background[1] ?? 0)) +
+            Math.abs((data[at + 2] ?? 0) - (background[2] ?? 0)) >
+          24;
+        if (differs) ink += 1;
+      }
+      // A dashed vertical edge inks about 3 of every 8 rows; a top or bottom edge, 2 rows.
+      if (ink >= height * 0.2) columns.push(x);
+    }
+    const edges: number[] = [];
+    for (const x of columns) {
+      const last = edges[edges.length - 1];
+      if (last === undefined || x - last > 3) edges.push(x);
+    }
+    return edges.map((x) => x / scale);
+  });
+}
+
+for (const [id, name] of [
+  ['row', 'Row'],
+  ['column', 'Column'],
+] as const) {
+  test(`${name}: the structure preview shows three sample blocks`, async ({ page }) => {
+    test.setTimeout(90000);
+    await page.setViewportSize(sizes[0]!);
+    await openMaterial3(page);
+    const dialog = await openType(page, id, name);
+    const image = dialog.locator('.catalog-gallery-item img').first();
+    const box = await image.evaluate((node) => ({
+      width: (node as HTMLImageElement).naturalWidth,
+      height: (node as HTMLImageElement).naturalHeight,
+    }));
+    // Three 48 × 32 blocks (and the gaps) are taller than the 1-unit line of an empty slot.
+    expect(box.height / 2).toBeGreaterThanOrEqual(id === 'row' ? 32 : 3 * 32);
+  });
+}
+
+test('Row: the Playground Spacing moves the sample blocks apart', async ({ page }) => {
+  test.setTimeout(90000);
+  await page.setViewportSize(sizes[0]!);
+  await openMaterial3(page);
+  const dialog = await openType(page, 'row', 'Row');
+  const gap = async (): Promise<number> => {
+    const edges = await blockEdges(dialog);
+    // The slot's left edge is the first block's, and its right edge closes the list.
+    expect(edges).toHaveLength(7);
+    return edges[2]! - edges[1]!;
+  };
+  const spacing = dialog.getByRole('textbox', { name: 'Spacing (dp)' });
+  await spacing.fill('8');
+  await spacing.blur();
+  const narrow = await gap();
+  await spacing.fill('24');
+  await spacing.blur();
+  await expect.poll(gap).toBeGreaterThan(narrow + 12);
+  expect(await gap()).toBeLessThan(narrow + 20);
+});
