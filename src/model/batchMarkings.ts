@@ -728,7 +728,7 @@ function positionedRect(
       ? undefined
       : projectIndex(p).containers.get(target.containerId);
   // The box starts inside the image and takes the room to its far edge; the layout then gives the final size.
-  return positionOnly(args.rect!, placed, image);
+  return positionOnly(args.rect!, placed, image, target.minSize);
 }
 
 /**
@@ -804,7 +804,7 @@ function noteInsideFit(
   );
   if (!fits) {
     notes.push(
-      `the marking did not fit in the slot of ${target}: enlarge the component or use Arrange in the app${where}`,
+      `the marking did not fit in the slot of ${target}: enlarge the component${where}`,
     );
   } else if (where !== '') {
     notes.push(
@@ -952,9 +952,7 @@ function createComponentMarking(
     });
   }
   project = fillAnnotation(ctx, project, annotationId, args, target, rectFromComponent);
-  if (target.inside === null && nearRect === null) {
-    noteIgnoredCreateRect(ctx, project, target.markingId, args.rect, rect, notes);
-  }
+  noteIgnoredCreateRect(ctx, project, target, nearRect, args.rect, rect, notes);
   return { project, annotationId, autoPlaced };
 }
 
@@ -962,12 +960,16 @@ function createComponentMarking(
 function noteIgnoredCreateRect(
   ctx: MarkingContext,
   p: Project,
-  markingId: string,
+  target: Target,
+  nearRect: Rect | null,
   asked: Rect | undefined,
   kept: Rect,
   notes: string[],
 ): void {
-  if (asked === undefined) return;
+  // A child of a slot has its own note (`noteInsideFit`); `near` places a floating marking.
+  const slotChild = target.inside !== null && !target.inside.observation;
+  if (asked === undefined || slotChild || nearRect !== null) return;
+  const markingId = target.markingId;
   const note = ignoredSizeNote(p, ctx.catalog, markingId, asked, kept);
   if (note !== null) notes.push(note);
 }
@@ -1437,7 +1439,10 @@ function materializedRectArgs(
     movesSpace || marking.containerId === null
       ? undefined
       : projectIndex(p).containers.get(marking.containerId);
-  return { ...rest, rect: positionOnly(rect, kept, image) };
+  return {
+    ...rest,
+    rect: positionOnly(rect, kept, image, componentMinSize(p, ctx.catalog, id)),
+  };
 }
 
 // ---------------------------------------------------------------------------

@@ -20,17 +20,24 @@ export function positionOnly(
   rect: Rect,
   size: { readonly width: number; readonly height: number },
   image?: { readonly width: number; readonly height: number },
+  floor?: { readonly width: number; readonly height: number } | null,
 ): Rect {
   if (image === undefined) {
     return { x: rect.x, y: rect.y, width: size.width, height: size.height };
   }
-  const x = clamp(rect.x, 0, Math.max(0, image.width - 1));
-  const y = clamp(rect.y, 0, Math.max(0, image.height - 1));
+  // The room never takes the box below the component's minimum (that would be `rect-too-small`): the box then
+  // slides back to stay inside the image.
+  const minWidth = Math.min(Math.max(1, floor?.width ?? 1), image.width);
+  const minHeight = Math.min(Math.max(1, floor?.height ?? 1), image.height);
+  const x0 = clamp(rect.x, 0, Math.max(0, image.width - 1));
+  const y0 = clamp(rect.y, 0, Math.max(0, image.height - 1));
+  const width = Math.max(minWidth, Math.min(size.width, image.width - x0));
+  const height = Math.max(minHeight, Math.min(size.height, image.height - y0));
   return {
-    x,
-    y,
-    width: Math.max(1, Math.min(size.width, image.width - x)),
-    height: Math.max(1, Math.min(size.height, image.height - y)),
+    x: clamp(x0, 0, Math.max(0, image.width - width)),
+    y: clamp(y0, 0, Math.max(0, image.height - height)),
+    width,
+    height,
   };
 }
 

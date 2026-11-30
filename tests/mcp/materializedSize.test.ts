@@ -201,6 +201,26 @@ describe('create_marking: rect gives the position only', () => {
   });
 });
 
+describe('a position near the image edge', () => {
+  it('create and update at the far edge keep the minimum size and slide back inside, with no rect-too-small', async () => {
+    const result = await run([
+      SCREEN,
+      label('$a', { x: 995, y: 295, width: 10, height: 10 }),
+      {
+        op: 'update_marking',
+        marking: '$a',
+        rect: { x: 999, y: 299, width: 10, height: 10 },
+      } as Operation,
+    ]);
+    expect(result.errors).toEqual([]);
+    const rect = rectOf(result, '$a');
+    expect(rect.x).toBeGreaterThanOrEqual(0);
+    expect(rect.y).toBeGreaterThanOrEqual(0);
+    expect(rect.x + rect.width).toBeLessThanOrEqual(1000);
+    expect(rect.y + rect.height).toBeLessThanOrEqual(300);
+  });
+});
+
 describe('update_marking: rect moves and does not resize', () => {
   it('moves a label to x and y and keeps its materialized size', async () => {
     const created = await run([SCREEN, label('$a')]);
