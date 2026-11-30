@@ -1,4 +1,4 @@
-# Fill in a slot and drawing order — [Não lançado] (épico `epic/slot-fill-order`, MCP 0.81.1 provisional, schema v27, unchanged)
+# Fill in a slot and drawing order — [Não lançado] (épico `epic/slot-fill-order`, PR #3378, MCP 0.81.1 provisional, schema v27, unchanged)
 
 ## Adicionado
 
