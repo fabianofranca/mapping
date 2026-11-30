@@ -133,7 +133,7 @@ function createBareAndSimpleClones() {
 function makeRichSourceDir(srcDir: string) {
   mkdirSync(srcDir, { recursive: true });
   const ficha =
-    'dep=nenhuma | nivel=impact: low | mcp=não | schema=não | formato=não | epico=epic/x | fases=A1:#10:high | toca=src/a.ts';
+    'dep=nenhuma | nivel=impact: low | mcp=no | schema=no | formato=no | epico=epic/x | fases=A1:#10:high | toca=src/a.ts';
   const queue: JsonObj[] = [
     {
       order: 1,
@@ -709,6 +709,105 @@ describe('painel.py migrate-store', () => {
     expect(res.status, res.stderr).toBe(0);
     expect(res.stdout).toMatch(/^up-to-date: [0-9a-f]+/);
     expect(existsSync(path.join(cloneA, 'config', 'queue.json'))).toBe(true);
+  });
+
+  it('pushes previously committed local state on retry after a --retries 1 exit-1 push', () => {
+    const { cloneA, cloneB } = createBareAndClones();
+
+    // Clone A advances origin with a non-conflicting file
+    writeFileSync(path.join(cloneA, 'README.md'), '# from A\n');
+    expect(
+      runPainel('push', cloneA, '--message', 'A readme', '--paths', 'README.md').status,
+    ).toBe(0);
+
+    // Clone B modifies state/log.json and fails push with --retries 1 (leaves local commit ahead)
+    writeFileSync(
+      path.join(cloneB, 'state', 'log.json'),
+      JSON.stringify([{ at: '2026-11-30T10:00:00Z', text: 'from B' }], null, 2) + '\n',
+    );
+    const first = runPainel(
+      'push',
+      cloneB,
+      '--message',
+      'B log',
+      '--paths',
+      'state',
+      '--retries',
+      '1',
+    );
+    expect(first.status).toBe(1);
+    expect(first.stderr).toContain('push conflict after 1 attempts');
+
+    // Second push with --retries 3 must NOT print "nothing to push"; it rebases and pushes the commit
+    const second = runPainel(
+      'push',
+      cloneB,
+      '--message',
+      'B log retry',
+      '--paths',
+      'state',
+      '--retries',
+      '3',
+    );
+    expect(second.status, second.stderr).toBe(0);
+    expect(second.stdout).toMatch(/^pushed: [0-9a-f]+ \(attempts: 2\)/);
+
+    // Clone A pulls and sees Clone B's committed state
+    expect(runPainel('pull', cloneA).status).toBe(0);
+    const syncedLog = readJson<JsonObj[]>(path.join(cloneA, 'state', 'log.json'));
+    expect(syncedLog.some((e) => e.text === 'from B')).toBe(true);
+  });
+
+  it('validates --dashboard before creating or clobbering files in init-store', () => {
+    const repoDir = path.join(root, 'bad-dash-repo');
+    expect(runPainel('init-store', repoDir).status).toBe(0);
+    const sentinel = JSON.stringify({ sentinel: true }, null, 2) + '\n';
+    writeFileSync(path.join(repoDir, 'config', 'queue.json'), sentinel);
+
+    const res = runPainel(
+      'init-store',
+      repoDir,
+      '--force',
+      '--dashboard',
+      path.join(root, 'missing-dashboard.html'),
+    );
+    expect(res.status).toBe(2);
+    expect(res.stderr).toContain('dashboard file not found');
+    expect(readFileSync(path.join(repoDir, 'config', 'queue.json'), 'utf8')).toBe(
+      sentinel,
+    );
+  });
+
+  it('refuses migrate-store when source resolves to the target state directory', () => {
+    const repoDir = path.join(root, 'same-dir-repo');
+    expect(runPainel('init-store', repoDir).status).toBe(0);
+    const stateDir = path.join(repoDir, 'state');
+    makeRichSourceDir(stateDir);
+
+    const res = runPainel(
+      'migrate-store',
+      repoDir,
+      stateDir,
+      '--mode',
+      'import',
+      '--force',
+    );
+    expect(res.status).toBe(2);
+    expect(res.stderr).toContain('cannot be the same');
+    // Source data was not truncated
+    expect(readJson<JsonObj[]>(path.join(stateDir, 'queue.json'))).toHaveLength(3);
+  });
+
+  it('rejects --remote and --branch values starting with a dash', () => {
+    const { cloneA } = createBareAndClones();
+    expect(runPainel('pull', cloneA, '--remote', '--upload-pack=evil').status).toBe(2);
+    expect(runPainel('pull', cloneA, '--branch', '-bad').status).toBe(2);
+    expect(
+      runPainel('push', cloneA, '--message', 'x', '--remote', '--exec=evil').status,
+    ).toBe(2);
+    expect(runPainel('push', cloneA, '--message', 'x', '--branch', '-bad').status).toBe(
+      2,
+    );
   });
 });
 

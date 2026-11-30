@@ -2661,6 +2661,14 @@ def init_empty_state(state_dir, force=False):
 
 def cmd_init_store(a):
     repo_dir = a.dir
+    if a.dashboard is not None:
+        if not os.path.isfile(a.dashboard):
+            raise Erro(f"dashboard file not found: {a.dashboard}")
+        dash_src = a.dashboard
+    else:
+        sibling = os.path.join(os.path.dirname(os.path.abspath(__file__)), "index.html")
+        dash_src = sibling if os.path.isfile(sibling) else None
+
     os.makedirs(repo_dir, exist_ok=True)
     for rel_dir in STORE_LAYOUT_DIRS:
         os.makedirs(os.path.join(repo_dir, rel_dir), exist_ok=True)
@@ -2699,14 +2707,6 @@ def cmd_init_store(a):
     else:
         kept.append(handoff_rel)
 
-    if a.dashboard is not None:
-        if not os.path.isfile(a.dashboard):
-            raise Erro(f"dashboard file not found: {a.dashboard}")
-        dash_src = a.dashboard
-    else:
-        sibling = os.path.join(os.path.dirname(os.path.abspath(__file__)), "index.html")
-        dash_src = sibling if os.path.isfile(sibling) else None
-
     if dash_src is not None:
         dash_rel = "dashboard/index.html"
         dash_dest = os.path.join(repo_dir, dash_rel)
@@ -2741,6 +2741,13 @@ def run_git(repo_dir, *args):
         raise Erro(f"unable to run git: {e}")
 
 
+def validate_git_ref_arg(flag_name, value):
+    v = (value or "").strip()
+    if not v or v.startswith("-") or any(ch.isspace() for ch in v):
+        raise Erro(f"invalid {flag_name} value: {value!r}")
+    return v
+
+
 def ensure_git_repo(repo_dir):
     if not os.path.isdir(repo_dir):
         raise Erro(f"repository directory does not exist: {repo_dir}")
@@ -2752,6 +2759,23 @@ def ensure_git_repo(repo_dir):
 def git_short_head(repo_dir):
     res = run_git(repo_dir, "rev-parse", "--short", "HEAD")
     return res.stdout.strip() if res.returncode == 0 else ""
+
+
+def git_ahead_count(repo_dir, remote, branch):
+    head = run_git(repo_dir, "rev-parse", "--verify", "--quiet", "HEAD")
+    if head.returncode != 0:
+        return 0
+    ref = f"refs/remotes/{remote}/{branch}"
+    remote_ref = run_git(repo_dir, "rev-parse", "--verify", "--quiet", ref)
+    if remote_ref.returncode != 0:
+        return 1
+    count = run_git(repo_dir, "rev-list", "--count", f"{ref}..HEAD")
+    if count.returncode != 0:
+        return 0
+    try:
+        return int(count.stdout.strip())
+    except ValueError:
+        return 0
 
 
 def git_error_text(res):
@@ -2769,8 +2793,8 @@ def is_non_fast_forward(err_text):
 
 def cmd_pull(a):
     repo_dir = a.dir
-    remote = a.remote
-    branch = a.branch
+    remote = validate_git_ref_arg("--remote", a.remote)
+    branch = validate_git_ref_arg("--branch", a.branch)
     ensure_git_repo(repo_dir)
     before = git_short_head(repo_dir)
     fetched = run_git(repo_dir, "fetch", "--quiet", remote, branch)
@@ -2790,8 +2814,8 @@ def cmd_pull(a):
 
 def cmd_push(a):
     repo_dir = a.dir
-    remote = a.remote
-    branch = a.branch
+    remote = validate_git_ref_arg("--remote", a.remote)
+    branch = validate_git_ref_arg("--branch", a.branch)
     retries = a.retries
     message = (a.message or "").strip()
     if not message:
@@ -2813,31 +2837,27 @@ def cmd_push(a):
             if tracked.returncode == 0:
                 stage_paths.append(rel)
 
-    if not stage_paths:
+    has_staged = False
+    if stage_paths:
+        status = run_git(repo_dir, "status", "--porcelain", "--", *stage_paths)
+        if status.returncode != 0:
+            raise Erro(f"git status failed: {git_error_text(status)}")
+        if status.stdout.strip():
+            added = run_git(repo_dir, "add", "--", *stage_paths)
+            if added.returncode != 0:
+                raise Erro(f"git add failed: {git_error_text(added)}")
+            staged = run_git(repo_dir, "diff", "--cached", "--name-only", "--", *stage_paths)
+            if staged.returncode != 0:
+                raise Erro(f"git diff --cached failed: {git_error_text(staged)}")
+            has_staged = bool(staged.stdout.strip())
+
+    if has_staged:
+        committed = run_git(repo_dir, "commit", "--quiet", "-m", message, "--", *stage_paths)
+        if committed.returncode != 0:
+            raise Erro(f"git commit failed: {git_error_text(committed)}")
+    elif git_ahead_count(repo_dir, remote, branch) == 0:
         print("nothing to push")
         return 0
-
-    status = run_git(repo_dir, "status", "--porcelain", "--", *stage_paths)
-    if status.returncode != 0:
-        raise Erro(f"git status failed: {git_error_text(status)}")
-    if not status.stdout.strip():
-        print("nothing to push")
-        return 0
-
-    added = run_git(repo_dir, "add", "--", *stage_paths)
-    if added.returncode != 0:
-        raise Erro(f"git add failed: {git_error_text(added)}")
-
-    staged = run_git(repo_dir, "diff", "--cached", "--name-only", "--", *stage_paths)
-    if staged.returncode != 0:
-        raise Erro(f"git diff --cached failed: {git_error_text(staged)}")
-    if not staged.stdout.strip():
-        print("nothing to push")
-        return 0
-
-    committed = run_git(repo_dir, "commit", "--quiet", "-m", message, "--", *stage_paths)
-    if committed.returncode != 0:
-        raise Erro(f"git commit failed: {git_error_text(committed)}")
 
     for attempt in range(1, retries + 1):
         pushed = run_git(repo_dir, "push", "--quiet", remote, f"HEAD:{branch}")
@@ -2903,6 +2923,8 @@ def check_target_queue_empty(state_dir, force):
 def cmd_migrate_store(a):
     datasets = validate_source_state(a.source)
     state_dir = os.path.join(a.dir, "state")
+    if os.path.realpath(a.source) == os.path.realpath(state_dir):
+        raise Erro("source directory cannot be the same as target state directory")
     os.makedirs(state_dir, exist_ok=True)
     check_target_queue_empty(state_dir, a.force)
 
