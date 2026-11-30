@@ -2,7 +2,6 @@ import { t, type TranslationKey } from '../i18n';
 import {
   highestNotice,
   sortNotices,
-  typeNotices,
   type SpecAnnotationType,
   type SpecNotice,
   type SpecNoticeKind,
@@ -62,13 +61,14 @@ export function NoticeBadge({ notice, tip }: BadgeProps) {
 }
 
 /**
- * The badge of a type: the highest-severity notice among the type's, the fields' and the
- * columns'; the tooltip lists all of them. Nothing on a type without a notice.
+ * The badge of a type: the highest-severity notice among the type's own; the tooltip lists
+ * them all. Nothing on a type with no notice of its own (a field's or column's notice shows only
+ * on its row of the Catalog page).
  */
 export function TypeNoticeBadge({ type }: { readonly type: SpecAnnotationType }) {
   const top = highestNotice(type);
   if (!top) return null;
-  const tip = sortNotices(typeNotices(type))
+  const tip = sortNotices(type.notices ?? [])
     .map((n) => `${noticeKindLabel(n.kind)}: ${n.message}`)
     .join(' · ');
   return <NoticeBadge notice={top} tip={tip} />;

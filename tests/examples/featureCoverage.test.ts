@@ -274,6 +274,7 @@ const MISSING_TODAY: string[] = [
   'spec:layers[].annotationTypes[].notices[].since',
   'spec:layers[].annotationTypes[].fields[].notices[].kind=deprecated',
   'spec:layers[].annotationTypes[].fields[].notices[].kind=pending',
+  'spec:layers[].annotationTypes[].fields[].notices[].kind=removed',
   'spec:layers[].annotationTypes[].fields[].notices[].since',
   'spec:layers[].annotationTypes[].fields[].columns[].notices',
   'spec:layers[].annotationTypes[].fields[].columns[].notices[].kind',

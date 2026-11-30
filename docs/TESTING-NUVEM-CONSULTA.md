@@ -129,7 +129,7 @@ Why: the limit is the **size of each block's generated guide**: up to 200 thousa
 
 **Eighth block (stage #3287, SM1, 2026-11-29):** after merging `main` (script R68 of #3288 in block 2), R66 (decoration style, 14 steps with R0 and section 6) did not fit any of the seven blocks within `MAX_BLOCK_GUIDE_CHARS` 240,000 (block 1 measured 242,504, block 3 247,908, block 4 245,523, block 5 245,739, block 6 249,611, block 7 253,496, block 2 with both 250,822). The coordinator chose an eighth block with only R0, section 6 and R66, without raising the limit.
 
-**R69 of #2802 (PP6, 2026-11-30):** the new script R69 (Proposals over perspectives, 8 steps; R68 was the last number on `main`) went into block 8, the one with the most room (R0, section 6 and R66 only), which becomes `R0, section 6, R66 and R69` (22 steps); the ceiling and the other seven blocks are unchanged.
+**R70 of #2802 (PP6, 2026-11-30, renumbered at the closing):** the new script, written as R69 (Proposals over perspectives, 8 steps; R68 was the last number on `main`), became R70 when `main` took R69 for "Catalog preview" (#3300). It stays in block 8, the one with the most room, which becomes `R0, section 6, R58, R66, R64, R69 and R70` (65 steps); the ceiling and the other seven blocks are unchanged.
 
 **R46 of #2721 (CE4, 2026-11-23):** the new script R46 (Replace from the clipboard and export the image, 14 steps with its own visual pass; R45 was the last number on `main`) went into block 5, the one with the fewest steps (119 before, `R0, section 6, R17, R21, R23 and R29`): block 5 becomes `R0, section 6, R17, R21, R23, R29 and R46` (133 steps). R46 depends on no other script and needs no MCP; the ceiling and the other six blocks are unchanged.
 

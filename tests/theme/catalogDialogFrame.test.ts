@@ -56,6 +56,53 @@ describe('Catalog dialog (CL1)', () => {
     expect(rule(catalog, '.catalog-image')).toMatch(/margin-inline:\s*auto/);
   });
 
+  it('CP5: the frame does not scroll and the image never goes past it', () => {
+    expect(rule(catalog, '.catalog-image-frame')).toMatch(/overflow:\s*hidden/);
+    expect(rule(catalog, '.catalog-image-frame')).not.toMatch(
+      /overflow:\s*(auto|scroll)/,
+    );
+    const image = rule(catalog, '.catalog-image');
+    expect(image).toMatch(/max-width:\s*100%/);
+    expect(image).toMatch(/height:\s*auto/);
+    // The PNG is at 2x, but the logical width comes from the element's own `style`, not from `zoom`.
+    expect(image).not.toMatch(/zoom/);
+  });
+
+  it('CP5: the dialog image is not capped, and its frame scrolls when the dialog is too narrow', () => {
+    expect(rule(catalog, '.catalog-image-frame-full')).toMatch(/overflow:\s*auto/);
+  });
+
+  it('CP5: View at 100% is always visible where there is no hover (touch)', () => {
+    expect(catalog).toMatch(
+      /@media\s*\(hover:\s*none\)\s*\{\s*\.catalog-image-expand\s*\{[^}]*opacity:\s*1/,
+    );
+  });
+
+  it('CP5: View at 100% shows on hover and on keyboard focus, and hides otherwise', () => {
+    expect(rule(catalog, '.catalog-image-expand')).toMatch(/opacity:\s*0/);
+    expect(rule(catalog, '.catalog-image-frame:hover .catalog-image-expand')).toMatch(
+      /opacity:\s*1/,
+    );
+    expect(
+      rule(catalog, '.catalog-image-frame:focus-within .catalog-image-expand'),
+    ).toMatch(/opacity:\s*1/);
+  });
+
+  it('CP6: the frame no longer reads the app surface: the preview surface is a fixed light neutral', () => {
+    const body = rule(catalog, '.catalog-image-frame');
+    expect(body).not.toMatch(/--color-surface\b/);
+    expect(body).toMatch(/background:\s*var\(--color-preview-surface\)/);
+    expect(tokenValue('color-preview-surface', 'light')).toBe(
+      tokenValue('color-preview-surface', 'dark'),
+    );
+  });
+
+  it('CP6: the placeholder frame (nothing drawn) stays on the app surface for its muted text', () => {
+    expect(rule(catalog, '.catalog-image-frame-empty')).toMatch(
+      /background:\s*var\(--color-surface\)/,
+    );
+  });
+
   it('1.2: the frame background keeps the inactive Slider track (#E8DEF8) distinguishable', () => {
     const bg = /background:\s*var\(--([\w-]+)\)/.exec(
       rule(catalog, '.catalog-image-frame'),

@@ -113,7 +113,7 @@ The field chooses the resting appearance of a state, as `enabled` chooses the di
 **What still differs from Compose**
 
 - The `interaction` is a still frame: no real focus, cursor, selection, `pressed` or label animation (the label only gets small with a value or hint). Compose defines no focus ring for this type at the pinned commit (none of its `*Tokens.kt` carries `FocusIndicatorColor`): none is drawn.
-- The drawing shows the hint with the minimized label; in Compose the hint only appears with focus (without focus, empty, the label stays expanded and the hint disappears).
+- The drawing shows the hint with the minimized label even unfocused; by default Compose shows the hint only with focus (without focus, empty, the label stays expanded and the hint disappears), and only `labelPosition = TextFieldLabelPosition.Attached(alwaysMinimize = true)` (not a field of the type) keeps both visible (`TextFieldImpl.kt` lines 304 to 305 and 419; `TextFieldDefaults.kt` lines 1978 to 1982).
 - The filled disabled container follows the code (`TextFieldDefaults.colors` uses `ContainerColor` when disabled too), not the 0.04 `DisabledContainerOpacity` token over `on-surface`.
 - The outlined outline gap is the `stroke.gap` of the `outline` node; its width is that of the minimized label box measured at arrangement, not Compose's animated `labelSize`. With no value or hint the label stays inside the field and the outline opens no gap.
 - The filled top radius is the list of 4 radii with `$token` per item (`corner-extra-small` on top, 0 at the bottom), with no taller clipped rectangle.

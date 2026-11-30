@@ -9,18 +9,22 @@ import {
   type ModelMessage,
   rawMessage,
   type Project,
+  catalogModes,
+  catalogSurface,
   codeLink,
   exampleDrawing,
   sortNotices,
 } from '../../model';
 import { docFolderAccess, type DocFolderAccess } from '../../storage/docRepoFolders';
 import { ContainerMark } from '../ContainerMark';
-import { Button } from '../controls';
+import { Button, Segmented, type SegmentedItem } from '../controls';
 import { messageText } from '../modelMessage';
 import { NoticeBlock, NoticeLines } from '../NoticeBadge';
 import { Markdown } from '../markdown/Markdown';
+import type { ExampleImage } from '../../canvas/components/exampleImages';
 import { ExternalDoc } from './ExternalDoc';
 import { Playground } from './Playground';
+import { PreviewImage } from './PreviewImage';
 import { drawWarningText } from './drawWarnings';
 import {
   type CatalogImages,
@@ -39,6 +43,9 @@ export interface CatalogPageProps {
   readonly renderer: CatalogRenderer;
   readonly fontsEpoch?: number;
   readonly images?: CatalogImages;
+  /** The library's drawing mode (absent = its default); the Mode selector shows when `onModeChange` is given. */
+  readonly mode?: string;
+  readonly onModeChange?: (mode: string) => void;
   readonly project?: Project | null;
   readonly onLink?: (href: string) => void;
   readonly onAddToScreen?: (typeId: string) => void;
@@ -73,7 +80,7 @@ function PropertiesTable({ fields }: { readonly fields: readonly CatalogField[] 
   if (rows.length === 0) return <p class="muted">{t('catalog.page.noFields')}</p>;
   return (
     <div class="catalog-table-wrap">
-      <table class="catalog-table">
+      <table class="catalog-table catalog-props">
         <thead>
           <tr>
             <th scope="col">{t('catalog.page.col.key')}</th>
@@ -322,8 +329,38 @@ interface GalleryItem {
   readonly key: string;
   readonly name: string;
   readonly description?: string;
-  readonly url: string | null;
+  readonly image: ExampleImage | null;
   readonly warnings: readonly ModelMessage[];
+}
+
+/** The Mode selector item of an entry of the library's `mode` axis. */
+function modeItem(mode: string): SegmentedItem<string> {
+  if (mode === 'light') {
+    return { id: mode, label: t('catalog.mode.light'), icon: 'sun', showLabel: true };
+  }
+  if (mode === 'dark') {
+    return { id: mode, label: t('catalog.mode.dark'), icon: 'moon', showLabel: true };
+  }
+  return { id: mode, label: mode.charAt(0).toUpperCase() + mode.slice(1) };
+}
+
+function ModeSelector({
+  modes,
+  mode,
+  onChange,
+}: {
+  readonly modes: readonly string[];
+  readonly mode: string;
+  readonly onChange: (mode: string) => void;
+}) {
+  return (
+    <Segmented
+      label={t('catalog.mode.label')}
+      items={modes.map(modeItem)}
+      value={mode}
+      onSelect={onChange}
+    />
+  );
 }
 
 function Gallery({
@@ -334,6 +371,7 @@ function Gallery({
   renderer,
   fontsEpoch,
   images,
+  mode,
 }: {
   readonly catalog: Catalog;
   readonly entry: CatalogEntry;
@@ -342,7 +380,9 @@ function Gallery({
   readonly renderer: CatalogRenderer;
   readonly fontsEpoch: number;
   readonly images: CatalogImages | undefined;
+  readonly mode: string | undefined;
 }) {
+  const surface = catalogSurface(catalog, mode);
   // A remote image that finishes loading (or the consent that changes) or a package image that
   // finishes decoding invalidates the entry: both epochs only rise, so their sum never repeats.
   const imagesEpoch = renderer.imagesEpoch.value + (images?.epoch ?? 0);
@@ -354,10 +394,17 @@ function Gallery({
       description: string | undefined,
       example: (typeof entry.examples)[number] | undefined,
     ): GalleryItem => {
-      const drawing = exampleDrawing(catalog, entry, example, renderer.measure);
+      const drawing = exampleDrawing(
+        catalog,
+        entry,
+        example,
+        renderer.measure,
+        undefined,
+        mode,
+      );
       const base = { key, name, ...(description === undefined ? {} : { description }) };
-      if (drawing === null) return { ...base, url: null, warnings: [] };
-      let url: string | null;
+      if (drawing === null) return { ...base, image: null, warnings: [] };
+      let image: ExampleImage | null;
       const cacheKey = {
         specId,
         version,
@@ -365,22 +412,23 @@ function Gallery({
         example: example?.name ?? 'preview',
         width: drawing.root.width,
         height: drawing.root.height,
+        mode: mode ?? '',
         fontsEpoch,
         imagesEpoch,
       };
       try {
-        url = renderer.cache.get(
+        image = renderer.cache.get(
           cacheKey,
           () => drawing.root,
           packageImageOptions(specId, imageSource),
         );
       } catch {
-        url = null;
+        image = null;
       }
       const renderWarnings = renderer.cache
         .warnings(cacheKey)
         .map((w) => rawMessage(drawWarningText(w)));
-      return { ...base, url, warnings: [...drawing.warnings, ...renderWarnings] };
+      return { ...base, image, warnings: [...drawing.warnings, ...renderWarnings] };
     };
     const list: GalleryItem[] = [];
     if (entry.component !== null) {
@@ -390,22 +438,38 @@ function Gallery({
       list.push(make(`ex-${i}`, example.name, example.description, example));
     });
     return list;
-  }, [catalog, entry, specId, version, renderer, fontsEpoch, imagesEpoch, imageSource]);
+  }, [
+    catalog,
+    entry,
+    specId,
+    version,
+    renderer,
+    fontsEpoch,
+    imagesEpoch,
+    imageSource,
+    mode,
+  ]);
 
   if (items.length === 0) return <p class="muted">{t('catalog.gallery.empty')}</p>;
   return (
     <ul class="catalog-gallery">
       {items.map((item) => (
         <li key={item.key} class="catalog-gallery-item">
-          <div class="catalog-image-frame">
-            {item.url !== null ? (
-              <img class="catalog-image" src={item.url} alt={item.name} />
-            ) : (
+          {item.image !== null ? (
+            <PreviewImage
+              url={item.image.url}
+              width={item.image.width}
+              height={item.image.height}
+              title={item.name}
+              surface={surface}
+            />
+          ) : (
+            <div class="catalog-image-frame catalog-image-frame-empty">
               <span class="muted catalog-gallery-missing">
                 {t('catalog.gallery.unavailable')}
               </span>
-            )}
-          </div>
+            </div>
+          )}
           <p class="catalog-gallery-name">{item.name}</p>
           {item.description !== undefined && <p class="muted">{item.description}</p>}
           {item.warnings.length > 0 && (
@@ -461,6 +525,8 @@ export function CatalogPage({
   renderer,
   fontsEpoch = 0,
   images,
+  mode,
+  onModeChange,
   project = null,
   onLink,
   onAddToScreen,
@@ -470,6 +536,9 @@ export function CatalogPage({
   const uid = useId();
   const layer = catalog.layers.find((l) => l.id === entry.layerId);
   const section = (name: string) => `${uid}-${name}`;
+  const modes = catalogModes(catalog);
+  // A mode the library does not declare (another library was opened) is the default one.
+  const activeMode = mode !== undefined && modes.includes(mode) ? mode : modes[0];
   return (
     <article class="catalog-page" aria-label={entry.type.name}>
       <header class="catalog-page-header">
@@ -533,7 +602,14 @@ export function CatalogPage({
       </section>
 
       <section aria-labelledby={section('gallery')} class="catalog-section">
-        <h3 id={section('gallery')}>{t('catalog.gallery.title')}</h3>
+        <div class="catalog-gallery-heading">
+          <h3 id={section('gallery')}>{t('catalog.gallery.title')}</h3>
+          {modes.length >= 2 &&
+            activeMode !== undefined &&
+            onModeChange !== undefined && (
+              <ModeSelector modes={modes} mode={activeMode} onChange={onModeChange} />
+            )}
+        </div>
         <Gallery
           catalog={catalog}
           entry={entry}
@@ -542,6 +618,7 @@ export function CatalogPage({
           renderer={renderer}
           fontsEpoch={fontsEpoch}
           images={images}
+          mode={activeMode}
         />
       </section>
 
@@ -554,6 +631,7 @@ export function CatalogPage({
           renderer={renderer}
           fontsEpoch={fontsEpoch}
           specId={specId}
+          {...(activeMode === undefined ? {} : { mode: activeMode })}
           {...(images === undefined ? {} : { images })}
         />
       </section>

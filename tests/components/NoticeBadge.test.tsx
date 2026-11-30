@@ -57,13 +57,33 @@ describe('TypeNoticeBadge', () => {
     if (!alert) throw new Error('no alert');
     render(<TypeNoticeBadge type={alert} />);
     // deprecated (field) and diverges (column) beat the type's pending; tie: deprecated.
-    const badge = screen.getByRole('img', { name: /^Notice Deprecated: Use variant\./ });
-    expect(badge.textContent).toContain(t('notice.kind.deprecated'));
-    const tip = document.querySelector('[data-tooltip]')?.textContent ?? '';
-    expect(tip).toContain('Use variant.');
     // pt-BR kept: shared fixture data asserted by tests/model, tests/components (messages of noticeFixtures)
-    expect(tip).toContain('Nome diferente no contrato.');
+    const badge = screen.getByRole('img', {
+      name: /^Notice Pending: O contrato aceita avatarVariant/,
+    });
+    expect(badge.textContent).toContain(t('notice.kind.pending'));
+    const tip = document.querySelector('[data-tooltip]')?.textContent ?? '';
     expect(tip).toContain('O contrato aceita avatarVariant');
+    // Only the type's own notices: the field's and the column's stay on their rows.
+    expect(tip).not.toContain('Use variant.');
+    expect(tip).not.toContain('Nome diferente no contrato.');
+  });
+
+  it('renders nothing on a type whose only notice is on a field', () => {
+    const plain = types().find((x) => x.id === 'plain');
+    if (!plain) throw new Error('no plain');
+    const onField = {
+      ...plain,
+      fields: [
+        {
+          key: 'name',
+          type: 'string' as const,
+          notices: [{ kind: 'removed' as const, message: 'gone' }],
+        },
+      ],
+    };
+    const { container } = render(<TypeNoticeBadge type={onField} />);
+    expect(container.innerHTML).toBe('');
   });
 
   it('renders nothing on a type without a notice', () => {
