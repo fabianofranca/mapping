@@ -140,7 +140,7 @@ const IMPORT_OPERATIONS = [
   {
     op: 'create_annotation',
     marking: '$titulo',
-    type: 'text',
+    type: 'sdui/text',
     values: { id: 'titulo', conteudo: 'Checkout' },
   },
   {

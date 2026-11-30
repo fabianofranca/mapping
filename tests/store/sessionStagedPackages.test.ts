@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { NOTES_LIBRARY } from '../../libraries/notas';
+import { NOTES_LIBRARY } from '../../libraries/notes';
 import { applyBundledLibrary, deserialize, serialize } from '../../src/model';
 import { createFolderStorage } from '../../src/storage/folder';
 import { openSession, type ProjectSession } from '../../src/store/session';
@@ -8,13 +8,13 @@ import { NOW, sampleProject } from '../model/fixtures';
 import { MemoryDirectory } from '../storage/memoryFs';
 
 // `openSession` with `stagedPackages` (ME3): the notes library applied in memory to a migrated
-// project. The project already cites it, the disk does not yet: the first write writes `specs/notas/`.
+// project. The project already cites it, the disk does not yet: the first write writes `specs/notes/`.
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
-const DIR = 'specs/notas';
-const SPEC_FILE = `${DIR}/notas.spec.json`;
+const DIR = 'specs/notes';
+const SPEC_FILE = `${DIR}/notes.spec.json`;
 
 async function settle() {
   await vi.advanceTimersByTimeAsync(0);
@@ -71,10 +71,9 @@ describe('session with packages applied in memory (stagedPackages)', () => {
     session = opened.session;
     expect(await opened.storage.listSpecDir(DIR)).toEqual([]);
     await session.components.whenIdle();
-    // pt-BR kept: shared fixture data (spec id 'notas', type id 'nota', files nota.json/nota.md) from the notes library, asserted by tests/model, tests/components and tests/store
-    const notes = session.components.catalog.value.get('notas');
+    const notes = session.components.catalog.value.get('notes');
     expect(notes?.problems).toEqual([]);
-    expect(notes?.byType.has('nota')).toBe(true);
+    expect(notes?.byType.has('note')).toBe(true);
   });
 
   it('opening and waiting writes nothing; the first write writes the package before mapping.json and the backup', async () => {
@@ -98,7 +97,7 @@ describe('session with packages applied in memory (stagedPackages)', () => {
     expect(onDisk.sort()).toEqual(
       [
         SPEC_FILE,
-        ...['colchete', 'linha', 'moldura', 'nota', 'texto'].flatMap((id) => [
+        ...['bracket', 'line', 'frame', 'note', 'text'].flatMap((id) => [
           `${DIR}/components/${id}.json`,
           `${DIR}/docs/${id}.md`,
         ]),
@@ -109,16 +108,16 @@ describe('session with packages applied in memory (stagedPackages)', () => {
     expect(mappingAt).toBeGreaterThan(0);
     expect(calls.slice(0, mappingAt)).toEqual(
       expect.arrayContaining([
-        `write ${DIR}/components/nota.json`,
-        `write ${DIR}/docs/nota.md`,
+        `write ${DIR}/components/note.json`,
+        `write ${DIR}/docs/note.md`,
       ]),
     );
     const saved = deserialize((await root.read('mapping.json')) ?? '');
     if (!saved.ok) throw new Error('invalid mapping');
     expect(saved.project.specializations).toEqual([
-      expect.objectContaining({ id: 'notas', file: SPEC_FILE }),
+      expect.objectContaining({ id: 'notes', file: SPEC_FILE }),
     ]);
-    expect(saved.project.layers.some((l) => l.spec?.specId === 'notas')).toBe(true);
+    expect(saved.project.layers.some((l) => l.spec?.specId === 'notes')).toBe(true);
     // The migration backup keeps the original.
     const [backup, ...rest] = [...(root.dirs.get('backups')?.files.keys() ?? [])];
     expect(rest).toEqual([]);
@@ -141,14 +140,14 @@ describe('session with packages applied in memory (stagedPackages)', () => {
     session = opened.session;
     session.actions.renameProject('Renamed');
     await session.flush();
-    expect(await root.read(`${DIR}/components/nota.json`)).toBe(
-      NOTES_LIBRARY.files.get('components/nota.json'),
+    expect(await root.read(`${DIR}/components/note.json`)).toBe(
+      NOTES_LIBRARY.files.get('components/note.json'),
     );
-    expect(await root.read(`${DIR}/docs/nota.md`)).toBe(
-      NOTES_LIBRARY.files.get('docs/nota.md'),
+    expect(await root.read(`${DIR}/docs/note.md`)).toBe(
+      NOTES_LIBRARY.files.get('docs/note.md'),
     );
     const spec = JSON.parse((await root.read(SPEC_FILE)) ?? '{}') as { id: string };
-    expect(spec.id).toBe('notas');
+    expect(spec.id).toBe('notes');
   });
 
   it('removing the specialization after the first write deletes the folder, as in any library', async () => {
@@ -159,10 +158,10 @@ describe('session with packages applied in memory (stagedPackages)', () => {
     await session.flush();
     expect((await opened.storage.listSpecDir(DIR)).length).toBe(11);
 
-    expect(session.actions.removeSpecialization('notas', 'convert').ok).toBe(true);
+    expect(session.actions.removeSpecialization('notes', 'convert').ok).toBe(true);
     await settle();
     expect(await opened.storage.listSpecDir(DIR)).toEqual([]);
-    expect(root.dirs.get('specs')?.dirs.has('notas') ?? false).toBe(false);
+    expect(root.dirs.get('specs')?.dirs.has('notes') ?? false).toBe(false);
     const saved = deserialize((await root.read('mapping.json')) ?? '');
     if (!saved.ok) throw new Error('invalid mapping');
     expect(saved.project.specializations).toEqual([]);
@@ -178,7 +177,7 @@ describe('session with packages applied in memory (stagedPackages)', () => {
     const root = new MemoryDirectory('p');
     const opened = openMigrated(root);
     session = opened.session;
-    expect(session.actions.removeSpecialization('notas', 'convert').ok).toBe(true);
+    expect(session.actions.removeSpecialization('notes', 'convert').ok).toBe(true);
     await settle();
     await session.flush();
     expect(await opened.storage.listSpecDir(DIR)).toEqual([]);

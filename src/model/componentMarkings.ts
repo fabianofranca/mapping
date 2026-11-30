@@ -27,6 +27,7 @@ import {
   type ComponentCatalog,
   type MarkingComponent,
 } from './componentCatalog';
+import { hugAxes } from './catalog';
 import { anchorValues, drawingValues } from './componentValues';
 import { effectiveDensity, unitSpaceOf, unitsToPixels } from './density';
 import { slotInputsOf } from './componentSlotInputs';
@@ -66,6 +67,7 @@ import { settleFrom } from './hierarchySettle';
 import { createMarking, placeFloatingNear, type FloatingNearTarget } from './markings';
 import { findById } from './project';
 import { projectIndex } from './projectIndex';
+import { writeEmptySizeFields } from './sizeFields';
 import { firstPageId } from './spaces';
 import type { SpecAnnotationType } from './spec';
 import { findSpecType, projectLayerFor } from './specLookup';
@@ -543,10 +545,17 @@ export function placementFitsSlot(
   slotId?: string,
   typeId?: string,
 ): boolean {
-  const slot = slotArea(p, catalog, targetId, measure, slotId, undefined, typeId);
+  const target = findById(p.markings, targetId);
+  const image =
+    target.containerId === null ? null : findById(p.containers, target.containerId);
+  const slot = growWithContent(
+    slotArea(p, catalog, targetId, measure, slotId, undefined, typeId),
+    parentHugAxes(p, catalog, target),
+    image,
+  );
   if (!slot.hasSlot) return false;
   // On a `hug` axis the area is only where the slot starts (empty, it may be a few pixels): the component is the limit.
-  const room = hugRoom(slot, findById(p.markings, targetId).rect);
+  const room = hugRoom(slot, target.rect);
   if (!containsRect(room, rect)) return false;
   // Row or column layout: stuck to the component, the child may be inside the slot area and still
   // on top of the last sibling (slot the size of the component): it also did not fit.
@@ -618,7 +627,11 @@ function placementSpace(
   const slot =
     parent === null
       ? null
-      : slotArea(p, catalog, parent.id, measure, args.slot, args.drawings, args.typeId);
+      : growWithContent(
+          slotArea(p, catalog, parent.id, measure, args.slot, args.drawings, args.typeId),
+          parentHugAxes(p, catalog, parent),
+          image,
+        );
   // Without an image (canvas) and without a slot, there is no limit.
   const area: Rect | null = slot?.area ?? (image === null ? null : imagePixelRect(image));
   return {
@@ -632,6 +645,50 @@ function placementSpace(
     area,
     density: effectiveDensity(p, args.containerId),
   };
+}
+
+/** Room given to a child of a hugging parent on the canvas (px): the layout fits the parent around it. */
+const CANVAS_ROOM = 100_000;
+
+/**
+ * A parent that hugs its content on an axis grows around its children (the layout fits it right after each one): its
+ * laid-out slot box is not a limit there, only the image is (an empty one is shrunk to its floor). The slot's origin stays.
+ */
+function growWithContent(
+  slot: SlotBox,
+  hug: { readonly width: boolean; readonly height: boolean },
+  image: ProjectContainer | null,
+): SlotBox {
+  if (!hug.width && !hug.height) return slot;
+  // On the canvas nothing limits the child: a far edge well past any marking.
+  const room = image === null ? null : imagePixelRect(image);
+  const far = (area: Rect, axis: 'width' | 'height'): number =>
+    room === null
+      ? CANVAS_ROOM
+      : Math.max(
+          area[axis],
+          axis === 'width' ? right(room) - area.x : bottom(room) - area.y,
+        );
+  const { area } = slot;
+  return {
+    ...slot,
+    area: {
+      ...area,
+      width: hug.width ? far(area, 'width') : area.width,
+      height: hug.height ? far(area, 'height') : area.height,
+    },
+  };
+}
+
+/** The axes on which the parent's `sizing` follows the content (the layout grows it around its children). */
+function parentHugAxes(
+  p: Project,
+  catalog: ComponentCatalog,
+  parent: Marking | null,
+): { readonly width: boolean; readonly height: boolean } {
+  const mc = parent === null ? null : markingComponent(p, catalog, parent.id);
+  if (mc === null) return { width: false, height: false };
+  return hugAxes(mc.component, drawingValues(p, mc.annotation, mc.type).values);
 }
 
 /** Id of the provisional marking and annotation with which the initial values are read (never written). */
@@ -1490,6 +1547,8 @@ export function addComponentMarking(
   for (const [key, value] of Object.entries(args.values ?? {})) {
     next = setFieldValue(next, args.annotationId, key, value);
   }
+  // A new instance whose library declares size fields starts with them written (stage #3136, decision 15).
+  next = writeEmptySizeFields(next, catalog, [args.markingId]);
   // The settle may have put the new one in a different space than the target: the anchor is released, the creation does not fail.
   return args.anchor ? setNewMarkingAnchor(next, args.markingId, args.anchor) : next;
 }

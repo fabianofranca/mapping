@@ -1,4 +1,4 @@
-# Completion rules defined by the specialization — [Não lançado] (épico `epic/completion-rules`, PR #3339, MCP 0.81.0, schema v27 unchanged, specialization formatVersion next free)
+# Completion rules defined by the specialization — [Não lançado] (épico `epic/completion-rules`, PR #3339, MCP 0.83.0, schema v27 unchanged, specialization formatVersion next free)
 
 ## Adicionado
 
@@ -11,3 +11,4 @@
 ## Alterado
 
 - The `dist/index.html` ceiling rose 32 KiB, from 2867200 to 2899968, by the budget rule; above the limits, `bug` #3344 for the owner to review
+- The `dist/index.html` ceiling rose 48 KiB, from 2899968 to 2949120, by the budget rule; above the limits, `bug` #3372 for the owner to review

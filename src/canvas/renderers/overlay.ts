@@ -26,8 +26,21 @@ import {
 } from '../arrowGeometry';
 import { visibleArea, type Frame } from '../frame';
 import type { DropLine } from '../structuralDrop';
-import { CORNERS, cornerPoint, type Corner } from '../imageGeometry';
-import { isDrawableRect, markingCanvasRect, placementOfSpace } from '../markingGeometry';
+import {
+  CORNERS,
+  EDGES,
+  cornerPoint,
+  edgePoint,
+  type Corner,
+  type Edge,
+} from '../imageGeometry';
+import {
+  handlesFor,
+  isDrawableRect,
+  markingCanvasRect,
+  placementOfSpace,
+} from '../markingGeometry';
+import type { Point } from '../viewport';
 import { LockBadge } from './lockBadge';
 import type { HeaderLookup } from './markings';
 import {
@@ -61,6 +74,7 @@ export type OverlayFrame = Pick<
   | 'tokens'
   | 'selection'
   | 'items'
+  | 'resizeAxes'
   | 'mode'
   | 'arrows'
   | 'arrowDraft'
@@ -104,6 +118,8 @@ export class OverlayRenderer {
   private readonly secondaryRects: KonvaRect[] = [];
   private readonly layer: Konva.Layer;
   readonly handles = new Map<Corner, KonvaRect>();
+  /** The edge handles (stage #3136, decision 19): only a materialized marking with a field axis shows them. */
+  readonly edgeHandles = new Map<Edge, KonvaRect>();
   /** Tag with the name of the selected marking, above the top-left corner. */
   readonly nameTag = new Konva.Group({ visible: false });
   readonly nameTagBox = new KonvaRect();
@@ -153,6 +169,11 @@ export class OverlayRenderer {
     for (const corner of CORNERS) {
       const handle = new KonvaRect({ visible: false });
       this.handles.set(corner, handle);
+      layer.add(handle);
+    }
+    for (const edge of EDGES) {
+      const handle = new KonvaRect({ visible: false });
+      this.edgeHandles.set(edge, handle);
       layer.add(handle);
     }
     layer.add(
@@ -431,6 +452,7 @@ export class OverlayRenderer {
       this.nameTag.visible(false);
       this.linkHandle.visible(false);
       for (const handle of this.handles.values()) handle.visible(false);
+      for (const handle of this.edgeHandles.values()) handle.visible(false);
       return;
     }
 
@@ -493,20 +515,48 @@ export class OverlayRenderer {
       this.selectionLock.hide();
     }
 
-    const side = tokens.handleSize / zoom;
-    for (const [corner, handle] of this.handles) {
-      const c = cornerPoint(rect, corner);
+    this.renderHandles(
+      frame,
+      selected.kind === 'marking' ? selected.marking.id : null,
+      rect,
+      showHandles,
+      color,
+    );
+  }
+
+  /**
+   * The handles of the primary item: the four corners, and, for a materialized marking (decision 19 of #3136), the
+   * edges and corners of the axes whose size is a number field (`handlesFor`); none when it has no field axis.
+   * An image keeps its four corners.
+   */
+  private renderHandles(
+    frame: OverlayFrame,
+    markingId: string | null,
+    rect: Rect,
+    visible: boolean,
+    color: string,
+  ): void {
+    const { tokens, viewport } = frame;
+    const side = tokens.handleSize / viewport.scale;
+    const wanted = new Set<string>(
+      markingId === null ? CORNERS : handlesFor(frame.resizeAxes?.get(markingId)),
+    );
+    const place = (handle: KonvaRect, c: Point, shown: boolean): void => {
       handle.setAttrs({
-        visible: showHandles,
+        visible: shown,
         x: c.x - side / 2,
         y: c.y - side / 2,
         width: side,
         height: side,
         fill: tokens.line,
         stroke: color,
-        strokeWidth: SELECTION_STROKE / zoom,
+        strokeWidth: SELECTION_STROKE / viewport.scale,
       });
-    }
+    };
+    for (const [corner, handle] of this.handles)
+      place(handle, cornerPoint(rect, corner), visible && wanted.has(corner));
+    for (const [edge, handle] of this.edgeHandles)
+      place(handle, edgePoint(rect, edge), visible && wanted.has(edge));
   }
 
   /**

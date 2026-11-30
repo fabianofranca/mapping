@@ -60,6 +60,9 @@ export * from './componentValues';
 export * from './componentDrawings';
 export * from './componentMarkings';
 export * from './componentArrange';
+export * from './fieldResize';
+export * from './materializedLayout';
+export * from './layoutDelta';
 export * from './locks';
 export * from './annotations';
 export * from './links';
@@ -79,6 +82,7 @@ export * from './notices';
 export * from './noticeList';
 export * from './specLookup';
 export * from './specSlots';
+export * from './renameSpecialization';
 export * from './specializations';
 export * from './libraryPackage';
 export {

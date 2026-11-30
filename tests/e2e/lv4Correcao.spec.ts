@@ -32,7 +32,7 @@ test('Palette: the Add button label is not clipped on either side', async ({ pag
   await expect(dialog).toBeHidden();
   await page.keyboard.press('Control+Shift+9');
   await page.getByRole('tab', { name: 'Palette' }).click();
-  // Component name `Note` of libraries/notas
+  // Component name `Note` of libraries/notes
   const button = page.getByRole('button', { name: 'Add to canvas: Note' });
   await expect(button).toBeVisible();
   const { left, buttonLeft } = await button.evaluate((el) => {

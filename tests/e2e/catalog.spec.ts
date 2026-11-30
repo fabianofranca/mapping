@@ -166,7 +166,7 @@ test('inside a project: apply the package, open the Catalog and add a component'
   // Only the notes library, applied by default: the Catalog lists the Note and there is no
   // screen component yet. In the Palette, the Note (floating) is added on the canvas.
   await page.keyboard.press('Control+Shift+9');
-  await expect(page.locator('button[data-type-id="nota"]')).toBeVisible();
+  await expect(page.locator('button[data-type-id="note"]')).toBeVisible();
   await expect(page.locator('button[data-type-id="m3-button"]')).toHaveCount(0);
   await page.getByRole('tab', { name: 'Palette' }).click();
   await expect(page.getByRole('button', { name: 'Add to canvas: Note' })).toHaveText(

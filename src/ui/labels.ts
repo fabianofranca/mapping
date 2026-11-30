@@ -86,7 +86,6 @@ const MARKING_ERRORS: Partial<Record<StoreErrorCode, TranslationKey>> = {
   'slot-missing': 'marking.error.slot-missing',
   'invalid-space': 'marking.error.invalid-space',
   'decorative-floating': 'marking.error.decorative-floating',
-  'not-arrangeable': 'marking.error.not-arrangeable',
   'not-fittable': 'marking.error.not-fittable',
   'anchor-missing': 'marking.error.anchor-missing',
   'anchor-self': 'marking.error.anchor-self',

@@ -11,10 +11,14 @@ import {
   createMarking,
   createProject,
   imageCanvasRect,
+  loadSpecComponents,
+  parseSpec,
   serialize,
   setMarkingAnchor,
   setMarkingLocked,
+  type ComponentCatalog,
   type Project,
+  type Spec,
 } from '../../src/model';
 import { walk } from '../../src/model/components/scene';
 import { runBatch, type BatchResult } from '../../mcp/batch';
@@ -24,11 +28,11 @@ import { Roots } from '../../mcp/paths';
 import { findProject, loadProject, type LoadedProject } from '../../mcp/projects';
 import { NOW } from '../model/fixtures';
 import {
-  TIP_COMPONENTS,
+  TIP_COMPONENTS as BASE_TIP_COMPONENTS,
+  TIP_SPEC_FILE,
   TIP_SPEC_ID,
-  TIP_SPEC_JSON,
-  tipCatalog,
-  tipSpec,
+  TIP_SPEC_JSON as BASE_TIP_SPEC_JSON,
+  TOOLTIP_COMPONENT,
 } from '../model/tooltipFixtures';
 import {
   acceptAllAndApply,
@@ -57,6 +61,48 @@ const LOOSE2 = 'dddddddd-0000-4000-8000-000000000006';
 const LOOSE3 = 'dddddddd-0000-4000-8000-000000000007';
 const CANVAS = 'dddddddd-0000-4000-8000-000000000005';
 const TARGET_RECT = { x: 200, y: 200, width: 100, height: 40 };
+
+// The tooltip of the shared fixture has a fixed 100 × 48 size, which the layout of a materialized marking
+// restores after every operation. This test library gives it a `height` field that the component's `sizing`
+// follows (default 48, the same size), so a test can still make the tooltip taller or shorter.
+const TIP_COMPONENTS: Record<string, unknown> = {
+  ...BASE_TIP_COMPONENTS,
+  tooltip: { ...TOOLTIP_COMPONENT, sizing: { height: { $field: 'height' } } },
+};
+const TIP_SPEC_JSON = {
+  ...BASE_TIP_SPEC_JSON,
+  layers: BASE_TIP_SPEC_JSON.layers.map((layer) => ({
+    ...layer,
+    annotationTypes: layer.annotationTypes.map((type) =>
+      type.id === 'tooltip'
+        ? {
+            ...type,
+            fields: [...type.fields, { key: 'height', type: 'number', default: 48 }],
+          }
+        : type,
+    ),
+  })),
+};
+
+function tipSpec(): Spec {
+  const parsed = parseSpec(TIP_SPEC_JSON);
+  if (!parsed.ok) throw new Error(parsed.errors.join('\n'));
+  return parsed.spec;
+}
+
+function tipCatalog(): ComponentCatalog {
+  const texts = new Map(
+    Object.entries(TIP_COMPONENTS).map(([id, c]) => [
+      `specs/tip/components/${id}.json`,
+      JSON.stringify(c),
+    ]),
+  );
+  const loaded = loadSpecComponents(tipSpec(), TIP_SPEC_FILE, 1, (path) =>
+    texts.get(path),
+  );
+  if (loaded.problems.length > 0) throw new Error(loaded.problems.join('\n'));
+  return new Map([[TIP_SPEC_ID, loaded]]);
+}
 
 let base: string;
 let roots: Roots;
@@ -376,7 +422,22 @@ describe('moving the anchor and snapping again', () => {
       height: 48,
     });
 
+    // Taller: the component's `sizing` follows the `height` field, and the layout of the materialized marking
+    // follows the anchor by itself, so it already rises until the bottom edge is 4 above the anchor (y 200).
+    const taller = await run([
+      { op: 'update_annotation', annotation: TIP_A, values: { height: 70 } } as Operation,
+    ]);
+    expect(taller.errors).toEqual([]);
+    expect(markingIn(taller, TIP).rect).toEqual({
+      x: 200,
+      y: 126,
+      width: 100,
+      height: 70,
+    });
+
+    // Put back where the old rectangle was (a hand-made move away from the anchor): snap_to_anchor snaps it again.
     const result = await run([
+      { op: 'update_annotation', annotation: TIP_A, values: { height: 70 } } as Operation,
       {
         op: 'update_marking',
         marking: TIP,
@@ -386,9 +447,8 @@ describe('moving the anchor and snapping again', () => {
     ]);
     expect(result.errors).toEqual([]);
     const tip = markingIn(result, TIP);
-    // Taller (70): the snap rises until the bottom edge is 4 above the anchor (y 200).
     expect(tip.rect).toEqual({ x: 200, y: 126, width: 100, height: 70 });
-    const step = result.steps[1]!;
+    const step = result.steps[2]!;
     expect(step.description).toContain('Snap the marking');
     expect(step.description).toContain('100×70 px at (200, 148)');
     expect(step.description).toContain('100×70 px at (200, 126)');
@@ -647,6 +707,11 @@ describe('anchor and snap_to_anchor in a proposal', () => {
       mcp,
       'screens',
       [
+        {
+          op: 'update_annotation',
+          annotation: TIP_A,
+          values: { height: 70 },
+        } as Operation,
         {
           op: 'update_marking',
           marking: TIP,

@@ -1,7 +1,6 @@
 import { signal } from '@preact/signals';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
-  setContainerDensity,
   addComponentMarking,
   createMarking,
   approximateMeasurer,
@@ -200,15 +199,15 @@ describe('derived: component drawings', () => {
     expect(derived.drawingsOf(store.project.value)).toBe(scenes);
 
     actions.beginGesture();
-    actions.previewMarkingRect('T1', box(100, 100, 120, 40));
+    actions.previewMarkingMove('T1', 20, 0);
     const preview = derived.drawingsOf(store.project.value);
     expect(preview).not.toBe(scenes);
-    expect(preview.get('T1')?.root.width).toBe(120);
+    expect(preview.get('T1')).not.toBe(scenes.get('T1'));
     expect(preview.get('T2')).toBe(scenes.get('T2'));
     // During the gesture the shown (confirmed) project does not change.
     expect(derived.componentScenes.value).toBe(scenes);
     actions.commitGesture();
-    expect(derived.componentScenes.value.get('T1')?.root.width).toBe(120);
+    expect(derived.componentScenes.value.get('T1')).not.toBe(scenes.get('T1'));
     expect(derived.componentScenes.value.get('T2')).toBe(scenes.get('T2'));
     expect(derived.drawingsOf(null).size).toBe(0);
   });
@@ -376,13 +375,18 @@ describe('derived: "component does not fit" issue', () => {
 
   it('goes away when the marking comes to fit or stops existing', () => {
     const { derived, actions } = withWide();
-    expect(derived.incompleteCount.value).toBe(1);
+    // The hand-written rectangles also differ from their layout (`size-differs`): only the
+    // overflow item is under test here.
+    const overflows = () =>
+      (derived.issues.value.get('A_W') ?? []).some(
+        (i) => i.code === 'component-overflow',
+      );
+    expect(overflows()).toBe(true);
     // Wider: the two 80 boxes fit in a line of 160 or more.
     expect(actions.setMarkingRect('W', box(500, 100, 200, 40)).ok).toBe(true);
-    expect(derived.issues.value.has('A_W')).toBe(false);
-    expect(derived.incompleteCount.value).toBe(0);
+    expect(overflows()).toBe(false);
     actions.setMarkingRect('W', box(500, 100, 100, 40));
-    expect(derived.incompleteCount.value).toBe(1);
+    expect(overflows()).toBe(true);
     actions.removeMarking('W');
     expect(derived.incompleteCount.value).toBe(0);
   });
@@ -404,22 +408,15 @@ describe('derived: "component does not fit" issue', () => {
 });
 
 describe('derived: minimum size, palette and warnings', () => {
-  it('componentMinSizes brings the components minimum (1×1 without minSize)', () => {
+  it('resizableAxes: a component with no field axis has no handles, and the map is kept', () => {
     const { derived, actions } = setup(
       add(screen(), 'W', 'wide', box(500, 100, 100, 40)),
     );
-    const sizes = derived.componentMinSizes.value;
-    expect(sizes.get('T1')).toEqual({ width: 60, height: 24 });
-    // Without minSize on the component, the 1 px minimum of whoever draws a component applies.
-    expect(sizes.get('W')).toEqual({ width: 1, height: 1 });
-    const before = sizes;
+    const axes = derived.resizableAxes.value;
+    expect(axes.get('T1')).toEqual({ width: false, height: false });
+    expect(axes.get('W')).toEqual({ width: false, height: false });
     actions.renameMarking('T1', 'Other');
-    expect(derived.componentMinSizes.value).toBe(before);
-  });
-
-  it('componentMinSizes multiplies minSize by the container density (the resize minimum)', () => {
-    const { derived } = setup(setContainerDensity(screen(), 'I1', 3));
-    expect(derived.componentMinSizes.value.get('T1')).toEqual({ width: 180, height: 72 });
+    expect(derived.resizableAxes.value).toBe(axes);
   });
 
   it('componentTypes lists the types with a component and keeps the list', () => {
@@ -453,7 +450,7 @@ describe('derived: floating note over a photo', () => {
       containerId: null,
       parentId: null,
       specId: NOTES_SPEC_ID,
-      typeId: 'nota',
+      typeId: 'note',
       // Over photo I1.
       center: { x: photo.placement.x + 100, y: photo.placement.y + 100 },
     });

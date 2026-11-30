@@ -14,7 +14,7 @@ Button and menu names are the app's English texts. On the home screen: **Open fo
 
 ## Ready-made libraries (`libraries/`)
 
-### `libraries/notas/`
+### `libraries/notes/`
 
 **What it is.** Loose notes on the canvas: the sticky **Note** (title, text, an optional key-value table and a closing text, in six colors) and the plain **Text**. The note is floating; the text is not.
 
@@ -22,10 +22,10 @@ Button and menu names are the app's English texts. On the home screen: **Open fo
 
 **What you can see.**
 
-- The floating marking: the note sits on top of everything, belongs to no screen and does not move with it (`floating` on the `nota` type).
-- The note (`nota`): fields `titulo`, `texto`, `linhas` (a table of the `chave` and `valor` columns, drawn row by row by the `repeat` node), `textoDepois` and `cor` (`yellow`, `blue`, `green`, `pink`, `orange`, `gray`), a card with a shadow. A part with no value takes no room, so a note with only rows is a table.
-- The text (`texto`, not floating): `familia` (a font token of an applied library or a family stack), `alinhamento` (`start`, `center`, `end`) and `cor` by token name or `#RRGGBB`, read by `$tokenNamed`.
-- One document per type (`docs/nota.md`, `docs/texto.md`) and one named example on each type.
+- The floating marking: the note sits on top of everything, belongs to no screen and does not move with it (`floating` on the `note` type).
+- The note (`note`): fields `title`, `text`, `rows` (a table of the `key` and `value` columns, drawn row by row by the `repeat` node), `textAfter` and `color` (`yellow`, `blue`, `green`, `pink`, `orange`, `gray`), a card with a shadow. A part with no value takes no room, so a note with only rows is a table.
+- The text (`text`, not floating): `family` (a font token of an applied library or a family stack), `align` (`start`, `center`, `end`) and `color` by token name or `#RRGGBB`, read by `$tokenNamed`.
+- One document per type (`docs/note.md`, `docs/text.md`) and one named example on each type.
 - Simple sizing: `size`, `minSize` and `sizing` with `fill`; conditions with `$has` to hide the empty title.
 
 **Scripts.** R10.8, R11.5, R12.13 to R12.16.
@@ -171,7 +171,7 @@ Button and menu names are the app's English texts. On the home screen: **Open fo
 - The Brand badge icon has a linear gradient `fill` from `[0, 0]` to `[24, 0]` (red to blue), a radial gradient in the middle and a `clip`; the clip is a circle of radius 12 at the center, as the file says. A node `color` does not tint the gradient paths.
 - The icons file is `formatVersion` 4: the gradient `fill` and the `clip` are only allowed there (`only allowed with formatVersion 4` below it).
 - The Masked field's `mask` and `keyboard` are not drawn and have no `code` entry, and the package still validates with no warning: `codeOnly: true` (specialization `formatVersion` 24) says they are deliberately non-visual. Remove the key from both and `validate_library` gives two `library.fieldUnused` warnings; add `mask` to the drawing and it gives `library.codeOnlyDrawn`.
-- Put two Expand items inside an Expand row (a marking inside the row's rectangle) and give them `weight` 1 and 2: Arrange gives them the free width in proportion, so the second one is about twice as wide as the first (a gap of 8 and padding of 8 stay). With the `weight` empty the item keeps its width, and `fit_marking` on a weighted item never changes the width the weight owns. A component whose `sizing` is only `fill` does not grow in Arrange: the root `weight` is what makes it grow (`docs/COMPONENT-FORMAT.md#sizing`).
+- Put two Expand items inside an Expand row (a marking inside the row's rectangle) and give them `weight` 1 and 2: the layout gives them the free width in proportion, so the second one is about twice as wide as the first (a gap of 8 and padding of 8 stay). With the `weight` empty the item keeps its width, and `fit_marking` on a weighted item never changes the width the weight owns. A component whose `sizing` is only `fill` does not grow in the layout: the root `weight` is what makes it grow (`docs/COMPONENT-FORMAT.md#sizing`).
 - The `migrations` of the package show `add-field`: `tint` is removed in version 2 and added again in version 3, with another meaning. Each version is checked with its own fields, so the file validates with no error. Take the `add-field` step out and `validate_library` gives `the field "tint" still exists in the type`. An update of a project from version 1 clears the old `tint` values (the `remove-field`), and the `add-field` step moves nothing.
 
 **Scripts.** Added with the stage's script (the last phase).
@@ -319,7 +319,7 @@ To apply a loose file: **Specializations** › **Apply specialization…**. The 
 - Editing cases: a locked marking (**Title**), one with a position to review (**Age**, in **Incomplete**), a floating note from the notes library and the nested markings in the **Tree**.
 - An open proposal, **Profile screen and Sign up tweak**, with ten changes to practice the review (the types are from `material3-compose`: `top-app-bar`, `list-item` and `button`): accept, reject with a note and apply.
 - Three **conversations** in `comments/` (made-up names and emails, `example.com`): one opened by the agent on the **style** field of the **Register** button, which waits for you and cites other markings; one on the **Save** marking, which waits for the agent; and a resolved one, on **Manage plan**. Open the **Comments** window (`Ctrl+Shift+0`) and turn on the **Conversations** button to see the pins. The guide has a text step about them.
-- **Arrange** (`Alt+Shift+A`) on a Row with chips and the **Preferences** Column with the two Switches and the Checkbox inside, the **Catalog** with the **Palette** and **Diagnostics**.
+- The continuous layout on a Row with chips and the **Preferences** Column with the two Switches and the Checkbox inside, the **Catalog** with the **Palette** and **Diagnostics**.
 
 **Scripts.** R11 and R22.
 
@@ -394,11 +394,11 @@ When one exists, the example is from `libraries/`. The features of the file form
 
 | Feature                                                                           | Where to see it                                                                                                           |
 | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `string`                                                                          | Note: `texto` (`notas`); Class: `name` (`kotlin`)                                                                         |
+| `string`                                                                          | Note: `text` (`notes`); Class: `name` (`kotlin`)                                                                          |
 | `number`                                                                          | `surface.tonalElevation` (`material3-compose`); `endpoint.timeoutMs` (`data-model.json`)                                  |
 | `date`                                                                            | `class.reviewedAt` (`data-model.json`); `since` column of `endpoint.params` (`sdui-backend`)                              |
 | `enum` and boolean as `enum`                                                      | `button.enabled` and `button.style` (`material3-compose`); class visibility (`kotlin`)                                    |
-| `table`                                                                           | Note: `linhas` (`notas`); Properties and Functions (`kotlin`); `action.parameters` (`sdui.json`)                          |
+| `table`                                                                           | Note: `rows` (`notes`); Properties and Functions (`kotlin`); `action.parameters` (`sdui.json`)                            |
 | `ref` and `accepts`                                                               | `outer` and **Mapped type** (`kotlin`); `input.data` with `free` (`sdui.json`)                                            |
 | Tags (`tags`) and `rowLabel`                                                      | Properties with `data-field` and `kotlin-property` (`kotlin`); `class.attributes` (`data-model.json`)                     |
 | `suggestions`                                                                     | **Type** column of Properties (`kotlin`); icon fields (`material3-compose`)                                               |
@@ -416,7 +416,7 @@ When one exists, the example is from `libraries/`. The features of the file form
 | `tokens` as named values (`$value` wrapper, alias) and `$tokens` in `suggestions` | The `events` group (`analytics`)                                                                                          |
 | `accessibility.variants` (role per case)                                          | `sdui-button` `mode` `link` (`sdui-backend`)                                                                              |
 | `fonts`                                                                           | Roboto 400 and 500 as `.woff2` (`material3-compose`)                                                                      |
-| Floating type (`floating`)                                                        | Note (`notas`); Event (`analytics`)                                                                                       |
+| Floating type (`floating`)                                                        | Note (`notes`); Event (`analytics`)                                                                                       |
 | `appliesTo`                                                                       | Transition, arrow only (`analytics`); Endpoint, marking only (`sdui-backend`)                                             |
 | `component`, `doc` and `examples` (library package)                               | All the folders in `libraries/` and `analytics`                                                                           |
 | `sources` (plain data for a plugin) and a file format with components             | `sdui-backend`                                                                                                            |
@@ -424,7 +424,7 @@ When one exists, the example is from `libraries/`. The features of the file form
 | `migrations`                                                                      | `sdui-backend`; `sdui.json` and `roles-migration.json` (role steps)                                                       |
 | `formatVersion` 1                                                                 | `data-model.json`                                                                                                         |
 | `formatVersion` 4 and 5                                                           | `sdui-backend` (4); `sdui.json` (5)                                                                                       |
-| `formatVersion` 6 to 9                                                            | `notas` and `analytics` (7); `kotlin` (8); `material3-compose` (9)                                                        |
+| `formatVersion` 6 to 9                                                            | `notes` and `analytics` (7); `kotlin` (8); `material3-compose` (9)                                                        |
 | `formatVersion` 2 and 3                                                           | No example of its own: the app accepts them, and a specialization 1 is a 2 without platforms                              |
 
 ### Component
@@ -437,7 +437,7 @@ When one exists, the example is from `libraries/`. The features of the file form
 | `path`                                                                              | Icons of the Button, the Checkbox, the Chip and others (`material3-compose`)                                                                      |
 | `image`                                                                             | Image, Card, List item and Carousel (`material3-compose`)                                                                                         |
 | `slot`                                                                              | Box, Column, Row, Scaffold and others (`material3-compose`)                                                                                       |
-| `repeat`                                                                            | Note (`notas`); Properties (`kotlin`); Event (`analytics`); Navigation bar, Tabs and Carousel (`material3-compose`)                               |
+| `repeat`                                                                            | Note (`notes`); Properties (`kotlin`); Event (`analytics`); Navigation bar, Tabs and Carousel (`material3-compose`)                               |
 | Layout `row`, `column` and `none`                                                   | `row` and `column` in all libraries; `none` in the Box (`material3-compose`)                                                                      |
 | `gap`, `padding` (number, pair and four sides)                                      | Number in all; pair and four sides (`material3-compose`)                                                                                          |
 | `align` and `justify`                                                               | `align` `start`, `center` and `stretch`; `justify` `start`, `center`, `end` and `space-between` (`material3-compose`: Tabs, Alert dialog, Slider) |
@@ -464,11 +464,11 @@ When one exists, the example is from `libraries/`. The features of the file form
 | Screen anchors and scrim                                                            | `sdui-scrim` and the roots with `anchor` and `margin` (`sdui-backend`)                                                                            |
 | Expressions `$field`, `$if`, `$switch`                                              | `kotlin` and `material3-compose`; `$field` with `default` in both                                                                                 |
 | `$concat`                                                                           | Class header (`kotlin`); Box, Column and Image (`material3-compose`)                                                                              |
-| Conditions `$has`, `$eq`, `$not`, `$and`, `$or`                                     | `$has` in `notas`; all in `material3-compose`                                                                                                     |
-| `visible`, `opacity`, `clip`                                                        | `visible` in `notas`; `opacity` in `kotlin` and Surface; `clip` in the Box (`material3-compose`)                                                  |
-| `fill`, gradient, `stroke`, `shadow`                                                | Color in all; gradient in the Carousel; `stroke` with `dash` and `align`; `shadow` in `notas` (`material3-compose`)                               |
+| Conditions `$has`, `$eq`, `$not`, `$and`, `$or`                                     | `$has` in `notes`; all in `material3-compose`                                                                                                     |
+| `visible`, `opacity`, `clip`                                                        | `visible` in `notes`; `opacity` in `kotlin` and Surface; `clip` in the Box (`material3-compose`)                                                  |
+| `fill`, gradient, `stroke`, `shadow`                                                | Color in all; gradient in the Carousel; `stroke` with `dash` and `align`; `shadow` in `notes` (`material3-compose`)                               |
 | `cornerRadius`                                                                      | Number in all; four corners (`material3-compose`)                                                                                                 |
 | Text font: `size`, `weight`, `italic`                                               | All; `italic` in `kotlin` and Text (`material3-compose`)                                                                                          |
-| `preview`                                                                           | All; in table form in `notas`, `kotlin` and `analytics`                                                                                           |
+| `preview`                                                                           | All; in table form in `notes`, `kotlin` and `analytics`                                                                                           |
 
 For a feature this table does not mention, run the coverage test (`npx vitest run tests/examples/featureCoverage.test.ts`): it says which example covers each key and each value.

@@ -14,7 +14,7 @@ import {
   type Rect,
 } from '../../src/model';
 import { createProjectStore, type ProjectStore } from '../../src/store/history';
-import { createProjectActions, clampToMinSize } from '../../src/store/project';
+import { createProjectActions } from '../../src/store/project';
 import { SPEC_ID, componentProject, testCatalog } from '../model/componentFixtures';
 import { FIT_SPEC_ID, LONG_LABEL, fitCatalog, fitProject } from '../model/fitFixtures';
 import { emptyProject, marking } from '../model/fixtures';
@@ -513,7 +513,7 @@ describe('reorderMarking', () => {
   });
 });
 
-describe('arrange', () => {
+describe('fit to materialization', () => {
   function rowWithKids() {
     let p = add(componentProject(), 'C', 'row', box(100, 100, 300, 100));
     p = add(p, 'T1', 'text', box(250, 150, 100, 40), 'C');
@@ -521,10 +521,10 @@ describe('arrange', () => {
     return setup(p);
   }
 
-  it('arranges the children in one undo entry and returns the warnings', () => {
+  it('lays out the children in one undo entry and returns the warnings', () => {
     const { store, actions } = rowWithKids();
     const before = current(store);
-    const result = actions.arrange('C');
+    const result = actions.fitToMaterialization(['C']);
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(Array.isArray(result.value)).toBe(true);
@@ -535,31 +535,36 @@ describe('arrange', () => {
     expect(current(store).markings).toEqual(before.markings);
   });
 
-  it('already arranged: does not create a new entry', () => {
+  it('already laid out: does not create a new entry', () => {
     const { store, actions } = rowWithKids();
-    actions.arrange('C');
+    actions.fitToMaterialization(['C']);
     const arranged = current(store);
-    expect(actions.arrange('C').ok).toBe(true);
+    expect(actions.fitToMaterialization(['C']).ok).toBe(true);
     expect(current(store)).toBe(arranged);
-    // Just one entry: the one of the first arrange.
+    // Just one entry: the one of the first fit.
     expect(store.undo()).toBe(true);
     expect(store.canUndo.value).toBe(false);
   });
 
-  it('refuses what is not a container with children, and the locked geometry', () => {
+  it('a leaf that already is its materialization changes nothing and creates no entry', () => {
     const { store, actions } = rowWithKids();
-    const before = current(store);
-    // A component without a slot nor adjustable axis: `not-fittable`; a marking without a component: `not-arrangeable`.
-    expect(actions.arrange('T1')).toEqual({ ok: false, error: 'not-fittable' });
+    expect(actions.fitToMaterialization(['C']).ok).toBe(true);
+    const fitted = current(store);
+    expect(actions.fitToMaterialization(['T1'])).toEqual({ ok: true, value: [] });
+    expect(current(store)).toBe(fitted);
+    expect(undoDepth(store)).toBe(1);
+  });
+
+  it('a locked child does not stop the layout (decision 18 of #3136)', () => {
+    const { store, actions } = rowWithKids();
+    const before = marking(current(store), 'T1').rect;
     actions.setMarkingLocked('T1', true);
-    const locked = current(store);
-    expect(actions.arrange('C')).toEqual({ ok: false, error: 'locked' });
-    expect(current(store)).toBe(locked);
-    expect(before).not.toBe(locked);
+    expect(actions.fitToMaterialization(['C']).ok).toBe(true);
+    expect(marking(current(store), 'T1').rect).not.toEqual(before);
   });
 });
 
-describe('arrange on a marking without a slot: fit to the content (MC3)', () => {
+describe('fit to materialization of a marking without a slot: fit to the content (MC3)', () => {
   const fcat = fitCatalog();
   function fitSetup(typeId = 'fit-button', label = LONG_LABEL) {
     let p = addComponentMarking(
@@ -589,10 +594,10 @@ describe('arrange on a marking without a slot: fit to the content (MC3)', () => 
     return { store, actions };
   }
 
-  it('Arrange adjusts the height to the label in one undo entry, without warnings', () => {
+  it('Fit adjusts the height to the label in one undo entry, without warnings', () => {
     const { store, actions } = fitSetup();
     const before = current(store);
-    expect(actions.arrange('B')).toEqual({ ok: true, value: [] });
+    expect(actions.fitToMaterialization(['B'])).toEqual({ ok: true, value: [] });
     const rect = marking(current(store), 'B').rect;
     expect(rect).toMatchObject({ x: 100, y: 100, width: 120 });
     expect(rect.height).toBeGreaterThan(40);
@@ -603,22 +608,31 @@ describe('arrange on a marking without a slot: fit to the content (MC3)', () => 
 
   it('already adjusted: no new entry', () => {
     const { store, actions } = fitSetup();
-    actions.arrange('B');
+    actions.fitToMaterialization(['B']);
     const fitted = current(store);
-    expect(actions.arrange('B').ok).toBe(true);
+    expect(actions.fitToMaterialization(['B'])).toMatchObject({ ok: true });
     expect(current(store)).toBe(fitted);
     expect(undoDepth(store)).toBe(1);
   });
 
-  it('locked geometry and component without an adjustable axis refuse; marking without a component is not-arrangeable', () => {
+  it('a plain marking is refused with not-fittable; a locked component is fitted all the same (decision 18 of #3136)', () => {
     const { store, actions } = fitSetup();
-    expect(actions.arrange('P')).toEqual({ ok: false, error: 'not-arrangeable' });
+    expect(actions.fitToMaterialization(['P'])).toEqual({
+      ok: false,
+      error: 'not-fittable',
+    });
+    expect(actions.fitToMaterialization(['nothing'])).toEqual({
+      ok: false,
+      error: 'not-found',
+    });
     actions.setMarkingLocked('B', true);
-    const locked = current(store);
-    expect(actions.arrange('B')).toEqual({ ok: false, error: 'locked' });
-    expect(current(store)).toBe(locked);
+    expect(actions.fitToMaterialization(['B'])).toEqual({ ok: true, value: [] });
+    expect(marking(current(store), 'B').rect.height).toBeGreaterThan(40);
+    // A component with no axis that depends on its content is already what its materialization gives.
     const plain = fitSetup('fit-plain');
-    expect(plain.actions.arrange('B')).toEqual({ ok: false, error: 'not-fittable' });
+    const before = current(plain.store);
+    expect(plain.actions.fitToMaterialization(['B'])).toMatchObject({ ok: true });
+    expect(marking(current(plain.store), 'B').rect).toEqual(marking(before, 'B').rect);
   });
 });
 
@@ -655,43 +669,12 @@ describe('minimum size of the component', () => {
     expect(marking(current(store), 'P').rect).toEqual(box(0, 0, 10, 10));
   });
 
-  it('the gesture preview clamps to the minimum, keeping the edge opposite to the handle', () => {
+  it('a materialized marking with no field axis is not resized by a rectangle (it has no handles)', () => {
     const { store, actions } = withText();
     expect(actions.beginGesture().ok).toBe(true);
-    // Right handle: the left side stays.
     expect(actions.previewMarkingRect('T', box(100, 100, 20, 40)).ok).toBe(true);
-    expect(marking(current(store), 'T').rect).toEqual(box(100, 100, 60, 40));
-    // Left handle: the right side (x + width = 200) stays.
-    expect(actions.previewMarkingRect('T', box(180, 100, 20, 40)).ok).toBe(true);
-    expect(marking(current(store), 'T').rect).toEqual(box(140, 100, 60, 40));
-    // Bottom and top handle.
-    expect(actions.previewMarkingRect('T', box(100, 100, 100, 5)).ok).toBe(true);
-    expect(marking(current(store), 'T').rect).toEqual(box(100, 100, 100, 24));
-    expect(actions.previewMarkingRect('T', box(100, 135, 100, 5)).ok).toBe(true);
-    expect(marking(current(store), 'T').rect).toEqual(box(100, 116, 100, 24));
+    expect(marking(current(store), 'T').rect).toEqual(box(100, 100, 100, 40));
     actions.commitGesture();
-    expect(undoDepth(store)).toBe(1);
-  });
-});
-
-describe('clampToMinSize', () => {
-  const base = box(100, 100, 100, 40);
-  const min = { width: 60, height: 24 };
-
-  it('what already fits does not change', () => {
-    expect(clampToMinSize(box(90, 100, 120, 40), base, min)).toEqual(
-      box(90, 100, 120, 40),
-    );
-  });
-
-  it('an axis the gesture did not touch stays, even below the minimum', () => {
-    const tiny = box(100, 100, 50, 10);
-    expect(clampToMinSize(tiny, tiny, min)).toEqual(tiny);
-  });
-
-  it('without a known edge, anchors at x and y', () => {
-    expect(clampToMinSize(box(120, 110, 10, 10), base, min)).toEqual(
-      box(120, 110, 60, 24),
-    );
+    expect(undoDepth(store)).toBe(0);
   });
 });

@@ -219,6 +219,31 @@ describe('import_measured', () => {
   });
 
   it('offset and scale multiply and shift the rectangles', async () => {
+    // A `box` has no component, so it is an observation marking and keeps the measured rectangle.
+    const result = await run([
+      SCREEN,
+      imp({
+        tree: {
+          type: 'section',
+          classes: ['box'],
+          rect: { x: 10, y: 20, width: 120, height: 40 },
+        },
+        offset: { x: 100, y: 50 },
+        scale: 2,
+      }),
+    ]);
+    expect(result.errors).toEqual([]);
+    expect(result.project.markings.at(-1)!.rect).toEqual({
+      x: 120,
+      y: 90,
+      width: 240,
+      height: 80,
+    });
+  });
+
+  // Stage #3136: a marking whose type has a component is always the size of its materialization (here the component's
+  // 120 x 40), so the import keeps only the measured position (scaled and shifted) of a `btn`.
+  it('a button takes the scaled and shifted position, and the size of its component', async () => {
     const result = await run([
       SCREEN,
       imp({ tree: btn(10, 20, 120, 40, 'Save'), offset: { x: 100, y: 50 }, scale: 2 }),
@@ -227,8 +252,8 @@ describe('import_measured', () => {
     expect(result.project.markings.at(-1)!.rect).toEqual({
       x: 120,
       y: 90,
-      width: 240,
-      height: 80,
+      width: 120,
+      height: 40,
     });
   });
 
@@ -242,9 +267,18 @@ describe('import_measured', () => {
   });
 
   it('the drawing proof applies: text that does not fit becomes component-overflow', async () => {
+    // The button is the component's fixed 120 x 40, whatever box was measured: the label needs more than 2 lines.
     const reply = await plan([
       SCREEN,
-      imp({ tree: btn(10, 10, 60, 20, 'Confirm payment now') }),
+      imp({
+        tree: btn(
+          10,
+          10,
+          120,
+          40,
+          'Confirm payment now and keep the receipt for the next year',
+        ),
+      }),
     ]);
     expect(reply.data.errors).toBeUndefined();
     const items = (

@@ -101,7 +101,7 @@ async function twoMarkedScreens(page: Page, host: Locator): Promise<[Rect, Rect]
 
 const centerOf = (r: Rect): Point => ({ x: r.x + r.width / 2, y: r.y + r.height / 2 });
 
-// Built-in notes library data ('Note', 'Notes' from libraries/notas)
+// Built-in notes library data ('Note', 'Notes' from libraries/notes)
 const panel = (page: Page) => page.getByRole('dialog', { name: 'Show on canvas' });
 const box = (page: Page, name: string) =>
   panel(page).getByRole('checkbox', { name, exact: false });

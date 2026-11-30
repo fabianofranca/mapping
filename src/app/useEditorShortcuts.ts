@@ -49,7 +49,6 @@ import {
   closeReviewLegendOnEscape,
   toggleReviewLegend,
 } from '../ui/review/ReviewCanvasControls';
-import { arrangeMarking, canArrangeMarking } from '../ui/arrange';
 import { canWrapNow, currentWrapItems, wrapItemsNow } from './wrapSelection';
 import {
   canCopyItems,
@@ -247,18 +246,6 @@ export function useEditorShortcuts(
         case 'copy-crop': {
           const target = copyTarget(shortcut);
           if (target?.kind === 'm') void copyCrop(editor, target.id);
-          return;
-        }
-        case 'arrange': {
-          // Container in a row or column with children; otherwise (or read-only) the shortcut does not act.
-          if (store.locked.peek()) return;
-          const current = resolveSelection(shown.peek(), ui.selection.peek());
-          if (
-            current?.kind === 'marking' &&
-            canArrangeMarking(editor, current.marking.id)
-          ) {
-            arrangeMarking(editor, current.marking.id);
-          }
           return;
         }
         case 'undo':

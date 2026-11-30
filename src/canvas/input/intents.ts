@@ -15,6 +15,7 @@ import {
   type Project,
   type ProjectContainer,
   type Rect,
+  type ResizeAxes,
   type ThreadAnchor,
 } from '../../model';
 import {
@@ -37,11 +38,14 @@ import {
   imageAt,
   pointInRect,
   type Corner,
+  type Handle,
 } from '../imageGeometry';
 import {
   canvasToImagePixel,
   floatingAt,
+  handleAt,
   handleHitRadius,
+  handlesFor,
   markingCanvasRect,
   markingChainAt,
   nextInChain,
@@ -67,7 +71,8 @@ export type Intent =
   | {
       readonly kind: 'resize-marking';
       readonly markingId: string;
-      readonly corner: Corner;
+      /** A corner, or (a materialized marking, decision 19 of #3136) the middle of an edge. */
+      readonly handle: Handle;
     }
   /** Draw: null `containerId` = in the empty canvas (canvas marking). */
   | { readonly kind: 'draw'; readonly containerId: string | null }
@@ -130,6 +135,11 @@ export interface IntentContext {
    * moves it. Without the field, the name does not count.
    */
   readonly titles?: ReadonlyMap<string, Rect>;
+  /**
+   * The axes of each materialized marking that read a number field (decision 19 of #3136): its handles are those
+   * edges. A marking without an entry is an observation marking: four corners. Without the field, every marking is.
+   */
+  readonly resizeAxes?: ReadonlyMap<string, ResizeAxes>;
   /** Screen pixels per canvas unit. */
   readonly zoom: number;
   /** Space pressed: dragging always pans. */
@@ -240,6 +250,17 @@ function selectedRect(project: Project, intent: ResizeIntent): Rect {
   );
 }
 
+/** The handle of the marking under the point: the ones its axes give (`handlesFor`), the closest within the radius. */
+function markingHandleAt(
+  ctx: IntentContext,
+  markingId: string,
+  rect: Rect,
+  c: Point,
+  radius: number,
+): Handle | null {
+  return handleAt(rect, c, radius, handlesFor(ctx.resizeAxes?.get(markingId)));
+}
+
 function baseIntentAt(ctx: IntentContext, c: Point): Intent {
   const { project, zoom } = ctx;
   if (ctx.spaceDown || !project || ctx.readOnly) return PAN;
@@ -265,8 +286,8 @@ function baseIntentAt(ctx: IntentContext, c: Point): Intent {
     // Locked (it or an ancestor): no handles and no moving. Locked descendants do not
     // count: moving the parent takes them along.
     const editable = canEditMarkingGeometry(project, markingId);
-    const corner = editable ? cornerAt(rect, c, radius) : null;
-    if (corner) return { kind: 'resize-marking', markingId, corner };
+    const handle = editable ? markingHandleAt(ctx, markingId, rect, c, radius) : null;
+    if (handle) return { kind: 'resize-marking', markingId, handle };
     if (pointInRect(c, rect)) {
       return editable ? { kind: 'move-marking', markingId } : LOCKED;
     }
@@ -310,10 +331,10 @@ function multiIntentAt(ctx: IntentContext, project: Project, c: Point): Intent {
     const rect = markingCanvasRect(selected.space.placement, selected.marking.rect);
     const radius = handleHitRadius(Math.min(rect.width, rect.height) * zoom) / zoom;
     const markingId = selected.marking.id;
-    const corner = canEditMarkingGeometry(project, markingId)
-      ? cornerAt(rect, c, radius)
+    const handle = canEditMarkingGeometry(project, markingId)
+      ? markingHandleAt(ctx, markingId, rect, c, radius)
       : null;
-    if (corner) return { kind: 'resize-marking', markingId, corner };
+    if (handle) return { kind: 'resize-marking', markingId, handle };
   } else if (selected?.kind === 'image') {
     const { image } = selected;
     const corner = canEditImagePlacement(project, image.id)
@@ -523,6 +544,13 @@ export function dragModeOf(intent: Intent): DragMode {
     : 'resize';
 }
 
+/** The resize cursor of a handle: the diagonal of a corner, the axis of an edge. */
+function handleCursor(handle: Handle): string {
+  if (handle === 'e' || handle === 'w') return 'ew-resize';
+  if (handle === 'n' || handle === 's') return 'ns-resize';
+  return handle === 'nw' || handle === 'se' ? 'nwse-resize' : 'nesw-resize';
+}
+
 /** Mouse cursor resting over a point with the given intent. */
 export function cursorFor(intent: Intent): string {
   switch (intent.kind) {
@@ -531,10 +559,11 @@ export function cursorFor(intent: Intent): string {
     case 'move-items':
       return 'move';
     case 'resize-image':
-    case 'resize-marking':
       return intent.corner === 'nw' || intent.corner === 'se'
         ? 'nwse-resize'
         : 'nesw-resize';
+    case 'resize-marking':
+      return handleCursor(intent.handle);
     case 'draw':
     case 'select-rect':
       return 'crosshair';

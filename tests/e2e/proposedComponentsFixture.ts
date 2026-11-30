@@ -30,6 +30,10 @@ import {
 // and by the zip `examples/proposal-components.zip` (script R13 of `docs/TESTING.md`).
 
 export const PACKAGE_DIR = 'libraries/material3-compose';
+/** The label of the "Invalid" text field: longer than the 360 px screen, so the field's content does not fit. */
+const INVALID_LABEL =
+  'A label far too long to fit inside the text field of this narrow screen, which is only three hundred and sixty pixels wide';
+
 export const NOW = '2026-10-24T12:00:00.000Z';
 
 /** Material 3 component files (path relative to the package → text). */
@@ -292,13 +296,13 @@ export function showcase(): Showcase {
     ['N1', SHOWCASE_NAMES.pending, 'material3-compose', 140, { label: 'Pending' }],
     ['N2', SHOWCASE_NAMES.accepted, 'material3-compose', 220, { label: 'Accepted' }],
     ['N3', SHOWCASE_NAMES.rejected, 'material3-compose', 300, { label: 'Rejected' }],
-    ['N4', SHOWCASE_NAMES.invalid, 'material3-compose', 380, { label: 'Invalid' }],
+    ['N4', SHOWCASE_NAMES.invalid, 'material3-compose', 380, { label: INVALID_LABEL }],
     ['N5', SHOWCASE_NAMES.noLabel, 'material3-compose', 460, { label: '' }],
     ['N6', SHOWCASE_NAMES.package, 'm3new', 540, { label: 'From package' }],
   ];
   for (const [id, name, specId, y, values] of creations) {
     // The Invalid is a `text-field` (the `button` and the `chip`, with a root without layout and content that hugs the text, do not give
-    // "does not fit" until #1078 also warns on the `none` parent); the rectangle is shrunk below.
+    // "does not fit" until #1078 also warns on the `none` parent); its label is too long, see below.
     const typeId = id === 'N4' ? 'text-field' : 'button';
     after = renameMarking(button(after, id, specId, y, values, 180, typeId), id, name);
   }
@@ -308,10 +312,10 @@ export function showcase(): Showcase {
     createdAt: NOW,
   });
 
-  // The "Invalid": a `text-field` (Label `Invalid`) of 40×32 in the top-left corner, smaller than the
-  // content (`component-overflow`: the component does not fit); the created annotation sits in a layer that
-  // does not exist (`missing-layer`), which the review marks as invalid. Incomplete lists both
-  // reasons (R13.9).
+  // The "Invalid": a `text-field` whose label is longer than the screen is wide (`component-overflow`: the component
+  // does not fit; the field's size follows its `sizing`, so a rectangle written by hand could not make it smaller, #3136);
+  // the created annotation sits in a layer that does not exist (`missing-layer`), which the review marks as invalid.
+  // Incomplete lists both reasons (R13.9).
   const createOf = (markingId: string) => {
     const found = built.changes.find(
       (c) => c.entity === 'marking' && c.entityId === markingId && c.kind === 'create',
@@ -337,8 +341,6 @@ export function showcase(): Showcase {
       if (!isRecord(c.to)) return c;
       if (c.id === annotationOf('N4').id)
         return { ...c, to: { ...c.to, layerId: 'GHOST' } };
-      if (c.id === createOf('N4').id)
-        return { ...c, to: { ...c.to, rect: { x: 20, y: 364, width: 40, height: 32 } } };
       return c;
     }),
   };

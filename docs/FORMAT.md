@@ -791,18 +791,18 @@ is born in the migration.
 **Where `floating` comes from: the notes library.** The floating marking is born from an annotation type with
 `floating: true` (specialization `formatVersion` 7, see [`SPEC-FORMAT.md`](SPEC-FORMAT.md), "Floating type"):
 when an instance of the type is added, the app writes the marking with `containerId: null`, `parentId: null` and
-`floating: true`, on the canvas. The app ships a library like that embedded, the **notes** one (`libraries/notas/`, id
-`notas`, version 7: layer "Notes", type `nota` with the fields `titulo`, `texto`, `linhas` (a key-and-value table drawn by a `repeat`), `textoDepois` and `cor` (six colors; the table type of versions 1 to 5 became part of the note), and type `texto` with `texto`, `tamanho`, `peso`, `familia`, `alinhamento`, `cor` (a color token name or `#RRGGBB`) and `largura`: plain text that is **not floating**, so it lives on the canvas or inside a container, by geometry, like any marking; and, since version 7, the three **decorative** types `moldura` (Frame: an outline, solid or dashed, and an optional fill), `colchete` (Bracket) and `linha` (Line), each with `cor`, `espessura` and `estilo`, which draw in their space and are never a parent, see `decorative` above), and **applies it by default**:
+`floating: true`, on the canvas. The app ships a library like that embedded, the **notes** one (`libraries/notes/`, id `notes`, version 8: layer "Notes", type `note` with the fields `title`, `text`, `rows` (a key-and-value table, `key` and `value`, drawn by a `repeat`), `textAfter` and `color` (six colors), and the number fields `width` and `height`; type `text` with `text`, `size`, `weight`, `color`, `width` (`auto` or `fixed`), `fixedWidth` (shown while `width` is `fixed`), `family` and `align`: plain text that is **not floating**, so it lives on the canvas or inside a container, by geometry, like any marking; and the three **decorative** types `frame` (an outline, solid or dashed, and an optional `fill`), `bracket` and `line`, each with `color`, `thickness`, `style`, `width` and `height`, which draw in their space and are never a parent, see `decorative` above), and **applies it by default**:
 
-- a **new** project (folder or on this device) is born with it, with the copy in `specs/notas/` and the entry in
+- a **new** project (folder or on this device) is born with it, with the copy in `specs/notes/` and the entry in
   `specializations[]`;
 - a project opened from a schema **older than 13** gains the library on opening, in memory and without an undo entry;
-  `specs/notas/` is written along with the migration backup, on the first write;
-- a project that is **already v13** without it (removed by the person, or created without) stays as it is.
+  `specs/notes/` is written along with the migration backup, on the first write;
+- a project that is **already v13** without it (removed by the person, or created without) stays as it is;
+- a project whose notes library is still the former `notas` (any version: the types `nota`, `texto`, `moldura`, `colchete` and `linha`, the Portuguese field names, and `specs/notas/`) is updated to `notes` on opening, with its values kept. The same update runs from **Specializations › Update** and from the MCP tools with `builtin` `notes`. The former names map to the new ones: `notas` → `notes`; `nota` → `note`; `texto` → `text`; `moldura` → `frame`; `colchete` → `bracket`; `linha` → `line`; `titulo` → `title`; `linhas` → `rows` (`chave` → `key`, `valor` → `value`); `textoDepois` → `textAfter`; `cor` → `color`; `tamanho` → `size`; `peso` → `weight`; `familia` → `family`; `alinhamento` → `align`; `largura` → `width` (`auto`, `fixa` → `fixed`); `espessura` → `thickness`; `estilo` → `style` (`solido` → `solid`, `tracejado` → `dashed`); `raio` → `radius`; `fundo` → `fill`; `aberto` → `open` (`direita` → `right`, `esquerda` → `left`, `baixo` → `bottom`, `cima` → `top`); `orientacao` → `orientation`.
 
 It is removed like any specialization (**Specializations › Remove**, deleting or converting the notes) and
 does not come back when the project is reopened. Removing (deleting or converting) does not delete markings: the note's floating marking stays on the canvas, without an annotation. Whoever reads the file does not need to know this: the note is a typed annotation
-(`specId` `notas`, `typeId` `nota`) on a marking with `floating: true`.
+(`specId` `notes`, `typeId` `note`) on a marking with `floating: true`.
 
 ## Fields of v13 (arrows)
 

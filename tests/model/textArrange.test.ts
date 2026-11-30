@@ -1,4 +1,4 @@
-// The Text component (notes library v5) under Arrange: `fixa` keeps the width and grows the height to hold
+// The Text component (notes library v5) under Arrange: `fixed` keeps the width and grows the height to hold
 // every wrapped line, `auto` is one line per typed line and the width of the longest one, and the same text
 // has the same width however many lines it is typed in, on the canvas and inside a container of scale 3.33.
 // A box near the container's edge slides back inside instead of being cut (the report's 118x108 and 164x24).
@@ -15,12 +15,12 @@ import {
   type Project,
   type Rect,
 } from '../../src/model';
-import { NOTES_ID } from '../../libraries/notas';
+import { NOTES_ID } from '../../libraries/notes';
 import { notesCatalog, notesProject } from './notesFixtures';
 
 const catalog = notesCatalog();
 const TEXT = 'A long label that goes on and on, with enough words to need several lines.';
-const BOLD20 = { tamanho: 20, peso: 'bold' } as const;
+const BOLD20 = { size: 20, weight: 'bold' } as const;
 // 20 bold: 12 px per character and a 24 px line in the approximate measurer.
 const CHAR = 12;
 const LINE = 24;
@@ -44,7 +44,7 @@ function textProject(
       containerId,
       parentId: null,
       specId: NOTES_ID,
-      typeId: 'texto',
+      typeId: 'text',
       rect,
       values,
     },
@@ -67,10 +67,10 @@ const SPACES = [
 describe.each(SPACES)('Text Arrange on %s', (_name, containerId, density, unit) => {
   const origin = containerId === null ? 5000 : 10;
 
-  it('fixa keeps the width and the height holds every wrapped line', () => {
+  it('fixed keeps the width and the height holds every wrapped line', () => {
     const width = Math.round(118 * unit);
     const p = textProject(
-      { texto: TEXT, ...BOLD20, largura: 'fixa' },
+      { text: TEXT, ...BOLD20, width: 'fixed' },
       { x: origin, y: 10, width, height: 108 },
       containerId,
       density,
@@ -83,11 +83,11 @@ describe.each(SPACES)('Text Arrange on %s', (_name, containerId, density, unit) 
     expect(arrange(once)).toBe(once);
   });
 
-  it('fixa near the bottom edge slides up to hold every line instead of being cut', () => {
+  it('fixed near the bottom edge slides up to hold every line instead of being cut', () => {
     if (containerId === null) return;
     const width = Math.round(118 * unit);
     const p = textProject(
-      { texto: TEXT, ...BOLD20, largura: 'fixa' },
+      { text: TEXT, ...BOLD20, width: 'fixed' },
       { x: 10, y: 692, width, height: 108 },
       containerId,
       density,
@@ -103,7 +103,7 @@ describe.each(SPACES)('Text Arrange on %s', (_name, containerId, density, unit) 
   it('auto is one line per typed line, as wide as the longest line', () => {
     const text = 'A long label that';
     const p = textProject(
-      { texto: text, ...BOLD20 },
+      { text: text, ...BOLD20 },
       { x: origin, y: 10, width: Math.round(60 * unit), height: Math.round(10 * unit) },
       containerId,
       density,
@@ -118,7 +118,7 @@ describe.each(SPACES)('Text Arrange on %s', (_name, containerId, density, unit) 
     if (containerId === null) return;
     const text = 'A long label that';
     const p = textProject(
-      { texto: text, ...BOLD20 },
+      { text: text, ...BOLD20 },
       { x: 836, y: 10, width: 164, height: 24 },
       containerId,
       density,
@@ -137,8 +137,8 @@ describe.each(SPACES)('Text Arrange on %s', (_name, containerId, density, unit) 
       width: Math.round(118 * unit),
       height: Math.round(108 * unit),
     };
-    const widthOf = (texto: string): number =>
-      rectOf(arrange(textProject({ texto, ...BOLD20 }, at, containerId, density))).width;
+    const widthOf = (text: string): number =>
+      rectOf(arrange(textProject({ text, ...BOLD20 }, at, containerId, density))).width;
     expect(widthOf('Line A\nLine A')).toBe(widthOf('Line A'));
     expect(widthOf('Line A\nLine B\nLine C')).toBe(widthOf('Line A'));
   });
@@ -155,7 +155,7 @@ describe('Text moved into a container, before Arrange', () => {
     ['density and scale 3.33', 3.33, 3.33],
   ] as const)('with %s: the move leaves no overflow', (_n, density, scale) => {
     let p = textProject(
-      { texto: 'A long label', ...BOLD20 },
+      { text: 'A long label', ...BOLD20 },
       { x: 5000, y: 0, width: 144, height: 24 },
       null,
     );
@@ -190,7 +190,7 @@ describe('Text moved into a container', () => {
     'with %s: Arrange leaves the font and the box in the same units',
     (_n, density, scale) => {
       let p = textProject(
-        { texto: 'A long label', ...BOLD20 },
+        { text: 'A long label', ...BOLD20 },
         { x: 5000, y: 0, width: 144, height: 24 },
         null,
       );

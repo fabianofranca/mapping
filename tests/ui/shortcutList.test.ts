@@ -69,12 +69,11 @@ describe('Help shortcut list (P10)', () => {
     ).toEqual({ kind: 'toggle-lock' });
   });
 
-  it('lists the Alt+Shift+A arrange, and it really triggers', () => {
-    const edit = groups.find((g) => g.id === 'edit');
-    const row = edit?.rows.find((r) =>
-      r.combos.some((c) => comboText(c) === 'Alt + Shift + A'),
-    );
-    expect(row?.label).toBe(t('shortcuts.arrange'));
+  it('does not list Alt+Shift+A (Arrange left the app), and it triggers nothing', () => {
+    const rows = groups.flatMap((g) => g.rows);
+    expect(
+      rows.some((r) => r.combos.some((c) => comboText(c) === 'Alt + Shift + A')),
+    ).toBe(false);
     expect(
       shortcutFor({
         key: 'A',
@@ -84,7 +83,7 @@ describe('Help shortcut list (P10)', () => {
         shiftKey: true,
         altKey: true,
       }),
-    ).toEqual({ kind: 'arrange' });
+    ).toBeNull();
   });
 
   it('the listed review shortcuts really trigger', () => {

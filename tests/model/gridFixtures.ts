@@ -10,6 +10,8 @@ import { SPEC_ID, testCatalog } from './componentFixtures';
 export function gridCatalog(
   typeId: string,
   layout: Record<string, unknown>,
+  size?: { readonly width: number; readonly height: number },
+  sizing?: Record<string, unknown>,
 ): ComponentCatalog {
   const base = testCatalog();
   const loaded = base.get(SPEC_ID);
@@ -33,6 +35,9 @@ export function gridCatalog(
   );
   byType.set(typeId, {
     ...component,
+    // The component's `size` is what its marking is (decision 1 of #3136): `size` gives the one a test counts in.
+    ...(size === undefined ? {} : { size }),
+    ...(sizing === undefined ? {} : { sizing: sizing as typeof component.sizing }),
     template: { ...component.template, children } as typeof component.template,
   });
   return new Map([[SPEC_ID, { ...loaded, byType }]]);

@@ -21,7 +21,9 @@ export {
   type SizingAxis,
   type SizingSource,
   type WeightLimits,
+  landingField,
   resolveSizing,
+  resolveSizingFields,
   resolveWeight,
   resolveWeightLimits,
 } from './sizingResolve';
@@ -31,6 +33,7 @@ import {
   type ResolvedSizing,
   type SizingAxis,
   resolveSizing,
+  resolveWeightLimits,
 } from './sizingResolve';
 
 export interface FitOptions {
@@ -129,10 +132,19 @@ export function fitComponentSize(
     options,
     fit.maxWidth,
   );
-  const floor = (name: SizingAxis, value: number): number =>
-    kinds[name] === 'keep'
-      ? value
-      : Math.max(value, component.minSize?.[name] ?? 0, MIN_STORED_MARKING_SIZE);
+  // The floor rule of decision 11 (#3136): never below `max(minSize, root minWidth/minHeight, 1)`, never above the
+  // root's `maxWidth`/`maxHeight` (a floor above the cap wins).
+  const reserved = {
+    anchor: options.anchor,
+    direction: options.direction,
+    container: options.container,
+  };
+  const floor = (name: SizingAxis, value: number): number => {
+    if (kinds[name] === 'keep') return value;
+    const limits = resolveWeightLimits(component, values, name, options.tokens, reserved);
+    const least = Math.max(limits.min, MIN_STORED_MARKING_SIZE);
+    return Math.min(Math.max(value, least), Math.max(limits.max, least));
+  };
   const size = {
     width: floor('width', axisSize(hug.width, given('width'), measured?.width)),
     height: floor('height', axisSize(hug.height, given('height'), measured?.height)),

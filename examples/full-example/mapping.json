@@ -26,9 +26,9 @@
       "file": "specs/material3-compose/material3-compose.spec.json"
     },
     {
-      "id": "notas",
-      "version": 7,
-      "file": "specs/notas/notas.spec.json"
+      "id": "notes",
+      "version": 8,
+      "file": "specs/notes/notes.spec.json"
     }
   ],
   "platformRepos": {},
@@ -120,8 +120,8 @@
       "name": "Notes",
       "color": "#F5C400",
       "spec": {
-        "specId": "notas",
-        "layerId": "notas"
+        "specId": "notes",
+        "layerId": "notes"
       }
     }
   ],
@@ -413,7 +413,7 @@
       "rect": {
         "x": 16,
         "y": 88,
-        "width": 328,
+        "width": 344,
         "height": 32
       },
       "needsReview": false,
@@ -430,7 +430,7 @@
       "rect": {
         "x": 16,
         "y": 88,
-        "width": 72,
+        "width": 83,
         "height": 32
       },
       "needsReview": false,
@@ -445,9 +445,9 @@
       "pageId": null,
       "name": "Chip Bluetooth",
       "rect": {
-        "x": 96,
+        "x": 107,
         "y": 88,
-        "width": 104,
+        "width": 94,
         "height": 32
       },
       "needsReview": false,
@@ -462,9 +462,9 @@
       "pageId": null,
       "name": "Chip Data",
       "rect": {
-        "x": 208,
+        "x": 209,
         "y": 88,
-        "width": 124,
+        "width": 107,
         "height": 32
       },
       "needsReview": false,
@@ -481,8 +481,8 @@
       "rect": {
         "x": 16,
         "y": 144,
-        "width": 328,
-        "height": 80
+        "width": 344,
+        "height": 84
       },
       "needsReview": false,
       "locked": false,
@@ -498,7 +498,7 @@
       "rect": {
         "x": 16,
         "y": 248,
-        "width": 328,
+        "width": 344,
         "height": 120
       },
       "needsReview": false,
@@ -566,8 +566,8 @@
       "rect": {
         "x": 16,
         "y": 392,
-        "width": 328,
-        "height": 200
+        "width": 344,
+        "height": 104
       },
       "needsReview": false,
       "locked": false,
@@ -577,13 +577,13 @@
     {
       "id": "1d73d841-f973-4f45-8b51-b03f414afd03",
       "containerId": "eba6abfa-9d4d-4c49-b1e6-baa81fc0bc86",
-      "parentId": "99dc1828-02bd-4976-a1f2-907a05f1eaea",
+      "parentId": null,
       "pageId": null,
       "name": "Manage plan",
       "rect": {
-        "x": 32,
-        "y": 530,
-        "width": 120,
+        "x": 16,
+        "y": 504,
+        "width": 100,
         "height": 40
       },
       "needsReview": false,
@@ -600,7 +600,7 @@
       "rect": {
         "x": 120,
         "y": 620,
-        "width": 120,
+        "width": 79,
         "height": 40
       },
       "needsReview": false,
@@ -651,8 +651,8 @@
       "rect": {
         "x": 16,
         "y": 88,
-        "width": 328,
-        "height": 200
+        "width": 344,
+        "height": 104
       },
       "needsReview": false,
       "locked": false,
@@ -702,7 +702,7 @@
       "rect": {
         "x": 16,
         "y": 480,
-        "width": 180,
+        "width": 122,
         "height": 40
       },
       "needsReview": false,
@@ -736,8 +736,8 @@
       "rect": {
         "x": 0,
         "y": 1000,
-        "width": 440,
-        "height": 260
+        "width": 240,
+        "height": 160
       },
       "needsReview": false,
       "locked": false,
@@ -1657,12 +1657,14 @@
       "parentAnnotationId": null,
       "parentRole": null,
       "type": {
-        "specId": "notas",
-        "typeId": "nota"
+        "specId": "notes",
+        "typeId": "note"
       },
       "values": {
-        "titulo": "Sign up",
-        "texto": "The Register button should only enable when name, age and email are filled in and the email is valid. After submitting, the app takes the person to the Login screen."
+        "title": "Sign up",
+        "text": "The Register button should only enable when name, age and email are filled in and the email is valid. After submitting, the app takes the person to the Login screen.",
+        "width": 240,
+        "height": 160
       },
       "entries": []
     }

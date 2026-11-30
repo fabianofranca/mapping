@@ -33,7 +33,7 @@ function refusePrincipalOnly(): never {
   throw new PrincipalOnlyError();
 }
 
-/** Refuses (`principal-only`) the arrow-route and arrange commands in a perspective. */
+/** Refuses (`principal-only`) the arrow-route, fit and snap commands in a perspective. */
 export function requirePrincipal(perspective: Perspective | null): void {
   if (perspective !== null) refusePrincipalOnly();
 }
@@ -49,12 +49,13 @@ export function refuseRootDeletion(
   }
 }
 
-export type PrincipalOnlyCommand = 'draw-canvas' | 'arrow-route' | 'arrange' | 'delete';
+export type PrincipalOnlyCommand =
+  'draw-canvas' | 'arrow-route' | 'fit' | 'snap' | 'delete';
 
 /**
  * Does the interface disable the command with the hint "only in Main"? `true` when there is a
  * perspective open in `p` and the command only applies outside it: drawing a canvas marking that is not
- * floating (`draw-canvas`), editing an arrow's route (`arrow-route`), arranging (`arrange`) and
+ * floating (`draw-canvas`), editing an arrow's route (`arrow-route`), fitting to the materialization (`fit`), snapping to the anchor (`snap`) and
  * deleting a root (`delete`, with the ids in `targets`: one being a root is enough).
  */
 export function principalOnly(
@@ -300,6 +301,26 @@ export function markingMoveInView(
 }
 
 /**
+ * How the store changes a marking's size: a marking that draws a component is resized by the number field its
+ * `sizing` reads (stage #3136, MZ4), so the perspective hands the size over instead of writing the rectangle.
+ */
+export type ResizeRect = (
+  p: Project,
+  markingId: string,
+  rect: Rect,
+  options: RectOptions,
+) => Project;
+
+/** The same for the fine adjustment of one rectangle field. */
+export type AdjustRect = (
+  p: Project,
+  markingId: string,
+  field: keyof Rect,
+  value: number,
+  options: RectOptions,
+) => Project;
+
+/**
  * Change the rectangle (IN THE VIEW) of the canvas marking. The floating one is a root: the size goes to the
  * project (the Main one's x/y stay) and the requested position to the perspective item. One that is not
  * floating decides membership, so it is only resized in the Main one (`principal-only`;
@@ -311,6 +332,7 @@ export function markingRectInView(
   markingId: string,
   rect: Rect,
   options: RectOptions,
+  resize: ResizeRect,
 ): Project | null {
   if (perspective === null) return null;
   const marking = markingOrFail(p, markingId);
@@ -322,7 +344,7 @@ export function markingRectInView(
       ? refusePrincipalOnly()
       : markingMoveFrom(p, perspective, markingId, rect, shown);
   const { x, y } = marking.rect;
-  const sized = model.setMarkingRect(
+  const sized = resize(
     p,
     markingId,
     { x, y, width: rect.width, height: rect.height },
@@ -356,6 +378,7 @@ export function markingAdjustInView(
   field: keyof Rect,
   value: number,
   options: RectOptions,
+  adjust: AdjustRect,
 ): Project | null {
   if (perspective === null) return null;
   const marking = markingOrFail(p, markingId);
@@ -373,7 +396,7 @@ export function markingAdjustInView(
     );
   }
   if (!marking.floating) return refusePrincipalOnly();
-  return model.adjustMarkingRect(p, markingId, field, value, options);
+  return adjust(p, markingId, field, value, options);
 }
 
 // ---------------------------------------------------------------------------
