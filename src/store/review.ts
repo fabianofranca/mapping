@@ -256,6 +256,8 @@ const resumeSchema = z.object({
     onlyConflicts: z.boolean(),
     // Blob written before stage #644 does not have the field: it counts as off (without changing the version).
     onlyRevised: z.boolean().default(false),
+    // Blob written before stage #2802 does not have the field either: it counts as off.
+    onlyPerspective: z.boolean().default(false),
   }),
   knownConflicts: z.array(z.string()),
 });

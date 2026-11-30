@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  NO_FILTERS,
   PROPOSAL_FORMAT_VERSION,
   PROPOSAL_FORMAT_VERSIONS,
   PROPOSAL_MERGE_FORMAT_VERSION,
@@ -9,7 +10,18 @@ import {
   applyAccepted,
   buildPerspective,
   changeStatus,
+  changeType,
+  compareProposals,
   computeChanges,
+  decide,
+  filterChanges,
+  hasActiveFilters,
+  levelType,
+  prepareRevision,
+  quickReviewOf,
+  reviewTree,
+  reviseProposal,
+  summarizeDecisions,
   createMarking,
   parseProposal,
   patchProject,
@@ -953,5 +965,292 @@ describe('conflicts, locks and dependencies (decisions 6 and 7)', () => {
     );
     expect(stateOf(accepted, create.id)).toBe('accepted');
     expect(stateOf(accepted, (roots[1] as Change).id)).toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// The review model (stage #2802, PP2): decisions 1, 15, 16 and 17
+
+describe('the review tree (decision 1)', () => {
+  const base = fixture();
+
+  /** Creates PS4 "New" with a container root and a canvas root, and renames PS1 to "Phone". */
+  function scenario() {
+    const after = renamePerspective(withNew(base, ['I1', 'K']), 'PS1', 'Phone');
+    const proposal = propose(base, after);
+    return { after, proposal, tree: reviewTree(proposal, base) };
+  }
+
+  it('the creation and the rename are in the Project group; each items change is under its root', () => {
+    const { proposal, tree } = scenario();
+    const create = changeOf(proposal, 'perspective', 'PS4', null);
+    const rename = changeOf(proposal, 'perspective', 'PS1', 'name');
+    const container = changeOf(proposal, 'perspective', 'PS4', 'items.I1');
+    const canvas = changeOf(proposal, 'perspective', 'PS4', 'items.K');
+    expect(tree.nodes.get('project:')?.changeIds).toEqual([rename.id, create.id]);
+    expect(tree.nodes.get('image:I1')?.changeIds).toEqual([container.id]);
+    expect(tree.nodes.get('item:K')?.changeIds).toEqual([canvas.id]);
+    expect(tree.nodes.get('canvas:')?.children.map((n) => n.id)).toEqual(['K']);
+    expect(tree.changeIdsOf({ level: 'canvas', id: null })).toEqual([canvas.id]);
+  });
+
+  it('deciding a root level decides its perspective changes, and the counts and "partial" hold', () => {
+    const { proposal, tree } = scenario();
+    const create = changeOf(proposal, 'perspective', 'PS4', null);
+    const container = changeOf(proposal, 'perspective', 'PS4', 'items.I1');
+    const canvas = changeOf(proposal, 'perspective', 'PS4', 'items.K');
+    const accepted = decided(proposal, base, { level: 'image', id: 'I1' }, 'accepted');
+    expect(stateOf(accepted, container.id)).toBe('accepted');
+    // The root's change requires the creation of the perspective it enters.
+    expect(stateOf(accepted, create.id)).toBe('accepted');
+    expect(stateOf(accepted, canvas.id)).toBeNull();
+    const project = summarizeDecisions(
+      accepted,
+      tree.changeIdsOf({ level: 'project', id: null }),
+    );
+    expect(project).toMatchObject({
+      state: 'partial',
+      total: 2,
+      accepted: 1,
+      undecided: 1,
+    });
+    const item = decided(accepted, base, { level: 'item', id: 'K' }, 'rejected');
+    expect(stateOf(item, canvas.id)).toBe('rejected');
+    expect(
+      summarizeDecisions(item, tree.changeIdsOf({ level: 'proposal', id: null })),
+    ).toMatchObject({
+      state: 'partial',
+      total: 4,
+      accepted: 2,
+      rejected: 1,
+    });
+  });
+
+  it('rejecting the creation rejects the items changes that depend on it', () => {
+    const { proposal } = scenario();
+    const create = changeOf(proposal, 'perspective', 'PS4', null);
+    const rejected = decided(
+      proposal,
+      base,
+      { level: 'change', id: create.id },
+      'rejected',
+    );
+    expect(
+      stateOf(rejected, changeOf(proposal, 'perspective', 'PS4', 'items.I1').id),
+    ).toBe('rejected');
+    expect(
+      stateOf(rejected, changeOf(proposal, 'perspective', 'PS4', 'items.K').id),
+    ).toBe('rejected');
+    expect(
+      stateOf(rejected, changeOf(proposal, 'perspective', 'PS1', 'name').id),
+    ).toBeNull();
+  });
+
+  it('a level that only has perspective changes is "changed"; one with a single move is too', () => {
+    const { proposal, tree } = scenario();
+    const own = (key: string) =>
+      tree.nodes
+        .get(key)
+        ?.changeIds.map((id) => proposal.changes.find((c) => c.id === id) as Change) ??
+      [];
+    expect(levelType('image', 'I1', own('image:I1'))).toBe('changed');
+    expect(levelType('item', 'K', own('item:K'))).toBe('changed');
+    expect(levelType('project', null, own('project:'))).toBe('created');
+    const moved = propose(
+      base,
+      moveRootsInPerspective(base, 'PS1', [{ root: 'I1', dx: 40, dy: 0 }]),
+    );
+    const only = moved.changes.filter((c) => c.imageId === 'I1');
+    expect(only).toHaveLength(1);
+    expect(levelType('image', 'I1', only)).toBe('changed');
+  });
+});
+
+describe('the change type and the filter (decision 16)', () => {
+  const base = fixture();
+
+  it('changeType: create, remove, rename, send, leave and move', () => {
+    const created = propose(base, withNew(base, ['I1']));
+    expect(changeType(changeOf(created, 'perspective', 'PS4', null))).toBe('created');
+    expect(changeType(changeOf(created, 'perspective', 'PS4', 'items.I1'))).toBe(
+      'changed',
+    );
+    const removed = propose(base, removePerspective(base, 'PS3'));
+    expect(changeType(changeOf(removed, 'perspective', 'PS3', null))).toBe('removed');
+    const renamed = propose(base, renamePerspective(base, 'PS1', 'Phone'));
+    expect(changeType(changeOf(renamed, 'perspective', 'PS1', 'name'))).toBe('changed');
+    const left = propose(base, removeRootsFromPerspective(base, 'PS1', ['K']));
+    expect(changeType(changeOf(left, 'perspective', 'PS1', 'items.K'))).toBe('changed');
+    const moved = propose(
+      base,
+      moveRootsInPerspective(base, 'PS1', [{ root: 'K', dx: 20, dy: 0 }]),
+    );
+    expect(changeType(changeOf(moved, 'perspective', 'PS1', 'items.K'))).toBe('moved');
+  });
+
+  it('onlyPerspective with the open perspective id keeps only its changes', () => {
+    let after = renamePerspective(base, 'PS1', 'Phone');
+    after = sendRootsToPerspective(after, 'PS2', ['K'], null);
+    const proposal = propose(base, after);
+    expect(proposal.changes.filter((c) => c.entity === 'perspective')).toHaveLength(2);
+    const filters = { ...NO_FILTERS, onlyPerspective: true };
+    const ids = (open: string | null) =>
+      filterChanges(proposal, base, filters, new Set(), new Set(), open).map(
+        (c) => c.entityId,
+      );
+    expect(ids('PS1')).toEqual(['PS1']);
+    expect(ids('PS2')).toEqual(['PS2']);
+    // With the Main one open there is no perspective to narrow to: the filter does not restrict.
+    expect(ids(null)).toEqual(['PS1', 'PS2']);
+    expect(
+      filterChanges(proposal, base, NO_FILTERS, new Set(), new Set(), 'PS1'),
+    ).toHaveLength(2);
+  });
+
+  it('onlyPerspective keeps the other filters working with it and counts as an active filter', () => {
+    expect(hasActiveFilters(NO_FILTERS)).toBe(false);
+    expect(NO_FILTERS.onlyPerspective).toBe(false);
+    expect(hasActiveFilters({ ...NO_FILTERS, onlyPerspective: true })).toBe(true);
+    let after = renamePerspective(base, 'PS1', 'Phone');
+    after = removePerspective(after, 'PS3');
+    const proposal = propose(base, after);
+    const kept = filterChanges(
+      proposal,
+      base,
+      { ...NO_FILTERS, onlyPerspective: true, types: ['removed'] },
+      new Set(),
+      new Set(),
+      'PS1',
+    );
+    expect(kept).toEqual([]);
+  });
+});
+
+describe('the quick review (decision 15)', () => {
+  it('a proposal with one perspective change is not eligible', () => {
+    const base = fixture();
+    const proposal = propose(base, renamePerspective(base, 'PS1', 'Phone'));
+    expect(proposal.changes).toHaveLength(1);
+    expect(quickReviewOf(proposal, base)).toEqual({ ok: false, reason: 'entity' });
+  });
+});
+
+describe('comparison and revision of superseding proposals (decision 17)', () => {
+  const base = fixture();
+
+  /** PS<id> "Mobile2" with I1 and K, built with another perspective id each time. */
+  const recreated = (id: string) =>
+    sendRootsToPerspective(
+      addPerspective(
+        base,
+        buildPerspective(base, { id, name: 'Mobile2', startFrom: 'empty' }),
+      ),
+      id,
+      ['I1', 'K'],
+      null,
+    );
+
+  it('a perspective recreated with another id, and its items changes, count as the same change', () => {
+    const first = propose(base, recreated('PSA'));
+    const second = propose(base, recreated('PSB'), { id: 'P2' });
+    const result = compareProposals(first, second);
+    expect([...result.values()]).toEqual(['same', 'same', 'same']);
+  });
+
+  it('another name, another root or another position is different or missing', () => {
+    const first = propose(base, recreated('PSA'));
+    const other = sendRootsToPerspective(
+      addPerspective(
+        base,
+        buildPerspective(base, { id: 'PSB', name: 'Mobile2', startFrom: 'empty' }),
+      ),
+      'PSB',
+      ['I1'],
+      null,
+    );
+    const result = compareProposals(first, propose(base, other, { id: 'P2' }));
+    const byField = (field: string | null) =>
+      result.get(changeOf(first, 'perspective', 'PSA', field).id);
+    expect(byField(null)).toBe('same');
+    expect(byField('items.I1')).toBe('same');
+    expect(byField('items.K')).toBe('different');
+    const renamed = propose(base, renamePerspective(base, 'PS1', 'Phone'));
+    const otherName = propose(base, renamePerspective(base, 'PS1', 'Tablet'), {
+      id: 'P2',
+    });
+    expect(compareProposals(renamed, otherName).get(renamed.changes[0]?.id ?? '')).toBe(
+      'different',
+    );
+    expect(
+      compareProposals(renamed, propose(base, base, { id: 'P2' })).get(
+        renamed.changes[0]?.id ?? '',
+      ),
+    ).toBe('missing');
+  });
+
+  it('the proposed state of a revision has the perspective changes; an accepted one is frozen', () => {
+    const after = recreated('PSA');
+    const proposal = propose(base, after);
+    const prep = prepareRevision(base, proposal, []);
+    expect(prep.ok).toBe(true);
+    if (!prep.ok) return;
+    expect(prep.proposed.perspectives.map((x) => perspectiveValue(x))).toEqual(
+      after.perspectives.map((x) => perspectiveValue(x)),
+    );
+    const key = changeOf(proposal, 'perspective', 'PSA', 'items.K');
+    const dropped = prepareRevision(base, proposal, [key.id]);
+    expect(dropped.ok && dropped.dropped).toEqual([key.id]);
+    const accepted = decided(proposal, base, { level: 'change', id: key.id }, 'accepted');
+    const frozen = prepareRevision(base, accepted, [key.id]);
+    expect(frozen.ok).toBe(false);
+    // The creation is accepted with it, so the creation cannot go either.
+    const asCreate = prepareRevision(base, accepted, [
+      changeOf(proposal, 'perspective', 'PSA', null).id,
+    ]);
+    expect(asCreate.ok).toBe(false);
+  });
+
+  it('a batch that removes a root or sends one retires or adds the perspective changes', () => {
+    const proposal = propose(
+      base,
+      sendRootsToPerspective(base, 'PS2', ['K', 'I1'], null),
+    );
+    const [first, second] = proposal.changes;
+    expect(proposal.changes).toHaveLength(2);
+    // Dropping `items.K` and sending I2 as well.
+    const result = reviseProposal(base, proposal, {
+      drop: [first?.id ?? ''],
+      at: AT,
+      after: sendRootsToPerspective(base, 'PS2', ['I1', 'I2'], null),
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.summary.dropped).toEqual([first?.id]);
+    expect(result.summary.added).toHaveLength(1);
+    expect(result.proposal.changes.some((c) => c.id === second?.id)).toBe(true);
+  });
+
+  it('a batch that deletes a sent root retires its items change', () => {
+    const proposal = propose(base, sendRootsToPerspective(base, 'PS2', ['K'], null));
+    const result = reviseProposal(base, proposal, {
+      drop: [],
+      at: AT,
+      after: removeContainer(sendRootsToPerspective(base, 'PS2', ['K'], null), 'I2'),
+    });
+    expect(result.ok).toBe(true);
+    // The removal of I2 is new; K is still a root, so its change stays.
+    if (result.ok) expect(result.summary.dropped).toEqual([]);
+    const gone = reviseProposal(base, proposal, {
+      drop: [],
+      at: AT,
+      after: createMarking(sendRootsToPerspective(base, 'PS2', ['K'], null), {
+        id: 'W',
+        containerId: null,
+        rect: rect(5900, 5900, 600, 600),
+      }),
+    });
+    expect(gone.ok).toBe(true);
+    // W wraps K: K is no longer a root, so the perspective entry for it is retired.
+    if (gone.ok) expect(gone.summary.dropped).toHaveLength(1);
   });
 });

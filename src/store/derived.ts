@@ -1634,6 +1634,7 @@ export function createReviewDerived(
       sources.filters.value,
       conflictIds.value,
       revisedIds.value,
+      sources.perspectiveId?.value ?? null,
     ).map((c) => c.id);
   });
 

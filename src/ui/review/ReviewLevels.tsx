@@ -130,7 +130,7 @@ export function activeFilterGroups(f: ReviewFiltersState): number {
 
 /**
  * One condition per filter group (decision, types, image, layer, conflicts only,
- * reviewed only): `true` when the group is active. `hasActiveFilters`
+ * reviewed only, open perspective only): `true` when the group is active. `hasActiveFilters`
  * (`src/model/proposalView.ts`) has the same list; the `activeFilterGroups` test checks
  * the two.
  */
@@ -142,6 +142,7 @@ export function activeFilterConditions(f: ReviewFiltersState): readonly boolean[
     f.layerId !== null,
     f.onlyConflicts,
     f.onlyRevised,
+    f.onlyPerspective,
   ];
 }
 
