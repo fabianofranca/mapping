@@ -359,7 +359,7 @@ describe('matchAtEnd: characters', () => {
   });
 
   it('reads a unicode property one code point at a time', () => {
-    expect(spans('(\\p{L}+)', 'ça va')).toEqual([
+    expect(spans('(\\p{L}+)', '\u00e7a va')).toEqual([
       [3, 5],
       [3, 5],
     ]);
@@ -368,7 +368,7 @@ describe('matchAtEnd: characters', () => {
       [2, 4],
       [2, 4],
     ]);
-    expect(spans('[\\p{L}\\d]+', 'ñ1-é2')).toEqual([[3, 5]]);
+    expect(spans('[\\p{L}\\d]+', '\u00f11-\u00e92')).toEqual([[3, 5]]);
     expect(spans('\\p{Lu}(\\p{Ll}*)', 'xHello')).toEqual([
       [1, 6],
       [2, 6],
@@ -379,8 +379,8 @@ describe('matchAtEnd: characters', () => {
   });
 
   it('knows the character classes', () => {
-    expect(spans('\\w+', 'é-ab_1')).toEqual([[2, 6]]);
-    expect(spans('\\W+', 'ab é-')).toEqual([[2, 5]]);
+    expect(spans('\\w+', '\u00e9-ab_1')).toEqual([[2, 6]]);
+    expect(spans('\\W+', 'ab \u00e9-')).toEqual([[2, 5]]);
     expect(spans('\\d+', 'a12')).toEqual([[1, 3]]);
     expect(spans('\\D+', '12ab')).toEqual([[2, 4]]);
     expect(spans('\\s+', 'a \t ')).toEqual([[1, 4]]);

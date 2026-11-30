@@ -140,10 +140,10 @@ const CORPUS: [string, string][] = [
   ['\\s(\\S+)', 'a \tb'],
   ['\\D+(\\d)', 'ab3'],
   // Unicode: surrogate pairs and properties.
-  ['(\\p{L}+)', 'ça va'],
+  ['(\\p{L}+)', '\u00e7a va'],
   ['(\\p{L}+)', 'ab12'],
   ['(\\P{L}+)', 'ab12'],
-  ['[\\p{L}\\d]+', 'ñ1-é2'],
+  ['[\\p{L}\\d]+', '\u00f11-\u00e92'],
   ['\\p{Lu}(\\p{Ll}*)', 'xHello'],
   ['\\p{Script=Greek}+', 'abc αβγ'],
   ['😀+', 'x😀😀'],
@@ -152,7 +152,7 @@ const CORPUS: [string, string][] = [
   ['(.)(.)', '😀a'],
   ['[😀-😂]+', 'a😁😂'],
   ['[^a]+', '😀😁'],
-  ['(\\w*)', 'é😀a'],
+  ['(\\w*)', '\u00e9😀a'],
   ['😀(\\w*)', '😀ab'],
   // Patterns that hang a backtracking engine, kept short enough for the native one.
   ['(a|aa)+', 'aaaaaaaaaaaaaaaaaaaa'],
