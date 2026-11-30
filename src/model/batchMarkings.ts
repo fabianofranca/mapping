@@ -977,9 +977,9 @@ function noteIgnoredCreateRect(
   const laid =
     root === null
       ? undefined
-      : projectIndex(layoutTrees(p, ctx.catalog, ctx.measurer, [root]).project).markings.get(
-          markingId,
-        );
+      : projectIndex(
+          layoutTrees(p, ctx.catalog, ctx.measurer, [root]).project,
+        ).markings.get(markingId);
   const note = ignoredSizeNote(p, ctx.catalog, markingId, asked, laid?.rect ?? kept);
   if (note !== null) notes.push(note);
 }

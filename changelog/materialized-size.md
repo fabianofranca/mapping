@@ -30,4 +30,3 @@
 - A marking anchored to another one follows it when the layout grows or moves the target, in the same pass (CL1, pending defect P1).
 - The `ignored-argument` note of `create_marking` quotes the size the layout gives the marking, not the one it was born at (a `fill` or `hug` axis; CL1, findings 5.6 and 5.13).
 - The text of the test scripts that still described the behavior before the continuous layout and the size by materialization, the notes library and the Material 3 notices that told people to use Arrange (CL1).
-

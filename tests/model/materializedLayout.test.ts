@@ -429,7 +429,8 @@ describe('anchored to a target that the layout grew (P1)', () => {
     const result = changed(std, before, after).project;
     const target = rectOf(result, 'S');
     expect(target.width).toBeGreaterThan(rectOf(before, 'S').width);
-    const gap = rectOf(before, 'L').x - (rectOf(before, 'S').x + rectOf(before, 'S').width);
+    const gap =
+      rectOf(before, 'L').x - (rectOf(before, 'S').x + rectOf(before, 'S').width);
     expect(rectOf(result, 'L').x).toBe(target.x + target.width + gap);
   });
 });

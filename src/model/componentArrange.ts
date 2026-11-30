@@ -864,12 +864,7 @@ function snapAnchored(
     }
   };
   for (const id of changed) {
-    const marking = projectIndex(project).markings.get(id);
-    const old = was.get(id);
-    if (marking?.anchor == null || old === undefined) continue;
-    if (marking.rect.width === old.rect.width && marking.rect.height === old.rect.height)
-      continue;
-    snap(id);
+    if (resizedAnchored(projectIndex(project).markings.get(id), was.get(id))) snap(id);
   }
   for (const id of changed) {
     for (const follower of projectIndex(project).anchoredBy.get(id) ?? []) {
@@ -877,6 +872,12 @@ function snapAnchored(
     }
   }
   return project;
+}
+
+/** Is `now` an anchored marking whose size differs from `old` (the layout resized it)? */
+function resizedAnchored(now: Marking | undefined, old: Marking | undefined): boolean {
+  if (now?.anchor == null || old === undefined) return false;
+  return now.rect.width !== old.rect.width || now.rect.height !== old.rect.height;
 }
 
 /** `rect` slid back inside `outer` when its growth went past the far edge; one larger than `outer` is cut at it. */

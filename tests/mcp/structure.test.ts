@@ -290,7 +290,9 @@ describe('update_marking `parent` and `slot`', () => {
     ]);
     expect(result.errors).toEqual([]);
     const warned = (index: number) =>
-      result.deprecations.filter((d) => d.index === index && d.code === 'ignored-argument');
+      result.deprecations.filter(
+        (d) => d.index === index && d.code === 'ignored-argument',
+      );
     expect(warned(2)).toEqual([]);
     expect(warned(3)).toEqual([]);
     expect(warned(4)).toHaveLength(1);

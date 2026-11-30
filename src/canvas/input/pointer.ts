@@ -713,7 +713,9 @@ export class PointerInput {
       const project = this.project();
       const marking = this.markingNow(gesture.markingId);
       gesture.startFootprint =
-        gesture.structure && project && marking ? markingCanvasRectOf(project, marking) : null;
+        gesture.structure && project && marking
+          ? markingCanvasRectOf(project, marking)
+          : null;
     }
     return started.gesture;
   }

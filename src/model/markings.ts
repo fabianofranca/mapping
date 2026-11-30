@@ -394,7 +394,8 @@ export function adjustMarkingRect(
   if (!Number.isInteger(value)) fail('rect-not-integer');
   const { rect } = findById(p.markings, markingId);
   const bounds = markingBounds(p, markingId);
-  if (field === 'x' || field === 'y') return adjustOrigin(p, markingId, field, value, options);
+  if (field === 'x' || field === 'y')
+    return adjustOrigin(p, markingId, field, value, options);
   const minimum = effectiveMinSize(options?.minSize)[field];
   const maximum = bounds
     ? field === 'width'
@@ -422,12 +423,19 @@ export function adjustOrigin(
   const { rect } = findById(p.markings, markingId);
   const bounds = markingBounds(p, markingId);
   const horizontal = field === 'x';
-  const size = options?.sizeFromLayout === true ? 1 : horizontal ? rect.width : rect.height;
+  const size =
+    options?.sizeFromLayout === true ? 1 : horizontal ? rect.width : rect.height;
   const low = bounds ? (horizontal ? bounds.x : bounds.y) : -Infinity;
   const high = bounds ? (horizontal ? right(bounds) : bottom(bounds)) - size : Infinity;
   const delta = clamp(value, low, high) - rect[field];
   if (delta === 0) return p;
-  return moveMarking(p, markingId, horizontal ? delta : 0, horizontal ? 0 : delta, options);
+  return moveMarking(
+    p,
+    markingId,
+    horizontal ? delta : 0,
+    horizontal ? 0 : delta,
+    options,
+  );
 }
 
 /** The marking taken out of its container onto the canvas of the container's page, as a floating one. */

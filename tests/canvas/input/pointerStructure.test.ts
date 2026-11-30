@@ -190,7 +190,11 @@ describe('the structural drop of a single drag', () => {
       spaceDown: () => false,
     });
     const unbind = input.bind();
-    const fire = (type: 'pointerdown' | 'pointermove' | 'pointerup', x: number, y: number) =>
+    const fire = (
+      type: 'pointerdown' | 'pointermove' | 'pointerup',
+      x: number,
+      y: number,
+    ) =>
       container.dispatchEvent(
         new PointerEvent(type, {
           pointerId: 1,
