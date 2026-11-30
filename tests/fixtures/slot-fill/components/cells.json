@@ -1,0 +1,45 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "cells",
+  "name": "Cells",
+  "description": "A fill x hug grid slot with a number of columns from a field.",
+  "size": {
+    "width": 200,
+    "height": 100
+  },
+  "sizing": {
+    "width": "fill",
+    "height": "hug"
+  },
+  "template": {
+    "type": "frame",
+    "layout": {
+      "type": "none"
+    },
+    "fill": "#ECEFF1",
+    "children": [
+      {
+        "type": "slot",
+        "id": "items",
+        "name": "items",
+        "anchors": {
+          "left": 0,
+          "right": 0,
+          "top": 0,
+          "bottom": 0
+        },
+        "layout": {
+          "type": "grid",
+          "columns": {
+            "$field": "columns",
+            "default": 2
+          },
+          "gap": 8,
+          "lineGap": 8,
+          "padding": 8
+        }
+      }
+    ]
+  }
+}

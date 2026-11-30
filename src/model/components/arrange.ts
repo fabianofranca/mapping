@@ -95,6 +95,12 @@ export interface ResolvedSlotLayout {
   readonly lineGap: number;
   readonly maxPerLine?: number | undefined;
   readonly maxLines?: number | undefined;
+  /**
+   * The step the placed boxes are rounded to, in the slot's units (default 1). A marking drawn at a density above 1
+   * works in component units: a layout that rounds to whole units would be off by up to `density` pixels, so the
+   * caller asks for `1 / density`, a whole image pixel (stage #3350).
+   */
+  readonly grain?: number | undefined;
 }
 
 const NO_LAYOUT: ResolvedSlotLayout = {
@@ -452,6 +458,35 @@ export interface LayoutChild {
   readonly minMain?: number | undefined;
   /** The weighted child's ceiling on the main axis (default none). */
   readonly maxMain?: number | undefined;
+  /**
+   * The axes the slot sizes because the child's `sizing` is `fill` there (stage #3350, decisions 4 to 6): the
+   * slot's content (the cross axis of a `row`/`column`, or the line's extent with `wrap`), the cell and the line of
+   * a `grid`, the slot box of an aligned `none`. The axis has the floor and the cap of the child's component
+   * (decision 7); `box` carries the child's own content measure on it (what a `hug` slot asks), never the share.
+   */
+  readonly fill?: { readonly width?: FillLimits; readonly height?: FillLimits } | undefined;
+}
+
+/** The floor and the cap of a `fill` axis, in the slot's units (the cap is `Infinity` without a root `max`). */
+export interface FillLimits {
+  readonly min: number;
+  readonly max: number;
+}
+
+/** The share between the floor and the cap (a floor above the cap wins); the capped axis stays at the start. */
+export function boundedShare(share: number, limits: FillLimits): number {
+  return Math.min(Math.max(share, limits.min), Math.max(limits.max, limits.min));
+}
+
+/** A `fill` axis of the child takes `share` (kept inside its limits), at the start; otherwise the axis is `aligned`. */
+function sharedAxis(
+  limits: FillLimits | undefined,
+  share: number,
+  aligned: () => { pos: number; size: number },
+): { pos: number; size: number } {
+  return limits === undefined
+    ? aligned()
+    : { pos: 0, size: boundedShare(Math.max(0, share), limits) };
 }
 
 /** The child's main size as the layout measures it: a weighted child counts at its floor. */
@@ -540,7 +575,9 @@ export function layoutChildren(
   direction: Direction = 'ltr',
 ): Box[] {
   const boxes = layoutPhysical(slot, layout, children);
-  return direction === 'rtl' ? mirrorInContent(slot, layout.padding, boxes) : boxes;
+  return direction === 'rtl'
+    ? mirrorInContent(slot, layout.padding, boxes, layout.grain)
+    : boxes;
 }
 
 /**
@@ -552,12 +589,13 @@ function mirrorInContent(
   slot: Box,
   padding: ResolvedSlotLayout['padding'],
   boxes: readonly Box[],
+  grain = 1,
 ): Box[] {
   const left = slot.x + padding.left;
   const content = slot.width - padding.left - padding.right;
   return boxes.map((b) => ({
     ...b,
-    x: Math.round(mirrorX(b.x, b.width, left, content)),
+    x: Math.round(mirrorX(b.x, b.width, left, content) / grain) * grain,
   }));
 }
 
@@ -624,14 +662,21 @@ function layoutOverlaid(
   children: readonly LayoutChild[],
 ): Box[] {
   return children.map((child) => {
-    const x = alignInCell(layout.justify, slot.width, child.box.width);
-    const y = alignInCell(layout.align, slot.height, child.box.height);
-    return roundedBox({
-      x: slot.x + x.pos,
-      y: slot.y + y.pos,
-      width: x.size,
-      height: y.size,
-    });
+    const x = sharedAxis(child.fill?.width, slot.width, () =>
+      alignInCell(layout.justify, slot.width, child.box.width),
+    );
+    const y = sharedAxis(child.fill?.height, slot.height, () =>
+      alignInCell(layout.align, slot.height, child.box.height),
+    );
+    return roundedBox(
+      {
+        x: slot.x + x.pos,
+        y: slot.y + y.pos,
+        width: x.size,
+        height: y.size,
+      },
+      layout.grain,
+    );
   });
 }
 
@@ -721,12 +766,13 @@ function planGrid(
   return { vertical, count, order, cells, extents: lineExtents(cells, lines, sizes) };
 }
 
-function roundedBox(raw: Box): Box {
+function roundedBox(raw: Box, grain = 1): Box {
+  const snap = (value: number): number => Math.round(value / grain) * grain;
   return {
-    x: Math.round(raw.x),
-    y: Math.round(raw.y),
-    width: Math.max(1, Math.round(raw.width)),
-    height: Math.max(1, Math.round(raw.height)),
+    x: snap(raw.x),
+    y: snap(raw.y),
+    width: Math.max(grain, snap(raw.width)),
+    height: Math.max(grain, snap(raw.height)),
   };
 }
 
@@ -756,15 +802,14 @@ function layoutGrid(
   for (const cell of plan.cells) {
     const index = plan.order[cell.index] as number;
     const child = children[index] as LayoutChild;
-    const t = alignInCell(
-      layout.justify,
-      tracks.extentOf(cell.track),
-      gridSize(child, vertical, true),
+    const fill = vertical
+      ? [child.fill?.width, child.fill?.height]
+      : [child.fill?.height, child.fill?.width];
+    const t = sharedAxis(fill[0], tracks.extentOf(cell.track), () =>
+      alignInCell(layout.justify, tracks.extentOf(cell.track), gridSize(child, vertical, true)),
     );
-    const f = alignInCell(
-      layout.align,
-      plan.extents[cell.line] ?? 0,
-      gridSize(child, vertical, false),
+    const f = sharedAxis(fill[1], plan.extents[cell.line] ?? 0, () =>
+      alignInCell(layout.align, plan.extents[cell.line] ?? 0, gridSize(child, vertical, false)),
     );
     const tPos = tStart + tracks.offsetOf(cell.track) + t.pos;
     const fPos = fStart + (stacked.tops[cell.line] ?? 0) + f.pos;
@@ -772,6 +817,7 @@ function layoutGrid(
       vertical
         ? { x: tPos, y: fPos, width: t.size, height: f.size }
         : { x: fPos, y: tPos, width: f.size, height: t.size },
+      layout.grain,
     );
   }
   return out;
@@ -839,12 +885,19 @@ function placeLine(
     const size = row ? child.box.height : child.box.width;
     const baseline =
       layout.align === 'baseline' ? { above, own: lines[i] ?? size } : undefined;
-    const placed = crossInLine(layout, cross.top, cross.extent, size, baseline);
+    const limits = row ? child.fill?.height : child.fill?.width;
+    const placed =
+      limits === undefined
+        ? crossInLine(layout, cross.top, cross.extent, size, baseline)
+        : {
+            pos: cross.top,
+            size: boundedShare(Math.max(0, cross.extent), limits),
+          };
     const mainPos = positions[i] ?? 0;
     const raw: Box = row
       ? { x: mainPos, y: placed.pos, width: main, height: placed.size }
       : { x: placed.pos, y: mainPos, width: placed.size, height: main };
-    return roundedBoxByEdges(raw, row);
+    return roundedBoxByEdges(raw, row, layout.grain);
   });
 }
 
@@ -852,14 +905,15 @@ function placeLine(
  * `roundedBox` with the main axis rounded by its edges: the width is the difference of the rounded start and end,
  * so fractional shares (weights) never add up past the line and the gaps stay within a pixel of each other.
  */
-function roundedBoxByEdges(raw: Box, row: boolean): Box {
-  const box = roundedBox(raw);
+function roundedBoxByEdges(raw: Box, row: boolean, grain = 1): Box {
+  const box = roundedBox(raw, grain);
+  const snap = (value: number): number => Math.round(value / grain) * grain;
   if (row) {
-    const width = Math.round(raw.x + raw.width) - box.x;
-    return { ...box, width: Math.max(1, width) };
+    const width = snap(raw.x + raw.width) - box.x;
+    return { ...box, width: Math.max(grain, width) };
   }
-  const height = Math.round(raw.y + raw.height) - box.y;
-  return { ...box, height: Math.max(1, height) };
+  const height = snap(raw.y + raw.height) - box.y;
+  return { ...box, height: Math.max(grain, height) };
 }
 
 function sameBox(a: Box, b: Box): boolean {

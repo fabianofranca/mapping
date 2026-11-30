@@ -327,6 +327,12 @@ A marking can be **decorative**: a child like any marking that is never a parent
 - **Proposals.** A proposal that creates or changes a decorative marking is written at proposal `formatVersion` 13 (only then; a proposal that never touches the flag keeps its version).
 - **Compatibility.** A server earlier than 0.62.0 does not know schema v25: it opens a project that holds the flag as read-only (`read-only`).
 
+### Change in 0.81.1 — `fill` in a slot (stage #3350)
+
+- **The layout of `plan_changes`, `propose_changes` and the previews gives a materialized `fill` axis its slot's share.** In a `row`/`column` slot the cross axis takes the slot's content (the line's extent with `wrap`), in a `grid` the cell and the line, in a `none` slot the slot box (a plain `none`: the room from the child's offset). On a `row`/`column`'s main axis a `fill` without a root `weight` is the type's `size`. A `hug` parent counts a `fill` or stretched child by its content. A component at a density above 1 places its children on whole image pixels.
+- **A project whose markings were laid out before** lists **Size differs from its materialization** (`size-differs`) for the Material 3 lists, grids and scaffolds whose `fill` children change width, until `fit_marking` fixes them.
+- **No new tool, parameter, error code, schema or format change.**
+
 ### Change in 0.81.0 — the size of a materialized marking (stage #3136)
 
 - **`rect` is only the position of a materialized marking.** `create_marking` and `update_marking` keep the `x` and `y` of a `rect` on an instance of a type with a component and ignore its `width` and `height`, with an `ignored-argument` warning that names the field that resizes it (`the rect gave only the position: …`); a move that keeps the size is quiet. A child `inside` a slot ignores the whole `rect`. The size is the materialization's, laid out after every operation of the batch (`plan_changes`, `propose_changes`, `revise_proposal`, the previews), like the app. A `rect` under the component's `minSize` is no longer `rect-too-small` on a materialized marking (the layout's floor applies); an observation marking keeps that error.
@@ -1160,7 +1166,7 @@ The table below covers what usually shows up during installation and use; the fu
 
 ## Publishing a version (maintainers)
 
-The server's version is **one per epic**: `SERVER_VERSION` in `mcp/version.ts` (today `0.81.0`) is the only `x.y.z` in the code, and the channels below only add a suffix to the build (`MCP_BUILD_SUFFIX`, which `mcp/build.mjs` validates). The workflow `.github/workflows/mcp-prerelease.yml` takes care of the first two; `mcp-release.yml`, of the third.
+The server's version is **one per epic**: `SERVER_VERSION` in `mcp/version.ts` (today `0.81.1`) is the only `x.y.z` in the code, and the channels below only add a suffix to the build (`MCP_BUILD_SUFFIX`, which `mcp/build.mjs` validates). The workflow `.github/workflows/mcp-prerelease.yml` takes care of the first two; `mcp-release.yml`, of the third.
 
 **Files of each release.** The snapshot, the rc and the stable publish the same files, assembled by `scripts/release/workspaceAssets.mjs` (a single script, one pass per job that compiles; it exits with an error if `examples/workspace/AGENTS.md` does not have exactly one managed block, with the `mapping:begin` and `mapping:end` markers in order). Each has a `.sha256` in the `sha256sum` format (also checked by `shasum -a 256 -c`):
 

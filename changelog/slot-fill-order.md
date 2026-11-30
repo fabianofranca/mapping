@@ -1,0 +1,18 @@
+# Fill in a slot and drawing order — [Não lançado] (épico `epic/slot-fill-order`, MCP 0.81.1 provisional, schema v27, unchanged)
+
+## Adicionado
+
+- The `slot-fill` fixture library (`tests/fixtures/slot-fill/`: `list`, `cells`, `stack`, `row`, `panel`, `center`, `bar`, `label`, `dot`) that the stage's tests and script use.
+
+## Alterado
+
+- A materialized child whose `sizing` axis is `fill` takes its slot's share (phase SF1): the slot's content on the cross axis of a `row` or `column` (the line's extent with `wrap`), at the start whatever the `align`; the cell (tracks axis) and the line (lines axis) in a `grid`; the slot box in an aligned `none`, and the room from its offset to the slot box's far edge in a plain `none`. The floors and the cap of the component still apply, and a capped axis stays at the start.
+- On the main axis of a `row` or `column` slot, a `fill` axis without a root `weight` is the type's `size` on that axis, not whatever width the marking was stored with. Only the root `weight` shares the free space.
+- A `hug` parent counts a `fill` child, and one that `align: stretch` stretches, by its own content measure on that axis, then gives it the size its layout allows: a `hug` column with a Text and a `fill` Card is as wide as the widest content and shrinks when the text gets shorter.
+- A component laid out at a density above 1 places its children on whole image pixels, not on whole component units (up to `density` pixels off): the second column of a Material 3 `LazyVerticalGrid` at density 2.875 starts at x 614, not 615.
+- Projects with Material 3 lists, grids and scaffolds will list several items under **Size differs from its materialization** until they are fitted (**Fit to materialization**, or `fit_marking` in the MCP). Opening a project changes nothing on screen.
+- The example project is refitted to the new sizes.
+
+## Corrigido
+
+- Material 3 `Card`s in a `LazyColumn` are as wide as the list's content (1090 px in the 1182 px container at density 2.875, not 1035), and in a `LazyVerticalGrid` with 2 columns each takes its cell (522 px at x 46 and 614), so the second column no longer covers the first.
