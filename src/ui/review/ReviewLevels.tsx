@@ -4,6 +4,7 @@ import { BREAKPOINTS } from '../../theme/breakpoints';
 import {
   CANVAS_FILTER,
   CHANGE_TYPES,
+  effectiveFilters,
   hasActiveFilters,
   reviewKey,
   type Change,
@@ -22,6 +23,7 @@ import { Button, Chip, Choice, IconButton, Segmented, Select } from '../controls
 import { ChangeKind, changeKindLabel } from './ChangeKind';
 import {
   changePageName,
+  changePerspectiveName,
   changeSummary,
   changeTitle,
   targetName,
@@ -45,6 +47,13 @@ import {
 } from './levelRows';
 import { useDecide, useReviewNames, useReviewNavigate } from './useReview';
 import { useReviewCommands } from './useReviewCommands';
+import {
+  drawnRange,
+  rowOffsets,
+  scrollTopToShow,
+  visibleRows,
+  type RowSizes,
+} from './virtualRows';
 
 // Proposals window in review mode (HANDOFF-PROPOSALS 5.2 and 5.4): filters (type, image,
 // layer, decision, conflicts only), the Project → Image → Item → Change levels with the
@@ -69,31 +78,142 @@ function levelValue(summary: LevelSummary | undefined): DecisionValue {
   return null;
 }
 
+/** The virtual window: the rows to draw and the space the rows left out take above and below. */
+interface VirtualWindow {
+  readonly start: number;
+  readonly end: number;
+  /** Height of the rows before `start` and after `end`. */
+  readonly before: number;
+  readonly after: number;
+  /** Where each row starts (`offsets[count]` is the height of the list). */
+  readonly offsets: readonly number[];
+  /** `false` until the first measurement (first frame, tests). */
+  readonly measured: boolean;
+  readonly measure: () => void;
+}
+
+/** What the virtual window has learned about the rows (kept between renders, outside the state). */
+interface KnownRows {
+  readonly heights: Map<string, number>;
+  tallGuess: number;
+  /** Width of the list when `heights` were read: a new width rewraps the tall rows. */
+  width: number;
+  base: number;
+  keys: readonly string[];
+  tall: ReadonlySet<string>;
+}
+
+interface WindowView {
+  readonly first: number;
+  readonly last: number;
+  readonly height: number;
+  readonly base: number;
+  /** Bumped when a measured height changes, so the offsets are computed again. */
+  readonly version: number;
+}
+
+const sizesOf = (k: KnownRows, base: number): RowSizes => ({
+  base,
+  measured: k.heights,
+  tall: k.tall,
+  tallGuess: k.tallGuess || base * 2,
+});
+
+/** Forgets the measured heights when the width or the ordinary row height changed; says if it did. */
+function forgetStale(el: HTMLElement, k: KnownRows, base: number): boolean {
+  if (el.clientWidth === k.width && (base <= 0 || base === k.base)) return false;
+  k.width = el.clientWidth;
+  if (base > 0) k.base = base;
+  k.heights.clear();
+  k.tallGuess = 0;
+  return true;
+}
+
+/** Remembers the height of a drawn row; says if it differs from what was known. */
+function rememberHeight(k: KnownRows, node: HTMLElement): boolean {
+  const key = node.dataset.row ?? '';
+  const height = node.offsetHeight;
+  if (height <= 0 || k.heights.get(key) === height) return false;
+  k.heights.set(key, height);
+  if (k.tall.has(key)) k.tallGuess = Math.max(k.tallGuess, height);
+  return true;
+}
+
 /**
- * Window of the rows in view inside the scrolling container. Keeps only the index of the first
- * visible row: scrolling within the same row does not render again.
+ * Reads the heights of the rows drawn. The base height comes from an ordinary item row: the group
+ * header (replaced proposal) and the rows that tell a perspective have another height.
  */
-function useVirtualWindow(count: number, scroller: { current: HTMLElement | null }) {
-  const [view, setView] = useState({ first: 0, height: 0, row: 0 });
+function readDrawnRows(
+  el: HTMLElement,
+  k: KnownRows,
+): { readonly base: number; readonly changed: boolean } {
+  const drawn = [...el.querySelectorAll<HTMLElement>('[data-row]')];
+  const ordinary = drawn.find(
+    (n) => !n.hasAttribute('data-group') && !k.tall.has(n.dataset.row ?? ''),
+  );
+  const base = ordinary?.offsetHeight ?? 0;
+  let changed = forgetStale(el, k, base);
+  for (const node of drawn) changed = rememberHeight(k, node) || changed;
+  return { base, changed };
+}
+
+const sameView = (v: WindowView, w: Omit<WindowView, 'version'>): boolean =>
+  v.first === w.first && v.last === w.last && v.height === w.height && v.base === w.base;
+
+/** The next view: the same object while nothing the render uses changed (scrolling inside the same rows). */
+function nextView(
+  v: WindowView,
+  seen: { readonly first: number; readonly last: number },
+  height: number,
+  base: number,
+  changed: boolean,
+): WindowView {
+  const next = { ...seen, height, base };
+  if (!changed && sameView(v, next)) return v;
+  return { ...next, version: v.version + (changed ? 1 : 0) };
+}
+
+/**
+ * Window of the rows in view inside the scrolling container. Rows have different heights (the ones
+ * that tell a perspective wrap to two lines), so each drawn row is measured and the others take
+ * the height of their kind until they are drawn. Keeps only the first and last visible row:
+ * scrolling within the same rows does not render again.
+ */
+function useVirtualWindow(
+  keys: readonly string[],
+  tall: ReadonlySet<string>,
+  scroller: { current: HTMLElement | null },
+): VirtualWindow {
+  const [view, setView] = useState<WindowView>({
+    first: 0,
+    last: 0,
+    height: 0,
+    base: 0,
+    version: 0,
+  });
   const measureRef = useRef(() => {});
+  const known = useRef<KnownRows>({
+    heights: new Map(),
+    tallGuess: 0,
+    width: 0,
+    base: 0,
+    keys,
+    tall,
+  });
+  known.current.keys = keys;
+  known.current.tall = tall;
   useLayoutEffect(() => {
     const el = scroller.current;
     if (!el) return;
     const measure = () => {
-      // The height comes from an item row: the group header (replaced proposal) has
-      // another height.
-      const item = el.querySelector<HTMLElement>('[data-row]:not([data-group])');
-      const row = item?.offsetHeight ?? 0;
-      const next = {
-        first: row > 0 ? Math.floor(el.scrollTop / row) : 0,
-        height: el.clientHeight,
-        row,
-      };
-      setView((v) =>
-        v.first === next.first && v.height === next.height && v.row === next.row
-          ? v
-          : next,
-      );
+      const k = known.current;
+      const { base, changed } = readDrawnRows(el, k);
+      const offsets = rowOffsets(k.keys, sizesOf(k, base));
+      const seen =
+        base > 0
+          ? visibleRows(offsets, el.scrollTop, el.clientHeight)
+          : { first: 0, last: 0 };
+      setView((v) => nextView(v, seen, el.clientHeight, base, changed));
     };
     measureRef.current = measure;
     measure();
@@ -106,22 +226,31 @@ function useVirtualWindow(count: number, scroller: { current: HTMLElement | null
       observer?.disconnect();
     };
   }, [scroller]);
-  // New rows (or the first time with rows): measures the row height again.
-  useLayoutEffect(() => measureRef.current(), [count]);
   const measure = () => measureRef.current();
-  if (view.row <= 0 || view.height <= 0) {
-    return { start: 0, end: Math.min(count, UNMEASURED_ROWS), row: 0, measure };
-  }
-  const start = Math.max(0, view.first - OVERSCAN);
-  const end = Math.min(
-    count,
-    view.first + Math.ceil(view.height / view.row) + 1 + OVERSCAN,
-  );
-  return { start, end, row: view.row, measure };
+  const count = keys.length;
+  const offsets = rowOffsets(keys, sizesOf(known.current, view.base));
+  const measured = view.base > 0 && view.height > 0;
+  const { start, end } = measured
+    ? drawnRange(count, view, OVERSCAN)
+    : { start: 0, end: Math.min(count, UNMEASURED_ROWS) };
+  // New rows drawn (or the first time with rows): measures them again.
+  const firstKey = keys[start];
+  const lastKey = keys[end - 1];
+  useLayoutEffect(() => measureRef.current(), [count, start, end, firstKey, lastKey]);
+  return {
+    start,
+    end,
+    before: measured ? (offsets[start] ?? 0) : 0,
+    after: measured ? (offsets[count] ?? 0) - (offsets[end] ?? 0) : 0,
+    offsets,
+    measured,
+    measure,
+  };
 }
 
 /**
- * How many filter groups are active (decision, types, image, layer, conflicts only):
+ * How many filter groups are active (decision, types, image, layer, conflicts only,
+ * revised only, open perspective only):
  * counts groups, not values.
  */
 export function activeFilterGroups(f: ReviewFiltersState): number {
@@ -130,7 +259,7 @@ export function activeFilterGroups(f: ReviewFiltersState): number {
 
 /**
  * One condition per filter group (decision, types, image, layer, conflicts only,
- * reviewed only): `true` when the group is active. `hasActiveFilters`
+ * reviewed only, open perspective only): `true` when the group is active. `hasActiveFilters`
  * (`src/model/proposalView.ts`) has the same list; the `activeFilterGroups` test checks
  * the two.
  */
@@ -142,6 +271,7 @@ export function activeFilterConditions(f: ReviewFiltersState): readonly boolean[
     f.layerId !== null,
     f.onlyConflicts,
     f.onlyRevised,
+    f.onlyPerspective,
   ];
 }
 
@@ -150,9 +280,15 @@ export function activeFilterConditions(f: ReviewFiltersState): readonly boolean[
  * groups) opens a popover with the controls. Choosing a filter does not close the popover.
  */
 export function ReviewFilters({ names }: { readonly names: ReviewNames }) {
-  const { review } = useEditor();
+  const { review, session } = useEditor();
+  // The checkbox only exists with a perspective open.
+  const openPerspective = session.perspective.id.value;
+  const perspectiveName =
+    session.perspective.perspectives.value.find((x) => x.id === openPerspective)?.name ??
+    t('perspective.principal');
   const d = review.derived;
-  const filters = review.filters.value;
+  // With the Main one open the perspective filter restricts nothing: it is off and out of the count.
+  const filters = effectiveFilters(review.filters.value, openPerspective);
   const counts = d.counts.value;
   const tree = d.tree.value;
   const active = hasActiveFilters(filters);
@@ -262,6 +398,15 @@ export function ReviewFilters({ names }: { readonly names: ReviewNames }) {
             onChange={(e) => review.setFilters({ onlyRevised: e.currentTarget.checked })}
           />
         )}
+        {openPerspective !== null && (
+          <Choice
+            checked={filters.onlyPerspective}
+            label={t('review.filter.onlyPerspective', { name: perspectiveName })}
+            onChange={(e) =>
+              review.setFilters({ onlyPerspective: e.currentTarget.checked })
+            }
+          />
+        )}
       </Popover>
       {active && (
         <>
@@ -343,7 +488,7 @@ function supersededRows(review: ReturnType<typeof useEditor>['review']): Superse
 }
 
 export function ReviewLevels() {
-  const { review, canvas } = useEditor();
+  const { review, canvas, session } = useEditor();
   const names = useReviewNames();
   const d = review.derived;
   const p = d.proposal.value;
@@ -391,7 +536,7 @@ export function ReviewLevels() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedKey, parents]);
 
-  const filters = review.filters.value;
+  const filters = effectiveFilters(review.filters.value, session.perspective.id.value);
   const visibleIds = d.visibleIds.value;
   const active = hasActiveFilters(filters);
   const superseded = p?.status === 'superseded';
@@ -407,12 +552,26 @@ export function ReviewLevels() {
   );
   const flat = superseded ? supersededRows(review) : null;
   const count = flat ? flat.length : rows.length;
-  const win = useVirtualWindow(count, scroller);
+  const rowKeys = flat ? flat.map((r) => r.key) : rows.map((r) => r.key);
+  // The rows that tell their perspective are taller (two lines): the window needs to know them
+  // before they are drawn.
+  const tall = useMemo(
+    () =>
+      new Set(
+        names && p
+          ? p.changes
+              .filter((c) => changePerspectiveName(names, c) !== null)
+              .map((c) => `change:${c.id}`)
+          : [],
+      ),
+    [names, p],
+  );
+  const win = useVirtualWindow(rowKeys, tall, scroller);
 
   // Scrolls to the selected row when it changes (keyboard, N, canvas) and when the row's
   // measurement arrives after the first render. Scrolls once per selection: expanding or
   // collapsing a group afterwards does not make the list jump back.
-  const measured = win.row > 0;
+  const measured = win.measured;
   const scrolledTo = useRef<string | null>(null);
   useEffect(() => {
     const el = scroller.current;
@@ -427,11 +586,7 @@ export function ReviewLevels() {
       : rows.findIndex((r) => r.key === selectedKey);
     if (index < 0 || !measured) return;
     scrolledTo.current = scope;
-    const top = index * win.row;
-    if (top < el.scrollTop) el.scrollTop = top;
-    else if (top + win.row > el.scrollTop + el.clientHeight) {
-      el.scrollTop = top + win.row - el.clientHeight;
-    }
+    el.scrollTop = scrollTopToShow(win.offsets, index, el.scrollTop, el.clientHeight);
     // The window follows right away: the selected row stays drawn (target of the activedescendant).
     win.measure();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -496,6 +651,7 @@ export function ReviewLevels() {
         depth={depth}
         label={label}
         page={showPages ? changePageName(names, c) : null}
+        perspective={changePerspectiveName(names, c)}
         state={state}
         type={types.get(c.id) ?? null}
         expandable={false}
@@ -767,7 +923,7 @@ export function ReviewLevels() {
         }
         onKeyDown={onKeyDown}
       >
-        <div style={{ height: `${win.start * win.row}px` }} aria-hidden="true" />
+        <div style={{ height: `${win.before}px` }} aria-hidden="true" />
         {flat
           ? flat.slice(win.start, win.end).map((r) => {
               if (r.kind === 'group') {
@@ -792,7 +948,7 @@ export function ReviewLevels() {
               const c = changesById.get(row.target.id ?? '');
               return c ? changeRow(c, row.key, row.depth) : null;
             })}
-        <div style={{ height: `${(count - win.end) * win.row}px` }} aria-hidden="true" />
+        <div style={{ height: `${win.after}px` }} aria-hidden="true" />
         {count === 0 && <p class="muted review-none">{t('review.noneShown')}</p>}
       </div>
       <ShortcutFooter />

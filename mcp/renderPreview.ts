@@ -58,6 +58,9 @@ export interface PreviewArgs {
   readonly operationsFile?: string | undefined;
 }
 
+/** What `openPreview` needs: the preview arguments, with the item `ref` when the call has one (`get_perspective` has none). */
+export type OpenArgs = Omit<PreviewArgs, 'ref'> & { readonly ref?: string | undefined };
+
 /** Does the call carry a preview argument? (An empty inline list counts as absent, as in `revise_proposal`.) */
 export function hasPreview(args: Omit<PreviewArgs, 'ref'>): boolean {
   return (
@@ -95,14 +98,11 @@ const PREVIEW_HINTS: Partial<Record<ReviseError['code'], string>> = {
     'the project changed after the proposal was written and it no longer applies: draw without `proposal`, or send a new proposal with `supersedes`',
 };
 
-const projectOfRef = (ref: string): string | undefined =>
-  parseRef(ref)?.project ?? undefined;
+const projectOfRef = (ref: string | undefined): string | undefined =>
+  ref === undefined ? undefined : (parseRef(ref)?.project ?? undefined);
 
 /** The project the preview names: `project`, or the one the reference carries; the two must agree. */
-async function projectNameOf(
-  roots: Roots,
-  args: PreviewArgs,
-): Promise<string | undefined> {
+async function projectNameOf(roots: Roots, args: OpenArgs): Promise<string | undefined> {
   const fromRef = projectOfRef(args.ref);
   if (fromRef !== undefined && args.project !== undefined) {
     const [byRef, byArg] = [
@@ -122,13 +122,13 @@ async function projectNameOf(
 /** The project of a preview without a proposal. */
 async function locationOf(
   roots: Roots,
-  args: PreviewArgs,
+  args: OpenArgs,
   name: string | undefined,
 ): Promise<ProjectLocation> {
   if (name === undefined) {
     throw new ToolError(
       'invalid-arguments',
-      args.ref.startsWith('$')
+      args.ref?.startsWith('$')
         ? 'give `project`: a `$alias` does not carry the project'
         : 'give `project`: a batch is applied to one project',
     );
@@ -348,7 +348,7 @@ async function previewBatch(
 export async function openPreview(
   roots: Roots,
   now: () => number,
-  args: PreviewArgs,
+  args: OpenArgs,
 ): Promise<Previewed> {
   const batch = await resolveOptionalOperations(roots, args);
   const name = await projectNameOf(roots, args);

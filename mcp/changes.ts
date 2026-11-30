@@ -123,6 +123,7 @@ export function createdRefs(refs: Refs, result: BatchResult): Record<string, unk
     m: index.markings,
     a: index.annotations,
     page: new Map(refs.project.pages.map((g) => [g.id, g])),
+    perspective: new Map(refs.project.perspectives.map((x) => [x.id, x])),
   };
   return result.created
     .filter(
@@ -139,6 +140,15 @@ export function createdRefs(refs: Refs, result: BatchResult): Record<string, unk
       if (item.kind === 'page') {
         const page = refs.project.pages.find((g) => g.id === item.id)!;
         return { ...base, kind: 'page', id: page.id, name: page.name };
+      }
+      if (item.kind === 'perspective') {
+        const perspective = refs.project.perspectives.find((x) => x.id === item.id)!;
+        return {
+          ...base,
+          kind: 'perspective',
+          id: perspective.id,
+          name: perspective.name,
+        };
       }
       const kind = item.kind;
       const isArrow = index.arrows.has(item.id);

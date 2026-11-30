@@ -83,7 +83,7 @@ describe('choosing a change on another page opens its page', () => {
     act(() => h.review.setView('current'));
     act(() => h.review.select({ level: 'change', id: move.id }));
     expect(h.session.page.id.value).toBe('PG1');
-    expect(h.session.perspective.locked.value).toBe(true);
+    expect(h.session.perspective.id.value).toBeNull();
   });
 
   it('a change of the page entity does not switch the page', async () => {

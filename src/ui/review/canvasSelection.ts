@@ -3,12 +3,19 @@ import {
   projectIndex,
   proposalIndex,
   type Change,
+  type Project,
   type Proposal,
   type ReviewTarget,
 } from '../../model';
-import { revealItem, type RevealSession } from '../../store/reveal';
+import {
+  openFullOutside,
+  revealItem,
+  shownByPerspective,
+  type RevealSession,
+} from '../../store/reveal';
 import type { ReviewState } from '../../store/review';
 import type { PageState } from '../../store/pages';
+import type { PerspectiveState } from '../../store/perspectives';
 import type { Selection } from '../../store/ui';
 
 // The canvas selection that corresponds to a review level: a single function for the Details
@@ -22,10 +29,13 @@ function itemSelection(
   review: Pick<ReviewState, 'derived'>,
   id: string,
 ): NonNullable<Selection> {
-  // Every page: the item may be on a page that is not the open one (it opens when selected).
+  // Every page: the item may be on a page that is not the open one (it opens when selected). The
+  // open perspective clips the shown project, so the preview (which it does not clip) answers too.
   const shown = review.derived.shownAcrossPages.peek();
+  const preview = review.derived.preview.peek()?.project ?? null;
   const isArrow =
     (shown !== null && projectIndex(shown).arrows.has(id)) ||
+    (preview !== null && projectIndex(preview).arrows.has(id)) ||
     review.derived.proposal
       .peek()
       ?.changes.some((c) => c.entity === 'arrow' && c.entityId === id) === true;
@@ -98,6 +108,11 @@ function createdPageOf(
     : createdPageOf(proposal, container, depth + 1);
 }
 
+/** The page of the item in `project`, or `undefined` when `project` does not have it. */
+function pageIn(project: Project | null, itemId: string): string | undefined {
+  return project ? projectIndex(project).pageOf.get(itemId) : undefined;
+}
+
 /**
  * The page where a review item is, in the view being shown (stage #883, PG4, decision 16): the Current
  * view has an item moved by a page change on its origin page, the Proposed view on its destination.
@@ -111,8 +126,11 @@ export function reviewPageOf(
   target: ReviewTarget | null,
   itemId: string,
 ): string | undefined {
-  const shown = review.derived.shownAcrossPages.peek();
-  const found = shown ? projectIndex(shown).pageOf.get(itemId) : undefined;
+  // The open perspective may hide the item from the project shown: the preview, which it does not
+  // clip, still knows its page.
+  const found =
+    pageIn(review.derived.shownAcrossPages.peek(), itemId) ??
+    pageIn(review.derived.proposedProject.peek(), itemId);
   if (found !== undefined) return found;
   const proposal = review.derived.proposal.peek();
   if (!proposal) return undefined;
@@ -126,13 +144,17 @@ export function reviewPageOf(
 }
 
 /**
- * Opens the page of the review item before it is selected. The review keeps the Completa locked, so
- * only the page changes. A page the proposal itself creates opens in the Proposed view (the page
- * state knows the preview's pages, stage #2177, PF3); in the Current view it does not exist and the
- * page stays where it is.
+ * Opens the page of the review item before it is selected and, when the open perspective of the
+ * project shown does not show the item on that page, the Completa (with the `outside` notice;
+ * stage #2802, PP4, decision 10). A page the proposal itself creates opens in the Proposed view
+ * (the page state knows the preview's pages, stage #2177, PF3); in the Current view it does not
+ * exist and the page stays where it is.
  */
 export function revealReviewItem(
-  session: RevealSession & { readonly page: Pick<PageState, 'setProposed'> },
+  session: RevealSession & {
+    readonly page: Pick<PageState, 'setProposed'>;
+    readonly perspective: Pick<PerspectiveState, 'setProposed'>;
+  },
   review: Pick<ReviewState, 'derived'>,
   target: ReviewTarget | null,
   itemId: string,
@@ -142,8 +164,18 @@ export function revealReviewItem(
     revealItem(session, itemId);
     return;
   }
-  // The page state gets the preview here too, so the reveal does not depend on which effect (this one
-  // or the review's) ran first when the review opens at a saved selection.
-  session.page.setProposed(review.derived.proposedProject.peek());
+  // The page and perspective states get the preview here too, so the reveal does not depend on
+  // which effect (this one or the review's) ran first when the review opens at a saved selection.
+  const proposed = review.derived.proposedProject.peek();
+  session.page.setProposed(proposed);
+  session.perspective.setProposed(proposed);
   if (pageId !== session.page.openId()) session.page.open(pageId);
+  const project = proposed ?? session.store.committed.peek();
+  const openId = session.perspective.openId();
+  if (project === null || openId === null) return;
+  // An item the view being shown lacks (a creation in the Current view) is not hidden by the perspective.
+  if (pageIn(project, itemId) === undefined) return;
+  if (!shownByPerspective(project, openId, pageId, itemId)) {
+    openFullOutside(session.perspective, project, openId, true);
+  }
 }

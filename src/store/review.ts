@@ -4,6 +4,7 @@ import {
   CHANGE_TYPES,
   CANVAS_FILTER,
   NO_FILTERS,
+  effectiveFilters,
   hasActiveFilters,
   proposalIndex,
   reviewKey,
@@ -256,6 +257,8 @@ const resumeSchema = z.object({
     onlyConflicts: z.boolean(),
     // Blob written before stage #644 does not have the field: it counts as off (without changing the version).
     onlyRevised: z.boolean().default(false),
+    // Blob written before stage #2802 does not have the field either: it counts as off.
+    onlyPerspective: z.boolean().default(false),
   }),
   knownConflicts: z.array(z.string()),
 });
@@ -535,6 +538,11 @@ export function createReviewState(session: ProjectSession): ReviewState {
   // The Proposed view's pages go to the page state (stage #2177, PF3, decision 13): a page the
   // proposal creates can be opened; `null` (the Current view, exiting, closing) takes them back.
   const stopSharingPages = effect(() => page.setProposed(derived.proposedProject.value));
+  // The same for the perspectives (stage #2802, PP4, decision 10): a perspective only the proposal
+  // creates can be opened in the Proposed view, and the picker lists the preview's.
+  const stopSharingPerspectives = effect(() =>
+    perspective.setProposed(derived.proposedProject.value),
+  );
 
   const stopWatching = effect(() => {
     const id = proposalId.value;
@@ -579,8 +587,6 @@ export function createReviewState(session: ProjectSession): ReviewState {
       view.value = START_VIEW;
       filters.value = NO_FILTERS;
       store.setReviewing(null);
-      // The swap comes back; the previous perspective does not reopen on its own.
-      perspective.setLocked(false);
     });
   }
 
@@ -645,8 +651,8 @@ export function createReviewState(session: ProjectSession): ReviewState {
       const blob = currentBlob();
       const entry = blob.resume[keyOf(scope, id)];
       batch(() => {
-        // The review shows only the Main one (decision 12): opens it and locks the swap.
-        perspective.setLocked(true);
+        // The review opens on Full with the switch free (stage #2802, decision 10).
+        perspective.openForReview();
         proposalId.value = id;
         store.setReviewing(id);
         undoable.value = null;
@@ -780,7 +786,9 @@ export function createReviewState(session: ProjectSession): ReviewState {
 
     decideVisible: (state) =>
       withOpen(async (id) => {
-        const active = hasActiveFilters(filters.peek());
+        const active = hasActiveFilters(
+          effectiveFilters(filters.peek(), perspective.id.peek()),
+        );
         const targets: ReviewTarget[] = active
           ? derived.visibleIds
               .peek()
@@ -882,7 +890,9 @@ export function createReviewState(session: ProjectSession): ReviewState {
     dispose() {
       stopWatching();
       stopSharingPages();
+      stopSharingPerspectives();
       page.setProposed(null);
+      perspective.setProposed(null);
       closeReview();
       flushResume();
       components.dispose();

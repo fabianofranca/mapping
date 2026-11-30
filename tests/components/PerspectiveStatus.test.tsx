@@ -98,7 +98,11 @@ describe('forced switch notices', () => {
     act(() => {
       session.perspective.notice.value = { kind: 'review' };
     });
-    await waitFor(() => expect(harness.ui.toast.value).toBe('The review shows Full.'));
+    await waitFor(() =>
+      expect(harness.ui.toast.value).toBe(
+        'The review opens on Full. Switch perspective to compare.',
+      ),
+    );
     expect(session.perspective.notice.value).toBeNull();
   });
 });

@@ -121,13 +121,13 @@ describe('PerspectivePicker', () => {
     expect(show).toHaveBeenLastCalledWith({ kind: 'managePerspectives' });
   });
 
-  it('locked in the review: button disabled', async () => {
+  it('in the review the button stays enabled on Full (stage #2802, decision 10)', async () => {
     const { session } = await setup();
-    session.perspective.setLocked(true);
+    session.perspective.openForReview();
     await waitFor(() =>
-      expect((trigger('Full', 'everything') as HTMLButtonElement).disabled).toBe(true),
+      expect((trigger('Full', 'everything') as HTMLButtonElement).disabled).toBe(false),
     );
-    expect(screen.getByText('The review shows Full. Leave it to switch.')).toBeTruthy();
+    expect(screen.queryByText('The review shows Full. Leave it to switch.')).toBeNull();
   });
 
   it('Esc closes and returns the focus to the button; arrows move', async () => {

@@ -4,6 +4,7 @@ import { useReviewSync } from '../../../src/app/useReviewSync';
 import {
   addContainer,
   createArrow,
+  createMarking,
   createPage,
   renameMarking,
   setArrowName,
@@ -64,7 +65,7 @@ describe('review: items on other pages', () => {
     expect(h.ui.selection.value).toEqual({ kind: 'arrow', id: 'R1' });
   });
 
-  it('a change of another page selects its item on its page; the Completa stays locked', async () => {
+  it('a change of another page selects its item on its page; the Completa stays open', async () => {
     const h = await openReview();
     const change = h.review.derived.proposal.value?.changes.find(
       (c) => c.entity === 'marking' && c.entityId === 'M5',
@@ -73,8 +74,99 @@ describe('review: items on other pages', () => {
     act(() => h.review.select({ level: 'change', id: change.id }));
     expect(h.session.page.id.value).toBe('PG2');
     expect(h.ui.selection.value).toEqual({ kind: 'marking', id: 'M5' });
-    expect(h.session.perspective.locked.value).toBe(true);
     expect(h.session.perspective.id.value).toBeNull();
+  });
+
+  it('an item the open perspective does not show opens the Completa with the outside notice (stage #2802, decision 10)', async () => {
+    const h = await openReview();
+    // W shows only I2: M1 (I1) is not in it, so choosing M1 goes back to the Completa.
+    expect(h.session.perspective.open('W')).toBe(true);
+    expect(h.session.perspective.id.value).toBe('W');
+    act(() => h.review.select({ level: 'item', id: 'M1' }));
+    expect(h.session.page.id.value).toBe('PG1');
+    expect(h.session.perspective.id.value).toBeNull();
+    expect(h.session.perspective.notice.value).toEqual({
+      kind: 'outside',
+      name: 'Only I2',
+    });
+    expect(h.ui.selection.value).toEqual({ kind: 'marking', id: 'M1' });
+  });
+
+  it('the switch to the Completa that the review forces does not overwrite the kept choice', async () => {
+    const h = await openReview();
+    expect(h.session.perspective.open('W')).toBe(true);
+    const kept = localStorage.getItem('mapping.openPerspective');
+    expect(kept).toContain('"W"');
+    act(() => h.review.select({ level: 'item', id: 'M1' }));
+    expect(h.session.perspective.id.value).toBeNull();
+    expect(h.session.perspective.notice.value).toMatchObject({ kind: 'outside' });
+    expect(localStorage.getItem('mapping.openPerspective')).toBe(kept);
+  });
+
+  it('an item only the proposal creates, outside the open perspective, opens the Completa too', async () => {
+    const base = pagesProject();
+    const after = createMarking(base, {
+      id: 'M9',
+      containerId: 'I1',
+      rect: { x: 10, y: 10, width: 50, height: 50 },
+    });
+    const h = await openReviewHarness({
+      project: base,
+      proposals: [propose(base, after, { id: 'P1' })],
+    });
+    expect(h.review.open('P1').ok).toBe(true);
+    renderInEditor(h, <Wired />);
+    expect(h.session.perspective.open('W')).toBe(true);
+    act(() => h.review.select({ level: 'item', id: 'M9' }));
+    expect(h.session.perspective.id.value).toBeNull();
+    expect(h.session.perspective.notice.value).toEqual({
+      kind: 'outside',
+      name: 'Only I2',
+    });
+  });
+
+  it('an item the shown view does not have does not drop the open perspective (Current view)', async () => {
+    const base = pagesProject();
+    const after = addContainer(base, {
+      id: 'I9',
+      file: 'images/new.png',
+      width: 500,
+      height: 500,
+      pageId: 'PG2',
+    });
+    const h = await openReviewHarness({
+      project: base,
+      proposals: [propose(base, after, { id: 'P1' })],
+    });
+    expect(h.review.open('P1').ok).toBe(true);
+    renderInEditor(h, <Wired />);
+    act(() => h.review.setView('current'));
+    expect(h.session.perspective.open('W')).toBe(true);
+    act(() => h.review.select({ level: 'item', id: 'I9' }));
+    expect(h.session.perspective.id.value).toBe('W');
+    expect(h.session.perspective.notice.value).toBeNull();
+  });
+
+  it('an arrow the open perspective hides is still selected as an arrow', async () => {
+    const base = createArrow(pagesProject(), { id: 'R1', from: 'M5', to: 'K' });
+    const after = renameMarking(base, 'M1', 'Renamed on page 1');
+    const h = await openReviewHarness({
+      project: base,
+      proposals: [propose(base, after, { id: 'P1' })],
+    });
+    expect(h.review.open('P1').ok).toBe(true);
+    renderInEditor(h, <Wired />);
+    expect(h.session.perspective.open('W')).toBe(true);
+    act(() => h.review.select({ level: 'item', id: 'R1' }));
+    expect(h.ui.selection.value).toEqual({ kind: 'arrow', id: 'R1' });
+  });
+
+  it('an item the open perspective shows keeps it open', async () => {
+    const h = await openReview();
+    expect(h.session.perspective.open('V')).toBe(true);
+    act(() => h.review.select({ level: 'item', id: 'M1' }));
+    expect(h.session.perspective.id.value).toBe('V');
+    expect(h.session.perspective.notice.value).toBeNull();
   });
 
   it('an item on the open page does not switch', async () => {

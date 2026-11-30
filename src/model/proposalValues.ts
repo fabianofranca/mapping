@@ -6,6 +6,7 @@ import {
 } from './proposal';
 import { siblingPosition } from './markings';
 import { projectIndex } from './projectIndex';
+import { currentPerspectiveValue, perspectiveRootRef } from './proposalPerspectives';
 import { isRecord, parseRefValue } from './refs';
 import { writtenSpec } from './serialization';
 import type {
@@ -463,6 +464,8 @@ export function currentValue(p: Project, c: Change): JsonValue | undefined {
       if (!a) return undefined;
       return whole ? annotationValue(a) : annotationField(a, c.field ?? '');
     }
+    case 'perspective':
+      return currentPerspectiveValue(p, c);
   }
 }
 
@@ -567,8 +570,18 @@ function fieldRefs(entity: ChangeEntity, name: string, value: JsonValue): ValueR
   return out;
 }
 
+/**
+ * What an `items.<rootId>` value cites: its root, by the header (a container or a marking). The
+ * whole value of a perspective (creation, removal) and a `null` (the root leaves) cite nothing.
+ */
+function perspectiveRefs(c: Change, value: JsonValue): ValueRef[] {
+  const root = value === null ? null : perspectiveRootRef(c);
+  return root === null ? [] : [{ key: entityKey(root.entity, root.id), strong: true }];
+}
+
 /** What the change's proposed state (`to`) cites. */
 export function toSideRefs(c: Change): ValueRef[] {
+  if (c.entity === 'perspective') return perspectiveRefs(c, c.to);
   if (c.kind === 'remove') return [];
   if (c.kind === 'create' || c.field === null) return entityRefs(c.entity, c.to);
   return fieldRefs(c.entity, c.field, c.to);
@@ -576,6 +589,7 @@ export function toSideRefs(c: Change): ValueRef[] {
 
 /** What the change's previous state (`from`) cites. */
 export function fromSideRefs(c: Change): ValueRef[] {
+  if (c.entity === 'perspective') return perspectiveRefs(c, c.from);
   if (c.kind === 'create') return [];
   if (c.kind === 'remove' || c.field === null) return entityRefs(c.entity, c.from);
   return fieldRefs(c.entity, c.field, c.from);

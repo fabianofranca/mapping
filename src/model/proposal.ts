@@ -24,6 +24,12 @@ import { creationParents } from './creationRule';
 import { natureOf } from './nature';
 import { projectIndex } from './projectIndex';
 import {
+  checkPerspectiveHeader,
+  perspectiveFieldSchema,
+  perspectiveWholeSchema,
+  usesPerspectives,
+} from './proposalPerspectives';
+import {
   MAX_VARIANT_GROUP_LENGTH,
   READING_DIRECTIONS,
   type JsonValue,
@@ -39,7 +45,10 @@ import {
 export const PROPOSAL_FORMAT = 'mapping-proposal';
 export const PROPOSAL_FORMAT_VERSION = 4;
 /**
- * Versions read, from 1 to 16: 16 adds the `merge` marker of the merge proposal (the optional root field `merge`,
+ * Versions read, from 1 to 17: 17 adds the `perspective` entity (create, remove, `name` and `items.<rootId>`
+ * changes of the "For everyone" perspectives, stage #2802) and is only written when the proposal carries one
+ * (it includes what 16 and the earlier ones have, the merge marker included); an earlier file with the entity
+ * is refused; 16 adds the `merge` marker of the merge proposal (the optional root field `merge`,
  * `{ kept }`, stage #3220) and is only written by the git merge driver (`buildMergeProposal`); an earlier file
  * with `merge` is refused (it includes what 15 and the earlier ones have); 15 adds the stored structure of the materialized markings (the marking's `parent`
  * field, `{ parentId, slot? }`, and the `slot` in the value of a created or removed marking, schema v27; the
@@ -73,7 +82,7 @@ export const PROPOSAL_FORMAT_VERSION = 4;
  * mode).
  */
 export const PROPOSAL_FORMAT_VERSIONS = [
-  1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16,
+  1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17,
 ] as const;
 
 /**
@@ -297,6 +306,14 @@ export const PROPOSAL_STRUCTURE_FORMAT_VERSION = 15;
  */
 export const PROPOSAL_MERGE_FORMAT_VERSION = 16;
 
+/**
+ * Proposal version that carries the `perspective` entity (stage #2802): the creation, removal and rename of the
+ * "For everyone" perspectives and the `items.<rootId>` changes (send, move and remove of a root in one). An
+ * earlier reader would refuse the unknown entity as an entity error; the version makes the refusal explicit
+ * ("perspectives only exist in formatVersion 17 or later"). 17 includes what 16 and the earlier ones have.
+ */
+export const PROPOSAL_PERSPECTIVES_FORMAT_VERSION = 17;
+
 /** The entities a merge can keep as ours: the change entities, plus what the proposal does not compare. */
 export const MERGE_KEPT_ENTITIES = [
   'specialization',
@@ -421,10 +438,23 @@ function hasContainerClasses(value: JsonValue): boolean {
   );
 }
 
+/** 17 (perspectives) or 16 (the merge marker, never written by a creation or revision): the versions above the loop. */
+function newestVersionFor(
+  changes: readonly Change[],
+  current: number,
+): (typeof PROPOSAL_FORMAT_VERSIONS)[number] | undefined {
+  if (current === PROPOSAL_PERSPECTIVES_FORMAT_VERSION || usesPerspectives(changes)) {
+    return PROPOSAL_PERSPECTIVES_FORMAT_VERSION;
+  }
+  return current === PROPOSAL_MERGE_FORMAT_VERSION
+    ? PROPOSAL_MERGE_FORMAT_VERSION
+    : undefined;
+}
+
 /**
- * The `formatVersion` that creation or revision writes: 15 with a stored structure, 14 with a variant group, 13 with a decorative marking, 12 with a drawing mode map, 11 with container classes, 10 with pages, 9 with an anchor, 8 with a direction, 7
+ * The `formatVersion` that creation or revision writes: 17 with perspectives, 15 with a stored structure, 14 with a variant group, 13 with a decorative marking, 12 with a drawing mode map, 11 with container classes, 10 with pages, 9 with an anchor, 8 with a direction, 7
  * with a density, 6 with a drawing mode, otherwise `fallback` (4 on creation, 5 on revision).
- * `current` is the version of the proposal being rewritten: a 6 to 16 never goes down. `after` is the
+ * `current` is the version of the proposal being rewritten: a 6 to 17 never goes down. `after` is the
  * proposed project: with it, a created materialized marking that has a parent also asks for 15.
  */
 export function proposalFormatVersionFor(
@@ -433,7 +463,8 @@ export function proposalFormatVersionFor(
   current = 0,
   after?: Project,
 ): (typeof PROPOSAL_FORMAT_VERSIONS)[number] {
-  if (current === PROPOSAL_MERGE_FORMAT_VERSION) return PROPOSAL_MERGE_FORMAT_VERSION;
+  const newest = newestVersionFor(changes, current);
+  if (newest !== undefined) return newest;
   if (current === PROPOSAL_STRUCTURE_FORMAT_VERSION || usesStructure(changes)) {
     return PROPOSAL_STRUCTURE_FORMAT_VERSION;
   }
@@ -524,7 +555,8 @@ export type ChangeEntity =
   | 'image'
   | 'marking'
   | 'arrow'
-  | 'annotation';
+  | 'annotation'
+  | 'perspective';
 
 export const CHANGE_ENTITIES: readonly ChangeEntity[] = [
   'specialization',
@@ -537,6 +569,7 @@ export const CHANGE_ENTITIES: readonly ChangeEntity[] = [
   'marking',
   'arrow',
   'annotation',
+  'perspective',
 ];
 
 /**
@@ -887,7 +920,14 @@ const entitySchemas: Record<ChangeEntity, z.ZodType> = {
   marking: markingSchema,
   arrow: arrowValue,
   annotation: annotationValueSchema,
+  // Creation and removal differ (`wholeEntitySchema`); this is the creation's.
+  perspective: perspectiveWholeSchema('create'),
 };
+
+/** The schema of the whole value of a creation or removal. */
+function wholeEntitySchema(entity: ChangeEntity, kind: ChangeKind): z.ZodType {
+  return entity === 'perspective' ? perspectiveWholeSchema(kind) : entitySchemas[entity];
+}
 
 const imageFieldSchemas: Record<(typeof IMAGE_FIELDS)[number], z.ZodType> = {
   name: z.string().nullable(),
@@ -977,6 +1017,8 @@ function fieldSchema(entity: ChangeEntity, field: string): z.ZodType | null {
         return field.length > ENTRIES_FIELD_PREFIX.length ? entryValue : null;
       }
       return has(annotationFieldSchemas, field) ? annotationFieldSchemas[field] : null;
+    case 'perspective':
+      return perspectiveFieldSchema(field);
     default:
       return null;
   }
@@ -1048,6 +1090,7 @@ const changeSchema = z
     if (projectLevel && (c.imageId !== null || c.markingId !== null)) {
       add(['imageId'], 'project changes have neither imageId nor markingId');
     }
+    if (c.entity === 'perspective') checkPerspectiveHeader(c, add);
     // A marking (and annotation) without a container belongs to a canvas marking; only the image
     // requires the id.
     if (c.entity === 'image' && c.imageId === null) add(['imageId'], 'required');
@@ -1092,7 +1135,7 @@ const changeSchema = z
     if (c.field !== null) {
       add(['field'], 'must be null in creation, removal, specialization and repository');
     }
-    const schema = entitySchemas[c.entity];
+    const schema = wholeEntitySchema(c.entity, c.kind);
     if (c.kind !== 'create') checkValue(schema, c.from, ctx, ['from']);
     else if (c.from !== null) add(['from'], 'must be null in creation');
     if (c.kind !== 'remove') checkValue(schema, c.to, ctx, ['to']);
@@ -1311,6 +1354,25 @@ function checkMergeVersion(
   );
 }
 
+/**
+ * The `perspective` entity exists from formatVersion 17: an earlier file with it is refused (an earlier reader
+ * would refuse the entity too, but as an entity error instead of a version one).
+ */
+function checkPerspectivesVersion(
+  p: { readonly formatVersion: number; readonly changes: readonly Change[] },
+  add: AddIssue,
+): void {
+  if (p.formatVersion >= PROPOSAL_PERSPECTIVES_FORMAT_VERSION) return;
+  p.changes.forEach((c, i) => {
+    if (c.entity === 'perspective') {
+      add(
+        ['changes', i, 'entity'],
+        `perspectives only exist in formatVersion ${PROPOSAL_PERSPECTIVES_FORMAT_VERSION} or later`,
+      );
+    }
+  });
+}
+
 export const proposalSchema = z
   .object({
     format: z.literal(PROPOSAL_FORMAT, { error: `must be "${PROPOSAL_FORMAT}"` }),
@@ -1332,8 +1394,9 @@ export const proposalSchema = z
         z.literal(14),
         z.literal(15),
         z.literal(16),
+        z.literal(17),
       ],
-      { error: 'must be 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15 or 16' },
+      { error: 'must be 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16 or 17' },
     ),
     id: proposalId,
     title: z.string().trim().min(1, 'cannot be empty'),
@@ -1408,6 +1471,7 @@ export const proposalSchema = z
     checkVariantGroupVersion(p, add);
     checkStructureVersion(p, add);
     checkMergeVersion(p, add);
+    checkPerspectivesVersion(p, add);
     const noteIds = new Set<string>();
     p.notes.forEach((n, i) => {
       if (noteIds.has(n.id)) add(['notes', i, 'id'], `duplicate id "${n.id}"`);

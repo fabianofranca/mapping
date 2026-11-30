@@ -1076,7 +1076,7 @@ export interface ReviewSources {
   readonly seen: ReadonlySignal<ReadonlySet<string>>;
   /**
    * Id of the open perspective (`session.perspective.id`; `null` = the Main one). Without it, the
-   * Main one. The review locks the Main one, so it is `null` while a proposal is open.
+   * Main one. The review opens on the Main one with the switch free (stage #2802).
    */
   readonly perspectiveId?: ReadonlySignal<string | null>;
   /**
@@ -1721,6 +1721,7 @@ export function createReviewDerived(
       sources.filters.value,
       conflictIds.value,
       revisedIds.value,
+      sources.perspectiveId?.value ?? null,
     ).map((c) => c.id);
   });
 

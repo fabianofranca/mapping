@@ -5,15 +5,18 @@ import {
   addAnnotation,
   addPerspective,
   appendMessage,
+  buildPerspective,
   createMarking,
   createPage,
   openThread,
   prepareRevision,
   renameMarking,
+  renamePerspective,
   reviseProposal,
   serializeThread,
   setMarkingRect,
   threadFilePath,
+  type Project,
   type Proposal,
   type Thread,
   type ThreadAuthor,
@@ -79,6 +82,7 @@ function conversation(links: readonly (string | null)[], id = 'T1'): Thread {
 
 async function open(
   options: {
+    project?: Project;
     proposals?: readonly Proposal[];
     thread?: Thread;
     conversation?: boolean;
@@ -86,6 +90,7 @@ async function open(
 ) {
   const thread = options.thread ?? conversation(['P1']);
   const h = await openHarness({
+    ...(options.project ? { project: options.project } : {}),
     proposals: options.proposals ?? [creation()],
     files: { [threadFilePath(thread.id, false)]: serializeThread(thread) },
   });
@@ -101,6 +106,20 @@ async function open(
 }
 
 describe('QuickReviewState.current: which proposal', () => {
+  it('is none for a proposal with a perspective change: the quick review stays on Full only (stage #2802, decision 15)', async () => {
+    const withPerspective = addPerspective(
+      base,
+      buildPerspective(base, { id: 'PS1', name: 'Mobile', startFrom: null }),
+    );
+    const proposal = propose(
+      withPerspective,
+      renamePerspective(withPerspective, 'PS1', 'Phone'),
+    );
+    expect(proposal.changes.map((c) => c.entity)).toEqual(['perspective']);
+    const { quick } = await open({ project: withPerspective, proposals: [proposal] });
+    expect(quick.current.value).toBeNull();
+  });
+
   it('is the view of the proposal the latest message with a proposal links', async () => {
     const { quick, session } = await open();
     const view = quick.current.value;

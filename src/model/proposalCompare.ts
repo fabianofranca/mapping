@@ -1,4 +1,5 @@
 import type { Change, ChangeEntity, Proposal } from './proposal';
+import { perspectiveItemRoot } from './proposalPerspectives';
 import { entityKey, jsonEqual } from './proposalValues';
 import { isRecord } from './refs';
 import type { JsonValue } from './types';
@@ -39,7 +40,7 @@ function backgroundText(value: JsonValue | undefined): string {
  * The creations of a proposal seen through the readable path, which does not depend on the
  * ids generated at each `propose_changes`: image by name (or file); marking by image (or
  * Canvas) › parent › name; arrow by its endpoints (origin → destination) and name;
- * annotation by marking › layer › type › name; layer by name. Entities that already exist
+ * annotation by marking › layer › type › name; layer by name; perspective by name. Entities that already exist
  * in the project enter by id (it is the same in both proposals).
  */
 class Created {
@@ -58,6 +59,27 @@ class Created {
   /** Path of the creation; `null` if the change is not a creation. */
   pathOf(c: Change): string | null {
     return c.kind === 'create' ? this.path(c.entity, c.entityId, new Set()) : null;
+  }
+
+  /**
+   * The key that pairs a change with its twin in another proposal: the entity and field, with a perspective
+   * created in the proposal read by its name and an `items.<rootId>` field by the root's path (the
+   * generated ids differ between proposals).
+   */
+  matchKey(c: Change): string {
+    if (c.entity !== 'perspective') return changeKey(c);
+    const perspective = this.path('perspective', c.entityId, new Set());
+    const root = perspectiveItemRoot(c.field);
+    if (root === null) return `${perspective}|${c.field ?? ''}`;
+    const kind: ChangeEntity = c.imageId === null ? 'marking' : 'image';
+    return `${perspective}|items.${this.path(kind, root, new Set())}`;
+  }
+
+  /** The entity of the change, by the stable path when it is a perspective created in the proposal. */
+  entityRef(c: Change): string {
+    return c.entity === 'perspective'
+      ? this.path('perspective', c.entityId, new Set())
+      : entityKey(c.entity, c.entityId);
   }
 
   /** The value with the ids generated in this proposal replaced by the stable form. */
@@ -102,6 +124,8 @@ class Created {
       path = `layer(${text(to.name)})`;
     } else if (kind === 'page') {
       path = `page(${text(to.name)})`;
+    } else if (kind === 'perspective') {
+      path = `perspective(${text(to.name)})`;
     } else {
       path = `#${key}`;
     }
@@ -149,13 +173,15 @@ export function compareProposals(
 ): Map<string, ChangeComparison> {
   const prevCreated = new Created(previous);
   const nextCreated = new Created(next);
-  const byKey = new Map<string, Change>();
+  // A list per key: two created roots with the same readable path pair one by one, in order.
+  const byKey = new Map<string, Change[]>();
   const byEntity = new Set<string>();
   const bySource = new Map<string, Change>();
   const byPath = new Map<string, Change[]>();
   for (const c of next.changes) {
-    byKey.set(changeKey(c), c);
-    byEntity.add(entityKey(c.entity, c.entityId));
+    const key = nextCreated.matchKey(c);
+    byKey.set(key, [...(byKey.get(key) ?? []), c]);
+    byEntity.add(nextCreated.entityRef(c));
     const source = sourceKey(c);
     if (source !== null && !bySource.has(source)) bySource.set(source, c);
   }
@@ -171,7 +197,8 @@ export function compareProposals(
   for (const c of previous.changes) {
     const source = sourceKey(c);
     const match =
-      (source === null ? undefined : bySource.get(source)) ?? byKey.get(changeKey(c));
+      (source === null ? undefined : bySource.get(source)) ??
+      byKey.get(prevCreated.matchKey(c))?.shift();
     if (match) {
       used.add(match.id);
       result.set(c.id, compare(c, match));
@@ -194,7 +221,7 @@ export function compareProposals(
       result.set(c.id, compare(c, twin));
       continue;
     }
-    const touched = byEntity.has(entityKey(c.entity, c.entityId));
+    const touched = byEntity.has(prevCreated.entityRef(c));
     result.set(c.id, touched ? 'different' : 'missing');
   }
   return result;

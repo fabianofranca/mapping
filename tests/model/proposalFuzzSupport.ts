@@ -1,12 +1,22 @@
 import {
+  addContainer,
+  addPerspective,
   approximateMeasurer,
+  buildPerspective,
   createMarking,
   moveMarking,
+  moveRootsInPerspective,
+  projectIndex,
   removeMarking,
+  removePerspective,
+  removeRootsFromPerspective,
+  renamePerspective,
   reorderMarking,
+  sendRootsToPerspective,
   setMarkingParent,
   setMarkingRect,
   siblingPosition,
+  wrapItems,
   type Project,
   type ProjectContainer,
   type Rect,
@@ -236,4 +246,83 @@ export function structuredOps(p: Project, r: Rand, tag: string, ops: number): Pr
   let out = p;
   for (let i = 0; i < ops; i++) out = structuredOp(out, r, tag, nextId);
   return out;
+}
+
+/** A base with a container, canvas markings and two perspectives (the first starts from Full). */
+export function perspectiveBaseProject(r: Rand, emptyBase: Project): Project {
+  let p: Project = { ...emptyBase, containers: [CONTAINER] };
+  p = addContainer(p, { id: 'C2', file: 'images/c2.jpg', width: 80, height: 80 });
+  for (let i = 0; i < 2 + int(r, 3); i++) {
+    p = tryOp(p, () =>
+      createMarking(p, { id: `K${i}`, containerId: null, rect: gridRect(r, false) }),
+    );
+  }
+  p = addPerspective(p, buildPerspective(p, { id: 'P0', name: 'Zero', startFrom: null }));
+  return addPerspective(
+    p,
+    buildPerspective(p, { id: 'P1', name: 'One', startFrom: 'empty' }),
+  );
+}
+
+const rootsOf = (p: Project): string[] =>
+  [...projectIndex(p).rootOf].filter(([id, root]) => id === root).map(([id]) => id);
+
+/** A random project or perspective operation (the ones that reach the roots of the perspectives). */
+export function perspectiveOp(p: Project, r: Rand, nextId: () => string): Project {
+  const roots = rootsOf(p);
+  const target = p.perspectives.length > 0 ? pick(r, p.perspectives) : undefined;
+  const some = roots.filter(() => r() < 0.5);
+  const kind = int(r, 9);
+  if (kind === 0 || target === undefined) {
+    const id = nextId();
+    const start = pick(r, [null, 'empty', ...p.perspectives] as const);
+    return tryOp(p, () =>
+      addPerspective(
+        p,
+        buildPerspective(p, { id: `PN${id}`, name: `Name ${id}`, startFrom: start }),
+      ),
+    );
+  }
+  switch (kind) {
+    case 1:
+      return tryOp(p, () => renamePerspective(p, target.id, `Name ${nextId()}`));
+    case 2:
+      return tryOp(p, () => removePerspective(p, target.id));
+    case 3:
+    case 4:
+      return tryOp(p, () => sendRootsToPerspective(p, target.id, some, null));
+    case 5:
+      return tryOp(p, () => removeRootsFromPerspective(p, target.id, some));
+    case 6:
+      return tryOp(p, () =>
+        moveRootsInPerspective(
+          p,
+          target.id,
+          target.items
+            .filter(() => r() < 0.5)
+            .map((i) => ({ root: i.root, dx: 10 * (1 + int(r, 5)), dy: 0 })),
+        ),
+      );
+    case 7: {
+      const refs = p.markings
+        .filter((m) => m.containerId === null && r() < 0.6)
+        .map((m) => ({ kind: 'marking' as const, id: m.id }));
+      return tryOp(p, () =>
+        wrapItems(p, { id: `W${nextId()}`, items: refs }, { settle: true }),
+      );
+    }
+    default: {
+      const canvas = p.markings.filter((m) => m.containerId === null);
+      const m = canvas.length > 0 ? pick(r, canvas) : undefined;
+      if (m !== undefined && r() < 0.5) return tryOp(p, () => removeMarking(p, m.id));
+      return tryOp(p, () =>
+        addContainer(p, {
+          id: `D${nextId()}`,
+          file: 'images/d.jpg',
+          width: 50,
+          height: 50,
+        }),
+      );
+    }
+  }
 }

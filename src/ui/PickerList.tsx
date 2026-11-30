@@ -60,6 +60,8 @@ interface PickerOptionProps {
   readonly name: string;
   readonly selected: boolean;
   readonly onPick: () => void;
+  /** The row cannot be picked (a perspective the proposal deletes). */
+  readonly disabled?: boolean;
   /** What follows the name (counts, notes), with the caller's classes. */
   readonly children?: ComponentChildren;
 }
@@ -69,6 +71,7 @@ export function PickerOption({
   name,
   selected,
   onPick,
+  disabled,
   children,
 }: PickerOptionProps) {
   return (
@@ -79,6 +82,7 @@ export function PickerOption({
       class={rowClass}
       aria-selected={selected}
       data-name={name}
+      disabled={disabled}
       onClick={onPick}
     >
       <span class={`${rowClass}-check`} aria-hidden="true">

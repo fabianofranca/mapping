@@ -7,6 +7,7 @@ import {
   moveMarking,
   parseProposal,
   patchProject,
+  perspectiveValue,
   prepareRevision,
   removeMarking,
   renameAnnotation,
@@ -25,6 +26,8 @@ import {
 import { emptyProject } from './fixtures';
 import {
   CONTAINER,
+  perspectiveBaseProject,
+  perspectiveOp,
   create,
   gridRect,
   int,
@@ -165,7 +168,14 @@ function normalized(p: Project): string {
     markings: sorted(p.markings),
     arrows: sorted(p.arrows),
     annotations: sorted(p.annotations),
+    // A proposal carries only `id`, `name` and `items` of a perspective: `perspectivesShape` checks them.
+    perspectives: [],
   });
+}
+
+/** The perspectives as a proposal carries them: `id`, `name` and `items` (never `hiddenLayers`). */
+function perspectivesShape(p: Project): string {
+  return json(p.perspectives.map((x) => perspectiveValue(x)));
 }
 
 interface Tally {
@@ -217,6 +227,18 @@ interface Generator {
 const OBSERVED: Generator = { base: baseProject, ops: applyOps };
 /** Materialized markings with a stored structure (stage #3087, MS5) among observation markings. */
 const STRUCTURED: Generator = { base: structuredBaseProject, ops: structuredOps };
+
+/** Perspective operations (stage #2802, PP2): create, rename, delete, send, leave and move over a base with perspectives. */
+const PERSPECTIVES: Generator = {
+  base: (r) => perspectiveBaseProject(r, emptyProject()),
+  ops: (p, r, tag, count) => {
+    let n = 0;
+    const nextId = () => `${tag}${n++}`;
+    let out = p;
+    for (let i = 0; i < count; i++) out = perspectiveOp(out, r, nextId);
+    return out;
+  },
+};
 
 function fuzz(
   gen: Generator,
@@ -317,6 +339,7 @@ function fuzz(
       const equal =
         applied.problems.length === 0 &&
         normalized(applied.project) === normalized(target) &&
+        perspectivesShape(applied.project) === perspectivesShape(target) &&
         same(applied.project, target);
       if (!equal) {
         if (applied.problems.length === 0 && unexpressible({ base, after: target })) {
@@ -363,6 +386,18 @@ describe('proposal revision: fuzz with a stored structure (#3087)', () => {
     );
     expect(failures.slice(0, 15)).toEqual([]);
     expect((tally['revised'] ?? 0) / STRUCTURED_CASES).toBeGreaterThan(0.4);
+    expect(tally['with-new']).toBeGreaterThan(0);
+    expect(tally['with-dropped']).toBeGreaterThan(0);
+    expect(exception).toEqual([]);
+  });
+});
+
+describe('proposal revision: fuzz with perspective operations (#2802)', () => {
+  const PERSPECTIVE_CASES = 400;
+  it(`${PERSPECTIVE_CASES} cases: the revised proposal applies to what the batch made, frozen refuses`, () => {
+    const { tally, failures, exception } = fuzz(PERSPECTIVES, 2803, PERSPECTIVE_CASES);
+    expect(failures.slice(0, 15)).toEqual([]);
+    expect((tally['revised'] ?? 0) / PERSPECTIVE_CASES).toBeGreaterThan(0.3);
     expect(tally['with-new']).toBeGreaterThan(0);
     expect(tally['with-dropped']).toBeGreaterThan(0);
     expect(exception).toEqual([]);

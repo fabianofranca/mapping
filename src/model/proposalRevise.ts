@@ -10,9 +10,11 @@ import {
   type RevisionDropped,
 } from './proposal';
 import { materializedIds } from './nature';
+import { projectIndex } from './projectIndex';
 import { computeChanges } from './proposalChanges';
 import { patchProject, validateAccepted, type ProposalIssue } from './proposalApply';
 import { dependentChanges, proposalIndex } from './proposalReview';
+import { perspectiveItemRoot } from './proposalPerspectives';
 import { jsonEqual } from './proposalValues';
 import type { JsonValue, Project } from './types';
 
@@ -229,6 +231,16 @@ interface Classification {
 }
 
 /**
+ * Is `old` a perspective's `items.<root>` change whose root is no longer a root in the result (the batch removed
+ * it, or put it inside another marking or container)? Its entry in the perspective no longer holds, even though
+ * the batch never touched the perspective: reconciliation drops it.
+ */
+function lostRoot(after: Project, old: Change): boolean {
+  const root = old.entity === 'perspective' ? perspectiveItemRoot(old.field) : null;
+  return root !== null && projectIndex(after).rootOf.get(root) !== root;
+}
+
+/**
  * Classifies the changes that remained by the net effect `net` (from the current project to the
  * result) and by what the batch touched, `batch` (from the proposed state to the result).
  */
@@ -237,6 +249,7 @@ function classify(
   net: readonly Change[],
   batch: readonly Change[],
   solid: ReadonlySet<string>,
+  after: Project,
 ): Classification {
   const byKey = new Map(net.map((n) => [changeKey(n), n]));
   const touched = touchedBy(batch);
@@ -249,7 +262,9 @@ function classify(
         ? { kind: 'same', old, next }
         : { kind: 'swapped', old, next };
     }
-    return wasTouched(touched, old) ? { kind: 'retired', old } : { kind: 'same', old };
+    return wasTouched(touched, old) || lostRoot(after, old)
+      ? { kind: 'retired', old }
+      : { kind: 'same', old };
   });
   return { verdicts, fresh: net.filter((n) => !used.has(n)) };
 }
@@ -458,7 +473,7 @@ export function reviseProposal(
   const after = args.after ?? prep.proposed;
   const net = computeChanges(project, after);
   const batch = args.after ? computeChanges(prep.proposed, after) : [];
-  const classified = classify(kept, net, batch, materializedIds(after));
+  const classified = classify(kept, net, batch, materializedIds(after), after);
   const { fresh } = classified;
   const verdicts = settleAnchors(project, after, net, classified);
 

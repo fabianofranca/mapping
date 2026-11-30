@@ -22,6 +22,12 @@ const item = (what: string) =>
       `${what}: reference (\`mapping://project/m/3f2a9c1e\`, \`m/3f2a9c1e\`), full id or alias \`$name\` created earlier in the batch.`,
     );
 
+const perspective = z
+  .string()
+  .describe(
+    'Perspective ("For everyone" ones, see `perspectives` in get_project): id, name (case-insensitive) or alias `$name` of an `add_perspective` earlier in the batch.',
+  );
+
 const layer = z
   .string()
   .describe('Layer: id, name, `specId/layerId` (specialization layer) or alias `$name`.');
@@ -386,6 +392,74 @@ export const operationSchema = z.discriminatedUnion('op', [
         'Roots to take to the page, each with everything that belongs to it (its markings, and the arrows among them). They keep their relative positions and enter at the right of what the page already holds. A marking inside a container is not a root (`not-root`).',
       ),
     page: page.describe('Destination page (id, name or alias).'),
+  }),
+  // Perspectives ("For everyone")
+  z.object({
+    op: z.literal('add_perspective'),
+    as: alias.describe(
+      'Temporary alias (e.g. "$mobile") to name the perspective in the `perspective` of the following operations (the name also works).',
+    ),
+    name: z
+      .string()
+      .describe(
+        'Name of the perspective (not empty; unique among the "For everyone" ones, case-insensitive; an "Only me" perspective of the user may take it later: applying then reports `perspective-duplicate-name` in the review).',
+      ),
+    start: z
+      .string()
+      .optional()
+      .describe(
+        'Where it starts from: `"empty"` (the default: no roots), `"main"` (every root of the project at its Full position, like the app\'s **Start from** Full) or another perspective (id, name or alias: a copy of its roots and positions). A copy never takes hidden layers. The words `empty` and `main` always mean those starts.',
+      ),
+  }),
+  z.object({
+    op: z.literal('rename_perspective'),
+    perspective,
+    name: z
+      .string()
+      .describe('New name (not empty; unique among the perspectives, case-insensitive).'),
+  }),
+  z.object({
+    op: z.literal('delete_perspective'),
+    perspective: perspective.describe(
+      'Perspective to delete (its roots stay in the project; nothing else is deleted).',
+    ),
+  }),
+  z.object({
+    op: z.literal('send_to_perspective'),
+    perspective,
+    roots: z
+      .array(item('Root (container, canvas marking or floating marking)'))
+      .min(1)
+      .describe(
+        'Roots to send, from Full: each one not yet in the perspective enters near its reference root, at the nearest free spot or in the arrival area; one already there stays where it is. A marking inside a container is not a root (`not-root`). A root the batch creates enters no perspective unless it is sent here.',
+      ),
+  }),
+  z.object({
+    op: z.literal('remove_from_perspective'),
+    perspective,
+    roots: z
+      .array(item('Root'))
+      .min(1)
+      .describe(
+        'Roots to take out of the perspective (they stay in the project and in Full). A root the perspective does not have fails with `root-not-in-perspective`.',
+      ),
+  }),
+  z.object({
+    op: z.literal('move_in_perspective'),
+    perspective,
+    root: item(
+      'Root (container, canvas marking or floating marking) that the perspective has',
+    ),
+    x: z
+      .number()
+      .finite()
+      .describe(
+        'New left edge on the canvas of the perspective (canvas units; whole numbers for a marking root, `rect-not-integer` otherwise).',
+      ),
+    y: z
+      .number()
+      .finite()
+      .describe('New top edge on the canvas of the perspective (same rule as `x`).'),
   }),
   // Specializations
   z.object({
