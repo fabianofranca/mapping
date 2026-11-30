@@ -29,19 +29,28 @@ test('in a narrow Tree no row content shows past its item, under the padlock', a
   page,
 }) => {
   await openExample(page);
-  const rows = await page.locator('.tree-row').evaluateAll((els) =>
-    els.flatMap((row) => {
-      const item = row.querySelector('.tree-item');
-      const lock = row.querySelector('.tree-lock');
-      if (!item || !lock) return [];
-      const clip = getComputedStyle(item).overflowX !== 'visible';
-      const right = [...item.querySelectorAll('.tree-label, .tree-dots')]
-        .map((el) => el.getBoundingClientRect().right)
-        .reduce((a, b) => Math.max(a, b), 0);
-      const visible = clip ? Math.min(right, item.getBoundingClientRect().right) : right;
-      return [{ visible, lockLeft: lock.getBoundingClientRect().left }];
-    }),
-  );
+  // The padlock of an unlocked row sits over its item's end and shows with the mouse: hover each row, then measure it.
+  const count = await page.locator('.tree-row').count();
+  const rows: { visible: number; lockLeft: number }[] = [];
+  for (let i = 0; i < count; i++) {
+    const row = page.locator('.tree-row').nth(i);
+    await row.hover();
+    rows.push(
+      ...(await row.evaluate((el) => {
+        const item = el.querySelector('.tree-item');
+        const lock = el.querySelector('.tree-lock');
+        if (!item || !lock) return [];
+        const clip = getComputedStyle(item).overflowX !== 'visible';
+        const right = [...item.querySelectorAll('.tree-label, .tree-dots')]
+          .map((n) => n.getBoundingClientRect().right)
+          .reduce((a, b) => Math.max(a, b), 0);
+        const visible = clip
+          ? Math.min(right, item.getBoundingClientRect().right)
+          : right;
+        return [{ visible, lockLeft: lock.getBoundingClientRect().left }];
+      })),
+    );
+  }
   expect(rows.length).toBeGreaterThan(10);
   for (const r of rows) expect(r.visible).toBeLessThanOrEqual(r.lockLeft + 0.5);
 });

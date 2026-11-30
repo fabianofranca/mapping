@@ -503,8 +503,8 @@ describe('docs/TESTING-NUVEM.md (modes, scripts and report flow)', () => {
       expect(r16).toContain('OutlinedButton');
     });
 
-    it('the cloud prompt lists the scripts up to R70', () => {
-      expect(prompt).toContain('R0 to R70');
+    it('the cloud prompt lists the scripts up to R71', () => {
+      expect(prompt).toContain('R0 to R71');
     });
   });
 
@@ -572,8 +572,8 @@ describe('docs/TESTING-NUVEM.md (modes, scripts and report flow)', () => {
       expect(r17).toContain('Apply zip…');
     });
 
-    it('the cloud prompt lists the scripts up to R70', () => {
-      expect(prompt).toContain('R0 to R70');
+    it('the cloud prompt lists the scripts up to R71', () => {
+      expect(prompt).toContain('R0 to R71');
     });
   });
 
@@ -648,12 +648,12 @@ describe('docs/TESTING-NUVEM.md (modes, scripts and report flow)', () => {
       expect(JSON.parse(block)).toEqual(JSON.parse(fixture));
     });
 
-    it('the cloud prompt lists the scripts up to R70', () => {
-      expect(prompt).toContain('R0 to R70');
+    it('the cloud prompt lists the scripts up to R71', () => {
+      expect(prompt).toContain('R0 to R71');
     });
 
-    it('the full-round order enumeration ends at R70, like the heading', () => {
-      expect(prompt).toContain('R5, R8 and R9 to R70.');
+    it('the full-round order enumeration ends at R71, like the heading', () => {
+      expect(prompt).toContain('R5, R8 and R9 to R71.');
       expect(prompt).not.toContain('R9 to R27');
     });
   });

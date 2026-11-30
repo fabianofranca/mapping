@@ -1,0 +1,41 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "row",
+  "name": "Row",
+  "description": "A hug x hug row slot: its width and height follow the children.",
+  "size": {
+    "width": 200,
+    "height": 56
+  },
+  "sizing": {
+    "width": "hug",
+    "height": "hug"
+  },
+  "template": {
+    "type": "frame",
+    "layout": {
+      "type": "none"
+    },
+    "fill": "#F3EDF7",
+    "children": [
+      {
+        "type": "slot",
+        "id": "items",
+        "name": "items",
+        "anchors": {
+          "left": 0,
+          "right": 0,
+          "top": 0,
+          "bottom": 0
+        },
+        "layout": {
+          "type": "row",
+          "gap": 8,
+          "padding": 8,
+          "align": "start"
+        }
+      }
+    ]
+  }
+}

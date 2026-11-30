@@ -216,6 +216,23 @@ describe('PointerInput: resizing by a field', () => {
     s.cleanup();
   });
 
+  it('a click on the east handle of the selected marking keeps it selected, and the drag after it resizes it (CL1, F1)', () => {
+    const { s, field } = fieldSetup();
+    s.ui.selection.value = { kind: 'marking', id: 'S' };
+    // The tester's helper clicks at the start point to select, then drags: the click must not climb to the container.
+    s.click(200, 130);
+    expect(s.ui.selection.value).toEqual({ kind: 'marking', id: 'S' });
+    s.click(198, 130);
+    expect(s.ui.selection.value).toEqual({ kind: 'marking', id: 'S' });
+    s.drag([200, 130], [260, 130]);
+    expect(s.ui.selection.value).toEqual({ kind: 'marking', id: 'S' });
+    expect(field('w')).toBe(160);
+    expect(s.markingRect('S')).toEqual({ x: 100, y: 100, width: 160, height: 60 });
+    expect(s.store.undo()).toBe(true);
+    expect(field('w')).toBe(100);
+    s.cleanup();
+  });
+
   it('a west edge drag keeps the east edge', () => {
     const { s, field } = fieldSetup();
     s.ui.selection.value = { kind: 'marking', id: 'S' };

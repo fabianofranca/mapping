@@ -1,0 +1,22 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "dot",
+  "name": "Dot",
+  "description": "A fixed 40 x 40 square.",
+  "size": {
+    "width": 40,
+    "height": 40
+  },
+  "sizing": {
+    "width": 40,
+    "height": 40
+  },
+  "template": {
+    "type": "frame",
+    "layout": {
+      "type": "none"
+    },
+    "fill": "#B3261E"
+  }
+}

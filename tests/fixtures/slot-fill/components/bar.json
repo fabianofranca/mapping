@@ -1,0 +1,26 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "bar",
+  "name": "Bar",
+  "description": "A bar that fills the room it is given in width and is 40 high.",
+  "size": {
+    "width": 120,
+    "height": 40
+  },
+  "minSize": {
+    "width": 8,
+    "height": 40
+  },
+  "sizing": {
+    "width": "fill",
+    "height": 40
+  },
+  "template": {
+    "type": "frame",
+    "layout": {
+      "type": "none"
+    },
+    "fill": "#1565C0"
+  }
+}

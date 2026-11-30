@@ -1362,7 +1362,7 @@ export const enUS = {
   'marking.order': 'Order',
   'marking.orderValue': '{index} of {count}',
   'marking.orderHint':
-    'Position among sibling markings: the last one is drawn on top of the others.',
+    'Position among sibling markings: a later sibling is drawn above the earlier ones and everything inside them.',
   'marking.orderBack': 'Move backward',
   'marking.orderFront': 'Move forward',
   // Fit to materialization (stage #3136, decision 20): the Details button, the canvas menu item and the Incomplete
