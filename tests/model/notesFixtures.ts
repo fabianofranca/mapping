@@ -1,4 +1,6 @@
-import { NOTES_FILES, NOTES_LIBRARY, NOTES_SPEC_FILE } from '../../libraries/notas';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { NOTES_FILES, NOTES_LIBRARY, NOTES_SPEC_FILE } from '../../libraries/notes';
 import {
   addContainer,
   addTypedAnnotation,
@@ -8,13 +10,33 @@ import {
   parseSpecText,
   type ComponentCatalog,
   type Project,
+  type Spec,
 } from '../../src/model';
 import { emptyProject } from './fixtures';
 
-// Project and catalog with the bundled notes library (type `nota`, floating) and a photo I1.
-// pt-BR kept: shared fixture data asserted by tests/model, tests/components, tests/ui and tests/store: the spec id 'notas', the type id 'nota' and the file name 'images/tela.png'
+// Project and catalog with the bundled notes library (type `note`, floating) and a photo I1.
+// pt-BR kept: shared fixture data asserted by tests/model, tests/components, tests/ui and tests/store: the spec id 'notes', the type id 'note' and the file name 'images/tela.png'
 
-export const NOTES_SPEC_ID = 'notas';
+export const NOTES_SPEC_ID = 'notes';
+
+/**
+ * An earlier version of the notes library, from its frozen copy in `tests/model/fixtures/` (`notas-v<n>.spec.json`,
+ * old data: the Portuguese ids stay), with the specialization and the layer renamed to `notes`: what a project
+ * holds after `renameSpecialization` and before the update to the English library.
+ */
+export function frozenNotesSpec(version: 4 | 5 | 6 | 7): Spec {
+  const text = readFileSync(
+    join(__dirname, 'fixtures', `notas-v${version}.spec.json`),
+    'utf8',
+  );
+  const parsed = parseSpecText(text);
+  if (!parsed.ok) throw new Error(parsed.errors.join('\n'));
+  return {
+    ...parsed.spec,
+    id: NOTES_SPEC_ID,
+    layers: parsed.spec.layers.map((layer) => ({ ...layer, id: NOTES_SPEC_ID })),
+  };
+}
 
 /** Project with the notes library applied and an I1 image of 1000 x 800. */
 export function notesProject(): Project {
@@ -60,6 +82,6 @@ export function withNoteInstance(base: Project, id = 'N1'): Project {
     id: `A-${id}`,
     markingId: id,
     layerId: 'LN',
-    type: { specId: NOTES_SPEC_ID, typeId: 'nota' },
+    type: { specId: NOTES_SPEC_ID, typeId: 'note' },
   });
 }

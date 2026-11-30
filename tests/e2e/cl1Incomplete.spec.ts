@@ -26,11 +26,12 @@ test('Incomplete reasons wrap between words with the Details open at 900 × 720'
 
   const broken = await table.evaluate((root) => {
     const found: string[] = [];
-    for (const cell of root.querySelectorAll<HTMLElement>('.list-cell')) {
+    // Only the reasons: the marking and annotation names are the project's own words (a chip
+    // called "Bluetooth" is one long word that the narrow column may cut), and which markings
+    // are listed depends on the machine's text metrics.
+    for (const cell of root.querySelectorAll<HTMLElement>('.incomplete-reasons')) {
       const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
       for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-        // The layer name under the marking already cuts with an ellipsis (its full text is the title).
-        if (node.parentElement?.closest('.incomplete-layer-line')) continue;
         const text = node.textContent ?? '';
         for (const match of text.matchAll(/[^\s-]+/g)) {
           const range = document.createRange();

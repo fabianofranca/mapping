@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   canvasToImagePixel,
   floatingAt,
+  handleAt,
   handleHitRadius,
+  handlePoint,
+  handlesFor,
   isDrawableRect,
   markingCanvasRect,
   markingChainAt,
@@ -282,6 +285,109 @@ describe('marking geometry on the canvas', () => {
     expect(
       resizeMarkingRect(start, 'se', { x: 90000, y: 60000 }, { outer: null }),
     ).toEqual({ x: 0, y: 0, width: 90000, height: 60000 });
+  });
+
+  describe('edge handles (a drag that moves one edge)', () => {
+    const start = { x: 100, y: 100, width: 200, height: 100 };
+    const outer = { x: 0, y: 0, width: 1000, height: 800 };
+
+    it('east and south move one edge and keep the other axis', () => {
+      expect(resizeMarkingRect(start, 'e', { x: 450.4, y: 900 }, { outer })).toEqual({
+        x: 100,
+        y: 100,
+        width: 350,
+        height: 100,
+      });
+      expect(resizeMarkingRect(start, 's', { x: 900, y: 350.4 }, { outer })).toEqual({
+        x: 100,
+        y: 100,
+        width: 200,
+        height: 250,
+      });
+    });
+
+    it('west and north keep the opposite edge', () => {
+      expect(resizeMarkingRect(start, 'w', { x: 40, y: 900 }, { outer })).toEqual({
+        x: 40,
+        y: 100,
+        width: 260,
+        height: 100,
+      });
+      expect(resizeMarkingRect(start, 'n', { x: 900, y: 30 }, { outer })).toEqual({
+        x: 100,
+        y: 30,
+        width: 200,
+        height: 170,
+      });
+    });
+
+    it('an edge stops at the minimum and at the container', () => {
+      const min = { width: 1, height: 1 };
+      expect(resizeMarkingRect(start, 'w', { x: 900, y: 0 }, { outer }, min)).toEqual({
+        x: 299,
+        y: 100,
+        width: 1,
+        height: 100,
+      });
+      expect(resizeMarkingRect(start, 'e', { x: 5000, y: 0 }, { outer })).toEqual({
+        x: 100,
+        y: 100,
+        width: 900,
+        height: 100,
+      });
+      expect(resizeMarkingRect(start, 'n', { x: 0, y: -50 }, { outer })).toEqual({
+        x: 100,
+        y: 0,
+        width: 200,
+        height: 200,
+      });
+    });
+  });
+
+  describe('which handles a marking shows', () => {
+    it('an observation marking keeps the four corners', () => {
+      expect(handlesFor(undefined)).toEqual(['nw', 'ne', 'sw', 'se']);
+    });
+
+    it('a field axis shows its two edges, and both axes add the corners', () => {
+      expect(handlesFor({ width: true, height: false })).toEqual(['e', 'w']);
+      expect(handlesFor({ width: false, height: true })).toEqual(['n', 's']);
+      expect(handlesFor({ width: true, height: true })).toEqual([
+        'nw',
+        'ne',
+        'sw',
+        'se',
+        'n',
+        'e',
+        's',
+        'w',
+      ]);
+    });
+
+    it('a materialized marking with no field axis has no handles', () => {
+      expect(handlesFor({ width: false, height: false })).toEqual([]);
+    });
+
+    it('an edge handle sits at the middle of its edge', () => {
+      const rect = { x: 100, y: 100, width: 200, height: 100 };
+      expect(handlePoint(rect, 'e')).toEqual({ x: 300, y: 150 });
+      expect(handlePoint(rect, 'w')).toEqual({ x: 100, y: 150 });
+      expect(handlePoint(rect, 'n')).toEqual({ x: 200, y: 100 });
+      expect(handlePoint(rect, 's')).toEqual({ x: 200, y: 200 });
+      expect(handlePoint(rect, 'se')).toEqual({ x: 300, y: 200 });
+    });
+
+    it('the handle at a point is the closest of the given ones, within the radius', () => {
+      const rect = { x: 100, y: 100, width: 200, height: 100 };
+      const all = handlesFor({ width: true, height: true });
+      expect(handleAt(rect, { x: 302, y: 148 }, 10, all)).toBe('e');
+      expect(handleAt(rect, { x: 302, y: 198 }, 10, all)).toBe('se');
+      expect(handleAt(rect, { x: 200, y: 150 }, 10, all)).toBeNull();
+      // Only the given handles count: no field on the height, so the south edge is not a handle.
+      expect(
+        handleAt(rect, { x: 200, y: 199 }, 10, handlesFor({ width: true })),
+      ).toBeNull();
+    });
   });
 
   it('handles shrink on small markings, without going below 24 px', () => {

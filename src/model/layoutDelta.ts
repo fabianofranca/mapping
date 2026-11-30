@@ -1,0 +1,148 @@
+import { materializedIds } from './nature';
+import { treeRootOf } from './materializedTrees';
+import { projectIndex } from './projectIndex';
+import type { Marking, Project } from './types';
+
+// The materialized trees whose inputs changed between `before` and `after` (stage #3136, decision 9), by identity of
+// the markings, annotations, specializations and containers, like `settleDelta.ts`: it never compares values. The
+// inputs of a tree are each member's own component annotation (type and values), its stored parent, slot and
+// order among siblings, its marking (the root's position decides the room of decisions 13 and 14, a child's
+// offset the `none` slot keeps), the specialization (the component file and its library version), the container's
+// size and density, the box of the root's observation parent, the box of each member's anchor target and the
+// project's direction and drawing mode. Pure and with no browser API.
+
+/** The ids that must be laid out again, as the roots of their trees; empty when no tree has a changed input. */
+export function layoutDelta(before: Project, after: Project): ReadonlySet<string> {
+  const roots = new Set<string>();
+  if (before === after || materializedIds(after).size === 0) return roots;
+  const touched = new Set<string>();
+  touchProjectSettings(before, after, touched);
+  touchContainers(before, after, touched);
+  touchSpecializations(before, after, touched);
+  touchAnnotations(before, after, touched);
+  touchMarkings(before, after, touched);
+  for (const id of touched) {
+    const root = treeRootOf(after, id);
+    if (root !== null) roots.add(root);
+  }
+  return roots;
+}
+
+/** Every materialized marking when the project's direction or drawing mode changed (every tree reads them). */
+function touchProjectSettings(
+  before: Project,
+  after: Project,
+  touched: Set<string>,
+): void {
+  if (before.direction === after.direction && before.drawingMode === after.drawingMode)
+    return;
+  for (const id of materializedIds(after)) touched.add(id);
+}
+
+/** The materialized markings of every container whose object is new or different. */
+function touchContainers(before: Project, after: Project, touched: Set<string>): void {
+  if (before.containers === after.containers) return;
+  const was = new Map(before.containers.map((c) => [c.id, c]));
+  const changed = new Set(
+    after.containers.filter((c) => was.get(c.id) !== c).map((c) => c.id),
+  );
+  if (changed.size === 0) return;
+  for (const m of after.markings)
+    if (m.containerId !== null && changed.has(m.containerId)) touched.add(m.id);
+}
+
+/** The markings whose component comes from a specialization that is new or different. */
+function touchSpecializations(
+  before: Project,
+  after: Project,
+  touched: Set<string>,
+): void {
+  if (before.specializations === after.specializations) return;
+  const was = new Map(before.specializations.map((s) => [s.id, s]));
+  const changed = new Set(
+    after.specializations.filter((s) => was.get(s.id) !== s).map((s) => s.id),
+  );
+  if (changed.size === 0) return;
+  for (const a of after.annotations)
+    if (a.type !== null && changed.has(a.type.specId)) touched.add(a.markingId);
+}
+
+/** The owner of each annotation that is new, different or gone. */
+function touchAnnotations(before: Project, after: Project, touched: Set<string>): void {
+  if (before.annotations === after.annotations) return;
+  const was = new Map(before.annotations.map((a) => [a.id, a]));
+  for (const a of after.annotations) {
+    if (was.get(a.id) !== a) touched.add(a.markingId);
+    was.delete(a.id);
+  }
+  for (const gone of was.values()) touched.add(gone.markingId);
+}
+
+/**
+ * The markings that are new or different, the tree each left (its former parent), the one it joined, the
+ * materialized children under it (it may be their observation parent), the markings anchored to it and, when the order of the siblings
+ * changed, the parents of the markings that moved.
+ */
+function touchMarkings(before: Project, after: Project, touched: Set<string>): void {
+  if (before.markings === after.markings) return;
+  const was = new Map(before.markings.map((m) => [m.id, m]));
+  const { children, anchoredBy } = projectIndex(after);
+  for (const m of after.markings) {
+    const old = was.get(m.id);
+    was.delete(m.id);
+    if (old === m) continue;
+    const dependents = [...(children.get(m.id) ?? []), ...(anchoredBy.get(m.id) ?? [])];
+    touchChanged(m, old, dependents, touched);
+  }
+  for (const gone of was.values()) if (gone.parentId !== null) touched.add(gone.parentId);
+  touchReordered(before.markings, after.markings, touched);
+}
+
+/**
+ * A marking that is new or different: itself, the parent it left and the one it joined, and the markings that read
+ * its box (the children under it and the markings anchored to it, whose layout reads `$anchor.*`).
+ */
+function touchChanged(
+  m: Marking,
+  old: Marking | undefined,
+  dependents: readonly Marking[],
+  touched: Set<string>,
+): void {
+  touched.add(m.id);
+  if (old?.parentId != null) touched.add(old.parentId);
+  if (m.parentId !== null) touched.add(m.parentId);
+  // The box of an observation parent is an input of the trees under it (decision 13), and an anchor's box of the
+  // trees anchored to it.
+  if (old === undefined || old.rect !== m.rect)
+    for (const d of dependents) touched.add(d.id);
+}
+
+/** Same markings in another order: the parents whose children are not in the order they had. */
+function touchReordered(
+  was: readonly Marking[],
+  now: readonly Marking[],
+  touched: Set<string>,
+): void {
+  if (was.length !== now.length) return;
+  const before = siblings(was);
+  for (const [parentId, ids] of siblings(now)) {
+    const old = before.get(parentId);
+    if (parentId !== null && old !== undefined && !sameList(old, ids))
+      touched.add(parentId);
+  }
+}
+
+/** The ids of the children of each parent, in the order of the markings. */
+function siblings(markings: readonly Marking[]): ReadonlyMap<string | null, string[]> {
+  const out = new Map<string | null, string[]>();
+  for (const m of markings) {
+    const list = out.get(m.parentId);
+    if (list === undefined) out.set(m.parentId, [m.id]);
+    else list.push(m.id);
+  }
+  return out;
+}
+
+function sameList(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((id, i) => id === b[i]);
+}

@@ -1,0 +1,140 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "line",
+  "name": "Line",
+  "description": "A straight line through the middle of the marking, along its whole width (horizontal, the default) or its whole height (vertical). Solid or dashed, any width. Decorative: it never contains other markings.",
+  "size": {
+    "width": 160,
+    "height": 8
+  },
+  "sizing": {
+    "width": {
+      "$field": "width"
+    },
+    "height": {
+      "$field": "height"
+    }
+  },
+  "preview": {
+    "color": "#79747E",
+    "orientation": "horizontal"
+  },
+  "template": {
+    "type": "frame",
+    "name": "line",
+    "layout": {
+      "type": "none"
+    },
+    "children": [
+      {
+        "type": "frame",
+        "name": "horizontal",
+        "layout": {
+          "type": "none"
+        },
+        "visible": {
+          "$not": {
+            "$eq": ["orientation", "vertical"]
+          }
+        },
+        "height": {
+          "$field": "thickness",
+          "default": 1
+        },
+        "anchors": {
+          "left": 0,
+          "right": 0,
+          "centerY": true
+        },
+        "stroke": {
+          "color": {
+            "$if": {
+              "$lte": [
+                {
+                  "$field": "thickness",
+                  "default": 1
+                },
+                0
+              ]
+            },
+            "then": "none",
+            "else": {
+              "$tokenNamed": {
+                "$field": "color"
+              },
+              "default": "#79747E"
+            }
+          },
+          "width": {
+            "$field": "thickness",
+            "default": 1
+          },
+          "align": "inside",
+          "dash": {
+            "$switch": "style",
+            "cases": {
+              "dashed": [6, 4]
+            },
+            "default": []
+          },
+          "sides": ["top"]
+        },
+        "children": []
+      },
+      {
+        "type": "frame",
+        "name": "vertical",
+        "layout": {
+          "type": "none"
+        },
+        "visible": {
+          "$eq": ["orientation", "vertical"]
+        },
+        "width": {
+          "$field": "thickness",
+          "default": 1
+        },
+        "anchors": {
+          "top": 0,
+          "bottom": 0,
+          "centerX": true
+        },
+        "stroke": {
+          "color": {
+            "$if": {
+              "$lte": [
+                {
+                  "$field": "thickness",
+                  "default": 1
+                },
+                0
+              ]
+            },
+            "then": "none",
+            "else": {
+              "$tokenNamed": {
+                "$field": "color"
+              },
+              "default": "#79747E"
+            }
+          },
+          "width": {
+            "$field": "thickness",
+            "default": 1
+          },
+          "align": "inside",
+          "dash": {
+            "$switch": "style",
+            "cases": {
+              "dashed": [6, 4]
+            },
+            "default": []
+          },
+          "sides": ["left"]
+        },
+        "children": []
+      }
+    ]
+  }
+}

@@ -1,11 +1,13 @@
 import { readFile, readdir, realpath, stat } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
-import { NOTES_LIBRARY } from '../libraries/notas';
+import { NOTES_LIBRARY } from '../libraries/notes';
 import {
+  getSpecialization,
   parseSpecText,
   reportWithFormatChecks,
   specFileOf as specFileInPackage,
   type BundledLibrary,
+  type Project,
   type Spec,
 } from '../src/model';
 import { resolvePath } from '../src/model/components/library';
@@ -672,15 +674,36 @@ export async function readSpecInput(
   };
 }
 
-/** Libraries built into the server, by id (what `builtin` accepts). */
+/** Libraries built into the server, by id (what `builtin` accepts, and the former ids they had). */
 const BUILTIN_LIBRARIES: readonly BundledLibrary[] = [NOTES_LIBRARY];
+
+/** The built-in library `id` names: by its id, or by a former one (`notas` for `notes`). */
+function builtinLibrary(id: string): BundledLibrary | undefined {
+  return BUILTIN_LIBRARIES.find((l) => l.id === id || l.formerIds?.includes(id));
+}
+
+/**
+ * The former id a project still has a built-in library's copy under: `spec` is that library and the
+ * project has it only as `notas` (stage #3136, decision 28). Its update renames the copy first.
+ */
+export function builtinRenameFrom(
+  p: Project,
+  spec: { readonly id: string },
+): string | undefined {
+  const former = BUILTIN_LIBRARIES.find((l) => l.id === spec.id)?.formerIds?.find(
+    (id) => getSpecialization(p, id) !== null,
+  );
+  return former !== undefined && getSpecialization(p, spec.id) === null
+    ? former
+    : undefined;
+}
 
 /**
  * The package of a built-in library (`builtin`), built in memory from the bundled files: a
  * `SpecInput` of kind `package`, like a folder read from the disk (`dir` is not a real path).
  */
 export function builtinSpecInput(id: string): SpecInput {
-  const library = BUILTIN_LIBRARIES.find((l) => l.id === id);
+  const library = builtinLibrary(id);
   if (library === undefined) throw unknownBuiltin(id);
   const encoder = new TextEncoder();
   const files: LibraryFile[] = [];
@@ -692,7 +715,7 @@ export function builtinSpecInput(id: string): SpecInput {
   return {
     kind: 'package',
     pkg: {
-      dir: `builtin:${id}`,
+      dir: `builtin:${library.id}`,
       files,
       ignoredPaths: [],
       specPath: library.specFile,
@@ -723,7 +746,7 @@ export function checkBuiltinArgument(
       { builtin: BUILTIN_LIBRARIES.map((l) => l.id) },
     );
   }
-  if (builtin !== undefined && !BUILTIN_LIBRARIES.some((l) => l.id === builtin)) {
+  if (builtin !== undefined && builtinLibrary(builtin) === undefined) {
     throw unknownBuiltin(builtin);
   }
 }

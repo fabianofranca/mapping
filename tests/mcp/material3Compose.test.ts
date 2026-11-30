@@ -409,9 +409,11 @@ describe('Top app bar without rect: born with the style height (TB1, decision 1 
     expect(m.rect).toMatchObject({ width: 360, height });
   });
 
-  it('with an explicit rect, the rect wins', async () => {
+  it('with an explicit rect, the position wins and the size is still the style height', async () => {
     const rect = { x: 0, y: 700, width: 360, height: 90 };
     const m = await created(topAppBar({ rect }));
-    expect(m.rect).toEqual(rect);
+    // The layout of a materialized marking overwrites the size (small style: 64 high, `fill` width of the 360
+    // screen); the given top-left corner stays.
+    expect(m.rect).toEqual({ x: 0, y: 700, width: 360, height: 64 });
   });
 });

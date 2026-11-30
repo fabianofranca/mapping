@@ -652,7 +652,7 @@ describe('floating type (notes library)', () => {
         containerId: null,
         parentId: null,
         specId: NOTES_SPEC_ID,
-        typeId: 'nota',
+        typeId: 'note',
         ...extra,
       },
       approximateMeasurer,
@@ -661,11 +661,11 @@ describe('floating type (notes library)', () => {
   it('componentTypes exposes floating', () => {
     const types = componentTypes(notesProject(), notes);
     expect(types.map((t) => [t.typeId, t.floating])).toEqual([
-      ['nota', true],
-      ['texto', false],
-      ['moldura', false],
-      ['colchete', false],
-      ['linha', false],
+      ['note', true],
+      ['text', false],
+      ['frame', false],
+      ['bracket', false],
+      ['line', false],
     ]);
     expect(componentTypes(componentProject(), catalog).every((t) => !t.floating)).toBe(
       true,
@@ -679,11 +679,11 @@ describe('floating type (notes library)', () => {
     // Size of the note component: 240 x 120, centered at (3000, 500).
     expect(m.rect).toEqual({ x: 2880, y: 440, width: 240, height: 120 });
     const annotation = p.annotations.find((a) => a.id === 'A_N1')!;
-    expect(annotation.type).toEqual({ specId: NOTES_SPEC_ID, typeId: 'nota' });
+    expect(annotation.type).toEqual({ specId: NOTES_SPEC_ID, typeId: 'note' });
     expect(annotation.layerId).toBe(p.layers.find((l) => l.spec !== null)?.id);
     expect(annotation.values).toMatchObject({
-      titulo: 'Title',
-      texto: 'Write your comment here.',
+      title: 'Title',
+      text: 'Write your comment here.',
     });
     expectValid(p);
   });

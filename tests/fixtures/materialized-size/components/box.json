@@ -1,0 +1,27 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "box",
+  "name": "Box",
+  "description": "A row slot that hugs its children on both axes, with padding and spacing fields.",
+  "size": { "width": 120, "height": 60 },
+  "sizing": { "width": "hug", "height": "hug" },
+  "template": {
+    "type": "frame",
+    "layout": { "type": "none" },
+    "fill": "#F3EDF7",
+    "children": [
+      {
+        "type": "slot",
+        "id": "items",
+        "name": "items",
+        "anchors": { "left": 0, "right": 0, "top": 0, "bottom": 0 },
+        "layout": {
+          "type": "row",
+          "gap": { "$field": "spacing", "default": 8 },
+          "padding": { "$field": "padding", "default": 8 }
+        }
+      }
+    ]
+  }
+}

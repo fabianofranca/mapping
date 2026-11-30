@@ -1101,6 +1101,7 @@ export const PROTOCOL_TERMS: readonly ProtocolTerm[] = [
   // record-titles
   { term: '## Adicionado', source: 'changelog/README.md', group: 'record-titles' },
   { term: '## Alterado', source: 'changelog/README.md', group: 'record-titles' },
+  { term: '## Removido', source: 'changelog/README.md', group: 'record-titles' },
   { term: '## Corrigido', source: 'changelog/README.md', group: 'record-titles' },
   {
     term: '[Não lançado]',

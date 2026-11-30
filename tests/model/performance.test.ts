@@ -14,6 +14,8 @@ import {
   getAnnotationIssues,
   getBacklinks,
   itemsDeletionImpact,
+  layoutChanged,
+  layoutTrees,
   layerDotsByMarking,
   markingVisibility,
   moveItems,
@@ -26,6 +28,7 @@ import {
   refsOf,
   removeItems,
   serialize,
+  setFieldValue,
   settleHierarchy,
   validateProject,
   type ItemRef,
@@ -36,6 +39,7 @@ import { expectBelow } from '../support/perfReport';
 import { withAccessibility } from './accessibilityFixtures';
 import { SPEC_ID, componentProject, testCatalog } from './componentFixtures';
 import { buildLargeProject } from './largeProject';
+import { buildLayoutProject, layoutCatalog } from './layoutProject';
 import { buildLargeTypedProject } from './largeTypedProject';
 
 // Loose limits (CI and the phone are slower than the desktop): the goal is
@@ -403,6 +407,49 @@ describe('editing: growth and budget', () => {
       expect(project.perspectives[0]?.items.length).toBeGreaterThan(100);
       expectBelow(medianEditMs(project, create), 16, 'create');
       expectBelow(medianEditMs(project, move), 16, 'move');
+    },
+  );
+});
+
+// Continuous layout (stage #3136, MZ1): an edit costs the trees whose inputs changed, not the whole project.
+describe('layoutChanged: budget', () => {
+  const { project, editable } = buildLayoutProject(50, 4, 250);
+
+  it('the fixture is 500 markings, 50 trees, and already laid out', () => {
+    expect(project.markings).toHaveLength(500);
+    expect(validateProject(project)).toEqual([]);
+    expect(layoutTrees(project, layoutCatalog, approximateMeasurer).project).toBe(
+      project,
+    );
+  });
+
+  budgetIt(
+    'a value edit in 500 markings and 50 trees lays out one tree in under 16 ms',
+    BUDGET_OPTIONS,
+    () => {
+      const texts = ['Ok', 'A somewhat longer label text'];
+      const edits = Array.from({ length: 9 }, (_, i) =>
+        setFieldValue(project, editable, 'text', texts[i % 2] as string),
+      );
+      const laid = layoutChanged(
+        project,
+        edits[0] as Project,
+        layoutCatalog,
+        approximateMeasurer,
+      );
+      const moved = laid.project.markings.filter(
+        (m, i) => m.rect !== (project.markings[i] as typeof m).rect,
+      );
+      // Only the tree that was edited changes: the box and its four labels.
+      expect(moved.length).toBeLessThanOrEqual(5);
+      const ms = median(
+        edits.map(
+          (after) =>
+            time(() => layoutChanged(project, after, layoutCatalog, approximateMeasurer))
+              .ms,
+        ),
+      );
+      expectBelow(ms, 16, 'layoutChanged');
     },
   );
 });

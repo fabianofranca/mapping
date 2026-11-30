@@ -33,6 +33,21 @@ import { NOW } from '../model/fixtures';
 const LAYER = 'cccccccc-0000-4000-8000-000000000001';
 const PHOTO = 'bbbbbbbb-0000-4000-8000-000000000001';
 
+// Stage #3136: a materialized marking is always laid out by its `sizing`, so a rectangle given by hand no longer
+// makes a component "too small". Every component here takes its size from the numeric fields `w` and `h` (in
+// units), and `create` turns the rectangle it is given into those two values: the box is the size the test asks for
+// and the drawing proof still sees a text or a content that does not fit.
+const BOX_FIELDS = [
+  { key: 'w', type: 'number' },
+  { key: 'h', type: 'number' },
+];
+const BOX_SIZING = { width: { $field: 'w' }, height: { $field: 'h' } };
+const labelField = (fallback = 'Confirm payment now') => ({
+  key: 'label',
+  type: 'string',
+  default: fallback,
+});
+
 const spec = (withFonts: boolean) => ({
   format: 'mapping-spec',
   formatVersion: 15,
@@ -54,43 +69,43 @@ const spec = (withFonts: boolean) => ({
           id: 'btn',
           name: 'Button',
           component: 'components/btn.json',
-          fields: [{ key: 'label', type: 'string', default: 'Confirm payment now' }],
+          fields: [labelField(), ...BOX_FIELDS],
         },
         {
           id: 'chip',
           name: 'Chip',
           component: 'components/chip.json',
-          fields: [],
+          fields: BOX_FIELDS,
         },
         {
           id: 'save',
           name: 'Save button',
           component: 'components/save.json',
-          fields: [{ key: 'label', type: 'string', default: 'Save' }],
+          fields: [labelField('Save'), ...BOX_FIELDS],
         },
         {
           id: 'nest',
           name: 'Nest',
           component: 'components/nest.json',
-          fields: [{ key: 'label', type: 'string', default: 'Confirm payment now' }],
+          fields: [labelField(), ...BOX_FIELDS],
         },
         {
           id: 'dir',
           name: 'Direction',
           component: 'components/dir.json',
-          fields: [],
+          fields: BOX_FIELDS,
         },
         {
           id: 'acme',
           name: 'Acme label',
           component: 'components/acme.json',
-          fields: [{ key: 'label', type: 'string', default: 'Confirm payment now' }],
+          fields: [labelField(), ...BOX_FIELDS],
         },
         {
           id: 'face',
           name: 'Label',
           component: 'components/face.json',
-          fields: [{ key: 'label', type: 'string', default: 'Confirm payment now' }],
+          fields: [labelField(), ...BOX_FIELDS],
         },
       ],
     },
@@ -113,6 +128,7 @@ const component = (id: string, family?: unknown) => ({
   id,
   name: id,
   size: { width: 120, height: 40 },
+  sizing: BOX_SIZING,
   template: { type: 'frame', layout: { type: 'row' }, children: [textNode(family)] },
 });
 
@@ -123,6 +139,7 @@ const chipComponent = {
   id: 'chip',
   name: 'chip',
   size: { width: 87, height: 40 },
+  sizing: BOX_SIZING,
   template: {
     type: 'frame',
     name: 'chip',
@@ -148,6 +165,7 @@ const saveComponent = {
   id: 'save',
   name: 'save',
   size: { width: 96, height: 40 },
+  sizing: BOX_SIZING,
   template: {
     type: 'frame',
     name: 'save',
@@ -172,6 +190,7 @@ const nestComponent = {
   id: 'nest',
   name: 'nest',
   size: { width: 200, height: 40 },
+  sizing: BOX_SIZING,
   template: {
     type: 'frame',
     name: 'nest',
@@ -204,6 +223,7 @@ const dirComponent = {
   id: 'dir',
   name: 'dir',
   size: { width: 120, height: 40 },
+  sizing: BOX_SIZING,
   template: {
     type: 'frame',
     name: 'dir',
@@ -318,16 +338,21 @@ const SCREEN = {
   height: 200,
   background: '#FFEBEE',
 };
+/**
+ * A marking of `type` whose box is `rect` (px of the container): the position is the `rect`'s and the size is
+ * the layout's, from `w` and `h` in units (`density` is the container's).
+ */
 const create = (
   rect: { x: number; y: number; width: number; height: number },
   type = 'lib/btn',
   extra: Record<string, unknown> = {},
+  density = 1,
 ) => ({
   op: 'create_marking',
   as: '$m',
   container: '$screen',
   rect,
-  annotation: { type },
+  annotation: { type, values: { w: rect.width / density, h: rect.height / density } },
   ...extra,
 });
 const plan = (ws: Workspace, operations: unknown[]) =>
@@ -447,12 +472,14 @@ describe('plan_changes: drawing proof per instance', () => {
     expect(untouched.data.errors).toBeUndefined();
     expect(overflows(untouched)).toEqual([]);
 
-    // Shrink the "good" one to 60×20: it stops fitting and only it is reported.
+    // Shrink the "good" one to 60×20 (its `w` and `h`, which the layout follows): it stops fitting and only it
+    // is reported.
+    const goodAnnotation = project.annotations.find((a) => a.markingId === id('good'))!;
     const shrink = await plan(seeded, [
       {
-        op: 'update_marking',
-        marking: id('good'),
-        rect: { x: 10, y: 60, width: 60, height: 20 },
+        op: 'update_annotation',
+        annotation: goodAnnotation.id,
+        values: { w: 60, h: 20 },
       },
     ]);
     expect(shrink.data.errors).toBeUndefined();
@@ -555,16 +582,20 @@ describe('plan_changes: word wider than the box (#1631)', () => {
 describe('plan_changes: drawing proof × density (#1085)', () => {
   const SCREEN3 = { ...SCREEN, width: 1200, height: 800, density: 3 };
 
-  it('update_container density 3 with a 200×40 button returns component-overflow with missing in pixels', async () => {
+  // The button is 100×60 units, so it is 300×180 px at 3x: more than the 150×200 px container holds. The layout
+  // keeps it inside the image (140 px = 46 units wide), so the label gets less room than its widest word needs.
+  it('update_container density 3 makes a 100×60 button outgrow the image: component-overflow with missing in pixels', async () => {
     const project = await seed(seeded, [
-      { ...SCREEN3, density: undefined, as: '$s' } as Operation,
-      create({ x: 10, y: 10, width: 200, height: 40 }, 'lib/btn', {
+      { ...SCREEN, width: 150, height: 200, as: '$s' } as Operation,
+      create({ x: 10, y: 10, width: 100, height: 60 }, 'lib/btn', {
         as: '$b',
         container: '$s',
         name: 'button',
       }) as Operation,
     ]);
-    const container = project.containers.find((c) => c.file === null)!;
+    // The container of the "button" marking (earlier tests leave other screens in the workspace).
+    const button = project.markings.find((m) => m.name === 'button')!;
+    const container = project.containers.find((c) => c.id === button.containerId)!;
     const flat = await plan(seeded, [
       { op: 'update_container', container: container.id },
     ]);
@@ -584,7 +615,10 @@ describe('plan_changes: drawing proof × density (#1085)', () => {
       await plan(approx, [SCREEN, create({ x: 10, y: 10, width: 60, height: 20 })]),
     );
     const three = overflows(
-      await plan(approx, [SCREEN3, create({ x: 30, y: 30, width: 180, height: 60 })]),
+      await plan(approx, [
+        SCREEN3,
+        create({ x: 30, y: 30, width: 180, height: 60 }, 'lib/btn', {}, 3),
+      ]),
     );
     expect(one).toHaveLength(1);
     expect(three).toHaveLength(1);
@@ -594,7 +628,7 @@ describe('plan_changes: drawing proof × density (#1085)', () => {
   it('at 3x the 600×120 button (200×40 units) fits and generates nothing', async () => {
     const reply = await plan(approx, [
       SCREEN3,
-      create({ x: 30, y: 30, width: 600, height: 120 }),
+      create({ x: 30, y: 30, width: 600, height: 120 }, 'lib/btn', {}, 3),
     ]);
     expect(reply.data.valid).toBe(true);
     expect(overflows(reply)).toEqual([]);

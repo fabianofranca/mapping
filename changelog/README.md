@@ -16,7 +16,7 @@ The first line is:
 # <Stage> — <AAAA-MM-DD | [Não lançado]> (épico `epic/<name>`, PR #<n>, MCP <version>, schema v<n>)
 ```
 
-Then come the categories `## Adicionado`, `## Alterado` and `## Corrigido` (only the ones that have items), with bullets aimed at people who use the app and the MCP. An epic that only touches the delivery workflow (workflow skills, CI, `docs/FLOW.md`, `CLAUDE.md` rules) writes the categories for those who run the workflow (the owner and the agents). Old entries, from before the epics, keep only the fields they had.
+Then come the categories `## Adicionado`, `## Alterado`, `## Removido` and `## Corrigido` (only the ones that have items), with bullets aimed at people who use the app and the MCP. An epic that only touches the delivery workflow (workflow skills, CI, `docs/FLOW.md`, `CLAUDE.md` rules) writes the categories for those who run the workflow (the owner and the agents). Old entries, from before the epics, keep only the fields they had.
 
 ## Order
 

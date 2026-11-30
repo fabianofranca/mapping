@@ -72,12 +72,17 @@ function derivedOf(p: Project) {
   });
 }
 
+// The scene's rectangles are hand-written, so `size-differs` also joins the issues of
+// its markings; these tests look only at `slot-hidden`.
+const slotHidden = (derived: ReturnType<typeof derivedOf>, id: string) =>
+  (derived.issues.value.get(id) ?? []).filter((i) => i.code === 'slot-hidden');
+
 describe('derived.issues: slot-hidden', () => {
   it('lists it on the child of a hidden slot, and the Incomplete window counts it', () => {
     const derived = derivedOf(
       scene({ direction: 'StartToEnd', enableDismissFromStartToEnd: 'false' }),
     );
-    expect(derived.issues.value.get('A_BG')).toEqual([
+    expect(slotHidden(derived, 'A_BG')).toEqual([
       {
         code: 'slot-hidden',
         slot: { id: 'backgroundContent', name: expect.any(String) },
@@ -89,13 +94,13 @@ describe('derived.issues: slot-hidden', () => {
 
   it('no issue while the slot is visible', () => {
     const derived = derivedOf(scene({ direction: 'StartToEnd' }));
-    expect(derived.issues.value.has('A_BG')).toBe(false);
+    expect(slotHidden(derived, 'A_BG')).toEqual([]);
   });
 
   it('the reason names the slot and its owner', () => {
     const p = scene({ direction: 'StartToEnd', enableDismissFromStartToEnd: 'false' });
     const derived = derivedOf(p);
-    const issue = derived.issues.value.get('A_BG')![0]!;
+    const issue = slotHidden(derived, 'A_BG')[0]!;
     const annotation = p.annotations.find((a) => a.id === 'A_BG')!;
     expect(issueMessage(p, annotation, issue)).toMatch(/hidden|oculto/);
   });

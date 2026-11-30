@@ -1,5 +1,5 @@
-// Anchor in the app (R4, decisions 12 and 13): the `setMarkingAnchor` and `snapToAnchor` actions, the Arrange
-// that also snaps and the anchored `addComponent`. Each one is an undo entry.
+// Anchor in the app (R4, decisions 12 and 13): the `setMarkingAnchor` and `snapToAnchor` actions, the fit
+// to materialization that snaps again what it resizes and the anchored `addComponent`. Each one is an undo entry.
 import { describe, expect, it } from 'vitest';
 import {
   addComponentMarking,
@@ -181,17 +181,27 @@ describe('snapToAnchor (Snap to anchor)', () => {
   });
 });
 
-describe('arrange on a marking with an anchor snaps', () => {
-  it('component without a slot nor adjustable axis: Arrange only snaps (before it gave not-fittable)', () => {
+describe('fit to materialization on a marking with an anchor', () => {
+  it('a component that already is its materialization is not moved by the fit: only a size change snaps again (decision 17 of #3136)', () => {
     const { store, actions } = setup(tipScene());
     actions.setMarkingAnchor('T', { to: 'B' });
-    expect(actions.arrange('T')).toEqual({ ok: true, value: [] });
-    expect(marking(current(store), 'T').rect).toMatchObject(SNAPPED);
+    const anchored = current(store);
+    expect(actions.fitToMaterialization(['T'])).toEqual({ ok: true, value: [] });
+    expect(current(store)).toBe(anchored);
+    expect(marking(current(store), 'T').rect).toEqual(TOOLTIP);
+    // Just the anchor's entry: the fit created none.
+    expect(undoDepth(store)).toBe(1);
   });
 
-  it('without an anchor the current rule applies (not-fittable)', () => {
-    const { actions } = setup(tipScene());
-    expect(actions.arrange('T')).toEqual({ ok: false, error: 'not-fittable' });
+  it('a plain marking (nothing materializes it) is refused with not-fittable', () => {
+    const { store, actions } = setup(
+      createMarking(tipScene(), { id: 'P', containerId: 'I1', rect: BUTTON }),
+    );
+    expect(actions.fitToMaterialization(['P'])).toEqual({
+      ok: false,
+      error: 'not-fittable',
+    });
+    expect(undoDepth(store)).toBe(0);
   });
 
   it('what fits to the content adjusts and snaps in the SAME undo entry', () => {
@@ -215,7 +225,7 @@ describe('arrange on a marking with an anchor snaps', () => {
     const { store, actions } = setup(p, fitComponents);
     actions.setMarkingAnchor('B', { to: 'T', side: 'top', align: 'center' });
     const depth = undoDepth(store);
-    expect(actions.arrange('B').ok).toBe(true);
+    expect(actions.fitToMaterialization(['B']).ok).toBe(true);
     const b = marking(current(store), 'B');
     expect(b.rect.height).toBeGreaterThan(40);
     // Snapped above the anchor with the height already adjusted, centered on it.

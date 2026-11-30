@@ -408,6 +408,9 @@ export function createReviewState(session: ProjectSession): ReviewState {
     if (next.size !== current.size) seen.value = next;
   };
 
+  // The preview is laid out with the Proposed view's catalog, which is created below from what `derived` gives
+  // (the proposal and the project in view before the layout): the late holder breaks that circle.
+  const proposedComponents = signal<ProposedComponents | null>(null);
   const derived = createReviewDerived(store, {
     proposals: proposals.list,
     proposalId,
@@ -416,15 +419,31 @@ export function createReviewState(session: ProjectSession): ReviewState {
     seen,
     perspectiveId: perspective.id,
     pageId: page.id,
+    components: {
+      catalog: computed(
+        () => proposedComponents.value?.catalog.value ?? session.components.catalog.value,
+      ),
+      layoutCatalog: computed(
+        () =>
+          proposedComponents.value?.layoutCatalog.value ??
+          session.components.catalog.value,
+      ),
+      fontsEpoch: computed(
+        () =>
+          proposedComponents.value?.fontsEpoch.value ??
+          session.components.fontsEpoch.value,
+      ),
+    },
   });
 
   const components = createProposedComponents({
     base: session.components,
     proposal: derived.proposal,
     view,
-    shown: derived.shownProject,
+    shown: derived.proposedBase,
     read: (path) => session.readImage(path),
   });
+  proposedComponents.value = components;
 
   const newConflicts = computed((): ReadonlySet<string> => {
     if (proposalId.value === null) return NO_CONFLICTS;

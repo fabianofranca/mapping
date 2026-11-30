@@ -16,6 +16,7 @@ import {
   fitComponentSize,
   followedAxes,
   resolveSizing,
+  resolveSizingFields,
 } from '../../../src/model/components/sizing';
 
 const LINE = 'aaaaaaaaaa bbbbbbbbbb cccccccccc dddddddddd';
@@ -85,7 +86,7 @@ describe('resolveSizing', () => {
     });
   });
 
-  it('an invalid value (negative, text, percentage, without a value) falls back to the size with the warning', () => {
+  it('an invalid value (negative, text, percentage) falls back to the size with the warning', () => {
     const c = component({ height: { $field: 'h' } });
     for (const h of [-4, 'banana', '50%']) {
       const r = resolveSizing(c, { h });
@@ -94,7 +95,38 @@ describe('resolveSizing', () => {
         `invalid value in sizing.height: ${h}`,
       ]);
     }
-    expect(resolveSizing(c, {}).messages).toHaveLength(1);
+  });
+
+  it('a $field axis with no value takes the size with no warning (decision 15 of #3136)', () => {
+    const c = component({ height: { $field: 'h' } });
+    const r = resolveSizing(c, {});
+    expect(r.height).toEqual({ spec: 50, source: 'size' });
+    expect(r.messages).toEqual([]);
+    // A computation that gives no value is still an invalid value.
+    const computed = component({ height: { $mul: [{ $field: 'h' }, 2] } });
+    expect(resolveSizing(computed, {}).messages).toHaveLength(1);
+  });
+});
+
+describe('resolveSizingFields: the numeric field an axis is (decision 15 of #3136)', () => {
+  const c = component({
+    width: { $switch: 'mode', cases: { fixed: { $field: 'fw' } }, default: 'hug' },
+    height: { $if: { $has: 'tall' }, then: { $field: 'h' }, else: 40 },
+  });
+
+  it('is the leaf itself, or the branch a $switch or $if picks', () => {
+    expect(resolveSizingFields(c, { mode: 'fixed', tall: 'y' } as never)).toEqual({
+      width: 'fw',
+      height: 'h',
+    });
+    expect(resolveSizingFields(c, { mode: 'other' } as never)).toEqual({});
+  });
+
+  it('is absent for a literal or a computation', () => {
+    expect(resolveSizingFields(component({ width: 40, height: 'hug' }), {})).toEqual({});
+    expect(
+      resolveSizingFields(component({ width: { $mul: [{ $field: 'w' }, 2] } }), {}),
+    ).toEqual({});
   });
 });
 

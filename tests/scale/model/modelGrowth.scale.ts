@@ -1,18 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import {
   accessibilityAudit,
+  approximateMeasurer,
   buildListing,
   deserialize,
   layerDotsByMarking,
+  layoutChanged,
+  layoutTrees,
   markingVisibility,
   perspectiveView,
   projectIndex,
   projectIssues,
   serialize,
+  setFieldValue,
   validateProject,
   type Project,
 } from '../../../src/model';
 import { withAccessibility } from '../../model/accessibilityFixtures';
+import { buildLayoutProject, layoutCatalog } from '../../model/layoutProject';
 import { buildScaleProject } from '../../model/scaleProject';
 import { GROWTH_OPTIONS, expectLinearGrowth } from '../../support/growth';
 
@@ -188,6 +193,36 @@ describe('container overlap (n = 1,250, 4n = 5,000 containers)', () => {
         return issues;
       },
       runs: 41,
+    });
+  });
+});
+
+// Continuous layout (stage #3136, MZ1): trees of a box and four labels (5 markings), already laid out.
+describe('materialized layout growth (n = 1,250, 4n = 5,000 markings)', () => {
+  const trees = (markings: number): Project =>
+    buildLayoutProject(Math.ceil(markings / 5)).project;
+
+  it('lays a value edit out in the one tree it changed', GROWTH_OPTIONS, () => {
+    expectLinearGrowth('layoutChanged after a value edit', {
+      build: trees,
+      run: (p) =>
+        layoutChanged(
+          p,
+          setFieldValue(p, 'A_L0', 'text', 'A somewhat longer label text'),
+          layoutCatalog,
+          approximateMeasurer,
+        ),
+      runs: 41,
+    });
+  });
+
+  it('lays every tree out (n = 250, 4n = 1,000 markings)', GROWTH_OPTIONS, () => {
+    expectLinearGrowth('layoutTrees of every tree', {
+      build: trees,
+      run: (p) => layoutTrees(p, layoutCatalog, approximateMeasurer),
+      n: 250,
+      warmup: 6,
+      runs: 11,
     });
   });
 });

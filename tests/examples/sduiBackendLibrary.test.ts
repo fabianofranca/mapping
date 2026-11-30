@@ -286,7 +286,9 @@ describe('file format sdui (stage #1923, FP6)', () => {
     const bar = rects.find((r) => r.y > 0 && r.y + r.height === 917);
     expect(bar).toMatchObject({ x: 0, width: 412 });
     const children = markings.filter((m) => m.parentId !== null);
-    expect(children.length).toBeGreaterThanOrEqual(4);
+    // Two buttons in the content column and the bar's button; the FAB is a root: its `rect` gives only the position
+    // (stage #3136), so it keeps its size and no longer lands inside the column.
+    expect(children).toHaveLength(3);
     expect(container).toMatchObject({ width: 412, height: 917, background: '#FEF7FF' });
   });
 
@@ -303,6 +305,8 @@ describe('file format sdui (stage #1923, FP6)', () => {
         },
       ),
     );
+    // The FAB is created as a root at the position of its rectangle (the size is the component's), so it stays out of
+    // the column and the export gives the source back, with its `bottom-end` anchor.
     expect(exported.text).toBe(HOME);
     expect(exported.fileName).toBe('Home.json');
     expect(exported.warnings).toEqual([]);
