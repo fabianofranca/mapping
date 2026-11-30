@@ -42,7 +42,9 @@
 .catalog-list-scroll {
   flex: 1;
   min-height: 0;
+  position: relative;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .catalog-layer-name {
@@ -100,7 +102,9 @@
   flex: 1;
   min-width: 0;
   min-height: 0;
+  position: relative;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 /* Narrow window: only the list takes the space; the page opens in a dialog. */
@@ -233,6 +237,29 @@
 
 .catalog-table tbody tr:last-child > * {
   border-bottom: 0;
+}
+
+/* Properties table (CP1, #3302): the short columns take their content width, Options 20 % and
+   Description 45 % (the Label and Default wrap between words). */
+.catalog-props th:nth-child(1),
+.catalog-props td:nth-child(3),
+.catalog-props td:nth-child(4) {
+  width: 1%;
+  white-space: nowrap;
+}
+
+.catalog-props td:nth-child(2),
+.catalog-props td:nth-child(6) {
+  width: 1%;
+  white-space: normal;
+}
+
+.catalog-props td:nth-child(5) {
+  width: 20%;
+}
+
+.catalog-props td:nth-child(7) {
+  width: 45%;
 }
 
 .catalog-prop-key {

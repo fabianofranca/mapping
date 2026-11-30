@@ -38,13 +38,13 @@ export function typeNotices(type: SpecAnnotationType): SpecNotice[] {
 }
 
 /**
- * The highest-severity notice of the type, counting the type's own and those of the fields and
- * columns; `null` if there is none. Tie (including `deprecated` and `diverges`): the one that
- * comes first in the display order and, within the same notice kind, the first in the file
- * (type, fields, columns).
+ * The highest-severity notice among the type's own (the badge of the list, the Palette and the
+ * type picker); the notices of the fields and columns stay on their row of the Catalog page.
+ * `null` if the type has none. Tie (including `deprecated` and `diverges`): the one that comes
+ * first in the display order and, within the same kind, the first in the file.
  */
 export function highestNotice(type: SpecAnnotationType): SpecNotice | null {
-  return sortNotices(typeNotices(type))[0] ?? null;
+  return sortNotices(type.notices ?? [])[0] ?? null;
 }
 
 export type NoticeScope = 'type' | 'field' | 'column';

@@ -73,7 +73,7 @@ function PropertiesTable({ fields }: { readonly fields: readonly CatalogField[] 
   if (rows.length === 0) return <p class="muted">{t('catalog.page.noFields')}</p>;
   return (
     <div class="catalog-table-wrap">
-      <table class="catalog-table">
+      <table class="catalog-table catalog-props">
         <thead>
           <tr>
             <th scope="col">{t('catalog.page.col.key')}</th>
