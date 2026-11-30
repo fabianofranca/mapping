@@ -7,7 +7,12 @@ import { buildCatalog, findEntry } from '../../src/model/catalog';
 import { parseSignatureText } from '../../src/model/signatures/parseSignature';
 import { planSignatureImport } from '../../src/model/signatures/importPlan';
 import { validateLibrary } from '../../src/model/library';
-import type { Spec, SpecAnnotationType, SpecField } from '../../src/model/spec';
+import type {
+  Spec,
+  SpecAnnotationType,
+  SpecField,
+  SpecNotice,
+} from '../../src/model/spec';
 import type { SceneNode } from '../../src/model/components/scene';
 import {
   SPEC_FILE,
@@ -214,6 +219,46 @@ describe('Material 3 (Compose): the signature sheets (decision 14 of #1079)', ()
       }
     }
     expect(pending).toBeGreaterThan(20);
+  });
+
+  // CP2 (#3300, decisions 6 to 9): the importer's rules, pinned at this phase's state of the package.
+  const noticesWithSheet = (): { type: string; field?: string; notice: SpecNotice }[] =>
+    types.flatMap((type) => [
+      ...(type.notices ?? []).map((notice) => ({ type: type.id, notice })),
+      ...type.fields.flatMap((f) =>
+        (f.notices ?? []).map((notice) => ({ type: type.id, field: f.key, notice })),
+      ),
+    ]);
+
+  it('"required in the code": no notice on a field with a default or on a nullable or text parameter (8 remain)', () => {
+    const required = noticesWithSheet().filter((n) =>
+      n.notice.message.includes('required in the code'),
+    );
+    expect(required).toHaveLength(8);
+    for (const { type, field } of required) {
+      const found = fieldOf(typeOf(type), field ?? '');
+      expect(found?.default, `${type}.${field}`).toBeUndefined();
+    }
+    const names = required.map((n) => /\(`([^`]+)`\)/.exec(n.notice.message)?.[1]);
+    expect(new Set(names)).toEqual(
+      new Set(['subtitle', 'selectedTabIndex', 'preferredItemWidth', 'itemWidth']),
+    );
+  });
+
+  it('no `pending` for a parameter that `params` links (the Scaffold FAB position)', () => {
+    const scaffold = typeOf('scaffold');
+    const pending = (scaffold.notices ?? []).filter((n) => n.kind === 'pending');
+    expect(pending.map((n) => n.message)).not.toContainEqual(
+      expect.stringContaining('floatingActionButtonPosition'),
+    );
+    expect(Object.values(scaffold.code?.compose?.params ?? {})).toContain(
+      'floatingActionButtonPosition',
+    );
+  });
+
+  it('the 7 `removed` notices are still there (CP3 removes them)', () => {
+    const removed = noticesWithSheet().filter((n) => n.notice.kind === 'removed');
+    expect(removed).toHaveLength(7);
   });
 });
 

@@ -13,6 +13,7 @@ import type { Spec, SpecField, SpecNotice } from '../../../src/model/spec';
 import type { Json } from './fixtures';
 import {
   BUTTON_PATH,
+  BUTTON_SYMBOL,
   bool,
   buttonOf,
   callback,
@@ -330,18 +331,26 @@ describe('default and required', () => {
   });
 
   it('only the new type (no fields) gets a required field; on the existing type it is born optional with diverges', () => {
-    const required = composeSignature([text('label', { required: true })]);
+    const required = composeSignature([
+      {
+        name: 'count',
+        role: 'value',
+        type: 'Int',
+        required: true,
+        value: { kind: 'integer' },
+      },
+    ]);
     const fresh = run(librarySpec(), { signature: required });
-    expect(field(fresh, 'label')).toHaveProperty('required', true);
+    expect(field(fresh, 'count')).toHaveProperty('required', true);
     expect(fresh.type.fields[0]?.notices).toBeUndefined();
 
     const existing = librarySpec((s) => {
       buttonOf(s).fields = [{ key: 'other', type: 'string' }];
     });
     const plan = run(existing, { signature: required });
-    expect(field(plan, 'label')).not.toHaveProperty('required');
-    expect(noticesOf(field(plan, 'label')?.notices)).toEqual([
-      `diverges|${REF}|compose: required in the code (\`label\`), but the field is optional`,
+    expect(field(plan, 'count')).not.toHaveProperty('required');
+    expect(noticesOf(field(plan, 'count')?.notices)).toEqual([
+      `diverges|${REF}|compose: required in the code (\`count\`), but the field is optional`,
     ]);
   });
 });
@@ -982,5 +991,193 @@ describe('CL2 R-1: a specialization older than 16 does not receive the new keys'
       signature: composeSignature([text('label')]),
     });
     expect(result.ok).toBe(true);
+  });
+});
+
+describe('CP2 (#3300): the importer judges `params` like the validator', () => {
+  const stateParam = (): Json => ({
+    name: 'state',
+    role: 'state',
+    type: 'ButtonState',
+    required: true,
+  });
+  const withParams = (params: Record<string, string>, calls?: Record<string, string>) =>
+    librarySpec((s) => {
+      const button = buttonOf(s);
+      button.fields = [
+        { key: 'direction', type: 'string' },
+        { key: 'label', type: 'string' },
+      ];
+      button.code = {
+        compose: {
+          symbol: BUTTON_SYMBOL,
+          path: BUTTON_PATH,
+          params,
+          ...(calls === undefined ? {} : { calls }),
+        },
+      };
+    });
+  const paramsOf = (spec: Spec): Record<string, string> | undefined =>
+    (buttonOf(spec as unknown as Json).code as Json).compose.params;
+
+  describe('a state holder parameter (decision 5)', () => {
+    it('a path through a declared `calls` owner with no factory is not `removed`: the entry stays', () => {
+      const signature = composeSignature([stateParam(), text('label')]);
+      const spec = withParams(
+        { direction: 'state.initialValue', label: 'label' },
+        { state: 'rememberButtonState' },
+      );
+      const plan = run(spec, { signature });
+      expect(noticesOf(field(plan, 'direction')?.notices)).toEqual([]);
+      expect(plan.changes).toEqual([]);
+      expect(plan.suggestedMigrations).toEqual([]);
+      expect(paramsOf(plan.spec)).toEqual({
+        direction: 'state.initialValue',
+        label: 'label',
+      });
+      expect(plan.links).toEqual([{ param: 'label', field: 'label', via: 'params' }]);
+      // the same rule as the validator's
+      expect(paramsOutsideSignature(signature, { params: paramsOf(plan.spec) })).toEqual(
+        [],
+      );
+    });
+
+    it('the same with a previous sheet: the target exists in both, so nothing is removed', () => {
+      const signature = composeSignature([stateParam(), text('label')]);
+      const spec = withParams(
+        { direction: 'state.initialValue', label: 'label' },
+        { state: 'rememberButtonState' },
+      );
+      const plan = run(spec, { signature, previous: signature });
+      expect(plan.changes).toEqual([]);
+      expect(noticesOf(field(plan, 'direction')?.notices)).toEqual([]);
+    });
+  });
+
+  describe('`removed` only from the previous sheet (decision 6)', () => {
+    const next = composeSignature([text('label')]);
+
+    it('a target that neither sheet has, with a previous sheet: no `removed`, the entry stays', () => {
+      const spec = withParams({ direction: 'ghost', label: 'label' });
+      const plan = run(spec, { signature: next, previous: next });
+      expect(noticesOf(field(plan, 'direction')?.notices)).toEqual([]);
+      expect(plan.changes).toEqual([]);
+      expect(paramsOf(plan.spec)).toEqual({ direction: 'ghost', label: 'label' });
+    });
+
+    it('a first import (no previous sheet): no `removed`, the entry stays', () => {
+      const spec = withParams({ direction: 'ghost', label: 'label' });
+      const plan = run(spec, { signature: next });
+      expect(noticesOf(field(plan, 'direction')?.notices)).toEqual([]);
+      expect(plan.changes).toEqual([]);
+      expect(plan.suggestedMigrations).toEqual([]);
+      expect(paramsOf(plan.spec)).toEqual({ direction: 'ghost', label: 'label' });
+    });
+
+    it('a target the previous sheet had and the new one lacks: `removed`', () => {
+      const previous = composeSignature([text('label'), text('ghost')]);
+      const spec = withParams({ direction: 'ghost', label: 'label' });
+      const plan = run(spec, { signature: next, previous });
+      expect(noticesOf(field(plan, 'direction')?.notices)).toEqual([
+        `removed|${REF}|compose: the parameter \`ghost\` left the signature; the field stays`,
+      ]);
+      expect(plan.changes).toEqual([{ kind: 'removed', param: 'ghost' }]);
+      expect(paramsOf(plan.spec)).toEqual({ label: 'label' });
+    });
+
+    it('a target renamed between the two sheets: the "probable rename" diverges', () => {
+      const previous = composeSignature([text('label'), text('ghost')]);
+      const renamed = composeSignature([text('label'), text('spirit')]);
+      const spec = withParams({ direction: 'ghost', label: 'label' });
+      const plan = run(spec, { signature: renamed, previous });
+      expect(noticesOf(field(plan, 'direction')?.notices)).toEqual([
+        `diverges|${REF}|compose: probable rename of \`ghost\` to \`spirit\``,
+      ]);
+      expect(plan.changes).toEqual([{ kind: 'renamed', param: 'ghost', to: 'spirit' }]);
+    });
+  });
+
+  describe('no false "required in the code" (decision 7)', () => {
+    const existing = (): Spec =>
+      librarySpec((s) => {
+        buttonOf(s).fields = [{ key: 'other', type: 'string' }];
+      });
+    const requiredNotice = (plan: SignatureImportPlan, key: string): string[] =>
+      noticesOf(field(plan, key)?.notices).filter((n) =>
+        n.includes('required in the code'),
+      );
+
+    it('a field with a `default` does not get it', () => {
+      const plan = run(existing(), {
+        signature: composeSignature([
+          dimension('radius', {
+            required: true,
+            default: '4.dp',
+            value: { kind: 'dimension', default: 4 },
+          }),
+        ]),
+      });
+      expect(requiredNotice(plan, 'radius')).toEqual([]);
+    });
+
+    it('a parameter whose type ends with `?` does not get it', () => {
+      const plan = run(existing(), {
+        signature: composeSignature([
+          enumParam('size', ['Small', 'Large'], { required: true, type: 'Size?' }),
+        ]),
+      });
+      expect(requiredNotice(plan, 'size')).toEqual([]);
+    });
+
+    it('a text parameter does not get it', () => {
+      const plan = run(existing(), {
+        signature: composeSignature([text('label', { required: true })]),
+      });
+      expect(requiredNotice(plan, 'label')).toEqual([]);
+    });
+
+    it('an integer without a default still gets it', () => {
+      const plan = run(existing(), {
+        signature: composeSignature([
+          {
+            name: 'count',
+            role: 'value',
+            type: 'Int',
+            required: true,
+            value: { kind: 'integer' },
+          },
+        ]),
+      });
+      expect(requiredNotice(plan, 'count')).toEqual([
+        `diverges|${REF}|compose: required in the code (\`count\`), but the field is optional`,
+      ]);
+    });
+  });
+
+  describe('no "not a field yet" for a linked parameter (decision 8)', () => {
+    const shape = (): Json => ({
+      name: 'shape',
+      role: 'value',
+      type: 'Shape',
+      value: { kind: 'opaque' },
+    });
+    const pendings = (plan: SignatureImportPlan): string[] =>
+      noticesOf(plan.type.notices).filter((n) => n.startsWith('pending'));
+
+    it('an opaque parameter that `params` links to an existing field is a link, with no `pending`', () => {
+      const spec = withParams({ direction: 'shape' });
+      const plan = run(spec, { signature: composeSignature([shape()]) });
+      expect(pendings(plan)).toEqual([]);
+      expect(plan.links).toEqual([{ param: 'shape', field: 'direction', via: 'params' }]);
+      expect(plan.fields).toEqual([]);
+    });
+
+    it('an unlinked opaque parameter still gives the `pending`', () => {
+      const plan = run(withParams({}), { signature: composeSignature([shape()]) });
+      expect(pendings(plan)).toEqual([
+        `pending|${REF}|compose: the parameter \`shape\` (Shape) is not a field yet`,
+      ]);
+      expect(plan.links).toEqual([]);
+    });
   });
 });

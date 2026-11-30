@@ -709,11 +709,6 @@
           "notices": [
             {
               "kind": "pending",
-              "message": "compose: the parameter `floatingActionButtonPosition` (FabPosition) is not a field yet",
-              "ref": "signatures/scaffold.compose.json"
-            },
-            {
-              "kind": "pending",
               "message": "compose: the parameter `contentWindowInsets` (WindowInsets) is not a field yet",
               "ref": "signatures/scaffold.compose.json"
             },
@@ -1354,11 +1349,6 @@
           ],
           "notices": [
             {
-              "kind": "pending",
-              "message": "compose: the parameter `contentAlignment` (Alignment) is not a field yet",
-              "ref": "signatures/box.compose.json"
-            },
-            {
               "kind": "diverges",
               "message": "compose: `Modifier.align(...)` per child is not drawn: `contentAlignment` applies to all children; for a child outside the rule leave `TopStart` and position it by hand",
               "ref": "docs/box.md"
@@ -1585,16 +1575,6 @@
             }
           ],
           "notices": [
-            {
-              "kind": "pending",
-              "message": "compose: the parameter `horizontalArrangement` (Arrangement.Horizontal) is not a field yet",
-              "ref": "signatures/row.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: the parameter `verticalAlignment` (Alignment.Vertical) is not a field yet",
-              "ref": "signatures/row.compose.json"
-            },
             {
               "kind": "diverges",
               "message": "compose: a child wider than the Row is clipped at the box (Compose shrinks it to the Row width); mark the children inside the Row's width.",
@@ -1826,16 +1806,6 @@
           ],
           "notices": [
             {
-              "kind": "pending",
-              "message": "compose: the parameter `verticalArrangement` (Arrangement.Vertical) is not a field yet",
-              "ref": "signatures/column.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: the parameter `horizontalAlignment` (Alignment.Horizontal) is not a field yet",
-              "ref": "signatures/column.compose.json"
-            },
-            {
               "kind": "diverges",
               "message": "compose: children taller than the Column are shrunk by its constraints, while the drawing cuts what goes past the box; mark children that fit inside the Column",
               "ref": "docs/column.md"
@@ -2000,16 +1970,6 @@
             }
           ],
           "notices": [
-            {
-              "kind": "pending",
-              "message": "compose: the parameter `verticalArrangement` (Arrangement.Vertical) is not a field yet",
-              "ref": "signatures/lazy-column.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: the parameter `horizontalAlignment` (Alignment.Horizontal) is not a field yet",
-              "ref": "signatures/lazy-column.compose.json"
-            },
             {
               "kind": "pending",
               "message": "compose: the parameter `flingBehavior` (FlingBehavior) is not a field yet",
@@ -2186,16 +2146,6 @@
             }
           ],
           "notices": [
-            {
-              "kind": "pending",
-              "message": "compose: the parameter `horizontalArrangement` (Arrangement.Horizontal) is not a field yet",
-              "ref": "signatures/lazy-row.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: the parameter `verticalAlignment` (Alignment.Vertical) is not a field yet",
-              "ref": "signatures/lazy-row.compose.json"
-            },
             {
               "kind": "pending",
               "message": "compose: the parameter `flingBehavior` (FlingBehavior) is not a field yet",
@@ -2568,21 +2518,6 @@
           ],
           "notices": [
             {
-              "kind": "pending",
-              "message": "compose: the parameter `horizontalArrangement` (Arrangement.Horizontal) is not a field yet",
-              "ref": "signatures/flow-row.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: the parameter `verticalArrangement` (Arrangement.Vertical) is not a field yet",
-              "ref": "signatures/flow-row.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: the parameter `itemVerticalAlignment` (Alignment.Vertical) is not a field yet",
-              "ref": "signatures/flow-row.compose.json"
-            },
-            {
               "kind": "diverges",
               "message": "compose: rows always stack from the top (`verticalArrangement` has no effect beyond `verticalSpacing`) and children beyond `maxLines` rows are not drawn; mark only what fits.",
               "ref": "docs/flow-row.md"
@@ -2798,11 +2733,6 @@
             {
               "kind": "pending",
               "message": "compose: the parameter `pageSize` (PageSize) is not a field yet",
-              "ref": "signatures/horizontal-pager.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: the parameter `verticalAlignment` (Alignment.Vertical) is not a field yet",
               "ref": "signatures/horizontal-pager.compose.json"
             },
             {
@@ -3165,17 +3095,7 @@
             },
             {
               "kind": "pending",
-              "message": "compose: the parameter `textAlign` (TextAlign?) is not a field yet",
-              "ref": "signatures/text.compose.json"
-            },
-            {
-              "kind": "pending",
               "message": "compose: the parameter `overflow` (TextOverflow) is not a field yet",
-              "ref": "signatures/text.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: the parameter `style` (TextStyle) is not a field yet",
               "ref": "signatures/text.compose.json"
             }
           ]
@@ -3373,14 +3293,7 @@
               "key": "contentDescription",
               "label": "Description",
               "type": "string",
-              "description": "Accessibility text of the icon. Empty = decorative (null).",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: required in the code (`contentDescription`), but the field is optional",
-                  "ref": "signatures/icon.compose.json"
-                }
-              ]
+              "description": "Accessibility text of the icon. Empty = decorative (null)."
             },
             {
               "key": "tint",
@@ -3537,14 +3450,7 @@
               "key": "contentDescription",
               "label": "Description",
               "type": "string",
-              "description": "Accessibility text of the image. Empty = decorative (null).",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: required in the code (`contentDescription`), but the field is optional",
-                  "ref": "signatures/image.compose.json"
-                }
-              ]
+              "description": "Accessibility text of the image. Empty = decorative (null)."
             },
             {
               "key": "contentScale",
@@ -3659,11 +3565,6 @@
             {
               "kind": "pending",
               "message": "compose: the parameter `alignment` (Alignment) is not a field yet",
-              "ref": "signatures/image.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: the parameter `contentScale` (ContentScale) is not a field yet",
               "ref": "signatures/image.compose.json"
             },
             {
@@ -6900,19 +6801,7 @@
               "key": "value",
               "label": "Value",
               "type": "string",
-              "description": "Text typed in the field.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: required in the code (`value`), but the field is optional",
-                  "ref": "signatures/text-field.compose.json"
-                },
-                {
-                  "kind": "diverges",
-                  "message": "compose: case `outlined`: required in the code (`value`), but the field is optional",
-                  "ref": "signatures/text-field.outlined.compose.json"
-                }
-              ]
+              "description": "Text typed in the field."
             },
             {
               "key": "placeholder",
@@ -7632,14 +7521,7 @@
               "type": "enum",
               "default": "false",
               "options": ["true", "false"],
-              "description": "true turns the switch on.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: required in the code (`checked`), but the field is optional",
-                  "ref": "signatures/switch.compose.json"
-                }
-              ]
+              "description": "true turns the switch on."
             },
             {
               "key": "enabled",
@@ -9115,14 +8997,7 @@
               "type": "enum",
               "default": "unchecked",
               "options": ["unchecked", "checked", "indeterminate"],
-              "description": "unchecked, checked or indeterminate (TriStateCheckbox).",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: required in the code (`checked`), but the field is optional",
-                  "ref": "signatures/checkbox.compose.json"
-                }
-              ]
+              "description": "unchecked, checked or indeterminate (TriStateCheckbox)."
             },
             {
               "key": "enabled",
@@ -9783,24 +9658,7 @@
               "type": "enum",
               "default": "false",
               "options": ["true", "false"],
-              "description": "true checks the chip. Only applies to the filter and input styles.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: case `filter`: required in the code (`selected`), but the field is optional",
-                  "ref": "signatures/chip.filter.compose.json"
-                },
-                {
-                  "kind": "diverges",
-                  "message": "compose: case `filter-elevated`: required in the code (`selected`), but the field is optional",
-                  "ref": "signatures/chip.filter-elevated.compose.json"
-                },
-                {
-                  "kind": "diverges",
-                  "message": "compose: case `input`: required in the code (`selected`), but the field is optional",
-                  "ref": "signatures/chip.input.compose.json"
-                }
-              ]
+              "description": "true checks the chip. Only applies to the filter and input styles."
             },
             {
               "key": "enabled",
@@ -16280,29 +16138,7 @@
               "type": "enum",
               "default": "false",
               "options": ["true", "false"],
-              "description": "true turns the button on (the style's selection color).",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: required in the code (`checked`), but the field is optional",
-                  "ref": "signatures/icon-toggle-button.compose.json"
-                },
-                {
-                  "kind": "diverges",
-                  "message": "compose: case `filled`: required in the code (`checked`), but the field is optional",
-                  "ref": "signatures/icon-toggle-button.filled.compose.json"
-                },
-                {
-                  "kind": "diverges",
-                  "message": "compose: case `tonal`: required in the code (`checked`), but the field is optional",
-                  "ref": "signatures/icon-toggle-button.tonal.compose.json"
-                },
-                {
-                  "kind": "diverges",
-                  "message": "compose: case `outlined`: required in the code (`checked`), but the field is optional",
-                  "ref": "signatures/icon-toggle-button.outlined.compose.json"
-                }
-              ]
+              "description": "true turns the button on (the style's selection color)."
             },
             {
               "key": "enabled",
@@ -17032,14 +16868,7 @@
               "type": "enum",
               "default": "false",
               "options": ["true", "false"],
-              "description": "true checks the option.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: required in the code (`selected`), but the field is optional",
-                  "ref": "signatures/radio-button.compose.json"
-                }
-              ]
+              "description": "true checks the option."
             },
             {
               "key": "enabled",
@@ -17483,14 +17312,7 @@
               "label": "Value",
               "type": "number",
               "default": 0.5,
-              "description": "Thumb position in the single type, from 0 to 1 (valueRange 0f..1f); with steps, the thumb goes to the nearest step. Ignored in range.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: required in the code (`value`), but the field is optional",
-                  "ref": "signatures/slider.compose.json"
-                }
-              ]
+              "description": "Thumb position in the single type, from 0 to 1 (valueRange 0f..1f); with steps, the thumb goes to the nearest step. Ignored in range."
             },
             {
               "key": "valueStart",
@@ -18491,22 +18313,7 @@
             },
             {
               "kind": "pending",
-              "message": "compose: the parameter `steps` (@IntRange(from = 0) Int) is not a field yet",
-              "ref": "signatures/slider.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: case `range`: the parameter `value` (ClosedFloatingPointRange<Float>) is not a field yet",
-              "ref": "signatures/slider.range.compose.json"
-            },
-            {
-              "kind": "pending",
               "message": "compose: case `range`: the parameter `valueRange` (ClosedFloatingPointRange<Float>) is not a field yet",
-              "ref": "signatures/slider.range.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: case `range`: the parameter `steps` (@IntRange(from = 0) Int) is not a field yet",
               "ref": "signatures/slider.range.compose.json"
             },
             {
@@ -18901,19 +18708,7 @@
               "type": "enum",
               "default": "false",
               "options": ["true", "false"],
-              "description": "true opens the search: the container gets the results divider (the child markings are the results).",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: required in the code (`expanded`), but the field is optional",
-                  "ref": "signatures/search-bar.compose.json"
-                },
-                {
-                  "kind": "diverges",
-                  "message": "compose: case `docked`: required in the code (`expanded`), but the field is optional",
-                  "ref": "signatures/search-bar.docked.compose.json"
-                }
-              ]
+              "description": "true opens the search: the container gets the results divider (the child markings are the results)."
             },
             {
               "key": "style",
@@ -24606,16 +24401,6 @@
           ],
           "notices": [
             {
-              "kind": "pending",
-              "message": "compose: the parameter `strokeCap` (StrokeCap) is not a field yet",
-              "ref": "signatures/progress-indicator.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: case `linear`: the parameter `strokeCap` (StrokeCap) is not a field yet",
-              "ref": "signatures/progress-indicator.linear.compose.json"
-            },
-            {
               "kind": "diverges",
               "message": "compose: `color`, `gapSize` and `strokeWidth` only go into the code; the drawing keeps the default color, gap and thickness, so check them on screen.",
               "ref": "docs/progress-indicator.md"
@@ -26633,19 +26418,7 @@
               "type": "enum",
               "default": "true",
               "options": ["true", "false"],
-              "description": "true shows the menu; false hides it (in exposed only the field remains). In code it is the screen's `expanded` state.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: required in the code (`expanded`), but the field is optional",
-                  "ref": "signatures/dropdown-menu.compose.json"
-                },
-                {
-                  "kind": "diverges",
-                  "message": "compose: case `exposed`: required in the code (`expanded`), but the field is optional",
-                  "ref": "signatures/dropdown-menu.exposed.compose.json"
-                }
-              ]
+              "description": "true shows the menu; false hides it (in exposed only the field remains). In code it is the screen's `expanded` state."
             },
             {
               "key": "label",
@@ -29019,11 +28792,6 @@
             {
               "kind": "pending",
               "message": "compose: the parameter `windowInsets` (WindowInsets) is not a field yet",
-              "ref": "signatures/short-navigation-bar.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: the parameter `arrangement` (ShortNavigationBarArrangement) is not a field yet",
               "ref": "signatures/short-navigation-bar.compose.json"
             }
           ],
@@ -31805,14 +31573,7 @@
               "type": "enum",
               "default": "false",
               "options": ["true", "false"],
-              "description": "true shows the spinner (refresh in progress, isRefreshing = true); false shows the indicator while dragging, with the arrow.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: required in the code (`isRefreshing`), but the field is optional",
-                  "ref": "signatures/pull-to-refresh.compose.json"
-                }
-              ]
+              "description": "true shows the spinner (refresh in progress, isRefreshing = true); false shows the indicator while dragging, with the arrow."
             },
             {
               "key": "contentAlignment",
@@ -31907,11 +31668,6 @@
             }
           ],
           "notices": [
-            {
-              "kind": "pending",
-              "message": "compose: the parameter `contentAlignment` (Alignment) is not a field yet",
-              "ref": "signatures/pull-to-refresh.compose.json"
-            },
             {
               "kind": "diverges",
               "message": "compose: the drawing is the single frame at the refresh threshold (indicator at 40, full arrow), not the drag or a spinning state; mark the indicator at that position.",
