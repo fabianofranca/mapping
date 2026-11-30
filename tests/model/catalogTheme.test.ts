@@ -85,6 +85,25 @@ describe('Catalog: the drawing mode', () => {
     expect(catalogSurface(noModes, 'dark')).toBeUndefined();
   });
 
+  it('accepts a surface written as rgb(), and ignores one that is not a color', () => {
+    const edited = (surface: unknown) =>
+      buildCatalog(
+        files.map((f) => {
+          if (f.path !== 'material3-compose.spec.json' || f.text === undefined) return f;
+          const json = JSON.parse(f.text);
+          json.tokens.values.surface = surface;
+          delete json.tokens.values.background;
+          return { ...f, text: JSON.stringify(json) };
+        }),
+      );
+    expect(
+      catalogSurface(edited({ light: 'rgb(1, 2, 3)', dark: '#000000' }), 'light'),
+    ).toBe('rgb(1, 2, 3)');
+    expect(
+      catalogSurface(edited({ light: 'transparent', dark: '#000000' }), 'light'),
+    ).toBe(undefined);
+  }, 30000);
+
   it('the Text preview has a light fill in dark and a dark one in light or with no mode', () => {
     const entry = findEntry(catalog, 'text')!;
     const fillOf = (mode?: string): string => {

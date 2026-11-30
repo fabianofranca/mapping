@@ -388,6 +388,12 @@
   flex: none;
 }
 
+/* Nothing drawn (placeholder text): the app's surface, so the muted text stays readable in both app
+   themes; the preview surface only backs a drawing. */
+.catalog-image-frame-empty {
+  background: var(--color-surface);
+}
+
 /* The same image at 100 % in the dialog: the frame scrolls only if the window is too narrow. */
 .catalog-image-frame-full {
   overflow: auto;

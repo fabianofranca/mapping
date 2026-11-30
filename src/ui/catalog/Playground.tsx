@@ -19,7 +19,7 @@ import { messageText } from '../modelMessage';
 import { Button, TextField } from '../controls';
 import { TypedForm } from '../TypedForm';
 import { drawWarningText } from './drawWarnings';
-import { PreviewImage, previewFrameStyle } from './PreviewImage';
+import { PreviewImage } from './PreviewImage';
 import {
   type CatalogImages,
   type CatalogRenderer,
@@ -226,7 +226,7 @@ export function Playground({
             surface={surface}
           />
         ) : (
-          <div class="catalog-image-frame" style={previewFrameStyle(surface)}>
+          <div class="catalog-image-frame catalog-image-frame-empty">
             <span class="muted">{t('catalog.playground.drawing')}</span>
           </div>
         )}

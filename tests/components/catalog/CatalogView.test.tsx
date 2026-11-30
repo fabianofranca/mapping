@@ -984,9 +984,11 @@ describe('Mode selector (CP6)', () => {
     });
   const mode = () => screen.queryByRole('group', { name: t('catalog.mode.label') });
   const frames = () =>
-    [...document.querySelectorAll<HTMLElement>('.catalog-image-frame')].map(
-      (frame) => frame.style.backgroundColor,
-    );
+    [
+      ...document.querySelectorAll<HTMLElement>(
+        '.catalog-image-frame:not(.catalog-image-frame-empty)',
+      ),
+    ].map((frame) => frame.style.backgroundColor);
 
   beforeEach(() => {
     drawn.length = 0;
@@ -1093,6 +1095,20 @@ describe('Mode selector (CP6)', () => {
         .getByRole('button', { name: t('catalog.mode.light') })
         .getAttribute('aria-pressed'),
     ).toBe('true');
+  });
+
+  it('a placeholder frame (nothing drawn) keeps the app surface, so its muted text stays readable', () => {
+    const failing = createCatalogRenderer(approximateMeasurer, () => {
+      throw new Error('no canvas');
+    });
+    view({ initialTypeId: 'text', renderer: failing }, material3);
+    const missing = screen.getAllByText(t('catalog.gallery.unavailable'));
+    expect(missing.length).toBeGreaterThan(0);
+    for (const span of missing) {
+      const frame = span.closest<HTMLElement>('.catalog-image-frame')!;
+      expect(frame.classList.contains('catalog-image-frame-empty')).toBe(true);
+      expect(frame.style.backgroundColor).toBe('');
+    }
   });
 
   it('a library with no tokens has a fixed light frame', () => {

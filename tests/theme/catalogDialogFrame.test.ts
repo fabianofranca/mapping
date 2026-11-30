@@ -97,6 +97,12 @@ describe('Catalog dialog (CL1)', () => {
     );
   });
 
+  it('CP6: the placeholder frame (nothing drawn) stays on the app surface for its muted text', () => {
+    expect(rule(catalog, '.catalog-image-frame-empty')).toMatch(
+      /background:\s*var\(--color-surface\)/,
+    );
+  });
+
   it('1.2: the frame background keeps the inactive Slider track (#E8DEF8) distinguishable', () => {
     const bg = /background:\s*var\(--([\w-]+)\)/.exec(
       rule(catalog, '.catalog-image-frame'),

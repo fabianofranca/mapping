@@ -13,7 +13,7 @@ import { parseComponentText, type ComponentIssue } from './components/parseCompo
 import { type FrameNode, baseNode, translate } from './components/scene';
 import { renderOrder } from './components/screen';
 import { fitComponentSize, followedAxes, resolveSizing } from './components/sizing';
-import { createTokenTables, tokenAxes, MODE_AXIS } from './components/tokens';
+import { createTokenTables, tokenAxes, tokenKind, MODE_AXIS } from './components/tokens';
 import type { Size } from './geometry';
 import { type LibraryFile, type LibraryReport, validateLibrary } from './library';
 import {
@@ -691,7 +691,10 @@ export function catalogSurface(
   const table = tables.get(mode === undefined ? undefined : { [MODE_AXIS]: mode });
   for (const name of ['surface', 'background']) {
     const value = table[name];
-    if (typeof value === 'string' && value.trim().startsWith('#')) return value.trim();
+    if (typeof value !== 'string') continue;
+    const color = value.trim();
+    if (tokenKind(color) === 'color' && !/^(none|transparent)$/i.test(color))
+      return color;
   }
   return undefined;
 }

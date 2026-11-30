@@ -15,7 +15,7 @@ import {
 import { reportError } from '../../utils/report';
 import type { ExampleImage } from '../../canvas/components/exampleImages';
 import { Button } from '../controls';
-import { PreviewImage, previewFrameStyle } from './PreviewImage';
+import { PreviewImage } from './PreviewImage';
 import {
   type CatalogImages,
   type CatalogRenderer,
@@ -157,7 +157,7 @@ function ExampleView({
           {urls.map((screen, i) => (
             <li key={i} class="catalog-format-screen">
               {screen.image === null ? (
-                <div class="catalog-image-frame" style={previewFrameStyle(surface)}>
+                <div class="catalog-image-frame catalog-image-frame-empty">
                   <span class="muted">{t('catalog.gallery.unavailable')}</span>
                 </div>
               ) : (

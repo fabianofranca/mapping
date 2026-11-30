@@ -24,7 +24,7 @@ import { Markdown } from '../markdown/Markdown';
 import type { ExampleImage } from '../../canvas/components/exampleImages';
 import { ExternalDoc } from './ExternalDoc';
 import { Playground } from './Playground';
-import { PreviewImage, previewFrameStyle } from './PreviewImage';
+import { PreviewImage } from './PreviewImage';
 import { drawWarningText } from './drawWarnings';
 import {
   type CatalogImages,
@@ -464,7 +464,7 @@ function Gallery({
               surface={surface}
             />
           ) : (
-            <div class="catalog-image-frame" style={previewFrameStyle(surface)}>
+            <div class="catalog-image-frame catalog-image-frame-empty">
               <span class="muted catalog-gallery-missing">
                 {t('catalog.gallery.unavailable')}
               </span>
