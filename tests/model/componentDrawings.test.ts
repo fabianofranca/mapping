@@ -72,7 +72,7 @@ describe('createDrawingCache: what it draws and in which order', () => {
     expect(catalog.get(SPEC_ID)?.specId).toBe(SPEC_ID);
   });
 
-  it('one drawing per marking with a component, each root's tree whole, parents before children, in array order', () => {
+  it('one drawing per marking with a component, each root tree whole, parents before children, in array order', () => {
     const p = screen();
     const drawings = createDrawingCache()(p, catalog, approximateMeasurer, 0);
     // Each root's tree whole, in array order: C with its children (T1, T2), then T3 (the plain P draws nothing).
