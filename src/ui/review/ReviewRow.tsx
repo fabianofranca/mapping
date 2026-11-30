@@ -83,6 +83,19 @@ function treeitemAttrs(
   };
 }
 
+function rowClass(
+  selected: boolean,
+  invalid: boolean | undefined,
+  perspective: string | null | undefined,
+): string {
+  return classes(
+    'review-row',
+    selected && 'review-row-selected',
+    invalid && 'is-invalid',
+    perspective && 'review-row-with-perspective',
+  );
+}
+
 export function ReviewRow({
   rowKey,
   depth,
@@ -117,11 +130,7 @@ export function ReviewRow({
   };
   return (
     <div
-      class={classes(
-        'review-row',
-        selected && 'review-row-selected',
-        invalid && 'is-invalid',
-      )}
+      class={rowClass(selected, invalid, perspective)}
       {...treeitemAttrs({
         rowKey,
         depth,

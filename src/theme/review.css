@@ -793,9 +793,22 @@
   white-space: nowrap;
 }
 
-/* "Perspective: <name>" keeps its text: the label gives up space first (it shrinks 8x faster), then the page */
+/* A row that tells its perspective grows to two lines: the "Perspective: <name>" line sits on its own row of the name column and wraps, so it is never cut (full text in the tooltip) */
+.review-row-with-perspective {
+  height: auto;
+  min-height: var(--row-height);
+  padding-block: var(--space-0-5);
+}
+
+.review-row-with-perspective .review-row-name {
+  flex-wrap: wrap;
+}
+
 .review-row-perspective {
-  flex: 0 1 auto;
+  flex: 1 0 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  text-overflow: clip;
 }
 
 .review-row-icon {

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 // CL1 (findings 8 and 9 of #2802, R23 visual pass): jsdom does not measure layout, so the test checks
 // the rules. In the picker the tag of a changed/new/deleted perspective left the name 24-44 px; in the
-// review rows "Perspective: <name>" was cut to "Perspe...".
+// review rows "Perspective: <name>" was cut to "Perspe..."; CL2 (finding 6 of the CL1 retest) moved it to its own wrapping line.
 const rule = (css: string, selector: string): string => {
   const start = css.indexOf(`\n${selector} {`);
   expect(start, selector).toBeGreaterThanOrEqual(0);
@@ -38,9 +38,19 @@ describe('review row perspective line', () => {
   const css = readFileSync('src/theme/review.css', 'utf8');
   const tsx = readFileSync('src/ui/review/ReviewRow.tsx', 'utf8');
 
-  it('the label gives way before the perspective line, which still cuts inside the name column', () => {
-    expect(rule(css, '.review-row-label')).toMatch(/flex:\s*0 8 auto/);
-    expect(rule(css, '.review-row-perspective')).toMatch(/flex:\s*0 1 auto/);
+  it('the perspective line sits on its own row of the name column and wraps instead of being cut', () => {
+    expect(tsx).toMatch(/review-row-with-perspective/);
+    const row = rule(css, '.review-row-with-perspective');
+    expect(row).toMatch(/height:\s*auto/);
+    expect(row).toMatch(/min-height:\s*var\(--row-height\)/);
+    expect(rule(css, '.review-row-with-perspective .review-row-name')).toMatch(
+      /flex-wrap:\s*wrap/,
+    );
+    const line = rule(css, '.review-row-perspective');
+    expect(line).toMatch(/flex:\s*1 0 100%/);
+    expect(line).toMatch(/white-space:\s*normal/);
+    expect(line).toMatch(/overflow-wrap:\s*anywhere/);
+    expect(line).not.toMatch(/text-overflow:\s*ellipsis/);
   });
 
   it('carries its full text in title', () => {
