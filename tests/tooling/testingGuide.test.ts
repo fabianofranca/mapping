@@ -1619,10 +1619,10 @@ describe('CL1 — script text of R3.19, R11.4, R17.32, R17.59 and R29.10 (#1134,
     expect(r).not.toContain('provisional');
   });
 
-  it('R29.10 types a Height different from the Palette default (40)', () => {
+  it('R29.10 does not type the Height: the materialized Button keeps its read-only 40 (CL1, #3382)', () => {
     const r = row('R29.10');
-    expect(r).toContain('**Height** `44`');
-    expect(r).not.toContain('**Height** `40`');
+    expect(r).toContain('**Height** is read-only');
+    expect(r).not.toContain('**Height** `44`');
   });
 });
 

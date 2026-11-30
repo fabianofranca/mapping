@@ -321,7 +321,11 @@
 
 .catalog-kv dt,
 .catalog-kv dd {
+  min-width: 0;
   margin: 0;
+  /* A long value pair of the Code section breaks inside the word instead of widening the page at
+     the 900 px window (CL1, F5). */
+  overflow-wrap: anywhere;
 }
 
 .catalog-kv-arrow {

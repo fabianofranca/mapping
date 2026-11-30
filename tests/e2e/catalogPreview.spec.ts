@@ -368,3 +368,38 @@ test('Row: the Playground Spacing moves the sample blocks apart', async ({ page 
   await expect.poll(gap).toBeGreaterThan(narrow + 12);
   expect(await gap()).toBeLessThan(narrow + 20);
 });
+
+/** The Library catalog screen (split layout) of Material 3, on the Button page. */
+async function openButtonPage(page: Page) {
+  await page.goto('/');
+  await page.locator('input[data-library-zip]').setInputFiles({
+    name: 'material3-compose.zip',
+    mimeType: 'application/zip',
+    buffer: readFileSync('examples/material3-compose.zip'),
+  });
+  const screen = page.getByRole('main', { name: 'Library catalog' });
+  await screen
+    .getByRole('navigation', { name: 'Components' })
+    .locator('button[data-type-id="button"]')
+    .click();
+  const article = screen.getByRole('article', { name: 'Button' });
+  await expect(article).toBeVisible();
+  return article;
+}
+
+// CL1 (#3382, F5): at the 900 px minimum window the page has no horizontal scroll of its own;
+// only the fields table frame and the `pre` boxes may scroll.
+test('Button: the detail pane has no horizontal scroll at 900 × 720', async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  await page.setViewportSize(sizes[1]!);
+  await openButtonPage(page);
+  const { scrollWidth, clientWidth } = await page
+    .locator('.catalog-detail')
+    .evaluate((el) => ({ scrollWidth: el.scrollWidth, clientWidth: el.clientWidth }));
+  expect(
+    scrollWidth,
+    `scrollWidth ${scrollWidth} vs clientWidth ${clientWidth}`,
+  ).toBeLessThanOrEqual(clientWidth);
+});
