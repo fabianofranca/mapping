@@ -266,7 +266,7 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
     const options: model.RectOptions =
       minSize === null
         ? { minSizeOf: minSizeOf(p) }
-        : { minSize, minSizeOf: minSizeOf(p) };
+        : { minSize, minSizeOf: minSizeOf(p), sizeFromLayout: true };
     return consultDeferred() ? { ...options, settle: false } : options;
   };
   /** Snap options: the usual settle and the `anchor` defaults that the component declares. */
@@ -305,10 +305,7 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
     if (marking === undefined || model.markingComponent(p, catalog(), markingId) === null)
       return model.adjustMarkingRect(p, markingId, field, value, options);
     if (field === 'x' || field === 'y')
-      return model.adjustOrigin(p, markingId, field, value, {
-        ...options,
-        sizeFromLayout: true,
-      });
+      return model.adjustOrigin(p, markingId, field, value, options);
     if (!Number.isInteger(value)) model.fail('rect-not-integer');
     return model.resizeByField(
       p,

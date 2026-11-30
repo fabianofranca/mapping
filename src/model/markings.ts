@@ -55,6 +55,12 @@ import type { Marking, Project, Rect } from './types';
  */
 export interface RectOptions extends SettleOptions {
   readonly minSize?: Size;
+  /**
+   * The marking draws a component: the layout, not the stored rectangle, gives its size (stage #3136). A move keeps
+   * it in its container while its top-left corner is inside (its provisional rectangle is cut at the container's
+   * edge), so a `fill` marking at the edge can move right and the layout then gives it the width of the room (CL2, 8.1).
+   */
+  readonly sizeFromLayout?: boolean;
 }
 
 function checkRectShape(rect: Rect, options?: RectOptions): void {
@@ -336,6 +342,20 @@ function fittedShift(
 }
 
 /**
+ * The rectangle cut at the far edges of `bounds` (at least 1 px left) while its top-left corner is inside `bounds`;
+ * a corner outside is left as it is (the marking leaves the space).
+ */
+function cutAtEdge(rect: Rect, bounds: Rect): Rect {
+  if (rect.x < bounds.x || rect.y < bounds.y) return rect;
+  if (rect.x >= right(bounds) || rect.y >= bottom(bounds)) return rect;
+  return {
+    ...rect,
+    width: Math.max(1, Math.min(rect.width, right(bounds) - rect.x)),
+    height: Math.max(1, Math.min(rect.height, bottom(bounds) - rect.y)),
+  };
+}
+
+/**
  * Moves the marking by the (integer) offset. Inside a container, it also takes all the
  * descendants along (locked ones included: the relative position between them and the marking
  * does not change); on the canvas, the marking is a lens and moves alone (floating included), except
@@ -361,13 +381,20 @@ export function moveMarking(
   const affected = withAnchoredFollowers(p, [markingId]);
   const shift = fittedShift(p, marking, affected, { dx, dy });
   if (shift.dx === 0 && shift.dy === 0) return p;
+  const bounds = options?.sizeFromLayout === true ? spaceOf(p, marking).bounds : null;
   return settled(
     p,
     {
       ...p,
       markings: p.markings.map((m) =>
         affected.has(m.id)
-          ? { ...m, rect: translateRect(m.rect, shift.dx, shift.dy) }
+          ? {
+              ...m,
+              rect:
+                m.id === markingId && bounds !== null
+                  ? cutAtEdge(translateRect(m.rect, shift.dx, shift.dy), bounds)
+                  : translateRect(m.rect, shift.dx, shift.dy),
+            }
           : m,
       ),
     },
@@ -417,7 +444,7 @@ export function adjustOrigin(
   markingId: string,
   field: 'x' | 'y',
   value: number,
-  options?: RectOptions & { readonly sizeFromLayout?: boolean },
+  options?: RectOptions,
 ): Project {
   if (!Number.isInteger(value)) fail('rect-not-integer');
   const { rect } = findById(p.markings, markingId);

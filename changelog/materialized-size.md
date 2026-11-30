@@ -30,3 +30,5 @@
 - A marking anchored to another one follows it when the layout grows or moves the target, in the same pass (CL1, pending defect P1).
 - The `ignored-argument` note of `create_marking` quotes the size the layout gives the marking, not the one it was born at (a `fill` or `hug` axis; CL1, findings 5.6 and 5.13).
 - The text of the test scripts that still described the behavior before the continuous layout and the size by materialization, the notes library and the Material 3 notices that told people to use Arrange (CL1).
+- A `fill` marking at the container's far edge moves right by the X field and by drag, and the layout gives it the width of the room (`x` 100 and 300 wide from `x` 40 and 360 wide), in one undo entry: the move no longer ejects it to the canvas before the layout widens or narrows it (fix phase CL2, finding 8.1, not fixed by CL1).
+- A tooltip anchored to a target is left at its materialization: the layout measures again where the snap put it, so its size (168 x 24 against the 149 x 24 of `fit_marking`) agrees and `size-differs` is not raised right after anchoring (CL2, finding 4.8; P1 is covered by the same fixed point).
