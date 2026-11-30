@@ -1,4 +1,4 @@
-# Cloud tester delivers without asking the owner — [Não lançado] (épico `epic/tester-gh-api`, MCP unchanged, schema v27 unchanged)
+# Cloud tester delivers without asking the owner — [Não lançado] (épico `epic/tester-gh-api`, PR #3363, MCP unchanged, schema v27 unchanged)
 
 ## Alterado
 
