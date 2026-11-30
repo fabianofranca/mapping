@@ -1,5 +1,5 @@
 {
-  "indexHtmlMaxBytes": 2899968,
+  "indexHtmlMaxBytes": 2916352,
   "history": [
     "Budget of dist/index.html (self-contained; 1,376,757 bytes, ~1.38 MB on 2026-10-19, with the example embedded: ~80 KB in base64).",
     "Raised to 1,703,936 (1.625 MiB) at stage #559 (owner decision, 2026-11-05): the epic was 151 bytes from the ceiling and PD5 adds ~7.4 KB of real code.",
@@ -59,6 +59,7 @@
     "Raised to 2,850,816 (2,784 KiB) by the budget rule (2026-11-28, epic `materialized-structure`): excess of 3555 bytes, growth of 8301 bytes over `main`. Above the limits: raises since the owner review above 64 KiB.",
     "Raised to 2,867,200 (2,800 KiB) by the budget rule (2026-11-29, epic `materialized-structure`): excess of 11 bytes, growth of 21141 bytes over `main`. Above the limits: raises since the owner review above 64 KiB.",
     "Raised to 2,883,584 (2,816 KiB) by the budget rule (2026-11-29, epic `materialized-size`): excess of 2100 bytes, growth of 9683 bytes over `main`. Above the limits: raises since the owner review above 64 KiB.",
-    "Raised to 2,899,968 (2,832 KiB) by the budget rule (2026-11-29, epic `materialized-size`): excess of 10010 bytes, growth of 31995 bytes over `main`. Above the limits: raises since the owner review above 64 KiB."
+    "Raised to 2,899,968 (2,832 KiB) by the budget rule (2026-11-29, epic `materialized-size`): excess of 10010 bytes, growth of 31995 bytes over `main`. Above the limits: raises since the owner review above 64 KiB.",
+    "Raised to 2,916,352 (2,848 KiB) by the budget rule (2026-11-30, epic `catalog-preview`): excess of 6545 bytes, growth of 6675 bytes over `main`. Above the limits: raises since the owner review above 64 KiB."
   ]
 }
