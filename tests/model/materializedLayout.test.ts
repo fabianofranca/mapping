@@ -414,6 +414,25 @@ describe('anchors (decision 17)', () => {
   });
 });
 
+describe('anchored to a target that the layout grew (P1)', () => {
+  it('re-snaps the marking anchored to the end of a label whose text grew, in the same call', () => {
+    let p = addSized(std, std.base, 'S', 'label', r(100, 100, 5, 5));
+    p = addSized(std, p, 'L', 'label', r(300, 100, 5, 5), {
+      anchor: { to: 'S', side: 'end', align: 'start' },
+    });
+    const before = layout(std, p);
+    expect(rectOf(before, 'L').x).toBeGreaterThanOrEqual(
+      rectOf(before, 'S').x + rectOf(before, 'S').width,
+    );
+    const after = setText(before, 'A_S', LONG);
+    const result = changed(std, before, after).project;
+    const target = rectOf(result, 'S');
+    expect(target.width).toBeGreaterThan(rectOf(before, 'S').width);
+    const gap = rectOf(before, 'L').x - (rectOf(before, 'S').x + rectOf(before, 'S').width);
+    expect(rectOf(result, 'L').x).toBe(target.x + target.width + gap);
+  });
+});
+
 describe('locks and a missing component', () => {
   it('lays a locked member out (decision 18)', () => {
     const locked = setMarkingLocked(boxWithLabels(), 'L1', true);
