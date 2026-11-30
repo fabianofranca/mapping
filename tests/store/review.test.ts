@@ -3,14 +3,18 @@ import {
   addAnnotation,
   addContainer,
   addLayer,
+  addPerspective,
+  buildPerspective,
   deserialize,
   moveContainer,
   removeAnnotation,
   removeEntry,
   removeContainer,
   renameMarking,
+  renamePerspective,
   replaceContainer,
   reviewKey,
+  sendRootsToPerspective,
   serialize,
   setMarkingRect,
   updateEntry,
@@ -766,6 +770,66 @@ describe('resume per copy and v2 blob', () => {
     const on = await openHarness({ proposals: [proposal], copyId: 'copy-r' });
     expect(on.review.open('P1')).toMatchObject({ resumed: 'full' });
     expect(on.review.filters.value.onlyRevised).toBe(true);
+  });
+
+  it('resume: a blob without `onlyPerspective` counts as off and with `true` comes back on (stage #2802)', async () => {
+    const { proposal } = richScenario();
+    const seed = (onlyPerspective?: boolean) =>
+      localStorage.setItem(
+        RESUME_KEY,
+        JSON.stringify({
+          v: 2,
+          seen: ['copy-r|P1'],
+          resume: {
+            'copy-r|P1': {
+              ...v1Entry,
+              filters: {
+                ...v1Entry.filters,
+                ...(onlyPerspective === undefined ? {} : { onlyPerspective }),
+              },
+            },
+          },
+        }),
+      );
+    seed();
+    const old = await openHarness({ proposals: [proposal], copyId: 'copy-r' });
+    expect(old.review.open('P1')).toMatchObject({ resumed: 'full' });
+    expect(old.review.filters.value.decision).toBe('undecided');
+    expect(old.review.filters.value.onlyPerspective).toBe(false);
+    old.review.close();
+    seed(true);
+    const on = await openHarness({ proposals: [proposal], copyId: 'copy-r' });
+    expect(on.review.open('P1')).toMatchObject({ resumed: 'full' });
+    expect(on.review.filters.value.onlyPerspective).toBe(true);
+  });
+
+  it('the review list follows `onlyPerspective` with a perspective open (stage #2802, decision 16)', async () => {
+    let base = addPerspective(
+      sampleProject(),
+      buildPerspective(sampleProject(), { id: 'PS1', name: 'Mobile', startFrom: null }),
+    );
+    base = addPerspective(
+      base,
+      buildPerspective(base, { id: 'PS2', name: 'Other', startFrom: 'empty' }),
+    );
+    let after = renamePerspective(base, 'PS1', 'Phone');
+    after = sendRootsToPerspective(after, 'PS2', ['I1'], null);
+    after = renameMarking(after, 'M1', 'Rear door');
+    const proposal = propose(base, after);
+    const h = await openHarness({ project: base, proposals: [proposal] });
+    expect(h.review.open('P1').ok).toBe(true);
+    const all = h.review.derived.visibleIds.value;
+    expect(all).toHaveLength(proposal.changes.length);
+    h.review.setFilters({ onlyPerspective: true });
+    // The review shows the Main one: nothing to narrow to yet.
+    expect(h.review.derived.visibleIds.value).toEqual(all);
+    h.session.perspective.setLocked(false);
+    expect(h.session.perspective.open('PS1')).toBe(true);
+    const own = proposal.changes.filter((c) => c.entityId === 'PS1').map((c) => c.id);
+    expect(own).toHaveLength(1);
+    expect(h.review.derived.visibleIds.value).toEqual(own);
+    h.review.setFilters({ onlyPerspective: false });
+    expect(h.review.derived.visibleIds.value).toEqual(all);
   });
 
   it('without copyId the scope is empty (key `|P1`) and Diagnostics records it', async () => {

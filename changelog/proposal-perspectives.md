@@ -3,6 +3,7 @@
 ## Adicionado
 
 - Proposals carry perspective changes: creating, deleting and renaming a "For everyone" perspective, and sending, removing and moving roots in it, each one accepted or rejected on its own in the review. They are written at the new proposal `formatVersion` 17, only when the proposal has such a change; an older file with the `perspective` entity is refused with `perspectives only exist in formatVersion 17 or later`.
+- The review reads perspective changes like the others: the creation, removal and rename are in the Project group and each `items` change is under its root, a perspective change shows the type created, removed, moved (a root's position) or changed, a new "only the open perspective's changes" filter narrows the list to them, the quick review refuses a proposal that carries one, a superseding proposal that recreates a perspective with another id counts as the same change, and the agent revision retires a perspective entry whose root it deleted or wrapped.
 
 ## Alterado
 

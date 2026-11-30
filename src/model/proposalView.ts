@@ -8,6 +8,7 @@ import type {
 import type { ReviewProgress } from './proposalReview';
 import { isAcceptedPending } from './proposalApply';
 import { projectIndex } from './projectIndex';
+import { perspectiveItemRoot } from './proposalPerspectives';
 import { isRecord } from './refs';
 import type { Project } from './types';
 
@@ -19,7 +20,8 @@ import type { Project } from './types';
 /**
  * Type of the change, for the badge and the filter (the shape tells the type; the color tells
  * the decision). `moved`: geometry (`rect` or a space change of the marking, `placement` of the
- * image). `replaced`: swap of the image's file. `changed`: any other field.
+ * image, a root's position in a perspective). `replaced`: swap of the image's file. `changed`: any other
+ * field, including the rename of a perspective and sending a root to it or taking it out.
  */
 export type ChangeType = 'created' | 'removed' | 'moved' | 'changed' | 'replaced';
 
@@ -31,8 +33,19 @@ export const CHANGE_TYPES: readonly ChangeType[] = [
   'replaced',
 ];
 
-/** A change of position: a marking's rect, space or page, a container's placement or page. */
+/** A perspective's `items.<rootId>` change that moves a root already in it (neither sends it nor takes it out). */
+function isPerspectiveMove(c: Change): boolean {
+  return (
+    c.entity === 'perspective' &&
+    perspectiveItemRoot(c.field) !== null &&
+    c.from !== null &&
+    c.to !== null
+  );
+}
+
+/** A change of position: a marking's rect, space or page, a container's placement or page, a root in a perspective. */
 function isMove(c: Change): boolean {
+  if (c.entity === 'perspective') return isPerspectiveMove(c);
   const geometry =
     c.entity === 'marking' ? ['rect', 'space', 'page'] : ['placement', 'page'];
   return (
@@ -150,6 +163,8 @@ export interface ReviewFilters {
   readonly onlyConflicts: boolean;
   /** Only the changes with the "Revised" mark and no decision (stage #644). */
   readonly onlyRevised: boolean;
+  /** Only the changes of the open perspective (stage #2802, decision 16); with the Main one open it restricts nothing. */
+  readonly onlyPerspective: boolean;
 }
 
 /**
@@ -165,6 +180,7 @@ export const NO_FILTERS: ReviewFilters = {
   decision: 'all',
   onlyConflicts: false,
   onlyRevised: false,
+  onlyPerspective: false,
 };
 
 const NO_REVISED: ReadonlySet<string> = new Set();
@@ -176,13 +192,15 @@ export function hasActiveFilters(f: ReviewFilters): boolean {
     f.layerId !== null ||
     f.decision !== 'all' ||
     f.onlyConflicts ||
-    f.onlyRevised
+    f.onlyRevised ||
+    f.onlyPerspective
   );
 }
 
 /**
  * Changes that pass the filters, in the proposal's order. `conflicts`: the changes in
- * conflict with the current project (`changeStatuses`). With no filters, all of them.
+ * conflict with the current project (`changeStatuses`). `perspectiveId`: the open perspective, for
+ * `onlyPerspective`. With no filters, all of them.
  */
 export function filterChanges(
   p: Proposal,
@@ -190,25 +208,51 @@ export function filterChanges(
   filters: ReviewFilters,
   conflicts: ReadonlySet<string>,
   revised: ReadonlySet<string> = NO_REVISED,
+  perspectiveId: string | null = null,
 ): Change[] {
   if (!hasActiveFilters(filters)) return [...p.changes];
   const types = new Set(filters.types);
-  return p.changes.filter((c) => {
-    if (types.size > 0 && !types.has(changeType(c))) return false;
-    if (filters.imageId === CANVAS_FILTER) {
-      if (!isCanvasChange(c)) return false;
-    } else if (filters.imageId !== null && c.imageId !== filters.imageId) return false;
-    if (filters.layerId !== null && changeLayerId(c, project) !== filters.layerId) {
-      return false;
-    }
-    if (filters.onlyConflicts && !conflicts.has(c.id)) return false;
-    if (filters.onlyRevised && !revised.has(c.id)) return false;
-    const state = p.decisions[c.id]?.state ?? null;
-    if (filters.decision === 'undecided') return state === null;
-    if (filters.decision === 'accepted') return state === 'accepted';
-    if (filters.decision === 'rejected') return state === 'rejected';
-    return true;
-  });
+  return p.changes.filter(
+    (c) =>
+      (types.size === 0 || types.has(changeType(c))) &&
+      passesScope(c, project, filters) &&
+      passesFlags(c, filters, conflicts, revised, perspectiveId) &&
+      passesDecision(p, c, filters.decision),
+  );
+}
+
+/** The image (or Canvas) and layer filters. */
+function passesScope(c: Change, project: Project, filters: ReviewFilters): boolean {
+  if (filters.imageId === CANVAS_FILTER) {
+    if (!isCanvasChange(c)) return false;
+  } else if (filters.imageId !== null && c.imageId !== filters.imageId) return false;
+  return filters.layerId === null || changeLayerId(c, project) === filters.layerId;
+}
+
+/**
+ * The checkbox filters: conflicts, revised and the open perspective's own changes (`onlyPerspective`
+ * keeps the `perspective` changes of `perspectiveId`; with the Main one open, `null`, it restricts nothing).
+ */
+function passesFlags(
+  c: Change,
+  filters: ReviewFilters,
+  conflicts: ReadonlySet<string>,
+  revised: ReadonlySet<string>,
+  perspectiveId: string | null,
+): boolean {
+  if (filters.onlyConflicts && !conflicts.has(c.id)) return false;
+  if (filters.onlyRevised && !revised.has(c.id)) return false;
+  return (
+    !filters.onlyPerspective ||
+    perspectiveId === null ||
+    (c.entity === 'perspective' && c.entityId === perspectiveId)
+  );
+}
+
+function passesDecision(p: Proposal, c: Change, decision: DecisionFilter): boolean {
+  const state = p.decisions[c.id]?.state ?? null;
+  if (decision === 'undecided') return state === null;
+  return decision === 'all' || state === decision;
 }
 
 // ---------------------------------------------------------------------------
