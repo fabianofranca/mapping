@@ -8,6 +8,7 @@ import {
   layoutTrees,
   removeAnnotation,
   setFieldValue,
+  setMarkingAnchor,
   setMarkingLocked,
   setMarkingRect,
   type Project,
@@ -430,6 +431,24 @@ describe('anchored to a target that the layout grew (P1)', () => {
     expect(target.width).toBeGreaterThan(rectOf(before, 'S').width);
     const gap = rectOf(before, 'L').x - (rectOf(before, 'S').x + rectOf(before, 'S').width);
     expect(rectOf(result, 'L').x).toBe(target.x + target.width + gap);
+  });
+});
+
+describe('setting an anchor on a laid-out marking (4.8)', () => {
+  it('keeps the size the materialization gives: the layout after the anchor edit changes nothing in the size', () => {
+    let p = addSized(std, std.base, 'S', 'sized', r(500, 100, 100, 60));
+    p = addSized(std, p, 'L', 'label', r(300, 100, 5, 5));
+    const before = layout(std, p);
+    const anchored = setMarkingAnchor(before, 'L', {
+      to: 'S',
+      side: 'top',
+      align: 'center',
+      offset: { main: 8, cross: 0 },
+    });
+    const result = changed(std, before, anchored).project;
+    expect(rectOf(result, 'L').width).toBe(rectOf(before, 'L').width);
+    expect(rectOf(result, 'L').height).toBe(rectOf(before, 'L').height);
+    expect(layout(std, result)).toBe(result);
   });
 });
 
