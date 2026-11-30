@@ -39,7 +39,9 @@ import {
 export const PROPOSAL_FORMAT = 'mapping-proposal';
 export const PROPOSAL_FORMAT_VERSION = 4;
 /**
- * Versions read, from 1 to 15: 15 adds the stored structure of the materialized markings (the marking's `parent`
+ * Versions read, from 1 to 16: 16 adds the `merge` marker of the merge proposal (the optional root field `merge`,
+ * `{ kept }`, stage #3220) and is only written by the git merge driver (`buildMergeProposal`); an earlier file
+ * with `merge` is refused (it includes what 15 and the earlier ones have); 15 adds the stored structure of the materialized markings (the marking's `parent`
  * field, `{ parentId, slot? }`, and the `slot` in the value of a created or removed marking, schema v27; the
  * `parentId` of a created materialized marking is applied, no longer recomputed) and is only written when the
  * proposal uses it (it includes what 14 and the earlier ones have; a proposal at 14 or earlier applies the
@@ -71,7 +73,7 @@ export const PROPOSAL_FORMAT_VERSION = 4;
  * mode).
  */
 export const PROPOSAL_FORMAT_VERSIONS = [
-  1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
+  1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16,
 ] as const;
 
 /**
@@ -286,6 +288,47 @@ function hasVariantGroup(value: JsonValue): boolean {
 export const PROPOSAL_STRUCTURE_FORMAT_VERSION = 15;
 
 /**
+ * Proposal version that carries the merge marker (stage #3220): the optional root field `merge`, which only
+ * the git merge driver writes (`buildMergeProposal`, `src/model/mergeProposal.ts`). An earlier reader would
+ * drop the unknown key and rewrite the file without it, so a proposal with `merge` is written as 16 and an
+ * earlier version with the field is refused ("the merge marker only exists in formatVersion 16 or later"),
+ * never read with the marker dropped. 16 includes what 15 has; the app keeps `merge` when it rewrites
+ * decisions and notes, as it keeps `revisions`.
+ */
+export const PROPOSAL_MERGE_FORMAT_VERSION = 16;
+
+/** The entities a merge can keep as ours: the change entities, plus what the proposal does not compare. */
+export const MERGE_KEPT_ENTITIES = [
+  'specialization',
+  'platformRepo',
+  'docRepo',
+  'project',
+  'layer',
+  'page',
+  'image',
+  'marking',
+  'arrow',
+  'annotation',
+  'perspective',
+  'arrival',
+  'projectInfo',
+] as const satisfies readonly (
+  ChangeEntity | 'perspective' | 'arrival' | 'projectInfo'
+)[];
+
+/** What a merge kept as ours, with no review, as the `merge` marker lists it (`MergeKept`, `projectMerge.ts`). */
+export interface ProposalMergeKept {
+  readonly entity: (typeof MERGE_KEPT_ENTITIES)[number];
+  readonly id: string;
+  readonly field: string | null;
+}
+
+/** The `merge` marker of a merge proposal (formatVersion 16). */
+export interface ProposalMerge {
+  readonly kept: readonly ProposalMergeKept[];
+}
+
+/**
  * Does the proposal use the stored structure through what its changes say alone: a `parent` change of a
  * marking, or a `slot` in the value of a created or removed marking? (`proposalFormatVersionFor` also reads a
  * created materialized marking with a parent, which only the proposed project knows.)
@@ -381,7 +424,7 @@ function hasContainerClasses(value: JsonValue): boolean {
 /**
  * The `formatVersion` that creation or revision writes: 15 with a stored structure, 14 with a variant group, 13 with a decorative marking, 12 with a drawing mode map, 11 with container classes, 10 with pages, 9 with an anchor, 8 with a direction, 7
  * with a density, 6 with a drawing mode, otherwise `fallback` (4 on creation, 5 on revision).
- * `current` is the version of the proposal being rewritten: a 6 to 15 never goes down. `after` is the
+ * `current` is the version of the proposal being rewritten: a 6 to 16 never goes down. `after` is the
  * proposed project: with it, a created materialized marking that has a parent also asks for 15.
  */
 export function proposalFormatVersionFor(
@@ -390,6 +433,7 @@ export function proposalFormatVersionFor(
   current = 0,
   after?: Project,
 ): (typeof PROPOSAL_FORMAT_VERSIONS)[number] {
+  if (current === PROPOSAL_MERGE_FORMAT_VERSION) return PROPOSAL_MERGE_FORMAT_VERSION;
   if (current === PROPOSAL_STRUCTURE_FORMAT_VERSION || usesStructure(changes)) {
     return PROPOSAL_STRUCTURE_FORMAT_VERSION;
   }
@@ -692,6 +736,8 @@ export interface Proposal {
   readonly applied: ProposalApplied;
   /** History of the agent's revisions: required in formatVersion 5, absent before. */
   readonly revisions?: readonly ProposalRevision[];
+  /** Marker of a merge proposal (formatVersion 16): what the merge kept as ours. Only the merge driver writes it. */
+  readonly merge?: ProposalMerge;
 }
 
 /** `proposals/<id>`. */
@@ -1250,6 +1296,21 @@ function checkRevisions(
   });
 }
 
+/**
+ * The merge marker exists from formatVersion 16: an earlier file with `merge` is refused (a reader of an
+ * earlier version would rewrite the file without the marker).
+ */
+function checkMergeVersion(
+  p: { readonly formatVersion: number; readonly merge?: unknown },
+  add: AddIssue,
+): void {
+  if (p.merge === undefined || p.formatVersion >= PROPOSAL_MERGE_FORMAT_VERSION) return;
+  add(
+    ['merge'],
+    `the merge marker only exists in formatVersion ${PROPOSAL_MERGE_FORMAT_VERSION} or later`,
+  );
+}
+
 export const proposalSchema = z
   .object({
     format: z.literal(PROPOSAL_FORMAT, { error: `must be "${PROPOSAL_FORMAT}"` }),
@@ -1270,8 +1331,9 @@ export const proposalSchema = z
         z.literal(13),
         z.literal(14),
         z.literal(15),
+        z.literal(16),
       ],
-      { error: 'must be 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14 or 15' },
+      { error: 'must be 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15 or 16' },
     ),
     id: proposalId,
     title: z.string().trim().min(1, 'cannot be empty'),
@@ -1299,6 +1361,19 @@ export const proposalSchema = z
     notes: z.array(z.object({ id, target: targetSchema, text: z.string(), at: isoDate })),
     applied: z.record(z.string(), z.object({ at: isoDate })),
     revisions: z.array(revisionSchema).optional(),
+    merge: z
+      .object({
+        kept: z.array(
+          z.object({
+            entity: z.enum(MERGE_KEPT_ENTITIES, {
+              error: 'must be a change entity, "perspective", "arrival" or "projectInfo"',
+            }),
+            id,
+            field: z.string().nullable(),
+          }),
+        ),
+      })
+      .optional(),
   })
   .superRefine((p, ctx) => {
     const add = (path: (string | number)[], message: string) =>
@@ -1332,6 +1407,7 @@ export const proposalSchema = z
     checkDecorativeVersion(p, add);
     checkVariantGroupVersion(p, add);
     checkStructureVersion(p, add);
+    checkMergeVersion(p, add);
     const noteIds = new Set<string>();
     p.notes.forEach((n, i) => {
       if (noteIds.has(n.id)) add(['notes', i, 'id'], `duplicate id "${n.id}"`);
@@ -1721,6 +1797,17 @@ export function serializeProposal(p: Proposal): string {
     ...(p.revisions === undefined
       ? {}
       : { revisions: p.revisions.map(serializeRevision) }),
+    ...(p.merge === undefined
+      ? {}
+      : {
+          merge: {
+            kept: p.merge.kept.map((k) => ({
+              entity: k.entity,
+              id: k.id,
+              field: k.field,
+            })),
+          },
+        }),
   };
   return `${JSON.stringify(canonical, null, 2)}\n`;
 }

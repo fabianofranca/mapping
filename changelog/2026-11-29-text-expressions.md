@@ -1,0 +1,6 @@
+# Text expressions — 2026-11-29 (épico `epic/text-expressions`, PR #3301, MCP 0.79.0, schema v27 unchanged, component formatVersion 4 unchanged, specialization formatVersion 27 unchanged)
+
+## Adicionado
+
+- Component expressions read a text, in `formatVersion` 4 (the app, the viewer, the Catalog and the MCP evaluate them the same way): `{ "$length": <text> }` (the number of characters, 0 for an empty text), `{ "$charAt": [<text>, <index>] }`, `{ "$slice": [<text>, <start>, <end>?] }`, `{ "$upper": <text> }`, `{ "$lower": <text> }` and `{ "$trim": <text> }`. A character is a grapheme cluster, so "e" plus a combining accent and a family emoji count as one each, and a negative index counts from the end. With them a library draws a PIN or OTP input (a counted `repeat` with `$charAt` of the code at `$index`, and the filled look with `$lt` of `$index` and `$length`), a masked number, an initials avatar and a character counter. An older app or MCP refuses the keys as `unknown key: $length`.
+- The fixture `tests/fixtures/text-expressions/` (a PIN input, an initials avatar, a character counter and a masked number) and test script R68, "Text operations in component expressions", which checks them in the app and in the MCP, grapheme-cluster counting included.

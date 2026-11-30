@@ -611,6 +611,65 @@ describe('component.schema.json', () => {
   });
 });
 
+describe('component.schema.json — text operations (TX1 of #3288)', () => {
+  function withChildren(children: unknown[]): Record<string, unknown> {
+    const c: Record<string, unknown> = { ...clone(), formatVersion: 4 };
+    (c.template as Record<string, unknown>).children = children;
+    return c;
+  }
+  const textNode = (text: unknown) => ({
+    type: 'text',
+    text,
+    font: { size: 10, lineHeight: 12 },
+  });
+
+  it('accepts the six operations, nested and inside $concat, and the parser agrees', () => {
+    const c = withChildren([
+      textNode({ $charAt: [{ $field: 'code' }, { $field: 'i' }] }),
+      textNode({ $slice: [{ $field: 'card' }, -4] }),
+      textNode({ $slice: [{ $field: 'card' }, 0, 2] }),
+      textNode({ $upper: { $charAt: [{ $trim: { $field: 'name' } }, 0] } }),
+      textNode({ $lower: { $field: 'name' } }),
+      textNode({
+        $concat: [{ $length: { $field: 'code' } }, '/', { $upper: { $field: 'n' } }],
+      }),
+      {
+        type: 'rect',
+        width: { $length: { $field: 'code' } },
+        height: 4,
+        visible: { $lt: [{ $field: 'a' }, { $length: { $field: 'code' } }] },
+      },
+    ]);
+    expect(checkSchema(schema, c)).toEqual([]);
+    const parsed = parseComponent(c);
+    expect(parsed.ok ? [] : parsed.errors).toEqual([]);
+  });
+
+  it('rejects a list in a one-operand operation and a wrong operand count', () => {
+    for (const bad of [
+      { $upper: [{ $field: 't' }] },
+      { $length: [{ $field: 't' }, 1] },
+      { $charAt: [{ $field: 't' }] },
+      { $charAt: [{ $field: 't' }, 0, 1] },
+      { $slice: [{ $field: 't' }] },
+      { $slice: [{ $field: 't' }, 0, 1, 2] },
+    ])
+      expect(
+        checkSchema(schema, withChildren([textNode(bad)])),
+        JSON.stringify(bad),
+      ).not.toEqual([]);
+  });
+
+  it('rejects a text index and a boolean text operand', () => {
+    expect(
+      checkSchema(schema, withChildren([textNode({ $charAt: [{ $field: 't' }, 'x'] })])),
+    ).not.toEqual([]);
+    expect(checkSchema(schema, withChildren([textNode({ $upper: true })]))).not.toEqual(
+      [],
+    );
+  });
+});
+
 describe('component.schema.json — scale and filter (FG5)', () => {
   it('accepts scale and filter.grayscale on any node, the root included, and rejects the rest', () => {
     const component = { ...clone(), formatVersion: 4 } as Record<string, unknown>;

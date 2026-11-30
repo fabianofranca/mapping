@@ -3198,6 +3198,11 @@ export const PORTUGUESE_PATHS: readonly PathException[] = [
       'frozen old SDUI example specification (Portuguese platform and field names), input of the migration tests',
   },
   {
+    path: 'tests/fixtures/text-expressions/',
+    reason:
+      'the package script R68 copies: the PIN input\'s `hidden` enum has the option values "sim"/"não" (stored project data in Portuguese, like a project saved by a Brazilian user) and the counter\'s preview text holds "é" on purpose, to check that a letter with an accent counts as one character',
+  },
+  {
     path: 'tests/fixtures/invalid/',
     reason:
       'invalid-project fixtures: stored project data (field keys and option values such as "obrigatorio": "não") in Portuguese, like projects saved before the translation',
