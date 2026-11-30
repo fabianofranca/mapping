@@ -12,6 +12,7 @@ import { screenFromSource } from './components/origin';
 import { parseComponentText, type ComponentIssue } from './components/parseComponent';
 import { type FrameNode, baseNode, translate } from './components/scene';
 import { renderOrder } from './components/screen';
+import { addSampleBlocks, structureContent } from './catalogStructure';
 import { fitComponentSize, followedAxes, resolveSizing } from './components/sizing';
 import { createTokenTables, tokenAxes, tokenKind, MODE_AXIS } from './components/tokens';
 import type { Size } from './geometry';
@@ -649,11 +650,23 @@ export function fittedSize(
   const base = options.base ?? component.size;
   const all = { ...defaultValues(entry.type), ...values };
   try {
+    const fitOptions = {
+      base,
+      ...(options.auto === undefined ? {} : { auto: options.auto }),
+    };
+    // The sample blocks of an empty layout container enlarge what hugs it.
+    const content = structureContent(
+      component,
+      all,
+      { x: 0, y: 0, ...base },
+      measure,
+      options.auto,
+    );
     const fit = fitComponentSize(
       component,
       all,
-      { measure },
-      { base, ...(options.auto === undefined ? {} : { auto: options.auto }) },
+      { measure, ...(content === undefined ? {} : { slotContent: content }) },
+      fitOptions,
     );
     return clampPlaygroundSize(component, fit ?? base);
   } catch {
@@ -735,10 +748,17 @@ export function drawEntry(
   if (entry.component === null) return null;
   const component = componentInMode(entry.component, mode);
   const box = { x: 0, y: 0, ...(size ?? component.size) };
-  const drawn = instantiate(component, { ...defaultValues(entry.type), ...values }, box, {
+  const all = { ...defaultValues(entry.type), ...values };
+  const content = structureContent(component, all, box, measure);
+  const drawn = instantiate(component, all, box, {
     measure,
+    ...(content === undefined ? {} : { slotContent: content }),
   });
-  return { root: drawn.root, warnings: drawn.messages };
+  const root =
+    content === undefined
+      ? drawn.root
+      : addSampleBlocks(drawn.root, component, all, content);
+  return { root, warnings: drawn.messages };
 }
 
 /**
