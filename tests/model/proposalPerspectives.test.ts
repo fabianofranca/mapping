@@ -388,6 +388,37 @@ describe('the changes between two projects (decision 3)', () => {
     expect(perspectiveChanges(proposal)).toEqual([]);
   });
 
+  it('a root reconciliation adds and the proposal leaves out is a null to null change, not a conflict', () => {
+    let wrapped = createMarking(sampleProject(), {
+      id: 'W',
+      containerId: null,
+      rect: rect(5900, 5900, 500, 500),
+    });
+    wrapped = createMarking(wrapped, {
+      id: 'K',
+      containerId: null,
+      rect: rect(6000, 6000, 300, 300),
+    });
+    expect(wrapped.markings.find((m) => m.id === 'K')?.parentId).toBe('W');
+    const held = addPerspective(
+      wrapped,
+      buildPerspective(wrapped, { id: 'PS1', name: 'Mobile', startFrom: null }),
+    );
+    expect(entryOf(held, 'PS1', 'K')).toBeNull();
+    const unwrapped = setMarkingRect(held, 'K', rect(7000, 7000, 300, 300));
+    expect(unwrapped.markings.find((m) => m.id === 'K')?.parentId).toBeNull();
+    expect(entryOf(unwrapped, 'PS1', 'K')).not.toBeNull();
+    const proposed = removeRootsFromPerspective(unwrapped, 'PS1', ['K']);
+    expect(entryOf(proposed, 'PS1', 'K')).toBeNull();
+    const proposal = propose(held, proposed);
+    const leave = proposal.changes.find((c) => c.field === 'items.K');
+    expect(leave).toMatchObject({ from: null, to: null });
+    const result = patchProject(held, proposal.changes);
+    expect(result.problems).toEqual([]);
+    expect(result.project.perspectives).toEqual(proposed.perspectives);
+    expect(changeStatus(proposal, leave as Change, proposed).conflict).toBe(false);
+  });
+
   it('renaming gives exactly the name change', () => {
     const proposal = propose(base, renamePerspective(base, 'PS1', 'Phone'));
     expect(proposal.changes).toMatchObject([
@@ -540,6 +571,27 @@ describe('applying perspective changes (decision 4)', () => {
     expect(perspectiveOf(full.project, 'PS4').items).toEqual(
       perspectiveOf(after, 'PS4').items,
     );
+  });
+
+  it('names are trimmed on create and on rename, as the perspective operations do', () => {
+    const create = changeOf(propose(base, withNew(base, [])), 'perspective', 'PS4');
+    const padded: Change = { ...create, to: { id: 'PS4', name: ' Team ' } };
+    expect(perspectiveOf(patchProject(base, [padded]).project, 'PS4').name).toBe('Team');
+    const rename = changeOf(
+      propose(base, renamePerspective(base, 'PS1', 'Phone')),
+      'perspective',
+      'PS1',
+    );
+    const crew: Change = { ...rename, to: ' Crew ' };
+    expect(perspectiveOf(patchProject(base, [crew]).project, 'PS1').name).toBe('Crew');
+    const blank: Change = { ...rename, to: '   ' };
+    expect(patchProject(base, [blank]).problems).toEqual([
+      { code: 'field-mismatch', changeId: rename.id },
+    ]);
+    const blankCreate: Change = { ...create, to: { id: 'PS4', name: ' ' } };
+    expect(patchProject(base, [blankCreate]).problems).toEqual([
+      { code: 'field-mismatch', changeId: create.id },
+    ]);
   });
 
   it('create on an existing id is entity-exists; a missing perspective is entity-missing; a bad value field-mismatch', () => {

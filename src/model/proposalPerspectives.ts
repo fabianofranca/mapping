@@ -192,9 +192,7 @@ function itemChanges(
     );
   const left = (expected?.items ?? [])
     .filter((item) => !kept.has(item.root))
-    .map((item) =>
-      itemChange(after, next, item.root, entryOf(was.get(item.root) ?? item), null),
-    );
+    .map((item) => itemChange(after, next, item.root, entryOf(was.get(item.root)), null));
   return [...placed, ...left];
 }
 
@@ -284,9 +282,11 @@ function created(list: readonly Perspective[], c: Change): Step {
   if (list.some((x) => x.id === c.entityId)) return 'entity-exists';
   const to = c.to;
   if (!isRecord(to) || typeof to.name !== 'string') return 'field-mismatch';
+  const name = to.name.trim();
+  if (name === '') return 'field-mismatch';
   const next: Perspective = {
     id: c.entityId,
-    name: to.name,
+    name,
     hiddenLayers: [],
     items: [],
   };
@@ -305,12 +305,18 @@ function withItem(x: Perspective, root: string, value: JsonValue): Perspective |
   };
 }
 
+/** A rename stores the trimmed name, like `renamePerspective`; a blank one is refused. */
+function renamed(x: Perspective, value: JsonValue): Perspective | null {
+  const name = typeof value === 'string' ? value.trim() : '';
+  return name === '' ? null : { ...x, name };
+}
+
 function updated(list: readonly Perspective[], c: Change): Step {
   const current = list.find((x) => x.id === c.entityId);
   if (current === undefined) return 'entity-missing';
   const root = perspectiveItemRoot(c.field);
   let next: Perspective | null = null;
-  if (c.field === 'name' && typeof c.to === 'string') next = { ...current, name: c.to };
+  if (c.field === 'name') next = renamed(current, c.to);
   else if (root !== null) next = withItem(current, root, c.to);
   if (next === null) return 'field-mismatch';
   const result = next;
