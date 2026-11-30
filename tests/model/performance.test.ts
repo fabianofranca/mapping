@@ -31,6 +31,12 @@ import {
   type ItemRef,
   type Project,
 } from '../../src/model';
+import {
+  isCompletionPatternError,
+  matchAtEnd,
+  parseCompletionPattern,
+  type CompletionPattern,
+} from '../../src/model/completionPattern';
 import { expectLinearGrowth, GROWTH_OPTIONS } from '../support/growth';
 import { expectBelow } from '../support/perfReport';
 import { withAccessibility } from './accessibilityFixtures';
@@ -508,4 +514,81 @@ describe('placement in free space (#1087)', () => {
       expectBelow(ms, 50);
     },
   );
+});
+
+/**
+ * The completion rules (stage #3166, decision 4): a pattern from a package runs on every
+ * keystroke over the last 500 code units, so 32 rules of 200 characters must cost under 4 ms,
+ * the ones that hang the native engine (`(a|aa)+#`) included.
+ */
+describe('completion patterns: 32 rules of 200 characters over 500 characters', () => {
+  const WORDS = ['href', 'target', 'class', 'style', 'width', 'height', 'title', 'rel'];
+
+  /** A realistic rule padded with an alternation of other attribute names to `length` characters. */
+  function padded(core: string, length: number, seed: number): string {
+    let pad = '';
+    for (let i = seed; ; i++) {
+      const next = `|${WORDS[i % WORDS.length]}${i}`;
+      if (core.length + '(?:x)?'.length + pad.length + next.length > length) break;
+      pad += next;
+    }
+    return `${core}(?:x${pad})?`;
+  }
+
+  const CORES = [
+    '\\sclass="(?:[^"]*\\s)?(\\w*)',
+    '<(?<tag>\\w+)[^>]*\\s(\\w*)',
+    '<(\\w*)',
+    '(?:^|[\\s,;(])(\\p{L}[\\p{L}\\d_]*)\\.(\\w*)',
+  ];
+
+  function rules(): CompletionPattern[] {
+    const texts: string[] = [];
+    for (let i = 0; i < 31; i++)
+      texts.push(padded(CORES[i % CORES.length] as string, 200, i));
+    // The pattern that hangs a backtracking engine, padded to the same size with a branch that never matches.
+    texts.push(`(a|aa)+#|${'z'.repeat(190)}`);
+    return texts.map((text) => {
+      expect(text.length).toBeLessThanOrEqual(200);
+      const result = parseCompletionPattern(text);
+      if (isCompletionPatternError(result)) throw new Error(`${text}: ${result.message}`);
+      return result;
+    });
+  }
+
+  const compiled = rules();
+  const MARKUP =
+    '<div class="card wide" id="main"><a href="x" target="_blank" class="link active">Open</a> <span style="color:red">'
+      .repeat(5)
+      .slice(0, 500);
+  const TEXTS = { 'markup text': MARKUP, '500 a with no #': 'a'.repeat(500) };
+
+  it('has 32 rules of at most 200 characters, and a text of 500', () => {
+    expect(compiled).toHaveLength(32);
+    expect(MARKUP).toHaveLength(500);
+    expect(
+      Math.max(...compiled.map((pattern) => pattern.source.length)),
+    ).toBeLessThanOrEqual(200);
+  });
+
+  function allRules(text: string): number {
+    let found = 0;
+    for (const pattern of compiled) {
+      if (matchAtEnd(pattern, text, { atStart: false }) !== undefined) found++;
+    }
+    return found;
+  }
+
+  for (const [name, text] of Object.entries(TEXTS)) {
+    budgetIt(`costs under 4 ms (median) over ${name}`, BUDGET_OPTIONS, () => {
+      for (let i = 0; i < WARMUP_RUNS; i++) allRules(text);
+      const runs = Array.from({ length: 15 }, () => time(() => allRules(text)).ms);
+      expectBelow(median(runs), 4, name);
+    });
+  }
+
+  it('the pattern that hangs a native RegExp finds no match over 500 `a`', () => {
+    const last = compiled[31] as CompletionPattern;
+    expect(matchAtEnd(last, 'a'.repeat(500), { atStart: false })).toBeUndefined();
+  });
 });
