@@ -1,4 +1,4 @@
-# Library catalog preview — [Não lançado] (épico `epic/catalog-preview`, PR a abrir, MCP 0.80.1 provisório, schema v27 unchanged)
+# Library catalog preview — [Não lançado] (épico `epic/catalog-preview`, PR #3335, MCP 0.80.1, schema v27 unchanged)
 
 ## Alterado
 
