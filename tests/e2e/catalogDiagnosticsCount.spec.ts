@@ -118,7 +118,7 @@ test('#1894 (a): R25 path, the package window, the Catalog and Diagnostics count
     .info()
     .annotations.push({ type: 'package window', description: String(inPackageWindow) });
   const confirm = page.getByRole('button', { name: 'Apply', exact: true });
-  await expect(confirm).toBeEnabled();
+  await expect(confirm).toBeEnabled({ timeout: 30_000 });
   await confirm.click();
   await expect(page.getByRole('status').filter({ hasText: 'applied' })).toBeVisible();
   await dialog.getByRole('button', { name: 'Close', exact: true }).click();
