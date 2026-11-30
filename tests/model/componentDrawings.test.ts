@@ -226,7 +226,7 @@ describe('createDrawingCache: memoization', () => {
     const p = screen();
     const before = cache(p, catalog, approximateMeasurer, 0);
     const without = cache(removeMarking(p, 'T1'), catalog, approximateMeasurer, 0);
-    expect([...without.keys()]).toEqual(['C', 'T3', 'T2']);
+    expect([...without.keys()]).toEqual(['C', 'T2', 'T3']);
     const back = cache(p, catalog, approximateMeasurer, 0);
     expect(back.get('T1')).not.toBe(before.get('T1'));
     expect(back.get('T1')?.root.width).toBe(100);
