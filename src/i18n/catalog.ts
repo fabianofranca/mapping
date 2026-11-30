@@ -91,6 +91,7 @@ export const catalogEnUS = {
   'catalog.gallery.preview': 'Preview',
   'catalog.gallery.empty': 'This component has no examples or preview.',
   'catalog.gallery.unavailable': 'This example could not be drawn.',
+  'catalog.preview.viewFull': 'View at 100%',
 
   'catalog.playground.title': 'Playground',
   'catalog.playground.noComponent': 'This type has no component to draw.',
@@ -222,6 +223,7 @@ export const catalogPtBR: Record<keyof typeof catalogEnUS, string> = {
   'catalog.gallery.preview': 'Prévia',
   'catalog.gallery.empty': 'Este componente não tem exemplos nem prévia.',
   'catalog.gallery.unavailable': 'Não foi possível desenhar este exemplo.',
+  'catalog.preview.viewFull': 'Ver a 100%',
 
   'catalog.playground.title': 'Experimentar',
   'catalog.playground.noComponent': 'Este tipo não tem componente para desenhar.',
