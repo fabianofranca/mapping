@@ -125,6 +125,17 @@ describe('the store lays out after every operation', () => {
     expect(rectOf(current(store), 'BAR')).toEqual(rectOf(before, 'BAR'));
   });
 
+  it('typing X for a fill bar moves it right and the width follows the room, in one entry (CL1 8.1)', () => {
+    const { store, actions } = setup();
+    const before = current(store);
+    expect(rectOf(before, 'BAR')).toMatchObject({ x: 40, width: 960 });
+    expect(actions.adjustMarkingRect('BAR', 'x', 100).ok).toBe(true);
+    expect(rectOf(current(store), 'BAR')).toMatchObject({ x: 100, width: 900 });
+    expect(undoDepth(store)).toBe(1);
+    store.undo();
+    expect(rectOf(current(store), 'BAR')).toEqual(rectOf(before, 'BAR'));
+  });
+
   it('a move through an action (not a gesture) of the bar stays in its container with the new width', () => {
     const { store, actions } = setup();
     const before = current(store);

@@ -302,13 +302,13 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
   ): Project => {
     const options = rectOptions(p, markingId);
     const marking = model.projectIndex(p).markings.get(markingId);
-    if (
-      marking === undefined ||
-      field === 'x' ||
-      field === 'y' ||
-      model.markingComponent(p, catalog(), markingId) === null
-    )
+    if (marking === undefined || model.markingComponent(p, catalog(), markingId) === null)
       return model.adjustMarkingRect(p, markingId, field, value, options);
+    if (field === 'x' || field === 'y')
+      return model.adjustOrigin(p, markingId, field, value, {
+        ...options,
+        sizeFromLayout: true,
+      });
     if (!Number.isInteger(value)) model.fail('rect-not-integer');
     return model.resizeByField(
       p,

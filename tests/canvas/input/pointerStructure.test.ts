@@ -166,6 +166,58 @@ describe('the structural drop of a single drag', () => {
     s.cleanup();
   });
 
+  it('a tile dragged out of a panel inside an observation marking, over empty canvas below it, is loose and lights nothing (CL1 6.7)', () => {
+    let p = addObservation(structureBase, 'Hold', box(10, 10, 380, 200));
+    p = addStructured(p, 'Q', 'panel', {
+      parentId: 'Hold',
+      rect: box(30, 30, 300, 100),
+    });
+    p = addStructured(p, 'Q1', 'tile', {
+      parentId: 'Q',
+      slot: 'left',
+      rect: box(40, 40, 40, 40),
+    });
+    const editor = editorFor(p, false, componentSources(structureCatalog), true);
+    const container = document.createElement('div');
+    document.body.append(container);
+    const viewport = new ViewportController(container, () => editor.store.project.peek());
+    const state = createInteractionState();
+    const input = new PointerInput({
+      container,
+      ...editor,
+      viewport,
+      state,
+      spaceDown: () => false,
+    });
+    const unbind = input.bind();
+    const fire = (type: 'pointerdown' | 'pointermove' | 'pointerup', x: number, y: number) =>
+      container.dispatchEvent(
+        new PointerEvent(type, {
+          pointerId: 1,
+          pointerType: 'mouse',
+          button: 0,
+          clientX: x,
+          clientY: y,
+          bubbles: true,
+        }),
+      );
+    editor.ui.selection.value = { kind: 'marking', id: 'Q1' };
+    fire('pointerdown', 60, 60);
+    const lit: unknown[] = [];
+    for (let i = 1; i <= 12; i++) {
+      fire('pointermove', 60 + (90 * i) / 12, 60 + (190 * i) / 12);
+      lit.push(state.moveStructure.value);
+    }
+    fire('pointerup', 150, 250);
+    const q1 = projectIndex(editor.store.project.peek() as Project).markings.get('Q1')!;
+    expect(lit.at(-1)).toBeNull();
+    expect(q1.parentId).toBeNull();
+    expect(q1.slot).toBeUndefined();
+    unbind();
+    input.destroy();
+    container.remove();
+  });
+
   it('drops into an observation marking that holds it', () => {
     const s = setup();
     s.ui.selection.value = { kind: 'marking', id: 'T' };

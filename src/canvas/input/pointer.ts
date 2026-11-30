@@ -642,11 +642,16 @@ export class PointerInput {
     const project = this.project();
     const marking = this.markingNow(g.markingId);
     if (!g.structure || !project || !marking) return;
+    const from = g.startFootprint ?? markingCanvasRectOf(project, marking);
     g.target = structuralDropTarget({
       ...g.structure,
       draggedId: g.markingId,
       point,
-      dropped: markingCanvasRectOf(project, marking),
+      dropped: {
+        ...from,
+        x: from.x + (point.x - g.startCanvas.x),
+        y: from.y + (point.y - g.startCanvas.y),
+      },
       tolerance: ABSORB_TOLERANCE / this.o.viewport.scale,
     });
     if (!sameTarget(this.o.state.moveStructure.peek(), g.target)) {
@@ -703,7 +708,12 @@ export class PointerInput {
     this.grabSelection(intent);
     if (started.draft) state.draft.value = started.draft;
     if (started.gesture.kind === 'move-marking') {
-      started.gesture.structure = this.structureFor(started.gesture.markingId);
+      const gesture = started.gesture;
+      gesture.structure = this.structureFor(gesture.markingId);
+      const project = this.project();
+      const marking = this.markingNow(gesture.markingId);
+      gesture.startFootprint =
+        gesture.structure && project && marking ? markingCanvasRectOf(project, marking) : null;
     }
     return started.gesture;
   }

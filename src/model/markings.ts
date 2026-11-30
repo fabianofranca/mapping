@@ -394,21 +394,7 @@ export function adjustMarkingRect(
   if (!Number.isInteger(value)) fail('rect-not-integer');
   const { rect } = findById(p.markings, markingId);
   const bounds = markingBounds(p, markingId);
-  if (field === 'x' || field === 'y') {
-    const horizontal = field === 'x';
-    const size = horizontal ? rect.width : rect.height;
-    const low = bounds ? (horizontal ? bounds.x : bounds.y) : -Infinity;
-    const high = bounds ? (horizontal ? right(bounds) : bottom(bounds)) - size : Infinity;
-    const delta = clamp(value, low, high) - rect[field];
-    if (delta === 0) return p;
-    return moveMarking(
-      p,
-      markingId,
-      horizontal ? delta : 0,
-      horizontal ? 0 : delta,
-      options,
-    );
-  }
+  if (field === 'x' || field === 'y') return adjustOrigin(p, markingId, field, value, options);
   const minimum = effectiveMinSize(options?.minSize)[field];
   const maximum = bounds
     ? field === 'width'
@@ -418,6 +404,30 @@ export function adjustMarkingRect(
   const size = clamp(value, minimum, maximum);
   if (size === rect[field]) return p;
   return setMarkingRect(p, markingId, { ...rect, [field]: size }, options);
+}
+
+/**
+ * Moves the marking's top-left corner to `value` (clamped to its container). With `options.sizeFromLayout` (a
+ * marking that draws a component: the layout, not the stored rectangle, gives its size) only the container's near
+ * edge limits the corner, so a `fill` marking can move to the right and its width follows the room (CL1, 8.1).
+ */
+export function adjustOrigin(
+  p: Project,
+  markingId: string,
+  field: 'x' | 'y',
+  value: number,
+  options?: RectOptions & { readonly sizeFromLayout?: boolean },
+): Project {
+  if (!Number.isInteger(value)) fail('rect-not-integer');
+  const { rect } = findById(p.markings, markingId);
+  const bounds = markingBounds(p, markingId);
+  const horizontal = field === 'x';
+  const size = options?.sizeFromLayout === true ? 1 : horizontal ? rect.width : rect.height;
+  const low = bounds ? (horizontal ? bounds.x : bounds.y) : -Infinity;
+  const high = bounds ? (horizontal ? right(bounds) : bottom(bounds)) - size : Infinity;
+  const delta = clamp(value, low, high) - rect[field];
+  if (delta === 0) return p;
+  return moveMarking(p, markingId, horizontal ? delta : 0, horizontal ? 0 : delta, options);
 }
 
 /** The marking taken out of its container onto the canvas of the container's page, as a floating one. */
