@@ -2115,7 +2115,7 @@ The summary of `validate_library` counts `fileFormats` when the specialization d
 
 The entry points — **the application** (**Specializations**, when applying or updating a package) and **the MCP server** (`validate_library`) — call the **same function** and show the same report; the `spec-author` skill runs it through `validate_library`.
 
-The packages `libraries/material3-compose/` and `examples/libraries/sdui-backend/` pass the validator with **zero errors and zero warnings** (`tests/model/material3ComposeLibrary.test.ts` and `tests/examples/sduiBackendLibrary.test.ts` pin the result). The design check only draws the initial size (`size`): the `minSize` is not drawn, because the warning on it would only serve whoever writes the component.
+The packages `libraries/material3-compose/` and `examples/libraries/sdui-backend/` pass the validator with **zero errors and zero warnings** (`tests/model/material3ComposeLibrary.test.ts` and `tests/examples/sduiBackendLibrary.test.ts` pin the result). The design check draws each case (the preview, or the defaults, and each values example) once per mode, at its **materialized size**: a `hug` axis measured by the case's values, an axis that reads a `number` field at the case's value (else `size`), and the fixed and `fill` axes at `size`; a `hug` axis therefore gives no `content larger than the box` for a long example. The `minSize` is not drawn, because the warning on it would only serve whoever writes the component. A `sizing` axis whose `$field` names a field that is not a `number` field of the type warns `the axis cannot be resized` (`library.sizingField`).
 
 ## Validation rules
 
