@@ -1,4 +1,4 @@
-# Fill in a slot and drawing order — [Não lançado] (épico `epic/slot-fill-order`)
+# Fill in a slot and drawing order — 2026-11-30 (épico `epic/slot-fill-order`)
 
 ## Pendências
 
