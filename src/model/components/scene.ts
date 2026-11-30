@@ -226,6 +226,8 @@ export interface TextStyle {
   readonly direction?: 'rtl';
   readonly verticalAlign: 'top' | 'middle' | 'bottom' | 'cap-middle';
   readonly decoration?: 'underline' | 'line-through';
+  /** Only with a `decoration` and a style other than `solid` (absent = a solid line). */
+  readonly decorationStyle?: 'dotted' | 'dashed';
   /** `none` = one line per paragraph (absent = wraps by word). */
   readonly wrap?: 'none';
   /** Text that does not fit ends in `…`. */
@@ -344,6 +346,8 @@ export interface SceneTextRun {
   readonly italic: boolean;
   readonly color: string;
   readonly decoration?: 'underline' | 'line-through';
+  /** Only with a `decoration` and a style other than `solid` (absent = a solid line). */
+  readonly decorationStyle?: 'dotted' | 'dashed';
   /** Background color of the inline box; with it the run is an unbreakable block. */
   readonly background?: string;
   readonly radius?: number;

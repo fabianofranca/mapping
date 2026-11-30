@@ -1,0 +1,29 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "styled-runs",
+  "name": "Styled runs",
+  "description": "A wrapping text with four fixed runs: plain, a dotted underline, plain, and a dashed underline. The dashed piece wraps to the second line.",
+  "size": { "width": 240, "height": 96 },
+  "preview": {},
+  "template": {
+    "type": "frame",
+    "name": "box",
+    "layout": { "type": "column", "align": "start", "justify": "start" },
+    "children": [
+      {
+        "type": "text",
+        "name": "fill",
+        "width": "fill",
+        "color": "#1F2937",
+        "font": { "size": 28 },
+        "runs": [
+          { "text": "Plain " },
+          { "text": "dotted", "decoration": "underline", "decorationStyle": "dotted" },
+          { "text": " and " },
+          { "text": "dashed", "decoration": "underline", "decorationStyle": "dashed" }
+        ]
+      }
+    ]
+  }
+}

@@ -252,7 +252,7 @@ For a highlight inside a sentence (a bold word, a different color, a label with 
 }
 ```
 
-- The node gives the base (`font`, `color`); the run overrides `weight`, `italic`, `family`, `size`, `decoration` and `color`. `lineHeight`, `align`, `wrap`, `ellipsis` and `maxLines` stay on the node and apply to all runs. All the keys accept expressions, and the run's `text` accepts `$field`.
+- The node gives the base (`font`, `color`); the run overrides `weight`, `italic`, `family`, `size`, `decoration`, `decorationStyle` and `color`. `lineHeight`, `align`, `wrap`, `ellipsis` and `maxLines` stay on the node and apply to all runs. All the keys accept expressions, and the run's `text` accepts `$field`.
 - The wrapping is by word, like a single text; a chip that does not fit in the rest of the line goes whole to the next one. **Do not replace the label with spaces nor draw the chip on top with another node:** it would not follow the text.
 - Errors: `text` and `runs` together (`text and runs together: use one or the other`), empty `runs` (`expected a non-empty list of runs`) and, in a component `formatVersion` lower than 4, `runs: only allowed with formatVersion 4`. `render_marking` and `get_marking_image` draw the rich text with real letters, the chip with background and radius.
 
