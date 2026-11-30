@@ -952,3 +952,32 @@ describe('intentAt: rectangle selection (rectSelect)', () => {
     expect(dragModeOf(RECT)).toBe('select');
   });
 });
+
+describe('east handle of a narrow selected marking inside a container (CL1, F1 of #3397)', () => {
+  const sized = createMarking(project, {
+    id: 'SZ',
+    containerId: 'I1',
+    rect: { x: 20, y: 150, width: 100, height: 60 },
+  });
+  const c = (zoom: number) =>
+    ctx({
+      project: sized,
+      selection: { kind: 'marking', id: 'SZ' },
+      resizeAxes: new Map([['SZ', { width: true }]]),
+      zoom,
+    });
+
+  it.each([
+    [1.2225, 0],
+    [1.2225, -2],
+    [1.2225, 2],
+    [1, 0],
+    [1.2225, 6],
+  ])('a press at zoom %f and %f px from the east edge resizes the marking', (zoom, dx) => {
+    expect(intentAt(c(zoom), { x: 120 + dx, y: 180 })).toEqual({
+      kind: 'resize-marking',
+      markingId: 'SZ',
+      handle: 'e',
+    });
+  });
+});

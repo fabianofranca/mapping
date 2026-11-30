@@ -113,6 +113,17 @@ export interface PointerInputOptions {
 }
 
 /** The least a field-resized rectangle asks of the gesture, in image pixels (the model's floors apply on write). */
+/**
+ * The intents of a handle of the selection: a click on one keeps the selection (it does not go up the chain, so the
+ * press that follows resizes the item the handle belongs to).
+ */
+const KEEPS_SELECTION: ReadonlySet<Intent['kind']> = new Set([
+  'arrow-link',
+  'arrow-handle',
+  'resize-marking',
+  'resize-image',
+]);
+
 const MATERIALIZED_MIN = { width: 1, height: 1 };
 
 /** Gestures that drag items: the cursor is the move one. */
@@ -930,11 +941,11 @@ export class PointerInput {
     const c = viewport.toCanvas(p);
     this.selectionBeforeTap = ui.selection.peek();
     if (this.tapComment(c)) return;
-    // A click on a handle (link or of the selected arrow) does not change the selection: the
+    // A click on a handle (link, of the selected arrow, or resize) does not change the selection: the
     // double click on a waypoint removes it, and the first click must not take the arrow out of
     // the selection. With Shift the click belongs to multi-select, even over a handle.
     const onHandle = this.intentAt(p).kind;
-    if (!shift && (onHandle === 'arrow-link' || onHandle === 'arrow-handle')) {
+    if (!shift && KEEPS_SELECTION.has(onHandle)) {
       this.lastTap = null;
       return;
     }
