@@ -485,8 +485,31 @@ export function arrangeMarking(
   measure: TextMeasurer,
   options?: ArrangeOptions,
 ): ArrangeResult {
+  // The layout measures an anchored marking with the anchor read at the rectangle it has, and the snap moves it
+  // afterwards: another pass measures it where it now is, until the snap changes nothing (CL2, 4.8; at most
+  // `MAX_SNAP_PASSES` passes, which a layout that does not settle would exhaust).
+  let result = arrangeOnce(p, catalog, markingId, measure, options);
+  const warnings = new Map(result.warnings.map((warning) => [warning.text, warning]));
+  for (let pass = 1; result.snapped && pass < MAX_SNAP_PASSES; pass++) {
+    result = arrangeOnce(result.project, catalog, markingId, measure, options);
+    for (const warning of result.warnings) warnings.set(warning.text, warning);
+  }
+  return { project: result.project, warnings: [...warnings.values()] };
+}
+
+/** Passes of `arrangeMarking` that a snap to an anchor may ask for (the first lays out, the others measure again). */
+const MAX_SNAP_PASSES = 4;
+
+/** One layout pass; `snapped` says that an anchored marking was snapped to its anchor at the end of it. */
+function arrangeOnce(
+  p: Project,
+  catalog: ComponentCatalog,
+  markingId: string,
+  measure: TextMeasurer,
+  options?: ArrangeOptions,
+): ArrangeResult & { readonly snapped: boolean } {
   if (containerOf(p, catalog, markingId, measure, true) === null)
-    return { project: p, warnings: [] };
+    return { project: p, warnings: [], snapped: false };
   const base = writeEmptySizeFields(p, catalog, treeMembers(p, markingId));
   p = base;
   const index = projectIndex(p);
@@ -821,7 +844,8 @@ export function arrangeMarking(
   const changed = topDownIds.filter(
     (id) => !sameRect(rects.get(id) as Rect, (index.markings.get(id) as Marking).rect),
   );
-  if (changed.length === 0) return { project: p, warnings: [...warnings.values()] };
+  if (changed.length === 0)
+    return { project: p, warnings: [...warnings.values()], snapped: false };
   const next = new Set(changed);
   const laid = settleFrom(
     p,
@@ -833,9 +857,11 @@ export function arrangeMarking(
     },
     options,
   );
+  const snapped = snapAnchored(laid, catalog, changed, index.markings, options);
   return {
-    project: snapAnchored(laid, catalog, changed, index.markings, options),
+    project: snapped,
     warnings: [...warnings.values()],
+    snapped: snapped !== laid,
   };
 }
 
