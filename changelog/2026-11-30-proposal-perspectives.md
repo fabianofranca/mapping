@@ -1,4 +1,4 @@
-# Proposals over perspectives — [Não lançado] (épico `epic/proposal-perspectives`, PR #3340, MCP 0.82.0, schema v27)
+# Proposals over perspectives — 2026-11-30 (épico `epic/proposal-perspectives`, PR #3340, MCP 0.82.0, schema v27)
 
 ## Adicionado
 
