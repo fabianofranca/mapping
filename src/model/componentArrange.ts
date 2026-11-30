@@ -842,6 +842,7 @@ export function arrangeMarking(
 /**
  * An anchored marking whose size the layout changed is snapped to its anchor again, in the same pass, with its
  * side, alignment and offset (and the component's defaults); its followers move with it (decision 17 of #3136).
+ * So is a marking anchored to one the layout changed (its target grew or moved by the layout, CL1 P1): it follows.
  */
 function snapAnchored(
   laid: Project,
@@ -850,14 +851,8 @@ function snapAnchored(
   was: ReadonlyMap<string, Marking>,
   options: SettleOptions | undefined,
 ): Project {
-  const now = projectIndex(laid).markings;
   let project = laid;
-  for (const id of changed) {
-    const marking = now.get(id);
-    const old = was.get(id);
-    if (marking?.anchor == null || old === undefined) continue;
-    if (marking.rect.width === old.rect.width && marking.rect.height === old.rect.height)
-      continue;
+  const snap = (id: string): void => {
     try {
       project = snapToAnchor(project, id, {
         ...options,
@@ -867,8 +862,22 @@ function snapAnchored(
       // An anchor that cannot be followed (the target is gone) leaves the marking where the layout put it.
       if (!(error instanceof ModelError)) throw error;
     }
+  };
+  for (const id of changed) {
+    if (resizedAnchored(projectIndex(project).markings.get(id), was.get(id))) snap(id);
+  }
+  for (const id of changed) {
+    for (const follower of projectIndex(project).anchoredBy.get(id) ?? []) {
+      if (!changed.includes(follower.id)) snap(follower.id);
+    }
   }
   return project;
+}
+
+/** Is `now` an anchored marking whose size differs from `old` (the layout resized it)? */
+function resizedAnchored(now: Marking | undefined, old: Marking | undefined): boolean {
+  if (now?.anchor == null || old === undefined) return false;
+  return now.rect.width !== old.rect.width || now.rect.height !== old.rect.height;
 }
 
 /** `rect` slid back inside `outer` when its growth went past the far edge; one larger than `outer` is cut at it. */

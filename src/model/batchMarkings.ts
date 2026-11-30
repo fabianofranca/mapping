@@ -7,6 +7,8 @@ import {
 import { markingAnchorDefaults, typeAnchorDefaults } from './anchorDefaults';
 import { renameAnnotation } from './annotations';
 import { fitMarking, snapToAnchor } from './componentArrange';
+import { layoutTrees } from './materializedLayout';
+import { treeRootOf } from './materializedTrees';
 import {
   componentFileMinSize,
   componentMinSize,
@@ -970,7 +972,15 @@ function noteIgnoredCreateRect(
   const slotChild = target.inside !== null && !target.inside.observation;
   if (asked === undefined || slotChild || nearRect !== null) return;
   const markingId = target.markingId;
-  const note = ignoredSizeNote(p, ctx.catalog, markingId, asked, kept);
+  // The note quotes the size the layout gives (a `fill` or `hug` axis is not the one it was born at), CL1 5.6 and 5.13.
+  const root = treeRootOf(p, markingId);
+  const laid =
+    root === null
+      ? undefined
+      : projectIndex(
+          layoutTrees(p, ctx.catalog, ctx.measurer, [root]).project,
+        ).markings.get(markingId);
+  const note = ignoredSizeNote(p, ctx.catalog, markingId, asked, laid?.rect ?? kept);
   if (note !== null) notes.push(note);
 }
 

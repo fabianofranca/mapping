@@ -737,7 +737,7 @@
         "x": 0,
         "y": 1000,
         "width": 240,
-        "height": 120
+        "height": 160
       },
       "needsReview": false,
       "locked": false,
@@ -1664,7 +1664,7 @@
         "title": "Sign up",
         "text": "The Register button should only enable when name, age and email are filled in and the email is valid. After submitting, the app takes the person to the Login screen.",
         "width": 240,
-        "height": 120
+        "height": 160
       },
       "entries": []
     }

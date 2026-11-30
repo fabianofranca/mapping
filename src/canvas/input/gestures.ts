@@ -69,6 +69,11 @@ export type Gesture =
        * of the project.
        */
       structure: StructuralContext | null;
+      /**
+       * The marking's canvas rectangle when the drag started (set with `structure`): the dropped rectangle is this
+       * one moved by the pointer, because the layout puts a stored child back in its slot in every preview (CL1, 6.7).
+       */
+      startFootprint: Rect | null;
       /** Where the release would put it: the last target computed (`null`: over nothing, loose). */
       target: StructuralTarget;
     }
@@ -361,6 +366,7 @@ export function startGesture(
           dx: 0,
           dy: 0,
           structure: null,
+          startFootprint: null,
           target: null,
         }
       : {

@@ -22,3 +22,11 @@
 ## Removido
 
 - **Arrange** (phase MZ3): the Details button, the canvas menu item, the `Alt+Shift+A` shortcut and its row in the shortcuts list and in the guide leave the app; the continuous layout does what it did, and Fit to materialization covers a project that comes from outside. The model's `canArrange`, `canFit` and `arrangesByFit` and the `not-arrangeable` error leave with it (`arrange_marking` and `fit_marking` stay in the MCP, see phase MZ7 above).
+
+## Corrigido
+
+- Typing X (or Y) in Details for a `fill` marking moves it and the width follows the room to the container's far edge, in one undo entry; before, X was clamped by the width it had and snapped back (fix phase CL1, finding 8.1).
+- Dragging a tile out of a slot over empty canvas releases it loose and lights no drop target: the dropped rectangle is the one the drag started with, moved by the pointer, not the one the layout put back in the slot during the preview (CL1, finding 6.7).
+- A marking anchored to another one follows it when the layout grows or moves the target, in the same pass (CL1, pending defect P1).
+- The `ignored-argument` note of `create_marking` quotes the size the layout gives the marking, not the one it was born at (a `fill` or `hug` axis; CL1, findings 5.6 and 5.13).
+- The text of the test scripts that still described the behavior before the continuous layout and the size by materialization, the notes library and the Material 3 notices that told people to use Arrange (CL1).

@@ -158,6 +158,24 @@ describe('create_marking: rect gives the position only', () => {
     expect(warning?.message).toContain('300×90');
   });
 
+  it('the ignored-argument note quotes the size the layout gives a fill bar, not the one it was born at (CL1 5.6 and 5.13)', async () => {
+    const result = await run([
+      SCREEN,
+      {
+        op: 'create_marking',
+        as: '$bar',
+        container: '$screen',
+        annotation: TYPE('bar'),
+        rect: { x: 40, y: 20, width: 380, height: 200 },
+      } as Operation,
+    ]);
+    expect(result.errors).toEqual([]);
+    const bar = rectOf(result, '$bar');
+    const [warning] = ignored(result, 1);
+    expect(warning?.message).toContain('380×200');
+    expect(warning?.message).toContain(`(${bar.width}×${bar.height})`);
+  });
+
   it('with inside a row slot, the whole rect is ignored', async () => {
     const result = await run([
       SCREEN,

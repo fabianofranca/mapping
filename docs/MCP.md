@@ -446,9 +446,9 @@ The built-in `font-sans` and `font-mono` are now `"Mapping Sans", sans-serif` an
 
 `create_project` applies the notes library at **version 6**. The schema and the formats do not change.
 
-- **One note type.** The `tabela` type is gone: `nota` holds the table (`linhas`, columns `chave` and `valor`) between `texto` and `textoDepois`, and `cor` (`yellow`, `blue`, `green`, `pink`, `orange`, `gray`) paints the card. The library migrates `tabela` into `nota` (`rename-type`), so existing annotations keep their values.
-- **`notas/texto`** gains `familia` (a font token name of an applied library, or a family stack) and `alinhamento` (`start`, `center`, `end`); `cor` takes a color token name or `#RRGGBB` (unresolved draws `#1F1F1F`), read by `$tokenNamed`.
-- **Existing projects.** A project with notes at version 5 or earlier only moves through the built-in update: `plan_library_update` with `builtin` `notas` (`from` N, `to` 6) and `update_specialization` with `builtin` `notas`; a table becomes a yellow note with the same title and rows.
+- **One note type.** The `tabela` type is gone: `nota` holds the table (`linhas`, columns `chave` and `valor`) between `texto` and `textoDepois`, and `color` (`yellow`, `blue`, `green`, `pink`, `orange`, `gray`) paints the card. The library migrates `tabela` into `nota` (`rename-type`), so existing annotations keep their values.
+- **`notes/text`** gains `family` (a font token name of an applied library, or a family stack) and `align` (`start`, `center`, `end`); `color` takes a color token name or `#RRGGBB` (unresolved draws `#1F1F1F`), read by `$tokenNamed`.
+- **Existing projects.** A project with notes at version 5 or earlier only moves through the built-in update: `plan_library_update` with `builtin` `notes` (`notas`, its former id, is accepted) (`from` N, `to` 6) and `update_specialization` with `builtin` `notes` (`notas`, its former id, is accepted); a table becomes a yellow note with the same title and rows.
 
 ### Colors in the PNG and the unknown-color warning (stage #2829, 0.60.0)
 
@@ -650,14 +650,14 @@ A new read-only tool, `measure_component({ project, specId, type, values?, conta
 
 ### Text in the notes library (0.45.0)
 
-`create_project` applies the notes library at **version 5**, which adds the type `notas/texto` (plain text: label, title or caption). The schema and the formats do not change.
+`create_project` applies the notes library at **version 5**, which adds the type `notes/text` (plain text: label, title or caption). The schema and the formats do not change.
 
-- **`create_marking`** with `annotation: { type: "notas/texto", values: { texto, tamanho?, peso?, cor?, largura? } }`: with `container` and `rect` the text is born in the container's pixels; without `container` it is born on the canvas (`space: "canvas"`). It is **not** floating (`floating: false`), so there is no `ignored-argument` warning and `near` does not apply to it. Where it lives follows the geometry: a canvas text that falls entirely inside a container settles into it.
-- **`largura`**: `auto` (default) fits the box to the text, one line per typed line (`fit_marking` and the creation without `rect` give that size); `fixa` keeps the width and wraps, and only the height follows.
+- **`create_marking`** with `annotation: { type: "notes/text", values: { text, size?, weight?, color?, width? } }`: with `container` and `rect` the text is born in the container's pixels; without `container` it is born on the canvas (`space: "canvas"`). It is **not** floating (`floating: false`), so there is no `ignored-argument` warning and `near` does not apply to it. Where it lives follows the geometry: a canvas text that falls entirely inside a container settles into it.
+- **`width`**: `auto` (default) fits the box to the text, one line per typed line (`fit_marking` and the creation without `rect` give that size); `fixed` keeps the width and wraps, and only the height follows.
 - **`update_marking`** with `floating: true` puts the text above everything, like a note.
-- **`cor`** is free text: the value goes to the drawing as it is (`#RRGGBB` is expected).
-- **Type by name.** `type` in the operations (`create_annotation`, `create_marking`) resolves `specId/typeId` first, then the type `id`, then the name, so `text` (the `sdui/text` id) is not ambiguous with the name "Text" of `notas/texto`; two types with the same `id` in different specializations still need `specId/typeId`.
-- **Updating a project with an older notes library (`builtin`).** A project whose notes library is at version 4 gets `notas/texto` only when the library is updated to the built-in version. `plan_library_update` with `builtin` `notas` previews it (`decision` `update`, `from` 4, `to` 5, `additive` `true`), and the batch operation `update_specialization` takes `builtin` `notas` **in place of** `file` (exactly one of the two; both, neither or an unknown id is `invalid-arguments`, with `builtin` listing the ids). The server builds the package in memory from its bundled files, so the proposal carries the 7 files to `specs/notas/` like a folder would, and the batch catalog is refreshed: a `create_marking` of `notas/texto` in the **same batch** already sees the component and starts with its `preview`. `apply_specialization` does not take `builtin`.
+- **`color`** is free text: the value goes to the drawing as it is (`#RRGGBB` is expected).
+- **Type by name.** `type` in the operations (`create_annotation`, `create_marking`) resolves `specId/typeId` first, then the type `id`, then the name, so `text` (the `sdui/text` id) is not ambiguous with the name "Text" of `notes/text`; two types with the same `id` in different specializations still need `specId/typeId`.
+- **Updating a project with an older notes library (`builtin`).** A project whose notes library is at version 4 gets `notes/text` only when the library is updated to the built-in version. `plan_library_update` with `builtin` `notes` (`notas`, its former id, is accepted) previews it (`decision` `update`, `from` 4, `to` 5, `additive` `true`), and the batch operation `update_specialization` takes `builtin` `notes` (`notas`, its former id, is accepted) **in place of** `file` (exactly one of the two; both, neither or an unknown id is `invalid-arguments`, with `builtin` listing the ids). The server builds the package in memory from its bundled files, so the proposal carries the 7 files to `specs/notes/` like a folder would, and the batch catalog is refreshed: a `create_marking` of `notes/text` in the **same batch** already sees the component and starts with its `preview`. `apply_specialization` does not take `builtin`.
 
 ### Pages (schema v21, 0.44.0)
 
