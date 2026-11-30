@@ -89,7 +89,7 @@ function add(
   };
 }
 
-function rename(
+function renamePerspectiveStep(
   op: Extract<PerspectiveOp, { op: 'rename_perspective' }>,
   p: Project,
   cx: PerspectiveContext,
@@ -218,7 +218,7 @@ export function applyPerspectiveOp(
     case 'add_perspective':
       return add(op, p, cx);
     case 'rename_perspective':
-      return rename(op, p, cx);
+      return renamePerspectiveStep(op, p, cx);
     case 'delete_perspective':
       return remove(op, p, cx);
     case 'send_to_perspective':
