@@ -168,7 +168,10 @@ export function ReviewRow({
           </span>
         )}
         {perspective && (
-          <span class="review-row-page">
+          <span
+            class="review-row-page review-row-perspective"
+            title={t('review.row.perspective', { name: perspective })}
+          >
             {t('review.row.perspective', { name: perspective })}
           </span>
         )}

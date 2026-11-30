@@ -9,7 +9,8 @@ import type { EditorContextValue } from './EditorContext';
 
 /**
  * Reveals what `target` points at, runs `select` (which reads the project in view again: it now
- * has the item) and frames the selection when the page or the perspective changed.
+ * has the item) and frames the selection: centered when the page or the perspective changed, otherwise
+ * revealed (a minimal pan, only if it is out of view).
  */
 export function navigateTo(
   editor: EditorContextValue,
@@ -20,6 +21,9 @@ export function navigateTo(
   select();
   if (outcome.pageChanged || outcome.perspectiveChanged) {
     editor.canvas.current?.centerSelection();
+  } else {
+    // Same page and perspective: still bring the item into view (minimal pan, zoom kept).
+    editor.canvas.current?.revealSelection();
   }
 }
 

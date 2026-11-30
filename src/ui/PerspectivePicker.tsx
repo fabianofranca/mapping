@@ -44,12 +44,14 @@ function Row({ name, note, pageCount, selected, tag = null, onPick }: RowProps) 
       onPick={onPick}
     >
       <span class="perspective-row-trail">
+        <span class="perspective-row-page">{pageCountText(pageCount)}</span>
+      </span>
+      <span class="perspective-row-sub">
         {tag !== null && (
           <span class="perspective-row-tag">{t(`perspective.picker.${tag}`)}</span>
         )}
-        <span class="perspective-row-page">{pageCountText(pageCount)}</span>
+        <span class="perspective-row-note">{note}</span>
       </span>
-      <span class="perspective-row-note">{note}</span>
     </PickerOption>
   );
 }
