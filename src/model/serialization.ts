@@ -174,19 +174,25 @@ export function serializeSpec(spec: Spec): string {
   return `${JSON.stringify(spec, writtenSuggestions, 2)}\n`;
 }
 
+/** The keys of a parsed field or column that keep the written form of an expanded key (`$tokens` items). */
+const WRITTEN_SOURCES = [
+  ['suggestions', 'suggestionsSource'],
+  ['completion', 'completionSource'],
+] as const;
+
 /**
- * `JSON.stringify` replacer: a field or column whose `suggestions` came from `{ "$tokens": … }` items is written
- * with the list as it was written (`suggestionsSource`), not the expanded texts.
+ * `JSON.stringify` replacer: a field or column whose `suggestions` or `completion` came from `{ "$tokens": … }`
+ * items is written with the list as it was written (`suggestionsSource`, `completionSource`), not the expanded texts.
  */
 function writtenSuggestions(_key: string, value: unknown): unknown {
-  if (typeof value !== 'object' || value === null || !('suggestionsSource' in value)) {
-    return value;
-  }
+  if (typeof value !== 'object' || value === null) return value;
+  if (!WRITTEN_SOURCES.some(([, source]) => source in value)) return value;
   const record = value as Record<string, unknown>;
   const out: Record<string, unknown> = {};
   for (const [name, item] of Object.entries(record)) {
-    if (name === 'suggestionsSource') continue;
-    out[name] = name === 'suggestions' ? record.suggestionsSource : item;
+    if (WRITTEN_SOURCES.some(([, source]) => source === name)) continue;
+    const written = WRITTEN_SOURCES.find(([expanded]) => expanded === name);
+    out[name] = written !== undefined && written[1] in record ? record[written[1]] : item;
   }
   return out;
 }

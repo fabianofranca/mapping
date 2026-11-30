@@ -120,7 +120,7 @@ describe('formatVersion 9: variants in code', () => {
       'symbol',
       'values',
     ]);
-    expect(jsonValidator.safeParse({ ...button(), formatVersion: 28 }).success).toBe(
+    expect(jsonValidator.safeParse({ ...button(), formatVersion: 29 }).success).toBe(
       false,
     );
   });

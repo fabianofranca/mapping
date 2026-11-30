@@ -24,6 +24,7 @@ import {
 import { proposalIndex } from './proposalReview';
 import { isRecord } from './refs';
 import type { Spec, SpecAnnotationType } from './spec';
+import { expandTokenCompletion } from './specCompletion';
 import { expandTokenSuggestions } from './specSuggestions';
 import { fieldOf, findTypeInSpec } from './specLookup';
 import { projectIndex } from './projectIndex';
@@ -138,9 +139,11 @@ function decodeArrow(value: JsonValue): Arrow {
   };
 }
 
-/** The proposal carries the list as written; the project holds the parsed one (`$tokens` expanded). */
+/** The proposal carries the list as written; the project holds the parsed one (`$tokens` expanded, in `suggestions` and in `completion`). */
 function parsedSpec(raw: JsonValue | undefined): Spec | null {
-  return raw ? expandTokenSuggestions(raw as unknown as Spec) : null;
+  return raw
+    ? expandTokenCompletion(expandTokenSuggestions(raw as unknown as Spec))
+    : null;
 }
 
 function decode(entity: ChangeEntity, value: JsonValue): Entity {

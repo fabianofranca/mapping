@@ -1,6 +1,6 @@
 {
   "format": "mapping-spec",
-  "formatVersion": 27,
+  "formatVersion": 28,
   "id": "instance-swap",
   "name": "Test instance swap",
   "version": 1,

@@ -7,6 +7,8 @@ import {
   settleHierarchy,
   type Migration,
 } from '../../src/model';
+import { serializeSpec } from '../../src/model/serialization';
+import { parseSpec } from '../../src/model/spec';
 import { emptyProject, sampleProject } from './fixtures';
 
 function ok(text: string, registry?: ReadonlyMap<number, Migration>) {
@@ -243,5 +245,84 @@ describe('migrations', () => {
       data: { schemaVersion: 3, v2: true, v3: true },
     });
     expect(migrate({}, 0, registry, 3)).toEqual({ ok: false, missingFrom: 0 });
+  });
+});
+
+describe('serializeSpec: completion (formatVersion 28)', () => {
+  const written = {
+    format: 'mapping-spec',
+    formatVersion: 28,
+    id: 's',
+    name: 'S',
+    version: 1,
+    tokens: { values: { a: { $value: 'btn', $group: 'css' } } },
+    layers: [
+      {
+        id: 'l',
+        name: 'L',
+        color: '#112233',
+        annotationTypes: [
+          {
+            id: 't',
+            name: 'T',
+            fields: [
+              {
+                key: 'markup',
+                type: 'string',
+                suggestions: [{ $tokens: 'css' }, 'x'],
+                completion: {
+                  rules: [
+                    {
+                      after: '<(\\w*)',
+                      items: [{ $tokens: 'css' }, 'div'],
+                      insert: '$item$0',
+                    },
+                  ],
+                },
+              },
+              {
+                key: 'rows',
+                type: 'table',
+                columns: [
+                  {
+                    key: 'cell',
+                    type: 'string',
+                    completion: {
+                      rules: [
+                        {
+                          after: '<(?<t>\\w+) (\\w*)',
+                          itemsBy: 't',
+                          items: { '*': [{ $tokens: 'css' }] },
+                        },
+                      ],
+                    },
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+
+  it('writes back the `$tokens` items as written, the parsed field carrying the expanded lists', () => {
+    const parsed = parseSpec(structuredClone(written));
+    if (!parsed.ok) throw new Error(parsed.errors.join('\n'));
+    const [markup] = parsed.spec.layers[0]?.annotationTypes[0]?.fields ?? [];
+    expect(markup).toMatchObject({
+      suggestions: ['btn', 'x'],
+      completion: { rules: [{ items: ['btn', 'div'] }] },
+    });
+    expect(JSON.parse(serializeSpec(parsed.spec))).toEqual(written);
+  });
+
+  it('a second parse of the written text gives the same text', () => {
+    const parsed = parseSpec(structuredClone(written));
+    if (!parsed.ok) throw new Error(parsed.errors.join('\n'));
+    const text = serializeSpec(parsed.spec);
+    const again = parseSpec(JSON.parse(text));
+    if (!again.ok) throw new Error(again.errors.join('\n'));
+    expect(serializeSpec(again.spec)).toBe(text);
   });
 });

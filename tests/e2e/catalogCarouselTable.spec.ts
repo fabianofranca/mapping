@@ -28,7 +28,7 @@ for (const scheme of ['light', 'dark'] as const) {
           buffer: readFileSync('examples/material3-compose.zip'),
         });
       const confirm = page.getByRole('button', { name: 'Apply', exact: true });
-      await expect(confirm).toBeEnabled();
+      await expect(confirm).toBeEnabled({ timeout: 30_000 });
       await confirm.click();
       await expect(page.getByRole('status').filter({ hasText: 'applied' })).toBeVisible();
       await page

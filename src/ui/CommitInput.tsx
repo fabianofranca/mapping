@@ -1,16 +1,14 @@
-import type { LooseInputHTMLAttributes } from 'preact';
-import { useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import type { LooseInputHTMLAttributes, Ref } from 'preact';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { t } from '../i18n';
-import { place } from './Popover';
+import type { SpecCompletion } from '../model/specCompletion';
+import { toItems, type SuggestionInput, type SuggestionItem } from './suggestions';
 import {
-  filterSuggestions,
-  replaceWord,
-  toItems,
-  wordAtCursor,
-  containsWord,
-  type SuggestionInput,
-  type SuggestionItem,
-} from './suggestions';
+  completionList,
+  listAtCursor,
+  pickResult,
+  useSuggestionList,
+} from './useSuggestionList';
 import { inputAttrs } from './controls/nativeAttrs';
 
 type InputProps = Omit<
@@ -35,6 +33,13 @@ interface CommitInputProps extends InputProps {
    * `readOnly`/`disabled`, the field is the usual one.
    */
   readonly suggestions?: readonly SuggestionInput[];
+  /**
+   * Completion rules of the field (stage #3166): on input, Ctrl+Space, a click on the empty field and after a
+   * pick, the first rule that matches the text before the cursor gives the list (even with an empty
+   * prefix) and the template of the pick; with no matching rule the field behaves as with `suggestions`
+   * alone. A pick never saves; Enter on a pick confirms only when the new text is the chosen one.
+   */
+  readonly completion?: SpecCompletion;
 }
 
 /**
@@ -45,62 +50,77 @@ interface CommitInputProps extends InputProps {
  * (stage 8, F5); Esc with something to revert goes back to the current value and stops there (it does not close the dialog
  * or the surrounding menu); with nothing to revert, it bubbles up.
  */
-export function CommitInput({ suggestions, ...props }: CommitInputProps) {
-  const enabled =
-    suggestions !== undefined &&
-    suggestions.length > 0 &&
-    props.readOnly !== true &&
-    props.disabled !== true;
-  return enabled ? (
-    <CommitInputBody {...props} suggestions={suggestions} />
+export function CommitInput({ suggestions, completion, ...props }: CommitInputProps) {
+  const editable = props.readOnly !== true && props.disabled !== true;
+  const withSuggestions = suggestions !== undefined && suggestions.length > 0;
+  return editable && (withSuggestions || completion !== undefined) ? (
+    <CommitInputBody
+      {...props}
+      {...(withSuggestions ? { suggestions } : {})}
+      {...(completion === undefined ? {} : { completion })}
+    />
   ) : (
     <CommitInputBody {...props} />
   );
 }
 
-function CommitInputBody({ value, onCommit, suggestions, ...rest }: CommitInputProps) {
+type KeyEvent = KeyboardEvent & { readonly currentTarget: HTMLInputElement };
+
+type ListKey = 'open' | 'down' | 'up';
+
+/**
+ * ↑/↓ (only without a modifier: Alt+Shift+↑/↓ moves the table row and Alt+Enter creates a row, as
+ * without suggestions) and Ctrl+Space act on the list; any other key is not one of these.
+ */
+function listKey(e: KeyEvent, plain: boolean): ListKey | null {
+  if (e.key === ' ' && e.ctrlKey) return 'open';
+  if (!plain) return null;
+  if (e.key === 'ArrowDown') return 'down';
+  return e.key === 'ArrowUp' ? 'up' : null;
+}
+
+// Keys that move the caret out of the word: the list closes.
+export const CLOSING_KEYS = new Set(['Tab', 'ArrowLeft', 'ArrowRight', 'Home', 'End']);
+
+function CommitInputBody({
+  value,
+  onCommit,
+  suggestions,
+  completion,
+  ...rest
+}: CommitInputProps) {
   // The draft only holds while the external value is the same as when it was typed.
   const [draft, setDraft] = useState({ base: value, text: value });
   const text = draft.base === value ? draft.text : value;
   const setText = (next: string) => setDraft({ base: value, text: next });
-  // The last save (over which value, with which text): the `change` the browser
-  // fires after Enter, before rendering, carries the same text and does not save again.
-  const combo = suggestions !== undefined;
-  const listId = useId();
+  const combo = suggestions !== undefined || completion !== undefined;
   const inputEl = useRef<HTMLInputElement>(null);
-  const panelEl = useRef<HTMLDivElement>(null);
   const pendingCursor = useRef<number | null>(null);
-  // Open list: the filtered word and the active item (always the first on open or filter; Enter with the list open picks).
-  const [list, setList] = useState<{
-    readonly word: string;
-    readonly active: number;
-    readonly exact: boolean;
-  } | null>(null);
   const allItems = suggestions === undefined ? [] : toItems(suggestions);
-  const shown = list === null ? [] : filterSuggestions(allItems, list.word, list.exact);
-  const visible = list !== null && shown.length > 0;
-  const active = visible ? Math.min(list.active, shown.length - 1) : -1;
-  const closeList = () => setList(null);
-  const openList = (at: number, index: number) => {
-    const word = wordAtCursor(inputEl.current?.value ?? text, at).text;
-    setList(
-      filterSuggestions(allItems, word, true).length > 0
-        ? { word, active: index, exact: true }
-        : null,
-    );
-  };
-  // Items with an `id` picked in this edit (and over which external value): reset on confirm,
-  // on the Esc that reverts and when the external value changes.
-  const chosen = useRef<{ readonly item: SuggestionItem; readonly base: string }[]>([]);
+  const sl = useSuggestionList(inputEl, allItems);
+  const { listId, shown, visible, active } = sl;
+  // `null` (a rule matched and its filtered list is empty) closes the list: only `undefined` falls back.
+  const listAt = (
+    at: number,
+    explicit: boolean,
+    typed = inputEl.current?.value ?? text,
+  ) => listAtCursor(completion, allItems, typed, at, explicit);
   const choose = (item: SuggestionItem): string | null => {
     const el = inputEl.current;
     if (!el) return null;
-    if (item.id !== undefined) chosen.current.push({ item, base: value });
-    const next = replaceWord(el.value, el.selectionStart ?? el.value.length, item.label);
-    pendingCursor.current = next.cursor;
-    setText(next.text);
-    closeList();
-    return next.text;
+    const at = el.selectionStart ?? el.value.length;
+    const result = pickResult(completion, sl.list, el.value, at, item);
+    // A stale list is closed, never applied.
+    if (result === null) {
+      sl.close();
+      return null;
+    }
+    sl.recordPick(item, value);
+    pendingCursor.current = result.cursor;
+    setText(result.text);
+    // The context again at the new cursor: a rule with items reopens the list; the fallback does not.
+    sl.setList(completionList(completion, result.text, result.cursor, false) ?? null);
+    return result.text;
   };
 
   // Changing the text from JS moves the cursor to the end: put it after the suggestion.
@@ -110,25 +130,6 @@ function CommitInputBody({ value, onCommit, suggestions, ...rest }: CommitInputP
     pendingCursor.current = null;
     inputEl.current?.setSelectionRange(at, at);
   });
-  useLayoutEffect(() => {
-    const input = inputEl.current;
-    const panel = panelEl.current;
-    if (!visible || !input || !panel) return;
-    panel.style.minWidth = `${input.offsetWidth}px`;
-    place(input, panel, 'start');
-    const follow = () => place(input, panel, 'start');
-    document.addEventListener('scroll', follow, true);
-    globalThis.addEventListener('resize', closeList);
-    return () => {
-      document.removeEventListener('scroll', follow, true);
-      globalThis.removeEventListener('resize', closeList);
-    };
-  }, [visible, shown.length]);
-  useLayoutEffect(() => {
-    if (active < 0) return;
-    const option = panelEl.current?.querySelector('[aria-selected="true"]');
-    if (option && 'scrollIntoView' in option) option.scrollIntoView({ block: 'nearest' });
-  }, [active, visible]);
 
   const committed = useRef<{ readonly base: string; readonly text: string } | null>(null);
   // The guard only holds while the external value is still the base of that save: if it changed (the
@@ -141,11 +142,8 @@ function CommitInputBody({ value, onCommit, suggestions, ...rest }: CommitInputP
   // Reads the text from the field itself: the `change` may arrive before the rendering that
   // follows `input`, and `text` would still be the old value.
   const commit = (typed: string) => {
-    // The last pick whose label is still a word of the text holds; the list is reset in any case.
-    const picked = chosen.current
-      .filter((c) => c.base === value && containsWord(typed, c.item.label))
-      .pop()?.item;
-    chosen.current = [];
+    // The last pick whose label is still a word of the text holds; the picks are reset in any case.
+    const picked = sl.takePick(typed, value);
     if (picked === undefined) {
       if (typed === value) return;
       if (committed.current?.base === value && committed.current.text === typed) return;
@@ -160,99 +158,90 @@ function CommitInputBody({ value, onCommit, suggestions, ...rest }: CommitInputP
     }
   };
 
+  // Opens the list (↓, Ctrl+Space) or moves its active item (↑/↓).
+  const openOrMove = (e: KeyEvent, plain: boolean): boolean => {
+    const key = listKey(e, plain);
+    if (key === null) return false;
+    e.preventDefault();
+    if (key !== 'open' && visible) sl.move(key === 'down' ? 1 : -1);
+    else if (key !== 'up') {
+      const at = e.currentTarget.selectionStart ?? e.currentTarget.value.length;
+      sl.setList(listAt(at, true));
+    }
+    return true;
+  };
+
+  // The keys of an open list: Esc closes it, Enter picks, the keys that leave the word close it.
+  const whileOpen = (e: KeyEvent, plain: boolean): boolean => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      sl.close();
+      return true;
+    }
+    const item = shown[active];
+    if (plain && e.key === 'Enter' && item) {
+      e.preventDefault();
+      const next = choose(item);
+      // The pick filled the whole value (an icon name): Enter also confirms it, so the stored
+      // value is never behind the field. A word inside a longer text waits for the next Enter.
+      if (next === item.label) {
+        commit(next);
+        sl.close();
+      }
+      return true;
+    }
+    if (CLOSING_KEYS.has(e.key)) sl.close();
+    return false;
+  };
+
+  // Esc with something to revert goes back to the current value; with nothing, it bubbles up.
+  const revert = (e: KeyEvent) => {
+    if (e.currentTarget.value === value && !sl.hasPicks()) return;
+    sl.resetPicks();
+    setText(value);
+    e.preventDefault();
+    e.stopPropagation();
+  };
+
+  const onKeyDown = (e: KeyEvent) => {
+    const plain = !e.altKey && !e.shiftKey && !e.ctrlKey && !e.metaKey;
+    if (combo && (openOrMove(e, plain) || (visible && whileOpen(e, plain)))) return;
+    // Also with Alt (new row): saves before the new row enters.
+    if (e.key === 'Enter') commit(e.currentTarget.value);
+    if (e.key === 'Escape') revert(e);
+  };
+  const comboProps = {
+    role: 'combobox' as const,
+    'aria-autocomplete': 'list' as const,
+    'aria-expanded': visible,
+    'aria-controls': listId,
+    'aria-activedescendant': active >= 0 ? `${listId}-${active}` : undefined,
+    autoComplete: 'off',
+  };
   const input = (
     <input
       {...inputAttrs({
         ...rest,
         ref: inputEl,
         value: text,
-        ...(combo
-          ? {
-              role: 'combobox',
-              'aria-autocomplete': 'list' as const,
-              'aria-expanded': visible,
-              'aria-controls': listId,
-              'aria-activedescendant': active >= 0 ? `${listId}-${active}` : undefined,
-              autoComplete: 'off',
-            }
-          : {}),
+        ...(combo ? comboProps : {}),
       })}
       onInput={(e) => {
         const el = e.currentTarget;
         setText(el.value);
-        if (!combo) return;
-        const word = wordAtCursor(el.value, el.selectionStart ?? el.value.length).text;
-        const found = word !== '' && filterSuggestions(allItems, word).length > 0;
-        setList(found ? { word, active: 0, exact: false } : null);
+        if (combo)
+          sl.setList(listAt(el.selectionStart ?? el.value.length, false, el.value));
       }}
       onChange={(e) => commit(e.currentTarget.value)}
-      onBlur={combo ? (e) => (closeList(), commit(e.currentTarget.value)) : undefined}
-      onClick={
-        combo
-          ? (e) => {
-              if (e.currentTarget.value === '') openList(0, 0);
-            }
-          : undefined
-      }
-      onKeyDown={(e) => {
-        const el = e.currentTarget;
-        if (combo) {
-          const at = el.selectionStart ?? el.value.length;
-          // Only keys without a modifier: Alt+Shift+↑/↓ moves the table row and Alt+Enter
-          // creates a row (`TableField`), as without suggestions.
-          const plain = !e.altKey && !e.shiftKey && !e.ctrlKey && !e.metaKey;
-          if (plain && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
-            e.preventDefault();
-            if (!visible) {
-              if (e.key === 'ArrowDown') openList(at, 0);
-            } else {
-              const n = shown.length;
-              const next =
-                e.key === 'ArrowDown' ? (active + 1) % n : (active - 1 + n) % n;
-              setList({ ...list, active: next });
-            }
-            return;
-          }
-          if (e.key === ' ' && e.ctrlKey) {
-            e.preventDefault();
-            openList(at, 0);
-            return;
-          }
-          if (visible && e.key === 'Escape') {
-            e.preventDefault();
-            e.stopPropagation();
-            closeList();
-            return;
-          }
-          if (visible && plain && e.key === 'Enter' && active >= 0) {
-            e.preventDefault();
-            const item = shown[active];
-            const next = item ? choose(item) : null;
-            // The pick filled the whole value (an icon name): Enter also confirms it, so the stored
-            // value is never behind the field. A word inside a longer text waits for the next Enter.
-            if (item && next === item.label) commit(next);
-            return;
-          }
-          if (visible && e.key === 'Tab') closeList();
-          if (
-            visible &&
-            (e.key === 'ArrowLeft' ||
-              e.key === 'ArrowRight' ||
-              e.key === 'Home' ||
-              e.key === 'End')
-          ) {
-            closeList();
-          }
-        }
-        // Also with Alt (new row): saves before the new row enters.
-        if (e.key === 'Enter') commit(el.value);
-        if (e.key === 'Escape' && (el.value !== value || chosen.current.length > 0)) {
-          chosen.current = [];
-          setText(value);
-          e.preventDefault();
-          e.stopPropagation();
-        }
+      onBlur={(e) => {
+        if (combo) sl.close();
+        if (combo) commit(e.currentTarget.value);
       }}
+      onClick={(e) => {
+        if (combo && e.currentTarget.value === '') sl.setList(listAt(0, true));
+      }}
+      onKeyDown={onKeyDown}
     />
   );
   if (!combo) return input;
@@ -260,32 +249,59 @@ function CommitInputBody({ value, onCommit, suggestions, ...rest }: CommitInputP
     <>
       {input}
       {visible && (
-        <div
-          class="popover suggestions"
+        <SuggestionPanel
           id={listId}
-          role="listbox"
-          aria-label={t('suggestions.listLabel')}
-          ref={panelEl}
-          // Without taking focus out of the field.
-          onMouseDown={(e) => e.preventDefault()}
-        >
-          {shown.map((item, index) => (
-            <div
-              key={index}
-              id={`${listId}-${index}`}
-              role="option"
-              aria-selected={index === active}
-              class="suggestion"
-              onClick={() => choose(item)}
-            >
-              <span class="suggestion-label">{item.label}</span>
-              {item.detail !== undefined && (
-                <span class="suggestion-detail">{item.detail}</span>
-              )}
-            </div>
-          ))}
-        </div>
+          panel={sl.panel}
+          items={shown}
+          active={active}
+          onPick={choose}
+        />
       )}
     </>
+  );
+}
+
+export interface SuggestionPanelProps {
+  readonly id: string;
+  readonly panel: Ref<HTMLDivElement>;
+  readonly items: readonly SuggestionItem[];
+  readonly active: number;
+  readonly onPick: (item: SuggestionItem) => unknown;
+}
+
+/** The floating list (`role="listbox"`); the mouse picks without taking focus out of the field. */
+export function SuggestionPanel({
+  id,
+  panel,
+  items,
+  active,
+  onPick,
+}: SuggestionPanelProps) {
+  return (
+    <div
+      class="popover suggestions"
+      id={id}
+      role="listbox"
+      aria-label={t('suggestions.listLabel')}
+      ref={panel}
+      // Without taking focus out of the field.
+      onMouseDown={(e) => e.preventDefault()}
+    >
+      {items.map((item, index) => (
+        <div
+          key={index}
+          id={`${id}-${index}`}
+          role="option"
+          aria-selected={index === active}
+          class="suggestion"
+          onClick={() => onPick(item)}
+        >
+          <span class="suggestion-label">{item.label}</span>
+          {item.detail !== undefined && (
+            <span class="suggestion-detail">{item.detail}</span>
+          )}
+        </div>
+      ))}
+    </div>
   );
 }
