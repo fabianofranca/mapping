@@ -176,6 +176,6 @@ export function revealReviewItem(
   // An item the view being shown lacks (a creation in the Current view) is not hidden by the perspective.
   if (pageIn(project, itemId) === undefined) return;
   if (!shownByPerspective(project, openId, pageId, itemId)) {
-    openFullOutside(session.perspective, project, openId);
+    openFullOutside(session.perspective, project, openId, true);
   }
 }

@@ -92,6 +92,17 @@ describe('review: items on other pages', () => {
     expect(h.ui.selection.value).toEqual({ kind: 'marking', id: 'M1' });
   });
 
+  it('the switch to the Completa that the review forces does not overwrite the kept choice', async () => {
+    const h = await openReview();
+    expect(h.session.perspective.open('W')).toBe(true);
+    const kept = localStorage.getItem('mapping.openPerspective');
+    expect(kept).toContain('"W"');
+    act(() => h.review.select({ level: 'item', id: 'M1' }));
+    expect(h.session.perspective.id.value).toBeNull();
+    expect(h.session.perspective.notice.value).toMatchObject({ kind: 'outside' });
+    expect(localStorage.getItem('mapping.openPerspective')).toBe(kept);
+  });
+
   it('an item only the proposal creates, outside the open perspective, opens the Completa too', async () => {
     const base = pagesProject();
     const after = createMarking(base, {

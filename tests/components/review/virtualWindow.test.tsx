@@ -2,6 +2,7 @@ import { act, cleanup, screen } from '@testing-library/preact';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   addContainer,
+  addPerspective,
   createMarking,
   createProject,
   type Project,
@@ -10,7 +11,7 @@ import {
 import { t } from '../../../src/i18n';
 import { locale } from '../../../src/store/settings';
 import { ReviewLevels } from '../../../src/ui/review/ReviewLevels';
-import { rowDomId } from '../../../src/ui/review/levelRows';
+import { buildLevelRows, rowDomId } from '../../../src/ui/review/levelRows';
 import { AT, propose } from '../../model/proposalFixtures';
 import { openReviewHarness, renderInEditor } from './reviewHarness';
 
@@ -20,6 +21,7 @@ import { openReviewHarness, renderInEditor } from './reviewHarness';
 
 const ROW = 30;
 const GROUP = 50;
+const TALL = 60;
 const VIEW = 300;
 const scrollTops = new WeakMap<Element, number>();
 
@@ -31,6 +33,8 @@ beforeEach(() => {
     this: HTMLElement,
   ) {
     if (this.hasAttribute('data-group')) return GROUP;
+    // A row that tells its perspective wraps to two lines.
+    if (this.classList.contains('review-row-with-perspective')) return TALL;
     return this.hasAttribute('data-row') ? ROW : 0;
   });
   vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (
@@ -217,5 +221,56 @@ describe('review tree: virtual window', () => {
     expect(tree.scrollTop).toBe(0);
 
     expectRow(press('End'), rowDomId(`change:${lastChange.id}`), lastChangeLevel);
+  });
+});
+
+// Finding 1 of the /code-review of #2802: rows that tell their perspective are taller than the
+// others, so the virtual window cannot assume one height for every row.
+describe('review tree: rows of different heights', () => {
+  function withPerspectives(count: number, perspectives: number) {
+    const { base } = manyMarkings(count);
+    let after = base;
+    for (let i = 0; i < count; i++) {
+      after = createMarking(after, {
+        id: `M${i}`,
+        containerId: 'I1',
+        rect: { x: 1, y: 1, width: 10, height: 10 },
+        name: `Item ${i}`,
+      });
+    }
+    for (let i = 0; i < perspectives; i++) {
+      after = addPerspective(after, {
+        id: `N${i}`,
+        name: `Mobile ${i}`,
+        hiddenLayers: [],
+        items: [],
+      });
+    }
+    return { base, proposal: propose(base, after, { id: 'P1', title: 'Large' }) };
+  }
+
+  it('the spacers and the drawn rows add up to the real height of the list', async () => {
+    const { base, proposal } = withPerspectives(100, 6);
+    const h = await openReviewHarness({ project: base, proposals: [proposal] });
+    expect(h.review.open('P1').ok).toBe(true);
+    // The selection is at the end: the perspective rows are above the window.
+    const last = proposal.changes.filter((c) => c.entity !== 'perspective').at(-1);
+    if (!last) throw new Error('fixture');
+    act(() => h.review.select({ level: 'change', id: last.id }));
+    renderInEditor(h, <ReviewLevels />);
+    const tree = screen.getByRole('tree');
+    expect(tree.scrollTop).toBeGreaterThan(0);
+    const rows = [...tree.querySelectorAll<HTMLElement>('[data-row]')];
+    const levelTree = h.review.derived.tree.value;
+    if (!levelTree) throw new Error('fixture');
+    const every = buildLevelRows(levelTree, { visible: null, collapsed: new Set() });
+    const tallRows = proposal.changes.filter((c) => c.entity === 'perspective').length;
+    expect(tallRows).toBeGreaterThan(0);
+    expect(rows.length).toBeLessThan(every.length);
+    const top = tree.firstElementChild as HTMLElement;
+    const bottom = tree.lastElementChild as HTMLElement;
+    const drawn = rows.reduce((sum, r) => sum + r.offsetHeight, 0);
+    const total = parseFloat(top.style.height) + parseFloat(bottom.style.height) + drawn;
+    expect(total).toBe((every.length - tallRows) * ROW + tallRows * TALL);
   });
 });

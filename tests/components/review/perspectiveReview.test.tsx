@@ -139,4 +139,34 @@ describe('the list in a perspective (decision 16)', () => {
     expect(screen.queryByText('Perspective “Mobile”: created')).toBeNull();
     expect(screen.getByText('Name: View → View renamed')).toBeTruthy();
   });
+
+  it('switching to Full leaves the checkbox out and the filter uncounted, and it comes back with the perspective', async () => {
+    const h = await openReview();
+    act(() => {
+      h.session.perspective.open('V');
+    });
+    fireEvent.click(screen.getByRole('button', { name: /^Filters/ }));
+    fireEvent.click(
+      screen.getByRole('checkbox', { name: 'Only “View renamed”’s changes' }),
+    );
+    expect(screen.getByRole('button', { name: 'Filters · 1' })).toBeTruthy();
+    act(() => {
+      h.session.perspective.open(null);
+    });
+    expect(screen.queryByRole('checkbox', { name: /^Only “/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Filters' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Clear filters' })).toBeNull();
+    // Nothing is filtered in Full: the perspective changes of the others are still listed.
+    expect(screen.getByText('Perspective “Mobile”: created')).toBeTruthy();
+    act(() => {
+      h.session.perspective.open('V');
+    });
+    expect(
+      (
+        screen.getByRole('checkbox', {
+          name: 'Only “View renamed”’s changes',
+        }) as HTMLInputElement
+      ).checked,
+    ).toBe(true);
+  });
 });

@@ -4,6 +4,7 @@ import {
   addPerspective,
   createPage,
   deletePage,
+  removePerspective,
   type Project,
 } from '../../src/model';
 import { openHarness, type Harness } from './proposalHarness';
@@ -318,5 +319,14 @@ describe("the open page with the review's proposed pages", () => {
     expect(session.page.rootCounts.value.get('D')).toBe(1);
     expect(session.page.perspectiveCounts.value.get('N')).toBe(1);
     expect(session.page.perspectiveCounts.value.get('V')).toBe(0);
+  });
+
+  it('a perspective the proposal deletes keeps its count of the current project', async () => {
+    const { session } = await start();
+    expect(session.page.perspectiveCounts.value.get('V')).toBe(1);
+    session.page.setProposed(removePerspective(pagesProject(), 'V'));
+    expect(session.page.perspectiveCounts.value.get('V')).toBe(1);
+    session.page.open('PG2');
+    expect(session.page.perspectiveCounts.value.get('V')).toBe(1);
   });
 });

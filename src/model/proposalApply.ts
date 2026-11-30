@@ -12,6 +12,7 @@ import {
   PERSPECTIVE_ISSUES,
   applyPerspectiveChanges,
   perspectiveIssueChanges,
+  wrapperIds,
 } from './proposalPerspectives';
 import { anchorsOfChanges, placeCreatedMarkings } from './proposalOrder';
 import { validateProject, type InvariantCode } from './invariants';
@@ -1071,6 +1072,9 @@ export function validateAccepted(project: Project, p: Proposal): AcceptedValidat
       unapplied,
       (c) => p.decisions[c.id] !== undefined,
       (c) => accepted.has(c.id),
+      issue.code === 'perspective-root-not-root'
+        ? wrapperIds(result, issue.otherId ?? '')
+        : [],
     );
   };
   const issues: ProposalIssue[] = [];

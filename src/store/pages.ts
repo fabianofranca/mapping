@@ -265,7 +265,16 @@ export function createPageState(deps: PageStateDeps): PageStateHandle {
     const p = proposed.value ?? store.committed.value;
     if (p === null) return new Map();
     const page = id.value;
-    return new Map(p.perspectives.map((x) => [x.id, perspectiveRootsOnPage(p, x, page)]));
+    const counts = new Map(
+      p.perspectives.map((x) => [x.id, perspectiveRootsOnPage(p, x, page)]),
+    );
+    // A perspective the proposal deletes is listed after the preview's: it counts as the project has it.
+    const base = store.committed.value;
+    for (const x of base?.perspectives ?? []) {
+      if (base && !counts.has(x.id))
+        counts.set(x.id, perspectiveRootsOnPage(base, x, page));
+    }
+    return counts;
   });
 
   const perspectiveEmpty = computed((): boolean => {

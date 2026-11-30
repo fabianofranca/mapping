@@ -13,6 +13,7 @@ import {
   changeType,
   compareProposals,
   computeChanges,
+  effectiveFilters,
   filterChanges,
   hasActiveFilters,
   levelType,
@@ -740,6 +741,40 @@ describe('validation of the accepted set (decision 5)', () => {
     expect(validateAccepted(base, both).ok).toBe(true);
   });
 
+  it('a sent root that only becomes a root because its wrapper shrinks points to the wrapper change', () => {
+    let base = createMarking(fixture(), {
+      id: 'W',
+      containerId: null,
+      rect: rect(5000, 5000, 1000, 1000),
+    });
+    base = createMarking(base, {
+      id: 'C',
+      containerId: null,
+      rect: rect(5100, 5100, 100, 100),
+    });
+    expect(base.markings.find((m) => m.id === 'C')?.parentId).toBe('W');
+    const shrunk = setMarkingRect(base, 'W', rect(5000, 5000, 50, 50));
+    expect(shrunk.markings.find((m) => m.id === 'C')?.parentId).toBeNull();
+    const proposal = propose(base, sendRootsToPerspective(shrunk, 'PS2', ['C'], null));
+    const send = changeOf(proposal, 'perspective', 'PS2', 'items.C');
+    const resize = changeOf(proposal, 'marking', 'W', 'rect');
+    const onlySend = decided(
+      proposal,
+      base,
+      { level: 'change', id: send.id },
+      'accepted',
+    );
+    expect(validateAccepted(base, onlySend).issues).toContainEqual({
+      code: 'perspective-root-not-root',
+      id: 'PS2',
+      otherId: 'C',
+      changeIds: [send.id],
+      related: [resize.id],
+    });
+    const both = decided(proposal, base, { level: 'proposal', id: null }, 'accepted');
+    expect(validateAccepted(base, both).ok).toBe(true);
+  });
+
   it('a name another perspective of the project already has is perspective-duplicate-name on the create', () => {
     const base = fixture();
     const proposal = propose(base, withNew(base, ['I1']));
@@ -1104,6 +1139,15 @@ describe('the change type and the filter (decision 16)', () => {
     expect(
       filterChanges(proposal, base, NO_FILTERS, new Set(), new Set(), 'PS1'),
     ).toHaveLength(2);
+  });
+
+  it('effectiveFilters turns onlyPerspective off with the Main one open and keeps the rest', () => {
+    const on = { ...NO_FILTERS, onlyPerspective: true, types: ['removed' as const] };
+    expect(effectiveFilters(on, null)).toEqual({ ...on, onlyPerspective: false });
+    expect(
+      hasActiveFilters(effectiveFilters({ ...NO_FILTERS, onlyPerspective: true }, null)),
+    ).toBe(false);
+    expect(effectiveFilters(on, 'PS1')).toBe(on);
   });
 
   it('onlyPerspective keeps the other filters working with it and counts as an active filter', () => {

@@ -198,6 +198,20 @@ export function hasActiveFilters(f: ReviewFilters): boolean {
 }
 
 /**
+ * The filters as they act with `perspectiveId` open: with the Main one open (`null`) the "only the
+ * open perspective's changes" filter restricts nothing, so it is off. Counting, the "Clear" button
+ * and the bulk decisions read the filters through this.
+ */
+export function effectiveFilters(
+  f: ReviewFilters,
+  perspectiveId: string | null,
+): ReviewFilters {
+  return f.onlyPerspective && perspectiveId === null
+    ? { ...f, onlyPerspective: false }
+    : f;
+}
+
+/**
  * Changes that pass the filters, in the proposal's order. `conflicts`: the changes in
  * conflict with the current project (`changeStatuses`). `perspectiveId`: the open perspective, for
  * `onlyPerspective`. With no filters, all of them.

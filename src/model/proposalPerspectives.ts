@@ -361,12 +361,28 @@ export const PERSPECTIVE_ISSUES: ReadonlySet<string> = new Set([
   'perspective-duplicate-name',
 ]);
 
-/** The changes behind a perspective invariant: the accepted ones to fix and the undecided that could. */
+/** The wrappers of a root (its parent, the parent's parent, ...) in `p`: what has to change for it to be a root. */
+export function wrapperIds(p: Project, root: string): string[] {
+  const index = projectIndex(p);
+  const out: string[] = [];
+  let at = (index.markings.get(root) ?? index.containers.get(root))?.parentId ?? null;
+  while (at !== null && !out.includes(at)) {
+    out.push(at);
+    at = index.markings.get(at)?.parentId ?? null;
+  }
+  return out;
+}
+
+/**
+ * The changes behind a perspective invariant: the accepted ones to fix and the undecided that could
+ * (for a root that is not one, the changes of the root and of the `wrappers` that hold it).
+ */
 export function perspectiveIssueChanges(
   issue: { readonly code: string; readonly id: string; readonly otherId?: string },
   unapplied: readonly Change[],
   decided: (c: Change) => boolean,
   accepted: (c: Change) => boolean,
+  wrappers: readonly string[] = [],
 ): { changeIds: string[]; related: string[] } {
   const root = issue.otherId ?? '';
   const sent = (c: Change) =>
@@ -386,7 +402,11 @@ export function perspectiveIssueChanges(
   }
   return {
     changeIds: unapplied.filter((c) => sent(c) && accepted(c)).map((c) => c.id),
-    related: unapplied.filter((c) => c.entityId === root && !decided(c)).map((c) => c.id),
+    related: unapplied
+      .filter(
+        (c) => (c.entityId === root || wrappers.includes(c.entityId)) && !decided(c),
+      )
+      .map((c) => c.id),
   };
 }
 

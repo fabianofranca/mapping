@@ -60,10 +60,11 @@ export interface PerspectiveState {
    */
   open(id: string | null): boolean;
   /**
-   * The review opens on Main, in memory only (the choice kept in this browser stays), with the
-   * `review` notice if another perspective was open.
+   * Opens Main in memory only (the choice kept in this browser stays), with the `review` notice if
+   * another perspective was open. The review does it when it opens and when going to an item the
+   * open perspective hides. Returns whether a perspective was open.
    */
-  openForReview(): void;
+  openForReview(): boolean;
   /**
    * The review hands over the project the Proposed view shows ("as it would be"), or `null` in the
    * Current view and outside the review. Its perspectives become openable; when it goes away a
@@ -333,11 +334,15 @@ export function createPerspectiveState(
     },
     openForReview() {
       // Only the in-memory choice changes: the kept one returns when the app reopens.
+      let changed = false;
       batch(() => {
-        if (chosen.peek() === null) return;
+        if (chosen.peek() === null && proposedChoice.peek() === null) return;
+        changed = true;
         chosen.value = null;
+        proposedChoice.value = null;
         notice.value = { kind: 'review' };
       });
+      return changed;
     },
     setProposed(project) {
       batch(() => {

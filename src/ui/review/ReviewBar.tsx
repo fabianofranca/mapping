@@ -1,7 +1,7 @@
 import type { ComponentChildren } from 'preact';
 import { ariaKeys } from '../../app/shortcuts';
 import { t } from '../../i18n';
-import { hasActiveFilters } from '../../model';
+import { effectiveFilters, hasActiveFilters } from '../../model';
 import { BREAKPOINTS } from '../../theme/breakpoints';
 import { Button } from '../controls';
 import { useEditor } from '../EditorContext';
@@ -98,7 +98,7 @@ export function useApplyState() {
 }
 
 export function ReviewBar({ onExit }: { readonly onExit: () => void }) {
-  const { review } = useEditor();
+  const { review, session } = useEditor();
   const compact = useMediaQuery(`(max-width: ${BREAKPOINTS.compact}px)`);
   // Below the reference width (1440px), the counts show only an icon and a number.
   const narrow = useMediaQuery(`(max-width: ${BREAKPOINTS.design - 1}px)`);
@@ -111,7 +111,9 @@ export function ReviewBar({ onExit }: { readonly onExit: () => void }) {
   const applyState = useApplyState();
   if (!p) return null;
   const counts = d.counts.value;
-  const filtered = hasActiveFilters(review.filters.value);
+  const filtered = hasActiveFilters(
+    effectiveFilters(review.filters.value, session.perspective.id.value),
+  );
   const shown = d.visibleIds.value.length;
   const open = p.status === 'open';
   const acceptLabel = filtered

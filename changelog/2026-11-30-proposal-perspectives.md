@@ -15,3 +15,11 @@
 - The review no longer locks the perspective: it opens on Full (with the notice "The review opens on Full. Switch perspective to compare.") and the perspective picker stays free. In the Proposed view a perspective only the proposal creates can be opened (never kept; the one open before comes back with the Current view, on exit or when the proposal closes), the session lists them (with the ones the proposal deletes after the others), and a deleted one that was open falls back to Full with "<name> is deleted in this proposal." Choosing a change whose item the open perspective does not show opens Full with the existing notice. The review stays read-only and the quick review stays on Full.
 - The interactive guide says the Full perspective is where the review of a proposal opens, not where proposals are accepted.
 - "Go to the marking" of the move-refusal dialog now brings the marking into view even when the page and the perspective do not change (a minimal pan; "Go to the arrow" still centers). In the review's perspective picker the "Changed/New/Deleted in this proposal" tag moves to the second line, so the name stays readable, and the "Perspective: <name>" line of the review rows keeps its text: it sits on its own wrapping line under the row label (full text in the tooltip).
+
+## Corrigido
+
+- The review list stays correctly positioned when some rows are taller than others (rows that tell a perspective wrap to two lines): the spacers, the rows drawn and the scroll to the selected row now use each row's real height instead of one measured row's
+- Accepting a change that sends a marking to a perspective, when the marking is a root only because its wrapper was resized in the same proposal, now points to the wrapper's change in `related` instead of failing with `perspective-root-not-root` and naming nothing to fix
+- Selecting, in the review, an item the open perspective hides opens Full without overwriting the perspective you had saved: after reloading the app, your perspective opens again
+- Switching to Full in the review drops the "Only <name>'s changes" filter from the list and from the "Filters" count (it comes back when the perspective is opened again)
+- In the Proposed view, a perspective the proposal deletes keeps its count of the current project in the picker instead of "nothing on this page"

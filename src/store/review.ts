@@ -4,6 +4,7 @@ import {
   CHANGE_TYPES,
   CANVAS_FILTER,
   NO_FILTERS,
+  effectiveFilters,
   hasActiveFilters,
   proposalIndex,
   reviewKey,
@@ -785,7 +786,9 @@ export function createReviewState(session: ProjectSession): ReviewState {
 
     decideVisible: (state) =>
       withOpen(async (id) => {
-        const active = hasActiveFilters(filters.peek());
+        const active = hasActiveFilters(
+          effectiveFilters(filters.peek(), perspective.id.peek()),
+        );
         const targets: ReviewTarget[] = active
           ? derived.visibleIds
               .peek()

@@ -19,7 +19,10 @@ import type { PerspectiveState } from './perspectives';
 export interface RevealSession {
   readonly store: Pick<ProjectStore, 'committed'>;
   readonly page: Pick<PageState, 'open' | 'openId'>;
-  readonly perspective: Pick<PerspectiveState, 'open' | 'openId' | 'notice'>;
+  readonly perspective: Pick<
+    PerspectiveState,
+    'open' | 'openId' | 'openForReview' | 'notice'
+  >;
 }
 
 export interface RevealOutcome {
@@ -72,14 +75,19 @@ export function revealItem(session: RevealSession, itemId: string): RevealOutcom
   return { found: true, pageChanged, perspectiveChanged };
 }
 
-/** Opens the Completa, with the `outside` notice carrying the name of the perspective `openId` in `p`. */
+/**
+ * Opens the Completa, with the `outside` notice carrying the name of the perspective `openId` in `p`.
+ * In the review (`inReview`) it is in memory only: a switch the person did not choose never replaces
+ * the perspective kept in this browser.
+ */
 export function openFullOutside(
-  perspective: Pick<PerspectiveState, 'open' | 'notice'>,
+  perspective: Pick<PerspectiveState, 'open' | 'openForReview' | 'notice'>,
   p: Project,
   openId: string,
+  inReview = false,
 ): boolean {
   const name = p.perspectives.find((x) => x.id === openId)?.name ?? '';
-  const changed = perspective.open(null);
+  const changed = inReview ? perspective.openForReview() : perspective.open(null);
   if (changed) perspective.notice.value = { kind: 'outside', name };
   return changed;
 }
