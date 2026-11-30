@@ -114,6 +114,42 @@ describe('review: items on other pages', () => {
     });
   });
 
+  it('an item the shown view does not have does not drop the open perspective (Current view)', async () => {
+    const base = pagesProject();
+    const after = addContainer(base, {
+      id: 'I9',
+      file: 'images/new.png',
+      width: 500,
+      height: 500,
+      pageId: 'PG2',
+    });
+    const h = await openReviewHarness({
+      project: base,
+      proposals: [propose(base, after, { id: 'P1' })],
+    });
+    expect(h.review.open('P1').ok).toBe(true);
+    renderInEditor(h, <Wired />);
+    act(() => h.review.setView('current'));
+    expect(h.session.perspective.open('W')).toBe(true);
+    act(() => h.review.select({ level: 'item', id: 'I9' }));
+    expect(h.session.perspective.id.value).toBe('W');
+    expect(h.session.perspective.notice.value).toBeNull();
+  });
+
+  it('an arrow the open perspective hides is still selected as an arrow', async () => {
+    const base = createArrow(pagesProject(), { id: 'R1', from: 'M5', to: 'K' });
+    const after = renameMarking(base, 'M1', 'Renamed on page 1');
+    const h = await openReviewHarness({
+      project: base,
+      proposals: [propose(base, after, { id: 'P1' })],
+    });
+    expect(h.review.open('P1').ok).toBe(true);
+    renderInEditor(h, <Wired />);
+    expect(h.session.perspective.open('W')).toBe(true);
+    act(() => h.review.select({ level: 'item', id: 'R1' }));
+    expect(h.ui.selection.value).toEqual({ kind: 'arrow', id: 'R1' });
+  });
+
   it('an item the open perspective shows keeps it open', async () => {
     const h = await openReview();
     expect(h.session.perspective.open('V')).toBe(true);

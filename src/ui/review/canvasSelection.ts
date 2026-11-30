@@ -29,10 +29,13 @@ function itemSelection(
   review: Pick<ReviewState, 'derived'>,
   id: string,
 ): NonNullable<Selection> {
-  // Every page: the item may be on a page that is not the open one (it opens when selected).
+  // Every page: the item may be on a page that is not the open one (it opens when selected). The
+  // open perspective clips the shown project, so the preview (which it does not clip) answers too.
   const shown = review.derived.shownAcrossPages.peek();
+  const preview = review.derived.preview.peek()?.project ?? null;
   const isArrow =
     (shown !== null && projectIndex(shown).arrows.has(id)) ||
+    (preview !== null && projectIndex(preview).arrows.has(id)) ||
     review.derived.proposal
       .peek()
       ?.changes.some((c) => c.entity === 'arrow' && c.entityId === id) === true;
@@ -170,6 +173,8 @@ export function revealReviewItem(
   const project = proposed ?? session.store.committed.peek();
   const openId = session.perspective.openId();
   if (project === null || openId === null) return;
+  // An item the view being shown lacks (a creation in the Current view) is not hidden by the perspective.
+  if (pageIn(project, itemId) === undefined) return;
   if (!shownByPerspective(project, openId, pageId, itemId)) {
     openFullOutside(session.perspective, project, openId);
   }
