@@ -13,7 +13,6 @@ import {
   changeType,
   compareProposals,
   computeChanges,
-  decide,
   filterChanges,
   hasActiveFilters,
   levelType,

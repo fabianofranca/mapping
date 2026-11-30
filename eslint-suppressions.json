@@ -391,7 +391,7 @@
   },
   "src/model/proposalView.ts": {
     "complexity": {
-      "count": 3
+      "count": 2
     }
   },
   "src/model/refs.ts": {
