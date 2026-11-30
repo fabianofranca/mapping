@@ -197,6 +197,31 @@ describe.each(surfaces)('completion rules in the $name', ({ mount }) => {
   });
 });
 
+describe('a stale list is never applied', () => {
+  it('a pick after the caret moved out of the rule context closes the list and keeps the text', async () => {
+    const onSet = vi.fn(() => ({ ok: true as const }));
+    render(
+      <StringEditor
+        field={FIELD as never}
+        value=""
+        label="Markup"
+        readOnly={false}
+        onSet={onSet as never}
+      />,
+    );
+    const input = screen.getByLabelText<HTMLInputElement>('Markup');
+    const user = userEvent.setup();
+    await user.click(input);
+    await user.keyboard('x <d');
+    expect(options()).toEqual(['div']);
+    // A mouse click moves the caret with no key: the list is still open for the old position.
+    input.setSelectionRange(0, 0);
+    await user.click(screen.getByRole('option', { name: 'div' }));
+    expect(input.value).toBe('x <d');
+    expect(screen.queryByRole('listbox')).toBeNull();
+  });
+});
+
 describe('completion rules with linkedRef', () => {
   const linkedField = { key: 'type', type: 'string' as const, completion: COMPLETION };
 

@@ -113,9 +113,19 @@ function CommitInputBody({
   const choose = (item: SuggestionItem): string | null => {
     const el = inputEl.current;
     if (!el) return null;
-    sl.recordPick(item, value);
     const at = el.selectionStart ?? el.value.length;
     const rule = sl.list?.rule;
+    // The caret (a click) or the value (an undo, a reload) may have moved since the list opened: a list whose
+    // prefix start is no longer the one at the cursor is stale and is closed, never applied.
+    if (
+      rule !== undefined &&
+      completionList(completion, el.value, at, true)?.rule?.prefixStart !==
+        rule.prefixStart
+    ) {
+      sl.close();
+      return null;
+    }
+    sl.recordPick(item, value);
     const next =
       rule === undefined
         ? replaceWord(el.value, at, item.label)
