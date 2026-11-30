@@ -269,7 +269,7 @@ describe('measure_component: the response', () => {
     expect(r.follows).toEqual({ width: false, height: true });
     expect(r.hint).toMatch(/empty/i);
     expect(r.hint).toMatch(/born at the component's `size`/);
-    expect(r.hint).toMatch(/Arrange|fit_marking/);
+    expect(r.hint).toMatch(/layout follows the children/);
     const nominal = ok(await measure('fit-slot-px'));
     expect(nominal.hint).toBeUndefined();
   });
@@ -278,7 +278,7 @@ describe('measure_component: the response', () => {
     const r = ok(await measure('fit-plain', { size: { width: 90 } }));
     expect(r.follows).toEqual({ width: false, height: false });
     expect(r.units).toEqual({ width: 90, height: 40 });
-    expect(r.hint).toContain('not-fittable');
+    expect(r.hint).toContain('does not follow the content');
   });
 
   it('size is the base of a kept axis', async () => {

@@ -286,11 +286,13 @@ describe('file format sdui (stage #1923, FP6)', () => {
     const bar = rects.find((r) => r.y > 0 && r.y + r.height === 917);
     expect(bar).toMatchObject({ x: 0, width: 412 });
     const children = markings.filter((m) => m.parentId !== null);
-    expect(children.length).toBeGreaterThanOrEqual(4);
+    // Two buttons in the content column and the bar's button; the FAB is a root: its `rect` gives only the position
+    // (stage #3136), so it keeps its size and no longer lands inside the column.
+    expect(children).toHaveLength(3);
     expect(container).toMatchObject({ width: 412, height: 917, background: '#FEF7FF' });
   });
 
-  it('exporting that container gives the same JSON, the FAB where the continuous layout flowed it', async () => {
+  it('exporting that container gives the same JSON', async () => {
     const dir = await makeProject('roundtrip');
     const project = await importHome('roundtrip', dir);
     const exported = ok(
@@ -303,12 +305,9 @@ describe('file format sdui (stage #1923, FP6)', () => {
         },
       ),
     );
-    // The FAB is created as a root with an explicit rectangle inside the content column, so the creation rule adopts
-    // it as a child of the column and the continuous layout (stage #3136, MZ2) flows it in the slot, at the column's
-    // top-start corner: it is exported with that anchor, not the `bottom-end` of the source (decision on #3289).
-    expect(exported.text).toBe(
-      HOME.replace('"anchor": "bottom-end"', '"anchor": "top-start"'),
-    );
+    // The FAB is created as a root at the position of its rectangle (the size is the component's), so it stays out of
+    // the column and the export gives the source back, with its `bottom-end` anchor.
+    expect(exported.text).toBe(HOME);
     expect(exported.fileName).toBe('Home.json');
     expect(exported.warnings).toEqual([]);
   });

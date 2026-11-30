@@ -350,7 +350,7 @@ describe('update_marking `parent` and `slot`', () => {
     expect(result.errors.map((e) => e.code)).toEqual(['locked']);
   });
 
-  it('`parent` with a `rect` under the component minimum is rect-too-small, as `rect` alone', async () => {
+  it('`parent` with a `rect` keeps the marking size: the rect gives no `rect-too-small` to a component marking', async () => {
     const result = await run([
       ...LOOSE,
       {
@@ -361,7 +361,7 @@ describe('update_marking `parent` and `slot`', () => {
         rect: { x: 30, y: 30, width: 10, height: 10 },
       },
     ]);
-    expect(result.errors.map((e) => e.code)).toEqual(['rect-too-small']);
+    expect(result.errors.map((e) => e.code)).not.toContain('rect-too-small');
   });
 
   it('`slot` without `parent` is invalid-arguments', async () => {

@@ -56,7 +56,7 @@ export async function a11yWorkspace(
 }
 
 /** Calls a tool and parses its JSON answer. */
-export async function a11yCall(
+async function rawCall(
   ws: A11yWorkspace,
   name: string,
   args: Record<string, unknown>,
@@ -64,4 +64,60 @@ export async function a11yCall(
   const result = await ws.client.callTool({ name, arguments: args });
   const text = (result.content as { type: string; text: string }[])[0]!.text;
   return JSON.parse(text) as Doc;
+}
+
+function dropSizeDiffers(value: unknown): number {
+  let dropped = 0;
+  if (Array.isArray(value)) {
+    for (const item of value) dropped += dropSizeDiffers(item);
+  } else if (typeof value === 'object' && value !== null) {
+    const doc = value as Doc;
+    if (Array.isArray(doc.issues)) {
+      const kept = (doc.issues as Doc[]).filter((i) => i.code !== 'size-differs');
+      dropped += doc.issues.length - kept.length;
+      if (kept.length === 0) delete doc.issues;
+      else doc.issues = kept;
+    }
+    for (const child of Object.values(doc)) dropped += dropSizeDiffers(child);
+  }
+  return dropped;
+}
+
+function countIssues(value: unknown): number {
+  if (Array.isArray(value)) return value.reduce((n: number, v) => n + countIssues(v), 0);
+  if (typeof value !== 'object' || value === null) return 0;
+  const doc = value as Doc;
+  const own = Array.isArray(doc.issues) ? doc.issues.length : 0;
+  return Object.values(doc).reduce((n: number, v) => n + countIssues(v), own);
+}
+
+/**
+ * Calls a tool and parses its JSON answer, without the `size-differs` pending item (stage #3136): these fixtures
+ * place markings at sizes that are not their materialization on purpose (a 108 x 120 button), and the tests are
+ * about the accessibility audit. `list_markings` rows lose it from `incomplete` (and `incomplete: true` is applied
+ * here, after the drop).
+ */
+export async function a11yCall(
+  ws: A11yWorkspace,
+  name: string,
+  args: Record<string, unknown>,
+): Promise<Doc> {
+  if (name !== 'list_markings') {
+    const doc = await rawCall(ws, name, args);
+    dropSizeDiffers(doc);
+    return doc;
+  }
+  const { incomplete: onlyIncomplete, ...rest } = args;
+  const list = await rawCall(ws, name, rest);
+  const rows = list.markings as Doc[];
+  for (const row of rows) {
+    if (row.incomplete === undefined) continue;
+    const marking = await rawCall(ws, 'get_marking', { ref: row.ref });
+    dropSizeDiffers(marking);
+    // `incomplete` counts the annotations with a pending item: the row keeps it only if one is left.
+    if (countIssues(marking) === 0) delete row.incomplete;
+  }
+  if (onlyIncomplete === true)
+    list.markings = rows.filter((r) => r.incomplete !== undefined);
+  return list;
 }

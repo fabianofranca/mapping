@@ -2,6 +2,7 @@ import {
   accessibilityAudit,
   createDrawingCache,
   projectIssues,
+  sizeDifferences,
   type AccessibilityAudit,
   type AnnotationIssue,
   type ComponentDrawings,
@@ -19,6 +20,8 @@ interface Entry {
   readonly drawings: ComponentDrawings;
   /** The model's issues plus the drawing's, built on first use. */
   issues?: ReadonlyMap<string, readonly AnnotationIssue[]>;
+  /** The markings whose size differs from their materialization (stage #3136), built on first use. */
+  sizeDiffers?: ReadonlyMap<string, string>;
   /** The accessibility audit (stage #1128), built on first use with this entry's drawings. */
   audit?: AccessibilityAudit;
 }
@@ -61,6 +64,22 @@ export function projectDrawings(loaded: LoadedProject): ComponentDrawings {
 }
 
 /**
+ * The materialized markings whose stored rectangle is not what the layout of their tree gives (`size-differs`, decision 20
+ * of #3136), by marking id → component annotation id, memoized with the drawings by content key.
+ */
+export function projectSizeDifferences(
+  loaded: LoadedProject,
+): ReadonlyMap<string, string> {
+  const entry = entryOf(loaded);
+  entry.sizeDiffers ??= sizeDifferences(
+    loaded.project,
+    loaded.catalog,
+    measurerFor(loaded.fonts ?? builtinFontBook()),
+  );
+  return entry.sizeDiffers;
+}
+
+/**
  * The accessibility audit of the project (`accessible-label-missing` issues and `touch-target-small`
  * findings per annotation), memoized with the drawings by content key: two reads on the same revision
  * audit once. Only the annotations that have something are in the map.
@@ -74,6 +93,7 @@ export function projectAudit(loaded: LoadedProject): AccessibilityAudit {
 function mergeDrawingIssues(
   base: ReadonlyMap<string, readonly AnnotationIssue[]>,
   drawings: ComponentDrawings,
+  differing: ReadonlyMap<string, string>,
   audit: AccessibilityAudit,
 ): ReadonlyMap<string, readonly AnnotationIssue[]> {
   let merged: Map<string, readonly AnnotationIssue[]> | undefined;
@@ -85,6 +105,9 @@ function mergeDrawingIssues(
     if (d.overflow) add(d.annotationId, { code: 'component-overflow' });
     for (const { annotationId, ...issue } of d.slotIssues) add(annotationId, issue);
   }
+  // "Size differs from its materialization" (decision 20 of #3136): the model does not produce it, the drawing's reads do.
+  for (const annotationId of differing.values())
+    add(annotationId, { code: 'size-differs' });
   for (const [annotationId, entry] of audit) {
     for (const issue of entry.issues) add(annotationId, issue);
   }
@@ -93,7 +116,7 @@ function mergeDrawingIssues(
 
 /**
  * The pending items of every annotation: the model's (`projectIssues`) plus the drawing's
- * (`component-overflow`, `slot-not-accepted`, `slot-full`, `slot-hidden`, `slot-missing`) and the audit's (`accessible-label-missing`),
+ * (`component-overflow`, `size-differs`, `slot-not-accepted`, `slot-full`, `slot-hidden`, `slot-missing`) and the audit's (`accessible-label-missing`),
  * in the same shape and order as `derived.issues`. It is the model's own map when none of them has anything.
  */
 export function projectIssuesWithDrawings(
@@ -104,6 +127,7 @@ export function projectIssuesWithDrawings(
   const issues = mergeDrawingIssues(
     projectIssues(loaded.project),
     entry.drawings,
+    projectSizeDifferences(loaded),
     projectAudit(loaded),
   );
   entry.issues = issues;

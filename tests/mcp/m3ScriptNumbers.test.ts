@@ -45,6 +45,10 @@ async function seeded(name: string, operations: unknown[]): Promise<string[]> {
 const plan = async (project: string, operations: unknown[]) =>
   ok(await mcp.call<Planned>('plan_changes', { project, operations }));
 
+/** The warnings other than "the `rect` gave only the position" (decision 23 of #3136: these scripts give a dummy size). */
+const withoutRectNote = (warnings: Planned['warnings']) =>
+  warnings?.filter((w) => !w.message.startsWith('the `rect` gave only the position'));
+
 /** The rectangle of the marking a summary line creates: `x`, `y`, width, height. */
 function rectOf(line: string | undefined): number[] {
   const match = /\(x (-?\d+), y (-?\d+), (\d+)×(\d+)/.exec(line ?? '');
@@ -121,7 +125,7 @@ describe('R9.24 to R9.26: children in the slot of a Column', () => {
   it('R9.24: three buttons stacked, 91×40, +0 +48 +96', async () => {
     const reply = await plan('telas', column(160));
     expect(reply.valid, JSON.stringify(reply)).toBe(true);
-    expect(reply.warnings).toBeUndefined();
+    expect(withoutRectNote(reply.warnings)).toEqual([]);
     expect(reply.summary.slice(1).map(rectOf)).toEqual([
       [20, 20, 91, 40],
       [20, 68, 91, 40],
@@ -149,7 +153,7 @@ describe('R9.24 to R9.26: children in the slot of a Column', () => {
   it('R9.26a: in a fixed-height Column (LazyColumn) the three buttons that fit stack the same way', async () => {
     const reply = await plan('telas', lazy(20, 20, 3));
     expect(reply.valid, JSON.stringify(reply)).toBe(true);
-    expect(reply.warnings).toBeUndefined();
+    expect(withoutRectNote(reply.warnings)).toEqual([]);
     expect(reply.summary.slice(1).map(rectOf)).toEqual([
       [20, 20, 91, 40],
       [20, 68, 91, 40],
@@ -178,12 +182,14 @@ describe('R9.26b: no free spot in the slot (CL1-F13)', () => {
     expect(reply.valid, JSON.stringify(reply)).toBe(true);
     // The second button sits over the first, so their touch areas meet: one overlap finding per annotation of the
     // pair (stage #1998).
-    expect(reply.warnings?.map((w) => w.code)).toEqual([
+    expect(withoutRectNote(reply.warnings)?.map((w) => w.code)).toEqual([
       'ignored-argument',
       'touch-target-overlap',
       'touch-target-overlap',
     ]);
-    expect(reply.warnings?.[0]?.message).toMatch(/did not fit in the slot/);
+    expect(withoutRectNote(reply.warnings)?.[0]?.message).toMatch(
+      /did not fit in the slot/,
+    );
     const [first, second] = [rectOf(reply.summary[1]), rectOf(reply.summary[2])];
     // Overlap: the slot has no free spot, so the marking is created where the slot put it.
     expect(

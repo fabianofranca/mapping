@@ -7,6 +7,7 @@ import {
   addContainer,
   applySpecialization,
   approximateMeasurer,
+  createMarking,
   createProject,
   serialize,
   setFieldValue,
@@ -51,6 +52,8 @@ const BUTTON = 'dddddddd-0000-4000-8000-000000000001';
 const BUTTON_A = 'eeeeeeee-0000-4000-8000-000000000001';
 const LOCKED = 'dddddddd-0000-4000-8000-000000000002';
 const PLAIN = 'dddddddd-0000-4000-8000-000000000003';
+/** An observation marking (no component): nothing materializes it, so `fit_marking` gives `not-fittable`. */
+const OBSERVED = 'dddddddd-0000-4000-8000-000000000009';
 const EXPAND_ROW = 'dddddddd-0000-4000-8000-000000000004';
 const EXPAND_ITEM = 'dddddddd-0000-4000-8000-000000000005';
 const EXPAND_ITEM_A = 'eeeeeeee-0000-4000-8000-000000000005';
@@ -88,6 +91,11 @@ function project(): Project {
   p = add(LOCKED, 'eeeeeeee-0000-4000-8000-000000000002', 'fit-button', 200, 20);
   p = setFieldValue(p, 'eeeeeeee-0000-4000-8000-000000000002', 'label', LONG_LABEL);
   p = setMarkingLocked(p, LOCKED, true);
+  p = createMarking(p, {
+    id: OBSERVED,
+    containerId: IMAGE,
+    rect: { x: 20, y: 300, width: 60, height: 40 },
+  });
   p = add(PLAIN, 'eeeeeeee-0000-4000-8000-000000000003', 'fit-plain', 380, 20);
   p = setFieldValue(p, 'eeeeeeee-0000-4000-8000-000000000003', 'label', LONG_LABEL);
   // LG6: a weighted `hug` item inside a row slot (the weight owns its width).
@@ -177,7 +185,7 @@ describe('fit_marking in the batch', () => {
     expect(rect).toMatchObject({ x: 20, y: 20, width: 120 });
     expect(rect.height).toBeGreaterThanOrEqual(76);
     const step = result.steps.find((s) => s.index === 1)!;
-    expect(step.description).toContain('is already the size of its content');
+    expect(step.description).toContain('is already the size of its materialization');
     expect(step.description).toContain(`120×${rect.height} px at (20, 20)`);
     expect(step.description).toContain('nothing changes');
     expect(result.invariantIssues).toEqual([]);
@@ -218,16 +226,17 @@ describe('fit_marking in the batch', () => {
     expect(fromStale.steps[1]!.description).toContain('nothing changes');
   });
 
-  it('the errors: not-fittable (with the hint), locked and unknown reference', async () => {
-    const plain = await run([fit(PLAIN)]);
+  it('the errors: not-fittable (with the hint) and unknown reference; a locked marking is fitted', async () => {
+    const plain = await run([fit(OBSERVED)]);
     expect(plain.errors[0]).toMatchObject({
       index: 0,
       op: 'fit_marking',
       code: 'not-fittable',
     });
-    expect(plain.errors[0]!.hint).toContain('fit_marking');
+    expect(plain.errors[0]!.hint).toContain('update_marking');
+    // A lock stops the person's and the agent's geometry, not the layout (decision 18 of #3136).
     const locked = await run([fit(LOCKED)]);
-    expect(locked.errors[0]).toMatchObject({ code: 'locked' });
+    expect(locked.errors).toEqual([]);
     const missing = await run([fit('ffffffff-0000-4000-8000-000000000009')]);
     expect(missing.errors).toHaveLength(1);
     expect(missing.errors[0]!.op).toBe('fit_marking');
@@ -402,9 +411,9 @@ describe('plan_changes: the direct preview of fit_marking', () => {
     expect(plan.valid).toBe(true);
     const summary = (plan.summary as string[]).join('\n');
     expect(summary).toContain('Change the annotation');
-    expect(summary).toContain('is already the size of its content');
+    expect(summary).toContain('is already the size of its materialization');
     expect(summary).toContain('nothing changes');
-    const again = await planChanges(roots, loaded.location, [fit(PLAIN)], () =>
+    const again = await planChanges(roots, loaded.location, [fit(OBSERVED)], () =>
       Date.parse(NOW),
     );
     expect(again.valid).toBe(false);
@@ -418,10 +427,12 @@ describe('plan_changes: the direct preview of fit_marking', () => {
       }),
     );
     expect(plan.valid).toBe(true);
-    expect(plan.summary.join('\n')).toContain('is already the size of its content');
+    expect(plan.summary.join('\n')).toContain(
+      'is already the size of its materialization',
+    );
     const failed = await mcp.call<{ valid: boolean; errors: { code: string }[] }>(
       'plan_changes',
-      { project: 'telas', operations: [fit(PLAIN)] },
+      { project: 'telas', operations: [fit(OBSERVED)] },
     );
     expect(failed.data.valid).toBe(false);
     expect(failed.data.errors[0]!.code).toBe('not-fittable');
