@@ -1327,7 +1327,7 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
     {
       type: 'secure-text-field',
       old: 'compose: the fitted height counts one line of `supportingText`, so a two-line one overflows the box; mark the field taller (and the hint shows with the minimized label).',
-      neu: 'compose: the fitted height counts one line of `supportingText`, so a two-line one overflows the box (mark the field taller); the hint is drawn with the minimized label, but Compose shows it only while the field is focused.',
+      neu: 'compose: the fitted height counts one line of `supportingText`, so a two-line one overflows the box (mark the field taller); the hint is drawn with the minimized label, but Compose shows it only while the field is focused, unless `labelPosition = TextFieldLabelPosition.Attached(alwaysMinimize = true)`.',
     },
     {
       type: 'alert-dialog',
@@ -1358,7 +1358,7 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
     {
       type: 'carousel',
       old: 'compose: with a width slightly above `preferredItemWidth` Compose may shrink to several large items plus medium and small ones, while the drawing keeps a single large item; check the layout on screen',
-      neu: "compose: just above `preferredItemWidth` (up to about 1.3x) the drawing's first item can collapse to 0 wide (Compose: one large and a small); near 1.5x (277 to 291 with 186) Compose shrinks to two large of about 80, a medium and a small, the drawing keeps one large; check on screen.",
+      neu: "compose: just above `preferredItemWidth` (up to about 1.15x) the drawing's first item can collapse to 0 wide (Compose: one large and a small); near 1.5x (277 to 291 with 186) Compose shrinks to two large of about 80, a medium and a small, the drawing keeps one large; check on screen.",
     },
     {
       type: 'carousel',
@@ -1566,7 +1566,7 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
       }
     });
 
-    it('top-app-bar: a new bar is born 152 high and the style changes the fitted height, not the marking', () => {
+    it('top-app-bar: the component size is 152 and the style changes the fitted height', () => {
       const entry = entryOf('top-app-bar');
       expect(entry.component!.size).toEqual({ width: 412, height: 152 });
       const expected = { small: 64, center: 64, medium: 112, large: 152 };
@@ -2111,6 +2111,8 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
           return named(d.root, 'item').map((n) => rounded(n.width));
         };
         expect(widths(200), `200 ${mode}`).toEqual([0, 136, 56]);
+        expect(widths(214)[0], `214 ${mode}`).toBe(0);
+        expect(widths(215)[0], `215 ${mode}`).toBeGreaterThan(0);
         expect(widths(280), `280 ${mode}`).toEqual([216, 56]);
         expect(widths(291), `291 ${mode}`).toEqual([152.5, 82.5, 40]);
         expect(widths(292), `292 ${mode}`).toEqual([153.2, 82.8, 40]);

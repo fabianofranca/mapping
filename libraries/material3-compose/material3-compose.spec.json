@@ -24898,7 +24898,7 @@
             },
             {
               "kind": "diverges",
-              "message": "compose: the fitted height counts one line of `supportingText`, so a two-line one overflows the box (mark the field taller); the hint is drawn with the minimized label, but Compose shows it only while the field is focused.",
+              "message": "compose: the fitted height counts one line of `supportingText`, so a two-line one overflows the box (mark the field taller); the hint is drawn with the minimized label, but Compose shows it only while the field is focused, unless `labelPosition = TextFieldLabelPosition.Attached(alwaysMinimize = true)`.",
               "ref": "docs/secure-text-field.md"
             },
             {
@@ -31288,7 +31288,7 @@
           "notices": [
             {
               "kind": "diverges",
-              "message": "compose: just above `preferredItemWidth` (up to about 1.3x) the drawing's first item can collapse to 0 wide (Compose: one large and a small); near 1.5x (277 to 291 with 186) Compose shrinks to two large of about 80, a medium and a small, the drawing keeps one large; check on screen.",
+              "message": "compose: just above `preferredItemWidth` (up to about 1.15x) the drawing's first item can collapse to 0 wide (Compose: one large and a small); near 1.5x (277 to 291 with 186) Compose shrinks to two large of about 80, a medium and a small, the drawing keeps one large; check on screen.",
               "ref": "docs/carousel.md"
             },
             {
