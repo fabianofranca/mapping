@@ -114,6 +114,7 @@ export * from './proposal';
 export * from './proposalChanges';
 export * from './proposalReview';
 export * from './proposalApply';
+export * from './proposalPerspectives';
 export * from './projectMerge';
 export * from './proposalOrder';
 export * from './membership';

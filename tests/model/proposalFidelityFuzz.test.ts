@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   computeChanges,
   patchProject,
+  perspectiveValue,
   reorderMarking,
   removeMarking,
   setMarkingRect,
@@ -16,6 +17,8 @@ import {
   CONTAINER,
   create,
   gridRect,
+  perspectiveBaseProject,
+  perspectiveOp,
   int,
   pick,
   rng,
@@ -168,5 +171,62 @@ describe('proposal: the applied result equals the proposed with a stored structu
     expect(withParents).toBeGreaterThan(STRUCTURED_BATCHES / 4);
     expect(withSlots).toBeGreaterThan(STRUCTURED_BATCHES / 10);
     expect(exception).toEqual([]);
+  });
+});
+
+// Perspectives (stage #2802, PP1): over a base with perspectives, a batch of project operations (a
+// container, wrapping and deleting canvas roots) and perspective operations (create from Full, empty or
+// a copy, rename, delete, send, remove and move roots). Applying all the changes to the base gives the
+// proposed "For everyone" perspectives: the same ids in the same order, names, items and positions (the
+// order of `items` may differ); `hiddenLayers` is outside the guarantee. A root the batch deletes or wraps is
+// explained by the reconciliation, so it never becomes a change.
+const PERSPECTIVE_BATCHES = 600;
+const PERSPECTIVE_SEED = 2802;
+
+const shapeOfPerspectives = (p: Project) =>
+  p.perspectives.map((x) => ({
+    id: x.id,
+    ...(perspectiveValue(x) as { name: string; items: unknown[] }),
+  }));
+
+describe('proposal: the applied perspectives equal the proposed (fuzz, #2802)', () => {
+  it(`${PERSPECTIVE_BATCHES} batches: same perspectives, no problem`, () => {
+    const r = rng(PERSPECTIVE_SEED);
+    const divergent: number[] = [];
+    let withChanges = 0;
+    let kinds = new Set<string>();
+    for (let batch = 0; batch < PERSPECTIVE_BATCHES; batch++) {
+      const base = perspectiveBaseProject(r, emptyProject());
+      let n = 0;
+      const nextId = () => `${n++}`;
+      let after = base;
+      for (let i = 0, ops = 1 + int(r, 6); i < ops; i++) {
+        after = perspectiveOp(after, r, nextId);
+      }
+      const changes = computeChanges(base, after);
+      const own = changes.filter((c) => c.entity === 'perspective');
+      if (own.length > 0) withChanges++;
+      kinds = new Set([
+        ...kinds,
+        ...own.map((c) => `${c.kind}:${c.field?.split('.')[0] ?? ''}`),
+      ]);
+      const applied = patchProject(base, changes);
+      if (
+        applied.problems.length > 0 ||
+        JSON.stringify(shapeOfPerspectives(applied.project)) !==
+          JSON.stringify(shapeOfPerspectives(after))
+      ) {
+        divergent.push(batch);
+      }
+    }
+    expect(divergent).toEqual([]);
+    // The generator reaches every kind of perspective change.
+    expect(withChanges).toBeGreaterThan(PERSPECTIVE_BATCHES / 2);
+    expect([...kinds].sort()).toEqual([
+      'create:',
+      'remove:',
+      'update:items',
+      'update:name',
+    ]);
   });
 });
