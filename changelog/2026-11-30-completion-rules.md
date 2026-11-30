@@ -1,4 +1,4 @@
-# Completion rules defined by the specialization — [Não lançado] (épico `epic/completion-rules`, PR #3339, MCP 0.83.0, schema v27 unchanged, specialization formatVersion next free)
+# Completion rules defined by the specialization — 2026-11-30 (épico `epic/completion-rules`, PR #3339, MCP 0.83.0, schema v27 unchanged, specialization formatVersion 28)
 
 ## Adicionado
 
