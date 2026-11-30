@@ -210,4 +210,20 @@ describe('a dotted or dashed decoration in Konva (rich text runs)', () => {
       true,
     );
   });
+
+  it('rich text with a stroke: the outline copy of a run gets no dash and no decoration line', () => {
+    const shapes = texts({
+      runs: [{ text: 'link', decoration: 'underline', decorationStyle: 'dotted' }],
+      stroke: { color: '#ff0000', width: 1 },
+    });
+    const outline = shapes.filter((shape) => shape.hasStroke());
+    const filled = shapes.filter((shape) => !shape.hasStroke());
+    expect(outline.length).toBeGreaterThan(0);
+    expect(outline.every((shape) => shape.attrs.sceneFunc === undefined)).toBe(true);
+    expect(outline.every((shape) => shape.textDecoration() === '')).toBe(true);
+    expect(filled.every((shape) => typeof shape.attrs.sceneFunc === 'function')).toBe(
+      true,
+    );
+    expect(filled.every((shape) => shape.textDecoration() === 'underline')).toBe(true);
+  });
 });

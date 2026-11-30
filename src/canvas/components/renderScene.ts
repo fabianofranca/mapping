@@ -579,6 +579,10 @@ class Renderer {
         if (node.stroke) {
           // As in plain text: the fill and the outline are separate shapes.
           const outline = runTextShape(node, run, piece, top);
+          // The fill copy draws a dotted or dashed decoration; the outline copy keeps neither the dash nor the line.
+          if (outline.attrs.sceneFunc !== undefined) {
+            outline.setAttrs({ sceneFunc: undefined, textDecoration: '' });
+          }
           this.applyStroke(outline, node.stroke, 'path');
           shapes.push(outline);
         }
