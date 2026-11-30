@@ -3,8 +3,10 @@ import { useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { completionContext, type SpecCompletion } from '../model/specCompletion';
 import { place } from './Popover';
 import {
+  applyCompletion,
   containsWord,
   filterSuggestions,
+  replaceWord,
   toItems,
   wordAtCursor,
   type SuggestionItem,
@@ -143,4 +145,42 @@ export function wordList(
   return filterSuggestions(items, word, explicit).length > 0
     ? { word, active: 0, exact: explicit }
     : null;
+}
+
+/**
+ * The list at the cursor: the rule's, when one matches; else the word's (today's path). `null` (a rule matched and
+ * its filtered list is empty) closes the list: only `undefined` falls back to the field's own items.
+ */
+export function listAtCursor(
+  completion: SpecCompletion | undefined,
+  items: readonly SuggestionItem[],
+  text: string,
+  cursor: number,
+  explicit: boolean,
+): OpenList | null {
+  const byRule = completionList(completion, text, cursor, explicit);
+  return byRule === undefined ? wordList(items, text, cursor, explicit) : byRule;
+}
+
+/**
+ * The text and cursor a pick of `item` gives, or `null` when the open list is stale. The caret (a click) or the
+ * value (an undo, a reload) may have moved since the list opened: a rule list whose prefix start is no longer the
+ * one at the cursor, or a word list whose word is no longer the one under it, is never applied (the caller closes it).
+ */
+export function pickResult(
+  completion: SpecCompletion | undefined,
+  list: OpenList | null,
+  text: string,
+  at: number,
+  item: SuggestionItem,
+): { readonly text: string; readonly cursor: number } | null {
+  const rule = list?.rule;
+  if (rule === undefined) {
+    // A word list is stale once the caret left the word it was opened for.
+    if (list !== null && wordAtCursor(text, at).text !== list.word) return null;
+    return replaceWord(text, at, item.label);
+  }
+  const now = completionList(completion, text, at, true)?.rule?.prefixStart;
+  if (now !== rule.prefixStart) return null;
+  return applyCompletion(text, at, rule.prefixStart, rule.insert, item.label);
 }
