@@ -738,7 +738,7 @@ function arrangeOnce(
    */
   const askedBy = (
     kid: Marking,
-  ): { box: Rect; fill: LayoutChild['fill'] } => {
+  ): { box: Rect; floor: Rect; fill: LayoutChild['fill'] } => {
     const rect = rects.get(kid.id) as Rect;
     const parent = kid.parentId === null ? null : containerAt(kid.parentId);
     const shared = {
@@ -753,8 +753,17 @@ function arrangeOnce(
       ...(shared.width ? { width: limitsOf(kid.id, 'width') } : {}),
       ...(shared.height ? { height: limitsOf(kid.id, 'height') } : {}),
     };
+    // What the child cannot go below on an axis the slot sizes: the slot shrinks it to this, so a long content
+    // measure is no overflow.
+    const floored = (axis: AxisName): number =>
+      fill[axis] !== undefined
+        ? fill[axis].min
+        : stretchedBy(parent, kid.id, axis)
+          ? MIN_STORED_MARKING_SIZE / density
+          : rect[axis];
     return {
       box: { ...rect, width: measured('width'), height: measured('height') },
+      floor: { ...rect, width: floored('width'), height: floored('height') },
       fill: shared.width || shared.height ? fill : undefined,
     };
   };
@@ -780,12 +789,15 @@ function arrangeOnce(
     readonly slot: ContainerSlot;
     readonly children: readonly LayoutChild[];
     content: { width: number; height: number };
+    /** The content with each axis the slot sizes at its floor: what the slot's children cannot shrink below. */
+    readonly floor: { width: number; height: number };
   }
 
   const workOf = (slot: ContainerSlot): SlotWork => {
     const { layout, kids } = slot;
     const baselines =
       layout.align === 'baseline' ? kids.map((kid) => baselineOf(kid)) : [];
+    const floors: Rect[] = [];
     const children: LayoutChild[] = kids.map((kid, i) => {
       const { messages, ...weighted } = kidWeight(
         p,
@@ -795,10 +807,17 @@ function arrangeOnce(
         anchorOf(kid.id),
       );
       messages.forEach(warn);
-      const { box, fill } = askedBy(kid);
+      const { box, floor, fill } = askedBy(kid);
+      floors.push(floor);
       return { box, baseline: baselines[i], ...weighted, fill };
     });
-    return { slot, children, content: paddedContent(layout, children, null) };
+    const floored = children.map((child, i) => ({ ...child, box: floors[i] as Rect }));
+    return {
+      slot,
+      children,
+      content: paddedContent(layout, children, null),
+      floor: paddedContent(layout, floored, null),
+    };
   };
 
   /** Moves a child to `target` (and its descendants with it). */
@@ -902,9 +921,11 @@ function arrangeOnce(
     for (const w of work) {
       const box = slotBoxOfScene(root, w.slot.id);
       if (box === undefined) continue;
+      // A wrapped slot's content is already bounded by its line; otherwise the slot-sized axes count at their floors.
+      const held = needsAvailable(w.slot.layout) ? w.content : w.floor;
       if (
-        (!sized.hugW && w.content.width > box.width + 0.5) ||
-        (!sized.hugH && w.content.height > box.height + 0.5)
+        (!sized.hugW && held.width > box.width + 0.5) ||
+        (!sized.hugH && held.height > box.height + 0.5)
       ) {
         warn(
           modelMessage(
