@@ -13,7 +13,12 @@ import type { ActionResult } from '../store/history';
 import type { AnnotationLocation } from '../store/ui';
 import { Segmented, Select, TextArea, TextField } from './controls';
 import { markingLabel } from './labels';
-import { mergeLinkedItems, type SuggestionItem } from './suggestions';
+import type { SpecCompletion } from '../model/specCompletion';
+import {
+  mergeLinkedItems,
+  type SuggestionInput,
+  type SuggestionItem,
+} from './suggestions';
 import { annotationSourceLabel } from './typedText';
 import { useFollowRef } from './useFollowRef';
 
@@ -82,7 +87,11 @@ interface MultilineProps {
   readonly autoFocus: boolean;
   /** Focus arrived mid-Enter: that same Enter's break does not enter the new field. */
   readonly swallowBreak?: boolean;
-  readonly onCommit: (text: string) => void;
+  /** The second argument is the chosen `linkedRef` item that is still present in the text. */
+  readonly onCommit: (text: string, chosen?: SuggestionItem) => void;
+  /** Fixed suggestions (with the `linkedRef` targets in front) and completion rules of the field: the list below the area. */
+  readonly suggestions?: readonly SuggestionInput[];
+  readonly completion?: SpecCompletion;
   /** Signals that Enter saved (the parent handles the focus if the editor switches). */
   readonly onEnterCommit?: () => void;
 }
@@ -106,6 +115,8 @@ function MultilineEditor({
   required,
   autoFocus,
   swallowBreak = false,
+  suggestions,
+  completion,
   onCommit,
   onEnterCommit,
 }: MultilineProps) {
@@ -143,21 +154,35 @@ function MultilineEditor({
       disabled={readOnly}
       invalid={invalid}
       value={current}
+      base={initial}
+      suggestions={suggestions}
+      completion={completion}
       onInput={(text) => setDraft({ base: initial, text })}
-      onCommit={(text) => {
-        // Leaving without editing does not save (nor the old value over a new one).
-        if (text !== initial) onCommit(text);
+      onCommit={(text, chosen) => {
+        // Leaving without editing does not save (nor the old value over a new one); a `linkedRef` pick does.
+        if (text !== initial || chosen !== undefined) onCommit(text, chosen);
       }}
-      onKeyDown={(e) => {
+      onKeyDown={(e, takePick) => {
         if (e.key !== 'Enter' || e.shiftKey || e.isComposing || readOnly) return;
         if (e.currentTarget.value.includes('\n')) return;
         e.preventDefault();
         onEnterCommit?.();
-        onCommit(e.currentTarget.value);
+        onCommit(e.currentTarget.value, takePick());
       }}
       textAreaRef={area}
     />
   );
+}
+
+/** The lists of a `string` field for the textarea: the fixed suggestions (the `linkedRef` targets first) and the rules. */
+function stringLists(field: SpecSimpleColumn, linked: SimpleEditorProps['linked']) {
+  if (field.type !== 'string') return {};
+  return {
+    suggestions: linked
+      ? mergeLinkedItems(linked.items, field.suggestions ?? [])
+      : field.suggestions,
+    completion: field.completion,
+  };
 }
 
 /**
@@ -235,11 +260,16 @@ export function StringEditor(props: SimpleEditorProps) {
         onEnterCommit={() => {
           refocus.current = true;
         }}
-        onCommit={(typed) => {
+        {...stringLists(field, props.linked)}
+        onCommit={(typed, chosen) => {
           // The line break at the end (a stray Enter) is not part of the text: remove it, so that
           // a value such as an image URL does not go to disk with `\n`.
           const next = typed.replace(/[\r\n]+$/, '');
-          const result = onSet(next === '' ? null : next);
+          const value = next === '' ? null : next;
+          const result =
+            props.linked && chosen?.id !== undefined
+              ? props.linked.onSetLinked(value, chosen.id)
+              : onSet(value);
           setError(result.ok ? null : t('typed.invalidValue'));
           if (result.ok) setDraft(null);
         }}

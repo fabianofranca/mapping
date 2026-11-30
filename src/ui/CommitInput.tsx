@@ -2,14 +2,13 @@ import type { LooseInputHTMLAttributes, Ref } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { t } from '../i18n';
 import type { SpecCompletion } from '../model/specCompletion';
+import { toItems, type SuggestionInput, type SuggestionItem } from './suggestions';
 import {
-  applyCompletion,
-  replaceWord,
-  toItems,
-  type SuggestionInput,
-  type SuggestionItem,
-} from './suggestions';
-import { completionList, useSuggestionList, wordList } from './useSuggestionList';
+  completionList,
+  listAtCursor,
+  pickResult,
+  useSuggestionList,
+} from './useSuggestionList';
 import { inputAttrs } from './controls/nativeAttrs';
 
 type InputProps = Omit<
@@ -81,7 +80,7 @@ function listKey(e: KeyEvent, plain: boolean): ListKey | null {
 }
 
 // Keys that move the caret out of the word: the list closes.
-const CLOSING_KEYS = new Set(['Tab', 'ArrowLeft', 'ArrowRight', 'Home', 'End']);
+export const CLOSING_KEYS = new Set(['Tab', 'ArrowLeft', 'ArrowRight', 'Home', 'End']);
 
 function CommitInputBody({
   value,
@@ -100,41 +99,28 @@ function CommitInputBody({
   const allItems = suggestions === undefined ? [] : toItems(suggestions);
   const sl = useSuggestionList(inputEl, allItems);
   const { listId, shown, visible, active } = sl;
-  // The list at the cursor: the rule's, when one matches; else the word's (today's path).
   // `null` (a rule matched and its filtered list is empty) closes the list: only `undefined` falls back.
   const listAt = (
     at: number,
     explicit: boolean,
     typed = inputEl.current?.value ?? text,
-  ) => {
-    const byRule = completionList(completion, typed, at, explicit);
-    return byRule === undefined ? wordList(allItems, typed, at, explicit) : byRule;
-  };
+  ) => listAtCursor(completion, allItems, typed, at, explicit);
   const choose = (item: SuggestionItem): string | null => {
     const el = inputEl.current;
     if (!el) return null;
     const at = el.selectionStart ?? el.value.length;
-    const rule = sl.list?.rule;
-    // The caret (a click) or the value (an undo, a reload) may have moved since the list opened: a list whose
-    // prefix start is no longer the one at the cursor is stale and is closed, never applied.
-    if (
-      rule !== undefined &&
-      completionList(completion, el.value, at, true)?.rule?.prefixStart !==
-        rule.prefixStart
-    ) {
+    const result = pickResult(completion, sl.list?.rule, el.value, at, item);
+    // A stale list is closed, never applied.
+    if (result === null) {
       sl.close();
       return null;
     }
     sl.recordPick(item, value);
-    const next =
-      rule === undefined
-        ? replaceWord(el.value, at, item.label)
-        : applyCompletion(el.value, at, rule.prefixStart, rule.insert, item.label);
-    pendingCursor.current = next.cursor;
-    setText(next.text);
+    pendingCursor.current = result.cursor;
+    setText(result.text);
     // The context again at the new cursor: a rule with items reopens the list; the fallback does not.
-    sl.setList(completionList(completion, next.text, next.cursor, false) ?? null);
-    return next.text;
+    sl.setList(completionList(completion, result.text, result.cursor, false) ?? null);
+    return result.text;
   };
 
   // Changing the text from JS moves the cursor to the end: put it after the suggestion.
@@ -275,7 +261,7 @@ function CommitInputBody({
   );
 }
 
-interface SuggestionPanelProps {
+export interface SuggestionPanelProps {
   readonly id: string;
   readonly panel: Ref<HTMLDivElement>;
   readonly items: readonly SuggestionItem[];
@@ -284,7 +270,13 @@ interface SuggestionPanelProps {
 }
 
 /** The floating list (`role="listbox"`); the mouse picks without taking focus out of the field. */
-function SuggestionPanel({ id, panel, items, active, onPick }: SuggestionPanelProps) {
+export function SuggestionPanel({
+  id,
+  panel,
+  items,
+  active,
+  onPick,
+}: SuggestionPanelProps) {
   return (
     <div
       class="popover suggestions"

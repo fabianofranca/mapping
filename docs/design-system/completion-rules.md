@@ -2,7 +2,7 @@
 
 ## Pendências
 
-None. Phase CP1 only adds the pattern engine in `src/model/`; no component, token or icon of the app's design system changes.
+- **`TextField`** (the `TextArea` variant, CP4): it shows the suggestion list below it (the `.suggestions` classes of the preview), at least as wide as the area. The textarea keeps its `textbox` role and carries `aria-autocomplete="list"`, `aria-controls` and `aria-activedescendant`; no new token, icon or class.
 
 ## Sincronização
 
