@@ -9,7 +9,7 @@ import { ToolError } from './errors';
 import { findPage, pageEntry, pageView } from './pages';
 import type { Refs } from './items';
 
-// Perspectives (v16, stage #659): the MCP only reads. The Main one is the project itself and does not appear in
+// Perspectives (v16, stage #659): reading them; the batch writes them through `perspectiveOps.ts` (stage #2802). The Main one is the project itself and does not appear in
 // `perspectives` (it always exists, shows everything). The "Only me" perspectives stay in the browser and do not
 // exist here. Nothing in this file writes `mapping.json`.
 
@@ -63,6 +63,14 @@ export function arrivalsView(refs: Refs): Json[] {
   });
 }
 
+/** `perspective-not-found`: names the project's perspectives (`id`, `name`) so the agent can pick one. */
+export function perspectiveNotFound(p: Project, query: string): ToolError {
+  return new ToolError('perspective-not-found', `perspective not found: ${query}`, {
+    perspectives: p.perspectives.map((x) => ({ id: x.id, name: x.name })),
+    hint: 'see `perspectives` in get_project; the Main perspective is not a saved perspective (it is the project itself) and the "Only me" ones stay in the browser',
+  });
+}
+
 /** Finds the perspective by id or, failing that, by name (case-insensitive). */
 export function findPerspective(p: Project, query: string): Perspective {
   const lower = query.trim().toLocaleLowerCase();
@@ -70,9 +78,24 @@ export function findPerspective(p: Project, query: string): Perspective {
     p.perspectives.find((x) => x.id === query) ??
     p.perspectives.find((x) => x.name.toLocaleLowerCase() === lower);
   if (found) return found;
-  throw new ToolError('not-found', `perspective not found: ${query}`, {
-    hint: 'see `perspectives` in get_project; the Main perspective is not a saved perspective (it is the project itself) and the "Only me" ones stay in the browser',
-  });
+  throw perspectiveNotFound(p, query);
+}
+
+/**
+ * The perspective a batch operation cites: id, name or the `$alias` of an `add_perspective` earlier in the
+ * batch (`aliasId` turns the alias into the id, or throws the batch's alias errors).
+ */
+export function resolvePerspective(
+  p: Project,
+  text: string,
+  aliasId: (alias: string) => string,
+): Perspective {
+  const wanted = text.trim();
+  if (!wanted.startsWith('$')) return findPerspective(p, text);
+  const id = aliasId(wanted);
+  const found = p.perspectives.find((x) => x.id === id);
+  if (found) return found;
+  throw perspectiveNotFound(p, wanted);
 }
 
 /** A root of a perspective: reference, kind, name, position and page. */

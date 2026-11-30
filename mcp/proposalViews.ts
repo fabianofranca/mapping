@@ -1,4 +1,5 @@
 import {
+  perspectiveItemRoot,
   patchOptionsOf,
   patchProject,
   projectIndex,
@@ -91,6 +92,19 @@ export class ProposalLabels {
     return id;
   }
 
+  /** `{ id, name }` of the perspective a change is about: the name the proposal gives, else the current one. */
+  perspectiveOf(c: Change): { id: string; name: string } | null {
+    if (c.entity !== 'perspective') return null;
+    const given = c.field === 'name' && typeof c.to === 'string' ? c.to.trim() : null;
+    return { id: c.entityId, name: given ?? this.perspectiveName(c.entityId) };
+  }
+
+  /** The reference of the root an `items.<rootId>` change of a perspective is about. */
+  rootRef(c: Change): string | null {
+    const root = c.entity === 'perspective' ? perspectiveItemRoot(c.field) : null;
+    return root === null ? null : (this.ref('i', root) ?? this.ref('m', root));
+  }
+
   /** The readable target of a change. */
   target(c: Change): string {
     switch (c.entity) {
@@ -179,13 +193,17 @@ export function changeView(
   const conflict = conflictView(status);
   // The mark only applies without a decision (the same rule as `visibleRevisedChanges`).
   const revised = p.decisions[c.id] === undefined ? revisedView(p, c) : null;
+  const perspective = labels.perspectiveOf(c);
+  const root = labels.rootRef(c);
   return {
     id: c.id,
     state: stateOf(p, c.id),
     kind: c.kind,
     entity: c.entity,
     target: labels.target(c),
+    ...(perspective ? { perspective } : {}),
     ...(c.field !== null ? { field: c.field } : {}),
+    ...(root === null ? {} : { ref: root }),
     ...(c.kind !== 'create' ? { from: slim(c, c.from) } : {}),
     ...(c.kind !== 'remove' ? { to: slim(c, c.to) } : {}),
     ...(conflict ? { conflict } : {}),
