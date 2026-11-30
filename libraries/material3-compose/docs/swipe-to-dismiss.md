@@ -91,7 +91,7 @@ Reference: Compose `material3` 1.4.0, commit `5113b82a4ed6416d6344efa50e41db8cb6
 **What still differs from Compose**
 
 - In Compose the item only settles outside the box (`EndToStart at -width`, `StartToEnd at width`), and the 56 is the gesture threshold: the drawn frame is that of a 56 drag, not a settled state. Once settled in `StartToEnd` or `EndToStart`, the `onDismiss` runs and the app removes the item.
-- The item is always a `ListItem` with title and support text (one line each); the default content is the `ListItem` of the fields and the Compose `content` takes anything (a `Card`, a `ListItem` with icons): a child marking in the `content` slot, and the background color change with the gesture progress (`state.dismissDirection`, `progress`) belongs to the app.
+- The default content is a `ListItem` with title and support text (one line each); the Compose `content` takes anything (a `Card`, a `ListItem` with icons), and for that you mark a child marking in the `content` slot. The background color change with the gesture progress (`state.dismissDirection`, `progress`) belongs to the app.
 - Long support text ends in `…` on one line, which keeps the item at 72; the three-line `ListItem` (88) is not drawn.
 - No gesture, no animation, no dismiss velocity (`DismissVelocityThreshold`), no `onDismiss` and no focused or pressed state; `gesturesEnabled` is a field and code, but the drawing does not use it.
 

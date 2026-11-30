@@ -55,6 +55,7 @@ Reference: Compose `material3` 1.4.0, commit `5113b82a4ed6416d6344efa50e41db8cb6
 **Files used**
 
 - `compose/foundation/foundation-layout/src/commonMain/kotlin/androidx/compose/foundation/layout/Column.kt` (lines 82 to 86: `Column(verticalArrangement = Arrangement.Top, horizontalAlignment = Alignment.Start)`).
+- `compose/foundation/foundation-layout/src/commonMain/kotlin/androidx/compose/foundation/layout/RowColumnMeasurePolicy.kt` (lines 123 to 135: the children are measured within the Column's constraints).
   `ColorLightTokens.kt` and `ColorDarkTokens.kt`: the theme color roles, read as tokens (`$token`) in both modes.
 
 **How the drawing follows Compose**
@@ -68,4 +69,4 @@ Reference: Compose `material3` 1.4.0, commit `5113b82a4ed6416d6344efa50e41db8cb6
 
 - `SpaceAround` and `SpaceEvenly` become `space-around` and `space-evenly` of the `justify`.
 - `scroll` only shows in the label: scrolling is not drawn.
-- Compose limits the children to the Column height through the measurement constraints (a 300 dp child in a 200 dp Column measures 200); the format cuts what goes past the box, instead of shrinking the child. Scrolling does not exist. The children's `weight` is left out: Arrange does not read the children's fields.
+- Compose limits the children to the Column height through the measurement constraints (a 300 dp child in a 200 dp Column measures 200; `RowColumnMeasurePolicy.kt` lines 123 to 135); the format never shrinks a child: the slot cuts what goes past the box as marked (`clip: true`) and **Arrange** grows the Column to the children (its `sizing.height` is `hug`). Scrolling does not exist. The children's `weight` is left out: Arrange does not read the children's fields.

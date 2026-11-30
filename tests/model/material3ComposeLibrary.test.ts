@@ -27,7 +27,16 @@ import {
 import { drawFitted } from '../support/material3Fitted';
 import autoMirroredFixture from '../fixtures/material3-automirrored-filled.json';
 import { instantiate } from '../../src/model/components/instantiate';
+import {
+  contentExtent,
+  findSlot,
+  layoutChildren,
+  resolveSlotLayout,
+  slotBoxesOfScene,
+  slotsOfScene,
+} from '../../src/model/components/arrange';
 import { absoluteBoxes, walk } from '../../src/model/components/scene';
+import type { FrameNode, SceneNode, TextNode } from '../../src/model/components/scene';
 import { componentAnchorDefaults } from '../../src/model/components/anchor';
 import { defaultValues } from '../../src/model/libraryDrawing';
 
@@ -1185,5 +1194,968 @@ describe('Material 3 (Compose) library: preview text of the text field', () => {
     const entry = files.find((f) => f.path.endsWith('components/text-field.json'));
     const component = JSON.parse(entry?.text ?? '{}') as { preview?: { label?: string } };
     expect(component.preview?.label).toBe('Name');
+  });
+});
+
+describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', () => {
+  type Mode = 'light' | 'dark';
+  const MODES: readonly Mode[] = ['light', 'dark'];
+  type Vals = Parameters<typeof instantiate>[1];
+  const vals = (v: Record<string, unknown>): Vals => v as unknown as Vals;
+
+  /** A notice the review changed: rewritten (`neu` is the new text) or removed (no `neu`). */
+  const CHANGED: { type: string; field?: string; old: string; neu?: string }[] = [
+    {
+      type: 'scaffold',
+      old: 'compose: the drawing paints only the background and content area; mark `topBar`, `bottomBar`, `snackbarHost` and the FAB as child markings where they sit (the FAB position is not drawn).',
+      neu: 'compose: the drawing paints only the background; `topBar`, `bottomBar`, `snackbarHost` and the FAB are not drawn, so mark them as child markings where they sit (`floatingActionButtonPosition` only moves the FAB slot: a FAB already marked stays where it is).',
+    },
+    {
+      type: 'surface',
+      field: 'tonalElevation',
+      old: 'compose: the tonal elevation overlay is tabled for whole dp values 1 to 12; any other value is drawn as 0.14, so use a whole dp to match Compose',
+      neu: 'compose: the tonal elevation overlay is tabled for whole dp values 1 to 12; 0, a fraction or a value above 12 is drawn as 0.14 (Compose draws none at 0), so use a whole dp from 1 to 12 and leave the field empty for no overlay.',
+    },
+    {
+      type: 'column',
+      old: 'compose: children taller than the Column are shrunk by its constraints, while the drawing cuts what goes past the box; mark children that fit inside the Column',
+      neu: 'compose: children taller than the Column are shrunk by its constraints, while the drawing never shrinks a child: it cuts what goes past the box as marked and Arrange grows the Column to fit them; mark children that fit inside the Column.',
+    },
+    {
+      type: 'lazy-vertical-grid',
+      old: 'compose: a child keeps its own size at the start of its cell, while Compose limits it to the cell width; resize each child marking to fill the column.',
+      neu: "compose: each child gets the cell width as a fixed width (`Constraints.fixedWidth`) and fills it, while the drawing keeps the child's own size at the start of its cell; resize each child marking to the column width.",
+    },
+    {
+      type: 'flow-row',
+      old: 'compose: rows always stack from the top (`verticalArrangement` has no effect beyond `verticalSpacing`) and children beyond `maxLines` rows are not drawn; mark only what fits.',
+      neu: 'compose: rows always stack from the top (`verticalArrangement` has no effect beyond `verticalSpacing`); children beyond `maxLines` rows are not hidden (Compose does not show them): they stay drawn where they were, so mark only what fits.',
+    },
+    {
+      type: 'top-app-bar',
+      old: 'compose: the starting size is the large bar (152); after changing `style` use Arrange (fit) to resize the marking to 64, 112 or 152, otherwise the leftover shows only the background',
+      neu: 'compose: changing `style` does not resize the marking (the bar is 64 high in small and center, 112 in medium, 152 in large); a taller marking shows only the surface background below it, so use Arrange (fit) after changing `style`',
+    },
+    {
+      type: 'top-app-bar',
+      old: 'compose: the drawing ignores expandedHeight and collapsedHeight and draws the subtitle only in style small; size the marking with Arrange instead',
+      neu: "compose: the drawing ignores expandedHeight and collapsedHeight (Arrange gives only the style height, so mark the real height by hand) and draws the subtitle only in style small; at this commit Compose's `subtitle` overloads are internal, not public API",
+    },
+    {
+      type: 'text-field',
+      field: 'placeholder',
+      old: 'compose: the drawing shows the placeholder with the minimized label; in Compose the placeholder only appears with focus, and unfocused and empty the label stays expanded',
+      neu: 'compose: the drawing shows the placeholder with the minimized label even unfocused; by default Compose shows it only with focus (unfocused and empty the label stays expanded), unless `labelPosition = TextFieldLabelPosition.Attached(alwaysMinimize = true)`',
+    },
+    {
+      type: 'checkbox',
+      old: 'compose: the error state (`SelectedError*` colors) and the custom color fields (`checkedColor`, `uncheckedColor`, `checkmarkColor`, disabled ones) are not drawn; check them on screen',
+      neu: 'compose: the custom color fields (`checkedColor`, `uncheckedColor`, `checkmarkColor` and the disabled ones) only go into the code; the drawing keeps the default colors, so check them on screen',
+    },
+    {
+      type: 'list-item',
+      old: 'compose: the type draws no divider between items; mark a divider separately (`HorizontalDivider`) where the screen has one.',
+    },
+    {
+      type: 'bottom-sheet',
+      field: 'items',
+      old: 'compose: a `ListItem` without `colors` paints a `surface` strip, slightly lighter than the sheet; to hide it pass `ListItemDefaults.colors(containerColor = Color.Transparent)` (no field for it)',
+    },
+    {
+      type: 'icon-button',
+      field: 'shape',
+      old: 'compose: the drawing ignores `shape` and `width` (they only go to the code); the button always draws the standard 40 dp round container, so mark that size.',
+      neu: 'compose: the drawing ignores `shape` and the outlined `width` and `color` (they only go to the code); it always draws the standard 40 dp round container, with a 1 `on-surface` outline in `outlined`, so mark that size.',
+    },
+    {
+      type: 'icon-toggle-button',
+      field: 'shape',
+      old: 'compose: the drawing ignores `shape` and `width` (they only go to the code) and the checked shape of Material expressive; it always draws the standard 40 dp round container.',
+      neu: 'compose: the drawing ignores `shape` and the outlined `width` and `color` (they only go to the code); it always draws the standard 40 dp round container, with a 1 `on-surface` outline in unchecked `outlined`.',
+    },
+    {
+      type: 'segmented-button',
+      old: 'compose: a segment too narrow for "check + label" shows the label on one line cut with an ellipsis; Compose does not truncate, so mark the row wide enough or shorten the labels.',
+      neu: 'compose: a segment too narrow for "check + label" shows the label on one line cut with an ellipsis; Compose wraps the label onto more lines (a taller segment) instead of truncating, so mark the row wide enough or shorten the labels.',
+    },
+    {
+      type: 'slider',
+      field: 'steps',
+      old: 'compose: with very many steps (under 1 px between ticks or over 1000) the drawing replaces the ticks by a 4 px strip per segment; use fewer steps to see the ticks',
+      neu: 'compose: with many steps the ticks stop fitting: under 4 px between ticks (77 steps on 328 wide) the drawing packs them 4 px apart past the box end, and under 1 px (or over 1000 ticks) it replaces them by a 4 px strip per segment; use fewer steps.',
+    },
+    {
+      type: 'date-picker',
+      old: "compose: the calendar always reserves 6 rows (512 high); the drawing hugs the month's 4, 5 or 6 rows, so a box of 512 shows empty space below; crop to the real month",
+      neu: "compose: the calendar always reserves 6 rows (512 high in single) and its unused rows stay empty; the drawing hugs the month's 4, 5 or 6 rows, so fit_marking gives 416, 464 or 512; mark 512 to match Compose.",
+    },
+    {
+      type: 'time-picker',
+      old: 'compose: the drawing reserves 72 at the bottom for the TimePickerDialog actions row (mode toggle, cancel, confirm), which is not drawn; the TimePicker alone has no such row',
+      neu: 'compose: the TimePickerDialog adds a 48 actions row (mode toggle, cancel, confirm) and the clock a 24 bottom margin, 72 in all, which the drawing does not draw: its fitted height is 456 (picker) and the default size 528 leaves them blank; the TimePicker alone has no actions row.',
+    },
+    {
+      type: 'time-picker',
+      old: 'compose: a number half covered by the selector handle is half on-primary and half on-surface, and a value with no number under it (10:37) shows pieces of 35 and 40, unlike Compose',
+    },
+    {
+      type: 'badge',
+      field: 'count',
+      old: 'compose: the drawing applies no limit to the counter text; write the already truncated text (for example `99+`) in `count`',
+    },
+    {
+      type: 'tooltip',
+      old: 'compose: the caret is drawn only with an anchor, under its center and not clamped to the card, and the tip enters the anchor by 4; use a main offset of 8 to just touch it',
+    },
+    {
+      type: 'tooltip',
+      field: 'action',
+      old: 'compose: the drawing assumes the default TextButton (40 high, 12 padding) for the action; an action of another size or content is not drawn, so pass it in code',
+      neu: 'compose: the drawing assumes the default TextButton for the action and lays it out 40 high, but Compose lays it out 48 high (touch target), so a rich tooltip with an action is 8 taller there; another size or content is not drawn, so pass it in code',
+    },
+    {
+      type: 'progress-indicator',
+      old: 'compose: `color`, `gapSize` and `strokeWidth` only go into the code; the drawing keeps the default color, gap and thickness, so check them on screen.',
+      neu: 'compose: `color`, `gapSize` and, on the circular, `strokeWidth` only go into the code; the drawing keeps the default color, gap and thickness, so check them on screen (the linear has no `strokeWidth`: its thickness is the Modifier height).',
+    },
+    {
+      type: 'progress-indicator',
+      field: 'strokeCap',
+      old: 'compose: on the circular the drawing ignores the cap in the arc ends and the gap, so `Butt` shows a smaller gap than Compose; check the circular gap on screen.',
+      neu: 'compose: on the circular the drawing keeps the round-cap gap (22.9 degrees between the arcs) with any cap, so `Butt` shows a larger gap than Compose (11.5 degrees, without the stroke width); check the circular gap on screen.',
+    },
+    {
+      type: 'secure-text-field',
+      old: 'compose: the fitted height counts one line of `supportingText`, so a two-line one overflows the box; mark the field taller (and the hint shows with the minimized label).',
+      neu: 'compose: the fitted height counts one line of `supportingText`, so a two-line one overflows the box (mark the field taller); the hint is drawn with the minimized label, but Compose shows it only while the field is focused, unless `labelPosition = TextFieldLabelPosition.Attached(alwaysMinimize = true)`.',
+    },
+    {
+      type: 'alert-dialog',
+      old: 'compose: `title`, `text` and `icon` accept any composable and the text scrolls when taller than the window; the drawing shows only text and an icon from the set, with no scroll',
+      neu: "compose: `title`, `text` and `icon` accept any composable; Compose limits the text to the window height and it scrolls only with the screen's `verticalScroll`, while the drawing grows with the text and shows only text and an icon from the set",
+    },
+    {
+      type: 'navigation-rail',
+      old: 'compose: the drawing has no scrim, header, rail button or modal elevation (`modal-wide` draws only the sheet); mark them as separate markings and pass `header` in the code.',
+      neu: "compose: the drawing has no scrim or `header` (menu button, FAB or logo) and `modal-wide` draws only the sheet (Compose's sheet has no shadow either); mark them as separate markings and pass `header` in the code.",
+    },
+    {
+      type: 'short-navigation-bar',
+      field: 'iconPosition',
+      old: 'compose: with `Start` and 5 or 6 items the pill is wider than its item and overflows it (the drawing neither clips nor abbreviates); use the icon on top or fewer items.',
+      neu: 'compose: with `Start` the pill is the label plus 60 wide and overflows its item (width / items) when the label is wider than that minus 60 (at 412: 43 with 4 items, 22 with 5); Compose clamps the pill and wraps the label, the drawing does not; shorten labels or use the icon on top.',
+    },
+    {
+      type: 'navigation-drawer',
+      old: "compose: the sheet takes the marking's width, while Compose keeps it between 240 and 360; mark a width in that range, and the scrim is not drawn (mark it separately if needed).",
+      neu: "compose: the sheet takes the marking's width, while Compose's is 360 by default (the items fill up to it; `sizeIn` keeps 240 to 360 unless `Modifier.width` is passed): mark 360 or pass `Modifier.width` in the code; the scrim is not drawn (mark it separately).",
+    },
+    {
+      type: 'tabs',
+      old: 'compose: the drawing paints unselected tabs on-surface-variant; Compose only does so if you pass selectedContentColor and unselectedContentColor, otherwise all tabs share one color',
+      neu: 'compose: the drawing paints unselected tabs on-surface-variant; Compose paints every tab with the row content color unless you pass `unselectedContentColor` (`selectedContentColor` defaults to that color), so pass it in the code.',
+    },
+    {
+      type: 'carousel',
+      old: 'compose: with a width slightly above `preferredItemWidth` Compose may shrink to several large items plus medium and small ones, while the drawing keeps a single large item; check the layout on screen',
+      neu: "compose: just above `preferredItemWidth` (up to about 1.15x) the drawing's first item can collapse to 0 wide (Compose: one large and a small); near 1.5x (277 to 291 with 186) Compose shrinks to two large of about 80, a medium and a small, the drawing keeps one large; check on screen.",
+    },
+    {
+      type: 'carousel',
+      old: 'compose: the drawing is the unscrolled state: centered-hero shows the large item centered (Compose snaps it to the start at scroll 0) and uncontained shows the cut item at full width (Compose masks it)',
+      neu: 'compose: the drawing is the unscrolled state: centered-hero shows the large item centered (Compose snaps it to the start at scroll 0) and uncontained shows the item that crosses the edge as the part that remains (56 of 140 at 360), where Compose lays it out at about 1.5x that and masks it.',
+    },
+    {
+      type: 'swipe-to-dismiss',
+      old: 'compose: the content takes any composable (a Card, a ListItem with icons), but the type only draws a ListItem with title and supporting text; pass the real content in code',
+      neu: 'compose: the content takes any composable (a Card, a ListItem with icons), but the type draws by default only a ListItem with title and supporting text; mark the real content as a child marking in the `content` slot.',
+    },
+  ];
+
+  describe('notice text', () => {
+    it.each(
+      CHANGED.map(
+        (row, i) =>
+          [
+            `${row.type}${row.field === undefined ? '' : `.${row.field}`} #${i + 1}: ${row.neu === undefined ? 'removed' : 'rewritten'}`,
+            row,
+          ] as const,
+      ),
+    )('%s', (_name, { type, field, old, neu }) => {
+      const t = typeOf(type);
+      const f = field === undefined ? undefined : t.fields.find((x) => x.key === field);
+      if (field !== undefined)
+        expect(f, `${type}.${field}: the field exists`).toBeDefined();
+      const place = field === undefined ? type : `${type}.${field}`;
+      const notices = (field === undefined ? t.notices : f?.notices) ?? [];
+      if (neu === undefined) {
+        expect(
+          notices.filter((n) => n.message.startsWith(old.slice(0, 50))),
+          `${place}: the removed notice is still there`,
+        ).toEqual([]);
+        return;
+      }
+      expect(
+        notices.filter(
+          (n) => n.kind === 'diverges' && n.ref === t.doc && n.message === neu,
+        ),
+        `${place}: the rewritten notice is missing or repeated`,
+      ).toHaveLength(1);
+      expect(
+        notices.filter((n) => n.message === old),
+        `${place}: the old notice text is still there`,
+      ).toEqual([]);
+    });
+  });
+
+  describe('what the drawing really does', () => {
+    const kid = (width: number, height: number, x = 0, y = 0) => ({
+      box: { x, y, width, height },
+    });
+    const entryOf = (id: string) => findEntry(sharedCatalog, id)!;
+    const named = (root: SceneNode, name: string): SceneNode[] =>
+      [...walk(root)].filter((n) => n.visible && n.name === name);
+    const texts = (root: SceneNode, name: string): TextNode[] =>
+      named(root, name).filter((n): n is TextNode => n.type === 'text');
+    const first = (root: SceneNode, name: string): SceneNode => {
+      const found = named(root, name)[0];
+      if (found === undefined) throw new Error(`node ${name} missing`);
+      return found;
+    };
+    /** Draws the type on a marking with the given box (not the component's own size). */
+    const drawAtBox = (
+      id: string,
+      values: Record<string, unknown>,
+      mode: Mode,
+      box: { width: number; height: number },
+    ) => {
+      const entry = entryOf(id);
+      return instantiate(
+        entry.component!,
+        { ...defaultValues(entry.type), ...vals(values) },
+        { x: 0, y: 0, ...box },
+        instantiateOptions(sharedCatalog, mode),
+      );
+    };
+    const itemsOf = (labels: string[], extra: Record<string, unknown> = {}) =>
+      labels.map((label, i) => ({
+        label,
+        icon: 'Home',
+        selected: i === 0 ? 'true' : 'false',
+        ...extra,
+      }));
+    const rounded = (n: number) => Math.round(n * 10) / 10;
+    /** The structure of the drawing that the checks compare: names, sizes, paints, outline and opacity. */
+    const signature = (id: string, values: Record<string, unknown>, mode: Mode) =>
+      JSON.stringify(
+        [...walk(drawIn(sharedCatalog, entryOf(id), vals(values), mode).root)]
+          .filter((n) => n.visible)
+          .map((n) => [n.name, n.width, n.height, n.fills, n.stroke, n.opacity]),
+      );
+
+    it('scaffold: paints only the background; the FAB slot box follows floatingActionButtonPosition', () => {
+      const entry = entryOf('scaffold');
+      const fab = (pos: string, mode: Mode) => {
+        const { root } = drawIn(
+          sharedCatalog,
+          entry,
+          vals({ floatingActionButtonPosition: pos }),
+          mode,
+        );
+        expect(root.children.every((c) => c.type === 'unknown')).toBe(true);
+        expect(root.fills).toHaveLength(1);
+        return slotBoxesOfScene(root).get('floatingActionButton');
+      };
+      for (const mode of MODES) {
+        expect(fab('Start', mode)).toMatchObject({ x: 16, y: 648 });
+        expect(fab('Center', mode)).toMatchObject({ x: 152, y: 648 });
+        expect(fab('End', mode)).toMatchObject({ x: 288, y: 648 });
+        expect(fab('EndOverlay', mode)).toMatchObject({ x: 288, y: 728 });
+      }
+    });
+
+    it('surface: tonalElevation 0, a fraction or above 12 draws 0.14 and empty draws none', () => {
+      const entry = entryOf('surface');
+      const opacity = (v: Record<string, unknown>, mode: Mode) =>
+        [
+          ...walk(
+            drawIn(sharedCatalog, entry, vals({ color: 'surface', ...v }), mode).root,
+          ),
+        ].find((n) => n.name === 'tonal elevation')?.opacity;
+      for (const mode of MODES) {
+        expect(opacity({}, mode)).toBe(0);
+        expect(opacity({ tonalElevation: 1 }, mode)).toBe(0.051);
+        expect(opacity({ tonalElevation: 12 }, mode)).toBe(0.135);
+        for (const value of [0, 1.5, 13, 24]) {
+          expect(
+            opacity({ tonalElevation: value }, mode),
+            `tonalElevation ${value}`,
+          ).toBe(0.14);
+        }
+      }
+    });
+
+    it('column: the slot cuts what goes past the box and the component hugs the content (Arrange grows it)', () => {
+      const entry = entryOf('column');
+      const values = { ...defaultValues(entry.type), spacing: 8 };
+      for (const mode of MODES) {
+        const { root } = drawIn(sharedCatalog, entry, values, mode);
+        const slot = slotsOfScene(root).get('')!;
+        expect(slot.clip).toBe(true);
+        const layout = resolveSlotLayout(findSlot(entry.component!)!, values);
+        const extent = contentExtent(layout, [kid(100, 150), kid(100, 150)], null);
+        expect(extent.height).toBe(308);
+        expect(extent.height).toBeGreaterThan(slot.box.height);
+      }
+      expect(entry.component!.sizing).toMatchObject({ height: 'hug' });
+    });
+
+    it('lazy-vertical-grid: a child keeps its own size at the start of its cell', () => {
+      const entry = entryOf('lazy-vertical-grid');
+      const values = {
+        ...defaultValues(entry.type),
+        horizontalSpacing: 8,
+        contentPadding: 16,
+      };
+      for (const mode of MODES) {
+        const { root } = drawIn(sharedCatalog, entry, values, mode);
+        const layout = resolveSlotLayout(findSlot(entry.component!)!, values);
+        const boxes = layoutChildren(slotsOfScene(root).get('')!.box, layout, [
+          kid(80, 40),
+          kid(250, 60),
+          kid(100, 24),
+        ]);
+        // Two 160 wide cells (360 - 2 x 16 padding - 8 gap, over 2): the second one starts at x = 184.
+        expect(boxes.map((b) => [b.x, b.width])).toEqual([
+          [16, 80],
+          [184, 250],
+          [16, 100],
+        ]);
+      }
+    });
+
+    it('flow-row: children beyond maxLines are not clipped and verticalArrangement does not move the rows', () => {
+      const entry = entryOf('flow-row');
+      const lay = (extra: Record<string, unknown>, mode: Mode) => {
+        const values = { ...defaultValues(entry.type), maxLines: 1, ...extra };
+        const { root } = drawIn(sharedCatalog, entry, values, mode);
+        const slot = slotsOfScene(root).get('')!;
+        const kids = [
+          kid(100, 30),
+          kid(100, 30),
+          kid(100, 30),
+          kid(100, 30, 9, 90),
+          kid(100, 30, 11, 95),
+        ];
+        const boxes = layoutChildren(
+          slot.box,
+          resolveSlotLayout(findSlot(entry.component!)!, values),
+          kids,
+        );
+        return { slot, boxes };
+      };
+      for (const mode of MODES) {
+        const top = lay({}, mode);
+        expect(top.boxes.slice(0, 3).map((b) => b.y)).toEqual([0, 0, 0]);
+        expect(top.boxes.slice(3)).toEqual([
+          { x: 9, y: 90, width: 100, height: 30 },
+          { x: 11, y: 95, width: 100, height: 30 },
+        ]);
+        expect(top.slot.clip).toBe(false);
+        expect(lay({ verticalArrangement: 'Bottom' }, mode).boxes).toEqual(top.boxes);
+      }
+    });
+
+    it('top-app-bar: the component size is 152 and the style changes the fitted height', () => {
+      const entry = entryOf('top-app-bar');
+      expect(entry.component!.size).toEqual({ width: 412, height: 152 });
+      const expected = { small: 64, center: 64, medium: 112, large: 152 };
+      for (const mode of MODES) {
+        const d = drawIn(
+          sharedCatalog,
+          entry,
+          vals({ title: 'Home', style: 'small' }),
+          mode,
+        );
+        expect([d.root.width, d.root.height]).toEqual([412, 152]);
+        expect(first(d.root, 'bar').height).toBe(64);
+        for (const [style, height] of Object.entries(expected)) {
+          const fitted = drawFitted('top-app-bar', { title: 'Home', style }, mode);
+          expect(fitted.box.height, `${style} ${mode}`).toBe(height);
+        }
+      }
+    });
+
+    it('top-app-bar: expandedHeight and collapsedHeight change nothing and the subtitle only shows in small', () => {
+      const entry = entryOf('top-app-bar');
+      const styles = ['small', 'center', 'medium', 'large'];
+      for (const mode of MODES) {
+        for (const style of styles) {
+          const plain = { title: 'Home', style, subtitle: 'Inbox' };
+          const tall = { ...plain, expandedHeight: 200, collapsedHeight: 90 };
+          expect(
+            JSON.stringify(drawIn(sharedCatalog, entry, vals(tall), mode).root),
+            `${style} ${mode}`,
+          ).toBe(JSON.stringify(drawIn(sharedCatalog, entry, vals(plain), mode).root));
+          expect(
+            drawFitted('top-app-bar', tall, mode).box.height,
+            `${style} ${mode}`,
+          ).toBe(drawFitted('top-app-bar', plain, mode).box.height);
+          const subtitle = named(
+            drawIn(sharedCatalog, entry, vals(plain), mode).root,
+            'subtitle',
+          );
+          expect(subtitle.length > 0, `${style} ${mode}: subtitle drawn`).toBe(
+            style === 'small',
+          );
+        }
+      }
+    });
+
+    it('text-field: the placeholder is drawn with the minimized label even unfocused', () => {
+      const entry = entryOf('text-field');
+      const label = (root: SceneNode) => texts(root, 'label')[0]!;
+      for (const mode of MODES) {
+        const bare = drawIn(sharedCatalog, entry, vals({ label: 'Name' }), mode);
+        expect(label(bare.root).style.fontSize).toBe(16);
+        const hinted = drawIn(
+          sharedCatalog,
+          entry,
+          vals({ label: 'Name', placeholder: 'Your name' }),
+          mode,
+        );
+        expect(label(hinted.root).style.fontSize).toBe(12);
+        expect(texts(hinted.root, 'hint').map((n) => n.text)).toEqual(['Your name']);
+        const focused = drawIn(
+          sharedCatalog,
+          entry,
+          vals({ label: 'Name', placeholder: 'Your name', interaction: 'focused' }),
+          mode,
+        );
+        expect(texts(focused.root, 'hint').map((n) => n.text)).toEqual(['Your name']);
+        const filled = drawIn(
+          sharedCatalog,
+          entry,
+          vals({ label: 'Name', placeholder: 'Your name', value: 'Ana' }),
+          mode,
+        );
+        expect(named(filled.root, 'hint')).toEqual([]);
+      }
+    });
+
+    it('checkbox: the custom color fields do not change the drawing', () => {
+      const base = { label: 'Remember me', state: 'checked' };
+      const colored = {
+        ...base,
+        checkedColor: 'error',
+        uncheckedColor: 'error',
+        checkmarkColor: 'error',
+        disabledCheckedColor: 'error',
+      };
+      for (const mode of MODES) {
+        expect(signature('checkbox', colored, mode), mode).toBe(
+          signature('checkbox', base, mode),
+        );
+      }
+    });
+
+    it('list-item: draws no divider between items', () => {
+      const entry = entryOf('list-item');
+      for (const mode of MODES) {
+        const d = drawIn(
+          sharedCatalog,
+          entry,
+          vals({ headlineContent: 'Wi-Fi', leadingIcon: 'Settings' }),
+          mode,
+        );
+        expect([...walk(d.root)].filter((n) => /divider/i.test(n.name))).toEqual([]);
+        expect(entry.type.fields.filter((f) => /divider/i.test(f.key))).toEqual([]);
+        expect(first(d.root, 'body').height).toBe(56);
+      }
+    });
+
+    it('bottom-sheet: an item paints the ListItem default container, lighter than the sheet in light and darker in dark', () => {
+      const luma = (hex: string | undefined) => {
+        const m = /^#?([0-9a-f]{6})/i.exec(hex ?? '');
+        if (m === null) throw new Error(`not a hex color: ${hex}`);
+        const n = parseInt(m[1]!, 16);
+        return (
+          0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)
+        );
+      };
+      for (const mode of MODES) {
+        const sheet = drawIn(
+          sharedCatalog,
+          entryOf('bottom-sheet'),
+          vals({ title: 'Share', items: [{ label: 'Edit', icon: 'Edit' }] }),
+          mode,
+        );
+        const item = solid(first(sheet.root, 'item').fills);
+        const listItem = drawIn(
+          sharedCatalog,
+          entryOf('list-item'),
+          vals({ headlineContent: 'Edit' }),
+          mode,
+        );
+        expect(item, mode).toBe(solid(listItem.root.fills));
+        const sheetColor = solid(sheet.root.fills);
+        expect(item, mode).not.toBe(sheetColor);
+        if (mode === 'light') expect(luma(item)).toBeGreaterThan(luma(sheetColor));
+        else expect(luma(item)).toBeLessThan(luma(sheetColor));
+      }
+    });
+
+    it.each(['icon-button', 'icon-toggle-button'])(
+      '%s: shape, width and color do not change the drawing; the outline is 1 wide',
+      (id) => {
+        const base = { icon: 'Edit', style: 'outlined', checked: 'false' };
+        for (const mode of MODES) {
+          expect(
+            signature(id, { ...base, shape: 'none', width: 4, color: 'error' }, mode),
+          ).toBe(signature(id, base, mode));
+          const outline = first(
+            drawIn(sharedCatalog, entryOf(id), vals(base), mode).root,
+            'outline',
+          );
+          expect(outline.stroke?.width).toBe(1);
+        }
+        if (id === 'icon-toggle-button') {
+          for (const mode of MODES) {
+            const container = (checked: string) => {
+              const d = drawIn(
+                sharedCatalog,
+                entryOf(id),
+                vals({ icon: 'Edit', style: 'filled', checked }),
+                mode,
+              );
+              const c = d.root.children[0] as FrameNode;
+              return [c.width, c.height, c.cornerRadius];
+            };
+            expect(container('true')).toEqual(container('false'));
+          }
+        }
+      },
+    );
+
+    it('segmented-button: a too narrow segment cuts its label on one line with an ellipsis', () => {
+      const options = ['A', 'Whole week', 'Mon'].map((label, i) => ({
+        label,
+        icon: '',
+        selected: i === 1 ? 'true' : 'false',
+      }));
+      for (const mode of MODES) {
+        const wide = drawFitted('segmented-button', { options }, mode);
+        const narrow = drawFitted('segmented-button', { options }, mode, {
+          width: 209,
+          height: 40,
+        });
+        const labelOf = (d: typeof wide) => texts(d.drawing.root, 'label')[1]!;
+        const cut = labelOf(narrow);
+        expect(cut.style).toMatchObject({ wrap: 'none', ellipsis: true, maxLines: 1 });
+        expect(cut.width, mode).toBeLessThan(labelOf(wide).width);
+      }
+    });
+
+    it('slider: with many steps the ticks pack 4 apart past the box end, then turn into strips', () => {
+      const at = (steps: number, mode: Mode) =>
+        drawFitted('slider', { type: 'single', value: 0.5, steps }, mode, {
+          width: 328,
+          height: 48,
+        }).drawing.root;
+      for (const mode of MODES) {
+        const dense = at(100, mode);
+        const ticks = named(dense, 'tick');
+        const boxes = absoluteBoxes(dense);
+        const xs = ticks.map((n) => boxes.get(n.id)!.x);
+        expect(ticks).toHaveLength(101);
+        expect(xs[1]! - xs[0]!).toBe(4);
+        expect(xs[xs.length - 1]! + 4).toBeGreaterThan(328);
+        const fits = named(at(76, mode), 'tick');
+        const fitBoxes = absoluteBoxes(at(76, mode));
+        expect(fitBoxes.get(fits[fits.length - 1]!.id)!.x + 4).toBeLessThanOrEqual(328);
+        const strips = at(308, mode);
+        expect(named(strips, 'tick')).toHaveLength(0);
+        expect(named(strips, 'step strip')).toHaveLength(2);
+      }
+    });
+
+    it.each([
+      [2, 2026, 4],
+      [10, 2025, 5],
+      [11, 2025, 6],
+    ])(
+      'date-picker: month %i/%i has %i rows and the fitted height follows them',
+      (month, year, rows) => {
+        for (const mode of MODES) {
+          const values = { month, year, selection: 'single', selectedDay: 15 };
+          expect(drawFitted('date-picker', values, mode).box.height).toBe(
+            416 + (rows - 4) * 48,
+          );
+          const d = drawFitted('date-picker', values, mode, { width: 360, height: 512 });
+          expect(first(d.drawing.root, 'grid').height).toBe(rows * 48);
+          expect(d.drawing.root.height).toBe(512);
+        }
+      },
+    );
+
+    it('time-picker: the default size keeps 72 the drawing does not paint; the fitted height is the content', () => {
+      expect(entryOf('time-picker').component!.size).toEqual({ width: 328, height: 528 });
+      for (const mode of MODES) {
+        const base = { title: 'Select time', hour: 14, minute: 30 };
+        expect(drawFitted('time-picker', { ...base, mode: 'picker' }, mode).box).toEqual({
+          x: 0,
+          y: 0,
+          width: 328,
+          height: 456,
+        });
+        expect(
+          drawFitted('time-picker', { ...base, mode: 'input' }, mode).box.height,
+        ).toBe(179);
+      }
+    });
+
+    it('time-picker: a number half covered by the handle is drawn in two halves, like Compose', () => {
+      for (const mode of MODES) {
+        const { drawing } = drawFitted(
+          'time-picker',
+          { mode: 'picker', hour: 10, minute: 37, is24Hour: 'true', selection: 'minute' },
+          mode,
+        );
+        const boxes = absoluteBoxes(drawing.root);
+        const handle = first(drawing.root, 'handle') as FrameNode;
+        expect(handle.clip, mode).toBe(true);
+        const handleBox = boxes.get(handle.id)!;
+        const inside = [...walk(handle)].filter(
+          (n): n is TextNode => n.type === 'text' && (n.text === '35' || n.text === '40'),
+        );
+        expect(inside.map((n) => n.text).sort(), mode).toEqual(['35', '40']);
+        const dial = [...walk(drawing.root)].filter(
+          (n): n is TextNode =>
+            n.type === 'text' &&
+            (n.text === '35' || n.text === '40') &&
+            !inside.includes(n),
+        );
+        for (const n of inside) {
+          const own = dial.find((d) => d.text === n.text)!;
+          expect(solid(n.fills), `${n.text} ${mode}`).not.toBe(solid(own.fills));
+          const b = boxes.get(n.id)!;
+          expect(b.x < handleBox.x || b.x + b.width > handleBox.x + handleBox.width).toBe(
+            true,
+          );
+        }
+      }
+    });
+
+    it('badge: the count text has no limit', () => {
+      for (const mode of MODES) {
+        const wide = texts(
+          drawFitted('badge', { style: 'large', count: '100000' }, mode).drawing.root,
+          'number',
+        )[0]!;
+        const capped = texts(
+          drawFitted('badge', { style: 'large', count: '99+' }, mode).drawing.root,
+          'number',
+        )[0]!;
+        expect(wide.text).toBe('100000');
+        expect(wide.width).toBeGreaterThan(capped.width);
+      }
+    });
+
+    it('tooltip: the caret follows the anchor center, enters the anchor by 4 and is not clamped to the card', () => {
+      const entry = entryOf('tooltip');
+      const box = { x: 0, y: 0, width: 120, height: 24 };
+      const anchor = {
+        side: 'top',
+        centerX: 150,
+        centerY: 24 + 4 + 20,
+        width: 40,
+        height: 40,
+      } as const;
+      for (const mode of MODES) {
+        const drawn = instantiate(
+          entry.component!,
+          { ...defaultValues(entry.type), text: 'Help' },
+          box,
+          {
+            ...instantiateOptions(sharedCatalog, mode),
+            anchor,
+          },
+        );
+        const at = absoluteBoxes(drawn.root).get(first(drawn.root, 'caret').id)!;
+        expect(at.y + at.height - (anchor.centerY - anchor.height / 2)).toBe(4);
+        expect(at.x + at.width / 2).toBe(150);
+        expect(at.x + at.width / 2).toBeGreaterThan(box.width);
+      }
+    });
+
+    it('tooltip: the rich action button is drawn 40 high', () => {
+      for (const mode of MODES) {
+        const values = {
+          style: 'rich',
+          text: 'Rich text',
+          title: 'Title',
+          action: 'Learn more',
+        };
+        const withTitle = drawFitted('tooltip', values, mode);
+        expect(first(withTitle.drawing.root, 'action button').height).toBe(40);
+        expect(withTitle.box.height).toBe(126);
+        expect(drawFitted('tooltip', { ...values, title: '' }, mode).box.height).toBe(93);
+      }
+    });
+
+    it('progress-indicator: color, strokeWidth and gapSize do not change the drawing; the linear has no strokeWidth in the code', () => {
+      const entry = entryOf('progress-indicator');
+      for (const mode of MODES) {
+        for (const shape of ['circular', 'linear']) {
+          const base = drawIn(sharedCatalog, entry, vals({ shape, progress: 0.5 }), mode);
+          const set = drawIn(
+            sharedCatalog,
+            entry,
+            vals({ shape, progress: 0.5, color: 'error', strokeWidth: 8, gapSize: 8 }),
+            mode,
+          );
+          expect(JSON.stringify(set.root), `${shape} ${mode}`).toBe(
+            JSON.stringify(base.root),
+          );
+        }
+      }
+      const t = typeOf('progress-indicator');
+      const sheets = { read: (ref: string) => JSON.parse(text(ref)) };
+      const params = (shape: string) =>
+        Object.keys(
+          resolveCode(t.code!.compose!, { shape }, t.fields, sheets as never).params ??
+            {},
+        );
+      expect(params('circular')).toEqual(
+        expect.arrayContaining(['color', 'strokeWidth', 'gapSize']),
+      );
+      expect(params('linear')).toEqual(expect.arrayContaining(['color', 'gapSize']));
+      expect(params('linear')).not.toContain('strokeWidth');
+    });
+
+    it('progress-indicator: the cap does not change the gap between the circular arcs', () => {
+      const entry = entryOf('progress-indicator');
+      const gapSweep = ((4 + 4) / (Math.PI * 40)) * 360;
+      for (const mode of MODES) {
+        for (const [cap, drawn] of [
+          ['Round', 'round'],
+          ['Butt', 'butt'],
+        ] as const) {
+          const d = drawIn(
+            sharedCatalog,
+            entry,
+            vals({ shape: 'circular', progress: 0.5, strokeCap: cap }),
+            mode,
+          );
+          const track = first(d.root, 'arc track');
+          expect(track.stroke?.cap, cap).toBe(drawn);
+          expect(track.rotation, cap).toBeCloseTo(180 + gapSweep, 3);
+        }
+      }
+    });
+
+    it('secure-text-field: the fitted height counts one line of supportingText and the hint is drawn with the minimized label', () => {
+      const long =
+        'This password must have at least twelve characters, with one digit and one symbol, otherwise it is rejected';
+      for (const mode of MODES) {
+        const { box, drawing } = drawFitted(
+          'secure-text-field',
+          { label: 'Password', supportingText: long },
+          mode,
+        );
+        expect(box.height).toBe(76);
+        const at = absoluteBoxes(drawing.root).get(first(drawing.root, 'support').id)!;
+        expect(at.y + at.height).toBeGreaterThan(box.height);
+        const hinted = drawFitted(
+          'secure-text-field',
+          { label: 'Password', placeholder: 'Enter it' },
+          mode,
+        ).drawing;
+        expect(named(hinted.root, 'hint')).toHaveLength(1);
+        expect(texts(hinted.root, 'label')[0]!.style.fontSize).toBe(12);
+      }
+    });
+
+    it('alert-dialog: the text is not capped by a window height, the dialog grows with it', () => {
+      const long =
+        'Resetting your phone back to factory settings will erase every account, photo, document and app. '.repeat(
+          20,
+        );
+      for (const mode of MODES) {
+        const { box, drawing } = drawFitted(
+          'alert-dialog',
+          { title: 'Reset', text: long, confirmButton: 'OK' },
+          mode,
+        );
+        const body = first(drawing.root, 'text');
+        const at = absoluteBoxes(drawing.root).get(body.id)!;
+        expect(at.height).toBeGreaterThan(1000);
+        expect(box.height).toBeGreaterThan(at.y + at.height);
+      }
+    });
+
+    it('navigation-rail: modal-wide draws only the sheet, with no scrim, header or shadow', () => {
+      for (const mode of MODES) {
+        const d = drawAtBox(
+          'navigation-rail',
+          {
+            items: itemsOf(['Home', 'Search', 'Profile']),
+            style: 'modal-wide',
+            initialValue: 'Expanded',
+          },
+          mode,
+          { width: 360, height: 300 },
+        );
+        const all = [...walk(d.root)];
+        expect(all.filter((n) => /scrim|header|menu/i.test(n.name))).toEqual([]);
+        expect(all.filter((n) => n.effects.length > 0)).toEqual([]);
+        expect(first(d.root, 'rail sheet').width).toBe(220);
+      }
+    });
+
+    it('short-navigation-bar: with Start the pill is the label plus 60 and overflows its item when the label is wide', () => {
+      const labels = ['Home', 'Search', 'Profile', 'Saved', 'Settings'];
+      for (const mode of MODES) {
+        const overflow = (n: number) => {
+          const d = drawAtBox(
+            'short-navigation-bar',
+            {
+              items: itemsOf(labels.slice(0, n)),
+              arrangement: 'EqualWeight',
+              iconPosition: 'Start',
+            },
+            mode,
+            { width: 412, height: 64 },
+          );
+          const boxes = absoluteBoxes(d.root);
+          const items = named(d.root, 'destination');
+          const pills = named(d.root, 'indicator');
+          expect(items).toHaveLength(n);
+          const wider = pills.filter((p, i) => p.width > items[i]!.width);
+          for (const [i, item] of items.entries()) {
+            expect(item.width, `${n} items`).toBeCloseTo(412 / n, 3);
+            const label = texts(item, 'label')[0]!;
+            expect(pills[i]!.width, `${n} items`).toBeCloseTo(label.width + 60, 3);
+            expect(boxes.get(item.id)).toBeDefined();
+          }
+          return wider.length > 0;
+        };
+        expect(overflow(3), `3 items ${mode}`).toBe(false);
+        expect(overflow(4), `4 items ${mode}`).toBe(true);
+        expect(overflow(5), `5 items ${mode}`).toBe(true);
+      }
+    });
+
+    it('navigation-drawer: the sheet takes the marking width and the items fill it', () => {
+      for (const mode of MODES) {
+        for (const width of [200, 300, 360, 500]) {
+          const d = drawAtBox(
+            'navigation-drawer',
+            { items: itemsOf(['Inbox', 'Sent']), style: 'modal' },
+            mode,
+            { width, height: 400 },
+          );
+          expect(d.root.width, `${width}`).toBe(width);
+          expect(
+            named(d.root, 'destination').map((n) => n.width),
+            `${width}`,
+          ).toEqual([width - 24, width - 24]);
+          expect([...walk(d.root)].filter((n) => /scrim/i.test(n.name))).toEqual([]);
+        }
+      }
+    });
+
+    it('tabs: unselected tabs are drawn on-surface-variant and the selected one primary', () => {
+      for (const mode of MODES) {
+        const d = drawAtBox(
+          'tabs',
+          {
+            items: itemsOf(['Home', 'Search', 'Profile']),
+            style: 'primary',
+            iconPosition: 'top',
+          },
+          mode,
+          { width: 360, height: 72 },
+        );
+        const colorOf = (token: string) => {
+          const value = (spec.tokens?.values as Record<string, Record<string, string>>)[
+            token
+          ];
+          return value?.[mode];
+        };
+        const fills = [...walk(d.root)]
+          .filter((n): n is TextNode => n.type === 'text' && n.visible)
+          .map((n) => solid(n.fills));
+        expect(fills).toHaveLength(3);
+        expect(fills[0]).toBe(colorOf('primary'));
+        expect(fills.slice(1)).toEqual([
+          colorOf('on-surface-variant'),
+          colorOf('on-surface-variant'),
+        ]);
+      }
+    });
+
+    it('carousel: just above preferredItemWidth the first item collapses to 0 wide and 1.5x keeps one large', () => {
+      const items = Array.from({ length: 8 }, (_, i) => ({
+        image: `https://e.com/${i}.jpg`,
+        label: `Item ${i}`,
+      }));
+      for (const mode of MODES) {
+        const widths = (width: number) => {
+          const d = drawAtBox(
+            'carousel',
+            { style: 'multi-browse', preferredItemWidth: 186, itemSpacing: 8, items },
+            mode,
+            { width, height: 205 },
+          );
+          return named(d.root, 'item').map((n) => rounded(n.width));
+        };
+        expect(widths(200), `200 ${mode}`).toEqual([0, 136, 56]);
+        expect(widths(214)[0], `214 ${mode}`).toBe(0);
+        expect(widths(215)[0], `215 ${mode}`).toBeGreaterThan(0);
+        expect(widths(280), `280 ${mode}`).toEqual([216, 56]);
+        expect(widths(291), `291 ${mode}`).toEqual([152.5, 82.5, 40]);
+        expect(widths(292), `292 ${mode}`).toEqual([153.2, 82.8, 40]);
+      }
+    });
+
+    it('carousel: uncontained shows the crossing item as the part that remains and centered-hero centers the large one', () => {
+      const items = Array.from({ length: 5 }, (_, i) => ({
+        image: `https://e.com/${i}.jpg`,
+        label: `Item ${i}`,
+      }));
+      for (const mode of MODES) {
+        const unc = drawAtBox(
+          'carousel',
+          { style: 'uncontained', itemWidth: 140, itemSpacing: 12, items },
+          mode,
+          { width: 360, height: 205 },
+        );
+        expect(named(unc.root, 'item').map((n) => n.width)).toEqual([140, 140, 56]);
+        const hero = drawAtBox(
+          'carousel',
+          { style: 'centered-hero', itemSpacing: 8, items },
+          mode,
+          { width: 360, height: 205 },
+        );
+        const heroItem = first(hero.root, 'item');
+        expect(absoluteBoxes(hero.root).get(heroItem.id)!.x).toBe(48);
+        expect(heroItem.width).toBe(264);
+      }
+    });
+
+    it('swipe-to-dismiss: the content slot is open and the default content is the ListItem of the fields', () => {
+      const slot = typeOf('swipe-to-dismiss').slots?.find((s) => s.id === 'content');
+      expect(slot).toBeDefined();
+      for (const mode of MODES) {
+        const d = drawIn(
+          sharedCatalog,
+          entryOf('swipe-to-dismiss'),
+          vals({ title: 'Team meeting', supportingText: 'Today' }),
+          mode,
+        );
+        expect(findText(d.root)?.text).toBe('Team meeting');
+      }
+    });
   });
 });
