@@ -1,4 +1,4 @@
-// The bundled notes library (`libraries/notas/`, Spatial markings stage, ME3): the package
+// The bundled notes library (`libraries/notes/`, Spatial markings stage, ME3): the package
 // is valid, `index.ts` lists every file in the folder and applying it by default uses the
 // common path of any library (`applySpecialization`).
 import { readFileSync, readdirSync } from 'node:fs';
@@ -9,7 +9,7 @@ import {
   NOTES_ID,
   NOTES_LIBRARY,
   NOTES_SPEC_FILE,
-} from '../../libraries/notas';
+} from '../../libraries/notes';
 import {
   applyBundledLibrary,
   bundledLibraryDiskFiles,
@@ -35,6 +35,7 @@ import {
   setContainerDrawingMode,
   setFieldValue,
   setTableCell,
+  sizeFieldsOf,
   specializationUpdateImpact,
   updateSpecialization,
   type Project,
@@ -45,12 +46,12 @@ import { fitComponentSize } from '../../src/model/components/sizing';
 import type { FrameNode, SceneNode, TextNode } from '../../src/model/components/scene';
 import { buildCatalog, drawEntry, findEntry } from '../../src/model/catalog';
 import { projectNamedLookup } from '../../src/model/projectTokens';
-import { notesCatalog, notesProject } from './notesFixtures';
+import { frozenNotesSpec, notesCatalog, notesProject } from './notesFixtures';
 
-/** The `formatVersion` of the bundled notes library: it declares `decorative` (25) and nothing newer, so it stays at 25 while the current version moves on. */
-const NOTES_FORMAT_VERSION = 25;
+/** The `formatVersion` of the bundled notes library: it declares `visibleWhen` (26) and nothing newer, so it stays at 26 while the current version moves on. */
+const NOTES_FORMAT_VERSION = 26;
 
-const ROOT = join(__dirname, '../../libraries/notas');
+const ROOT = join(__dirname, '../../libraries/notes');
 
 function listDisk(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
@@ -73,16 +74,16 @@ function expectCode(fn: () => unknown, code: string): void {
 
 /** The package files other than the specialization, sorted. */
 const PACKAGE_FILES = [
-  'components/colchete.json',
-  'components/linha.json',
-  'components/moldura.json',
-  'components/nota.json',
-  'components/texto.json',
-  'docs/colchete.md',
-  'docs/linha.md',
-  'docs/moldura.md',
-  'docs/nota.md',
-  'docs/texto.md',
+  'components/bracket.json',
+  'components/frame.json',
+  'components/line.json',
+  'components/note.json',
+  'components/text.json',
+  'docs/bracket.md',
+  'docs/frame.md',
+  'docs/line.md',
+  'docs/note.md',
+  'docs/text.md',
 ];
 
 const project = () =>
@@ -92,7 +93,7 @@ const project = () =>
     firstLayer: { id: 'L1', name: 'Layer 1', color: '#336699' },
   });
 
-describe('package libraries/notas', () => {
+describe('package libraries/notes', () => {
   it('index.ts lists every file in the folder except index.ts itself', () => {
     const onDisk = listDisk(ROOT)
       .filter((p) => p !== 'index.ts')
@@ -120,80 +121,85 @@ describe('package libraries/notas', () => {
     const parsed = parseSpecText(NOTES_FILES.get(NOTES_SPEC_FILE) ?? '');
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
-    expect(parsed.spec.id).toBe('notas');
+    expect(parsed.spec.id).toBe('notes');
     const [layer] = parsed.spec.layers;
     expect(layer?.name).toBe('Notes');
-    expect(layer?.annotationTypes.map((t) => t.id).slice(0, 2)).toEqual([
-      'nota',
-      'texto',
-    ]);
+    expect(layer?.annotationTypes.map((t) => t.id).slice(0, 2)).toEqual(['note', 'text']);
     const [type] = layer?.annotationTypes ?? [];
     expect(type).toMatchObject({
-      id: 'nota',
+      id: 'note',
       floating: true,
-      labelField: 'titulo',
-      component: 'components/nota.json',
-      doc: 'docs/nota.md',
+      labelField: 'title',
+      component: 'components/note.json',
+      doc: 'docs/note.md',
     });
   });
 
-  it('the note fields, in order: titulo, texto, linhas, textoDepois, cor; none required', () => {
-    const type = notesV2().layers[0]!.annotationTypes.find((t) => t.id === 'nota')!;
+  it('the note fields, in order: title, text, rows, textAfter, color, width, height; none required', () => {
+    const type = notesV2().layers[0]!.annotationTypes.find((t) => t.id === 'note')!;
     expect(type.fields.map((f) => f.key)).toEqual([
-      'titulo',
-      'texto',
-      'linhas',
-      'textoDepois',
-      'cor',
+      'title',
+      'text',
+      'rows',
+      'textAfter',
+      'color',
+      'width',
+      'height',
     ]);
     for (const field of type.fields) expect(field.required, field.key).toBeUndefined();
     const field = (key: string) => type.fields.find((f) => f.key === key)!;
-    expect(field('textoDepois')).toMatchObject({ type: 'string', label: 'Text after' });
-    expect(field('cor')).toMatchObject({
+    expect(field('textAfter')).toMatchObject({ type: 'string', label: 'Text after' });
+    expect(field('color')).toMatchObject({
       type: 'enum',
       label: 'Color',
       options: ['yellow', 'blue', 'green', 'pink', 'orange', 'gray'],
     });
-    expect('default' in field('cor')).toBe(false);
-    const rows = field('linhas');
+    expect('default' in field('color')).toBe(false);
+    for (const key of ['width', 'height']) {
+      expect(field(key), key).toMatchObject({ type: 'number' });
+      expect('default' in field(key), key).toBe(false);
+    }
+    expect(field('width').label).toBe('Width');
+    expect(field('height').label).toBe('Height');
+    const rows = field('rows');
     expect(rows.type === 'table' && rows.columns).toMatchObject([
-      { key: 'chave', type: 'string', required: true },
-      { key: 'valor', type: 'string' },
+      { key: 'key', type: 'string', required: true },
+      { key: 'value', type: 'string' },
     ]);
   });
 
-  it('the note component is formatVersion 2 (repeat) and the table type, component and document are gone', () => {
-    const component = JSON.parse(NOTES_FILES.get('components/nota.json') ?? '{}') as {
+  it('the note component is formatVersion 4 (repeat and a sizing expression) and the table type, component and document are gone', () => {
+    const component = JSON.parse(NOTES_FILES.get('components/note.json') ?? '{}') as {
       formatVersion: number;
     };
-    expect(component.formatVersion).toBe(2);
+    expect(component.formatVersion).toBe(4);
     expect(NOTES_FILES.has('components/tabela.json')).toBe(false);
     expect(NOTES_FILES.has('docs/tabela.md')).toBe(false);
   });
 
   it('the note document says the table goes beside a screen and is linked by an arrow', () => {
-    expect(NOTES_FILES.get('docs/nota.md')).toMatch(/arrow/);
-    expect(NOTES_FILES.get('docs/nota.md')).toMatch(/Rows/);
+    expect(NOTES_FILES.get('docs/note.md')).toMatch(/arrow/);
+    expect(NOTES_FILES.get('docs/note.md')).toMatch(/Rows/);
   });
 });
 
 describe('applyBundledLibrary', () => {
-  it('applies like any library: copy in specs/notas/, Notas layer and package without the specialization', () => {
+  it('applies like any library: copy in specs/notes/, Notes layer and package without the specialization', () => {
     const base = project();
     expect(hasBundledLibrary(base, NOTES_LIBRARY)).toBe(false);
     const applied = applyBundledLibrary(base, NOTES_LIBRARY, { newId: () => 'LN' });
     expect(hasBundledLibrary(applied.project, NOTES_LIBRARY)).toBe(true);
     expect(applied.project.specializations).toEqual([
       expect.objectContaining({
-        id: 'notas',
-        version: 7,
-        file: 'specs/notas/notas.spec.json',
+        id: 'notes',
+        version: 8,
+        file: 'specs/notes/notes.spec.json',
       }),
     ]);
     expect(applied.project.layers.map((l) => l.name)).toEqual(['Layer 1', 'Notes']);
     expect(applied.project.layers[1]?.spec).toEqual({
-      specId: 'notas',
-      layerId: 'notas',
+      specId: 'notes',
+      layerId: 'notes',
     });
     expect([...applied.packageFiles.keys()].sort()).toEqual(PACKAGE_FILES);
   });
@@ -207,10 +213,10 @@ describe('applyBundledLibrary', () => {
     const { project: applied } = applyBundledLibrary(project(), NOTES_LIBRARY);
     const files = bundledLibraryDiskFiles(applied, NOTES_LIBRARY);
     expect([...files.keys()].sort()).toEqual(
-      ['notas.spec.json', ...PACKAGE_FILES].sort().map((f) => `specs/notas/${f}`),
+      ['notes.spec.json', ...PACKAGE_FILES].sort().map((f) => `specs/notes/${f}`),
     );
-    expect(JSON.parse(files.get('specs/notas/notas.spec.json') ?? '{}')).toMatchObject({
-      id: 'notas',
+    expect(JSON.parse(files.get('specs/notes/notes.spec.json') ?? '{}')).toMatchObject({
+      id: 'notes',
       formatVersion: NOTES_FORMAT_VERSION,
     });
   });
@@ -223,19 +229,16 @@ describe('applyBundledLibrary', () => {
 // ---------------------------------------------------------------------------------------------
 // The update of an old copy (version 1) takes the project to the current version.
 
-const v5Text = readFileSync(join(__dirname, 'fixtures', 'notas-v5.spec.json'), 'utf8');
-
 /** The version 1 specialization: version 5 without the table and the text (and `version: 1`). */
 function notesV1(): Spec {
-  const parsed = parseSpecText(v5Text);
-  if (!parsed.ok) throw new Error(parsed.errors.join('\n'));
-  const layers = parsed.spec.layers.map((layer) => ({
+  const v5 = frozenNotesSpec(5);
+  const layers = v5.layers.map((layer) => ({
     ...layer,
     annotationTypes: layer.annotationTypes.filter(
       (t) => t.id !== 'tabela' && t.id !== 'texto',
     ),
   }));
-  return { ...parsed.spec, version: 1, layers };
+  return { ...v5, version: 1, layers };
 }
 
 function notesV2(): Spec {
@@ -244,7 +247,7 @@ function notesV2(): Spec {
   return parsed.spec;
 }
 
-describe('update of the notes library from version 1 to 7', () => {
+describe('update of the notes library from version 1 to 8', () => {
   function withV1(): Project {
     let p = applySpecialization(project(), notesV1(), { newId: () => 'LN' });
     p = createMarking(p, {
@@ -262,7 +265,7 @@ describe('update of the notes library from version 1 to 7', () => {
     return setFieldValue(p, 'AN1', 'texto', 'A version 1 note');
   }
 
-  it('v7 breaks nothing for a v1 project: no missing migration, no loss, no new layer, no pending item', () => {
+  it('v8 breaks nothing for a v1 project: no missing migration, no loss, no new layer, no pending item', () => {
     const p = withV1();
     expect(checkSpecApply(p, notesV2())).toBe('update');
     const impact = specializationUpdateImpact(p, notesV2());
@@ -281,14 +284,15 @@ describe('update of the notes library from version 1 to 7', () => {
     expect(impact.changes.map((c) => c.code)).toContain('added-type');
   });
 
-  it('updates: the version goes up and the note stays as it was', () => {
+  it('updates: the version goes up and the note moves to the English ids with its text', () => {
     const p = withV1();
     const next = updateSpecialization(p, notesV2(), { newId: () => 'X' });
-    expect(next.specializations[0]).toMatchObject({ id: NOTES_ID, version: 7 });
+    expect(next.specializations[0]).toMatchObject({ id: NOTES_ID, version: 8 });
     expect(next.layers.map((l) => l.id)).toEqual(p.layers.map((l) => l.id));
-    expect(next.annotations.find((a) => a.id === 'AN1')).toEqual(
-      p.annotations.find((a) => a.id === 'AN1'),
-    );
+    const note = next.annotations.find((a) => a.id === 'AN1')!;
+    expect(note.type).toEqual({ specId: NOTES_ID, typeId: 'note' });
+    expect(note.values).toMatchObject({ text: 'A version 1 note' });
+    expect(note.values?.title ?? null).toBeNull();
   });
 });
 
@@ -307,11 +311,11 @@ const NOTE_COLORS = {
 
 describe('Note type', () => {
   const catalog = notesCatalog();
-  const component = catalog.get(NOTES_ID)!.byType.get('nota')!;
-  const type = notesV2().layers[0]!.annotationTypes.find((t) => t.id === 'nota')!;
+  const component = catalog.get(NOTES_ID)!.byType.get('note')!;
+  const type = notesV2().layers[0]!.annotationTypes.find((t) => t.id === 'note')!;
 
   // As the app hands the values: every field present, empty ones null.
-  const empty = { titulo: null, texto: null, linhas: null, textoDepois: null, cor: null };
+  const empty = { title: null, text: null, rows: null, textAfter: null, color: null };
   const draw = (values: Record<string, unknown>) =>
     instantiate(component, { ...empty, ...values } as never, NOTE_BOX, {
       measure: approximateMeasurer,
@@ -330,22 +334,22 @@ describe('Note type', () => {
       id: 'AT1',
       markingId: 'T1',
       layerId: layer,
-      type: { specId: NOTES_ID, typeId: 'nota' },
+      type: { specId: NOTES_ID, typeId: 'note' },
     });
-    p = setFieldValue(p, 'AT1', 'titulo', 'checkout_started');
+    p = setFieldValue(p, 'AT1', 'title', 'checkout_started');
     for (const [id, key, value] of [
       ['R1', 'source', 'cart'],
       ['R2', 'total', '149.90'],
     ] as const) {
-      p = addTableRow(p, 'AT1', 'linhas', id);
-      p = setTableCell(p, 'AT1', 'linhas', id, 'chave', key);
-      p = setTableCell(p, 'AT1', 'linhas', id, 'valor', value);
+      p = addTableRow(p, 'AT1', 'rows', id);
+      p = setTableCell(p, 'AT1', 'rows', id, 'key', key);
+      p = setTableCell(p, 'AT1', 'rows', id, 'value', value);
     }
     return p;
   }
 
-  it('the catalog finds the Note component at formatVersion 2', () => {
-    expect(component.formatVersion).toBe(2);
+  it('the catalog finds the Note component at formatVersion 4', () => {
+    expect(component.formatVersion).toBe(4);
     expect(catalog.get(NOTES_ID)?.byType.has('tabela')).toBe(false);
   });
 
@@ -362,12 +366,12 @@ describe('Note type', () => {
       id: 'AT1',
       markingId: 'T1',
       layerId: layer,
-      type: { specId: NOTES_ID, typeId: 'nota' },
+      type: { specId: NOTES_ID, typeId: 'note' },
     });
     expect(getAnnotationIssues(p, 'AT1')).toEqual([]);
-    p = addTableRow(p, 'AT1', 'linhas', 'R1');
+    p = addTableRow(p, 'AT1', 'rows', 'R1');
     expect(getAnnotationIssues(p, 'AT1')).toEqual([
-      { code: 'required-empty', key: 'linhas', rowId: 'R1', column: 'chave' },
+      { code: 'required-empty', key: 'rows', rowId: 'R1', column: 'key' },
     ]);
   });
 
@@ -375,9 +379,9 @@ describe('Note type', () => {
     const p = noteProject();
     const annotation = p.annotations.find((a) => a.id === 'AT1')!;
     const { values } = drawingValues(p, annotation, type);
-    expect(values.linhas).toEqual([
-      { chave: 'source', valor: 'cart' },
-      { chave: 'total', valor: '149.90' },
+    expect(values.rows).toEqual([
+      { key: 'source', value: 'cart' },
+      { key: 'total', value: '149.90' },
     ]);
     const { root, warnings } = draw(values);
     expect(warnings).toEqual([]);
@@ -399,15 +403,15 @@ describe('Note type', () => {
   });
 
   it('with no rows and no texts draws only the title', () => {
-    const { root } = draw({ titulo: 'checkout_started', linhas: [] });
+    const { root } = draw({ title: 'checkout_started', rows: [] });
     expect(collectTexts(root).map((t) => t.text)).toEqual(['checkout_started']);
   });
 
   it('with only rows draws neither the title nor the two texts', () => {
     const { root, warnings } = draw({
-      linhas: [
-        { chave: 'source', valor: 'cart' },
-        { chave: 'items', valor: '3' },
+      rows: [
+        { key: 'source', value: 'cart' },
+        { key: 'items', value: '3' },
       ],
     });
     expect(warnings).toEqual([]);
@@ -421,10 +425,10 @@ describe('Note type', () => {
 
   it('the order is title, text, rows, text after', () => {
     const { root } = draw({
-      titulo: 'Title',
-      texto: 'Before',
-      linhas: [{ chave: 'k', valor: 'v' }],
-      textoDepois: 'After',
+      title: 'Title',
+      text: 'Before',
+      rows: [{ key: 'k', value: 'v' }],
+      textAfter: 'After',
     });
     const texts = collectTexts(root);
     expect(texts.map((t) => t.text)).toEqual(['Title', 'Before', 'k', 'v', 'After']);
@@ -435,23 +439,23 @@ describe('Note type', () => {
   });
 
   it('text and text after alone: each is drawn when it has a value', () => {
-    expect(collectTexts(draw({ texto: 'Only text' }).root).map((t) => t.text)).toEqual([
+    expect(collectTexts(draw({ text: 'Only text' }).root).map((t) => t.text)).toEqual([
       'Only text',
     ]);
     expect(
-      collectTexts(draw({ textoDepois: 'Only after' }).root).map((t) => t.text),
+      collectTexts(draw({ textAfter: 'Only after' }).root).map((t) => t.text),
     ).toEqual(['Only after']);
   });
 
   it.each(Object.entries(NOTE_COLORS))(
     '%s: the fill and every text use the pair of the decision',
-    (cor, [fill, text]) => {
+    (color, [fill, text]) => {
       const { root } = draw({
-        cor,
-        titulo: 'T',
-        texto: 'x',
-        linhas: [{ chave: 'k', valor: 'v' }],
-        textoDepois: 'y',
+        color,
+        title: 'T',
+        text: 'x',
+        rows: [{ key: 'k', value: 'v' }],
+        textAfter: 'y',
       });
       expect(root.fills).toEqual([{ type: 'solid', color: fill }]);
       const texts = collectTexts(root);
@@ -462,19 +466,19 @@ describe('Note type', () => {
   );
 
   it('an empty color draws yellow, and the field has no default', () => {
-    const { root } = draw({ titulo: 'T', texto: 'x' });
+    const { root } = draw({ title: 'T', text: 'x' });
     expect(root.fills).toEqual([{ type: 'solid', color: '#FFF1A8' }]);
     expect(collectTexts(root)[0]!.node.fills).toEqual([
       { type: 'solid', color: '#3B3200' },
     ]);
-    const field = type.fields.find((f) => f.key === 'cor')!;
+    const field = type.fields.find((f) => f.key === 'color')!;
     expect('default' in field).toBe(false);
   });
 
   it('the color is the same in every drawing mode', () => {
     for (const mode of ['light', 'dark']) {
       let p = setContainerDrawingMode(noteProject(), 'I1', { mode });
-      p = setFieldValue(p, 'AT1', 'cor', 'blue');
+      p = setFieldValue(p, 'AT1', 'color', 'blue');
       const { values } = drawingValues(
         p,
         p.annotations.find((a) => a.id === 'AT1')!,
@@ -508,24 +512,24 @@ function collectTexts(root: FrameNode): PlacedText[] {
 describe('Catalog with the Note', () => {
   const files = [...NOTES_FILES].map(([path, text]) => ({ path, text }));
   const catalog = buildCatalog(files);
-  const entry = findEntry(catalog, 'nota')!;
+  const entry = findEntry(catalog, 'note')!;
 
   it('the preview stays the title and the text', () => {
     expect(catalog.report.errors).toEqual([]);
     expect(entry.previewValues).toMatchObject({
-      titulo: 'Title',
-      texto: 'Write your comment here.',
-      linhas: null,
-      textoDepois: null,
-      cor: null,
+      title: 'Title',
+      text: 'Write your comment here.',
+      rows: null,
+      textAfter: null,
+      color: null,
     });
     expect(findEntry(catalog, 'tabela')).toBeUndefined();
   });
 
   it('the fields reach the Catalog with the rows column', () => {
-    expect(entry.fields.find((f) => f.key === 'linhas')).toMatchObject({
+    expect(entry.fields.find((f) => f.key === 'rows')).toMatchObject({
       type: 'table',
-      columns: [{ key: 'chave' }, { key: 'valor' }],
+      columns: [{ key: 'key' }, { key: 'value' }],
     });
   });
 
@@ -545,71 +549,85 @@ describe('Catalog with the Note', () => {
 // ---------------------------------------------------------------------------------------------
 // The Text type: plain text, a non-floating type with a component.
 
-describe('Texto type: the specialization', () => {
+describe('Text type: the specialization', () => {
   it('the package lists the 11 files of the folder', () => {
     expect([...NOTES_FILES.keys()].sort()).toEqual(
-      ['notas.spec.json', ...PACKAGE_FILES].sort(),
+      ['notes.spec.json', ...PACKAGE_FILES].sort(),
     );
   });
 
   it('is not floating, its label is the text, and the fields and options are those of the decision', () => {
-    const type = notesV2().layers[0]!.annotationTypes.find((t) => t.id === 'texto')!;
+    const type = notesV2().layers[0]!.annotationTypes.find((t) => t.id === 'text')!;
     expect(type.floating).toBeUndefined();
     expect(type).toMatchObject({
-      id: 'texto',
+      id: 'text',
       name: 'Text',
-      labelField: 'texto',
-      component: 'components/texto.json',
-      doc: 'docs/texto.md',
+      labelField: 'text',
+      component: 'components/text.json',
+      doc: 'docs/text.md',
     });
     expect(type.fields.map((f) => f.key)).toEqual([
-      'texto',
-      'tamanho',
-      'peso',
-      'cor',
-      'largura',
-      'familia',
-      'alinhamento',
+      'text',
+      'size',
+      'weight',
+      'color',
+      'width',
+      'fixedWidth',
+      'family',
+      'align',
     ]);
     const field = (key: string) => type.fields.find((f) => f.key === key)!;
-    expect(field('texto')).toMatchObject({ type: 'string', required: true });
-    expect(field('tamanho')).toMatchObject({ type: 'number' });
-    expect(field('cor')).toMatchObject({ type: 'string' });
-    for (const key of ['tamanho', 'peso', 'cor', 'largura', 'familia', 'alinhamento']) {
+    expect(field('text')).toMatchObject({ type: 'string', required: true });
+    expect(field('size')).toMatchObject({ type: 'number' });
+    expect(field('color')).toMatchObject({ type: 'string' });
+    for (const key of [
+      'size',
+      'weight',
+      'color',
+      'width',
+      'fixedWidth',
+      'family',
+      'align',
+    ]) {
       expect(field(key).required, key).toBeUndefined();
       expect('default' in field(key), key).toBe(false);
     }
     const options = (key: string) => (field(key) as { options?: string[] }).options;
-    expect(field('peso').type).toBe('enum');
-    expect(options('peso')).toEqual(['regular', 'medium', 'semibold', 'bold']);
-    expect(field('largura').type).toBe('enum');
-    expect(options('largura')).toEqual(['auto', 'fixa']);
-    expect(field('familia')).toMatchObject({ type: 'string', label: 'Family' });
-    expect(field('alinhamento')).toMatchObject({ type: 'enum', label: 'Alignment' });
-    expect(options('alinhamento')).toEqual(['start', 'center', 'end']);
-    expect(field('cor').description).not.toMatch(/not checked/);
+    expect(field('weight').type).toBe('enum');
+    expect(options('weight')).toEqual(['regular', 'medium', 'semibold', 'bold']);
+    expect(field('width').type).toBe('enum');
+    expect(options('width')).toEqual(['auto', 'fixed']);
+    expect(field('fixedWidth')).toMatchObject({
+      type: 'number',
+      label: 'Fixed width',
+      visibleWhen: { width: 'fixed' },
+    });
+    expect(field('family')).toMatchObject({ type: 'string', label: 'Family' });
+    expect(field('align')).toMatchObject({ type: 'enum', label: 'Alignment' });
+    expect(options('align')).toEqual(['start', 'center', 'end']);
+    expect(field('color').description).not.toMatch(/not checked/);
     expect(type.examples).toEqual([
       {
         name: 'Column label',
-        values: { texto: 'enabled', tamanho: 12, cor: '#49454F' },
+        values: { text: 'enabled', size: 12, color: '#49454F' },
       },
     ]);
   });
 
   it('the component preview has only the text', () => {
-    const component = JSON.parse(NOTES_FILES.get('components/texto.json') ?? '{}') as {
+    const component = JSON.parse(NOTES_FILES.get('components/text.json') ?? '{}') as {
       formatVersion: number;
       preview: Record<string, unknown>;
     };
     expect(component.formatVersion).toBe(4);
-    expect(component.preview).toEqual({ texto: 'Text' });
+    expect(component.preview).toEqual({ text: 'Text' });
   });
 });
 
-describe('Texto type: the drawing and the fit', () => {
+describe('Text type: the drawing and the fit', () => {
   const catalog = notesCatalog();
-  const component = catalog.get(NOTES_ID)!.byType.get('texto')!;
-  const type = notesV2().layers[0]!.annotationTypes.find((t) => t.id === 'texto')!;
+  const component = catalog.get(NOTES_ID)!.byType.get('text')!;
+  const type = notesV2().layers[0]!.annotationTypes.find((t) => t.id === 'text')!;
   const measure = { measure: approximateMeasurer };
 
   function textProject(values: Record<string, string | number>): Project {
@@ -622,7 +640,7 @@ describe('Texto type: the drawing and the fit', () => {
         containerId: null,
         parentId: null,
         specId: NOTES_ID,
-        typeId: 'texto',
+        typeId: 'text',
         rect: { x: 0, y: 0, width: 200, height: 40 },
         values,
       },
@@ -658,7 +676,7 @@ describe('Texto type: the drawing and the fit', () => {
   it('the component is a bare frame: no fill, border, shadow or padding', () => {
     const { root } = instantiate(
       component,
-      { texto: 'Hello' },
+      { text: 'Hello' },
       { x: 0, y: 0, width: 120, height: 20 },
       measure,
     );
@@ -668,7 +686,7 @@ describe('Texto type: the drawing and the fit', () => {
   });
 
   it('auto: the box fits one line of the text', () => {
-    const one = fit({ texto: 'enabled' });
+    const one = fit({ text: 'enabled' });
     const measured = approximateMeasurer(
       'enabled',
       {
@@ -685,63 +703,63 @@ describe('Texto type: the drawing and the fit', () => {
   });
 
   it('auto: two typed lines fit two lines, as wide as the longer one', () => {
-    const one = fit({ texto: 'Line 1' });
-    const two = fit({ texto: 'Line 1\nLine 2' });
+    const one = fit({ text: 'Line 1' });
+    const two = fit({ text: 'Line 1\nLine 2' });
     expect(two.width).toBe(one.width);
     expect(Math.abs(two.height - 2 * one.height)).toBeLessThanOrEqual(1);
-    const uneven = fit({ texto: 'Hi\nA longer line' });
-    expect(uneven.width).toBe(fit({ texto: 'A longer line' }).width);
+    const uneven = fit({ text: 'Hi\nA longer line' });
+    expect(uneven.width).toBe(fit({ text: 'A longer line' }).width);
   });
 
   it('auto: a long text does not wrap by itself', () => {
     const long = 'a long text that would wrap at any narrow width of the marking';
-    const fitted = fit({ texto: long }, { width: 60, height: 20 });
+    const fitted = fit({ text: long }, { width: 60, height: 20 });
     expect(fitted.width).toBeGreaterThan(60);
-    expect(fitted.height).toBe(fit({ texto: 'x' }).height);
+    expect(fitted.height).toBe(fit({ text: 'x' }).height);
   });
 
-  it('fixa: the width stays and the height follows the wrapped lines', () => {
+  it('fixed: the width stays and the height follows the wrapped lines', () => {
     const long = 'a long text that wraps at the width of the marking when it is fixed';
-    const fitted = fit({ texto: long, largura: 'fixa' }, { width: 100, height: 20 });
+    const fitted = fit({ text: long, width: 'fixed', fixedWidth: 100 });
     expect(fitted.width).toBe(100);
-    expect(fitted.height).toBeGreaterThan(fit({ texto: 'x' }).height * 2);
-    const wider = fit({ texto: long, largura: 'fixa' }, { width: 400, height: 20 });
+    expect(fitted.height).toBeGreaterThan(fit({ text: 'x' }).height * 2);
+    const wider = fit({ text: long, width: 'fixed', fixedWidth: 400 });
     expect(wider.width).toBe(400);
     expect(wider.height).toBeLessThan(fitted.height);
   });
 
   it('draws the size and the weight written', () => {
-    const node = drawnText({ texto: 'Title', tamanho: 20, peso: 'bold' });
+    const node = drawnText({ text: 'Title', size: 20, weight: 'bold' });
     expect(node.style.fontSize).toBe(20);
     expect(node.style.fontWeight).toBe(700);
   });
 
   it('the weights are 400, 500, 600 and 700', () => {
     const weights = ['regular', 'medium', 'semibold', 'bold'].map(
-      (peso) => drawnText({ texto: 'T', peso }).style.fontWeight,
+      (weight) => drawnText({ text: 'T', weight }).style.fontWeight,
     );
     expect(weights).toEqual([400, 500, 600, 700]);
   });
 
   it('empty fields draw 14, 400 and #1F1F1F, with no wrap', () => {
-    const node = drawnText({ texto: 'Plain' });
+    const node = drawnText({ text: 'Plain' });
     expect(node.style.fontSize).toBe(14);
     expect(node.style.fontWeight).toBe(400);
     expect(node.fills).toEqual([{ type: 'solid', color: '#1F1F1F' }]);
     expect(node.style.wrap).toBe('none');
   });
 
-  it('the color written is the one drawn, and fixa wraps by word', () => {
-    const node = drawnText({ texto: 'Colored', cor: '#49454F', largura: 'fixa' });
+  it('the color written is the one drawn, and fixed wraps by word', () => {
+    const node = drawnText({ text: 'Colored', color: '#49454F', width: 'fixed' });
     expect(node.fills).toEqual([{ type: 'solid', color: '#49454F' }]);
     expect(node.style.wrap).toBeUndefined();
   });
 
   it('with no library token of that name: a literal color is used as is, a name that resolves to nothing draws #1F1F1F', () => {
-    expect(drawnText({ texto: 'Odd', cor: '#FF0000' }).fills).toEqual([
+    expect(drawnText({ text: 'Odd', color: '#FF0000' }).fills).toEqual([
       { type: 'solid', color: '#FF0000' },
     ]);
-    expect(drawnText({ texto: 'Odd', cor: 'banana' }).fills).toEqual([
+    expect(drawnText({ text: 'Odd', color: 'banana' }).fills).toEqual([
       { type: 'solid', color: '#1F1F1F' },
     ]);
   });
@@ -769,12 +787,12 @@ describe('Texto type: the drawing and the fit', () => {
       ],
     };
     const all = {
-      tamanho: null,
-      peso: null,
-      cor: null,
-      largura: null,
-      familia: null,
-      alinhamento: null,
+      size: null,
+      weight: null,
+      color: null,
+      width: null,
+      family: null,
+      align: null,
     };
     const { root, warnings } = instantiate(
       component,
@@ -789,41 +807,41 @@ describe('Texto type: the drawing and the fit', () => {
     return collectTexts(root)[0]!.node;
   }
 
-  it('cor names a color token of an applied library: on-surface draws its value', () => {
-    expect(withTokens({ texto: 'T', cor: 'on-surface' }).fills).toEqual([
+  it('color names a color token of an applied library: on-surface draws its value', () => {
+    expect(withTokens({ text: 'T', color: 'on-surface' }).fills).toEqual([
       { type: 'solid', color: '#102030' },
     ]);
-    expect(withTokens({ texto: 'T', cor: '#FF0000' }).fills).toEqual([
+    expect(withTokens({ text: 'T', color: '#FF0000' }).fills).toEqual([
       { type: 'solid', color: '#FF0000' },
     ]);
-    expect(withTokens({ texto: 'T', cor: 'banana' }).fills).toEqual([
+    expect(withTokens({ text: 'T', color: 'banana' }).fills).toEqual([
       { type: 'solid', color: '#1F1F1F' },
     ]);
   });
 
-  it('familia: empty draws font-sans, font-mono the embedded mono, a token of a library its value and a stack as it is', () => {
-    expect(withTokens({ texto: 'T' }).style.fontFamily).toBe(
-      drawnText({ texto: 'T' }).style.fontFamily,
+  it('family: empty draws font-sans, font-mono the embedded mono, a token of a library its value and a stack as it is', () => {
+    expect(withTokens({ text: 'T' }).style.fontFamily).toBe(
+      drawnText({ text: 'T' }).style.fontFamily,
     );
-    expect(withTokens({ texto: 'T', familia: 'font-mono' }).style.fontFamily).toBe(
+    expect(withTokens({ text: 'T', family: 'font-mono' }).style.fontFamily).toBe(
       '"Mapping Mono", monospace',
     );
-    expect(withTokens({ texto: 'T', familia: 'font-brand' }).style.fontFamily).toBe(
+    expect(withTokens({ text: 'T', family: 'font-brand' }).style.fontFamily).toBe(
       '"Brand Sans", sans-serif',
     );
-    expect(withTokens({ texto: 'T', familia: 'Roboto Mono' }).style.fontFamily).toMatch(
+    expect(withTokens({ text: 'T', family: 'Roboto Mono' }).style.fontFamily).toMatch(
       /Roboto Mono/,
     );
-    expect(withTokens({ texto: 'T', familia: 'font-sans' }).style.fontFamily).toBe(
-      withTokens({ texto: 'T' }).style.fontFamily,
+    expect(withTokens({ text: 'T', family: 'font-sans' }).style.fontFamily).toBe(
+      withTokens({ text: 'T' }).style.fontFamily,
     );
   });
 
-  it('alinhamento: center with a fixed width centers the lines; end goes right and start left', () => {
-    const fixed = { texto: 'Centered', largura: 'fixa' };
-    expect(drawnText({ ...fixed, alinhamento: 'center' }).style.align).toBe('center');
-    expect(drawnText({ ...fixed, alinhamento: 'end' }).style.align).toBe('right');
-    expect(drawnText({ ...fixed, alinhamento: 'start' }).style.align).toBe('left');
+  it('align: center with a fixed width centers the lines; end goes right and start left', () => {
+    const fixed = { text: 'Centered', width: 'fixed' };
+    expect(drawnText({ ...fixed, align: 'center' }).style.align).toBe('center');
+    expect(drawnText({ ...fixed, align: 'end' }).style.align).toBe('right');
+    expect(drawnText({ ...fixed, align: 'start' }).style.align).toBe('left');
     expect(drawnText({ ...fixed }).style.align).toBe('left');
   });
 
@@ -838,9 +856,9 @@ describe('Texto type: the drawing and the fit', () => {
         containerId: 'I1',
         parentId: null,
         specId: NOTES_ID,
-        typeId: 'texto',
+        typeId: 'text',
         rect: { x: 10, y: 10, width: 200, height: 40 },
-        values: { texto: 'Dense', tamanho: 20 },
+        values: { text: 'Dense', size: 20 },
       },
       approximateMeasurer,
     );
@@ -853,7 +871,7 @@ describe('Texto type: the drawing and the fit', () => {
   });
 });
 
-describe('Texto type: the space', () => {
+describe('Text type: the space', () => {
   const catalog = notesCatalog();
   const add = (
     p: Project,
@@ -870,9 +888,9 @@ describe('Texto type: the space', () => {
         containerId,
         parentId: null,
         specId: NOTES_ID,
-        typeId: 'texto',
+        typeId: 'text',
         ...(rect ? { rect } : {}),
-        values: { texto: 'Label' },
+        values: { text: 'Label' },
       },
       approximateMeasurer,
     );
@@ -939,27 +957,27 @@ describe('Decorative notes types: the specialization', () => {
     expect(report.errors).toEqual([]);
     expect(report.warnings).toEqual([]);
     expect(report.summary).toMatchObject({ level: 3, types: 5, components: 5, docs: 5 });
-    for (const id of ['moldura', 'colchete', 'linha']) {
+    for (const id of ['frame', 'bracket', 'line']) {
       expect(NOTES_FILES.has(`components/${id}.json`), id).toBe(true);
       expect(NOTES_FILES.has(`docs/${id}.md`), id).toBe(true);
     }
   });
 
-  it('is version 7 at formatVersion 25 (the notes library does not follow the current one), with the three types after the text', () => {
+  it('is version 8 at formatVersion 26 (the notes library does not follow the current one), with the three types after the text', () => {
     const spec = notesV2();
-    expect(spec.version).toBe(7);
+    expect(spec.version).toBe(8);
     expect(spec.formatVersion).toBe(NOTES_FORMAT_VERSION);
     expect(layerTypes().map((t) => t.id)).toEqual([
-      'nota',
-      'texto',
-      'moldura',
-      'colchete',
-      'linha',
+      'note',
+      'text',
+      'frame',
+      'bracket',
+      'line',
     ]);
   });
 
   it('the three types are decorative, not floating and have no code', () => {
-    for (const id of ['moldura', 'colchete', 'linha']) {
+    for (const id of ['frame', 'bracket', 'line']) {
       const type = typeOf(id)!;
       expect(type.decorative, id).toBe(true);
       expect(type.floating, id).toBeFalsy();
@@ -968,50 +986,54 @@ describe('Decorative notes types: the specialization', () => {
       expect(type.doc, id).toBe(`docs/${id}.md`);
       expect(type.examples?.length, id).toBe(1);
     }
-    expect(typeOf('nota')!.decorative).toBeFalsy();
-    expect(typeOf('texto')!.decorative).toBeFalsy();
+    expect(typeOf('note')!.decorative).toBeFalsy();
+    expect(typeOf('text')!.decorative).toBeFalsy();
   });
 
   it('the fields, in order, none required', () => {
     const keys = (id: string) => typeOf(id)!.fields.map((f) => f.key);
-    expect(keys('moldura')).toEqual(['cor', 'espessura', 'estilo', 'raio', 'fundo']);
-    expect(keys('colchete')).toEqual(['cor', 'espessura', 'estilo', 'aberto']);
-    expect(keys('linha')).toEqual(['cor', 'espessura', 'estilo', 'orientacao']);
-    for (const id of ['moldura', 'colchete', 'linha']) {
+    const size = ['width', 'height'];
+    expect(keys('frame')).toEqual([
+      'color',
+      'thickness',
+      'style',
+      'radius',
+      'fill',
+      ...size,
+    ]);
+    expect(keys('bracket')).toEqual(['color', 'thickness', 'style', 'open', ...size]);
+    expect(keys('line')).toEqual(['color', 'thickness', 'style', 'orientation', ...size]);
+    for (const id of ['frame', 'bracket', 'line']) {
       expect(
         typeOf(id)!.fields.some((f) => f.required),
         id,
       ).toBe(false);
-      const estilo = typeOf(id)!.fields.find((f) => f.key === 'estilo')!;
-      expect((estilo as { options?: string[] }).options).toEqual(['solido', 'tracejado']);
+      const style = typeOf(id)!.fields.find((f) => f.key === 'style')!;
+      expect((style as { options?: string[] }).options).toEqual(['solid', 'dashed']);
     }
-    expect((typeOf('colchete')!.fields[3] as { options?: string[] }).options).toEqual([
-      'direita',
-      'esquerda',
-      'baixo',
-      'cima',
+    expect((typeOf('bracket')!.fields[3] as { options?: string[] }).options).toEqual([
+      'right',
+      'left',
+      'bottom',
+      'top',
     ]);
-    expect((typeOf('linha')!.fields[3] as { options?: string[] }).options).toEqual([
+    expect((typeOf('line')!.fields[3] as { options?: string[] }).options).toEqual([
       'horizontal',
       'vertical',
     ]);
-    expect(typeOf('moldura')!.fields[4]!.label).toBe('Fill');
+    expect(typeOf('frame')!.fields[4]!.label).toBe('Fill');
   });
 
   it('the default sizes are 160 × 120, 16 × 120 and 160 × 8', () => {
     const catalog = notesCatalog();
     const size = (id: string) => catalog.get(NOTES_ID)!.byType.get(id)!.size;
-    expect(size('moldura')).toEqual({ width: 160, height: 120 });
-    expect(size('colchete')).toEqual({ width: 16, height: 120 });
-    expect(size('linha')).toEqual({ width: 160, height: 8 });
+    expect(size('frame')).toEqual({ width: 160, height: 120 });
+    expect(size('bracket')).toEqual({ width: 16, height: 120 });
+    expect(size('line')).toEqual({ width: 160, height: 8 });
   });
 
-  it('the update from version 6 is additive: three added types, nothing else', () => {
-    const parsed = parseSpecText(
-      readFileSync(join(__dirname, 'fixtures', 'notas-v6.spec.json'), 'utf8'),
-    );
-    if (!parsed.ok) throw new Error(parsed.errors.join('\n'));
-    let p = applySpecialization(project(), parsed.spec, { newId: () => 'LN' });
+  it('the update from version 6 renames the types and fields: no missing migration, no loss, no pending item', () => {
+    let p = applySpecialization(project(), frozenNotesSpec(6), { newId: () => 'LN' });
     p = createMarking(p, {
       id: 'T1',
       containerId: null,
@@ -1023,6 +1045,7 @@ describe('Decorative notes types: the specialization', () => {
       layerId: 'LN',
       type: { specId: NOTES_ID, typeId: 'texto' },
     });
+    p = setFieldValue(p, 'AT1', 'texto', 'Label');
     expect(checkSpecApply(p, notesV2())).toBe('update');
     const impact = specializationUpdateImpact(p, notesV2());
     expect(impact).toMatchObject({
@@ -1035,10 +1058,11 @@ describe('Decorative notes types: the specialization', () => {
     expect(impact.missingMigrations).toEqual([]);
     expect(impact.losses).toEqual([]);
     expect(impact.pending).toEqual([]);
-    expect(impact.changes.filter((c) => c.code === 'added-type')).toHaveLength(3);
     const next = updateSpecialization(p, notesV2(), { newId: () => 'X' });
-    expect(next.specializations[0]).toMatchObject({ id: NOTES_ID, version: 7 });
-    expect(next.annotations).toEqual(p.annotations);
+    expect(next.specializations[0]).toMatchObject({ id: NOTES_ID, version: 8 });
+    const text = next.annotations.find((a) => a.id === 'AT1')!;
+    expect(text.type).toEqual({ specId: NOTES_ID, typeId: 'text' });
+    expect(text.values).toMatchObject({ text: 'Label' });
     expect(next.markings).toEqual(p.markings);
   });
 });
@@ -1048,9 +1072,9 @@ describe('Decorative notes types: the drawing', () => {
   const BOX = { x: 0, y: 0, width: 160, height: 120 };
   const comp = (id: string) => catalog.get(NOTES_ID)!.byType.get(id)!;
   const emptyFields = {
-    moldura: { cor: null, espessura: null, estilo: null, raio: null, fundo: null },
-    colchete: { cor: null, espessura: null, estilo: null, aberto: null },
-    linha: { cor: null, espessura: null, estilo: null, orientacao: null },
+    frame: { color: null, thickness: null, style: null, radius: null, fill: null },
+    bracket: { color: null, thickness: null, style: null, open: null },
+    line: { color: null, thickness: null, style: null, orientation: null },
   } as const;
 
   function draw(
@@ -1086,7 +1110,7 @@ describe('Decorative notes types: the drawing', () => {
   }
 
   it('the Frame with empty fields: a stroke of 1 on the four sides, #79747E, solid, no fill', () => {
-    const root = draw('moldura');
+    const root = draw('frame');
     expect(root.fills).toEqual([]);
     expect(strokeColor(root)).toBe('#79747E');
     expect(root.stroke).toMatchObject({ width: 1, align: 'inside' });
@@ -1097,11 +1121,11 @@ describe('Decorative notes types: the drawing', () => {
   });
 
   it('the Frame draws what the fields say: color, width, dash and corner radius', () => {
-    const root = draw('moldura', {
-      cor: '#FF0000',
-      espessura: 3,
-      estilo: 'tracejado',
-      raio: 8,
+    const root = draw('frame', {
+      color: '#FF0000',
+      thickness: 3,
+      style: 'dashed',
+      radius: 8,
     });
     expect(strokeColor(root)).toBe('#FF0000');
     expect(root.stroke).toMatchObject({ width: 3, dash: [6, 4] });
@@ -1109,11 +1133,11 @@ describe('Decorative notes types: the drawing', () => {
   });
 
   it('the Frame fill: a #RRGGBB fills the box; with no value or an unknown name there is no fill', () => {
-    expect(draw('moldura', { fundo: '#E8F0FE' }).fills).toEqual([
+    expect(draw('frame', { fill: '#E8F0FE' }).fills).toEqual([
       { type: 'solid', color: '#E8F0FE' },
     ]);
-    expect(draw('moldura', { fundo: 'banana' }).fills).toEqual([]);
-    expect(draw('moldura', { fundo: '' }).fills).toEqual([]);
+    expect(draw('frame', { fill: 'banana' }).fills).toEqual([]);
+    expect(draw('frame', { fill: '' }).fills).toEqual([]);
   });
 
   it('the Frame fill and color name a color token of an applied library', () => {
@@ -1132,39 +1156,39 @@ describe('Decorative notes types: the drawing', () => {
         } as never,
       ],
     };
-    const root = draw('moldura', { fundo: 'surface', cor: 'line' }, BOX, p);
+    const root = draw('frame', { fill: 'surface', color: 'line' }, BOX, p);
     expect(root.fills).toEqual([{ type: 'solid', color: '#102030' }]);
     expect(strokeColor(root)).toBe('#405060');
   });
 
-  it('espessura 0 draws no outline: the stroke color is none, not a width of 0', () => {
-    const root = draw('moldura', { fundo: '#E8F0FE', espessura: 0 });
+  it('thickness 0 draws no outline: the stroke color is none, not a width of 0', () => {
+    const root = draw('frame', { fill: '#E8F0FE', thickness: 0 });
     expect(root.fills).toEqual([{ type: 'solid', color: '#E8F0FE' }]);
     expect(strokeColor(root)).toBe('none');
   });
 
   it('the Bracket with empty fields opens to the right: left, top and bottom', () => {
     const box = { x: 0, y: 0, width: 16, height: 120 };
-    const root = draw('colchete', {}, box);
+    const root = draw('bracket', {}, box);
     expect(strokeColor(root)).toBe('#79747E');
     expect(root.stroke?.width).toBe(1);
     expect([...(root.stroke?.sides ?? [])].sort()).toEqual(['bottom', 'left', 'top']);
   });
 
   it.each([
-    ['direita', ['bottom', 'left', 'top']],
-    ['esquerda', ['bottom', 'right', 'top']],
-    ['baixo', ['left', 'right', 'top']],
-    ['cima', ['bottom', 'left', 'right']],
-  ])('the Bracket aberto %s strokes %j', (aberto, sides) => {
-    const root = draw('colchete', { aberto }, { x: 0, y: 0, width: 16, height: 120 });
+    ['right', ['bottom', 'left', 'top']],
+    ['left', ['bottom', 'right', 'top']],
+    ['bottom', ['left', 'right', 'top']],
+    ['top', ['bottom', 'left', 'right']],
+  ])('the Bracket open %s strokes %j', (open, sides) => {
+    const root = draw('bracket', { open }, { x: 0, y: 0, width: 16, height: 120 });
     expect([...(root.stroke?.sides ?? [])].sort()).toEqual(sides);
   });
 
-  it('the Bracket is dashed with tracejado and has no outline at espessura 0', () => {
+  it('the Bracket is dashed with dashed and has no outline at thickness 0', () => {
     const box = { x: 0, y: 0, width: 16, height: 120 };
-    expect(draw('colchete', { estilo: 'tracejado' }, box).stroke?.dash).toEqual([6, 4]);
-    expect(strokeColor(draw('colchete', { espessura: 0 }, box))).toBe('none');
+    expect(draw('bracket', { style: 'dashed' }, box).stroke?.dash).toEqual([6, 4]);
+    expect(strokeColor(draw('bracket', { thickness: 0 }, box))).toBe('none');
   });
 
   /** The line node: the one frame with a stroke, other than the root. */
@@ -1178,7 +1202,7 @@ describe('Decorative notes types: the drawing', () => {
 
   it('the Line with empty fields is horizontal: along the whole width, through the middle', () => {
     const box = { x: 0, y: 0, width: 160, height: 8 };
-    const line = lineOf(draw('linha', {}, box));
+    const line = lineOf(draw('line', {}, box));
     expect(line.width).toBe(160);
     expect(line.height).toBe(1);
     expect(line.transform[5] + line.height / 2).toBeCloseTo(4, 0);
@@ -1188,17 +1212,17 @@ describe('Decorative notes types: the drawing', () => {
 
   it('the Line vertical goes along the whole height, through the middle', () => {
     const box = { x: 0, y: 0, width: 8, height: 120 };
-    const line = lineOf(draw('linha', { orientacao: 'vertical' }, box));
+    const line = lineOf(draw('line', { orientation: 'vertical' }, box));
     expect(line.height).toBe(120);
     expect(line.width).toBe(1);
     expect(line.transform[4] + line.width / 2).toBeCloseTo(4, 0);
   });
 
-  it('the Line is dashed with tracejado, thicker with espessura and absent at 0', () => {
+  it('the Line is dashed with dashed, thicker with thickness and absent at 0', () => {
     const box = { x: 0, y: 0, width: 160, height: 8 };
-    const dashed = lineOf(draw('linha', { estilo: 'tracejado', espessura: 2 }, box));
+    const dashed = lineOf(draw('line', { style: 'dashed', thickness: 2 }, box));
     expect(dashed.stroke).toMatchObject({ width: 2, dash: [6, 4] });
-    const none = frames(draw('linha', { espessura: 0 }, box)).filter(
+    const none = frames(draw('line', { thickness: 0 }, box)).filter(
       (f) => strokeColor(f) !== 'none',
     );
     expect(none).toEqual([]);
@@ -1206,7 +1230,7 @@ describe('Decorative notes types: the drawing', () => {
 
   it('every decorative type draws with empty fields and no warning in the Catalog', () => {
     const entry = notesCatalog().get(NOTES_ID)!;
-    for (const id of ['moldura', 'colchete', 'linha']) {
+    for (const id of ['frame', 'bracket', 'line']) {
       expect(entry.byType.has(id), id).toBe(true);
     }
   });
@@ -1222,7 +1246,7 @@ describe('Decorative notes types: the markings they create', () => {
       containerId: 'I1',
       rect: { x: 100, y: 100, width: 50, height: 50 },
     });
-    for (const [i, id] of ['moldura', 'colchete', 'linha'].entries()) {
+    for (const [i, id] of ['frame', 'bracket', 'line'].entries()) {
       p = addComponentMarking(
         p,
         catalog,
@@ -1242,5 +1266,206 @@ describe('Decorative notes types: the markings they create', () => {
       expect(m.decorative, id).toBe(true);
       expect(m.floating ?? false, id).toBe(false);
     }
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// Version 8: English ids (decision 28) and the size fields (stage #3136, MZ5).
+
+/** Every Portuguese id, key or value the library had before version 8 (decision 28). */
+const PORTUGUESE_IDS = [
+  'nota',
+  'notas',
+  'texto',
+  'moldura',
+  'colchete',
+  'linha',
+  'titulo',
+  'linhas',
+  'chave',
+  'valor',
+  'textoDepois',
+  'cor',
+  'tamanho',
+  'peso',
+  'largura',
+  'familia',
+  'alinhamento',
+  'espessura',
+  'estilo',
+  'raio',
+  'fundo',
+  'aberto',
+  'orientacao',
+  'fixa',
+  'solido',
+  'tracejado',
+  'direita',
+  'esquerda',
+  'baixo',
+  'cima',
+];
+
+describe('English ids of the notes library', () => {
+  it('the package validates at formatVersion 26', () => {
+    const spec = notesV2();
+    expect(spec).toMatchObject({ id: 'notes', version: 8, formatVersion: 26 });
+    const files = [...NOTES_FILES].map(([path, text]) => ({ path, text }));
+    const report = validateLibrary({ files, specPath: NOTES_SPEC_FILE });
+    expect(report.errors).toEqual([]);
+    expect(report.warnings).toEqual([]);
+    expect(NOTES_ID).toBe('notes');
+    expect(NOTES_SPEC_FILE).toBe('notes.spec.json');
+    expect(NOTES_LIBRARY.formerIds).toEqual(['notas']);
+  });
+
+  it('keeps no Portuguese id, key or value in the spec, the components or the file names', () => {
+    const found: string[] = [];
+    const walk = (value: unknown, where: string): void => {
+      if (typeof value === 'string') {
+        if (PORTUGUESE_IDS.includes(value)) found.push(`${where} = ${value}`);
+      } else if (Array.isArray(value)) {
+        value.forEach((item, i) => walk(item, `${where}[${i}]`));
+      } else if (value !== null && typeof value === 'object') {
+        for (const [key, item] of Object.entries(value)) {
+          if (PORTUGUESE_IDS.includes(key)) found.push(`${where}.${key}`);
+          // `description`, `label` and the like are prose: only ids, keys and values count.
+          // The migrations name the old ids on purpose (the old side of every step).
+          if (!['description', 'label', 'name', 'migrations'].includes(key)) {
+            walk(item, `${where}.${key}`);
+          }
+        }
+      }
+    };
+    for (const [path, text] of NOTES_FILES) {
+      expect(PORTUGUESE_IDS, path).not.toContain(path.replace(/^.*\/|\..*$/g, ''));
+      if (path.endsWith('.json')) walk(JSON.parse(text), path);
+    }
+    expect(found).toEqual([]);
+  });
+
+  it('keeps no old key in the documents', () => {
+    for (const [path, text] of NOTES_FILES) {
+      if (!path.endsWith('.md')) continue;
+      for (const word of PORTUGUESE_IDS) {
+        expect(text, `${path}: ${word}`).not.toMatch(new RegExp(`\\b${word}\\b`));
+      }
+    }
+  });
+
+  it('declares one migration from each earlier version 1..7 to 8', () => {
+    expect(notesV2().migrations?.map((m) => [m.from, m.to])).toEqual(
+      [1, 2, 3, 4, 5, 6, 7].map((from) => [from, 8]),
+    );
+  });
+});
+
+describe('Size fields of the notes library', () => {
+  const catalog = notesCatalog();
+  const spec = notesV2();
+  const field = (typeId: string, key: string) =>
+    spec.layers[0]!.annotationTypes.find((t) => t.id === typeId)!.fields.find(
+      (f) => f.key === key,
+    );
+
+  it.each(['frame', 'bracket', 'line', 'note'])(
+    '%s has Width and Height number fields with no default',
+    (typeId) => {
+      for (const [key, label] of [
+        ['width', 'Width'],
+        ['height', 'Height'],
+      ] as const) {
+        expect(field(typeId, key), `${typeId}.${key}`).toMatchObject({
+          type: 'number',
+          label,
+        });
+        expect('default' in (field(typeId, key) ?? {})).toBe(false);
+      }
+    },
+  );
+
+  it('Text has a Fixed width visible only while its width is fixed', () => {
+    expect(field('text', 'fixedWidth')).toMatchObject({
+      type: 'number',
+      label: 'Fixed width',
+      visibleWhen: { width: 'fixed' },
+    });
+    expect('default' in (field('text', 'fixedWidth') ?? {})).toBe(false);
+  });
+
+  it('the components size by their fields (the Text only while fixed, hug otherwise)', () => {
+    const sizing = (id: string) =>
+      catalog.get(NOTES_ID)!.byType.get(id)!.sizing as Record<string, unknown>;
+    for (const id of ['frame', 'bracket', 'line', 'note']) {
+      expect(sizing(id), id).toEqual({
+        width: { $field: 'width' },
+        height: { $field: 'height' },
+      });
+    }
+    expect(sizing('text')).toEqual({
+      width: {
+        $switch: 'width',
+        cases: { fixed: { $field: 'fixedWidth' } },
+        default: 'hug',
+      },
+      height: 'hug',
+    });
+  });
+
+  function marked(typeId: string, values: Record<string, string | number>): Project {
+    return addComponentMarking(
+      notesProject(),
+      catalog,
+      {
+        markingId: 'X1',
+        annotationId: 'AX1',
+        containerId: null,
+        parentId: null,
+        specId: NOTES_ID,
+        typeId,
+        rect: { x: 0, y: 0, width: 200, height: 100 },
+        values,
+      },
+      approximateMeasurer,
+    );
+  }
+
+  it('a Frame born from the Palette gets width and height equal to its size', () => {
+    const p = addComponentMarking(
+      notesProject(),
+      catalog,
+      {
+        markingId: 'X1',
+        annotationId: 'AX1',
+        containerId: null,
+        parentId: null,
+        specId: NOTES_ID,
+        typeId: 'frame',
+      },
+      approximateMeasurer,
+    );
+    const values = p.annotations.find((a) => a.id === 'AX1')?.values;
+    expect(values).toMatchObject({ width: 160, height: 120 });
+  });
+
+  it.each(['frame', 'bracket', 'line', 'note'])('%s resizes on both axes', (typeId) => {
+    expect(sizeFieldsOf(marked(typeId, {}), catalog, 'X1')).toEqual({
+      width: 'width',
+      height: 'height',
+    });
+  });
+
+  it('Text resizes in width only when its width is fixed', () => {
+    expect(sizeFieldsOf(marked('text', { text: 'T' }), catalog, 'X1')).toEqual({});
+    expect(
+      sizeFieldsOf(marked('text', { text: 'T', width: 'auto' }), catalog, 'X1'),
+    ).toEqual({});
+    expect(
+      sizeFieldsOf(
+        marked('text', { text: 'T', width: 'fixed', fixedWidth: 120 }),
+        catalog,
+        'X1',
+      ),
+    ).toEqual({ width: 'fixedWidth' });
   });
 });

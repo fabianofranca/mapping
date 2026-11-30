@@ -55,7 +55,7 @@ describe('MC6 flow-row — Arrange breaks the children into lines (FlowLayout.kt
     height,
   });
 
-  /** The container with a flow-row `F` (360 wide) and five misaligned 100 × 40 `image`s inside it. */
+  /** The container with a flow-row `F` (200 wide) and five misaligned 56 × 56 `fab`s (their own size, decision 1 of #3136) inside it. */
   function crowd(values: Record<string, number | string> = {}): Project {
     let p = applySpecialization(emptyProject(), spec, {
       newId: (() => {
@@ -67,7 +67,9 @@ describe('MC6 flow-row — Arrange breaks the children into lines (FlowLayout.kt
     p = addContainer(p, {
       id: 'I1',
       file: 'images/screen.png',
-      width: 1000,
+      // A `fill` flow-row takes the room to the image edge (decision 13 of #3136): the image ends where
+      // the 200 px row does (100 + 200).
+      width: 300,
       height: 800,
     });
     const args = { containerId: 'I1', specId: spec.id } as const;
@@ -80,7 +82,7 @@ describe('MC6 flow-row — Arrange breaks the children into lines (FlowLayout.kt
         annotationId: 'A_F',
         parentId: null,
         typeId: 'flow-row',
-        rect: rect(100, 100, 360, 300),
+        rect: rect(100, 100, 200, 300),
         values: { spacing: 8, verticalSpacing: 12, ...values },
       },
       approximateMeasurer,
@@ -94,8 +96,8 @@ describe('MC6 flow-row — Arrange breaks the children into lines (FlowLayout.kt
           markingId: `K${i}`,
           annotationId: `A_K${i}`,
           parentId: 'F',
-          typeId: 'image',
-          rect: rect(100 + (i - 1) * 10, 100 + (i - 1) * 10, 100, 40),
+          typeId: 'fab',
+          rect: rect(100 + (i - 1) * 10, 100 + (i - 1) * 10, 56, 56),
         },
         approximateMeasurer,
       );
@@ -106,46 +108,46 @@ describe('MC6 flow-row — Arrange breaks the children into lines (FlowLayout.kt
     arrangeMarking(crowd(values), catalog, 'F', approximateMeasurer);
   const at = (p: Project, id: string): Rect => p.markings.find((m) => m.id === id)!.rect;
 
-  it('five 100-wide children in a width of 360 give 3 + 2 lines, with the spacing and the verticalSpacing', () => {
+  it('five 56-wide children in a width of 200 give 3 + 2 lines, with the spacing and the verticalSpacing', () => {
     const { project, warnings } = arranged();
     expect([1, 2, 3].map((i) => at(project, `K${i}`))).toEqual([
-      rect(100, 100, 100, 40),
-      rect(208, 100, 100, 40),
-      rect(316, 100, 100, 40),
+      rect(100, 100, 56, 56),
+      rect(164, 100, 56, 56),
+      rect(228, 100, 56, 56),
     ]);
     expect([4, 5].map((i) => at(project, `K${i}`))).toEqual([
-      rect(100, 152, 100, 40),
-      rect(208, 152, 100, 40),
+      rect(100, 168, 56, 56),
+      rect(164, 168, 56, 56),
     ]);
     expect(warnings).toEqual([]);
   });
 
   it('the verticalSpacing is the space between the lines', () => {
     const { project } = arranged({ verticalSpacing: 30 });
-    expect(at(project, 'K4').y).toBe(100 + 40 + 30);
+    expect(at(project, 'K4').y).toBe(100 + 56 + 30);
     expect(at(project, 'K1').y).toBe(100);
   });
 
   it('maxItemsInEachRow 2 gives 2 + 2 + 1', () => {
     const { project } = arranged({ maxItemsInEachRow: 2 });
     expect([1, 2, 3, 4, 5].map((i) => at(project, `K${i}`).y)).toEqual([
-      100, 100, 152, 152, 204,
+      100, 100, 168, 168, 236,
     ]);
     expect([1, 2, 3, 4, 5].map((i) => at(project, `K${i}`).x)).toEqual([
-      100, 208, 100, 208, 100,
+      100, 164, 100, 164, 100,
     ]);
   });
 
   it('maxLines 2 leaves the fifth child, beyond the last line, where it was', () => {
     const { project } = arranged({ maxItemsInEachRow: 2, maxLines: 2 });
-    expect([1, 2, 3, 4].map((i) => at(project, `K${i}`).y)).toEqual([100, 100, 152, 152]);
-    expect(at(project, 'K5')).toEqual(rect(140, 140, 100, 40));
+    expect([1, 2, 3, 4].map((i) => at(project, `K${i}`).y)).toEqual([100, 100, 168, 168]);
+    expect(at(project, 'K5')).toEqual(rect(140, 140, 56, 56));
   });
 
-  it('the flow-row is hug in height and grows with the lines (40 + 12 + 40)', () => {
+  it('the flow-row is hug in height and grows with the lines (56 + 12 + 56)', () => {
     const { project } = arranged();
-    expect(at(project, 'F').height).toBe(92);
-    expect(at(project, 'F').width).toBe(360);
+    expect(at(project, 'F').height).toBe(124);
+    expect(at(project, 'F').width).toBe(200);
   });
 
   it('step R17.34: five 56 fabs in a 200 × 100 flow-row give 3 + 2 and the height 124', () => {
@@ -157,7 +159,8 @@ describe('MC6 flow-row — Arrange breaks the children into lines (FlowLayout.kt
       })(),
       packageSpecName: 'material3-compose.spec.json',
     });
-    p = addContainer(p, { id: 'I1', file: 'images/screen.png', width: 400, height: 700 });
+    // The image ends where the 200 px row does (10 + 200): a `fill` row takes the room to the edge.
+    p = addContainer(p, { id: 'I1', file: 'images/screen.png', width: 210, height: 700 });
     const args = { containerId: 'I1', specId: spec.id, parentId: null } as const;
     p = addComponentMarking(
       p,

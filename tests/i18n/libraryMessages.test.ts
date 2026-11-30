@@ -206,8 +206,11 @@ function addFieldPackage(): { files: Files; previous: ReturnType<typeof previous
   };
 }
 
-/** A `hug` component in height with `maxHeight`: the text does not fit even at the adjusted size (MC2). */
-function fittedPackage(): Files {
+/**
+ * A `hug` component in height with `maxHeight`: the text does not fit even at its materialized size; and a type whose
+ * `sizing` reads a string field (`library.sizingField`, MZ6).
+ */
+function cappedPackage(): Files {
   const component = {
     format: 'mapping-component',
     formatVersion: 4,
@@ -245,13 +248,29 @@ function fittedPackage(): Files {
         color: '#112233',
         annotationTypes: [
           { id: 't', name: 'T', component: 'components/ft.json', fields: [] },
+          {
+            id: 'u',
+            name: 'U',
+            component: 'components/fu.json',
+            fields: [{ key: 'k', type: 'string', default: 'x' }],
+          },
         ],
       },
     ],
   };
+  const stringAxis = {
+    format: 'mapping-component',
+    formatVersion: 4,
+    id: 'fu',
+    name: 'Fu',
+    size: { width: 100, height: 50 },
+    sizing: { width: { $field: 'k' } },
+    template: { type: 'frame', width: 'fill', height: 'fill', layout: { type: 'none' } },
+  };
   return [
     { path: 'ft.spec.json', text: JSON.stringify(spec) },
     { path: 'components/ft.json', text: JSON.stringify(component) },
+    { path: 'components/fu.json', text: JSON.stringify(stringAxis) },
   ];
 }
 
@@ -260,7 +279,7 @@ function allIssues(): LibraryIssue[] {
   return [
     ...validateLibrary({ files: noisy.files, specPath: SPEC, previous: noisy.previous })
       .issues,
-    ...validateLibrary({ files: fittedPackage(), specPath: 'ft.spec.json' }).issues,
+    ...validateLibrary({ files: cappedPackage(), specPath: 'ft.spec.json' }).issues,
     ...validateLibrary({ files: codeOnlyPackage(), specPath: 'co.spec.json' }).issues,
     ...validateLibrary({
       files: addFieldPackage().files,
@@ -290,7 +309,8 @@ const EXPECTED_CODES = [
   'library.fontMissing',
   'library.versionNotGrown',
   'library.draw.preview',
-  'library.drawFitted.defaults',
+  'library.draw.defaults',
+  'library.sizingField',
   'library.iconMissing',
 ];
 

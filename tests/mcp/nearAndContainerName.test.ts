@@ -71,7 +71,7 @@ describe('create_marking with near in a fractional container', () => {
     const home = readProject(dir).containers.find((c) => c.name === 'Home')!;
     for (const near of [button.id, home.id]) {
       const result = await plan([
-        { op: 'create_marking', near, annotation: { type: 'notas/nota' }, name: 'Nota' },
+        { op: 'create_marking', near, annotation: { type: 'notes/note' }, name: 'Nota' },
       ]);
       expect(result.errors, JSON.stringify(result.errors)).toBeUndefined();
       expect(result.valid).toBe(true);

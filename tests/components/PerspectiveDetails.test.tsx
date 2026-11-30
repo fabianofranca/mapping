@@ -3,19 +3,19 @@ import { cleanup, render, screen, within } from '@testing-library/preact';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { t } from '../../src/i18n';
-import { createArrow, type Arrival, type Project } from '../../src/model';
+import { createArrow, type Arrival, type Project, type Rect } from '../../src/model';
 import { projectInPerspective } from '../../src/store/perspectiveShown';
 import { locale } from '../../src/store/settings';
 import { EditorContext } from '../../src/ui/EditorContext';
 import { MarkingPanel } from '../../src/ui/MarkingPanel';
 import { SelectionPanel } from '../../src/ui/SelectionPanel';
 import { sampleProject } from '../model/fixtures';
-import { libraryHarness } from './libraryHarness';
+import { libraryHarness, type LibraryHarness } from './libraryHarness';
 import { viewOf } from '../store/perspectiveHarness';
 import { createHarness, renderLive, type Harness } from './harness';
 
 // Details with perspectives (stage #659, PE3, front C2): the Perspectives section, the notice of the
-// "Came from…" mark, the "outside this perspective" badge in Linked by arrow and the "Main only" of Arrange
+// "Came from…" mark, the "outside this perspective" badge in Linked by arrow and the "Main only" of Fit
 // and Delete. World: I1 (with M1 › M2 › M3) and I2 (with M4) are the roots; perspective V shows only
 // I1; W shows only I2.
 
@@ -317,9 +317,22 @@ describe('Details — Linked by arrow with the project as seen from the perspect
   });
 });
 
+/**
+ * Writes a rectangle straight into the project, as a file edited by hand or by another tool would (stage #3136): the
+ * layout runs after every operation of the store, so only a project that comes from outside differs from its
+ * materialization. History starts over (`load`).
+ */
+function overwriteRect(harness: LibraryHarness, id: string, rect: Rect): void {
+  const project = harness.project();
+  harness.store.load({
+    ...project,
+    markings: project.markings.map((m) => (m.id === id ? { ...m, rect } : m)),
+  });
+}
+
 describe('Details — Main only', () => {
-  /** A column with two buttons on I1 (Arrange exists) and perspective V showing I1. */
-  async function arrangeable(openId: string | null = null) {
+  /** A column with two buttons on I1, its size stale (so Fit exists), and perspective V showing I1. */
+  async function fittable(openId: string | null = null) {
     const h = await libraryHarness();
     const add = (typeId: string, parentId: string | null) => {
       const result = h.actions.addComponent({
@@ -338,6 +351,8 @@ describe('Details — Main only', () => {
       perspectives: [viewOf(p, { id: 'V', root: 'I1', at: { x: 0, y: 0 } })],
     }));
     expect(applied).toEqual({ ok: true, value: undefined });
+    const rect = h.project().markings.find((m) => m.id === column)!.rect;
+    overwriteRect(h, column, { ...rect, width: rect.width + 25 });
     if (openId) open(h, openId);
     renderLive(h, (project) => {
       const marking = project.markings.find((m) => m.id === column)!;
@@ -355,16 +370,16 @@ describe('Details — Main only', () => {
     return h;
   }
 
-  it('on Main, Arrange is available', async () => {
-    await arrangeable();
-    const arrange = screen.getByRole('button', { name: t('arrange.action') });
-    expect((arrange as HTMLButtonElement).disabled).toBe(false);
+  it('on Main, Fit is available', async () => {
+    await fittable();
+    const fit = screen.getByRole('button', { name: t('fit.action') });
+    expect((fit as HTMLButtonElement).disabled).toBe(false);
   });
 
-  it('in a perspective, Arrange is disabled with the hint', async () => {
-    await arrangeable('V');
-    const arrange = screen.getByRole('button', { name: t('arrange.action') });
-    expect((arrange as HTMLButtonElement).disabled).toBe(true);
+  it('in a perspective, Fit is disabled with the hint', async () => {
+    await fittable('V');
+    const fit = screen.getByRole('button', { name: t('fit.action') });
+    expect((fit as HTMLButtonElement).disabled).toBe(true);
     expect(document.body.textContent).toContain(t('perspective.principalOnly'));
   });
 

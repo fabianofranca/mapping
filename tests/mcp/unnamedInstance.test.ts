@@ -49,7 +49,7 @@ describe('name of an unnamed marking in the MCP', () => {
         op: 'create_marking',
         as: '$note',
         annotationAs: '$note-a',
-        annotation: { type: 'notas/nota' },
+        annotation: { type: 'notes/note' },
         rect: { x: 0, y: 0, width: 200, height: 100 },
       },
       {

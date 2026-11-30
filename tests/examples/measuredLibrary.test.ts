@@ -206,7 +206,16 @@ describe('the dom format and import_measured agree (decision 2)', () => {
     );
     expect(old).toHaveLength(4);
     expect(now).toEqual(old);
-    expect(now[0]!.rect).toEqual({ x: 60, y: 70, width: 500, height: 250 });
+    // The positions carry the scale and the offset (40 * 1.25 + 10, 40 * 1.25 + 20). The sizes are the
+    // components' (#3136, MZ2): the layout runs after every operation, so a materialized marking keeps the size of
+    // its component (`card` 320 × 160 and `button` 120 × 40, neither has a `sizing`), not the measured one scaled
+    // (500 × 250 for the card).
+    expect(now.map((m) => m.rect)).toEqual([
+      { x: 60, y: 70, width: 320, height: 160 },
+      { x: 85, y: 220, width: 120, height: 40 },
+      { x: 260, y: 220, width: 120, height: 40 },
+      { x: 85, y: 420, width: 120, height: 40 },
+    ]);
   });
 
   it('creates a container of the root size when no container is given', async () => {

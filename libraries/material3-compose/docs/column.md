@@ -68,4 +68,4 @@ Reference: Compose `material3` 1.4.0, commit `5113b82a4ed6416d6344efa50e41db8cb6
 
 - `SpaceAround` and `SpaceEvenly` become `space-around` and `space-evenly` of the `justify`.
 - `scroll` only shows in the label: scrolling is not drawn.
-- Compose limits the children to the Column height through the measurement constraints (a 300 dp child in a 200 dp Column measures 200); the format cuts what goes past the box, instead of shrinking the child. Scrolling does not exist. The children's `weight` is left out: Arrange does not read the children's fields.
+- Compose limits the children to the Column height through the measurement constraints (a 300 dp child in a 200 dp Column measures 200); the format cuts what goes past the box, instead of shrinking the child. Scrolling does not exist. The children's `weight` is left out: the layout does not read the children's fields.

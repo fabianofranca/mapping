@@ -480,7 +480,7 @@ export const operationSchema = z.discriminatedUnion('op', [
       .string()
       .optional()
       .describe(
-        'Id of a library built into the server (today `notas`): updates to its built-in version, as a package folder would. Exactly one of `file` and `builtin`.',
+        'Id of a library built into the server (today `notes`; `notas`, its former id, is accepted): updates to its built-in version, as a package folder would. Exactly one of `file` and `builtin`.',
       ),
   }),
   z.object({
@@ -633,7 +633,7 @@ export const operationSchema = z.discriminatedUnion('op', [
     inside: item('Parent marking')
       .optional()
       .describe(
-        "Stores this marking as the parent of the new one (reference, id or alias of a marking in the batch or in the project): either a component marking with a slot, where the child goes after the last child (`slot` picks the slot), or an observation marking (a plain one, or a type without a component), where the child is born at the component's size, centered in it, unless `rect` gives its rectangle. Requires `annotation` of a type with a component (`invalid-parent` if the target can neither receive it nor be a parent, or if `container` is another one). With a component target, `rect` supplies only the size (x and y are ignored). Full slot: the child stays attached to the component, with an `ignored-argument` warning. Does not apply with `near`. Without `inside`, the parent is the one the geometry gives at creation (the smallest marking that fully contains the rectangle, of either nature) and is stored from then on.",
+        "Stores this marking as the parent of the new one (reference, id or alias of a marking in the batch or in the project): either a component marking with a slot, where the child goes after the last child (`slot` picks the slot), or an observation marking (a plain one, or a type without a component), where the child is born at the component's size, centered in it, unless `rect` gives its rectangle. Requires `annotation` of a type with a component (`invalid-parent` if the target can neither receive it nor be a parent, or if `container` is another one). With a component target the whole `rect` is ignored (the slot's layout decides the position and the size; with an `ignored-argument` warning). Full slot: the child stays attached to the component, with an `ignored-argument` warning. Does not apply with `near`. Without `inside`, the parent is the one the geometry gives at creation (the smallest marking that fully contains the rectangle, of either nature) and is stored from then on.",
       ),
     slot: z
       .string()
@@ -647,7 +647,7 @@ export const operationSchema = z.discriminatedUnion('op', [
     rect: rect
       .optional()
       .describe(
-        "Rectangle in container pixels (without `container`: canvas units, possibly negative). Required, unless `annotation` is of a type with a component: then, if omitted, the marking is created at the component's initial size (in the center of the container; inside the slot with `inside`). The minimum of each side is 8 px on a plain marking and 1 px on a marking with an annotation of a type with a component (if the component declares `minSize`, that minimum applies); below it, it fails with `rect-too-small`.",
+        "Rectangle in container pixels (without `container`: canvas units, possibly negative). Required, unless `annotation` is of a type with a component: then, if omitted, the marking is created at the component's initial size (in the center of the container; inside the slot with `inside`). On a plain marking the minimum of each side is 8 px (below it, `rect-too-small`). On a marking that draws a component (a materialized one) `rect` gives only the **position** (`x` and `y`): its size is always the one its materialization gives, `width` and `height` are ignored with an `ignored-argument` warning that names the field to edit when the axis is resizable (`sizeFields` in `get_marking`), and inside a slot the whole `rect` is ignored (the slot's layout decides). Never compute a materialized marking's size.",
       ),
     name: name.optional(),
     source: externalSource.optional(),
@@ -778,13 +778,13 @@ export const operationSchema = z.discriminatedUnion('op', [
   z.object({
     op: z.literal('fit_marking'),
     marking: item('Marking').describe(
-      "The marking of a component whose `sizing` depends on its content (`hug` or an expression on an axis; see `get_component`) and that has no markings in the slot. Each such axis becomes the measured size with the annotation's values at that point of the batch (rounded up to an integer, between the `minSize` and the root's limits; the `fill` axis, the absent one and the one stretched by the parent's `stretch` do not change; it never exceeds the image); the top-left corner stays. Call it after changing a value that alters the content (text, a field that turns a part on or off), in the same batch or the same proposal: editing the value alone does not change the rectangle. The summary gives the rectangle before and after (or says that nothing changed). It fails with `not-fittable` (no axis depends on the content) and `locked` (locked geometry that would change).",
+      "**Fit to materialization**: lays out the tree of a materialized marking (a component marking) and writes the result: every axis takes the size its materialization gives (the fixed axes at `size`, `hug` by the content, `fill` by the parent or the room, a `$field` axis by its field; the children of a `row`, `column`, `grid` or aligned `none` slot at the slot's positions), the top-left corner of the tree's root stays. An axis that reads an empty number field first writes the current size into that field. The layout is continuous (every operation of a batch leaves the trees it touched at their materialization), so this is only for a marking whose stored rectangle differs from it, which `size-differs` in `issues` lists (an old project, or a rectangle edited by hand); a lock does not stop it. The summary gives the rectangle before and after (or says that nothing changed). It fails with `not-fittable` (an observation marking: nothing materializes it) and `not-found`.",
     ),
   }),
   z.object({
     op: z.literal('arrange_marking'),
     marking: item('Marking').describe(
-      "A component marking with a slot (row, column, grid or an aligned `none` slot) that holds children: the app's **Arrange**. It recomputes the rectangles of the children by the slot's layout (`justify` `center`/`end`/`space-*`, `align`, the aligned `none` slot of a Box, `wrap`, grid, `reverse`, the root `weight`) and fits a `hug` parent, with exactly the app's rectangles (the same model function), and it arranges the whole subtree: the nested components with a slot too, the deepest first. It clamps into the image only, never into the parent's rectangle: a child that the layout puts past its slot's edge stays its child, drawn cut by the slot's `clip`, with `component-overflow` in the step's `issues` unless the slot declares `childOverflow: \"intended\"`; what would go past the image is clamped, with a warning in the step's `notes`. `create_marking` with `inside` only places a child at the start of the slot (after the last one) and ignores `justify`, so: create the parent, create each child with `inside`, then call `arrange_marking` **once**, on the outermost parent, after the last child. A marking with no children in a slot (or with no slot) is not arranged by this operation: use `fit_marking` for a slotless component that hugs its content; a marking that is anchored (see `update_marking`) also needs `snap_to_anchor` after it. The summary gives how many markings of the subtree moved or were resized (or says that nothing changed). It fails with `not-found`, `not-arrangeable` (not a component with a slot that holds children to arrange) and `locked` (locked geometry that would change).",
+      "Accepted and does nothing, with a warning (`deprecations`): the layout is continuous, so Arrange is no longer needed. Every operation of a batch leaves the materialized trees it touched at their materialization (the slot's `justify`, `align`, `wrap`, grid, `reverse`, the root `weight`, `hug` and `fill`), and the app has no Arrange either. To fix a marking of an old project whose rectangle differs (`size-differs` in `issues`), use `fit_marking`. A marking anchored (see `update_marking`) is snapped again by the layout when its size changes.",
     ),
   }),
   z.object({
@@ -807,7 +807,7 @@ export const operationSchema = z.discriminatedUnion('op', [
     rect: rect
       .optional()
       .describe(
-        "New rectangle (the children do not move and must stay inside; the minimum of each side is 8 px, or 1 px on a marking that draws a component, which also respects its `minSize`). Without `container`, it applies in the marking's current space; with `container`, in the pixels of the new container (on the canvas, in canvas units).",
+        "New rectangle (the minimum of each side is 8 px on a plain marking, whose children do not move and must stay inside). On a marking that draws a component (a materialized one) it gives only the **position**: `width` and `height` are ignored with an `ignored-argument` warning that names the field to edit (resize by editing the field with `update_annotation`; `sizeFields` in `get_marking` says which axes read one), and a child of a slot with a layout ignores the whole `rect`. Without `container`, it applies in the marking's current space; with `container`, in the pixels of the new container (on the canvas, in canvas units).",
       ),
     container: item('New container')
       .nullable()

@@ -32,8 +32,6 @@ export type Shortcut =
   | { readonly kind: 'copy-reference' }
   /** Ctrl+Alt+C: copies the selected marking's crop as PNG. */
   | { readonly kind: 'copy-crop' }
-  /** Alt+Shift+A: arranges the selected container's children (Library stage, B3). */
-  | { readonly kind: 'arrange' }
   /** Ctrl/Cmd+G: wraps the selection in a new marking (Wrap stage). */
   | { readonly kind: 'wrap' }
   /** ←↑→↓ move the selection by 1 px; Shift+arrow, 10 px (`dx`, `dy` already with the step). */
@@ -56,7 +54,6 @@ export const SHORTCUT_LABELS = {
   pickRef: 'Ctrl+B',
   copyReference: 'Ctrl+C',
   copyCrop: 'Ctrl+Alt+C',
-  arrange: 'Alt+Shift+A',
   wrap: 'Ctrl+G',
   fitAll: 'Shift+1',
   fitSelection: 'Shift+2',
@@ -203,7 +200,6 @@ export function shortcutFor(e: KeyInfo, altNumbers = true): Shortcut | null {
         : null;
     }
     // With Alt (Option on macOS) the `key` becomes another character: the physical key rules.
-    if (e.shiftKey && (e.code === 'KeyA' || key === 'a')) return { kind: 'arrange' };
     if (!e.shiftKey && (e.code === 'KeyL' || key === 'l')) return { kind: 'toggle-lock' };
     if (!e.shiftKey && (e.code === 'KeyH' || key === 'h')) return { kind: 'view-mode' };
     if (key === 'arrowup') return { kind: 'select-parent' };

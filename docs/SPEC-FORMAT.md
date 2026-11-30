@@ -1168,16 +1168,16 @@ Use `floating` only for what is a comment or loose annotation that does not belo
   "formatVersion": 7,
   "layers": [
     {
-      "id": "notas",
+      "id": "notes",
       "name": "Notes",
       "color": "#F5C400",
       "annotationTypes": [
         {
-          "id": "nota",
+          "id": "note",
           "name": "Note",
           "floating": true,
           "fields": [
-            { "key": "texto", "label": "Text", "type": "string", "required": true }
+            { "key": "text", "label": "Text", "type": "string", "required": true }
           ]
         }
       ]
@@ -1187,7 +1187,7 @@ Use `floating` only for what is a comment or loose annotation that does not belo
 ```
 
 - `floating`: boolean, optional; the default is `false`. Only from `formatVersion` 7 (in an earlier version the error is `only allowed with formatVersion 7`, at the path `layers[0].annotationTypes[0].floating`).
-- The repository's **notes** library (`libraries/notas/`: **Notes** layer, the floating type `nota` with `titulo`, `texto`, key/value `linhas`, `textoDepois` and `cor` (a component in the sticky-note style; since version 6 the note holds the table that was a type of its own), and the plain-text type `texto`, which is **not floating**: it is born on the canvas or inside a container, by geometry; since version 7 also the **decorative** types `moldura` (Frame, with an optional fill), `colchete` (Bracket) and `linha` (Line), see "Decorative type") is an ordinary package, embedded in the app and **applied by default**: the new project is born with it, and a project opened from a schema earlier than 13 gets it on opening. It is removed through **Specializations › Remove**, like any other, and does not come back.
+- The repository's **notes** library (`libraries/notes/`: **Notes** layer, the floating type `note` with `title`, `text`, key/value `rows`, `textAfter` and `color` (a component in the sticky-note style; since version 6 the note holds the table that was a type of its own), and the plain-text type `text`, which is **not floating**: it is born on the canvas or inside a container, by geometry; since version 7 also the **decorative** types `frame` (Frame, with an optional fill), `bracket` (Bracket) and `line` (Line), see "Decorative type") is an ordinary package, embedded in the app and **applied by default**: the new project is born with it, and a project opened from a schema earlier than 13 gets it on opening. It is removed through **Specializations › Remove**, like any other, and does not come back.
 - `string` fields of the type accept multiple lines in the interface (the editor opens in multi-line mode when the text has a line break or exceeds 60 characters, or with Shift+Enter; while the text has no line break, Enter saves and Shift+Enter breaks the line).
 
 ## Decorative type
@@ -1205,16 +1205,16 @@ Use `decorative` for the frames, brackets and divider lines of a documentation p
   "formatVersion": 25,
   "layers": [
     {
-      "id": "notas",
+      "id": "notes",
       "name": "Notes",
       "color": "#F5C400",
       "annotationTypes": [
         {
-          "id": "moldura",
+          "id": "frame",
           "name": "Frame",
           "decorative": true,
-          "component": "components/moldura.json",
-          "fields": [{ "key": "cor", "label": "Color", "type": "string" }]
+          "component": "components/frame.json",
+          "fields": [{ "key": "color", "label": "Color", "type": "string" }]
         }
       ]
     }
@@ -1566,7 +1566,7 @@ The format of the component file is in [`COMPONENT-FORMAT.md`](COMPONENT-FORMAT.
 
 **Applying to a project.** Applying a library **copies the whole folder** to `specs/<id>/` (the copy of a v1 to v3 specialization is still the file `specs/<id>.json`). In the app, **Specializations** accepts the folder (`showDirectoryPicker`, Chrome/Edge) or a zip of the package (with or without a single root folder), checks the three levels, and shows errors (they block) and warnings (they let you apply); **Update from folder…/zip…** passes the applied version as `previous` to the version contract (a break without a migration is an error) and rewrites the folder, and **Remove** deletes it. A v4 or v5 specialization that **cites no file of the package** (no type with `component`, text `doc`, or `examples`, and no `fonts`, `origins`, or `icons` at the root; `migrations` does not count, nor does the v11 object `doc`, which is a document in an external repository) is valid as a standalone file, like v1 to v3: the app applies and updates it with the `.json` and the copy is `specs/<id>.json`. A v4 or v5 `.json` that cites files of the package is **rejected** in the app: it asks for the folder (or the zip). When the project is opened, Diagnostics shows the level 1 and 2 problems of the copy. The MCP server tools and the skill that writes the package are also part of B2.
 
-**Built-in package.** `libraries/notas/` (version 7: the Notes layer, the floating type `nota` with the sticky-note component and its table, the plain-text type `texto`, not floating, and the decorative types `moldura`, `colchete` and `linha`; eleven files: the specialization, five components and five documents) is an ordinary package that the app ships inside the build and **applies by default** to a new project and to an open project of a schema earlier than 13 (see "Floating type"). For the rest of the cycle it is a library like the others: the copy goes to `specs/notas/` and the person can remove it.
+**Built-in package.** `libraries/notes/` (version 8: the Notes layer, the floating type `note` with the sticky-note component and its table, the plain-text type `text`, not floating, and the decorative types `frame`, `bracket` and `line`; eleven files: the specialization, five components and five documents) is an ordinary package that the app ships inside the build and **applies by default** to a new project and to an open project of a schema earlier than 13 (see "Floating type"). For the rest of the cycle it is a library like the others: the copy goes to `specs/notes/` and the person can remove it. A project whose library is still the former `notas` (Portuguese names) is updated to `notes` on opening (see [`FORMAT.md`](FORMAT.md)).
 
 **Example package.** `libraries/material3-compose/` (`formatVersion` 18) is Material Design 3 (baseline, light and dark theme) for Jetpack Compose, ready to use: a specialization with fifty types, each with `component`, `doc`, and one to three examples, the components, the container sizes, the `tokens` in the `light` and `dark` modes, the icon set in `icons/`, and Roboto in `fonts/`. The file format with components (`fileFormats`, `sources`, `migrations`, and the example screen `examples/home.sdui.json`, an SDUI screen without rectangles, read by the plugin) is in `examples/libraries/sdui-backend/`. The tests use a frozen copy of an old package, in `tests/fixtures/material3/` (it is not a distributed example).
 
@@ -2115,7 +2115,7 @@ The summary of `validate_library` counts `fileFormats` when the specialization d
 
 The entry points — **the application** (**Specializations**, when applying or updating a package) and **the MCP server** (`validate_library`) — call the **same function** and show the same report; the `spec-author` skill runs it through `validate_library`.
 
-The packages `libraries/material3-compose/` and `examples/libraries/sdui-backend/` pass the validator with **zero errors and zero warnings** (`tests/model/material3ComposeLibrary.test.ts` and `tests/examples/sduiBackendLibrary.test.ts` pin the result). The design check only draws the initial size (`size`): the `minSize` is not drawn, because the warning on it would only serve whoever writes the component.
+The packages `libraries/material3-compose/` and `examples/libraries/sdui-backend/` pass the validator with **zero errors and zero warnings** (`tests/model/material3ComposeLibrary.test.ts` and `tests/examples/sduiBackendLibrary.test.ts` pin the result). The design check draws each case (the preview, or the defaults, and each values example) once per mode, at its **materialized size**: a `hug` axis measured by the case's values, an axis that reads a `number` field at the case's value (else `size`), and the fixed and `fill` axes at `size`; a `hug` axis therefore gives no `content larger than the box` for a long example. The `minSize` is not drawn, because the warning on it would only serve whoever writes the component. A `sizing` axis whose `$field` names a field that is not a `number` field of the type warns `the axis cannot be resized` (`library.sizingField`).
 
 ## Validation rules
 

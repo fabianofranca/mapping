@@ -158,7 +158,7 @@ describe('the batch catalog follows apply/update/remove_specialization', () => {
     expect(buttonOf(result).marking.rect).toMatchObject({ width: 83, height: 40 });
   });
 
-  it('after update_specialization, a rect smaller than the minSize is refused with the minimum', async () => {
+  it('after update_specialization, a rect smaller than the minSize only gives the position (the new library draws it)', async () => {
     const result = await run(await openProject('update-min', true), [
       { op: 'update_specialization', file: join(base, 'lib2') },
       {
@@ -168,12 +168,11 @@ describe('the batch catalog follows apply/update/remove_specialization', () => {
         annotation: { type: 'material3/m3-button' },
       },
     ]);
-    expect(result.errors).toHaveLength(1);
-    expect(result.errors[0]).toMatchObject({
-      index: 1,
-      code: 'rect-too-small',
-      minSize: { width: 48, height: 40 },
-    });
+    expect(result.errors).toEqual([]);
+    const rect = result.project.markings.find((m) => m.containerId === PHOTO)!.rect;
+    expect(rect).toMatchObject({ x: 10, y: 10 });
+    expect(rect.width).toBeGreaterThanOrEqual(48);
+    expect(rect.height).toBeGreaterThanOrEqual(40);
   });
 
   it('after remove_specialization the type no longer exists', async () => {
@@ -238,6 +237,12 @@ describe('notice when the type declares a component and the batch does not find 
 
   it('component loaded: no notice', async () => {
     const result = await run(await openProject('with-button', true), [MARKING]);
-    expect(result.deprecations.filter((d) => d.code === 'ignored-argument')).toEqual([]);
+    expect(
+      result.deprecations.filter(
+        (d) =>
+          d.code === 'ignored-argument' &&
+          !d.message.startsWith('the `rect` gave only the position'),
+      ),
+    ).toEqual([]);
   });
 });

@@ -60,7 +60,7 @@ describe('formatVersion 11: versions', () => {
   it('the specializations in examples/ and libraries/ are still valid', () => {
     const files = [
       ...readdirSync('examples/specs').map((f) => join('examples/specs', f)),
-      ...['kotlin', 'material3-compose', 'notas'].map((d) =>
+      ...['kotlin', 'material3-compose', 'notes'].map((d) =>
         join('libraries', d, `${d}.spec.json`),
       ),
     ];

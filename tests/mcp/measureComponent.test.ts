@@ -269,7 +269,7 @@ describe('measure_component: the response', () => {
     expect(r.follows).toEqual({ width: false, height: true });
     expect(r.hint).toMatch(/empty/i);
     expect(r.hint).toMatch(/born at the component's `size`/);
-    expect(r.hint).toMatch(/Arrange|fit_marking/);
+    expect(r.hint).toMatch(/layout follows the children/);
     const nominal = ok(await measure('fit-slot-px'));
     expect(nominal.hint).toBeUndefined();
   });
@@ -278,7 +278,7 @@ describe('measure_component: the response', () => {
     const r = ok(await measure('fit-plain', { size: { width: 90 } }));
     expect(r.follows).toEqual({ width: false, height: false });
     expect(r.units).toEqual({ width: 90, height: 40 });
-    expect(r.hint).toContain('not-fittable');
+    expect(r.hint).toContain('does not follow the content');
   });
 
   it('size is the base of a kept axis', async () => {
@@ -360,48 +360,68 @@ describe('measure_component: the errors', () => {
 describe('measure_component equals fit_marking (decision 10)', () => {
   const edge = (density: number) => (density === 3 ? DENSE : IMAGE);
 
+  // Stage #3136: the marking is laid out the moment it is created, so it already has the size `fit_marking` gives (a
+  // second `fit_marking` finds nothing to do). The rectangle given at creation no longer sets a kept axis either: it is
+  // the component's own `size` (the measure's default base), not the 200 x 100 of the rectangle.
+  const rectOf = async (typeId: string, density: number, fit: boolean) => {
+    const values = { label: LONG_LABEL, tall: null };
+    const result = await runBatch(
+      loaded,
+      [
+        {
+          op: 'create_marking',
+          as: '$b',
+          container: edge(density),
+          rect: {
+            x: 20 * density,
+            y: 20 * density,
+            width: 200 * density,
+            height: 100 * density,
+          },
+          annotation: { type: `${FIT_SPEC_ID}/${typeId}`, values },
+        } as Operation,
+        ...(fit ? [{ op: 'fit_marking', marking: '$b' } as Operation] : []),
+      ],
+      {
+        readSource: () => Promise.reject(new Error('no files')),
+        readSpecInput: () => Promise.reject(new Error('no files')),
+        takenImageFiles: new Set<string>(),
+        now: () => new Date(NOW),
+      },
+    );
+    expect(result.errors).toEqual([]);
+    const id = (result.aliases.get('$b') as { id: string }).id;
+    const rect = result.project.markings.find((m) => m.id === id)!.rect;
+    return { width: rect.width, height: rect.height };
+  };
+
   for (const density of [1, 3]) {
     for (const typeId of ['fit-hug', 'fit-button', 'fit-scaled']) {
       it(`${typeId} at density ${density}`, async () => {
-        const values = { label: LONG_LABEL, tall: null };
-        const result = await runBatch(
-          loaded,
-          [
-            {
-              op: 'create_marking',
-              as: '$b',
-              container: edge(density),
-              rect: {
-                x: 20 * density,
-                y: 20 * density,
-                width: 200 * density,
-                height: 100 * density,
-              },
-              annotation: { type: `${FIT_SPEC_ID}/${typeId}`, values },
-            } as Operation,
-            { op: 'fit_marking', marking: '$b' } as Operation,
-          ],
-          {
-            readSource: () => Promise.reject(new Error('no files')),
-            readSpecInput: () => Promise.reject(new Error('no files')),
-            takenImageFiles: new Set<string>(),
-            now: () => new Date(NOW),
-          },
-        );
-        expect(result.errors).toEqual([]);
-        const id = (result.aliases.get('$b') as { id: string }).id;
-        const rect = result.project.markings.find((m) => m.id === id)!.rect;
         const r = ok(
           await measure(typeId, {
             values: { label: LONG_LABEL },
             container: edge(density),
-            size: { width: 200, height: 100 },
           }),
         );
-        expect({ width: rect.width, height: rect.height }).toEqual(r.pixels);
+        expect(await rectOf(typeId, density, false)).toEqual(r.pixels);
+        expect(await rectOf(typeId, density, true)).toEqual(r.pixels);
       });
     }
   }
+
+  it('fit-button keeps its own width: a marking given 200 px is the 120 of its size, and the measure with that base is the 200 it was asked for', async () => {
+    const own = ok(await measure('fit-button', { values: { label: LONG_LABEL } }));
+    expect(own.units.width).toBe(120);
+    const based = ok(
+      await measure('fit-button', {
+        values: { label: LONG_LABEL },
+        size: { width: 200 },
+      }),
+    );
+    expect(based.units.width).toBe(200);
+    expect((await rectOf('fit-button', 1, false)).width).toBe(own.pixels.width);
+  });
 });
 
 // PC2 (#2973, stage #2928, decisions 1, 2 and 5): `measure_component` of a package folder (`path` + `project`)

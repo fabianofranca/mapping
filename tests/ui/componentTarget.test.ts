@@ -40,7 +40,6 @@ describe('Add label inside a component with a slot', () => {
     locale.value = 'en-US';
     const p = project();
     const name = slotTargetName(p, marking(p, 'N1'));
-    // pt-BR kept: shared fixture data asserted by tests/model, tests/components (type name of notesFixtures)
     expect(name).toBe('Note');
     expect(
       addLabel({ containerId: 'A', parentId: 'M', destination: { kind: 'slot', name } }),

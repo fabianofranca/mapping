@@ -21,7 +21,7 @@ import { existingItems, type SelectionItem } from '../../store/ui';
 import { arrowShape, elbowLanePoints, type ArrowShape } from '../arrowGeometry';
 import { absorbCandidates, type AbsorbCandidate } from '../containment';
 import type { Draft } from '../frame';
-import type { Corner } from '../imageGeometry';
+import type { Corner, Handle } from '../imageGeometry';
 import type { StructuralContext, StructuralTarget } from '../structuralDrop';
 import { canvasToImagePixel, rectFromPoints, type RectLimits } from '../markingGeometry';
 import type { Point } from '../viewport';
@@ -69,6 +69,11 @@ export type Gesture =
        * of the project.
        */
       structure: StructuralContext | null;
+      /**
+       * The marking's canvas rectangle when the drag started (set with `structure`): the dropped rectangle is this
+       * one moved by the pointer, because the layout puts a stored child back in its slot in every preview (CL1, 6.7).
+       */
+      startFootprint: Rect | null;
       /** Where the release would put it: the last target computed (`null`: over nothing, loose). */
       target: StructuralTarget;
     }
@@ -89,7 +94,8 @@ export type Gesture =
       readonly kind: 'resize-marking';
       readonly pointerId: number;
       readonly markingId: string;
-      readonly corner: Corner;
+      /** The corner or edge being dragged; the opposite one stays where it was. */
+      readonly handle: Handle;
       /** Position of the marking's space: the container's or the identity, on the canvas. */
       readonly placement: Placement;
       readonly startRect: Rect;
@@ -360,13 +366,14 @@ export function startGesture(
           dx: 0,
           dy: 0,
           structure: null,
+          startFootprint: null,
           target: null,
         }
       : {
           kind: 'resize-marking',
           pointerId,
           markingId: marking.id,
-          corner: intent.corner,
+          handle: intent.handle,
           placement: space.placement,
           startRect: marking.rect,
           limits: { outer: space.bounds },
