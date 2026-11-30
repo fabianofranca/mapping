@@ -3,6 +3,7 @@
 ## Adicionado
 
 - The `slot-fill` fixture library (`tests/fixtures/slot-fill/`: `list`, `cells`, `stack`, `row`, `panel`, `center`, `bar`, `label`, `dot`) that the stage's tests and script use.
+- Test script R70 — Fill in a slot and the drawing order (11 steps, in block 8 of the full round): a list and a grid of `fill` bars, `align`, a `hug` parent, a row's main axis, the two kinds of `none`, the Material 3 case of #3350, an old project that lists the difference and fits, and the drawing order in the PNG, the canvas and the click.
 
 ## Alterado
 
@@ -13,6 +14,8 @@
 - Projects with Material 3 lists, grids and scaffolds will list several items under **Size differs from its materialization** until they are fitted (**Fit to materialization**, or `fit_marking` in the MCP). Opening a project changes nothing on screen.
 - The example project is refitted to the new sizes.
 - The `dist/index.html` ceiling went up 16 KiB, from 2,899,968 to 2,916,352 bytes, by the budget rule (the slot-fill layout engine); above the limits, `bug` #3379 for the owner to review.
+
+- Test scripts (phase SF3): R17.4 batch annotates **Cancel** and **New** before the list (the list now fills the Scaffold's room, 360 × 736, and would adopt a marking annotated after it) and its expected sizes say so; the expected Column height of R9.25 (280 × 40) and R9.26 (280 × 120) now says that it hugs its children (the old text said 280 × 180). R9.4, R9.7, R9.11 and R58 were swept and give the same sizes as before the stage.
 
 ## Corrigido
 
