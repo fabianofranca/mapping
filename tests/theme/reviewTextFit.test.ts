@@ -38,14 +38,14 @@ describe('review row perspective line', () => {
   const css = readFileSync('src/theme/review.css', 'utf8');
   const tsx = readFileSync('src/ui/review/ReviewRow.tsx', 'utf8');
 
-  it('does not shrink with the label and carries its full text in title', () => {
-    expect(rule(css, '.review-row-perspective')).toMatch(/flex:\s*0 0 auto/);
+  it('the label gives way before the perspective line, which still cuts inside the name column', () => {
+    expect(rule(css, '.review-row-label')).toMatch(/flex:\s*0 8 auto/);
+    expect(rule(css, '.review-row-perspective')).toMatch(/flex:\s*0 1 auto/);
+  });
+
+  it('carries its full text in title', () => {
     expect(tsx).toMatch(
       /review-row-perspective"\s+title=\{t\('review\.row\.perspective'/,
     );
-  });
-
-  it('the label has a floor, so it cannot reach 0 while the perspective stays whole', () => {
-    expect(rule(css, '.review-row-label')).not.toMatch(/min-width:\s*0\s*;/);
   });
 });

@@ -776,8 +776,8 @@
 }
 
 .review-row-label {
-  flex: 0 1 auto;
-  min-width: calc(var(--size-grid-col-min) * 0.5);
+  flex: 0 8 auto;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -793,10 +793,9 @@
   white-space: nowrap;
 }
 
-/* "Perspective: <name>" keeps its text: it gives up space last (the label and the page cut first) */
+/* "Perspective: <name>" keeps its text: the label gives up space first (it shrinks 8x faster), then the page */
 .review-row-perspective {
-  flex: 0 0 auto;
-  max-width: 60%;
+  flex: 0 1 auto;
 }
 
 .review-row-icon {
