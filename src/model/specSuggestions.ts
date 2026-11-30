@@ -95,14 +95,14 @@ function expandGroup(group: string, tokens: unknown) {
 
 // ---- Validation (`specSchema`'s superRefine) -------------------------------------------------------
 
-interface Context {
+export interface TokenEnv {
   readonly formatVersion: number;
   readonly tokens: unknown;
   readonly ctx: z.RefinementCtx;
 }
 
 /** One `$tokens` item: the version, then the group; returns its texts (none when it is an error). */
-function checkItem(group: string, at: Path, env: Context): readonly string[] {
+function checkItem(group: string, at: Path, env: TokenEnv): readonly string[] {
   const { ctx } = env;
   if (env.formatVersion < NAMED_VALUES_VERSION) {
     addSpecIssue(
@@ -120,14 +120,21 @@ function checkItem(group: string, at: Path, env: Context): readonly string[] {
   return texts;
 }
 
-/** A list with `$tokens` items: each item, then the 200 limit of the expanded list (repeats dropped). */
-function checkList(list: readonly unknown[], path: Path, env: Context): void {
+/**
+ * A list with `$tokens` items, at `listPath` (the list's own path): each item, then the 200 limit of the
+ * expanded list (repeats dropped). `suggestions` and the `completion` rules' `items` share it.
+ */
+export function checkTokenList(
+  list: readonly unknown[],
+  listPath: Path,
+  env: TokenEnv,
+): void {
   if (!list.some(isTokensItem)) return;
   const unique = new Set<string>();
   list.forEach((item, i) => {
     if (typeof item === 'string') unique.add(item);
     else if (isTokensItem(item)) {
-      for (const text of checkItem(item.$tokens, [...path, 'suggestions', i], env)) {
+      for (const text of checkItem(item.$tokens, [...listPath, i], env)) {
         unique.add(text);
       }
     }
@@ -137,7 +144,7 @@ function checkList(list: readonly unknown[], path: Path, env: Context): void {
   if (unique.size > MAX_SUGGESTIONS && literals <= MAX_SUGGESTIONS) {
     addSpecIssue(
       env.ctx,
-      [...path, 'suggestions'],
+      listPath,
       specMsg('spec.suggestionsMax', { max: MAX_SUGGESTIONS }),
     );
   }
@@ -149,18 +156,18 @@ interface FieldLike {
   readonly columns?: readonly unknown[];
 }
 
-function checkColumns(columns: readonly unknown[], path: Path, env: Context): void {
+function checkColumns(columns: readonly unknown[], path: Path, env: TokenEnv): void {
   columns.forEach((column, ci) => {
     if (!isObject(column) || column.type !== 'string') return;
     if (Array.isArray(column.suggestions)) {
-      checkList(column.suggestions, [...path, 'columns', ci], env);
+      checkTokenList(column.suggestions, [...path, 'columns', ci, 'suggestions'], env);
     }
   });
 }
 
-function checkField(field: FieldLike, path: Path, env: Context): void {
+function checkField(field: FieldLike, path: Path, env: TokenEnv): void {
   if (field.type === 'string' && field.suggestions !== undefined) {
-    checkList(field.suggestions, path, env);
+    checkTokenList(field.suggestions, [...path, 'suggestions'], env);
   }
   if (field.type === 'table' && field.columns !== undefined) {
     checkColumns(field.columns, path, env);
@@ -177,7 +184,7 @@ interface Layered {
 
 /** The `$tokens` items of every string field and column: version, group, texts and the 200 limit. */
 export function checkTokenSuggestions(spec: Layered, ctx: z.RefinementCtx): void {
-  const env: Context = { formatVersion: spec.formatVersion, tokens: spec.tokens, ctx };
+  const env: TokenEnv = { formatVersion: spec.formatVersion, tokens: spec.tokens, ctx };
   spec.layers.forEach((layer, li) => {
     layer.annotationTypes.forEach((type, ti) => {
       type.fields.forEach((field, fi) => {
@@ -189,7 +196,8 @@ export function checkTokenSuggestions(spec: Layered, ctx: z.RefinementCtx): void
 
 // ---- Expansion (`parseSpec`) -----------------------------------------------------------------------
 
-function expandList(list: readonly unknown[], tokens: unknown): string[] {
+/** The texts of a list: literals and the `$tokens` groups' texts, repeats dropped (the first wins). */
+export function expandList(list: readonly unknown[], tokens: unknown): string[] {
   const out = new Set<string>();
   for (const item of list) {
     if (typeof item === 'string') out.add(item);

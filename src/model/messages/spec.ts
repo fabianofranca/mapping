@@ -59,6 +59,22 @@ export const specMessages = {
   'spec.suggestionsGroupEmpty': 'no token in group "{group}"',
   'spec.suggestionsTokenNotText':
     'the token "{name}" of group "{group}" is not fixed text',
+  // Completion rules (`completion`, `formatVersion` 28)
+  'spec.completionRulesShape': 'must be a list of rules',
+  'spec.completionRulesMax': 'at most {max} rules',
+  'spec.completionItemsShape': 'must be a list of texts or an object of lists',
+  'spec.completionAfterMax': 'at most {max} characters',
+  'spec.completionNeedsGroup': 'a rule needs a capture group for the typed text',
+  'spec.completionPatternUnsupported':
+    'not supported in a completion pattern: {construct}',
+  'spec.completionPatternInvalid': 'invalid pattern: {reason}',
+  'spec.completionRepeatMax': 'repeat count above 100',
+  'spec.completionItemsMapNeedsBy': 'an items map needs itemsBy',
+  'spec.completionItemsByNeedsMap': 'itemsBy needs an items map',
+  'spec.completionItemsByUnknown': '"{name}" is not a named group of after',
+  'spec.completionInsertUnknown': 'unknown placeholder: {placeholder}',
+  'spec.completionInsertZeroMany': '$0 more than once',
+  'spec.completionInsertBreak': 'insert cannot have a line break',
   // Fields and columns
   'spec.columnTypeNotAllowed':
     '"{type}" is not allowed inside a table; use "string", "number", "date", "enum" or "ref"',
