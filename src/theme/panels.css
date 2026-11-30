@@ -38,6 +38,46 @@
   padding: 0 var(--space-1) 0 calc(var(--space-1) + var(--depth, 0) * var(--space-4));
   color: var(--color-text);
   border-radius: var(--radius-md);
+  position: relative;
+}
+
+/*
+ * The padlock and the ⋯ button sit over the row's right end instead of taking 52 px of it while hidden:
+ * at 900×720 the Tree is ~171 px wide and a nested name was left with 28 px (R70.11.1 of #3350). The item
+ * reserves their room only while they show (hover, focus, the current row, a lock that is on).
+ */
+.tree-actions {
+  position: absolute;
+  top: 0;
+  right: var(--space-1);
+  height: 100%;
+  display: flex;
+  align-items: center;
+  /* Hidden, the buttons must not catch clicks meant for the name under them. */
+  pointer-events: none;
+}
+
+.tree-row:hover .tree-actions,
+.tree-row:focus-within .tree-actions,
+.tree-row-current .tree-actions,
+.tree-actions:has(.tree-lock-on, .tree-lock-inherited) {
+  pointer-events: auto;
+}
+
+.tree-row:hover .tree-item,
+.tree-row:focus-within .tree-item,
+.tree-row-current .tree-item {
+  padding-right: calc(var(--control-height-sm) * 2 + var(--space-2));
+}
+
+.tree-row:has(.tree-lock-on, .tree-lock-inherited) .tree-item {
+  padding-right: calc(var(--control-height-sm) + var(--space-1));
+}
+
+.tree-row:hover:has(.tree-lock-on, .tree-lock-inherited) .tree-item,
+.tree-row:focus-within:has(.tree-lock-on, .tree-lock-inherited) .tree-item,
+.tree-row-current:has(.tree-lock-on, .tree-lock-inherited) .tree-item {
+  padding-right: calc(var(--control-height-sm) * 2 + var(--space-2));
 }
 
 .tree-row:hover {

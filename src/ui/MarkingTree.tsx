@@ -186,8 +186,10 @@ export function MarkingTree({ project, selection, onSelect }: MarkingTreeProps) 
         <span class="tree-toggle tree-toggle-empty" aria-hidden="true" />
       )}
       {item}
-      {lock}
-      {menu}
+      <span class="tree-actions">
+        {lock}
+        {menu}
+      </span>
     </div>
   );
 
