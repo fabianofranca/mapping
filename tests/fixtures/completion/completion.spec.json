@@ -1,0 +1,126 @@
+{
+  "format": "mapping-spec",
+  "formatVersion": 28,
+  "id": "completion",
+  "name": "Test completion",
+  "version": 1,
+  "tokens": {
+    "axes": {
+      "theme": ["light", "dark"]
+    },
+    "values": {
+      "btn": {
+        "$value": "btn",
+        "$group": "css"
+      },
+      "card": {
+        "$value": "card",
+        "$group": "css"
+      },
+      "old": {
+        "$value": "legacy",
+        "$group": "css",
+        "$notices": [
+          {
+            "kind": "deprecated",
+            "message": "Use btn."
+          }
+        ]
+      }
+    }
+  },
+  "layers": [
+    {
+      "id": "ui",
+      "name": "Interface",
+      "color": "#6750A4",
+      "annotationTypes": [
+        {
+          "id": "html-block",
+          "name": "Html block",
+          "fields": [
+            {
+              "key": "markup",
+              "type": "string",
+              "suggestions": ["TODO", "FIXME"],
+              "completion": {
+                "rules": [
+                  {
+                    "after": "\\sclass=\"(?:[^\"]*\\s)?(\\w*)",
+                    "items": [
+                      {
+                        "$tokens": "css"
+                      }
+                    ]
+                  },
+                  {
+                    "after": "<(?<tag>\\w+)[^>]*\\s(\\w*)",
+                    "itemsBy": "tag",
+                    "items": {
+                      "a": ["href", "target"],
+                      "*": ["class", "id"]
+                    },
+                    "insert": "$item=\"$0\""
+                  },
+                  {
+                    "after": "<(\\w*)",
+                    "items": ["div", "a", "span", "p"],
+                    "insert": "$item>$0</$item>"
+                  },
+                  {
+                    "after": "(a|aa)+#(\\w*)",
+                    "items": ["ok"]
+                  }
+                ]
+              }
+            },
+            {
+              "key": "snippets",
+              "type": "table",
+              "columns": [
+                {
+                  "key": "markup",
+                  "type": "string",
+                  "completion": {
+                    "rules": [
+                      {
+                        "after": "\\sclass=\"(?:[^\"]*\\s)?(\\w*)",
+                        "items": [
+                          {
+                            "$tokens": "css"
+                          }
+                        ]
+                      },
+                      {
+                        "after": "<(?<tag>\\w+)[^>]*\\s(\\w*)",
+                        "itemsBy": "tag",
+                        "items": {
+                          "a": ["href", "target"],
+                          "*": ["class", "id"]
+                        },
+                        "insert": "$item=\"$0\""
+                      },
+                      {
+                        "after": "<(\\w*)",
+                        "items": ["div", "a", "span", "p"],
+                        "insert": "$item>$0</$item>"
+                      },
+                      {
+                        "after": "(a|aa)+#(\\w*)",
+                        "items": ["ok"]
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "key": "size",
+              "type": "number"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

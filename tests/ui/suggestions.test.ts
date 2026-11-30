@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  applyCompletion,
   containsWord,
   filterSuggestions,
   mergeLinkedItems,
@@ -110,5 +111,45 @@ describe('mergeLinkedItems', () => {
       { label: 'String' },
       { label: 'Int' },
     ]);
+  });
+});
+
+describe('applyCompletion', () => {
+  it('replaces the prefix with the item and puts the cursor after it by default', () => {
+    expect(applyCompletion('<d', 2, 1, '$item', 'div')).toEqual({
+      text: '<div',
+      cursor: 4,
+    });
+  });
+
+  it('expands $item (repeatable) and $0 for the cursor', () => {
+    expect(applyCompletion('<d', 2, 1, '$item>$0</$item>', 'div')).toEqual({
+      text: '<div></div>',
+      cursor: 5,
+    });
+    expect(applyCompletion('<a cl', 5, 3, '$item="$0"', 'class')).toEqual({
+      text: '<a class=""',
+      cursor: 10,
+    });
+  });
+
+  it('$$ is a literal dollar and a lone $ stays as written', () => {
+    expect(applyCompletion('x', 1, 0, '$$$item', 'a')).toEqual({ text: '$a', cursor: 2 });
+    expect(applyCompletion('', 0, 0, 'a$', 'b')).toEqual({ text: 'a$', cursor: 2 });
+  });
+
+  it('keeps what comes after the cursor and works with an empty prefix', () => {
+    expect(applyCompletion('<>tail', 1, 1, '$item', 'p')).toEqual({
+      text: '<p>tail',
+      cursor: 2,
+    });
+    expect(applyCompletion('ab', 1, 1, '$item$0!', 'X')).toEqual({
+      text: 'aX!b',
+      cursor: 2,
+    });
+  });
+
+  it('clamps an out-of-range cursor and prefix start', () => {
+    expect(applyCompletion('ab', 9, 7, '$item', 'z')).toEqual({ text: 'abz', cursor: 3 });
   });
 });
