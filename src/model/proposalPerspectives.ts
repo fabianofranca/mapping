@@ -74,24 +74,36 @@ type Add = (path: (string | number)[], message: string) => void;
 /** Rules of `imageId` and `markingId` of a perspective change (the other entities' stay in the schema). */
 export function checkPerspectiveHeader(c: Header, add: Add): void {
   const root = c.kind === 'update' ? perspectiveItemRoot(c.field) : null;
-  if (root === null) {
-    if (c.imageId !== null || c.markingId !== null) {
-      add(['imageId'], 'project changes have neither imageId nor markingId');
-    }
-    return;
+  if (root !== null) {
+    const issue = itemsHeaderIssue(c, root);
+    if (issue !== null) add(issue.path, issue.message);
+  } else if (c.imageId !== null || c.markingId !== null) {
+    add(['imageId'], 'project changes have neither imageId nor markingId');
   }
+}
+
+/** An `items.<root>` change sits at its root's level: exactly one of `imageId` and `markingId`, equal to the root. */
+function itemsHeaderIssue(
+  c: Header,
+  root: string,
+): { path: string[]; message: string } | null {
   if (c.imageId !== null && c.markingId !== null) {
-    add(['markingId'], 'an items change has imageId or markingId, not both');
-  } else if (c.imageId === null && c.markingId === null) {
-    add(
-      ['imageId'],
-      'required: imageId (a container root) or markingId (a marking root)',
-    );
-  } else if (c.imageId !== null && c.imageId !== root) {
-    add(['imageId'], `must be "${root}"`);
-  } else if (c.markingId !== null && c.markingId !== root) {
-    add(['markingId'], `must be "${root}"`);
+    return {
+      path: ['markingId'],
+      message: 'an items change has imageId or markingId, not both',
+    };
   }
+  if (c.imageId === null && c.markingId === null) {
+    return {
+      path: ['imageId'],
+      message: 'required: imageId (a container root) or markingId (a marking root)',
+    };
+  }
+  if ((c.imageId ?? c.markingId) === root) return null;
+  return {
+    path: [c.imageId === null ? 'markingId' : 'imageId'],
+    message: `must be "${root}"`,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -170,22 +182,20 @@ function itemChanges(
   expected: Perspective | undefined,
   next: Perspective,
 ): Draft[] {
-  const out: Draft[] = [];
   const was = new Map((before?.items ?? []).map((i) => [i.root, i]));
   const wanted = new Map((expected?.items ?? []).map((i) => [i.root, i]));
   const kept = new Set(next.items.map((i) => i.root));
-  for (const item of next.items) {
-    if (sameEntry(wanted.get(item.root), item)) continue;
-    out.push(
+  const placed = next.items
+    .filter((item) => !sameEntry(wanted.get(item.root), item))
+    .map((item) =>
       itemChange(after, next, item.root, entryOf(was.get(item.root)), entryOf(item)),
     );
-  }
-  for (const item of expected?.items ?? []) {
-    if (kept.has(item.root)) continue;
-    const from = was.get(item.root) ?? item;
-    out.push(itemChange(after, next, item.root, entryOf(from), null));
-  }
-  return out;
+  const left = (expected?.items ?? [])
+    .filter((item) => !kept.has(item.root))
+    .map((item) =>
+      itemChange(after, next, item.root, entryOf(was.get(item.root) ?? item), null),
+    );
+  return [...placed, ...left];
 }
 
 function changesOfExisting(
