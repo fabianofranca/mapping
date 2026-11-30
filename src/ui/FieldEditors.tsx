@@ -320,6 +320,7 @@ export function SimpleEditor({
               ? mergeLinkedItems(linked.items, field.suggestions ?? [])
               : field.suggestions
           }
+          completion={field.completion}
           onCommit={(next, chosen) => {
             const value = next === '' ? null : next;
             return report(
