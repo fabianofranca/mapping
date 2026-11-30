@@ -88,6 +88,15 @@ describe('Catalog dialog (CL1)', () => {
     ).toMatch(/opacity:\s*1/);
   });
 
+  it('CP6: the frame no longer reads the app surface: the preview surface is a fixed light neutral', () => {
+    const body = rule(catalog, '.catalog-image-frame');
+    expect(body).not.toMatch(/--color-surface\b/);
+    expect(body).toMatch(/background:\s*var\(--color-preview-surface\)/);
+    expect(tokenValue('color-preview-surface', 'light')).toBe(
+      tokenValue('color-preview-surface', 'dark'),
+    );
+  });
+
   it('1.2: the frame background keeps the inactive Slider track (#E8DEF8) distinguishable', () => {
     const bg = /background:\s*var\(--([\w-]+)\)/.exec(
       rule(catalog, '.catalog-image-frame'),

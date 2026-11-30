@@ -34,6 +34,7 @@ const key: ExampleImageKey = {
   example: 'preview',
   width: 40,
   height: 20,
+  mode: '',
   fontsEpoch: 0,
   imagesEpoch: 0,
 };
@@ -59,6 +60,20 @@ describe('example image cache', () => {
     cache.get({ ...key, fontsEpoch: 1 }, () => root);
     cache.get({ ...key, imagesEpoch: 1 }, () => root);
     expect(rasterize).toHaveBeenCalledTimes(6);
+  });
+
+  // CP6 (decision 16 of #3300): the mode is part of the scene.
+  it('two modes are two entries, and the default mode ("") is its own', () => {
+    const rasterize = vi.fn(() => `data:image/png;base64,${Math.random()}`);
+    const cache = createExampleImageCache(rasterize);
+    const light = cache.get({ ...key, mode: 'light' }, () => root);
+    const dark = cache.get({ ...key, mode: 'dark' }, () => root);
+    cache.get(key, () => root);
+    expect(light?.url).not.toBe(dark?.url);
+    expect(rasterize).toHaveBeenCalledTimes(3);
+    expect(cache.size).toBe(3);
+    cache.get({ ...key, mode: 'dark' }, () => root);
+    expect(rasterize).toHaveBeenCalledTimes(3);
   });
 
   it('the images epoch invalidates the entry: the image that finishes loading is redrawn', () => {

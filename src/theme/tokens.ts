@@ -42,6 +42,11 @@ export const LAYER_COLORS: readonly string[] = [
 const COLORS: Readonly<Record<string, TokenValue>> = {
   'color-bg': { light: '#f6f7f9', dark: '#12151a' },
   'color-surface': { light: '#ffffff', dark: '#1c2027' },
+  /**
+   * The Catalog preview frame when the library gives no surface of its own: a fixed light neutral,
+   * never the app theme (the library draws its own colors, made for a light surface).
+   */
+  'color-preview-surface': { light: '#ffffff', dark: '#ffffff' },
   'color-hover': { light: '#eef1f4', dark: '#262b33' },
   'color-pressed': { light: '#e3e7ec', dark: '#2f353f' },
   'color-canvas-bg': { light: '#e4e7eb', dark: '#0b0d11' },

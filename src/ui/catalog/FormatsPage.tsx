@@ -7,6 +7,7 @@ import {
   type FormatExampleView,
   type FormatFunctions,
   type FormatRunner,
+  catalogSurface,
   definedFormatFunctions,
   drawFormatExample,
   formatPluginInputOf,
@@ -14,7 +15,7 @@ import {
 import { reportError } from '../../utils/report';
 import type { ExampleImage } from '../../canvas/components/exampleImages';
 import { Button } from '../controls';
-import { PreviewImage } from './PreviewImage';
+import { PreviewImage, previewFrameStyle } from './PreviewImage';
 import {
   type CatalogImages,
   type CatalogRenderer,
@@ -135,7 +136,9 @@ function ExampleView({
   view,
   urls,
   idle,
+  surface,
 }: {
+  readonly surface: string | undefined;
   readonly view: FormatExampleView | undefined;
   /** No runner: nothing is running, so nothing is awaited. */
   readonly idle: boolean;
@@ -154,7 +157,7 @@ function ExampleView({
           {urls.map((screen, i) => (
             <li key={i} class="catalog-format-screen">
               {screen.image === null ? (
-                <div class="catalog-image-frame">
+                <div class="catalog-image-frame" style={previewFrameStyle(surface)}>
                   <span class="muted">{t('catalog.gallery.unavailable')}</span>
                 </div>
               ) : (
@@ -163,6 +166,7 @@ function ExampleView({
                   width={screen.image.width}
                   height={screen.image.height}
                   title={screen.name}
+                  surface={surface}
                 />
               )}
             </li>
@@ -193,12 +197,24 @@ interface ExampleProps {
   readonly renderer: CatalogRenderer;
   readonly fontsEpoch: number;
   readonly images: CatalogImages | undefined;
+  /** The library's surface in its default mode (File formats has no mode selector). */
+  readonly surface: string | undefined;
   readonly idle: boolean;
 }
 
 function Example(props: ExampleProps) {
-  const { format, example, view, specId, version, renderer, fontsEpoch, images, idle } =
-    props;
+  const {
+    format,
+    example,
+    view,
+    specId,
+    version,
+    renderer,
+    fontsEpoch,
+    images,
+    surface,
+    idle,
+  } = props;
   const imagesEpoch = renderer.imagesEpoch.value + (images?.epoch ?? 0);
   const imageSource = images?.source;
   const urls = useMemo(() => {
@@ -211,6 +227,7 @@ function Example(props: ExampleProps) {
         example: `${example.name}#${i}`,
         width: container.drawing.root.width,
         height: container.drawing.root.height,
+        mode: '',
         fontsEpoch,
         imagesEpoch,
       };
@@ -240,7 +257,7 @@ function Example(props: ExampleProps) {
   return (
     <li class="catalog-format-example">
       <p class="catalog-gallery-name">{example.name}</p>
-      <ExampleView view={view} urls={urls} idle={idle} />
+      <ExampleView view={view} urls={urls} idle={idle} surface={surface} />
       <ExampleText text={example.text} />
     </li>
   );
@@ -304,6 +321,7 @@ export function FormatsPage({
   run,
 }: FormatsPageProps) {
   const results = useFormatResults(catalog, run, renderer.measure, fontsEpoch);
+  const surface = catalogSurface(catalog, undefined);
   return (
     <article class="catalog-page" aria-label={t('catalog.formats.page')}>
       <header class="catalog-page-header">
@@ -324,6 +342,7 @@ export function FormatsPage({
               renderer={renderer}
               fontsEpoch={fontsEpoch}
               images={images}
+              surface={surface}
             />
           ))}
         </ul>

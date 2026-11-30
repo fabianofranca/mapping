@@ -8,6 +8,7 @@ const FAMILIES: Record<string, readonly string[]> = {
     'color-selection-muted',
     'color-success-bg',
     'color-card',
+    'color-preview-surface',
   ],
   canvas: [
     'cv-line',
