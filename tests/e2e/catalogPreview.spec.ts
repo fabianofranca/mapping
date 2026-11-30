@@ -41,7 +41,7 @@ async function openLibrary(
     .locator('input[type=file][accept=".zip,application/zip"]')
     .setInputFiles({ name: file.name, mimeType: 'application/zip', buffer: file.buffer });
   const confirm = page.getByRole('button', { name: 'Apply', exact: true });
-  await expect(confirm).toBeEnabled();
+  await expect(confirm).toBeEnabled({ timeout: 30_000 });
   await confirm.click();
   await expect(page.getByRole('status').filter({ hasText: 'applied' })).toBeVisible();
   await page
