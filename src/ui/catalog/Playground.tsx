@@ -5,6 +5,7 @@ import {
   type CatalogEntry,
   type FieldValues,
   type JsonValue,
+  catalogSurface,
   clampPlaygroundSize,
   drawEntry,
   entryHugAxes,
@@ -37,6 +38,8 @@ interface PlaygroundProps {
   /** The specialization and its package images (absent = the placeholder). */
   readonly specId?: string;
   readonly images?: CatalogImages;
+  /** The library's drawing mode (absent = its default one). */
+  readonly mode?: string;
 }
 
 interface Drawn {
@@ -50,12 +53,15 @@ interface Drawn {
 }
 
 export function Playground({
+  catalog,
   entry,
   renderer,
   fontsEpoch = 0,
   specId = '',
   images,
+  mode,
 }: PlaygroundProps) {
+  const surface = catalogSurface(catalog, mode);
   const component = entry.component;
   // A remote image that finishes loading (or the consent that changes) redraws the preview.
   const imagesEpoch = renderer.imagesEpoch.value + (images?.epoch ?? 0);
@@ -64,12 +70,16 @@ export function Playground({
   const [values, setValues] = useState<Readonly<Record<string, unknown>>>(initial);
   // Axes the user pinned by typing; the `hug` ones outside this follow the content.
   const [manual, setManual] = useState<{ width?: number; height?: number }>({});
-  const hug = useMemo(() => entryHugAxes(entry, values as FieldValues), [entry, values]);
+  const hug = useMemo(
+    () => entryHugAxes(entry, values as FieldValues, mode),
+    [entry, values, mode],
+  );
   const autoWidth = hug.width && manual.width === undefined;
   const autoHeight = hug.height && manual.height === undefined;
   const size = useMemo(
     () =>
       fittedSize(entry, values as FieldValues, renderer.measure, {
+        ...(mode === undefined ? {} : { mode }),
         base: {
           width: manual.width ?? component?.size.width ?? 1,
           height: manual.height ?? component?.size.height ?? 1,
@@ -78,7 +88,7 @@ export function Playground({
       }),
     // `fontsEpoch`: the loaded fonts change the text measurement.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [entry, component, values, manual, autoWidth, autoHeight, renderer, fontsEpoch],
+    [entry, component, values, manual, autoWidth, autoHeight, renderer, fontsEpoch, mode],
   );
   const [drawn, setDrawn] = useState<Drawn>({ image: null, warnings: [] });
 
@@ -86,7 +96,13 @@ export function Playground({
     if (component === null) return;
     const frame = requestAnimationFrame(() => {
       try {
-        const drawing = drawEntry(entry, values as FieldValues, renderer.measure, size);
+        const drawing = drawEntry(
+          entry,
+          values as FieldValues,
+          renderer.measure,
+          size,
+          mode,
+        );
         if (drawing === null) {
           setDrawn({ image: null, warnings: [] });
           return;
@@ -124,6 +140,7 @@ export function Playground({
     imagesEpoch,
     specId,
     imageSource,
+    mode,
   ]);
 
   const range = useMemo(
@@ -206,9 +223,10 @@ export function Playground({
             height={drawn.image.height}
             title={entry.type.name}
             alt={t('catalog.playground.alt', { name: entry.type.name })}
+            surface={surface}
           />
         ) : (
-          <div class="catalog-image-frame">
+          <div class="catalog-image-frame catalog-image-frame-empty">
             <span class="muted">{t('catalog.playground.drawing')}</span>
           </div>
         )}

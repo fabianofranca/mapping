@@ -40,6 +40,35 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+describe('PreviewImage: the frame background (CP6)', () => {
+  it('is the surface of the drawn mode', () => {
+    const { container } = render(
+      <PreviewImage url={SRC} width={40} height={20} title="Text" surface="#141218" />,
+    );
+    const frame = container.querySelector<HTMLElement>('.catalog-image-frame')!;
+    expect(frame.style.backgroundColor).toBe('rgb(20, 18, 24)');
+  });
+
+  it('is the fixed preview surface when the library has none', () => {
+    const { container } = show();
+    const frame = container.querySelector<HTMLElement>('.catalog-image-frame')!;
+    expect(frame.style.backgroundColor).toBe('var(--color-preview-surface)');
+  });
+
+  it('is the same one in the View at 100% dialog', async () => {
+    shownWidth(100);
+    render(
+      <PreviewImage url={SRC} width={412} height={64} title="Text" surface="#141218" />,
+    );
+    await userEvent.click(
+      screen.getByRole('button', { name: t('catalog.preview.viewFull') }),
+    );
+    const dialog = screen.getByRole('dialog');
+    const full = dialog.querySelector<HTMLElement>('.catalog-image-frame-full')!;
+    expect(full.style.backgroundColor).toBe('rgb(20, 18, 24)');
+  });
+});
+
 describe('PreviewImage (CP5)', () => {
   it('the image width is its logical width, capped by the frame', () => {
     show(412, 64);

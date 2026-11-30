@@ -170,6 +170,19 @@
   font: var(--t-text-heading);
 }
 
+.catalog-gallery-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-2);
+}
+
+.catalog-gallery-heading h3 {
+  margin: 0;
+}
+
 .catalog-table-wrap,
 .catalog-page .markdown-table {
   overflow-x: auto;
@@ -356,9 +369,10 @@
   /* The frame does not scroll: the image shrinks to it (`max-width: 100%`) and View at 100% shows
      it whole in a dialog. */
   overflow: hidden;
-  /* Surface, not the canvas background: the Slider's inactive track (#E8DEF8) disappears over the
-     gray of the light canvas (1.04:1) and shows over the surface. */
-  background: var(--color-surface);
+  /* The library's surface in the drawn mode (the frame's inline `background-color`), else this fixed
+     light neutral: never the app theme. The Slider's inactive track (#E8DEF8) disappears over the
+     gray of the light canvas (1.04:1) and shows over a light surface. */
+  background: var(--color-preview-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
 }
@@ -372,6 +386,12 @@
   /* Automatic margin in place of `justify-content: center` on the frame: it centers what fits. */
   margin-inline: auto;
   flex: none;
+}
+
+/* Nothing drawn (placeholder text): the app's surface, so the muted text stays readable in both app
+   themes; the preview surface only backs a drawing. */
+.catalog-image-frame-empty {
+  background: var(--color-surface);
 }
 
 /* The same image at 100 % in the dialog: the frame scrolls only if the window is too narrow. */

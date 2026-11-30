@@ -32,6 +32,16 @@ export function dialogSizeFor(imageWidth: number, viewport: number): DialogSize 
   return 'lg';
 }
 
+/**
+ * The frame's background: the library's surface in the drawn mode, else the fixed light neutral
+ * (`color-preview-surface`). Preact's `style` object, never `style=""` (CSP).
+ */
+export function previewFrameStyle(surface: string | undefined): {
+  readonly backgroundColor: string;
+} {
+  return { backgroundColor: surface ?? 'var(--color-preview-surface)' };
+}
+
 /** Below 100 %: the browser draws the image narrower than its logical width. */
 function isShrunk(img: HTMLImageElement | null, width: number): boolean {
   const shown = img?.clientWidth ?? 0;
@@ -46,6 +56,8 @@ interface PreviewImageProps {
   /** The example's name: the dialog's title and, without `alt`, the image's name. */
   readonly title: string;
   readonly alt?: string;
+  /** The library's surface in the drawn mode (`catalogSurface`); absent = the fixed preview surface. */
+  readonly surface?: string | undefined;
 }
 
 export function PreviewImage({
@@ -54,6 +66,7 @@ export function PreviewImage({
   height,
   title,
   alt = title,
+  surface,
 }: PreviewImageProps) {
   const imageRef = useRef<HTMLImageElement>(null);
   const [shrunk, setShrunk] = useState(false);
@@ -73,7 +86,7 @@ export function PreviewImage({
   }, [url, width]);
 
   return (
-    <div class="catalog-image-frame">
+    <div class="catalog-image-frame" style={previewFrameStyle(surface)}>
       <img
         ref={imageRef}
         class="catalog-image"
@@ -98,7 +111,10 @@ export function PreviewImage({
           onCancel={() => setOpen(false)}
           actions={<Button onClick={() => setOpen(false)}>{t('common.close')}</Button>}
         >
-          <div class="catalog-image-frame catalog-image-frame-full">
+          <div
+            class="catalog-image-frame catalog-image-frame-full"
+            style={previewFrameStyle(surface)}
+          >
             <img
               class="catalog-image"
               src={url}

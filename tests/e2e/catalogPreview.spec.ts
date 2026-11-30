@@ -4,6 +4,8 @@ import { join } from 'node:path';
 import JSZip from 'jszip';
 import { createProject, projectAction } from './helpers';
 
+// CP6 (#3307, decision 16 of #3300): the preview draws in a mode of the library on that mode's
+// surface, whatever the app theme; the Mode selector switches it.
 // CP5 (#3306, decisions 14 and 15 of #3300): each Catalog image covers the whole drawn area
 // (shadows, outer strokes, unclipped children), fits its frame without a scroll at 1280 and at
 // the 900 px minimum window, and View at 100% shows it at its real size.
@@ -198,4 +200,77 @@ test('a small component (Checkbox) has no View at 100% button', async ({ page })
   const dialog = await openType(page, 'checkbox', 'Checkbox');
   await dialog.locator('.catalog-gallery-item').first().hover();
   await expect(dialog.getByRole('button', { name: 'View at 100%' })).toHaveCount(0);
+});
+
+/** The first Gallery frame's background and the mean brightness (0..1) of the opaque pixels of its image. */
+async function frameAndInk(dialog: ReturnType<Page['getByRole']>) {
+  const item = dialog.locator('.catalog-gallery-item').first();
+  const background = await item
+    .locator('.catalog-image-frame')
+    .evaluate((frame) => getComputedStyle(frame).backgroundColor);
+  const ink = await item.locator('img').evaluate(async (img: HTMLImageElement) => {
+    await img.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = img.naturalWidth;
+    canvas.height = img.naturalHeight;
+    const context = canvas.getContext('2d');
+    if (context === null) throw new Error('no 2d context');
+    context.drawImage(img, 0, 0);
+    const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
+    let sum = 0;
+    let count = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i + 3]! < 200) continue;
+      sum += (data[i]! * 0.3 + data[i + 1]! * 0.59 + data[i + 2]! * 0.11) / 255;
+      count += 1;
+    }
+    return count === 0 ? -1 : sum / count;
+  });
+  return { background, ink };
+}
+
+test('Material 3 Text on a dark app: the frame is the light surface with dark text; Mode > Dark flips both', async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.setViewportSize(sizes[0]!);
+  await openMaterial3(page);
+  const dialog = await openType(page, 'text', 'Text');
+  const mode = dialog.getByRole('group', { name: 'Mode' });
+  await expect(mode.getByRole('button', { name: 'Light' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  const light = await frameAndInk(dialog);
+  expect(light.background).toBe('rgb(254, 247, 255)');
+  expect(light.ink).toBeGreaterThanOrEqual(0);
+  expect(light.ink).toBeLessThan(0.4);
+
+  await mode.getByRole('button', { name: 'Dark' }).click();
+  await expect
+    .poll(async () => (await frameAndInk(dialog)).background)
+    .toBe('rgb(20, 18, 24)');
+  const dark = await frameAndInk(dialog);
+  expect(dark.ink).toBeGreaterThan(0.6);
+  // The Playground draws in Dark too.
+  const stage = dialog.locator('.catalog-playground-stage .catalog-image-frame');
+  await expect(stage).toHaveCSS('background-color', 'rgb(20, 18, 24)');
+});
+
+test('a library with no modes shows no Mode selector and a white frame', async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.setViewportSize(sizes[0]!);
+  await openLibrary(
+    page,
+    { name: 'catalog-preview.zip', buffer: await fixtureZip() },
+    'Test catalog preview',
+  );
+  const dialog = await openType(page, 'badged-button', 'Badged button');
+  await expect(dialog.getByRole('group', { name: 'Mode' })).toHaveCount(0);
+  const { background } = await frameAndInk(dialog);
+  expect(background).toBe('rgb(255, 255, 255)');
 });

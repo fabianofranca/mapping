@@ -26,6 +26,7 @@ import { locale } from '../../../src/store/settings';
 import { CatalogView, resolveCatalogLink } from '../../../src/ui/catalog/CatalogView';
 import { createCatalogRenderer } from '../../../src/ui/catalog/renderer';
 import { emptyProject } from '../../model/fixtures';
+import { files as m3Files } from '../../support/material3Library';
 import { material3Package, material3Spec } from '../../storage/packageFixture';
 
 // B5: presentation of the Catalog (list, page, gallery, playground) over Material 3.
@@ -968,5 +969,150 @@ describe('file formats', () => {
         warnings: base.report.warnings.length,
       }),
     );
+  });
+});
+
+// CP6 (#3307, decision 16 of #3300): the preview draws in a mode of the library, chosen with the
+// Mode selector, on that mode's surface.
+describe('Mode selector (CP6)', () => {
+  const material3 = buildCatalog(m3Files);
+  const drawn: string[] = [];
+  const modeRenderer = () =>
+    createCatalogRenderer(approximateMeasurer, (root) => {
+      drawn.push(JSON.stringify(root));
+      return `data:image/png;base64,mode${counter++}`;
+    });
+  const mode = () => screen.queryByRole('group', { name: t('catalog.mode.label') });
+  const frames = () =>
+    [
+      ...document.querySelectorAll<HTMLElement>(
+        '.catalog-image-frame:not(.catalog-image-frame-empty)',
+      ),
+    ].map((frame) => frame.style.backgroundColor);
+
+  beforeEach(() => {
+    drawn.length = 0;
+  });
+
+  it('shows only with 2 or more entries', () => {
+    view({ initialTypeId: 'text', renderer: modeRenderer() }, material3);
+    expect(mode()).not.toBeNull();
+    cleanup();
+    const noModes = buildCatalog(m3Files.filter((f) => f.path !== 'x'));
+    // One entry only: the library keeps just `light`.
+    const oneMode = {
+      ...noModes,
+      library: noModes.library && {
+        ...noModes.library,
+        tokens: noModes.library.tokens && { ...noModes.library.tokens, modes: ['light'] },
+      },
+    } as Catalog;
+    view({ initialTypeId: 'text', renderer: modeRenderer() }, oneMode);
+    expect(mode()).toBeNull();
+    cleanup();
+    view({ initialTypeId: 'button', renderer: modeRenderer() });
+    expect(mode()).toBeNull();
+  });
+
+  it('names light and dark Light and Dark, with icons; another entry by its name, capitalized', () => {
+    view({ initialTypeId: 'text', renderer: modeRenderer() }, material3);
+    const group = mode()!;
+    expect(
+      within(group)
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual([t('catalog.mode.light'), t('catalog.mode.dark')]);
+    expect(group.querySelectorAll('svg').length).toBe(2);
+    cleanup();
+    const compact = buildCatalog(m3Files);
+    const custom = {
+      ...compact,
+      library: compact.library && {
+        ...compact.library,
+        tokens: compact.library.tokens && {
+          ...compact.library.tokens,
+          modes: ['compact', 'comfortable'],
+        },
+      },
+    } as Catalog;
+    view({ initialTypeId: 'text', renderer: modeRenderer() }, custom);
+    expect(
+      within(mode()!)
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual(['Compact', 'Comfortable']);
+  });
+
+  it('starts at the default mode, on its surface', () => {
+    view({ initialTypeId: 'text', renderer: modeRenderer() }, material3);
+    const group = mode()!;
+    expect(
+      within(group)
+        .getByRole('button', { name: t('catalog.mode.light') })
+        .getAttribute('aria-pressed'),
+    ).toBe('true');
+    expect(new Set(frames())).toEqual(new Set(['rgb(254, 247, 255)']));
+    expect(drawn.at(-1)).toContain('#1D1B20');
+  });
+
+  it('switching redraws the Gallery and the Playground on the other surface', async () => {
+    const { user } = view({ initialTypeId: 'text', renderer: modeRenderer() }, material3);
+    await user.click(
+      within(mode()!).getByRole('button', { name: t('catalog.mode.dark') }),
+    );
+    await waitFor(() => expect(drawn.at(-1)).toContain('#E6E0E9'));
+    const gallery = screen.getByRole('region', { name: t('catalog.gallery.title') });
+    const playground = screen.getByRole('region', {
+      name: t('catalog.playground.title'),
+    });
+    for (const region of [gallery, playground]) {
+      const frame = region.querySelector<HTMLElement>('.catalog-image-frame')!;
+      expect(frame.style.backgroundColor).toBe('rgb(20, 18, 24)');
+    }
+    // Both draw in dark: the last Gallery and Playground drawings carry the light fill.
+    expect(drawn.filter((d) => d.includes('#E6E0E9')).length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('keeps the choice when another component opens, and resets when the catalog closes', async () => {
+    const { user, unmount } = view(
+      { initialTypeId: 'text', renderer: modeRenderer() },
+      material3,
+    );
+    await user.click(
+      within(mode()!).getByRole('button', { name: t('catalog.mode.dark') }),
+    );
+    await user.click(entryButton('Button'));
+    expect(
+      within(mode()!)
+        .getByRole('button', { name: t('catalog.mode.dark') })
+        .getAttribute('aria-pressed'),
+    ).toBe('true');
+    expect(new Set(frames())).toEqual(new Set(['rgb(20, 18, 24)']));
+    unmount();
+    view({ initialTypeId: 'text', renderer: modeRenderer() }, material3);
+    expect(
+      within(mode()!)
+        .getByRole('button', { name: t('catalog.mode.light') })
+        .getAttribute('aria-pressed'),
+    ).toBe('true');
+  });
+
+  it('a placeholder frame (nothing drawn) keeps the app surface, so its muted text stays readable', () => {
+    const failing = createCatalogRenderer(approximateMeasurer, () => {
+      throw new Error('no canvas');
+    });
+    view({ initialTypeId: 'text', renderer: failing }, material3);
+    const missing = screen.getAllByText(t('catalog.gallery.unavailable'));
+    expect(missing.length).toBeGreaterThan(0);
+    for (const span of missing) {
+      const frame = span.closest<HTMLElement>('.catalog-image-frame')!;
+      expect(frame.classList.contains('catalog-image-frame-empty')).toBe(true);
+      expect(frame.style.backgroundColor).toBe('');
+    }
+  });
+
+  it('a library with no tokens has a fixed light frame', () => {
+    view({ initialTypeId: 'button', renderer: modeRenderer() });
+    expect(new Set(frames())).toEqual(new Set(['var(--color-preview-surface)']));
   });
 });

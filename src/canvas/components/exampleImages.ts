@@ -118,6 +118,8 @@ export interface ExampleImageKey {
   readonly example: string;
   readonly width: number;
   readonly height: number;
+  /** The library's drawing mode (`""` for its default one): the scene changes with it. */
+  readonly mode: string;
   /** Changes when the fonts finish loading (the text measures differently). */
   readonly fontsEpoch: number;
   /** Changes when a remote image finishes loading or the consent changes (decision 7). */
@@ -127,7 +129,7 @@ export interface ExampleImageKey {
 /** The scene: what identifies the image, without the epochs (which only tell whether the
  * stored one is still valid). */
 function sceneKey(key: ExampleImageKey): string {
-  return `${key.specId}@${key.version}|${key.typeId}|${key.example}|${key.width}×${key.height}`;
+  return `${key.specId}@${key.version}|${key.typeId}|${key.example}|${key.mode}|${key.width}×${key.height}`;
 }
 
 function stampOf(key: ExampleImageKey): string {
