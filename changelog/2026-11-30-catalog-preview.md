@@ -1,11 +1,12 @@
-# Library catalog preview — [Não lançado] (épico `epic/catalog-preview`, PR #3337, MCP 0.84.0, schema v27 unchanged)
+# Library catalog preview — 2026-11-30 (épico `epic/catalog-preview`, PR #3337, MCP 0.84.0, schema v27 unchanged)
 
 ## Alterado
 
 - The `dist/index.html` ceiling rose 16 KiB, from 2899968 to 2916352, by the budget rule; above the limits, `bug` #3376 for the owner to review.
 - The library catalog screen no longer scrolls the page: only the list and the component page scroll, in the home screen's catalog and in the editor's Catalog window (#3302).
 - The badge in the Catalog list, the Palette and the type picker shows only the type's own notices; a field's or column's notice shows only on its row of the Catalog page (#3302).
-- The Properties table gives the description 45 % of the width; the short columns take their content width (#3302).
+- The Properties table gives Options 20 % and the description 45 % of the width and the short columns take their content width, but words never break in the middle, so at 1280 px the description is about 31 % of the table, below the 45 % goal, which waits for the owner's decision in #3388 (#3302, #3382).
+- The Catalog component page no longer scrolls sideways at the 900 px minimum window: long keys and values wrap inside their cells (#3382).
 - The signature importer judges a `params` target like `validate_library`: a state holder's parameter reached by a path through a declared `calls` owner (`state.initialValue`) is linked, not `removed` (#3303).
 - The importer writes `removed` only for a target the previous sheet had; it no longer writes "required in the code" for a field with a default, a nullable or a text parameter, or "is not a field yet" for a parameter that `params` already links (#3303).
 - Material 3 (Compose) re-imported with the fixed importer: the false "required in the code" and "not a field yet" notices are gone (the 7 `removed` stay for the next phase) (#3303).
@@ -16,6 +17,5 @@
 - **View at 100%** (a button at the image's top-end corner, on hover and on keyboard focus, always visible where there is no hover) shows an image that is shown below its real size at 100 %, in a dialog titled with the example's name; Esc closes it and the focus returns to the button (#3306).
 - The Catalog draws in a mode of the library, on that mode's surface, whatever the app theme: Material 3's **Text**, **Icon** and text buttons are no longer invisible on a dark app (light surface `#FEF7FF` with dark text in **Light**, `#141218` with light text in **Dark**). The **Mode** selector in the Gallery's heading row (only with 2 or more modes: **Light**/**Dark**, or the mode's own name) redraws the Gallery and the Playground and keeps the choice while the catalog is open; a library with no modes has no selector and a white frame; File formats draws in the default mode (#3307).
 - New design token `color-preview-surface` (`#FFFFFF` in both app themes): the Catalog image frame's background when the library gives no surface.
-- The `dist/index.html` ceiling went up 16 KiB, from 2867200 to 2883584, by the budget rule; above the limits, `bug` #3368 for the owner to review.
 - An empty layout container in the Catalog (Material 3's `surface`, `box`, `row`, `column`, `lazy-row`, `lazy-vertical-grid`, `flow-row` and `horizontal-pager`) shows three dashed 48 × 32 sample blocks laid out by its slot, in the Gallery and the Playground, and a hugging container grows to hold them; changing **Spacing** or the alignments in the Playground moves the blocks. The other components, the editor canvas and the MCP renderers draw as before (#3308).
 - New test script R69 "Catalog preview" (12 steps) for the whole stage, in block 8 of the full round (#3308).

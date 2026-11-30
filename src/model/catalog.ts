@@ -736,7 +736,9 @@ function componentInMode(
 
 /**
  * Draws the entry's component with `values` at the given size (default: the component's `size`),
- * in the library's `mode` (absent = its default mode). `null` without a component.
+ * in the library's `mode` (absent = its default mode). `null` without a component. With
+ * `structure: false` an empty layout container gets no sample blocks (the caller draws its real
+ * children, as an example from an external system does).
  */
 export function drawEntry(
   entry: CatalogEntry,
@@ -744,12 +746,16 @@ export function drawEntry(
   measure: TextMeasurer,
   size?: Size,
   mode?: string,
+  options: { readonly structure?: boolean } = {},
 ): CatalogDrawing | null {
   if (entry.component === null) return null;
   const component = componentInMode(entry.component, mode);
   const box = { x: 0, y: 0, ...(size ?? component.size) };
   const all = { ...defaultValues(entry.type), ...values };
-  const content = structureContent(component, all, box, measure);
+  const content =
+    options.structure === false
+      ? undefined
+      : structureContent(component, all, box, measure);
   const drawn = instantiate(component, all, box, {
     measure,
     ...(content === undefined ? {} : { slotContent: content }),
@@ -843,6 +849,7 @@ function systemDrawing(
       measure,
       { width: instance.box.width, height: instance.box.height },
       mode,
+      { structure: false },
     );
     if (drawn === null) {
       warnings.push(

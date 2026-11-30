@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildCatalog,
+  drawEntry,
   exampleDrawing,
   findEntry,
   fittedSize,
@@ -116,5 +117,17 @@ describe('structure preview of empty layout containers', () => {
       { measure },
     );
     expect(samples(root)).toHaveLength(0);
+  });
+});
+
+describe('structure preview off (children drawn by the caller)', () => {
+  it('drawEntry adds no blocks to an empty layout container when asked not to', () => {
+    const column = findEntry(catalog, 'column')!;
+    const values = column.previewValues ?? {};
+    const size = fittedSize(column, values, measure);
+    const on = drawEntry(column, values, measure, size);
+    const off = drawEntry(column, values, measure, size, undefined, { structure: false });
+    expect(samples(on!.root).length).toBeGreaterThan(0);
+    expect(samples(off!.root)).toHaveLength(0);
   });
 });
