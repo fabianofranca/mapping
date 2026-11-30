@@ -290,6 +290,11 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
       ? model.resizeByField(p, catalog(), markingId, rect, options)
       : model.setMarkingRect(p, markingId, rect, options);
   /**
+   * The resize of `setMarkingRect` in Main: by field when the store lays out (the layout would put a stored size back,
+   * dropping it silently), as the perspectives do; without the layout, the rectangle as it comes.
+   */
+  const mainResized = projectStore.laysOut ? resized : model.setMarkingRect;
+  /**
    * The fine adjustment of a rectangle field (Details). A marking that draws a component takes its Width and Height as
    * the number field the axis reads (clamped to the floors); an axis with no field changes nothing (Details shows it
    * read-only). X and Y move the marking like any other.
@@ -406,22 +411,21 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
     }
     // An operation that never asked for the settle options is not geometry (rename, lock, density…): as it comes.
     if (!deferUsed) return raw;
-    const laid = model.layoutChanged(base, raw, components, measure(), {
-      settle: false,
-      before: base,
-      minSizeOf: minSizeOf(raw),
-    }).project;
+    const laid = model.layoutAfterOperation(
+      base,
+      raw,
+      components,
+      measure(),
+      false,
+    ).project;
     // A root the layout slid back inside its image was dropped outside it (a move to the canvas, to another
     // container): that one is decided by the settle first, as an operation always did.
     if (slidBack(base, raw, laid)) {
       const settled = op(base, last);
-      return model.layoutChanged(base, settled, components, measure(), {
-        settle: true,
-        before: base,
-        minSizeOf: minSizeOf(settled),
-      }).project;
+      return model.layoutAfterOperation(base, settled, components, measure()).project;
     }
-    return model.settleHierarchy(laid, settleOptions(base));
+    // `base` is settled (the committed project or the gesture's start): the settle is clipped to what changed.
+    return model.settleFrom(base, laid, settleOptions(base));
   };
   /** Is `r` (a marking's rectangle) fully inside `b`? */
   const inside = (r: Rect, b: Rect): boolean =>
@@ -460,6 +464,8 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
     guarded(() => {
       const arrivals: ArrivalInfo[] = [];
       const result = store.apply((p) => {
+        // The operation may run again (the settle of a root the layout slid back): only its last run arrives.
+        arrivals.length = 0;
         const next = op(p);
         const open = viewFor(p);
         if (open === null || next === p) return next;
@@ -924,7 +930,7 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
               rect,
               rectOptions(p, markingId),
               resized,
-            ) ?? model.setMarkingRect(p, markingId, rect, rectOptions(p, markingId)),
+            ) ?? mainResized(p, markingId, rect, rectOptions(p, markingId)),
         ),
       ),
     /** Fine adjustment from the panel: the value is limited by the rules (see `adjustMarkingRect`). */

@@ -7,8 +7,11 @@ import {
   layoutTrees,
   moveMarking,
   removeMarking,
+  setMarkingAnchor,
   setMarkingRect,
   setFieldValue,
+  setProjectDirection,
+  setProjectDrawingAxis,
   type Project,
   type Rect,
 } from '../../src/model';
@@ -117,6 +120,23 @@ describe('layoutDelta: each input of decision 9 marks its tree', () => {
       })),
     };
     expect(roots(base, bumped)).toEqual(['B1', 'B2', 'F', 'IN']);
+  });
+
+  it('the project direction and drawing mode mark every tree', () => {
+    const all = ['B1', 'B2', 'F', 'IN'];
+    expect(roots(base, setProjectDirection(base, 'rtl'))).toEqual(all);
+    expect(roots(base, setProjectDrawingAxis(base, 'theme', 'dark'))).toEqual(all);
+  });
+
+  it('a change of the box of an anchor target marks the trees anchored to it', () => {
+    const anchored = setMarkingAnchor(base, 'F', {
+      to: 'O',
+      side: 'top',
+      align: 'center',
+    });
+    expect(roots(anchored, setMarkingRect(anchored, 'O', r(600, 500, 280, 250)))).toEqual(
+      ['F', 'IN'],
+    );
   });
 
   it('a change outside every tree marks none', () => {

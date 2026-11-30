@@ -8,13 +8,15 @@ import type { Marking, Project } from './types';
 // inputs of a tree are each member's own component annotation (type and values), its stored parent, slot and
 // order among siblings, its marking (the root's position decides the room of decisions 13 and 14, a child's
 // offset the `none` slot keeps), the specialization (the component file and its library version), the container's
-// size and density, and the box of the root's observation parent. Pure and with no browser API.
+// size and density, the box of the root's observation parent, the box of each member's anchor target and the
+// project's direction and drawing mode. Pure and with no browser API.
 
 /** The ids that must be laid out again, as the roots of their trees; empty when no tree has a changed input. */
 export function layoutDelta(before: Project, after: Project): ReadonlySet<string> {
   const roots = new Set<string>();
   if (before === after || materializedIds(after).size === 0) return roots;
   const touched = new Set<string>();
+  touchProjectSettings(before, after, touched);
   touchContainers(before, after, touched);
   touchSpecializations(before, after, touched);
   touchAnnotations(before, after, touched);
@@ -24,6 +26,17 @@ export function layoutDelta(before: Project, after: Project): ReadonlySet<string
     if (root !== null) roots.add(root);
   }
   return roots;
+}
+
+/** Every materialized marking when the project's direction or drawing mode changed (every tree reads them). */
+function touchProjectSettings(
+  before: Project,
+  after: Project,
+  touched: Set<string>,
+): void {
+  if (before.direction === after.direction && before.drawingMode === after.drawingMode)
+    return;
+  for (const id of materializedIds(after)) touched.add(id);
 }
 
 /** The materialized markings of every container whose object is new or different. */
@@ -67,35 +80,41 @@ function touchAnnotations(before: Project, after: Project, touched: Set<string>)
 
 /**
  * The markings that are new or different, the tree each left (its former parent), the one it joined, the
- * materialized children under it (it may be their observation parent) and, when the order of the siblings
+ * materialized children under it (it may be their observation parent), the markings anchored to it and, when the order of the siblings
  * changed, the parents of the markings that moved.
  */
 function touchMarkings(before: Project, after: Project, touched: Set<string>): void {
   if (before.markings === after.markings) return;
   const was = new Map(before.markings.map((m) => [m.id, m]));
-  const { children } = projectIndex(after);
+  const { children, anchoredBy } = projectIndex(after);
   for (const m of after.markings) {
     const old = was.get(m.id);
     was.delete(m.id);
-    if (old !== m) touchChanged(m, old, children.get(m.id) ?? [], touched);
+    if (old === m) continue;
+    const dependents = [...(children.get(m.id) ?? []), ...(anchoredBy.get(m.id) ?? [])];
+    touchChanged(m, old, dependents, touched);
   }
   for (const gone of was.values()) if (gone.parentId !== null) touched.add(gone.parentId);
   touchReordered(before.markings, after.markings, touched);
 }
 
-/** A marking that is new or different: itself, the parent it left and the one it joined, and the children under it. */
+/**
+ * A marking that is new or different: itself, the parent it left and the one it joined, and the markings that read
+ * its box (the children under it and the markings anchored to it, whose layout reads `$anchor.*`).
+ */
 function touchChanged(
   m: Marking,
   old: Marking | undefined,
-  kids: readonly Marking[],
+  dependents: readonly Marking[],
   touched: Set<string>,
 ): void {
   touched.add(m.id);
   if (old?.parentId != null) touched.add(old.parentId);
   if (m.parentId !== null) touched.add(m.parentId);
-  // The box of an observation parent is an input of the trees under it (decision 13).
+  // The box of an observation parent is an input of the trees under it (decision 13), and an anchor's box of the
+  // trees anchored to it.
   if (old === undefined || old.rect !== m.rect)
-    for (const kid of kids) touched.add(kid.id);
+    for (const d of dependents) touched.add(d.id);
 }
 
 /** Same markings in another order: the parents whose children are not in the order they had. */

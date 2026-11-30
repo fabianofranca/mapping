@@ -11,7 +11,7 @@
 
 ## Sincronização
 
-Gravado no artefato **Mapping** em 2026-11-30: versões 124 e 125 (the index, with `lastChange`, went last in version 125). Recorded, in the artifact's Portuguese text, with no new token, control or preview change, so no contrast check was needed beyond reusing existing tokens:
+Versões 124 and 125 of the Mapping artifact, recorded 2026-11-30 (the index, with `lastChange`, went last in version 125). Recorded, in the artifact's Portuguese text, with no new token, control or preview change, so no contrast check was needed beyond reusing existing tokens:
 
 - **Details: Fit to materialization button** (MZ3): `components/MarkingPanel/README.md` (button replaces Arrange, condition, read-only and perspective states) and `components/Menu/README.md` (same item in the canvas context menu; Arrange and the `Alt+Shift+A` mention removed).
 - **Incomplete: Fit all to materialization** (MZ3): described in the state list of `components/MarkingPanel/README.md`, since the Incomplete window has no guide of its own.

@@ -8,6 +8,7 @@ import { createTokenTables, type HostFonts } from './components/tokens';
 import { drawingValues } from './componentValues';
 import { resolveWeightLimits } from './components/sizingResolve';
 import { effectiveDensity, unitsToPixels } from './density';
+import { componentForDrawing, measuringAnchor } from './drawingMode';
 import { MIN_STORED_MARKING_SIZE } from './geometry';
 import {
   issueParts,
@@ -333,13 +334,21 @@ export function componentMinSize(
   const drawn = markingComponent(p, catalog, markingId);
   if (drawn === null) return null;
   const marking = projectIndex(p).markings.get(markingId);
-  const scale = density ?? effectiveDensity(p, marking?.containerId ?? null);
+  const containerId = marking?.containerId ?? null;
+  const scale = density ?? effectiveDensity(p, containerId);
   const { values } = drawingValues(p, drawn.annotation, drawn.type);
+  // The same tokens (drawing mode) and reserved values (`$anchor`, direction, `$container`) the layout reads.
+  const space = componentForDrawing(p, drawn.component, containerId, drawn.specId);
+  const reserved = {
+    anchor:
+      marking === undefined ? undefined : measuringAnchor(p, marking, drawn.component),
+    direction: space.direction,
+    container: space.container,
+  };
   const floor = (axis: 'width' | 'height'): number =>
     Math.max(
       unitsToPixels(
-        resolveWeightLimits(drawn.component, values, axis, drawn.component.resolvedTokens)
-          .min,
+        resolveWeightLimits(drawn.component, values, axis, space.tokens, reserved).min,
         scale,
       ),
       MIN_STORED_MARKING_SIZE,

@@ -1,4 +1,5 @@
 import type { ComponentCatalog } from '../model/componentCatalog';
+import type { Project } from '../model/types';
 import type { TextMeasurer } from '../model/components/instantiate';
 import { layoutAfterOperation } from '../model/materializedLayout';
 import type { ProjectLayout } from './history';
@@ -9,13 +10,14 @@ import type { ProjectLayout } from './history';
 // materialized marking costs a comparison of the collections and nothing else.
 
 export interface LayoutHookDeps {
-  /** The live catalog (read at the time of use). */
-  readonly catalog: () => ComponentCatalog;
+  /** The live catalog (read at the time of use) for the project the operation gave. */
+  readonly catalog: (after: Project) => ComponentCatalog;
   /** The text measurer the drawings use (read at the time of use). */
   readonly measure: () => TextMeasurer;
 }
 
 export function createLayoutHook(deps: LayoutHookDeps): ProjectLayout {
   return (before, after, { settle }) =>
-    layoutAfterOperation(before, after, deps.catalog(), deps.measure(), settle).project;
+    layoutAfterOperation(before, after, deps.catalog(after), deps.measure(), settle)
+      .project;
 }

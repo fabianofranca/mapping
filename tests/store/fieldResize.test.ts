@@ -327,3 +327,12 @@ describe('a floating marking in a perspective', () => {
     expect(valuesOf(current(store), 'S')).toMatchObject({ w: 180 });
   });
 });
+
+describe('the setMarkingRect action in Main', () => {
+  it('resizes a component marking by its fields, like a gesture', () => {
+    const { store, actions } = setup();
+    expect(actions.setMarkingRect('S', r(100, 100, 150, 80)).ok).toBe(true);
+    expect(valuesOf(current(store), 'S')).toMatchObject({ w: 150, h: 80 });
+    expect(rectOf(current(store), 'S')).toEqual(r(100, 100, 150, 80));
+  });
+});

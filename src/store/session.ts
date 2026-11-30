@@ -13,6 +13,7 @@ import {
   uniqueImageFile,
   type Perspective,
   type Project,
+  type SpecComponents,
 } from '../model';
 import {
   AUTOSAVE_DELAY_MS,
@@ -39,7 +40,11 @@ import { backupFileName, imageMimeType, type ProjectStorage } from '../storage/t
 import type { ProjectFiles } from '../storage/zip';
 import { mapLimit } from '../utils/mapLimit';
 import { reportError } from '../utils/report';
-import { createComponentLibrary, type ComponentLibrary } from './componentLibrary';
+import {
+  createComponentLibrary,
+  withCachedPackages,
+  type ComponentLibrary,
+} from './componentLibrary';
 import { libraryInputFiles } from './packageValidation';
 import { createProjectCatalogs, type ProjectCatalogs } from './projectCatalogs';
 import { createLayoutHook } from './layoutHook';
@@ -414,14 +419,25 @@ const packageKey = (s: { readonly id: string; readonly version: number }): strin
 
 export function openSession(options: SessionOptions): ProjectSession {
   const { storage, prepareImage } = options;
+  const stagedComponents = new WeakMap<
+    ReadonlyMap<string, string | Blob>,
+    SpecComponents
+  >();
   const store = createProjectStore({
     now: options.now,
     // Undo and redo never switch the page; the page state says where the change was.
     onStep: (step) => page.noteStep(step),
     // The continuous layout (stage #3136): the catalog and the fonts epoch are read at the time of use, as the
-    // drawings do, so the layout measures with the measurer the drawing measures with.
+    // drawings do, so the layout measures with the measurer the drawing measures with. A library version whose
+    // catalog has not loaded yet (an apply or update just committed) is read from the package in memory.
     layout: createLayoutHook({
-      catalog: () => components.catalog.peek(),
+      catalog: (after) =>
+        withCachedPackages(
+          components.catalog.peek(),
+          after,
+          (id, version) => packageCache.get(packageKey({ id, version })),
+          stagedComponents,
+        ),
       measure: () =>
         memoizedTextMeasurer(textMeasurer.peek(), components.fontsEpoch.peek()),
     }),
@@ -571,6 +587,23 @@ export function openSession(options: SessionOptions): ProjectSession {
     const copy = new Map<string, string | Blob>();
     for (const [path, data] of files) if (path !== specName) copy.set(path, data);
     packageCache.set(packageKey(spec), copy);
+  };
+  /** Runs the action with the package in the cache; a refused action leaves the cache as it was. */
+  const withStagedPackage = <R extends { readonly ok: boolean }>(
+    spec: { readonly id: string; readonly version: number },
+    files: SpecPackageFiles | undefined,
+    run: () => R,
+  ): R => {
+    if (files === undefined) return run();
+    const key = packageKey(spec);
+    const had = packageCache.get(key);
+    cachePackage(spec, files);
+    const result = run();
+    if (!result.ok) {
+      if (had === undefined) packageCache.delete(key);
+      else packageCache.set(key, had);
+    }
+    return result;
   };
   // Package folders of the loaded project that the opened one no longer uses (the notes library
   // moved from `specs/notas/` to `specs/notes/`): tracked as written, with nothing to snapshot, so the
@@ -1042,22 +1075,20 @@ export function openSession(options: SessionOptions): ProjectSession {
   const actions: ProjectActions = {
     ...baseActions,
     removeContainer: (containerId) => saveNow(baseActions.removeContainer(containerId)),
-    // The package goes into the in-memory cache before the save (which starts in `saveNow`).
-    applySpecialization: (spec, packageFiles) => {
-      const result = baseActions.applySpecialization(spec, packageFiles);
-      if (result.ok && packageFiles) cachePackage(spec, packageFiles);
-      return saveNow(result);
-    },
-    updateSpecialization: (spec, texts, packageFiles, renameFrom) => {
-      const result = baseActions.updateSpecialization(
-        spec,
-        texts,
-        packageFiles,
-        renameFrom,
-      );
-      if (result.ok && packageFiles) cachePackage(spec, packageFiles);
-      return saveNow(result);
-    },
+    // The package goes into the in-memory cache before the operation, so the save (which starts in `saveNow`)
+    // writes it and the layout of the operation reads the new version's components from it (`withCachedPackages`).
+    applySpecialization: (spec, packageFiles) =>
+      saveNow(
+        withStagedPackage(spec, packageFiles, () =>
+          baseActions.applySpecialization(spec, packageFiles),
+        ),
+      ),
+    updateSpecialization: (spec, texts, packageFiles, renameFrom) =>
+      saveNow(
+        withStagedPackage(spec, packageFiles, () =>
+          baseActions.updateSpecialization(spec, texts, packageFiles, renameFrom),
+        ),
+      ),
     removeSpecialization: (specId, mode, texts) =>
       saveNow(baseActions.removeSpecialization(specId, mode, texts)),
   };
