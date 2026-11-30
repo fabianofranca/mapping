@@ -121,7 +121,8 @@ function useVirtualWindow(count: number, scroller: { current: HTMLElement | null
 }
 
 /**
- * How many filter groups are active (decision, types, image, layer, conflicts only):
+ * How many filter groups are active (decision, types, image, layer, conflicts only,
+ * revised only, open perspective only):
  * counts groups, not values.
  */
 export function activeFilterGroups(f: ReviewFiltersState): number {

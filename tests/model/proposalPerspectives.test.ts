@@ -1156,6 +1156,30 @@ describe('comparison and revision of superseding proposals (decision 17)', () =>
     expect([...result.values()]).toEqual(['same', 'same', 'same']);
   });
 
+  it('two created roots with the same path pair one by one, in order', () => {
+    const two = (a: string, b: string) => {
+      let p = createMarking(base, {
+        id: a,
+        containerId: null,
+        rect: rect(7000, 7000, 50, 50),
+        name: 'Same',
+      });
+      p = createMarking(p, {
+        id: b,
+        containerId: null,
+        rect: rect(7300, 7000, 50, 50),
+        name: 'Same',
+      });
+      return sendRootsToPerspective(p, 'PS2', [a, b], null);
+    };
+    const first = propose(base, two('N1', 'N2'));
+    const second = propose(base, two('N3', 'N4'), { id: 'P2' });
+    const items = first.changes.filter((c) => c.entity === 'perspective');
+    expect(items).toHaveLength(2);
+    const result = compareProposals(first, second);
+    expect(items.map((c) => result.get(c.id))).toEqual(['same', 'same']);
+  });
+
   it('another name, another root or another position is different or missing', () => {
     const first = propose(base, recreated('PSA'));
     const other = sendRootsToPerspective(

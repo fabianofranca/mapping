@@ -173,12 +173,14 @@ export function compareProposals(
 ): Map<string, ChangeComparison> {
   const prevCreated = new Created(previous);
   const nextCreated = new Created(next);
-  const byKey = new Map<string, Change>();
+  // A list per key: two created roots with the same readable path pair one by one, in order.
+  const byKey = new Map<string, Change[]>();
   const byEntity = new Set<string>();
   const bySource = new Map<string, Change>();
   const byPath = new Map<string, Change[]>();
   for (const c of next.changes) {
-    byKey.set(nextCreated.matchKey(c), c);
+    const key = nextCreated.matchKey(c);
+    byKey.set(key, [...(byKey.get(key) ?? []), c]);
     byEntity.add(nextCreated.entityRef(c));
     const source = sourceKey(c);
     if (source !== null && !bySource.has(source)) bySource.set(source, c);
@@ -196,7 +198,7 @@ export function compareProposals(
     const source = sourceKey(c);
     const match =
       (source === null ? undefined : bySource.get(source)) ??
-      byKey.get(prevCreated.matchKey(c));
+      byKey.get(prevCreated.matchKey(c))?.shift();
     if (match) {
       used.add(match.id);
       result.set(c.id, compare(c, match));
