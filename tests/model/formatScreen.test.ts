@@ -142,8 +142,9 @@ describe('formatScreens', () => {
     ]);
     const [screen] = result.screens;
     expect([screen!.width, screen!.height]).toEqual([400, 300]);
-    // `rect` gives only the position; the bar fills the screen's width (700 px at density 2).
-    expect(screen!.instances[0]!.box).toEqual({ x: 50, y: 30, width: 350, height: 56 });
+    // `rect` gives only the position and the layout gives the size: the bar is 360 units wide (720 px at density 2),
+    // which at x = 100 px would pass the image's edge, so the box takes the room back to it.
+    expect(screen!.instances[0]!.box).toEqual({ x: 40, y: 30, width: 360, height: 56 });
   });
 
   it('carries the reading direction only when it is rtl', async () => {
