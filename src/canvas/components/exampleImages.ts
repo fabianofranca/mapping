@@ -8,7 +8,10 @@
  * Audit of the pixel reads (docs/ARCHITECTURE.md, "Remote images: policy, consent and loader"):
  * `stage.toDataURL` below is the only pixel read over a layer that may have a component with an
  * image. It always uses `pixelSafe: true` (the `opaque` image, loaded without CORS, never gets
- * in: the placeholder applies) and images with CORS (`crossOrigin`) do not taint the canvas.
+ * in: the placeholder applies) and images with CORS (`crossOrigin`) do not taint the canvas. It
+ * reads the whole drawn area (`drawnArea`: the box plus shadows, outer strokes and unclipped
+ * children), so the stage is larger than the root's box, never smaller; the read is still one
+ * `toDataURL` of the same stage, with no second canvas.
  * The minimap (`src/ui/Minimap.tsx` and `src/canvas/minimap.ts`) is DOM and does not read
  * pixels; `src/storage/imageCrop.ts`, `imageImport.ts` and `src/ui/review/ImageCompare.tsx`
  * only read the project's images (`blob:`). A test (`tests/canvas/pixelReads.test.ts`) fails
@@ -16,6 +19,7 @@
  */
 import Konva from 'konva/lib/Core';
 import { Rect as KonvaRect } from 'konva/lib/shapes/Rect';
+import { drawnArea } from '../../model/components/drawnArea';
 import type { FrameNode } from '../../model/components/scene';
 import {
   type PackageImageResult,
@@ -51,20 +55,33 @@ export interface ExampleImageOptions {
 /** Rasterizes the scene; injectable for tests (no real canvas in jsdom). */
 export type SceneRasterizer = (root: FrameNode, options: ExampleImageOptions) => string;
 
-/** Draws `root` on an off-screen Stage and returns the PNG as `data:`. */
+/**
+ * Draws `root` on an off-screen Stage the size of its drawn area (the box grown by shadows, outer
+ * strokes and unclipped children; `drawnArea`) and returns the PNG as `data:`. The layer moves by
+ * `(-x, -y)` so the area's corner is the image's, and `background` fills the whole area.
+ */
 export const renderSceneToDataUrl: SceneRasterizer = (root, options = {}) => {
-  const width = Math.max(1, Math.ceil(root.width));
-  const height = Math.max(1, Math.ceil(root.height));
+  const area = drawnArea(root);
+  const width = Math.max(1, area.width);
+  const height = Math.max(1, area.height);
   const stage = new Konva.Stage({
     container: document.createElement('div'),
     width,
     height,
   });
   try {
-    const layer = new Konva.Layer();
+    const layer = new Konva.Layer({ x: 0 - area.x, y: 0 - area.y });
     stage.add(layer);
     if (options.background !== undefined) {
-      layer.add(new KonvaRect({ x: 0, y: 0, width, height, fill: options.background }));
+      layer.add(
+        new KonvaRect({
+          x: area.x,
+          y: area.y,
+          width,
+          height,
+          fill: options.background,
+        }),
+      );
     }
     const rendered = renderScene(
       { root, warnings: [] },
@@ -101,6 +118,8 @@ export interface ExampleImageKey {
   readonly example: string;
   readonly width: number;
   readonly height: number;
+  /** The library's drawing mode (`""` for its default one): the scene changes with it. */
+  readonly mode: string;
   /** Changes when the fonts finish loading (the text measures differently). */
   readonly fontsEpoch: number;
   /** Changes when a remote image finishes loading or the consent changes (decision 7). */
@@ -110,21 +129,29 @@ export interface ExampleImageKey {
 /** The scene: what identifies the image, without the epochs (which only tell whether the
  * stored one is still valid). */
 function sceneKey(key: ExampleImageKey): string {
-  return `${key.specId}@${key.version}|${key.typeId}|${key.example}|${key.width}×${key.height}`;
+  return `${key.specId}@${key.version}|${key.typeId}|${key.example}|${key.mode}|${key.width}×${key.height}`;
 }
 
 function stampOf(key: ExampleImageKey): string {
   return `${key.fontsEpoch}|${key.imagesEpoch}`;
 }
 
+/** A generated image: its `data:` and the size, in units (the drawn area), it is shown at 100%. */
+export interface ExampleImage {
+  readonly url: string;
+  readonly width: number;
+  readonly height: number;
+}
+
 export interface ExampleImageCache {
-  /** The image's `data:`; generates on the first call and returns the same string while the
-   * epochs are valid. */
+  /** The image; generates on the first call and returns the same one while the epochs are valid.
+   * `width` and `height` are the drawn area's size in units (the PNG has them times the pixel
+   * ratio). */
   get(
     key: ExampleImageKey,
     draw: () => FrameNode | null,
     options?: ExampleImageOptions,
-  ): string | null;
+  ): ExampleImage | null;
   /** The drawing warnings of the stored image (empty if the scene was not drawn). */
   warnings(key: ExampleImageKey): readonly RenderWarning[];
   clear(): void;
@@ -133,7 +160,7 @@ export interface ExampleImageCache {
 
 interface CachedImage {
   readonly stamp: string;
-  readonly url: string;
+  readonly image: ExampleImage;
   readonly warnings: readonly RenderWarning[];
 }
 
@@ -148,7 +175,7 @@ export function createExampleImageCache(
       const id = sceneKey(key);
       const stamp = stampOf(key);
       const cached = images.get(id);
-      if (cached?.stamp === stamp) return cached.url;
+      if (cached?.stamp === stamp) return cached.image;
       const root = draw();
       if (root === null) return null;
       let warnings = NO_WARNINGS;
@@ -159,8 +186,14 @@ export function createExampleImageCache(
           options.onWarnings?.(found);
         },
       });
-      images.set(id, { stamp, url, warnings });
-      return url;
+      const area = drawnArea(root);
+      const image: ExampleImage = {
+        url,
+        width: Math.max(1, area.width),
+        height: Math.max(1, area.height),
+      };
+      images.set(id, { stamp, image, warnings });
+      return image;
     },
     warnings(key) {
       return images.get(sceneKey(key))?.warnings ?? NO_WARNINGS;

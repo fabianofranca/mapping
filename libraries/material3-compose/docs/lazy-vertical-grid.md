@@ -53,6 +53,7 @@ Reference: Compose `material3` 1.4.0, commit `5113b82a4ed6416d6344efa50e41db8cb6
 **Files used**
 
 - `compose/foundation/foundation/src/commonMain/kotlin/androidx/compose/foundation/lazy/grid/LazyGridDsl.kt` (lines 67 to 77: `LazyVerticalGrid(columns, contentPadding = PaddingValues(0.dp), reverseLayout = false, verticalArrangement, horizontalArrangement = Arrangement.Start)`; lines 325 to 335: `GridCells.Fixed(count)`, `n` equal columns; lines 354 to 366: `GridCells.Adaptive(minSize)`, `maxOf((availableSize + spacing) / (minSize + spacing), 1)` columns).
+- `compose/foundation/foundation/src/commonMain/kotlin/androidx/compose/foundation/lazy/grid/LazyGridMeasuredLineProvider.kt` (lines 41 to 42: the child is measured with the cell width as `Constraints.fixedWidth`).
 - `compose/foundation/foundation/src/commonMain/kotlin/androidx/compose/foundation/ScrollingContainer.kt` (line 56: the `clipScrollableContainer` that `LazyGrid.kt`, lines 125 to 150, applies through `scrollingContainer`).
 
 **How the drawing follows Compose**
@@ -66,5 +67,5 @@ Reference: Compose `material3` 1.4.0, commit `5113b82a4ed6416d6344efa50e41db8cb6
 
 - The columns have equal size (`1fr`): the format has no `GridCells.FixedSize` or cells of different widths, and a child does not take more than one column (a child marking's `span` does not exist; Compose's `GridItemSpan` is left out).
 - `reverseLayout` is a field and code, but the drawing does not use it; the horizontal grid (`LazyHorizontalGrid`) is not a field of this type.
-- The child keeps its own size inside the cell (the start of the cell); Compose hands it the cell width as the maximum constraint. Resize the child to fill the column.
+- The child keeps its own size inside the cell (the start of the cell); Compose measures it with the cell width as a fixed constraint (`Constraints.fixedWidth`, `LazyGridMeasuredLineProvider.kt` lines 41 to 42), so every child fills the cell. Resize the child to fill the column.
 - Scrolling and `state` do not exist in a static drawing: whatever goes past the box is clipped and there is no way to scroll to it. The children's `weight` is left out (the layout does not read the children's fields).

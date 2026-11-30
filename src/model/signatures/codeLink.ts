@@ -87,18 +87,29 @@ export function paramsOutsideSignature(
   code: Pick<CodeLinks, 'params'>,
   models?: ExpandModels,
 ): OutsideParam[] {
+  const exists = targetTester(signature, models);
+  const outside: OutsideParam[] = [];
+  for (const [field, value] of Object.entries(code.params ?? {})) {
+    if (!exists(value)) outside.push({ field, name: value });
+  }
+  return outside;
+}
+
+/**
+ * The test that says whether a `params` value (a name, `#n` or a path) exists in the sheet, by the
+ * validator's rule (`targetExists`): the importer and `validate_library` judge a target the same way.
+ */
+export function targetTester(
+  signature: Signature,
+  models?: ExpandModels,
+): (value: string) => boolean {
   const byName = new Map<string, SignatureParam>();
   for (const param of signature.params) {
     byName.set(param.name, param);
     byName.set(callName(param), param);
   }
   const positions = positionalParams(signature).length;
-  const outside: OutsideParam[] = [];
-  for (const [field, value] of Object.entries(code.params ?? {})) {
-    if (!targetExists(paramTarget(value), byName, positions, models))
-      outside.push({ field, name: value });
-  }
-  return outside;
+  return (value) => targetExists(paramTarget(value), byName, positions, models);
 }
 
 /**
@@ -106,7 +117,7 @@ export function paramsOutsideSignature(
  * A factory's argument is checked against what the owning parameter expands (`expansionOf`, the
  * same rule as the importer); an owner that expands nothing and describes no factory is not checked.
  */
-function targetExists(
+export function targetExists(
   target: ReturnType<typeof paramTarget>,
   byName: ReadonlyMap<string, SignatureParam>,
   positions: number,

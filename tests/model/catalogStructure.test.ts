@@ -1,0 +1,133 @@
+// Decision 17 of stage #3300: the Catalog draws three sample blocks in an empty layout container.
+import { describe, expect, it } from 'vitest';
+import {
+  buildCatalog,
+  drawEntry,
+  exampleDrawing,
+  findEntry,
+  fittedSize,
+} from '../../src/model/catalog';
+import { approximateMeasurer, instantiate } from '../../src/model/components/instantiate';
+import { type SceneNode, walk } from '../../src/model/components/scene';
+import { files } from '../support/material3Library';
+
+const catalog = buildCatalog(files);
+const measure = approximateMeasurer;
+
+function samples(root: SceneNode): SceneNode[] {
+  return [...walk(root)].filter((n) => n.name === 'sample' && n.type === 'unknown');
+}
+
+function draw(id: string, values: Record<string, string | number> = {}) {
+  const entry = findEntry(catalog, id);
+  if (entry === undefined) throw new Error(`no ${id}`);
+  const preview = { ...(entry.previewValues ?? {}), ...values };
+  const size = fittedSize(entry, preview, measure);
+  const drawing = exampleDrawing(
+    catalog,
+    { ...entry, previewValues: preview },
+    undefined,
+    measure,
+  );
+  return { entry, size, root: drawing?.root as SceneNode };
+}
+
+function absolute(root: SceneNode, nodes: SceneNode[]) {
+  // The samples hang from the frame that holds the slot: sum the translations down the tree.
+  const out = new Map<string, { x: number; y: number }>();
+  const visit = (n: SceneNode, ox: number, oy: number) => {
+    const x = ox + n.transform[4];
+    const y = oy + n.transform[5];
+    out.set(n.id, { x, y });
+    if ('children' in n) for (const c of n.children) visit(c, x, y);
+  };
+  visit(root, 0, 0);
+  return nodes.map((n) => ({ ...out.get(n.id)!, width: n.width, height: n.height }));
+}
+
+describe('structure preview of empty layout containers', () => {
+  const CONTAINERS = [
+    'surface',
+    'box',
+    'row',
+    'column',
+    'lazy-row',
+    'lazy-vertical-grid',
+    'flow-row',
+    'horizontal-pager',
+  ];
+
+  it.each(CONTAINERS)('%s has three 48 × 32 sample slot blocks', (id) => {
+    const { root } = draw(id);
+    const found = samples(root);
+    expect(found).toHaveLength(3);
+    for (const node of found) {
+      expect(node.type === 'unknown' && node.sourceType).toBe('slot');
+      expect([node.width, node.height]).toEqual([48, 32]);
+    }
+  });
+
+  it('lays them out in a row, a column and a grid', () => {
+    const row = absolute(draw('row').root, samples(draw('row').root));
+    expect(new Set(row.map((b) => b.y)).size).toBe(1);
+    expect(new Set(row.map((b) => b.x)).size).toBe(3);
+    const column = absolute(draw('column').root, samples(draw('column').root));
+    expect(new Set(column.map((b) => b.x)).size).toBe(1);
+    expect(new Set(column.map((b) => b.y)).size).toBe(3);
+    const grid = absolute(
+      draw('lazy-vertical-grid').root,
+      samples(draw('lazy-vertical-grid').root),
+    );
+    expect(new Set(grid.map((b) => b.x)).size).toBeGreaterThan(1);
+  });
+
+  it('a hugging slot grows to hold them', () => {
+    const { size } = draw('row');
+    expect(size.height).toBeGreaterThanOrEqual(32);
+    expect(draw('column').size.height).toBeGreaterThanOrEqual(3 * 32);
+  });
+
+  it('puts the row blocks `spacing` apart', () => {
+    for (const spacing of [8, 24]) {
+      const { root } = draw('row', { spacing });
+      const [a, b] = absolute(root, samples(root));
+      expect(b!.x - (a!.x + a!.width)).toBe(spacing);
+    }
+  });
+
+  it.each([
+    'scaffold',
+    'top-app-bar',
+    'bottom-sheet',
+    'bottom-app-bar',
+    'switch',
+    'swipe-to-dismiss',
+    'lazy-column',
+    'pull-to-refresh',
+  ])('%s draws as before', (id) => {
+    expect(samples(draw(id).root)).toHaveLength(0);
+  });
+
+  it('a marking on the canvas has no blocks', () => {
+    const row = findEntry(catalog, 'row')!;
+    const { root } = instantiate(
+      row.component!,
+      row.previewValues ?? {},
+      { x: 0, y: 0, width: 380, height: 48 },
+      { measure },
+    );
+    expect(samples(root)).toHaveLength(0);
+  });
+});
+
+describe('structure preview off (children drawn by the caller)', () => {
+  it('drawEntry adds no blocks to an empty layout container when asked not to', () => {
+    const column = findEntry(catalog, 'column')!;
+    const values = column.previewValues ?? {};
+    const size = fittedSize(column, values, measure);
+    const on = drawEntry(column, values, measure, size);
+    const off = drawEntry(column, values, measure, size, undefined, { structure: false });
+    expect(samples(on!.root).length).toBeGreaterThan(0);
+    expect(samples(off!.root)).toHaveLength(0);
+  });
+});

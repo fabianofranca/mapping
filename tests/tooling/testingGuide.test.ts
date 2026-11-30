@@ -503,8 +503,8 @@ describe('docs/TESTING-NUVEM.md (modes, scripts and report flow)', () => {
       expect(r16).toContain('OutlinedButton');
     });
 
-    it('the cloud prompt lists the scripts up to R68', () => {
-      expect(prompt).toContain('R0 to R68');
+    it('the cloud prompt lists the scripts up to R69', () => {
+      expect(prompt).toContain('R0 to R69');
     });
   });
 
@@ -572,8 +572,8 @@ describe('docs/TESTING-NUVEM.md (modes, scripts and report flow)', () => {
       expect(r17).toContain('Apply zip…');
     });
 
-    it('the cloud prompt lists the scripts up to R68', () => {
-      expect(prompt).toContain('R0 to R68');
+    it('the cloud prompt lists the scripts up to R69', () => {
+      expect(prompt).toContain('R0 to R69');
     });
   });
 
@@ -648,12 +648,12 @@ describe('docs/TESTING-NUVEM.md (modes, scripts and report flow)', () => {
       expect(JSON.parse(block)).toEqual(JSON.parse(fixture));
     });
 
-    it('the cloud prompt lists the scripts up to R68', () => {
-      expect(prompt).toContain('R0 to R68');
+    it('the cloud prompt lists the scripts up to R69', () => {
+      expect(prompt).toContain('R0 to R69');
     });
 
-    it('the full-round order enumeration ends at R68, like the heading', () => {
-      expect(prompt).toContain('R5, R8 and R9 to R68.');
+    it('the full-round order enumeration ends at R69, like the heading', () => {
+      expect(prompt).toContain('R5, R8 and R9 to R69.');
       expect(prompt).not.toContain('R9 to R27');
     });
   });
@@ -1619,10 +1619,10 @@ describe('CL1 — script text of R3.19, R11.4, R17.32, R17.59 and R29.10 (#1134,
     expect(r).not.toContain('provisional');
   });
 
-  it('R29.10 types a Height different from the Palette default (40)', () => {
+  it('R29.10 does not type the Height: the materialized Button keeps its read-only 40 (CL1, #3382)', () => {
     const r = row('R29.10');
-    expect(r).toContain('**Height** `44`');
-    expect(r).not.toContain('**Height** `40`');
+    expect(r).toContain('**Height** is read-only');
+    expect(r).not.toContain('**Height** `44`');
   });
 });
 

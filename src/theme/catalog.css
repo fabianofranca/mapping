@@ -42,7 +42,9 @@
 .catalog-list-scroll {
   flex: 1;
   min-height: 0;
+  position: relative;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .catalog-layer-name {
@@ -100,7 +102,9 @@
   flex: 1;
   min-width: 0;
   min-height: 0;
+  position: relative;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 /* Narrow window: only the list takes the space; the page opens in a dialog. */
@@ -164,6 +168,19 @@
 .catalog-section h3 {
   margin: 0 0 var(--space-2);
   font: var(--t-text-heading);
+}
+
+.catalog-gallery-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-2);
+}
+
+.catalog-gallery-heading h3 {
+  margin: 0;
 }
 
 .catalog-table-wrap,
@@ -235,6 +252,29 @@
   border-bottom: 0;
 }
 
+/* Properties table (CP1, #3302): the short columns take their content width, Options 20 % and
+   Description 45 % (the Label and Default wrap between words). */
+.catalog-props th:nth-child(1),
+.catalog-props td:nth-child(3),
+.catalog-props td:nth-child(4) {
+  width: 1%;
+  white-space: nowrap;
+}
+
+.catalog-props td:nth-child(2),
+.catalog-props td:nth-child(6) {
+  width: 1%;
+  white-space: normal;
+}
+
+.catalog-props td:nth-child(5) {
+  width: 20%;
+}
+
+.catalog-props td:nth-child(7) {
+  width: 45%;
+}
+
 .catalog-prop-key {
   font-weight: inherit;
   white-space: nowrap;
@@ -281,7 +321,11 @@
 
 .catalog-kv dt,
 .catalog-kv dd {
+  min-width: 0;
   margin: 0;
+  /* A long value pair of the Code section breaks inside the word instead of widening the page at
+     the 900 px window (CL1, F5). */
+  overflow-wrap: anywhere;
 }
 
 .catalog-kv-arrow {
@@ -307,6 +351,10 @@
   list-style: none;
 }
 
+.catalog-gallery-item {
+  min-width: 0;
+}
+
 .catalog-gallery-item p {
   margin: var(--space-1) 0 0;
 }
@@ -316,28 +364,64 @@
 }
 
 .catalog-image-frame {
+  position: relative;
   display: flex;
   align-items: center;
+  min-width: 0;
   min-height: var(--size-toolbar);
   padding: var(--space-2);
-  overflow: auto;
-  /* Surface, not the canvas background: the Slider's inactive track (#E8DEF8) disappears over the
-     gray of the light canvas (1.04:1) and shows over the surface. */
-  background: var(--color-surface);
+  /* The frame does not scroll: the image shrinks to it (`max-width: 100%`) and View at 100% shows
+     it whole in a dialog. */
+  overflow: hidden;
+  /* The library's surface in the drawn mode (the frame's inline `background-color`), else this fixed
+     light neutral: never the app theme. The Slider's inactive track (#E8DEF8) disappears over the
+     gray of the light canvas (1.04:1) and shows over a light surface. */
+  background: var(--color-preview-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
 }
 
-/* The image is generated at 2x; shows the natural size. */
+/* The image's logical width comes from its own `style` (the PNG is at 2x); it never goes past
+   the frame and keeps its proportion. */
 .catalog-image {
   display: block;
-  max-width: none;
-  zoom: 0.5;
-  /* Automatic margin in place of `justify-content: center` on the frame: centers what fits and,
-     when the image is wider than the frame, touches the left edge (reachable by
-     scrolling) instead of cutting it off. */
+  max-width: 100%;
+  height: auto;
+  /* Automatic margin in place of `justify-content: center` on the frame: it centers what fits. */
   margin-inline: auto;
   flex: none;
+}
+
+/* Nothing drawn (placeholder text): the app's surface, so the muted text stays readable in both app
+   themes; the preview surface only backs a drawing. */
+.catalog-image-frame-empty {
+  background: var(--color-surface);
+}
+
+/* The same image at 100 % in the dialog: the frame scrolls only if the window is too narrow. */
+.catalog-image-frame-full {
+  overflow: auto;
+}
+
+/* View at 100%: at the frame's top-end corner, only while the pointer is over the frame or the
+   keyboard is on the button. */
+.catalog-image-expand {
+  position: absolute;
+  inset-block-start: var(--space-1);
+  inset-inline-end: var(--space-1);
+  opacity: 0;
+}
+
+.catalog-image-frame:hover .catalog-image-expand,
+.catalog-image-frame:focus-within .catalog-image-expand {
+  opacity: 1;
+}
+
+/* Touch has no hover: the button stays visible. */
+@media (hover: none) {
+  .catalog-image-expand {
+    opacity: 1;
+  }
 }
 
 .catalog-warnings {
@@ -446,6 +530,11 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+}
+
+.catalog-format-screen {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .catalog-format-screens {

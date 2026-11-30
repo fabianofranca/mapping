@@ -68,7 +68,7 @@ describe('highestNotice', () => {
     expect(highestNotice({ ...fieldType(), notices: [] })).toBeNull();
   });
 
-  it('counts the type, the fields and the columns', () => {
+  it('reads only the type own notices (CP1, #3302)', () => {
     const type: SpecAnnotationType = {
       ...fieldType(),
       notices: [n('pending', 'type')],
@@ -81,30 +81,35 @@ describe('highestNotice', () => {
         },
       ],
     };
-    expect(highestNotice(type)).toMatchObject({ kind: 'removed', message: 'column' });
+    expect(highestNotice(type)).toMatchObject({ kind: 'pending', message: 'type' });
   });
 
-  it('tie between deprecated and diverges: deprecated; within the kind, the file order', () => {
-    const tie: SpecAnnotationType = {
-      ...fieldType(),
-      notices: [n('diverges', 'type')],
-      fields: [{ key: 'a', type: 'string', notices: [n('deprecated', 'field')] }],
-    };
-    expect(highestNotice(tie)).toMatchObject({ kind: 'deprecated', message: 'field' });
-    const sameKind: SpecAnnotationType = {
+  it('a type with only field or column notices has no badge notice', () => {
+    const type: SpecAnnotationType = {
       ...fieldType(),
       fields: [
-        { key: 'a', type: 'string', notices: [n('pending', 'field')] },
+        { key: 'a', type: 'string', notices: [n('removed', 'field')] },
         {
           key: 'tab',
           type: 'table',
-          columns: [{ key: 'c', type: 'string', notices: [n('pending', 'column')] }],
+          columns: [{ key: 'c', type: 'string', notices: [n('diverges', 'column')] }],
         },
       ],
-      notices: [n('pending', 'type')],
     };
-    expect(highestNotice(sameKind)?.message).toBe('type');
-    expect(highestNotice({ ...sameKind, notices: undefined })?.message).toBe('field');
+    expect(highestNotice(type)).toBeNull();
+    expect(typeNotices(type)).toHaveLength(2);
+  });
+
+  it('tie on the type: deprecated before diverges; within the kind, file order', () => {
+    const tie: SpecAnnotationType = {
+      ...fieldType(),
+      notices: [
+        n('diverges', 'first'),
+        n('deprecated', 'second'),
+        n('deprecated', 'third'),
+      ],
+    };
+    expect(highestNotice(tie)).toMatchObject({ kind: 'deprecated', message: 'second' });
   });
 });
 

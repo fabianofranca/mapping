@@ -109,7 +109,7 @@ The field chooses the resting look of a state; it does not go into the `code` or
 
 **What still differs from Compose**
 
-- The scrim, the modal rail's elevation (Level2 in the tokens, no shadow in the composable), the expand and collapse animation, the header (`header`) and the rail button are not part of the drawing; the `modal-wide` style draws only the sheet.
+- The scrim, the expand and collapse animation and the header (`header`: menu button, FAB or logo) are not part of the drawing; the `modal-wide` style draws only the sheet. The modal sheet has no shadow in the composable (the Level2 token is not applied), the same as the drawing.
 - The narrow rail's width is `hug` with a minimum of 80 (Compose's `widthIn(min = 80)`); the collapsed wide is capped at 96 even with a wider label, like Compose's `actualMinWidth`.
 - The `interaction` is a resting frame: no animated ripple or focus ring (Compose does not define `FocusIndicatorColor` for it in the pinned commit), no `enabled` and no icon-only item (an item with no label, with a round 56 × 56 indicator): the type requires the label.
 

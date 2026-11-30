@@ -12,8 +12,9 @@ import { screenFromSource } from './components/origin';
 import { parseComponentText, type ComponentIssue } from './components/parseComponent';
 import { type FrameNode, baseNode, translate } from './components/scene';
 import { renderOrder } from './components/screen';
+import { addSampleBlocks, structureContent } from './catalogStructure';
 import { fitComponentSize, followedAxes, resolveSizing } from './components/sizing';
-import { createTokenTables } from './components/tokens';
+import { createTokenTables, tokenAxes, tokenKind, MODE_AXIS } from './components/tokens';
 import type { Size } from './geometry';
 import { type LibraryFile, type LibraryReport, validateLibrary } from './library';
 import {
@@ -615,9 +616,16 @@ export function hugAxes(component: ComponentFile, values: FieldValues = {}): Axe
 }
 
 /** Like `hugAxes`, for the catalog entry: the type's default values under the `values`. */
-export function entryHugAxes(entry: CatalogEntry, values: FieldValues): Axes {
+export function entryHugAxes(
+  entry: CatalogEntry,
+  values: FieldValues,
+  mode?: string,
+): Axes {
   if (entry.component === null) return { width: false, height: false };
-  return hugAxes(entry.component, { ...defaultValues(entry.type), ...values });
+  return hugAxes(componentInMode(entry.component, mode), {
+    ...defaultValues(entry.type),
+    ...values,
+  });
 }
 
 /**
@@ -630,18 +638,35 @@ export function fittedSize(
   entry: CatalogEntry,
   values: FieldValues,
   measure: TextMeasurer,
-  options: { readonly base?: Size; readonly auto?: Partial<Axes> } = {},
+  options: {
+    readonly base?: Size;
+    readonly auto?: Partial<Axes>;
+    /** The library's drawing mode (absent = its default); the tokens can change the content's size. */
+    readonly mode?: string;
+  } = {},
 ): Size {
-  const component = entry.component;
-  if (component === null) return { width: 1, height: 1 };
+  if (entry.component === null) return { width: 1, height: 1 };
+  const component = componentInMode(entry.component, options.mode);
   const base = options.base ?? component.size;
   const all = { ...defaultValues(entry.type), ...values };
   try {
+    const fitOptions = {
+      base,
+      ...(options.auto === undefined ? {} : { auto: options.auto }),
+    };
+    // The sample blocks of an empty layout container enlarge what hugs it.
+    const content = structureContent(
+      component,
+      all,
+      { x: 0, y: 0, ...base },
+      measure,
+      options.auto,
+    );
     const fit = fitComponentSize(
       component,
       all,
-      { measure },
-      { base, ...(options.auto === undefined ? {} : { auto: options.auto }) },
+      { measure, ...(content === undefined ? {} : { slotContent: content }) },
+      fitOptions,
     );
     return clampPlaygroundSize(component, fit ?? base);
   } catch {
@@ -649,22 +674,97 @@ export function fittedSize(
   }
 }
 
-/** Draws the entry's component with `values` at the given size (default: the component's `size`). `null` without a component. */
+// ---------------------------------------------------------------------------------------
+// The drawing mode (decision 16 of stage #3300)
+// ---------------------------------------------------------------------------------------
+
+/** The entries of the library's `mode` token axis, the default (first) one first; empty without one. */
+export function catalogModes(catalog: Catalog): readonly string[] {
+  return tokenAxes(catalog.library?.tokens).get(MODE_AXIS) ?? [];
+}
+
+const surfaceTables = new WeakMap<Catalog, ReturnType<typeof createTokenTables>>();
+
+/**
+ * The color the library paints its surface with in `mode` (the default mode when absent): the
+ * resolved `surface` token, else `background`; nothing when the library has neither as a color.
+ * The Catalog frames use it, so a preview never sits on the app theme's background.
+ */
+export function catalogSurface(
+  catalog: Catalog,
+  mode: string | undefined,
+): string | undefined {
+  const tokens = catalog.library?.tokens;
+  if (tokens === undefined) return undefined;
+  let tables = surfaceTables.get(catalog);
+  if (tables === undefined) {
+    tables = createTokenTables(tokens, {});
+    surfaceTables.set(catalog, tables);
+  }
+  const table = tables.get(mode === undefined ? undefined : { [MODE_AXIS]: mode });
+  for (const name of ['surface', 'background']) {
+    const value = table[name];
+    if (typeof value !== 'string') continue;
+    const color = value.trim();
+    if (tokenKind(color) === 'color' && !/^(none|transparent)$/i.test(color))
+      return color;
+  }
+  return undefined;
+}
+
+const modeComponents = new WeakMap<ComponentFile, Map<string, ComponentFile>>();
+
+/** The component with the tokens of `mode`; the same object while the mode is the same. */
+function componentInMode(
+  component: ComponentFile,
+  mode: string | undefined,
+): ComponentFile {
+  const tables = component.tokenTables;
+  if (mode === undefined || tables === undefined) return component;
+  let byMode = modeComponents.get(component);
+  if (byMode === undefined) {
+    byMode = new Map();
+    modeComponents.set(component, byMode);
+  }
+  let themed = byMode.get(mode);
+  if (themed === undefined) {
+    themed = { ...component, resolvedTokens: tables.get({ [MODE_AXIS]: mode }) };
+    byMode.set(mode, themed);
+  }
+  return themed;
+}
+
+/**
+ * Draws the entry's component with `values` at the given size (default: the component's `size`),
+ * in the library's `mode` (absent = its default mode). `null` without a component. With
+ * `structure: false` an empty layout container gets no sample blocks (the caller draws its real
+ * children, as an example from an external system does).
+ */
 export function drawEntry(
   entry: CatalogEntry,
   values: FieldValues,
   measure: TextMeasurer,
   size?: Size,
+  mode?: string,
+  options: { readonly structure?: boolean } = {},
 ): CatalogDrawing | null {
   if (entry.component === null) return null;
-  const box = { x: 0, y: 0, ...(size ?? entry.component.size) };
-  const drawn = instantiate(
-    entry.component,
-    { ...defaultValues(entry.type), ...values },
-    box,
-    { measure },
-  );
-  return { root: drawn.root, warnings: drawn.messages };
+  const component = componentInMode(entry.component, mode);
+  const box = { x: 0, y: 0, ...(size ?? component.size) };
+  const all = { ...defaultValues(entry.type), ...values };
+  const content =
+    options.structure === false
+      ? undefined
+      : structureContent(component, all, box, measure);
+  const drawn = instantiate(component, all, box, {
+    measure,
+    ...(content === undefined ? {} : { slotContent: content }),
+  });
+  const root =
+    content === undefined
+      ? drawn.root
+      : addSampleBlocks(drawn.root, component, all, content);
+  return { root, warnings: drawn.messages };
 }
 
 /**
@@ -679,6 +779,7 @@ export function exampleDrawing(
   example: CatalogExample | undefined,
   measure: TextMeasurer,
   size?: Size,
+  mode?: string,
 ): CatalogDrawing | null {
   try {
     if (example === undefined) {
@@ -687,7 +788,8 @@ export function exampleDrawing(
         entry,
         values,
         measure,
-        size ?? fittedSize(entry, values, measure),
+        size ?? fittedSize(entry, values, measure, mode === undefined ? {} : { mode }),
+        mode,
       );
     }
     if (example.mode === 'values') {
@@ -696,10 +798,11 @@ export function exampleDrawing(
         entry,
         values,
         measure,
-        size ?? fittedSize(entry, values, measure),
+        size ?? fittedSize(entry, values, measure, mode === undefined ? {} : { mode }),
+        mode,
       );
     }
-    return systemDrawing(catalog, example, measure);
+    return systemDrawing(catalog, example, measure, mode);
   } catch {
     return null;
   }
@@ -709,6 +812,7 @@ function systemDrawing(
   catalog: Catalog,
   example: CatalogExample,
   measure: TextMeasurer,
+  mode?: string,
 ): CatalogDrawing | null {
   const origin = catalog.library?.origins.find((o) => o.system === example.system);
   if (catalog.library === null || origin === undefined || example.json === undefined) {
@@ -739,10 +843,14 @@ function systemDrawing(
       );
       continue;
     }
-    const drawn = drawEntry(entry, instance.values, measure, {
-      width: instance.box.width,
-      height: instance.box.height,
-    });
+    const drawn = drawEntry(
+      entry,
+      instance.values,
+      measure,
+      { width: instance.box.width, height: instance.box.height },
+      mode,
+      { structure: false },
+    );
     if (drawn === null) {
       warnings.push(
         modelMessage(

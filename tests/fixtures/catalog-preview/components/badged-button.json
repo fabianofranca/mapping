@@ -1,0 +1,49 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "badged-button",
+  "name": "Badged button",
+  "description": "A button with a count badge hanging past its top-end corner: nothing clips it, so the drawn area has to cover it.",
+  "size": { "width": 160, "height": 48 },
+  "preview": { "label": "Inbox", "count": "3" },
+  "template": {
+    "type": "frame",
+    "name": "button",
+    "layout": { "type": "none" },
+    "clip": false,
+    "fill": "#6750A4",
+    "cornerRadius": 24,
+    "children": [
+      {
+        "type": "text",
+        "name": "label",
+        "text": { "$field": "label", "default": "Inbox" },
+        "font": { "size": 16, "weight": 500 },
+        "color": "#FFFFFF",
+        "width": "hug",
+        "anchors": { "centerX": true, "centerY": true }
+      },
+      {
+        "type": "frame",
+        "name": "badge",
+        "width": 24,
+        "height": 24,
+        "layout": { "type": "row", "align": "center", "justify": "center" },
+        "fill": "#B3261E",
+        "cornerRadius": 12,
+        "visible": { "$has": "count" },
+        "anchors": { "right": -12, "top": -12 },
+        "children": [
+          {
+            "type": "text",
+            "name": "count",
+            "text": { "$field": "count", "default": "3" },
+            "font": { "size": 12, "weight": 500 },
+            "color": "#FFFFFF",
+            "width": "hug"
+          }
+        ]
+      }
+    ]
+  }
+}
