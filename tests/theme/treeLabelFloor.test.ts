@@ -9,14 +9,29 @@ const start = css.indexOf('\n.tree-label {');
 const rule = css.slice(start, css.indexOf('}', start));
 
 describe('name in the narrow tree', () => {
-  it('has a width floor by the column token, instead of being able to reach 0', () => {
+  it('has a width floor by the column token on its item, instead of being able to reach 0', () => {
     expect(start).toBeGreaterThanOrEqual(0);
-    expect(rule).toMatch(/min-width:\s*calc\(var\(--size-grid-col-min\)\s*\*\s*0\.5\)/);
-    expect(rule).not.toMatch(/min-width:\s*0\s*;/);
+    const itemStart = css.indexOf('\n.tree-item {');
+    const item = css.slice(itemStart, css.indexOf('}', itemStart));
+    expect(item).toMatch(/min-width:\s*calc\(var\(--size-grid-col-min\)\s*\*\s*0\.5\)/);
   });
 
   it('what goes past the floor is still cut with an ellipsis', () => {
     expect(rule).toMatch(/overflow:\s*hidden/);
+    expect(rule).toMatch(/text-overflow:\s*ellipsis/);
+  });
+});
+
+// R70.11.1 of #3397: with the floor on the label (48 px) and the item narrower than it (34 px at 900 px), the item's
+// `overflow: hidden` cut the label ("Seco") before its own ellipsis showed. The floor belongs to the item, and the
+// label shrinks inside it, so the ellipsis is always inside the visible box.
+describe('name that does not fit the narrow tree item', () => {
+  const itemStart = css.indexOf('\n.tree-item {');
+  const item = css.slice(itemStart, css.indexOf('}', itemStart));
+
+  it('the item keeps the floor and the label shrinks inside it', () => {
+    expect(item).toMatch(/min-width:\s*calc\(var\(--size-grid-col-min\)\s*\*\s*0\.5\)/);
+    expect(rule).toMatch(/min-width:\s*0\s*;/);
     expect(rule).toMatch(/text-overflow:\s*ellipsis/);
   });
 });

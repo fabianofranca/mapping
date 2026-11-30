@@ -81,9 +81,10 @@ button.tree-toggle:hover {
   background: var(--color-accent-hover);
 }
 
+/* The item keeps the name's floor (see `.tree-label`): the name shrinks inside it, so its ellipsis stays in view. */
 .tree-item {
   flex: 1;
-  min-width: 0;
+  min-width: calc(var(--size-grid-col-min) * 0.5);
   align-self: stretch;
   display: flex;
   align-items: center;
@@ -111,11 +112,12 @@ button.tree-toggle:hover {
 
 /*
  * With a narrow Tree (900×720 with three windows open) the indentation and the row's fixed buttons
- * ate the whole width and the name was left with 0 px, with no ellipsis: the name keeps a floor and
- * the list scrolls horizontally, instead of vanishing.
+ * ate the whole width and the name was left with 0 px, with no ellipsis: the item keeps the floor (the
+ * list scrolls horizontally) and the name shrinks inside it with its ellipsis, instead of vanishing or
+ * being cut by the item's `overflow: hidden`.
  */
 .tree-label {
-  min-width: calc(var(--size-grid-col-min) * 0.5);
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
