@@ -247,6 +247,7 @@ import math
 import os
 import re
 import shlex
+import shutil
 import statistics
 import subprocess
 import sys
@@ -2509,8 +2510,449 @@ def cmd_published(a):
     print("alterados: meta.json")
 
 
+STORE_GITKEEP_DIRS = ("jobs", "leases", "events/inbox", "events/archive")
+STORE_LAYOUT_DIRS = ("config", "state", "jobs", "leases", "events/inbox", "events/archive", "handoffs", "dashboard")
+STORE_DEFAULT_PUSH_PATHS = "state,handoffs,README.md,dashboard,config"
+
+STORE_DEFAULT_QUEUE_CONFIG = {
+    "target_repo": "fabianofranca/mapping",
+    "control_tower_issue": 1,
+    "owner_login": "fabianofranca",
+    "paralelo": 4,
+    "auto_merge": False,
+    "default_lease_ttl_minutes": 45,
+    "tester_lease_ttl_minutes": 90,
+    "cross_tool_code_review": "prefer",
+    "escalate_tier_on_retry": True,
+}
+
+STORE_DEFAULT_TOOLS_CONFIG = {
+    "tools": {
+        "claude-code": {
+            "max_slots": 2,
+            "capabilities": ["code", "browser-xvfb", "claude-design", "spawn-children"],
+            "context_control": {
+                "mode": "tokens",
+                "coordinator_pct_limit": 35,
+                "phase_soft_tokens": 270000,
+                "phase_hard_tokens": 300000,
+                "tester_soft_tokens": 250000,
+            },
+            "tier_map": {
+                "lite": {"model": "claude-haiku-5-5", "effort": "low"},
+                "fast": {"model": "claude-haiku-5-5", "effort": "medium"},
+                "standard": {"model": "claude-sonnet-5-5", "effort": "medium"},
+                "reasoning": {"model": "claude-opus-5-5", "effort": "high"},
+            },
+            "routing": {
+                "mode": "prefer",
+                "issue_kinds": ["etapa", "bug", "via-rapida"],
+                "job_kinds": [
+                    "epic_init", "phase", "fix", "sync_main",
+                    "tester", "retest", "closing", "via_rapida", "code_review",
+                ],
+            },
+        },
+        "antigravity-hydrogen": {
+            "max_slots": 2,
+            "capabilities": ["code", "browser-xvfb", "spawn-children"],
+            "subagent_model": "inherit",
+            "context_control": {
+                "mode": "budget",
+                "max_jobs_per_session": 12,
+                "max_session_hours": 6,
+                "tester_batch_steps": 10,
+            },
+            "tiers": ["lite", "fast"],
+            "routing": {
+                "mode": "only",
+                "job_kinds": ["epic_init", "sync_main", "tester", "retest", "via_rapida"],
+            },
+        },
+        "antigravity-carbon": {
+            "max_slots": 2,
+            "capabilities": ["code", "browser-xvfb", "spawn-children"],
+            "subagent_model": "inherit",
+            "context_control": {
+                "mode": "budget",
+                "max_jobs_per_session": 12,
+                "max_session_hours": 6,
+                "phase_soft_minutes": 25,
+                "max_local_gate_cycles": 3,
+                "max_ci_fix_commits": 2,
+            },
+            "tiers": ["standard"],
+            "routing": {
+                "mode": "only",
+                "issue_kinds": ["bug", "etapa", "via-rapida"],
+                "job_kinds": ["phase", "fix", "sync_main", "via_rapida", "closing"],
+            },
+        },
+        "antigravity-neon": {
+            "max_slots": 1,
+            "capabilities": ["code", "spawn-children"],
+            "subagent_model": "inherit",
+            "context_control": {
+                "mode": "budget",
+                "max_jobs_per_session": 8,
+                "max_session_hours": 6,
+            },
+            "tiers": ["reasoning"],
+            "routing": {
+                "mode": "only",
+                "job_kinds": ["code_review", "ci_cycle_diagnosis"],
+                "prefer_cross_review": True,
+            },
+        },
+    }
+}
+
+SUPERVISOR_HANDOFF_TEMPLATE = (
+    "# Supervisor Handoff\n\n"
+    "## Decisions\n\n"
+    "## Issues\n\n"
+    "## Schedules\n\n"
+    "## Lessons\n"
+)
+
+
+def write_text_atomic(dest, content):
+    parent = os.path.dirname(dest)
+    if parent:
+        os.makedirs(parent, exist_ok=True)
+    tmp = dest + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(content)
+    os.replace(tmp, dest)
+
+
+def write_json_atomic(dest, data, indent=2):
+    write_text_atomic(dest, json.dumps(data, ensure_ascii=False, indent=indent) + "\n")
+
+
+def copy_file_atomic(src, dest):
+    parent = os.path.dirname(dest)
+    if parent:
+        os.makedirs(parent, exist_ok=True)
+    tmp = dest + ".tmp"
+    shutil.copyfile(src, tmp)
+    os.replace(tmp, dest)
+
+
+def init_empty_state(state_dir, force=False):
+    os.makedirs(state_dir, exist_ok=True)
+    t = now()
+    defaults = {
+        "queue": [],
+        "meta": [{"runStart": "", "waitingSince": t, "updatedAt": t, "current": ""}],
+        "log": [],
+    }
+    created, kept = [], []
+    for name in FILES:
+        dest = path(state_dir, name)
+        rel = f"state/{name}.json"
+        if force or not os.path.exists(dest):
+            save(state_dir, name, defaults[name])
+            created.append(rel)
+        else:
+            kept.append(rel)
+    return created, kept
+
+
+def cmd_init_store(a):
+    repo_dir = a.dir
+    os.makedirs(repo_dir, exist_ok=True)
+    for rel_dir in STORE_LAYOUT_DIRS:
+        os.makedirs(os.path.join(repo_dir, rel_dir), exist_ok=True)
+
+    created, kept = [], []
+
+    for rel, data in (
+        ("config/queue.json", STORE_DEFAULT_QUEUE_CONFIG),
+        ("config/tools.json", STORE_DEFAULT_TOOLS_CONFIG),
+    ):
+        dest = os.path.join(repo_dir, rel)
+        if a.force or not os.path.exists(dest):
+            write_json_atomic(dest, data, indent=2)
+            created.append(rel)
+        else:
+            kept.append(rel)
+
+    st_created, st_kept = init_empty_state(os.path.join(repo_dir, "state"), force=a.force)
+    created.extend(st_created)
+    kept.extend(st_kept)
+
+    for rel_dir in STORE_GITKEEP_DIRS:
+        rel = f"{rel_dir}/.gitkeep"
+        dest = os.path.join(repo_dir, rel)
+        if a.force or not os.path.exists(dest):
+            write_text_atomic(dest, "")
+            created.append(rel)
+        else:
+            kept.append(rel)
+
+    handoff_rel = "handoffs/supervisor.md"
+    handoff_dest = os.path.join(repo_dir, handoff_rel)
+    if a.force or not os.path.exists(handoff_dest):
+        write_text_atomic(handoff_dest, SUPERVISOR_HANDOFF_TEMPLATE)
+        created.append(handoff_rel)
+    else:
+        kept.append(handoff_rel)
+
+    if a.dashboard is not None:
+        if not os.path.isfile(a.dashboard):
+            raise Erro(f"dashboard file not found: {a.dashboard}")
+        dash_src = a.dashboard
+    else:
+        sibling = os.path.join(os.path.dirname(os.path.abspath(__file__)), "index.html")
+        dash_src = sibling if os.path.isfile(sibling) else None
+
+    if dash_src is not None:
+        dash_rel = "dashboard/index.html"
+        dash_dest = os.path.join(repo_dir, dash_rel)
+        should_copy = a.force or not os.path.exists(dash_dest)
+        if not should_copy and getattr(a, "sync_dashboard", False):
+            try:
+                with open(dash_src, "rb") as f1, open(dash_dest, "rb") as f2:
+                    should_copy = f1.read() != f2.read()
+            except OSError:
+                should_copy = True
+        if should_copy:
+            copy_file_atomic(dash_src, dash_dest)
+            created.append(dash_rel)
+        else:
+            kept.append(dash_rel)
+
+    c_str = ", ".join(created) if created else "none"
+    k_str = ", ".join(kept) if kept else "none"
+    print(f"store initialized: {repo_dir} (created: {c_str}; kept: {k_str})")
+    return 0
+
+
+def run_git(repo_dir, *args):
+    try:
+        return subprocess.run(
+            ["git", "-C", repo_dir, *args],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except OSError as e:
+        raise Erro(f"unable to run git: {e}")
+
+
+def ensure_git_repo(repo_dir):
+    if not os.path.isdir(repo_dir):
+        raise Erro(f"repository directory does not exist: {repo_dir}")
+    res = run_git(repo_dir, "rev-parse", "--git-dir")
+    if res.returncode != 0:
+        raise Erro(f"not a git repository: {repo_dir}")
+
+
+def git_short_head(repo_dir):
+    res = run_git(repo_dir, "rev-parse", "--short", "HEAD")
+    return res.stdout.strip() if res.returncode == 0 else ""
+
+
+def git_error_text(res):
+    return (res.stderr or res.stdout or "").strip() or f"exit code {res.returncode}"
+
+
+def is_non_fast_forward(err_text):
+    lower = err_text.lower()
+    return (
+        "non-fast-forward" in lower
+        or "fetch first" in lower
+        or "[rejected]" in lower
+    )
+
+
+def cmd_pull(a):
+    repo_dir = a.dir
+    remote = a.remote
+    branch = a.branch
+    ensure_git_repo(repo_dir)
+    before = git_short_head(repo_dir)
+    fetched = run_git(repo_dir, "fetch", "--quiet", remote, branch)
+    if fetched.returncode != 0:
+        raise Erro(f"git fetch failed ({remote}/{branch}): {git_error_text(fetched)}")
+    pulled = run_git(repo_dir, "pull", "--rebase", "--autostash", "--quiet", remote, branch)
+    if pulled.returncode != 0:
+        run_git(repo_dir, "rebase", "--abort")
+        raise Erro(f"git pull --rebase failed ({remote}/{branch}): {git_error_text(pulled)}")
+    after = git_short_head(repo_dir)
+    if before and before == after:
+        print(f"up-to-date: {after}")
+    else:
+        print(f"pulled: {before}..{after}" if before else f"pulled: {after}")
+    return 0
+
+
+def cmd_push(a):
+    repo_dir = a.dir
+    remote = a.remote
+    branch = a.branch
+    retries = a.retries
+    message = (a.message or "").strip()
+    if not message:
+        raise Erro("--message cannot be empty")
+    if retries < 1:
+        raise Erro("--retries must be an integer >= 1")
+    raw_paths = [p.strip() for p in (a.paths or "").split(",") if p.strip()]
+    if not raw_paths:
+        raise Erro("--paths must specify at least one path")
+    ensure_git_repo(repo_dir)
+
+    stage_paths = []
+    for rel in raw_paths:
+        full = os.path.join(repo_dir, rel)
+        if os.path.exists(full):
+            stage_paths.append(rel)
+        else:
+            tracked = run_git(repo_dir, "ls-files", "--error-unmatch", "--", rel)
+            if tracked.returncode == 0:
+                stage_paths.append(rel)
+
+    if not stage_paths:
+        print("nothing to push")
+        return 0
+
+    status = run_git(repo_dir, "status", "--porcelain", "--", *stage_paths)
+    if status.returncode != 0:
+        raise Erro(f"git status failed: {git_error_text(status)}")
+    if not status.stdout.strip():
+        print("nothing to push")
+        return 0
+
+    added = run_git(repo_dir, "add", "--", *stage_paths)
+    if added.returncode != 0:
+        raise Erro(f"git add failed: {git_error_text(added)}")
+
+    staged = run_git(repo_dir, "diff", "--cached", "--name-only", "--", *stage_paths)
+    if staged.returncode != 0:
+        raise Erro(f"git diff --cached failed: {git_error_text(staged)}")
+    if not staged.stdout.strip():
+        print("nothing to push")
+        return 0
+
+    committed = run_git(repo_dir, "commit", "--quiet", "-m", message, "--", *stage_paths)
+    if committed.returncode != 0:
+        raise Erro(f"git commit failed: {git_error_text(committed)}")
+
+    for attempt in range(1, retries + 1):
+        pushed = run_git(repo_dir, "push", "--quiet", remote, f"HEAD:{branch}")
+        if pushed.returncode == 0:
+            sha = git_short_head(repo_dir)
+            print(f"pushed: {sha} (attempts: {attempt})")
+            return 0
+        err_text = git_error_text(pushed)
+        if not is_non_fast_forward(err_text):
+            raise Erro(f"git push failed ({remote}/{branch}): {err_text}")
+        if attempt == retries:
+            print(f"push conflict after {attempt} attempts", file=sys.stderr)
+            return 1
+        rebased = run_git(repo_dir, "pull", "--rebase", "--autostash", "--quiet", remote, branch)
+        if rebased.returncode != 0:
+            run_git(repo_dir, "rebase", "--abort")
+            print(f"push conflict after {attempt} attempts", file=sys.stderr)
+            return 1
+    print(f"push conflict after {retries} attempts", file=sys.stderr)
+    return 1
+
+
+def validate_source_state(source_dir):
+    if not os.path.isdir(source_dir):
+        raise Erro(f"source directory does not exist: {source_dir}")
+    datasets = {}
+    for name in FILES:
+        p = path(source_dir, name)
+        if not os.path.isfile(p):
+            raise Erro(f"missing source file: {p}")
+        try:
+            with open(p, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, json.JSONDecodeError) as e:
+            raise Erro(f"invalid JSON in {p}: {e}")
+        if not isinstance(data, list):
+            raise Erro(f"expected a JSON list in {p}")
+        datasets[name] = data
+    if not datasets["meta"] or not isinstance(datasets["meta"][0], dict):
+        raise Erro(f"source meta.json must be a non-empty list of objects: {path(source_dir, 'meta')}")
+    return datasets
+
+
+def check_target_queue_empty(state_dir, force):
+    if force:
+        return
+    q_path = path(state_dir, "queue")
+    if not os.path.exists(q_path):
+        return
+    try:
+        with open(q_path, encoding="utf-8") as f:
+            existing = json.load(f)
+    except (OSError, json.JSONDecodeError) as e:
+        raise Erro(f"unable to read target queue {q_path}: {e} (use --force to overwrite)")
+    if not isinstance(existing, list):
+        raise Erro(f"target store state/queue.json is not a list; use --force to overwrite")
+    if len(existing) > 0:
+        raise Erro(
+            f"target store state/queue.json is not empty ({len(existing)} rows); use --force to overwrite"
+        )
+
+
+def cmd_migrate_store(a):
+    datasets = validate_source_state(a.source)
+    state_dir = os.path.join(a.dir, "state")
+    os.makedirs(state_dir, exist_ok=True)
+    check_target_queue_empty(state_dir, a.force)
+
+    if a.mode == "import":
+        needs_init = a.force or any(not os.path.exists(path(state_dir, n)) for n in FILES)
+        if needs_init:
+            init_empty_state(state_dir, force=True)
+        return cmd_import(argparse.Namespace(dir=state_dir, old=a.source))
+
+    queue_data = datasets["queue"]
+    meta_data = datasets["meta"]
+    log_data = datasets["log"]
+
+    changed = [r["issue"] for r in queue_data if isinstance(r, dict) and convert_hold(r)]
+    if changed:
+        log_data.append({
+            "at": now(),
+            "text": "upgrade: " + ", ".join(
+                f"{i} '{HOLD_EMPTY_QUEUE}' → exclusive=sim" for i in changed
+            ),
+        })
+        meta_data[0]["updatedAt"] = now()
+        for row in queue_data:
+            if isinstance(row, dict):
+                fill_phases(row)
+        sync_delivery_steps(queue_data, meta_data[0])
+        text, _, items, reasons, _ = slots_plan(queue_data, meta_data[0])
+        meta_data[0]["vagas"] = text
+        meta_data[0]["vagasItens"] = items
+        meta_data[0]["grafoNos"], meta_data[0]["grafoSetas"] = queue_graph(queue_data, meta_data[0], reasons)
+        update_canaries(queue_data, meta_data[0], log_data)
+        meta_data[0]["uso"] = compute_uso(queue_data, meta_data[0])
+
+    meta_data[0].pop("unpublished", None)
+    meta_data[0].pop("publishing", None)
+    for name, data in (("queue", queue_data), ("meta", meta_data), ("log", log_data)):
+        save(state_dir, name, data)
+
+    sessions = meta_data[0].get("sessions") or []
+    rules = meta_data[0].get("rules") or []
+    canaries = meta_data[0].get("canarios") or []
+    print(
+        f"migrated (copy): {len(queue_data)} rows, {len(sessions)} sessions, "
+        f"{len(rules)} rules, {len(canaries)} canaries"
+    )
+    return 0
+
+
 BATCH_REJECTED = ("show", "apply", "init", "published", "slug", "toca", "conflito", "costs", "roles", "requests", "import",
-                  "uso", "outliers")
+                  "uso", "outliers", "init-store", "pull", "push", "migrate-store")
 
 
 def batch_lines(src):
@@ -3851,6 +4293,31 @@ def build_parser():
     sp.set_defaults(fn=cmd_outliers)
     sp = add("show", cmd_show, "readable summary; with '#n', the whole row (with the ficha)")
     sp.add_argument("issue", nargs="?")
+    sp = sub.add_parser("init-store", help="idempotently initializes the Git queue store layout in <repo-dir>")
+    sp.add_argument("dir", metavar="repo-dir", help="path to the Git queue store repository")
+    sp.add_argument("--dashboard", help="path to dashboard index.html (defaults to sibling index.html if present)")
+    sp.add_argument("--sync-dashboard", action="store_true", help="update dashboard/index.html when source content differs")
+    sp.add_argument("--force", action="store_true", help="overwrite existing config, state, handoff, and dashboard files")
+    sp.set_defaults(fn=cmd_init_store)
+    sp = sub.add_parser("pull", help="fetches and rebases the Git queue store repository from its remote")
+    sp.add_argument("dir", metavar="repo-dir", help="path to the Git queue store repository")
+    sp.add_argument("--remote", default="origin", help="git remote name (default: origin)")
+    sp.add_argument("--branch", default="main", help="git branch name (default: main)")
+    sp.set_defaults(fn=cmd_pull)
+    sp = sub.add_parser("push", help="stages, commits, and pushes queue store paths with optimistic rebase retry")
+    sp.add_argument("dir", metavar="repo-dir", help="path to the Git queue store repository")
+    sp.add_argument("--message", required=True, help="commit message")
+    sp.add_argument("--paths", default=STORE_DEFAULT_PUSH_PATHS, help="comma-separated paths to stage and commit")
+    sp.add_argument("--remote", default="origin", help="git remote name (default: origin)")
+    sp.add_argument("--branch", default="main", help="git branch name (default: main)")
+    sp.add_argument("--retries", type=int, default=3, help="total push attempts on non-fast-forward rejection (default: 3)")
+    sp.set_defaults(fn=cmd_push)
+    sp = sub.add_parser("migrate-store", help="migrates legacy queue JSON files into <repo-dir>/state/")
+    sp.add_argument("dir", metavar="repo-dir", help="path to the Git queue store repository")
+    sp.add_argument("source", metavar="source-dir", help="folder containing source queue.json, meta.json, and log.json")
+    sp.add_argument("--mode", choices=("copy", "import"), default="copy", help="migration mode: copy (default) or import")
+    sp.add_argument("--force", action="store_true", help="overwrite non-empty target state")
+    sp.set_defaults(fn=cmd_migrate_store)
     return p
 
 
