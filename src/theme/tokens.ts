@@ -309,8 +309,6 @@ const SCALES: Readonly<Record<string, TokenValue>> = {
   'size-label-col': '92px',
   /** Minimum width of a value column in the table (DataGrid); above that the table scrolls. */
   'size-grid-col-min': '96px',
-  /** Longest a Tree name grows before it ends in an ellipsis; below it the Tree scrolls sideways instead of cutting. */
-  'size-tree-label-max': '200px',
   'size-dialog': '480px',
   'size-dialog-md': '560px',
   'size-dialog-lg': '820px',

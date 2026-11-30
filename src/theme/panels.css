@@ -29,15 +29,6 @@
   padding: 0;
 }
 
-/*
- * The Tree is as wide as its widest row (and at least its window): in a narrow window it scrolls sideways
- * instead of cutting a nested name (R70.11.1 of #3350: at 900×720 the Tree is ~171 px wide).
- */
-.tree {
-  width: max-content;
-  min-width: 100%;
-}
-
 /* Tree row (TreeRow): 28px. */
 .tree-row {
   display: flex;
@@ -92,7 +83,7 @@ button.tree-toggle:hover {
 
 /* The item keeps the name's floor (see `.tree-label`): the name shrinks inside it, so its ellipsis stays in view. */
 .tree-item {
-  flex: 1 0 auto;
+  flex: 1;
   min-width: calc(var(--size-grid-col-min) * 0.5);
   align-self: stretch;
   display: flex;
@@ -127,7 +118,6 @@ button.tree-toggle:hover {
  */
 .tree-label {
   min-width: 0;
-  max-width: var(--size-tree-label-max);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -139,6 +129,35 @@ button.tree-toggle:hover {
 
 .tree-row-current .tree-warning {
   color: inherit;
+}
+
+/*
+ * The padlock of an unlocked row takes no width: it sits over the item's right end (zero-width slot, anchored
+ * at the ⋯ button) and the item reserves its room only while it shows. At 900×720 the Tree is ~171 px wide and a
+ * nested name was left with 28 px (R70.11.1 of #3350). A lock that is on, or inherited, stays in the flow.
+ */
+.tree-lock-slot {
+  flex: none;
+  position: relative;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  width: 0;
+}
+
+.tree-lock-slot > .tree-lock:not(.tree-lock-on):not(.tree-lock-inherited) {
+  position: absolute;
+  right: 0;
+}
+
+.tree-lock-slot:has(.tree-lock-on, .tree-lock-inherited) {
+  width: auto;
+}
+
+.tree-row:hover .tree-item,
+.tree-row:focus-within .tree-item,
+.tree-row-current .tree-item {
+  padding-right: calc(var(--control-height-sm) + var(--space-1));
 }
 
 /* Tree row ⋯ menu: shows with the mouse, focus or the selected row. */
@@ -205,7 +224,10 @@ button.tree-toggle:hover {
 
 /* Dots of the visible layers that reach the marking (the inherited ones, faded). */
 .tree-dots {
-  flex: none;
+  /* In a narrow Tree the dots give way before the name does (shrink factor 100 against the name's 1). */
+  flex: 0 100 auto;
+  min-width: 0;
+  overflow: hidden;
   display: flex;
   align-items: center;
   gap: var(--space-0-5);

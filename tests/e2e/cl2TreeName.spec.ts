@@ -15,6 +15,9 @@ for (const theme of ['light', 'dark'] as const) {
     const probe = await page.locator('.tree-label').evaluateAll((els) =>
       els.map((el) => ({
         text: el.textContent,
+        depth: Number(
+          el.closest<HTMLElement>('.tree-row')?.style.getPropertyValue('--depth') ?? 0,
+        ),
         scroll: el.scrollWidth,
         client: el.clientWidth,
         ellipsis: getComputedStyle(el).textOverflow,
@@ -24,8 +27,11 @@ for (const theme of ['light', 'dark'] as const) {
     // R70.11: a name shows in full or with an ellipsis, up to the Tree's name cap; none is cut by its item.
     const cut = probe.filter((p) => p.scroll > p.client && p.ellipsis !== 'ellipsis');
     expect(cut).toEqual([]);
-    // The names of the example fit whole (the Tree scrolls sideways), none ends in an ellipsis.
-    expect(probe.filter((p) => p.scroll > p.client)).toEqual([]);
+    // The short names (up to 8 characters) down to depth 2, like R70's `Second` in H > S, are never cut.
+    const shallow = probe.filter(
+      (p) => (p.text ?? '').length <= 8 && p.depth <= 2 && p.scroll > p.client,
+    );
+    expect(shallow).toEqual([]);
   });
 }
 
