@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   addAnnotation,
@@ -39,6 +40,7 @@ import {
   setMarkingRect,
   setMarkingSource,
   setPlatformRepo,
+  parseSpecText,
   specFiles,
   supersedeProposal,
   updateEntry,
@@ -211,6 +213,22 @@ const scenarios: [string, () => [Project, Project]][] = [
       sampleProject(),
       applySpecialization(sampleProject(), loadExample('sdui'), { newId: idGen('LS') }),
     ],
+  ],
+  [
+    // The proposal carries the `$tokens` items of `completion` as written; applying it expands them
+    // like `parseSpec` does (a list item left as `{ $tokens }` has no label and breaks the field).
+    'specialization with completion rules (`$tokens` items expanded)',
+    () => {
+      const parsed = parseSpecText(
+        readFileSync('tests/fixtures/completion/completion.spec.json', 'utf8'),
+      );
+      if (!parsed.ok) throw new Error(parsed.errors.join('; '));
+      const spec = parsed.spec;
+      return [
+        sampleProject(),
+        applySpecialization(sampleProject(), spec, { newId: idGen('LS') }),
+      ];
+    },
   ],
   [
     'specialization updated',
