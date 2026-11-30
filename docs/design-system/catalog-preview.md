@@ -4,4 +4,4 @@
 
 - `NoticeBadge`: `TypeNoticeBadge` carries only the type's own notices (its tooltip too); a field's or column's notice stays on its row of the Catalog page (CP1, #3302).
 - `CatalogPage`: the Properties table gives Options 20 % and Description 45 % of the width; Key, Type and Required take their content width on one line; Label and Default take their content width and wrap between words (CP1, #3302).
-- `CatalogPage`: the image frame no longer scrolls (`overflow: hidden`); `PreviewImage` shows the image at its logical width, capped by the frame, with the **View at 100%** `IconButton` (`maximize`) at the frame's top-end corner on hover and focus, and a dialog with the image at 100 % (CP5, #3306).
+- `CatalogPage`: the image frame no longer scrolls (`overflow: hidden`); `PreviewImage` shows the image at its logical width, capped by the frame, with the **View at 100%** `IconButton` (`maximize`) at the frame's top-end corner on hover and focus (always visible under `@media (hover: none)`), and a dialog with the image at 100 % (CP5, #3306).

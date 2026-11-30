@@ -72,6 +72,12 @@ describe('Catalog dialog (CL1)', () => {
     expect(rule(catalog, '.catalog-image-frame-full')).toMatch(/overflow:\s*auto/);
   });
 
+  it('CP5: View at 100% is always visible where there is no hover (touch)', () => {
+    expect(catalog).toMatch(
+      /@media\s*\(hover:\s*none\)\s*\{\s*\.catalog-image-expand\s*\{[^}]*opacity:\s*1/,
+    );
+  });
+
   it('CP5: View at 100% shows on hover and on keyboard focus, and hides otherwise', () => {
     expect(rule(catalog, '.catalog-image-expand')).toMatch(/opacity:\s*0/);
     expect(rule(catalog, '.catalog-image-frame:hover .catalog-image-expand')).toMatch(

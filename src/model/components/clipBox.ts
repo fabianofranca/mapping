@@ -120,7 +120,7 @@ export function boxOfLocal(
  * The same offset on the four sides (the largest): the extent of a rotated node, with no right
  * side. An enlarging `scale` grows it along (a shrinking one keeps it, which only over-covers).
  */
-function isotropic(e: Extent, scale = 1): Extent {
+export function isotropic(e: Extent, scale = 1): Extent {
   const all = Math.max(e.left, e.top, e.right, e.bottom) * Math.max(1, scale);
   return { left: all, top: all, right: all, bottom: all };
 }

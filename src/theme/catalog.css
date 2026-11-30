@@ -393,6 +393,13 @@
   opacity: 1;
 }
 
+/* Touch has no hover: the button stays visible. */
+@media (hover: none) {
+  .catalog-image-expand {
+    opacity: 1;
+  }
+}
+
 .catalog-warnings {
   margin: var(--space-1) 0 0;
   padding-inline-start: var(--space-4);

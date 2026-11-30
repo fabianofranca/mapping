@@ -11,7 +11,7 @@ import {
 import { parseComponent } from '../../../src/model/components/parseComponent';
 import { validateLibrary } from '../../../src/model/library';
 import { SPEC_FORMAT_VERSION } from '../../../src/model/spec';
-import { drawnArea } from '../../../src/model/components/drawnArea';
+import { MAX_DRAWN_SIDE, drawnArea } from '../../../src/model/components/drawnArea';
 import {
   type FrameNode,
   type SceneNode,
@@ -194,6 +194,41 @@ describe('drawnArea (decision 14)', () => {
       width: 100,
       height: 55,
     });
+  });
+
+  it('a rotated child keeps its shadow on every side: the shadow offset does not turn with it', () => {
+    const turned = rect(0, 0, 40, 10, {
+      rotation: 90,
+      effects: [shadow({ offset: { x: 20, y: 0 }, blur: 4 })],
+    });
+    // Konva paints the shadow to the right whatever the rotation: the area keeps the largest
+    // reach (24) on all four sides of the rotated rectangle (x 15 to 25, y -15 to 25).
+    const area = drawnArea(frame(100, 40, {}, [turned]));
+    expect(area.x + area.width).toBeGreaterThanOrEqual(25 + 24);
+    expect(area.y).toBeLessThanOrEqual(-15 - 24);
+    expect(area.y + area.height).toBeGreaterThanOrEqual(25 + 24);
+  });
+
+  it('a child with scale 0 is drawn by its plain transform, as the renderer does', () => {
+    const flat = rect(0, 0, 100, 100, { scale: 0 });
+    expect(drawnArea(frame(50, 50, {}, [flat]))).toEqual({
+      x: 0,
+      y: 0,
+      width: 100,
+      height: 100,
+    });
+  });
+
+  it('an area past the cap falls back to the root box (a popover placed far away)', () => {
+    const far = rect(20000, 0, 10, 10);
+    expect(drawnArea(frame(50, 40, {}, [far]))).toEqual({
+      x: 0,
+      y: 0,
+      width: 50,
+      height: 40,
+    });
+    const near = rect(MAX_DRAWN_SIDE - 20, 0, 10, 10);
+    expect(drawnArea(frame(50, 40, {}, [near])).width).toBe(MAX_DRAWN_SIDE - 10);
   });
 
   it('the area is rounded outward to whole units', () => {
