@@ -972,11 +972,14 @@ describe('east handle of a narrow selected marking inside a container (CL1, F1 o
     [1.2225, -2],
     [1.2225, 2],
     [1, 0],
-  ])('a press at zoom %f and %f px from the east edge resizes the marking', (zoom, dx) => {
-    expect(intentAt(c(zoom), { x: 120 + dx, y: 180 })).toEqual({
-      kind: 'resize-marking',
-      markingId: 'SZ',
-      handle: 'e',
-    });
-  });
+  ])(
+    'a press at zoom %f and %f px from the east edge resizes the marking',
+    (zoom, dx) => {
+      expect(intentAt(c(zoom), { x: 120 + dx, y: 180 })).toEqual({
+        kind: 'resize-marking',
+        markingId: 'SZ',
+        handle: 'e',
+      });
+    },
+  );
 });
