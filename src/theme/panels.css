@@ -90,7 +90,7 @@ button.tree-toggle:hover {
   align-items: center;
   /* No flex gap: the one before the dots belongs to the dots, so it shrinks with them (see `.tree-dots`). */
   gap: 0;
-  padding: 0 var(--space-1);
+  padding: 0 var(--space-0-5);
   font: inherit;
   text-align: left;
   color: inherit;
