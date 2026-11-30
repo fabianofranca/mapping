@@ -9,7 +9,6 @@ import {
   applySpecialization,
   approximateMeasurer,
   arrangeMarking,
-  canArrange,
   componentPlacement,
   createDrawingCache,
   createPage,
@@ -217,7 +216,6 @@ describe('arrangeMarking: per slot', () => {
     p = add(p, 'A1', 'pin', { parentId: 'B', slot: 'actions' });
     p = add(p, 'A2', 'pin', { parentId: 'B', slot: 'actions' });
     p = add(p, 'NAV', 'pin', { parentId: 'B', slot: 'navigationIcon' });
-    expect(canArrange(p, catalog, 'B')).toBe(true);
     const { project } = arrangeMarking(p, catalog, 'B', approximateMeasurer);
     const a1 = rectOf(project, 'A1');
     const a2 = rectOf(project, 'A2');
@@ -230,8 +228,11 @@ describe('arrangeMarking: per slot', () => {
     expect(rectOf(project, 'B').width).toBe(360);
   });
 
-  it('is not arrangeable when no slot has children', () => {
-    expect(canArrange(bar(), catalog, 'B')).toBe(false);
+  it('with no children in any slot, the bar keeps its size and nothing else is created', () => {
+    const empty = bar();
+    const { project } = arrangeMarking(empty, catalog, 'B', approximateMeasurer);
+    expect(project.markings.map((m) => m.id)).toEqual(empty.markings.map((m) => m.id));
+    expect(rectOf(project, 'B').width).toBe(360);
   });
 });
 
@@ -366,7 +367,6 @@ describe('Arrange and the drawing agree on `accepts` (CL5, finding 2)', () => {
     const drawnIn = drawing.slots.find((s) => s.children.includes('PIN'))?.id;
     expect(drawnIn).toBe('actions');
     // Arrange lays the child out in the same slot the drawing put it in (`actions`, a row).
-    expect(canArrange(p, cat, 'B')).toBe(true);
     const arranged = arrangeMarking(p, cat, 'B', approximateMeasurer).project;
     const kid = arranged.markings.find((m) => m.id === 'PIN')!;
     expect(kid.rect.x + kid.rect.width / 2).toBeGreaterThan(100 + 180);

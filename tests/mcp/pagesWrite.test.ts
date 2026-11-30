@@ -238,7 +238,7 @@ describe('a root needs a page when the project has several', () => {
       {
         op: 'create_marking',
         near: id('Detail'),
-        annotation: { type: 'notas/nota' },
+        annotation: { type: 'notes/note' },
         name: 'Nota',
       },
     ]);
@@ -273,7 +273,7 @@ describe('a root needs a page when the project has several', () => {
           op: 'create_marking',
           near: '$far',
           page: 'Second',
-          annotation: { type: 'notas/nota' },
+          annotation: { type: 'notes/note' },
           name: 'Note',
         },
       ],

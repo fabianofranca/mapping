@@ -498,7 +498,8 @@ describe('a child of a slot hidden by `visible` stays in it (#1978, option A)', 
       // `not-arrangeable` is fine: the point is that the hidden slot's child does not move.
     }
     const rectOf = (q: Project, id: string) => q.markings.find((m) => m.id === id)!.rect;
-    expect(rectOf(after, 'BG')).toEqual(rectOf(p, 'BG'));
+    // Decision 1 of #3136: the size is the component's (24 × 24 icon), the position stays.
+    expect(rectOf(after, 'BG')).toEqual({ ...rectOf(p, 'BG'), width: 24, height: 24 });
     expect(slotOfMap(draw(after).get('SW')!).BG).toBe('backgroundContent');
   });
 });

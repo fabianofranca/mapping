@@ -22,7 +22,7 @@ import { useEditor, type EditorContextValue } from '../ui/EditorContext';
 import { arrowText, imageLabel, markingLabel } from '../ui/labels';
 import { HELP_SHORTCUTS, HelpDialog } from '../ui/HelpDialog';
 import { SettingsDialog } from '../ui/SettingsDialog';
-import { NOTES_LIBRARY } from '../../libraries/notas';
+import { NOTES_LIBRARY } from '../../libraries/notes';
 import { SpecsDialog } from '../ui/SpecsDialog';
 import { selectItems } from '../store/ui';
 import { closeProject } from './controller';

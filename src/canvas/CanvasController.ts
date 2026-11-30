@@ -576,6 +576,7 @@ export class CanvasController {
       locale: locale.value,
       incomplete: this.derived.incompleteMarkings.value,
       visibility: this.derived.canvasVisibility.value,
+      resizeAxes: this.derived.resizableAxes.value,
       drawings: this.drawings.value,
       drawn: this.drawnSet.value,
       floating: this.derived.floatingMarkings.value,

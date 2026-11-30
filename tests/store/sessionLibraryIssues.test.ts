@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it } from 'vitest';
-import { NOTES_LIBRARY } from '../../libraries/notas';
+import { NOTES_LIBRARY } from '../../libraries/notes';
 import {
   applyBundledLibrary,
   bundledLibraryDiskFiles,

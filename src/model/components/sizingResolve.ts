@@ -8,6 +8,7 @@ import { templateMessage } from '../messages';
 import type { ModelMessage } from '../modelMessage';
 import type {
   ComponentFile,
+  Condition,
   Direction,
   Expr,
   FieldValues,
@@ -15,7 +16,7 @@ import type {
 } from './componentFormat';
 import { type InstanceAnchor, anchorFieldValues } from './anchor';
 import { type InstanceContainer, containerFieldValues } from './container';
-import { DIRECTION_FIELD, evaluate } from './expressions';
+import { DIRECTION_FIELD, evaluate, evaluateCondition, isEmpty } from './expressions';
 import { type ResolvedTokens, substituteTokens } from './tokens';
 import { describeValue, isIntrinsicSize, parseSizeSpec } from './layoutValues';
 import { numericValue } from './gridPlan';
@@ -90,6 +91,9 @@ export function resolveSizing(
       resolved === undefined ? undefined : evaluate<unknown>(resolved, scope, undefined);
     const spec = plainSpec(value);
     if (spec !== undefined) return { spec, source: 'expression' };
+    // An empty `$field` axis takes the current size (the layout writes it into the field, decision 15 of #3136):
+    // it is not an invalid value.
+    if (value === undefined && landingField(resolved, scope) !== undefined) return size;
     messages.push(
       templateMessage('engine.invalidValue', {
         label: `sizing.${name}`,
@@ -101,6 +105,51 @@ export function resolveSizing(
   const width = axis('width');
   const height = axis('height');
   return { width, height, messages };
+}
+
+/**
+ * The key of the `{ "$field": key }` a `sizing` expression lands on with `values`: the leaf itself, or the branch
+ * a `$switch` or `$if` picks (decision 15 of #3136). `undefined` when the value is a literal or a computation
+ * (`$mul`, `$concat`…): such an axis cannot be resized by a field.
+ */
+export function landingField(expr: unknown, values: FieldValues): string | undefined {
+  if (typeof expr !== 'object' || expr === null || Array.isArray(expr)) return undefined;
+  const e = expr as Record<string, unknown>;
+  if ('$field' in e) return typeof e.$field === 'string' ? e.$field : undefined;
+  if ('$if' in e) return landingField(ifBranch(e, values), values);
+  if ('$switch' in e) return landingField(switchBranch(e, values), values);
+  return undefined;
+}
+
+/** The branch an `$if` picks with `values`. */
+function ifBranch(e: Record<string, unknown>, values: FieldValues): unknown {
+  return evaluateCondition(e.$if as Condition, values) ? e.then : e.else;
+}
+
+/** The case a `$switch` picks with `values`, else its `default`. */
+function switchBranch(e: Record<string, unknown>, values: FieldValues): unknown {
+  const cases = (e.cases ?? {}) as Record<string, unknown>;
+  const key = values[e.$switch as string];
+  const name = String(key);
+  return !isEmpty(key) && Object.hasOwn(cases, name) ? cases[name] : e.default;
+}
+
+/** The numeric field each axis of the evaluated `sizing` is (`undefined` = no field: fixed, `hug`, `fill`…). */
+export function resolveSizingFields(
+  component: ComponentFile,
+  values: FieldValues,
+  tokens: ResolvedTokens | undefined = component.resolvedTokens,
+  reserved?: ReservedValues,
+): Partial<Record<SizingAxis, string>> {
+  const scope = reserved === undefined ? values : withReserved(values, reserved);
+  const out: Partial<Record<SizingAxis, string>> = {};
+  for (const axis of ['width', 'height'] as const) {
+    const raw = component.sizing?.[axis];
+    if (raw === undefined || typeof raw !== 'object') continue;
+    const key = landingField(substituteTokens(raw, tokens ?? {}), scope);
+    if (key !== undefined) out[axis] = key;
+  }
+  return out;
 }
 
 /** The root `weight` of an instance evaluated: the weight (`undefined` = not weighted) and its warnings. */

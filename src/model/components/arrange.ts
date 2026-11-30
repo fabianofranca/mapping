@@ -975,3 +975,18 @@ export function dropIndex(
     return backwards ? center > at : center < at;
   }).length;
 }
+
+/**
+ * The size of a `fill` axis outside a slot (decision 13 of #3136), in component units: the room from where the
+ * marking starts (`start`) to the far edge of what gives space (`far`: the observation parent's box, or the
+ * container's image). On the canvas nothing gives space and the axis takes the component's `size` on it. With
+ * neither, `undefined` (the axis keeps what it has). Never negative: the floor of decision 11 is applied after.
+ */
+export function fillOutsideSlot(
+  start: number,
+  far: number | undefined,
+  canvasSize: number | undefined,
+): number | undefined {
+  if (far !== undefined) return Math.max(0, far - start);
+  return canvasSize;
+}

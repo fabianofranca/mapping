@@ -13,6 +13,14 @@ import type { Point } from './viewport';
 export type Corner = 'nw' | 'ne' | 'sw' | 'se';
 export const CORNERS: readonly Corner[] = ['nw', 'ne', 'sw', 'se'];
 
+/**
+ * An edge handle (stage #3136, MZ4): the middle of one side of a marking. A materialized marking shows the edges of
+ * the axes whose size is a number field (decision 19); a handle is a corner or an edge.
+ */
+export type Edge = 'n' | 'e' | 's' | 'w';
+export const EDGES: readonly Edge[] = ['n', 'e', 's', 'w'];
+export type Handle = Corner | Edge;
+
 /** Smallest longer side of a resized image, in canvas units. */
 export const MIN_IMAGE_CANVAS_SIZE = 50;
 
@@ -25,6 +33,20 @@ export function cornerPoint(r: Rect, corner: Corner): Point {
     x: corner === 'nw' || corner === 'sw' ? r.x : r.x + r.width,
     y: corner === 'nw' || corner === 'ne' ? r.y : r.y + r.height,
   };
+}
+
+/** Middle of the `edge` side of the rectangle. */
+export function edgePoint(r: Rect, edge: Edge): Point {
+  switch (edge) {
+    case 'n':
+      return { x: r.x + r.width / 2, y: r.y };
+    case 's':
+      return { x: r.x + r.width / 2, y: r.y + r.height };
+    case 'w':
+      return { x: r.x, y: r.y + r.height / 2 };
+    case 'e':
+      return { x: r.x + r.width, y: r.y + r.height / 2 };
+  }
 }
 
 function opposite(corner: Corner): Corner {

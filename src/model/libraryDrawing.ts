@@ -12,13 +12,7 @@ import type { SpecContainerClassSet } from './containerClasses';
 import { type Library, type TextFile, loadLibrary } from './components/library';
 import { type Origin, screenFromSource } from './components/origin';
 import type { IconSet } from './components/icons';
-import { isIntrinsicSize } from './components/layoutValues';
-import {
-  expressionPx,
-  fitComponentSize,
-  resolveSizing,
-  resolveWeight,
-} from './components/sizing';
+import { fitComponentSize, resolveSizing, resolveWeight } from './components/sizing';
 import {
   MODE_AXIS,
   createTokenTables,
@@ -41,14 +35,15 @@ import {
 import type { Spec, SpecAnnotationType } from './spec';
 
 // Level 3 of the library validator: the drawing proof. It instantiates each component with the
-// values of the `preview` and of each values example, at the initial size, and passes each
+// values of the `preview` and of each values example, at the size its materialization gives (decision 22 of
+// #3136: the `hug` axes measured by the values, a field axis at its value, the others at `size`), and passes each
 // external-system example through the declaration (`origins`). Pure: receives everything already
 // read (`library.ts` builds the context) and never reads disk or network.
 //
 // Order of the issues (fixed, the tests depend on it): types in the specialization's order
 // (layers and types in order); in each type with a valid component, first the `preview` (or the
 // default values, when the component has no `preview`), then each values example, always at the
-// `size` (the `minSize` is not drawn: the warning about content larger than the box at it only
+// materialized size (the `minSize` is not drawn: the warning about content larger than the box at it only
 // serves whoever writes the component, not whoever views the preview); then the type's
 // external-system examples; finally the example screens of each origin, in the order of
 // `origins`.
@@ -188,27 +183,11 @@ const DRAW_CODES = {
 >;
 
 /**
- * The same cases drawn at the size fitted to the content (decision 10 of #898): "fitted size W×H".
- */
-const FITTED_DRAW_CODES = {
-  defaults: ['library.drawFitted.defaults', 'library.drawFitted.defaultsMode'],
-  preview: ['library.drawFitted.preview', 'library.drawFitted.previewMode'],
-  example: ['library.drawFitted.example', 'library.drawFitted.exampleMode'],
-} as const satisfies Record<
-  DrawKind,
-  readonly [ModelMessageTemplateCode, ModelMessageTemplateCode]
->;
-
-/**
  * The case's message code, with or without a mode (one code per variant, whole text in the
  * catalog).
  */
-function drawCode(
-  kind: DrawKind,
-  withMode: boolean,
-  fitted: boolean,
-): ModelMessageTemplateCode {
-  return (fitted ? FITTED_DRAW_CODES : DRAW_CODES)[kind][withMode ? 1 : 0];
+function drawCode(kind: DrawKind, withMode: boolean): ModelMessageTemplateCode {
+  return DRAW_CODES[kind][withMode ? 1 : 0];
 }
 
 /**
@@ -234,51 +213,26 @@ type DrawingMode = { mode?: string; tokens?: ResolvedTokens };
 const sameBox = (a: Box, b: Box): boolean => a.width === b.width && a.height === b.height;
 
 /**
- * The fitted size fits the content by construction (it measures the content, and `min*` only
- * increases it): proving it is only worth it when something holds it back, the root's
- * `maxWidth`/`maxHeight` on a measured axis or the px that an expression gives the axis.
- * Without that, the case at `size` is already what matters, and the proof's cost does not double.
+ * The size the case's marking has once materialized (decision 22 of #3136): the `hug` axes measured by the
+ * case's values (the root's limits apply, with the tokens of the given mode), a field axis at the case's
+ * field value, and the fixed and `fill` axes at `size`. A component whose axes are all fixed or `fill` is
+ * drawn at `size`, and so is one the fit cannot measure (its drawing then reports the failure).
  */
-function fitCanOverflow(
-  component: ComponentFile,
-  values: FieldValues,
-  tokens?: ResolvedTokens,
-): boolean {
-  const sizing = resolveSizing(component, values, tokens);
-  const root = component.template;
-  const capped = {
-    width: root.maxWidth !== undefined,
-    height: root.maxHeight !== undefined,
-  };
-  return (['width', 'height'] as const).some((axis) => {
-    const resolved = sizing[axis];
-    const measured = resolved.spec === 'hug' || isIntrinsicSize(resolved.spec);
-    return expressionPx(resolved) !== undefined || (measured && capped[axis]);
-  });
-}
-
-/**
- * The case's fitted size (that of the fit, with the case's values and the tokens of the given
- * mode); `undefined` if the component has no axis that depends on the content or if the fit
- * gives `size` (the case at `size` already proves it).
- */
-function fittedBox(
+function materializedBox(
   component: ComponentFile,
   values: FieldValues,
   mode: DrawingMode | undefined,
-): Box | undefined {
+): Box {
+  const box: Box = { x: 0, y: 0, ...component.size };
   try {
     const tokens = mode?.tokens;
-    if (!fitCanOverflow(component, values, tokens)) return undefined;
     const fit = fitComponentSize(component, values, {
       measure: approximateMeasurer,
       ...(tokens === undefined ? {} : { tokens }),
     });
-    if (fit === undefined) return undefined;
-    const box: Box = { x: 0, y: 0, width: fit.width, height: fit.height };
-    return sameBox(box, { x: 0, y: 0, ...component.size }) ? undefined : box;
+    return fit === undefined ? box : { x: 0, y: 0, width: fit.width, height: fit.height };
   } catch {
-    return undefined;
+    return box;
   }
 }
 
@@ -302,7 +256,6 @@ function proveCase(
   drawCase: DrawCase,
   modes: readonly DrawingMode[],
   boxes: readonly Box[],
-  fitted: boolean,
   sets: readonly SpecContainerClassSet[],
   out: LibraryIssue[],
 ): void {
@@ -317,7 +270,7 @@ function proveCase(
       severity,
       drawCase.file,
       drawCase.path,
-      drawCode(drawCase.kind, mode !== undefined, fitted),
+      drawCode(drawCase.kind, mode !== undefined),
       {
         typeId: type.id,
         ...(drawCase.name === undefined ? {} : { name: drawCase.name }),
@@ -341,7 +294,7 @@ function proveCase(
         // reported without the `(approximate)` suffix and only in the `ltr` pass.
         const rootOptions = container === undefined ? {} : { container };
         const sizing =
-          fitted || direction === 'rtl'
+          direction === 'rtl'
             ? []
             : [
                 ...resolveSizing(component, drawCase.values, tokens, rootOptions)
@@ -456,6 +409,51 @@ function beyond(
   });
 }
 
+/**
+ * The keys of the `{ "$field": key }` leaves a `sizing` axis can land on: the expression itself, or a branch of a
+ * `$switch` (each case and the `default`) or of an `$if` (`then` and `else`). A `$field` inside a computation
+ * (`$mul`…) or a condition does not make the axis resizable.
+ */
+function landingKeys(expr: unknown): string[] {
+  if (typeof expr !== 'object' || expr === null || Array.isArray(expr)) return [];
+  const e = expr as Record<string, unknown>;
+  if (typeof e.$field === 'string') return [e.$field];
+  if ('$if' in e) return [...landingKeys(e.then), ...landingKeys(e.else)];
+  if ('$switch' in e) {
+    const cases = isRecord(e.cases) ? Object.values(e.cases) : [];
+    return [...cases, e.default].flatMap(landingKeys);
+  }
+  return [];
+}
+
+/**
+ * The warning for a `sizing` axis that reads a declared field that is not a `number` one: the axis falls back to
+ * `size` and cannot be resized by a field (decision 22 of #3136). A field the type does not declare is the level 2
+ * error and is not repeated here.
+ */
+function sizingFieldIssues(
+  type: SpecAnnotationType,
+  component: ComponentFile,
+  componentPath: string,
+  out: LibraryIssue[],
+): void {
+  for (const axis of ['width', 'height'] as const) {
+    const seen = new Set<string>();
+    for (const key of landingKeys(component.sizing?.[axis])) {
+      const field = type.fields.find((f) => f.key === key);
+      if (field === undefined || field.type === 'number' || seen.has(key)) continue;
+      seen.add(key);
+      out.push(
+        libraryIssue('warning', componentPath, `sizing.${axis}`, 'library.sizingField', {
+          typeId: type.id,
+          axis,
+          key,
+        }),
+      );
+    }
+  }
+}
+
 function typeDrawing(
   type: SpecAnnotationType,
   component: ComponentFile,
@@ -466,32 +464,12 @@ function typeDrawing(
   sets: readonly SpecContainerClassSet[],
   out: LibraryIssue[],
 ): void {
-  const box: Box = { x: 0, y: 0, ...component.size };
+  sizingFieldIssues(type, component, componentPath, out);
   for (const drawCase of drawCases(type, component, componentPath, specPath, basePath)) {
-    proveCase(
-      type,
-      component,
-      drawCase,
-      modes,
-      modes.map(() => box),
-      false,
-      sets,
-      out,
-    );
-    // Component with an axis that depends on the content: the same case at the fitted size.
-    // Each mode fits with its own tokens: a `padding` or a `sizing` from a token changes the size.
-    const fits = modes.map((mode) => fittedBox(component, drawCase.values, mode));
-    if (fits.some((fit) => fit !== undefined))
-      proveCase(
-        type,
-        component,
-        drawCase,
-        modes,
-        fits.map((fit) => fit ?? box),
-        true,
-        sets,
-        out,
-      );
+    // One pass per mode, at the size the marking has once materialized; each mode measures with its own
+    // tokens (a `padding` or a `sizing` from a token changes the size).
+    const boxes = modes.map((mode) => materializedBox(component, drawCase.values, mode));
+    proveCase(type, component, drawCase, modes, boxes, sets, out);
   }
 }
 

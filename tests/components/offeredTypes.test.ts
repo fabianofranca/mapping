@@ -46,10 +46,10 @@ describe('offeredTypeChoice', () => {
     });
     expect(choice.empty).toBeNull();
     expect(choice.types.map((type) => type.id)).toEqual([
-      'texto',
-      'moldura',
-      'colchete',
-      'linha',
+      'text',
+      'frame',
+      'bracket',
+      'line',
     ]);
   });
 
@@ -69,11 +69,11 @@ describe('offeredTypeChoice', () => {
     });
     expect(choice.empty).toBeNull();
     expect(choice.types.map((type) => type.id)).toEqual([
-      'nota',
-      'texto',
-      'moldura',
-      'colchete',
-      'linha',
+      'note',
+      'text',
+      'frame',
+      'bracket',
+      'line',
     ]);
   });
 
@@ -132,10 +132,10 @@ describe('offeredTypeChoice', () => {
     const choice = offeredTypeChoice(project, 'LN', { kind: 'marking', floating: false });
     expect(choice.empty).toBeNull();
     expect(choice.types.map((type) => type.id)).toEqual([
-      'texto',
-      'moldura',
-      'colchete',
-      'linha',
+      'text',
+      'frame',
+      'bracket',
+      'line',
     ]);
   });
 });

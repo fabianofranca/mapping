@@ -35,16 +35,23 @@ describe('box: Arrange puts the child by contentAlignment (Compose)', () => {
     return arrangeMarking(p, catalog, 'C', approximateMeasurer).project;
   };
 
-  /** The rectangle of the child and of the Box (20, 20, 200 × 160): `x` and `y` by the middle or the end. */
+  /**
+   * The rectangle of the child and of the Box, read from the arranged project: a loose `fill` Box
+   * takes the room to the image edge (decision 13 of #3136), so the 200 × 160 stored one is no longer
+   * what it measures. `x` and `y` by the middle or the end of the Box.
+   */
   const place = (alignment: string) => {
-    const r = at(arrange(alignment), 'B1');
+    const arranged = arrange(alignment);
+    const r = at(arranged, 'B1');
+    const box = at(arranged, 'C');
     return {
       r,
+      box,
       center: {
-        x: Math.round(20 + (200 - r.width) / 2),
-        y: Math.round(20 + (160 - r.height) / 2),
+        x: Math.round(box.x + (box.width - r.width) / 2),
+        y: Math.round(box.y + (box.height - r.height) / 2),
       },
-      end: { x: 220 - r.width, y: 180 - r.height },
+      end: { x: box.x + box.width - r.width, y: box.y + box.height - r.height },
     };
   };
 
@@ -60,9 +67,9 @@ describe('box: Arrange puts the child by contentAlignment (Compose)', () => {
 
   it('TopCenter and CenterStart use one axis each', () => {
     const top = place('TopCenter');
-    expect([top.r.x, top.r.y]).toEqual([top.center.x, 20]);
+    expect([top.r.x, top.r.y]).toEqual([top.center.x, top.box.y]);
     const side = place('CenterStart');
-    expect([side.r.x, side.r.y]).toEqual([20, side.center.y]);
+    expect([side.r.x, side.r.y]).toEqual([side.box.x, side.center.y]);
   });
 
   it('the children stay overlapped, each aligned on its own', () => {
@@ -70,14 +77,16 @@ describe('box: Arrange puts the child by contentAlignment (Compose)', () => {
     expect(at(p, 'B1')).toEqual(at(p, 'B2'));
   });
 
-  it('TopStart (the default) does not touch the children: the usual none', () => {
+  it('TopStart (the default) keeps the child offset from the corner: the plain none (decision 16)', () => {
     const p = withButtons(
       'box',
       { x: 20, y: 20, width: 200, height: 160 },
       { contentAlignment: 'TopStart', height: 'fixed' },
       1,
     );
-    expect(() => arrangeMarking(p, catalog, 'C', approximateMeasurer)).toThrow();
+    const arranged = arrangeMarking(p, catalog, 'C', approximateMeasurer).project;
+    // The button was put at (+4, +4) of the corner and the plain `none` keeps that offset.
+    expect([at(arranged, 'B1').x, at(arranged, 'B1').y]).toEqual([24, 24]);
   });
 
   it('the slot declares align and justify by contentAlignment', () => {
@@ -95,6 +104,8 @@ describe('lazy-vertical-grid: Arrange puts the children in a grid', () => {
       { x: 20, y: 20, width: 360, height: 400 },
       values,
       n,
+      // A `fill` grid takes the room to the image edge: the image ends where the 360 px grid does.
+      380,
     );
     return arrangeMarking(p, catalog, 'C', approximateMeasurer).project;
   };

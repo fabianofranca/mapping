@@ -1,5 +1,6 @@
 import { readFile, stat } from 'node:fs/promises';
 import {
+  layoutAfterOperation,
   matchShortCode,
   packageDirOf,
   parseRef,
@@ -17,6 +18,7 @@ import type { BatchResult } from './batch';
 import { prepareBatch, type PrepareOptions } from './changes';
 import { ToolError } from './errors';
 import { assertFileSize } from './image/codecs';
+import { builtinFontBook, measurerFor } from './image/textMeasurer';
 import type { ImageResult, ImageSource } from './imageTools';
 import {
   ACCEPTED_FORMATS,
@@ -259,9 +261,16 @@ async function previewProposal(
     proposed,
     read,
   );
+  // The proposal's tree at its materialization, as the app's Proposed view shows it (decision 10 of #3136).
+  const laid = layoutAfterOperation(
+    loaded.project,
+    proposed,
+    catalog,
+    measurerFor(drawn.loaded.fonts ?? builtinFontBook()),
+  ).project;
   return {
-    refs: new Refs(drawn.loaded),
-    before: proposed,
+    refs: new Refs({ ...drawn.loaded, project: laid }),
+    before: laid,
     aliases: new Map(),
     onDisk: loaded.project,
     source: imageSourceOf(roots, location, stored.id, new Map()),

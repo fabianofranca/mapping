@@ -7,7 +7,6 @@ import {
   applySpecialization,
   approximateMeasurer,
   arrangeMarking,
-  canFit,
   fitMarking,
   loadSpecComponents,
   parseSpec,
@@ -246,7 +245,7 @@ describe('arrangeMarking: weight on the main axis', () => {
       measure: () => approximateMeasurer,
     });
     store.load(expandRow());
-    expect(actions.arrange('C').ok).toBe(true);
+    expect(actions.fitToMaterialization(['C']).ok).toBe(true);
     expect(rectOf(store.project.value as Project, 'T3').width).toBe(152);
     expect(store.undo()).toBe(true);
     expect(store.canUndo.value).toBe(false);
@@ -344,7 +343,6 @@ describe('fitMarking: the weighted axis belongs to the parent', () => {
         ['hug-item', undefined],
       ]),
     ).project;
-    expect(canFit(arranged, catalog, 'T2')).toBe(true);
     expect(fitMarking(arranged, catalog, 'T2', approximateMeasurer)).toBe(arranged);
   });
 

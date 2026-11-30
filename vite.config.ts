@@ -154,7 +154,10 @@ export default defineConfig({
           env: testEnv,
           // HarfBuzz starts from the embedded bytes before each file, as `mcp/main.ts` does at startup.
           setupFiles: ['tests/support/shaperSetup.ts'],
-          include: ['tests/mcp/**/*.test.ts'],
+          include: [
+            'tests/mcp/**/*.test.ts',
+            'tests/examples/exampleMaterialized.test.ts',
+          ],
           exclude: perfMcpFiles,
           // Generates dist-mcp/mapping-mcp.js once: the integration tests start that file over stdio.
           globalSetup: ['tests/mcp/globalSetup.ts'],
@@ -187,6 +190,8 @@ export default defineConfig({
           exclude: [
             'tests/model/**',
             'tests/mcp/**',
+            // Runs in the `mcp` project (the server's text measurer).
+            'tests/examples/exampleMaterialized.test.ts',
             'tests/signature/**',
             'tests/build/**',
             'tests/viewer/react*.test.tsx',

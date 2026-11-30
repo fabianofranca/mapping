@@ -218,7 +218,7 @@ const enUS: GuideMessages = {
     },
     {
       t: 'Container with no photo, with Material 3',
-      p: 'With no photo, the container is a plain-color canvas and the <b>Material 3</b> components (the <b>material3-compose</b> library) are drawn on the fly. The <b>Row</b> “{n:filters}” is a component with a slot: use <b>{ui:arrange.action}</b> (<kbd>Alt+Shift+A</kbd>) to distribute the chips.',
+      p: 'With no photo, the container is a plain-color canvas and the <b>Material 3</b> components (the <b>material3-compose</b> library) are drawn on the fly. The <b>Row</b> “{n:filters}” is a component with a slot: its chips are laid out in a row, each as wide as its label.',
       try: 'Select a chip and see that the parent is the Row.',
     },
     {
@@ -347,7 +347,7 @@ const ptBR: GuideMessages = {
     },
     {
       t: 'Container sem foto com Material 3',
-      p: 'Sem foto, o container é um canvas de cor lisa e os componentes <b>Material 3</b> (a biblioteca <b>material3-compose</b>) são desenhados na hora. O <b>Row</b> “{n:filters}” é um componente com slot: use <b>{ui:arrange.action}</b> (<kbd>Alt+Shift+A</kbd>) para distribuir os chips.',
+      p: 'Sem foto, o container é um canvas de cor lisa e os componentes <b>Material 3</b> (a biblioteca <b>material3-compose</b>) são desenhados na hora. O <b>Row</b> “{n:filters}” é um componente com slot: os chips ficam em linha, cada um com a largura do seu rótulo.',
       try: 'Selecione um chip e veja que o pai é o Row.',
     },
     {

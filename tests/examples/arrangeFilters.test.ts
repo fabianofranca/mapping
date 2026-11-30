@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   approximateMeasurer,
-  arrangeMarking,
+  fitToMaterialization,
   deserialize,
   loadSpecComponents,
   parseSpecText,
@@ -11,11 +11,11 @@ import {
 import { readProjectZip } from '../../src/storage/zip';
 import { EXAMPLE_ZIP } from '../../scripts/exampleProject.mjs';
 
-// The Arrange of the "Filters" Row of the example (Material 3 chips): each chip keeps the width of
-// its label. The chip is a `none` `hug` root whose only content is a frame stretched by anchors
-// (no width of its own, so `fill`); measured with no limit it was 0 and Arrange wrote width 1.
-// The defect did not depend on the text measurer (it also fails with the approximate one).
-describe('full-example: Arrange on the "Filters" Row', () => {
+// The layout of the "Filters" Row of the example (Material 3 chips): each chip's width is the width of its label.
+// The chip is a `none` `hug` root whose only content is a frame stretched by anchors (no width of its own, so
+// `fill`); measured with no limit it was 0 and the layout wrote width 1. The defect did not depend on the text
+// measurer (it also fails with the approximate one). Fit to materialization (stage #3136, MZ3) is what runs it now.
+describe('full-example: the layout of the "Filters" Row', () => {
   it('the chips keep the natural width of the label, not 1', async () => {
     const read = await readProjectZip(new Blob([readFileSync(EXAMPLE_ZIP)]));
     if (!read.ok) throw new Error(`unreadable zip: ${read.error}`);
@@ -37,8 +37,8 @@ describe('full-example: Arrange on the "Filters" Row', () => {
     const row = project.markings.find((m) => m.name === 'Filters');
     if (row === undefined) throw new Error('no Filters Row');
 
-    const arranged = arrangeMarking(project, catalog, row.id, approximateMeasurer);
-    const chips = arranged.project.markings.filter((m) => m.parentId === row.id);
+    const fitted = fitToMaterialization(project, catalog, row.id, approximateMeasurer);
+    const chips = fitted.project.markings.filter((m) => m.parentId === row.id);
 
     expect(chips).toHaveLength(3);
     for (const chip of chips)

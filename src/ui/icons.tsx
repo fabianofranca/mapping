@@ -174,7 +174,7 @@ const SHAPES = {
       'M6.5 6h3v4h-3Z',
     ],
   },
-  arrange: {
+  'fit-layout': {
     d: ['M2.5 3.5h11', 'M2.5 8h7', 'M2.5 12.5h9', 'm12 6.5 1.5 1.5L12 9.5'],
   },
   more: {

@@ -29,6 +29,11 @@ import { createPendingTracker } from './pendingTracker';
 // opens (not when the view changes or when a decision is made).
 
 export interface ProposedComponents extends ComponentSources {
+  /**
+   * The catalog of the proposal "as it would be", in either view: what the preview is laid out with, so the Current
+   * view's change statuses agree with the Proposed view's rectangles (the base catalog lacks the proposal's own library).
+   */
+  readonly layoutCatalog: ReadonlySignal<ComponentCatalog>;
   /** Resolves when what was requested has finished loading (tests). */
   whenIdle(): Promise<void>;
   dispose(): void;
@@ -206,10 +211,9 @@ export function createProposedComponents(
   });
 
   let lastCatalog: ComponentCatalog = EMPTY_CATALOG;
-  const catalog = computed((): ComponentCatalog => {
+  const proposedCatalog = (): ComponentCatalog => {
     const from = base.catalog.value;
-    // Current view, outside the review or without a proposed package: the base catalog itself.
-    if (deps.view.value !== 'proposed' || packages.value.length === 0) return from;
+    if (packages.value.length === 0) return from;
     const shown = deps.shown.value;
     const loaded = entries.value;
     const next = new Map<string, SpecComponents>();
@@ -226,12 +230,19 @@ export function createProposedComponents(
     if (sameCatalog(next, lastCatalog)) return lastCatalog;
     lastCatalog = next.size === 0 ? EMPTY_CATALOG : next;
     return lastCatalog;
-  });
+  };
+  // The layout's catalog: the proposal's packages in either view.
+  const layoutCatalog = computed((): ComponentCatalog => proposedCatalog());
+  // Current view, outside the review or without a proposed package: the base catalog itself.
+  const catalog = computed((): ComponentCatalog =>
+    deps.view.value !== 'proposed' ? base.catalog.value : layoutCatalog.value,
+  );
 
   const fontsEpoch = computed(() => base.fontsEpoch.value + epoch.value);
 
   return {
     catalog,
+    layoutCatalog,
     fontsEpoch,
     // The applied libraries' images: a proposal's own package images show once it is applied.
     images: base.images,

@@ -78,7 +78,11 @@ describe('componentPlacement in a grid slot', () => {
   });
 
   it('with Arrange already done, the new one goes into the cell after the last one', () => {
-    const catalog = gridCatalog('row', { columns: 3, lineGap: 4 });
+    const catalog = gridCatalog(
+      'row',
+      { columns: 3, lineGap: 4 },
+      { width: 340, height: 300 },
+    );
     let p = container(catalog, { x: 100, y: 100, width: 340, height: 300 });
     for (const n of [1, 2, 3, 4]) p = kid(p, catalog, n);
     p = arrangeMarking(p, catalog, 'C', approximateMeasurer).project;
@@ -128,7 +132,11 @@ describe('componentPlacement in a grid slot with a track list (DX6)', () => {
   });
 
   it('the placement agrees with Arrange (arranging moves nobody)', () => {
-    const catalog = gridCatalog('row', { columns: [100, '1fr', '1fr'] });
+    const catalog = gridCatalog(
+      'row',
+      { columns: [100, '1fr', '1fr'] },
+      { width: 332, height: 300 },
+    );
     let p = container(catalog, { x: 100, y: 100, width: 332, height: 300 });
     for (const n of [1, 2, 3, 4]) p = kid(p, catalog, n);
     const arranged = arrangeMarking(p, catalog, 'C', approximateMeasurer).project;
@@ -166,7 +174,7 @@ describe('componentPlacement in a grid slot with a track list (DX6)', () => {
 });
 
 describe('componentPlacement in a grid slot in rtl', () => {
-  const catalog = gridCatalog('row', { columns: 3 });
+  const catalog = gridCatalog('row', { columns: 3 }, { width: 340, height: 300 });
   const ids = ['T1', 'T2', 'T3', 'T4'];
   const fill = (direction: 'ltr' | 'rtl'): Project => {
     let p = setProjectDirection(
