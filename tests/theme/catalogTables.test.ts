@@ -50,9 +50,8 @@ describe('Catalog tables', () => {
     expect(body).toMatch(/top:\s*0/);
   });
 
-  it('Properties table: short columns at content width, Options 20 %, Description 45 % (CP1, #3302)', () => {
+  it('Properties table: short columns at content width, Options 10 %, Description 45 % (CP1, #3302)', () => {
     for (const selector of [
-      '.catalog-props th:nth-child(1)',
       '.catalog-props td:nth-child(3)',
       '.catalog-props td:nth-child(4)',
     ]) {
@@ -68,7 +67,9 @@ describe('Catalog tables', () => {
       expect(body, selector).toMatch(/width:\s*1%/);
       expect(body, selector).toMatch(/white-space:\s*normal/);
     }
-    expect(rule('.catalog-props td:nth-child(5)')).toMatch(/width:\s*20%/);
+    expect(rule('.catalog-props td:nth-child(5)')).toMatch(/width:\s*10%/);
+    // CL1 (#3382, F3): the Key takes 14 % and breaks inside a long word (`disabledContainerColor`).
+    expect(rule('.catalog-props th.catalog-prop-key')).toMatch(/width:\s*14%/);
     expect(rule('.catalog-props td:nth-child(7)')).toMatch(/width:\s*45%/);
   });
 });
