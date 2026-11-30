@@ -367,6 +367,7 @@ const ENTITY_KEYS = {
   annotation: 'review.entity.annotation',
   page: 'review.entity.page',
   project: 'review.entity.project',
+  perspective: 'review.entity.perspective',
 } as const satisfies Record<Change['entity'], TranslationKey>;
 
 /** The entity type in full ("Layer"). */
@@ -454,6 +455,18 @@ function itemSubject(
   }
 }
 
+/** Name of a perspective: the one in the project, else the one a creation or removal carries, else its id. */
+function perspectiveName(names: ReviewNames, id: string): string {
+  const found = lookup(names, (p) => p.perspectives.find((x) => x.id === id));
+  if (found) return found.name;
+  for (const c of names.proposal.changes) {
+    if (c.entity !== 'perspective' || c.entityId !== id || c.kind === 'update') continue;
+    const name = text(entityRecord(c)?.name);
+    if (name !== null) return name;
+  }
+  return id;
+}
+
 /** Name of the change's object, for the titles ("Annotation onClick", "Layer Events"). */
 function subjectName(names: ReviewNames, c: Change): string | null {
   switch (c.entity) {
@@ -466,6 +479,8 @@ function subjectName(names: ReviewNames, c: Change): string | null {
     case 'platformRepo':
     case 'docRepo':
       return c.entityId;
+    case 'perspective':
+      return perspectiveName(names, c.entityId);
     default:
       return itemSubject(names, c.entity, c.entityId);
   }
@@ -798,6 +813,8 @@ function entitySummary(names: ReviewNames, c: Change, value: JsonValue): string 
       return text(value.localPath) ?? c.entityId;
     case 'project':
       return projectSummary(value);
+    case 'perspective':
+      return perspectiveName(names, c.entityId);
   }
 }
 

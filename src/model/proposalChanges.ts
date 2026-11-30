@@ -31,6 +31,7 @@ import {
   toJson,
 } from './proposalValues';
 import { siblingPosition } from './markings';
+import { perspectiveChanges } from './proposalPerspectives';
 import { materializedIds } from './nature';
 import { proposalAnchors, simulateApplied } from './proposalAnchors';
 import { projectIndex } from './projectIndex';
@@ -519,6 +520,7 @@ export function computeChanges(base: Project, after: Project): Change[] {
       () => undefined,
     );
   }
+  for (const draft of perspectiveChanges(base, after)) diff.push(draft);
   for (const a of union(after.annotations, base.annotations, afterAnnotations)) {
     annotationChanges(
       diff,

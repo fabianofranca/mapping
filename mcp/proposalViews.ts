@@ -75,6 +75,14 @@ export class ProposalLabels {
     return id;
   }
 
+  private perspectiveName(id: string): string {
+    for (const refs of [this.proposed, this.current]) {
+      const found = refs.project.perspectives.find((x) => x.id === id);
+      if (found) return found.name;
+    }
+    return id;
+  }
+
   private pageName(id: string): string {
     for (const refs of [this.proposed, this.current]) {
       const page = refs.project.pages.find((g) => g.id === id);
@@ -106,6 +114,8 @@ export class ProposalLabels {
         return `documents repository ${c.entityId}`;
       case 'project':
         return 'project drawing mode and direction';
+      case 'perspective':
+        return `perspective "${this.perspectiveName(c.entityId)}"`;
     }
   }
 }

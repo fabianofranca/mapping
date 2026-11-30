@@ -23,6 +23,7 @@ import {
   jsonEqual,
   toSideRefs,
 } from './proposalValues';
+import { perspectiveMoveLocked } from './proposalPerspectives';
 import { projectIndex } from './projectIndex';
 import { isRecord } from './refs';
 import type { JsonValue, Project } from './types';
@@ -506,6 +507,7 @@ const REMOVED_NORMALIZERS: Partial<Record<ChangeEntity, (r: JsonRecord) => JsonR
   };
 
 function lockWarning(c: Change, project: Project): boolean {
+  if (c.entity === 'perspective') return perspectiveMoveLocked(c, project);
   const index = projectIndex(project);
   if (c.entity === 'marking' && index.markings.has(c.entityId)) {
     if (c.kind === 'remove') return !canDeleteMarking(project, c.entityId);
