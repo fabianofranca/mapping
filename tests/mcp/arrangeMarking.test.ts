@@ -233,7 +233,7 @@ describe('arrange_marking in the batch (decision 7)', () => {
     expect(after.invariantIssues).toEqual([]);
     expect(pos(after, children)).toEqual(c.arranged);
     expect(after.steps.at(-1)!.description).toMatch(
-      /^The marking ".*" is already arranged: nothing changes$/,
+      /^The marking ".*" is already arranged: nothing changes/,
     );
 
     // (b) every rectangle of the subtree is `arrangeMarking`'s, called directly on the project before the step.
@@ -299,7 +299,7 @@ describe('arrange_marking: errors and summary', () => {
     expect(result.errors).toEqual([]);
   });
 
-  it('a child displaced outside the batch (a project written by hand) is put back by the step', async () => {
+  it('a child displaced outside the batch (a project written by hand) is not moved by the step: arrange_marking is a no-op, fit_marking puts it back', async () => {
     const built = await run(creation('centered-row', 20, 20, ['chip', 'chip', 'chip']));
     const displacedId = idOf(built, '$c0');
     const wanted = rectOf(built, '$c0');
@@ -309,15 +309,21 @@ describe('arrange_marking: errors and summary', () => {
         m.id === displacedId ? { ...m, rect: { ...m.rect, x: 300, y: 400 } } : m,
       ),
     };
-    const result = await run(
+    const arranged = await run(
       [{ op: 'arrange_marking', marking: idOf(built, '$p') } as Operation],
       { ...loaded, project },
     );
-    expect(result.errors).toEqual([]);
-    expect(result.steps[0]!.description).toMatch(
-      /^Arrange the marking ".*": \d+ marking\(s\) moved or resized$/,
+    expect(arranged.errors).toEqual([]);
+    expect(arranged.project).toBe(project);
+    expect(arranged.deprecations.map((d) => d.message).join('\n')).toContain(
+      'the layout is continuous',
     );
-    expect(result.project.markings.find((m) => m.id === displacedId)!.rect).toEqual(
+    const fitted = await run(
+      [{ op: 'fit_marking', marking: idOf(built, '$p') } as Operation],
+      { ...loaded, project },
+    );
+    expect(fitted.errors).toEqual([]);
+    expect(fitted.project.markings.find((m) => m.id === displacedId)!.rect).toEqual(
       wanted,
     );
   });
@@ -347,7 +353,7 @@ describe('arrange_marking: errors and summary', () => {
     ]);
     expect(result.errors).toEqual([]);
     expect(result.steps.at(-1)!.description).toMatch(
-      /^The marking ".*" is already arranged: nothing changes$/,
+      /^The marking ".*" is already arranged: nothing changes/,
     );
   });
 });

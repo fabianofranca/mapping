@@ -65,8 +65,7 @@ import {
   effectiveDensity,
   componentMinSize,
   EMPTY_CATALOG,
-  arrangeMarking,
-  fitMarking,
+  fitToMaterialization,
   layoutAfterOperation,
   snapToAnchor,
   markingAnchorDefaults,
@@ -338,6 +337,8 @@ const DEPRECATED_OPS: Partial<Record<Operation['op'], string>> = {
     'replace_image is old: use replace_container (the `image` argument became `container`)',
   delete_image:
     'delete_image is old: use delete_container (the `image` argument became `container`)',
+  arrange_marking:
+    'the layout is continuous: Arrange is no longer needed, every operation leaves the trees it touched at their materialization (`fit_marking` fixes a marking of an old project)',
 };
 
 /** The items of a wrap are on one page (`page-mixed` otherwise); arrows count through their ends. */
@@ -388,30 +389,6 @@ function withoutSpec(catalog: ComponentCatalog, specId: string): ComponentCatalo
   const next = new Map(catalog);
   next.delete(specId);
   return next;
-}
-
-/** How many markings of the subtree of `rootId` (in `before`) have another rectangle in `after`. */
-function changedInSubtree(
-  before: ReturnType<typeof projectIndex>,
-  after: ReturnType<typeof projectIndex>,
-  rootId: string,
-): number {
-  const sameRect = (a: Rect | undefined, b: Rect | undefined): boolean =>
-    a === b ||
-    (a !== undefined &&
-      b !== undefined &&
-      a.x === b.x &&
-      a.y === b.y &&
-      a.width === b.width &&
-      a.height === b.height);
-  let changed = 0;
-  const pending = [rootId];
-  for (let id = pending.pop(); id !== undefined; id = pending.pop()) {
-    if (!sameRect(before.markings.get(id)?.rect, after.markings.get(id)?.rect))
-      changed += 1;
-    for (const child of before.children.get(id) ?? []) pending.push(child.id);
-  }
-  return changed;
 }
 
 /**
@@ -1279,11 +1256,12 @@ class Batch {
         const id = this.item(op.marking, 'm');
         this.requireNotArrow(id, 'update_arrow');
         const label = this.markingLabel(p, id);
-        const { project, changes } = this.rules(() =>
+        const { project, changes, notes } = this.rules(() =>
           updateBatchMarking(this.markingContext([]), p, id, op),
         );
         return {
           project,
+          ...(notes.length > 0 ? { notes } : {}),
           description: `Change the marking "${label}": ${changes.join(', ') || 'nothing'}`,
         };
       }
@@ -1735,36 +1713,45 @@ class Batch {
   }
 
   /**
-   * `fit_marking`: the model's `fitMarking` (the same as the app's Arrange on a marking without a slot), with the
-   * annotation's values in the batch state. The summary gives the rectangle before and after.
+   * `fit_marking`: Fit to materialization (decision 20 of #3136): lays out the tree of the marking (the app's button),
+   * writing the empty `$field` values. `not-fittable` for an observation marking; a lock does not stop it. The summary
+   * gives the rectangle before and after.
    */
   private fitMarkingOp(op: Extract<Operation, { op: 'fit_marking' }>, p: Project): Step {
     const id = this.item(op.marking, 'm');
     const label = this.markingLabel(p, id);
     const before = projectIndex(p).markings.get(id)?.rect;
     if (before === undefined) throw new ModelError('not-found', id);
-    const project = fitMarking(p, this.catalog, id, this.measurer, {
-      minSizeOf: (markingId) => componentMinSize(p, this.catalog, markingId),
-    });
+    const { project, warnings } = fitToMaterialization(
+      p,
+      this.catalog,
+      id,
+      this.measurer,
+      {
+        minSizeOf: (markingId) => componentMinSize(p, this.catalog, markingId),
+      },
+    );
+    const notes = warnings.map((w) => w.text);
     const rectText = (r: Rect): string => `${r.width}×${r.height} px at (${r.x}, ${r.y})`;
     if (project === p) {
       return {
         project,
-        description: `The marking "${label}" is already the size of its content (${rectText(before)}): nothing changes`,
+        ...(notes.length > 0 ? { notes } : {}),
+        description: `The marking "${label}" is already the size of its materialization (${rectText(before)}): nothing changes`,
       };
     }
     const after = projectIndex(project).markings.get(id)!.rect;
     return {
       project,
-      description: `Fit the marking "${label}" to its content: ${rectText(before)} → ${rectText(after)}`,
+      ...(notes.length > 0 ? { notes } : {}),
+      description: `Fit the marking "${label}" to its materialization: ${rectText(before)} → ${rectText(after)}`,
     };
   }
 
   /**
-   * `arrange_marking`: the model's `arrangeMarking` (the one the app's Arrange calls on a component with a
-   * slot), with the batch's catalog and text measurer, so the rectangles are the app's. It arranges the whole
-   * subtree; the summary counts the markings of the subtree whose rectangle changed and the model's warnings
-   * (what did not fit, what was clamped) go to the step's `notes`.
+   * `arrange_marking`: an accepted no-op (decision 4 of #3136). The layout is continuous: every operation leaves the
+   * trees it touched at their materialization, so Arrange is no longer needed (`fit_marking` fixes an old project).
+   * The warning goes to the report's `deprecations`.
    */
   private arrangeMarkingOp(
     op: Extract<Operation, { op: 'arrange_marking' }>,
@@ -1772,24 +1759,10 @@ class Batch {
   ): Step {
     const id = this.item(op.marking, 'm');
     this.requireNotArrow(id, 'update_arrow');
-    const label = this.markingLabel(p, id);
-    const before = projectIndex(p);
-    if (!before.markings.has(id)) throw new ModelError('not-found', id);
-    const { project, warnings } = arrangeMarking(p, this.catalog, id, this.measurer, {
-      minSizeOf: this.minSizeOf(p),
-    });
-    const notes = warnings.map((w) => w.text);
-    if (project === p) {
-      return {
-        project,
-        ...(notes.length > 0 ? { notes } : {}),
-        description: `The marking "${label}" is already arranged: nothing changes`,
-      };
-    }
+    if (!projectIndex(p).markings.has(id)) throw new ModelError('not-found', id);
     return {
-      project,
-      ...(notes.length > 0 ? { notes } : {}),
-      description: `Arrange the marking "${label}": ${changedInSubtree(before, projectIndex(project), id)} marking(s) moved or resized`,
+      project: p,
+      description: `The marking "${this.markingLabel(p, id)}" is already arranged: nothing changes, the layout is continuous`,
     };
   }
 

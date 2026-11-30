@@ -194,6 +194,14 @@ describe('the Text type of the notes library through the MCP', () => {
     expect(types.find((t) => t.id === 'text')?.floating).toBeUndefined();
   });
 
+  /** The `ignored-argument` warnings about `container`, `near` or `floating`, not the one about the `rect` size (#3136). */
+  const ignoredPlacement = (warnings: Plan['warnings']) =>
+    (warnings ?? []).filter(
+      (w) =>
+        w.code === 'ignored-argument' &&
+        !w.message.startsWith('the `rect` gave only the position'),
+    );
+
   const operations = (): unknown[] => [
     {
       op: 'create_marking',
@@ -215,17 +223,13 @@ describe('the Text type of the notes library through the MCP', () => {
     );
     expect(result.errors, JSON.stringify(result.errors)).toBeUndefined();
     expect(result.valid).toBe(true);
-    expect(result.warnings?.filter((w) => w.code === 'ignored-argument') ?? []).toEqual(
-      [],
-    );
+    expect(ignoredPlacement(result.warnings)).toEqual([]);
   });
 
   it('propose_changes, once applied: space container and floating false; on the canvas, floating false', async () => {
     const proposed = await propose(mcp, name, operations());
     expect(proposed.valid, JSON.stringify(proposed.errors)).toBe(true);
-    expect(proposed.warnings?.filter((w) => w.code === 'ignored-argument') ?? []).toEqual(
-      [],
-    );
+    expect(ignoredPlacement(proposed.warnings)).toEqual([]);
     acceptAllAndApply(dir, proposed.proposal.id);
     const inside = await get(markingNamed('Inside').id);
     expect(inside).toMatchObject({ space: 'container', floating: false });

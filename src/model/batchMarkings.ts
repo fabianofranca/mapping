@@ -1,4 +1,9 @@
 import { checkAnchorTarget, setMarkingAnchor, setNewMarkingAnchor } from './anchors';
+import {
+  ignoredSizeNote,
+  ignoredSlotRectNote,
+  positionOnly,
+} from './batchMaterializedRect';
 import { markingAnchorDefaults, typeAnchorDefaults } from './anchorDefaults';
 import { renameAnnotation } from './annotations';
 import { fitMarking, snapToAnchor } from './componentArrange';
@@ -39,6 +44,7 @@ import {
   type FloatingNearTarget,
 } from './markings';
 import type { Size } from './geometry';
+import { placedByLayout } from './fieldResize';
 import { natureOf } from './nature';
 import { projectIndex } from './projectIndex';
 import { setImageSource, setMarkingSource } from './sources';
@@ -650,7 +656,7 @@ function observationInsideRect(
   args: CreateMarkingArgs,
   target: Target,
 ): Rect {
-  if (args.rect !== undefined) return args.rect;
+  if (args.rect !== undefined) return positionedRect(ctx, p, args, target);
   const parent = projectIndex(p).markings.get(target.inside!.id)!;
   return componentPlacement(
     p,
@@ -670,29 +676,17 @@ function observationInsideRect(
   );
 }
 
-/** Rectangle of the child in the target's slot; the step's `rect` supplies only the size (x and y are ignored). */
+/**
+ * Rectangle of the child in the target's slot: the whole `rect` is ignored (the slot's layout decides the position
+ * and the size, decision 23 of #3136); the instance is born at the component's materialized size.
+ */
 function insideRect(
   ctx: MarkingContext,
   p: Project,
   args: CreateMarkingArgs,
   target: Target,
 ): Rect {
-  const { rect } = args;
-  const { minSize, typeRef } = target;
   if (target.inside!.observation) return observationInsideRect(ctx, p, args, target);
-  if (
-    rect !== undefined &&
-    minSize !== null &&
-    (rect.width < minSize.width || rect.height < minSize.height)
-  ) {
-    ctx.refs.guardMinSize(minSize, `"${typeRef!.specId}/${typeRef!.typeId}"`, () => {
-      throw new ModelError('rect-too-small', undefined, {
-        received: { width: rect.width, height: rect.height },
-        min: { ...minSize },
-        source: 'component',
-      });
-    });
-  }
   return componentPlacement(
     p,
     ctx.catalog,
@@ -700,12 +694,41 @@ function insideRect(
       containerId: target.containerId,
       parentId: target.inside!.id,
       ...(args.slot === undefined ? {} : { slot: args.slot }),
-      ...typeRef!,
-      ...(rect === undefined ? {} : { size: { width: rect.width, height: rect.height } }),
+      ...target.typeRef!,
       ...initialValuesArg(args.annotation?.values),
     },
     ctx.measurer,
   );
+}
+
+/**
+ * Rectangle of a loose instance given a `rect`: the position of the `rect`, with the size the component is born at
+ * (decision 23 of #3136: `rect` gives the position only; `width` and `height` are ignored).
+ */
+function positionedRect(
+  ctx: MarkingContext,
+  p: Project,
+  args: CreateMarkingArgs,
+  target: Target,
+): Rect {
+  const placed = componentPlacement(
+    p,
+    ctx.catalog,
+    {
+      containerId: target.containerId,
+      parentId: null,
+      ...(target.pageId === undefined ? {} : { pageId: target.pageId }),
+      ...target.typeRef!,
+      ...initialValuesArg(args.annotation?.values),
+    },
+    ctx.measurer,
+  );
+  const image =
+    target.containerId === null
+      ? undefined
+      : projectIndex(p).containers.get(target.containerId);
+  // The box starts inside the image and takes the room to its far edge; the layout then gives the final size.
+  return positionOnly(args.rect!, placed, image);
 }
 
 /**
@@ -762,11 +785,7 @@ function noteInsideFit(
 ): void {
   const target = ctx.refs.markingLabel(after, targetId);
   const { asked, rect } = created;
-  if (asked && (asked.width !== rect.width || asked.height !== rect.height)) {
-    notes.push(
-      `the size of the \`rect\` (${asked.width}×${asked.height}) does not fit in the slot of ${target}: the marking was created at ${rect.width}×${rect.height}`,
-    );
-  }
+  if (asked !== undefined) notes.push(ignoredSlotRectNote(asked));
   const parentId = projectIndex(after).markings.get(created.id)?.parentId ?? null;
   const where =
     parentId === targetId
@@ -840,7 +859,7 @@ function componentRect(
   return (
     nearRect ??
     (target.inside ? insideRect(ctx, p, args, target) : null) ??
-    args.rect ??
+    (args.rect === undefined ? null : positionedRect(ctx, p, args, target)) ??
     anchoredRect(ctx, p, notes, args, target) ??
     componentPlacement(
       p,
@@ -933,6 +952,16 @@ function createComponentMarking(
     });
   }
   project = fillAnnotation(ctx, project, annotationId, args, target, rectFromComponent);
+  if (args.rect !== undefined && target.inside === null && nearRect === null) {
+    const ignored = ignoredSizeNote(
+      project,
+      ctx.catalog,
+      target.markingId,
+      args.rect,
+      rect,
+    );
+    if (ignored !== null) notes.push(ignored);
+  }
   return { project, annotationId, autoPlaced };
 }
 
@@ -1327,36 +1356,75 @@ export function updateBatchMarking(
   p: Project,
   id: string,
   args: UpdateMarkingArgs,
-): { readonly project: Project; readonly changes: string[] } {
+): {
+  readonly project: Project;
+  readonly changes: string[];
+  readonly notes: string[];
+} {
   checkParentArgs(args);
   const label = ctx.refs.markingLabel(p, id);
   const changes: string[] = [];
-  let project = applyFlags(p, id, args, changes, 'before');
+  const notes: string[] = [];
+  const asked = materializedRectArgs(ctx, p, id, args, notes);
+  let project = applyFlags(p, id, asked, changes, 'before');
   // Turning the flag off goes first (a decorative marking cannot become floating); turning it on goes
   // after `floating: false` (a floating one cannot become decorative).
-  if (args.decorative === false) {
+  if (asked.decorative === false) {
     project = applyDecorative(ctx, project, id, false, changes);
   }
-  project = applyMoves(ctx, project, id, args, changes);
-  if (args.decorative === true) {
+  project = applyMoves(ctx, project, id, asked, changes);
+  if (asked.decorative === true) {
     project = applyDecorative(ctx, project, id, true, changes);
   }
-  if (args.parent !== undefined) {
-    project = applyParent(ctx, project, id, args, changes);
-  } else if (args.container !== undefined) {
-    const moved = changeSpace(ctx, project, id, args, label);
+  if (asked.parent !== undefined) {
+    project = applyParent(ctx, project, id, asked, changes);
+  } else if (asked.container !== undefined) {
+    const moved = changeSpace(ctx, project, id, asked, label);
     project = moved.project;
     changes.push(moved.change);
-  } else if (args.rect !== undefined) {
-    const resized = changeRect(ctx, project, id, args.rect, label);
+  } else if (asked.rect !== undefined) {
+    const resized = changeRect(ctx, project, id, asked.rect, label);
     project = resized.project;
     changes.push(resized.change);
   }
-  if (args.anchor !== undefined) {
-    project = applyAnchor(ctx, project, id, args.anchor, changes);
+  if (asked.anchor !== undefined) {
+    project = applyAnchor(ctx, project, id, asked.anchor, changes);
   }
-  project = applyFlags(project, id, args, changes, 'after');
-  return { project, changes };
+  project = applyFlags(project, id, asked, changes, 'after');
+  return { project, changes, notes };
+}
+
+/**
+ * The arguments of `update_marking` for a materialized marking (decision 23 of #3136): `rect` gives only the
+ * position, so the size it has stays (a `rect` that asks for another size is noted), and a child of a slot with a
+ * layout drops the whole `rect`. The arguments of any other marking are as given.
+ */
+function materializedRectArgs(
+  ctx: MarkingContext,
+  p: Project,
+  id: string,
+  args: UpdateMarkingArgs,
+  notes: string[],
+): UpdateMarkingArgs {
+  const { rect } = args;
+  const marking = projectIndex(p).markings.get(id);
+  if (rect === undefined || marking === undefined) return args;
+  if (markingComponent(p, ctx.catalog, id) === null) return args;
+  const { rect: _dropped, ...rest } = args;
+  const movesSpace = args.parent !== undefined || args.container !== undefined;
+  if (!movesSpace && placedByLayout(p, ctx.catalog, id)) {
+    notes.push(ignoredSlotRectNote(rect));
+    return rest;
+  }
+  const kept = marking.rect;
+  const note = ignoredSizeNote(p, ctx.catalog, id, rect, kept);
+  if (note !== null) notes.push(note);
+  // Moved inside its own container the box takes at most the room to the image's far edge (the layout settles the rest).
+  const image =
+    movesSpace || marking.containerId === null
+      ? undefined
+      : projectIndex(p).containers.get(marking.containerId);
+  return { ...rest, rect: positionOnly(rect, kept, image) };
 }
 
 // ---------------------------------------------------------------------------

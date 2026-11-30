@@ -114,7 +114,7 @@ describe('minimum of 1 px with a component', () => {
     });
   });
 
-  it('the component minSize (48×40) still rules', async () => {
+  it('the component minSize (48×40) is the floor of its materialized size, not an error on rect', async () => {
     const result = await run([
       {
         op: 'create_marking',
@@ -123,9 +123,11 @@ describe('minimum of 1 px with a component', () => {
         annotation: { type: 'material3/m3-button' },
       },
     ]);
-    expect(result.errors[0]).toMatchObject({
-      code: 'rect-too-small',
-      minSize: { width: 48, height: 40 },
-    });
+    // `rect` gives only the position (#3136, decision 23): the 3×3 is ignored, so there is no `rect-too-small`.
+    expect(result.errors).toEqual([]);
+    const rect = result.project.markings.find((m) => m.containerId === PHOTO)!.rect;
+    expect(rect).toMatchObject({ x: 10, y: 10 });
+    expect(rect.width).toBeGreaterThanOrEqual(48);
+    expect(rect.height).toBeGreaterThanOrEqual(40);
   });
 });

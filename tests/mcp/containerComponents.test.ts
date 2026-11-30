@@ -201,7 +201,7 @@ describe('create_marking with annotation', () => {
     expect(JSON.stringify(p)).not.toContain('"scene"');
   });
 
-  it('rect below the component minSize is refused with the minimum in the message', async () => {
+  it('a rect below the component minSize is not an error: it gives only the position (#3136, decision 23)', async () => {
     const result = await run([
       SCREEN,
       {
@@ -211,12 +211,12 @@ describe('create_marking with annotation', () => {
         annotation: { type: 'material3/m3-button' },
       },
     ]);
-    expect(result.errors).toHaveLength(1);
-    expect(result.errors[0]).toMatchObject({
-      code: 'rect-too-small',
-      minSize: { width: 48, height: 40 },
-    });
-    expect(result.errors[0]?.message).toMatch(/48×40/);
+    expect(result.errors).toEqual([]);
+    const rect = result.project.markings.find((m) => m.containerId !== null)!.rect;
+    expect(rect).toMatchObject({ x: 10, y: 10 });
+    expect(rect.width).toBeGreaterThanOrEqual(48);
+    expect(rect.height).toBeGreaterThanOrEqual(40);
+    expect(result.deprecations.map((d) => d.code)).toContain('ignored-argument');
   });
 
   it('without a component (or without annotation) the rect remains required', async () => {
@@ -244,7 +244,7 @@ describe('create_marking with annotation', () => {
     expect(lonely.errors.map((e) => e.code)).toEqual(['invalid-arguments']);
   });
 
-  it('update_marking with rect respects the minSize', async () => {
+  it('update_marking with a small rect only moves: the size stays the materialized one', async () => {
     const result = await run([
       SCREEN,
       BUTTON_ON_SCREEN,
@@ -254,8 +254,11 @@ describe('create_marking with annotation', () => {
         rect: { x: 5, y: 5, width: 30, height: 30 },
       },
     ]);
-    expect(result.errors.map((e) => e.code)).toEqual(['rect-too-small']);
-    expect(result.errors[0]?.message).toMatch(/48×40/);
+    expect(result.errors).toEqual([]);
+    const rect = result.project.markings.find((m) => m.containerId !== null)!.rect;
+    expect(rect).toMatchObject({ x: 5, y: 5 });
+    expect(rect.width).toBeGreaterThanOrEqual(48);
+    expect(rect.height).toBeGreaterThanOrEqual(40);
   });
 });
 
@@ -521,13 +524,14 @@ describe('create_marking with inside (child in the slot)', () => {
     });
   });
 
-  it('rect smaller than the component minSize remains rect-too-small', async () => {
+  it('a rect smaller than the component minSize is ignored whole, with no error', async () => {
     const result = await run([
       SCREEN,
       COLUMN,
       child('$b1', { rect: { x: 0, y: 0, width: 20, height: 20 } }),
     ]);
-    expect(codes(result)).toEqual(['rect-too-small']);
+    expect(codes(result)).toEqual([]);
+    expect(result.deprecations.map((d) => d.code)).toContain('ignored-argument');
   });
 
   // A Bottom app bar has a fixed 390 × 80 size: its `actions` slot (a `row`, `hug` width) runs out of room after
@@ -601,8 +605,7 @@ describe('create_marking with inside (child in the slot)', () => {
     expect(warning?.message ?? '').not.toMatch(/it ended up inside/);
   });
 
-  it('rect larger than the slot: the size shrinks to the slot, with a warning', async () => {
-    // A Checkbox is `fill` wide (and 40 high), so it takes the slot width; the Button of the other tests hugs.
+  it('a rect larger than the slot is ignored whole, with a warning that names it', async () => {
     const result = await run([
       SCREEN,
       COLUMN,
@@ -612,8 +615,10 @@ describe('create_marking with inside (child in the slot)', () => {
       }),
     ]);
     expect(result.errors).toEqual([]);
-    expect(marking(result, '$b1').rect.width).toBe(marking(result, '$col').rect.width);
-    expect(marking(result, '$b1').rect.width).toBeLessThan(900);
+    // The child is in the Column's slot at its materialized size, not at the 900 asked for.
+    const [column, b1] = [marking(result, '$col'), marking(result, '$b1')];
+    expect(b1.parentId).toBe(column.id);
+    expect(b1.rect.width).toBeLessThan(900);
     const warning = result.deprecations.find(
       (d) => d.index === 2 && /900×40/.test(d.message),
     );
