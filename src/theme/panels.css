@@ -53,15 +53,6 @@
   height: 100%;
   display: flex;
   align-items: center;
-  /* Hidden, the buttons must not catch clicks meant for the name under them. */
-  pointer-events: none;
-}
-
-.tree-row:hover .tree-actions,
-.tree-row:focus-within .tree-actions,
-.tree-row-current .tree-actions,
-.tree-actions:has(.tree-lock-on, .tree-lock-inherited) {
-  pointer-events: auto;
 }
 
 .tree-row:hover .tree-item,
