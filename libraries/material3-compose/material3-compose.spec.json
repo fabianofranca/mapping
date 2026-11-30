@@ -710,7 +710,7 @@
           "notices": [
             {
               "kind": "diverges",
-              "message": "compose: the drawing paints only the background and content area; mark `topBar`, `bottomBar`, `snackbarHost` and the FAB as child markings where they sit (the FAB position is not drawn).",
+              "message": "compose: the drawing paints only the background; `topBar`, `bottomBar`, `snackbarHost` and the FAB are not drawn, so mark them as child markings where they sit (`floatingActionButtonPosition` only moves the FAB slot: a FAB already marked stays where it is).",
               "ref": "docs/scaffold.md"
             }
           ],
@@ -817,7 +817,7 @@
               "notices": [
                 {
                   "kind": "diverges",
-                  "message": "compose: the tonal elevation overlay is tabled for whole dp values 1 to 12; any other value is drawn as 0.14, so use a whole dp to match Compose",
+                  "message": "compose: the tonal elevation overlay is tabled for whole dp values 1 to 12; 0, a fraction or a value above 12 is drawn as 0.14 (Compose draws none at 0), so use a whole dp from 1 to 12 and leave the field empty for no overlay.",
                   "ref": "docs/surface.md"
                 }
               ]
@@ -1803,7 +1803,7 @@
           "notices": [
             {
               "kind": "diverges",
-              "message": "compose: children taller than the Column are shrunk by its constraints, while the drawing cuts what goes past the box; mark children that fit inside the Column",
+              "message": "compose: children taller than the Column are shrunk by its constraints, while the drawing never shrinks a child: it cuts what goes past the box as marked and Arrange grows the Column to fit them; mark children that fit inside the Column.",
               "ref": "docs/column.md"
             }
           ]
@@ -2303,7 +2303,7 @@
             },
             {
               "kind": "diverges",
-              "message": "compose: a child keeps its own size at the start of its cell, while Compose limits it to the cell width; resize each child marking to fill the column.",
+              "message": "compose: each child gets the cell width as a fixed width (`Constraints.fixedWidth`) and fills it, while the drawing keeps the child's own size at the start of its cell; resize each child marking to the column width.",
               "ref": "docs/lazy-vertical-grid.md"
             }
           ]
@@ -2483,7 +2483,7 @@
           "notices": [
             {
               "kind": "diverges",
-              "message": "compose: rows always stack from the top (`verticalArrangement` has no effect beyond `verticalSpacing`) and children beyond `maxLines` rows are not drawn; mark only what fits.",
+              "message": "compose: rows always stack from the top (`verticalArrangement` has no effect beyond `verticalSpacing`); children beyond `maxLines` rows are not hidden (Compose does not show them): they stay drawn where they were, so mark only what fits.",
               "ref": "docs/flow-row.md"
             }
           ]
@@ -4740,12 +4740,12 @@
             },
             {
               "kind": "diverges",
-              "message": "compose: the starting size is the large bar (152); after changing `style` use Arrange (fit) to resize the marking to 64, 112 or 152, otherwise the leftover shows only the background",
+              "message": "compose: changing `style` does not resize the marking (the bar is 64 high in small and center, 112 in medium, 152 in large); a taller marking shows only the surface background below it, so use Arrange (fit) after changing `style`",
               "ref": "docs/top-app-bar.md"
             },
             {
               "kind": "diverges",
-              "message": "compose: the drawing ignores expandedHeight and collapsedHeight and draws the subtitle only in style small; size the marking with Arrange instead",
+              "message": "compose: the drawing ignores expandedHeight and collapsedHeight (Arrange gives only the style height, so mark the real height by hand) and draws the subtitle only in style small; at this commit Compose's `subtitle` overloads are internal, not public API",
               "ref": "docs/top-app-bar.md"
             }
           ],
@@ -6730,7 +6730,7 @@
               "notices": [
                 {
                   "kind": "diverges",
-                  "message": "compose: the drawing shows the placeholder with the minimized label; in Compose the placeholder only appears with focus, and unfocused and empty the label stays expanded",
+                  "message": "compose: the drawing shows the placeholder with the minimized label even unfocused; by default Compose shows it only with focus (unfocused and empty the label stays expanded), unless `labelPosition = TextFieldLabelPosition.Attached(alwaysMinimize = true)`",
                   "ref": "docs/text-field.md"
                 }
               ]
@@ -9519,7 +9519,7 @@
           "notices": [
             {
               "kind": "diverges",
-              "message": "compose: the error state (`SelectedError*` colors) and the custom color fields (`checkedColor`, `uncheckedColor`, `checkmarkColor`, disabled ones) are not drawn; check them on screen",
+              "message": "compose: the custom color fields (`checkedColor`, `uncheckedColor`, `checkmarkColor` and the disabled ones) only go into the code; the drawing keeps the default colors, so check them on screen",
               "ref": "docs/checkbox.md"
             },
             {
@@ -13980,11 +13980,6 @@
             },
             {
               "kind": "diverges",
-              "message": "compose: the type draws no divider between items; mark a divider separately (`HorizontalDivider`) where the screen has one.",
-              "ref": "docs/list-item.md"
-            },
-            {
-              "kind": "diverges",
               "message": "compose: leadingContent and trailingContent accept any composable; the type draws only icon, avatar and text through the fields",
               "ref": "docs/list-item.md"
             }
@@ -14781,14 +14776,7 @@
                   "description": "Icon of the action. Empty = no icon."
                 }
               ],
-              "description": "Actions of the sheet, one per row.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: a `ListItem` without `colors` paints a `surface` strip, slightly lighter than the sheet; to hide it pass `ListItemDefaults.colors(containerColor = Color.Transparent)` (no field for it)",
-                  "ref": "docs/bottom-sheet.md"
-                }
-              ]
+              "description": "Actions of the sheet, one per row."
             },
             {
               "key": "sheetMaxWidth",
@@ -15600,7 +15588,7 @@
               "notices": [
                 {
                   "kind": "diverges",
-                  "message": "compose: the drawing ignores `shape` and `width` (they only go to the code); the button always draws the standard 40 dp round container, so mark that size.",
+                  "message": "compose: the drawing ignores `shape` and the outlined `width` and `color` (they only go to the code); it always draws the standard 40 dp round container, with a 1 `on-surface` outline in `outlined`, so mark that size.",
                   "ref": "docs/icon-button.md"
                 }
               ]
@@ -16061,7 +16049,7 @@
               "notices": [
                 {
                   "kind": "diverges",
-                  "message": "compose: the drawing ignores `shape` and `width` (they only go to the code) and the checked shape of Material expressive; it always draws the standard 40 dp round container.",
+                  "message": "compose: the drawing ignores `shape` and the outlined `width` and `color` (they only go to the code); it always draws the standard 40 dp round container, with a 1 `on-surface` outline in unchecked `outlined`.",
                   "ref": "docs/icon-toggle-button.md"
                 }
               ]
@@ -16732,7 +16720,7 @@
           "notices": [
             {
               "kind": "diverges",
-              "message": "compose: a segment too narrow for \"check + label\" shows the label on one line cut with an ellipsis; Compose does not truncate, so mark the row wide enough or shorten the labels.",
+              "message": "compose: a segment too narrow for \"check + label\" shows the label on one line cut with an ellipsis; Compose wraps the label onto more lines (a taller segment) instead of truncating, so mark the row wide enough or shorten the labels.",
               "ref": "docs/segmented-button.md"
             }
           ]
@@ -17232,7 +17220,7 @@
               "notices": [
                 {
                   "kind": "diverges",
-                  "message": "compose: with very many steps (under 1 px between ticks or over 1000) the drawing replaces the ticks by a 4 px strip per segment; use fewer steps to see the ticks",
+                  "message": "compose: with many steps the ticks stop fitting: under 4 px between ticks (77 steps on 328 wide) the drawing packs them 4 px apart past the box end, and under 1 px (or over 1000 ticks) it replaces them by a 4 px strip per segment; use fewer steps.",
                   "ref": "docs/slider.md"
                 }
               ]
@@ -21244,7 +21232,7 @@
             },
             {
               "kind": "diverges",
-              "message": "compose: the calendar always reserves 6 rows (512 high); the drawing hugs the month's 4, 5 or 6 rows, so a box of 512 shows empty space below; crop to the real month",
+              "message": "compose: the calendar always reserves 6 rows (512 high in single) and its unused rows stay empty; the drawing hugs the month's 4, 5 or 6 rows, so fit_marking gives 416, 464 or 512; mark 512 to match Compose.",
               "ref": "docs/date-picker.md"
             },
             {
@@ -22621,12 +22609,7 @@
             },
             {
               "kind": "diverges",
-              "message": "compose: the drawing reserves 72 at the bottom for the TimePickerDialog actions row (mode toggle, cancel, confirm), which is not drawn; the TimePicker alone has no such row",
-              "ref": "docs/time-picker.md"
-            },
-            {
-              "kind": "diverges",
-              "message": "compose: a number half covered by the selector handle is half on-primary and half on-surface, and a value with no number under it (10:37) shows pieces of 35 and 40, unlike Compose",
+              "message": "compose: the TimePickerDialog adds a 48 actions row (mode toggle, cancel, confirm) and the clock a 24 bottom margin, 72 in all, which the drawing does not draw: its fitted height is 456 (picker) and the default size 528 leaves them blank; the TimePicker alone has no actions row.",
               "ref": "docs/time-picker.md"
             }
           ]
@@ -22643,14 +22626,7 @@
               "key": "count",
               "label": "Count",
               "type": "string",
-              "description": "Text of the counter (for example 3 or 99+). Only applies to the large style.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: the drawing applies no limit to the counter text; write the already truncated text (for example `99+`) in `count`",
-                  "ref": "docs/badge.md"
-                }
-              ]
+              "description": "Text of the counter (for example 3 or 99+). Only applies to the large style."
             },
             {
               "key": "style",
@@ -23354,7 +23330,7 @@
               "notices": [
                 {
                   "kind": "diverges",
-                  "message": "compose: the drawing assumes the default TextButton (40 high, 12 padding) for the action; an action of another size or content is not drawn, so pass it in code",
+                  "message": "compose: the drawing assumes the default TextButton for the action and lays it out 40 high, but Compose lays it out 48 high (touch target), so a rich tooltip with an action is 8 taller there; another size or content is not drawn, so pass it in code",
                   "ref": "docs/tooltip.md"
                 }
               ]
@@ -23963,11 +23939,6 @@
             },
             {
               "kind": "diverges",
-              "message": "compose: the caret is drawn only with an anchor, under its center and not clamped to the card, and the tip enters the anchor by 4; use a main offset of 8 to just touch it",
-              "ref": "docs/tooltip.md"
-            },
-            {
-              "kind": "diverges",
               "message": "compose: the rich tooltip measures from 28 to over 100 high but the initial size is the plain 240 x 24; set style rich and use Arrange (hug) so the height follows the content",
               "ref": "docs/tooltip.md"
             }
@@ -24048,7 +24019,7 @@
               "notices": [
                 {
                   "kind": "diverges",
-                  "message": "compose: on the circular the drawing ignores the cap in the arc ends and the gap, so `Butt` shows a smaller gap than Compose; check the circular gap on screen.",
+                  "message": "compose: on the circular the drawing keeps the round-cap gap (22.9 degrees between the arcs) with any cap, so `Butt` shows a larger gap than Compose (11.5 degrees, without the stroke width); check the circular gap on screen.",
                   "ref": "docs/progress-indicator.md"
                 }
               ]
@@ -24259,7 +24230,7 @@
           "notices": [
             {
               "kind": "diverges",
-              "message": "compose: `color`, `gapSize` and `strokeWidth` only go into the code; the drawing keeps the default color, gap and thickness, so check them on screen.",
+              "message": "compose: `color`, `gapSize` and, on the circular, `strokeWidth` only go into the code; the drawing keeps the default color, gap and thickness, so check them on screen (the linear has no `strokeWidth`: its thickness is the Modifier height).",
               "ref": "docs/progress-indicator.md"
             }
           ],
@@ -24927,7 +24898,7 @@
             },
             {
               "kind": "diverges",
-              "message": "compose: the fitted height counts one line of `supportingText`, so a two-line one overflows the box; mark the field taller (and the hint shows with the minimized label).",
+              "message": "compose: the fitted height counts one line of `supportingText`, so a two-line one overflows the box (mark the field taller); the hint is drawn with the minimized label, but Compose shows it only while the field is focused.",
               "ref": "docs/secure-text-field.md"
             },
             {
@@ -25819,7 +25790,7 @@
             },
             {
               "kind": "diverges",
-              "message": "compose: `title`, `text` and `icon` accept any composable and the text scrolls when taller than the window; the drawing shows only text and an icon from the set, with no scroll",
+              "message": "compose: `title`, `text` and `icon` accept any composable; Compose limits the text to the window height and it scrolls only with the screen's `verticalScroll`, while the drawing grows with the text and shows only text and an icon from the set",
               "ref": "docs/alert-dialog.md"
             }
           ],
@@ -27987,7 +27958,7 @@
             },
             {
               "kind": "diverges",
-              "message": "compose: the drawing has no scrim, header, rail button or modal elevation (`modal-wide` draws only the sheet); mark them as separate markings and pass `header` in the code.",
+              "message": "compose: the drawing has no scrim or `header` (menu button, FAB or logo) and `modal-wide` draws only the sheet (Compose's sheet has no shadow either); mark them as separate markings and pass `header` in the code.",
               "ref": "docs/navigation-rail.md"
             },
             {
@@ -28238,7 +28209,7 @@
               "notices": [
                 {
                   "kind": "diverges",
-                  "message": "compose: with `Start` and 5 or 6 items the pill is wider than its item and overflows it (the drawing neither clips nor abbreviates); use the icon on top or fewer items.",
+                  "message": "compose: with `Start` the pill is the label plus 60 wide and overflows its item (width / items) when the label is wider than that minus 60 (at 412: 43 with 4 items, 22 with 5); Compose clamps the pill and wraps the label, the drawing does not; shorten labels or use the icon on top.",
                   "ref": "docs/short-navigation-bar.md"
                 }
               ]
@@ -29141,7 +29112,7 @@
             },
             {
               "kind": "diverges",
-              "message": "compose: the sheet takes the marking's width, while Compose keeps it between 240 and 360; mark a width in that range, and the scrim is not drawn (mark it separately if needed).",
+              "message": "compose: the sheet takes the marking's width, while Compose's is 360 by default (the items fill up to it; `sizeIn` keeps 240 to 360 unless `Modifier.width` is passed): mark 360 or pass `Modifier.width` in the code; the scrim is not drawn (mark it separately).",
               "ref": "docs/navigation-drawer.md"
             }
           ]
@@ -29811,7 +29782,7 @@
             },
             {
               "kind": "diverges",
-              "message": "compose: the drawing paints unselected tabs on-surface-variant; Compose only does so if you pass selectedContentColor and unselectedContentColor, otherwise all tabs share one color",
+              "message": "compose: the drawing paints unselected tabs on-surface-variant; Compose paints every tab with the row content color unless you pass `unselectedContentColor` (`selectedContentColor` defaults to that color), so pass it in the code.",
               "ref": "docs/tabs.md"
             },
             {
@@ -31317,12 +31288,12 @@
           "notices": [
             {
               "kind": "diverges",
-              "message": "compose: with a width slightly above `preferredItemWidth` Compose may shrink to several large items plus medium and small ones, while the drawing keeps a single large item; check the layout on screen",
+              "message": "compose: just above `preferredItemWidth` (up to about 1.3x) the drawing's first item can collapse to 0 wide (Compose: one large and a small); near 1.5x (277 to 291 with 186) Compose shrinks to two large of about 80, a medium and a small, the drawing keeps one large; check on screen.",
               "ref": "docs/carousel.md"
             },
             {
               "kind": "diverges",
-              "message": "compose: the drawing is the unscrolled state: centered-hero shows the large item centered (Compose snaps it to the start at scroll 0) and uncontained shows the cut item at full width (Compose masks it)",
+              "message": "compose: the drawing is the unscrolled state: centered-hero shows the large item centered (Compose snaps it to the start at scroll 0) and uncontained shows the item that crosses the edge as the part that remains (56 of 140 at 360), where Compose lays it out at about 1.5x that and masks it.",
               "ref": "docs/carousel.md"
             }
           ]
@@ -31795,7 +31766,7 @@
             },
             {
               "kind": "diverges",
-              "message": "compose: the content takes any composable (a Card, a ListItem with icons), but the type only draws a ListItem with title and supporting text; pass the real content in code",
+              "message": "compose: the content takes any composable (a Card, a ListItem with icons), but the type draws by default only a ListItem with title and supporting text; mark the real content as a child marking in the `content` slot.",
               "ref": "docs/swipe-to-dismiss.md"
             }
           ]
