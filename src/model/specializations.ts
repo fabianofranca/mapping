@@ -12,6 +12,7 @@ import { countBrokenRefs, type LabelTexts } from './refs';
 import type { Spec, SpecLayer, SpecMigrationStep } from './spec';
 import { isPackageFile } from './libraryPackage';
 import { pruneHiddenLayers } from './perspectiveReconcile';
+import { renameSpecialization } from './renameSpecialization';
 import { getSpecialization } from './specLookup';
 import { applyNatureChanges, type NatureOptions } from './structure';
 import {
@@ -41,6 +42,12 @@ export interface SpecOpOptions extends NatureOptions {
    * the `specs/<id>/` folder and `file` points to it. Without it, the copy is `specs/<id>.json`.
    */
   readonly packageSpecName?: string;
+  /**
+   * Update only: the applied copy is under this former id (`notas` → `notes`, stage #3136,
+   * decision 28). The id change (`renameSpecialization`) runs first, then the version chain, in
+   * the same project change. Ignored when the project has no copy under that id.
+   */
+  readonly renameFrom?: string;
 }
 
 /**
@@ -76,9 +83,18 @@ export function specFileFor(
  * What happens when applying `spec`: `apply` (new in the project), `update` (already exists
  * with a lower `version`) or `not-newer` (already exists with the same or a higher version).
  */
-export function checkSpecApply(p: Project, spec: Spec): 'apply' | 'update' | 'not-newer' {
+export function checkSpecApply(
+  p: Project,
+  spec: Spec,
+  renameFrom?: string,
+): 'apply' | 'update' | 'not-newer' {
   const current = getSpecialization(p, spec.id);
-  if (!current) return 'apply';
+  if (!current) {
+    // A copy under the former id moves to this one (the id change is part of the update).
+    return renameFrom !== undefined && getSpecialization(p, renameFrom)
+      ? 'update'
+      : 'apply';
+  }
   return spec.version > current.version ? 'update' : 'not-newer';
 }
 
@@ -129,17 +145,26 @@ interface UpdatePlan {
   readonly run: MigrationRun;
 }
 
+/** The project with the copy under `renameFrom` moved to `id`, when it is there and `id` is free. */
+function withFormerId(p: Project, id: string, renameFrom: string | undefined): Project {
+  if (renameFrom === undefined || getSpecialization(p, id) !== null) return p;
+  return getSpecialization(p, renameFrom) === null
+    ? p
+    : renameSpecialization(p, renameFrom, id);
+}
+
 /**
  * Plans the update: checks the contract (if `enforceContract`), runs the migrations
  * (`libraryMigrations.ts`) and only then handles the layers. The impact uses
  * `enforceContract: false` to be able to show what a refused update would do.
  */
 function planSpecializationUpdate(
-  p: Project,
+  project: Project,
   spec: Spec,
   options: SpecOpOptions,
   enforceContract: boolean,
 ): UpdatePlan {
+  const p = withFormerId(project, spec.id, options.renameFrom);
   const current = getSpecialization(p, spec.id) ?? fail('not-found', spec.id);
   if (spec.version <= current.version) fail('spec-not-newer', spec.id);
   // Contract (v4 onward): a break without a declared migration is refused. v1 to v3 do not declare
@@ -417,7 +442,12 @@ const isAdditive = (
  * of the contract: when the update would be refused, `refused` is `true` and the rest describes
  * what would happen without the refusal.
  */
-export function specializationUpdateImpact(p: Project, spec: Spec): SpecUpdateImpact {
+export function specializationUpdateImpact(
+  project: Project,
+  spec: Spec,
+  options: { readonly renameFrom?: string | undefined } = {},
+): SpecUpdateImpact {
+  const p = withFormerId(project, spec.id, options.renameFrom);
   const { project: after, run } = planSpecializationUpdate(p, spec, {}, false);
   const current = new Set(
     p.layers.filter((l) => l.spec?.specId === spec.id).map((l) => l.spec?.layerId),

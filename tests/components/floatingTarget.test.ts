@@ -4,7 +4,6 @@ import { componentDropTarget, componentTarget } from '../../src/ui/componentTarg
 import { notesHarness } from './notesHarness';
 
 // ME3: the target of Add and of drop for a floating type is always the canvas.
-// pt-BR kept: bundled notes library type id 'nota' (shared fixture data asserted by tests/model, tests/ui)
 
 beforeEach(() => {
   locale.value = 'en-US';
@@ -24,7 +23,7 @@ function typeOf(harness: Awaited<ReturnType<typeof notesHarness>>, typeId: strin
 describe('componentTarget: floating type', () => {
   it('exposes the note type as floating and the button as common', async () => {
     const h = await notesHarness();
-    expect(typeOf(h, 'nota').floating).toBe(true);
+    expect(typeOf(h, 'note').floating).toBe(true);
     expect(typeOf(h, 'm3-button').floating).toBe(false);
   });
 
@@ -111,7 +110,7 @@ describe('componentDropTarget: floating type', () => {
       zoom: 1,
     };
 
-    const floating = componentDropTarget({ ...input, type: typeOf(h, 'nota') });
+    const floating = componentDropTarget({ ...input, type: typeOf(h, 'note') });
     expect(floating).toEqual({
       containerId: null,
       parentId: null,

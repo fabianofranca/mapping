@@ -81,7 +81,7 @@ const build = [
     as: '$nota',
     annotationAs: '$nota-a',
     near: '$botao',
-    annotation: { type: 'notas/nota' },
+    annotation: { type: 'notes/note' },
     name: 'Button note',
   },
   { op: 'create_arrow', as: '$seta', from: '$botao', to: '$nota', style: 'elbow' },
@@ -123,7 +123,7 @@ describe('create_marking with near', () => {
         op: 'create_marking',
         as: '$outra',
         near: 'm/00000000',
-        annotation: { type: 'notas/nota' },
+        annotation: { type: 'notes/note' },
       },
     ]);
     expect(result.valid).toBe(false);
@@ -206,7 +206,7 @@ describe('arrow read, annotated and refused where it does not fit', () => {
 
   it('create_annotation with a marking-only type on the arrow fails with type-not-applicable and a hint', async () => {
     const result = await plan([
-      { op: 'create_annotation', marking: arrowRef, type: 'notas/nota' },
+      { op: 'create_annotation', marking: arrowRef, type: 'notes/note' },
     ]);
     expect(result.valid).toBe(false);
     const error = result.errors?.[0] as unknown as Record<string, unknown>;

@@ -66,6 +66,12 @@ export type AnnotationIssueCode =
    */
   | 'component-overflow'
   /**
+   * The materialized marking's stored size is not what its tree's layout gives (stage #3136, decision 20): an old
+   * project, or a file edited by hand. The model does not produce it: `sizeDifferences` (`materializedLayout.ts`) finds
+   * it, and whoever has the catalog and the text measurer (`src/store/derived.ts`, the MCP) adds it to the issues.
+   */
+  | 'size-differs'
+  /**
    * The child marking's slot does not accept its type (stage #1080, decision 10). The model does not
    * produce it: it is born in the drawing cache, which knows which slot each child is in.
    */

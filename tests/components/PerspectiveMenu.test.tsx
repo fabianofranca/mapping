@@ -267,9 +267,9 @@ describe('Remove from this perspective', () => {
 });
 
 describe('Main only', () => {
-  const arrange = () => screen.getByRole('menuitem', { name: t('arrange.action') });
+  const fit = () => screen.getByRole('menuitem', { name: t('fit.action') });
 
-  async function arrangeScene(open: boolean) {
+  async function fitScene(open: boolean) {
     const harness = await libraryHarness();
     const add = (typeId: string, parentId: string | null) => {
       const result = harness.actions.addComponent({
@@ -299,20 +299,30 @@ describe('Main only', () => {
         <CanvasContextMenu />
       </EditorContext.Provider>,
     );
+    // Written after the perspective: the layout runs after every operation, so only a project that comes from
+    // outside holds a stored size that differs from its materialization.
+    const rect = harness.project().markings.find((m) => m.id === column)!.rect;
+    const project = harness.project();
+    harness.store.load({
+      ...project,
+      markings: project.markings.map((m) =>
+        m.id === column ? { ...m, rect: { ...rect, width: rect.width + 25 } } : m,
+      ),
+    });
     openMenu(harness, 'm', column);
   }
 
-  it('outside Main, Arrange is disabled with the hint', async () => {
-    await arrangeScene(true);
-    const item = arrange() as HTMLButtonElement;
+  it('outside Main, Fit is disabled with the hint', async () => {
+    await fitScene(true);
+    const item = fit() as HTMLButtonElement;
     expect(item.disabled).toBe(true);
     expect(item.getAttribute('aria-describedby')).toBeTruthy();
     expect(screen.getAllByText(t('perspective.principalOnly')).length).toBeGreaterThan(0);
   });
 
-  it('on Main, Arrange stays enabled', async () => {
-    await arrangeScene(false);
-    expect((arrange() as HTMLButtonElement).disabled).toBe(false);
+  it('on Main, Fit stays enabled', async () => {
+    await fitScene(false);
+    expect((fit() as HTMLButtonElement).disabled).toBe(false);
   });
 
   it('Delete of a root appears disabled outside Main', () => {

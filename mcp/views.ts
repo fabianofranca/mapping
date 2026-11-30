@@ -41,6 +41,7 @@ import {
   type Page,
   type ProjectContainer,
   type ResolvedRef,
+  sizeFieldsOf,
 } from '../src/model';
 import { memoByProject } from '../src/model/projectIndex';
 import { annotationCode, assertPlatform, CODE_HINT, type CodeContext } from './codeViews';
@@ -91,15 +92,22 @@ function layerView(project: Project, layer: Layer): Json {
 
 /**
  * When the marking draws a component (first own typed annotation with a component
- * in the catalog): `component` (`specId/typeId`) and `minSize`, the minimum size of the rectangle.
+ * in the catalog): `component` (`specId/typeId`), `minSize` (the floor of the layout) and, with `withSizeFields` (`get_marking`), `sizeFields`.
  */
-function componentInfo(refs: Refs, marking: Marking): Json {
+function componentInfo(refs: Refs, marking: Marking, withSizeFields = false): Json {
   const drawn = markingComponent(refs.project, refs.loaded.catalog, marking.id);
   if (drawn === null) return {};
   const { minSize } = drawn.component;
+  // The axes that read a number field (decision 23 of #3136): resizing is editing that field.
+  const sizeFields = withSizeFields
+    ? sizeFieldsOf(refs.project, refs.loaded.catalog, marking.id)
+    : {};
   return {
     component: `${drawn.specId}/${drawn.typeId}`,
     ...(minSize ? { minSize: { width: minSize.width, height: minSize.height } } : {}),
+    ...(sizeFields.width === undefined && sizeFields.height === undefined
+      ? {}
+      : { sizeFields }),
   };
 }
 
@@ -489,7 +497,7 @@ export async function markingView(
     // Position among the siblings (same parent and same space) and how many there are: `index` 0 = the first,
     // drawn at the bottom.
     order: siblingPosition(p, marking.id),
-    ...componentInfo(refs, marking),
+    ...componentInfo(refs, marking, true),
     ...markingSlotsView(refs, marking),
     ...childSlotView(refs, marking),
     lock: {

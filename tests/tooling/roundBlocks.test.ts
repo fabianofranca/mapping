@@ -19,7 +19,9 @@ import { describe, expect, it } from 'vitest';
 // WH1 of #2810 raised it by 2,000 (233,000 -> 235,000): R12.31c (wheel and two fingers pan, Ctrl/⌘+wheel zooms) took block 3 from 232,762 to 233,810.
 // MG5 of #3220 raised the ceiling by 6,000 (232,000 -> 238,000): R65 (about 17.4 thousand) did not fit any of the 7 blocks of 232,000 (block 7, the one with the most room, with R65 measures 237,200).
 // SM1 of #3220 raised it by 2,000 (238,000 -> 240,000): after merging main (the R12.31b/c and guide edits from main) block 7 with R65 measures 239,433.
-const MAX_BLOCK_GUIDE_CHARS = 240_000;
+// MZ9 of #3136 raised it by 10,000 (235,000 -> 245,000): R58 (22.5 thousand) did not fit any of the 7 blocks of 235,000 (block 7, the roomiest, with R58 measures 244.5 thousand).
+// SM1 of #3220 (merge of main into the epic of #3136): both ceilings were raised; the table is checked again below.
+const MAX_BLOCK_GUIDE_CHARS = 245_000;
 
 /**
  * Stage #1533 (TE1, decisions 3 and 5): the limit above measures what the tester reads, the block's guide without the

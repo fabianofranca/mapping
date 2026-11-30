@@ -1,7 +1,9 @@
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/preact';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Project } from '../../src/model';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { parseSpecText, type Project } from '../../src/model';
 import { t } from '../../src/i18n';
 import { locale } from '../../src/store/settings';
 import { goToAnnotation } from '../../src/store/ui';
@@ -416,5 +418,121 @@ describe('Details — choose and go to the target (F2)', () => {
       await new Promise((resolve) => setTimeout(resolve, 50));
     });
     expect(trail).toEqual([target]);
+  });
+});
+
+// Resizing by a field (stage #3136, MZ4, decision 19): Width and Height edit the number field their axis reads and are
+// read-only on the other axes; X and Y are read-only for a child of a slot with a layout (`row`, `column`, `grid`,
+// aligned `none`) and editable otherwise.
+describe('Details — a materialized marking (resizing by a field)', () => {
+  const DIR = 'tests/fixtures/materialized-size';
+  const SPEC = 'materialized-size';
+
+  async function sizeHarness(): Promise<Harness> {
+    const harness = createHarness(cadastroProject());
+    const files = new Map<string, string | Blob>();
+    files.set(`${SPEC}.spec.json`, readFileSync(join(DIR, `${SPEC}.spec.json`), 'utf8'));
+    for (const name of readdirSync(join(DIR, 'components')))
+      files.set(
+        `components/${name}`,
+        readFileSync(join(DIR, 'components', name), 'utf8'),
+      );
+    const parsed = parseSpecText(files.get(`${SPEC}.spec.json`) as string);
+    if (!parsed.ok) throw new Error('the fixture spec is invalid');
+    const applied = harness.actions.applySpecialization(parsed.spec, files);
+    if (!applied.ok) throw new Error(`applying the library failed: ${applied.error}`);
+    await harness.context.session.components.whenIdle();
+    return harness;
+  }
+
+  const add = (harness: Harness, typeId: string, parentId: string | null): string => {
+    const result = harness.actions.addComponent({
+      containerId: 'I1',
+      parentId,
+      specId: SPEC,
+      typeId,
+    });
+    if (!result.ok) throw new Error(result.error);
+    return result.value.markingId;
+  };
+
+  function renderPanel(harness: Harness, markingId: string) {
+    renderLive(harness, (p) => {
+      const marking = p.markings.find((m) => m.id === markingId);
+      const image = p.containers.find((i) => i.id === marking?.containerId);
+      if (!marking || !image) return null;
+      return (
+        <MarkingPanel
+          project={p}
+          marking={marking}
+          image={image}
+          readOnly={false}
+          onDelete={() => undefined}
+          onGoToAnnotation={() => undefined}
+        />
+      );
+    });
+    return userEvent.setup();
+  }
+
+  const input = (label: string) => screen.getByLabelText<HTMLInputElement>(label);
+  const valuesOf = (harness: Harness, markingId: string) =>
+    harness.project().annotations.find((a) => a.markingId === markingId)?.values ?? {};
+  const rectOf = (harness: Harness, markingId: string) =>
+    harness.project().markings.find((m) => m.id === markingId)!.rect;
+
+  it('Width and Height edit the field of their axis, in one undo entry each', async () => {
+    const harness = await sizeHarness();
+    const sized = add(harness, 'sized', null);
+    const user = renderPanel(harness, sized);
+    expect(input('Width').disabled).toBe(false);
+    expect(input('Height').disabled).toBe(false);
+    await user.clear(input('Width'));
+    await user.type(input('Width'), '160{Enter}');
+    expect(valuesOf(harness, sized)['w']).toBe(160);
+    expect(rectOf(harness, sized).width).toBe(160);
+    harness.store.undo();
+    expect(rectOf(harness, sized).width).not.toBe(160);
+  });
+
+  it('an axis with no field is read-only, with the hint', async () => {
+    const harness = await sizeHarness();
+    const label = add(harness, 'label', null);
+    renderPanel(harness, label);
+    expect(input('Width').disabled).toBe(true);
+    expect(input('Height').disabled).toBe(true);
+    expect(input('X').disabled).toBe(false);
+    expect(input('Y').disabled).toBe(false);
+    expect(input('Width').closest('label')?.getAttribute('title')).toBe(
+      t('marking.sizeFromComponentHint'),
+    );
+    expect(input('X').closest('label')?.getAttribute('title')).toBe(t('marking.x'));
+  });
+
+  it('the position of a child of a slot with a layout is read-only', async () => {
+    const harness = await sizeHarness();
+    const box = add(harness, 'box', null);
+    const label = add(harness, 'label', box);
+    renderPanel(harness, label);
+    expect(input('X').disabled).toBe(true);
+    expect(input('Y').disabled).toBe(true);
+    expect(input('X').closest('label')?.getAttribute('title')).toBe(
+      t('marking.placedByLayoutHint'),
+    );
+  });
+
+  it('the position of a marking loose in its container stays editable', async () => {
+    const harness = await sizeHarness();
+    const box = add(harness, 'box', null);
+    renderPanel(harness, box);
+    expect(input('X').disabled).toBe(false);
+    expect(input('Y').disabled).toBe(false);
+  });
+
+  it('an observation marking keeps every field editable', async () => {
+    renderMarking('MT');
+    expect(input('X').disabled).toBe(false);
+    expect(input('Width').disabled).toBe(false);
+    expect(input('Height').disabled).toBe(false);
   });
 });

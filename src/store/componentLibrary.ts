@@ -148,6 +148,58 @@ export function failedComponents(
   };
 }
 
+/** The package files of a specialization version in memory (by path relative to its folder), as `cached` gives them. */
+export type CachedPackage = (
+  specId: string,
+  version: number,
+) => ReadonlyMap<string, string | Blob> | undefined;
+
+/**
+ * The catalog with an entry for each specialization of `p` whose loaded entry is missing or of another version
+ * and whose package is in memory (`cached`), built synchronously from it. The catalog of a new library version
+ * loads after the commit; the layout of that same operation reads the package the action carried instead of the
+ * old version's entry, which `markingComponent` refuses. A file kept as a `Blob` counts as absent. `memo` keeps
+ * the built entries by package, so an edit before the catalog arrives does not build them again.
+ */
+export function withCachedPackages(
+  catalog: ComponentCatalog,
+  p: Project,
+  cached: CachedPackage,
+  memo: WeakMap<ReadonlyMap<string, string | Blob>, SpecComponents>,
+): ComponentCatalog {
+  let next: Map<string, SpecComponents> | null = null;
+  for (const owner of p.specializations) {
+    if (catalog.get(owner.id)?.version === owner.version) continue;
+    const entry = cachedEntry(owner, cached, memo);
+    if (entry === null) continue;
+    next ??= new Map(catalog);
+    next.set(owner.id, entry);
+  }
+  return next ?? catalog;
+}
+
+function cachedEntry(
+  owner: ProjectSpecialization,
+  cached: CachedPackage,
+  memo: WeakMap<ReadonlyMap<string, string | Blob>, SpecComponents>,
+): SpecComponents | null {
+  const dir = packageDirOf(owner.file);
+  const files = cached(owner.id, owner.version);
+  if (owner.spec === null || dir === null || files === undefined) return null;
+  if (!hasLoadedPackage(owner)) return null;
+  const known = memo.get(files);
+  if (known !== undefined) return known;
+  const prefix = `${dir}/`;
+  const entry = loadSpecComponents(owner.spec, owner.file, owner.version, (path) => {
+    const data = path.startsWith(prefix)
+      ? files.get(path.slice(prefix.length))
+      : undefined;
+    return typeof data === 'string' ? data : undefined;
+  });
+  memo.set(files, entry);
+  return entry;
+}
+
 export function sameCatalog(a: ComponentCatalog, b: ComponentCatalog): boolean {
   if (a.size !== b.size) return false;
   for (const [id, components] of a) if (b.get(id) !== components) return false;

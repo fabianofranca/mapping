@@ -1158,7 +1158,7 @@
               "notices": [
                 {
                   "kind": "diverges",
-                  "message": "compose: `contentAlignment` is applied only when you run Arrange (a new or moved child keeps its position); Compose aligns at every measurement",
+                  "message": "compose: `contentAlignment` is applied only when a child is placed or the slot is laid out (a child moved by hand keeps its position); Compose aligns at every measurement",
                   "ref": "docs/box.md"
                 }
               ]
@@ -1803,7 +1803,7 @@
           "notices": [
             {
               "kind": "diverges",
-              "message": "compose: children taller than the Column are shrunk by its constraints, while the drawing never shrinks a child: it cuts what goes past the box as marked and Arrange grows the Column to fit them; mark children that fit inside the Column.",
+              "message": "compose: children taller than the Column are shrunk by its constraints, while the drawing never shrinks a child: it cuts what goes past the box as marked and Fit to materialization (`fit_marking`) grows the Column to fit them; mark children that fit inside the Column.",
               "ref": "docs/column.md"
             }
           ]
@@ -4740,12 +4740,12 @@
             },
             {
               "kind": "diverges",
-              "message": "compose: changing `style` does not resize the marking (the bar is 64 high in small and center, 112 in medium, 152 in large); a taller marking shows only the surface background below it, so use Arrange (fit) after changing `style`",
+              "message": "compose: the starting size is the large bar (152); after changing `style` use Fit to materialization (`fit_marking`) to resize the marking to 64, 112 or 152, otherwise the leftover shows only the background",
               "ref": "docs/top-app-bar.md"
             },
             {
               "kind": "diverges",
-              "message": "compose: the drawing ignores expandedHeight and collapsedHeight (Arrange gives only the style height, so mark the real height by hand) and draws the subtitle only in style small; at this commit Compose's `subtitle` overloads are internal, not public API",
+              "message": "compose: the drawing ignores expandedHeight and collapsedHeight (Fit to materialization gives only the style height, so mark the real height by hand) and draws the subtitle only in style small; at this commit Compose's `subtitle` overloads are internal, not public API",
               "ref": "docs/top-app-bar.md"
             }
           ],
@@ -5662,7 +5662,7 @@
             },
             {
               "kind": "diverges",
-              "message": "compose: a label wider than the marking wraps in the drawing instead of widening the button as in Compose; mark the button as wide as its label (or use Arrange) to avoid overflowing the box",
+              "message": "compose: a label wider than the marking wraps in the drawing instead of widening the button as in Compose; mark the button as wide as its label to avoid overflowing the box",
               "ref": "docs/button.md"
             }
           ],
@@ -12022,7 +12022,7 @@
           "notices": [
             {
               "kind": "diverges",
-              "message": "compose: a label wider than the chip wraps in the drawing instead of widening it as in Compose; mark the chip as wide as its label (or Arrange) to avoid overflowing the box",
+              "message": "compose: a label wider than the chip wraps in the drawing instead of widening it as in Compose; mark the chip as wide as its label to avoid overflowing the box",
               "ref": "docs/chip.md"
             }
           ]
@@ -23939,7 +23939,12 @@
             },
             {
               "kind": "diverges",
-              "message": "compose: the rich tooltip measures from 28 to over 100 high but the initial size is the plain 240 x 24; set style rich and use Arrange (hug) so the height follows the content",
+              "message": "compose: the caret is drawn only with an anchor, under its center and not clamped to the card, and the tip enters the anchor by 4; use a main offset of 8 to just touch it",
+              "ref": "docs/tooltip.md"
+            },
+            {
+              "kind": "diverges",
+              "message": "compose: the rich tooltip measures from 28 to over 100 high but the initial size is the plain 240 x 24; set style rich and use Fit to materialization (`fit_marking`, `sizing` hug) so the height follows the content",
               "ref": "docs/tooltip.md"
             }
           ]

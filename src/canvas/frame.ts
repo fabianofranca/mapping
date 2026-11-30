@@ -7,6 +7,7 @@ import type {
   Placement,
   Project,
   Rect,
+  ResizeAxes,
 } from '../model';
 import type { DisplayImage } from '../store/displayImages';
 import type { Locale } from '../store/settings';
@@ -166,6 +167,12 @@ export interface Frame {
   readonly incomplete: ReadonlySet<string>;
   readonly visibility: ReadonlyMap<string, MarkingVisibility>;
   /**
+   * The axes of each materialized marking that a number field resizes (decision 19 of #3136): the handles of the
+   * selected marking are those edges. A marking without an entry is an observation marking: four corners. Without the
+   * field, every marking is. The same map while no axis changes.
+   */
+  readonly resizeAxes?: ReadonlyMap<string, ResizeAxes>;
+  /**
    * Drawings of the components of the drawn project (with the gesture preview), per marking. The
    * canvas compares the objects by identity: only what changed is redone.
    */
@@ -262,6 +269,7 @@ export const OVERLAY_KEYS = [
   'tokens',
   'selection',
   'items',
+  'resizeAxes',
   'mode',
   'arrows',
   'arrowDraft',

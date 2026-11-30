@@ -1,0 +1,73 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "frame",
+  "name": "Frame",
+  "description": "A rectangular frame that fills the marking: an outline on the four sides (solid or dashed, any width, with an optional corner radius) and an optional fill. Decorative: it never contains other markings.",
+  "size": {
+    "width": 160,
+    "height": 120
+  },
+  "sizing": {
+    "width": {
+      "$field": "width"
+    },
+    "height": {
+      "$field": "height"
+    }
+  },
+  "preview": {
+    "color": "#79747E",
+    "style": "dashed"
+  },
+  "template": {
+    "type": "frame",
+    "name": "frame",
+    "layout": {
+      "type": "none"
+    },
+    "cornerRadius": {
+      "$field": "radius",
+      "default": 0
+    },
+    "fill": {
+      "$tokenNamed": {
+        "$field": "fill"
+      },
+      "default": "none"
+    },
+    "stroke": {
+      "color": {
+        "$if": {
+          "$lte": [
+            {
+              "$field": "thickness",
+              "default": 1
+            },
+            0
+          ]
+        },
+        "then": "none",
+        "else": {
+          "$tokenNamed": {
+            "$field": "color"
+          },
+          "default": "#79747E"
+        }
+      },
+      "width": {
+        "$field": "thickness",
+        "default": 1
+      },
+      "align": "inside",
+      "dash": {
+        "$switch": "style",
+        "cases": {
+          "dashed": [6, 4]
+        },
+        "default": []
+      }
+    },
+    "children": []
+  }
+}

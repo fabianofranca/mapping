@@ -5,8 +5,8 @@ import type { EditorDialogs } from '../../src/app/useEditorDialogs';
 import type { ProjectCommands } from '../../src/app/useProjectCommands';
 import { useEditorShortcuts } from '../../src/app/useEditorShortcuts';
 import { t } from '../../src/i18n';
+import type { Rect } from '../../src/model';
 import { locale } from '../../src/store/settings';
-import { arrangeHintKey } from '../../src/ui/arrange';
 import { CanvasContextMenu } from '../../src/ui/CanvasContextMenu';
 import { EditorContext } from '../../src/ui/EditorContext';
 import { MarkingPanel } from '../../src/ui/MarkingPanel';
@@ -14,7 +14,7 @@ import { libraryHarness, type LibraryHarness } from './libraryHarness';
 import { renderLive } from './harness';
 
 // Anchor in the app (R4, decision 13): the Anchor section of the Details (Select of the markings in
-// the same space, Side, Alignment, Offset and Snap to anchor) and the Arrange that also snaps.
+// the same space, Side, Alignment, Offset and Snap to anchor) and the Fit to materialization of a stored size that differs.
 
 beforeEach(() => {
   locale.value = 'en-US';
@@ -62,6 +62,19 @@ async function scene(
 
 const marking = (harness: LibraryHarness, id: string) =>
   harness.project().markings.find((m) => m.id === id)!;
+
+/**
+ * Writes a rectangle straight into the project, as a file edited by hand or by another tool would (stage #3136): the
+ * layout runs after every operation of the store, so only a project that comes from outside differs from its
+ * materialization. History starts over (`load`).
+ */
+function overwriteRect(harness: LibraryHarness, id: string, rect: Rect): void {
+  const project = harness.project();
+  harness.store.load({
+    ...project,
+    markings: project.markings.map((m) => (m.id === id ? { ...m, rect } : m)),
+  });
+}
 
 function renderPanel(harness: LibraryHarness, markingId: string) {
   renderLive(harness, (project) => {
@@ -383,35 +396,30 @@ describe('Corner alignment in the Anchor section (stage #2093, CC4)', () => {
   });
 });
 
-describe('Arrange on a marking with an anchor snaps', () => {
-  const arrangeName = () => new RegExp(t('arrange.action'));
+describe('Fit to materialization on a marking with a stored size that differs', () => {
+  const fitName = () => new RegExp(t('fit.action'));
 
-  it('the leaf (FAB) has no Arrange button; with an anchor it gets one, and it snaps in a single entry', async () => {
-    const { harness, button, fab } = await scene();
+  it('the leaf (FAB) has no Fit button while its size is its materialization; with another stored size it gets one, and it fits in a single entry', async () => {
+    const { harness, fab } = await scene();
+    renderPanel(harness, fab);
+    expect(screen.queryByRole('button', { name: fitName() })).toBeNull();
+    cleanup();
+
+    const fitted = marking(harness, fab).rect;
+    overwriteRect(harness, fab, { ...fitted, width: fitted.width + 40 });
+    const stale = marking(harness, fab).rect;
     const user = renderPanel(harness, fab);
-    expect(screen.queryByRole('button', { name: arrangeName() })).toBeNull();
-    await user.selectOptions(select(), button);
-    const arrange = screen.getByRole<HTMLButtonElement>('button', {
-      name: arrangeName(),
-    });
-    expect(arrange.disabled).toBe(false);
-    const before = marking(harness, fab).rect;
-    await user.click(arrange);
-    expect(marking(harness, fab).rect).not.toEqual(before);
-    expect(harness.ui.toast.value).toBe(t('arrange.done'));
+    const fit = screen.getByRole<HTMLButtonElement>('button', { name: fitName() });
+    expect(fit.disabled).toBe(false);
+    await user.click(fit);
+    expect(marking(harness, fab).rect).toEqual(fitted);
+    expect(harness.ui.toast.value).toBe(t('fit.done'));
     harness.store.undo();
-    expect(marking(harness, fab).rect).toEqual(before);
+    expect(marking(harness, fab).rect).toEqual(stale);
   });
 
-  it('the button hint says it snaps to the anchor', async () => {
-    const { harness, button, fab } = await scene();
-    harness.actions.setMarkingAnchor(fab, { to: button });
-    expect(arrangeHintKey(harness.context, fab)).toBe('arrange.hintAnchor');
-    expect(t('arrange.hintAnchor')).not.toBe('arrange.hintAnchor');
-  });
-
-  it('the canvas menu offers Arrange on the anchored marking and not on the leaf without an anchor', async () => {
-    const { harness, button, fab } = await scene();
+  it('the canvas menu offers Fit on the marking that differs and not on the one that does not', async () => {
+    const { harness, fab } = await scene();
     render(
       <EditorContext.Provider value={harness.context}>
         <CanvasContextMenu />
@@ -420,17 +428,15 @@ describe('Arrange on a marking with an anchor snaps', () => {
     const user = userEvent.setup();
     harness.ui.canvasMenu.value = { x: 10, y: 10, target: { kind: 'm', id: fab } };
     let menu = await screen.findByRole('menu');
-    expect(
-      within(menu).queryByRole('menuitem', { name: t('arrange.action') }),
-    ).toBeNull();
+    expect(within(menu).queryByRole('menuitem', { name: t('fit.action') })).toBeNull();
 
     harness.ui.canvasMenu.value = null;
-    harness.actions.setMarkingAnchor(fab, { to: button });
-    const before = marking(harness, fab).rect;
+    const fitted = marking(harness, fab).rect;
+    overwriteRect(harness, fab, { ...fitted, height: fitted.height + 30 });
     harness.ui.canvasMenu.value = { x: 10, y: 10, target: { kind: 'm', id: fab } };
     menu = await screen.findByRole('menu');
-    await user.click(within(menu).getByRole('menuitem', { name: t('arrange.action') }));
-    expect(marking(harness, fab).rect).not.toEqual(before);
+    await user.click(within(menu).getByRole('menuitem', { name: t('fit.action') }));
+    expect(marking(harness, fab).rect).toEqual(fitted);
   });
 
   describe('Alt+Shift+A shortcut', () => {
@@ -441,7 +447,17 @@ describe('Arrange on a marking with an anchor snaps', () => {
       );
       return null;
     }
-    const press = () =>
+
+    it('no longer does anything (Arrange left the app)', async () => {
+      const { harness, button, fab } = await scene();
+      harness.actions.setMarkingAnchor(fab, { to: button });
+      harness.ui.selection.value = { kind: 'marking', id: fab };
+      render(
+        <EditorContext.Provider value={harness.context}>
+          <Probe />
+        </EditorContext.Provider>,
+      );
+      const before = marking(harness, fab).rect;
       window.dispatchEvent(
         new KeyboardEvent('keydown', {
           key: 'A',
@@ -452,20 +468,8 @@ describe('Arrange on a marking with an anchor snaps', () => {
           cancelable: true,
         }),
       );
-
-    it('snaps the selected anchored marking', async () => {
-      const { harness, button, fab } = await scene();
-      harness.actions.setMarkingAnchor(fab, { to: button });
-      harness.ui.selection.value = { kind: 'marking', id: fab };
-      render(
-        <EditorContext.Provider value={harness.context}>
-          <Probe />
-        </EditorContext.Provider>,
-      );
-      const before = marking(harness, fab).rect;
-      press();
-      expect(marking(harness, fab).rect).not.toEqual(before);
-      expect(harness.ui.toast.value).toBe(t('arrange.done'));
+      expect(marking(harness, fab).rect).toEqual(before);
+      expect(harness.ui.toast.value).toBeNull();
     });
   });
 });

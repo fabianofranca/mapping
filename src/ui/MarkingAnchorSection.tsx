@@ -20,7 +20,7 @@ import {
 import type { ActionResult } from '../store/history';
 import { Button, Choice, Segmented, Select, TextField } from './controls';
 import { Section } from './DetailsSection';
-import { snapMarking } from './arrange';
+import { snapMarking } from './snap';
 import { useEditor } from './EditorContext';
 import { markingErrorMessage, markingLabel } from './labels';
 import { usePrincipalOnly } from './PerspectivesSection';
@@ -301,7 +301,7 @@ function SnapButton({
   readonly disabled: boolean;
 }) {
   const editor = useEditor();
-  const principalOnly = usePrincipalOnly('arrange');
+  const principalOnly = usePrincipalOnly('snap');
   return (
     <div class="row">
       <Button

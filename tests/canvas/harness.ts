@@ -1,5 +1,6 @@
 // Support for the canvas tests: Konva in jsdom with a fake 2D context, a small
 // project with known positions and the frame built from the real state.
+import { createLayoutHook } from '../../src/store/layoutHook';
 import { signal, type Signal } from '@preact/signals';
 import Konva from 'konva';
 import {
@@ -152,8 +153,20 @@ export function editorFor(
   project: Project = canvasProject(),
   readOnly = false,
   components?: ComponentSources,
+  withLayout = false,
 ) {
-  const store = createProjectStore({ now: () => NOW });
+  const store = createProjectStore({
+    now: () => NOW,
+    // The continuous layout of the session (stage #3136), for the tests that drag a materialized marking.
+    ...(withLayout && components
+      ? {
+          layout: createLayoutHook({
+            catalog: () => components.catalog.peek(),
+            measure: () => textMeasurer.peek(),
+          }),
+        }
+      : {}),
+  });
   store.load(project, { readOnly });
   const actions = createProjectActions(
     store,

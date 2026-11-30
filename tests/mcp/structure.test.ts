@@ -263,6 +263,42 @@ describe('update_marking `parent` and `slot`', () => {
     expect(tile.slot).toBeUndefined();
   });
 
+  it('a clipping strip with four tiles warns, for the third and the fourth, that they did not fit (CL1 6.8)', async () => {
+    const tile = (alias: string, name: string): Operation =>
+      ({
+        op: 'create_marking',
+        as: alias,
+        container: '$screen',
+        inside: '$s',
+        name,
+        annotation: type('tile'),
+      }) as Operation;
+    const result = await run([
+      SCREEN,
+      {
+        op: 'create_marking',
+        as: '$s',
+        container: '$screen',
+        name: 'Strip',
+        annotation: type('strip'),
+        rect: { x: 20, y: 230, width: 200, height: 60 },
+      } as Operation,
+      tile('$t1', 'S1'),
+      tile('$t2', 'S2'),
+      tile('$t3', 'S3'),
+      tile('$t4', 'S4'),
+    ]);
+    expect(result.errors).toEqual([]);
+    const warned = (index: number) =>
+      result.deprecations.filter(
+        (d) => d.index === index && d.code === 'ignored-argument',
+      );
+    expect(warned(2)).toEqual([]);
+    expect(warned(3)).toEqual([]);
+    expect(warned(4)).toHaveLength(1);
+    expect(warned(5)).toHaveLength(1);
+  });
+
   it('is no longer an ignored argument', async () => {
     const result = await run([
       ...LOOSE,
@@ -350,7 +386,7 @@ describe('update_marking `parent` and `slot`', () => {
     expect(result.errors.map((e) => e.code)).toEqual(['locked']);
   });
 
-  it('`parent` with a `rect` under the component minimum is rect-too-small, as `rect` alone', async () => {
+  it('`parent` with a `rect` keeps the marking size: the rect gives no `rect-too-small` to a component marking', async () => {
     const result = await run([
       ...LOOSE,
       {
@@ -361,7 +397,7 @@ describe('update_marking `parent` and `slot`', () => {
         rect: { x: 30, y: 30, width: 10, height: 10 },
       },
     ]);
-    expect(result.errors.map((e) => e.code)).toEqual(['rect-too-small']);
+    expect(result.errors.map((e) => e.code)).not.toContain('rect-too-small');
   });
 
   it('`slot` without `parent` is invalid-arguments', async () => {

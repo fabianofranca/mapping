@@ -62,6 +62,26 @@ const labelItems = (reply: Plan): Item[] =>
 const touchWarnings = (reply: Plan): Warning[] =>
   (reply.warnings ?? []).filter((w) => w.code === 'touch-target-small');
 
+// Stage #3136: the rectangle of a marking whose type has a component (`accessibility/button`) is always the size of
+// its component, so a rectangle given by hand cannot make it too small or too close to a neighbor. The tests of the
+// sizes and of the spacing use `accessibility/target` instead: a type with the same role and label as the button but
+// no component, so its marking is an observation marking and keeps the rectangle it is given.
+const withTarget = (spec: Doc): void => {
+  (spec.layers as Doc[])[0]!.annotationTypes.push({
+    id: 'target',
+    name: 'Target',
+    accessibility: { role: 'button', label: { fields: ['label'] } },
+    fields: [{ key: 'label', type: 'string', default: 'Button' }],
+  });
+};
+
+const createTarget = (rect: Record<string, number>) => ({
+  op: 'create_marking',
+  container: A11Y_SCREEN,
+  rect,
+  annotation: { type: 'accessibility/target', values: { label: 'N' } },
+});
+
 const createButton = (rect: Record<string, number>, values?: Record<string, string>) => ({
   op: 'create_marking',
   container: A11Y_SCREEN,
@@ -70,21 +90,28 @@ const createButton = (rect: Record<string, number>, values?: Record<string, stri
 });
 
 beforeAll(async () => {
-  ws = await a11yWorkspace((add) => {
-    // A button that is small and a bar with two unlabeled icons, both untouched by most of the batches below.
-    add('small', 'button', {
-      name: 'small',
-      rect: { x: 100, y: 100, width: 108, height: 120 },
-    });
-    add('fits', 'button', {
-      name: 'fits',
-      rect: { x: 100, y: 400, width: 132, height: 132 },
-    });
-    add('bare', 'bar', {
-      name: 'bare',
-      rect: { x: 100, y: 800, width: 800, height: 168 },
-    });
-  });
+  ws = await a11yWorkspace(
+    (add, plain) => {
+      // A target that is small and a bar with two unlabeled icons, both untouched by most of the batches below.
+      plain(
+        'small',
+        'target',
+        { x: 100, y: 100, width: 108, height: 120 },
+        { label: 'S' },
+      );
+      plain(
+        'fits',
+        'target',
+        { x: 100, y: 400, width: 132, height: 132 },
+        { label: 'F' },
+      );
+      add('bare', 'bar', {
+        name: 'bare',
+        rect: { x: 100, y: 800, width: 800, height: 168 },
+      });
+    },
+    { tweak: withTarget },
+  );
 });
 
 afterAll(async () => {
@@ -93,8 +120,8 @@ afterAll(async () => {
 });
 
 describe('plan_changes: touch-target-small in warnings', () => {
-  it('a new button of 108 x 120 px at 3x warns with the size, the minimum, the density and a message', async () => {
-    const reply = await plan([createButton({ x: 500, y: 100, width: 108, height: 120 })]);
+  it('a new target of 108 x 120 px at 3x warns with the size, the minimum, the density and a message', async () => {
+    const reply = await plan([createTarget({ x: 500, y: 100, width: 108, height: 120 })]);
     expect(reply.errors).toBeUndefined();
     const warnings = touchWarnings(reply);
     expect(warnings).toHaveLength(1);
@@ -111,12 +138,12 @@ describe('plan_changes: touch-target-small in warnings', () => {
   });
 
   it('at 132 x 132 px there is no warning', async () => {
-    const reply = await plan([createButton({ x: 500, y: 100, width: 132, height: 132 })]);
+    const reply = await plan([createTarget({ x: 500, y: 100, width: 132, height: 132 })]);
     expect(touchWarnings(reply)).toEqual([]);
   });
 
-  it('only what the batch touched: the small button already in the project does not show', async () => {
-    const reply = await plan([createButton({ x: 500, y: 500, width: 132, height: 132 })]);
+  it('only what the batch touched: the small target already in the project does not show', async () => {
+    const reply = await plan([createTarget({ x: 500, y: 500, width: 132, height: 132 })]);
     expect(touchWarnings(reply)).toEqual([]);
   });
 
@@ -157,14 +184,51 @@ describe('plan_changes: touch-target-small in warnings', () => {
     ).toBe(false);
   });
 
-  it('it is not a pending item: no accessible-label-missing and nothing in issues.new for the small button', async () => {
-    const reply = await plan([createButton({ x: 500, y: 100, width: 108, height: 120 })]);
+  it('it is not a pending item: no accessible-label-missing and nothing in issues.new for the small target', async () => {
+    const reply = await plan([createTarget({ x: 500, y: 100, width: 108, height: 120 })]);
     expect(labelItems(reply)).toEqual([]);
     expect(
       reply.issues.new
         .flatMap((e) => e.issues)
         .some((i) => i.code === 'touch-target-small'),
     ).toBe(false);
+  });
+});
+
+// Stage #3136: the size of a materialized marking is its component's (120 x 44 units for the fixture's button), whatever
+// rectangle the batch gives it, so the audit reads the laid-out size.
+describe('plan_changes: touch-target-small on a materialized marking', () => {
+  let mws: A11yWorkspace;
+
+  beforeAll(async () => {
+    mws = await a11yWorkspace(() => undefined, {
+      tweak: (spec: Doc) => {
+        spec.accessibility.touchTarget = { width: 48, height: 48, mode: 'visual' };
+      },
+    });
+  });
+
+  afterAll(async () => {
+    await mws.client.close();
+    rmSync(mws.base, { recursive: true, force: true });
+  });
+
+  it('a button warns with the size of its component, not with the rectangle it was given', async () => {
+    const reply = (await a11yCall(mws, 'plan_changes', {
+      project: 'a11y',
+      operations: [createButton({ x: 500, y: 100, width: 400, height: 300 })],
+    })) as unknown as Plan;
+    expect(reply.errors).toBeUndefined();
+    const warnings = touchWarnings(reply);
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toMatchObject({
+      code: 'touch-target-small',
+      actual: { width: 120, height: 44 },
+      min: { width: 48, height: 48 },
+      minPx: { width: 144, height: 144 },
+      density: 3,
+      message: '120 × 44; minimum 48 × 48 units (144 × 144 px at 3x)',
+    });
   });
 });
 
@@ -282,7 +346,7 @@ describe('plan_changes: touch-target-overlap in warnings', () => {
     op: 'create_marking',
     container: A11Y_SCREEN,
     rect: { x, y, width: 40, height: 40 },
-    annotation: { type: 'accessibility/button', values: { label: 'N' } },
+    annotation: { type: 'accessibility/target', values: { label: 'N' } },
   });
 
   beforeAll(async () => {
@@ -290,19 +354,19 @@ describe('plan_changes: touch-target-overlap in warnings', () => {
       (_add, plain) => {
         plain(
           'IconA',
-          'button',
+          'target',
           { x: 100, y: 100, width: 40, height: 40 },
           { label: 'A' },
         );
         plain(
           'IconB',
-          'button',
+          'target',
           { x: 144, y: 100, width: 40, height: 40 },
           { label: 'B' },
         );
         plain(
           'IconC',
-          'button',
+          'target',
           { x: 600, y: 600, width: 40, height: 40 },
           { label: 'C' },
         );
@@ -310,6 +374,7 @@ describe('plan_changes: touch-target-overlap in warnings', () => {
       {
         density: 1,
         tweak: (spec: Doc) => {
+          withTarget(spec);
           spec.accessibility.touchTarget = { width: 48, height: 48, mode: 'expanded' };
         },
       },
@@ -395,7 +460,7 @@ describe('plan_changes: touch-target-small with the spacing in warnings', () => 
     op: 'create_marking',
     container: A11Y_SCREEN,
     rect: { x, y, width: 20, height: 20 },
-    annotation: { type: 'accessibility/button', values: { label: 'N' } },
+    annotation: { type: 'accessibility/target', values: { label: 'N' } },
   });
 
   beforeAll(async () => {
@@ -403,19 +468,19 @@ describe('plan_changes: touch-target-small with the spacing in warnings', () => 
       (_add, plain) => {
         plain(
           'IconA',
-          'button',
+          'target',
           { x: 100, y: 100, width: 20, height: 20 },
           { label: 'A' },
         );
         plain(
           'IconB',
-          'button',
+          'target',
           { x: 120, y: 100, width: 20, height: 20 },
           { label: 'B' },
         );
         plain(
           'Anchor',
-          'button',
+          'target',
           { x: 600, y: 600, width: 30, height: 30 },
           { label: 'C' },
         );
@@ -423,6 +488,7 @@ describe('plan_changes: touch-target-small with the spacing in warnings', () => 
       {
         density: 1,
         tweak: (spec: Doc) => {
+          withTarget(spec);
           spec.formatVersion = 27;
           spec.accessibility.touchTarget = {
             width: 24,

@@ -24,6 +24,12 @@ const catalog: ComponentCatalog = new Map([
     spec.id,
     loadSpecComponents(spec, SPEC_FILE, spec.version, (path) => {
       const body = text(path);
+      // A fixed-height Column: a hug one is never short of room (continuous layout, #3136), and this is the full slot.
+      if (path.endsWith('/column.json'))
+        return JSON.stringify({
+          ...JSON.parse(body),
+          sizing: { width: 'fill', height: 100 },
+        });
       return body === '' ? undefined : body;
     }),
   ],

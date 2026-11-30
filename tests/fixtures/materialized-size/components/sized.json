@@ -1,0 +1,16 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "sized",
+  "name": "Sized",
+  "description": "A block whose width and height are the numeric fields `w` and `h`: resizing it is editing them.",
+  "size": { "width": 100, "height": 60 },
+  "minSize": { "width": 20, "height": 20 },
+  "sizing": { "width": { "$field": "w" }, "height": { "$field": "h" } },
+  "template": {
+    "type": "frame",
+    "layout": { "type": "none" },
+    "fill": "#EADDFF",
+    "maxWidth": 400
+  }
+}

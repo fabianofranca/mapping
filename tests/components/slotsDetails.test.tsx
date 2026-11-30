@@ -68,19 +68,24 @@ describe('Details: the drawing’s pending items', () => {
   it('the component that does not fit shows component-overflow in its Details', async () => {
     const harness = await slotsHarness();
     const bar = place(harness, 'bar', null);
-    // A bar too small for its own title (the pins inside the hug slot no longer overflow it: CL1, 2.1).
-    const shrunk = harness.actions.setMarkingRect(bar, {
-      x: 10,
-      y: 10,
-      width: 60,
-      height: 20,
-    });
-    if (!shrunk.ok) throw new Error(`rect: ${shrunk.error}`);
+    // A title longer than the bar's own width. The bar has no `sizing`, so its size is fixed and the layout (which runs
+    // after every operation, #3136) keeps it at 360 × 56; a rectangle set by hand would be overwritten, so the content
+    // grows past the box instead (the pins inside the hug slot no longer overflow it: CL1, 2.1).
     const annotationId = markingComponent(
       harness.project(),
       harness.context.derived.catalog.value,
       bar,
     )!.annotation.id;
+    const lengthened = harness.actions.setFieldValue(
+      annotationId,
+      'title',
+      'A title that is much too long to fit in a bar of three hundred and sixty pixels wide at all',
+    );
+    if (!lengthened.ok) throw new Error(`title: ${lengthened.error}`);
+    expect(harness.project().markings.find((m) => m.id === bar)!.rect).toMatchObject({
+      width: 360,
+      height: 56,
+    });
     expect(harness.context.derived.issues.value.get(annotationId)).toEqual([
       { code: 'component-overflow' },
     ]);

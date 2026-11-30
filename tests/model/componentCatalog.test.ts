@@ -26,6 +26,7 @@ import {
   testCatalog,
   testSpec,
 } from './componentFixtures';
+import { addSized, libraryWith } from '../support/materializedSizeLibrary';
 
 describe('componentPaths', () => {
   it('resolves the component of each type against the specialization file, without repetition', () => {
@@ -301,5 +302,27 @@ describe('markingTypeName', () => {
     expect(markingTypeName(p, 'M1')).toBeNull();
     p = typed(p, 'A2', 'text');
     expect(markingTypeName(p, 'M1')).toBe('Type text');
+  });
+});
+
+describe('componentMinSize reads the reserved values the layout reads', () => {
+  it('a root minWidth on $container.width is a quarter of the container, not the 1 px floor', () => {
+    const lib = libraryWith({
+      sized: (component) => ({
+        ...component,
+        minSize: undefined,
+        template: {
+          ...(component.template as object),
+          minWidth: { $mul: [{ $field: '$container.width' }, 0.25] },
+        },
+      }),
+    });
+    const p = addSized(lib, lib.base, 'S', 'sized', {
+      x: 10,
+      y: 10,
+      width: 300,
+      height: 60,
+    });
+    expect(componentMinSize(p, lib.catalog, 'S')?.width).toBe(250);
   });
 });

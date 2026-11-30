@@ -50,10 +50,11 @@ describe('changelog/', () => {
     expect(first).toMatch(/schema v\d+/);
   });
 
-  it.each(entries)('%s: categories Adicionado, Alterado or Corrigido', (f) => {
+  it.each(entries)('%s: categories Adicionado, Alterado, Removido or Corrigido', (f) => {
     const cats = read(f)
       .split('\n')
       .filter((l) => /^## /.test(l));
-    for (const c of cats) expect(c).toMatch(/^## (Adicionado|Alterado|Corrigido)$/);
+    for (const c of cats)
+      expect(c).toMatch(/^## (Adicionado|Alterado|Removido|Corrigido)$/);
   });
 });
