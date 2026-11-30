@@ -265,11 +265,14 @@ class Parser {
 
   private parseTerm(): Ast {
     const before = this.groupCount;
+    const start = this.pos;
     const atom = this.parseAtom();
     const quantifierAt = this.pos;
     const quantifier = this.parseQuantifier();
     if (quantifier === undefined) return atom;
-    if (atom.t === 'assert') throw invalid('nothing to repeat', quantifierAt);
+    // Only a bare `^`, `$`, `\b` or `\B` has nothing to repeat; `(?:^)?` is a valid group.
+    if (atom.t === 'assert' && this.text[start] !== '(')
+      throw invalid('nothing to repeat', quantifierAt);
     return {
       t: 'rep',
       body: atom,
@@ -378,7 +381,8 @@ class Parser {
   }
 
   private count(digits: string, at: number): number {
-    const value = digits.length > 3 ? Infinity : Number(digits);
+    const significant = digits.replace(/^0+(?=\d)/, '');
+    const value = significant.length > 3 ? Infinity : Number(significant);
     if (value > COMPLETION_PATTERN_MAX_REPEAT)
       throw new PatternError('repeat count above 100', at);
     return value;
@@ -1040,7 +1044,9 @@ function advance(ctx: MatchContext, pos: number): number {
  * The leftmost match that **ends at the end of `text`**, or `undefined`.
  *
  * `atStart` says that `text` begins at the start of the field's text: `^` matches only then, and
- * only at index 0. The cost is linear in `text.length` times the size of the pattern.
+ * only at index 0. `\b` and `\B` also treat the start of `text` as a boundary with a non-word character,
+ * so a caller that passes a window cut out of a longer text cuts it at a boundary (CP2's resolver does).
+ * The cost is linear in `text.length` times the size of the pattern.
  */
 export function matchAtEnd(
   pattern: CompletionPattern,

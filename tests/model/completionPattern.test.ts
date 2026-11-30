@@ -130,6 +130,12 @@ describe('parseCompletionPattern: what it accepts', () => {
     '\\p{L}\\P{Lu}\\p{Script=Greek}',
     '[\\p{L}\\d_-]+',
     '\\b\\B^$',
+    '(?:^)?x',
+    '(?:\\b)*x',
+    '(?:$)+',
+    '(?:^)??a',
+    'x{0005}',
+    'x{0100,}',
     '😀+',
   ])('%j', (pattern) => {
     expect(isCompletionPatternError(parseCompletionPattern(pattern))).toBe(false);

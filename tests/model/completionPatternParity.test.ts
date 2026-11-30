@@ -154,6 +154,13 @@ const CORPUS: [string, string][] = [
   ['[^a]+', '😀😁'],
   ['(\\w*)', '\u00e9😀a'],
   ['😀(\\w*)', '😀ab'],
+  ['(?:^)?x', 'x'],
+  ['(?:^)?x', 'ax'],
+  ['(?:\\b)*x', 'ax'],
+  ['(?:$)+', 'ab'],
+  ['(?:^)??a', 'a'],
+  ['x{0005}', 'xxxxxx'],
+  ['x{0003,}', 'xx'],
   // Patterns that hang a backtracking engine, kept short enough for the native one.
   ['(a|aa)+', 'aaaaaaaaaaaaaaaaaaaa'],
   ['(a|aa)+#', 'aaaaaaaaaaaaaaaa'],
