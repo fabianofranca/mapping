@@ -624,6 +624,14 @@ function fallbackResult(
 // The merge
 
 /**
+ * What a side did to the base, as the merge units: the perspectives are not among them (a proposal compares
+ * them from formatVersion 17, but the merge keeps them whole per entity, `mergeWhole`).
+ */
+function mergedChanges(base: Project, side: Project): Change[] {
+  return computeChanges(base, side).filter((c) => c.entity !== 'perspective');
+}
+
+/**
  * Merges `ours` and `theirs`, two versions of the project that left `base`. All three must be the
  * same project (`project.id`); otherwise it is refused. See the file's header and decisions 1 to 9
  * of stage #3220.
@@ -636,8 +644,8 @@ export function mergeProjects(
   if (base.project.id !== ours.project.id || ours.project.id !== theirs.project.id) {
     return { refused: 'different-projects' };
   }
-  const oursChanges = computeChanges(base, ours);
-  const theirsChanges = computeChanges(base, theirs);
+  const oursChanges = mergedChanges(base, ours);
+  const theirsChanges = mergedChanges(base, theirs);
   const index = indexOurs(oursChanges, base, ours);
   const plan = planChanges(theirsChanges, index, theirs);
   const patched = patchProject(ours, plan.merging);

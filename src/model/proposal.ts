@@ -438,10 +438,23 @@ function hasContainerClasses(value: JsonValue): boolean {
   );
 }
 
+/** 17 (perspectives) or 16 (the merge marker, never written by a creation or revision): the versions above the loop. */
+function newestVersionFor(
+  changes: readonly Change[],
+  current: number,
+): (typeof PROPOSAL_FORMAT_VERSIONS)[number] | undefined {
+  if (current === PROPOSAL_PERSPECTIVES_FORMAT_VERSION || usesPerspectives(changes)) {
+    return PROPOSAL_PERSPECTIVES_FORMAT_VERSION;
+  }
+  return current === PROPOSAL_MERGE_FORMAT_VERSION
+    ? PROPOSAL_MERGE_FORMAT_VERSION
+    : undefined;
+}
+
 /**
- * The `formatVersion` that creation or revision writes: 15 with a stored structure, 14 with a variant group, 13 with a decorative marking, 12 with a drawing mode map, 11 with container classes, 10 with pages, 9 with an anchor, 8 with a direction, 7
+ * The `formatVersion` that creation or revision writes: 17 with perspectives, 15 with a stored structure, 14 with a variant group, 13 with a decorative marking, 12 with a drawing mode map, 11 with container classes, 10 with pages, 9 with an anchor, 8 with a direction, 7
  * with a density, 6 with a drawing mode, otherwise `fallback` (4 on creation, 5 on revision).
- * `current` is the version of the proposal being rewritten: a 6 to 16 never goes down. `after` is the
+ * `current` is the version of the proposal being rewritten: a 6 to 17 never goes down. `after` is the
  * proposed project: with it, a created materialized marking that has a parent also asks for 15.
  */
 export function proposalFormatVersionFor(
@@ -450,10 +463,8 @@ export function proposalFormatVersionFor(
   current = 0,
   after?: Project,
 ): (typeof PROPOSAL_FORMAT_VERSIONS)[number] {
-  if (current === PROPOSAL_PERSPECTIVES_FORMAT_VERSION || usesPerspectives(changes)) {
-    return PROPOSAL_PERSPECTIVES_FORMAT_VERSION;
-  }
-  if (current === PROPOSAL_MERGE_FORMAT_VERSION) return PROPOSAL_MERGE_FORMAT_VERSION;
+  const newest = newestVersionFor(changes, current);
+  if (newest !== undefined) return newest;
   if (current === PROPOSAL_STRUCTURE_FORMAT_VERSION || usesStructure(changes)) {
     return PROPOSAL_STRUCTURE_FORMAT_VERSION;
   }
