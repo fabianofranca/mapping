@@ -112,7 +112,6 @@ export interface PointerInputOptions {
   readonly openPageId?: () => string | undefined;
 }
 
-/** The least a field-resized rectangle asks of the gesture, in image pixels (the model's floors apply on write). */
 /**
  * The intents of a handle of the selection: a click on one keeps the selection (it does not go up the chain, so the
  * press that follows resizes the item the handle belongs to).
@@ -124,6 +123,7 @@ const KEEPS_SELECTION: ReadonlySet<Intent['kind']> = new Set([
   'resize-image',
 ]);
 
+/** The least a field-resized rectangle asks of the gesture, in image pixels (the model's floors apply on write). */
 const MATERIALIZED_MIN = { width: 1, height: 1 };
 
 /** Gestures that drag items: the cursor is the move one. */
