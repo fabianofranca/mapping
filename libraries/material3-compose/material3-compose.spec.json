@@ -4740,7 +4740,7 @@
             },
             {
               "kind": "diverges",
-              "message": "compose: the starting size is the large bar (152); after changing `style` use Fit to materialization (`fit_marking`) to resize the marking to 64, 112 or 152, otherwise the leftover shows only the background",
+              "message": "compose: changing `style` does not resize the marking (the bar is 64 high in small and center, 112 in medium, 152 in large); a taller marking shows only the surface background below it, so use Fit to materialization (`fit_marking`) after changing `style`",
               "ref": "docs/top-app-bar.md"
             },
             {
@@ -23936,11 +23936,6 @@
               "kind": "pending",
               "message": "compose: case `rich`: the parameter `caretShape` ((Shape)?) is not a field yet",
               "ref": "signatures/tooltip.rich.compose.json"
-            },
-            {
-              "kind": "diverges",
-              "message": "compose: the caret is drawn only with an anchor, under its center and not clamped to the card, and the tip enters the anchor by 4; use a main offset of 8 to just touch it",
-              "ref": "docs/tooltip.md"
             },
             {
               "kind": "diverges",

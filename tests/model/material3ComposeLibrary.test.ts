@@ -1219,7 +1219,7 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
     {
       type: 'column',
       old: 'compose: children taller than the Column are shrunk by its constraints, while the drawing cuts what goes past the box; mark children that fit inside the Column',
-      neu: 'compose: children taller than the Column are shrunk by its constraints, while the drawing never shrinks a child: it cuts what goes past the box as marked and Arrange grows the Column to fit them; mark children that fit inside the Column.',
+      neu: 'compose: children taller than the Column are shrunk by its constraints, while the drawing never shrinks a child: it cuts what goes past the box as marked and Fit to materialization (`fit_marking`) grows the Column to fit them; mark children that fit inside the Column.',
     },
     {
       type: 'lazy-vertical-grid',
@@ -1233,13 +1233,13 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
     },
     {
       type: 'top-app-bar',
-      old: 'compose: the starting size is the large bar (152); after changing `style` use Arrange (fit) to resize the marking to 64, 112 or 152, otherwise the leftover shows only the background',
-      neu: 'compose: changing `style` does not resize the marking (the bar is 64 high in small and center, 112 in medium, 152 in large); a taller marking shows only the surface background below it, so use Arrange (fit) after changing `style`',
+      old: 'compose: the starting size is the large bar (152); after changing `style` use Fit to materialization (`fit_marking`) to resize the marking to 64, 112 or 152, otherwise the leftover shows only the background',
+      neu: 'compose: changing `style` does not resize the marking (the bar is 64 high in small and center, 112 in medium, 152 in large); a taller marking shows only the surface background below it, so use Fit to materialization (`fit_marking`) after changing `style`',
     },
     {
       type: 'top-app-bar',
-      old: 'compose: the drawing ignores expandedHeight and collapsedHeight and draws the subtitle only in style small; size the marking with Arrange instead',
-      neu: "compose: the drawing ignores expandedHeight and collapsedHeight (Arrange gives only the style height, so mark the real height by hand) and draws the subtitle only in style small; at this commit Compose's `subtitle` overloads are internal, not public API",
+      old: 'compose: the drawing ignores expandedHeight and collapsedHeight and draws the subtitle only in style small; size the marking with Fit to materialization (`fit_marking`) instead',
+      neu: "compose: the drawing ignores expandedHeight and collapsedHeight (Fit to materialization gives only the style height, so mark the real height by hand) and draws the subtitle only in style small; at this commit Compose's `subtitle` overloads are internal, not public API",
     },
     {
       type: 'text-field',
@@ -1495,7 +1495,7 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
       }
     });
 
-    it('column: the slot cuts what goes past the box and the component hugs the content (Arrange grows it)', () => {
+    it('column: the slot cuts what goes past the box and the component hugs the content (Fit to materialization grows it)', () => {
       const entry = entryOf('column');
       const values = { ...defaultValues(entry.type), spacing: 8 };
       for (const mode of MODES) {
