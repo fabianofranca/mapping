@@ -464,7 +464,8 @@ export interface LayoutChild {
    * a `grid`, the slot box of an aligned `none`. The axis has the floor and the cap of the child's component
    * (decision 7); `box` carries the child's own content measure on it (what a `hug` slot asks), never the share.
    */
-  readonly fill?: { readonly width?: FillLimits; readonly height?: FillLimits } | undefined;
+  readonly fill?:
+    { readonly width?: FillLimits; readonly height?: FillLimits } | undefined;
 }
 
 /** The floor and the cap of a `fill` axis, in the slot's units (the cap is `Infinity` without a root `max`). */
@@ -776,6 +777,26 @@ function roundedBox(raw: Box, grain = 1): Box {
   };
 }
 
+/** A child in its cell on both axes: the cell's share on an axis the slot sizes (`fill`), else `justify`/`align`. */
+function cellAxes(
+  layout: ResolvedSlotLayout,
+  child: LayoutChild,
+  vertical: boolean,
+  trackExtent: number,
+  lineExtent: number,
+): { t: { pos: number; size: number }; f: { pos: number; size: number } } {
+  const onTracks = vertical ? child.fill?.width : child.fill?.height;
+  const onLines = vertical ? child.fill?.height : child.fill?.width;
+  return {
+    t: sharedAxis(onTracks, trackExtent, () =>
+      alignInCell(layout.justify, trackExtent, gridSize(child, vertical, true)),
+    ),
+    f: sharedAxis(onLines, lineExtent, () =>
+      alignInCell(layout.align, lineExtent, gridSize(child, vertical, false)),
+    ),
+  };
+}
+
 /** The (rounded) rectangles of the children in the grid cells: `justify` on the tracks, `align` on the lines. */
 function layoutGrid(
   slot: Box,
@@ -802,14 +823,12 @@ function layoutGrid(
   for (const cell of plan.cells) {
     const index = plan.order[cell.index] as number;
     const child = children[index] as LayoutChild;
-    const fill = vertical
-      ? [child.fill?.width, child.fill?.height]
-      : [child.fill?.height, child.fill?.width];
-    const t = sharedAxis(fill[0], tracks.extentOf(cell.track), () =>
-      alignInCell(layout.justify, tracks.extentOf(cell.track), gridSize(child, vertical, true)),
-    );
-    const f = sharedAxis(fill[1], plan.extents[cell.line] ?? 0, () =>
-      alignInCell(layout.align, plan.extents[cell.line] ?? 0, gridSize(child, vertical, false)),
+    const { t, f } = cellAxes(
+      layout,
+      child,
+      vertical,
+      tracks.extentOf(cell.track),
+      plan.extents[cell.line] ?? 0,
     );
     const tPos = tStart + tracks.offsetOf(cell.track) + t.pos;
     const fPos = fStart + (stacked.tops[cell.line] ?? 0) + f.pos;
@@ -866,6 +885,19 @@ function lineMainPositions(
   });
 }
 
+/** A child on its line's cross axis: the line's share when the slot sizes the axis (`limits`), else `align`. */
+function crossPlaced(
+  layout: ResolvedSlotLayout,
+  cross: { extent: number; top: number },
+  size: number,
+  limits: FillLimits | undefined,
+  baseline: { above: number; own: number } | undefined,
+): { pos: number; size: number } {
+  if (limits === undefined)
+    return crossInLine(layout, cross.top, cross.extent, size, baseline);
+  return { pos: cross.top, size: boundedShare(Math.max(0, cross.extent), limits) };
+}
+
 /** The (rounded) rectangles of a line of children, given its start and extent on the cross axis. */
 function placeLine(
   layout: ResolvedSlotLayout,
@@ -885,14 +917,13 @@ function placeLine(
     const size = row ? child.box.height : child.box.width;
     const baseline =
       layout.align === 'baseline' ? { above, own: lines[i] ?? size } : undefined;
-    const limits = row ? child.fill?.height : child.fill?.width;
-    const placed =
-      limits === undefined
-        ? crossInLine(layout, cross.top, cross.extent, size, baseline)
-        : {
-            pos: cross.top,
-            size: boundedShare(Math.max(0, cross.extent), limits),
-          };
+    const placed = crossPlaced(
+      layout,
+      cross,
+      size,
+      row ? child.fill?.height : child.fill?.width,
+      baseline,
+    );
     const mainPos = positions[i] ?? 0;
     const raw: Box = row
       ? { x: mainPos, y: placed.pos, width: main, height: placed.size }

@@ -15,7 +15,10 @@ function pkg(): LibraryFile[] {
     path: `components/${name}`,
     text: read(`components/${name}`),
   }));
-  return [{ path: 'slot-fill.spec.json', text: read('slot-fill.spec.json') }, ...components];
+  return [
+    { path: 'slot-fill.spec.json', text: read('slot-fill.spec.json') },
+    ...components,
+  ];
 }
 
 describe('the slot-fill fixture', () => {

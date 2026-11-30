@@ -22,15 +22,7 @@ import { emptyProject } from '../model/fixtures';
 const DIR = 'tests/fixtures/slot-fill';
 export const SPEC_ID = 'slot-fill';
 export type FillType =
-  | 'list'
-  | 'cells'
-  | 'stack'
-  | 'row'
-  | 'panel'
-  | 'center'
-  | 'bar'
-  | 'label'
-  | 'dot';
+  'list' | 'cells' | 'stack' | 'row' | 'panel' | 'center' | 'bar' | 'label' | 'dot';
 const IDS: readonly FillType[] = [
   'list',
   'cells',

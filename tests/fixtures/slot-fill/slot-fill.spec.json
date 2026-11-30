@@ -18,11 +18,7 @@
             {
               "key": "align",
               "type": "enum",
-              "options": [
-                "start",
-                "center",
-                "end"
-              ],
+              "options": ["start", "center", "end"],
               "default": "start"
             }
           ],

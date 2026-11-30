@@ -76,3 +76,54 @@ describe('LazyVerticalGrid: the cards take their cell', () => {
     expect(at(laid, 'C2').x).toBeGreaterThanOrEqual(first.x + first.width);
   });
 });
+
+describe('nested fill containers settle in one layout', () => {
+  // Scaffold (fill × fill) › content slot › LazyColumn (fill × fill) › Card (fill × hug): each level takes the
+  // share of the one above, within `MAX_PASSES`, and laying the result out again changes nothing.
+  function chain(): Project {
+    let p = base(600);
+    p = put(p, {
+      markingId: 'S',
+      typeId: 'scaffold',
+      rect: { x: 0, y: 0, width: 600, height: 800 },
+      values: { width: 'fill', height: 'fill' } as NewComponentArgs['values'],
+    });
+    p = put(p, {
+      markingId: 'L',
+      typeId: 'lazy-column',
+      parentId: 'S',
+      slot: 'content',
+      rect: { x: 0, y: 0, width: 10, height: 10 },
+      values: {
+        width: 'fill',
+        height: 'fill',
+        contentPadding: 16,
+      } as NewComponentArgs['values'],
+    });
+    p = put(p, {
+      markingId: 'C',
+      typeId: 'card',
+      parentId: 'L',
+      rect: { x: 0, y: 0, width: 10, height: 10 },
+      values: {
+        title: 'Card',
+        subtitle: 'Subtitle',
+        supportingText: 'Supporting text',
+      } as NewComponentArgs['values'],
+    });
+    return layoutTrees(p, catalog, approximateMeasurer).project;
+  }
+
+  it('the card takes the lazy column content width, which takes the scaffold content slot', () => {
+    const laid = chain();
+    const column = at(laid, 'L');
+    expect(column.width).toBe(at(laid, 'S').width);
+    expect(at(laid, 'C').width).toBe(column.width - 32);
+    expect(at(laid, 'C').x).toBe(column.x + 16);
+  });
+
+  it('is a fixed point: laying it out again changes nothing', () => {
+    const laid = chain();
+    expect(layoutTrees(laid, catalog, approximateMeasurer).project).toBe(laid);
+  });
+});

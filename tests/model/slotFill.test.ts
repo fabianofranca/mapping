@@ -50,7 +50,10 @@ describe('a column slot: the cross axis takes the content, whatever the align', 
 
   it('the second bar sits below the first, one gap away, with the same share', () => {
     const lib = list400();
-    const laid = layout(lib, bars(lib, 'L', 2, addFill(lib, lib.base, 'L', 'list', r(0, 0, 10, 10))));
+    const laid = layout(
+      lib,
+      bars(lib, 'L', 2, addFill(lib, lib.base, 'L', 'list', r(0, 0, 10, 10))),
+    );
     expect(rectOf(laid, 'B2')).toEqual(r(8, 56, 384, 40));
   });
 });
@@ -134,7 +137,9 @@ describe('a hug parent measures a fill child by its content (decision 3)', () =>
     const laid = stackWith('Hi');
     checkHug(laid, rectOf(laid, 'L').width);
     expect(rectOf(laid, 'L').width).toBeLessThan(20);
-    expect(rectOf(stackWith('Second'), 'S').width).toBeGreaterThan(rectOf(laid, 'S').width);
+    expect(rectOf(stackWith('Second'), 'S').width).toBeGreaterThan(
+      rectOf(laid, 'S').width,
+    );
   });
 
   it('the same with a stretch slot', () => {
@@ -209,7 +214,10 @@ describe('limits (decision 7) and idempotence', () => {
 
   it('laying out a laid-out project changes nothing', () => {
     const lib = list400();
-    const once = layout(lib, bars(lib, 'L', 3, addFill(lib, lib.base, 'L', 'list', r(0, 0, 10, 10))));
+    const once = layout(
+      lib,
+      bars(lib, 'L', 3, addFill(lib, lib.base, 'L', 'list', r(0, 0, 10, 10))),
+    );
     expect(layout(lib, once).markings).toEqual(once.markings);
   });
 });
