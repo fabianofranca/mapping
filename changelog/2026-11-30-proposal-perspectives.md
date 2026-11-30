@@ -17,7 +17,6 @@
 - "Go to the marking" of the move-refusal dialog now brings the marking into view even when the page and the perspective do not change (a minimal pan; "Go to the arrow" still centers). In the review's perspective picker the "Changed/New/Deleted in this proposal" tag moves to the second line, so the name stays readable, and the "Perspective: <name>" line of the review rows keeps its text: it sits on its own wrapping line under the row label (full text in the tooltip).
 - The `dist/index.html` ceiling went up 16 KiB, from 2949120 to 2965504, under the budget rule; above the limits, `bug` #3399 asks the owner to review the size
 
-
 ## Corrigido
 
 - The review list stays correctly positioned when some rows are taller than others (rows that tell a perspective wrap to two lines): the spacers, the rows drawn and the scroll to the selected row now use each row's real height instead of one measured row's
