@@ -118,6 +118,9 @@ export function CatalogView({
   const [dialogOpen, setDialogOpen] = useState(layout === 'list' && initial !== null);
   const [issuesOpen, setIssuesOpen] = useState<boolean | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // The drawing mode of the Gallery and the Playground: kept while the catalog is open (across
+  // components), never stored; absent = the library's default (first) mode (decision 16 of #3300).
+  const [mode, setMode] = useState<string | undefined>(undefined);
   const listRef = useRef<HTMLDivElement>(null);
   const openerRef = useRef<HTMLElement | null>(null);
   const detailRef = useRef<HTMLDivElement>(null);
@@ -260,6 +263,8 @@ export function CatalogView({
         renderer={engine}
         fontsEpoch={fontsEpoch}
         {...(images === undefined ? {} : { images })}
+        {...(mode === undefined ? {} : { mode })}
+        onModeChange={setMode}
         project={project}
         onLink={onLink}
         {...(onAddToScreen === undefined ? {} : { onAddToScreen })}

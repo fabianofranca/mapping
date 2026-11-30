@@ -8,6 +8,12 @@ import { creationParents } from './creationRule';
 import { clearArrowRoutes, settleHierarchy } from './hierarchySettle';
 import { materializedIds, natureChanges } from './nature';
 import { reconcilePerspectives } from './perspectiveReconcile';
+import {
+  PERSPECTIVE_ISSUES,
+  applyPerspectiveChanges,
+  perspectiveIssueChanges,
+  wrapperIds,
+} from './proposalPerspectives';
 import { anchorsOfChanges, placeCreatedMarkings } from './proposalOrder';
 import { validateProject, type InvariantCode } from './invariants';
 import { packageDirOf } from './libraryPackage';
@@ -24,6 +30,7 @@ import {
 import { proposalIndex } from './proposalReview';
 import { isRecord } from './refs';
 import type { Spec, SpecAnnotationType } from './spec';
+import { expandTokenCompletion } from './specCompletion';
 import { expandTokenSuggestions } from './specSuggestions';
 import { fieldOf, findTypeInSpec } from './specLookup';
 import { projectIndex } from './projectIndex';
@@ -102,8 +109,12 @@ const UPSERT_PHASE: Record<ChangeEntity, number> = {
   marking: 7,
   arrow: 8,
   annotation: 9,
+  // Perspective changes are skipped in the loop: they apply after the reconciliation (`applyPerspectiveChanges`).
+  perspective: 10,
 };
 const REMOVE_PHASE: Record<ChangeEntity, number> = {
+  // Skipped in the loop, like the upserts.
+  perspective: 9,
   annotation: 10,
   arrow: 11,
   marking: 12,
@@ -138,9 +149,11 @@ function decodeArrow(value: JsonValue): Arrow {
   };
 }
 
-/** The proposal carries the list as written; the project holds the parsed one (`$tokens` expanded). */
+/** The proposal carries the list as written; the project holds the parsed one (`$tokens` expanded, in `suggestions` and in `completion`). */
 function parsedSpec(raw: JsonValue | undefined): Spec | null {
-  return raw ? expandTokenSuggestions(raw as unknown as Spec) : null;
+  return raw
+    ? expandTokenCompletion(expandTokenSuggestions(raw as unknown as Spec))
+    : null;
 }
 
 function decode(entity: ChangeEntity, value: JsonValue): Entity {
@@ -407,6 +420,9 @@ function withField(
     case 'arrow':
       // The arrow is only created and removed (none of its fields is proposed): it does not fit.
       return null;
+    case 'perspective':
+      // Applied apart, after the reconciliation (`applyPerspectiveChanges`), never through the maps.
+      return null;
     case 'annotation': {
       const a = current as Annotation;
       if (field === 'type' && isRecord(to)) {
@@ -661,6 +677,8 @@ export function patchProject(
     marking: new Map(p.markings.map((m) => [m.id, m])),
     arrow: new Map(p.arrows.map((a) => [a.id, a])),
     annotation: new Map(p.annotations.map((a) => [a.id, a])),
+    // Placeholder: the perspective changes apply after the reconciliation.
+    perspective: new Map(),
   };
   const problems: PatchProblem[] = [];
   const positions: Change[] = [];
@@ -674,6 +692,7 @@ export function patchProject(
     .map(({ c }) => c);
 
   for (const c of ordered) {
+    if (c.entity === 'perspective') continue;
     const map = maps[c.entity];
     if (c.kind === 'create') {
       if (map.has(c.entityId)) problems.push({ code: 'entity-exists', changeId: c.id });
@@ -778,7 +797,14 @@ export function patchProject(
     setProjectDrawingMode(pruned, projectEntity?.drawingMode ?? null),
     projectEntity?.direction ?? null,
   );
-  return { project: reconcilePerspectives(p, project), problems };
+  const perspectives = applyPerspectiveChanges(
+    reconcilePerspectives(p, project),
+    changes,
+  );
+  return {
+    project: perspectives.project,
+    problems: [...problems, ...perspectives.problems],
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -1039,6 +1065,21 @@ export function validateAccepted(project: Project, p: Proposal): AcceptedValidat
     };
   };
 
+  const unapplied = p.changes.filter((c) => !Object.hasOwn(p.applied, c.id));
+  const issueChanges = (issue: { code: string; id: string; otherId?: string }) => {
+    if (PAGE_ISSUES.has(issue.code))
+      return involved(pageIssueIds(result, issue), isPageChange);
+    if (!PERSPECTIVE_ISSUES.has(issue.code)) return involved([issue.id, issue.otherId]);
+    return perspectiveIssueChanges(
+      issue,
+      unapplied,
+      (c) => p.decisions[c.id] !== undefined,
+      (c) => accepted.has(c.id),
+      issue.code === 'perspective-root-not-root'
+        ? wrapperIds(result, issue.otherId ?? '')
+        : [],
+    );
+  };
   const issues: ProposalIssue[] = [];
   const changesById = proposalIndex(p).changes;
   for (const problem of problems) {
@@ -1055,9 +1096,7 @@ export function validateAccepted(project: Project, p: Proposal): AcceptedValidat
       code: issue.code,
       id: issue.id,
       ...(issue.otherId === undefined ? {} : { otherId: issue.otherId }),
-      ...(PAGE_ISSUES.has(issue.code)
-        ? involved(pageIssueIds(result, issue), isPageChange)
-        : involved([issue.id, issue.otherId])),
+      ...issueChanges(issue),
     });
   }
   for (const issue of freshAnchors) {

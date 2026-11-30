@@ -391,7 +391,7 @@
   },
   "src/model/proposalView.ts": {
     "complexity": {
-      "count": 3
+      "count": 2
     }
   },
   "src/model/refs.ts": {
@@ -497,11 +497,6 @@
   "src/ui/CanvasContextMenu.tsx": {
     "complexity": {
       "count": 1
-    }
-  },
-  "src/ui/CommitInput.tsx": {
-    "complexity": {
-      "count": 2
     }
   },
   "src/ui/ContainerDialog.tsx": {

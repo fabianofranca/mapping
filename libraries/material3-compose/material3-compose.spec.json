@@ -3,7 +3,7 @@
   "formatVersion": 18,
   "id": "material3-compose",
   "name": "Material 3 (Compose)",
-  "version": 19,
+  "version": 20,
   "description": "Material Design 3 (baseline, light and dark theme) for Jetpack Compose, with each type's composable in `code`. The symbols and parameters come from the androidx code at compose.material3 version 1.4.0 (commit 5113b82a4ed6416d6344efa50e41db8cb65928ff). Conventions: the slots (lambdas) of each composable are described in `notes`; size comes from width, height and weight; icons are Icons.Filled suggestions (the ones androidx puts in Icons.AutoMirrored flip in rtl); the reading direction and the anchor draw the tooltip (with its arrow), the badge and the menu anchored; the remote image uses the app's image loader; the Scaffold places each child in the right slot by its type.",
   "platforms": [
     {
@@ -681,7 +681,8 @@
                 "topBar",
                 "bottomBar",
                 "snackbarHost",
-                "floatingActionButton"
+                "floatingActionButton",
+                "contentWindowInsets"
               ],
               "signature": "signatures/scaffold.compose.json"
             }
@@ -708,18 +709,8 @@
           ],
           "notices": [
             {
-              "kind": "pending",
-              "message": "compose: the parameter `floatingActionButtonPosition` (FabPosition) is not a field yet",
-              "ref": "signatures/scaffold.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: the parameter `contentWindowInsets` (WindowInsets) is not a field yet",
-              "ref": "signatures/scaffold.compose.json"
-            },
-            {
               "kind": "diverges",
-              "message": "compose: the drawing paints only the background and content area; mark `topBar`, `bottomBar`, `snackbarHost` and the FAB as child markings where they sit (the FAB position is not drawn).",
+              "message": "compose: the drawing paints only the background; `topBar`, `bottomBar`, `snackbarHost` and the FAB are not drawn, so mark them as child markings where they sit (`floatingActionButtonPosition` only moves the FAB slot: a FAB already marked stays where it is).",
               "ref": "docs/scaffold.md"
             }
           ],
@@ -826,7 +817,7 @@
               "notices": [
                 {
                   "kind": "diverges",
-                  "message": "compose: the tonal elevation overlay is tabled for whole dp values 1 to 12; any other value is drawn as 0.14, so use a whole dp to match Compose",
+                  "message": "compose: the tonal elevation overlay is tabled for whole dp values 1 to 12; 0, a fraction or a value above 12 is drawn as 0.14 (Compose draws none at 0), so use a whole dp from 1 to 12 and leave the field empty for no overlay.",
                   "ref": "docs/surface.md"
                 }
               ]
@@ -1354,11 +1345,6 @@
           ],
           "notices": [
             {
-              "kind": "pending",
-              "message": "compose: the parameter `contentAlignment` (Alignment) is not a field yet",
-              "ref": "signatures/box.compose.json"
-            },
-            {
               "kind": "diverges",
               "message": "compose: `Modifier.align(...)` per child is not drawn: `contentAlignment` applies to all children; for a child outside the rule leave `TopStart` and position it by hand",
               "ref": "docs/box.md"
@@ -1585,16 +1571,6 @@
             }
           ],
           "notices": [
-            {
-              "kind": "pending",
-              "message": "compose: the parameter `horizontalArrangement` (Arrangement.Horizontal) is not a field yet",
-              "ref": "signatures/row.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: the parameter `verticalAlignment` (Alignment.Vertical) is not a field yet",
-              "ref": "signatures/row.compose.json"
-            },
             {
               "kind": "diverges",
               "message": "compose: a child wider than the Row is clipped at the box (Compose shrinks it to the Row width); mark the children inside the Row's width.",
@@ -1826,18 +1802,8 @@
           ],
           "notices": [
             {
-              "kind": "pending",
-              "message": "compose: the parameter `verticalArrangement` (Arrangement.Vertical) is not a field yet",
-              "ref": "signatures/column.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: the parameter `horizontalAlignment` (Alignment.Horizontal) is not a field yet",
-              "ref": "signatures/column.compose.json"
-            },
-            {
               "kind": "diverges",
-              "message": "compose: children taller than the Column are shrunk by its constraints, while the drawing cuts what goes past the box; mark children that fit inside the Column",
+              "message": "compose: children taller than the Column are shrunk by its constraints, while the drawing never shrinks a child: it cuts what goes past the box as marked and Fit to materialization (`fit_marking`) grows the Column to fit them; mark children that fit inside the Column.",
               "ref": "docs/column.md"
             }
           ]
@@ -1969,7 +1935,7 @@
                 }
               },
               "notes": "Each child marking becomes an `item { … }` in `content` (equal, repeated children become `items(list) { … }`). `contentPadding` becomes `PaddingValues(<contentPadding>.dp)` and `spacing` becomes `Arrangement.spacedBy(<spacing>.dp)` in place of `verticalArrangement`. The list needs a bounded height (`fill`, `fixed` or `weight`). Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<marking width>.dp)`/`height(<marking height>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
-              "ignore": ["modifier"],
+              "ignore": ["modifier", "flingBehavior", "overscrollEffect"],
               "signature": "signatures/lazy-column.compose.json",
               "calls": {
                 "contentPadding": "PaddingValues"
@@ -2000,26 +1966,6 @@
             }
           ],
           "notices": [
-            {
-              "kind": "pending",
-              "message": "compose: the parameter `verticalArrangement` (Arrangement.Vertical) is not a field yet",
-              "ref": "signatures/lazy-column.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: the parameter `horizontalAlignment` (Alignment.Horizontal) is not a field yet",
-              "ref": "signatures/lazy-column.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: the parameter `flingBehavior` (FlingBehavior) is not a field yet",
-              "ref": "signatures/lazy-column.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: the parameter `overscrollEffect` (OverscrollEffect?) is not a field yet",
-              "ref": "signatures/lazy-column.compose.json"
-            },
             {
               "kind": "diverges",
               "message": "compose: scrolling is not drawn, so anything past the box is clipped and cannot be reached; mark only the visible part of the list.",
@@ -2154,7 +2100,7 @@
                 }
               },
               "notes": "Each child marking becomes an `item { … }` in `content` (equal, repeated children become `items(list) { … }`). `contentPadding` becomes `PaddingValues(<contentPadding>.dp)` and `spacing` becomes `Arrangement.spacedBy(<spacing>.dp)` in place of `horizontalArrangement`. The list needs a bounded width (`fill` or `fixed`). Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<marking width>.dp)`/`height(<marking height>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
-              "ignore": ["modifier"],
+              "ignore": ["modifier", "flingBehavior", "overscrollEffect"],
               "signature": "signatures/lazy-row.compose.json",
               "calls": {
                 "contentPadding": "PaddingValues"
@@ -2183,28 +2129,6 @@
                 "width": "fill",
                 "height": "fixed"
               }
-            }
-          ],
-          "notices": [
-            {
-              "kind": "pending",
-              "message": "compose: the parameter `horizontalArrangement` (Arrangement.Horizontal) is not a field yet",
-              "ref": "signatures/lazy-row.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: the parameter `verticalAlignment` (Alignment.Vertical) is not a field yet",
-              "ref": "signatures/lazy-row.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: the parameter `flingBehavior` (FlingBehavior) is not a field yet",
-              "ref": "signatures/lazy-row.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: the parameter `overscrollEffect` (OverscrollEffect?) is not a field yet",
-              "ref": "signatures/lazy-row.compose.json"
             }
           ]
         },
@@ -2316,7 +2240,7 @@
               "symbol": "androidx.compose.foundation.lazy.grid.LazyVerticalGrid",
               "path": "compose/foundation/foundation/src/commonMain/kotlin/androidx/compose/foundation/lazy/grid/LazyGridDsl.kt",
               "notes": "Pass `columns = GridCells.Fixed(<columns>)`; with `minColumnWidth` filled use `GridCells.Adaptive(<minColumnWidth>.dp)` instead. Each child marking becomes an `item { … }` (equal, repeated children become `items(list) { … }`). `verticalSpacing` and `horizontalSpacing` become `Arrangement.spacedBy(<n>.dp)` in `verticalArrangement` and `horizontalArrangement`, and `contentPadding` becomes `PaddingValues(<contentPadding>.dp)`; the grid needs a bounded height. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<marking width>.dp)`/`height(<marking height>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
-              "ignore": ["modifier"],
+              "ignore": ["modifier", "flingBehavior", "overscrollEffect"],
               "signature": "signatures/lazy-vertical-grid.compose.json",
               "params": {
                 "horizontal": "contentPadding.horizontal",
@@ -2373,23 +2297,13 @@
               "ref": "signatures/lazy-vertical-grid.compose.json"
             },
             {
-              "kind": "pending",
-              "message": "compose: the parameter `flingBehavior` (FlingBehavior) is not a field yet",
-              "ref": "signatures/lazy-vertical-grid.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: the parameter `overscrollEffect` (OverscrollEffect?) is not a field yet",
-              "ref": "signatures/lazy-vertical-grid.compose.json"
-            },
-            {
               "kind": "diverges",
               "message": "compose: the columns are always equal and a child never spans more than one column; mark equal columns, and for fixed-size cells or spans change the code by hand (`GridCells.FixedSize`, `GridItemSpan`).",
               "ref": "docs/lazy-vertical-grid.md"
             },
             {
               "kind": "diverges",
-              "message": "compose: a child keeps its own size at the start of its cell, while Compose limits it to the cell width; resize each child marking to fill the column.",
+              "message": "compose: each child gets the cell width as a fixed width (`Constraints.fixedWidth`) and fills it, while the drawing keeps the child's own size at the start of its cell; resize each child marking to the column width.",
               "ref": "docs/lazy-vertical-grid.md"
             }
           ]
@@ -2568,23 +2482,8 @@
           ],
           "notices": [
             {
-              "kind": "pending",
-              "message": "compose: the parameter `horizontalArrangement` (Arrangement.Horizontal) is not a field yet",
-              "ref": "signatures/flow-row.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: the parameter `verticalArrangement` (Arrangement.Vertical) is not a field yet",
-              "ref": "signatures/flow-row.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: the parameter `itemVerticalAlignment` (Alignment.Vertical) is not a field yet",
-              "ref": "signatures/flow-row.compose.json"
-            },
-            {
               "kind": "diverges",
-              "message": "compose: rows always stack from the top (`verticalArrangement` has no effect beyond `verticalSpacing`) and children beyond `maxLines` rows are not drawn; mark only what fits.",
+              "message": "compose: rows always stack from the top (`verticalArrangement` has no effect beyond `verticalSpacing`); children beyond `maxLines` rows are not hidden (Compose does not show them): they stay drawn where they were, so mark only what fits.",
               "ref": "docs/flow-row.md"
             }
           ]
@@ -2763,7 +2662,12 @@
                 }
               },
               "notes": "Each child marking is a page: create `val pagerState = rememberPagerState(pageCount = { <number of children> })`, pass `state = pagerState` and pick the child by index in `pageContent = { page -> … }`. `contentPadding` becomes `PaddingValues(<contentPadding>.dp)` and `pageSpacing` becomes `pageSpacing = <pageSpacing>.dp`. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<marking width>.dp)`/`height(<marking height>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
-              "ignore": ["modifier"],
+              "ignore": [
+                "modifier",
+                "flingBehavior",
+                "overscrollEffect",
+                "pageNestedScrollConnection"
+              ],
               "signature": "signatures/horizontal-pager.compose.json",
               "calls": {
                 "contentPadding": "PaddingValues"
@@ -2802,42 +2706,7 @@
             },
             {
               "kind": "pending",
-              "message": "compose: the parameter `verticalAlignment` (Alignment.Vertical) is not a field yet",
-              "ref": "signatures/horizontal-pager.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: the parameter `flingBehavior.pagerSnapDistance` (PagerSnapDistance) is not a field yet",
-              "ref": "signatures/horizontal-pager.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: the parameter `flingBehavior.decayAnimationSpec` (DecayAnimationSpec<Float>) is not a field yet",
-              "ref": "signatures/horizontal-pager.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: the parameter `flingBehavior.snapAnimationSpec` (AnimationSpec<Float>) is not a field yet",
-              "ref": "signatures/horizontal-pager.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: the parameter `flingBehavior.snapPositionalThreshold` (@FloatRange(from = 0.0, to = 1.0) Float) is not a field yet",
-              "ref": "signatures/horizontal-pager.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: the parameter `pageNestedScrollConnection.orientation` (Orientation) is not a field yet",
-              "ref": "signatures/horizontal-pager.compose.json"
-            },
-            {
-              "kind": "pending",
               "message": "compose: the parameter `snapPosition` (SnapPosition) is not a field yet",
-              "ref": "signatures/horizontal-pager.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: the parameter `overscrollEffect` (OverscrollEffect?) is not a field yet",
               "ref": "signatures/horizontal-pager.compose.json"
             },
             {
@@ -3165,17 +3034,7 @@
             },
             {
               "kind": "pending",
-              "message": "compose: the parameter `textAlign` (TextAlign?) is not a field yet",
-              "ref": "signatures/text.compose.json"
-            },
-            {
-              "kind": "pending",
               "message": "compose: the parameter `overflow` (TextOverflow) is not a field yet",
-              "ref": "signatures/text.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: the parameter `style` (TextStyle) is not a field yet",
               "ref": "signatures/text.compose.json"
             }
           ]
@@ -3373,14 +3232,7 @@
               "key": "contentDescription",
               "label": "Description",
               "type": "string",
-              "description": "Accessibility text of the icon. Empty = decorative (null).",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: required in the code (`contentDescription`), but the field is optional",
-                  "ref": "signatures/icon.compose.json"
-                }
-              ]
+              "description": "Accessibility text of the icon. Empty = decorative (null)."
             },
             {
               "key": "tint",
@@ -3537,14 +3389,7 @@
               "key": "contentDescription",
               "label": "Description",
               "type": "string",
-              "description": "Accessibility text of the image. Empty = decorative (null).",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: required in the code (`contentDescription`), but the field is optional",
-                  "ref": "signatures/image.compose.json"
-                }
-              ]
+              "description": "Accessibility text of the image. Empty = decorative (null)."
             },
             {
               "key": "contentScale",
@@ -3659,11 +3504,6 @@
             {
               "kind": "pending",
               "message": "compose: the parameter `alignment` (Alignment) is not a field yet",
-              "ref": "signatures/image.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: the parameter `contentScale` (ContentScale) is not a field yet",
               "ref": "signatures/image.compose.json"
             },
             {
@@ -4556,12 +4396,12 @@
                 "cases": {
                   "center": {
                     "symbol": "androidx.compose.material3.CenterAlignedTopAppBar",
-                    "ignore": ["modifier", "navigationIcon"],
+                    "ignore": ["modifier", "navigationIcon", "windowInsets"],
                     "signature": "signatures/top-app-bar.center.compose.json"
                   },
                   "medium": {
                     "symbol": "androidx.compose.material3.MediumTopAppBar",
-                    "ignore": ["modifier", "navigationIcon"],
+                    "ignore": ["modifier", "navigationIcon", "windowInsets"],
                     "signature": "signatures/top-app-bar.medium.compose.json",
                     "params": {
                       "collapsedHeight": "collapsedHeight"
@@ -4572,7 +4412,7 @@
                   },
                   "large": {
                     "symbol": "androidx.compose.material3.LargeTopAppBar",
-                    "ignore": ["modifier", "navigationIcon"],
+                    "ignore": ["modifier", "navigationIcon", "windowInsets"],
                     "signature": "signatures/top-app-bar.large.compose.json",
                     "params": {
                       "collapsedHeight": "collapsedHeight"
@@ -4583,7 +4423,7 @@
                   }
                 }
               },
-              "ignore": ["modifier", "navigationIcon"],
+              "ignore": ["modifier", "navigationIcon", "windowInsets"],
               "signature": "signatures/top-app-bar.compose.json",
               "params": {
                 "title": "title",
@@ -4899,33 +4739,13 @@
               "ref": "signatures/top-app-bar.compose.json"
             },
             {
-              "kind": "pending",
-              "message": "compose: the parameter `windowInsets` (WindowInsets) is not a field yet",
-              "ref": "signatures/top-app-bar.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: case `center`: the parameter `windowInsets` (WindowInsets) is not a field yet",
-              "ref": "signatures/top-app-bar.center.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: case `medium`: the parameter `windowInsets` (WindowInsets) is not a field yet",
-              "ref": "signatures/top-app-bar.medium.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: case `large`: the parameter `windowInsets` (WindowInsets) is not a field yet",
-              "ref": "signatures/top-app-bar.large.compose.json"
-            },
-            {
               "kind": "diverges",
-              "message": "compose: the starting size is the large bar (152); after changing `style` use Fit to materialization (`fit_marking`) to resize the marking to 64, 112 or 152, otherwise the leftover shows only the background",
+              "message": "compose: changing `style` does not resize the marking (the bar is 64 high in small and center, 112 in medium, 152 in large); a taller marking shows only the surface background below it, so use Fit to materialization (`fit_marking`) after changing `style`",
               "ref": "docs/top-app-bar.md"
             },
             {
               "kind": "diverges",
-              "message": "compose: the drawing ignores expandedHeight and collapsedHeight and draws the subtitle only in style small; size the marking with Fit to materialization (`fit_marking`) instead",
+              "message": "compose: the drawing ignores expandedHeight and collapsedHeight (Fit to materialization gives only the style height, so mark the real height by hand) and draws the subtitle only in style small; at this commit Compose's `subtitle` overloads are internal, not public API",
               "ref": "docs/top-app-bar.md"
             }
           ],
@@ -6900,19 +6720,7 @@
               "key": "value",
               "label": "Value",
               "type": "string",
-              "description": "Text typed in the field.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: required in the code (`value`), but the field is optional",
-                  "ref": "signatures/text-field.compose.json"
-                },
-                {
-                  "kind": "diverges",
-                  "message": "compose: case `outlined`: required in the code (`value`), but the field is optional",
-                  "ref": "signatures/text-field.outlined.compose.json"
-                }
-              ]
+              "description": "Text typed in the field."
             },
             {
               "key": "placeholder",
@@ -6922,7 +6730,7 @@
               "notices": [
                 {
                   "kind": "diverges",
-                  "message": "compose: the drawing shows the placeholder with the minimized label; in Compose the placeholder only appears with focus, and unfocused and empty the label stays expanded",
+                  "message": "compose: the drawing shows the placeholder with the minimized label even unfocused; by default Compose shows it only with focus (unfocused and empty the label stays expanded), unless `labelPosition = TextFieldLabelPosition.Attached(alwaysMinimize = true)`",
                   "ref": "docs/text-field.md"
                 }
               ]
@@ -7436,13 +7244,22 @@
                       "modifier",
                       "interactionSource",
                       "leadingIcon",
-                      "trailingIcon"
+                      "trailingIcon",
+                      "keyboardOptions",
+                      "keyboardActions"
                     ],
                     "signature": "signatures/text-field.outlined.compose.json"
                   }
                 }
               },
-              "ignore": ["modifier", "interactionSource", "leadingIcon", "trailingIcon"],
+              "ignore": [
+                "modifier",
+                "interactionSource",
+                "leadingIcon",
+                "trailingIcon",
+                "keyboardOptions",
+                "keyboardActions"
+              ],
               "signature": "signatures/text-field.compose.json",
               "values": {
                 "shape": {
@@ -7533,16 +7350,6 @@
             },
             {
               "kind": "pending",
-              "message": "compose: the parameter `keyboardOptions` (KeyboardOptions) is not a field yet",
-              "ref": "signatures/text-field.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: the parameter `keyboardActions` (KeyboardActions) is not a field yet",
-              "ref": "signatures/text-field.compose.json"
-            },
-            {
-              "kind": "pending",
               "message": "compose: the parameter `colors` (TextFieldColors) is not a field yet",
               "ref": "signatures/text-field.compose.json"
             },
@@ -7554,16 +7361,6 @@
             {
               "kind": "pending",
               "message": "compose: case `outlined`: the parameter `visualTransformation` (VisualTransformation) is not a field yet",
-              "ref": "signatures/text-field.outlined.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: case `outlined`: the parameter `keyboardOptions` (KeyboardOptions) is not a field yet",
-              "ref": "signatures/text-field.outlined.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: case `outlined`: the parameter `keyboardActions` (KeyboardActions) is not a field yet",
               "ref": "signatures/text-field.outlined.compose.json"
             },
             {
@@ -7632,14 +7429,7 @@
               "type": "enum",
               "default": "false",
               "options": ["true", "false"],
-              "description": "true turns the switch on.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: required in the code (`checked`), but the field is optional",
-                  "ref": "signatures/switch.compose.json"
-                }
-              ]
+              "description": "true turns the switch on."
             },
             {
               "key": "enabled",
@@ -9115,14 +8905,7 @@
               "type": "enum",
               "default": "unchecked",
               "options": ["unchecked", "checked", "indeterminate"],
-              "description": "unchecked, checked or indeterminate (TriStateCheckbox).",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: required in the code (`checked`), but the field is optional",
-                  "ref": "signatures/checkbox.compose.json"
-                }
-              ]
+              "description": "unchecked, checked or indeterminate (TriStateCheckbox)."
             },
             {
               "key": "enabled",
@@ -9736,7 +9519,7 @@
           "notices": [
             {
               "kind": "diverges",
-              "message": "compose: the error state (`SelectedError*` colors) and the custom color fields (`checkedColor`, `uncheckedColor`, `checkmarkColor`, disabled ones) are not drawn; check them on screen",
+              "message": "compose: the custom color fields (`checkedColor`, `uncheckedColor`, `checkmarkColor` and the disabled ones) only go into the code; the drawing keeps the default colors, so check them on screen",
               "ref": "docs/checkbox.md"
             },
             {
@@ -9783,24 +9566,7 @@
               "type": "enum",
               "default": "false",
               "options": ["true", "false"],
-              "description": "true checks the chip. Only applies to the filter and input styles.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: case `filter`: required in the code (`selected`), but the field is optional",
-                  "ref": "signatures/chip.filter.compose.json"
-                },
-                {
-                  "kind": "diverges",
-                  "message": "compose: case `filter-elevated`: required in the code (`selected`), but the field is optional",
-                  "ref": "signatures/chip.filter-elevated.compose.json"
-                },
-                {
-                  "kind": "diverges",
-                  "message": "compose: case `input`: required in the code (`selected`), but the field is optional",
-                  "ref": "signatures/chip.input.compose.json"
-                }
-              ]
+              "description": "true checks the chip. Only applies to the filter and input styles."
             },
             {
               "key": "enabled",
@@ -14214,11 +13980,6 @@
             },
             {
               "kind": "diverges",
-              "message": "compose: the type draws no divider between items; mark a divider separately (`HorizontalDivider`) where the screen has one.",
-              "ref": "docs/list-item.md"
-            },
-            {
-              "kind": "diverges",
               "message": "compose: leadingContent and trailingContent accept any composable; the type draws only icon, avatar and text through the fields",
               "ref": "docs/list-item.md"
             }
@@ -14549,7 +14310,7 @@
               "symbol": "androidx.compose.material3.NavigationBar",
               "path": "compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/NavigationBar.kt",
               "notes": "One `NavigationBarItem` per row of `items`, inside `NavigationBar { … }`: `selected`, `onClick`, `icon = { Icon(Icons.Filled.<icon>, contentDescription = <iconDescription>) }`, `label = { Text(<label>) }` and `alwaysShowLabel = <alwaysShowLabel>` (an item parameter, not a bar one). Inside a Scaffold, the bar goes in `bottomBar`. Since material3 1.4.0 icons require `androidx.compose.material:material-icons-core` (or `-extended`) or a Material Symbol downloaded with `painterResource`; the ones that mirror (ArrowBack, KeyboardArrowRight, List) live in `Icons.AutoMirrored.Filled`. `iconDescription` names an icon-only row (no `label`), and is `null` when the row has a `label` that already names it.",
-              "ignore": ["modifier"],
+              "ignore": ["modifier", "windowInsets"],
               "signature": "signatures/navigation-bar.compose.json",
               "params": {
                 "containerColor": "containerColor",
@@ -14760,11 +14521,6 @@
             }
           ],
           "notices": [
-            {
-              "kind": "pending",
-              "message": "compose: the parameter `windowInsets` (WindowInsets) is not a field yet",
-              "ref": "signatures/navigation-bar.compose.json"
-            },
             {
               "kind": "diverges",
               "message": "compose: `containerColor`, `contentColor` and `tonalElevation` only go into the code; the drawing keeps the default look, so check the colors and elevation on screen.",
@@ -15020,14 +14776,7 @@
                   "description": "Icon of the action. Empty = no icon."
                 }
               ],
-              "description": "Actions of the sheet, one per row.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: a `ListItem` without `colors` paints a `surface` strip, slightly lighter than the sheet; to hide it pass `ListItemDefaults.colors(containerColor = Color.Transparent)` (no field for it)",
-                  "ref": "docs/bottom-sheet.md"
-                }
-              ]
+              "description": "Actions of the sheet, one per row."
             },
             {
               "key": "sheetMaxWidth",
@@ -15423,7 +15172,7 @@
                   }
                 }
               },
-              "ignore": ["modifier", "dragHandle"],
+              "ignore": ["modifier", "dragHandle", "contentWindowInsets", "properties"],
               "signature": "signatures/bottom-sheet.compose.json",
               "params": {
                 "sheetMaxWidth": "sheetMaxWidth",
@@ -15608,13 +15357,6 @@
                   }
                 ]
               }
-            }
-          ],
-          "notices": [
-            {
-              "kind": "pending",
-              "message": "compose: the parameter `properties` (ModalBottomSheetProperties) is not a field yet",
-              "ref": "signatures/bottom-sheet.compose.json"
             }
           ],
           "slots": [
@@ -15846,7 +15588,7 @@
               "notices": [
                 {
                   "kind": "diverges",
-                  "message": "compose: the drawing ignores `shape` and `width` (they only go to the code); the button always draws the standard 40 dp round container, so mark that size.",
+                  "message": "compose: the drawing ignores `shape` and the outlined `width` and `color` (they only go to the code); it always draws the standard 40 dp round container, with a 1 `on-surface` outline in `outlined`, so mark that size.",
                   "ref": "docs/icon-button.md"
                 }
               ]
@@ -16280,29 +16022,7 @@
               "type": "enum",
               "default": "false",
               "options": ["true", "false"],
-              "description": "true turns the button on (the style's selection color).",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: required in the code (`checked`), but the field is optional",
-                  "ref": "signatures/icon-toggle-button.compose.json"
-                },
-                {
-                  "kind": "diverges",
-                  "message": "compose: case `filled`: required in the code (`checked`), but the field is optional",
-                  "ref": "signatures/icon-toggle-button.filled.compose.json"
-                },
-                {
-                  "kind": "diverges",
-                  "message": "compose: case `tonal`: required in the code (`checked`), but the field is optional",
-                  "ref": "signatures/icon-toggle-button.tonal.compose.json"
-                },
-                {
-                  "kind": "diverges",
-                  "message": "compose: case `outlined`: required in the code (`checked`), but the field is optional",
-                  "ref": "signatures/icon-toggle-button.outlined.compose.json"
-                }
-              ]
+              "description": "true turns the button on (the style's selection color)."
             },
             {
               "key": "enabled",
@@ -16329,7 +16049,7 @@
               "notices": [
                 {
                   "kind": "diverges",
-                  "message": "compose: the drawing ignores `shape` and `width` (they only go to the code) and the checked shape of Material expressive; it always draws the standard 40 dp round container.",
+                  "message": "compose: the drawing ignores `shape` and the outlined `width` and `color` (they only go to the code); it always draws the standard 40 dp round container, with a 1 `on-surface` outline in unchecked `outlined`.",
                   "ref": "docs/icon-toggle-button.md"
                 }
               ]
@@ -16797,14 +16517,7 @@
               "type": "enum",
               "default": "true",
               "options": ["true", "false"],
-              "description": "false disables the segments.",
-              "notices": [
-                {
-                  "kind": "removed",
-                  "message": "compose: the parameter `enabled` left the signature; the field stays",
-                  "ref": "signatures/segmented-button.compose.json"
-                }
-              ]
+              "description": "false disables the segments."
             },
             {
               "key": "interaction",
@@ -17007,7 +16720,7 @@
           "notices": [
             {
               "kind": "diverges",
-              "message": "compose: a segment too narrow for \"check + label\" shows the label on one line cut with an ellipsis; Compose does not truncate, so mark the row wide enough or shorten the labels.",
+              "message": "compose: a segment too narrow for \"check + label\" shows the label on one line cut with an ellipsis; Compose wraps the label onto more lines (a taller segment) instead of truncating, so mark the row wide enough or shorten the labels.",
               "ref": "docs/segmented-button.md"
             }
           ]
@@ -17032,14 +16745,7 @@
               "type": "enum",
               "default": "false",
               "options": ["true", "false"],
-              "description": "true checks the option.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: required in the code (`selected`), but the field is optional",
-                  "ref": "signatures/radio-button.compose.json"
-                }
-              ]
+              "description": "true checks the option."
             },
             {
               "key": "enabled",
@@ -17483,14 +17189,7 @@
               "label": "Value",
               "type": "number",
               "default": 0.5,
-              "description": "Thumb position in the single type, from 0 to 1 (valueRange 0f..1f); with steps, the thumb goes to the nearest step. Ignored in range.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: required in the code (`value`), but the field is optional",
-                  "ref": "signatures/slider.compose.json"
-                }
-              ]
+              "description": "Thumb position in the single type, from 0 to 1 (valueRange 0f..1f); with steps, the thumb goes to the nearest step. Ignored in range."
             },
             {
               "key": "valueStart",
@@ -17521,7 +17220,7 @@
               "notices": [
                 {
                   "kind": "diverges",
-                  "message": "compose: with very many steps (under 1 px between ticks or over 1000) the drawing replaces the ticks by a 4 px strip per segment; use fewer steps to see the ticks",
+                  "message": "compose: with many steps the ticks stop fitting: under 4 px between ticks (77 steps on 328 wide) the drawing packs them 4 px apart past the box end, and under 1 px (or over 1000 ticks) it replaces them by a 4 px strip per segment; use fewer steps.",
                   "ref": "docs/slider.md"
                 }
               ]
@@ -18491,22 +18190,7 @@
             },
             {
               "kind": "pending",
-              "message": "compose: the parameter `steps` (@IntRange(from = 0) Int) is not a field yet",
-              "ref": "signatures/slider.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: case `range`: the parameter `value` (ClosedFloatingPointRange<Float>) is not a field yet",
-              "ref": "signatures/slider.range.compose.json"
-            },
-            {
-              "kind": "pending",
               "message": "compose: case `range`: the parameter `valueRange` (ClosedFloatingPointRange<Float>) is not a field yet",
-              "ref": "signatures/slider.range.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: case `range`: the parameter `steps` (@IntRange(from = 0) Int) is not a field yet",
               "ref": "signatures/slider.range.compose.json"
             },
             {
@@ -18901,19 +18585,7 @@
               "type": "enum",
               "default": "false",
               "options": ["true", "false"],
-              "description": "true opens the search: the container gets the results divider (the child markings are the results).",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: required in the code (`expanded`), but the field is optional",
-                  "ref": "signatures/search-bar.compose.json"
-                },
-                {
-                  "kind": "diverges",
-                  "message": "compose: case `docked`: required in the code (`expanded`), but the field is optional",
-                  "ref": "signatures/search-bar.docked.compose.json"
-                }
-              ]
+              "description": "true opens the search: the container gets the results divider (the child markings are the results)."
             },
             {
               "key": "style",
@@ -19092,7 +18764,7 @@
                   }
                 }
               },
-              "ignore": ["inputField", "modifier"],
+              "ignore": ["inputField", "modifier", "windowInsets"],
               "signature": "signatures/search-bar.compose.json",
               "values": {
                 "shape": {
@@ -19252,11 +18924,6 @@
             {
               "kind": "pending",
               "message": "compose: the parameter `colors.inputFieldColors` (TextFieldColors) is not a field yet",
-              "ref": "signatures/search-bar.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: the parameter `windowInsets` (WindowInsets) is not a field yet",
               "ref": "signatures/search-bar.compose.json"
             },
             {
@@ -20499,12 +20166,12 @@
                     "symbol": "androidx.compose.material3.DateRangePicker",
                     "path": "compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/DateRangePicker.kt",
                     "notes": "Does not require an opt-in. The state comes from `val state = rememberDateRangePickerState(initialSelectedStartDateMillis = <rangeStartDay in UTC milliseconds>, initialSelectedEndDateMillis = <rangeEndDay in UTC milliseconds>, initialDisplayedMonthMillis = <first day of the month of month and year, in UTC milliseconds (without them, that of displayedMonth)>)` and the call is `DateRangePicker(state = state, showModeToggle = <showModeToggle>)`, with `title` and `headline` as in the base one. The result comes from `state.selectedStartDateMillis` and `state.selectedEndDateMillis`. In a dialog, wrap it with `DatePickerDialog` (file `DatePickerDialog.kt`), like the `DatePicker`.",
-                    "ignore": ["modifier"],
+                    "ignore": ["modifier", "dateFormatter"],
                     "signature": "signatures/date-picker.range.compose.json"
                   }
                 }
               },
-              "ignore": ["modifier"],
+              "ignore": ["modifier", "dateFormatter"],
               "signature": "signatures/date-picker.compose.json",
               "calls": {
                 "colors": "androidx.compose.material3.DatePickerDefaults.colors"
@@ -21555,18 +21222,8 @@
           "notices": [
             {
               "kind": "pending",
-              "message": "compose: the parameter `dateFormatter` (DatePickerFormatter) is not a field yet",
-              "ref": "signatures/date-picker.compose.json"
-            },
-            {
-              "kind": "pending",
               "message": "compose: the parameter `colors.dateTextFieldColors` (TextFieldColors?) is not a field yet",
               "ref": "signatures/date-picker.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: case `range`: the parameter `dateFormatter` (DatePickerFormatter) is not a field yet",
-              "ref": "signatures/date-picker.range.compose.json"
             },
             {
               "kind": "pending",
@@ -21575,7 +21232,7 @@
             },
             {
               "kind": "diverges",
-              "message": "compose: the calendar always reserves 6 rows (512 high); the drawing hugs the month's 4, 5 or 6 rows, so a box of 512 shows empty space below; crop to the real month",
+              "message": "compose: the calendar always reserves 6 rows (512 high in single) and its unused rows stay empty; the drawing hugs the month's 4, 5 or 6 rows, so fit_marking gives 416, 464 or 512; mark 512 to match Compose.",
               "ref": "docs/date-picker.md"
             },
             {
@@ -21611,27 +21268,13 @@
               "key": "hour",
               "label": "Hour",
               "type": "number",
-              "description": "Hour from 0 to 23 (initialHour), always in 24-hour format.",
-              "notices": [
-                {
-                  "kind": "removed",
-                  "message": "compose: the parameter `initialHour` left the signature; the field stays",
-                  "ref": "signatures/time-picker.compose.json"
-                }
-              ]
+              "description": "Hour from 0 to 23 (initialHour), always in 24-hour format."
             },
             {
               "key": "minute",
               "label": "Minute",
               "type": "number",
-              "description": "Minute from 0 to 59 (initialMinute).",
-              "notices": [
-                {
-                  "kind": "removed",
-                  "message": "compose: the parameter `initialMinute` left the signature; the field stays",
-                  "ref": "signatures/time-picker.compose.json"
-                }
-              ]
+              "description": "Minute from 0 to 59 (initialMinute)."
             },
             {
               "key": "is24Hour",
@@ -21639,14 +21282,7 @@
               "type": "enum",
               "default": "true",
               "options": ["true", "false"],
-              "description": "true uses 24 hours; false uses 12 hours with the AM/PM selector.",
-              "notices": [
-                {
-                  "kind": "removed",
-                  "message": "compose: the parameter `is24Hour` left the signature; the field stays",
-                  "ref": "signatures/time-picker.compose.json"
-                }
-              ]
+              "description": "true uses 24 hours; false uses 12 hours with the AM/PM selector."
             },
             {
               "key": "selection",
@@ -22299,7 +21935,10 @@
                 "timeSelectorSelectedContainerColor": "colors.timeSelectorSelectedContainerColor",
                 "timeSelectorUnselectedContainerColor": "colors.timeSelectorUnselectedContainerColor",
                 "timeSelectorSelectedContentColor": "colors.timeSelectorSelectedContentColor",
-                "timeSelectorUnselectedContentColor": "colors.timeSelectorUnselectedContentColor"
+                "timeSelectorUnselectedContentColor": "colors.timeSelectorUnselectedContentColor",
+                "hour": "state.initialHour",
+                "minute": "state.initialMinute",
+                "is24Hour": "state.is24Hour"
               },
               "notes": "Requires @OptIn(ExperimentalMaterial3Api::class): `TimePicker`, `TimeInput`, `rememberTimePickerState` and `TimePickerState` are experimental at the pinned commit. The `params` names are those of `rememberTimePickerState(initialHour = <hour>, initialMinute = <minute>, is24Hour = <is24Hour>)`, which creates the state; the call is `TimePicker(state = state)`. The composable has no title or buttons: in a dialog use `TimePickerDialog(onDismissRequest = …, confirmButton = { … }, title = { Text(<title>) }) { TimePicker(state = state) }` (the `TimePickerDialog` is stable). The result comes from `state.hour` and `state.minute`; `selection` is the initial `state.selection` (`TimePickerSelectionMode.Hour` or `Minute`).",
               "variants": {
@@ -22316,7 +21955,8 @@
               "ignore": ["modifier"],
               "signature": "signatures/time-picker.compose.json",
               "calls": {
-                "colors": "androidx.compose.material3.TimePickerDefaults.colors"
+                "colors": "androidx.compose.material3.TimePickerDefaults.colors",
+                "state": "androidx.compose.material3.rememberTimePickerState"
               },
               "values": {
                 "clockDialColor": {
@@ -22969,12 +22609,7 @@
             },
             {
               "kind": "diverges",
-              "message": "compose: the drawing reserves 72 at the bottom for the TimePickerDialog actions row (mode toggle, cancel, confirm), which is not drawn; the TimePicker alone has no such row",
-              "ref": "docs/time-picker.md"
-            },
-            {
-              "kind": "diverges",
-              "message": "compose: a number half covered by the selector handle is half on-primary and half on-surface, and a value with no number under it (10:37) shows pieces of 35 and 40, unlike Compose",
+              "message": "compose: the TimePickerDialog adds a 48 actions row (mode toggle, cancel, confirm) and the clock a 24 bottom margin, 72 in all, which the drawing does not draw: its fitted height is 456 (picker) and the default size 528 leaves them blank; the TimePicker alone has no actions row.",
               "ref": "docs/time-picker.md"
             }
           ]
@@ -22991,14 +22626,7 @@
               "key": "count",
               "label": "Count",
               "type": "string",
-              "description": "Text of the counter (for example 3 or 99+). Only applies to the large style.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: the drawing applies no limit to the counter text; write the already truncated text (for example `99+`) in `count`",
-                  "ref": "docs/badge.md"
-                }
-              ]
+              "description": "Text of the counter (for example 3 or 99+). Only applies to the large style."
             },
             {
               "key": "style",
@@ -23702,7 +23330,7 @@
               "notices": [
                 {
                   "kind": "diverges",
-                  "message": "compose: the drawing assumes the default TextButton (40 high, 12 padding) for the action; an action of another size or content is not drawn, so pass it in code",
+                  "message": "compose: the drawing assumes the default TextButton for the action and lays it out 40 high, but Compose lays it out 48 high (touch target), so a rich tooltip with an action is 8 taller there; another size or content is not drawn, so pass it in code",
                   "ref": "docs/tooltip.md"
                 }
               ]
@@ -24311,11 +23939,6 @@
             },
             {
               "kind": "diverges",
-              "message": "compose: the caret is drawn only with an anchor, under its center and not clamped to the card, and the tip enters the anchor by 4; use a main offset of 8 to just touch it",
-              "ref": "docs/tooltip.md"
-            },
-            {
-              "kind": "diverges",
               "message": "compose: the rich tooltip measures from 28 to over 100 high but the initial size is the plain 240 x 24; set style rich and use Fit to materialization (`fit_marking`, `sizing` hug) so the height follows the content",
               "ref": "docs/tooltip.md"
             }
@@ -24396,7 +24019,7 @@
               "notices": [
                 {
                   "kind": "diverges",
-                  "message": "compose: on the circular the drawing ignores the cap in the arc ends and the gap, so `Butt` shows a smaller gap than Compose; check the circular gap on screen.",
+                  "message": "compose: on the circular the drawing keeps the round-cap gap (22.9 degrees between the arcs) with any cap, so `Butt` shows a larger gap than Compose (11.5 degrees, without the stroke width); check the circular gap on screen.",
                   "ref": "docs/progress-indicator.md"
                 }
               ]
@@ -24606,18 +24229,8 @@
           ],
           "notices": [
             {
-              "kind": "pending",
-              "message": "compose: the parameter `strokeCap` (StrokeCap) is not a field yet",
-              "ref": "signatures/progress-indicator.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: case `linear`: the parameter `strokeCap` (StrokeCap) is not a field yet",
-              "ref": "signatures/progress-indicator.linear.compose.json"
-            },
-            {
               "kind": "diverges",
-              "message": "compose: `color`, `gapSize` and `strokeWidth` only go into the code; the drawing keeps the default color, gap and thickness, so check them on screen.",
+              "message": "compose: `color`, `gapSize` and, on the circular, `strokeWidth` only go into the code; the drawing keeps the default color, gap and thickness, so check them on screen (the linear has no `strokeWidth`: its thickness is the Modifier height).",
               "ref": "docs/progress-indicator.md"
             }
           ],
@@ -25134,13 +24747,24 @@
                       "modifier",
                       "interactionSource",
                       "leadingIcon",
-                      "trailingIcon"
+                      "trailingIcon",
+                      "keyboardOptions",
+                      "onKeyboardAction",
+                      "inputTransformation"
                     ],
                     "signature": "signatures/secure-text-field.outlined.compose.json"
                   }
                 }
               },
-              "ignore": ["modifier", "interactionSource", "leadingIcon", "trailingIcon"],
+              "ignore": [
+                "modifier",
+                "interactionSource",
+                "leadingIcon",
+                "trailingIcon",
+                "keyboardOptions",
+                "onKeyboardAction",
+                "inputTransformation"
+              ],
               "signature": "signatures/secure-text-field.compose.json",
               "values": {
                 "shape": {
@@ -25234,27 +24858,12 @@
             },
             {
               "kind": "pending",
-              "message": "compose: the parameter `inputTransformation` (InputTransformation?) is not a field yet",
-              "ref": "signatures/secure-text-field.compose.json"
-            },
-            {
-              "kind": "pending",
               "message": "compose: the parameter `textObfuscationMode` (TextObfuscationMode) is not a field yet",
               "ref": "signatures/secure-text-field.compose.json"
             },
             {
               "kind": "pending",
               "message": "compose: the parameter `textObfuscationCharacter` (Char) is not a field yet",
-              "ref": "signatures/secure-text-field.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: the parameter `keyboardOptions` (KeyboardOptions) is not a field yet",
-              "ref": "signatures/secure-text-field.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: the parameter `onKeyboardAction` (KeyboardActionHandler?) is not a field yet",
               "ref": "signatures/secure-text-field.compose.json"
             },
             {
@@ -25274,11 +24883,6 @@
             },
             {
               "kind": "pending",
-              "message": "compose: case `outlined`: the parameter `inputTransformation` (InputTransformation?) is not a field yet",
-              "ref": "signatures/secure-text-field.outlined.compose.json"
-            },
-            {
-              "kind": "pending",
               "message": "compose: case `outlined`: the parameter `textObfuscationMode` (TextObfuscationMode) is not a field yet",
               "ref": "signatures/secure-text-field.outlined.compose.json"
             },
@@ -25289,22 +24893,12 @@
             },
             {
               "kind": "pending",
-              "message": "compose: case `outlined`: the parameter `keyboardOptions` (KeyboardOptions) is not a field yet",
-              "ref": "signatures/secure-text-field.outlined.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: case `outlined`: the parameter `onKeyboardAction` (KeyboardActionHandler?) is not a field yet",
-              "ref": "signatures/secure-text-field.outlined.compose.json"
-            },
-            {
-              "kind": "pending",
               "message": "compose: case `outlined`: the parameter `colors` (TextFieldColors) is not a field yet",
               "ref": "signatures/secure-text-field.outlined.compose.json"
             },
             {
               "kind": "diverges",
-              "message": "compose: the fitted height counts one line of `supportingText`, so a two-line one overflows the box; mark the field taller (and the hint shows with the minimized label).",
+              "message": "compose: the fitted height counts one line of `supportingText`, so a two-line one overflows the box (mark the field taller); the hint is drawn with the minimized label, but Compose shows it only while the field is focused, unless `labelPosition = TextFieldLabelPosition.Attached(alwaysMinimize = true)`.",
               "ref": "docs/secure-text-field.md"
             },
             {
@@ -25956,12 +25550,12 @@
                   "basic": {
                     "symbol": "androidx.compose.material3.BasicAlertDialog",
                     "notes": "Requires @OptIn(ExperimentalMaterial3Api::class) (the `BasicAlertDialog` is experimental at the pinned commit). It only opens the window: `BasicAlertDialog(onDismissRequest = { … }) { … }`, and the content has no style of its own. To look like the M3 dialog, build `Surface(shape = AlertDialogDefaults.shape, tonalElevation = AlertDialogDefaults.TonalElevation) { Column(Modifier.padding(24.dp)) { … } }` with `Text(<title>, style = MaterialTheme.typography.headlineSmall)`, `Text(<text>, style = MaterialTheme.typography.bodyMedium)` and a `Row(Modifier.align(Alignment.End))` with `TextButton`s for `dismissButton` and `confirmButton` (24 dp of spacing between the parts and 8 dp between the buttons). With `icon` filled, the icon goes before the title, centered: `Icon(Icons.Filled.<icon>, contentDescription = <contentDescription>)` (without `contentDescription`, pass `null`).",
-                    "ignore": ["modifier", "content"],
+                    "ignore": ["modifier", "content", "properties"],
                     "signature": "signatures/alert-dialog.basic.compose.json"
                   }
                 }
               },
-              "ignore": ["modifier", "icon"],
+              "ignore": ["modifier", "icon", "properties"],
               "signature": "signatures/alert-dialog.compose.json",
               "params": {
                 "confirmButton": "confirmButton",
@@ -26190,23 +25784,13 @@
           ],
           "notices": [
             {
-              "kind": "pending",
-              "message": "compose: the parameter `properties` (DialogProperties) is not a field yet",
-              "ref": "signatures/alert-dialog.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: case `basic`: the parameter `properties` (DialogProperties) is not a field yet",
-              "ref": "signatures/alert-dialog.basic.compose.json"
-            },
-            {
               "kind": "diverges",
               "message": "compose: with an icon and a title of several lines Compose left-aligns the lines inside a centered title box, while the drawing centers each line; check the title on screen",
               "ref": "docs/alert-dialog.md"
             },
             {
               "kind": "diverges",
-              "message": "compose: `title`, `text` and `icon` accept any composable and the text scrolls when taller than the window; the drawing shows only text and an icon from the set, with no scroll",
+              "message": "compose: `title`, `text` and `icon` accept any composable; Compose limits the text to the window height and it scrolls only with the screen's `verticalScroll`, while the drawing grows with the text and shows only text and an icon from the set",
               "ref": "docs/alert-dialog.md"
             }
           ],
@@ -26633,19 +26217,7 @@
               "type": "enum",
               "default": "true",
               "options": ["true", "false"],
-              "description": "true shows the menu; false hides it (in exposed only the field remains). In code it is the screen's `expanded` state.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: required in the code (`expanded`), but the field is optional",
-                  "ref": "signatures/dropdown-menu.compose.json"
-                },
-                {
-                  "kind": "diverges",
-                  "message": "compose: case `exposed`: required in the code (`expanded`), but the field is optional",
-                  "ref": "signatures/dropdown-menu.exposed.compose.json"
-                }
-              ]
+              "description": "true shows the menu; false hides it (in exposed only the field remains). In code it is the screen's `expanded` state."
             },
             {
               "key": "label",
@@ -26807,7 +26379,7 @@
                   }
                 }
               },
-              "ignore": ["modifier"],
+              "ignore": ["modifier", "properties"],
               "signature": "signatures/dropdown-menu.compose.json",
               "values": {
                 "shape": {
@@ -27076,11 +26648,6 @@
               "ref": "signatures/dropdown-menu.compose.json"
             },
             {
-              "kind": "pending",
-              "message": "compose: the parameter `properties` (PopupProperties) is not a field yet",
-              "ref": "signatures/dropdown-menu.compose.json"
-            },
-            {
               "kind": "diverges",
               "message": "compose: item text over 280 wraps and the menu hugs the widest line (Compose keeps 280), the exposed field value is clipped to one line, and a long menu does not scroll.",
               "ref": "docs/dropdown-menu.md"
@@ -27328,19 +26895,7 @@
               "type": "enum",
               "default": "Expanded",
               "options": ["Collapsed", "Expanded"],
-              "description": "Only for wide and modal-wide: Expanded shows the icon beside the label; Collapsed, the icon above (rememberWideNavigationRailState).",
-              "notices": [
-                {
-                  "kind": "removed",
-                  "message": "compose: case `wide`: the parameter `initialValue` left the signature; the field stays",
-                  "ref": "signatures/navigation-rail.wide.compose.json"
-                },
-                {
-                  "kind": "removed",
-                  "message": "compose: case `modal-wide`: the parameter `initialValue` left the signature; the field stays",
-                  "ref": "signatures/navigation-rail.modal-wide.compose.json"
-                }
-              ]
+              "description": "Only for wide and modal-wide: Expanded shows the icon beside the label; Collapsed, the icon above (rememberWideNavigationRailState)."
             },
             {
               "key": "alwaysShowLabel",
@@ -27808,7 +27363,8 @@
                       "colorsContentColor": "colors.contentColor",
                       "modalContainerColor": "colors.modalContainerColor",
                       "modalScrimColor": "colors.modalScrimColor",
-                      "modalContentColor": "colors.modalContentColor"
+                      "modalContentColor": "colors.modalContentColor",
+                      "initialValue": "state.initialValue"
                     },
                     "values": {
                       "initialValue": {
@@ -28015,10 +27571,11 @@
                       }
                     },
                     "notes": "Stable, no opt-in. `WideNavigationRail(state = rememberWideNavigationRailState(initialValue = <initialValue>)) { … }` (`initialValue` is a parameter of `rememberWideNavigationRailState`; the composable reads the same `state`). One `WideNavigationRailItem` per row of `items`: `selected = <selected>`, `onClick = { /* screen logic */ }`, `icon = { Icon(Icons.Filled.<icon>, contentDescription = null) }`, `label = { Text(<label>) }` and `railExpanded = state.targetValue == WideNavigationRailValue.Expanded` (required and equal in all items; the item's `iconPosition` follows: beside the label when expanded, above it when collapsed). The `label` is nullable. `alwaysShowLabel` does not exist here. The `header = { … }` slot is not a field. The collapsed rail is 96 dp wide and the expanded one 220 to 360 dp, coming from the composable. Outside the Scaffold: it goes in a `Row` before the content, inside `content = { innerPadding -> … }`. Since material3 1.4.0 icons require `androidx.compose.material:material-icons-core` (or `-extended`) or a Material Symbol downloaded with `painterResource`; the ones that mirror (ArrowBack, KeyboardArrowRight, List) live in `Icons.AutoMirrored.Filled`.",
-                    "ignore": ["modifier", "content", "header"],
+                    "ignore": ["modifier", "content", "header", "windowInsets"],
                     "signature": "signatures/navigation-rail.wide.compose.json",
                     "calls": {
-                      "colors": "androidx.compose.material3.WideNavigationRailDefaults.colors"
+                      "colors": "androidx.compose.material3.WideNavigationRailDefaults.colors",
+                      "state": "androidx.compose.material3.rememberWideNavigationRailState"
                     }
                   },
                   "modal-wide": {
@@ -28033,7 +27590,8 @@
                       "modalContainerColor": "colors.modalContainerColor",
                       "modalScrimColor": "colors.modalScrimColor",
                       "modalContentColor": "colors.modalContentColor",
-                      "expandedHeaderTopPadding": "expandedHeaderTopPadding"
+                      "expandedHeaderTopPadding": "expandedHeaderTopPadding",
+                      "initialValue": "state.initialValue"
                     },
                     "values": {
                       "initialValue": {
@@ -28134,10 +27692,17 @@
                       }
                     },
                     "notes": "Stable, no opt-in. `ModalWideNavigationRail(state = rememberWideNavigationRailState(initialValue = <initialValue>)) { … }`: collapsed, it stays in place like the wide one; expanded, it opens in a modal window over the screen, with a scrim; the `state` expands and collapses it (`expand()`, `collapse()` and `toggle()`, in a coroutine), and `hideOnCollapse = true` makes the rail leave the screen when collapsed. One `WideNavigationRailItem` per row of `items`: `selected = <selected>`, `onClick = { /* screen logic */ }`, `icon = { Icon(Icons.Filled.<icon>, contentDescription = null) }`, `label = { Text(<label>) }` and `railExpanded = state.targetValue == WideNavigationRailValue.Expanded` (required and equal in all items; the item's `iconPosition` follows: beside the label when expanded, above it when collapsed). The `label` is nullable. The `header = { … }` slot is not a field. It sits beside the content, in a `Row` before it, inside the Scaffold's `content = { innerPadding -> … }`; the `Scaffold` has no slot for it. Since material3 1.4.0 icons require `androidx.compose.material:material-icons-core` (or `-extended`) or a Material Symbol downloaded with `painterResource`; the ones that mirror (ArrowBack, KeyboardArrowRight, List) live in `Icons.AutoMirrored.Filled`.",
-                    "ignore": ["modifier", "content", "header"],
+                    "ignore": [
+                      "modifier",
+                      "content",
+                      "header",
+                      "windowInsets",
+                      "expandedProperties"
+                    ],
                     "signature": "signatures/navigation-rail.modal-wide.compose.json",
                     "calls": {
-                      "colors": "androidx.compose.material3.WideNavigationRailDefaults.colors"
+                      "colors": "androidx.compose.material3.WideNavigationRailDefaults.colors",
+                      "state": "androidx.compose.material3.rememberWideNavigationRailState"
                     },
                     "formats": {
                       "expandedHeaderTopPadding": "{value}.dp"
@@ -28145,7 +27710,7 @@
                   }
                 }
               },
-              "ignore": ["modifier"],
+              "ignore": ["modifier", "windowInsets"],
               "signature": "signatures/navigation-rail.compose.json",
               "params": {
                 "containerColor": "containerColor",
@@ -28383,23 +27948,8 @@
           "notices": [
             {
               "kind": "pending",
-              "message": "compose: the parameter `windowInsets` (WindowInsets) is not a field yet",
-              "ref": "signatures/navigation-rail.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: case `wide`: the parameter `windowInsets` (WindowInsets) is not a field yet",
-              "ref": "signatures/navigation-rail.wide.compose.json"
-            },
-            {
-              "kind": "pending",
               "message": "compose: case `wide`: the parameter `arrangement` (Arrangement.Vertical) is not a field yet",
               "ref": "signatures/navigation-rail.wide.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: case `modal-wide`: the parameter `windowInsets` (WindowInsets) is not a field yet",
-              "ref": "signatures/navigation-rail.modal-wide.compose.json"
             },
             {
               "kind": "pending",
@@ -28407,13 +27957,8 @@
               "ref": "signatures/navigation-rail.modal-wide.compose.json"
             },
             {
-              "kind": "pending",
-              "message": "compose: case `modal-wide`: the parameter `expandedProperties` (ModalWideNavigationRailProperties) is not a field yet",
-              "ref": "signatures/navigation-rail.modal-wide.compose.json"
-            },
-            {
               "kind": "diverges",
-              "message": "compose: the drawing has no scrim, header, rail button or modal elevation (`modal-wide` draws only the sheet); mark them as separate markings and pass `header` in the code.",
+              "message": "compose: the drawing has no scrim or `header` (menu button, FAB or logo) and `modal-wide` draws only the sheet (Compose's sheet has no shadow either); mark them as separate markings and pass `header` in the code.",
               "ref": "docs/navigation-rail.md"
             },
             {
@@ -28664,7 +28209,7 @@
               "notices": [
                 {
                   "kind": "diverges",
-                  "message": "compose: with `Start` and 5 or 6 items the pill is wider than its item and overflows it (the drawing neither clips nor abbreviates); use the icon on top or fewer items.",
+                  "message": "compose: with `Start` the pill is the label plus 60 wide and overflows its item (width / items) when the label is wider than that minus 60 (at 412: 43 with 4 items, 22 with 5); Compose clamps the pill and wraps the label, the drawing does not; shorten labels or use the icon on top.",
                   "ref": "docs/short-navigation-bar.md"
                 }
               ]
@@ -28862,7 +28407,7 @@
                 }
               },
               "notes": "Stable, no opt-in. One `ShortNavigationBarItem` per row of `items`, inside `ShortNavigationBar(arrangement = <arrangement>) { … }`: `selected = <selected>`, `onClick = { /* screen logic */ }`, `icon = { Icon(Icons.Filled.<icon>, contentDescription = <iconDescription>) }`, `label = { Text(<label>) }` (the `label` is nullable, but the bar always shows the label), and `iconPosition = <iconPosition>` (an item parameter, not a bar one: repeat the value in all). Inside a Scaffold, the bar goes in `bottomBar`. The minimum height is 64 dp, coming from the composable; the width is the screen's. Since material3 1.4.0 icons require `androidx.compose.material:material-icons-core` (or `-extended`) or a Material Symbol downloaded with `painterResource`; the ones that mirror (ArrowBack, KeyboardArrowRight, List) live in `Icons.AutoMirrored.Filled`. `iconDescription` names an icon-only row (no `label`), and is `null` when the row has a `label` that already names it.",
-              "ignore": ["modifier", "content"],
+              "ignore": ["modifier", "content", "windowInsets"],
               "signature": "signatures/short-navigation-bar.compose.json"
             }
           },
@@ -29013,18 +28558,6 @@
                   }
                 ]
               }
-            }
-          ],
-          "notices": [
-            {
-              "kind": "pending",
-              "message": "compose: the parameter `windowInsets` (WindowInsets) is not a field yet",
-              "ref": "signatures/short-navigation-bar.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: the parameter `arrangement` (ShortNavigationBarArrangement) is not a field yet",
-              "ref": "signatures/short-navigation-bar.compose.json"
             }
           ],
           "accessibility": {
@@ -29579,7 +29112,7 @@
             },
             {
               "kind": "diverges",
-              "message": "compose: the sheet takes the marking's width, while Compose keeps it between 240 and 360; mark a width in that range, and the scrim is not drawn (mark it separately if needed).",
+              "message": "compose: the sheet takes the marking's width, while Compose's is 360 by default (the items fill up to it; `sizeIn` keeps 240 to 360 unless `Modifier.width` is passed): mark 360 or pass `Modifier.width` in the code; the scrim is not drawn (mark it separately).",
               "ref": "docs/navigation-drawer.md"
             }
           ]
@@ -30249,7 +29782,7 @@
             },
             {
               "kind": "diverges",
-              "message": "compose: the drawing paints unselected tabs on-surface-variant; Compose only does so if you pass selectedContentColor and unselectedContentColor, otherwise all tabs share one color",
+              "message": "compose: the drawing paints unselected tabs on-surface-variant; Compose paints every tab with the row content color unless you pass `unselectedContentColor` (`selectedContentColor` defaults to that color), so pass it in the code.",
               "ref": "docs/tabs.md"
             },
             {
@@ -31275,7 +30808,7 @@
               "symbol": "androidx.compose.material3.BottomAppBar",
               "path": "compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/AppBar.kt",
               "notes": "Stable overload `BottomAppBar(actions = { … }, floatingActionButton = { … })`, without `scrollBehavior` (the overload with `scrollBehavior` requires `@OptIn(ExperimentalMaterial3Api::class)` and is not used here). Each filled `actionIcon1` to `actionIcon4` becomes an `IconButton(onClick = …) { Icon(Icons.Filled.<actionIconN>, contentDescription = <actionIconNDescription>) }` inside `actions = { … }` (a `RowScope`, from left to right). With `floatingActionButton` filled, `floatingActionButton = { FloatingActionButton(onClick = …, containerColor = BottomAppBarDefaults.bottomAppBarFabColor, elevation = FloatingActionButtonDefaults.bottomAppBarFabElevation()) { Icon(Icons.Filled.<floatingActionButton>, contentDescription = <floatingActionButtonDescription>) } }`; empty = omit the parameter. Inside a Scaffold, the bar goes in `bottomBar`. The height (80, plus the system navigation bar) belongs to the component: width and position come from the `Modifier`. Since material3 1.4.0 icons require `androidx.compose.material:material-icons-core` (or `-extended`) or a Material Symbol downloaded with `painterResource`; the ones that mirror (ArrowBack, KeyboardArrowRight, List) live in `Icons.AutoMirrored.Filled`. With child markings in the `actions` slot the node carries `actions = { … }` with an `IconButton` (or the child's own call) for each one, and the `actionIcon1` to `actionIcon4` of `values` are the default content that the children replace (they are not arguments then); with a child in the `floatingActionButton` slot the node carries `floatingActionButton = { … }` with it and the `floatingActionButton` field's icon is not used. Without child markings the arguments are the ones above. The accessible names are fields (`actionIcon1Description`, `actionIcon2Description`, `actionIcon3Description`, `actionIcon4Description` and `floatingActionButtonDescription`): they go in the `contentDescription` of the `Icon` and are not arguments of the bar (`get_code_hints` hands them over in `accessibility.parts`). A child in a slot answers for its own label.",
-              "ignore": ["modifier", "floatingActionButton"],
+              "ignore": ["modifier", "floatingActionButton", "windowInsets"],
               "signature": "signatures/bottom-app-bar.compose.json",
               "params": {
                 "containerColor": "containerColor",
@@ -31407,13 +30940,6 @@
                 "floatingActionButton": "Edit",
                 "floatingActionButtonDescription": "Edit"
               }
-            }
-          ],
-          "notices": [
-            {
-              "kind": "pending",
-              "message": "compose: the parameter `windowInsets` (WindowInsets) is not a field yet",
-              "ref": "signatures/bottom-app-bar.compose.json"
             }
           ],
           "slots": [
@@ -31644,7 +31170,7 @@
                     "params": {
                       "preferredItemWidth": "preferredItemWidth"
                     },
-                    "ignore": ["modifier"],
+                    "ignore": ["modifier", "flingBehavior"],
                     "signature": "signatures/carousel.multi-browse.compose.json"
                   },
                   "uncontained": {
@@ -31652,7 +31178,7 @@
                     "params": {
                       "itemWidth": "itemWidth"
                     },
-                    "ignore": ["modifier"],
+                    "ignore": ["modifier", "flingBehavior"],
                     "signature": "signatures/carousel.uncontained.compose.json",
                     "formats": {
                       "itemWidth": "{value}.dp"
@@ -31660,7 +31186,7 @@
                   },
                   "centered-hero": {
                     "symbol": "androidx.compose.material3.carousel.HorizontalCenteredHeroCarousel",
-                    "ignore": ["modifier"],
+                    "ignore": ["modifier", "flingBehavior"],
                     "signature": "signatures/carousel.centered-hero.compose.json",
                     "params": {
                       "maxItemWidth": "maxItemWidth"
@@ -31671,7 +31197,7 @@
                   }
                 }
               },
-              "ignore": ["modifier"],
+              "ignore": ["modifier", "flingBehavior"],
               "signature": "signatures/carousel.compose.json",
               "formats": {
                 "preferredItemWidth": "{value}.dp",
@@ -31761,33 +31287,13 @@
           ],
           "notices": [
             {
-              "kind": "pending",
-              "message": "compose: the parameter `flingBehavior.snapAnimationSpec` (AnimationSpec<Float>) is not a field yet",
-              "ref": "signatures/carousel.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: case `multi-browse`: the parameter `flingBehavior.snapAnimationSpec` (AnimationSpec<Float>) is not a field yet",
-              "ref": "signatures/carousel.multi-browse.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: case `uncontained`: the parameter `flingBehavior` (TargetedFlingBehavior) is not a field yet",
-              "ref": "signatures/carousel.uncontained.compose.json"
-            },
-            {
-              "kind": "pending",
-              "message": "compose: case `centered-hero`: the parameter `flingBehavior.snapAnimationSpec` (AnimationSpec<Float>) is not a field yet",
-              "ref": "signatures/carousel.centered-hero.compose.json"
-            },
-            {
               "kind": "diverges",
-              "message": "compose: with a width slightly above `preferredItemWidth` Compose may shrink to several large items plus medium and small ones, while the drawing keeps a single large item; check the layout on screen",
+              "message": "compose: just above `preferredItemWidth` (up to about 1.15x) the drawing's first item can collapse to 0 wide (Compose: one large and a small); near 1.5x (277 to 291 with 186) Compose shrinks to two large of about 80, a medium and a small, the drawing keeps one large; check on screen.",
               "ref": "docs/carousel.md"
             },
             {
               "kind": "diverges",
-              "message": "compose: the drawing is the unscrolled state: centered-hero shows the large item centered (Compose snaps it to the start at scroll 0) and uncontained shows the cut item at full width (Compose masks it)",
+              "message": "compose: the drawing is the unscrolled state: centered-hero shows the large item centered (Compose snaps it to the start at scroll 0) and uncontained shows the item that crosses the edge as the part that remains (56 of 140 at 360), where Compose lays it out at about 1.5x that and masks it.",
               "ref": "docs/carousel.md"
             }
           ]
@@ -31805,14 +31311,7 @@
               "type": "enum",
               "default": "false",
               "options": ["true", "false"],
-              "description": "true shows the spinner (refresh in progress, isRefreshing = true); false shows the indicator while dragging, with the arrow.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: required in the code (`isRefreshing`), but the field is optional",
-                  "ref": "signatures/pull-to-refresh.compose.json"
-                }
-              ]
+              "description": "true shows the spinner (refresh in progress, isRefreshing = true); false shows the indicator while dragging, with the arrow."
             },
             {
               "key": "contentAlignment",
@@ -31908,11 +31407,6 @@
           ],
           "notices": [
             {
-              "kind": "pending",
-              "message": "compose: the parameter `contentAlignment` (Alignment) is not a field yet",
-              "ref": "signatures/pull-to-refresh.compose.json"
-            },
-            {
               "kind": "diverges",
               "message": "compose: the drawing is the single frame at the refresh threshold (indicator at 40, full arrow), not the drag or a spinning state; mark the indicator at that position.",
               "ref": "docs/pull-to-refresh.md"
@@ -31946,14 +31440,7 @@
               "type": "enum",
               "default": "Settled",
               "options": ["Settled", "StartToEnd", "EndToStart"],
-              "description": "Settled is the item at rest; StartToEnd and EndToStart show the swiped item and the revealed background (SwipeToDismissBoxValue).",
-              "notices": [
-                {
-                  "kind": "removed",
-                  "message": "compose: the parameter `initialValue` left the signature; the field stays",
-                  "ref": "signatures/swipe-to-dismiss.compose.json"
-                }
-              ]
+              "description": "Settled is the item at rest; StartToEnd and EndToStart show the swiped item and the revealed background (SwipeToDismissBoxValue)."
             },
             {
               "key": "enableDismissFromStartToEnd",
@@ -32194,7 +31681,8 @@
               "params": {
                 "enableDismissFromStartToEnd": "enableDismissFromStartToEnd",
                 "enableDismissFromEndToStart": "enableDismissFromEndToStart",
-                "gesturesEnabled": "gesturesEnabled"
+                "gesturesEnabled": "gesturesEnabled",
+                "direction": "state.initialValue"
               },
               "values": {
                 "direction": {
@@ -32205,7 +31693,10 @@
               },
               "notes": "Stable, no opt-in. Use the overload with `onDismiss` (the one that only takes `content` and `backgroundContent` and reads `state.currentValue` is `@Deprecated`). `state = rememberSwipeToDismissBoxState(initialValue = <direction>)`: the `direction` field is the state's `initialValue` (it is not a parameter of `SwipeToDismissBox`) and, in general, stays at `Settled`; the two `enableDismiss…` are parameters of the box. `onDismiss = { value -> … }` removes the item (the app handles `StartToEnd` and `EndToStart`). `backgroundContent` (a `RowScope`) is the revealed background: a `Box(Modifier.fillMaxSize().background(<color>).padding(horizontal = 24.dp), contentAlignment = if (state.dismissDirection == SwipeToDismissBoxValue.StartToEnd) Alignment.CenterStart else Alignment.CenterEnd) { Icon(Icons.Filled.<icon>, contentDescription = <iconDescription>) }`; the background colors belong to the app. The `content` (a `RowScope`) is the item, usually a `ListItem` or `Card` (the child marking, or whatever the app already has). Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<marking width>.dp)`/`height(<marking height>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow). `iconDescription` is empty (`null`) when the icon is decorative.",
               "ignore": ["modifier"],
-              "signature": "signatures/swipe-to-dismiss.compose.json"
+              "signature": "signatures/swipe-to-dismiss.compose.json",
+              "calls": {
+                "state": "androidx.compose.material3.rememberSwipeToDismissBoxState"
+              }
             }
           },
           "examples": [
@@ -32275,7 +31766,7 @@
             },
             {
               "kind": "diverges",
-              "message": "compose: the content takes any composable (a Card, a ListItem with icons), but the type only draws a ListItem with title and supporting text; pass the real content in code",
+              "message": "compose: the content takes any composable (a Card, a ListItem with icons), but the type draws by default only a ListItem with title and supporting text; mark the real content as a child marking in the `content` slot.",
               "ref": "docs/swipe-to-dismiss.md"
             }
           ]
@@ -32286,7 +31777,7 @@
   "migrations": [
     {
       "from": 1,
-      "to": 19,
+      "to": 20,
       "steps": [
         {
           "op": "fill-field",
@@ -32310,7 +31801,7 @@
     },
     {
       "from": 2,
-      "to": 19,
+      "to": 20,
       "steps": [
         {
           "op": "fill-field",
@@ -32334,7 +31825,7 @@
     },
     {
       "from": 3,
-      "to": 19,
+      "to": 20,
       "steps": [
         {
           "op": "fill-field",
@@ -32358,7 +31849,7 @@
     },
     {
       "from": 4,
-      "to": 19,
+      "to": 20,
       "steps": [
         {
           "op": "fill-field",
@@ -32382,7 +31873,7 @@
     },
     {
       "from": 5,
-      "to": 19,
+      "to": 20,
       "steps": [
         {
           "op": "fill-field",

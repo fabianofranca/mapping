@@ -776,7 +776,7 @@
 }
 
 .review-row-label {
-  flex: 0 1 auto;
+  flex: 0 8 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -791,6 +791,24 @@
   color: var(--color-text-muted);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* A row that tells its perspective grows to two lines: the "Perspective: <name>" line sits on its own row of the name column and wraps, so it is never cut (full text in the tooltip) */
+.review-row-with-perspective {
+  height: auto;
+  min-height: var(--row-height);
+  padding-block: var(--space-0-5);
+}
+
+.review-row-with-perspective .review-row-name {
+  flex-wrap: wrap;
+}
+
+.review-row-perspective {
+  flex: 1 0 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  text-overflow: clip;
 }
 
 .review-row-icon {

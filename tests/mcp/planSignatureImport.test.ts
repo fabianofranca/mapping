@@ -275,6 +275,147 @@ describe('plan_signature_import: ignore next to the design sheet (stage #1926)',
   });
 });
 
+describe('plan_signature_import: the importer rules of CP2 (#3300)', () => {
+  const sheet = (params: unknown[]): unknown => ({
+    format: 'mapping-signature',
+    formatVersion: 1,
+    source: {
+      kind: 'code',
+      platform: 'compose',
+      language: 'kotlin',
+      symbol: 'lib.Gadget',
+      path: 'compose/Gadget.kt',
+      extractor: 'mapping-signature/kotlin@1',
+    },
+    params,
+  });
+
+  /** A package copy whose `gadget` already has fields, a `calls.state` owner and `params`. */
+  function gadgetPackage(name: string): string {
+    const dir = join(base, name);
+    cpSync(join(FIXTURES, 'library'), dir, { recursive: true });
+    const file = join(dir, 'lib.spec.json');
+    const spec = JSON.parse(readFileSync(file, 'utf8')) as {
+      layers: { annotationTypes: unknown[] }[];
+    };
+    spec.layers[0]!.annotationTypes.push({
+      id: 'gadget',
+      name: 'Gadget',
+      fields: [
+        { key: 'direction', type: 'string' },
+        { key: 'shape', type: 'string' },
+        { key: 'ghost', type: 'string' },
+      ],
+      code: {
+        compose: {
+          symbol: 'lib.Gadget',
+          path: 'compose/Gadget.kt',
+          calls: { state: 'rememberGadgetState' },
+          params: {
+            direction: 'state.initialValue',
+            shape: 'shape',
+            ghost: 'ghost',
+          },
+        },
+      },
+    });
+    writeFileSync(file, `${JSON.stringify(spec, null, 2)}\n`);
+    return name;
+  }
+
+  const params = (): unknown[] => [
+    { name: 'state', role: 'state', type: 'GadgetState', required: true },
+    { name: 'shape', role: 'value', type: 'Shape', value: { kind: 'opaque' } },
+    {
+      name: 'count',
+      role: 'value',
+      type: 'Int',
+      required: true,
+      value: { kind: 'integer' },
+    },
+    {
+      name: 'title',
+      role: 'value',
+      type: 'String',
+      required: true,
+      value: { kind: 'text' },
+    },
+    {
+      name: 'size',
+      role: 'value',
+      type: 'Size?',
+      required: true,
+      value: { kind: 'enum', options: ['Small', 'Large'] },
+    },
+  ];
+
+  it('a state holder parameter and an unknown target are kept; an opaque linked one is a link; only the integer is "required"', async () => {
+    const path = gadgetPackage('lib-cp2');
+    const result = await plan({
+      path,
+      type: 'gadget',
+      platform: 'compose',
+      signature: sheet(params()),
+    });
+    expect(result.notices.filter((n) => n.kind === 'removed')).toEqual([]);
+    expect(result.changes.filter((c) => c.kind === 'removed')).toEqual([]);
+    const gadget = result.spec.layers[0]!.annotationTypes.find(
+      (t) => t.id === 'gadget',
+    ) as unknown as {
+      code: { compose: { params: Record<string, string> } };
+    };
+    expect(gadget.code.compose.params).toMatchObject({
+      direction: 'state.initialValue',
+      shape: 'shape',
+      ghost: 'ghost',
+    });
+    expect(result.links).toContainEqual({
+      param: 'shape',
+      field: 'shape',
+      via: 'params',
+    });
+    expect(result.notices.filter((n) => n.kind === 'pending')).toEqual([]);
+    const required = result.notices.filter((n) =>
+      n.message.includes('required in the code'),
+    );
+    expect(required.map((n) => n.message)).toEqual([
+      'compose: required in the code (`count`), but the field is optional',
+    ]);
+  });
+
+  it('a target the previous sheet had and the new one lacks is `removed`', async () => {
+    const path = gadgetPackage('lib-cp2-removed');
+    // The package cites the previous sheet (the tool reads it from `code.signature`).
+    const dir = join(base, path);
+    const file = join(dir, 'lib.spec.json');
+    const spec = JSON.parse(readFileSync(file, 'utf8')) as {
+      layers: {
+        annotationTypes: { id: string; code?: { compose: { signature?: string } } }[];
+      }[];
+    };
+    const gadget = spec.layers[0]!.annotationTypes.find((t) => t.id === 'gadget')!;
+    gadget.code!.compose.signature = 'signatures/gadget.compose.json';
+    writeFileSync(file, `${JSON.stringify(spec, null, 2)}\n`);
+    mkdirSync(join(dir, 'signatures'), { recursive: true });
+    const previous = sheet([
+      ...params(),
+      { name: 'ghost', role: 'value', type: 'String', value: { kind: 'text' } },
+    ]);
+    writeFileSync(join(dir, 'signatures/gadget.compose.json'), JSON.stringify(previous));
+    const result = await plan({
+      path,
+      type: 'gadget',
+      platform: 'compose',
+      signature: sheet(params()),
+    });
+    expect(result.previous).toBe(true);
+    expect(result.notices.filter((n) => n.kind === 'removed').map((n) => n.at)).toEqual([
+      { field: 'ghost' },
+    ]);
+    expect(result.changes).toContainEqual({ kind: 'removed', param: 'ghost' });
+  });
+});
+
 describe('plan_signature_import: errors', () => {
   const ficha = (): unknown => fixture('button.compose.json');
 

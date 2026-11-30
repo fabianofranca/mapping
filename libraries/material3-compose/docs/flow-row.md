@@ -60,10 +60,10 @@ Reference: Compose `material3` 1.4.0, commit `5113b82a4ed6416d6344efa50e41db8cb6
 
 - `horizontalArrangement` becomes the slot's `justify` (`Start` `start`, `Center` `center`, `End` `end`, `SpaceBetween` `space-between`) and `itemVerticalAlignment` becomes the `align` (`Top` `start`, `CenterVertically` `center`, `Bottom` `end`), by `$switch` (format 4: expression in `layout.justify` and `layout.align`).
 - `spacing` is the slot's `gap` and `padding` is its `padding`.
-- The slot wraps into rows (`layout.wrap: "wrap"`, the `FlowRow`): `verticalSpacing` is the `lineGap` (the `verticalArrangement = spacedBy`), `maxItemsInEachRow` is the `maxPerLine` and `maxLines` is the `maxLines`. A child that does not fit in what is left of the row goes to the next one; `horizontalArrangement` and `itemVerticalAlignment` apply in each row. **Arrange** places the child markings this way, and the component is `hug` in height: it grows with the rows (the sum of the heights with the `verticalSpacing`).
+- The slot wraps into rows (`layout.wrap: "wrap"`, the `FlowRow`): `verticalSpacing` is the `lineGap` (the `verticalArrangement = spacedBy`), `maxItemsInEachRow` is the `maxPerLine` and `maxLines` is the `maxLines`. A child that does not fit in what is left of the row goes to the next one; `horizontalArrangement` and `itemVerticalAlignment` apply in each row. Fit to materialization (`fit_marking`) places the child markings this way, and the component is `hug` in height: it grows with the rows (the sum of the heights with the `verticalSpacing`).
 - No color, font or radius is drawn.
 
 **What still differs from Compose**
 
 - `SpaceAround` and `SpaceEvenly` become `space-around` and `space-evenly` of the `justify`.
-- The `verticalArrangement` between the rows has no effect beyond the `verticalSpacing`: the rows stay together at the start of the vertical axis (the format has no `alignContent`). Children beyond `maxLines` rows stay where they are in Arrange and are not drawn in the template drawing; the wrapping starts from each child's natural size.
+- The `verticalArrangement` between the rows has no effect beyond the `verticalSpacing`: the rows stay together at the start of the vertical axis (the format has no `alignContent`). Children beyond `maxLines` rows stay where they are after the fit, still drawn and flagged when it sits outside the box (`content larger than the box: slot`), while Compose does not show them (`FlowRowOverflow.Clip`, `FlowLayout.kt` line 98): mark only the rows that fit. The wrapping starts from each child's natural size.

@@ -34,17 +34,18 @@ const key: ExampleImageKey = {
   example: 'preview',
   width: 40,
   height: 20,
+  mode: '',
   fontsEpoch: 0,
   imagesEpoch: 0,
 };
 
 describe('example image cache', () => {
-  it('returns the same string and generates once per key', () => {
+  it('returns the same image and generates once per key', () => {
     const rasterize = vi.fn(() => `data:image/png;base64,${Math.random()}`);
     const cache = createExampleImageCache(rasterize);
     const a = cache.get(key, () => root);
     const b = cache.get(key, () => root);
-    expect(a).toBe(b);
+    expect(a?.url).toBe(b?.url);
     expect(rasterize).toHaveBeenCalledTimes(1);
     expect(cache.size).toBe(1);
   });
@@ -61,13 +62,27 @@ describe('example image cache', () => {
     expect(rasterize).toHaveBeenCalledTimes(6);
   });
 
+  // CP6 (decision 16 of #3300): the mode is part of the scene.
+  it('two modes are two entries, and the default mode ("") is its own', () => {
+    const rasterize = vi.fn(() => `data:image/png;base64,${Math.random()}`);
+    const cache = createExampleImageCache(rasterize);
+    const light = cache.get({ ...key, mode: 'light' }, () => root);
+    const dark = cache.get({ ...key, mode: 'dark' }, () => root);
+    cache.get(key, () => root);
+    expect(light?.url).not.toBe(dark?.url);
+    expect(rasterize).toHaveBeenCalledTimes(3);
+    expect(cache.size).toBe(3);
+    cache.get({ ...key, mode: 'dark' }, () => root);
+    expect(rasterize).toHaveBeenCalledTimes(3);
+  });
+
   it('the images epoch invalidates the entry: the image that finishes loading is redrawn', () => {
     const rasterize = vi.fn(() => `data:image/png;base64,${Math.random()}`);
     const cache = createExampleImageCache(rasterize);
     const before = cache.get(key, () => root);
-    expect(cache.get(key, () => root)).toBe(before);
+    expect(cache.get(key, () => root)?.url).toBe(before?.url);
     const after = cache.get({ ...key, imagesEpoch: 1 }, () => root);
-    expect(after).not.toBe(before);
+    expect(after?.url).not.toBe(before?.url);
     expect(rasterize).toHaveBeenCalledTimes(2);
   });
 
@@ -82,6 +97,25 @@ describe('example image cache', () => {
     // Another scene is another entry.
     cache.get({ ...key, example: 'Outlined' }, () => root);
     expect(cache.size).toBe(2);
+  });
+
+  it('get returns the url with the size of the drawn area, in units (decision 14)', () => {
+    const cache = createExampleImageCache(() => 'data:image/png;base64,AAAA');
+    expect(cache.get(key, () => root)).toEqual({
+      url: 'data:image/png;base64,AAAA',
+      width: 40,
+      height: 20,
+    });
+    const shadowed: FrameNode = {
+      ...root,
+      effects: [{ color: '#000000', offset: { x: 0, y: 2 }, blur: 6 }],
+    };
+    // reach 6: left/right 6, top 4, bottom 8
+    expect(cache.get({ ...key, example: 'Raised' }, () => shadowed)).toEqual({
+      url: 'data:image/png;base64,AAAA',
+      width: 52,
+      height: 32,
+    });
   });
 
   it('keeps the drawing warnings together with the image, per key', () => {
@@ -118,6 +152,81 @@ describe('renderSceneToDataUrl', () => {
     expect(url).toBe('data:image/png;base64,AAAA');
     expect(Konva.stages.length).toBe(before);
     spy.mockRestore();
+  });
+
+  describe('the drawn area (decision 14)', () => {
+    const raised: FrameNode = {
+      ...root,
+      effects: [{ color: '#000000', offset: { x: 2, y: 3 }, blur: 4, spread: 1 }],
+    };
+
+    /** What the stage and the layer looked like at the moment of the pixel read. */
+    function readAt(scene: FrameNode, background?: string) {
+      let seen:
+        | {
+            width: number;
+            height: number;
+            pixelRatio: number | undefined;
+            layer: { x: number; y: number };
+            back: { x: number; y: number; width: number; height: number } | null;
+          }
+        | undefined;
+      const read = vi
+        .spyOn(Konva.Stage.prototype, 'toDataURL')
+        .mockImplementation(function (
+          this: Konva.Stage,
+          config?: { pixelRatio?: number },
+        ) {
+          const layer = this.getLayers()[0]!;
+          const first = layer.getChildren()[0];
+          seen = {
+            width: this.width(),
+            height: this.height(),
+            pixelRatio: config?.pixelRatio,
+            layer: { x: layer.x(), y: layer.y() },
+            back:
+              background !== undefined && first
+                ? {
+                    x: first.x(),
+                    y: first.y(),
+                    width: first.width(),
+                    height: first.height(),
+                  }
+                : null,
+          };
+          return 'data:image/png;base64,AAAA';
+        });
+      try {
+        renderSceneToDataUrl(scene, background === undefined ? {} : { background });
+      } finally {
+        read.mockRestore();
+      }
+      return seen!;
+    }
+
+    it('the stage takes the area and the layer moves by (-x, -y)', () => {
+      // reach 5: left 3, right 7, top 2, bottom 8 → x -3, y -2, 50 × 30
+      const seen = readAt(raised);
+      expect(seen.width).toBe(50);
+      expect(seen.height).toBe(30);
+      expect(seen.layer).toEqual({ x: 3, y: 2 });
+      expect(seen.pixelRatio).toBe(2);
+    });
+
+    it('background fills the whole area, not only the box', () => {
+      expect(readAt(raised, '#ffffff').back).toEqual({
+        x: -3,
+        y: -2,
+        width: 50,
+        height: 30,
+      });
+    });
+
+    it('a scene with no effects keeps the box and the layer in place', () => {
+      const seen = readAt(root);
+      expect([seen.width, seen.height]).toEqual([40, 20]);
+      expect(seen.layer).toEqual({ x: 0, y: 0 });
+    });
   });
 
   describe('embedded images (data:)', () => {

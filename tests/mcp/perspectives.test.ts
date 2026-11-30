@@ -15,7 +15,7 @@ import { NOW } from '../model/fixtures';
 import { hashOf, ok, errorOf } from './proposalSupport';
 import { codeOf, connect, PNG_1X1, uuidFor, type Connection } from './workspace';
 
-// Perspectives through the MCP (stage #659, PE4): the server only reads. `get_project` brings the summary and the
+// Perspectives through the MCP (stage #659, PE4): the reads (the writes are in `perspectivesWrite.test.ts`). `get_project` brings the summary and the
 // arrival marks, `get_perspective` the roots with their position, `get_marking` and `get_container`
 // say in which perspectives the root appears, and a v15 project is read as v16 without being rewritten.
 
@@ -215,11 +215,12 @@ describe('get_perspective', () => {
     expect(data.id).toBe(id('P1'));
   });
 
-  it('an id that does not exist fails with not-found and the perspectives hint', async () => {
+  it('an id that does not exist fails with perspective-not-found, the list and the hint', async () => {
     const error = errorOf(
       await mcp.call('get_perspective', { project: 'persp', id: 'does-not-exist' }),
     );
-    expect(error.code).toBe('not-found');
+    expect(error.code).toBe('perspective-not-found');
+    expect(error.perspectives).toEqual([{ id: id('P1'), name: 'Analytics' }]);
     expect(String((error as { hint?: string }).hint)).toContain('get_project');
   });
 });
@@ -269,7 +270,7 @@ describe('get_marking and get_container', () => {
   });
 });
 
-describe('the MCP never writes perspectives', () => {
+describe('the reads never write perspectives', () => {
   it('no read changes mapping.json', async () => {
     const before = hashOf(mappingPath);
     for (const [name, args] of [

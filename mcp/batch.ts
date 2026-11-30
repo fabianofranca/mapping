@@ -47,6 +47,7 @@ import {
   type Page,
   changeNotices,
   type Change,
+  perspectiveChanges,
   type SpecNotice,
   addContainer,
   addLayer,
@@ -168,6 +169,8 @@ import { Refs } from './items';
 import { containersNamed } from './markingList';
 import { describeModelError, modelErrorMessage } from './modelErrors';
 import { measuredTree, planMeasured } from './importMeasured';
+import { applyPerspectiveOp, type PerspectiveContext } from './perspectiveOps';
+import { resolvePerspective } from './perspectives';
 import { importText, pluginOperations } from './formatImport';
 import {
   findFileFormat,
@@ -210,9 +213,10 @@ export interface BatchIo {
 }
 
 type AliasTarget =
-  { readonly kind: 'layer' | 'page' | ItemKind; readonly id: string } | RowAliasTarget;
+  | { readonly kind: 'layer' | 'page' | 'perspective' | ItemKind; readonly id: string }
+  | RowAliasTarget;
 
-type CreatedKind = 'layer' | 'page' | ItemKind;
+type CreatedKind = 'layer' | 'page' | 'perspective' | ItemKind;
 
 export interface CreatedItem {
   readonly index: number;
@@ -323,6 +327,7 @@ interface Step {
 const KIND_LABEL: Record<CreatedKind, string> = {
   layer: 'a layer',
   page: 'a page',
+  perspective: 'a perspective',
   ...KIND_WITH_ARTICLE,
 };
 
@@ -780,6 +785,18 @@ class Batch {
     return this.rules(() => resolvePage(this.refContext(), p, text));
   }
 
+  /** What the perspective operations resolve: a perspective by id, name or alias, a root by reference, id or alias. */
+  private perspectiveContext(p: Project): PerspectiveContext {
+    return {
+      perspective: (text) =>
+        resolvePerspective(p, text, (name) => {
+          const target = this.alias(name, 'perspective');
+          return 'id' in target ? target.id : '';
+        }),
+      root: (text) => this.containerOrMarking(text).id,
+    };
+  }
+
   private rootPageId(
     p: Project,
     pageText: string | undefined,
@@ -1134,6 +1151,13 @@ class Batch {
         return this.deletePageOp(op, p);
       case 'move_to_page':
         return this.moveToPageOp(op, p);
+      case 'add_perspective':
+      case 'rename_perspective':
+      case 'delete_perspective':
+      case 'send_to_perspective':
+      case 'remove_from_perspective':
+      case 'move_in_perspective':
+        return applyPerspectiveOp(op, p, this.perspectiveContext(p));
       case 'apply_specialization': {
         const loaded = await this.loadSpec({ file: op.file }, 'apply', p);
         const { spec } = loaded;
@@ -2333,7 +2357,27 @@ export function changeCounts(before: Project, after: Project): Record<string, un
     annotations: count(before.annotations, after.annotations),
     platformRepos: count(repos(before), repos(after)),
     docRepos: count(docRepos(before), docRepos(after)),
+    perspectives: perspectiveCounts(before, after),
   };
+}
+
+/**
+ * Perspectives created, changed (renamed, a root sent, moved or removed) and deleted, from the perspective changes
+ * a proposal would carry (stage #2802, decision 3): a root the batch deletes or wraps leaves its perspective without a change.
+ */
+function perspectiveCounts(
+  before: Project,
+  after: Project,
+): { created: number; updated: number; deleted: number } {
+  const kinds = new Map<string, Change['kind']>();
+  for (const draft of perspectiveChanges(before, after)) {
+    const known = kinds.get(draft.entityId);
+    if (draft.kind !== 'update' || known === undefined)
+      kinds.set(draft.entityId, draft.kind);
+  }
+  const of = (kind: Change['kind']) =>
+    [...kinds.values()].filter((k) => k === kind).length;
+  return { created: of('create'), updated: of('update'), deleted: of('remove') };
 }
 
 /** What tells two pending items of an annotation apart (the same code on another field or slot is another item). */

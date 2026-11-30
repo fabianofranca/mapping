@@ -73,7 +73,7 @@ const ALLOWLIST = [
   // (annotations and pairs that leave, drawn where they were).
   // Perspectives (stage #659, PE3): the list of perspectives, the arrivals and the roots of each one belong to the
   // real project; the shown project of a perspective only has its roots. Refused in the review
-  // (the review opens the Main one and locks the selector).
+  // (the review opens the Main one with the selector free, and its actions are refused).
   'src/ui/ArrivalNotice.tsx',
   'src/ui/ArrowLinksSection.tsx',
   'src/ui/CanvasContextMenu.tsx',
@@ -102,6 +102,9 @@ const ALLOWLIST = [
   // The reference preview shows the real project (PG3): the item lives on a page the open one cuts away.
   'src/ui/RefPreviewWindow.tsx',
   'src/ui/review/ReviewPanel.tsx',
+  // `revealReviewItem` (stage #2802, PP4): in the Current view the open perspective is judged on the committed
+  // project, which the clipped shown project cannot answer for an item the perspective hides.
+  'src/ui/review/canvasSelection.ts',
   // Citations in a review (stage #1881, decision 15): the `@` list and "Cite in the conversation" only offer what exists in the committed project (`CiteMenuItems.tsx` reads it through `useCitationContext({ base: true })`).
   'src/ui/comments/citationContext.ts',
   // `CompareDialog`: the "before" image is the committed one by definition.

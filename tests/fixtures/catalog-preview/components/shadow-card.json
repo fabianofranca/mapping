@@ -1,0 +1,27 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "shadow-card",
+  "name": "Shadow card",
+  "description": "A card with an outer shadow: the shadow fades past the box, so the drawn area has to cover it.",
+  "size": { "width": 200, "height": 96 },
+  "preview": { "title": "Card" },
+  "template": {
+    "type": "frame",
+    "name": "card",
+    "layout": { "type": "row", "align": "center", "padding": 16 },
+    "fill": "#FFFFFF",
+    "cornerRadius": 12,
+    "shadow": { "color": "#00000040", "x": 0, "y": 6, "blur": 16, "spread": 2 },
+    "children": [
+      {
+        "type": "text",
+        "name": "title",
+        "text": { "$field": "title", "default": "Card" },
+        "font": { "size": 16, "weight": 500 },
+        "color": "#1D1B20",
+        "width": "hug"
+      }
+    ]
+  }
+}

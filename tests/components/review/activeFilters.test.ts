@@ -16,6 +16,7 @@ describe('activeFilterConditions', () => {
       { layerId: 'L1' },
       { onlyConflicts: true },
       { onlyRevised: true },
+      { onlyPerspective: true },
     ];
     for (const patch of active) {
       const f = { ...NO_FILTERS, ...patch };

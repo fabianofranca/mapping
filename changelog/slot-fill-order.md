@@ -3,7 +3,7 @@
 ## Adicionado
 
 - The `slot-fill` fixture library (`tests/fixtures/slot-fill/`: `list`, `cells`, `stack`, `row`, `panel`, `center`, `bar`, `label`, `dot`) that the stage's tests and script use.
-- Test script R70 — Fill in a slot and the drawing order (11 steps, in block 8 of the full round): a list and a grid of `fill` bars, `align`, a `hug` parent, a row's main axis, the two kinds of `none`, the Material 3 case of #3350, an old project that lists the difference and fits, and the drawing order in the PNG, the canvas and the click.
+- Test script R71 — Fill in a slot and the drawing order (11 steps, in block 8 of the full round): a list and a grid of `fill` bars, `align`, a `hug` parent, a row's main axis, the two kinds of `none`, the Material 3 case of #3350, an old project that lists the difference and fits, and the drawing order in the PNG, the canvas and the click.
 
 ## Alterado
 

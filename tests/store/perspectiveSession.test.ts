@@ -216,7 +216,7 @@ describe('open perspective', () => {
     expect(s.store.project.value?.perspectives.map((x) => x.id)).toEqual([id]);
   });
 
-  it('locking the switch opens the Main one (review notice) and refuses to open', async () => {
+  it('opening for the review opens the Main one (review notice) and the switch stays free', async () => {
     const s = await open(folder());
     const id = created(
       s.perspectiveActions.createPerspective({
@@ -226,12 +226,9 @@ describe('open perspective', () => {
       }),
     );
     s.perspective.open(id);
-    s.perspective.setLocked(true);
-    expect(s.perspective.locked.value).toBe(true);
+    s.perspective.openForReview();
     expect(s.perspective.id.value).toBeNull();
     expect(s.perspective.notice.value).toEqual({ kind: 'review' });
-    expect(s.perspective.open(id)).toBe(false);
-    s.perspective.setLocked(false);
     expect(s.perspective.open(id)).toBe(true);
   });
 });

@@ -17,6 +17,8 @@ function noticeText(notice: PerspectiveNotice): string {
       return t('page.notice.outside', { name: notice.name });
     case 'review':
       return t('perspective.notice.review');
+    case 'deletedInProposal':
+      return t('perspective.notice.deletedInProposal', { name: notice.name });
   }
 }
 

@@ -107,9 +107,10 @@ describe('revealItem', () => {
     expect(s.perspective.id.value).toBeNull();
   });
 
-  it('with the review locking the perspective, only the page switches', async () => {
+  it('with the review open on the Completa, only the page switches', async () => {
     const s = await start();
-    s.perspective.setLocked(true);
+    s.perspective.open('V');
+    s.perspective.openForReview();
     expect(revealItem(s, 'M5')).toMatchObject({
       pageChanged: true,
       perspectiveChanged: false,

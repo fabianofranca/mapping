@@ -27,9 +27,11 @@ const GOOD = {
 };
 
 describe('formatVersion 15: tokens', () => {
-  it('the current version is 27 and 14 is still accepted', () => {
-    expect(SPEC_FORMAT_VERSION).toBe(27);
+  it('28 is the current version, 27 and 14 still accepted, 27 no longer current', () => {
+    expect(SPEC_FORMAT_VERSION).toBe(28);
     expect(SPEC_FORMAT_VERSIONS).toContain(14);
+    expect(SPEC_FORMAT_VERSIONS).toContain(27);
+    expect(SPEC_FORMAT_VERSIONS.at(-1)).not.toBe(27);
   });
 
   it('tokens with modes, per-mode value and plain value are valid', () => {

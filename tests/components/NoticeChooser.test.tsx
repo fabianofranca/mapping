@@ -27,7 +27,8 @@ describe('badge in the type choice (TypePicker)', () => {
       screen.getByText(name, { selector: 'strong' }).closest('button') as HTMLElement;
     expect(
       within(option('Alert')).getByRole('img', {
-        name: /^Notice Deprecated: Use variant\./,
+        // The badge carries only the type's own notice (pending), not the field's (deprecated).
+        name: /^Notice Pending: /,
       }),
     ).toBeTruthy();
     expect(

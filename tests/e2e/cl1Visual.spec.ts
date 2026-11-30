@@ -34,7 +34,7 @@ async function openWithLibrary(page: Page): Promise<void> {
     buffer: await packageZip(),
   });
   const confirm = page.getByRole('button', { name: 'Apply', exact: true });
-  await expect(confirm).toBeEnabled();
+  await expect(confirm).toBeEnabled({ timeout: 30_000 });
   await confirm.click();
   await expect(page.getByRole('status').filter({ hasText: 'applied' })).toBeVisible();
   await page

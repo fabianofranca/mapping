@@ -33,23 +33,23 @@ function twoPageEdit(): { base: Project; after: Project } {
   return { base, after };
 }
 
-describe('review on pages: perspective locked, page selector free', () => {
-  it('opening the review leaves the Completa locked and the page selector free', async () => {
+describe('review on pages: perspective and page selector free', () => {
+  it('opening the review opens the Completa and leaves the perspective and the page selector free', async () => {
     const { base, after } = twoPageEdit();
     const h = await openHarness({ project: base, proposals: [propose(base, after)] });
     const { session, review } = h;
     expect(session.perspective.open('V')).toBe(true);
     expect(review.open('P1').ok).toBe(true);
     expect(session.perspective.id.value).toBeNull();
-    expect(session.perspective.locked.value).toBe(true);
-    expect(session.perspective.open('W')).toBe(false);
+    expect(session.perspective.notice.value).toEqual({ kind: 'review' });
+    expect(session.perspective.open('W')).toBe(true);
+    expect(session.perspective.open(null)).toBe(true);
     expect(session.page.open('PG2')).toBe(true);
     expect(session.page.id.value).toBe('PG2');
     expect(session.page.open('PG3')).toBe(true);
-    expect(session.perspective.locked.value).toBe(true);
     expect(session.perspective.id.value).toBeNull();
     review.close();
-    expect(session.perspective.locked.value).toBe(false);
+    expect(session.perspective.id.value).toBeNull();
   });
 });
 

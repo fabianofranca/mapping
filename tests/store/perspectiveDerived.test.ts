@@ -95,7 +95,7 @@ describe('visible layers', () => {
 });
 
 describe('review', () => {
-  it('opening the review opens the Main one and locks switching; leaving unlocks without reopening the previous one', async () => {
+  it('opening the review opens the Main one with the switch free; leaving does not reopen the previous one', async () => {
     const base = projectWithView();
     const proposal = propose(base, renameMarking(base, 'M3', 'Button'), { id: 'P1' });
     const { editor, perspective } = await setup(base, [proposal]);
@@ -103,14 +103,14 @@ describe('review', () => {
 
     expect(editor.review.open('P1').ok).toBe(true);
     expect(perspective.id.value).toBeNull();
-    expect(perspective.locked.value).toBe(true);
-    expect(perspective.open('V')).toBe(false);
+    expect(perspective.notice.value).toEqual({ kind: 'review' });
     expect(editor.review.derived.shownProject.value?.containers.map((c) => c.id)).toEqual(
       ['I1', 'I2'],
     );
+    expect(perspective.open('V')).toBe(true);
+    expect(perspective.open(null)).toBe(true);
 
     editor.review.close();
-    expect(perspective.locked.value).toBe(false);
     expect(perspective.id.value).toBeNull();
     expect(perspective.open('V')).toBe(true);
     editor.review.dispose();

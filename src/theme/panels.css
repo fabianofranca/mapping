@@ -139,7 +139,7 @@ button.tree-toggle:hover {
 /*
  * The padlock of an unlocked row takes no width: it sits over the item's right end (zero-width slot, anchored
  * at the ⋯ button) and the item reserves its room only while it shows. At 900×720 the Tree is ~171 px wide and a
- * nested name was left with 28 px (R70.11.1 of #3350). A lock that is on, or inherited, stays in the flow.
+ * nested name was left with 28 px (R71.11.1 of #3350). A lock that is on, or inherited, stays in the flow.
  */
 .tree-lock-slot {
   flex: none;

@@ -22,7 +22,7 @@ describe('name in the narrow tree', () => {
   });
 });
 
-// R70.11.1 of #3397: with the floor on the label (48 px) and the item narrower than it (34 px at 900 px), the item's
+// R71.11.1 of #3397: with the floor on the label (48 px) and the item narrower than it (34 px at 900 px), the item's
 // `overflow: hidden` cut the label ("Seco") before its own ellipsis showed. The floor belongs to the item, and the
 // label shrinks inside it, so the ellipsis is always inside the visible box.
 describe('name that does not fit the narrow tree item', () => {
@@ -36,7 +36,7 @@ describe('name that does not fit the narrow tree item', () => {
   });
 });
 
-// R70.11.1 of #3350 (CL2): at 900 px the Tree is ~171 px wide and a nested name was cut. The padlock of an unlocked
+// R71.11.1 of #3350 (CL2): at 900 px the Tree is ~171 px wide and a nested name was cut. The padlock of an unlocked
 // row takes no width (it sits over the item's end); the real measure is `tests/e2e/cl2TreeName.spec.ts`.
 describe('the padlock of an unlocked row takes no width from the name', () => {
   const slotAt = css.indexOf('\n.tree-lock-slot {');

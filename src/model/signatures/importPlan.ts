@@ -11,7 +11,7 @@ import { SLOTS_VERSION } from '../spec';
 import { interpretsParamTargets, PARAM_TARGETS_FORMAT_VERSION } from '../codeParams';
 import { diffSpecs } from '../specVersions';
 import { findTypeInSpec } from '../specLookup';
-import { callName, unmappedParams } from './codeLink';
+import { callName, targetTester, unmappedParams } from './codeLink';
 import {
   capitalize,
   keyOf,
@@ -172,8 +172,25 @@ class Importer {
     };
     const resolution = resolveUnit(unit, context);
     if (resolution.kind === 'ignored') this.ignored.add(unit.owner ?? unit.param.name);
-    else if (resolution.kind === 'pending') this.pending.push(unit);
+    else if (resolution.kind === 'pending') this.pendingOrLinked(unit);
     else if (resolution.kind === 'field') this.bindField(unit, resolution.plan);
+  }
+
+  /**
+   * A parameter the rule leaves `pending` (an `opaque` type without a model) that `params` already
+   * links to an existing field is a link (decision 8): no plan, no notice. An unlinked one stays `pending`.
+   */
+  private pendingOrLinked(unit: Unit): void {
+    const field = this.fieldOf(this.linkedKey(unit));
+    if (field === undefined) {
+      this.pending.push(unit);
+      return;
+    }
+    this.linked.add(field.key);
+    this.links.push({ param: unit.target, field: field.key, via: 'params' });
+    this.records.push({ unit, field });
+    this.noteKind(unit, field);
+    this.noteRequired(unit, field);
   }
 
   /** The `ignore` of the `code` (or of the case) cites the unit by internal name, by call name or by owner. */
@@ -360,6 +377,14 @@ class Importer {
 
   private noteRequired(unit: Unit, field: SpecField): void {
     if (unit.param.required !== true || field.required === true) return;
+    // A field with a default, a nullable parameter (empty is `null`) and a text one (empty is `""`)
+    // are not required in practice (decision 7).
+    if (
+      ('default' in field && field.default !== undefined) ||
+      unit.param.type.trimEnd().endsWith('?')
+    )
+      return;
+    if (unit.param.value?.kind === 'text') return;
     this.note(
       field,
       `required in the code (\`${unit.target}\`), but the field is optional`,
@@ -482,16 +507,27 @@ class Importer {
     return view;
   }
 
-  /** The linked parameters that the sheet no longer has: target and field. */
+  /**
+   * Whether a linked target exists in a sheet. A code sheet follows the validator's rule for `params`;
+   * a design one links by the plain property name (`Icon.Leading` is a name, not a path).
+   */
+  private tester(sheet: Signature): (value: string) => boolean {
+    if (!this.design) return targetTester(sheet, this.models);
+    const names = new Set(sheet.params.map((p) => p.name));
+    return (value) => names.has(value);
+  }
+
+  /**
+   * The linked parameters that left: the previous sheet had the target (by the validator's rule) and
+   * the new one lacks it (decision 6). Without a previous sheet, or when neither has it, the entry stays.
+   */
   private outside(): { target: string; field: string }[] {
-    const present = new Set<string>();
-    for (const unit of unitsOf(this.signature, this.models)) present.add(unit.target);
-    for (const flat of flatParams(this.signature)) {
-      present.add(flat.target);
-      present.add(flat.param.name);
-    }
+    const previous = this.options.previous;
+    if (previous === undefined) return [];
+    const now = this.tester(this.signature);
+    const before = this.tester(previous);
     return [...this.existing]
-      .filter(([target]) => !present.has(target) && !this.inherited.has(target))
+      .filter(([target]) => !now(target) && before(target) && !this.inherited.has(target))
       .map(([target, field]) => ({ target, field }));
   }
 

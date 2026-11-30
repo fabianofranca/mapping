@@ -2,10 +2,11 @@ import { act, cleanup, screen } from '@testing-library/preact';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CanvasController } from '../../src/canvas/CanvasController';
-import type { CitationTarget } from '../../src/model';
+import { projectIndex, type CitationTarget } from '../../src/model';
 import { locale } from '../../src/store/settings';
 import { selectedThreadId } from '../../src/store/threadUi';
 import { hideToolWindow } from '../../src/store/toolWindows';
+import { goToAnchorEnd } from '../../src/ui/movePage';
 import { goToAnnotationOnAnyPage, selectInView } from '../../src/ui/pageNavigation';
 import { goToCitation } from '../../src/ui/comments/citationNav';
 import { CommentsWindow } from '../../src/ui/comments/CommentsWindow';
@@ -28,11 +29,19 @@ afterEach(() => {
 });
 
 /** The harness with the canvas replaced by a spy for `centerSelection`. */
-function start(): { h: Harness; center: ReturnType<typeof vi.fn> } {
+function start(): {
+  h: Harness;
+  center: ReturnType<typeof vi.fn>;
+  reveal: ReturnType<typeof vi.fn>;
+} {
   const h = createHarness(pagesProject());
   const center = vi.fn();
-  h.context.canvas.current = { centerSelection: center } as unknown as CanvasController;
-  return { h, center };
+  const reveal = vi.fn();
+  h.context.canvas.current = {
+    centerSelection: center,
+    revealSelection: reveal,
+  } as unknown as CanvasController;
+  return { h, center, reveal };
 }
 
 const go = (h: Harness, target: CitationTarget) => goToCitation(h.context, target);
@@ -85,7 +94,7 @@ describe('goToCitation across pages', () => {
     expect(h.ui.selection.value).toEqual({ kind: 'marking', id: 'M5' });
   });
 
-  it('on the open page nothing switches and the framing stays as it was', () => {
+  it('on the open page nothing switches and the item is only revealed', () => {
     const { h, center } = start();
     go(h, { kind: 'marking', id: 'M2' });
     expect(pageOf(h)).toBe('PG1');
@@ -118,10 +127,11 @@ describe('goToCitation across pages', () => {
     expect(h.ui.selection.value).toEqual({ kind: 'image', id: 'I3' });
   });
 
-  it('with the review locking the perspective, the page switches and the Completa stays', () => {
+  it('with the review open on the Completa, the page switches and the Completa stays', () => {
     const { h } = start();
     const { session } = h.context;
-    session.perspective.setLocked(true);
+    session.perspective.open('V');
+    session.perspective.openForReview();
     go(h, { kind: 'marking', id: 'M5' });
     expect(pageOf(h)).toBe('PG2');
     expect(session.perspective.id.value).toBeNull();
@@ -129,6 +139,29 @@ describe('goToCitation across pages', () => {
       expect.objectContaining({ kind: 'outside' }),
     );
     expect(h.ui.selection.value).toEqual({ kind: 'marking', id: 'M5' });
+  });
+});
+
+describe('"Go to the marking" of the move-refusal dialog (R30.23)', () => {
+  it('on the open page it selects the end that stays and brings it into view', () => {
+    const { h, center, reveal } = start();
+    // M2 is anchored to M1 (the target); moving M2's root keeps M1: the end that stays is M1.
+    const root = projectIndex(h.project()).rootOf.get('M2') ?? 'M2';
+    goToAnchorEnd(h.context, { marking: 'M2', to: 'M1' }, [root]);
+    expect(pageOf(h)).toBe('PG1');
+    expect(h.ui.selection.value).toEqual({ kind: 'marking', id: 'M1' });
+    expect(center).not.toHaveBeenCalled();
+    expect(reveal).toHaveBeenCalledTimes(1);
+  });
+
+  it('on another page it centers, as before', () => {
+    const { h, center, reveal } = start();
+    h.context.session.page.open('PG2');
+    const root = projectIndex(h.project()).rootOf.get('M4') ?? 'M4';
+    goToAnchorEnd(h.context, { marking: 'M4', to: 'M1' }, [root]);
+    expect(pageOf(h)).toBe('PG1');
+    expect(center).toHaveBeenCalledTimes(1);
+    expect(reveal).not.toHaveBeenCalled();
   });
 });
 

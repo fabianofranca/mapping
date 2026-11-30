@@ -210,6 +210,23 @@ export const templatePtBR: {
   'model.spec.suggestionsGroupEmpty': 'nenhum token no grupo "{group}"',
   'model.spec.suggestionsTokenNotText':
     'o token "{name}" do grupo "{group}" não é texto fixo',
+  'model.spec.completionRulesShape': 'deve ser uma lista de regras',
+  'model.spec.completionRulesMax': 'no máximo {max} regras',
+  'model.spec.completionItemsShape':
+    'deve ser uma lista de textos ou um objeto de listas',
+  'model.spec.completionAfterMax': 'no máximo {max} caracteres',
+  'model.spec.completionNeedsGroup':
+    'a regra precisa de um grupo de captura para o texto digitado',
+  'model.spec.completionPatternUnsupported':
+    'não suportado num padrão de completar: {construct}',
+  'model.spec.completionPatternInvalid': 'padrão inválido: {reason}',
+  'model.spec.completionRepeatMax': 'contagem de repetição acima de 100',
+  'model.spec.completionItemsMapNeedsBy': 'um mapa de items precisa de itemsBy',
+  'model.spec.completionItemsByNeedsMap': 'itemsBy precisa de um mapa de items',
+  'model.spec.completionItemsByUnknown': '"{name}" não é um grupo nomeado de after',
+  'model.spec.completionInsertUnknown': 'marcador desconhecido: {placeholder}',
+  'model.spec.completionInsertZeroMany': '$0 mais de uma vez',
+  'model.spec.completionInsertBreak': 'insert não pode ter quebra de linha',
   'model.spec.columnTypeNotAllowed':
     '"{type}" não é permitido dentro de table; use "string", "number", "date", "enum" ou "ref"',
   'model.spec.optionsRequired': 'obrigatório e não vazio em enum',

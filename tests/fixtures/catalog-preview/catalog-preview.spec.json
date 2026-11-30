@@ -1,0 +1,47 @@
+{
+  "format": "mapping-spec",
+  "formatVersion": 28,
+  "id": "catalog-preview",
+  "name": "Test catalog preview",
+  "version": 1,
+  "layers": [
+    {
+      "id": "ui",
+      "name": "Interface",
+      "color": "#6750A4",
+      "annotationTypes": [
+        {
+          "id": "badged-button",
+          "name": "Badged button",
+          "description": "A button with a count badge that hangs past its top-end corner.",
+          "component": "components/badged-button.json",
+          "fields": [
+            {
+              "key": "label",
+              "type": "string",
+              "default": "Inbox"
+            },
+            {
+              "key": "count",
+              "type": "string",
+              "default": "3"
+            }
+          ]
+        },
+        {
+          "id": "shadow-card",
+          "name": "Shadow card",
+          "description": "A card with an outer shadow that fades past its box.",
+          "component": "components/shadow-card.json",
+          "fields": [
+            {
+              "key": "title",
+              "type": "string",
+              "default": "Card"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

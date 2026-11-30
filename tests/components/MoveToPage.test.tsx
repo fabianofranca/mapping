@@ -41,6 +41,7 @@ function setup(project: Project = pagesProject()) {
   const center = vi.fn();
   harness.context.canvas.current = {
     centerSelection: center,
+    revealSelection: vi.fn(),
   } as unknown as CanvasController;
   return { harness, center };
 }
