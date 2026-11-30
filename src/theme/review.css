@@ -776,7 +776,7 @@
 }
 
 .review-row-label {
-  flex: 0 1 auto;
+  flex: 0 8 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -791,6 +791,11 @@
   color: var(--color-text-muted);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* "Perspective: <name>" keeps its text: the label gives up space first (it shrinks 8x faster), then the page */
+.review-row-perspective {
+  flex: 0 1 auto;
 }
 
 .review-row-icon {
