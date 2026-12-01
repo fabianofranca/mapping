@@ -37,13 +37,10 @@ describe('editor shortcuts', () => {
     expect(shortcutFor(key('l'))).toBeNull();
   });
 
-  // Clean canvas: Alt+H toggles view mode.
-  it('Alt+H: view mode (by the physical key, because of Option on macOS)', () => {
-    expect(shortcutFor(key('h', { alt: true }))).toEqual({ kind: 'view-mode' });
-    expect(shortcutFor(key('˙', { alt: true }, 'KeyH'))).toEqual({ kind: 'view-mode' });
-    expect(shortcutFor(key('h', { alt: true, shift: true }))).toBeNull();
-    expect(shortcutFor(key('h', { alt: true, ctrl: true }))).toBeNull();
-    expect(shortcutFor(key('h'))).toBeNull();
+  // View mode left (stage #3181, decision 4): Alt+H is free.
+  it('Alt+H does nothing (not even by the physical key)', () => {
+    expect(shortcutFor(key('h', { alt: true }))).toBeNull();
+    expect(shortcutFor(key('˙', { alt: true }, 'KeyH'))).toBeNull();
   });
 
   // Arrange left the app (stage #3136, MZ3): Alt+Shift+A is no longer a shortcut.

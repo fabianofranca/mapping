@@ -41,7 +41,7 @@ export interface SemanticText {
   readonly view: Rect;
   readonly mode: SemanticMode;
   readonly incomplete: boolean;
-  /** Draws the "to review" badge (outside view mode): the name makes room for it. */
+  /** Draws the "to review" badge: the name makes room for it. */
   readonly review: boolean;
   /**
    * End (canvas y) of the parent's header when it passes through the corner of this marking

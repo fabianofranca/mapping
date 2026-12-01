@@ -51,8 +51,8 @@ import { createDisplayImages } from '../../src/store/displayImages';
 import { createProjectStore } from '../../src/store/history';
 import { createProjectActions } from '../../src/store/project';
 import { textMeasurer } from '../../src/store/textMeasure';
-import { createEditorUi, setViewMode } from '../../src/store/ui';
-import { setViewShow } from '../../src/store/viewMode';
+import { createEditorUi, setEditing } from '../../src/store/ui';
+import { setCanvasFilter } from '../../src/store/canvasFilter';
 import { M3_SCREEN } from '../../viewer/samples/samplesMaterial3';
 import { libraryOption } from '../model/scenarioProject';
 import { SPEC_ID, SPEC_JSON, testCatalog } from '../model/componentFixtures';
@@ -190,17 +190,17 @@ describe('canvas rendering with the large project', () => {
   );
 
   budgetIt(
-    `view mode: switching a panel choice, pan and zoom draw in under ${RENDER_BUDGET_MS} ms`,
+    `canvas filter in View: switching a choice, pan and zoom draw in under ${RENDER_BUDGET_MS} ms`,
     BUDGET_OPTIONS,
     () => {
       const { ui, controller, container } = setup();
-      setViewMode(ui, true);
+      setEditing(ui, false);
       flush();
       const round = (i: number): { choice: number; pan: number; zoom: number } => {
         // One choice per round: outline and name alternate, and so do the arrows and the containers.
-        setViewShow(ui, { outline: i % 2 === 0, names: i % 3 !== 0 });
+        setCanvasFilter(ui, { outline: i % 2 === 0, names: i % 3 !== 0 });
         const choice = flush();
-        setViewShow(ui, { arrows: i % 2 === 0, containers: i % 4 !== 0 });
+        setCanvasFilter(ui, { arrows: i % 2 === 0, containers: i % 4 !== 0 });
         const arrows = flush();
         controller.centerOnPoint({ x: 400 + 50 * (i % 5), y: 300 });
         const pan = flush();

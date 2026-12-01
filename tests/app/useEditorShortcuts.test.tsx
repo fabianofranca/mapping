@@ -27,7 +27,7 @@ import {
 } from '../../src/store/toolWindows';
 import { EditorContext } from '../../src/ui/EditorContext';
 import { locale } from '../../src/store/settings';
-import { selectItems } from '../../src/store/ui';
+import { selectItems, setEditing } from '../../src/store/ui';
 import { createHarness, type Harness } from '../components/harness';
 import { sampleProject } from '../model/fixtures';
 import { cadastroProject } from '../model/specFixtures';
@@ -331,66 +331,24 @@ describe('useEditorShortcuts: delete', () => {
   });
 });
 
-describe('useEditorShortcuts: view mode (Alt+H)', () => {
-  it('toggles on and off, goes back to Navigate mode and keeps the selection', () => {
+describe('useEditorShortcuts: Alt+H', () => {
+  it('does nothing: the key stays free for the browser, in View and in Edit', () => {
     const s = setup();
-    s.harness.ui.selection.value = { kind: 'marking', id: 'M2' };
     s.harness.ui.mode.value = 'draw';
-    expect(s.press('h', { alt: true }).defaultPrevented).toBe(true);
-    expect(s.harness.ui.viewMode.value).toBe(true);
-    expect(s.harness.ui.mode.value).toBe('navigate');
-    expect(s.harness.ui.selection.value).toEqual({ kind: 'marking', id: 'M2' });
-    s.press('h', { alt: true });
-    expect(s.harness.ui.viewMode.value).toBe(false);
-    expect(s.harness.ui.mode.value).toBe('navigate');
+    expect(s.press('h', { alt: true }).defaultPrevented).toBe(false);
+    expect(s.harness.ui.mode.value).toBe('draw');
+    act(() => setEditing(s.harness.ui, false));
+    expect(s.press('h', { alt: true }).defaultPrevented).toBe(false);
   });
 });
 
-describe('useEditorShortcuts: Alt+H with focus on a panel control', () => {
-  it('turns the mode off with focus on a checkbox (Choice) of the panel', () => {
+describe('useEditorShortcuts: Esc without view mode', () => {
+  it('Esc in View clears the selection like in Edit', () => {
     const s = setup();
-    s.press('h', { alt: true });
-    const box = document.createElement('input');
-    box.type = 'checkbox';
-    document.body.appendChild(box);
-    box.focus();
-    expect(pressOn(box, 'h', { alt: true }).defaultPrevented).toBe(true);
-    expect(s.harness.ui.viewMode.value).toBe(false);
-    box.remove();
-  });
-
-  it('with a text field in focus, Alt+H does not act', () => {
-    const s = setup();
-    s.press('h', { alt: true });
-    const input = document.createElement('input');
-    document.body.appendChild(input);
-    input.focus();
-    expect(pressOn(input, 'h', { alt: true }).defaultPrevented).toBe(false);
-    expect(s.harness.ui.viewMode.value).toBe(true);
-    input.remove();
-  });
-});
-
-describe('useEditorShortcuts: leaving view mode (Esc)', () => {
-  it('Esc leaves the mode and does not touch the selection', () => {
-    const s = setup();
+    act(() => setEditing(s.harness.ui, false));
     s.harness.ui.selection.value = { kind: 'marking', id: 'M2' };
-    s.press('h', { alt: true });
-    expect(s.harness.ui.viewMode.value).toBe(true);
     s.press('Escape');
-    expect(s.harness.ui.viewMode.value).toBe(false);
-    expect(s.harness.ui.selection.value).toEqual({ kind: 'marking', id: 'M2' });
-  });
-
-  it('with a text field in focus, Esc does not leave the mode', () => {
-    const s = setup();
-    s.press('h', { alt: true });
-    const input = document.createElement('input');
-    document.body.appendChild(input);
-    input.focus();
-    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    expect(s.harness.ui.viewMode.value).toBe(true);
-    input.remove();
+    expect(s.harness.ui.selection.value).toBeNull();
   });
 });
 
@@ -610,18 +568,20 @@ describe('useEditorShortcuts: zoom, help, settings and project', () => {
     expect(s.canvas.fitSelection).toHaveBeenCalledTimes(1);
   });
 
-  it('Shift+2 with nothing to fit leaves the key to the browser (no selection, missing item, View mode)', () => {
+  it('Shift+2 with nothing to fit leaves the key to the browser (no selection, missing item)', () => {
     const s = setup();
     const shift2 = () => s.press('@', { shift: true }, { code: 'Digit2' });
     expect(shift2().defaultPrevented).toBe(false);
     selectItems(s.harness.ui, [{ kind: 'marking', id: 'gone' }]);
     expect(shift2().defaultPrevented).toBe(false);
-    selectItems(s.harness.ui, [{ kind: 'marking', id: 'M1' }]);
-    s.harness.ui.viewMode.value = true;
-    expect(shift2().defaultPrevented).toBe(false);
     expect(s.canvas.fitSelection).not.toHaveBeenCalled();
-    s.harness.ui.viewMode.value = false;
-    expect(shift2().defaultPrevented).toBe(true);
+  });
+
+  it('Shift+2 fits the selection in View as well as in Edit', () => {
+    const s = setup();
+    selectItems(s.harness.ui, [{ kind: 'marking', id: 'M1' }]);
+    act(() => setEditing(s.harness.ui, false));
+    expect(s.press('@', { shift: true }, { code: 'Digit2' }).defaultPrevented).toBe(true);
     expect(s.canvas.fitSelection).toHaveBeenCalledTimes(1);
   });
 

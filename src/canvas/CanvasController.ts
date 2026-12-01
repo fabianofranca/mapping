@@ -19,7 +19,7 @@ import { type PageState } from '../store/pages';
 import type { ProjectActions } from '../store/project';
 import type { QuickReviewState, QuickReviewView } from '../store/quickReview';
 import type { ReviewState } from '../store/review';
-import { locale, showArrows } from '../store/settings';
+import { locale } from '../store/settings';
 import type { PerspectiveState } from '../store/perspectives';
 import { projectInPerspective } from '../store/perspectiveShown';
 import { textMeasurer } from '../store/textMeasure';
@@ -39,7 +39,6 @@ import {
   peekSelectedItems,
   resolveSelection,
   type EditorUi,
-  type SelectionItem,
 } from '../store/ui';
 import {
   ARROW_KEYS,
@@ -49,15 +48,16 @@ import {
   QUICK_KEYS,
   cancelFrame,
   createInteractionState,
+  FILTER_ALL,
   requestFrame,
   sameFrame,
   visibleArea,
+  type CanvasFilterFrame,
   type DropTarget,
   type Frame,
   type HoverLock,
   type InteractionState,
   type QuickFrame,
-  type ViewFrame,
 } from './frame';
 import { arrowShape, visibleArrowShapes, type ArrowShape } from './arrowGeometry';
 import { EMPTY_DRAG, dragSetOf, mergeDrag, type DragSet } from './dragSet';
@@ -151,15 +151,12 @@ export interface CanvasControllerOptions {
   readonly packageImages?: PackageImages;
 }
 
-/** No arrows in view ("Show arrows" off, or the Arrows item of view mode): always the same array. */
+/** No arrows (the filter's Arrows item off): always the same array. */
 const NO_ARROWS: readonly ArrowShape[] = [];
-
-/** Empty selection (view mode): always the same object, the frame compares by reference. */
-const NO_ITEMS: readonly SelectionItem[] = [];
 
 /**
  * Interaction state on top of the image (draft, lock, hover, selection, review marks,
- * arrow and selection rectangle). In view mode none of it appears.
+ * arrow and selection rectangle). The same in View and in Edit.
  */
 interface Overlays {
   readonly draft: Frame['draft'];
@@ -175,22 +172,9 @@ interface Overlays {
   readonly arrivals: Frame['arrivals'];
 }
 const NO_PINS: readonly PinPlace[] = [];
-const NO_OVERLAYS: Overlays = {
-  draft: null,
-  hoverLock: null,
-  hoverMarking: null,
-  selection: null,
-  review: null,
-  arrowDraft: null,
-  marquee: null,
-  pins: NO_PINS,
-  pinSelected: null,
-  draftPin: null,
-  arrivals: null,
-};
 
 /** What moves the markings' name label (the selected one's label shifts away from the parent's). */
-const LABEL_KEYS = ['visibility', 'incomplete', 'view'] as const;
+const LABEL_KEYS = ['visibility', 'incomplete', 'filter'] as const;
 /** What changes the review marks, the pins and the arrival marks (besides the viewport and the screen). */
 const REVIEW_KEYS = ['review', 'project', 'tokens', 'locale'] as const;
 const PIN_KEYS = ['pins', 'pinSelected', 'draftPin', 'tokens', 'locale'] as const;
@@ -429,9 +413,7 @@ export class CanvasController {
    * redoing the frame because of pan or zoom must not redraw the overlay needlessly.
    */
   private readonly selectedItems = computed(() =>
-    this.ui.viewMode.value
-      ? NO_ITEMS
-      : itemsOf(this.ui.selection.value, this.ui.selectionGroup.value),
+    itemsOf(this.ui.selection.value, this.ui.selectionGroup.value),
   );
 
   /**
@@ -458,16 +440,15 @@ export class CanvasController {
   });
 
   /**
-   * What view mode shows, or `null` outside it. The same object while the five items
-   * do not change: toggling a layer with drawing does not redo images, markings or arrows.
+   * What the canvas filter shows. The same object while the five items do not change: unchecking a
+   * specialization's drawings does not redo images, markings or arrows.
    */
-  private lastView: ViewFrame | null = null;
-  private readonly viewFrame = computed((): ViewFrame | null => {
-    if (!this.ui.viewMode.value) return null;
-    const { containers, images, outline, names, arrows } = this.ui.viewShow.value;
-    const last = this.lastView;
+  private lastFilter: CanvasFilterFrame = FILTER_ALL;
+  private readonly filterFrame = computed((): CanvasFilterFrame => {
+    const { containers, images, outline, names, arrows } = this.ui.canvasFilter.value;
+    const last = this.lastFilter;
     if (
-      last?.containers === containers &&
+      last.containers === containers &&
       last.images === images &&
       last.outline === outline &&
       last.names === names &&
@@ -475,23 +456,20 @@ export class CanvasController {
     ) {
       return last;
     }
-    this.lastView = { containers, images, outline, names, arrows };
-    return this.lastView;
+    this.lastFilter = { containers, images, outline, names, arrows };
+    return this.lastFilter;
   });
 
   /**
-   * Drawn arrows: those of the drawn project (with the gesture preview) whose two ends appear.
-   * Outside view mode, only with "Show arrows" on; in the mode, only with the panel's Arrows item
-   * (the Settings do not apply) and without the "Markings without annotation" filter. The routes are
-   * kept per arrow and per project/visibility (`visibleArrowShapes`): pan and zoom do not
-   * recompute them.
+   * Drawn arrows: those of the drawn project (with the gesture preview) whose two ends appear, only
+   * with the filter's Arrows item on. The routes are kept per arrow and per project/visibility
+   * (`visibleArrowShapes`): pan and zoom do not recompute them.
    */
   private readonly arrowShapes = computed((): readonly ArrowShape[] => {
-    const view = this.viewFrame.value;
-    if (!(view === null ? showArrows.value : view.arrows)) return NO_ARROWS;
+    if (!this.filterFrame.value.arrows) return NO_ARROWS;
     return visibleArrowShapes(
       this.drawnProject.value,
-      this.derived.canvasVisibility.value,
+      this.derived.markingVisibility.value,
     );
   });
 
@@ -507,7 +485,7 @@ export class CanvasController {
     // A thread on a canvas point only appears in the Completa (decision 15); the derived pins
     // already hold only the points of the open page (stage #883, PG4).
     const principal = (this.perspective?.id.value ?? null) === null;
-    return pinPlaces(project, groups, this.derived.canvasVisibility.value, principal);
+    return pinPlaces(project, groups, this.derived.markingVisibility.value, principal);
   });
 
   /**
@@ -531,28 +509,23 @@ export class CanvasController {
     return pointCanvas(project, anchor.containerId, anchor.x, anchor.y);
   });
 
-  /** The frame's interaction state; empty in view mode (view only). */
-  private readonly overlays = computed((): Overlays =>
-    this.viewFrame.value !== null
-      ? NO_OVERLAYS
-      : {
-          draft: this.state.draft.value,
-          hoverLock: this.state.hoverLock.value,
-          hoverMarking: this.state.hoverMarking.value,
-          selection: this.ui.selection.value,
-          review: this.reviewCanvas.value,
-          arrowDraft: this.state.arrowDraft.value,
-          marquee: this.state.marquee.value,
-          pins: this.pinPlaces.value,
-          pinSelected: selectedThreadId(this.ui),
-          draftPin: this.draftPin.value,
-          arrivals: this.arrivalMarks.value,
-        },
-  );
+  /** The frame's interaction state. */
+  private readonly overlays = computed((): Overlays => ({
+    draft: this.state.draft.value,
+    hoverLock: this.state.hoverLock.value,
+    hoverMarking: this.state.hoverMarking.value,
+    selection: this.ui.selection.value,
+    review: this.reviewCanvas.value,
+    arrowDraft: this.state.arrowDraft.value,
+    marquee: this.state.marquee.value,
+    pins: this.pinPlaces.value,
+    pinSelected: selectedThreadId(this.ui),
+    draftPin: this.draftPin.value,
+    arrivals: this.arrivalMarks.value,
+  }));
 
   /** Frame inputs: project, UI, derived data and viewport. */
   private readonly frame = computed((): Frame => {
-    const view = this.viewFrame.value;
     const over = this.overlays.value;
     return {
       project: this.drawnProject.value,
@@ -574,11 +547,11 @@ export class CanvasController {
       viewport: this.view.viewport.value,
       selection: over.selection,
       items: this.selectedItems.value,
-      // View mode and View never draw, even if `ui.mode` is still Draw.
-      mode: view === null && this.ui.editing.value ? this.ui.mode.value : 'navigate',
+      // View never draws, even if `ui.mode` is still Draw.
+      mode: this.ui.editing.value ? this.ui.mode.value : 'navigate',
       locale: locale.value,
       incomplete: this.derived.incompleteMarkings.value,
-      visibility: this.derived.canvasVisibility.value,
+      visibility: this.derived.markingVisibility.value,
       resizeAxes: this.derived.resizableAxes.value,
       drawings: this.drawings.value,
       drawn: this.drawnSet.value,
@@ -587,7 +560,7 @@ export class CanvasController {
       arrows: this.arrowShapes.value,
       arrowDraft: over.arrowDraft,
       marquee: over.marquee,
-      view,
+      filter: this.filterFrame.value,
       pins: over.pins,
       pinSelected: over.pinSelected,
       draftPin: over.draftPin,
@@ -823,10 +796,9 @@ export class CanvasController {
 
   /**
    * Fits all the selected items (zoom and center), with `fitAll`'s margin. It only touches the
-   * view: with no selection, or in View mode, it does nothing.
+   * view: with no selection, it does nothing.
    */
   fitSelection(): void {
-    if (this.ui.viewMode.peek()) return;
     const bounds = selectionCanvasBounds(
       this.drawnProject.peek(),
       peekSelectedItems(this.ui),

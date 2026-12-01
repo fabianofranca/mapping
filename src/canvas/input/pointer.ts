@@ -21,7 +21,7 @@ import { t } from '../../i18n';
 import type { EditorDerived } from '../../store/derived';
 import type { ProjectStore } from '../../store/history';
 import type { ProjectActions } from '../../store/project';
-import { showArrows, wheelZooms } from '../../store/settings';
+import { wheelZooms } from '../../store/settings';
 import {
   addSelectedItems,
   existingItems,
@@ -263,10 +263,9 @@ export class PointerInput {
     return store.readOnly.peek() || (this.o.reviewing?.() ?? false) || !ui.editing.peek();
   }
 
-  /** View mode and View never draw, even if the mode is still Draw. */
+  /** View never draws, even if the mode is still Draw. */
   private drawAllowed(): boolean {
-    const { ui } = this.o;
-    return !ui.viewMode.peek() && ui.editing.peek();
+    return this.o.ui.editing.peek();
   }
 
   private context(rectSelect = false): IntentContext {
@@ -289,9 +288,9 @@ export class PointerInput {
     };
   }
 
-  /** The arrows the touch reaches: the drawn ones ("Show arrows" on, outside view mode). */
+  /** The arrows the touch reaches: the drawn ones (the filter's Arrows item on). */
   private arrowShapes(project: Project | null): readonly ArrowShape[] {
-    if (this.o.ui.viewMode.peek() || !showArrows.peek()) return [];
+    if (!this.o.ui.canvasFilter.peek().arrows) return [];
     return visibleArrowShapes(project, this.o.derived.markingVisibility.peek());
   }
 
@@ -1002,7 +1001,8 @@ export class PointerInput {
     if (isMultiSelectClick(e) || this.lastPointerType === 'touch' || !project || !target)
       return;
     if (this.o.reviewing?.()) return;
-    if (!ui.viewMode.peek() && ui.mode.peek() !== 'navigate') return;
+    // Draw (Edit only) makes a double click mean nothing; in View the mode is always Navigate.
+    if (ui.editing.peek() && ui.mode.peek() !== 'navigate') return;
     const index = projectIndex(project);
     if (target.kind === 'arrow') {
       // The arrow's route (waypoints) belongs to Main only.

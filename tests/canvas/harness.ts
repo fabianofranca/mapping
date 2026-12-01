@@ -16,7 +16,7 @@ import {
   type Project,
 } from '../../src/model';
 import { visibleArrowShapes } from '../../src/canvas/arrowGeometry';
-import type { Frame } from '../../src/canvas/frame';
+import { FILTER_ALL, type Frame } from '../../src/canvas/frame';
 import type { CanvasTokens } from '../../src/canvas/theme';
 import { createCanvasViewState } from '../../src/canvas/viewState';
 import { createEditorDerived, type ComponentSources } from '../../src/store/derived';
@@ -24,8 +24,12 @@ import { createProjectStore } from '../../src/store/history';
 import { createProjectActions } from '../../src/store/project';
 import { locale } from '../../src/store/settings';
 import { textMeasurer } from '../../src/store/textMeasure';
-import { createEditorUi, itemsOf, setViewMode, type EditorUi } from '../../src/store/ui';
-import { onlyScreens } from '../../src/store/viewMode';
+import {
+  setCanvasFilter,
+  FILTER_START,
+  type CanvasFilter,
+} from '../../src/store/canvasFilter';
+import { createEditorUi, itemsOf, type EditorUi } from '../../src/store/ui';
 import { SPEC_ID, componentProject, testCatalog } from '../model/componentFixtures';
 
 export { fakeContext, installFakeCanvas } from './fakeCanvas';
@@ -208,13 +212,13 @@ export function frameOf(editor: Editor, overrides: Partial<Frame> = {}): Frame {
     mode: ui.mode.peek(),
     locale: locale.peek(),
     incomplete: derived.incompleteMarkings.peek(),
-    visibility: derived.canvasVisibility.peek(),
+    visibility: derived.markingVisibility.peek(),
     drawings: derived.drawingsOf(store.project.peek()),
     drawn: derived.drawnMarkings.peek(),
     floating: derived.floatingMarkings.peek(),
     review: null,
-    view: null,
-    arrows: visibleArrowShapes(store.project.peek(), derived.canvasVisibility.peek()),
+    filter: FILTER_ALL,
+    arrows: visibleArrowShapes(store.project.peek(), derived.markingVisibility.peek()),
     arrowDraft: null,
     marquee: null,
     pins: [],
@@ -270,13 +274,23 @@ export function componentEditor() {
   return { ...editorFor(componentCanvasProject(), false, sources), sources };
 }
 
+/** Changes the canvas filter's items (the eye); the rest stays. */
+export function setFilter(
+  ui: EditorUi,
+  patch: Partial<
+    Pick<CanvasFilter, 'containers' | 'images' | 'outline' | 'names' | 'arrows'>
+  >,
+): void {
+  setCanvasFilter(ui, patch);
+}
+
 /**
- * Turns view mode on or off with **Screens only** (containers, images and drawings; without
- * outline, name or arrows): the canvas that the old Clean view gave.
+ * Turns the **Screens only** filter on or off: containers, images and drawings stay;
+ * outline, names and arrows go (on); everything checked again (off).
  */
 export function setOnlyScreens(ui: EditorUi, on: boolean): void {
-  if (on) onlyScreens(ui);
-  setViewMode(ui, on);
+  if (on) setCanvasFilter(ui, { outline: false, names: false, arrows: false });
+  else ui.canvasFilter.value = FILTER_START;
 }
 
 /** The Konva stage that `CanvasController` mounted in `container`. */

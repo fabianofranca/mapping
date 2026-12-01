@@ -2833,10 +2833,10 @@ export const ANNOTATED_FILES: readonly PathException[] = [
       'shared fixture data (names Porta, Maçaneta, Fechadura, Lataria, Vidros, image files lateral/frente of sampleProject) asserted by tests/',
   },
   {
-    path: 'tests/components/viewModePanel.test.tsx',
+    path: 'tests/components/canvasFilterPanel.test.tsx',
     annotated: true,
     reason:
-      "shared fixture data (layers 'Camada A', 'Camada B', 'Só dados' of viewModeFixtures) asserted by tests/canvas and tests/store",
+      "shared fixture data (spec 'Duas' and layers 'Camada A', 'Camada B' of viewModeFixtures) asserted by tests/canvas and tests/store",
   },
   {
     path: 'tests/components/wrapMenus.test.tsx',

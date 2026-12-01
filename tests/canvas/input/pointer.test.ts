@@ -19,16 +19,16 @@ import {
   type Project,
 } from '../../../src/model';
 import { t } from '../../../src/i18n';
-import { setShowArrows, setWheelZooms } from '../../../src/store/settings';
+import { setWheelZooms } from '../../../src/store/settings';
 import {
   peekSelectedItems,
   selectItems,
-  setViewMode,
+  setEditing,
   type Selection,
   type SelectionItem,
 } from '../../../src/store/ui';
 import { arrowProject, withArrow } from '../../model/arrowFixtures';
-import { canvasProject, editorFor, setOnlyScreens } from '../harness';
+import { canvasProject, editorFor, setFilter, setOnlyScreens } from '../harness';
 import { signal } from '@preact/signals';
 import type { ComponentSources } from '../../../src/store/derived';
 import { setFieldValue } from '../../../src/model';
@@ -1826,8 +1826,6 @@ describe('PointerInput: arrows (ME4)', () => {
     return n;
   };
 
-  afterEach(() => setShowArrows(true));
-
   describe('selection by the stroke', () => {
     it('clicking near the stroke selects the arrow; far from it, the container; Shift toggles', () => {
       const s = setup(false, straightProject());
@@ -1846,25 +1844,50 @@ describe('PointerInput: arrows (ME4)', () => {
       s.cleanup();
     });
 
-    it('"Show arrows" off or view mode: the stroke does not receive the tap', () => {
+    it('the Arrows filter off (or Screens only): the stroke does not receive the tap', () => {
       const s = setup(false, straightProject());
-      setShowArrows(false);
-      s.click(500, 475);
-      expect(s.ui.selection.value).toEqual({ kind: 'image', id: 'A' });
-      setShowArrows(true);
-      setOnlyScreens(s.ui, true);
+      setFilter(s.ui, { arrows: false });
       s.click(500, 475);
       expect(s.ui.selection.value).toEqual({ kind: 'image', id: 'A' });
       s.cleanup();
+      const screens = setup(false, straightProject());
+      setOnlyScreens(screens.ui, true);
+      screens.click(500, 475);
+      expect(screens.ui.selection.value).toEqual({ kind: 'image', id: 'A' });
+      screens.cleanup();
     });
 
-    it('in view mode, even with the arrows in view, the stroke does not receive the tap and the mode does not become Draw', () => {
+    it('in View the stroke receives the tap too (selection works), and the mode stays Navigate', () => {
       const s = setup(false, straightProject());
       s.ui.mode.value = 'draw';
-      setViewMode(s.ui, true);
+      setEditing(s.ui, false);
       expect(s.ui.mode.value).toBe('navigate');
       s.click(500, 475);
-      expect(s.ui.selection.value).toEqual({ kind: 'image', id: 'A' });
+      expect(s.ui.selection.value).toEqual({ kind: 'arrow', id: 'r1' });
+      s.cleanup();
+    });
+
+    it('a hidden arrow (Arrows off) is not reached by the selection rectangle', () => {
+      const s = setup(false, straightProject());
+      const sweep = () => {
+        s.ui.selection.value = null;
+        s.fire('pointerdown', -50, -50, { shift: true });
+        s.fire('pointermove', 800, 500, { shift: true });
+        s.fire('pointermove', 2000, 2000, { shift: true });
+        s.fire('pointerup', 2000, 2000, { shift: true });
+        return peekSelectedItems(s.ui).map((i) => i.kind);
+      };
+      expect(sweep()).toContain('arrow');
+      setFilter(s.ui, { arrows: false });
+      expect(sweep()).not.toContain('arrow');
+      s.cleanup();
+    });
+
+    it('a marking with neither outline nor name is still clicked by its area', () => {
+      const s = setup();
+      setFilter(s.ui, { outline: false, names: false });
+      s.click(250, 250);
+      expect(s.ui.selection.value).toEqual({ kind: 'marking', id: 'M2' });
       s.cleanup();
     });
 

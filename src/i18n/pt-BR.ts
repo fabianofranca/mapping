@@ -298,22 +298,16 @@ export const ptBR: Dictionary = {
   'editor.projectMenuName': '{name}: ações do projeto',
   'editor.appName': 'Mapping',
 
-  'view.viewMode': 'Visualizar',
-  'view.viewModeHint': 'Modo visualização: o canvas só para ver, sem seleção nem edição',
   'view.panelOpen': 'Mostrar no canvas',
   'view.panelTitle': 'Mostrar no canvas',
-  'view.panelHint': 'Só para ver: nada se seleciona nem se edita.',
+  'view.groupDrawings': 'Desenhos',
   'view.groupElements': 'Elementos',
-  'view.groupLayers': 'Camadas com desenho',
   'view.containers': 'Containers',
   'view.images': 'Imagens',
   'view.outline': 'Contorno das marcações',
   'view.names': 'Nome das marcações',
   'view.panelArrows': 'Setas',
   'view.panelArrowsHint': 'continuam ligando os mesmos pontos',
-  'view.showAll': 'Mostrar tudo',
-  'view.onlyScreens': 'Só as telas',
-  'status.viewMode': 'Modo visualização: só para ver. Esc ou Alt+H sai.',
   'view.list': 'Lista',
 
   'list.title': 'Lista de anotações',
@@ -1186,7 +1180,6 @@ export const ptBR: Dictionary = {
   'image.replaceLocked':
     'A imagem ou uma marcação dela está trancada: só dá para trocar por um arquivo do mesmo tamanho.',
   'marking.error.locked': 'A marcação está trancada. Destranque para alterar.',
-  'shortcuts.viewMode': 'Visualizar',
   'shortcuts.toggleLock': 'Trancar ou destrancar o item selecionado',
   'editor.externalUpdated': 'Projeto atualizado por fora.',
   'review.readOnly':
@@ -1545,8 +1538,6 @@ export const ptBR: Dictionary = {
   'image.deleteArrows': '{arrows} seta(s) ligada(s) às marcações dele também saem.',
   'multi.arrows': '{count} seta(s)',
   'multi.deleteArrows': '{arrows} seta(s) ligada(s) também saem.',
-  'view.arrows': 'Mostrar setas',
-  'view.arrowsHint': 'Desenha no canvas as setas que ligam as marcações',
   'view.wheelZooms': 'Roda do mouse dá zoom',
   'view.wheelZoomsHint':
     'Ligado: a roda sem Ctrl ou ⌘ dá zoom em vez de deslocar. No trackpad, dois dedos também dão zoom (o navegador não os distingue). A pinça sempre dá zoom.',
