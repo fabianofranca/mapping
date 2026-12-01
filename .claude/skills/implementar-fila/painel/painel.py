@@ -5055,7 +5055,7 @@ def cmd_reconcile(a):
 
     # Steps 3-5: single atomic apply transaction over state/
     parser = build_parser()
-    BATCH = Sessao(state_dir)
+    BATCH = open_session(state_dir)
     BATCH.deferred = True
     try:
         # Step 3: sync paralelo from config/queue.json into meta
