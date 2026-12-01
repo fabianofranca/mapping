@@ -328,6 +328,26 @@ describe('the intrinsic width', () => {
   });
 });
 
+describe('the intrinsic width of a wrapping row', () => {
+  it('max-content sums a single line and loses the padding the ends ignore', () => {
+    const outer: Json = {
+      type: 'frame',
+      name: 'outer',
+      width: 'hug',
+      height: 'hug',
+      layout: { type: 'row' },
+      children: [
+        card(
+          { ...ROW, wrap: 'wrap' },
+          [rect('a', 30, 20, ignoring('start')), rect('b', 30, 20)],
+          { width: 'max-content', height: 40 },
+        ),
+      ],
+    };
+    expect(hug(outer, null).width).toBe(30 + 4 + 30 + 16);
+  });
+});
+
 describe('wrap', () => {
   const wrapped = (kidExtras: Json[], extra: Json = {}): Json =>
     card(

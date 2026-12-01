@@ -2312,7 +2312,7 @@ function createEngine(
     const sums =
       layout.kind === 'row' && (layout.wrap === 'none' || mode === 'max-content');
     // `ignorePadding`: a row's ends lose their padding; a column's child takes its cross padding off its own part.
-    if (sums && layout.wrap === 'none')
+    if (sums)
       return flowExtent(parts, layout.gap) + padAxis(withMainBleed(layout, kids), 'w');
     const bleeds = crossBleeds(layout, kids, 'w');
     const total = sums
