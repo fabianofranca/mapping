@@ -14,7 +14,6 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   applySpecialization,
-  createProject,
   parseSpecText,
   serialize,
   type Spec,
@@ -24,6 +23,7 @@ import { NOW } from '../model/fixtures';
 import { jpegBytes, pngBytes } from '../support/imageBytes';
 import { errorOf, ok } from './proposalSupport';
 import { connect, type Connection } from './workspace';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 // validate_library, list_components, get_component and get_specialization serving v4 (phase
 // B2). The test package is the Material 3 from `tests/fixtures/material3/`.
@@ -203,7 +203,7 @@ beforeAll(async () => {
     readFileSync(join(MATERIAL3, 'material3.spec.json'), 'utf8'),
   );
   if (!parsed.ok) throw new Error(parsed.errors.join('\n'));
-  let p = createProject({
+  let p = projectWithLayer({
     name: 'Screens',
     now: NOW,
     firstLayer: {

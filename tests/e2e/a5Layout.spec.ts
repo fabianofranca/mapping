@@ -5,11 +5,11 @@ import {
   addTypedAnnotation,
   applySpecialization,
   createMarking,
-  createProject,
   parseSpec,
   serialize,
 } from '../../src/model';
 import { blocksPng } from './png';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 const NOW = '2026-11-05T12:00:00.000Z';
 async function zip(): Promise<Buffer> {
@@ -56,7 +56,7 @@ async function zip(): Promise<Buffer> {
   };
   const parsed = parseSpec(specRaw);
   if (!parsed.ok) throw new Error(parsed.errors.join());
-  let p = createProject({
+  let p = projectWithLayer({
     name: 'P',
     now: NOW,
     firstLayer: { id: 'L1', name: 'Components', color: '#1e88e5' },

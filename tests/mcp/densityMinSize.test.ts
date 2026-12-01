@@ -12,7 +12,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   addContainer,
   applySpecialization,
-  createProject,
   parseSpecText,
   serialize,
   setContainerDensity,
@@ -22,6 +21,7 @@ import type { Operation } from '../../mcp/operations';
 import { Roots } from '../../mcp/paths';
 import { findProject, loadProject, type LoadedProject } from '../../mcp/projects';
 import { NOW } from '../model/fixtures';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 // CL2 (#1715): the `create_marking` minimum with a component is in pixels (`minSize` × container
 // density); `density: 1` in the MCP does not write the key.
@@ -38,7 +38,7 @@ beforeAll(async () => {
     readFileSync(join(LIBRARY, 'material3.spec.json'), 'utf8'),
   );
   if (!parsed.ok) throw new Error('invalid material3');
-  let p = createProject({
+  let p = projectWithLayer({
     name: 'Telas',
     now: NOW,
     firstLayer: { id: LAYER, name: 'Layer 1', color: '#D32F2F' },

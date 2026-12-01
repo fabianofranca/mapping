@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createProject, imageCanvasRect, materializedIds } from '../../src/model';
+import { imageCanvasRect, materializedIds } from '../../src/model';
 import type { Arrow, Marking, Project, ProjectContainer, Rect } from '../../src/model';
 import type { Size } from '../../src/model/geometry';
 import {
@@ -13,6 +13,7 @@ import {
 } from '../support/settleReference';
 import { materialize, plainTyped } from '../support/structureFixtures';
 import { componentProject } from './componentFixtures';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 // Equivalence by random draw (#882, decision 1): `settleHierarchy` and `enclosingAmong` must give
 // EXACTLY the same result as the frozen reference (`tests/support/settleReference.ts`,
@@ -364,7 +365,7 @@ function genProject(rng: Rng): Project {
     genMarking(rng, i, keys, spaces),
   );
   const markings = assignParents(rng, raw);
-  const base = createProject({
+  const base = projectWithLayer({
     id: 'equivalence',
     name: 'Equivalence',
     now: '2026-11-08T00:00:00.000Z',

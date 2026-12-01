@@ -36,7 +36,6 @@ export const ptBR: Dictionary = {
   'common.copied': 'ID copiado.',
   'common.copyFailed': 'Não foi possível copiar.',
 
-  'layer.defaultName': 'Camada 1',
   'project.untitled': 'Projeto sem nome',
   'project.name': 'Nome do projeto',
 

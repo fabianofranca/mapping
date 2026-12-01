@@ -301,7 +301,9 @@ export function registerTools(
         firstLayerName: z
           .string()
           .optional()
-          .describe('Name of the first layer (default: "Layer 1").'),
+          .describe(
+            'Ignored: a project is born without a free layer (a free layer is created with its first annotation).',
+          ),
         notes: z
           .boolean()
           .optional()

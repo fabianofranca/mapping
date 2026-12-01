@@ -15,7 +15,6 @@ import {
   buildPerspective,
   createMarking,
   createPage,
-  createProject,
   serialize,
   type Project,
 } from '../../src/model';
@@ -24,6 +23,7 @@ import { createCodeWorkspace, type CodeWorkspace } from './codeWorkspace';
 import { errorOf, ok } from './proposalSupport';
 import { readThread, seedThread } from './threadSupport';
 import { codeOf, connect, PNG_1X1, uuidFor, type Connection } from './workspace';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 // Pages through the MCP (stage #883, PG5): the read side learns about them. `get_project` lists `pages` and,
 // with several, asks for `page` to list containers; `list_markings` and `get_perspective` take `page`; the
@@ -76,7 +76,7 @@ const ref = (project: string, letter: string, name: string) =>
 
 /** Two containers (one per page), a container marking and a canvas marking on each page, and a perspective with both roots. */
 function sample(pages: 1 | 2): Project {
-  let p = createProject({
+  let p = projectWithLayer({
     name: 'Pages',
     now: NOW,
     firstLayer: { id: id('L1'), name: 'Layer 1', color: '#D32F2F' },

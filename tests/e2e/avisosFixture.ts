@@ -5,12 +5,12 @@ import {
   addTypedAnnotation,
   applySpecialization,
   createMarking,
-  createProject,
   parseSpec,
   renameMarking,
   serialize,
   specFiles,
 } from '../../src/model';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 // "Notices" project of R18 (`docs/TESTING.md`): the `avisos-demo` specialization applied and the
 // Card and Simple markings with a typed annotation, to check the Details headers.
@@ -24,7 +24,7 @@ export async function avisosZip(): Promise<Buffer> {
     JSON.parse(readFileSync('tests/e2e/fixtures/avisos-demo.spec.json', 'utf8')),
   );
   if (!parsed.ok) throw new Error(parsed.errors.join('\n'));
-  let p = createProject({
+  let p = projectWithLayer({
     id: '00000000-0000-4000-8000-000000000e2e',
     name: 'Notices',
     now: NOW,

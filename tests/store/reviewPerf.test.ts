@@ -4,7 +4,6 @@ import {
   addAnnotation,
   addContainer,
   createMarking,
-  createProject,
   projectIndex,
   renameMarking,
   type Project,
@@ -16,6 +15,7 @@ import { createEditorUi } from '../../src/store/ui';
 import { propose } from '../model/proposalFixtures';
 import { buildLargeProject } from '../model/largeProject';
 import { openHarness } from './proposalHarness';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 beforeEach(() => localStorage.clear());
 
@@ -25,7 +25,7 @@ const BUDGET_OPTIONS = { retry: 1 };
 
 /** An image with `n` markings; the proposal renames all of them and creates an annotation on each. */
 function bigScenario(n: number) {
-  let base: Project = createProject({
+  let base: Project = projectWithLayer({
     name: 'Large',
     now: '2026-09-30T12:00:00.000Z',
     firstLayer: { id: 'L1', name: 'Layer', color: '#D32F2F' },

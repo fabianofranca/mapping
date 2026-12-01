@@ -37,7 +37,6 @@ export const enUS = {
   'common.copied': 'ID copied.',
   'common.copyFailed': 'Could not copy.',
 
-  'layer.defaultName': 'Layer 1',
   'project.untitled': 'Untitled project',
   'project.name': 'Project name',
 

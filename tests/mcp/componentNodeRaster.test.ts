@@ -2,12 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import {
-  createProject,
-  applySpecialization,
-  parseSpecText,
-  serialize,
-} from '../../src/model';
+import { applySpecialization, parseSpecText, serialize } from '../../src/model';
 import { runBatch } from '../../mcp/batch';
 import { decodeImage } from '../../mcp/image/codecs';
 import type { Raster } from '../../mcp/image/raster';
@@ -17,6 +12,7 @@ import { Roots } from '../../mcp/paths';
 import { findProject, loadProject } from '../../mcp/projects';
 import { renderMarking } from '../../mcp/renderImage';
 import { NOW } from '../model/fixtures';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 // CC2: `render_marking` of an instance of a composed component paints the inner colors (the one
 // the node's `provide` passes included), and after the inner file changes on disk a new
@@ -108,7 +104,7 @@ beforeAll(async () => {
   writeFileSync(innerFile, JSON.stringify(inner('#0000ff')));
   const parsed = parseSpecText(JSON.stringify(SPEC));
   if (!parsed.ok) throw new Error(`invalid spec: ${JSON.stringify(parsed)}`);
-  let p = createProject({
+  let p = projectWithLayer({
     name: 'Telas',
     now: NOW,
     firstLayer: { id: LAYER, name: 'Layer 1', color: '#D32F2F' },

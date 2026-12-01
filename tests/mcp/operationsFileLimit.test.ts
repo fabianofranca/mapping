@@ -5,8 +5,9 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createServer } from '../../mcp/server';
-import { createProject, serialize } from '../../src/model';
+import { serialize } from '../../src/model';
 import { NOW } from '../model/fixtures';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 // Phase AR3 (stage #2927, decisions 11 and 15): an `operationsFile` batch takes up to 5,000 operations in
 // the read-only tools (`plan_changes`, `render_container`, `render_marking`); `propose_changes` and
@@ -18,7 +19,7 @@ let client: Client;
 beforeAll(async () => {
   root = mkdtempSync(join(tmpdir(), 'mapping-ops-limit-'));
   mkdirSync(join(root, 'limite'), { recursive: true });
-  const project = createProject({
+  const project = projectWithLayer({
     name: 'limite',
     now: NOW,
     firstLayer: { id: 'L1', name: 'Layer 1', color: '#6750A4' },

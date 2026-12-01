@@ -3,7 +3,6 @@ import { mkdir, readFile, realpath, stat } from 'node:fs/promises';
 import { basename, dirname, join, relative } from 'node:path';
 import { NOTES_LIBRARY } from '../libraries/notes';
 import {
-  DEFAULT_LAYER_COLOR,
   GITIGNORE_FILE,
   MAPPING_FILE,
   applyBundledLibrary,
@@ -15,8 +14,6 @@ import {
 import { ToolError } from './errors';
 import { Roots, writeFileAtomic } from './paths';
 import { errnoCode, writeNewFile } from './proposalStore';
-
-const DEFAULT_FIRST_LAYER = 'Layer 1';
 
 async function exists(path: string): Promise<boolean> {
   try {
@@ -74,6 +71,7 @@ export interface CreateProjectArgs {
   readonly path: string;
   readonly name: string;
   readonly root?: string;
+  /** Ignored: a project is born without a free layer; the warning comes with the MCP phase. */
   readonly firstLayerName?: string;
   /**
    * Applies the bundled notes library (the `Notes` layer, `specs/notes/`). Default `true`; `false`
@@ -115,11 +113,6 @@ export async function createProjectFolder(
   let project = createProject({
     name,
     now: new Date().toISOString(),
-    firstLayer: {
-      id: randomUUID(),
-      name: args.firstLayerName?.trim() || DEFAULT_FIRST_LAYER,
-      color: DEFAULT_LAYER_COLOR,
-    },
   });
   // Like the app: the notes library goes in by default, through the path of any library.
   let packageFiles = new Map<string, string>();

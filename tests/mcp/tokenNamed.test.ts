@@ -2,13 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import {
-  addContainer,
-  applySpecialization,
-  createProject,
-  parseSpec,
-  serialize,
-} from '../../src/model';
+import { addContainer, applySpecialization, parseSpec, serialize } from '../../src/model';
 import { NOW } from '../model/fixtures';
 import {
   FIT_COMPONENTS,
@@ -18,6 +12,7 @@ import {
 } from '../model/fitFixtures';
 import { ok } from './proposalSupport';
 import { connect, type Connection } from './workspace';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 // FN2 (decisions 9 and 10 of #2825): `measure_component` resolves a `$tokenNamed` in the project's applied
 // libraries, the same lookup the app's model uses: a family token that only a SECOND applied library declares
@@ -126,7 +121,7 @@ beforeAll(async () => {
       JSON.stringify(component),
     );
   }
-  let p = createProject({
+  let p = projectWithLayer({
     name: 'Screens',
     now: NOW,
     firstLayer: { id: LAYER, name: 'Layer 1', color: '#D32F2F' },

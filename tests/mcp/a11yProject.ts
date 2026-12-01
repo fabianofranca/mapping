@@ -7,7 +7,6 @@ import {
   applySpecialization,
   approximateMeasurer,
   createMarking,
-  createProject,
   loadSpecComponents,
   parseSpecText,
   addTableRow,
@@ -19,6 +18,7 @@ import {
   type Rect,
 } from '../../src/model';
 import { NOW } from '../model/fixtures';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 // The project of the `tests/fixtures/accessibility` library (a 1080 x 2400 px container at the density the test asks for)
 // with the markings the test places: pure model, shared by the model tests and the MCP workspace (stage #1128, A3).
@@ -97,7 +97,7 @@ export function a11yMcpProject(
   options: A11yOptions = {},
 ): Project {
   const { spec, catalog } = a11yMcpLibrary(options);
-  let p = createProject({
+  let p = projectWithLayer({
     name: 'Accessibility',
     now: NOW,
     firstLayer: { id: LAYER, name: 'Layer 1', color: '#D32F2F' },

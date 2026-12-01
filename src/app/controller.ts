@@ -6,7 +6,6 @@ import { signal, type Signal } from '@preact/signals';
 import { NOTES_LIBRARY } from '../../libraries/notes';
 import { t } from '../i18n';
 import {
-  DEFAULT_LAYER_COLOR,
   applyBundledLibrary,
   bundledLibraryDiskFiles,
   createProject,
@@ -116,11 +115,6 @@ function newProject(name: string): Project {
     name,
     now: new Date().toISOString(),
     firstPage: { name: t('page.defaultName') },
-    firstLayer: {
-      id: crypto.randomUUID(),
-      name: t('layer.defaultName'),
-      color: DEFAULT_LAYER_COLOR,
-    },
   });
   return applyBundledLibrary(blank, NOTES_LIBRARY).project;
 }

@@ -10,7 +10,6 @@ import type {
   EntryInput,
   JsonValue,
   LabelTexts,
-  Layer,
   Marking,
   Perspective,
   Placement,
@@ -484,17 +483,11 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
   };
 
   return {
-    newProject(
-      name: string,
-      now: string,
-      firstLayer: Omit<Layer, 'id' | 'spec'>,
-      firstPageName?: string,
-    ): void {
+    newProject(name: string, now: string, firstPageName?: string): void {
       store.load(
         model.createProject({
           name,
           now,
-          firstLayer: { ...firstLayer, id: newId() },
           ...(firstPageName === undefined ? {} : { firstPage: { name: firstPageName } }),
         }),
       );

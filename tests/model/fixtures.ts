@@ -3,17 +3,17 @@ import {
   addContainer,
   addLayer,
   createMarking,
-  createProject,
   validateProject,
   type Project,
 } from '../../src/model';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 export const NOW = '2026-09-30T12:00:00.000Z';
 /** Fixed identity of the test projects (the generated files need to be stable). */
 export const PROJECT_ID = '00000000-0000-4000-8000-000000000001';
 
 export function emptyProject(): Project {
-  return createProject({
+  return projectWithLayer({
     id: PROJECT_ID,
     name: 'Teste',
     now: NOW,
