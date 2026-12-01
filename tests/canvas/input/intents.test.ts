@@ -767,6 +767,40 @@ describe('arrows on tap and on handles', () => {
     expect(intentAt(context, { x: 0, y: 0 })).toEqual({ kind: 'pan' });
   });
 
+  it('with a perspective open every handle of the selected arrow still gives arrow-handle (stage #2798)', () => {
+    const open = {
+      perspectiveOpen: true,
+      selection: { kind: 'arrow', id: 'r1' },
+    } as const;
+    const withPoint = setArrowRoute(base(), 'r1', [{ x: 700, y: 300 }]);
+    const context = arrowCtx(withPoint, open);
+    expect(intentAt(context, { x: 402, y: 251 })).toMatchObject({
+      handle: { kind: 'end', end: 'from' },
+    });
+    expect(intentAt(context, { x: 701, y: 301 })).toMatchObject({
+      kind: 'arrow-handle',
+      handle: { kind: 'point', index: 0 },
+    });
+    expect(intentAt(context, { x: 550, y: 276 })).toMatchObject({
+      kind: 'arrow-handle',
+      handle: { kind: 'mid', index: 0 },
+    });
+    const elbow = arrowCtx(setArrowStyle(base(), 'r1', 'elbow'), open);
+    expect(intentAt(elbow, { x: 500, y: 475 })).toMatchObject({
+      kind: 'arrow-handle',
+      handle: { kind: 'segment', index: 0 },
+    });
+  });
+
+  it('with a perspective open a locked arrow stays `locked`', () => {
+    const p = withArrow(base(), 'r2', 'a3', 'b2', { locked: true });
+    const context = arrowCtx(p, {
+      perspectiveOpen: true,
+      selection: { kind: 'arrow', id: 'r2' },
+    });
+    expect(intentAt(context, { x: 800, y: 700 })).toEqual({ kind: 'locked' });
+  });
+
   it('read-only, Draw, space and Clean view (without `arrows`): no handles', () => {
     const p = base();
     const select = { selection: { kind: 'arrow', id: 'r1' } } as const;

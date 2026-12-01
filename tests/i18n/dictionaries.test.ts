@@ -113,6 +113,8 @@ describe('dictionaries', () => {
       'model.icons.invalid',
       'marking.pathSeparator',
       'arrow.label',
+      // "Layout" is the same word in both languages.
+      'arrow.layout',
       'marking.x',
       'marking.y',
       'layer.deleteCount',

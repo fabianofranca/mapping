@@ -6,7 +6,32 @@ import { menuKeyDown, useFocusFirstItem } from './useMenuNavigation';
 
 // Popover menu (the "project ▾" of the main bar). It does not use a dialog: closes with Esc,
 // on click outside and on choosing an item, and works on `file://` (no new API). On every
-// close, the focus that was on the menu returns to the button (stage 8, F6).
+// close, the focus that was on the menu returns to the button (stage 8, F6). A menu that would
+// cross the bottom of the visible area (the panel's scrolling body or the window) opens upward when
+// there is room above, and otherwise scrolls into view (CL1.1, stage #2798).
+
+/** The visible band (top and bottom, in screen px) that the menu of `host` has to fit in. */
+function visibleBand(host: HTMLElement): { top: number; bottom: number } {
+  let top = 0;
+  let bottom = window.innerHeight;
+  for (let el = host.parentElement; el; el = el.parentElement) {
+    if (getComputedStyle(el).overflowY === 'visible') continue;
+    const r = el.getBoundingClientRect();
+    top = Math.max(top, r.top);
+    bottom = Math.min(bottom, r.bottom);
+  }
+  return { top, bottom };
+}
+
+/** Where the open menu goes: `up` when it overflows below and fits above, else scrolled into view. */
+function placeMenu(host: HTMLElement, list: HTMLElement): boolean {
+  const band = visibleBand(host);
+  const below = list.getBoundingClientRect();
+  if (below.bottom <= band.bottom) return false;
+  if (host.getBoundingClientRect().top - band.top >= below.height) return true;
+  list.scrollIntoView({ block: 'nearest' });
+  return false;
+}
 
 interface MenuPopoverProps {
   /** Text of the button that opens the menu. */
@@ -27,6 +52,8 @@ export function MenuPopover({
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const [up, setUp] = useState(false);
 
   const close = () => {
     returnFocusToTrigger(root.current, trigger.current);
@@ -41,6 +68,15 @@ export function MenuPopover({
     };
     document.addEventListener('pointerdown', onDown);
     return () => document.removeEventListener('pointerdown', onDown);
+  }, [open]);
+
+  // Before the paint: measures the menu opened below and flips it upward if it does not fit.
+  useLayoutEffect(() => {
+    if (!open) {
+      setUp(false);
+      return;
+    }
+    if (root.current && list.current) setUp(placeMenu(root.current, list.current));
   }, [open]);
 
   useFocusFirstItem(root, open);
@@ -67,7 +103,12 @@ export function MenuPopover({
         // Closes on capture, before the click reaches the item: focus is already on the trigger
         // when the item acts (a dialog opened by it keeps the trigger as its opener).
         // The list only leaves on the next render, so the item still receives the click.
-        <div class="menu-list" role="menu" onClickCapture={close}>
+        <div
+          ref={list}
+          class={up ? 'menu-list menu-list-up' : 'menu-list'}
+          role="menu"
+          onClickCapture={close}
+        >
           {children}
         </div>
       )}

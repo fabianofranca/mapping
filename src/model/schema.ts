@@ -187,16 +187,32 @@ export const arrowSchema = z.object({
   locked: z.boolean().default(false),
 });
 
+/** The layout of an arrow in a perspective (v28): all five fields are required (a whole entry). */
+export const perspectiveArrowSchema = z.object({
+  arrow: id,
+  fromSide: z.enum(['top', 'right', 'bottom', 'left']).nullable(),
+  toSide: z.enum(['top', 'right', 'bottom', 'left']).nullable(),
+  points: z.array(pointSchema),
+  style: z.enum(['straight', 'curve', 'elbow']),
+});
+
 /** Position of a root in a perspective (v16). */
 export const perspectiveItemSchema = z.object({ root: id, x: finite, y: finite });
 
 /** "For everyone" perspective (v16). Name uniqueness and root validity are invariants. */
-export const perspectiveSchema = z.object({
-  id,
-  name: z.string(),
-  hiddenLayers: z.array(id),
-  items: z.array(perspectiveItemSchema),
-});
+export const perspectiveSchema = z
+  .object({
+    id,
+    name: z.string(),
+    hiddenLayers: z.array(id),
+    items: z.array(perspectiveItemSchema),
+    /** Layout of arrows of its own (v28); absent or empty reads as none. */
+    arrows: z.array(perspectiveArrowSchema).optional(),
+  })
+  // An empty list reads as absent: the key is left out, not set to `undefined`.
+  .transform(({ arrows, ...rest }) =>
+    arrows && arrows.length > 0 ? { ...rest, arrows } : rest,
+  );
 
 /** "Came from…" mark (v16). */
 export const arrivalSchema = z.object({ root: id, from: id, fromName: z.string() });

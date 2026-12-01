@@ -1,5 +1,6 @@
 import {
   arrowShownIn,
+  perspectiveArrowOf,
   perspectiveRootSet,
   projectIndex,
   type Perspective,
@@ -150,11 +151,23 @@ export function perspectivesOfRoot(p: Project, root: string): Json[] {
   });
 }
 
-/** In which perspectives the arrow appears (both ends in the view). */
+/**
+ * In which perspectives the arrow appears (both ends in the view), with the `style` it shows there (the perspective's
+ * own, or Full's) and whether the perspective has its own layout of it (`ownLayout`, stage #2798).
+ */
 export function perspectivesOfArrow(p: Project, arrowId: string): Json[] {
+  const arrow = projectIndex(p).arrows.get(arrowId);
   return p.perspectives
     .filter((perspective) => arrowShownIn(p, perspective, arrowId))
-    .map((perspective) => ({ id: perspective.id, name: perspective.name }));
+    .map((perspective) => {
+      const own = perspectiveArrowOf(perspective, arrowId);
+      return {
+        id: perspective.id,
+        name: perspective.name,
+        style: own?.style ?? arrow?.style,
+        ownLayout: own !== undefined,
+      };
+    });
 }
 
 /** `root` (reference) and `perspectives` of an item (container or marking). */
