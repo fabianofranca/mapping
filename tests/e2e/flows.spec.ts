@@ -11,6 +11,7 @@ import {
   openExport,
   selectedRect,
 } from './helpers';
+import { openFreeLayerProject } from './freeLayerFixture';
 
 const SDUI = join(process.cwd(), 'examples', 'specs', 'sdui.json');
 const MODELO = join(process.cwd(), 'examples', 'specs', 'data-model.json');
@@ -18,11 +19,12 @@ const MODELO = join(process.cwd(), 'examples', 'specs', 'data-model.json');
 test('new project → image → marking → annotation → zip with the mapping.json', async ({
   page,
 }) => {
-  await createProject(page, 'E2E project');
+  // Stage #3180: a new project has no free layer, so start from one that has it.
+  await openFreeLayerProject(page, 'E2E project');
   await addImage(page);
   await drawMarking(page, await canvasPoint(page));
   await page
-    .getByRole('button', { name: /Add annotation to layer/ })
+    .getByRole('button', { name: 'Add annotation to layer Layer 1' })
     .first()
     .click();
   await page.getByLabel('Annotation name').fill('Sign in button');
@@ -64,7 +66,8 @@ test('new project → image → marking → annotation → zip with the mapping.
 });
 
 test('SDUI example → Input with `data` pointing to a free tuple', async ({ page }) => {
-  await createProject(page, 'SDUI project');
+  // Stage #3180: the free annotation needs a free layer, which a new project no longer has.
+  await openFreeLayerProject(page, 'SDUI project');
   await addImage(page);
   await drawMarking(page, await canvasPoint(page));
   await applySpecialization(page, SDUI);
@@ -189,7 +192,7 @@ test('desktop: tool windows open, resize and are remembered', async ({ page }) =
 
 // R6: Tree and Layers as windows on the left (B3).
 test('desktop: Tree and Layers share the left column', async ({ page }) => {
-  await createProject(page, 'Layers project');
+  await openFreeLayerProject(page, 'Layers project');
   await addImage(page);
   await drawMarking(page, await canvasPoint(page));
 
@@ -203,14 +206,15 @@ test('desktop: Tree and Layers share the left column', async ({ page }) => {
   expect(l.width).toBe(t.width);
   expect(l.y).toBeGreaterThanOrEqual(t.y + t.height - 1);
 
-  // New layer from the header; rename in the row itself. The new project already has the
-  // Notes layer (notes library applied by default): the new one is the third.
-  await layers.getByRole('button', { name: 'New layer' }).click();
+  // Stage #3180: there is no "New layer" button (a free layer is born with its first annotation);
+  // the prepared project has one free layer, renamed in the row itself next to the Notes layer.
+  await expect(layers.getByRole('button', { name: 'New layer' })).toHaveCount(0);
   const names = layers.getByLabel('Layer name');
-  await expect(names).toHaveCount(3);
-  await names.nth(2).fill('Painting');
-  await names.nth(2).press('Enter');
-  await expect(names.nth(2)).toHaveValue('Painting');
+  await expect(names).toHaveCount(2);
+  const free = names.nth(1);
+  await free.fill('Painting');
+  await free.press('Enter');
+  await expect(free).toHaveValue('Painting');
 
   // The palette opens in a popover, changes the color and closes.
   await layers.getByRole('button', { name: 'Color of layer Painting' }).click();
@@ -231,7 +235,7 @@ test('desktop: Tree and Layers share the left column', async ({ page }) => {
   await layers.getByRole('button', { name: 'More actions for layer Painting' }).click();
   await page.getByRole('menuitem', { name: 'Delete layer' }).click();
   await page.getByRole('button', { name: 'Delete', exact: true }).click();
-  await expect(names).toHaveCount(2);
+  await expect(names).toHaveCount(1);
 
   // The "without annotation" mode is in the window footer.
   const mode = layers.getByLabel('Markings without annotations');
