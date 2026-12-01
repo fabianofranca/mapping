@@ -37,7 +37,7 @@ export interface PerspectiveArrowEdit {
   readonly style?: ArrowStyle;
 }
 
-function checkEdit(edit: PerspectiveArrowEdit): void {
+function checkEdit(arrowId: string, edit: PerspectiveArrowEdit): void {
   for (const side of [edit.fromSide, edit.toSide]) {
     if (side !== undefined && side !== null && !ARROW_SIDES.includes(side)) {
       fail('invalid-value', String(side));
@@ -45,6 +45,9 @@ function checkEdit(edit: PerspectiveArrowEdit): void {
   }
   if (edit.style !== undefined && !ARROW_STYLES.includes(edit.style)) {
     fail('invalid-value', String(edit.style));
+  }
+  if (edit.points?.some((pt) => !Number.isFinite(pt.x) || !Number.isFinite(pt.y))) {
+    fail('invalid-arrow-route', arrowId);
   }
 }
 
@@ -119,7 +122,7 @@ export function editedPerspectiveArrow(
   edit: PerspectiveArrowEdit,
 ): Perspective {
   const arrow = findById(p.arrows, arrowId);
-  checkEdit(edit);
+  checkEdit(arrowId, edit);
   const own = perspectiveArrowOf(perspective, arrowId);
   const base = own ?? startingEntry(p, perspective, arrow);
   const next = applied(base, edit);

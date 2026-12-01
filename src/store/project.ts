@@ -1030,28 +1030,41 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
       end: ArrowEnd,
       markingId: string,
       side: ArrowSide | null,
-    ) => store.apply((p) => model.setArrowEndpoint(p, arrowId, end, markingId, side)),
+    ) =>
+      store.apply(
+        (p) =>
+          view.arrowEndpointInView(p, viewFor(p), arrowId, end, markingId, side) ??
+          model.setArrowEndpoint(p, arrowId, end, markingId, side),
+      ),
     /** Waypoints (in the tips' space, `arrowPointsSpace`); `[]` goes back to the default route. */
     setArrowRoute: (arrowId: string, points: readonly ArrowPoint[]) =>
-      guarded(() =>
-        store.apply((p) => {
-          view.requirePrincipal(viewFor(p));
-          return model.setArrowRoute(p, arrowId, points);
-        }),
+      store.apply(
+        (p) =>
+          view.arrowRouteInView(p, viewFor(p), arrowId, points) ??
+          model.setArrowRoute(p, arrowId, points),
       ),
     setArrowStyle: (arrowId: string, style: ArrowStyle) =>
-      store.apply((p) => model.setArrowStyle(p, arrowId, style)),
+      store.apply(
+        (p) =>
+          view.arrowStyleInView(p, viewFor(p), arrowId, style) ??
+          model.setArrowStyle(p, arrowId, style),
+      ),
+    /**
+     * "Use Full's layout" (stage #2798, decision 7): the open perspective stops having its own layout of the
+     * arrow. One undo entry; with no own layout, or in Full, nothing changes; `locked` with the arrow locked.
+     */
+    useFullArrowLayout: (arrowId: string) =>
+      store.apply((p) => view.useFullLayoutInView(p, viewFor(p), arrowId) ?? p),
     setArrowName: (arrowId: string, name: string | null) =>
       store.apply((p) => model.setArrowName(p, arrowId, name)),
     setArrowLocked: (arrowId: string, locked: boolean) =>
       store.apply((p) => model.setArrowLocked(p, arrowId, locked)),
     /** Preview of the waypoint drag gesture; if it fails, it stays at the last valid preview. */
     previewArrowRoute: (arrowId: string, points: readonly ArrowPoint[]) =>
-      guarded(() =>
-        store.updateGesture((p) => {
-          view.requirePrincipal(viewFor(p));
-          return model.setArrowRoute(p, arrowId, points);
-        }),
+      store.updateGesture(
+        (p) =>
+          view.arrowRouteInView(p, viewFor(p), arrowId, points) ??
+          model.setArrowRoute(p, arrowId, points),
       ),
     /** Preview of the gesture of dragging a tip to another marking or another side. */
     previewArrowEndpoint: (
@@ -1060,8 +1073,10 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
       markingId: string,
       side: ArrowSide | null,
     ) =>
-      store.updateGesture((p) =>
-        model.setArrowEndpoint(p, arrowId, end, markingId, side),
+      store.updateGesture(
+        (p) =>
+          view.arrowEndpointInView(p, viewFor(p), arrowId, end, markingId, side) ??
+          model.setArrowEndpoint(p, arrowId, end, markingId, side),
       ),
 
     // Multiple selection (ME2): the whole selection in one operation, one undo entry.

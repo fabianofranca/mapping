@@ -341,15 +341,16 @@ describe('only on the Main one', () => {
     expect(arrivals).toEqual([]);
   });
 
-  it('the route of an arrow', () => {
-    refused((a) => a.setArrowRoute('r1', [{ x: 2100, y: 600 }]));
-    const { actions } = setup('P');
+  it('the route of an arrow goes to the perspective (stage #2798), no longer principal-only', () => {
+    const { actions, store } = setup('P');
     actions.beginGesture();
-    expect(actions.previewArrowRoute('r1', [{ x: 2100, y: 600 }])).toEqual({
-      ok: false,
-      error: 'principal-only',
+    expect(actions.previewArrowRoute('r1', [{ x: 2100, y: 600 }]).ok).toBe(true);
+    actions.commitGesture();
+    expect(perspectiveOf(store).arrows?.[0]).toMatchObject({
+      arrow: 'r1',
+      points: [{ x: 2100, y: 600 }],
     });
-    actions.cancelGesture();
+    expect(project(store).arrows.find((a) => a.id === 'r1')?.points).toEqual([]);
     const principal = setup(null);
     expect(principal.actions.setArrowRoute('r1', [{ x: 2100, y: 600 }]).ok).toBe(true);
   });
@@ -379,7 +380,6 @@ describe('only on the Main one', () => {
     expect(principalOnly(p, null, 'draw-canvas')).toBe(false);
     expect(principalOnly(p, null, 'delete', ['D'])).toBe(false);
     expect(principalOnly(p, 'P', 'draw-canvas')).toBe(true);
-    expect(principalOnly(p, 'P', 'arrow-route')).toBe(true);
     expect(principalOnly(p, 'P', 'fit')).toBe(true);
     expect(principalOnly(p, 'P', 'delete', ['D', 'c1'])).toBe(true);
     expect(principalOnly(p, 'P', 'delete', ['c1', 'a3'])).toBe(false);

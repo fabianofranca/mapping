@@ -15,6 +15,7 @@ import {
 import { openSession, type ProjectSession } from '../../src/store/session';
 import { clearReportedErrors } from '../../src/utils/report';
 import { NOW, PROJECT_ID, sampleProject } from '../model/fixtures';
+import { arrowProject } from '../model/arrowFixtures';
 import { MemoryDirectory } from '../storage/memoryFs';
 
 // Stage #659, PE2: the session with perspectives. The open one stays in this browser by `project.id`; the
@@ -596,5 +597,86 @@ describe('perspective actions', () => {
     }));
     expect(s.perspectiveActions.dismissArrival('I1').ok).toBe(true);
     expect(s.store.project.value?.arrivals).toEqual([]);
+  });
+});
+
+describe('arrow layout per perspective (stage #2798)', () => {
+  const own = (project: Project | null | undefined, id: string) =>
+    project?.perspectives.find((x) => x.id === id)?.arrows;
+
+  it("an 'Only me' perspective's entries go to IndexedDB, never to mapping.json, and made 'For everyone' go to the file", async () => {
+    const root = folder(arrowProject());
+    const s = await open(root);
+    const id = created(
+      s.perspectiveActions.createPerspective({
+        name: 'Draft',
+        startFrom: null,
+        local: true,
+      }),
+    );
+    s.perspective.open(id);
+    expect(s.actions.setArrowStyle('r1', 'elbow').ok).toBe(true);
+    expect(s.actions.setArrowRoute('r1', [{ x: 500, y: 100 }]).ok).toBe(true);
+    await s.flush();
+
+    await vi.waitFor(async () => {
+      const saved = (await savedLocals()).find((x) => x.id === id);
+      expect(saved?.arrows).toEqual([
+        expect.objectContaining({
+          arrow: 'r1',
+          style: 'elbow',
+          points: [{ x: 500, y: 100 }],
+        }),
+      ]);
+    });
+    const onDisk = await diskProject(root);
+    expect(onDisk.perspectives).toEqual([]);
+    expect(onDisk.arrows.find((a) => a.id === 'r1')?.style).not.toBe('elbow');
+
+    expect((await s.perspectiveActions.setPerspectiveLocal(id, false)).ok).toBe(true);
+    await s.flush();
+    expect(own(await diskProject(root), id)).toEqual([
+      expect.objectContaining({ arrow: 'r1', style: 'elbow' }),
+    ]);
+  });
+
+  it('Duplicate and Start from a perspective with entries copy them; Full and Empty start with none', async () => {
+    const s = await open(folder(arrowProject()));
+    const source = created(
+      s.perspectiveActions.createPerspective({
+        name: 'Source',
+        startFrom: null,
+        local: false,
+      }),
+    );
+    s.perspective.open(source);
+    s.actions.setArrowStyle('r1', 'straight');
+    const project = () => s.store.project.value;
+
+    const copy = created(s.perspectiveActions.duplicatePerspective(source, 'Copy'));
+    expect(own(project(), copy)).toEqual(own(project(), source));
+    expect(own(project(), copy)).toHaveLength(1);
+
+    const from = created(
+      s.perspectiveActions.createPerspective({
+        name: 'From',
+        startFrom: source,
+        local: false,
+      }),
+    );
+    expect(own(project(), from)).toEqual(own(project(), source));
+
+    const fromFull = created(
+      s.perspectiveActions.createPerspective({
+        name: 'Full',
+        startFrom: null,
+        local: false,
+      }),
+    );
+    expect(own(project(), fromFull)).toBeUndefined();
+    // The copies are values of their own: editing one leaves the source alone.
+    s.perspective.open(copy);
+    s.actions.setArrowStyle('r1', 'elbow');
+    expect(own(project(), source)?.[0]?.style).toBe('straight');
   });
 });

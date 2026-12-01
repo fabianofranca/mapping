@@ -6,6 +6,7 @@ import {
   addContainer,
   addLayer,
   buildPerspective,
+  createArrow,
   createMarking,
   createProject,
   serialize,
@@ -13,6 +14,7 @@ import {
 } from '../../src/model';
 import { NOW } from '../model/fixtures';
 import { hashOf, ok, errorOf } from './proposalSupport';
+import { applyPerspectiveOp } from '../../mcp/perspectiveOps';
 import { codeOf, connect, PNG_1X1, uuidFor, type Connection } from './workspace';
 
 // Perspectives through the MCP (stage #659, PE4): the reads (the writes are in `perspectivesWrite.test.ts`). `get_project` brings the summary and the
@@ -108,6 +110,44 @@ function sample(): Project {
   };
 }
 
+/**
+ * The sample with an arrow `AR` between two markings of C1: "Analytics" (P1) has its own layout of it (`elbow`, the
+ * sides and route apart from Full's), "Tablet" (P2) shows C1 and follows Full (`curve`).
+ */
+function arrowSample(): Project {
+  let p = sample();
+  p = createMarking(p, {
+    id: id('M2'),
+    containerId: id('C1'),
+    rect: { x: 50, y: 50, width: 20, height: 20 },
+  });
+  p = createArrow(p, { id: id('AR'), from: id('M1'), to: id('M2') });
+  const [analytics] = p.perspectives;
+  const tablet = buildPerspective(p, {
+    id: id('P2'),
+    name: 'Tablet',
+    startFrom: 'empty',
+  });
+  return {
+    ...p,
+    perspectives: [
+      {
+        ...analytics!,
+        arrows: [
+          {
+            arrow: id('AR'),
+            fromSide: 'right',
+            toSide: 'left',
+            points: [{ x: 40, y: 10 }],
+            style: 'elbow',
+          },
+        ],
+      },
+      { ...tablet, items: [{ root: id('C1'), x: 10, y: 10 }] },
+    ],
+  };
+}
+
 function writeProject(target: string, text: string): void {
   mkdirSync(join(target, 'images'), { recursive: true });
   writeFileSync(join(target, 'mapping.json'), text);
@@ -120,6 +160,7 @@ beforeAll(async () => {
   dir = join(base, 'persp');
   mappingPath = join(dir, 'mapping.json');
   writeProject(dir, serialize(sample()));
+  writeProject(join(base, 'arrows'), serialize(arrowSample()));
 
   // The same project as v15 wrote it: without `project.id`, `perspectives` and `arrivals`.
   const old = JSON.parse(serialize(sample())) as Record<string, unknown>;
@@ -288,5 +329,61 @@ describe('the reads never write perspectives', () => {
     const { tools } = await mcp.client.listTools();
     const tool = tools.find((t) => t.name === 'get_perspective');
     expect(tool?.annotations?.readOnlyHint).toBe(true);
+  });
+});
+
+describe('arrow layout per perspective (stage #2798, decisions 13 and 14)', () => {
+  interface ArrowPerspectives {
+    perspectives: { id: string; name: string; style: string; ownLayout: boolean }[];
+  }
+  const arrowRef = `mapping://arrows/m/${codeOf(id('AR'))}`;
+
+  it('get_marking of an arrow gives, per perspective, the style shown and whether the layout is its own', async () => {
+    const data = ok(await mcp.call<ArrowPerspectives>('get_marking', { ref: arrowRef }));
+    expect(data.perspectives).toEqual([
+      { id: id('P1'), name: 'Analytics', style: 'elbow', ownLayout: true },
+      { id: id('P2'), name: 'Tablet', style: 'curve', ownLayout: false },
+    ]);
+  });
+
+  it('get_perspective does not change: the roots and the hidden layers only', async () => {
+    const data = ok(
+      await mcp.call<PerspectiveData>('get_perspective', {
+        project: 'arrows',
+        id: id('P1'),
+      }),
+    );
+    expect(Object.keys(data).sort()).toEqual(['hiddenLayers', 'id', 'name', 'roots']);
+  });
+
+  it('a marking that is not an arrow keeps the position-only items', async () => {
+    const data = ok(
+      await mcp.call<WherePerspectives>('get_marking', {
+        ref: `mapping://arrows/m/${codeOf(id('M1'))}`,
+      }),
+    );
+    expect(data.perspectives).toEqual([
+      { id: id('P1'), name: 'Analytics', x: 1200, y: 40 },
+      { id: id('P2'), name: 'Tablet', x: 10, y: 10 },
+    ]);
+  });
+
+  it('add_perspective started from a perspective with entries previews no entries', () => {
+    const project = arrowSample();
+    const source = project.perspectives[0]!;
+    expect(source.arrows).toHaveLength(1);
+    const step = applyPerspectiveOp(
+      { op: 'add_perspective', name: 'Copy', start: 'Analytics' },
+      project,
+      {
+        perspective: () => source,
+        root: (text) => text,
+      },
+    );
+    const made = step.project.perspectives.at(-1)!;
+    expect(made.items).toEqual(source.items);
+    expect(made.arrows).toBeUndefined();
+    // The source keeps its own.
+    expect(step.project.perspectives[0]!.arrows).toHaveLength(1);
   });
 });
