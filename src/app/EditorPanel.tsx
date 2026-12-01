@@ -54,6 +54,8 @@ function EditorPanelBody({
   }
   const openSettings = () => dialogs.show({ kind: 'settings' });
   const readOnly = store.locked.value;
+  // View: content stays editable, structure is Edit-only (stage #3181, decision 21).
+  const editOnly = !ui.editing.value;
   const items = existingItems(project, selectedItems(ui));
   if (items.length > 1) {
     return (
@@ -62,6 +64,7 @@ function EditorPanelBody({
           project={project}
           items={items}
           readOnly={readOnly || busy}
+          editOnly={editOnly}
           onDelete={dialogs.requestDeleteItems}
         />
       </div>
@@ -79,6 +82,7 @@ function EditorPanelBody({
           marking={selected.marking}
           image={selected.image}
           readOnly={readOnly || busy}
+          editOnly={editOnly}
           onDelete={dialogs.requestDeleteMarking}
           onGoToAnnotation={onGoToAnnotation}
           onOpenSettings={openSettings}
@@ -89,6 +93,7 @@ function EditorPanelBody({
           project={project}
           arrow={selected.arrow}
           readOnly={readOnly || busy}
+          editOnly={editOnly}
           onDelete={dialogs.requestDeleteArrow}
           onGoToAnnotation={onGoToAnnotation}
           onOpenSettings={openSettings}
@@ -101,6 +106,7 @@ function EditorPanelBody({
             selectedImage?.file ? display.images.value.get(selectedImage.file) : undefined
           }
           readOnly={readOnly}
+          editOnly={editOnly}
           busy={busy}
           onReplace={onReplace}
           onDelete={dialogs.requestDeleteImage}

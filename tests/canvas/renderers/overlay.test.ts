@@ -119,6 +119,17 @@ describe('OverlayRenderer', () => {
       });
     });
 
+    it('read-only (View) hides the edge handles and the corners', () => {
+      const { overlay, render } = setup();
+      render({
+        selection: SELECTED,
+        resizeAxes: new Map([['M2', { width: true, height: true }]]),
+        readOnly: true,
+      });
+      expect(shown(overlay)).toEqual([]);
+      expect(shownEdges(overlay)).toEqual([]);
+    });
+
     it('a width field only: east and west, no corner', () => {
       const { overlay, render } = setup();
       render({

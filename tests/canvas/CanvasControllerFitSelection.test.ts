@@ -3,7 +3,7 @@ import { CanvasController } from '../../src/canvas/CanvasController';
 import { FIT_PADDING, MAX_ZOOM } from '../../src/canvas/viewport';
 import { createMarking } from '../../src/model';
 import { createDisplayImages } from '../../src/store/displayImages';
-import { selectItems, setViewMode } from '../../src/store/ui';
+import { selectItems, setEditing } from '../../src/store/ui';
 import { canvasProject, editorFor, installFakeCanvas } from './harness';
 
 // Fit selection (Fit selection stage, EQ2): `fitSelection()` zooms and centers the view
@@ -150,14 +150,13 @@ describe('CanvasController: fitSelection', () => {
     controller.destroy();
   });
 
-  it('in View mode, does not touch the view', () => {
+  it('in View, it fits the selection too', () => {
     const { controller, ui, view } = setup();
     selectItems(ui, [{ kind: 'marking', id: 'M2' }]);
-    setViewMode(ui, true);
-    const before = view.viewport.value;
+    setEditing(ui, false);
     controller.fitSelection();
     flush();
-    expect(view.viewport.value).toEqual(before);
+    expect(view.viewport.value.scale).toBeCloseTo((WIDTH - 2 * FIT_PADDING) / 100);
     controller.destroy();
   });
 

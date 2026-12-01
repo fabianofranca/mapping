@@ -12,6 +12,7 @@ import {
 } from '../../src/store/perspectiveShown';
 import { signal } from '@preact/signals';
 import { createThreadDerived } from '../../src/store/threadDerived';
+import { setCanvasFilter } from '../../src/store/canvasFilter';
 import { createEditorUi } from '../../src/store/ui';
 import { createEditorContextValue } from '../../src/ui/EditorContext';
 import { sampleThread } from '../model/threadFixtures';
@@ -67,7 +68,7 @@ describe('the shown project', () => {
     session.page.open('PG2');
     const first = shown();
     editor.ui.selection.value = { kind: 'marking', id: 'K' };
-    editor.ui.viewMode.value = true;
+    setCanvasFilter(editor.ui, { arrows: false });
     expect(shown()).toBe(first);
     editor.review.dispose();
   });

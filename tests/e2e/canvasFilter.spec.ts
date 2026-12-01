@@ -6,10 +6,12 @@ import {
   setMode,
   type Point,
   type Rect,
+  enterEdit,
 } from './helpers';
 
-// Stage View, VZ3: the view mode and the "Show on canvas" panel. The canvas publishes on the
-// container (`.canvas-host`) `data-arrows` and `data-components`, what it has already drawn.
+// Stage #3181, VE3: the canvas filter (the eye of the canvas bar and its "Show on canvas" panel).
+// The canvas publishes on the container (`.canvas-host`) `data-arrows` and `data-components`, what
+// it has already drawn. The View | Edit toggle is not in the bar yet: the spec runs in Edit.
 
 /** Distance (screen px) from the link handle to the right edge of the marking (`LINK_HANDLE_OFFSET`). */
 const LINK_HANDLE_OFFSET = 14;
@@ -105,15 +107,18 @@ const centerOf = (r: Rect): Point => ({ x: r.x + r.width / 2, y: r.y + r.height 
 const panel = (page: Page) => page.getByRole('dialog', { name: 'Show on canvas' });
 const box = (page: Page, name: string) =>
   panel(page).getByRole('checkbox', { name, exact: false });
+const eye = (page: Page) =>
+  page.locator('.canvas-bar').getByRole('button', { name: 'Show on canvas' });
 
-test('enter, uncheck Outline and a layer with a drawing, Screens only, Esc, and the choice comes back on reopening', async ({
+test('the eye filters the canvas: outline, a specialization and arrows, with the accent dot and the choice kept', async ({
   page,
 }) => {
-  await createProject(page, 'View');
+  await createProject(page, 'Filter');
+  await enterEdit(page);
   const host = page.locator('.canvas-host');
   const [first, second] = await twoMarkedScreens(page, host);
 
-  // An arrow between the two markings and a Note (layer with a drawing).
+  // An arrow between the two markings and a Note (a specialization with a drawing).
   await page.mouse.click(centerOf(first).x, centerOf(first).y);
   await drag(
     page,
@@ -129,50 +134,56 @@ test('enter, uncheck Outline and a layer with a drawing, Screens only, Esc, and 
   await page.getByRole('button', { name: 'Add to canvas: Note', exact: true }).click();
   await expect(host).toHaveAttribute('data-components', '1');
 
-  // Enter: the button is pressed, Draw is disabled and the panel opens with focus inside.
-  const view = page.getByRole('button', { name: 'View', exact: true });
-  await view.click();
-  await expect(view).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByRole('button', { name: 'Draw' })).toBeDisabled();
+  // The eye is always enabled, has no dot while everything is checked and opens the panel.
+  await expect(eye(page)).toBeEnabled();
+  await expect(eye(page).locator('.icon-button-marked')).toHaveCount(0);
+  await eye(page).click();
   await expect(panel(page)).toBeVisible();
-  await expect(page.getByText(/^View mode: view only/)).toBeVisible();
-  await expect(box(page, 'Marking outlines')).not.toBeChecked();
+  await expect(panel(page).getByRole('button')).toHaveCount(0);
+  await expect(box(page, 'Marking outlines')).toBeChecked();
 
-  // Outline unchecked: the arrows are still in view.
-  await box(page, 'Marking outlines').check();
+  // Outline unchecked: the outlines go away and the eye gets the accent dot.
   await box(page, 'Marking outlines').uncheck();
+  await expect(eye(page).locator('.icon-button-marked')).toHaveCount(1);
   await expect(host).toHaveAttribute('data-arrows', '1');
+  await box(page, 'Marking outlines').check();
+  await expect(eye(page).locator('.icon-button-marked')).toHaveCount(0);
 
-  // Layer with a drawing unchecked: the drawing disappears.
+  // The specialization's drawings unchecked: the drawing disappears.
   await box(page, 'Notes').uncheck();
   await expect(host).toHaveAttribute('data-components', '0');
-
-  // Screens only: no arrows; Show all brings them back.
-  await panel(page).getByRole('button', { name: 'Screens only' }).click();
-  await expect(host).toHaveAttribute('data-arrows', '0');
-  await panel(page).getByRole('button', { name: 'Show all' }).click();
-  await expect(host).toHaveAttribute('data-arrows', '1');
+  await expect(eye(page).locator('.icon-button-marked')).toHaveCount(1);
+  await box(page, 'Notes').check();
   await expect(host).toHaveAttribute('data-components', '1');
-  await panel(page).getByRole('button', { name: 'Screens only' }).click();
+
+  // Arrows unchecked: no arrows (the setting is not in Settings anymore).
+  await box(page, 'Arrows').uncheck();
+  await expect(host).toHaveAttribute('data-arrows', '0');
   await box(page, 'Notes').uncheck();
 
-  // Esc closes the panel first; the second one leaves the mode.
+  // Esc closes the panel and gives the focus back to the eye.
   await page.keyboard.press('Escape');
   await expect(panel(page)).toBeHidden();
-  await expect(view).toHaveAttribute('aria-pressed', 'true');
-  await page.keyboard.press('Escape');
-  await expect(view).toHaveAttribute('aria-pressed', 'false');
+  await expect(eye(page)).toBeFocused();
 
-  // Nothing was saved by the mode; the choice comes back when the project is reopened.
+  // Nothing was saved by the filter; the choice comes back when the project is reopened.
   const { mapping } = await exportMapping(page);
   expect(mapping.markings.length).toBeGreaterThan(1);
-  await page.keyboard.press('Escape');
   await page.getByRole('button', { name: /: project actions$/ }).click();
   await page.getByRole('menuitem', { name: 'Close project', exact: true }).click();
   await page.locator('[data-recent-open]').first().click();
   await expect(page.getByRole('main', { name: 'Project canvas' })).toBeVisible();
-  await page.getByRole('button', { name: 'View', exact: true }).click();
-  await expect(panel(page)).toBeVisible();
+  await expect(eye(page).locator('.icon-button-marked')).toHaveCount(1);
+  await eye(page).click();
   await expect(box(page, 'Arrows')).not.toBeChecked();
   await expect(box(page, 'Notes')).not.toBeChecked();
+});
+
+test('Settings has no Show arrows switch', async ({ page }) => {
+  await createProject(page, 'Settings');
+  await enterEdit(page);
+  await page.keyboard.press('Control+,');
+  const dialog = page.getByRole('dialog', { name: 'Settings' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('checkbox', { name: /Show arrows/ })).toHaveCount(0);
 });

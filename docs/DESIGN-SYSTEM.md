@@ -108,7 +108,7 @@ Each DS component and its origin in the code. A DS name can cover several files,
 | `ComponentDrawing` | `src/canvas/components/componentLayer.ts`, `src/canvas/components/renderScene.ts`, `src/canvas/components/screenRenderer.ts` | Drawn in Konva; `image` node via `imageLoader.ts` and `remoteImages.ts`. |
 | `Minimap` | `src/ui/Minimap.tsx`, `src/canvas/minimap.ts` | DOM, not Konva; layout computations in the canvas. |
 | `ZoomField` | `src/ui/ZoomField.tsx` | Used in `src/ui/StatusBar.tsx` and `src/ui/Breadcrumbs.tsx`. |
-| `ViewModePanel` | `src/ui/ViewModePanel.tsx` | "Mostrar no canvas" panel of view mode and the button that reopens it; the **Visualizar** button (`ViewModeButton`) lives in `src/app/EditorTools.tsx`. The mode item in the status bar is `ViewModeItem`, in `src/ui/StatusBar.tsx` (`StatusBar` guide). |
+| `CanvasFilterPanel` | `src/ui/CanvasFilterPanel.tsx` | Visual filter of the canvas (ex-`ViewModePanel`): the eye `IconButton` in the canvas bar (accent dot, `marked`, while anything is unchecked) and the popover with Elements and Drawings, no footer. No item in the status bar. |
 | `MarkingPanel` | `src/ui/MarkingPanel.tsx` |  |
 | `MarkingPicker` | `src/ui/MarkingPicker.tsx` |  |
 | `MultiSelectionPanel` | `src/ui/MultiSelectionPanel.tsx` |  |

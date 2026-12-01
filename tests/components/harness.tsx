@@ -29,7 +29,11 @@ export interface Harness {
 export function createHarness(
   project: Project,
   readOnly = false,
-  extra: { readonly libraryIssues?: LibraryIssues } = {},
+  extra: {
+    readonly libraryIssues?: LibraryIssues;
+    /** The editing state: `true` (Edit, where the tests exercise the gestures) unless asked. */
+    readonly editing?: boolean;
+  } = {},
 ): Harness {
   const session = openSession({
     // `copyId`: every session receives the copy (8.4); without it the review logs in the Diagnostics.
@@ -37,7 +41,7 @@ export function createHarness(
     storage: createFolderStorage(new MemoryDirectory('projeto'), { copyId: 'harness' }),
     project,
     readOnly,
-    ...extra,
+    ...(extra.libraryIssues ? { libraryIssues: extra.libraryIssues } : {}),
     prepareImage: () => Promise.reject(new Error('images are not used here')),
     now: () => '2026-10-02T12:00:00.000Z',
   });
@@ -49,6 +53,7 @@ export function createHarness(
     unexported: signal(false),
   });
   const { store, actions, ui } = context;
+  ui.editing.value = extra.editing ?? true;
   return {
     store,
     actions,

@@ -169,8 +169,8 @@ async function compute(
   const prepared = await prepareBatch(roots, location, operations, {
     now,
     ...(await revisionReserve(roots, location, current.id)),
-    startFrom: (project) => {
-      const prep = prepareRevision(project, current, drop);
+    startFrom: (project, catalog) => {
+      const prep = prepareRevision(project, current, drop, { catalog });
       if (!prep.ok) throw toToolError(prep.error);
       return prep.proposed;
     },
@@ -200,6 +200,7 @@ async function compute(
     ...(operations.length > 0 ? { after: result.project } : {}),
     at: new Date(now()).toISOString(),
     operations: storedOperations(operations),
+    catalog: loaded.catalog,
   });
   if (!revised.ok) throw toToolError(revised.error);
   const labels = ProposalLabels.ofRefs(prepared.refs, new Refs(loaded));

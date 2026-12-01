@@ -98,7 +98,7 @@ describe('Adding a type with `anchor` at the root', () => {
     );
     // Without `anchor` at the root, the label is the usual one (the screen of the selected marking).
     expect(addButton('FAB').textContent).toMatch(
-      new RegExp(`^${t('library.addToScreen', { name: '' }).trim()}`),
+      new RegExp(`^${t('library.addToContainer', { name: '' }).trim()}`),
     );
   });
 

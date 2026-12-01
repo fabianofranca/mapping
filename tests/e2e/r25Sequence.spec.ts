@@ -1,3 +1,4 @@
+import { enterEdit } from './helpers';
 import { execFileSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -193,7 +194,7 @@ async function addFromPalette(page: Page, type: string, x: number, y: number) {
   await page.keyboard.press('Control+Shift+9');
   await page.getByRole('tab', { name: 'Palette' }).click();
   await page
-    .getByRole('button', { name: new RegExp(`^Add to screen Screens: ${type}$`) })
+    .getByRole('button', { name: new RegExp(`^Add to container Screens: ${type}$`) })
     .click();
   await setPosition(page, x, y);
 }
@@ -208,6 +209,7 @@ async function openTelas(page: Page): Promise<void> {
   await page.getByRole('textbox').fill('fiel');
   await page.getByRole('button', { name: 'Create' }).click();
   await expect(page.getByRole('main', { name: 'Project canvas' })).toBeVisible();
+  await enterEdit(page);
 
   await page
     .locator('.main-bar')
@@ -331,6 +333,7 @@ test('R25.3 to R25.12: no marking moves without a request', async ({ page }) => 
   // reopening is picking the same folder again in "Open folder", which already has mapping.json.
   await page.getByRole('button', { name: /Open folder/ }).click();
   await expect(page.getByRole('main', { name: 'Project canvas' })).toBeVisible();
+  await enterEdit(page);
   await expect(host).toHaveAttribute('data-components', '6');
   raw = await settled(page);
   expect(raw, 'R25.12: reopening does not rewrite mapping.json').toBe(before);

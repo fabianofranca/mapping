@@ -3,6 +3,7 @@
 // offers (the blue `default` of the empty `ink`; red after the `Ink` field is `#D32F2F`) and the
 // loose Text, in its green `default`. The color is read from the PNG crop of the canvas (as the script does),
 // and `mapping.json` stores nothing of the drawing.
+import { enterEdit } from './helpers';
 import { execFileSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -138,6 +139,7 @@ test('R25.84 to R25.86: the child inherits the Card color and the disk does not 
   await page.getByRole('textbox').fill(FOLDER);
   await page.getByRole('button', { name: 'Create' }).click();
   await expect(page.getByRole('main', { name: 'Project canvas' })).toBeVisible();
+  await enterEdit(page);
   await page
     .locator('.main-bar')
     .getByRole('button', { name: 'Specializations', exact: true })
@@ -168,13 +170,15 @@ test('R25.84 to R25.86: the child inherits the Card color and the disk does not 
   // R25.84: the Card, the Text inside it (the Palette offers "Add inside Card") and the loose Text.
   await page.keyboard.press('Control+Shift+9');
   await page.getByRole('tab', { name: 'Palette' }).click();
-  await page.getByRole('button', { name: /^Add to screen Screens: Card$/ }).click();
+  await page.getByRole('button', { name: /^Add to container Screens: Card$/ }).click();
   await setPosition(page, 20, 20);
   // The notes library also offers a "Text" (type `texto`): the Material 3 one is picked by its region.
   const material = page.getByRole('region', { name: 'Material 3 (Compose)' });
   await material.getByRole('button', { name: /^Add inside Card: Text$/ }).click();
   await setPosition(page, 30, 30);
-  await material.getByRole('button', { name: /^Add to screen Screens: Text$/ }).click();
+  await material
+    .getByRole('button', { name: /^Add to container Screens: Text$/ })
+    .click();
   await setPosition(page, 20, 160);
 
   let raw = '';

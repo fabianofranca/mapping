@@ -186,3 +186,51 @@ describe('useImageIntake: paste with an image container selected (#2721, CE3)', 
     expect(s.show).not.toHaveBeenCalled();
   });
 });
+
+// View (stage #3181, VE1, decision 14): a pasted or dropped image file is not taken; the toast says how to add images.
+describe('useImageIntake: View (editing off)', () => {
+  it('a dropped image adds and replaces nothing, shows the toast and sets dropEffect to none', () => {
+    const s = setup();
+    s.harness.context.ui.editing.value = false;
+    const over = dropEvent([png('a.png')]);
+    (over.dataTransfer as unknown as { dropEffect: string }).dropEffect = 'copy';
+    s.intake().dropHandlers.onDragOver(over);
+    expect((over.dataTransfer as unknown as { dropEffect: string }).dropEffect).toBe(
+      'none',
+    );
+    s.intake().dropHandlers.onDrop(dropEvent([png('a.png')]));
+    expect(s.addImages).not.toHaveBeenCalled();
+    expect(s.replaceImage).not.toHaveBeenCalled();
+    expect(s.harness.context.ui.toast.value).toBe(t('editor.editToAddImages'));
+  });
+
+  it('dragging an image over the canvas shows the toast once (the browser fires no drop after dropEffect none)', () => {
+    const s = setup();
+    const { ui } = s.harness.context;
+    ui.editing.value = false;
+    s.intake().dropHandlers.onDragOver(dropEvent([png('a.png')]));
+    expect(ui.toast.value).toBe(t('editor.editToAddImages'));
+    ui.toast.value = null;
+    // Already showing: another dragover leaves it alone (it would renew the timer at every event).
+    ui.toast.value = t('editor.editToAddImages');
+    const spy = vi.spyOn(ui.toast, 'value', 'set');
+    s.intake().dropHandlers.onDragOver(dropEvent([png('a.png')]));
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it('a pasted image adds nothing and shows the toast', () => {
+    const s = setup();
+    s.harness.context.ui.editing.value = false;
+    window.dispatchEvent(pasteEvent([png('a.png')]));
+    expect(s.addImages).not.toHaveBeenCalled();
+    expect(s.show).not.toHaveBeenCalled();
+    expect(s.harness.context.ui.toast.value).toBe(t('editor.editToAddImages'));
+  });
+
+  it('a paste without an image file shows no toast', () => {
+    const s = setup();
+    s.harness.context.ui.editing.value = false;
+    window.dispatchEvent(pasteEvent([]));
+    expect(s.harness.context.ui.toast.value).toBeNull();
+  });
+});

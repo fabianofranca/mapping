@@ -12,7 +12,7 @@ import {
   type ThreadAnchor,
   type ThreadStatusFilter,
 } from '../model';
-import { VIEW_SHOW_START, type ViewShow } from './viewMode';
+import { FILTER_START, type CanvasFilter } from './canvasFilter';
 
 /**
  * **Primary** item of the selection (the last one clicked): what Details, the breadcrumb, the
@@ -53,13 +53,15 @@ export interface EditorUi {
   readonly selectionGroup: Signal<SelectionGroup | null>;
   readonly mode: Signal<EditorMode>;
   /**
-   * View mode (Alt+H): the canvas is only for viewing and shows what `viewShow` chooses. It is not
-   * a preference: it is born off with each project's editor and is not saved.
+   * The editing state (stage #3181, decision 11): `true` offers every gesture and Edit-only
+   * control; `false` (View) leaves the canvas to select, pan and zoom. UI state like the
+   * selection: never saved, not in undo, and **not a store lock** (the store accepts every action;
+   * the interface does not offer them). Born `false`: every opening starts in View.
    */
-  readonly viewMode: Signal<boolean>;
-  /** What view mode shows (`store/viewMode.ts`); kept per project copy. */
-  readonly viewShow: Signal<ViewShow>;
-  /** The "Show on canvas" panel is open (opens on entering the mode, closes on leaving). */
+  readonly editing: Signal<boolean>;
+  /** What the canvas shows (the eye; `store/canvasFilter.ts`), the same in View and in Edit; kept per project copy. */
+  readonly canvasFilter: Signal<CanvasFilter>;
+  /** The "Show on canvas" panel is open (opened only by the eye trigger). */
   readonly viewPanel: Signal<boolean>;
   /**
    * Hidden layers. Storing the hidden ones (and not the visible ones) makes new layers,
@@ -182,8 +184,8 @@ function buildEditorUi(): EditorUi {
     selection: signal<Selection>(null),
     selectionGroup: signal<SelectionGroup | null>(null),
     mode: signal<EditorMode>('navigate'),
-    viewMode: signal<boolean>(false),
-    viewShow: signal<ViewShow>(VIEW_SHOW_START),
+    editing: signal<boolean>(false),
+    canvasFilter: signal<CanvasFilter>(FILTER_START),
     viewPanel: signal<boolean>(false),
     hiddenLayers: signal<ReadonlySet<string>>(new Set()),
     listShowEmpty: signal<boolean>(false),
@@ -339,13 +341,25 @@ export function existingItems(
 }
 
 /**
- * Turns view mode on or off. Turning on goes back to Navigate and opens the "Show on
- * canvas" panel; turning off closes it and does not touch the mode.
+ * Turns the editing state on or off. Turning it off goes back to Navigate: Draw only exists in
+ * Edit.
  */
-export function setViewMode(ui: EditorUi, on: boolean): void {
-  if (on && ui.mode.peek() === 'draw') ui.mode.value = 'navigate';
-  ui.viewMode.value = on;
-  ui.viewPanel.value = on;
+export function setEditing(ui: EditorUi, on: boolean): void {
+  if (!on && ui.mode.peek() === 'draw') ui.mode.value = 'navigate';
+  ui.editing.value = on;
+}
+
+/**
+ * The one test for every Edit-only control: the store is locked (read-only project, review) or
+ * the person is in View. Reads the signals, so a component or computed that calls it follows them.
+ */
+export function editBlocked(
+  store: { readonly locked: { readonly value: boolean } },
+  ui: EditorUi,
+): boolean {
+  const locked = store.locked.value;
+  const editing = ui.editing.value;
+  return locked || !editing;
 }
 
 /** How long the short notice stays on screen. */

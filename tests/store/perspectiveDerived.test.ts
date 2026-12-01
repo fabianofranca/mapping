@@ -7,6 +7,7 @@ import {
   type Proposal,
 } from '../../src/model';
 import { createEditorContextValue } from '../../src/ui/EditorContext';
+import { setCanvasFilter } from '../../src/store/canvasFilter';
 import { toggleLayerVisible } from '../../src/store/ui';
 import { canvasProject } from '../canvas/harness';
 import { propose } from '../model/proposalFixtures';
@@ -70,7 +71,7 @@ describe('the shown project', () => {
     perspective.open('V');
     const first = editor.review.derived.shownProject.value;
     editor.ui.selection.value = { kind: 'marking', id: 'M3' };
-    editor.ui.viewMode.value = true;
+    setCanvasFilter(editor.ui, { arrows: false });
     expect(editor.review.derived.shownProject.value).toBe(first);
     editor.review.dispose();
   });

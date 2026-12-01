@@ -8,6 +8,7 @@ import {
   type ChangeEntity,
   type Proposal,
 } from './proposal';
+import type { CatalogOptions } from './proposalApply';
 import {
   COMPARED_FIELDS,
   annotationField,
@@ -87,9 +88,10 @@ function markingPositions(
   base: Project,
   after: Project,
   anchors: ReadonlyMap<string, string>,
+  options: CatalogOptions,
 ): void {
   const baseIds = new Set(base.markings.map((m) => m.id));
-  const applied = simulateApplied(base, after, anchors).markings;
+  const applied = simulateApplied(base, after, anchors, options).markings;
   const rank = new Map<string, number>(applied.map((m, i) => [m.id, i]));
   const groups = new Map<string, Marking[]>();
   for (const m of after.markings) {
@@ -372,6 +374,7 @@ function markingChanges(
   base: Project,
   after: Project,
   carries: (pageId: string) => boolean,
+  options: CatalogOptions,
 ): void {
   const baseMarkings = byId(base.markings);
   const afterMarkings = byId(after.markings);
@@ -402,7 +405,7 @@ function markingChanges(
   }
   const anchors = proposalAnchors(base, after);
   diff.insertBefore(anchors);
-  markingPositions(diff, base, after, anchors);
+  markingPositions(diff, base, after, anchors, options);
 }
 
 /**
@@ -416,7 +419,11 @@ function markingChanges(
  * `needsReview` does not become a change: the review is the check itself (the creation carries
  * the after value).
  */
-export function computeChanges(base: Project, after: Project): Change[] {
+export function computeChanges(
+  base: Project,
+  after: Project,
+  options: CatalogOptions = {},
+): Change[] {
   const diff = new Diff();
   const projectLevel = { imageId: null, markingId: null };
 
@@ -494,7 +501,7 @@ export function computeChanges(base: Project, after: Project): Change[] {
   const afterAnnotations = byId(after.annotations);
   const carries = pageCarrier(base, after);
   containerChanges(diff, base, after, carries);
-  markingChanges(diff, base, after, carries);
+  markingChanges(diff, base, after, carries, options);
 
   // The arrow appears in the review under the origin marking: its container (or the canvas).
   // Creating and removing are the only changes (no field of an arrow that already exists is
@@ -556,12 +563,13 @@ export function buildProposal(
   base: Project,
   after: Project,
   args: NewProposalArgs,
+  options: CatalogOptions = {},
 ): Proposal {
   const clean = (text: string | null | undefined) => {
     const trimmed = text?.trim() ?? '';
     return trimmed === '' ? null : trimmed;
   };
-  const changes = computeChanges(base, after);
+  const changes = computeChanges(base, after, options);
   return {
     format: PROPOSAL_FORMAT,
     formatVersion: proposalFormatVersionFor(changes, PROPOSAL_FORMAT_VERSION, 0, after),
