@@ -75,6 +75,7 @@ export const enUS = {
   'editor.addImages': 'Add images',
   'editor.importing': 'Importing {current} of {total}…',
   'editor.dropIgnored': 'Ignored (not an image): {names}',
+  'editor.editToAddImages': 'Choose Edit to add images.',
   'editor.importFailed': 'Could not import: {names}',
   'editor.export': 'Export',
   'editor.exporting': 'Building zip…',

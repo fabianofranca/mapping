@@ -2628,3 +2628,82 @@ describe('PointerInput: a press grabs the item a click would select', () => {
     s.cleanup();
   });
 });
+
+// View (stage #3181, VE1, decision 12): with `ui.editing` off the pointer only selects, pans and zooms. Shift+drag still
+// selects by rectangle; Draw and the waypoint double-click belong to Edit.
+describe('PointerInput: View (editing off)', () => {
+  const view = (project?: Project) => {
+    const s = setup(false, project);
+    s.ui.editing.value = false;
+    return s;
+  };
+
+  it('a press on the selected marking pans: rect and revision stay', () => {
+    const s = view();
+    s.ui.selection.value = { kind: 'marking', id: 'M1' };
+    const revision = s.store.revision.value;
+    s.drag([400, 400], [450, 430]);
+    expect(s.markingRect('M1')).toEqual({ x: 100, y: 100, width: 600, height: 500 });
+    expect(s.store.revision.value).toBe(revision);
+    expect(s.store.canUndo.value).toBe(false);
+    expect(s.viewport.viewport.value).toMatchObject({ x: 50, y: 30 });
+    s.cleanup();
+  });
+
+  it('the corners of the selected marking do not resize', () => {
+    const s = view();
+    s.ui.selection.value = { kind: 'marking', id: 'M2' };
+    s.drag([300, 300], [340, 360]);
+    expect(s.markingRect('M2')).toEqual({ x: 200, y: 200, width: 100, height: 100 });
+    expect(s.store.canUndo.value).toBe(false);
+    s.cleanup();
+  });
+
+  it('a click selects', () => {
+    const s = view();
+    s.click(250, 250);
+    expect(s.ui.selection.value).toEqual({ kind: 'marking', id: 'M2' });
+    s.cleanup();
+  });
+
+  it('Shift+drag selects by rectangle', () => {
+    const s = view();
+    // Around I1 (0..1000 × 0..800) and I2 (1100..1600 × 0..500).
+    s.fire('pointerdown', -50, -50, { shift: true });
+    s.fire('pointermove', 1700, 900, { shift: true });
+    s.fire('pointerup', 1700, 900, { shift: true });
+    expect(peekSelectedItems(s.ui).length).toBeGreaterThan(1);
+    expect(s.store.canUndo.value).toBe(false);
+    s.cleanup();
+  });
+
+  it('Draw does not draw: the drag pans even if the mode is still Draw', () => {
+    const s = view();
+    s.ui.mode.value = 'draw';
+    const count = s.store.project.peek()?.markings.length;
+    s.drag([750, 650], [850, 720]);
+    expect(s.store.project.peek()?.markings.length).toBe(count);
+    expect(s.state.draft.value).toBeNull();
+    expect(s.viewport.viewport.value).toMatchObject({ x: 100, y: 70 });
+    s.cleanup();
+  });
+
+  it('double-clicking a waypoint removes nothing in View (and removes it in Edit)', () => {
+    const project = setArrowRoute(setArrowStyle(arrowProject(), 'r1', 'straight'), 'r1', [
+      { x: 700, y: 300 },
+    ]);
+    const pointsOf = (s: ReturnType<typeof setup>) =>
+      s.store.project.peek()?.arrows.find((a) => a.id === 'r1')?.points;
+    const v = view(project);
+    v.ui.selection.value = { kind: 'arrow', id: 'r1' };
+    v.doubleClick(700, 300);
+    expect(pointsOf(v)).toEqual([{ x: 700, y: 300 }]);
+    expect(v.store.canUndo.value).toBe(false);
+    v.cleanup();
+    const e = setup(false, project);
+    e.ui.selection.value = { kind: 'arrow', id: 'r1' };
+    e.doubleClick(700, 300);
+    expect(pointsOf(e)).toEqual([]);
+    e.cleanup();
+  });
+});

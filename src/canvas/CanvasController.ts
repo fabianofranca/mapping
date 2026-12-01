@@ -34,6 +34,7 @@ import {
 import { quickBoxCss, quickGhost } from './quickGhost';
 import { composingAnchor, selectedThreadId } from '../store/threadUi';
 import {
+  editBlocked,
   itemsOf,
   peekSelectedItems,
   resolveSelection,
@@ -555,7 +556,8 @@ export class CanvasController {
     const over = this.overlays.value;
     return {
       project: this.drawnProject.value,
-      readOnly: this.store.locked.value,
+      // The store is locked, or the person is in View (stage #3181, decision 12): no handle, no gesture.
+      readOnly: editBlocked(this.store, this.ui),
       bitmaps: this.display.images.value,
       preview: this.state.preview.value,
       draft: over.draft,
@@ -572,7 +574,8 @@ export class CanvasController {
       viewport: this.view.viewport.value,
       selection: over.selection,
       items: this.selectedItems.value,
-      mode: view === null ? this.ui.mode.value : 'navigate',
+      // View mode and View never draw, even if `ui.mode` is still Draw.
+      mode: view === null && this.ui.editing.value ? this.ui.mode.value : 'navigate',
       locale: locale.value,
       incomplete: this.derived.incompleteMarkings.value,
       visibility: this.derived.canvasVisibility.value,
@@ -1205,6 +1208,7 @@ export class CanvasController {
       ['selection', formatSelection(frame.project, frame.selection)],
       ['arrowHandles', this.arrowHandlesText(frame)],
       ['containerBoxes', this.boxesText],
+      ['editing', String(this.ui.editing.peek())],
       ['fits', String(this.view.fits)],
       ['images', String(this.readyImages)],
       ['components', String(this.drawnComponents)],

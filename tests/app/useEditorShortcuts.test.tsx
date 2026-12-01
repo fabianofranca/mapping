@@ -1407,3 +1407,81 @@ describe('useEditorShortcuts: Wrap (Ctrl/Cmd+G)', () => {
     expect(created(s.harness)).toBeDefined();
   });
 });
+
+// View (stage #3181, VE1, decision 13): with `ui.editing` off the keys that change the project are not consumed (the event goes
+// on to the browser); the ones that only read, undo, copy, walk the selection or zoom work as in Edit.
+describe('useEditorShortcuts: View (editing off)', () => {
+  function view() {
+    const s = setup();
+    s.harness.ui.editing.value = false;
+    return s;
+  }
+  const x = (s: Fake) => marking(s.harness, 'M1').rect.x;
+
+  it('Delete and Backspace are not consumed and request nothing', () => {
+    const s = view();
+    s.harness.ui.selection.value = { kind: 'marking', id: 'M2' };
+    expect(s.press('Delete').defaultPrevented).toBe(false);
+    expect(s.press('Backspace').defaultPrevented).toBe(false);
+    expect(s.dialogs.requestDeleteMarking).not.toHaveBeenCalled();
+    selectItems(s.harness.ui, [
+      { kind: 'marking', id: 'M1' },
+      { kind: 'marking', id: 'M2' },
+    ]);
+    expect(s.press('Delete').defaultPrevented).toBe(false);
+    expect(s.dialogs.requestDeleteItems).not.toHaveBeenCalled();
+  });
+
+  it('the arrows do not nudge and are not consumed', () => {
+    const s = view();
+    selectItems(s.harness.ui, [{ kind: 'marking', id: 'M1' }]);
+    const x0 = x(s);
+    const event = s.press('ArrowRight');
+    keyup();
+    expect(event.defaultPrevented).toBe(false);
+    expect(s.press('ArrowRight', { shift: true }).defaultPrevented).toBe(false);
+    keyup();
+    expect(x(s)).toBe(x0);
+    expect(s.harness.store.canUndo.value).toBe(false);
+  });
+
+  it('Ctrl+G (Wrap) and Alt+L (lock) change nothing and are not consumed', () => {
+    const s = view();
+    selectItems(s.harness.ui, [{ kind: 'marking', id: 'M4' }]);
+    expect(s.press('g', { ctrl: true }).defaultPrevented).toBe(false);
+    expect(s.press('l', { alt: true }).defaultPrevented).toBe(false);
+    expect(s.harness.project().markings.map((m) => m.id)).toEqual([
+      'M1',
+      'M2',
+      'M3',
+      'M4',
+    ]);
+    expect(marking(s.harness, 'M4').locked).toBe(false);
+    expect(s.harness.store.canUndo.value).toBe(false);
+  });
+
+  it('Ctrl+Z, Ctrl+C, Alt+↑ and Shift+2 work as in Edit', () => {
+    const s = setup();
+    s.harness.actions.setMarkingLocked('M2', true);
+    s.harness.ui.editing.value = false;
+    expect(s.press('z', { ctrl: true }).defaultPrevented).toBe(true);
+    expect(marking(s.harness, 'M2').locked).toBe(false);
+    s.harness.ui.selection.value = { kind: 'marking', id: 'M3' };
+    expect(s.press('c', { ctrl: true }).defaultPrevented).toBe(true);
+    s.press('ArrowUp', { alt: true });
+    expect(s.harness.ui.selection.value).toEqual({ kind: 'marking', id: 'M2' });
+    s.press('@', { shift: true }, { code: 'Digit2' });
+    expect(s.canvas.fitSelection).toHaveBeenCalledTimes(1);
+  });
+
+  it('Esc never changes View or Edit', () => {
+    const s = view();
+    s.harness.ui.selection.value = { kind: 'marking', id: 'M2' };
+    s.press('Escape');
+    expect(s.harness.ui.selection.value).toBeNull();
+    expect(s.harness.ui.editing.value).toBe(false);
+    const edit = setup();
+    edit.press('Escape');
+    expect(edit.harness.ui.editing.value).toBe(true);
+  });
+});
