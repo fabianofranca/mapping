@@ -54,7 +54,7 @@ export function Editor({ open }: { readonly open: OpenProject }) {
  */
 export function EditorScreen() {
   const editor = useEditor();
-  const { store, review } = editor;
+  const { store, review, ui } = editor;
   const narrow = useNarrowWindow();
   // Compact desktop band (900 to 1199px): below it the window is narrow.
   const compact = useMediaQuery(
@@ -149,20 +149,28 @@ export function EditorScreen() {
               <ReviewLegend />
               {noImages.value && (
                 <div class="canvas-empty">
-                  <p class="muted">{t('editor.emptyCanvas')}</p>
-                  <Button
-                    variant="primary"
-                    disabled={store.locked.value || busy}
-                    onClick={intake.onAddClick}
-                  >
-                    {t('editor.addImages')}
-                  </Button>
-                  <Button
-                    disabled={store.locked.value}
-                    onClick={() => dialogs.show({ kind: 'container' })}
-                  >
-                    {t('container.new')}
-                  </Button>
+                  <p class="muted">
+                    {t(
+                      ui.editing.value ? 'editor.emptyCanvas' : 'editor.emptyCanvasView',
+                    )}
+                  </p>
+                  {ui.editing.value && (
+                    <>
+                      <Button
+                        variant="primary"
+                        disabled={store.locked.value || busy}
+                        onClick={intake.onAddClick}
+                      >
+                        {t('editor.addImages')}
+                      </Button>
+                      <Button
+                        disabled={store.locked.value}
+                        onClick={() => dialogs.show({ kind: 'container' })}
+                      >
+                        {t('container.new')}
+                      </Button>
+                    </>
+                  )}
                 </div>
               )}
             </main>

@@ -1,3 +1,4 @@
+import { enterEdit } from './helpers';
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 
@@ -18,6 +19,7 @@ test('Incomplete reasons wrap between words with the Details open at 900 × 720'
       buffer: readFileSync('examples/full-example.zip'),
     });
   await expect(page.getByRole('main', { name: 'Project canvas' })).toBeVisible();
+  await enterEdit(page);
   // Tree, Layers, Details and Incomplete open, as in the tester's window.
   for (const key of ['1', '2', '3', '5'])
     await page.keyboard.press(`Control+Shift+${key}`);

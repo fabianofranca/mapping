@@ -64,13 +64,13 @@ describe('Catalog window', () => {
     ).toBeTruthy();
   });
 
-  it('Add to screen, on the component page, creates the marking with the annotation', async () => {
+  it('Add to container, on the component page, creates the marking with the annotation', async () => {
     const harness = await libraryHarness();
     const { user } = renderWindow(harness);
     const before = harness.project().markings.length;
     const dialog = await openButtonPage(user);
     await user.click(
-      within(dialog).getByRole('button', { name: t('catalog.page.addToScreen') }),
+      within(dialog).getByRole('button', { name: t('catalog.page.addToContainer') }),
     );
 
     const project = harness.project();
@@ -90,17 +90,17 @@ describe('Catalog window', () => {
     const { user } = renderWindow(harness);
     const dialog = await openButtonPage(user);
     const add = within(dialog).getByRole<HTMLButtonElement>('button', {
-      name: t('catalog.page.addToScreen'),
+      name: t('catalog.page.addToContainer'),
     });
     expect(add.disabled).toBe(false);
   });
 
-  it('read-only: Add to screen disabled', async () => {
+  it('read-only: Add to container disabled', async () => {
     const harness = await libraryHarness({ readOnly: true });
     const { user } = renderWindow(harness);
     const dialog = await openButtonPage(user);
     const add = within(dialog).getByRole<HTMLButtonElement>('button', {
-      name: t('catalog.page.addToScreen'),
+      name: t('catalog.page.addToContainer'),
     });
     expect(add.disabled).toBe(true);
     expect(add.title).toBe(t('library.readOnly'));

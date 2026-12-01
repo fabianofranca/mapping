@@ -126,11 +126,10 @@ export function createQuickReview(deps: QuickReviewDeps): QuickReviewState {
   const accepting = signal(false);
   const refused = signal<Refused | null>(null);
 
-  /** Decision 3: a review open, a read-only project, view mode or a perspective other than Main. */
+  /** Decision 3: a review open, a read-only project, or a perspective other than Main. */
   const off = (): boolean =>
     deps.reviewOpen.value !== null ||
     store.readOnly.value ||
-    ui.viewMode.value ||
     session.perspective.id.value !== null;
 
   // The proposal that could show and what it needs: nothing here reads `store.project`, so a

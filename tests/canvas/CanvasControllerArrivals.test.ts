@@ -13,10 +13,10 @@ import { createEditorDerived } from '../../src/store/derived';
 import { createDisplayImages } from '../../src/store/displayImages';
 import { createOpenPerspective } from '../../src/store/perspectiveShown';
 import { textMeasurer } from '../../src/store/textMeasure';
-import { createEditorUi, setViewMode } from '../../src/store/ui';
+import { createEditorUi, setEditing } from '../../src/store/ui';
 import { viewOf } from '../store/perspectiveHarness';
 import { openHarness } from '../store/proposalHarness';
-import { canvasProject, installFakeCanvas } from './harness';
+import { canvasProject, installFakeCanvas, setOnlyScreens } from './harness';
 
 // The arrival marks in `CanvasController` (PE3, decision 8): only on the Main one, while there is a mark,
 // in the usual frame, recomputing nothing on pan and zoom.
@@ -119,12 +119,15 @@ describe('CanvasController: arrival marks', () => {
     controller.destroy();
   });
 
-  it('they disappear in view mode', async () => {
+  it('they show in View and in Edit, and the canvas filter does not hide them', async () => {
     const { controller, ui, internals } = await setup();
-    setViewMode(ui, true);
+    setEditing(ui, false);
     flush();
-    expect(internals.arrivalLayer.badgeCount).toBe(0);
-    setViewMode(ui, false);
+    expect(internals.arrivalLayer.badgeCount).toBe(1);
+    setOnlyScreens(ui, true);
+    flush();
+    expect(internals.arrivalLayer.badgeCount).toBe(1);
+    setEditing(ui, true);
     flush();
     expect(internals.arrivalLayer.badgeCount).toBe(1);
     controller.destroy();

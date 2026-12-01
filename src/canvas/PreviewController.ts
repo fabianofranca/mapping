@@ -21,7 +21,7 @@ import {
   type RemoteImageSource,
 } from './components/remoteImages';
 import type { PackageImages } from '../storage/packageImages';
-import { cancelFrame, requestFrame, visibleArea, type Frame } from './frame';
+import { cancelFrame, FILTER_ALL, requestFrame, visibleArea, type Frame } from './frame';
 import { previewSelection, previewViewport } from './previewFrame';
 import { ArrowRenderer } from './renderers/arrows';
 import { ImageRenderer } from './renderers/images';
@@ -288,7 +288,7 @@ export class PreviewController {
       review: null,
       arrowDraft: null,
       marquee: null,
-      view: null,
+      filter: FILTER_ALL,
       pins: NO_PLACEMENTS_FRAME,
       pinSelected: null,
       draftPin: null,

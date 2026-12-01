@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import JSZip from 'jszip';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { createProject, projectAction } from './helpers';
+import { createProject, projectAction, enterEdit } from './helpers';
 
 // Library stage, B5: Catalog opened from the home screen (no project) and from inside the project.
 
@@ -155,6 +155,7 @@ test('inside a project: apply the package, open the Catalog and add a component'
   page,
 }) => {
   await createProject(page, 'Screens');
+  await enterEdit(page);
   const host = page.locator('.canvas-host');
 
   await page.getByRole('button', { name: 'New container' }).first().click();
@@ -190,7 +191,7 @@ test('inside a project: apply the package, open the Catalog and add a component'
     .click();
 
   // Components tab, now with two libraries: pick Material 3, and the Button opens the
-  // page in a dialog with Add to screen.
+  // page in a dialog with Add to container.
   await page
     .locator('.catalog-window select')
     .selectOption({ label: 'Material Design 3 (baseline)' });
@@ -199,7 +200,7 @@ test('inside a project: apply the package, open the Catalog and add a component'
   await entry.click();
   const pageDialog = page.getByRole('dialog', { name: 'Button' });
   await expect(pageDialog).toBeVisible();
-  await pageDialog.getByRole('button', { name: 'Add to screen' }).click();
+  await pageDialog.getByRole('button', { name: 'Add to container' }).click();
   await expect(host).toHaveAttribute('data-components', /^[1-9]/);
 });
 

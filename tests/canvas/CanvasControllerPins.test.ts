@@ -8,9 +8,9 @@ import { createEditorDerived } from '../../src/store/derived';
 import { THREAD_STATE_GLYPHS } from '../../src/utils/threadStateGlyph';
 import { textMeasurer } from '../../src/store/textMeasure';
 import { startComposing } from '../../src/store/threadUi';
-import { setViewMode } from '../../src/store/ui';
+import { setEditing } from '../../src/store/ui';
 import { AGENT, HUMAN, T0, T1, message, sampleThread } from '../model/threadFixtures';
-import { canvasProject, editorFor, installFakeCanvas } from './harness';
+import { canvasProject, editorFor, installFakeCanvas, setOnlyScreens } from './harness';
 
 // The conversation pins in CanvasController (CM4, decision 24): hidden by default, in the usual
 // frame, recomputing nothing on pan and zoom.
@@ -105,14 +105,17 @@ describe('CanvasController: conversation pins', () => {
     controller.destroy();
   });
 
-  it('they disappear in view mode', () => {
+  it('they show in View and in Edit, and the canvas filter does not hide them', () => {
     const { controller, ui, internals } = setup();
     ui.commentPins.value = true;
     flush();
-    setViewMode(ui, true);
+    setEditing(ui, false);
     flush();
-    expect(internals.pinLayer.size).toBe(0);
-    setViewMode(ui, false);
+    expect(internals.pinLayer.size).toBe(1);
+    setOnlyScreens(ui, true);
+    flush();
+    expect(internals.pinLayer.size).toBe(1);
+    setEditing(ui, true);
     flush();
     expect(internals.pinLayer.size).toBe(1);
     controller.destroy();

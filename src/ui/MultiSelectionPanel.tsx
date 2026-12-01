@@ -1,3 +1,4 @@
+import { editOnlyTitle } from './editOnly';
 import { t } from '../i18n';
 import {
   canDeleteItems,
@@ -17,6 +18,8 @@ interface MultiSelectionPanelProps {
   /** The selected items that exist in the project (two or more). */
   readonly items: readonly ItemRef[];
   readonly readOnly: boolean;
+  /** View: wrap, lock and delete are Edit-only (stage #3181). */
+  readonly editOnly?: boolean;
   /** Opens the confirmation to delete the whole selection. */
   readonly onDelete: (items: readonly ItemRef[]) => void;
 }
@@ -26,6 +29,7 @@ export function MultiSelectionPanel({
   project,
   items,
   readOnly,
+  editOnly = false,
   onDelete,
 }: MultiSelectionPanelProps) {
   const editor = useEditor();
@@ -43,7 +47,9 @@ export function MultiSelectionPanel({
   }).length;
   const deletable = canDeleteItems(project, items);
   const wrappable = canWrapItems(project, items);
-  const wrapBlockedHint = !readOnly ? t('multi.wrapBlocked') : undefined;
+  const blocked = readOnly || editOnly;
+  const viewHint = editOnlyTitle(editOnly, readOnly);
+  const wrapBlockedHint = viewHint ?? (!readOnly ? t('multi.wrapBlocked') : undefined);
   return (
     <div
       class="details-empty"
@@ -57,9 +63,11 @@ export function MultiSelectionPanel({
       {arrows > 0 && <span>{t('multi.arrows', { count: arrows })}</span>}
       <div class="multi-actions">
         <Button
-          disabled={readOnly || !wrappable}
+          disabled={blocked || !wrappable}
           title={
-            wrappable ? `${t('multi.wrap')} (${SHORTCUT_LABELS.wrap})` : wrapBlockedHint
+            wrappable && !blocked
+              ? `${t('multi.wrap')} (${SHORTCUT_LABELS.wrap})`
+              : wrapBlockedHint
           }
           aria-keyshortcuts={ariaKeys(SHORTCUT_LABELS.wrap)}
           onClick={() => wrapItemsNow(editor, items)}
@@ -67,21 +75,25 @@ export function MultiSelectionPanel({
           {t('multi.wrap')}
         </Button>
         <Button
-          disabled={readOnly || locked === items.length}
+          disabled={blocked || locked === items.length}
+          title={viewHint}
           onClick={() => actions.setItemsLocked(items, true)}
         >
           {t('multi.lock')}
         </Button>
         <Button
-          disabled={readOnly || locked === 0}
+          disabled={blocked || locked === 0}
+          title={viewHint}
           onClick={() => actions.setItemsLocked(items, false)}
         >
           {t('multi.unlock')}
         </Button>
         <Button
           variant="danger"
-          disabled={readOnly || !deletable}
-          title={!readOnly && !deletable ? t('multi.deleteBlocked') : undefined}
+          disabled={blocked || !deletable}
+          title={
+            viewHint ?? (!readOnly && !deletable ? t('multi.deleteBlocked') : undefined)
+          }
           onClick={() => onDelete(items)}
         >
           {t('multi.delete')}

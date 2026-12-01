@@ -131,7 +131,7 @@ describe('Catalog screen (no project)', () => {
     ).toBeTruthy();
     // Without a project there is nowhere to add to.
     expect(
-      screen.queryByRole('button', { name: t('catalog.page.addToScreen') }),
+      screen.queryByRole('button', { name: t('catalog.page.addToContainer') }),
     ).toBeNull();
 
     await userEvent.click(screen.getByRole('button', { name: t('catalog.home.back') }));
