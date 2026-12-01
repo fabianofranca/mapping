@@ -62,7 +62,10 @@ describe('format-blend-runs-gap test library', () => {
     return measureComponent(
       c,
       { ...c.preview } as never,
-      { width: null, height: null },
+      {
+        width: typeof c.sizing?.width === 'number' ? c.sizing.width : null,
+        height: typeof c.sizing?.height === 'number' ? c.sizing.height : null,
+      },
       { measure: approximateMeasurer, icons: icons() },
     );
   };
@@ -111,6 +114,7 @@ describe('format-blend-runs-gap test library', () => {
     const avatars = build('avatar-row').filter((n) => n.name === 'avatar');
     expect(avatars.map((n) => n.transform[4])).toEqual([0, 24, 48, 72]);
     const colors = avatars.map((n) => (n as FrameNode).fills[0]);
+    expect(avatars.map((n) => (n as FrameNode).cornerRadius)).toEqual([16, 16, 16, 16]);
     expect(colors.map((f) => (f as { color: string }).color)).toEqual([
       '#EF4444',
       '#22C55E',
@@ -133,6 +137,10 @@ describe('format-blend-runs-gap test library', () => {
       16, 56, 208,
     ]);
     expect(measure('bleed-card').height).toBe(96);
+  });
+
+  it('the Bleed card is 240 wide: its sizing gives the root width', () => {
+    expect(measure('bleed-card').width).toBe(240);
   });
 
   it('the Stack slot overlaps its 40 wide Tiles by 12 (offsets 8, 36 and 64)', () => {

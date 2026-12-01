@@ -3,9 +3,9 @@
   "formatVersion": 4,
   "id": "bleed-card",
   "name": "Bleed card",
-  "description": "A hug column with a padding of 16 whose 48 high header is flush with the top and both sides (ignorePadding) while the text keeps the padding.",
+  "description": "A 240 wide, hug high column with a padding of 16 whose 48 high header is flush with the top and both sides (ignorePadding) while the text keeps the padding.",
   "size": { "width": 240, "height": 120 },
-  "sizing": { "width": "hug", "height": "hug" },
+  "sizing": { "width": 240, "height": "hug" },
   "template": {
     "type": "frame",
     "name": "card",
