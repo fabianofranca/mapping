@@ -1249,6 +1249,7 @@ export const enUS = {
   'arrow.canvasMenu.curve': 'Curve',
   'arrow.canvasMenu.elbow': 'Elbow',
   'arrow.canvasMenu.delete': 'Delete arrow',
+  'arrow.canvasMenu.useFull': "Use Full's layout",
   'shortcuts.copyReference':
     'Copy the reference of the selected item or the focused property',
   'shortcuts.copyCrop': 'Copy the crop of the selected marking',
@@ -1517,6 +1518,10 @@ export const enUS = {
   'arrow.style.straight': 'Straight',
   'arrow.style.curve': 'Curve',
   'arrow.style.elbow': 'Elbow',
+  'arrow.layout': 'Layout',
+  'arrow.layout.full': 'Follows Full',
+  'arrow.layout.own': 'Own to this perspective',
+  'arrow.layout.useFull': "Use Full's layout",
   'arrow.lock': 'Lock arrow',
   'arrow.lockNotice':
     'Locked: the route, ends and style stay as they are and it cannot be deleted. The name and annotations stay free.',

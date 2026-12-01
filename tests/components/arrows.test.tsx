@@ -9,10 +9,12 @@ import {
 } from '@testing-library/preact';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { CanvasContextMenu } from '../../src/ui/CanvasContextMenu';
 import { EditorDialogs } from '../../src/app/EditorDialogs';
 import { useEditorDialogs } from '../../src/app/useEditorDialogs';
 import { t } from '../../src/i18n';
 import type { Arrow, Marking, Project } from '../../src/model';
+import { projectInPerspective } from '../../src/store/perspectiveShown';
 import { locale, theme } from '../../src/store/settings';
 import { showToolWindow } from '../../src/store/toolWindows';
 import { selectItems, selectedItems } from '../../src/store/ui';
@@ -482,5 +484,147 @@ describe('Settings', () => {
     expect(screen.queryByRole('checkbox', { name: /Show arrows/ })).toBeNull();
     expect(screen.queryByRole('checkbox', { name: /Mostrar setas/ })).toBeNull();
     expect(screen.getAllByRole('checkbox').length).toBeGreaterThan(0);
+  });
+});
+
+// Arrow layout per perspective (stage #2798, AP3, decision 15): the Layout line, "Use Full's layout" in Details and in
+// the arrow's context menu.
+describe('Arrow layout in a perspective', () => {
+  /** The harness with arrow A1 and a perspective copied from Main; `open` opens it. */
+  function inPerspective(open: boolean) {
+    const harness = withArrow();
+    const created = harness.context.session.perspectiveActions.createPerspective({
+      name: 'View A',
+      startFrom: null,
+      local: false,
+    });
+    if (!created.ok) throw new Error(`perspective not created: ${created.error}`);
+    if (open) harness.context.session.perspective.open(created.value);
+    return { harness, id: created.value };
+  }
+  /** Details as the app mounts it: the arrow comes from the project the open perspective shows. */
+  function renderShown(harness: Harness, id: string | null) {
+    renderLive(harness, (p) => {
+      const shown = projectInPerspective(p, id);
+      const arrow = shown.arrows[0];
+      return (
+        <ArrowPanel
+          project={shown}
+          arrow={arrow ?? arrowOf(p)}
+          readOnly={false}
+          onDelete={vi.fn()}
+          onGoToAnnotation={vi.fn()}
+        />
+      );
+    });
+    return userEvent.setup();
+  }
+  const layoutLabel = () => screen.queryByText(t('arrow.layout'));
+  const useFull = () => screen.queryByRole('button', { name: t('arrow.layout.useFull') });
+
+  it('Full shows no Layout line and no button', () => {
+    const { harness } = inPerspective(false);
+    renderShown(harness, null);
+    expect(layoutLabel()).toBeNull();
+    expect(useFull()).toBeNull();
+  });
+
+  it('in a perspective with no own layout it says "Follows Full", without the button', () => {
+    const { harness, id } = inPerspective(true);
+    renderShown(harness, id);
+    expect(layoutLabel()).not.toBeNull();
+    expect(screen.getByText(t('arrow.layout.full'))).toBeTruthy();
+    expect(useFull()).toBeNull();
+  });
+
+  it('after a style change it says "Own to this perspective" and the button goes back to Full', async () => {
+    const { harness, id } = inPerspective(true);
+    const user = renderShown(harness, id);
+    await user.click(screen.getByRole('button', { name: t('arrow.style.elbow') }));
+    const own = () =>
+      harness.project().perspectives.find((x) => x.id === id)?.arrows?.length ?? 0;
+    expect(own()).toBe(1);
+    expect(screen.getByText(t('arrow.layout.own'))).toBeTruthy();
+    // Style shows the perspective's style; Full keeps its own.
+    expect(
+      screen
+        .getByRole('button', { name: t('arrow.style.elbow') })
+        .getAttribute('aria-pressed'),
+    ).toBe('true');
+    expect(arrowOf(harness.project()).style).toBe('curve');
+    await user.click(useFull()!);
+    expect(own()).toBe(0);
+    expect(screen.getByText(t('arrow.layout.full'))).toBeTruthy();
+    harness.store.undo();
+    expect(own()).toBe(1);
+  });
+
+  it('the button is disabled with the arrow locked', async () => {
+    const { harness, id } = inPerspective(true);
+    const user = renderShown(harness, id);
+    await user.click(screen.getByRole('button', { name: t('arrow.style.elbow') }));
+    await act(async () => {
+      harness.actions.setArrowLocked(arrowOf(harness.project()).id, true);
+    });
+    expect(useFull()?.hasAttribute('disabled')).toBe(true);
+  });
+
+  it('the context menu offers "Use Full\'s layout" only with an own layout', async () => {
+    const { harness } = inPerspective(true);
+    const arrowId = arrowOf(harness.project()).id;
+    render(
+      <EditorContext.Provider value={harness.context}>
+        <CanvasContextMenu />
+      </EditorContext.Provider>,
+    );
+    const menuItem = () =>
+      screen.queryByRole('menuitem', { name: t('arrow.canvasMenu.useFull') });
+    act(() => {
+      harness.ui.canvasMenu.value = {
+        x: 5,
+        y: 5,
+        target: { kind: 'arrow', id: arrowId },
+      };
+    });
+    expect(menuItem()).toBeNull();
+    act(() => {
+      harness.ui.canvasMenu.value = null;
+      harness.actions.setArrowStyle(arrowId, 'straight');
+      harness.ui.canvasMenu.value = {
+        x: 5,
+        y: 5,
+        target: { kind: 'arrow', id: arrowId },
+      };
+    });
+    const item = menuItem();
+    expect(item).not.toBeNull();
+    expect(item?.hasAttribute('disabled')).toBe(false);
+    fireEvent.click(item!);
+    expect(harness.project().perspectives[0]?.arrows ?? []).toHaveLength(0);
+    expect(harness.ui.canvasMenu.value).toBeNull();
+  });
+
+  it('the context menu item is disabled with the arrow locked', () => {
+    const { harness } = inPerspective(true);
+    const arrowId = arrowOf(harness.project()).id;
+    harness.actions.setArrowStyle(arrowId, 'straight');
+    harness.actions.setArrowLocked(arrowId, true);
+    render(
+      <EditorContext.Provider value={harness.context}>
+        <CanvasContextMenu />
+      </EditorContext.Provider>,
+    );
+    act(() => {
+      harness.ui.canvasMenu.value = {
+        x: 5,
+        y: 5,
+        target: { kind: 'arrow', id: arrowId },
+      };
+    });
+    expect(
+      screen
+        .getByRole('menuitem', { name: t('arrow.canvasMenu.useFull') })
+        .hasAttribute('disabled'),
+    ).toBe(true);
   });
 });
