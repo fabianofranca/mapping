@@ -329,6 +329,28 @@ export async function clickNoWait(page, name, { scope, exact } = {}) {
   await target.click({ noWaitAfter: true });
 }
 
+/**
+ * Chooses **Edit** in the main bar when it is not pressed (a project opens in View; stage #3181,
+ * decision 24). Reads `data-editing` of the canvas host; the button is `Editar` or `Edit`
+ * depending on the app's language. Without the Edit button (locked project or review) it throws.
+ */
+export async function edit(page) {
+  const host = page.locator('.canvas-host');
+  if ((await host.getAttribute('data-editing')) === 'true') return;
+  const button = page.getByRole('button', { name: /^(Editar|Edit)$/ });
+  if ((await button.count()) !== 1 || !(await button.isEnabled())) {
+    throw new Error(
+      'edit: the Edit button is missing or disabled (read-only project or review).',
+    );
+  }
+  await button.click();
+  await page.waitForFunction(
+    () => document.querySelector('.canvas-host')?.dataset.editing === 'true',
+    null,
+    { timeout: 3000 },
+  );
+}
+
 export const OPEN_DIALOG_TITLES = [
   'Selecione onde este site pode salvar mudanças',
   // Read picker: Apply folder…, Update from folder… and Open library (stage #482).
@@ -945,6 +967,7 @@ export function formatState(state) {
     `Focus: ${state.focus ? `${state.focus.role} "${state.focus.name}"` : 'none'}`,
   ];
   if (state.selection !== undefined) lines.push(formatSelection(state.selection));
+  if (state.editing !== undefined) lines.push(`edição: ${state.editing ? 'sim' : 'não'}`);
   lines.push(`Native windows: ${quoted(state.windows)}`);
   const project = state.project;
   if (project) {
@@ -1057,6 +1080,11 @@ function readAppDom() {
     saveStatus,
     focus,
     selection: document.querySelector('.canvas-host')?.dataset.selection ?? null,
+    // `data-editing` of the canvas host: `true` in Edit, `false` in View, absent without a canvas.
+    editing: {
+      true: true,
+      false: false,
+    }[document.querySelector('.canvas-host')?.dataset.editing ?? ''],
   };
 }
 
@@ -2522,6 +2550,7 @@ function exportsOf() {
     connect,
     connectGuide,
     clickNoWait,
+    edit,
     OPEN_DIALOG_TITLES,
     pickAutocompletePopup,
     openButtonPoints,
@@ -2585,6 +2614,10 @@ export const HELP = {
   clickNoWait: {
     sig: 'clickNoWait(page, nome, { scope?, exact? })',
     desc: 'click by role and name without waiting afterwards (opens a native dialog)',
+  },
+  edit: {
+    sig: 'edit(page)',
+    desc: 'chooses Edit in the main bar when the project is in View (it opens in View); `state` prints `edição: sim|não`',
   },
   OPEN_DIALOG_TITLES: {
     sig: 'OPEN_DIALOG_TITLES',

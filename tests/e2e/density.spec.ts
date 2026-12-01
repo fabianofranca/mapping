@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import JSZip from 'jszip';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { createProject, exportMapping, projectAction } from './helpers';
+import { createProject, exportMapping, projectAction, enterEdit } from './helpers';
 
 // D2 (#1104): the Density field in the container Details and in New container, the suggestion from the
 // preset sizes and Apply, in the real app.
@@ -26,6 +26,7 @@ test('3x capture: suggestion, Apply, undo in one entry and density saving', asyn
   page,
 }) => {
   await createProject(page, 'Capture');
+  await enterEdit(page);
 
   // Material 3 package (brings the preset size Celular 360 × 800).
   await projectAction(page, 'Specializations');
@@ -96,6 +97,7 @@ test('3x capture: suggestion, Apply, undo in one entry and density saving', asyn
 
 test('New container saves the chosen density', async ({ page }) => {
   await createProject(page, 'Density');
+  await enterEdit(page);
   await page.getByRole('button', { name: 'New container' }).first().click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Name', { exact: true }).fill('Screen');

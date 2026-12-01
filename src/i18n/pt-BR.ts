@@ -108,6 +108,11 @@ export const ptBR: Dictionary = {
   'panel.nothingSelected': 'Nada selecionado',
   'panel.empty': 'Clique numa imagem ou marcação do canvas para ver os detalhes.',
 
+  'editor.view': 'Ver',
+  'editor.edit': 'Editar',
+  'editor.canvasModeGroup': 'Modo do canvas',
+  'editor.editLocked': 'Somente leitura: Editar não está disponível.',
+  'editor.emptyCanvasView': 'Ainda não há imagens. Escolha Editar para adicionar fotos.',
   'editor.modeNavigate': 'Navegar',
   'editor.modeDraw': 'Desenhar',
   'editor.drawHint': 'Arraste sobre uma imagem para criar uma marcação.',

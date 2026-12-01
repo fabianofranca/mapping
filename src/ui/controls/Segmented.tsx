@@ -13,6 +13,8 @@ export interface SegmentedItem<T extends string> {
   readonly showLabel?: boolean;
   readonly shortcut?: string;
   readonly disabled?: boolean;
+  /** Tooltip text when it differs from the label (e.g. why the item is disabled). */
+  readonly tooltip?: string;
 }
 
 interface SegmentedProps<T extends string> {
@@ -26,6 +28,11 @@ interface SegmentedProps<T extends string> {
   readonly disabled?: boolean;
   /** Invalid state (e.g. required option with no choice): error border. */
   readonly invalid?: boolean;
+  /**
+   * Narrow form: below 1199 px only the icons show (the text stays in the DOM, visually hidden)
+   * and every item gets a tooltip.
+   */
+  readonly compact?: boolean;
 }
 
 /** Group of joined toggle buttons (mode, enum options). */
@@ -36,40 +43,69 @@ export function Segmented<T extends string>({
   label,
   disabled,
   invalid,
+  compact,
 }: SegmentedProps<T>): JSX.Element {
   return (
     <div
-      class={classes('segmented', invalid && 'segmented-invalid')}
+      class={classes(
+        'segmented',
+        invalid && 'segmented-invalid',
+        compact && 'segmented-compact',
+      )}
       role="group"
       aria-label={label}
       aria-invalid={invalid}
     >
-      {items.map((item) => {
-        const text = item.icon === undefined || item.showLabel === true;
-        const button = (
-          <button
-            type="button"
-            class={classes('segmented-item', !text && 'segmented-item-icon')}
-            aria-pressed={value === item.id}
-            aria-label={text ? undefined : item.label}
-            aria-keyshortcuts={ariaKeys(item.shortcut)}
-            disabled={disabled === true || item.disabled === true}
-            onClick={() => onSelect(item.id)}
-          >
-            {item.icon && <Icon name={item.icon} />}
-            {text && <span class="segmented-text">{item.label}</span>}
-          </button>
-        );
-        return text ? (
-          <span key={item.id} class="segmented-cell">
-            {button}
-          </span>
-        ) : (
-          <Tooltip key={item.id} label={item.label} shortcut={item.shortcut}>
-            {button}
-          </Tooltip>
-        );
-      })}
+      {items.map((item) => (
+        <SegmentedButton
+          key={item.id}
+          item={item}
+          pressed={value === item.id}
+          disabled={disabled === true || item.disabled === true}
+          compact={compact === true}
+          onSelect={() => onSelect(item.id)}
+        />
+      ))}
     </div>
+  );
+}
+
+interface SegmentedButtonProps<T extends string> {
+  readonly item: SegmentedItem<T>;
+  readonly pressed: boolean;
+  readonly disabled: boolean;
+  readonly compact: boolean;
+  readonly onSelect: () => void;
+}
+
+function SegmentedButton<T extends string>({
+  item,
+  pressed,
+  disabled,
+  compact,
+  onSelect,
+}: SegmentedButtonProps<T>): JSX.Element {
+  const text = item.icon === undefined || item.showLabel === true;
+  const button = (
+    <button
+      type="button"
+      class={classes('segmented-item', !text && 'segmented-item-icon')}
+      aria-pressed={pressed}
+      aria-label={text ? undefined : item.label}
+      aria-keyshortcuts={ariaKeys(item.shortcut)}
+      disabled={disabled}
+      onClick={onSelect}
+    >
+      {item.icon && <Icon name={item.icon} />}
+      {text && <span class="segmented-text">{item.label}</span>}
+    </button>
+  );
+  const plain = text && !compact && item.tooltip === undefined;
+  return plain ? (
+    <span class="segmented-cell">{button}</span>
+  ) : (
+    <Tooltip label={item.tooltip ?? item.label} shortcut={item.shortcut}>
+      {button}
+    </Tooltip>
   );
 }

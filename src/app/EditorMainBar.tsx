@@ -14,6 +14,7 @@ import {
   CommentButton,
   HistoryButtons,
   ModeButtons,
+  ViewEditToggle,
 } from './EditorTools';
 import { SHORTCUT_LABELS } from './shortcuts';
 import { Flag } from '../ui/review/Flag';
@@ -33,7 +34,8 @@ interface EditorMainBarProps {
 }
 
 export function EditorMainBar({ busy, onAdd, dialogs, commands }: EditorMainBarProps) {
-  const { store, review } = useEditor();
+  const { store, review, ui } = useEditor();
+  const editing = ui.editing;
   const projectName = useComputed(() => store.committed.value?.project.name ?? '');
   // Decision 6: the item shows when an applied specialization declares a format.
   const hasFormats = useComputed(() => declaredFormats(store.committed.value) > 0);
@@ -88,9 +90,12 @@ export function EditorMainBar({ busy, onAdd, dialogs, commands }: EditorMainBarP
       )}
 
       <div class="toolbar">
-        <ModeButtons />
-        <AddImagesButton busy={busy} onAdd={onAdd} />
-        <AddContainerButton onAdd={() => dialogs.show({ kind: 'container' })} />
+        <ViewEditToggle />
+        {editing.value && <ModeButtons />}
+        {editing.value && <AddImagesButton busy={busy} onAdd={onAdd} />}
+        {editing.value && (
+          <AddContainerButton onAdd={() => dialogs.show({ kind: 'container' })} />
+        )}
         <CommentButton />
         <HistoryButtons />
       </div>

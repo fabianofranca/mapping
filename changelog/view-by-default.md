@@ -2,9 +2,12 @@
 
 ## Adicionado
 
-- The editing state (`EditorUi.editing`, `setEditing`, `editBlocked`): UI state like the selection, never saved and not in undo. It is not a store lock: the store accepts every action and the MCP and the agents see no difference. It is born `true` for now, so nothing changes for the person until the View | Edit toggle exists.
+- The editing state (`EditorUi.editing`, `setEditing`, `editBlocked`): UI state like the selection, never saved and not in undo. It is not a store lock: the store accepts every action and the MCP and the agents see no difference. It is born `false`: every project opens in View.
 - `data-editing="true|false"` on the canvas host, for the tests and the tester.
 - The eye in the canvas bar opens the canvas filter: Elements (Containers, Images, Outline, Names, Arrows) and Drawings, one checkbox per specialization that draws. The eye gets an accent dot while anything is unchecked.
+
+- **View | Edit** in the main bar: every project opens in View, and **Edit** (not remembered between openings) brings back Navigate/Draw, Add images and New container and every gesture. Edit is disabled with a tooltip while the project is read-only or a review is open, and opening a review sets View. Below 1199 px the two segments show only their icons, with tooltips. The empty canvas in View says "No images yet. Choose Edit to add photos."
+- The tester's helper `edit(page)` and `edição: sim|não` in `state`.
 
 ## Alterado
 

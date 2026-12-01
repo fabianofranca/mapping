@@ -1,6 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { addImage, canvasPoint, createProject, drag, setMode } from './helpers';
+import {
+  addImage,
+  canvasPoint,
+  createProject,
+  drag,
+  setMode,
+  enterEdit,
+} from './helpers';
 
 // Draw mode hint in the canvas bar (stage #810, AD1): it no longer floats over the
 // image; it takes the place of "Nothing selected" and, at 900 px, shrinks with an ellipsis and `title`.
@@ -17,6 +24,7 @@ async function openExample(page: Page): Promise<void> {
       buffer: readFileSync('examples/full-example.zip'),
     });
   await expect(page.getByRole('main', { name: 'Project canvas' })).toBeVisible();
+  await enterEdit(page);
 }
 
 async function drawAtLowZoom(page: Page): Promise<void> {
@@ -83,6 +91,7 @@ for (const size of [
   }) => {
     await page.setViewportSize({ width: size.width, height: size.height });
     await createProject(page, 'Notice');
+    await enterEdit(page);
     if (size.panels) {
       for (const name of ['Marking tree', 'Details']) {
         const toggle = page.getByRole('button', { name, exact: true });

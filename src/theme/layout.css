@@ -303,6 +303,20 @@ a.home-nav-item {
   .toolbar .icon-button:has(.icon-button-text) {
     padding: 0;
   }
+
+  /* `Segmented` `compact`: icons only; the text stays in the DOM for the accessible name. */
+  .segmented-compact .segmented-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .segmented-compact .segmented-item:not(.segmented-item-icon) {
+    padding: 0 var(--space-2);
+  }
 }
 
 /* Layers and annotations */

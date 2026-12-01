@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { addImage, canvasPoint, createProject, drawMarking } from './helpers';
+import { addImage, canvasPoint, createProject, drawMarking, enterEdit } from './helpers';
 
 const viewportOf = async (page: import('@playwright/test').Page) =>
   page.locator('.canvas-host').getAttribute('data-viewport');
@@ -33,6 +33,7 @@ test('Fit selection: button, shortcut, no selection and with focus in a field', 
   page,
 }) => {
   await createProject(page, 'Fit');
+  await enterEdit(page);
   await addImage(page);
   const host = page.locator('.canvas-host');
   const fit = page.getByRole('button', { name: 'Fit selection' });
@@ -102,6 +103,7 @@ test('Shift+1 after the Palette Add fits; in the Position field it belongs to th
   page,
 }) => {
   await createProject(page, 'Palette');
+  await enterEdit(page);
   const host = page.locator('.canvas-host');
   await page.getByRole('button', { name: 'New container' }).first().click();
   const dialog = page.getByRole('dialog');

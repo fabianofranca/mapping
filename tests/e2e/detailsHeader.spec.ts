@@ -1,3 +1,4 @@
+import { enterEdit } from './helpers';
 import { expect, test, type Page } from '@playwright/test';
 import JSZip from 'jszip';
 import { readFileSync } from 'node:fs';
@@ -14,6 +15,7 @@ async function openZip(page: Page, name: string, buffer: Buffer): Promise<void> 
     .locator('input[type=file][accept^=".zip"]:not([data-library-zip])')
     .setInputFiles({ name, mimeType: 'application/zip', buffer });
   await expect(page.getByRole('main', { name: 'Project canvas' })).toBeVisible();
+  await enterEdit(page);
 }
 
 const FOLDER = 'example-folder-ag1';
@@ -48,6 +50,7 @@ async function openExampleFolder(page: Page): Promise<void> {
   await page.goto('/');
   await page.getByRole('button', { name: /Open folder/ }).click();
   await expect(page.getByRole('main', { name: 'Project canvas' })).toBeVisible();
+  await enterEdit(page);
 }
 
 /** Does the field placeholder fit in its usable width? (measured by the text, without the `...`). */

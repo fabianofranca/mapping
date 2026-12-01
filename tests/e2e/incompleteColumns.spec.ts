@@ -1,3 +1,4 @@
+import { enterEdit } from './helpers';
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 
@@ -15,6 +16,7 @@ async function open(page: Page, width: number): Promise<void> {
       buffer: readFileSync('examples/full-example.zip'),
     });
   await expect(page.getByRole('main', { name: 'Project canvas' })).toBeVisible();
+  await enterEdit(page);
   for (const key of ['1', '2', '3', '5'])
     await page.keyboard.press(`Control+Shift+${key}`);
   await expect(page.locator('.incomplete-table')).toBeVisible();

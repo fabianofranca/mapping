@@ -1,3 +1,4 @@
+import { enterEdit } from './helpers';
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
@@ -16,14 +17,24 @@ test('pt-BR review: toolbar text buttons stay on a single line', async ({ page }
       buffer: readFileSync('examples/full-example.zip'),
     });
   await expect(page.getByRole('main')).toBeVisible();
+  await enterEdit(page);
+  const singleLine = async (names: string[]) => {
+    for (const name of names) {
+      const box = await page
+        .locator('.main-bar')
+        .getByRole('button', { name })
+        .first()
+        .boundingBox();
+      expect(box, name).not.toBeNull();
+      expect(box!.height, `${name} height`).toBeLessThanOrEqual(30);
+    }
+  };
+  await singleLine(['Adicionar imagens', 'Novo container']);
   await page.getByRole('button', { name: /^Propostas/ }).click();
   await page
     .getByRole('button', { name: /^Revisar/ })
     .first()
     .click();
-  for (const name of ['Adicionar imagens', 'Novo container']) {
-    const box = await page.getByRole('button', { name }).first().boundingBox();
-    expect(box, name).not.toBeNull();
-    expect(box!.height, `${name} height`).toBeLessThanOrEqual(30);
-  }
+  // The review opens in View (Edit is disabled): the bar's text buttons are the toggle's.
+  await singleLine(['Ver', 'Editar']);
 });
