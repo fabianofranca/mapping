@@ -4431,7 +4431,10 @@ function createEngine(
       warn(message.code as ModelMessageTemplateCode, message.params);
     for (const [text, missing] of Object.entries(drawn.shortfalls ?? {}))
       shortfalls.set(text, Math.max(shortfalls.get(text) ?? 0, missing));
-    return drawn.root.children.length === 0 ? undefined : drawn.root;
+    // The slot's `blendMode` reaches its default content, unless the fallback's own root has a nearer one.
+    return drawn.root.children.length === 0
+      ? undefined
+      : { ...drawn.root, ...innerBlendOf(node, drawn.root) };
   };
 
   /** What the slot offers to its children: each `provide` evaluated with this instance's values. */

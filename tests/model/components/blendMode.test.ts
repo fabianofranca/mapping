@@ -374,6 +374,50 @@ describe('blendMode on a component node', () => {
   });
 });
 
+describe('blendMode on a slot', () => {
+  const slotWith = (extra: Raw, fallbackExtra: Raw = {}): ComponentFile =>
+    parse(
+      root([
+        {
+          type: 'slot',
+          id: 'content',
+          width: 100,
+          height: 40,
+          fallback: {
+            type: 'frame',
+            ...fallbackExtra,
+            children: [node('rect', { fill: '#ff0000' })],
+          },
+          ...extra,
+        },
+      ]),
+    );
+
+  const fallbackOf = (drawn: { root: SceneNode }): SceneNode => {
+    const found = kids(drawn).find((n) => n.name !== 'content' && n.type === 'frame');
+    if (found === undefined) throw new Error('no fallback drawn');
+    return found;
+  };
+
+  it('reaches the default content of an empty slot', () => {
+    expect(fallbackOf(run(slotWith({ blendMode: 'multiply' }))).blendMode).toBe(
+      'multiply',
+    );
+  });
+
+  it("the fallback's own mode stays on its node, nearer than the slot's (the nearest one wins)", () => {
+    const drawn = fallbackOf(
+      run(slotWith({ blendMode: 'multiply' }, { blendMode: 'screen' })),
+    ) as FrameNode;
+    expect(drawn.blendMode).toBe('multiply');
+    expect(childOf(drawn, 0).blendMode).toBe('screen');
+  });
+
+  it('a slot with no mode draws the fallback as it is', () => {
+    expect(fallbackOf(run(slotWith({}))).blendMode).toBeUndefined();
+  });
+});
+
 describe('blendMode and the overlay split', () => {
   it('the overlay copy of an ancestor keeps its mode while it drops its paint', () => {
     const drawn = run(
