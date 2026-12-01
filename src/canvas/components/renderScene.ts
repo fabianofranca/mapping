@@ -51,6 +51,7 @@ import {
   hasChildren,
   nodeMatrix,
 } from '../../model/components/scene';
+import type { BlendMode } from '../../model/components/componentFormat';
 import { imageFit } from '../../model/components/imageFit';
 import { packageImageKey } from '../../model/components/imagePath';
 import type { RunLayout, RunPiece } from '../../model/components/richText';
@@ -147,6 +148,15 @@ export const SCENE_ID_ATTR = 'sceneId';
 const HIT_ONLY_ATTR = 'hitOnly';
 /** Marks the shadow-only shape of an inner shadow: it never owns an outer shadow. */
 const INNER_SHADOW_ATTR = 'innerShadow';
+/** The canvas operation of a `blendMode` (the names equal the CSS ones); none for `normal` or an absent mode. */
+function blendOperation(mode: BlendMode | undefined): {
+  globalCompositeOperation?: GlobalCompositeOperation;
+} {
+  return mode === undefined || mode === 'normal'
+    ? {}
+    : { globalCompositeOperation: mode as GlobalCompositeOperation };
+}
+
 /** The shape that blurs what is under a node (`backdropBlur`): it paints no fill, so it never owns the shadow. */
 const BACKDROP_ATTR = 'backdropBlur';
 
@@ -204,6 +214,9 @@ class Renderer {
       opacity: node.opacity,
       visible: node.visible && node.scale !== 0,
       name: node.name,
+      // `blendMode`: the canvas operations are named like the CSS values. Unset for `normal`, so a group with no
+      // mode of its own leaves the nearest outer one on the context (pass-through); with no cache, no bitmap.
+      ...blendOperation(node.blendMode),
     });
     container.setAttr(SCENE_ID_ATTR, node.id);
     this.byId.set(node.id, container);
@@ -1476,7 +1489,8 @@ function blurBackdrop(
   native.clip();
   native.setTransform(1, 0, 0, 1, 0, 0);
   native.filter = `blur(${sigma}px)`;
-  if (native.globalAlpha >= 1) native.globalCompositeOperation = 'copy';
+  // The copy is drawn normally even under a `blendMode` group: the node's fills blend over it afterwards.
+  native.globalCompositeOperation = native.globalAlpha >= 1 ? 'copy' : 'source-over';
   native.drawImage(native.canvas, box.x, box.y, box.w, box.h, box.x, box.y, box.w, box.h);
   native.restore();
 }

@@ -230,6 +230,26 @@
     "lit_decoration": {
       "enum": ["none", "underline", "line-through"]
     },
+    "lit_blendMode": {
+      "enum": [
+        "normal",
+        "multiply",
+        "screen",
+        "overlay",
+        "darken",
+        "lighten",
+        "color-dodge",
+        "color-burn",
+        "hard-light",
+        "soft-light",
+        "difference",
+        "exclusion",
+        "hue",
+        "saturation",
+        "color",
+        "luminosity"
+      ]
+    },
     "lit_decorationStyle": {
       "enum": ["solid", "dotted", "dashed"]
     },
@@ -2220,6 +2240,93 @@
         }
       ]
     },
+    "expr_blendMode": {
+      "description": "Literal or expression ($field, $if, $switch, $concat).",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/lit_blendMode"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["$field"],
+          "properties": {
+            "$field": {
+              "$ref": "#/$defs/fieldKey"
+            },
+            "default": {
+              "$ref": "#/$defs/lit_blendMode"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["$if", "then"],
+          "properties": {
+            "$if": {
+              "$ref": "#/$defs/condition"
+            },
+            "then": {
+              "$ref": "#/$defs/expr_blendMode"
+            },
+            "else": {
+              "$ref": "#/$defs/expr_blendMode"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["$switch", "cases"],
+          "properties": {
+            "$switch": {
+              "$ref": "#/$defs/fieldKey"
+            },
+            "cases": {
+              "type": "object",
+              "additionalProperties": {
+                "$ref": "#/$defs/expr_blendMode"
+              }
+            },
+            "default": {
+              "$ref": "#/$defs/expr_blendMode"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["$concat"],
+          "properties": {
+            "$concat": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expr_textOrNumber"
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["$provided"],
+          "properties": {
+            "$provided": {
+              "description": "Name of a color or value offered by an ancestor (formatVersion 4): the nearest ancestor that offers the name wins; with no ancestor, the default applies.",
+              "type": "string",
+              "minLength": 1
+            },
+            "default": {
+              "$ref": "#/$defs/expr_blendMode"
+            }
+          }
+        },
+        {
+          "$ref": "#/$defs/varRef"
+        }
+      ]
+    },
     "condition": {
       "description": "Condition: exactly one operator.",
       "anyOf": [
@@ -2971,6 +3078,10 @@
         "rotation": {
           "$ref": "#/$defs/expr_number"
         },
+        "blendMode": {
+          "description": "formatVersion 4: mixes the node's shapes with what the component drawings of the same space painted under them, like CSS mix-blend-mode (one of 16 values, literal or expression; normal is the default). Each shape of the subtree blends on its own: the nearest node, self or ancestor, whose mode is not normal decides. It never mixes with the container's image or background color. Drawing only. Valid on the root. In a lower formatVersion, parseComponent refuses.",
+          "$ref": "#/$defs/expr_blendMode"
+        },
         "overlay": {
           "type": "boolean"
         },
@@ -3078,6 +3189,10 @@
         "rotation": {
           "$ref": "#/$defs/expr_number"
         },
+        "blendMode": {
+          "description": "formatVersion 4: mixes the node's shapes with what the component drawings of the same space painted under them, like CSS mix-blend-mode (one of 16 values, literal or expression; normal is the default). Each shape of the subtree blends on its own: the nearest node, self or ancestor, whose mode is not normal decides. It never mixes with the container's image or background color. Drawing only. Valid on the root. In a lower formatVersion, parseComponent refuses.",
+          "$ref": "#/$defs/expr_blendMode"
+        },
         "overlay": {
           "type": "boolean"
         },
@@ -3171,6 +3286,10 @@
         },
         "rotation": {
           "$ref": "#/$defs/expr_number"
+        },
+        "blendMode": {
+          "description": "formatVersion 4: mixes the node's shapes with what the component drawings of the same space painted under them, like CSS mix-blend-mode (one of 16 values, literal or expression; normal is the default). Each shape of the subtree blends on its own: the nearest node, self or ancestor, whose mode is not normal decides. It never mixes with the container's image or background color. Drawing only. Valid on the root. In a lower formatVersion, parseComponent refuses.",
+          "$ref": "#/$defs/expr_blendMode"
         },
         "overlay": {
           "type": "boolean"
@@ -3278,6 +3397,10 @@
         },
         "rotation": {
           "$ref": "#/$defs/expr_number"
+        },
+        "blendMode": {
+          "description": "formatVersion 4: mixes the node's shapes with what the component drawings of the same space painted under them, like CSS mix-blend-mode (one of 16 values, literal or expression; normal is the default). Each shape of the subtree blends on its own: the nearest node, self or ancestor, whose mode is not normal decides. It never mixes with the container's image or background color. Drawing only. Valid on the root. In a lower formatVersion, parseComponent refuses.",
+          "$ref": "#/$defs/expr_blendMode"
         },
         "overlay": {
           "type": "boolean"
@@ -3409,6 +3532,10 @@
         "rotation": {
           "$ref": "#/$defs/expr_number"
         },
+        "blendMode": {
+          "description": "formatVersion 4: mixes the node's shapes with what the component drawings of the same space painted under them, like CSS mix-blend-mode (one of 16 values, literal or expression; normal is the default). Each shape of the subtree blends on its own: the nearest node, self or ancestor, whose mode is not normal decides. It never mixes with the container's image or background color. Drawing only. Valid on the root. In a lower formatVersion, parseComponent refuses.",
+          "$ref": "#/$defs/expr_blendMode"
+        },
         "overlay": {
           "type": "boolean"
         },
@@ -3526,6 +3653,10 @@
         },
         "rotation": {
           "$ref": "#/$defs/expr_number"
+        },
+        "blendMode": {
+          "description": "formatVersion 4: mixes the node's shapes with what the component drawings of the same space painted under them, like CSS mix-blend-mode (one of 16 values, literal or expression; normal is the default). Each shape of the subtree blends on its own: the nearest node, self or ancestor, whose mode is not normal decides. It never mixes with the container's image or background color. Drawing only. Valid on the root. In a lower formatVersion, parseComponent refuses.",
+          "$ref": "#/$defs/expr_blendMode"
         },
         "overlay": {
           "type": "boolean"
@@ -3670,6 +3801,10 @@
         "rotation": {
           "$ref": "#/$defs/expr_number"
         },
+        "blendMode": {
+          "description": "formatVersion 4: mixes the node's shapes with what the component drawings of the same space painted under them, like CSS mix-blend-mode (one of 16 values, literal or expression; normal is the default). Each shape of the subtree blends on its own: the nearest node, self or ancestor, whose mode is not normal decides. It never mixes with the container's image or background color. Drawing only. Valid on the root. In a lower formatVersion, parseComponent refuses.",
+          "$ref": "#/$defs/expr_blendMode"
+        },
         "overlay": {
           "type": "boolean"
         },
@@ -3775,6 +3910,10 @@
         },
         "rotation": {
           "$ref": "#/$defs/expr_number"
+        },
+        "blendMode": {
+          "description": "formatVersion 4: mixes the node's shapes with what the component drawings of the same space painted under them, like CSS mix-blend-mode (one of 16 values, literal or expression; normal is the default). Each shape of the subtree blends on its own: the nearest node, self or ancestor, whose mode is not normal decides. It never mixes with the container's image or background color. Drawing only. Valid on the root. In a lower formatVersion, parseComponent refuses.",
+          "$ref": "#/$defs/expr_blendMode"
         },
         "overlay": {
           "type": "boolean"
@@ -3926,6 +4065,10 @@
         },
         "rotation": {
           "$ref": "#/$defs/expr_number"
+        },
+        "blendMode": {
+          "description": "formatVersion 4: mixes the node's shapes with what the component drawings of the same space painted under them, like CSS mix-blend-mode (one of 16 values, literal or expression; normal is the default). Each shape of the subtree blends on its own: the nearest node, self or ancestor, whose mode is not normal decides. It never mixes with the container's image or background color. Drawing only. Valid on the root. In a lower formatVersion, parseComponent refuses.",
+          "$ref": "#/$defs/expr_blendMode"
         },
         "overlay": {
           "type": "boolean"
@@ -5778,6 +5921,10 @@
         },
         "rotation": {
           "$ref": "#/$defs/expr_number"
+        },
+        "blendMode": {
+          "description": "formatVersion 4: mixes the node's shapes with what the component drawings of the same space painted under them, like CSS mix-blend-mode (one of 16 values, literal or expression; normal is the default). Each shape of the subtree blends on its own: the nearest node, self or ancestor, whose mode is not normal decides. It never mixes with the container's image or background color. Drawing only. Valid on the root. In a lower formatVersion, parseComponent refuses.",
+          "$ref": "#/$defs/expr_blendMode"
         },
         "overlay": {
           "type": "boolean"

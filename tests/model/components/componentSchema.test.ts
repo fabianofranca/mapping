@@ -897,3 +897,35 @@ describe('component.schema.json — arcs on ellipse (FG6)', () => {
     });
   });
 });
+
+describe('component.schema.json — blendMode (FB1 of #3131)', () => {
+  function withBlend(value: unknown): Record<string, unknown> {
+    const c = clone();
+    c.formatVersion = 4;
+    (c.template as Record<string, unknown>).blendMode = value;
+    return c;
+  }
+
+  it('accepts each of the 16 literals and an expression, like the parser', () => {
+    for (const value of [
+      'normal',
+      'multiply',
+      'color-dodge',
+      'luminosity',
+      { $field: 'mode' },
+      { $if: { $field: 'dark' }, then: 'screen', else: 'multiply' },
+    ]) {
+      const c = withBlend(value);
+      expect(checkSchema(schema, c), JSON.stringify(value)).toEqual([]);
+      expect(parseComponent(c).ok, JSON.stringify(value)).toBe(true);
+    }
+  });
+
+  it('rejects a literal outside the set, like the parser', () => {
+    for (const value of ['plus-lighter', 'Multiply', 3, true]) {
+      const c = withBlend(value);
+      expect(checkSchema(schema, c).length, JSON.stringify(value)).toBeGreaterThan(0);
+      expect(parseComponent(c).ok, JSON.stringify(value)).toBe(false);
+    }
+  });
+});

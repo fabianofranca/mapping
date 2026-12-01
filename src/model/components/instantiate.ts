@@ -77,6 +77,7 @@ import type {
   LayoutJustify,
   LayoutWrap,
   ImageFit,
+  BlendMode,
   ImageTemplate,
   IntrinsicSize,
   EllipseTemplate,
@@ -93,7 +94,7 @@ import type {
   TextTemplate,
 } from './componentFormat';
 import type { Box } from './box';
-import { IMAGE_FITS_V4, STROKE_SIDES, isRunsTable } from './componentFormat';
+import { BLEND_MODES, IMAGE_FITS_V4, STROKE_SIDES, isRunsTable } from './componentFormat';
 import { clipBoxOf } from './clipBox';
 import { arcPath } from './arc';
 import { clampGrayscale, grayscaleNode } from './grayscale';
@@ -3671,6 +3672,27 @@ function createEngine(
       ? { overlay: true }
       : {};
 
+  /**
+   * The evaluated `blendMode`; with no value, an empty one or `normal` the node has none; a value outside the 16
+   * (from an expression) is `normal` with a warning.
+   */
+  const blendModeOf = (node: TemplateNode): { blendMode?: BlendMode } => {
+    const value = ev<unknown>(node.blendMode as Expr<unknown> | undefined, undefined);
+    if (value === undefined || value === null || value === '') return {};
+    const mode = allowedValue(value, BLEND_MODES);
+    if (mode === undefined) {
+      invalidValue('blendMode', value);
+      return {};
+    }
+    return mode === 'normal' ? {} : { blendMode: mode };
+  };
+
+  /** The inner root's own non-normal mode is the nearer one and wins; otherwise the `component` node's reaches the drawing. */
+  const innerBlendOf = (
+    node: TemplateNode,
+    root: SceneNode,
+  ): { blendMode?: BlendMode } => (root.blendMode === undefined ? blendModeOf(node) : {});
+
   /** The evaluated `scale`; with no value or 1 the node does not scale, an invalid one (negative, not a number) is 1 with a warning. */
   const scaleOf = (node: TemplateNode): { scale?: number } => {
     const value = ev<unknown>(node.scale as Expr<unknown> | undefined, undefined);
@@ -3732,6 +3754,7 @@ function createEngine(
     transform: translate(x, y),
     ...rotationOf(node),
     ...scaleOf(node),
+    ...blendModeOf(node),
     ...overlayOf(node),
     width: w,
     height: h,
@@ -4241,6 +4264,7 @@ function createEngine(
       opacity: root.opacity * Math.min(1, Math.max(0, num(node.opacity, 1))),
       ...(rotation === 0 ? {} : { rotation }),
       ...(scale === 1 ? {} : { scale }),
+      ...innerBlendOf(node, root),
       ...overlayOf(node),
     };
   };
@@ -4407,7 +4431,10 @@ function createEngine(
       warn(message.code as ModelMessageTemplateCode, message.params);
     for (const [text, missing] of Object.entries(drawn.shortfalls ?? {}))
       shortfalls.set(text, Math.max(shortfalls.get(text) ?? 0, missing));
-    return drawn.root.children.length === 0 ? undefined : drawn.root;
+    // The slot's `blendMode` reaches its default content, unless the fallback's own root has a nearer one.
+    return drawn.root.children.length === 0
+      ? undefined
+      : { ...drawn.root, ...innerBlendOf(node, drawn.root) };
   };
 
   /** What the slot offers to its children: each `provide` evaluated with this instance's values. */

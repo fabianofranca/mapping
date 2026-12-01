@@ -466,6 +466,28 @@ export type TrackList = readonly (number | string)[];
 // Template nodes
 // ---------------------------------------------------------------------------------------
 
+/** The 16 CSS `mix-blend-mode` values `blendMode` takes (`normal` is the default). */
+export const BLEND_MODES = [
+  'normal',
+  'multiply',
+  'screen',
+  'overlay',
+  'darken',
+  'lighten',
+  'color-dodge',
+  'color-burn',
+  'hard-light',
+  'soft-light',
+  'difference',
+  'exclusion',
+  'hue',
+  'saturation',
+  'color',
+  'luminosity',
+] as const;
+
+export type BlendMode = (typeof BLEND_MODES)[number];
+
 /** The `filter` of a node: only `grayscale` (0 to 1, the CSS `grayscale()` amount). */
 export interface FilterSpec {
   readonly grayscale?: Expr<number>;
@@ -495,6 +517,15 @@ interface TemplateNodeBase {
    * the root.
    */
   readonly filter?: FilterSpec;
+  /**
+   * `formatVersion` 4: mixes the node's shapes with what the component drawings of the same space already
+   * painted under them, like CSS `mix-blend-mode` (one of `BLEND_MODES`, a literal or an expression;
+   * `normal` is the default). Each shape of the subtree blends on its own (pass-through): the nearest node,
+   * self or ancestor, whose mode is not `normal` decides. It never mixes with the container's image or
+   * background color. Drawing only, valid on the root: layout, measurement, `hug`, anchors and warnings do
+   * not change.
+   */
+  readonly blendMode?: Expr<BlendMode>;
   /**
    * `formatVersion` 4: draws the node (and its subtree) above the child markings of the same
    * container, in a second pass, instead of in its place in the drawing. A literal boolean, not

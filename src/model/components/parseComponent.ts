@@ -7,6 +7,7 @@
  * root use the key's name (`format`).
  */
 import {
+  BLEND_MODES,
   COMPONENT_FORMAT,
   COMPONENT_FORMAT_VERSIONS,
   COMPONENT_FORMAT_VERSION_FIDELITY,
@@ -195,6 +196,7 @@ const BASE_KEYS = [
   'rotation',
   'scale',
   'filter',
+  'blendMode',
   'overlay',
   'width',
   'height',
@@ -1559,6 +1561,7 @@ function checkNode(
     checkExpr(value.rotation, join(path, 'rotation'), checkNumber, out);
   checkIntendedKeys(value, path, type, out);
   checkScaleFilter(value, path, out);
+  checkBlendMode(value, path, out);
   checkOverlay(value, path, out);
   checkBackdropBlur(value, path, out);
   checkNodeSizes(value, path, type, out);
@@ -1674,6 +1677,12 @@ function checkComponentId(value: Rec, path: string, out: Ctx): void {
   else checkTypeId(value.id, at, out);
 }
 
+/** `blendMode` (v4): one of the 16 CSS `mix-blend-mode` values, a literal or an expression; drawing only. */
+function checkBlendMode(value: Rec, path: string, out: Ctx): void {
+  if ('blendMode' in value)
+    checkExpr(value.blendMode, join(path, 'blendMode'), oneOf(BLEND_MODES), out);
+}
+
 /** `overlay` (v4): a literal boolean; on the root it is rejected by the root check, in the version before 4 by `V4_NODE_KEYS`. */
 function checkOverlay(value: Rec, path: string, out: Ctx): void {
   if ('overlay' in value && typeof value.overlay !== 'boolean')
@@ -1735,6 +1744,7 @@ function checkComponentBase(
     checkExpr(value.rotation, join(path, 'rotation'), checkNumber, out);
   checkIntendedKeys(value, path, 'component', out);
   checkScaleFilter(value, path, out);
+  checkBlendMode(value, path, out);
   checkOverlay(value, path, out);
   checkNodeSizes(value, path, 'component', out);
   checkSpanWeight(value, path, 'component', parent, out);
@@ -1977,6 +1987,7 @@ const V4_NODE_KEYS: readonly (readonly string[])[] = [
   ['rotation'],
   ['scale'],
   ['filter'],
+  ['blendMode'],
   ['overlay'],
   ['backdropBlur'],
   ['startAngle'],

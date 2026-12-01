@@ -1,0 +1,5 @@
+# Blend modes, runs that choose their kind, a negative gap and `ignorePadding` — [Não lançado] (épico `epic/format-blend-runs-gap`, PR #0, MCP 0.86.0 (minor, provisional), viewer minor, schema v27, unchanged, component formatVersion 4 unchanged)
+
+## Adicionado
+
+- Component format `blendMode` (`formatVersion` 4, phase FB1): on any node, the template root and a `repeat` included, one of the 16 CSS `mix-blend-mode` values (`normal`, `multiply`, `screen`, `overlay`, `darken`, `lighten`, `color-dodge`, `color-burn`, `hard-light`, `soft-light`, `difference`, `exclusion`, `hue`, `saturation`, `color`, `luminosity`), a literal or an expression. The node mixes only with the component drawings of the same space painted under it, never with the container's image or background color, and each shape of its subtree blends on its own with the mode of its nearest node that is not `normal`. The app's canvas, the Catalog's example images and the viewer draw it. An older app or MCP refuses the key with `unknown key: blendMode`. The MCP PNG comes in a later phase of the epic (#3131).
