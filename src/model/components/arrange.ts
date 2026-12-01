@@ -230,16 +230,16 @@ function paddingItem(item: unknown, values: FieldValues): number {
   return Math.max(0, toNumber(value, 0));
 }
 
-/** The slot's `gap`: it keeps its sign from formatVersion 4 (a negative one overlaps the children); before it, and in a grid (`formatVersion` 0 here), it counts as 0. */
-function flowGap(layout: LayoutSpec, values: FieldValues, formatVersion: number): number {
+/** The slot's `gap`: it keeps its sign when `signed` (a negative one overlaps the children); otherwise it counts as 0 at the least. */
+function flowGap(layout: LayoutSpec, values: FieldValues, signed: boolean): number {
   const gap = toNumber(evaluate<unknown>(layout.gap as Expr<unknown>, values, 0), 0);
-  return formatVersion >= 4 ? gap : Math.max(0, gap);
+  return signed ? gap : Math.max(0, gap);
 }
 
 /**
  * Evaluates the slot's layout with the instance's values (`gap`/`padding` can be expressions). Without a layout →
- * type 'none'. A `row`/`column` `gap` keeps its sign (a negative one overlaps the children) from formatVersion 4,
- * which is the default; before it, and in a grid, it counts as 0.
+ * type 'none'. A `row`/`column` `gap` keeps its sign (a negative one overlaps the children) from formatVersion 4;
+ * before it, and in a grid, it counts as 0.
  */
 export function resolveSlotLayout(
   slot: SlotTemplate,
@@ -250,7 +250,7 @@ export function resolveSlotLayout(
   if (!layout) return NO_LAYOUT;
   const type = choice(layout.type, LAYOUT_TYPES, 'none', values);
   if (type === 'none') return resolveNoneLayout(layout, values);
-  const gap = flowGap(layout, values, type === 'grid' ? 0 : formatVersion);
+  const gap = flowGap(layout, values, type !== 'grid' && formatVersion >= 4);
   const rawPadding = layout.padding
     ? evaluate<unknown>(layout.padding as Expr<unknown>, values, 0)
     : 0;

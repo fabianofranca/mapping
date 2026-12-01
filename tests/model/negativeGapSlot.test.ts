@@ -79,6 +79,43 @@ describe('a row slot with a negative gap', () => {
   });
 });
 
+describe('a reversed row slot that hugs more overlap than its largest child', () => {
+  const reversed: ComponentEdit = (c) => {
+    const template = c.template as { children: Record<string, unknown>[] };
+    return {
+      ...c,
+      template: {
+        ...template,
+        children: template.children.map((slot) => {
+          const layout = slot.layout as Record<string, unknown>;
+          return { ...slot, layout: { ...layout, reverse: true } };
+        }),
+      },
+    };
+  };
+
+  it('mirrors the children inside the hugged frame, not inside the unfloored span', () => {
+    const flat = lay(stdLib, boxWith(stdLib, 0));
+    const widths = ['L1', 'L2', 'L3'].map((id) => rectOf(flat, id).width);
+    const sum = widths.reduce((a, w) => a + w, 0);
+    // The children's span (sum + 2 gaps) ends 8 px below the largest child: the hug is floored there.
+    const gap = -((sum - Math.max(...widths)) / 2) - 4;
+    const lib = libraryWith({ box: reversed });
+    const forward = lay(stdLib, boxWith(stdLib, gap));
+    const mirrored = lay(lib, boxWith(lib, gap));
+    const f = rectOf(forward, 'B');
+    const m = rectOf(mirrored, 'B');
+    expect(f.width).toBe(16 + Math.max(...widths));
+    expect(m.width).toBe(f.width);
+    const content = f.width - 16;
+    for (const id of ['L1', 'L2', 'L3']) {
+      const a = rectOf(forward, id);
+      const b = rectOf(mirrored, id);
+      expect(b.x - m.x - 8 + (a.x - f.x - 8) + a.width).toBeCloseTo(content, 6);
+    }
+  });
+});
+
 describe('a positive gap and an older component', () => {
   it('a positive gap lays out as before (the 8 px gap of the box)', () => {
     const laid = lay(stdLib, boxWith(stdLib, 8));

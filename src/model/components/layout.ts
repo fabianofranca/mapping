@@ -243,7 +243,10 @@ function mainPositions(
   return sizes.map((size) => {
     const position = cursor;
     cursor += size + gap + extra;
-    return reverse ? mirrorMain(position, size, 0, content ?? used) : position;
+    // Under `hug` the frame is the floored extent (never below the largest child), not the bare span.
+    return reverse
+      ? mirrorMain(position, size, 0, content ?? flowExtent(sizes, gap))
+      : position;
   });
 }
 
