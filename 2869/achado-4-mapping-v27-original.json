@@ -1,0 +1,174 @@
+{
+  "schemaVersion": 27,
+  "revision": 0,
+  "app": "mapping",
+  "coordinateSystem": "image-pixels-exif-oriented",
+  "project": {
+    "id": "00000000-0000-4000-8000-000000000072",
+    "name": "Arrow layouts",
+    "createdAt": "2026-12-01T12:00:00.000Z",
+    "updatedAt": "2026-12-01T12:00:00.000Z"
+  },
+  "specializations": [],
+  "platformRepos": {},
+  "docRepos": {},
+  "layers": [],
+  "containers": [
+    {
+      "id": "C1",
+      "name": "Screen A",
+      "file": null,
+      "width": 400,
+      "height": 300,
+      "placement": {
+        "x": 0,
+        "y": 0,
+        "scale": 1
+      },
+      "parentId": null,
+      "markingColor": null,
+      "locked": false,
+      "source": null,
+      "background": "#FFFFFF"
+    },
+    {
+      "id": "C2",
+      "name": "Screen B",
+      "file": null,
+      "width": 400,
+      "height": 300,
+      "placement": {
+        "x": 500,
+        "y": 0,
+        "scale": 1
+      },
+      "parentId": null,
+      "markingColor": null,
+      "locked": false,
+      "source": null,
+      "background": "#FFFFFF"
+    },
+    {
+      "id": "C3",
+      "name": "Screen C",
+      "file": null,
+      "width": 400,
+      "height": 300,
+      "placement": {
+        "x": 1000,
+        "y": 0,
+        "scale": 1
+      },
+      "parentId": null,
+      "markingColor": null,
+      "locked": false,
+      "source": null,
+      "background": "#FFFFFF"
+    }
+  ],
+  "markings": [
+    {
+      "id": "M1",
+      "containerId": "C1",
+      "parentId": null,
+      "name": "Buy",
+      "rect": {
+        "x": 20,
+        "y": 20,
+        "width": 200,
+        "height": 100
+      },
+      "needsReview": false,
+      "locked": false,
+      "floating": false,
+      "source": null
+    },
+    {
+      "id": "M2",
+      "containerId": "C2",
+      "parentId": null,
+      "name": "List",
+      "rect": {
+        "x": 20,
+        "y": 20,
+        "width": 200,
+        "height": 100
+      },
+      "needsReview": false,
+      "locked": false,
+      "floating": false,
+      "source": null
+    },
+    {
+      "id": "M3",
+      "containerId": "C3",
+      "parentId": null,
+      "name": "Chart",
+      "rect": {
+        "x": 20,
+        "y": 20,
+        "width": 200,
+        "height": 100
+      },
+      "needsReview": false,
+      "locked": false,
+      "floating": false,
+      "source": null
+    }
+  ],
+  "arrows": [
+    {
+      "id": "S1",
+      "from": "M1",
+      "to": "M2",
+      "fromSide": "right",
+      "toSide": "left",
+      "points": [],
+      "style": "curve",
+      "name": null,
+      "locked": false
+    },
+    {
+      "id": "S2",
+      "from": "M2",
+      "to": "M3",
+      "fromSide": "right",
+      "toSide": "left",
+      "points": [
+        {
+          "x": 900,
+          "y": -80
+        }
+      ],
+      "style": "curve",
+      "name": null,
+      "locked": false
+    }
+  ],
+  "annotations": [],
+  "perspectives": [
+    {
+      "id": "P1",
+      "name": "Mobile",
+      "hiddenLayers": [],
+      "items": [
+        {
+          "root": "C1",
+          "x": 0,
+          "y": 0
+        },
+        {
+          "root": "C2",
+          "x": 0,
+          "y": 400
+        },
+        {
+          "root": "C3",
+          "x": 0,
+          "y": 800
+        }
+      ]
+    }
+  ],
+  "arrivals": []
+}

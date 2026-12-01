@@ -1,0 +1,304 @@
+{
+  "schemaVersion": 28,
+  "revision": 13,
+  "app": "mapping",
+  "coordinateSystem": "image-pixels-exif-oriented",
+  "project": {
+    "id": "e0182118-ebdf-4741-81c6-b4f83d5b43af",
+    "name": "Perspectives",
+    "createdAt": "2026-11-07T12:00:00.000Z",
+    "updatedAt": "2026-12-01T16:34:00.270Z"
+  },
+  "specializations": [],
+  "platformRepos": {},
+  "docRepos": {},
+  "pages": [
+    {
+      "id": "56a5878f-5637-43ee-b4e9-c695fe99db33",
+      "name": "Page 1"
+    }
+  ],
+  "layers": [
+    {
+      "id": "L1",
+      "name": "Layer 1",
+      "color": "#E53935",
+      "spec": null
+    },
+    {
+      "id": "L2",
+      "name": "Data",
+      "color": "#1E88E5",
+      "spec": null
+    }
+  ],
+  "containers": [
+    {
+      "id": "C1",
+      "name": "Screen A",
+      "file": null,
+      "width": 400,
+      "height": 300,
+      "placement": {
+        "x": 0,
+        "y": 0,
+        "scale": 1
+      },
+      "parentId": null,
+      "pageId": "56a5878f-5637-43ee-b4e9-c695fe99db33",
+      "markingColor": null,
+      "locked": false,
+      "source": null,
+      "background": "#FFFFFF"
+    },
+    {
+      "id": "C2",
+      "name": "Screen B",
+      "file": null,
+      "width": 400,
+      "height": 300,
+      "placement": {
+        "x": 500,
+        "y": 0,
+        "scale": 1
+      },
+      "parentId": null,
+      "pageId": "56a5878f-5637-43ee-b4e9-c695fe99db33",
+      "markingColor": null,
+      "locked": false,
+      "source": null,
+      "background": "#FFFFFF"
+    },
+    {
+      "id": "C3",
+      "name": "Screen C",
+      "file": null,
+      "width": 400,
+      "height": 300,
+      "placement": {
+        "x": 1000,
+        "y": 0,
+        "scale": 1
+      },
+      "parentId": null,
+      "pageId": "56a5878f-5637-43ee-b4e9-c695fe99db33",
+      "markingColor": null,
+      "locked": false,
+      "source": null,
+      "background": "#FFFFFF"
+    },
+    {
+      "id": "2e237408-6a3b-459a-af86-97e72c143573",
+      "name": "Report",
+      "file": null,
+      "width": 360,
+      "height": 800,
+      "placement": {
+        "x": 1450,
+        "y": 0,
+        "scale": 1.25
+      },
+      "parentId": null,
+      "pageId": "56a5878f-5637-43ee-b4e9-c695fe99db33",
+      "markingColor": null,
+      "locked": false,
+      "source": null,
+      "background": "#FFFFFF"
+    },
+    {
+      "id": "cb5b6200-4c79-49a6-ac7d-2b66f6307960",
+      "name": "Funnel",
+      "file": null,
+      "width": 360,
+      "height": 800,
+      "placement": {
+        "x": 1450,
+        "y": 1050,
+        "scale": 1.25
+      },
+      "parentId": null,
+      "pageId": "56a5878f-5637-43ee-b4e9-c695fe99db33",
+      "markingColor": null,
+      "locked": false,
+      "source": null,
+      "background": "#FFFFFF"
+    }
+  ],
+  "markings": [
+    {
+      "id": "M1",
+      "containerId": "C1",
+      "parentId": null,
+      "pageId": null,
+      "name": "Buy",
+      "rect": {
+        "x": 20,
+        "y": 20,
+        "width": 200,
+        "height": 100
+      },
+      "needsReview": false,
+      "locked": false,
+      "floating": false,
+      "source": null
+    },
+    {
+      "id": "M2",
+      "containerId": "C2",
+      "parentId": null,
+      "pageId": null,
+      "name": "List",
+      "rect": {
+        "x": 20,
+        "y": 20,
+        "width": 200,
+        "height": 100
+      },
+      "needsReview": false,
+      "locked": false,
+      "floating": false,
+      "source": null
+    },
+    {
+      "id": "M3",
+      "containerId": "C3",
+      "parentId": null,
+      "pageId": null,
+      "name": "Chart",
+      "rect": {
+        "x": 20,
+        "y": 20,
+        "width": 200,
+        "height": 100
+      },
+      "needsReview": false,
+      "locked": false,
+      "floating": false,
+      "source": null
+    }
+  ],
+  "arrows": [
+    {
+      "id": "S1",
+      "from": "M1",
+      "to": "M2",
+      "fromSide": "right",
+      "toSide": "left",
+      "points": [],
+      "style": "straight",
+      "name": null,
+      "locked": false
+    },
+    {
+      "id": "S2",
+      "from": "M2",
+      "to": "M3",
+      "fromSide": "right",
+      "toSide": "left",
+      "points": [],
+      "style": "straight",
+      "name": null,
+      "locked": false
+    }
+  ],
+  "perspectives": [
+    {
+      "id": "5b76ded5-d847-4a52-8c8d-facaae4560b8",
+      "name": "Dev mobile",
+      "hiddenLayers": [],
+      "items": [
+        {
+          "root": "C1",
+          "x": 0,
+          "y": 0
+        },
+        {
+          "root": "C2",
+          "x": 500,
+          "y": 250.297974
+        }
+      ]
+    },
+    {
+      "id": "2867e3fd-8ef7-4e46-9ce8-bd3735f2fa3d",
+      "name": "Analytics",
+      "hiddenLayers": [],
+      "items": [
+        {
+          "root": "C1",
+          "x": 0,
+          "y": 0
+        },
+        {
+          "root": "C2",
+          "x": 500,
+          "y": 0
+        },
+        {
+          "root": "2e237408-6a3b-459a-af86-97e72c143573",
+          "x": 475,
+          "y": 350
+        },
+        {
+          "root": "cb5b6200-4c79-49a6-ac7d-2b66f6307960",
+          "x": 950,
+          "y": 350
+        }
+      ]
+    }
+  ],
+  "arrivals": [],
+  "annotations": [
+    {
+      "id": "A1",
+      "markingId": "M1",
+      "layerId": "L1",
+      "name": "Action",
+      "parentAnnotationId": null,
+      "parentRole": null,
+      "type": null,
+      "values": null,
+      "entries": [
+        {
+          "id": "A1e",
+          "key": "route",
+          "value": "/buy"
+        }
+      ]
+    },
+    {
+      "id": "A2",
+      "markingId": "M2",
+      "layerId": "L2",
+      "name": "Source",
+      "parentAnnotationId": null,
+      "parentRole": null,
+      "type": null,
+      "values": null,
+      "entries": [
+        {
+          "id": "A2e",
+          "key": "table",
+          "value": "orders"
+        }
+      ]
+    },
+    {
+      "id": "A3",
+      "markingId": "M3",
+      "layerId": "L2",
+      "name": "Metric",
+      "parentAnnotationId": null,
+      "parentRole": null,
+      "type": null,
+      "values": null,
+      "entries": [
+        {
+          "id": "A3e",
+          "key": "series",
+          "value": "sales"
+        }
+      ]
+    }
+  ]
+}

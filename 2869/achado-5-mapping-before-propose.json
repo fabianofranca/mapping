@@ -1,0 +1,248 @@
+{
+  "schemaVersion": 28,
+  "revision": 20,
+  "app": "mapping",
+  "coordinateSystem": "image-pixels-exif-oriented",
+  "project": {
+    "id": "00000000-0000-4000-8000-000000000072",
+    "name": "Arrow layouts",
+    "createdAt": "2026-12-01T12:00:00.000Z",
+    "updatedAt": "2026-12-01T16:44:18.979Z"
+  },
+  "specializations": [],
+  "platformRepos": {},
+  "docRepos": {},
+  "pages": [
+    {
+      "id": "PG1",
+      "name": "Page 1"
+    }
+  ],
+  "layers": [],
+  "containers": [
+    {
+      "id": "C1",
+      "name": "Screen A",
+      "file": null,
+      "width": 400,
+      "height": 300,
+      "placement": {
+        "x": 0,
+        "y": 0,
+        "scale": 1
+      },
+      "parentId": null,
+      "pageId": "PG1",
+      "markingColor": null,
+      "locked": false,
+      "source": null,
+      "background": "#FFFFFF"
+    },
+    {
+      "id": "C2",
+      "name": "Screen B",
+      "file": null,
+      "width": 400,
+      "height": 300,
+      "placement": {
+        "x": 500,
+        "y": 0,
+        "scale": 1
+      },
+      "parentId": null,
+      "pageId": "PG1",
+      "markingColor": null,
+      "locked": false,
+      "source": null,
+      "background": "#FFFFFF"
+    },
+    {
+      "id": "C3",
+      "name": "Screen C",
+      "file": null,
+      "width": 400,
+      "height": 300,
+      "placement": {
+        "x": 1000,
+        "y": 0,
+        "scale": 1
+      },
+      "parentId": null,
+      "pageId": "PG1",
+      "markingColor": null,
+      "locked": false,
+      "source": null,
+      "background": "#FFFFFF"
+    }
+  ],
+  "markings": [
+    {
+      "id": "M1",
+      "containerId": "C1",
+      "parentId": null,
+      "pageId": null,
+      "name": "Buy",
+      "rect": {
+        "x": 20,
+        "y": 20,
+        "width": 200,
+        "height": 100
+      },
+      "needsReview": false,
+      "locked": false,
+      "floating": false,
+      "source": null
+    },
+    {
+      "id": "M2",
+      "containerId": "C2",
+      "parentId": null,
+      "pageId": null,
+      "name": "List",
+      "rect": {
+        "x": 20,
+        "y": 20,
+        "width": 200,
+        "height": 100
+      },
+      "needsReview": false,
+      "locked": false,
+      "floating": false,
+      "source": null
+    },
+    {
+      "id": "M3",
+      "containerId": "C3",
+      "parentId": null,
+      "pageId": null,
+      "name": "Chart",
+      "rect": {
+        "x": 20,
+        "y": 20,
+        "width": 200,
+        "height": 100
+      },
+      "needsReview": false,
+      "locked": false,
+      "floating": false,
+      "source": null
+    }
+  ],
+  "arrows": [
+    {
+      "id": "S1",
+      "from": "M1",
+      "to": "M2",
+      "fromSide": "right",
+      "toSide": "left",
+      "points": [],
+      "style": "elbow",
+      "name": null,
+      "locked": false
+    },
+    {
+      "id": "S2",
+      "from": "M2",
+      "to": "M3",
+      "fromSide": "right",
+      "toSide": "left",
+      "points": [
+        {
+          "x": 900,
+          "y": -80
+        }
+      ],
+      "style": "straight",
+      "name": null,
+      "locked": false
+    }
+  ],
+  "perspectives": [
+    {
+      "id": "P1",
+      "name": "Mobile",
+      "hiddenLayers": [],
+      "items": [
+        {
+          "root": "C1",
+          "x": 0,
+          "y": 0
+        },
+        {
+          "root": "C2",
+          "x": 0,
+          "y": 400
+        },
+        {
+          "root": "C3",
+          "x": 500,
+          "y": 400
+        }
+      ],
+      "arrows": [
+        {
+          "arrow": "S2",
+          "fromSide": "right",
+          "toSide": "left",
+          "points": [],
+          "style": "curve"
+        }
+      ]
+    },
+    {
+      "id": "4f7e2f81-cb82-4777-be8a-9579803fe853",
+      "name": "Mobile (copy)",
+      "hiddenLayers": [],
+      "items": [
+        {
+          "root": "C1",
+          "x": 0,
+          "y": 0
+        },
+        {
+          "root": "C2",
+          "x": 0,
+          "y": 400
+        },
+        {
+          "root": "C3",
+          "x": 0,
+          "y": 800
+        }
+      ],
+      "arrows": [
+        {
+          "arrow": "S2",
+          "fromSide": "right",
+          "toSide": "left",
+          "points": [],
+          "style": "curve"
+        }
+      ]
+    },
+    {
+      "id": "579b8fc8-1913-4ea6-836d-bb60010c25a1",
+      "name": "Fresh",
+      "hiddenLayers": [],
+      "items": [
+        {
+          "root": "C1",
+          "x": 0,
+          "y": 0
+        },
+        {
+          "root": "C2",
+          "x": 500,
+          "y": 0
+        },
+        {
+          "root": "C3",
+          "x": 1000,
+          "y": 0
+        }
+      ]
+    }
+  ],
+  "arrivals": [],
+  "annotations": []
+}
