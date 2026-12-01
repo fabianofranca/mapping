@@ -2590,6 +2590,122 @@ SUPERVISOR_HANDOFF_TEMPLATE = (
     "## Lessons\n"
 )
 
+STORE_RECONCILE_WORKFLOW = """\
+name: Reconcile queue job board
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'events/inbox/**'
+      - 'config/**'
+  issue_comment:
+    types: [created]
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: reconcile
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  reconcile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout queue store
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          fetch-depth: 0
+
+      - name: Checkout mapping engine
+        uses: actions/checkout@v4
+        with:
+          repository: fabianofranca/mapping
+          ref: main
+          token: ${{ secrets.MAPPING_REPO_TOKEN }}
+          fetch-depth: 1
+          path: mapping
+
+      - name: Configure git identity
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Reconcile and push
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_AUTHOR: ${{ github.event.comment.user.login }}
+          EVENT_ISSUE: ${{ github.event.issue.number }}
+          TOWER_FILE: ${{ runner.temp }}/control-tower.md
+        run: |
+          set -euo pipefail
+          ENGINE="mapping/.claude/skills/implementar-fila/painel/painel.py"
+
+          for attempt in 1 2 3; do
+            rm -f "$TOWER_FILE"
+            args=(reconcile . --mapping-dir mapping --tower "$TOWER_FILE")
+            if [ "$EVENT_NAME" = "issue_comment" ]; then
+              args+=(--event-author "$EVENT_AUTHOR" --event-issue "$EVENT_ISSUE")
+            fi
+
+            python3 "$ENGINE" "${args[@]}"
+
+            set +e
+            python3 "$ENGINE" push . \\
+              --paths state,jobs,leases,events,README.md \\
+              --message "reconcile [skip ci]" \\
+              --retries 1
+            push_rc=$?
+            set -e
+
+            if [ "$push_rc" -eq 0 ]; then
+              break
+            fi
+            if [ "$push_rc" -eq 1 ] && [ "$attempt" -lt 3 ]; then
+              echo "Push conflict on attempt $attempt; resetting to origin/main and rerunning reconcile..."
+              git fetch origin main
+              git reset --hard origin/main
+              git clean -fd state jobs leases events
+              continue
+            fi
+            exit "$push_rc"
+          done
+
+      - name: Update Control Tower issue
+        if: success()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TOWER_FILE: ${{ runner.temp }}/control-tower.md
+        run: |
+          set -euo pipefail
+          if [ ! -s "$TOWER_FILE" ]; then
+            echo "No Control Tower update needed."
+            exit 0
+          fi
+          board="$(python3 -c 'import json; d=json.load(open("config/queue.json")); print(d.get("job_board", "off"))')"
+          if [ "$board" != "on" ]; then
+            echo "Job board is off; skipping Control Tower update."
+            exit 0
+          fi
+          issue_num="$(python3 -c 'import json; d=json.load(open("config/queue.json")); print(d.get("control_tower_issue") or "")')"
+          if [ -z "$issue_num" ]; then
+            echo "No control_tower_issue configured; skipping."
+            exit 0
+          fi
+          gh api -X PATCH "repos/${GITHUB_REPOSITORY}/issues/${issue_num}" \\
+            -F "body=@${TOWER_FILE}" \\
+            --silent
+          echo "Updated Control Tower issue #${issue_num}."
+"""
+
 
 def write_text_atomic(dest, content):
     abs_dest = os.path.abspath(dest)
@@ -2709,6 +2825,21 @@ def cmd_init_store(a):
             created.append(dash_rel)
         else:
             kept.append(dash_rel)
+
+    wf_rel = ".github/workflows/reconcile.yml"
+    wf_dest = os.path.join(repo_dir, wf_rel)
+    should_write_wf = a.force or not os.path.exists(wf_dest)
+    if not should_write_wf and getattr(a, "sync_workflow", False):
+        try:
+            with open(wf_dest, "rb") as f:
+                should_write_wf = f.read() != STORE_RECONCILE_WORKFLOW.encode("utf-8")
+        except OSError:
+            should_write_wf = True
+    if should_write_wf:
+        write_text_atomic(wf_dest, STORE_RECONCILE_WORKFLOW)
+        created.append(wf_rel)
+    else:
+        kept.append(wf_rel)
 
     c_str = ", ".join(created) if created else "none"
     k_str = ", ".join(kept) if kept else "none"
@@ -6665,7 +6796,8 @@ def build_parser():
     sp.add_argument("dir", metavar="repo-dir", help="path to the Git queue store repository")
     sp.add_argument("--dashboard", help="path to dashboard index.html (defaults to sibling index.html if present)")
     sp.add_argument("--sync-dashboard", action="store_true", help="update dashboard/index.html when source content differs")
-    sp.add_argument("--force", action="store_true", help="overwrite existing config, state, handoff, and dashboard files")
+    sp.add_argument("--sync-workflow", action="store_true", help="update .github/workflows/reconcile.yml when template content differs")
+    sp.add_argument("--force", action="store_true", help="overwrite existing config, state, handoff, dashboard, and workflow files")
     sp.set_defaults(fn=cmd_init_store)
     sp = sub.add_parser("pull", help="fetches and rebases the Git queue store repository from its remote")
     sp.add_argument("dir", metavar="repo-dir", help="path to the Git queue store repository")
