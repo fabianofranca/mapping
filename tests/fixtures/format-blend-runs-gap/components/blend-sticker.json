@@ -1,0 +1,20 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "blend-sticker",
+  "name": "Blend sticker",
+  "description": "An 80 by 80 rect that multiplies with the drawings under it.",
+  "size": {
+    "width": 80,
+    "height": 80
+  },
+  "template": {
+    "type": "frame",
+    "name": "sticker",
+    "layout": {
+      "type": "none"
+    },
+    "fill": "#FF8000",
+    "blendMode": "multiply"
+  }
+}

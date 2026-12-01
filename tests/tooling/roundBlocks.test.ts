@@ -138,6 +138,7 @@ describe('split of the full round into blocks (stages #424, #841, #2024 and #262
     const headings = GUIDE.split('\n').filter((l) => /^### On-demand scripts/.test(l));
     expect(headings).toHaveLength(1);
     expect(steps.filter((s) => s.startsWith('R60.'))).toHaveLength(9);
+    expect(steps.filter((s) => s.startsWith('R59.'))).toHaveLength(13);
   });
 
   it('every step from R0 to R71 is in exactly one block, and R0 in all of them', () => {
