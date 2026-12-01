@@ -26,8 +26,6 @@ export type Shortcut =
   | { readonly kind: 'settings' }
   /** Alt+L: locks or unlocks the selected item. */
   | { readonly kind: 'toggle-lock' }
-  /** Alt+H: turns the canvas view mode on or off. */
-  | { readonly kind: 'view-mode' }
   /** Ctrl/Cmd+C: copies the item's reference (outside text fields and with no selected text). */
   | { readonly kind: 'copy-reference' }
   /** Ctrl+Alt+C: copies the selected marking's crop as PNG. */
@@ -49,7 +47,6 @@ export const SHORTCUT_LABELS = {
   help: 'F1',
   settings: 'Ctrl+,',
   toggleLock: 'Alt+L',
-  viewMode: 'Alt+H',
   newRow: 'Alt+Enter',
   pickRef: 'Ctrl+B',
   copyReference: 'Ctrl+C',
@@ -184,7 +181,7 @@ function modShortcut(e: KeyInfo, key: string): Shortcut | null {
  * focused window. Ctrl+Shift+number opens and closes the windows (Alt+number is the extra,
  * turned on by `altNumbers`), Ctrl+Shift+arrows resize them, Alt+↑/↓ moves through the
  * selection, Alt+N creates an annotation in the active layer, Alt+L locks/unlocks the
- * selected item, Alt+H turns on view mode, Ctrl/Cmd+C copies the item's reference, Ctrl/Cmd+G wraps the
+ * selected item, Ctrl/Cmd+C copies the item's reference, Ctrl/Cmd+G wraps the
  * selection, Ctrl+Alt+C copies the marking crop and Ctrl+=/−/0 control the zoom.
  */
 export function shortcutFor(e: KeyInfo, altNumbers = true): Shortcut | null {
@@ -201,7 +198,6 @@ export function shortcutFor(e: KeyInfo, altNumbers = true): Shortcut | null {
     }
     // With Alt (Option on macOS) the `key` becomes another character: the physical key rules.
     if (!e.shiftKey && (e.code === 'KeyL' || key === 'l')) return { kind: 'toggle-lock' };
-    if (!e.shiftKey && (e.code === 'KeyH' || key === 'h')) return { kind: 'view-mode' };
     if (key === 'arrowup') return { kind: 'select-parent' };
     if (key === 'arrowdown') return { kind: 'select-child' };
     const n = altNumbers ? numberOf(e) : null;
@@ -317,7 +313,7 @@ export function isTextInput(target: EventTarget | null): boolean {
 const NON_TEXT_INPUTS = /^(checkbox|radio|button|submit|reset|range|color|file|image)$/;
 
 /**
- * Shortcut that also applies with focus on a checkbox or radio (the view-mode Alt+H, with
+ * Shortcut that also applies with focus on a checkbox or radio (with
  * focus on the "Show on canvas" panel): only the field where one types is left out.
  */
 export function isTypingField(target: EventTarget | null): boolean {

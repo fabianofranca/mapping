@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { settleFrom, settleHierarchy, type Marking, type Project } from '../../src/model';
+import { settleDelta } from '../../src/model/settleDelta';
 import { emptyProject } from './fixtures';
 
 // Decision 9 of #1971: `settleFrom` hands its first delta to the reconciliation when the settle
@@ -108,5 +109,36 @@ describe('settleFrom: one delta when the settle changed nothing', () => {
     expect(calls.n).toBe(2);
     expect(result.markings.find((m) => m.id === 'far')?.parentId).toBe('outer');
     expect(result).toEqual(settleHierarchy(next, { before }));
+  });
+});
+
+describe('settleDelta: it reads only the markings and containers arrays', () => {
+  it('gives the same delta when only the other top-level fields differ', () => {
+    // Enough markings that one move is under the half rule (otherwise the delta is `null`).
+    const base = settledBefore();
+    const before: Project = {
+      ...base,
+      markings: [
+        ...base.markings,
+        ...[1, 2, 3, 4, 5].map((k) => mk(`fill${k}`, null, 700 + k * 40, 20)),
+      ],
+    };
+    const next = moved(before);
+    const next2: Project = {
+      ...next,
+      annotations: [],
+      arrows: [],
+      layers: [],
+      pages: [],
+      perspectives: [],
+      arrivals: [],
+      specializations: [],
+    };
+    expect(next2.markings).toBe(next.markings);
+    expect(next2.containers).toBe(next.containers);
+    const a = settleDelta(before, next);
+    const b = settleDelta(before, next2);
+    expect(a).not.toBeNull();
+    expect(b).toEqual(a);
   });
 });

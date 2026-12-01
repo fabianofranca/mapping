@@ -8,6 +8,7 @@ import {
   projectIndex,
   proposalDir,
   proposalImagePath,
+  type ComponentCatalog,
   type ItemKind,
   type Project,
   type ProjectContainer,
@@ -234,8 +235,12 @@ function invalidBatch(result: BatchResult): ToolError {
 }
 
 /** The whole proposed state of the proposal, refused with the codes of `revise_proposal` (decision 6). */
-function proposedState(project: Project, proposal: Proposal): Project {
-  const prep = prepareRevision(project, proposal, []);
+function proposedState(
+  project: Project,
+  proposal: Proposal,
+  catalog: ComponentCatalog,
+): Project {
+  const prep = prepareRevision(project, proposal, [], { catalog });
   if (!prep.ok) throw toToolError(prep.error, PREVIEW_HINTS);
   return prep.proposed;
 }
@@ -247,7 +252,7 @@ async function previewProposal(
 ): Promise<Previewed> {
   const { location, stored } = resolved;
   const loaded = await loadProject(roots, location);
-  const proposed = proposedState(loaded.project, stored.proposal);
+  const proposed = proposedState(loaded.project, stored.proposal, loaded.catalog);
   const catalog = await loadCatalog(
     roots,
     location.dir,
@@ -298,7 +303,8 @@ async function batchOptions(
   return {
     now,
     ...(await revisionReserve(roots, location, resolved.stored.id)),
-    startFrom: (project: Project) => proposedState(project, proposal),
+    startFrom: (project: Project, catalog: ComponentCatalog) =>
+      proposedState(project, proposal, catalog),
     catalogFor: (base: Project) =>
       loadCatalog(roots, location.dir, base, componentPath(proposal)),
   };

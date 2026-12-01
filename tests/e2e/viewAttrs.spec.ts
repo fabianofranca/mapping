@@ -8,6 +8,7 @@ import {
   selectedRect,
   setMode,
   type Point,
+  enterEdit,
 } from './helpers';
 
 // Canvas view stage (#842), PV1: the `.canvas-host` publishes `data-viewport` ("x y scale" of the
@@ -46,6 +47,7 @@ test('the selection box falls on the container marking and follows the zoom', as
   page,
 }) => {
   await createProject(page, 'View');
+  await enterEdit(page);
   await addImage(page);
   const host = page.locator('.canvas-host');
   const top = await canvasPoint(page, 1 / 3);
@@ -120,6 +122,7 @@ test('the center of data-arrow-handles selects the arrow and data-selection name
   page,
 }) => {
   await createProject(page, 'Handles');
+  await enterEdit(page);
   const host = page.locator('.canvas-host');
   for (const name of ['Tela A', 'Tela B']) await addContainer(page, host, name);
   const before = Number((await host.getAttribute('data-fits')) ?? 0);
@@ -180,6 +183,7 @@ test('the container box in data-container-boxes matches data-selection-box', asy
   page,
 }) => {
   await createProject(page, 'Boxes');
+  await enterEdit(page);
   await addImage(page);
   const host = page.locator('.canvas-host');
   // Selects the container by clicking on an empty point of the image (no markings).

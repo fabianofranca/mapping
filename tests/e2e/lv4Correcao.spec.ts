@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { createProject } from './helpers';
+import { createProject, enterEdit } from './helpers';
 import { fixtureZip } from './proposalFixture';
 
 // Visual cleanup stage, LV4: Esc hides the hint with keyboard focus (WCAG 1.4.13), Palette
@@ -9,6 +9,7 @@ test.use({ viewport: { width: 900, height: 720 } });
 
 test('Esc hides the hint of a button with keyboard focus', async ({ page }) => {
   await createProject(page, 'Screens');
+  await enterEdit(page);
   // Tab until focus lands on a control with a hint (visible focus, keyboard only).
   let anchor = page.locator('.tooltip-anchor:has(:focus-visible)').first();
   for (let i = 0; i < 40 && (await anchor.count()) === 0; i++) {
@@ -25,6 +26,7 @@ test('Esc hides the hint of a button with keyboard focus', async ({ page }) => {
 
 test('Palette: the Add button label is not clipped on either side', async ({ page }) => {
   await createProject(page, 'Screens');
+  await enterEdit(page);
   await page.getByRole('button', { name: 'New container' }).first().click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Name', { exact: true }).fill('Screen A');

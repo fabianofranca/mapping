@@ -1,5 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
-import { createProject, drag, exportMapping, setMode, type Rect } from './helpers';
+import {
+  createProject,
+  drag,
+  exportMapping,
+  setMode,
+  type Rect,
+  enterEdit,
+} from './helpers';
 
 // Parent marking stage: the Wrap button in the multi-selection summary creates a marking that
 // wraps the selected ones, with a margin, and makes them its children (one undo entry).
@@ -26,6 +33,7 @@ async function closeExport(page: Page): Promise<void> {
 /** New project with one container and two separate markings (nothing selected). */
 async function twoMarkings(page: Page, name: string) {
   await createProject(page, name);
+  await enterEdit(page);
   const host = page.locator('.canvas-host');
   await addContainer(page, 'Screen');
   const fitsBefore = Number((await host.getAttribute('data-fits')) ?? 0);

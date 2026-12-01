@@ -21,7 +21,7 @@ import type { Point } from '../viewport';
 export interface MarqueeView {
   /** Visibility of each marking (the same map as the click): `hidden` is not included. */
   readonly visibility: ReadonlyMap<string, MarkingVisibility>;
-  /** The drawn arrows; without "Show arrows" or in view mode, the list is empty. */
+  /** The drawn arrows; with the filter's Arrows item off, the list is empty. */
   readonly arrows: readonly ArrowShape[];
 }
 

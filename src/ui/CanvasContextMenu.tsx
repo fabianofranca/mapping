@@ -73,10 +73,18 @@ function ArrowMenuItems({
   readonly arrowId: string;
   readonly close: () => void;
 }) {
-  const { actions, store, review } = useEditor();
+  const { actions, store, review, ui } = useEditor();
   const project = review.derived.shownProject.value;
   const arrow = project ? projectIndex(project).arrows.get(arrowId) : undefined;
   if (!project || !arrow) return null;
+  // View: only Cite (the style and Delete are Edit-only, stage #3181 decision 21).
+  if (!ui.editing.value) {
+    return (
+      <div class="menu-items">
+        <CiteItem target={{ kind: 'arrow', id: arrowId }} close={close} />
+      </div>
+    );
+  }
   const editable = !store.locked.value && canEditArrow(project, arrowId);
   return (
     <div class="menu-items">
@@ -238,9 +246,13 @@ export function CanvasContextMenu({
   }, [menu]);
 
   const copyable = canCopyItems(editor);
+  // View offers no Edit-only item (stage #3181, decision 21): only Comment, Cite and Copy.
+  // A locked project keeps them disabled; only View takes them out.
+  const structural = ui.editing.value;
   const target = menu?.target;
   // An image with a file, in a browser that can read the clipboard: disabled while locked.
   const replaceId =
+    structural &&
     onReplaceFromClipboard &&
     target?.kind === 'i' &&
     canReadClipboard() &&
@@ -253,7 +265,7 @@ export function CanvasContextMenu({
   const copyTarget: ItemCopyTarget | null =
     target && target.kind !== 'arrow' ? { kind: target.kind, id: target.id } : null;
   const fitId =
-    target?.kind === 'm' && !editor.store.locked.value && canFitMarking(editor, target.id)
+    target?.kind === 'm' && structural && canFitMarking(editor, target.id)
       ? target.id
       : null;
   const selectable = target?.kind === 'm';
@@ -276,6 +288,7 @@ export function CanvasContextMenu({
   const real = editor.store.committed.value;
   // Delete of a root only applies in Main: outside it, it shows disabled, with the hint.
   const deleteBlocked =
+    structural &&
     real !== null &&
     perspectiveIds.length > 0 &&
     blockedOutsideMain(real, openId, 'delete', rootsOf(real, perspectiveIds));
@@ -330,10 +343,10 @@ export function CanvasContextMenu({
       )}
       {arrowId !== null && <ArrowMenuItems arrowId={arrowId} close={close} />}
       {commentable && <CommentMenuItems comment={comment} here={here} close={close} />}
-      {perspectiveIds.length > 0 && (
+      {structural && perspectiveIds.length > 0 && (
         <PerspectiveMenuItems ids={perspectiveIds} close={close} />
       )}
-      {perspectiveIds.length > 0 && (
+      {structural && perspectiveIds.length > 0 && (
         <MovePageMenuItems ids={perspectiveIds} close={close} />
       )}
       {fitId !== null && (

@@ -33,14 +33,8 @@ import { ZoomField } from '../ui/ZoomField';
 import { HELP_PROPOSALS } from '../ui/HelpDialog';
 import { ProposalsHeaderActions, ProposalsWindow } from '../ui/review/ProposalsWindow';
 import { ReviewCanvasControls } from '../ui/review/ReviewCanvasControls';
-import {
-  FitButton,
-  FitSelectionButton,
-  OverflowMenu,
-  PinsButton,
-  ViewModeButton,
-} from './EditorTools';
-import { ViewModePanel } from '../ui/ViewModePanel';
+import { FitButton, FitSelectionButton, OverflowMenu, PinsButton } from './EditorTools';
+import { CanvasFilterPanel } from '../ui/CanvasFilterPanel';
 import { EditorPanel, type EditorPanelProps } from './EditorPanel';
 
 // Desktop editor structure (R4): strips, tool windows, breadcrumbs and the
@@ -209,10 +203,7 @@ export function EditorWindows({ panel, onSelect, canvas }: EditorWindowsProps) {
               <span class="canvas-bar-low">
                 <PinsButton />
               </span>
-              <span class="canvas-bar-low" data-canvas-low>
-                <ViewModeButton />
-              </span>
-              <ViewModePanel />
+              <CanvasFilterPanel />
               <span class="canvas-bar-low">
                 <FitButton />
                 <FitSelectionButton />

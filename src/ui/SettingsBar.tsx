@@ -6,10 +6,8 @@ import {
   isTheme,
   locale,
   setLocale,
-  setShowArrows,
   setShowComponentsOnPhotos,
   setWheelZooms,
-  showArrows,
   showComponentsOnPhotos,
   setTheme,
   theme,
@@ -17,7 +15,7 @@ import {
 } from '../store/settings';
 import { Choice, Segmented, Select } from './controls';
 
-/** Language, theme (segmented), components over photos and arrows. Lives in the Settings dialog. */
+/** Language, theme (segmented), components over photos and the wheel. Lives in the Settings dialog. */
 export function SettingsBar() {
   return (
     <div class="settings" role="group" aria-label={t('settings.title')}>
@@ -54,12 +52,6 @@ export function SettingsBar() {
         hint={t('view.componentsOnPhotosHint')}
         checked={showComponentsOnPhotos.value}
         onChange={(e) => setShowComponentsOnPhotos(e.currentTarget.checked)}
-      />
-      <Choice
-        label={t('view.arrows')}
-        hint={t('view.arrowsHint')}
-        checked={showArrows.value}
-        onChange={(e) => setShowArrows(e.currentTarget.checked)}
       />
       <Choice
         label={t('view.wheelZooms')}

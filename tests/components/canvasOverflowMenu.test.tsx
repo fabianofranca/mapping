@@ -1,15 +1,10 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/preact';
 import { afterEach, describe, expect, it } from 'vitest';
-import {
-  FitSelectionButton,
-  OverflowMenu,
-  PinsButton,
-  ViewModeButton,
-} from '../../src/app/EditorTools';
+import { FitSelectionButton, OverflowMenu, PinsButton } from '../../src/app/EditorTools';
 import { t } from '../../src/i18n';
 import { selectItems } from '../../src/store/ui';
 import { EditorContext } from '../../src/ui/EditorContext';
-import { ViewModePanel } from '../../src/ui/ViewModePanel';
+import { CanvasFilterPanel } from '../../src/ui/CanvasFilterPanel';
 import type { Thread } from '../../src/model';
 import { sampleProject } from '../model/fixtures';
 import { AGENT, HUMAN, T0, T1, message, sampleThread } from '../model/threadFixtures';
@@ -30,8 +25,7 @@ function setup() {
       <OverflowMenu />
       <FitSelectionButton />
       <PinsButton />
-      <ViewModeButton />
-      <ViewModePanel />
+      <CanvasFilterPanel />
     </EditorContext.Provider>
   ));
   return h;
@@ -47,20 +41,19 @@ const item = (name: string) =>
   items().find((el) => el.textContent?.includes(name)) as HTMLElement;
 
 describe('The "⋯" of the hidden controls of the canvas bar', () => {
-  it('opens with Threads, View, Show on canvas, Fit all and Fit selection, in that order', () => {
+  it('opens with Threads, Show on canvas, Fit all and Fit selection, in that order, with no View item', () => {
     setup();
     open();
     const names = items().map((el) => el.textContent ?? '');
-    expect(names).toHaveLength(5);
+    expect(names).toHaveLength(4);
     expect(names[0]).toContain(t('comments.pins'));
-    expect(names[1]).toContain(t('view.viewMode'));
-    expect(names[1]).toContain('Alt+H');
-    expect(names[2]).toContain(t('view.panelOpen'));
-    expect(names[3]).toContain(t('editor.fitAll'));
-    expect(names[4]).toContain(t('editor.fitSelection'));
+    expect(names[1]).toContain(t('view.panelOpen'));
+    expect(names[2]).toContain(t('editor.fitAll'));
+    expect(names[3]).toContain(t('editor.fitSelection'));
+    expect(names.some((n) => n.includes('Alt+H'))).toBe(false);
   });
 
-  it('Threads and View show the checked state and the Threads item toggles the pins', () => {
+  it('the Threads item shows the checked state and toggles the pins', () => {
     const h = setup();
     open();
     const pins = item(t('comments.pins'));
@@ -73,27 +66,10 @@ describe('The "⋯" of the hidden controls of the canvas bar', () => {
     expect(item(t('comments.pins')).getAttribute('aria-checked')).toBe(String(!before));
   });
 
-  it('View turns the mode on and opens the panel; Show on canvas is disabled outside the mode', () => {
+  it('Show on canvas is always enabled and opens the panel', () => {
     const h = setup();
     open();
-    expect(item(t('view.viewMode')).getAttribute('aria-checked')).toBe('false');
-    expect(item(t('view.panelOpen')).hasAttribute('disabled')).toBe(true);
-    fireEvent.click(item(t('view.viewMode')));
-    expect(h.ui.viewMode.value).toBe(true);
-    expect(screen.getByRole('dialog', { name: t('view.panelTitle') })).toBeTruthy();
-    open();
-    expect(item(t('view.viewMode')).getAttribute('aria-checked')).toBe('true');
     expect(item(t('view.panelOpen')).hasAttribute('disabled')).toBe(false);
-  });
-
-  it('Show on canvas, in the mode, reopens the panel', () => {
-    const h = setup();
-    fireEvent.click(screen.getByRole('button', { name: t('view.viewMode') }));
-    fireEvent.keyDown(screen.getByRole('dialog', { name: t('view.panelTitle') }), {
-      key: 'Escape',
-    });
-    expect(h.ui.viewPanel.value).toBe(false);
-    open();
     fireEvent.click(item(t('view.panelOpen')));
     expect(h.ui.viewPanel.value).toBe(true);
     expect(screen.getByRole('dialog', { name: t('view.panelTitle') })).toBeTruthy();

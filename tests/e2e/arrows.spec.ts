@@ -7,6 +7,7 @@ import {
   type MappingJson,
   type Point,
   type Rect,
+  enterEdit,
 } from './helpers';
 
 // Spatial markings stage, ME4: the arrow (a marking that points) on the canvas. The canvas publishes on the
@@ -127,6 +128,7 @@ test('pulling the link handle of a marking to another creates a curved arrow and
   page,
 }) => {
   await createProject(page, 'Arrows');
+  await enterEdit(page);
   const host = page.locator('.canvas-host');
   const [first, second] = await twoMarkedScreens(page, host);
   await expect(host).toHaveAttribute('data-arrows', '0');
@@ -152,6 +154,7 @@ test('pulling the link handle of a marking to another creates a curved arrow and
 
 test('dropping the link handle outside a marking cancels', async ({ page }) => {
   await createProject(page, 'Arrows');
+  await enterEdit(page);
   const host = page.locator('.canvas-host');
   const [first] = await twoMarkedScreens(page, host);
   await page.mouse.click(centerOf(first).x, centerOf(first).y);
@@ -170,6 +173,7 @@ test('the stroke menu switches the style (straight, curve, elbow), one entry eac
   page,
 }) => {
   await createProject(page, 'Arrows');
+  await enterEdit(page);
   const host = page.locator('.canvas-host');
   const [first, second] = await twoMarkedScreens(page, host);
   await page.mouse.click(centerOf(first).x, centerOf(first).y);
@@ -213,6 +217,7 @@ test('in the stroke menu, the space between the check and the label is the usual
   page,
 }) => {
   await createProject(page, 'Arrows');
+  await enterEdit(page);
   const host = page.locator('.canvas-host');
   const [first, second] = await twoMarkedScreens(page, host);
   await page.mouse.click(centerOf(first).x, centerOf(first).y);
@@ -243,6 +248,7 @@ test('in the stroke menu, the space between the check and the label is the usual
 
 test('dragging the middle of the stroke creates a waypoint', async ({ page }) => {
   await createProject(page, 'Arrows');
+  await enterEdit(page);
   const host = page.locator('.canvas-host');
   const [first, second] = await twoMarkedScreens(page, host);
   await page.mouse.click(centerOf(first).x, centerOf(first).y);
@@ -266,6 +272,7 @@ test('Link to… in Details creates the curved arrow without dragging (the teste
   page,
 }) => {
   await createProject(page, 'Arrows');
+  await enterEdit(page);
   const host = page.locator('.canvas-host');
   const [first] = await twoMarkedScreens(page, host);
   await expect(host).toHaveAttribute('data-arrows', '0');
@@ -294,6 +301,7 @@ test("the arrow that leaves a Note is selected from the Tree and from the Note's
 }) => {
   // A guard of existing behavior: the routes the R1.20c undo names (stage #2594).
   await createProject(page, 'Arrows');
+  await enterEdit(page);
   const host = page.locator('.canvas-host');
   await page.keyboard.press('Control+Shift+9');
   await page.getByRole('tab', { name: 'Palette' }).click();

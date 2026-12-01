@@ -28,6 +28,8 @@ interface IconButtonProps extends NativeButton {
   readonly pressed?: boolean;
   /** Alert dot at the icon corner (e.g. new error in Diagnostics). */
   readonly alert?: boolean;
+  /** Accent dot at the icon corner (e.g. the eye while the canvas filter hides something). */
+  readonly marked?: boolean;
   /** Informative numeric badge at the corner (e.g. new proposals on the side strip). */
   readonly badge?: string;
   /** Hides the tip (the panel the button opened is already open). */
@@ -64,6 +66,7 @@ function IconButtonView({
   shortcut,
   pressed,
   alert,
+  marked,
   badge,
   size = 'md',
   type = 'button',
@@ -88,6 +91,7 @@ function IconButtonView({
       >
         <Icon name={icon} />
         {alert && <span class="icon-button-alert" aria-hidden="true" />}
+        {marked && <span class="icon-button-marked" aria-hidden="true" />}
         {badge && (
           <span class="icon-button-badge" aria-hidden="true">
             {badge}

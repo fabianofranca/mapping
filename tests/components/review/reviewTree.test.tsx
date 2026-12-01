@@ -62,7 +62,8 @@ function firstImport() {
 }
 
 const TREE_EMPTY = 'No images yet.';
-const CANVAS_EMPTY = 'No images yet. Add photos to build the canvas.';
+// The editor opens in View, so the empty canvas says to choose Edit.
+const CANVAS_EMPTY = 'No images yet. Choose Edit to add photos.';
 
 describe('review of a new import', () => {
   it('the Tree reads the preview in the Proposed view (created images and items) and the current one in the Current view', async () => {

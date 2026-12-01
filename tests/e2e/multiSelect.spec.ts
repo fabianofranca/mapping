@@ -6,6 +6,7 @@ import {
   setMode,
   type Point,
   type Rect,
+  enterEdit,
 } from './helpers';
 
 // Multiple selection (SM1): Ctrl/Cmd+click joins items and the arrows move the selection, with one
@@ -40,6 +41,7 @@ async function twoMarkings(
   screen: Rect;
 }> {
   await createProject(page, name);
+  await enterEdit(page);
   const host = page.locator('.canvas-host');
   await addContainer(page, 'Screen');
   const fitsBefore = Number((await host.getAttribute('data-fits')) ?? 0);

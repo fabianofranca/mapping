@@ -6,15 +6,15 @@ import type { OverlayRenderer } from '../../src/canvas/renderers/overlay';
 import { createArrow } from '../../src/model';
 import { createEditorDerived } from '../../src/store/derived';
 import { createDisplayImages } from '../../src/store/displayImages';
-import { setMarkingDisplay, setShowArrows } from '../../src/store/settings';
-import { createEditorUi, selectItems } from '../../src/store/ui';
+import { setMarkingDisplay } from '../../src/store/settings';
+import { createEditorUi, selectItems, setEditing } from '../../src/store/ui';
 import { changeOf, propose } from '../model/proposalFixtures';
 import { arrowProject, withArrow } from '../model/arrowFixtures';
 import { sampleProject } from '../model/fixtures';
 import { openHarness } from '../store/proposalHarness';
-import { editorFor, installFakeCanvas, setOnlyScreens } from './harness';
+import { editorFor, installFakeCanvas, setFilter, setOnlyScreens } from './harness';
 
-// Arrows in CanvasController (ME4): the layer, the visibility ("Show arrows", Screens only and the
+// Arrows in CanvasController (ME4): the layer, the visibility (the Arrows filter, Screens only and the
 // ends), the `data-arrows`, the arrow fit and the Proposed view of the review.
 
 describe('CanvasController: arrows', () => {
@@ -36,7 +36,6 @@ describe('CanvasController: arrows', () => {
     vi.unstubAllGlobals();
   });
   afterEach(() => {
-    setShowArrows(true);
     setMarkingDisplay('dim');
   });
 
@@ -70,12 +69,15 @@ describe('CanvasController: arrows', () => {
     controller.destroy();
   });
 
-  it('"Show arrows" off and the Screens only mode hide them all', () => {
+  it('the Arrows filter off and the Screens only filter hide them all, in Edit and in View', () => {
     const { container, controller, ui } = setup();
-    setShowArrows(false);
+    setFilter(ui, { arrows: false });
     flush();
     expect(container.dataset.arrows).toBe('0');
-    setShowArrows(true);
+    setFilter(ui, { arrows: true });
+    flush();
+    expect(container.dataset.arrows).toBe('1');
+    setEditing(ui, false);
     flush();
     expect(container.dataset.arrows).toBe('1');
     setOnlyScreens(ui, true);

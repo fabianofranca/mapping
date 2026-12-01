@@ -121,19 +121,22 @@ describe('CanvasController: components', () => {
     controller.destroy();
   });
 
-  it('The (Screens only) mode hides borders and selection, and the component layer remains', () => {
+  it('The Screens only filter hides the unselected markings; the selected one and the component layer remain', () => {
     const { controller, ui, internals, drawing } = setup();
-    // The marking group disappears whole (border, name and handles go with it).
+    // The marking group disappears whole (border and name go with it), except the selected one.
     const shown = (id: string) => internals.markings.node(id)?.group.visible();
     ui.selection.value = { kind: 'marking', id: 'T1' };
     flush();
     expect(shown('T1')).toBe(true);
     setOnlyScreens(ui, true);
     flush();
-    expect(shown('T1')).toBe(false);
+    expect(shown('T1')).toBe(true);
     expect(shown('T2')).toBe(false);
     expect(drawing('T1')).toBeDefined();
     expect(drawing('T2')).toBeDefined();
+    ui.selection.value = null;
+    flush();
+    expect(shown('T1')).toBe(false);
     setOnlyScreens(ui, false);
     flush();
     expect(shown('T1')).toBe(true);

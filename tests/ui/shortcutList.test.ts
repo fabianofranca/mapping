@@ -46,10 +46,11 @@ describe('Help shortcut list (P10)', () => {
     expect(toolWindowShortcut('details')).toBe('Ctrl+Shift+3');
   });
 
-  it('lists "View" with Alt+H, and it really triggers', () => {
+  it('has no view-mode row: Alt+H is free', () => {
     const rows = groups.flatMap((g) => g.rows);
-    const row = rows.find((r) => r.combos.some((c) => comboText(c) === 'Alt + H'));
-    expect(row?.label).toBe(t('shortcuts.viewMode'));
+    expect(rows.some((r) => r.combos.some((c) => comboText(c) === 'Alt + H'))).toBe(
+      false,
+    );
   });
 
   it('lists the Alt+L lock in the edit section, and it really triggers', () => {
