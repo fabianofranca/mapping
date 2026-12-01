@@ -49,7 +49,14 @@ describe('CanvasController: the editing state', () => {
       [...internals.overlay.handles.values()].filter((h) => h.visible()).length;
     const shownArrowHandles = () =>
       internals.overlay.arrowHandleCircles().filter((c) => c.visible()).length;
-    return { ...editor, container, controller, internals, shownCorners, shownArrowHandles };
+    return {
+      ...editor,
+      container,
+      controller,
+      internals,
+      shownCorners,
+      shownArrowHandles,
+    };
   }
 
   it('Edit (the default of the harness): the frame is writable and the host says so', () => {
@@ -102,7 +109,7 @@ describe('CanvasController: the editing state', () => {
     s.controller.destroy();
   });
 
-  it('a locked store keeps `data-editing` true: the attribute is the person\'s state, not the lock', () => {
+  it("a locked store keeps `data-editing` true: the attribute is the person's state, not the lock", () => {
     const s = setup(true, true);
     flush();
     expect(s.internals.frame.value.readOnly).toBe(true);

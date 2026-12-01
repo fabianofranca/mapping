@@ -257,16 +257,25 @@ export class PointerInput {
     this.o.container.style.cursor = cursor;
   }
 
+  /** In View (`!ui.editing`), review or a read-only project every press pans: the pointer only selects, pans and zooms. */
+  private pressesPan(): boolean {
+    const { store, ui } = this.o;
+    return store.readOnly.peek() || (this.o.reviewing?.() ?? false) || !ui.editing.peek();
+  }
+
+  /** View mode and View never draw, even if the mode is still Draw. */
+  private drawAllowed(): boolean {
+    const { ui } = this.o;
+    return !ui.viewMode.peek() && ui.editing.peek();
+  }
+
   private context(rectSelect = false): IntentContext {
-    const { store, ui, derived } = this.o;
+    const { ui, derived } = this.o;
     const project = this.project();
     return {
       project,
-      // In View (`!ui.editing`) every press pans: the pointer only selects, pans and zooms.
-      readOnly:
-        store.readOnly.peek() || (this.o.reviewing?.() ?? false) || !ui.editing.peek(),
-      // View mode and View never draw, even if the mode is still Draw.
-      mode: ui.viewMode.peek() || !ui.editing.peek() ? 'navigate' : ui.mode.peek(),
+      readOnly: this.pressesPan(),
+      mode: this.drawAllowed() ? ui.mode.peek() : 'navigate',
       selection: ui.selection.peek(),
       items: existingItems(project, peekSelectedItems(ui)),
       visibility: derived.markingVisibility.peek(),
@@ -997,7 +1006,9 @@ export class PointerInput {
     const index = projectIndex(project);
     if (target.kind === 'arrow') {
       // The arrow's route (waypoints) belongs to Main only.
-      if (!this.o.perspectiveOpen?.()) this.removeWaypointAt(e, project, target.id);
+      // Removing a waypoint is Edit-only (stage #3181, decision 12).
+      if (!this.o.perspectiveOpen?.() && ui.editing.peek())
+        this.removeWaypointAt(e, project, target.id);
       return;
     }
     if (target.kind === 'marking') {
@@ -1019,13 +1030,7 @@ export class PointerInput {
     const { viewport, actions, store, ui } = this.o;
     const arrow = projectIndex(project).arrows.get(arrowId);
     const shape = arrow && arrowShape(project, arrow);
-    if (
-      !arrow ||
-      !shape ||
-      store.readOnly.peek() ||
-      !ui.editing.peek() ||
-      !canEditArrow(project, arrowId)
-    )
+    if (!arrow || !shape || store.readOnly.peek() || !canEditArrow(project, arrowId))
       return;
     const handle = arrowHandleAt(
       shape,
