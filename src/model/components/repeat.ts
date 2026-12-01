@@ -331,15 +331,21 @@ export function expandRepeats(
     const { rows, columns } = tableRows(item.field, item.template);
     columns.add(INDEX_FIELD);
     const branching = isBranchingTemplate(item.template);
+    // One merged object for the whole item: the scope names are unique per row, so a row's entries
+    // are added once and the branch choice never copies the earlier rows' columns again.
+    const merged: Record<string, FieldValue> = branching ? { ...values, ...extra } : {};
     return rows.flatMap((row, i): TextRunTemplate[] => {
       const scope = `$r${n}_${i}`;
-      for (const name of columns)
-        extra[`${scope}:${name}`] = name === INDEX_FIELD ? i : (row[name] ?? null);
+      for (const name of columns) {
+        const key = `${scope}:${name}`;
+        extra[key] = name === INDEX_FIELD ? i : (row[name] ?? null);
+        merged[key] = extra[key] ?? null;
+      }
       const copy = scoped(item.template, columns, scope, new Set());
       if (!branching) return [copy as TextRunTemplate];
       const run = evaluate<TextRunTemplate | undefined>(
         copy as Expr<TextRunTemplate | undefined>,
-        { ...values, ...extra },
+        merged,
         undefined,
       );
       return run === undefined ? [] : [run];

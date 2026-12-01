@@ -732,6 +732,18 @@ export function runsTableBranches(template: unknown): RunsTableBranch[] {
     : [{ path: 'template', run: template }];
 }
 
+/**
+ * The runs an item of `runs` stands for, each with its path: the run itself (`at`), or, for a runs
+ * table, every run of its `template` (`at.template`, `at.template.cases.<k>`, …).
+ */
+export function runItemRuns(item: unknown, at: string): { run: unknown; at: string }[] {
+  if (!isRunsTable(item)) return [{ run: item, at }];
+  return runsTableBranches(item.template).map((branch) => ({
+    run: branch.run,
+    at: `${at}.${branch.path}`,
+  }));
+}
+
 /** Is the runs table `template` a `$switch` or a `$if` (and not a run)? */
 export function isBranchingTemplate(
   template: unknown,

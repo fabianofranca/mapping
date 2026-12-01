@@ -21,7 +21,7 @@ import {
   isRunsKey,
   isBranchingTemplate,
   isRunsTable,
-  runsTableBranches,
+  runItemRuns,
   type ComponentFile,
 } from './componentFormat';
 import { checkRemoteImageUrl } from '../remoteImages';
@@ -2332,13 +2332,7 @@ function paddingSpacingVersionIssues(
     if (Array.isArray(node.runs))
       node.runs.forEach((item: unknown, i) => {
         const base = `${join(at, 'runs')}[${i}]`;
-        const branches = isRunsTable(item)
-          ? runsTableBranches(item.template).map((b) => ({
-              run: b.run,
-              at: join(base, b.path),
-            }))
-          : [{ run: item, at: base }];
-        for (const { run, at: runAt } of branches)
+        for (const { run, at: runAt } of runItemRuns(item, base))
           if (isRecord(run)) items(run.padding, `${runAt}.padding`);
       });
     if (isRecord(node.font) && 'letterSpacing' in node.font)
@@ -3213,13 +3207,7 @@ function nodeColorWarnings(
   if (Array.isArray(node.runs))
     node.runs.forEach((item: unknown, i) => {
       const base = `${join(path, 'runs')}[${i}]`;
-      const branches = isRunsTable(item)
-        ? runsTableBranches(item.template).map((b) => ({
-            run: b.run,
-            at: join(base, b.path),
-          }))
-        : [{ run: item, at: base }];
-      for (const { run, at } of branches) {
+      for (const { run, at } of runItemRuns(item, base)) {
         if (!isRecord(run)) continue;
         out.push(
           ...colorWarning(run.color, join(at, 'color')),
@@ -3242,10 +3230,8 @@ function collectWarnings(node: unknown, path: string): ComponentIssue[] {
   if (Array.isArray(node.runs))
     node.runs.forEach((item: unknown, i) => {
       const at = `${join(path, 'runs')}[${i}]`;
-      if (isRunsTable(item))
-        for (const branch of runsTableBranches(item.template))
-          out.push(...familyWarning(branch.run, join(at, branch.path)));
-      else out.push(...familyWarning(item, at));
+      for (const branch of runItemRuns(item, at))
+        out.push(...familyWarning(branch.run, branch.at));
     });
   const children = Array.isArray(node.children) ? node.children : [];
   children.forEach((child: unknown, i) =>

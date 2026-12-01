@@ -731,6 +731,28 @@ describe('expandRepeats: branching runs table template', () => {
     expect(out.runs[0]!.weight).toMatchObject({ $switch: '$r0_0:style' });
   });
 
+  it('a long table expands in linear time (no copy of the earlier rows per row)', () => {
+    const pieces = Array.from({ length: 3000 }, (_, i) => ({
+      kind: i % 2 === 0 ? 'text' : 'icon',
+      text: `t${i}`,
+      name: 'check',
+    }));
+    const started = performance.now();
+    const out = expandedRuns(branching(KIND_SWITCH), { pieces });
+    expect(out.runs).toHaveLength(3000);
+    // The quadratic version took seconds here; a linear one, a few milliseconds.
+    expect(performance.now() - started).toBeLessThan(1500);
+  });
+
+  it('rows that pick no branch at all leave an empty text, like an empty table', () => {
+    const nodes = textNodes(
+      component(branching(KIND_SWITCH)),
+      { pieces: [{ kind: 'note' }, {}] },
+      100,
+    );
+    expect(nodes[0]!.text).toBe('');
+  });
+
   it('a single-run template expands exactly as before', () => {
     const out = expandedRuns([TABLE], { pieces: ROWS });
     expect(out.runs).toHaveLength(3);

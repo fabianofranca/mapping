@@ -1,5 +1,5 @@
 import { isRecord } from '../isRecord';
-import { isRunsTable, runsTableBranches } from './componentFormat';
+import { runItemRuns } from './componentFormat';
 import type { ModelMessageTemplateCode } from '../messages';
 import { componentCodeForText, iconsFileCodeForText } from '../messages/textLookup';
 import { isFormatColor } from './tokens';
@@ -499,12 +499,7 @@ export function iconNodes(template: unknown, path = 'template'): IconNodeRef[] {
     template.runs.forEach((item: unknown, i) => {
       // A runs table item (`{ field, template }`) carries its run in `template`, or one per branch.
       const at = `${join(path, 'runs')}[${i}]`;
-      const branches = isRunsTable(item)
-        ? runsTableBranches(item.template).map((b) => ({
-            run: b.run,
-            at: join(at, b.path),
-          }))
-        : [{ run: item, at }];
+      const branches = runItemRuns(item, at);
       for (const branch of branches)
         if (isRecord(branch.run) && 'icon' in branch.run)
           out.push({ path: join(branch.at, 'icon'), name: branch.run.icon });
