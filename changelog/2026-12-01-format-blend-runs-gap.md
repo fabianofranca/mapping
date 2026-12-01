@@ -1,4 +1,4 @@
-# Blend modes, runs that choose their kind, a negative gap and `ignorePadding` — [Não lançado] (épico `epic/format-blend-runs-gap`, PR #0, MCP 0.86.0 (minor, provisional), viewer minor, schema v27, unchanged, component formatVersion 4 unchanged)
+# Blend modes, runs that choose their kind, a negative gap and `ignorePadding` — 2026-12-01 (épico `epic/format-blend-runs-gap`, PR #3434, MCP 0.86.0 (minor), viewer minor, schema v27, unchanged, component formatVersion 4 unchanged)
 
 ## Adicionado
 
