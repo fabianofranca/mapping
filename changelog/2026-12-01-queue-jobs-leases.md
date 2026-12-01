@@ -1,4 +1,4 @@
-# Multi-agent queue jobs, leases, routing and reconciler — [Não lançado] (MCP unchanged, schema v27 unchanged)
+# Multi-agent queue jobs, leases, routing and reconciler — 2026-12-01 (épico `epic/queue-jobs-leases`, PR #3478, MCP unchanged, schema v27 unchanged)
 
 MCP unchanged, schema unchanged.
 
