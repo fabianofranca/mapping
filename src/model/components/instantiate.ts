@@ -94,12 +94,7 @@ import type {
   TextTemplate,
 } from './componentFormat';
 import type { Box } from './box';
-import {
-  BLEND_MODES,
-  IMAGE_FITS_V4,
-  STROKE_SIDES,
-  isRunsTable,
-} from './componentFormat';
+import { BLEND_MODES, IMAGE_FITS_V4, STROKE_SIDES, isRunsTable } from './componentFormat';
 import { clipBoxOf } from './clipBox';
 import { arcPath } from './arc';
 import { clampGrayscale, grayscaleNode } from './grayscale';
@@ -3692,6 +3687,12 @@ function createEngine(
     return mode === 'normal' ? {} : { blendMode: mode };
   };
 
+  /** The inner root's own non-normal mode is the nearer one and wins; otherwise the `component` node's reaches the drawing. */
+  const innerBlendOf = (
+    node: TemplateNode,
+    root: SceneNode,
+  ): { blendMode?: BlendMode } => (root.blendMode === undefined ? blendModeOf(node) : {});
+
   /** The evaluated `scale`; with no value or 1 the node does not scale, an invalid one (negative, not a number) is 1 with a warning. */
   const scaleOf = (node: TemplateNode): { scale?: number } => {
     const value = ev<unknown>(node.scale as Expr<unknown> | undefined, undefined);
@@ -4263,8 +4264,7 @@ function createEngine(
       opacity: root.opacity * Math.min(1, Math.max(0, num(node.opacity, 1))),
       ...(rotation === 0 ? {} : { rotation }),
       ...(scale === 1 ? {} : { scale }),
-      // The inner root's own non-normal mode is the nearer one and wins; otherwise the node's reaches the drawing.
-      ...(root.blendMode === undefined ? blendModeOf(node) : {}),
+      ...innerBlendOf(node, root),
       ...overlayOf(node),
     };
   };

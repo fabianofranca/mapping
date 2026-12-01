@@ -140,7 +140,7 @@ describe('renderScene: blendMode and the backdrop blur copy', () => {
     const ctx = new Proxy(target, {
       get(t, key) {
         if (typeof key === 'string' && key in t) return t[key];
-        return (..._args: unknown[]) => {
+        return () => {
           if (key === 'drawImage') seen = String(t.globalCompositeOperation);
           return undefined;
         };
