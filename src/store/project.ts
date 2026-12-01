@@ -585,8 +585,6 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
     },
 
     // Camadas
-    addLayer: (name: string, color: string) =>
-      create((id) => (p) => model.addLayer(p, { id, name, color })),
     /** Adds a free layer and its first annotation (no name, no pairs) on the owner; one entry, returns the annotation id. */
     addLayerWithAnnotation: (ownerId: string, name: string, color: string) => {
       const layerId = newId();

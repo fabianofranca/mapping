@@ -140,21 +140,17 @@ describe('Layers as a window (B3)', () => {
     expect(isToolWindowOpen('tree')).toBe(true);
   });
 
-  it('the window brings New layer and Show all in the header and the list in the body', async () => {
+  it('the window brings Show all (and no New layer) in the header and the list in the body', async () => {
     const harness = createHarness(sampleProject());
     withContext(harness, <LayersWindow stacked />);
     const region = screen.getByRole('region', { name: t('layer.title') });
     const head = region.querySelector<HTMLElement>('.tool-window-head');
     if (!head) throw new Error('no header');
-    expect(within(head).getByRole('button', { name: t('layer.add') })).toBeTruthy();
+    expect(within(head).queryByRole('button', { name: 'New layer' })).toBeNull();
     expect(within(head).getByRole('button', { name: t('layer.showAll') })).toBeTruthy();
     expect(screen.getAllByLabelText(t('layer.name'))).toHaveLength(2);
     expect(screen.getByLabelText(t('layer.displayMode'))).toBeTruthy();
 
-    const before = harness.project().layers.length;
-    await userEvent.click(within(head).getByRole('button', { name: t('layer.add') }));
-    // The new layer is empty, so the empty-layer rule drops it (the window goes away in L5).
-    expect(harness.project().layers).toHaveLength(before);
     // The list follows the project without the editor reopening anything.
     expect(isToolWindowOpen('layers')).toBe(true);
   });

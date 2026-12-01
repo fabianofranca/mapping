@@ -60,10 +60,10 @@ describe('store: free layers leave with their last annotation', () => {
   });
 
   it('an operation that only adds an empty free layer makes no entry', () => {
-    const { store, actions } = setup();
+    const { store } = setup();
     const before = project(store);
     const revision = store.revision.value;
-    expect(actions.addLayer('Empty', '#43A047').ok).toBe(true);
+    store.apply((p) => addLayer(p, { id: 'LE', name: 'Empty', color: '#43A047' }));
     expect(project(store)).toBe(before);
     expect(store.canUndo.value).toBe(false);
     expect(store.revision.value).toBe(revision);

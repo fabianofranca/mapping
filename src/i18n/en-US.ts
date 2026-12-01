@@ -209,9 +209,7 @@ export const enUS = {
   'tree.collapse': 'Collapse {name}',
   'tree.layerDot': 'Layer {name}',
 
-  'layer.newName': 'Layer {n}',
   'layer.title': 'Layers',
-  'layer.add': 'New layer',
   'layer.showAll': 'Show all',
   'layer.visible': 'Show layer {name}',
   'layer.name': 'Layer name',

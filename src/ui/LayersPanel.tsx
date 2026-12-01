@@ -4,7 +4,6 @@ import {
   LAYER_PALETTE,
   MARKING_DISPLAY_MODES,
   layerDeletionImpact,
-  nextLayerColor,
   projectIndex,
   type Layer,
   type Project,
@@ -49,24 +48,11 @@ function useLayerVisibility(readOnly: boolean) {
   };
 }
 
-/** New layer and Show all: icons in the window header. */
-export function LayerActions({ project, readOnly }: LayersProps) {
-  const { actions } = useEditor();
+/** Show all: icon in the window header. */
+export function LayerActions({ readOnly }: LayersProps) {
   const visibility = useLayerVisibility(readOnly);
-  const onAdd = () => {
-    actions.addLayer(
-      t('layer.newName', { n: project.layers.length + 1 }),
-      nextLayerColor(project),
-    );
-  };
   return (
     <>
-      <IconButton
-        icon="plus"
-        label={t('layer.add')}
-        disabled={readOnly}
-        onClick={onAdd}
-      />
       <IconButton
         icon="eye"
         label={t('layer.showAll')}

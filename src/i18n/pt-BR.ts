@@ -210,9 +210,7 @@ export const ptBR: Dictionary = {
   'tree.collapse': 'Recolher {name}',
   'tree.layerDot': 'Camada {name}',
 
-  'layer.newName': 'Camada {n}',
   'layer.title': 'Camadas',
-  'layer.add': 'Nova camada',
   'layer.showAll': 'Mostrar todas',
   'layer.visible': 'Mostrar a camada {name}',
   'layer.name': 'Nome da camada',

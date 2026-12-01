@@ -84,14 +84,18 @@ describe('store: actions and history', () => {
 
   it('actions that create items return the generated id', () => {
     const { store, actions } = setup();
-    // The empty layer is dropped by the rule (no entry), but the action still returns its id.
-    const layer = actions.addLayer('Tires', '#000000');
-    expect(layer).toEqual({ ok: true, value: 'id1' });
+    // A free layer is created with its first annotation; the action returns the annotation id.
+    const layer = actions.addLayerWithAnnotation('M1', 'Tires', '#000000');
+    expect(layer.ok).toBe(true);
+    const annotationId = layer.ok ? layer.value : '';
+    const created = project(store).annotations.find((x) => x.id === annotationId);
+    expect(created?.markingId).toBe('M1');
+    expect(project(store).layers.map((l) => l.id)).toContain(created?.layerId);
     const m = actions.createMarking('I1', { x: 1700, y: 1700, width: 100, height: 100 });
-    expect(m).toEqual({ ok: true, value: 'id2' });
-    const a = actions.addAnnotation('id2', 'L2', null, [{ key: 'k', value: 'v' }]);
-    expect(a).toEqual({ ok: true, value: 'id3' });
-    expect(project(store).markings.find((x) => x.id === 'id2')?.parentId).toBe('M1');
+    expect(m).toEqual({ ok: true, value: 'id3' });
+    const a = actions.addAnnotation('id3', 'L2', null, [{ key: 'k', value: 'v' }]);
+    expect(a).toEqual({ ok: true, value: 'id4' });
+    expect(project(store).markings.find((x) => x.id === 'id3')?.parentId).toBe('M1');
   });
 
   it('limits the history to 100 entries', () => {

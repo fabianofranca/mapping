@@ -7,8 +7,8 @@ import { LayerActions, LayersPanel } from '../../src/ui/LayersPanel';
 import { cadastroProject } from '../model/specFixtures';
 import { createHarness, renderLive } from './harness';
 
-// Layers (B3): the window content is the `LayersPanel`; New layer and Show all
-// come from `LayerActions`.
+// Layers (B3): the window content is the `LayersPanel`; Show all
+// comes from `LayerActions`.
 
 beforeEach(() => {
   locale.value = 'en-US';
@@ -50,12 +50,9 @@ describe('LayersPanel', () => {
     expect(inputs).toEqual(names(harness.project()));
   });
 
-  it('new layer: the "+" adds an empty free layer, which the empty-layer rule drops (window removed in L5)', async () => {
-    const { harness, user } = setup();
-    const before = harness.project();
-    await user.click(screen.getByRole('button', { name: 'New layer' }));
-    expect(harness.project().layers).toEqual(before.layers);
-    expect(harness.store.canUndo.value).toBe(false);
+  it('has no "+" New layer button: a free layer is created with its first annotation', () => {
+    setup();
+    expect(screen.queryByRole('button', { name: 'New layer' })).toBeNull();
   });
 
   it('renames a free layer on confirm, in its own row', async () => {
@@ -285,12 +282,9 @@ describe('LayersPanel', () => {
     setMarkingDisplay('dim');
   });
 
-  it('read-only disables create, rename, color, move and delete', async () => {
+  it('read-only disables rename, color, move and delete', async () => {
     const { harness, user } = setup(cadastroProject(), true);
-    expect(screen.getByRole('button', { name: 'New layer' })).toHaveProperty(
-      'disabled',
-      true,
-    );
+    expect(screen.queryByRole('button', { name: 'New layer' })).toBeNull();
     for (const input of screen.getAllByLabelText('Layer name')) {
       expect(input).toHaveProperty('disabled', true);
     }
