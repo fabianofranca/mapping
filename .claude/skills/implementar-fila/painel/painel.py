@@ -623,6 +623,9 @@ def validate_row_pairs(pairs, issue):
         validate_phases(pairs["phases"])
 
 
+RECONCILE_EXCLUDE_BUSY = ()
+
+
 def stamp_early_start(s, pairs, row):
     """Decision 3 of #2373: a candidate that starts (`status=em andamento`) with the reason `começa cedo` gets `cedo` = its holders,
     computed by `slots_plan` on the state before the write; an explicit `cedo=` in the same call wins."""
@@ -630,7 +633,9 @@ def stamp_early_start(s, pairs, row):
         return
     if row is None or row["status"] != "aguardando" or row.get("started"):
         return
-    why, _, early = slots_plan(s.get("queue"), s.get("meta")[0])[3].get(row["issue"], ("", "", []))
+    why, _, early = slots_plan(
+        s.get("queue"), s.get("meta")[0], exclude_busy=RECONCILE_EXCLUDE_BUSY
+    )[3].get(row["issue"], ("", "", []))
     if why.startswith(STARTS_EARLY):
         pairs["cedo"] = " ".join(early)
 
@@ -3690,7 +3695,7 @@ ROUTING_MODES = ("only", "prefer")
 TOOL_ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
 HIGH_OR_ABOVE_EFFORTS = ("high", "xhigh", "max")
 DS_NO_PENDING_RE = re.compile(
-    r"^(?:[A-Za-z][A-Za-z0-9_-]*\s*:\s*)?(?:nenhum[ao]?|none|nothing|n/a|sem\s+pend[e\u00ea]ncias?|sem\s+impacto)(?:[\s.,;:(].*)?$",
+    r"^(?:\*\*)?(?:[A-Za-z][A-Za-z0-9_-]*\s*:\s*(?:\*\*\s*)?|\*\*\s*)?(?:nenhum[ao]?|none|nothing|n/a|sem\s+pend[e\u00ea]ncias?|sem\s+impacto)(?:[\s.,;:(].*)?$",
     re.IGNORECASE,
 )
 
@@ -4083,6 +4088,21 @@ def latest_cl_phase(row_phases):
     return code, st
 
 
+def compute_design_waiting(q, live_leases, mapping_dir):
+    closing_design = {}
+    design_waiting = set()
+    for r in q:
+        if r.get("hold") or r.get("status") != "em andamento" or r.get("stage") != "Fechamento":
+            continue
+        epic = plan_field(r.get("plan") or "", "epico") or ""
+        req_ds, unknown_ds = check_claude_design_requirement(epic, mapping_dir)
+        closing_design[r["issue"]] = (req_ds, unknown_ds)
+        jid = job_id_for(r["issue"], "closing")
+        if req_ds and not unknown_ds and jid not in live_leases:
+            design_waiting.add(r["issue"])
+    return closing_design, design_waiting
+
+
 def derive_jobs(store_dir, mapping_dir=None, escalate_on_retry=True, job_overrides=None, q_override=None, meta_override=None):
     """Derives the current queue jobs from state/queue.json and state/meta.json.
 
@@ -4101,17 +4121,7 @@ def derive_jobs(store_dir, mapping_dir=None, escalate_on_retry=True, job_overrid
     existing = read_existing_jobs(store_dir)
     overrides = job_overrides or {}
 
-    closing_design = {}
-    design_waiting = set()
-    for r in q:
-        if r.get("hold") or r.get("status") != "em andamento" or r.get("stage") != "Fechamento":
-            continue
-        epic = plan_field(r.get("plan") or "", "epico") or ""
-        req_ds, unknown_ds = check_claude_design_requirement(epic, mapping_dir)
-        closing_design[r["issue"]] = (req_ds, unknown_ds)
-        jid = job_id_for(r["issue"], "closing")
-        if req_ds and not unknown_ds and jid not in live_leases:
-            design_waiting.add(r["issue"])
+    closing_design, design_waiting = compute_design_waiting(q, live_leases, mapping_dir)
 
     _, agora, _, _, _ = slots_plan(q, meta, exclude_busy=design_waiting)
     agora_set = set(agora)
@@ -4970,8 +4980,7 @@ def cmd_emit(a):
             print(f"lease lost: {job_id}")
             return 1
         if exp_iso < current_now:
-            print(f"lease lost: {job_id}")
-            return 1
+            is_stale = True
 
     compact_ts = current_now.replace("-", "").replace(":", "")
     inbox_dir = os.path.join(repo_dir, "events", "inbox")
@@ -5135,7 +5144,7 @@ def handle_failed_attempt(parser, state_dir, job, job_overrides, existing_jobs, 
 
 
 def cmd_reconcile(a):
-    global BATCH
+    global BATCH, RECONCILE_EXCLUDE_BUSY
     store_dir = a.dir
     queue_cfg, _, errors = load_store_configs(store_dir)
     if errors:
@@ -5257,7 +5266,14 @@ def cmd_reconcile(a):
                     row_args = ["row", issue, "status=em andamento", "stage=Fases", f"started={ev_at}"]
                     if pr:
                         row_args.append(f"pr={pr}")
-                    run_batch_subcmd(parser, state_dir, row_args)
+                    _, design_waiting = compute_design_waiting(
+                        BATCH.get("queue"), read_live_leases(store_dir, current_now), a.mapping_dir
+                    )
+                    RECONCILE_EXCLUDE_BUSY = design_waiting
+                    try:
+                        run_batch_subcmd(parser, state_dir, row_args)
+                    finally:
+                        RECONCILE_EXCLUDE_BUSY = ()
                 elif kind == "phase":
                     run_batch_subcmd(parser, state_dir, ["phase", issue, f"{code}=ok"])
                     row_args = ["row", issue]
@@ -5294,7 +5310,7 @@ def cmd_reconcile(a):
                         run_batch_subcmd(parser, state_dir, ["row", issue, "stage=Fechamento"])
                 elif kind in ("closing", "via_rapida"):
                     pr_val = pr or (row.get("pr") or "").strip()
-                    pr_clean = str(pr_val).lstrip("#").strip()
+                    pr_clean = re.sub(r"^(?:PR\s*)?#*", "", str(pr_val).strip(), flags=re.IGNORECASE).strip()
                     pr_ref = f"PR #{pr_clean}" if pr_clean else "PR"
                     row_args = ["row", issue, "status=esperando dono", f"wait={MERGE_ASK_PREFIX} {pr_ref}"]
                     if pr:
