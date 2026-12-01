@@ -33,6 +33,7 @@
           "name": "avatar",
           "width": 32,
           "height": 32,
+          "cornerRadius": 16,
           "fill": {
             "$switch": "$index",
             "cases": {
