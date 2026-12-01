@@ -247,9 +247,11 @@ import math
 import os
 import re
 import shlex
+import shutil
 import statistics
 import subprocess
 import sys
+import tempfile
 import unicodedata
 
 STATUS = ["aguardando", "em andamento", "concluída", "falhou", "esperando dono", "recusada", "esperando entrega"]
@@ -2509,8 +2511,1023 @@ def cmd_published(a):
     print("alterados: meta.json")
 
 
+STORE_GITKEEP_DIRS = ("jobs", "leases", "events/inbox", "events/archive")
+STORE_LAYOUT_DIRS = ("config", "state", "jobs", "leases", "events/inbox", "events/archive", "handoffs", "dashboard")
+STORE_DEFAULT_PUSH_PATHS = "state,handoffs,README.md,dashboard,config"
+
+STORE_DEFAULT_QUEUE_CONFIG = {
+    "target_repo": "fabianofranca/mapping",
+    "control_tower_issue": 1,
+    "owner_login": "fabianofranca",
+    "paralelo": 4,
+    "auto_merge": False,
+    "default_lease_ttl_minutes": 45,
+    "tester_lease_ttl_minutes": 90,
+    "cross_tool_code_review": "prefer",
+    "escalate_tier_on_retry": True,
+}
+
+STORE_DEFAULT_TOOLS_CONFIG = {
+    "tools": {
+        "claude-code": {
+            "max_slots": 2,
+            "capabilities": ["code", "browser-xvfb", "claude-design", "spawn-children"],
+            "context_control": {
+                "mode": "tokens",
+                "coordinator_pct_limit": 35,
+                "phase_soft_tokens": 270000,
+                "phase_hard_tokens": 300000,
+                "tester_soft_tokens": 250000,
+            },
+            "tier_map": {
+                "lite": {"model": "claude-haiku-5-5", "effort": "low"},
+                "fast": {"model": "claude-haiku-5-5", "effort": "medium"},
+                "standard": {"model": "claude-sonnet-5-5", "effort": "medium"},
+                "reasoning": {"model": "claude-opus-5-5", "effort": "high"},
+            },
+            "routing": {
+                "mode": "prefer",
+                "issue_kinds": ["etapa", "bug", "via-rapida"],
+                "job_kinds": [
+                    "epic_init", "phase", "fix", "sync_main",
+                    "tester", "retest", "closing", "via_rapida", "code_review",
+                ],
+            },
+        },
+        "generic-runner": {
+            "max_slots": 2,
+            "capabilities": ["code", "browser-xvfb", "spawn-children"],
+            "subagent_model": "inherit",
+            "context_control": {
+                "mode": "budget",
+                "max_jobs_per_session": 12,
+                "max_session_hours": 6,
+                "phase_soft_minutes": 25,
+                "max_local_gate_cycles": 3,
+                "max_ci_fix_commits": 2,
+            },
+            "tiers": ["lite", "fast", "standard"],
+            "routing": {
+                "mode": "prefer",
+                "issue_kinds": ["bug", "etapa", "via-rapida"],
+                "job_kinds": ["epic_init", "phase", "fix", "sync_main", "tester", "retest", "via_rapida", "closing"],
+            },
+        },
+    }
+}
+
+SUPERVISOR_HANDOFF_TEMPLATE = (
+    "# Supervisor Handoff\n\n"
+    "## Decisions\n\n"
+    "## Issues\n\n"
+    "## Schedules\n\n"
+    "## Lessons\n"
+)
+
+
+def write_text_atomic(dest, content):
+    abs_dest = os.path.abspath(dest)
+    parent = os.path.dirname(abs_dest)
+    if parent:
+        os.makedirs(parent, exist_ok=True)
+    fd, tmp_path = tempfile.mkstemp(
+        prefix=f".{os.path.basename(abs_dest)}.",
+        suffix=".tmp",
+        dir=parent or ".",
+    )
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(content)
+        os.replace(tmp_path, abs_dest)
+    except BaseException:
+        try:
+            os.unlink(tmp_path)
+        except OSError:
+            pass
+        raise
+
+
+def write_json_atomic(dest, data, indent=2):
+    write_text_atomic(dest, json.dumps(data, ensure_ascii=False, indent=indent) + "\n")
+
+
+def copy_file_atomic(src, dest):
+    parent = os.path.dirname(dest)
+    if parent:
+        os.makedirs(parent, exist_ok=True)
+    tmp = dest + ".tmp"
+    shutil.copyfile(src, tmp)
+    os.replace(tmp, dest)
+
+
+def init_empty_state(state_dir, force=False):
+    os.makedirs(state_dir, exist_ok=True)
+    t = now()
+    defaults = {
+        "queue": [],
+        "meta": [{"runStart": "", "waitingSince": t, "updatedAt": t, "current": ""}],
+        "log": [],
+    }
+    created, kept = [], []
+    for name in FILES:
+        dest = path(state_dir, name)
+        rel = f"state/{name}.json"
+        if force or not os.path.exists(dest):
+            save(state_dir, name, defaults[name])
+            created.append(rel)
+        else:
+            kept.append(rel)
+    return created, kept
+
+
+def cmd_init_store(a):
+    repo_dir = a.dir
+    if a.dashboard is not None:
+        if not os.path.isfile(a.dashboard):
+            raise Erro(f"dashboard file not found: {a.dashboard}")
+        dash_src = a.dashboard
+    else:
+        sibling = os.path.join(os.path.dirname(os.path.abspath(__file__)), "index.html")
+        dash_src = sibling if os.path.isfile(sibling) else None
+
+    os.makedirs(repo_dir, exist_ok=True)
+    for rel_dir in STORE_LAYOUT_DIRS:
+        os.makedirs(os.path.join(repo_dir, rel_dir), exist_ok=True)
+
+    created, kept = [], []
+
+    for rel, data in (
+        ("config/queue.json", STORE_DEFAULT_QUEUE_CONFIG),
+        ("config/tools.json", STORE_DEFAULT_TOOLS_CONFIG),
+    ):
+        dest = os.path.join(repo_dir, rel)
+        if a.force or not os.path.exists(dest):
+            write_json_atomic(dest, data, indent=2)
+            created.append(rel)
+        else:
+            kept.append(rel)
+
+    st_created, st_kept = init_empty_state(os.path.join(repo_dir, "state"), force=a.force)
+    created.extend(st_created)
+    kept.extend(st_kept)
+
+    for rel_dir in STORE_GITKEEP_DIRS:
+        rel = f"{rel_dir}/.gitkeep"
+        dest = os.path.join(repo_dir, rel)
+        if a.force or not os.path.exists(dest):
+            write_text_atomic(dest, "")
+            created.append(rel)
+        else:
+            kept.append(rel)
+
+    handoff_rel = "handoffs/supervisor.md"
+    handoff_dest = os.path.join(repo_dir, handoff_rel)
+    if a.force or not os.path.exists(handoff_dest):
+        write_text_atomic(handoff_dest, SUPERVISOR_HANDOFF_TEMPLATE)
+        created.append(handoff_rel)
+    else:
+        kept.append(handoff_rel)
+
+    if dash_src is not None:
+        dash_rel = "dashboard/index.html"
+        dash_dest = os.path.join(repo_dir, dash_rel)
+        should_copy = a.force or not os.path.exists(dash_dest)
+        if not should_copy and getattr(a, "sync_dashboard", False):
+            try:
+                with open(dash_src, "rb") as f1, open(dash_dest, "rb") as f2:
+                    should_copy = f1.read() != f2.read()
+            except OSError:
+                should_copy = True
+        if should_copy:
+            copy_file_atomic(dash_src, dash_dest)
+            created.append(dash_rel)
+        else:
+            kept.append(dash_rel)
+
+    c_str = ", ".join(created) if created else "none"
+    k_str = ", ".join(kept) if kept else "none"
+    print(f"store initialized: {repo_dir} (created: {c_str}; kept: {k_str})")
+    return 0
+
+
+def run_git(repo_dir, *args):
+    try:
+        return subprocess.run(
+            ["git", "-C", repo_dir, *args],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except OSError as e:
+        raise Erro(f"unable to run git: {e}")
+
+
+def validate_git_ref_arg(flag_name, value):
+    v = (value or "").strip()
+    if not v or v.startswith("-") or any(ch.isspace() for ch in v):
+        raise Erro(f"invalid {flag_name} value: {value!r}")
+    return v
+
+
+def ensure_git_repo(repo_dir):
+    if not os.path.isdir(repo_dir):
+        raise Erro(f"repository directory does not exist: {repo_dir}")
+    res = run_git(repo_dir, "rev-parse", "--git-dir")
+    if res.returncode != 0:
+        raise Erro(f"not a git repository: {repo_dir}")
+
+
+def git_short_head(repo_dir):
+    res = run_git(repo_dir, "rev-parse", "--short", "HEAD")
+    return res.stdout.strip() if res.returncode == 0 else ""
+
+
+def git_ahead_count(repo_dir, remote, branch):
+    head = run_git(repo_dir, "rev-parse", "--verify", "--quiet", "HEAD")
+    if head.returncode != 0:
+        return 0
+    ref = f"refs/remotes/{remote}/{branch}"
+    remote_ref = run_git(repo_dir, "rev-parse", "--verify", "--quiet", ref)
+    if remote_ref.returncode != 0:
+        return 1
+    count = run_git(repo_dir, "rev-list", "--count", f"{ref}..HEAD")
+    if count.returncode != 0:
+        return 0
+    try:
+        return int(count.stdout.strip())
+    except ValueError:
+        return 0
+
+
+def git_error_text(res):
+    return (res.stderr or res.stdout or "").strip() or f"exit code {res.returncode}"
+
+
+def is_non_fast_forward(err_text):
+    lower = err_text.lower()
+    return (
+        "non-fast-forward" in lower
+        or "fetch first" in lower
+        or "[rejected]" in lower
+    )
+
+
+def cmd_pull(a):
+    repo_dir = a.dir
+    remote = validate_git_ref_arg("--remote", a.remote)
+    branch = validate_git_ref_arg("--branch", a.branch)
+    ensure_git_repo(repo_dir)
+    before = git_short_head(repo_dir)
+    fetched = run_git(repo_dir, "fetch", "--quiet", remote, branch)
+    if fetched.returncode != 0:
+        raise Erro(f"git fetch failed ({remote}/{branch}): {git_error_text(fetched)}")
+    pulled = run_git(repo_dir, "pull", "--rebase", "--autostash", "--quiet", remote, branch)
+    if pulled.returncode != 0:
+        run_git(repo_dir, "rebase", "--abort")
+        raise Erro(f"git pull --rebase failed ({remote}/{branch}): {git_error_text(pulled)}")
+    after = git_short_head(repo_dir)
+    if before and before == after:
+        print(f"up-to-date: {after}")
+    else:
+        print(f"pulled: {before}..{after}" if before else f"pulled: {after}")
+    return 0
+
+
+def cmd_push(a):
+    repo_dir = a.dir
+    remote = validate_git_ref_arg("--remote", a.remote)
+    branch = validate_git_ref_arg("--branch", a.branch)
+    retries = a.retries
+    message = (a.message or "").strip()
+    if not message:
+        raise Erro("--message cannot be empty")
+    if retries < 1:
+        raise Erro("--retries must be an integer >= 1")
+    raw_paths = [p.strip() for p in (a.paths or "").split(",") if p.strip()]
+    if not raw_paths:
+        raise Erro("--paths must specify at least one path")
+    ensure_git_repo(repo_dir)
+
+    stage_paths = []
+    for rel in raw_paths:
+        full = os.path.join(repo_dir, rel)
+        if os.path.exists(full):
+            stage_paths.append(rel)
+        else:
+            tracked = run_git(repo_dir, "ls-files", "--error-unmatch", "--", rel)
+            if tracked.returncode == 0:
+                stage_paths.append(rel)
+
+    has_staged = False
+    if stage_paths:
+        status = run_git(repo_dir, "status", "--porcelain", "--", *stage_paths)
+        if status.returncode != 0:
+            raise Erro(f"git status failed: {git_error_text(status)}")
+        if status.stdout.strip():
+            added = run_git(repo_dir, "add", "--", *stage_paths)
+            if added.returncode != 0:
+                raise Erro(f"git add failed: {git_error_text(added)}")
+            staged = run_git(repo_dir, "diff", "--cached", "--name-only", "--", *stage_paths)
+            if staged.returncode != 0:
+                raise Erro(f"git diff --cached failed: {git_error_text(staged)}")
+            has_staged = bool(staged.stdout.strip())
+
+    if has_staged:
+        committed = run_git(repo_dir, "commit", "--quiet", "-m", message, "--", *stage_paths)
+        if committed.returncode != 0:
+            raise Erro(f"git commit failed: {git_error_text(committed)}")
+    elif git_ahead_count(repo_dir, remote, branch) == 0:
+        print("nothing to push")
+        return 0
+
+    for attempt in range(1, retries + 1):
+        pushed = run_git(repo_dir, "push", "--quiet", remote, f"HEAD:{branch}")
+        if pushed.returncode == 0:
+            sha = git_short_head(repo_dir)
+            print(f"pushed: {sha} (attempts: {attempt})")
+            return 0
+        err_text = git_error_text(pushed)
+        if not is_non_fast_forward(err_text):
+            raise Erro(f"git push failed ({remote}/{branch}): {err_text}")
+        if attempt == retries:
+            print(f"push conflict after {attempt} attempts", file=sys.stderr)
+            return 1
+        rebased = run_git(repo_dir, "pull", "--rebase", "--autostash", "--quiet", remote, branch)
+        if rebased.returncode != 0:
+            run_git(repo_dir, "rebase", "--abort")
+            print(f"push conflict after {attempt} attempts", file=sys.stderr)
+            return 1
+    print(f"push conflict after {retries} attempts", file=sys.stderr)
+    return 1
+
+
+def validate_source_state(source_dir):
+    if not os.path.isdir(source_dir):
+        raise Erro(f"source directory does not exist: {source_dir}")
+    datasets = {}
+    for name in FILES:
+        p = path(source_dir, name)
+        if not os.path.isfile(p):
+            raise Erro(f"missing source file: {p}")
+        try:
+            with open(p, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, json.JSONDecodeError) as e:
+            raise Erro(f"invalid JSON in {p}: {e}")
+        if not isinstance(data, list):
+            raise Erro(f"expected a JSON list in {p}")
+        datasets[name] = data
+    if not datasets["meta"] or not isinstance(datasets["meta"][0], dict):
+        raise Erro(f"source meta.json must be a non-empty list of objects: {path(source_dir, 'meta')}")
+    return datasets
+
+
+def check_target_queue_empty(state_dir, force):
+    if force:
+        return
+    q_path = path(state_dir, "queue")
+    if not os.path.exists(q_path):
+        return
+    try:
+        with open(q_path, encoding="utf-8") as f:
+            existing = json.load(f)
+    except (OSError, json.JSONDecodeError) as e:
+        raise Erro(f"unable to read target queue {q_path}: {e} (use --force to overwrite)")
+    if not isinstance(existing, list):
+        raise Erro(f"target store state/queue.json is not a list; use --force to overwrite")
+    if len(existing) > 0:
+        raise Erro(
+            f"target store state/queue.json is not empty ({len(existing)} rows); use --force to overwrite"
+        )
+
+
+def cmd_migrate_store(a):
+    datasets = validate_source_state(a.source)
+    state_dir = os.path.join(a.dir, "state")
+    if os.path.realpath(a.source) == os.path.realpath(state_dir):
+        raise Erro("source directory cannot be the same as target state directory")
+    os.makedirs(state_dir, exist_ok=True)
+    check_target_queue_empty(state_dir, a.force)
+
+    if a.mode == "import":
+        needs_init = a.force or any(not os.path.exists(path(state_dir, n)) for n in FILES)
+        if needs_init:
+            init_empty_state(state_dir, force=True)
+        return cmd_import(argparse.Namespace(dir=state_dir, old=a.source))
+
+    queue_data = datasets["queue"]
+    meta_data = datasets["meta"]
+    log_data = datasets["log"]
+
+    changed = [r["issue"] for r in queue_data if isinstance(r, dict) and convert_hold(r)]
+    if changed:
+        log_data.append({
+            "at": now(),
+            "text": "upgrade: " + ", ".join(
+                f"{i} '{HOLD_EMPTY_QUEUE}' → exclusive=sim" for i in changed
+            ),
+        })
+        meta_data[0]["updatedAt"] = now()
+        for row in queue_data:
+            if isinstance(row, dict):
+                fill_phases(row)
+        sync_delivery_steps(queue_data, meta_data[0])
+        text, _, items, reasons, _ = slots_plan(queue_data, meta_data[0])
+        meta_data[0]["vagas"] = text
+        meta_data[0]["vagasItens"] = items
+        meta_data[0]["grafoNos"], meta_data[0]["grafoSetas"] = queue_graph(queue_data, meta_data[0], reasons)
+        update_canaries(queue_data, meta_data[0], log_data)
+        meta_data[0]["uso"] = compute_uso(queue_data, meta_data[0])
+
+    meta_data[0].pop("unpublished", None)
+    meta_data[0].pop("publishing", None)
+    for name, data in (("queue", queue_data), ("meta", meta_data), ("log", log_data)):
+        save(state_dir, name, data)
+
+    sessions = meta_data[0].get("sessions") or []
+    rules = meta_data[0].get("rules") or []
+    canaries = meta_data[0].get("canarios") or []
+    print(
+        f"migrated (copy): {len(queue_data)} rows, {len(sessions)} sessions, "
+        f"{len(rules)} rules, {len(canaries)} canaries"
+    )
+    return 0
+
+
+DEFAULT_TARGET_REPO = "fabianofranca/mapping"
+DEFAULT_OWNER_LOGIN = "fabianofranca"
+COMPLETED_MD_LIMIT = 20
+RECENT_LOG_MD_LIMIT = 15
+BRT_TZ = datetime.timezone(datetime.timedelta(hours=-3))
+COMPLETED_MD_STATUS = (FINAL_STATUS[0], "recusada")
+
+CONTROL_TOWER_COMMANDS = (
+    ("`mesclar #<n>`", "Approve and execute merge for stage `#<n>`"),
+    ("`ainda não #<n>`", "Defer or hold back merge for stage `#<n>`"),
+    ("`mesclar=auto` / `mesclar=manual`", "Switch queue merge mode between automatic and manual"),
+    ("`aprovar SUP-<k>` / `negar SUP-<k>`", "Approve or deny supervisor request `SUP-<k>`"),
+    ("`segurar #<n>` / `seguir #<n>`", "Hold stage `#<n>` or resume its execution"),
+    ("`reabrir #<n>` / `esperar #<n>`", "Reopen stage `#<n>` or keep waiting"),
+    ("`soltar #<n>` / `refazer #<n>` / `tirar #<n>`", "Release dependencies, redo plan, or remove `#<n>`"),
+    ("`ampliar #<n>` / `manter #<n>`", "Expand touched-files scope or keep existing scope on `#<n>`"),
+    ("`pausa` / `continua`", "Pause new stage starts or resume normal scheduling"),
+    ("`drene a fila` / `retomar fila`", "Drain active work without starting new stages or resume queue"),
+    ("`fixar #<n> <tool>` / `liberar ferramenta #<n>`", "Pin stage `#<n>` to `<tool>` or clear tool pin"),
+)
+
+
+def md_escape(value):
+    if value is None:
+        return ""
+    text = re.sub(r"[\r\n]+", " ", str(value)).strip()
+    return (
+        text.replace("\\", "\\\\")
+        .replace("|", "\\|")
+        .replace("[", "\\[")
+        .replace("]", "\\]")
+    )
+
+
+def load_render_state(state_dir):
+    if not os.path.isdir(state_dir):
+        raise Erro(f"state directory does not exist: {state_dir}")
+    datasets = {}
+    for name in FILES:
+        p = path(state_dir, name)
+        if not os.path.isfile(p):
+            raise Erro(f"missing state file: {p}")
+        try:
+            with open(p, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, json.JSONDecodeError) as e:
+            raise Erro(f"invalid JSON in {p}: {e}")
+        if not isinstance(data, list):
+            raise Erro(f"expected a JSON list in {p}")
+        datasets[name] = data
+    meta_list = datasets["meta"]
+    if meta_list and not isinstance(meta_list[0], dict):
+        raise Erro(f"expected meta.json[0] to be an object in {path(state_dir, 'meta')}")
+    q_rows = [r for r in datasets["queue"] if isinstance(r, dict)]
+    meta_obj = meta_list[0] if meta_list else {}
+    log_entries = [e for e in datasets["log"] if isinstance(e, dict)]
+    return q_rows, meta_obj, log_entries
+
+
+def load_render_config(state_dir, config_path):
+    if config_path is not None:
+        if not os.path.isfile(config_path):
+            raise Erro(f"config file not found: {config_path}")
+        target = config_path
+    else:
+        candidate = os.path.normpath(os.path.join(state_dir, "..", "config", "queue.json"))
+        if not os.path.isfile(candidate):
+            return {}
+        target = candidate
+    try:
+        with open(target, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, json.JSONDecodeError) as e:
+        raise Erro(f"invalid JSON in config file {target}: {e}")
+    if not isinstance(data, dict):
+        raise Erro(f"expected a JSON object in config file {target}")
+    return data
+
+
+def resolve_render_repo(cli_repo, cfg):
+    raw = cli_repo if cli_repo is not None else (cfg.get("target_repo") or DEFAULT_TARGET_REPO)
+    slug = str(raw or "").strip()
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", slug):
+        raise Erro(f"invalid --repo value: {raw!r} (expected owner/repo)")
+    return slug
+
+
+def format_updated_at_md(raw):
+    if not isinstance(raw, str) or not raw.strip():
+        return "—"
+    s = raw.strip()
+    try:
+        iso = s[:-1] + "+00:00" if s.endswith("Z") else s
+        dt = datetime.datetime.fromisoformat(iso)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=datetime.timezone.utc)
+        dt_utc = dt.astimezone(datetime.timezone.utc)
+        dt_brt = dt.astimezone(BRT_TZ)
+        return (
+            f"{dt_utc.strftime('%Y-%m-%d %H:%M UTC')} / "
+            f"{dt_brt.strftime('%Y-%m-%d %H:%M BRT (UTC-3)')}"
+        )
+    except ValueError:
+        return md_escape(s) or "—"
+
+
+def format_issue_link(raw_issue, repo):
+    if raw_issue is None:
+        return "—"
+    s = str(raw_issue).strip()
+    if not s:
+        return "—"
+    m = re.fullmatch(r"#?([1-9][0-9]*)", s)
+    if m:
+        num = m.group(1)
+        return f"[#{num}](https://github.com/{repo}/issues/{num})"
+    return md_escape(s)
+
+
+def format_pr_link(raw_pr, repo):
+    if raw_pr is None or raw_pr is False or raw_pr == 0:
+        return "—"
+    s = str(raw_pr).strip()
+    if not s or s == "0":
+        return "—"
+    if s.startswith(("http://", "https://")):
+        safe_url = re.sub(r"[\s()<>]+", "", s)
+        if not safe_url:
+            return "—"
+        m_url = re.search(r"/pull/([1-9][0-9]*)(?:[/?#].*)?$", safe_url)
+        if m_url:
+            return f"[#{m_url.group(1)}]({safe_url})"
+        return f"[PR]({safe_url})"
+    m = re.fullmatch(r"(?:PR\s*)?#?([1-9][0-9]*)", s, flags=re.IGNORECASE)
+    if m:
+        num = m.group(1)
+        return f"[#{num}](https://github.com/{repo}/pull/{num})"
+    return md_escape(s)
+
+
+def format_slots_md(q_rows, meta, cfg):
+    vagas_itens = meta.get("vagasItens")
+    if isinstance(vagas_itens, list) and vagas_itens:
+        first = str(vagas_itens[0] or "").strip()
+        if first:
+            return md_escape(first)
+    vagas_str = meta.get("vagas")
+    if isinstance(vagas_str, str) and vagas_str.strip():
+        head = vagas_str.split(" · ")[0].strip()
+        if head:
+            return md_escape(head)
+    for source in (meta, cfg):
+        par = source.get("paralelo")
+        if isinstance(par, int) and not isinstance(par, bool) and par > 0:
+            busy = sum(1 for r in q_rows if r.get("status") == "em andamento")
+            return f"Vagas {busy}/{par}"
+    return "—"
+
+
+def format_total_cost_md(meta):
+    sessions = meta.get("sessions")
+    if not isinstance(sessions, list):
+        return "—"
+    es = [e for e in sessions if isinstance(e, dict) and isinstance(e.get("cost"), dict)]
+    if not es:
+        return "—"
+    total = sum(usd_of(e) for e in es)
+    noun = "session" if len(es) == 1 else "sessions"
+    return f"{money(total)} in {len(es)} {noun}"
+
+
+def issue_cost_map(meta):
+    totals = {}
+    sessions = meta.get("sessions")
+    if not isinstance(sessions, list):
+        return totals
+    for e in sessions:
+        if not isinstance(e, dict) or not isinstance(e.get("cost"), dict):
+            continue
+        iss = str(e.get("issue") or "").strip()
+        if iss:
+            totals[iss] = totals.get(iss, 0.0) + usd_of(e)
+    return totals
+
+
+def format_phases_md(row):
+    total = row.get("phasesTotal")
+    done = row.get("phasesDone")
+    if isinstance(total, int) and not isinstance(total, bool) and total > 0:
+        ok_num = done if isinstance(done, int) and not isinstance(done, bool) else 0
+        return f"{ok_num}/{total}"
+    raw_phases = row.get("phases")
+    if isinstance(raw_phases, str) and raw_phases.strip():
+        parts = [p.strip() for p in raw_phases.split("|") if p.strip()]
+        if parts:
+            ok_num = sum(1 for p in parts if p.endswith(":ok"))
+            return f"{ok_num}/{len(parts)}"
+    if isinstance(raw_phases, list) and raw_phases:
+        ok_num = sum(
+            1 for item in raw_phases
+            if (isinstance(item, dict) and item.get("state") == "ok")
+            or (isinstance(item, str) and item.endswith(":ok"))
+        )
+        return f"{ok_num}/{len(raw_phases)}"
+    return "—"
+
+
+def build_blocker_maps(meta):
+    grafo_by_issue = {}
+    for node in meta.get("grafoNos") or []:
+        if isinstance(node, dict):
+            iss = str(node.get("issue") or "").strip()
+            motivo = str(node.get("motivo") or "").strip()
+            if iss and motivo:
+                grafo_by_issue[iss] = motivo
+    vagas_by_issue = {}
+    for item in meta.get("vagasItens") or []:
+        if isinstance(item, str):
+            m = re.match(r"^(#[1-9][0-9]*)\s+(.+)$", item.strip())
+            if m:
+                vagas_by_issue[m.group(1)] = m.group(2).strip()
+    return grafo_by_issue, vagas_by_issue
+
+
+def format_row_blocker_md(row, grafo_by_issue, vagas_by_issue):
+    iss = str(row.get("issue") or "").strip()
+    cedo = str(row.get("cedo") or "").strip()
+    for candidate in (
+        grafo_by_issue.get(iss),
+        vagas_by_issue.get(iss),
+        row.get("wait"),
+        row.get("hold"),
+        row.get("step"),
+        f"early: {cedo}" if cedo else "",
+    ):
+        if isinstance(candidate, str) and candidate.strip():
+            return md_escape(candidate)
+    return "—"
+
+
+def safe_holder_outcome(holder_issue, by_issue, merged_set):
+    if holder_issue in merged_set:
+        return "merged"
+    row = by_issue.get(holder_issue)
+    if row is None:
+        return "not in queue"
+    st = row.get("status")
+    if st == FINAL_STATUS[0]:
+        return "merged"
+    if st in ("falhou", "recusada"):
+        return st
+    return None
+
+
+def render_attention_section(q_rows, meta, repo):
+    bullets = []
+    for r in q_rows:
+        if r.get("status") != "esperando dono":
+            continue
+        wait_text = str(r.get("wait") or "")
+        is_merge_ask = wait_text.startswith(MERGE_ASK_PREFIX)
+        is_pr_ready = (
+            not r.get("child")
+            and bool(str(r.get("pr") or "").strip())
+            and not wait_text.startswith(OWNER_WAIT_PREFIX)
+        )
+        if not (is_merge_ask or is_pr_ready):
+            continue
+        raw_pr = r.get("pr")
+        if not str(raw_pr or "").strip() and is_merge_ask:
+            tail = wait_text[len(MERGE_ASK_PREFIX):].strip()
+            m_tail = re.match(r"(?:PR\s*)?#?([1-9][0-9]*)\b", tail, flags=re.IGNORECASE)
+            raw_pr = m_tail.group(1) if m_tail else tail
+        issue_link = format_issue_link(r.get("issue"), repo)
+        title = md_escape(r.get("title")) or "—"
+        pr_link = format_pr_link(raw_pr, repo)
+        pr_suffix = f" (PR {pr_link})" if pr_link != "—" else ""
+        bullets.append(f"- **Pending merge:** {issue_link} — {title}{pr_suffix}")
+
+    for p in meta.get("perguntas") or []:
+        if not isinstance(p, dict):
+            continue
+        issue_link = format_issue_link(p.get("issue"), repo)
+        verbo = md_escape(p.get("verbo")) or "question"
+        texto = md_escape(p.get("texto")) or "—"
+        bullets.append(f"- **Owner question:** {issue_link} ({verbo}) — {texto}")
+
+    for req in meta.get("requests") or []:
+        if not isinstance(req, dict) or req.get("estado") not in REQUEST_OPEN_STATES:
+            continue
+        rid = md_escape(req.get("id")) or "?"
+        tipo = md_escape(req.get("tipo"))
+        estado = md_escape(req.get("estado")) or "—"
+        pedido = md_escape(req.get("pedido")) or "—"
+        tag = f"type {tipo}, {estado}" if tipo else estado
+        bullets.append(f"- **Supervisor request:** **{rid}** ({tag}) — {pedido}")
+
+    merged_raw = meta.get("merged")
+    merged_set = {str(x).strip() for x in merged_raw} if isinstance(merged_raw, list) else set()
+    by_issue = {
+        str(r.get("issue") or "").strip(): r
+        for r in q_rows
+        if str(r.get("issue") or "").strip()
+    }
+    for r in q_rows:
+        if r.get("status") != "esperando entrega":
+            continue
+        holders = str(r.get("cedo") or "").split()
+        if not holders:
+            continue
+        outcomes = [safe_holder_outcome(h, by_issue, merged_set) for h in holders]
+        if all(outcomes):
+            issue_link = format_issue_link(r.get("issue"), repo)
+            title = md_escape(r.get("title")) or "—"
+            resolved = ", ".join(
+                f"{format_issue_link(h, repo)} ({md_escape(o)})"
+                for h, o in zip(holders, outcomes)
+            )
+            bullets.append(f"- **Ready to sync:** {issue_link} — {title} — holders: {resolved}")
+
+    if not bullets:
+        return []
+    return ["## Needs Owner Attention", "", *bullets, ""]
+
+
+def render_active_section(q_rows, meta, repo):
+    active = [
+        (idx, r) for idx, r in enumerate(q_rows)
+        if r.get("status") not in COMPLETED_MD_STATUS
+    ]
+    lines = ["## Active & Waiting Queue", ""]
+    if not active:
+        lines.extend(["_No active or waiting items._", ""])
+        return lines
+
+    def active_sort_key(pair):
+        idx, r = pair
+        st = r.get("status")
+        started_bucket = 0 if (
+            st in ("em andamento", "esperando dono", "esperando entrega", "falhou")
+            or bool(str(r.get("started") or "").strip())
+        ) else 1
+        ord_val = r.get("order")
+        ord_num = ord_val if isinstance(ord_val, int) and not isinstance(ord_val, bool) else 10**9
+        return (started_bucket, ord_num, idx)
+
+    active.sort(key=active_sort_key)
+    grafo_by_issue, vagas_by_issue = build_blocker_maps(meta)
+    lines.extend([
+        "| Issue | Title | Status | Phases | PR | Blocker / Reason |",
+        "| :--- | :--- | :--- | :--- | :--- | :--- |",
+    ])
+    for _, r in active:
+        issue_cell = format_issue_link(r.get("issue"), repo)
+        title_cell = md_escape(r.get("title")) or "—"
+        st_raw = md_escape(r.get("status")) or "—"
+        stage_raw = md_escape(r.get("stage"))
+        status_cell = f"{st_raw} ({stage_raw})" if stage_raw else st_raw
+        phases_cell = format_phases_md(r)
+        pr_cell = format_pr_link(r.get("pr"), repo)
+        blocker_cell = format_row_blocker_md(r, grafo_by_issue, vagas_by_issue)
+        lines.append(
+            f"| {issue_cell} | {title_cell} | {status_cell} | {phases_cell} | {pr_cell} | {blocker_cell} |"
+        )
+    lines.append("")
+    return lines
+
+
+def render_completed_section(q_rows, meta, repo):
+    done = [
+        (idx, r) for idx, r in enumerate(q_rows)
+        if r.get("status") in COMPLETED_MD_STATUS
+    ]
+    total_done = len(done)
+
+    def done_sort_key(pair):
+        idx, r = pair
+        ended_str = str(r.get("ended") or "")
+        ord_val = r.get("order")
+        ord_num = ord_val if isinstance(ord_val, int) and not isinstance(ord_val, bool) else -1
+        return (ended_str, ord_num, idx)
+
+    done.sort(key=done_sort_key, reverse=True)
+    shown = [r for _, r in done[:COMPLETED_MD_LIMIT]]
+    costs_by_issue = issue_cost_map(meta)
+
+    lines = ["<details>", f"<summary>Completed ({total_done})</summary>", ""]
+    if not shown:
+        lines.extend(["_No completed items._", "", "</details>", ""])
+        return lines
+
+    if total_done > COMPLETED_MD_LIMIT:
+        lines.extend([
+            f"_Showing {len(shown)} most recent of {total_done} completed items._",
+            "",
+        ])
+
+    lines.extend([
+        "| Issue | Title | Status / Kind | PR | Cost |",
+        "| :--- | :--- | :--- | :--- | :--- |",
+    ])
+    for r in shown:
+        issue_raw = str(r.get("issue") or "").strip()
+        issue_cell = format_issue_link(issue_raw, repo)
+        title_cell = md_escape(r.get("title")) or "—"
+        st_part = md_escape(r.get("status"))
+        kind_part = md_escape(r.get("kind"))
+        if st_part and kind_part:
+            status_kind_cell = f"{st_part} / {kind_part}"
+        else:
+            status_kind_cell = st_part or kind_part or "—"
+        pr_cell = format_pr_link(r.get("pr"), repo)
+        if issue_raw and issue_raw in costs_by_issue:
+            cost_cell = money(costs_by_issue[issue_raw])
+        elif isinstance(r.get("cost"), (int, float)) and not isinstance(r.get("cost"), bool):
+            cost_cell = money(r["cost"])
+        else:
+            cost_cell = "—"
+        lines.append(
+            f"| {issue_cell} | {title_cell} | {status_kind_cell} | {pr_cell} | {cost_cell} |"
+        )
+    lines.extend(["", "</details>", ""])
+    return lines
+
+
+def render_rules_and_canaries_sections(meta):
+    lines = ["## Rules in Force", ""]
+    raw_rules = meta.get("rules")
+    active = [
+        r for r in (raw_rules if isinstance(raw_rules, list) else [])
+        if isinstance(r, dict) and not r.get("endedAt")
+    ]
+    if not active:
+        lines.extend(["—", ""])
+    else:
+        for r in active:
+            rid = md_escape(r.get("id")) or "?"
+            origin = md_escape(r.get("origem")) or "—"
+            texto = md_escape(r.get("texto")) or "—"
+            saida = md_escape(r.get("saida"))
+            exit_suffix = f" _(exit: {saida})_" if saida else ""
+            lines.append(f"- **{rid}** ({origin}): {texto}{exit_suffix}")
+        lines.append("")
+
+    lines.extend(["## Canaries", ""])
+    raw_canaries = meta.get("canarios")
+    canaries = [
+        c for c in (raw_canaries if isinstance(raw_canaries, list) else [])
+        if isinstance(c, dict)
+    ]
+    if not canaries:
+        lines.extend(["—", ""])
+    else:
+        for c in canaries:
+            cid = md_escape(c.get("id")) or "?"
+            role = md_escape(c.get("papel")) or "—"
+            src = md_escape(c.get("de")) or "—"
+            target_parts = [str(x).strip() for x in (c.get("modelo"), c.get("esforco")) if x]
+            target = md_escape(" ".join(target_parts)) if target_parts else "—"
+            counted = c.get("contadas", 0)
+            n_total = c.get("n", "?")
+            raw_rew = c.get("retrabalhos")
+            if isinstance(raw_rew, list):
+                reworks = len(raw_rew)
+            elif isinstance(raw_rew, int) and not isinstance(raw_rew, bool):
+                reworks = raw_rew
+            else:
+                reworks = 0
+            volta = c.get("volta", "?")
+            state = md_escape(c.get("estado")) or "—"
+            resumo = c.get("resumo") if isinstance(c.get("resumo"), dict) else {}
+            verdict = md_escape(resumo.get("veredito") or c.get("veredito")) or "—"
+            motivo = md_escape(c.get("motivo"))
+            note = f", note: {motivo}" if motivo else ""
+            lines.append(
+                f"- **{cid}** ({role}: {src} -> {target}) — {counted}/{n_total}, "
+                f"reworks {reworks}/{volta}, state: {state}, verdict: **{verdict}**{note}"
+            )
+        lines.append("")
+    return lines
+
+
+def render_recent_log_section(log_entries):
+    lines = ["## Recent Log", ""]
+    recent = list(reversed(log_entries[-RECENT_LOG_MD_LIMIT:]))
+    if not recent:
+        lines.extend(["—", ""])
+        return lines
+    for entry in recent:
+        raw_at = str(entry.get("at") or "").replace("`", "").strip()
+        at_text = md_escape(raw_at) or "—"
+        body_text = md_escape(entry.get("text")) or "—"
+        lines.append(f"- `{at_text}` — {body_text}")
+    lines.append("")
+    return lines
+
+
+def render_owner_commands_section(cfg):
+    raw_owner = str(cfg.get("owner_login") or "").strip() or DEFAULT_OWNER_LOGIN
+    safe_owner = md_escape(raw_owner).replace("`", "") or DEFAULT_OWNER_LOGIN
+    lines = [
+        "## Owner Commands",
+        "",
+        f"> **Governance:** Commands posted on this Control Tower issue are accepted strictly from `@{safe_owner}` (`owner_login`). Comments from any other GitHub user are ignored.",
+        "",
+        "| Command | Action |",
+        "| :--- | :--- |",
+    ]
+    for cmd_syntax, desc in CONTROL_TOWER_COMMANDS:
+        lines.append(f"| {cmd_syntax} | {desc} |")
+    lines.append("")
+    return lines
+
+
+def render_queue_markdown(q_rows, meta, log_entries, cfg, repo, tower=False):
+    heading = "# Development Queue — Control Tower" if tower else "# Development Queue"
+    current_text = md_escape(meta.get("current")) or "—"
+    slots_text = format_slots_md(q_rows, meta, cfg)
+    raw_auto = cfg.get("auto_merge")
+    is_auto = raw_auto is True or str(raw_auto or "").strip().lower() == "auto"
+    merge_mode = "auto" if is_auto else "manual"
+    cost_text = format_total_cost_md(meta)
+    updated_text = format_updated_at_md(meta.get("updatedAt"))
+
+    lines = [
+        heading,
+        "",
+        f"- **Status:** {current_text}",
+        f"- **Slots:** {slots_text}",
+        f"- **Merge mode:** `{merge_mode}`",
+        f"- **Total cost:** {cost_text}",
+        f"- **Updated:** {updated_text}",
+        "",
+    ]
+    lines.extend(render_attention_section(q_rows, meta, repo))
+    lines.extend(render_active_section(q_rows, meta, repo))
+    lines.extend(render_completed_section(q_rows, meta, repo))
+    lines.extend(render_rules_and_canaries_sections(meta))
+    lines.extend(render_recent_log_section(log_entries))
+    if tower:
+        lines.extend(render_owner_commands_section(cfg))
+    return "\n".join(lines).rstrip() + "\n"
+
+
+def write_render_output(dest, flag_name, content):
+    if not str(dest or "").strip():
+        raise Erro(f"{flag_name} path cannot be empty")
+    try:
+        write_text_atomic(dest, content)
+    except OSError as e:
+        raise Erro(f"unable to write {dest}: {e}")
+
+
+def cmd_render_md(a):
+    q_rows, meta, log_entries = load_render_state(a.dir)
+    cfg = load_render_config(a.dir, a.config)
+    repo = resolve_render_repo(a.repo, cfg)
+    if a.out is None and a.tower is None:
+        sys.stdout.write(render_queue_markdown(q_rows, meta, log_entries, cfg, repo, tower=False))
+        return 0
+    if a.out is not None and a.tower is not None:
+        if os.path.abspath(a.out) == os.path.abspath(a.tower):
+            raise Erro("--out and --tower cannot point to the same file")
+    if a.out is not None:
+        readme_md = render_queue_markdown(q_rows, meta, log_entries, cfg, repo, tower=False)
+        write_render_output(a.out, "--out", readme_md)
+    if a.tower is not None:
+        tower_md = render_queue_markdown(q_rows, meta, log_entries, cfg, repo, tower=True)
+        write_render_output(a.tower, "--tower", tower_md)
+    return 0
+
+
 BATCH_REJECTED = ("show", "apply", "init", "published", "slug", "toca", "conflito", "costs", "roles", "requests", "import",
-                  "uso", "outliers")
+                  "uso", "outliers", "init-store", "pull", "push", "migrate-store", "render-md")
 
 
 def batch_lines(src):
@@ -3851,6 +4868,38 @@ def build_parser():
     sp.set_defaults(fn=cmd_outliers)
     sp = add("show", cmd_show, "readable summary; with '#n', the whole row (with the ficha)")
     sp.add_argument("issue", nargs="?")
+    sp = sub.add_parser("init-store", help="idempotently initializes the Git queue store layout in <repo-dir>")
+    sp.add_argument("dir", metavar="repo-dir", help="path to the Git queue store repository")
+    sp.add_argument("--dashboard", help="path to dashboard index.html (defaults to sibling index.html if present)")
+    sp.add_argument("--sync-dashboard", action="store_true", help="update dashboard/index.html when source content differs")
+    sp.add_argument("--force", action="store_true", help="overwrite existing config, state, handoff, and dashboard files")
+    sp.set_defaults(fn=cmd_init_store)
+    sp = sub.add_parser("pull", help="fetches and rebases the Git queue store repository from its remote")
+    sp.add_argument("dir", metavar="repo-dir", help="path to the Git queue store repository")
+    sp.add_argument("--remote", default="origin", help="git remote name (default: origin)")
+    sp.add_argument("--branch", default="main", help="git branch name (default: main)")
+    sp.set_defaults(fn=cmd_pull)
+    sp = sub.add_parser("push", help="stages, commits, and pushes queue store paths with optimistic rebase retry")
+    sp.add_argument("dir", metavar="repo-dir", help="path to the Git queue store repository")
+    sp.add_argument("--message", required=True, help="commit message")
+    sp.add_argument("--paths", default=STORE_DEFAULT_PUSH_PATHS, help="comma-separated paths to stage and commit")
+    sp.add_argument("--remote", default="origin", help="git remote name (default: origin)")
+    sp.add_argument("--branch", default="main", help="git branch name (default: main)")
+    sp.add_argument("--retries", type=int, default=3, help="total push attempts on non-fast-forward rejection (default: 3)")
+    sp.set_defaults(fn=cmd_push)
+    sp = sub.add_parser("migrate-store", help="migrates legacy queue JSON files into <repo-dir>/state/")
+    sp.add_argument("dir", metavar="repo-dir", help="path to the Git queue store repository")
+    sp.add_argument("source", metavar="source-dir", help="folder containing source queue.json, meta.json, and log.json")
+    sp.add_argument("--mode", choices=("copy", "import"), default="copy", help="migration mode: copy (default) or import")
+    sp.add_argument("--force", action="store_true", help="overwrite non-empty target state")
+    sp.set_defaults(fn=cmd_migrate_store)
+    sp = sub.add_parser("render-md", help="renders mobile-friendly Markdown for README.md and/or the Control Tower issue")
+    sp.add_argument("dir", metavar="state-dir", help="folder containing queue.json, meta.json, and log.json")
+    sp.add_argument("--out", help="write rendered README Markdown atomically to this file path")
+    sp.add_argument("--tower", help="write rendered Control Tower Markdown atomically to this file path")
+    sp.add_argument("--config", help="path to config/queue.json (defaults to <state-dir>/../config/queue.json if present)")
+    sp.add_argument("--repo", help="target GitHub repository slug owner/repo (defaults to config target_repo or fabianofranca/mapping)")
+    sp.set_defaults(fn=cmd_render_md)
     return p
 
 

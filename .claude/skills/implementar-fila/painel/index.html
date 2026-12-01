@@ -827,7 +827,112 @@
     </div>
   </div>
   <script>
-    (function () {
+    (function (externalDash) {
+      // Standalone HTTP fetch adapter (stage #3402, decision 9): when Claude's `dash` runtime is
+      // absent, load `queue.json`, `meta.json`, and `log.json` via `fetch` from `../state` (or a
+      // validated relative `?state=` override) and expose the same `calc`/`data`/`onData` contract.
+      const createStandaloneDash = () => {
+        const datasets = Object.assign(Object.create(null), {
+          queue: [],
+          meta: [],
+          log: [],
+        });
+        const calcs = new Map();
+        const listeners = [];
+        let started = false;
+        let loaded = false;
+        const resolveBase = () => {
+          const fallback = '../state';
+          try {
+            const raw = new URLSearchParams(
+              typeof location !== 'undefined' && location ? location.search : '',
+            ).get('state');
+            if (!raw) return fallback;
+            if (
+              raw.startsWith('/') ||
+              raw.includes('://') ||
+              raw.includes('//') ||
+              raw.includes('\\') ||
+              !/^(?:\.\.?\/)?[A-Za-z0-9._/-]+$/.test(raw)
+            ) {
+              return fallback;
+            }
+            const clean = raw.replace(/\/+$/, '');
+            const rest = clean.startsWith('../') ? clean.slice(3) : clean;
+            if (!rest || rest.split('/').includes('..')) return fallback;
+            return clean;
+          } catch (e) {
+            return fallback;
+          }
+        };
+        const load = () => {
+          const base = resolveBase();
+          const names = ['queue', 'meta', 'log'];
+          Promise.resolve()
+            .then(() =>
+              Promise.all(
+                names.map((name) =>
+                  fetch(base + '/' + name + '.json', { cache: 'no-store' })
+                    .then((res) => {
+                      if (!res.ok) throw new Error(name + '.json: HTTP ' + res.status);
+                      return res.json();
+                    })
+                    .then((data) => {
+                      if (!Array.isArray(data)) {
+                        throw new Error(name + '.json: expected JSON array');
+                      }
+                      return [name, data];
+                    }),
+                ),
+              ),
+            )
+            .then((entries) => {
+              entries.forEach(([name, data]) => {
+                datasets[name] = data;
+              });
+              loaded = true;
+              listeners.slice().forEach((cb) => cb());
+            })
+            .catch((err) => {
+              const cur = document.getElementById('mp-cur');
+              if (cur) {
+                cur.textContent =
+                  'Failed to load queue state: ' +
+                  (err && err.message ? err.message : String(err));
+              }
+            });
+        };
+        return {
+          calc: (id, spec) => {
+            calcs.set(id, spec);
+          },
+          data: (id) => {
+            const spec = calcs.get(id);
+            if (!spec) return { status: 'ok', data: datasets[id] || [] };
+            try {
+              return {
+                status: 'ok',
+                data: spec.fn(...spec.inputs.map((inp) => datasets[inp] || [])),
+              };
+            } catch (err) {
+              return {
+                status: 'failed',
+                message: String(err && err.message ? err.message : err),
+              };
+            }
+          },
+          onData: (cb) => {
+            listeners.push(cb);
+            if (loaded) {
+              cb();
+            } else if (!started) {
+              started = true;
+              load();
+            }
+          },
+        };
+      };
+      const dash = externalDash || createStandaloneDash();
       // The Dashboard type hands the nested list of a row over as JSON text: accepts the list or its
       // text; any other case (missing, object, invalid text or not a list) gives null.
       const asList = (v) => {
@@ -2016,6 +2121,6 @@
         tick();
       });
       setInterval(tick, 1000);
-    })();
+    })(typeof dash !== 'undefined' ? dash : undefined);
   </script>
 </div>

@@ -177,18 +177,15 @@ describe('skill supervisionar-fila (decision 19)', () => {
   it('review: migration on the first resume, watch schedules, new session and full read', () => {
     const switching = section(SKILL, '## Session switch');
     const handoff = section(SKILL, '## Handoff');
-    // the first resume after the merge still reads the Markdown and migrates after the registration
-    expect(switching).toContain('still the old Markdown');
+    // the first resume migrates active rules from the legacy Artifact database into handoffs/supervisor.md
+    expect(switching).toContain('handoffs/supervisor.md');
+    expect(switching).toContain('Artifact database');
     // only the schedules tied to the predecessor's session are recreated; the watch ones stay
     expect(switching).toContain('persistent_session_id');
     expect(switching).toContain('create_new_session_on_fire');
-    // the new session writes the minimum before the registration and does not duplicate the artifact
-    expect(handoff).toContain('Artifact` `list`');
-    expect(handoff).toContain('before the registration');
-    // the migration has a durable marker: the empty collection alone is not enough
-    expect(handoff).toContain('the artifact is still the Markdown');
-    // a new document has no if_version, and the read follows the cursor
-    expect(handoff).toContain('a new document');
+    // primary handoff lives in handoffs/supervisor.md; legacy Artifact fallback still follows next_cursor
+    expect(handoff).toContain('handoffs/supervisor.md');
+    expect(handoff).toContain('before registration');
     expect(handoff).toContain('next_cursor');
     // the notification with no lineage slot goes only once
     expect(switching).toContain('only once');
