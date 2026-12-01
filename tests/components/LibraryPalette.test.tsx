@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { COMPONENT_DRAG_MIME, draggedComponent } from '../../src/app/componentDrag';
 import { t } from '../../src/i18n';
 import { locale } from '../../src/store/settings';
+import { setEditing } from '../../src/store/ui';
 import { EditorContext } from '../../src/ui/EditorContext';
 import { LibraryPalette } from '../../src/ui/LibraryPalette';
 import { libraryHarness, type LibraryHarness } from './libraryHarness';
@@ -159,7 +160,7 @@ describe('Library palette', () => {
     renderLibrary(harness);
     const image = harness.project().containers.find((i) => i.id === 'I1');
     expect(addButton('Button').textContent).toBe(
-      t('library.addToScreen', { name: image?.name ?? image?.file ?? '' }),
+      t('library.addToContainer', { name: image?.name ?? image?.file ?? '' }),
     );
   });
 
@@ -266,7 +267,7 @@ describe('Library palette: floating type (notes)', () => {
     // The common type still points to the selected container.
     expect(addButton('Button').textContent).toBe(
       // pt-BR kept: shared fixture data asserted by tests/model, tests/components (file name in tests/model/fixtures.ts)
-      t('library.addToScreen', { name: 'images/lateral.jpg' }),
+      t('library.addToContainer', { name: 'images/lateral.jpg' }),
     );
 
     const before = harness.project().markings.length;
@@ -280,5 +281,17 @@ describe('Library palette: floating type (notes)', () => {
       typeId: 'note',
     });
     expect(harness.ui.selection.value).toEqual({ kind: 'marking', id: created?.id });
+  });
+});
+
+describe('Library palette in View', () => {
+  it('Add is disabled with the Edit hint and the items are not draggable', async () => {
+    const harness = await libraryHarness();
+    setEditing(harness.ui, false);
+    renderLibrary(harness);
+    const button = addButton('Button');
+    expect(button.disabled).toBe(true);
+    expect(button.getAttribute('title')).toBe(t('library.editOnly'));
+    expect(document.querySelector('[draggable="true"]')).toBeNull();
   });
 });

@@ -32,6 +32,7 @@ import { keepFocusAfterAction } from './focus';
 import { imageLabel, markingErrorMessage, markingLabel } from './labels';
 import { MarkingAnchorSection } from './MarkingAnchorSection';
 import { MarkingPicker } from './MarkingPicker';
+import { editOnlyTitle } from './editOnly';
 import { MovePageControl } from './MovePageControl';
 import { PerspectivesSection, usePrincipalOnly } from './PerspectivesSection';
 import { Property, PropertyGrid } from './PropertyGrid';
@@ -42,6 +43,8 @@ interface MarkingPanelProps {
   /** Container of the marking; `null` for a canvas marking (v13). */
   readonly image: ProjectContainer | null;
   readonly readOnly: boolean;
+  /** View: the structural controls are disabled (stage #3181). */
+  readonly editOnly?: boolean;
   readonly onDelete: (marking: Marking) => void;
   readonly onGoToAnnotation: (annotation: AnnotationLocation) => void;
   /** Opens Settings (the notice about a thread without an identity leads there). */
@@ -67,10 +70,14 @@ export function MarkingPanel({
   marking,
   image,
   readOnly,
+  editOnly = false,
   onDelete,
   onGoToAnnotation,
   onOpenSettings,
 }: MarkingPanelProps) {
+  // Edit-only controls: blocked by a locked project and by View.
+  const structural = readOnly || editOnly;
+  const viewHint = editOnlyTitle(editOnly, readOnly);
   const editor = useEditor();
   const { actions, ui, derived, layers } = editor;
   const ext = useDetailsExtension();
@@ -135,7 +142,7 @@ export function MarkingPanel({
           step={1}
           {...(image ? { min: 0 } : {})}
           aria-label={label}
-          disabled={readOnly || !geometryEditable || hint !== undefined}
+          disabled={structural || !geometryEditable || hint !== undefined}
           value={String(marking.rect[key])}
           onCommit={(text) => commitRect(key, text)}
         />
@@ -196,7 +203,7 @@ export function MarkingPanel({
                 label={t('lock.markingLock')}
                 shortcut={SHORTCUT_LABELS.toggleLock}
                 pressed={marking.locked}
-                disabled={readOnly}
+                disabled={structural}
                 onClick={() =>
                   report(actions.setMarkingLocked(marking.id, !marking.locked))
                 }
@@ -277,7 +284,7 @@ export function MarkingPanel({
             <Choice
               checked={marking.floating}
               label={t('marking.floating')}
-              disabled={readOnly || marking.decorative}
+              disabled={structural || marking.decorative}
               onChange={(e) =>
                 report(actions.setMarkingFloating(marking.id, e.currentTarget.checked))
               }
@@ -297,7 +304,7 @@ export function MarkingPanel({
             <Choice
               checked={marking.decorative}
               label={t('marking.decorative')}
-              disabled={readOnly || marking.floating}
+              disabled={structural || marking.floating}
               onChange={(e) =>
                 report(actions.setMarkingDecorative(marking.id, e.currentTarget.checked))
               }
@@ -312,7 +319,7 @@ export function MarkingPanel({
                 icon="arrowDown"
                 size="sm"
                 label={t('marking.orderBack')}
-                disabled={readOnly || order.index <= 0}
+                disabled={structural || order.index <= 0}
                 onClick={() => {
                   keepFocusAfterAction();
                   report(actions.reorderMarking(marking.id, order.index - 1));
@@ -322,7 +329,7 @@ export function MarkingPanel({
                 icon="arrowUp"
                 size="sm"
                 label={t('marking.orderFront')}
-                disabled={readOnly || order.index >= order.count - 1}
+                disabled={structural || order.index >= order.count - 1}
                 onClick={() => {
                   keepFocusAfterAction();
                   report(actions.reorderMarking(marking.id, order.index + 1));
@@ -365,7 +372,7 @@ export function MarkingPanel({
         </p>
       )}
 
-      <MarkingAnchorSection project={project} marking={marking} readOnly={readOnly} />
+      <MarkingAnchorSection project={project} marking={marking} readOnly={structural} />
 
       <AnnotationsPanel
         project={project}
@@ -386,8 +393,8 @@ export function MarkingPanel({
 
       <ArrowLinksSection project={project} marking={marking} />
 
-      <PerspectivesSection itemId={marking.id} readOnly={readOnly} />
-      <MovePageControl itemId={marking.id} readOnly={readOnly} />
+      <PerspectivesSection itemId={marking.id} readOnly={structural} />
+      <MovePageControl itemId={marking.id} readOnly={structural} />
 
       {ext?.others(marking.id)}
 
@@ -397,8 +404,8 @@ export function MarkingPanel({
             icon="fit-layout"
             label={t('fit.action')}
             text={t('fit.action')}
-            tooltip={t(fitBlocked ? 'perspective.principalOnly' : 'fit.hint')}
-            disabled={readOnly || fitBlocked}
+            tooltip={viewHint ?? t(fitBlocked ? 'perspective.principalOnly' : 'fit.hint')}
+            disabled={structural || fitBlocked}
             onClick={() => {
               // The button leaves with the item it fixes: keep focus in the panel.
               keepFocusAfterAction();
@@ -408,21 +415,22 @@ export function MarkingPanel({
         )}
         <Button
           buttonRef={linkButton}
-          title={t('arrow.linkToHint')}
-          disabled={readOnly}
+          title={viewHint ?? t('arrow.linkToHint')}
+          disabled={structural}
           onClick={() => setLinking(true)}
         >
           {t('arrow.linkTo')}
         </Button>
         <Button
           variant="danger"
-          disabled={readOnly || !deletable || deleteBlocked}
+          disabled={structural || !deletable || deleteBlocked}
           title={
-            deleteBlocked
+            viewHint ??
+            (deleteBlocked
               ? t('perspective.principalOnly')
               : deletable
                 ? undefined
-                : t('lock.deleteBlocked')
+                : t('lock.deleteBlocked'))
           }
           onClick={() => onDelete(marking)}
         >

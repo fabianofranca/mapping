@@ -190,7 +190,7 @@ test('inside a project: apply the package, open the Catalog and add a component'
     .click();
 
   // Components tab, now with two libraries: pick Material 3, and the Button opens the
-  // page in a dialog with Add to screen.
+  // page in a dialog with Add to container.
   await page
     .locator('.catalog-window select')
     .selectOption({ label: 'Material Design 3 (baseline)' });
@@ -199,7 +199,7 @@ test('inside a project: apply the package, open the Catalog and add a component'
   await entry.click();
   const pageDialog = page.getByRole('dialog', { name: 'Button' });
   await expect(pageDialog).toBeVisible();
-  await pageDialog.getByRole('button', { name: 'Add to screen' }).click();
+  await pageDialog.getByRole('button', { name: 'Add to container' }).click();
   await expect(host).toHaveAttribute('data-components', /^[1-9]/);
 });
 

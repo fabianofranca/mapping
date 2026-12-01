@@ -165,7 +165,7 @@ export function addLabel(target: ComponentTarget | null): string {
     return t('library.addInside', { name: destination.name });
   }
   if (destination.kind === 'container') {
-    return t('library.addToScreen', { name: destination.name });
+    return t('library.addToContainer', { name: destination.name });
   }
   if (destination.kind === 'anchor') {
     return t('library.addAnchored', { name: destination.name });
