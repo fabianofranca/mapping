@@ -1,7 +1,16 @@
 import { act, cleanup, render, screen } from '@testing-library/preact';
 import userEvent from '@testing-library/user-event';
 import { signal } from '@preact/signals';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { EditorScreen } from '../../src/app/Editor';
 import type { OpenProject } from '../../src/app/controller';
 import { EditorMainBar } from '../../src/app/EditorMainBar';
@@ -10,6 +19,7 @@ import type { ProjectCommands } from '../../src/app/useProjectCommands';
 import { t } from '../../src/i18n';
 import { createFolderStorage } from '../../src/storage/folder';
 import { createDisplayImages } from '../../src/store/displayImages';
+import { createEditorUi } from '../../src/store/ui';
 import { openSession } from '../../src/store/session';
 import { locale } from '../../src/store/settings';
 import { EditorContext, createEditorContextValue } from '../../src/ui/EditorContext';
@@ -54,7 +64,9 @@ function mountBar(harness: Harness) {
         busy={false}
         onAdd={vi.fn()}
         dialogs={fakeDialogs()}
-        commands={{ exportProject: vi.fn(), closeProject: vi.fn() } as unknown as ProjectCommands}
+        commands={
+          { exportProject: vi.fn(), closeProject: vi.fn() } as unknown as ProjectCommands
+        }
       />
     </EditorContext.Provider>,
   );
@@ -65,9 +77,9 @@ const button = (key: Parameters<typeof t>[0]) =>
 
 describe('the main bar: View | Edit', () => {
   it('an opened project is in View: the editing tools are absent, Comment and History stay', () => {
-    const harness = createHarness(sampleProject());
+    const harness = createHarness(sampleProject(), false, { editing: false });
     mountBar(harness);
-    expect(harness.ui.editing.value).toBe(false);
+    expect(createEditorUi().editing.value).toBe(false);
     expect(button('editor.view')?.getAttribute('aria-pressed')).toBe('true');
     expect(button('editor.edit')?.getAttribute('aria-pressed')).toBe('false');
     expect(button('editor.modeNavigate')).toBeNull();
@@ -80,7 +92,7 @@ describe('the main bar: View | Edit', () => {
   });
 
   it('Edit shows the tools; back to View the mode is Navigate again', async () => {
-    const harness = createHarness(sampleProject());
+    const harness = createHarness(sampleProject(), false, { editing: false });
     mountBar(harness);
     const user = userEvent.setup();
     await user.click(button('editor.edit')!);
@@ -98,7 +110,7 @@ describe('the main bar: View | Edit', () => {
   });
 
   it('a read-only project cannot enter Edit (disabled, with its tooltip)', () => {
-    const harness = createHarness(sampleProject(), true);
+    const harness = createHarness(sampleProject(), true, { editing: false });
     mountBar(harness);
     const edit = button('editor.edit') as HTMLButtonElement;
     expect(edit.disabled).toBe(true);
@@ -107,10 +119,9 @@ describe('the main bar: View | Edit', () => {
   });
 
   it('a second editor (another opening) is born in View', () => {
-    const first = createHarness(sampleProject());
-    first.ui.editing.value = true;
-    const second = createHarness(sampleProject());
-    expect(second.ui.editing.value).toBe(false);
+    const first = createEditorUi();
+    first.editing.value = true;
+    expect(createEditorUi().editing.value).toBe(false);
   });
 });
 

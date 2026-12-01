@@ -339,7 +339,9 @@ export async function edit(page) {
   if ((await host.getAttribute('data-editing')) === 'true') return;
   const button = page.getByRole('button', { name: /^(Editar|Edit)$/ });
   if ((await button.count()) !== 1 || !(await button.isEnabled())) {
-    throw new Error('edit: the Edit button is missing or disabled (read-only project or review).');
+    throw new Error(
+      'edit: the Edit button is missing or disabled (read-only project or review).',
+    );
   }
   await button.click();
   await page.waitForFunction(

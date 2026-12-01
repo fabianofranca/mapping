@@ -56,33 +56,56 @@ export function Segmented<T extends string>({
       aria-label={label}
       aria-invalid={invalid}
     >
-      {items.map((item) => {
-        const text = item.icon === undefined || item.showLabel === true;
-        const button = (
-          <button
-            type="button"
-            class={classes('segmented-item', !text && 'segmented-item-icon')}
-            aria-pressed={value === item.id}
-            aria-label={text ? undefined : item.label}
-            aria-keyshortcuts={ariaKeys(item.shortcut)}
-            disabled={disabled === true || item.disabled === true}
-            onClick={() => onSelect(item.id)}
-          >
-            {item.icon && <Icon name={item.icon} />}
-            {text && <span class="segmented-text">{item.label}</span>}
-          </button>
-        );
-        const tip = item.tooltip ?? item.label;
-        return text && compact !== true && item.tooltip === undefined ? (
-          <span key={item.id} class="segmented-cell">
-            {button}
-          </span>
-        ) : (
-          <Tooltip key={item.id} label={tip} shortcut={item.shortcut}>
-            {button}
-          </Tooltip>
-        );
-      })}
+      {items.map((item) => (
+        <SegmentedButton
+          key={item.id}
+          item={item}
+          pressed={value === item.id}
+          disabled={disabled === true || item.disabled === true}
+          compact={compact === true}
+          onSelect={() => onSelect(item.id)}
+        />
+      ))}
     </div>
+  );
+}
+
+interface SegmentedButtonProps<T extends string> {
+  readonly item: SegmentedItem<T>;
+  readonly pressed: boolean;
+  readonly disabled: boolean;
+  readonly compact: boolean;
+  readonly onSelect: () => void;
+}
+
+function SegmentedButton<T extends string>({
+  item,
+  pressed,
+  disabled,
+  compact,
+  onSelect,
+}: SegmentedButtonProps<T>): JSX.Element {
+  const text = item.icon === undefined || item.showLabel === true;
+  const button = (
+    <button
+      type="button"
+      class={classes('segmented-item', !text && 'segmented-item-icon')}
+      aria-pressed={pressed}
+      aria-label={text ? undefined : item.label}
+      aria-keyshortcuts={ariaKeys(item.shortcut)}
+      disabled={disabled}
+      onClick={onSelect}
+    >
+      {item.icon && <Icon name={item.icon} />}
+      {text && <span class="segmented-text">{item.label}</span>}
+    </button>
+  );
+  const plain = text && !compact && item.tooltip === undefined;
+  return plain ? (
+    <span class="segmented-cell">{button}</span>
+  ) : (
+    <Tooltip label={item.tooltip ?? item.label} shortcut={item.shortcut}>
+      {button}
+    </Tooltip>
   );
 }

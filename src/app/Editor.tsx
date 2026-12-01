@@ -150,7 +150,9 @@ export function EditorScreen() {
               {noImages.value && (
                 <div class="canvas-empty">
                   <p class="muted">
-                    {t(ui.editing.value ? 'editor.emptyCanvas' : 'editor.emptyCanvasView')}
+                    {t(
+                      ui.editing.value ? 'editor.emptyCanvas' : 'editor.emptyCanvasView',
+                    )}
                   </p>
                   {ui.editing.value && (
                     <>

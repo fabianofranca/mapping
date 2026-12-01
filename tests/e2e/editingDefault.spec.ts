@@ -46,9 +46,9 @@ test('the main bar at 900×720: icons only, with tooltips, no overflow', async (
   const box = await view.boundingBox();
   expect(box?.width).toBeLessThan(40);
   await edit.hover();
-  await expect(page.getByText('Edit', { exact: true }).locator('visible=true')).toHaveCount(
-    1,
-  );
+  await expect(
+    page.getByText('Edit', { exact: true }).locator('visible=true'),
+  ).toHaveCount(1);
   const overflow = await page
     .locator('.main-bar')
     .evaluate((el) => el.scrollWidth - el.clientWidth);
