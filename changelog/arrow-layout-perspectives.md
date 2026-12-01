@@ -9,6 +9,7 @@
 - **Use Full's layout** (store action `useFullArrowLayout`): removes the open perspective's own layout of the arrow, in one undo entry. Duplicating a perspective or starting a new one from it copies its own arrow layouts.
 - MCP 0.86.0: `get_marking` of an arrow gives, per perspective where it appears, the `style` shown there and `ownLayout`. Proposals never carry the per-perspective layout, and `add_perspective` started from a perspective copies no entries.
 - With a perspective open, every arrow handle works on the canvas (tips, waypoints, the middle of a segment) and a double-click on a waypoint removes it, all editing only that perspective. Details' Arrow section gains a **Layout** line ("Follows Full" or "Own to this perspective") with **Use Full's layout** when the perspective has its own layout, and the arrow's context menu gains the same item. The interactive guide mentions it.
+- Test script R72 (Arrow layout per perspective, 12 steps: the v27 migration and backup, the first edit, route, Full independence, Duplicate, lock, **Use Full's layout**, an arrow's life, "Only me", the MCP read and a proposal, visual pass) in the full-round block 8; the scripts that state the current schema number now say 28.
 
 ## Alterado
 
