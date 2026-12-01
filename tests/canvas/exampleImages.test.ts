@@ -229,6 +229,96 @@ describe('renderSceneToDataUrl', () => {
     });
   });
 
+  describe('the background and a blendMode (decision 3 of #3131)', () => {
+    const blended: FrameNode = {
+      ...root,
+      children: [
+        {
+          ...baseNode({
+            id: 'shade',
+            name: 'shade',
+            width: 40,
+            height: 20,
+            fills: [{ type: 'solid', color: '#808080' }],
+          }),
+          type: 'rect',
+          cornerRadius: 0,
+          blendMode: 'multiply',
+        },
+      ],
+    };
+
+    /** The layers of the stage at the moment of the pixel read, and what each one holds. */
+    function layersAtRead(scene: FrameNode, background?: string) {
+      let seen: { count: number; kinds: string[][]; ops: unknown[] } | undefined;
+      const read = vi
+        .spyOn(Konva.Stage.prototype, 'toDataURL')
+        .mockImplementation(function (this: Konva.Stage) {
+          const layers = this.getLayers();
+          seen = {
+            count: layers.length,
+            kinds: layers.map((layer) =>
+              layer.getChildren().map((node) => node.getClassName()),
+            ),
+            ops: layers.map((layer) =>
+              (layer.find('Group') as Konva.Group[]).map(
+                (group) => group.attrs.globalCompositeOperation,
+              ),
+            ),
+          };
+          return 'data:image/png;base64,AAAA';
+        });
+      try {
+        renderSceneToDataUrl(scene, background === undefined ? {} : { background });
+      } finally {
+        read.mockRestore();
+      }
+      return seen!;
+    }
+
+    it('the background has its own layer below the drawing, in the same stage', () => {
+      const seen = layersAtRead(blended, '#ffffff');
+      expect(seen.count).toBe(2);
+      // The first layer holds only the background rectangle; the drawing is in the second one.
+      expect(seen.kinds[0]).toEqual(['Rect']);
+      expect(seen.kinds[1]).toEqual(['Group']);
+      expect(seen.ops[0]).toEqual([]);
+      expect(seen.ops[1]).toContain('multiply');
+    });
+
+    it('with no background there is a single layer with the drawing', () => {
+      const seen = layersAtRead(blended);
+      expect(seen.count).toBe(1);
+      expect(seen.kinds[0]).toEqual(['Group']);
+    });
+
+    it('both layers move by the same offset, so the background still fills the drawn area', () => {
+      const offsets: { x: number; y: number }[] = [];
+      const read = vi
+        .spyOn(Konva.Stage.prototype, 'toDataURL')
+        .mockImplementation(function (this: Konva.Stage) {
+          for (const layer of this.getLayers())
+            offsets.push({ x: layer.x(), y: layer.y() });
+          return 'data:image/png;base64,AAAA';
+        });
+      try {
+        renderSceneToDataUrl(
+          {
+            ...blended,
+            effects: [{ color: '#000000', offset: { x: 2, y: 3 }, blur: 4, spread: 1 }],
+          },
+          { background: '#ffffff' },
+        );
+      } finally {
+        read.mockRestore();
+      }
+      expect(offsets).toEqual([
+        { x: 3, y: 2 },
+        { x: 3, y: 2 },
+      ]);
+    });
+  });
+
   describe('embedded images (data:)', () => {
     const embedded: FrameNode = {
       ...baseNode({ id: 'card', name: 'card', width: 40, height: 40 }),

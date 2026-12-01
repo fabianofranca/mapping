@@ -58,7 +58,8 @@ export type SceneRasterizer = (root: FrameNode, options: ExampleImageOptions) =>
 /**
  * Draws `root` on an off-screen Stage the size of its drawn area (the box grown by shadows, outer
  * strokes and unclipped children; `drawnArea`) and returns the PNG as `data:`. The layer moves by
- * `(-x, -y)` so the area's corner is the image's, and `background` fills the whole area.
+ * `(-x, -y)` so the area's corner is the image's, and `background` fills the whole area in a layer of its
+ * own, below the drawing's (a `blendMode` never mixes with it).
  */
 export const renderSceneToDataUrl: SceneRasterizer = (root, options = {}) => {
   const area = drawnArea(root);
@@ -70,10 +71,13 @@ export const renderSceneToDataUrl: SceneRasterizer = (root, options = {}) => {
     height,
   });
   try {
-    const layer = new Konva.Layer({ x: 0 - area.x, y: 0 - area.y });
-    stage.add(layer);
+    const offset = { x: 0 - area.x, y: 0 - area.y };
+    // The background has a layer of its own, below the drawing's: a `blendMode` mixes only with the component
+    // drawings of the layer it is in, never with the background (decision 3 of #3131).
     if (options.background !== undefined) {
-      layer.add(
+      const below = new Konva.Layer(offset);
+      stage.add(below);
+      below.add(
         new KonvaRect({
           x: area.x,
           y: area.y,
@@ -83,6 +87,8 @@ export const renderSceneToDataUrl: SceneRasterizer = (root, options = {}) => {
         }),
       );
     }
+    const layer = new Konva.Layer(offset);
+    stage.add(layer);
     const rendered = renderScene(
       { root, warnings: [] },
       {

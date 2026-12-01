@@ -271,6 +271,19 @@ describe('splitOverlay', () => {
     ).toBeUndefined();
   });
 
+  it('the overlay ancestors keep their blendMode (the mode is not paint)', () => {
+    const drawn = nested();
+    const blended: FrameNode = {
+      ...drawn,
+      children: drawn.children.map((n) =>
+        n.name === 'mid' ? ({ ...n, blendMode: 'multiply' } as SceneNode) : n,
+      ),
+    };
+    const { base, overlay } = splitOverlay(blended);
+    expect(named(base, 'mid').blendMode).toBe('multiply');
+    expect(named(overlay as SceneNode, 'mid').blendMode).toBe('multiply');
+  });
+
   it('the same root returns the same pair', () => {
     const drawn = nested();
     expect(splitOverlay(drawn)).toBe(splitOverlay(drawn));
