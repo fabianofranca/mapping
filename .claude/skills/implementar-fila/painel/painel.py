@@ -302,6 +302,8 @@ QUEUE_EMPTY = {
     # The eligible holders (`#S #T`, separated by spaces) an early-start stage waits for before its tester; written by `row` itself
     # when the stage starts with the reason `começa cedo`, cleared (`cedo=`) when the sync with `main` is merged; empty: not early.
     "cedo": "",
+    # Tool id pinned to this stage by `pin` (overrides routing filters, not capabilities/tiers/max_slots); empty: unpinned.
+    "toolPin": "",
 }
 TIME_FIELDS = ["started", "ended", "childAt", "ciWaitAt"]
 LATE_MINUTES = 30
@@ -4134,8 +4136,115 @@ def format_hhmm(iso_str):
     return str(iso_str or "")
 
 
+JOB_BOARD_OFF_CODE = 3
+JOB_BOARD_OFF_MSG = "job board is off (config/queue.json job_board)"
+
+
+def tool_effective_tiers(tool_entry):
+    tiers = set(tool_entry.get("tiers") or [])
+    tmap = tool_entry.get("tier_map")
+    if isinstance(tmap, dict):
+        tiers.update(tmap.keys())
+    return tiers
+
+
+def tool_model_for_tier(tool_entry, tier):
+    tmap = tool_entry.get("tier_map")
+    if isinstance(tmap, dict):
+        spec = tmap.get(tier)
+        if isinstance(spec, dict) and isinstance(spec.get("model"), str) and spec["model"].strip():
+            return spec["model"].strip()
+    return "inherit"
+
+
+def row_severity_level(row):
+    """Extracts severity/impact level (`high`/`medium`/`low`) from a row's ficha `nivel=`."""
+    if not row:
+        return ""
+    raw = plan_field(row.get("plan") or "", "nivel") or ""
+    if ":" in raw:
+        raw = raw.split(":", 1)[1]
+    level = raw.strip().lower()
+    return level if level in SEVERITIES else ""
+
+
+def tool_live_lease_count(live_leases, tool_id):
+    return sum(1 for lease in live_leases.values() if lease.get("tool") == tool_id)
+
+
+def read_lease_job_ids(store_dir):
+    """Returns set of job IDs that have any lease file on disk in <store>/leases/."""
+    leases_dir = os.path.join(store_dir, "leases")
+    leased = set()
+    if not os.path.isdir(leases_dir):
+        return leased
+    for name in sorted(os.listdir(leases_dir)):
+        if not name.endswith(".json"):
+            continue
+        leased.add(name[:-5])
+        fpath = os.path.join(leases_dir, name)
+        try:
+            with open(fpath, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, json.JSONDecodeError, UnicodeDecodeError):
+            continue
+        if isinstance(data, dict) and isinstance(data.get("job"), str) and data["job"].strip():
+            leased.add(data["job"].strip())
+    return leased
+
+
+def check_tool_job_eligibility(job, row, tool_id, tool_entry, live_leases, leased_job_ids=None):
+    """Checks whether `tool_id` can claim `job` (reused by `next` and `claim`).
+
+    Returns (eligible: bool, preferred: bool, reason: str).
+    """
+    jid = job.get("id", "")
+    leased = live_leases if leased_job_ids is None else leased_job_ids
+    if jid in leased:
+        return False, False, "already leased"
+    max_slots = tool_entry.get("max_slots", 0)
+    live_count = tool_live_lease_count(live_leases, tool_id)
+    if live_count >= max_slots:
+        return False, False, f"max_slots reached ({live_count}/{max_slots})"
+    pin = (row.get("toolPin") or "").strip() if row else ""
+    if pin and pin != tool_id:
+        return False, False, f"pinned to {pin}"
+    tool_caps = set(tool_entry.get("capabilities") or [])
+    req_caps = job.get("requires") or []
+    missing_caps = [c for c in req_caps if c not in tool_caps]
+    if missing_caps:
+        return False, False, "missing capabilities: " + ",".join(missing_caps)
+    tier = job.get("tier", "")
+    if tier not in tool_effective_tiers(tool_entry):
+        return False, False, f"tier {tier} not supported"
+
+    if pin == tool_id:
+        return True, True, ""
+
+    routing = tool_entry.get("routing")
+    if not isinstance(routing, dict):
+        return True, True, ""
+    mode = routing.get("mode", "prefer")
+    matched = True
+    if "job_kinds" in routing and job.get("kind") not in routing["job_kinds"]:
+        matched = False
+    if "issue_kinds" in routing:
+        issue_kind = (row.get("kind") or "") if row else ""
+        if issue_kind not in routing["issue_kinds"]:
+            matched = False
+    if "efforts" in routing and job.get("effort") not in routing["efforts"]:
+        matched = False
+    if "severities" in routing:
+        sev = row_severity_level(row)
+        if sev not in routing["severities"]:
+            matched = False
+    if mode == "only" and not matched:
+        return False, False, "filtered by routing"
+    return True, matched, ""
+
+
 def cmd_jobs(a):
-    queue_cfg, _, errors = load_store_configs(a.dir)
+    queue_cfg, tools_cfg, errors = load_store_configs(a.dir)
     if errors:
         print("\n".join(errors))
         return 1
@@ -4146,6 +4255,9 @@ def cmd_jobs(a):
         conflicts = write_derived_jobs(a.dir, jobs_list)
     leases = info["leases"]
     unknown_design = info["unknown_design"]
+    q = load(os.path.join(a.dir, "state"), "queue")
+    rows_by_issue = {r.get("issue"): r for r in q}
+    tools_map = (tools_cfg or {}).get("tools", {})
     for j in jobs_list:
         caps = ",".join(j["requires"])
         line = f"{j['id']} {j['tier']}/{j['effort']} requires={caps}"
@@ -4156,6 +4268,13 @@ def cmd_jobs(a):
             line += f" leased by {tool} until {until}"
         if j["id"] in unknown_design:
             line += " claude-design: unknown"
+        row = rows_by_issue.get(j.get("issue"))
+        pin = (row.get("toolPin") or "").strip() if row else ""
+        if pin and pin in tools_map:
+            tool_caps = set(tools_map[pin].get("capabilities") or [])
+            missing = [c for c in j["requires"] if c not in tool_caps]
+            if missing:
+                line += f" pinned to {pin}: missing {','.join(missing)}"
         print(line)
     for c in conflicts:
         print(c)
@@ -4163,8 +4282,104 @@ def cmd_jobs(a):
     return 0
 
 
+def cmd_next(a):
+    queue_cfg, tools_cfg, errors = load_store_configs(a.dir)
+    if errors:
+        print("\n".join(errors))
+        return 1
+    if (queue_cfg or {}).get("job_board", "off") != "on":
+        print(JOB_BOARD_OFF_MSG)
+        return JOB_BOARD_OFF_CODE
+    tools_map = (tools_cfg or {}).get("tools", {})
+    tool_id = a.tool
+    if tool_id not in tools_map:
+        raise Erro(f"unknown tool '{tool_id}' (not in config/tools.json)")
+    tool_entry = tools_map[tool_id]
+
+    current_now = now()
+    live_leases = read_live_leases(a.dir, current_now)
+    leased_job_ids = read_lease_job_ids(a.dir)
+    max_slots = tool_entry.get("max_slots", 0)
+    live_count = tool_live_lease_count(live_leases, tool_id)
+    if live_count >= max_slots:
+        print(f"next: none (max_slots reached ({live_count}/{max_slots}))")
+        return 0
+
+    state_dir = os.path.join(a.dir, "state")
+    q = load(state_dir, "queue")
+    rows_by_issue = {r.get("issue"): r for r in q}
+    existing_jobs = read_existing_jobs(a.dir)
+
+    candidates = []
+    for j in existing_jobs.values():
+        if not isinstance(j.get("id"), str) or not isinstance(j.get("kind"), str):
+            continue
+        row = rows_by_issue.get(j.get("issue"))
+        eligible, preferred, _ = check_tool_job_eligibility(
+            j, row, tool_id, tool_entry, live_leases, leased_job_ids=leased_job_ids
+        )
+        if not eligible:
+            continue
+        order = row.get("order", 10**9) if row else 10**9
+        candidates.append((0 if preferred else 1, order, j["id"], j))
+
+    if not candidates:
+        print("next: none (no eligible job)")
+        return 0
+
+    candidates.sort(key=lambda item: (item[0], item[1], item[2]))
+    chosen = candidates[0][3]
+    model = tool_model_for_tier(tool_entry, chosen.get("tier", ""))
+    print(
+        f"next: {chosen['id']} kind={chosen['kind']} issue={chosen.get('issue', '')} "
+        f"tier={chosen.get('tier', '')} effort={chosen.get('effort', '')} model={model}"
+    )
+    return 0
+
+
+def cmd_pin(a):
+    if a.clear and a.tool is not None:
+        raise Erro("specify either <tool> or --clear, not both")
+    if not a.clear and not a.tool:
+        raise Erro("specify <tool> or --clear")
+
+    tool = "" if a.clear else a.tool
+    if tool:
+        tools_path = os.path.normpath(os.path.join(a.dir, "..", "config", "tools.json"))
+        if os.path.isfile(tools_path):
+            try:
+                with open(tools_path, encoding="utf-8") as f:
+                    tools_cfg = json.load(f)
+            except (OSError, json.JSONDecodeError, UnicodeDecodeError) as e:
+                raise Erro(f"cannot read config/tools.json: {e}")
+            t_errors = validate_tools_config(tools_cfg)
+            if t_errors:
+                for key, reason in t_errors:
+                    print(f"invalid: config/tools.json: {key} — {reason}")
+                return 1
+            if tool not in tools_cfg.get("tools", {}):
+                raise Erro(f"unknown tool '{tool}' (not in config/tools.json)")
+        elif not TOOL_ID_RE.fullmatch(tool):
+            raise Erro(f"invalid tool id '{tool}'")
+
+    s = open_session(a.dir)
+    q = s.get("queue")
+    issue = norm_issue(a.issue)
+    row = find_row(q, issue)
+    if row is None:
+        raise Erro(f"{issue} is not in the queue")
+    row["toolPin"] = tool
+    log_msg = f"{issue}: toolPin={tool}" if tool else f"{issue}: toolPin cleared"
+    s.get("log").append({"at": now(), "text": log_msg})
+    s.touch("queue")
+    s.touch("log")
+    s.commit()
+    print(f"pinned: {issue} -> {tool}" if tool else f"unpinned: {issue}")
+    return 0
+
+
 BATCH_REJECTED = ("show", "apply", "init", "published", "slug", "toca", "conflito", "costs", "roles", "requests", "import",
-                  "uso", "outliers", "init-store", "pull", "push", "migrate-store", "render-md", "config-check", "jobs")
+                  "uso", "outliers", "init-store", "pull", "push", "migrate-store", "render-md", "config-check", "jobs", "next")
 
 
 def batch_lines(src):
@@ -4206,7 +4421,9 @@ def cmd_apply(a):
         for n, argv in parsed:
             try:
                 sub = parser.parse_args(argv)
-                sub.fn(sub)
+                rc = sub.fn(sub)
+                if rc:
+                    return rc
             except Erro as e:
                 raise Erro(e if str(e).startswith(f"linha {n}:") else f"linha {n}: {e}")
             except SystemExit:  # argparse's `-h`: not a command
@@ -5546,6 +5763,16 @@ def build_parser():
     sp.add_argument("--write", action="store_true", help="write derived job files to <store>/jobs/ and prune stale queue jobs")
     sp.add_argument("--mapping-dir", help="path to a mapping checkout used to check docs/design-system/<name>.md on epic branches")
     sp.set_defaults(fn=cmd_jobs)
+    sp = sub.add_parser("next", help="selects the next eligible job for a tool (read-only)")
+    sp.add_argument("dir", metavar="store", help="path to the Git queue store repository")
+    sp.add_argument("--tool", required=True, help="tool id from config/tools.json")
+    sp.set_defaults(fn=cmd_next)
+    sp = sub.add_parser("pin", help="pins or unpins a stage to a specific tool (writes toolPin and logs)")
+    sp.add_argument("dir", metavar="state-dir", help="folder containing queue.json, meta.json, and log.json")
+    sp.add_argument("issue", help="stage issue number, e.g. '#101'")
+    sp.add_argument("tool", nargs="?", default=None, help="tool id from config/tools.json")
+    sp.add_argument("--clear", action="store_true", help="clear the stage's toolPin")
+    sp.set_defaults(fn=cmd_pin)
     return p
 
 
