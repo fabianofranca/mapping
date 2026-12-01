@@ -9,10 +9,16 @@ import {
   type RevisedPriorState,
   type RevisionDropped,
 } from './proposal';
+import type { ComponentCatalog } from './componentCatalog';
 import { materializedIds } from './nature';
 import { projectIndex } from './projectIndex';
 import { computeChanges } from './proposalChanges';
-import { patchProject, validateAccepted, type ProposalIssue } from './proposalApply';
+import {
+  patchProject,
+  validateAccepted,
+  type CatalogOptions,
+  type ProposalIssue,
+} from './proposalApply';
 import { dependentChanges, proposalIndex } from './proposalReview';
 import { perspectiveItemRoot } from './proposalPerspectives';
 import { jsonEqual } from './proposalValues';
@@ -107,6 +113,7 @@ export function prepareRevision(
   project: Project,
   proposal: Proposal,
   drop: readonly string[],
+  options: CatalogOptions = {},
 ):
   | { readonly ok: true; readonly dropped: readonly string[]; readonly proposed: Project }
   | Failure {
@@ -123,12 +130,16 @@ export function prepareRevision(
   const allAccepted: ProposalDecisions = Object.fromEntries(
     kept.map((c) => [c.id, { state: 'accepted' as const, at: '' }]),
   );
-  const check = validateAccepted(project, {
-    ...proposal,
-    changes: kept,
-    decisions: allAccepted,
-    applied: {},
-  });
+  const check = validateAccepted(
+    project,
+    {
+      ...proposal,
+      changes: kept,
+      decisions: allAccepted,
+      applied: {},
+    },
+    options,
+  );
   if (!check.ok) {
     const involved = new Set(check.issues.flatMap((i) => i.changeIds));
     return fail(
@@ -315,9 +326,10 @@ function settleAnchors(
   target: Project,
   net: readonly Change[],
   { verdicts, fresh }: Classification,
+  options: CatalogOptions,
 ): readonly Verdict[] {
   const trial = assemble(net, verdicts, new Map(fresh.map((n) => [n, n])));
-  if (structure(patchProject(project, trial).project) === structure(target))
+  if (structure(patchProject(project, trial, options).project) === structure(target))
     return verdicts;
   return verdicts.map((v): Verdict => {
     const moved =
@@ -433,6 +445,8 @@ export interface ReviseArgs {
   readonly at: string;
   /** The batch operations, for reference only (the base64 already replaced by the placeholder). */
   readonly operations?: readonly JsonValue[];
+  /** The components of the catalog the batch started from: the settles keep a component's size in units (stage #2335). */
+  readonly catalog?: ComponentCatalog;
 }
 
 export interface ReviseSummary {
@@ -466,16 +480,16 @@ export function reviseProposal(
 ):
   | { readonly ok: true; readonly proposal: Proposal; readonly summary: ReviseSummary }
   | Failure {
-  const prep = prepareRevision(project, proposal, args.drop ?? []);
+  const prep = prepareRevision(project, proposal, args.drop ?? [], args);
   if (!prep.ok) return prep;
   const closure = new Set(prep.dropped);
   const kept = proposal.changes.filter((c) => !closure.has(c.id));
   const after = args.after ?? prep.proposed;
-  const net = computeChanges(project, after);
-  const batch = args.after ? computeChanges(prep.proposed, after) : [];
+  const net = computeChanges(project, after, args);
+  const batch = args.after ? computeChanges(prep.proposed, after, args) : [];
   const classified = classify(kept, net, batch, materializedIds(after), after);
   const { fresh } = classified;
-  const verdicts = settleAnchors(project, after, net, classified);
+  const verdicts = settleAnchors(project, after, net, classified, args);
 
   const swapped = verdicts.filter((v) => v.kind === 'swapped');
   const undone = new Set(
