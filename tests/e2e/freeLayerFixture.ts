@@ -6,7 +6,8 @@ import { enterEdit } from './helpers';
 
 // Stage #3180: a project created in the UI has no free layer (only the Notes one) and the app
 // cannot create one from scratch yet. Flows that need a free layer open this prepared project
-// (one free "Layer 1", no images) from a zip; the notes library is applied on load, as always.
+// (one free "Layer 1", no images) from a zip.
+// The Playwright runner cannot import the bundled libraries (`?raw`), so Notes is not applied.
 
 const NOW = '2026-11-05T12:00:00.000Z';
 
@@ -20,13 +21,18 @@ export async function freeLayerZip(name: string): Promise<Buffer> {
     firstPage: { id: 'PG1', name: 'Page 1' },
   });
   const zip = new JSZip();
-  zip.file('mapping.json', serialize(p), { date: new Date(NOW), compression: 'DEFLATE' });
+  const opts = { date: new Date(NOW), compression: 'DEFLATE' as const };
+  zip.file('mapping.json', serialize(p), opts);
   return zip.generateAsync({ type: 'nodebuffer', platform: 'UNIX' });
 }
 
 /** Opens the prepared free-layer project (instead of "New project") and enters Edit. */
-export async function openFreeLayerProject(page: Page, name: string): Promise<void> {
-  await page.goto('/');
+export async function openFreeLayerProject(
+  page: Page,
+  name: string,
+  url = '/',
+): Promise<void> {
+  await page.goto(url);
   await page
     .locator('input[type=file][accept^=".zip"]:not([data-library-zip])')
     .setInputFiles({
