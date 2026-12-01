@@ -1,7 +1,6 @@
 import type { TextMeasurer } from '../../src/model/components/instantiate';
-import type { ScreenAnchor } from '../../src/model/components/componentFormat';
+import type { BlendMode, ScreenAnchor } from '../../src/model/components/componentFormat';
 import { CUT_REACH, cutsText } from '../../src/model/components/textWrap';
-import type { BlendMode } from '../../src/model/components/componentFormat';
 import { gapOutlines } from '../../src/model/components/strokeGaps';
 import { parseFormatColor } from '../../src/model/components/tokens';
 import {
