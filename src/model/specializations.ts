@@ -11,7 +11,6 @@ import {
 import { countBrokenRefs, type LabelTexts } from './refs';
 import type { Spec, SpecLayer, SpecMigrationStep } from './spec';
 import { isPackageFile } from './libraryPackage';
-import { pruneHiddenLayers } from './perspectiveReconcile';
 import { renameSpecialization } from './renameSpecialization';
 import { getSpecialization } from './specLookup';
 import { applyNatureChanges, type NatureOptions } from './structure';
@@ -274,12 +273,12 @@ export function removeSpecialization(
     const layers = p.layers.filter((l) => l.spec?.specId !== specId);
     return applyNatureChanges(
       p,
-      pruneHiddenLayers({
+      {
         ...p,
         specializations,
         layers,
         annotations: p.annotations.filter((a) => !doomed.has(a.id)),
-      }),
+      },
       options,
     );
   }

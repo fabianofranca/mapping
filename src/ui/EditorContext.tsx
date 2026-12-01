@@ -92,11 +92,7 @@ export function createEditorContextValue(
       },
       perspective,
     ),
-    layers: createLayerVisibility({
-      ui,
-      perspective,
-      perspectiveActions: session.perspectiveActions,
-    }),
+    layers: createLayerVisibility({ ui }),
     review,
     quick: createQuickReview({ session, ui, reviewOpen: review.proposalId }),
     canvas: { current: null },

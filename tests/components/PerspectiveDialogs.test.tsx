@@ -55,12 +55,11 @@ function mount(ctx: Ctx, ui: preact.ComponentChildren) {
 const dlg = () => within(document.querySelector('dialog') as HTMLElement);
 const perspectives = (ctx: Ctx) => ctx.context.store.project.value?.perspectives ?? [];
 
-function seed(ctx: Ctx, name: string, extra: { local?: boolean; hide?: string[] } = {}) {
+function seed(ctx: Ctx, name: string, extra: { local?: boolean } = {}) {
   const r = ctx.session.perspectiveActions.createPerspective({
     name,
     startFrom: 'empty',
     local: extra.local ?? false,
-    hiddenLayers: extra.hide ?? [],
   });
   if (!r.ok) throw new Error('seed');
   return r.value;
@@ -111,19 +110,28 @@ describe('NewPerspectiveDialog', () => {
     expect(onClose).toHaveBeenCalled();
   });
 
-  it('Start from copies the hidden layers; unchecking becomes hiddenLayers', async () => {
+  it('has no Layers list and no text that mentions layers', async () => {
     const ctx = await makeContext(true);
-    const src = seed(ctx, 'Source', { hide: ['L2'] });
+    seed(ctx, 'Source');
+    for (const loc of ['en-US', 'pt-BR'] as const) {
+      locale.value = loc;
+      const { unmount } = mount(ctx, <NewPerspectiveDialog onClose={() => undefined} />);
+      const root = within(document.querySelector('dialog') as HTMLElement);
+      expect(root.queryAllByRole('checkbox', { hidden: true })).toHaveLength(0);
+      const text = (document.querySelector('dialog')?.textContent ?? '').toLowerCase();
+      expect(text).not.toMatch(/layer|camada/);
+      unmount();
+    }
+  });
+
+  it('Start from copies the source perspective, with a new id', async () => {
+    const ctx = await makeContext(true);
+    const src = seed(ctx, 'Source');
     mount(ctx, <NewPerspectiveDialog onClose={() => undefined} />);
-    // pt-BR kept: shared fixture data asserted by tests/model, tests/store (layer name L2 of sampleProject)
-    const box = () =>
-      dlg().getByRole<HTMLInputElement>('checkbox', { name: /Vidros/, hidden: true });
-    expect(box().checked).toBe(true);
     await userEvent.selectOptions(
       dlg().getByRole('combobox', { name: t('perspective.new.startFrom'), hidden: true }),
       'Source',
     );
-    expect(box().checked).toBe(false);
     await userEvent.type(
       dlg().getByRole('textbox', { name: t('perspective.new.name'), hidden: true }),
       'Copy',
@@ -132,22 +140,9 @@ describe('NewPerspectiveDialog', () => {
       dlg().getByRole('button', { name: t('perspective.new.create'), hidden: true }),
     );
     const copy = perspectives(ctx).find((p) => p.name === 'Copy');
-    expect(copy?.hiddenLayers).toEqual(['L2']);
+    expect(copy).toBeDefined();
+    expect(copy).not.toHaveProperty('hiddenLayers');
     expect(copy?.id).not.toBe(src);
-  });
-
-  it('a layer unchecked on Main becomes hiddenLayers', async () => {
-    const ctx = await makeContext(true);
-    mount(ctx, <NewPerspectiveDialog onClose={() => undefined} />);
-    await userEvent.click(dlg().getByRole('checkbox', { name: /Vidros/, hidden: true }));
-    await userEvent.type(
-      dlg().getByRole('textbox', { name: t('perspective.new.name'), hidden: true }),
-      'Without glass',
-    );
-    await userEvent.click(
-      dlg().getByRole('button', { name: t('perspective.new.create'), hidden: true }),
-    );
-    expect(perspectives(ctx)[0]?.hiddenLayers).toEqual(['L2']);
   });
 
   it('Only me creates a local perspective', async () => {

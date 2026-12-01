@@ -186,7 +186,7 @@ export function buildScaleProject({
   });
 
   const perspectives: Perspective[] = [
-    { id: 'PV1', name: 'Even', hiddenLayers: [], items: items[0] },
+    { id: 'PV1', name: 'Even', items: items[0] },
     { id: 'PV2', name: 'Odd', hiddenLayers: ['LM'], items: items[1] },
   ];
   return { ...spec, containers, markings: all, arrows, annotations, perspectives };

@@ -143,22 +143,6 @@ describe('dropEmptiedLayers', () => {
     const raw = removeLayer(p, 'L2');
     expect(dropEmptiedLayers(p, raw)).toBe(raw);
   });
-
-  it('prunes the hiddenLayers of the perspectives', () => {
-    let before = withLayers();
-    before = addPerspective(
-      before,
-      buildPerspective(before, {
-        id: 'P1',
-        name: 'View',
-        startFrom: 'empty',
-        hiddenLayers: ['L2'],
-      }),
-    );
-    const after = dropEmptiedLayers(before, removeAnnotation(before, 'A2'));
-    expect(ids(after)).toEqual(['L1']);
-    expect(after.perspectives[0]?.hiddenLayers).toEqual([]);
-  });
 });
 
 describe('addLayerWithAnnotation', () => {

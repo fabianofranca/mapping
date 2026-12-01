@@ -1,7 +1,6 @@
 import { fail } from './errors';
 import { HEX_COLOR_RE } from './hexColor';
 import { annotationWithLinked } from './links';
-import { pruneHiddenLayers } from './perspectiveReconcile';
 import { findById, moveItem, updateById } from './project';
 import { countBrokenRefs } from './refs';
 import { applyNatureChanges } from './structure';
@@ -133,8 +132,5 @@ export function layerDeletionImpact(
 export function removeLayer(p: Project, layerId: string): Project {
   checkFreeLayer(p, layerId);
   const without = withoutAnnotations(p, doomedByLayer(p, layerId));
-  return pruneHiddenLayers({
-    ...without,
-    layers: p.layers.filter((l) => l.id !== layerId),
-  });
+  return { ...without, layers: p.layers.filter((l) => l.id !== layerId) };
 }

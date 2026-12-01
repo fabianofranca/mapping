@@ -503,7 +503,6 @@ export const enUS = {
     'arrow with a layout of its own that does not exist in the project',
   'invariant.perspective-arrow-duplicate':
     'arrow with more than one layout of its own in the perspective',
-  'invariant.perspective-layer-missing': 'hidden layer does not exist',
   'invariant.perspective-duplicate-name': 'duplicate perspective name',
   'invariant.arrival-root-missing': 'arrival root does not exist',
   'invariant.arrival-root-not-root': 'the arrival does not point to a root',

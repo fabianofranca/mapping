@@ -86,26 +86,6 @@ describe('goToCitation', () => {
     expect(isToolWindowOpen('layers')).toBe(true);
   });
 
-  it('layer hidden by the open perspective: leaves its hidden ones, with undo', () => {
-    const h = withArrow();
-    const { session } = h.context;
-    const created = session.perspectiveActions.createPerspective({
-      name: 'Flow A',
-      startFrom: null,
-      local: false,
-    });
-    if (!created.ok) throw new Error('perspective not created');
-    session.perspectiveActions.setPerspectiveHiddenLayers(created.value, ['L2']);
-    session.perspective.open(created.value);
-    const hiddenOf = () =>
-      h.project().perspectives.find((x) => x.id === created.value)?.hiddenLayers;
-    go(h, { kind: 'layer', id: 'L2' });
-    expect(hiddenOf()).toEqual([]);
-    expect(h.ui.hiddenLayers.value.size).toBe(0);
-    h.store.undo();
-    expect(hiddenOf()).toEqual(['L2']);
-  });
-
   it('layer already visible in the open perspective: does not write to the history', () => {
     const h = withArrow();
     const { session } = h.context;

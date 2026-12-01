@@ -6,7 +6,6 @@ import {
   renamePerspective,
   type Project,
 } from '../../src/model';
-import { createOpenPerspective } from '../../src/store/perspectiveShown';
 import { locale } from '../../src/store/settings';
 import { propose } from '../model/proposalFixtures';
 import { pagesProject } from './pageHarness';
@@ -34,7 +33,6 @@ function scenario(): { base: Project; after: Project } {
   after = addPerspective(after, {
     id: 'N',
     name: 'Mobile',
-    hiddenLayers: [],
     items: [{ root: 'I1', x: 50, y: 60 }],
   });
   return { base, after };
@@ -206,19 +204,6 @@ describe('the shown project follows the open perspective (decision 10, 11)', () 
     expect(session.perspective.open('N')).toBe(true);
     const roots = review.derived.shownProject.value?.containers.map((c) => c.id);
     expect(roots).toEqual(['I1']);
-  });
-
-  it('the hidden layers stay the committed perspective’s in both views', async () => {
-    const { session, review } = await open();
-    expect(review.open('P1').ok).toBe(true);
-    const committedOpen = createOpenPerspective(session.store, session.perspective.id);
-    expect(session.perspective.open('N')).toBe(true);
-    // A perspective only the proposal creates hides what Full hides: no committed perspective is open.
-    expect(committedOpen.value).toBeNull();
-    expect(session.perspective.open('V')).toBe(true);
-    const proposedView = committedOpen.value?.hiddenLayers;
-    review.setView('current');
-    expect(committedOpen.value?.hiddenLayers).toEqual(proposedView);
   });
 });
 

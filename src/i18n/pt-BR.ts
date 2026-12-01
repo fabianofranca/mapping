@@ -505,7 +505,6 @@ export const ptBR: Dictionary = {
     'seta com layout próprio que não existe no projeto',
   'invariant.perspective-arrow-duplicate':
     'seta com mais de um layout próprio na perspectiva',
-  'invariant.perspective-layer-missing': 'camada escondida inexistente',
   'invariant.perspective-duplicate-name': 'nome de perspectiva repetido',
   'invariant.arrival-root-missing': 'raiz da chegada inexistente',
   'invariant.arrival-root-not-root': 'a chegada não aponta para uma raiz',

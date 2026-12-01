@@ -311,21 +311,17 @@ describe('interactive guide', () => {
     const data = JSON.parse(json ?? '{}') as {
       images: { id: string; name: string }[];
       layers: { id: string; name: string }[];
-      perspectives: { name: string; containers: string[]; hiddenLayers: string[] }[];
+      perspectives: { name: string; containers: string[] }[];
       arrivals: { name: string; fromName: string }[];
     };
     const imageName = (id: string) => data.images.find((i) => i.id === id)?.name;
-    const layerName = (id: string) => data.layers.find((l) => l.id === id)?.name;
     expect(data.perspectives.map((p) => p.name)).toEqual(['Data', 'Material 3']);
     const [dataPerspective, material] = data.perspectives;
     expect(dataPerspective?.containers.map(imageName)).toEqual(['Sign up', 'Login']);
-    expect(dataPerspective?.hiddenLayers.map(layerName).sort()).toEqual([
-      'Components',
-      'Events',
-      'Questions',
-    ]);
     expect(material?.containers.map(imageName)).toEqual(['Settings', 'Order details']);
-    expect(material?.hiddenLayers).toEqual([]);
+    for (const p of data.perspectives) {
+      expect(Object.keys(p).sort()).toEqual(['containers', 'name']);
+    }
     expect(data.arrivals).toEqual([{ name: 'Sign up', fromName: 'Data' }]);
     // The template does not repeat the perspective names: they come from D.perspectives.
     const template = readFileSync('scripts/guide/template.html', 'utf8');

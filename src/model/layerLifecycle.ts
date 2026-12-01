@@ -1,6 +1,5 @@
 import { addAnnotation } from './annotations';
 import { addLayer } from './layers';
-import { pruneHiddenLayers } from './perspectiveReconcile';
 import type { Layer, Project } from './types';
 
 /** Ids of the layers that hold at least one annotation. */
@@ -29,7 +28,7 @@ function isEmptied(
  * `after` (its last annotation or the marking carrying it removed, a layer created without annotation, a
  * specialization converted to free layers or a library update whose layer disappeared). A specialization
  * layer is never removed and a free layer that was already empty in `before` stays. Nothing else changes
- * (the annotations already left); the perspectives' `hiddenLayers` lose the removed ids. With nothing to
+ * (the annotations already left). With nothing to
  * remove it returns `after` itself.
  */
 export function dropEmptiedLayers(before: Project, after: Project): Project {
@@ -43,10 +42,7 @@ export function dropEmptiedLayers(before: Project, after: Project): Project {
     empty.filter((l) => isEmptied(l, beforeLayers, beforeUsed)).map((l) => l.id),
   );
   if (doomed.size === 0) return after;
-  return pruneHiddenLayers({
-    ...after,
-    layers: after.layers.filter((l) => !doomed.has(l.id)),
-  });
+  return { ...after, layers: after.layers.filter((l) => !doomed.has(l.id)) };
 }
 
 /** Arguments of `addLayerWithAnnotation`. */

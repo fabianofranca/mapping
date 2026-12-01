@@ -478,12 +478,6 @@
   font: var(--t-text-small);
 }
 
-.perspective-layers {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-
 .perspective-manage-bar {
   display: flex;
   justify-content: flex-end;

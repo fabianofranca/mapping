@@ -64,12 +64,6 @@ function checkedName(
   return name.trim();
 }
 
-/** Only layers that exist, without repeats, in the project's layer order. */
-function normalizedLayers(p: Project, layerIds: readonly string[]): string[] {
-  const wanted = new Set(layerIds);
-  return p.layers.filter((l) => wanted.has(l.id)).map((l) => l.id);
-}
-
 /** Where a new perspective starts from: the Main one (`null`), empty or a copy of one. */
 export type PerspectiveStart = null | 'empty' | Perspective;
 
@@ -95,8 +89,7 @@ function startArrows(startFrom: PerspectiveStart): Pick<Perspective, 'arrows'> {
 /**
  * Builds a new perspective (a value; the project or the browser stores it). "Start from":
  * the Main one takes all roots at their positions; Empty, none; a perspective, a copy of the
- * roots, positions and hidden layers (already cleaned of what the project no longer has).
- * `hiddenLayers`, if given, replaces the source's (Main and Empty start with none).
+ * roots and positions (already cleaned of what the project no longer has).
  */
 export function buildPerspective(
   p: Project,
@@ -104,21 +97,16 @@ export function buildPerspective(
     readonly id: string;
     readonly name: string;
     readonly startFrom: PerspectiveStart;
-    readonly hiddenLayers?: readonly string[];
   },
 ): Perspective {
   const { startFrom } = args;
-  const inherited =
-    startFrom !== null && startFrom !== 'empty' ? startFrom.hiddenLayers : [];
   const raw: Perspective = {
     id: args.id,
     name: args.name.trim(),
-    hiddenLayers: [...(args.hiddenLayers ?? inherited)],
     items: startItems(p, startFrom),
     ...startArrows(startFrom),
   };
-  const clean = reconcilePerspective(p, p, raw);
-  return { ...clean, hiddenLayers: normalizedLayers(p, clean.hiddenLayers) };
+  return reconcilePerspective(p, p, raw);
 }
 
 /**
@@ -301,26 +289,4 @@ export function moveRootsInPerspective(
 ): Project {
   const target = findById(p.perspectives, id);
   return replaced(p, id, target, moveRoots(p, target, moves));
-}
-
-/** Hidden layers (decision 11): only those that exist, without repeats, in the project's order. */
-export function setHiddenLayers(
-  p: Project,
-  target: Perspective,
-  layerIds: readonly string[],
-): Perspective {
-  const hiddenLayers = normalizedLayers(p, layerIds);
-  const same =
-    hiddenLayers.length === target.hiddenLayers.length &&
-    hiddenLayers.every((layer, i) => layer === target.hiddenLayers[i]);
-  return same ? target : { ...target, hiddenLayers };
-}
-
-export function setPerspectiveHiddenLayers(
-  p: Project,
-  id: string,
-  layerIds: readonly string[],
-): Project {
-  const target = findById(p.perspectives, id);
-  return replaced(p, id, target, setHiddenLayers(p, target, layerIds));
 }

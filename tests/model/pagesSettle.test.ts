@@ -218,7 +218,6 @@ describe('views by page', () => {
         {
           id: 'P1',
           name: 'View',
-          hiddenLayers: [],
           items: [
             { root: 'IA', x: 0, y: 0 },
             { root: 'IB', x: 0, y: 0 },

@@ -92,7 +92,6 @@ const REPAIRABLE: ReadonlySet<InvariantCode> = new Set<InvariantCode>([
   'perspective-root-missing',
   'perspective-root-not-root',
   'perspective-root-duplicate',
-  'perspective-layer-missing',
   'perspective-arrow-missing',
   'perspective-arrow-duplicate',
   'perspective-duplicate-name',
@@ -543,11 +542,10 @@ function cleanArrowEntries(
   return kept.length > 0 ? kept : undefined;
 }
 
-/** Without the nonexistent hidden layers and without the items with an invalid or repeated root; the arrow layouts too. */
+/** Without the items with an invalid or repeated root; the arrow layouts too. */
 function cleanPerspective(
   x: Perspective,
   badRoots: ReadonlySet<string>,
-  badLayers: ReadonlySet<string>,
   badArrows: ReadonlySet<string>,
 ): Perspective {
   const seen = new Set<string>();
@@ -556,7 +554,6 @@ function cleanPerspective(
   const arrows = cleanArrowEntries(x, badArrows);
   return {
     ...rest,
-    hiddenLayers: x.hiddenLayers.filter((layer) => !badLayers.has(layer)),
     items: x.items.filter(({ root }) => {
       if (badRoots.has(root) || seen.has(root)) return false;
       seen.add(root);
@@ -606,7 +603,6 @@ function repairPerspectives(
   out: RepairRecord[],
 ): { perspectives: readonly Perspective[]; arrivals: readonly Arrival[] } {
   const badRoots = new Set<string>();
-  const badLayers = new Set<string>();
   const badArrows = new Set<string>();
   const badArrivals = new Set<string>();
   // What each code says to remove (the repeated root and the repeated id and name are not here:
@@ -614,7 +610,6 @@ function repairPerspectives(
   const drop: Partial<Record<InvariantCode, Set<string>>> = {
     'perspective-root-missing': badRoots,
     'perspective-root-not-root': badRoots,
-    'perspective-layer-missing': badLayers,
     'perspective-arrow-missing': badArrows,
     'arrival-root-missing': badArrivals,
     'arrival-root-not-root': badArrivals,
@@ -633,7 +628,7 @@ function repairPerspectives(
   const seen = new Set<string>();
   return {
     perspectives: uniquePerspectives(
-      p.perspectives.map((x) => cleanPerspective(x, badRoots, badLayers, badArrows)),
+      p.perspectives.map((x) => cleanPerspective(x, badRoots, badArrows)),
       newId,
     ),
     // The repeated arrival (same root) loses the second one.

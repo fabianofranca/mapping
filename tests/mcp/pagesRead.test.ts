@@ -125,7 +125,6 @@ function sample(pages: 1 | 2): Project {
     id: id('P1'),
     name: 'Both',
     startFrom: null,
-    hiddenLayers: [],
   });
   const items =
     pages === 2

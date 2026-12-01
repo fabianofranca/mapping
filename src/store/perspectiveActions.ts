@@ -7,7 +7,6 @@ import {
   removeRootsFromPerspective,
   renamePerspective,
   sendRootsToPerspective,
-  setPerspectiveHiddenLayers,
   type Perspective,
   type PerspectiveStart,
   type Project,
@@ -36,7 +35,6 @@ export interface NewPerspectiveArgs {
    * `mapping.json`).
    */
   readonly local: boolean;
-  readonly hiddenLayers?: readonly string[];
 }
 
 export interface PerspectiveActions {
@@ -49,7 +47,6 @@ export interface PerspectiveActions {
   /** Sends roots; the source is the open perspective (or the Main one). */
   sendRootsToPerspective(targetId: string, rootIds: readonly string[]): ActionResult;
   removeRootsFromPerspective(id: string, rootIds: readonly string[]): ActionResult;
-  setPerspectiveHiddenLayers(id: string, layerIds: readonly string[]): ActionResult;
   /** Removes the "Came from…" mark from the root (the arrivals of the last operation too). */
   dismissArrival(rootId: string): ActionResult;
   /**
@@ -107,7 +104,6 @@ export function createPerspectiveActions(
           id,
           name: args.name,
           startFrom: startOf(p, args.startFrom),
-          ...(args.hiddenLayers === undefined ? {} : { hiddenLayers: args.hiddenLayers }),
         });
         return addPerspective(p, perspective);
       });
@@ -136,9 +132,6 @@ export function createPerspectiveActions(
 
     removeRootsFromPerspective: (id, rootIds) =>
       store.apply((p) => removeRootsFromPerspective(p, id, rootIds)),
-
-    setPerspectiveHiddenLayers: (id, layerIds) =>
-      store.apply((p) => setPerspectiveHiddenLayers(p, id, layerIds)),
 
     dismissArrival(rootId) {
       const result = store.apply((p) =>

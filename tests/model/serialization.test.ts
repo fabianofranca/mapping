@@ -353,18 +353,16 @@ describe("serialization of the perspectives' own arrow layouts (v28)", () => {
         },
       ],
       perspectives: [
-        { id: 'PS', name: 'View', hiddenLayers: [], items: [{ root: 'I1', x: 0, y: 0 }] },
+        { id: 'PS', name: 'View', items: [{ root: 'I1', x: 0, y: 0 }] },
         {
           id: 'PT',
           name: 'Other',
-          hiddenLayers: [],
           items: [{ root: 'I1', x: 0, y: 0 }],
           arrows: [entry],
         },
         {
           id: 'PU',
           name: 'Empty list',
-          hiddenLayers: [],
           items: [{ root: 'I1', x: 0, y: 0 }],
           arrows: [],
         },

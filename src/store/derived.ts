@@ -105,8 +105,8 @@ export interface EditorDerived {
   /** The open perspective (`null` = the Main one): the interface reads its name and layers. */
   readonly perspective: ReadonlySignal<Perspective | null>;
   /**
-   * Visible layers, in project order (there may be none). With a perspective open, the
-   * hidden ones are its own; in the Main one, the interface's (`ui.hiddenLayers`).
+   * Visible layers, in project order (there may be none): the hidden ones are the interface's
+   * (`ui.hiddenLayers`), the same in every perspective.
    */
   readonly visibleLayers: ReadonlySignal<readonly Layer[]>;
   /** Pending items per annotation (only the incomplete ones). */
@@ -611,9 +611,7 @@ export function createEditorDerived(
   // (indicators, canvas cards) does not recompute on every edit that does not touch them.
   let lastVisible: readonly Layer[] = [];
   const visible = computed(() => {
-    const open = perspective.value;
-    const hidden = open ? new Set(open.hiddenLayers) : ui.hiddenLayers.value;
-    const next = visibleLayers(project.value, hidden);
+    const next = visibleLayers(project.value, ui.hiddenLayers.value);
     if (!sameItems(next, lastVisible)) lastVisible = next;
     return lastVisible;
   });

@@ -23,7 +23,6 @@ function merged(): { base: Project; result: MergeResult } {
     addPerspective(sampleProject(), {
       id: 'P1',
       name: 'Original',
-      hiddenLayers: [],
       items: [],
     }),
   );

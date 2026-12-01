@@ -36,7 +36,6 @@ function withPerspective(arrows?: Perspective['arrows']): Project {
   const perspective: Perspective = {
     id: 'P',
     name: 'View',
-    hiddenLayers: [],
     items: [{ root: 'G', x: -100, y: -100 }],
     ...(arrows ? { arrows } : {}),
   };

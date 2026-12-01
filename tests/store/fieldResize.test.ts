@@ -302,9 +302,7 @@ describe('a floating marking in a perspective', () => {
     const floated = setMarkingFloating(project(lib), 'S', true);
     store.load({
       ...floated,
-      perspectives: [
-        { id: 'P', name: 'View', hiddenLayers: [], items: [{ root: 'S', x: 0, y: 0 }] },
-      ],
+      perspectives: [{ id: 'P', name: 'View', items: [{ root: 'S', x: 0, y: 0 }] }],
     });
     return { store, actions };
   }

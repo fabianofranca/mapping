@@ -75,7 +75,6 @@ function withPerspectives(): Project {
       {
         id: 'P2',
         name: 'Other',
-        hiddenLayers: [],
         items: [
           { root: 'I2', x: 5, y: 5 },
           { root: 'MF', x: 1, y: 1 },

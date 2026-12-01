@@ -37,7 +37,6 @@ const perspective = (
 ): Perspective => ({
   id: 'P',
   name: 'View',
-  hiddenLayers: [],
   items: items.map(([root, x, y]) => ({ root, x, y })),
   ...(arrows ? { arrows } : {}),
 });

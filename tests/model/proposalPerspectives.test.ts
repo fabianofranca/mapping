@@ -292,7 +292,7 @@ describe('the reader of the perspective entity', () => {
     });
     expect(extraItems.length).toBeGreaterThan(0);
     const extraHidden = mutated(created, 0, (c) => {
-      c.to = { id: 'PS4', name: 'New', hiddenLayers: [] };
+      c.to = { id: 'PS4', name: 'New' };
     });
     expect(extraHidden.length).toBeGreaterThan(0);
 
@@ -303,7 +303,7 @@ describe('the reader of the perspective entity', () => {
     expect(removed.changes[0]?.from).not.toHaveProperty('hiddenLayers');
     expect(
       mutated(removed, 0, (c) => {
-        c.from = { ...(c.from as object), hiddenLayers: [] };
+        c.from = { ...(c.from as object) };
       }).length,
     ).toBeGreaterThan(0);
     expect(
@@ -575,7 +575,6 @@ describe('applying perspective changes (decision 4)', () => {
     expect(only.project.perspectives.at(-1)).toEqual({
       id: 'PS4',
       name: 'New',
-      hiddenLayers: [],
       items: [],
     });
     expect(only.project.perspectives.slice(0, -1)).toEqual(base.perspectives);
@@ -782,10 +781,7 @@ describe('validation of the accepted set (decision 5)', () => {
     const items = changeOf(proposal, 'perspective', 'PS4', 'items.I1');
     const mine: Project = {
       ...base,
-      perspectives: [
-        ...base.perspectives,
-        { id: 'ONLY', name: 'new', hiddenLayers: [], items: [] },
-      ],
+      perspectives: [...base.perspectives, { id: 'ONLY', name: 'new', items: [] }],
     };
     const all = decided(proposal, mine, { level: 'proposal', id: null }, 'accepted');
     const check = validateAccepted(mine, all);
@@ -810,10 +806,7 @@ describe('validation of the accepted set (decision 5)', () => {
     const rename = changeOf(proposal, 'perspective', 'PS2', 'name');
     const mine: Project = {
       ...base,
-      perspectives: [
-        ...base.perspectives,
-        { id: 'ONLY', name: 'other', hiddenLayers: [], items: [] },
-      ],
+      perspectives: [...base.perspectives, { id: 'ONLY', name: 'other', items: [] }],
     };
     const check = validateAccepted(
       mine,

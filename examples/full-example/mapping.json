@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 28,
+  "schemaVersion": 29,
   "revision": 1,
   "app": "mapping",
   "coordinateSystem": "image-pixels-exif-oriented",
@@ -750,11 +750,6 @@
     {
       "id": "6b0f5c1e-3a52-4d7b-9a1c-0d2e8f7a4b11",
       "name": "Data",
-      "hiddenLayers": [
-        "17dbedeb-5a90-4f69-b544-51635127d069",
-        "d717c9b8-2105-4906-b10b-49c1fca7d1b8",
-        "cad1cc53-4610-48e5-9411-5405a34bce39"
-      ],
       "items": [
         {
           "root": "1be97c93-5f7c-4bbd-b29a-6b76ab45e8aa",
@@ -776,7 +771,6 @@
     {
       "id": "c94a7d20-18be-4f3a-8e65-5b1f2a9d7c32",
       "name": "Material 3",
-      "hiddenLayers": [],
       "items": [
         {
           "root": "eba6abfa-9d4d-4c49-b1e6-baa81fc0bc86",

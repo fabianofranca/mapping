@@ -242,7 +242,6 @@ describe('review tree: rows of different heights', () => {
       after = addPerspective(after, {
         id: `N${i}`,
         name: `Mobile ${i}`,
-        hiddenLayers: [],
         items: [],
       });
     }
