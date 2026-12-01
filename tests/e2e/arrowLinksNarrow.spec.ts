@@ -1,3 +1,4 @@
+import { enterEdit } from './helpers';
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
@@ -18,6 +19,7 @@ async function openExample(page: Page): Promise<void> {
       buffer: readFileSync('examples/full-example.zip'),
     });
   await expect(page.getByRole('main', { name: 'Project canvas' })).toBeVisible();
+  await enterEdit(page);
   await page.keyboard.press('Control+Shift+Digit3');
 }
 

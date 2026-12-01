@@ -21,7 +21,7 @@ import { t } from '../../i18n';
 import type { EditorDerived } from '../../store/derived';
 import type { ProjectStore } from '../../store/history';
 import type { ProjectActions } from '../../store/project';
-import { showArrows, wheelZooms } from '../../store/settings';
+import { wheelZooms } from '../../store/settings';
 import {
   addSelectedItems,
   existingItems,
@@ -257,14 +257,24 @@ export class PointerInput {
     this.o.container.style.cursor = cursor;
   }
 
+  /** In View (`!ui.editing`), review or a read-only project every press pans: the pointer only selects, pans and zooms. */
+  private pressesPan(): boolean {
+    const { store, ui } = this.o;
+    return store.readOnly.peek() || (this.o.reviewing?.() ?? false) || !ui.editing.peek();
+  }
+
+  /** View never draws, even if the mode is still Draw. */
+  private drawAllowed(): boolean {
+    return this.o.ui.editing.peek();
+  }
+
   private context(rectSelect = false): IntentContext {
-    const { store, ui, derived } = this.o;
+    const { ui, derived } = this.o;
     const project = this.project();
     return {
       project,
-      readOnly: store.readOnly.peek() || (this.o.reviewing?.() ?? false),
-      // View mode never draws, even if the mode is still Draw.
-      mode: ui.viewMode.peek() ? 'navigate' : ui.mode.peek(),
+      readOnly: this.pressesPan(),
+      mode: this.drawAllowed() ? ui.mode.peek() : 'navigate',
       selection: ui.selection.peek(),
       items: existingItems(project, peekSelectedItems(ui)),
       visibility: derived.markingVisibility.peek(),
@@ -278,9 +288,9 @@ export class PointerInput {
     };
   }
 
-  /** The arrows the touch reaches: the drawn ones ("Show arrows" on, outside view mode). */
+  /** The arrows the touch reaches: the drawn ones (the filter's Arrows item on). */
   private arrowShapes(project: Project | null): readonly ArrowShape[] {
-    if (this.o.ui.viewMode.peek() || !showArrows.peek()) return [];
+    if (!this.o.ui.canvasFilter.peek().arrows) return [];
     return visibleArrowShapes(project, this.o.derived.markingVisibility.peek());
   }
 
@@ -991,11 +1001,14 @@ export class PointerInput {
     if (isMultiSelectClick(e) || this.lastPointerType === 'touch' || !project || !target)
       return;
     if (this.o.reviewing?.()) return;
-    if (!ui.viewMode.peek() && ui.mode.peek() !== 'navigate') return;
+    // Draw (Edit only) makes a double click mean nothing; in View the mode is always Navigate.
+    if (ui.editing.peek() && ui.mode.peek() !== 'navigate') return;
     const index = projectIndex(project);
     if (target.kind === 'arrow') {
       // The arrow's route (waypoints) belongs to Main only.
-      if (!this.o.perspectiveOpen?.()) this.removeWaypointAt(e, project, target.id);
+      // Removing a waypoint is Edit-only (stage #3181, decision 12).
+      if (!this.o.perspectiveOpen?.() && ui.editing.peek())
+        this.removeWaypointAt(e, project, target.id);
       return;
     }
     if (target.kind === 'marking') {

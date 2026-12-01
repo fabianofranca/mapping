@@ -554,7 +554,7 @@ export function CatalogPage({
             >
               {entry.type.floating === true
                 ? t('library.addToCanvas')
-                : t('catalog.page.addToScreen')}
+                : t('catalog.page.addToContainer')}
             </Button>
           )}
         </div>

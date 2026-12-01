@@ -37,7 +37,7 @@
   "tests/canvas/CanvasControllerProposed.test.ts": 1.1,
   "tests/canvas/CanvasControllerQuickReview.test.ts": 0.8,
   "tests/canvas/CanvasControllerViewAttrs.test.ts": 0.5,
-  "tests/canvas/CanvasControllerViewMode.test.ts": 0.7,
+  "tests/canvas/CanvasControllerFilter.test.ts": 0.7,
   "tests/canvas/CanvasHost.test.tsx": 0.2,
   "tests/canvas/PreviewController.test.ts": 0.4,
   "tests/canvas/PreviewHost.test.tsx": 0.1,

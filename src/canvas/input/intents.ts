@@ -126,7 +126,7 @@ export interface IntentContext {
    */
   readonly visibility?: ReadonlyMap<string, MarkingVisibility>;
   /**
-   * Arrows drawn (both ends in view, "Show arrows" on, outside view mode): what the
+   * Arrows drawn (both ends in view, the filter's Arrows item on): what the
    * touch reaches and where the selected arrow's handles are. Without the field, there is no arrow on touch.
    */
   readonly arrows?: readonly ArrowShape[];
@@ -363,7 +363,7 @@ function multiIntentAt(ctx: IntentContext, project: Project, c: Point): Intent {
 /**
  * The intent of a point on the selected arrow (the primary): one of its handles, or `locked` over the
  * stroke of a locked arrow (no handles); `null` outside the handles. An arrow that is not
- * drawn (hidden end, "Show arrows" off) has no handles.
+ * drawn (hidden end, Arrows item off) has no handles.
  */
 function arrowIntentAt(
   ctx: IntentContext,

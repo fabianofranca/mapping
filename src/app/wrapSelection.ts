@@ -4,6 +4,7 @@
 import { t } from '../i18n';
 import { canWrapItems, type ItemRef, type Project } from '../model';
 import {
+  editBlocked,
   existingItems,
   isItemSelected,
   selectItems,
@@ -27,9 +28,11 @@ export function itemsToWrap(
   return existingItems(project, items);
 }
 
-/** Wrap exists (it is not read-only nor the proposal review). */
-export function wrapAvailable(editor: Pick<WrapEditor, 'store' | 'review'>): boolean {
-  return !editor.store.locked.value && editor.review.proposalId.value === null;
+/** Wrap exists (not read-only, not View, not the proposal review). */
+export function wrapAvailable(
+  editor: Pick<WrapEditor, 'store' | 'review' | 'ui'>,
+): boolean {
+  return !editBlocked(editor.store, editor.ui) && editor.review.proposalId.value === null;
 }
 
 /** The items of `itemsToWrap` from the editor's current state (subscribes to the signals, if read in a render). */

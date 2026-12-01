@@ -108,7 +108,7 @@ export type MarkingFrame = Pick<
   | 'drawn'
   | 'hoverMarking'
   | 'items'
-  | 'view'
+  | 'filter'
 >;
 
 /** Query of a marking's drawn name label (canvas). */
@@ -119,7 +119,7 @@ export interface HeaderLookup {
 /**
  * A marking's level of detail by its on-screen size (decision 4 of the canvas-scale stage). The
  * selected one (including in multiple selection), the one under the mouse and the one with a review
- * mark are always complete. In view mode (`picked` empty, no hover or review) only the size counts.
+ * mark are always complete.
  */
 function detailOf(
   marking: Marking,
@@ -139,7 +139,6 @@ function detailOf(
 /** Ids of the selected markings (multiple selection included). */
 function selectedMarkingIds(frame: MarkingFrame): ReadonlySet<string> {
   const ids = new Set<string>();
-  if (frame.view !== null) return ids;
   for (const item of frame.items) if (item.kind === 'marking') ids.add(item.id);
   return ids;
 }
@@ -264,8 +263,7 @@ export class MarkingRenderer {
       else changes.main = true;
     };
     const { project, selection, incomplete, tokens, review, drawn } = frame;
-    // View mode (`null` outside it): no selection, hover, alert or review marks.
-    const mode = frame.view;
+    const { filter } = frame;
     const zoom = frame.viewport.scale;
     const area = visibleArea(frame.size, frame.viewport);
     const lookup = project ? projectIndex(project) : null;
@@ -286,25 +284,17 @@ export class MarkingRenderer {
       const markingRect = markingCanvasRect(placement, marking.rect);
       // Off screen: neither updates nor draws (the layer receives no touches, so it is safe).
       const visibility = frame.visibility.get(marking.id) ?? 'full';
-      // View mode: the marking only shows if the outline or the name are on.
-      const shown = mode === null || mode.outline || mode.names;
-      const selected =
-        mode === null && selection?.kind === 'marking' && selection.id === marking.id;
-      const reviewMark =
-        mode === null ? (review?.markings.get(marking.id) ?? null) : null;
+      const selected = selection?.kind === 'marking' && selection.id === marking.id;
+      const hover = frame.hoverMarking === marking.id;
+      const reviewMark = review?.markings.get(marking.id) ?? null;
       const pxPerUnit = placement.scale * zoom;
-      const level = detailOf(
-        marking,
-        pxPerUnit,
-        tokens,
-        selected ||
-          picked.has(marking.id) ||
-          (mode === null && frame.hoverMarking === marking.id) ||
-          reviewMark !== null,
-      );
+      // Selected, picked, hovered or review-marked: always complete and always drawn.
+      const always = selected || picked.has(marking.id) || hover || reviewMark !== null;
+      const level = detailOf(marking, pxPerUnit, tokens, always);
+      // The marking is only drawn if the outline or the name are on (or it is one of the above).
       const onScreen =
         visibility !== 'hidden' &&
-        shown &&
+        (filter.outline || filter.names || always) &&
         level !== 'hidden' &&
         intersectRects(markingRect, area) !== null;
       // Node on demand (decision 8): only born on the first frame in which the marking is drawn and
@@ -343,17 +333,16 @@ export class MarkingRenderer {
       const lineColor = canvasMarking
         ? tokens.canvasMarking
         : (lookup?.containers.get(marking.containerId ?? '')?.markingColor ?? null);
-      const markingIncomplete = mode === null && incomplete.has(marking.id);
-      const markingReview = mode === null && marking.needsReview;
-      // Marking with the drawing in view: the border only shows under the mouse or when selected
-      // (proposal review, which marks the change on the border itself, keeps it).
+      const markingIncomplete = incomplete.has(marking.id);
+      const markingReview = marking.needsReview;
+      // The border (and halo) at rest follow the filter's outline and go away on a marking with the
+      // drawing in view; the selected, the hovered and the one with a proposal review line keep it.
       const withDrawing = drawn.has(marking.id);
-      const showBorder = mode
-        ? mode.outline && !withDrawing
-        : !withDrawing ||
-          selected ||
-          frame.hoverMarking === marking.id ||
-          (reviewMark?.line ?? null) !== null;
+      const showBorder =
+        (filter.outline && !withDrawing) ||
+        selected ||
+        hover ||
+        (reviewMark?.line ?? null) !== null;
       // Pan without changing anything on the marking (the common case): border and corner marks stay.
       const inputs = [
         reviewMark,
@@ -366,7 +355,6 @@ export class MarkingRenderer {
         tokens,
         lineColor,
         zoom,
-        mode === null,
         level,
       ];
       if (!sameInputs(node.drawn, inputs)) {
@@ -384,7 +372,6 @@ export class MarkingRenderer {
           zoom,
           reviewMark,
           canvasMarking,
-          mode === null,
           level,
         );
         syncParts(node);
@@ -393,7 +380,7 @@ export class MarkingRenderer {
       // Context ancestor (Hide mode): only the border, no name. The drawing takes the
       // place of the name of markings with a component in view.
       const textMode =
-        visibility !== 'outline' && !withDrawing && (mode?.names ?? true)
+        visibility !== 'outline' && !withDrawing && filter.names
           ? semanticMode({
               screenWidth: marking.rect.width * pxPerUnit,
               screenHeight: marking.rect.height * pxPerUnit,
@@ -501,7 +488,6 @@ function updateMarkingNode(
   zoom: number,
   review: MarkingReviewMark | null = null,
   canvasMarking = false,
-  editing = true,
   detail: LevelOfDetail = 'full',
 ): void {
   const rect = markingCanvasRect(placement, marking.rect);
@@ -565,7 +551,7 @@ function updateMarkingNode(
   } else node.inner?.visible(false);
   // Konva text re-measures on every attribute change: only touch those that show.
   // Context ancestor (Hide mode): only the border, no alert.
-  const outline = visibility === 'outline' || !editing || !full;
+  const outline = visibility === 'outline' || !full;
   updateBadge(node, marking.needsReview && !outline, rect, tokens, zoom);
   updateAlert(node, marking, rect, incomplete && !outline, tokens, zoom);
 }

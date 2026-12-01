@@ -13,7 +13,7 @@ import {
   type Rect,
 } from '../../model';
 import type { DisplayImage } from '../../store/displayImages';
-import type { Frame, ViewFrame } from '../frame';
+import type { CanvasFilterFrame, Frame } from '../frame';
 import type { CanvasTokens } from '../theme';
 import { HALO_WIDTH, fontStyle, sameInputs } from './metrics';
 
@@ -34,7 +34,7 @@ export interface ImageNode {
 
 export type ImageFrame = Pick<
   Frame,
-  'project' | 'preview' | 'bitmaps' | 'tokens' | 'viewport' | 'view' | 'locale'
+  'project' | 'preview' | 'bitmaps' | 'tokens' | 'viewport' | 'filter' | 'locale'
 >;
 
 /** Image nodes, reused between frames (one group per image). */
@@ -204,13 +204,13 @@ function refreshNode(
     state,
     frame.tokens,
     zoom,
-    frame.view,
+    frame.filter,
     frame.locale,
     background,
   ];
   if (sameInputs(node.drawn, inputs)) return false;
   node.drawn = inputs;
-  updateNode(node, image, placement, state, frame.tokens, zoom, frame.view, background);
+  updateNode(node, image, placement, state, frame.tokens, zoom, frame.filter, background);
   return true;
 }
 
@@ -259,25 +259,25 @@ function updateNode(
   state: DisplayImage<ImageBitmap> | undefined,
   tokens: CanvasTokens,
   zoom: number,
-  view: ViewFrame | null,
+  filter: CanvasFilterFrame,
   background: string | null,
 ): void {
   const rect = imageCanvasRect(image, placement);
   node.group.position({ x: rect.x, y: rect.y });
   const box = { width: rect.width, height: rect.height };
-  // View mode: Containers turns on the container name and outline; Images, the bitmap.
-  const containers = view?.containers ?? true;
+  // Canvas filter: Containers turns on the container name and outline; Images, the bitmap.
+  const { containers } = filter;
   if (isBackgroundContainer(image)) {
     updateBackground(node, background, box, tokens, zoom, containers);
   } else {
-    updatePhoto(node, image, box, state, tokens, zoom, view?.images ?? true);
+    updatePhoto(node, image, box, state, tokens, zoom, filter.images);
   }
   updateTitle(node, image, rect.width, tokens, zoom, containers);
 }
 
 /**
  * Container without a file: a filled rectangle with the background color, always ready. Never the
- * "loading" placeholder: there is no bitmap to wait for. Without Containers (view mode) the outline
+ * "loading" placeholder: there is no bitmap to wait for. Without Containers the outline
  * goes away
  * and the background stays: it is the screen.
  */
@@ -304,7 +304,7 @@ function updateBackground(
 
 /**
  * Photo: the bitmap, or the placeholder with the "loading" notice or the missing-file one. Without
- * Images (view mode) the photo does not appear, nor the placeholder.
+ * Images the photo does not appear, nor the placeholder.
  */
 function updatePhoto(
   node: ImageNode,
@@ -369,7 +369,7 @@ function updateTitle(
   zoom: number,
   shown: boolean,
 ): void {
-  // Screen too small to fit a legible label (or without Containers in view mode): hides.
+  // Screen too small to fit a legible label (or without Containers): hides.
   if (!shown || width * zoom < IMAGE_TITLE_MIN_WIDTH) {
     node.title.visible(false);
     return;

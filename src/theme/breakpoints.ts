@@ -13,6 +13,11 @@ export const BREAKPOINTS = {
   appMinHeight: 720,
   /** Largest "compact" desktop width (toolbar buttons with icon only). */
   compact: 1199,
+  /**
+   * Largest width where the main bar's Edit group (Draw, Add images, New container, Comment) is icon-only, so the
+   * project, perspective and page names keep a readable share of the bar (stage #3181, CL1). View keeps `compact`.
+   */
+  compactEdit: 1399,
   /** Reference width of the desktop mockups. */
   design: 1440,
 } as const;

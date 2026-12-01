@@ -76,8 +76,21 @@ export async function createProject(page: Page, name: string, url = '/'): Promis
   await expect(page.getByRole('main', { name: 'Project canvas' })).toBeVisible();
 }
 
+/**
+ * Chooses **Edit** in the main bar when it is not pressed: a project opens in View (stage #3181),
+ * and a spec that draws, moves, resizes, deletes or adds images, containers or components calls
+ * this after the opening. A no-op when the editor is already in Edit.
+ */
+export async function enterEdit(page: Page): Promise<void> {
+  const edit = page.getByRole('button', { name: /^(Edit|Editar)$/ });
+  if ((await edit.getAttribute('aria-pressed')) === 'true') return;
+  await edit.click();
+  await expect(edit).toHaveAttribute('aria-pressed', 'true');
+}
+
 /** Adds a solid image (generated on the fly) through the editor's file picker. */
 export async function addImage(page: Page, width = 400, height = 800): Promise<void> {
+  await enterEdit(page);
   // The canvas publishes on the container what it has already drawn: fits and ready images.
   const host = page.locator('.canvas-host');
   const drawn = async () => ({
@@ -128,6 +141,7 @@ export async function drag(page: Page, from: Point, to: Point): Promise<void> {
 }
 
 export async function setMode(page: Page, mode: 'Draw' | 'Navigate'): Promise<void> {
+  await enterEdit(page);
   await page.getByRole('button', { name: mode, exact: true }).click();
 }
 

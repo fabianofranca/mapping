@@ -451,12 +451,12 @@ test.describe('the review "⋯" at 900×720 (BC2)', () => {
     await more.focus();
     await page.keyboard.press('Enter');
     const menu = page.getByRole('menu', { name: MORE });
-    await expect(menu.locator('[role^="menuitem"]')).toHaveCount(5);
+    await expect(menu.locator('[role^="menuitem"]')).toHaveCount(4);
     const names = await menu.locator('[role^="menuitem"]').allInnerTexts();
     expect(names[0]).toContain('Conversations');
-    expect(names[1]).toContain('View');
-    expect(names[2]).toContain('Show on canvas');
-    expect(names[3]).toContain('Fit all');
+    expect(names[1]).toContain('Show on canvas');
+    expect(names[2]).toContain('Fit all');
+    expect(names.some((n) => /^View\b/.test(n))).toBe(false);
 
     // Fit all through the menu changes the zoom.
     const zoom = page.locator('.canvas-bar .zoom-field');
@@ -468,9 +468,9 @@ test.describe('the review "⋯" at 900×720 (BC2)', () => {
     await menu.getByRole('menuitem', { name: /Fit all/ }).click();
     await expect.poll(() => zoom.innerText()).not.toBe(zoomed);
 
-    // View through the menu turns the mode on; the panel opens anchored on the "⋯", inside the window.
+    // Show on canvas through the menu opens the panel anchored on the "⋯", inside the window.
     await more.click();
-    await menu.getByRole('menuitemcheckbox', { name: /View/ }).click();
+    await menu.getByRole('menuitem', { name: /Show on canvas/ }).click();
     const panel = page.getByRole('dialog', { name: 'Show on canvas' });
     await expect(panel).toBeVisible();
     const box = await panel.boundingBox();
@@ -491,10 +491,10 @@ test.describe('the review "⋯" at 900×720 (BC2)', () => {
 test.describe('without the "⋯" outside the review and in the wide bar (BC2)', () => {
   test.use({ viewport: { width: 900, height: 720 } });
 
-  test('outside the review at 900×720: the four buttons in view', async ({ page }) => {
+  test('outside the review at 900×720: the three buttons in view', async ({ page }) => {
     await createProject(page, 'Bar');
     await expect(page.getByRole('button', { name: MORE })).toBeHidden();
-    for (const name of ['Conversations', 'View', 'Show on canvas', 'Fit all'])
+    for (const name of ['Conversations', 'Show on canvas', 'Fit all'])
       await expect(
         page.locator('.canvas-bar').getByRole('button', { name }),
       ).toBeVisible();
@@ -507,7 +507,7 @@ test.describe('without the "⋯" at 1440×900 (BC2)', () => {
   test('in the review and outside it the buttons stay in view', async ({ page }) => {
     await openReview(page);
     await expect(page.getByRole('button', { name: MORE })).toBeHidden();
-    for (const name of ['Conversations', 'View', 'Show on canvas', 'Fit all'])
+    for (const name of ['Conversations', 'Show on canvas', 'Fit all'])
       await expect(
         page.locator('.canvas-bar').getByRole('button', { name }),
       ).toBeVisible();

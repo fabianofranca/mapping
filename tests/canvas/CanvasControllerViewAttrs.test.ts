@@ -2,11 +2,10 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { CanvasController } from '../../src/canvas/CanvasController';
 import { createDisplayImages } from '../../src/store/displayImages';
 import { arrowShape } from '../../src/canvas/arrowGeometry';
-import { showArrows } from '../../src/store/settings';
 import { moveContainer } from '../../src/model';
 import { selectItems } from '../../src/store/ui';
 import { arrowProject } from '../model/arrowFixtures';
-import { editorFor, installFakeCanvas } from './harness';
+import { editorFor, installFakeCanvas, setFilter } from './harness';
 
 // `data-viewport` and `data-selection-box` on the canvas host (stage #842): the stage view and the box
 // of the primary selection in screen pixels, read-only for the e2e tests.
@@ -187,15 +186,15 @@ describe('CanvasController: data-viewport e data-selection-box', () => {
     controller.destroy();
   });
 
-  it('data-arrow-handles disappears with Show arrows off', () => {
+  it('data-arrow-handles disappears with the Arrows filter off', () => {
     const { container, controller, ui } = setup();
     selectItems(ui, [{ kind: 'arrow', id: 'r1' }]);
     flush();
     expect(container.dataset.arrowHandles).toBeDefined();
-    showArrows.value = false;
+    setFilter(ui, { arrows: false });
     flush();
     expect(container.dataset.arrowHandles).toBeUndefined();
-    showArrows.value = true;
+    setFilter(ui, { arrows: true });
     flush();
     expect(container.dataset.arrowHandles).toBeDefined();
     controller.destroy();

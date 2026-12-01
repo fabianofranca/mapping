@@ -6,6 +6,7 @@ import {
   selectedRect,
   setMode,
   type Rect,
+  enterEdit,
 } from './helpers';
 
 // Spatial markings stage, ME1: canvas marking and containment by geometry. The canvas
@@ -101,6 +102,7 @@ test('drawing in the empty space around two containers creates a canvas marking;
   page,
 }) => {
   await createProject(page, 'Canvas');
+  await enterEdit(page);
   const host = page.locator('.canvas-host');
   // Three screens side by side (dark, light and custom variations of the same screen).
   for (const name of ['Light', 'Dark', 'Custom']) await addContainer(page, host, name);
@@ -177,6 +179,7 @@ test('dragging a marking from one screen to the other makes it a marking of the 
   page,
 }) => {
   await createProject(page, 'Storyboard');
+  await enterEdit(page);
   const host = page.locator('.canvas-host');
   for (const name of ['Quadro 1', 'Quadro 2']) await addContainer(page, host, name);
   await fitAll(page, host);
@@ -230,6 +233,7 @@ test('releasing a drag below the minimum warns and creates nothing; clicking wit
   page,
 }) => {
   await createProject(page, 'Aviso');
+  await enterEdit(page);
   const host = page.locator('.canvas-host');
   await addContainer(page, host, 'Tela');
   await fitAll(page, host);

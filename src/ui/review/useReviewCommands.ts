@@ -1,6 +1,6 @@
 import { t } from '../../i18n';
 import { showConversation } from '../../store/threadUi';
-import { showToast } from '../../store/ui';
+import { setEditing, showToast } from '../../store/ui';
 import type { ProposalActionError } from '../../store/proposalActions';
 import { useEditor, type EditorContextValue } from '../EditorContext';
 import { proposalErrorMessage } from '../labels';
@@ -43,6 +43,8 @@ export function openReviewIn(
     return false;
   }
   ui.reviewReturn.value = null;
+  // Edit is unavailable during a review (stage #3181, decision 15): it opens in View.
+  setEditing(ui, false);
   openToolWindow('details');
   openToolWindow('proposals');
   // The conversation of the proposal (the card's own, or the first one that linked it) stays in

@@ -330,7 +330,7 @@ const SCALES: Readonly<Record<string, TokenValue>> = {
    * 3.1): fits in the Details window at the initial width and leaves room for the three conflict rows.
    */
   'size-change-popover': '320px',
-  /** "Show on canvas" panel of view mode (`ViewModePanel`). */
+  /** "Show on canvas" panel of the eye (`CanvasFilterPanel`). */
   'size-view-panel': '280px',
   // Opacities
   /** Fill of a marking of the interactive guide, and that of the selected one. */
