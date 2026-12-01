@@ -186,3 +186,37 @@ describe('useImageIntake: paste with an image container selected (#2721, CE3)', 
     expect(s.show).not.toHaveBeenCalled();
   });
 });
+
+// View (stage #3181, VE1, decision 14): a pasted or dropped image file is not taken; the toast says how to add images.
+describe('useImageIntake: View (editing off)', () => {
+  it('a dropped image adds and replaces nothing, shows the toast and sets dropEffect to none', () => {
+    const s = setup();
+    s.harness.context.ui.editing.value = false;
+    const over = dropEvent([png('a.png')]);
+    (over.dataTransfer as unknown as { dropEffect: string }).dropEffect = 'copy';
+    s.intake().dropHandlers.onDragOver(over);
+    expect((over.dataTransfer as unknown as { dropEffect: string }).dropEffect).toBe(
+      'none',
+    );
+    s.intake().dropHandlers.onDrop(dropEvent([png('a.png')]));
+    expect(s.addImages).not.toHaveBeenCalled();
+    expect(s.replaceImage).not.toHaveBeenCalled();
+    expect(s.harness.context.ui.toast.value).toBe(t('editor.editToAddImages'));
+  });
+
+  it('a pasted image adds nothing and shows the toast', () => {
+    const s = setup();
+    s.harness.context.ui.editing.value = false;
+    window.dispatchEvent(pasteEvent([png('a.png')]));
+    expect(s.addImages).not.toHaveBeenCalled();
+    expect(s.show).not.toHaveBeenCalled();
+    expect(s.harness.context.ui.toast.value).toBe(t('editor.editToAddImages'));
+  });
+
+  it('a paste without an image file shows no toast', () => {
+    const s = setup();
+    s.harness.context.ui.editing.value = false;
+    window.dispatchEvent(pasteEvent([]));
+    expect(s.harness.context.ui.toast.value).toBeNull();
+  });
+});

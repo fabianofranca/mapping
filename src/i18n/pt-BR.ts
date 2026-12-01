@@ -74,6 +74,7 @@ export const ptBR: Dictionary = {
   'editor.addImages': 'Adicionar imagens',
   'editor.importing': 'Importando {current} de {total}…',
   'editor.dropIgnored': 'Ignorado (não é imagem): {names}',
+  'editor.editToAddImages': 'Escolha Editar para adicionar imagens.',
   'editor.importFailed': 'Não foi possível importar: {names}',
   'editor.export': 'Exportar',
   'editor.exporting': 'Gerando zip…',

@@ -262,9 +262,11 @@ export class PointerInput {
     const project = this.project();
     return {
       project,
-      readOnly: store.readOnly.peek() || (this.o.reviewing?.() ?? false),
-      // View mode never draws, even if the mode is still Draw.
-      mode: ui.viewMode.peek() ? 'navigate' : ui.mode.peek(),
+      // In View (`!ui.editing`) every press pans: the pointer only selects, pans and zooms.
+      readOnly:
+        store.readOnly.peek() || (this.o.reviewing?.() ?? false) || !ui.editing.peek(),
+      // View mode and View never draw, even if the mode is still Draw.
+      mode: ui.viewMode.peek() || !ui.editing.peek() ? 'navigate' : ui.mode.peek(),
       selection: ui.selection.peek(),
       items: existingItems(project, peekSelectedItems(ui)),
       visibility: derived.markingVisibility.peek(),
@@ -1017,7 +1019,13 @@ export class PointerInput {
     const { viewport, actions, store, ui } = this.o;
     const arrow = projectIndex(project).arrows.get(arrowId);
     const shape = arrow && arrowShape(project, arrow);
-    if (!arrow || !shape || store.readOnly.peek() || !canEditArrow(project, arrowId))
+    if (
+      !arrow ||
+      !shape ||
+      store.readOnly.peek() ||
+      !ui.editing.peek() ||
+      !canEditArrow(project, arrowId)
+    )
       return;
     const handle = arrowHandleAt(
       shape,

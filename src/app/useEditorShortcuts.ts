@@ -17,6 +17,7 @@ import {
 } from '../store/toolWindows';
 import {
   collapseToPrimary,
+  editBlocked,
   existingItems,
   peekSelectedItems,
   resolveSelection,
@@ -60,6 +61,13 @@ import {
   focusedPropertyTarget,
   type CopyTarget,
 } from './itemClipboard';
+
+/** The shortcuts that change the project: in View they are not consumed (nudge has its own test). */
+const EDIT_ONLY_SHORTCUTS: ReadonlySet<Shortcut['kind']> = new Set([
+  'delete',
+  'toggle-lock',
+  'wrap',
+]);
 
 interface FocusedWindow {
   readonly id: ToolWindowId;
@@ -217,6 +225,8 @@ export function useEditorShortcuts(
       if (shortcut.kind === 'copy-reference' || shortcut.kind === 'copy-crop') {
         return copyTarget(shortcut) !== null;
       }
+      // View (stage #3181, decision 13): Delete, Wrap and the lock are not taken; the event goes on to the browser.
+      if (EDIT_ONLY_SHORTCUTS.has(shortcut.kind) && !ui.editing.peek()) return false;
       if (shortcut.kind === 'wrap') return canWrapNow(editor, currentWrapItems(editor));
       if (shortcut.kind === 'fit-selection') {
         return (
@@ -382,7 +392,7 @@ export function useEditorShortcuts(
       existingItems(shown.peek(), peekSelectedItems(ui)),
     );
     const onNudge = (e: KeyboardEvent, dx: number, dy: number) => {
-      const busy = store.locked.peek() || review.proposalId.peek() !== null;
+      const busy = editBlocked(store, ui) || review.proposalId.peek() !== null;
       if (busy || !arrowsBelongToEditor(e.target) || canvas.current?.isInteracting()) {
         return;
       }

@@ -53,6 +53,13 @@ export interface EditorUi {
   readonly selectionGroup: Signal<SelectionGroup | null>;
   readonly mode: Signal<EditorMode>;
   /**
+   * The editing state (stage #3181, decision 11): `true` offers every gesture and Edit-only
+   * control; `false` (View) leaves the canvas to select, pan and zoom. UI state like the
+   * selection: never saved, not in undo, and **not a store lock** (the store accepts every action;
+   * the interface does not offer them). Born `true` until the View | Edit toggle exists (VE4).
+   */
+  readonly editing: Signal<boolean>;
+  /**
    * View mode (Alt+H): the canvas is only for viewing and shows what `viewShow` chooses. It is not
    * a preference: it is born off with each project's editor and is not saved.
    */
@@ -182,6 +189,7 @@ function buildEditorUi(): EditorUi {
     selection: signal<Selection>(null),
     selectionGroup: signal<SelectionGroup | null>(null),
     mode: signal<EditorMode>('navigate'),
+    editing: signal<boolean>(true),
     viewMode: signal<boolean>(false),
     viewShow: signal<ViewShow>(VIEW_SHOW_START),
     viewPanel: signal<boolean>(false),
@@ -336,6 +344,28 @@ export function existingItems(
         ? index.arrows.has(i.id)
         : index.markings.has(i.id),
   );
+}
+
+/**
+ * Turns the editing state on or off. Turning it off goes back to Navigate: Draw only exists in
+ * Edit.
+ */
+export function setEditing(ui: EditorUi, on: boolean): void {
+  if (!on && ui.mode.peek() === 'draw') ui.mode.value = 'navigate';
+  ui.editing.value = on;
+}
+
+/**
+ * The one test for every Edit-only control: the store is locked (read-only project, review) or
+ * the person is in View. Reads the signals, so a component or computed that calls it follows them.
+ */
+export function editBlocked(
+  store: { readonly locked: { readonly value: boolean } },
+  ui: EditorUi,
+): boolean {
+  const locked = store.locked.value;
+  const editing = ui.editing.value;
+  return locked || !editing;
 }
 
 /**

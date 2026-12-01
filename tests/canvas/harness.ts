@@ -154,6 +154,8 @@ export function editorFor(
   readOnly = false,
   components?: ComponentSources,
   withLayout = false,
+  /** The editing state of the editor's UI (default `true`: Edit, as before View existed). */
+  editing = true,
 ) {
   const store = createProjectStore({
     now: () => NOW,
@@ -178,6 +180,7 @@ export function editorFor(
       : {},
   );
   const ui = createEditorUi();
+  ui.editing.value = editing;
   const derived = createEditorDerived(store, ui, undefined, components);
   return { store, actions, ui, derived, view: createCanvasViewState() };
 }
@@ -189,7 +192,7 @@ export function frameOf(editor: Editor, overrides: Partial<Frame> = {}): Frame {
   const { store, ui, derived } = editor;
   return {
     project: store.project.peek(),
-    readOnly: store.readOnly.peek(),
+    readOnly: store.readOnly.peek() || !ui.editing.peek(),
     bitmaps: new Map(),
     preview: null,
     draft: null,
