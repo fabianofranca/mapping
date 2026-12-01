@@ -968,8 +968,11 @@ class Batch {
   /**
    * Label of the newly created marking (`Container › Name`), the same as `markingLabel`'s, without building
    * the index or sorting the codes of the whole project: the cost does not grow with it, and a batch of
-   * a thousand creations stays linear. It only holds for a marking with no parent and no other id starting
-   * the same; in the other cases it falls back to `markingLabel` (which decides the name and code from the whole project).
+   * a thousand creations stays linear. `freshCode` runs on every creation that adds no arrow, with or
+   * without a parent, for its side effect (it advances `prefixCounts`, so the next creation does not
+   * rebuild it); only the label of a marking without a parent uses its result. The fast label holds
+   * for a marking with no parent and no other id starting the same; in the other cases it falls back
+   * to `markingLabel` (which decides the name and code from the whole project).
    * `typeName` comes from `componentTypeName` (the same rule as `markingName`, with no catalog).
    */
   private createdMarkingLabel(
@@ -978,7 +981,7 @@ class Batch {
     marking: Marking,
     typeName: string | null,
   ): string {
-    // The prefix map follows every creation (with or without a parent), so the next top-level one does not rebuild it.
+    // Runs for the side effect on `prefixCounts` (see the doc comment); the result is used only without a parent.
     const code =
       project.arrows === before.arrows
         ? this.freshCode(before, project, marking.id)
