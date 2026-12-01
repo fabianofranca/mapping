@@ -142,6 +142,18 @@ describe('Show on canvas: the panel', () => {
     expect(document.activeElement).toBe(eye());
   });
 
+  it('a close by resizing does not pull the focus out of another field', () => {
+    setup(true);
+    const other = document.createElement('input');
+    document.body.append(other);
+    fireEvent.click(eye());
+    other.focus();
+    fireEvent(window, new Event('resize'));
+    expect(noDialog()).toBeNull();
+    expect(document.activeElement).toBe(other);
+    other.remove();
+  });
+
   it('opens from the store flag too (the overflow item), and closing it sets the flag off', () => {
     const { h } = setup(false);
     act(() => {

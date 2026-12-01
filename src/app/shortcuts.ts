@@ -181,7 +181,7 @@ function modShortcut(e: KeyInfo, key: string): Shortcut | null {
  * focused window. Ctrl+Shift+number opens and closes the windows (Alt+number is the extra,
  * turned on by `altNumbers`), Ctrl+Shift+arrows resize them, Alt+↑/↓ moves through the
  * selection, Alt+N creates an annotation in the active layer, Alt+L locks/unlocks the
- * selected item, Alt+H turns on view mode, Ctrl/Cmd+C copies the item's reference, Ctrl/Cmd+G wraps the
+ * selected item, Ctrl/Cmd+C copies the item's reference, Ctrl/Cmd+G wraps the
  * selection, Ctrl+Alt+C copies the marking crop and Ctrl+=/−/0 control the zoom.
  */
 export function shortcutFor(e: KeyInfo, altNumbers = true): Shortcut | null {

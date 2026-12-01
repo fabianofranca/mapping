@@ -322,13 +322,13 @@ function sameSpecs(a: readonly DrawingSpec[], b: readonly DrawingSpec[]): boolea
 /** One entry per specialization of the layers, in the order of its first layer. */
 function specsOfLayers(
   layers: readonly Layer[],
-  specializations: readonly ProjectSpecialization[],
+  specializations: ReadonlyMap<string, ProjectSpecialization>,
 ): readonly DrawingSpec[] {
   const result = new Map<string, DrawingSpec>();
   for (const l of layers) {
     if (l.spec === null || result.has(l.spec.specId)) continue;
     const specId = l.spec.specId;
-    const name = specializations.find((x) => x.id === specId)?.spec?.name ?? specId;
+    const name = specializations.get(specId)?.spec?.name ?? specId;
     result.set(specId, { specId, name, color: l.color });
   }
   return [...result.values()];
@@ -1026,10 +1026,10 @@ export function createEditorDerived(
   let lastDrawingSpecs = NO_SPECS;
   const drawingSpecs = computed((): readonly DrawingSpec[] => {
     const layers = drawingLayers.value;
-    const specializations = project.value?.specializations;
+    const p = project.value;
     const next =
-      layers.length > 0 && specializations
-        ? specsOfLayers(layers, specializations)
+      layers.length > 0 && p
+        ? specsOfLayers(layers, projectIndex(p).specializations)
         : NO_SPECS;
     if (sameSpecs(next, lastDrawingSpecs)) return lastDrawingSpecs;
     lastDrawingSpecs = next.length === 0 ? NO_SPECS : next;

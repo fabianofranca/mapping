@@ -95,6 +95,16 @@ export function eyeControl(): HTMLElement | null {
   return lowHidden() ? overflowButton.current : eyeButton.current;
 }
 
+/** Focus is inside the panel or lost (on the page): a close by scroll or resize leaves another field's focus alone. */
+function focusWasHere(): boolean {
+  const active = document.activeElement;
+  return (
+    active === null ||
+    active === document.body ||
+    active.closest('[role="dialog"]') !== null
+  );
+}
+
 /**
  * The eye of the canvas bar (always enabled; accent dot while something is unchecked) and the
  * "Show on canvas" panel it opens. Closing the panel gives focus back to the eye, or to the "⋯"
@@ -104,7 +114,7 @@ export function CanvasFilterPanel() {
   const { ui } = useEditor();
   const onOpenChange = (next: boolean) => {
     ui.viewPanel.value = next;
-    if (!next) eyeControl()?.focus();
+    if (!next && focusWasHere()) eyeControl()?.focus();
   };
   return (
     <Popover

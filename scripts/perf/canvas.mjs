@@ -4,7 +4,8 @@
 //   npm run perf:canvas -- 500 2000        other sizes (multiples of 100)
 // Options (with none, the table is the usual one):
 //   --setas <n>      n arrows in the scenario (default: half the markings)
-//   --sem-setas      the canvas filter's Arrows unchecked (the eye's panel)
+//   --sem-setas      the canvas filter's Arrows unchecked (the eye's panel), right after the first draw:
+//                    the "open" column still holds that first draw with the arrows
 //   --componentes    adds, in each container, the 21 instances of the M3_SCREEN screen (Material 3;
 //                    the library goes to the folder's specs/material3/)
 //   --vezes <k>      runs k times and prints the median of each cell (default 1)
