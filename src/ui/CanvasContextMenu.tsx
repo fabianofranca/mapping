@@ -20,7 +20,7 @@ import { Icon } from './icons';
 import { MovePageMenuItems } from './MovePageMenuItems';
 import { createOpenScrollGuard } from './openScrollGuard';
 import { placeComment } from '../store/threadUi';
-import { editBlocked, peekSelectedItems, isItemSelected } from '../store/ui';
+import { peekSelectedItems, isItemSelected } from '../store/ui';
 import {
   blockedOutsideMain,
   PerspectiveMenuItems,
@@ -247,7 +247,8 @@ export function CanvasContextMenu({
 
   const copyable = canCopyItems(editor);
   // View offers no Edit-only item (stage #3181, decision 21): only Comment, Cite and Copy.
-  const structural = !editBlocked(editor.store, ui);
+  // A locked project keeps them disabled; only View takes them out.
+  const structural = ui.editing.value;
   const target = menu?.target;
   // An image with a file, in a browser that can read the clipboard: disabled while locked.
   const replaceId =
