@@ -317,10 +317,19 @@ The `…InView` functions return `null` in Full or when the usual rule applies, 
   (`image-overlap`) apply as in Full, and snapping into a container on release belongs to Full. The joint drag and the keyboard arrows
   (`itemsMoveInView`) move the roots in the perspective and, in the same operation, the rest as usual.
 - **"Full only"** (`principal-only`, a `StoreErrorCode` code; `principalOnly` tells the interface when to disable the command with the hint):
-  drawing a canvas marking that is not floating (the whole creating operation is refused), the arrow route (`setArrowRoute`,
-  `previewArrowRoute`: the arrow's ends remain), **Fit to materialization**, **Snap to anchor**, **Delete** of a root and resizing a canvas marking that is not
-  floating (moving remains). The pointer no longer starts the gesture: with no container under the point the Draw mode becomes pan, and only the arrow's
-  ends have a handle. Drawing inside a container works.
+  drawing a canvas marking that is not floating (the whole creating operation is refused), **Fit to materialization**, **Snap to anchor**,
+  **Delete** of a root and resizing a canvas marking that is not floating (moving remains). The pointer no longer starts the gesture: with no
+  container under the point the Draw mode becomes pan. Drawing inside a container works. The arrow route is no longer Full only (stage #2798).
+- **An arrow's layout in a perspective** (stage #2798, schema v28; `arrowStyleInView`, `arrowRouteInView`, `arrowEndpointInView` and
+  `useFullLayoutInView`, over the model's `setPerspectiveArrowLayout`/`clearPerspectiveArrowLayout`). With a perspective open, `setArrowStyle`,
+  `setArrowRoute` and `previewArrowRoute` write the perspective's entry (`perspectives[].arrows`: sides, points in the view's space and style) and
+  leave `arrows[]` as it was; the first edit copies what the perspective shows and applies the edit. `setArrowEndpoint` and `previewArrowEndpoint`
+  with the **same** marking write only that end's side in the entry; with **another** marking it stays a project change (`arrows[].from`/`to`) and,
+  if the perspective already has an entry, that end's side there becomes the given one, in the same undo entry. A waypoint or tip drag is one undo
+  entry as in Full. `useFullArrowLayout(arrowId)` removes the open perspective's entry in one undo entry (none without an entry or in Full). The
+  arrow's `locked` freezes the layout in every perspective (`locked`, for each edit and for "Use Full's layout"), and the review keeps refusing
+  with `reviewing`. An "Only me" perspective's entries are part of that perspective: they go to IndexedDB with it (never to `mapping.json`) and,
+  made "For everyone", to the file.
 - **Creating a root outside Full.** The new root (container or floating) enters the perspective where it was created, at the position it has in the
   project, and **arrives in Full** (`creationInPerspective` → `arriveInPrincipal`, `src/model/perspectivePlace.ts`): the place in Full is
   computed in the perspective's view (near the reference root, the other end of an arrow that links it; the nearest free one if

@@ -46,6 +46,9 @@ function checkEdit(edit: PerspectiveArrowEdit): void {
   if (edit.style !== undefined && !ARROW_STYLES.includes(edit.style)) {
     fail('invalid-value', String(edit.style));
   }
+  if (edit.points?.some((pt) => !Number.isFinite(pt.x) || !Number.isFinite(pt.y))) {
+    fail('invalid-arrow-route');
+  }
 }
 
 /** Whether two routes have the same points, in order. */
