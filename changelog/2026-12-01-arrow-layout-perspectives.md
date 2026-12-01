@@ -1,4 +1,4 @@
-# Arrow layout per perspective — [Não lançado] (épico `epic/arrow-layout-perspectives`, PR #3444, MCP 0.86.0, schema v28)
+# Arrow layout per perspective — 2026-12-01 (épico `epic/arrow-layout-perspectives`, PR #3444, MCP 0.86.0, schema v28)
 
 ## Adicionado
 
@@ -14,3 +14,7 @@
 ## Alterado
 
 - The `dist/index.html` ceiling went up 16 KiB, from 2965504 to 2981888, by the budget rule; above the limits, `bug` #3462 for the owner to review.
+
+## Corrigido
+
+- The "Send to perspective…" menu in Details is no longer cut by the panel's bottom edge: it opens upward when it does not fit below and there is room above, and scrolls into view otherwise. Every popover menu built on the same component (`MenuPopover`) gets the same behavior.
