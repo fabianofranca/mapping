@@ -1,4 +1,4 @@
-# Layers in Details — [Não lançado] (épico `epic/layers-in-details`, MCP 0.88.0, schema v29)
+# Layers in Details — [Não lançado] (épico `epic/layers-in-details`, PR #3487, MCP 0.88.0, schema v29)
 
 ## Alterado
 
