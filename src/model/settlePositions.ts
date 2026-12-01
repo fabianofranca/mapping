@@ -98,7 +98,9 @@ function slotOf(entry: SpaceEntry, i: number): number {
 /**
  * The entry with the box of the marking at position `i` replaced, copy on write: the previous
  * entry keeps its own boxes (undo and redo branches), the positions are shared. A buffer already
- * copied in this call (`own`) is written in place. `null` if `i` is not in the entry.
+ * copied in this call (`own`) is written in place. The copy has the length of `entry.boxes` (the
+ * next append still writes in place) and costs the boxes of one space, once per space per
+ * operation. `null` if `i` is not in the entry.
  */
 function moved(
   entry: SpaceEntry,
@@ -114,7 +116,9 @@ function moved(
   if (box.every((value, k) => entry.boxes[at + k] === value)) return entry;
   let { boxes } = entry;
   if (!own.has(boxes)) {
-    boxes = boxes.slice(0, entry.count * 4);
+    // Same length as the original, so the spare capacity survives: only the used prefix is copied.
+    boxes = new Float64Array(entry.boxes.length);
+    boxes.set(entry.boxes.subarray(0, entry.count * 4));
     own.add(boxes);
   }
   boxes.set(box, at);

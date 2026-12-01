@@ -120,15 +120,20 @@ export class Proposals {
     }
 
     const { loaded, result } = prepared;
-    const proposal = buildProposal(loaded.project, result.project, {
-      title,
-      description: args.description ?? null,
-      origin: args.origin ?? null,
-      author: args.author ?? this.clientName() ?? null,
-      createdAt: new Date(this.now()).toISOString(),
-      supersedes: previous?.id ?? null,
-      operations: storedOperations(args.operations),
-    });
+    const proposal = buildProposal(
+      loaded.project,
+      result.project,
+      {
+        title,
+        description: args.description ?? null,
+        origin: args.origin ?? null,
+        author: args.author ?? this.clientName() ?? null,
+        createdAt: new Date(this.now()).toISOString(),
+        supersedes: previous?.id ?? null,
+        operations: storedOperations(args.operations),
+      },
+      { catalog: loaded.catalog },
+    );
     if (proposal.changes.length === 0) {
       throw new ToolError(
         'no-changes',
