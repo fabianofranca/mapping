@@ -2524,6 +2524,17 @@ export const PROTOCOL_TERMS: readonly ProtocolTerm[] = [
     group: 'names',
   },
   { term: 'Onde o projeto é salvo', source: 'scripts/testing/cloud.mjs', group: 'names' },
+  // The tester's `state` line (stage #3181, decision 24): frozen, the tester's guide matches it.
+  {
+    term: 'edição: sim|não',
+    source: 'scripts/testing/cloud.mjs',
+    group: 'script-output',
+  },
+  {
+    term: "edição: ${state.editing ? 'sim' : 'não'}",
+    source: 'scripts/testing/cloud.mjs',
+    group: 'script-output',
+  },
   { term: 'título', source: 'scripts/testing/round-guide.mjs', group: 'script-output' },
   {
     term: 'já é o registrado; nada mudou',
