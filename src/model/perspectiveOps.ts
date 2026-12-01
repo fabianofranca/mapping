@@ -82,6 +82,16 @@ function startItems(p: Project, startFrom: PerspectiveStart): readonly Perspecti
   });
 }
 
+/** The own arrow layouts a new perspective inherits: those of a perspective source, none from Full or Empty. */
+function startArrows(startFrom: PerspectiveStart): Pick<Perspective, 'arrows'> {
+  if (startFrom === null || startFrom === 'empty') return {};
+  const list = startFrom.arrows;
+  if (!list || list.length === 0) return {};
+  return {
+    arrows: list.map((e) => ({ ...e, points: e.points.map((pt) => ({ ...pt })) })),
+  };
+}
+
 /**
  * Builds a new perspective (a value; the project or the browser stores it). "Start from":
  * the Main one takes all roots at their positions; Empty, none; a perspective, a copy of the
@@ -105,6 +115,7 @@ export function buildPerspective(
     name: args.name.trim(),
     hiddenLayers: [...(args.hiddenLayers ?? inherited)],
     items: startItems(p, startFrom),
+    ...startArrows(startFrom),
   };
   const clean = reconcilePerspective(p, p, raw);
   return { ...clean, hiddenLayers: normalizedLayers(p, clean.hiddenLayers) };

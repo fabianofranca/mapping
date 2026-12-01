@@ -8,6 +8,10 @@ import {
 } from './hierarchySettle';
 import { canEditArrow, requireUnlocked } from './locks';
 import { findById, normalizeOptionalName, updateById } from './project';
+import {
+  withClearedPerspectivePoints,
+  withoutPerspectiveArrows,
+} from './perspectiveArrows';
 import { projectIndex, idInUse } from './projectIndex';
 import { countBrokenRefs } from './refs';
 import {
@@ -312,6 +316,8 @@ export function withoutArrows(p: Project, arrowIds: ReadonlySet<string>): Projec
     ...p,
     arrows: p.arrows.filter((a) => !arrowIds.has(a.id)),
     annotations: p.annotations.filter((a) => !arrowIds.has(a.markingId)),
+    // The arrow's layouts in the perspectives go with it (v28).
+    perspectives: withoutPerspectiveArrows(p.perspectives, arrowIds),
   };
 }
 
@@ -451,7 +457,11 @@ export function setArrowEndpoint(
   const spaceChanged =
     arrowPointsSpace(p, moved).containerId !== arrowPointsSpace(p, arrow).containerId;
   const next = spaceChanged && moved.points.length > 0 ? { ...moved, points: [] } : moved;
-  return { ...p, arrows: updateById(p.arrows, arrowId, () => next) };
+  // The points of the perspectives' own layouts are in the same space: they go too (v28).
+  const perspectives = spaceChanged
+    ? withClearedPerspectivePoints(p.perspectives, new Set([arrowId]))
+    : p.perspectives;
+  return { ...p, arrows: updateById(p.arrows, arrowId, () => next), perspectives };
 }
 
 function samePoints(a: readonly ArrowPoint[], b: readonly ArrowPoint[]): boolean {

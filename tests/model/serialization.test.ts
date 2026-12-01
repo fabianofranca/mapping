@@ -326,3 +326,63 @@ describe('serializeSpec: completion (formatVersion 28)', () => {
     expect(serializeSpec(again.spec)).toBe(text);
   });
 });
+
+describe("serialization of the perspectives' own arrow layouts (v28)", () => {
+  it('writes the entries whole, only when not empty, and a round trip is stable', () => {
+    const base = sampleProject();
+    const entry = {
+      arrow: 'R1',
+      fromSide: 'top',
+      toSide: null,
+      points: [{ x: 1.5, y: 2 }],
+      style: 'straight',
+    } as const;
+    const withArrow = {
+      ...base,
+      arrows: [
+        {
+          id: 'R1',
+          from: 'M1',
+          to: 'M4',
+          fromSide: null,
+          toSide: null,
+          points: [],
+          style: 'curve' as const,
+          name: null,
+          locked: false,
+        },
+      ],
+      perspectives: [
+        { id: 'PS', name: 'View', hiddenLayers: [], items: [{ root: 'I1', x: 0, y: 0 }] },
+        {
+          id: 'PT',
+          name: 'Other',
+          hiddenLayers: [],
+          items: [{ root: 'I1', x: 0, y: 0 }],
+          arrows: [entry],
+        },
+        {
+          id: 'PU',
+          name: 'Empty list',
+          hiddenLayers: [],
+          items: [{ root: 'I1', x: 0, y: 0 }],
+          arrows: [],
+        },
+      ],
+    };
+    const text = serialize(withArrow);
+    const written = (JSON.parse(text) as { perspectives: Record<string, unknown>[] })
+      .perspectives;
+    expect(written.map((x) => 'arrows' in x)).toEqual([false, true, false]);
+    expect(Object.keys(written[1] as object)).toEqual([
+      'id',
+      'name',
+      'hiddenLayers',
+      'items',
+      'arrows',
+    ]);
+    const again = ok(text).project;
+    expect(again.perspectives[1]?.arrows).toEqual([entry]);
+    expect(serialize(again)).toBe(text);
+  });
+});

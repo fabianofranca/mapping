@@ -503,6 +503,10 @@ export const enUS = {
   'invariant.perspective-root-not-root':
     'perspective item is not a root (container without parent, canvas marking or floating)',
   'invariant.perspective-root-duplicate': 'root repeated in the perspective',
+  'invariant.perspective-arrow-missing':
+    'arrow with a layout of its own that does not exist in the project',
+  'invariant.perspective-arrow-duplicate':
+    'arrow with more than one layout of its own in the perspective',
   'invariant.perspective-layer-missing': 'hidden layer does not exist',
   'invariant.perspective-duplicate-name': 'duplicate perspective name',
   'invariant.arrival-root-missing': 'arrival root does not exist',

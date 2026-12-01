@@ -148,6 +148,18 @@ export function serialize(p: Project): string {
       name: x.name,
       hiddenLayers: [...x.hiddenLayers],
       items: x.items.map((item) => ({ root: item.root, x: item.x, y: item.y })),
+      // Written only when the perspective has layouts of its own (v28).
+      ...(x.arrows && x.arrows.length > 0
+        ? {
+            arrows: x.arrows.map((e) => ({
+              arrow: e.arrow,
+              fromSide: e.fromSide,
+              toSide: e.toSide,
+              points: e.points.map((pt) => ({ x: pt.x, y: pt.y })),
+              style: e.style,
+            })),
+          }
+        : {}),
     })),
     arrivals: p.arrivals.map((a) => ({
       root: a.root,

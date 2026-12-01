@@ -187,6 +187,15 @@ export const arrowSchema = z.object({
   locked: z.boolean().default(false),
 });
 
+/** The layout of an arrow in a perspective (v28): all five fields are required (a whole entry). */
+export const perspectiveArrowSchema = z.object({
+  arrow: id,
+  fromSide: z.enum(['top', 'right', 'bottom', 'left']).nullable(),
+  toSide: z.enum(['top', 'right', 'bottom', 'left']).nullable(),
+  points: z.array(pointSchema),
+  style: z.enum(['straight', 'curve', 'elbow']),
+});
+
 /** Position of a root in a perspective (v16). */
 export const perspectiveItemSchema = z.object({ root: id, x: finite, y: finite });
 
@@ -196,6 +205,11 @@ export const perspectiveSchema = z.object({
   name: z.string(),
   hiddenLayers: z.array(id),
   items: z.array(perspectiveItemSchema),
+  /** Layout of arrows of its own (v28); absent or empty reads as none. */
+  arrows: z
+    .array(perspectiveArrowSchema)
+    .optional()
+    .transform((list) => (list && list.length > 0 ? list : undefined)),
 });
 
 /** "Came from…" mark (v16). */

@@ -39,6 +39,7 @@ export * from './exif';
 export { detectFormat, readSize, type ImageFormat } from './imageHeader';
 export * from './markings';
 export * from './arrows';
+export * from './perspectiveArrows';
 export * from './anchors';
 export * from './anchorPlacement';
 export * from './anchorDefaults';

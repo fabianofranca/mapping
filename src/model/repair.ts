@@ -93,6 +93,8 @@ const REPAIRABLE: ReadonlySet<InvariantCode> = new Set<InvariantCode>([
   'perspective-root-not-root',
   'perspective-root-duplicate',
   'perspective-layer-missing',
+  'perspective-arrow-missing',
+  'perspective-arrow-duplicate',
   'perspective-duplicate-name',
   'arrival-root-missing',
   'arrival-root-not-root',
@@ -136,7 +138,8 @@ const MAX_ROUNDS = 8;
  * one with the higher index goes to the right of the previous ones; arrow with a nonexistent
  * endpoint (or one that is not a marking) or linked to itself → removed, and its annotations go
  * in the next round (the owner stopped existing); perspective (v16): nonexistent root item, one
- * that is not a root or repeated → removed, nonexistent hidden layer → dropped from the list,
+ * that is not a root or repeated → removed, an own arrow layout of a nonexistent arrow → removed and a repeated one → the
+ * first stays, nonexistent hidden layer → dropped from the list,
  * repeated id → the repeated one gets a new id, repeated name → the repeated one gets " (2)",
  * " (3)"…; arrival of a nonexistent root, one that is not a root or repeated → removed; anchor
  * (v20) with a nonexistent target, itself, in another space or in a cycle → the marking is left
@@ -526,21 +529,40 @@ function numberedName(name: string, taken: ReadonlySet<string>): string {
   }
 }
 
-/** Without the nonexistent hidden layers and without the items with an invalid or repeated root. */
+/** The own arrow layouts without those of a nonexistent arrow and without the repeated ones (the first stays). */
+function cleanArrowEntries(
+  x: Perspective,
+  badArrows: ReadonlySet<string>,
+): Perspective['arrows'] {
+  const seen = new Set<string>();
+  const kept = (x.arrows ?? []).filter(({ arrow }) => {
+    if (badArrows.has(arrow) || seen.has(arrow)) return false;
+    seen.add(arrow);
+    return true;
+  });
+  return kept.length > 0 ? kept : undefined;
+}
+
+/** Without the nonexistent hidden layers and without the items with an invalid or repeated root; the arrow layouts too. */
 function cleanPerspective(
   x: Perspective,
   badRoots: ReadonlySet<string>,
   badLayers: ReadonlySet<string>,
+  badArrows: ReadonlySet<string>,
 ): Perspective {
   const seen = new Set<string>();
+  const { arrows: _before, ...rest } = x;
+  void _before;
+  const arrows = cleanArrowEntries(x, badArrows);
   return {
-    ...x,
+    ...rest,
     hiddenLayers: x.hiddenLayers.filter((layer) => !badLayers.has(layer)),
     items: x.items.filter(({ root }) => {
       if (badRoots.has(root) || seen.has(root)) return false;
       seen.add(root);
       return true;
     }),
+    ...(arrows ? { arrows } : {}),
   };
 }
 
@@ -585,6 +607,7 @@ function repairPerspectives(
 ): { perspectives: readonly Perspective[]; arrivals: readonly Arrival[] } {
   const badRoots = new Set<string>();
   const badLayers = new Set<string>();
+  const badArrows = new Set<string>();
   const badArrivals = new Set<string>();
   // What each code says to remove (the repeated root and the repeated id and name are not here:
   // there is no invalid value, only the second use).
@@ -592,6 +615,7 @@ function repairPerspectives(
     'perspective-root-missing': badRoots,
     'perspective-root-not-root': badRoots,
     'perspective-layer-missing': badLayers,
+    'perspective-arrow-missing': badArrows,
     'arrival-root-missing': badArrivals,
     'arrival-root-not-root': badArrivals,
   };
@@ -609,7 +633,7 @@ function repairPerspectives(
   const seen = new Set<string>();
   return {
     perspectives: uniquePerspectives(
-      p.perspectives.map((x) => cleanPerspective(x, badRoots, badLayers)),
+      p.perspectives.map((x) => cleanPerspective(x, badRoots, badLayers, badArrows)),
       newId,
     ),
     // The repeated arrival (same root) loses the second one.
