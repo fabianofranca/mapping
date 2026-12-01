@@ -40,7 +40,7 @@ import type {
   TextRunItem,
   TextRunTemplate,
 } from './componentFormat';
-import { isRunsTable } from './componentFormat';
+import { isBranchingTemplate, isRunsTable } from './componentFormat';
 import { templateMessage } from '../messages';
 import { textsOf } from '../messages/collector';
 import type { ModelMessage } from '../modelMessage';
@@ -321,16 +321,28 @@ export function expandRepeats(
       ? { rows: countRows(node), columns: new Set() }
       : tableRows(node.field ?? '', node.template);
 
-  /** A runs table item: one scoped copy of its `template` (a run) per row of the field. */
+  /**
+   * A runs table item: one scoped copy of its `template` (a run) per row of the field. A `$switch`
+   * or `$if` template picks the run of each row, with the row's columns and `$index` in scope; a
+   * row that picks none gives no run.
+   */
   const expandRunsTable = (item: RunsTableTemplate): TextRunTemplate[] => {
     const n = counter++;
     const { rows, columns } = tableRows(item.field, item.template);
     columns.add(INDEX_FIELD);
-    return rows.map((row, i): TextRunTemplate => {
+    const branching = isBranchingTemplate(item.template);
+    return rows.flatMap((row, i): TextRunTemplate[] => {
       const scope = `$r${n}_${i}`;
       for (const name of columns)
         extra[`${scope}:${name}`] = name === INDEX_FIELD ? i : (row[name] ?? null);
-      return scoped(item.template, columns, scope, new Set()) as TextRunTemplate;
+      const copy = scoped(item.template, columns, scope, new Set());
+      if (!branching) return [copy as TextRunTemplate];
+      const run = evaluate<TextRunTemplate | undefined>(
+        copy as Expr<TextRunTemplate | undefined>,
+        { ...values, ...extra },
+        undefined,
+      );
+      return run === undefined ? [] : [run];
     });
   };
 

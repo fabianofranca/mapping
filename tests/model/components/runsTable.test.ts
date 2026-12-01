@@ -404,3 +404,375 @@ describe('a runs table out of the `runs` list', () => {
     ).toEqual(['x']);
   });
 });
+
+// ---------------------------------------------------------------------------------------
+// FB3 of #3131 (#3161): the `template` chooses its run per row (`$switch` / `$if`)
+// ---------------------------------------------------------------------------------------
+
+const KIND_ROWS = [
+  { kind: 'text', text: 'Paid ' },
+  { kind: 'icon', name: 'check' },
+  { kind: 'text', text: ' today' },
+];
+
+const KIND_SWITCH = {
+  $switch: 'kind',
+  cases: { text: { text: { $field: 'text' } }, icon: { icon: { $field: 'name' } } },
+};
+
+const branching = (template: unknown): unknown[] => [{ field: 'pieces', template }];
+
+describe('parse of a branching runs table template', () => {
+  it('a $switch of runs and a $if of runs are valid', () => {
+    expect(errors(branching(KIND_SWITCH))).toEqual([]);
+    expect(
+      errors(
+        branching({
+          ...KIND_SWITCH,
+          default: { text: 'fallback', color: { $field: 'color' } },
+        }),
+      ),
+    ).toEqual([]);
+    expect(
+      errors(
+        branching({
+          $if: { $has: 'name' },
+          then: { icon: { $field: 'name' } },
+          else: { text: { $field: 'text' } },
+        }),
+      ),
+    ).toEqual([]);
+    expect(errors(branching({ $if: { $has: 'name' }, then: { icon: 'check' } }))).toEqual(
+      [],
+    );
+  });
+
+  it('each branch is checked like a run, at its own path', () => {
+    const at = 'template.children[0].runs[0].template';
+    expect(
+      errors(
+        branching({
+          $switch: 'kind',
+          cases: {
+            text: { text: 'a', bold: true },
+            icon: { icon: 'check', weight: 400 },
+          },
+          default: { text: 'b', color: 5 },
+        }),
+      ),
+    ).toEqual([
+      `${at}.cases.text.bold: unknown key: bold`,
+      `${at}.cases.icon.weight: unknown key: weight`,
+      `${at}.default.color: expected a color (non-empty text)`,
+    ]);
+    expect(
+      errors(
+        branching({
+          $if: { $has: 'name' },
+          then: { text: 'a', bold: true },
+          else: { icon: 'check', weight: 400 },
+        }),
+      ),
+    ).toEqual([
+      `${at}.then.bold: unknown key: bold`,
+      `${at}.else.weight: unknown key: weight`,
+    ]);
+  });
+
+  it('a branch that is not a run object is `expected an object (run)`', () => {
+    const at = 'template.children[0].runs[0].template';
+    expect(errors(branching({ $switch: 'kind', cases: { text: 'plain' } }))).toEqual([
+      `${at}.cases.text: expected an object (run)`,
+    ]);
+    expect(errors(branching({ $switch: 'kind', cases: {}, default: 3 }))).toEqual([
+      `${at}.default: expected an object (run)`,
+    ]);
+    expect(errors(branching({ $if: { $has: 'a' }, then: [{ text: 'x' }] }))).toEqual([
+      `${at}.then: expected an object (run)`,
+    ]);
+    expect(
+      errors(branching({ $if: { $has: 'a' }, then: { text: 'x' }, else: null })),
+    ).toEqual([`${at}.else: expected an object (run)`]);
+  });
+
+  it('a nested $switch or $if as a branch is refused the same way', () => {
+    const at = 'template.children[0].runs[0].template';
+    expect(errors(branching({ $switch: 'kind', cases: { text: KIND_SWITCH } }))).toEqual([
+      `${at}.cases.text: expected an object (run)`,
+    ]);
+    expect(
+      errors(
+        branching({
+          $if: { $has: 'a' },
+          then: { text: 'x' },
+          else: { $if: { $has: 'b' }, then: { text: 'y' } },
+        }),
+      ),
+    ).toEqual([`${at}.else: expected an object (run)`]);
+  });
+
+  it('the selector, the cases and the condition are checked', () => {
+    const at = 'template.children[0].runs[0].template';
+    expect(errors(branching({ $switch: '', cases: {} }))).toEqual([
+      `${at}.$switch: expected a field key (non-empty text)`,
+    ]);
+    expect(errors(branching({ $switch: 'kind' }))).toEqual([
+      `${at}.cases: expected an object of cases`,
+    ]);
+    expect(errors(branching({ $switch: 'kind', cases: {}, other: 1 }))).toEqual([
+      `${at}.other: unknown key: other`,
+    ]);
+    expect(errors(branching({ $if: { $has: 'a' } }))).toEqual([
+      `${at}.then: required field`,
+    ]);
+    expect(errors(branching({ $if: { bogus: 1 }, then: { text: 'x' } }))).toHaveLength(1);
+    expect(
+      errors(branching({ $if: { $has: 'a' }, then: { text: 'x' }, extra: 1 })),
+    ).toEqual([`${at}.extra: unknown key: extra`]);
+  });
+
+  it('$switch and $if together are refused', () => {
+    expect(
+      errors(branching({ ...KIND_SWITCH, $if: { $has: 'a' }, then: { text: 'x' } }))
+        .length,
+    ).toBeGreaterThan(0);
+  });
+
+  it('$index is valid as the selector and in a condition, and the branches warn like runs', () => {
+    expect(
+      errors(branching({ $switch: '$index', cases: { '0': { text: 'first' } } })),
+    ).toEqual([]);
+    const parsed = parseComponent(
+      component(
+        branching({
+          $switch: 'kind',
+          cases: { text: { text: 'a', color: '#12', family: 'Inter, "aberta' } },
+        }),
+      ),
+    );
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    const paths = parsed.warnings.map((w) => w.path);
+    expect(paths).toContain('template.children[0].runs[0].template.cases.text.color');
+    expect(paths).toContain('template.children[0].runs[0].template.cases.text.family');
+  });
+
+  it('collectFieldKeys counts the table field and the selector of a type-level read', () => {
+    const parsed = parseComponent(component(branching(KIND_SWITCH)));
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect([...collectFieldKeys(parsed.component)]).toEqual(['pieces']);
+  });
+
+  it('referencedFields reaches the selector and the branches of the template', () => {
+    const raw = component([
+      {
+        field: 'pieces',
+        template: {
+          $switch: 'kind',
+          cases: { text: { text: { $field: 'text' } } },
+          default: { text: { $field: 'fallback' } },
+        },
+      },
+    ]);
+    expect([...referencedFields(raw.template)].sort()).toEqual(['pieces']);
+    const inner = [
+      {
+        field: 'pieces',
+        template: {
+          $if: { $has: 'a' },
+          then: { icon: { $field: 'b' } },
+          else: { text: { $field: 'c' } },
+        },
+      },
+    ];
+    expect([...referencedFields(inner[0]!.template)].sort()).toEqual(['a', 'b', 'c']);
+  });
+
+  it('the JSON schema accepts the branching template and refuses a bad branch', () => {
+    const schema = JSON.parse(readFileSync('docs/component.schema.json', 'utf8'));
+    expect(checkSchema(schema, component(branching(KIND_SWITCH)))).toEqual([]);
+    expect(
+      checkSchema(
+        schema,
+        component(
+          branching({
+            $if: { $has: 'a' },
+            then: { text: 'x' },
+            else: { icon: 'check' },
+          }),
+        ),
+      ),
+    ).toEqual([]);
+    expect(
+      checkSchema(
+        schema,
+        component(
+          branching({ $switch: 'kind', cases: { text: { text: 'a', bold: 1 } } }),
+        ),
+      ).length,
+    ).toBeGreaterThan(0);
+    expect(
+      checkSchema(
+        schema,
+        component(branching({ $switch: 'kind', cases: { text: KIND_SWITCH } })),
+      ).length,
+    ).toBeGreaterThan(0);
+  });
+});
+
+describe('expandRepeats: branching runs table template', () => {
+  it('each row keeps the run of its branch, in order, scoped to the row', () => {
+    const out = expandedRuns(branching(KIND_SWITCH), { pieces: KIND_ROWS });
+    expect(out.runs).toEqual([
+      { text: { $field: '$r0_0:text' } },
+      { icon: { $field: '$r0_1:name' } },
+      { text: { $field: '$r0_2:text' } },
+    ]);
+    expect(out.values['$r0_1:name']).toBe('check');
+  });
+
+  it('a row with no matching case and no default gives no run, with no warning', () => {
+    const out = expandedRuns(branching(KIND_SWITCH), {
+      pieces: [
+        { kind: 'text', text: 'a' },
+        { kind: 'other' },
+        {},
+        { kind: 'icon', name: 'check' },
+      ],
+    });
+    expect(out.runs).toHaveLength(2);
+    expect(out.warnings).toEqual([]);
+  });
+
+  it('the default catches the rows no case matches', () => {
+    const out = expandedRuns(
+      branching({ ...KIND_SWITCH, default: { text: 'unknown' } }),
+      { pieces: [{ kind: 'x' }, { kind: 'text', text: 'a' }] },
+    );
+    expect(out.runs).toEqual([{ text: 'unknown' }, { text: { $field: '$r0_1:text' } }]);
+  });
+
+  it('$if reads a column of the row', () => {
+    const template = {
+      $if: { $has: 'name' },
+      then: { icon: { $field: 'name' } },
+      else: { text: { $field: 'text' } },
+    };
+    const out = expandedRuns(branching(template), {
+      pieces: [{ text: 'a' }, { name: 'check' }],
+    });
+    expect(out.runs).toEqual([
+      { text: { $field: '$r0_0:text' } },
+      { icon: { $field: '$r0_1:name' } },
+    ]);
+  });
+
+  it('a false $if with no else gives no run', () => {
+    const out = expandedRuns(
+      branching({ $if: { $has: 'name' }, then: { icon: { $field: 'name' } } }),
+      { pieces: [{ text: 'a' }, { name: 'check' }, { text: 'b' }] },
+    );
+    expect(out.runs).toEqual([{ icon: { $field: '$r0_1:name' } }]);
+  });
+
+  it('$index works in the selector and in a condition', () => {
+    const bySwitch = expandedRuns(
+      branching({
+        $switch: '$index',
+        cases: { '0': { text: 'first' }, '2': { text: 'third' } },
+      }),
+      { pieces: [{}, {}, {}] },
+    );
+    expect(bySwitch.runs).toEqual([{ text: 'first' }, { text: 'third' }]);
+    const byIf = expandedRuns(
+      branching({
+        $if: { $eq: ['$index', 1] },
+        then: { text: 'one' },
+        else: { text: 'other' },
+      }),
+      { pieces: [{}, {}, {}] },
+    );
+    expect(byIf.runs).toEqual([{ text: 'other' }, { text: 'one' }, { text: 'other' }]);
+  });
+
+  it('a column shadows a type field that the selector names', () => {
+    const out = expandedRuns(branching(KIND_SWITCH), {
+      pieces: [{ kind: 'icon', name: 'check' }],
+      kind: 'text',
+    });
+    expect(out.runs).toEqual([{ icon: { $field: '$r0_0:name' } }]);
+  });
+
+  it('a selector that is no column reads the type field', () => {
+    const template = {
+      $switch: 'mode',
+      cases: { a: { text: { $field: 'text' } }, b: { text: 'B' } },
+    };
+    const a = expandedRuns(branching(template), { pieces: [{ text: 'x' }], mode: 'a' });
+    expect(a.runs).toEqual([{ text: { $field: '$r0_0:text' } }]);
+    const b = expandedRuns(branching(template), { pieces: [{ text: 'x' }], mode: 'b' });
+    expect(b.runs).toEqual([{ text: 'B' }]);
+  });
+
+  it('expressions in the chosen branch keep reading the row', () => {
+    const out = expandedRuns(
+      branching({
+        $switch: 'kind',
+        cases: {
+          text: {
+            text: { $field: 'text' },
+            weight: { $switch: 'style', cases: { b: 700 } },
+          },
+        },
+      }),
+      { pieces: [{ kind: 'text', text: 'a', style: 'b' }] },
+    );
+    expect(out.runs[0]!.weight).toMatchObject({ $switch: '$r0_0:style' });
+  });
+
+  it('a single-run template expands exactly as before', () => {
+    const out = expandedRuns([TABLE], { pieces: ROWS });
+    expect(out.runs).toHaveLength(3);
+  });
+});
+
+describe('layout of a branching runs table', () => {
+  const pieceTexts = (node: TextNode): string[] =>
+    (node.runLayout?.lines ?? []).flatMap((l) =>
+      l.pieces.map((p) => (p.inline === true ? '[icon]' : p.text)),
+    );
+
+  it('text, icon and text rows draw in order and wrap as one text', () => {
+    const node = textNodes(
+      component(branching(KIND_SWITCH)),
+      { pieces: KIND_ROWS },
+      300,
+    )[0]!;
+    expect(pieceTexts(node)).toEqual(['Paid ', '[icon]', ' today']);
+    const narrow = textNodes(
+      component([{ text: 'start ' }, ...branching(KIND_SWITCH), { text: ' end' }]),
+      { pieces: KIND_ROWS },
+      60,
+    )[0]!;
+    expect((narrow.runLayout?.lines ?? []).length).toBeGreaterThan(1);
+    expect(pieceTexts(narrow).join('').replace(/\s+/g, '')).toBe(
+      'startPaid[icon]todayend',
+    );
+  });
+
+  it('a row with no branch draws nothing between its neighbors', () => {
+    const node = textNodes(
+      component(branching(KIND_SWITCH)),
+      {
+        pieces: [
+          { kind: 'text', text: 'a' },
+          { kind: 'none' },
+          { kind: 'text', text: 'b' },
+        ],
+      },
+      300,
+    )[0]!;
+    expect(pieceTexts(node).join('')).toBe('ab');
+  });
+});

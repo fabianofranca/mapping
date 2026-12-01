@@ -71,4 +71,57 @@ describe('validateLibrary: icon runs', () => {
       `warning ${SPEC} layers[0].annotationTypes[0].fields[0].options[1]: the option "cloud" of the field "icon" is not in the icon set; the drawing falls back to the placeholder`,
     );
   });
+
+  describe('in the branches of a runs table template (#3161)', () => {
+    const table = (template: unknown): unknown[] => [{ field: 'rows', template }];
+    const errorsOf = (runs: unknown[]): string[] => {
+      const json = JSON.parse(read('components/badge.json'));
+      json.template.children.push({ type: 'text', runs });
+      return brief(
+        validateLibrary({
+          files: pack({ 'components/badge.json': JSON.stringify(json) }),
+        }).errors,
+      ).filter((line) => line.includes('does not exist in the icon set'));
+    };
+    const at = 'error components/badge.json template.children[1].runs[0].template';
+    const missing = (path: string, name: string): string =>
+      `${at}.${path}: the icon "${name}" does not exist in the icon set (icons/set.json)`;
+
+    it('a literal name in the set passes in every branch', () => {
+      expect(
+        errorsOf(
+          table({
+            $switch: 'kind',
+            cases: { text: { text: 'a' }, icon: { icon: 'check' } },
+            default: { icon: 'check' },
+          }),
+        ),
+      ).toEqual([]);
+    });
+
+    it('a literal name outside the set is an error at the branch path', () => {
+      expect(
+        errorsOf(
+          table({
+            $switch: 'kind',
+            cases: { icon: { icon: 'cloud' }, other: { icon: 'check' } },
+            default: { icon: 'sun' },
+          }),
+        ),
+      ).toEqual([missing('cases.icon.icon', 'cloud'), missing('default.icon', 'sun')]);
+      expect(
+        errorsOf(
+          table({
+            $if: { $has: 'name' },
+            then: { icon: 'cloud' },
+            else: { icon: 'sun' },
+          }),
+        ),
+      ).toEqual([missing('then.icon', 'cloud'), missing('else.icon', 'sun')]);
+    });
+
+    it('a single-run template keeps its path', () => {
+      expect(errorsOf(table({ icon: 'cloud' }))).toEqual([missing('icon', 'cloud')]);
+    });
+  });
 });

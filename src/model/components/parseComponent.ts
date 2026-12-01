@@ -19,7 +19,9 @@ import {
   STROKE_SIDES,
   isRowsNode,
   isRunsKey,
+  isBranchingTemplate,
   isRunsTable,
+  runsTableBranches,
   type ComponentFile,
 } from './componentFormat';
 import { checkRemoteImageUrl } from '../remoteImages';
@@ -1379,12 +1381,48 @@ function checkRun(value: unknown, path: string, out: Ctx): void {
   if ('italic' in value) checkBoolExpr(value.italic, join(path, 'italic'), out);
 }
 
-/** A runs table item (v4): `{ field, template }`, `field` the key of a `table` field and `template` ONE run. */
+/** A result of a branching runs table `template`: a run; a nested `$switch` or `$if` is not one. */
+function checkRunsBranch(value: unknown, path: string, out: Ctx): void {
+  if (isBranchingTemplate(value)) return add(out, path, 'expected an object (run)');
+  checkRun(value, path, out);
+}
+
+/** A branching runs table `template` with `$switch`: the field key, the cases and the `default`, each result a run. */
+function checkRunsSwitch(value: Rec, path: string, out: Ctx): void {
+  checkKeys(value, ['$switch', 'cases', 'default'], path, out);
+  checkFieldKey(value.$switch, join(path, '$switch'), out);
+  const cases = join(path, 'cases');
+  if (!isRecord(value.cases)) add(out, cases, 'expected an object of cases');
+  else
+    for (const [key, run] of Object.entries(value.cases))
+      checkRunsBranch(run, join(cases, key), out);
+  if ('default' in value) checkRunsBranch(value.default, join(path, 'default'), out);
+}
+
+/** A branching runs table `template` with `$if`: the condition, `then` and `else`, each result a run. */
+function checkRunsIf(value: Rec, path: string, out: Ctx): void {
+  checkKeys(value, ['$if', 'then', 'else'], path, out);
+  checkCondition(value.$if, join(path, '$if'), out);
+  if (!('then' in value)) add(out, join(path, 'then'), 'required field');
+  else checkRunsBranch(value.then, join(path, 'then'), out);
+  if ('else' in value) checkRunsBranch(value.else, join(path, 'else'), out);
+}
+
+/** The `template` of a runs table: ONE run, or a `$switch` / `$if` whose results are runs (one level). */
+function checkRunsTemplate(value: unknown, path: string, out: Ctx): void {
+  if (!isBranchingTemplate(value)) return checkRun(value, path, out);
+  if ('$switch' in value && '$if' in value)
+    return add(out, path, 'expression with more than one operator: $switch, $if');
+  if ('$switch' in value) return checkRunsSwitch(value, path, out);
+  checkRunsIf(value, path, out);
+}
+
+/** A runs table item (v4): `{ field, template }`, `field` the key of a `table` field and `template` ONE run, or a `$switch` / `$if` of runs. */
 function checkRunsTable(value: Rec, path: string, out: Ctx): void {
   checkKeys(value, ['field', 'template'], path, out);
   if ('field' in value) checkString(value.field, join(path, 'field'), out);
   else add(out, join(path, 'field'), 'required field');
-  if ('template' in value) checkRun(value.template, join(path, 'template'), out);
+  if ('template' in value) checkRunsTemplate(value.template, join(path, 'template'), out);
   else add(out, join(path, 'template'), 'required field');
 }
 
@@ -2294,10 +2332,14 @@ function paddingSpacingVersionIssues(
     if (Array.isArray(node.runs))
       node.runs.forEach((item: unknown, i) => {
         const base = `${join(at, 'runs')}[${i}]`;
-        const table = isRunsTable(item);
-        const run = table ? item.template : item;
-        if (isRecord(run))
-          items(run.padding, `${table ? join(base, 'template') : base}.padding`);
+        const branches = isRunsTable(item)
+          ? runsTableBranches(item.template).map((b) => ({
+              run: b.run,
+              at: join(base, b.path),
+            }))
+          : [{ run: item, at: base }];
+        for (const { run, at: runAt } of branches)
+          if (isRecord(run)) items(run.padding, `${runAt}.padding`);
       });
     if (isRecord(node.font) && 'letterSpacing' in node.font)
       percents(node.font.letterSpacing, join(at, 'font.letterSpacing'));
@@ -3170,15 +3212,20 @@ function nodeColorWarnings(
     out.push(...colorWarning(node.stroke.color, join(path, 'stroke.color')));
   if (Array.isArray(node.runs))
     node.runs.forEach((item: unknown, i) => {
-      const table = isRunsTable(item);
-      const run = table ? (item as { template: unknown }).template : item;
-      if (!isRecord(run)) return;
       const base = `${join(path, 'runs')}[${i}]`;
-      const at = table ? join(base, 'template') : base;
-      out.push(
-        ...colorWarning(run.color, join(at, 'color')),
-        ...colorWarning(run.background, join(at, 'background')),
-      );
+      const branches = isRunsTable(item)
+        ? runsTableBranches(item.template).map((b) => ({
+            run: b.run,
+            at: join(base, b.path),
+          }))
+        : [{ run: item, at: base }];
+      for (const { run, at } of branches) {
+        if (!isRecord(run)) continue;
+        out.push(
+          ...colorWarning(run.color, join(at, 'color')),
+          ...colorWarning(run.background, join(at, 'background')),
+        );
+      }
     });
   return out;
 }
@@ -3195,11 +3242,10 @@ function collectWarnings(node: unknown, path: string): ComponentIssue[] {
   if (Array.isArray(node.runs))
     node.runs.forEach((item: unknown, i) => {
       const at = `${join(path, 'runs')}[${i}]`;
-      out.push(
-        ...(isRunsTable(item)
-          ? familyWarning(item.template, join(at, 'template'))
-          : familyWarning(item, at)),
-      );
+      if (isRunsTable(item))
+        for (const branch of runsTableBranches(item.template))
+          out.push(...familyWarning(branch.run, join(at, branch.path)));
+      else out.push(...familyWarning(item, at));
     });
   const children = Array.isArray(node.children) ? node.children : [];
   children.forEach((child: unknown, i) =>
