@@ -17,7 +17,6 @@ export const MODEL_ERROR_MESSAGES: Readonly<Record<ModelErrorCode, string>> = {
   'invalid-name': 'empty or invalid name',
   'invalid-color': 'invalid color: use #RRGGBB',
   'invalid-index': 'position outside the list',
-  'last-layer': 'the project must keep at least one layer',
   'invalid-dimensions': 'invalid container dimensions (integers from 1 to 20000)',
   'invalid-placement': 'invalid container position or scale (scale > 0)',
   'image-overlap': 'the container would overlap another container on the canvas',

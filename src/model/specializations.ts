@@ -272,7 +272,6 @@ export function removeSpecialization(
   if (mode === 'delete') {
     const doomed = annotationsOfSpec(p, specId);
     const layers = p.layers.filter((l) => l.spec?.specId !== specId);
-    if (layers.length === 0) fail('last-layer');
     return applyNatureChanges(
       p,
       pruneHiddenLayers({

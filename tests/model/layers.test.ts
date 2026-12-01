@@ -62,8 +62,9 @@ describe('layers', () => {
     expect(next.markings).toBe(p.markings);
   });
 
-  it('does not delete the last layer', () => {
-    expect(() => removeLayer(emptyProject(), 'L1')).toThrow('last-layer');
+  it('deletes the only layer, leaving the project with none', () => {
+    const only = removeLayer(removeLayer(sampleProject(), 'L2'), 'L1');
+    expect(expectValid(only).layers).toEqual([]);
   });
 
   it('does not change the original project (immutable)', () => {

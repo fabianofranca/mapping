@@ -129,13 +129,9 @@ export function layerDeletionImpact(
   return { annotations: doomed.size, byLayer, brokenRefs: countBrokenRefs(p, after) };
 }
 
-/**
- * Deletes the layer, its annotations and the ones linked to them in other layers.
- * The project must keep at least one layer.
- */
+/** Deletes the layer, its annotations and the ones linked to them in other layers. */
 export function removeLayer(p: Project, layerId: string): Project {
   checkFreeLayer(p, layerId);
-  if (p.layers.length === 1) fail('last-layer');
   const without = withoutAnnotations(p, doomedByLayer(p, layerId));
   return pruneHiddenLayers({
     ...without,
