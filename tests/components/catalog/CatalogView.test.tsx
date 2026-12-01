@@ -478,6 +478,14 @@ describe('gallery', () => {
     const galleryCalls = () => rasterize.mock.calls.length;
     await user.click(entryButton('Chip'));
     await user.click(entryButton('Button'));
+    // A late rasterization of the first visits must not count as a new one (loaded runners).
+    let last = -1;
+    await waitFor(() => {
+      const now = galleryCalls();
+      const stable = now === last;
+      last = now;
+      expect(stable).toBe(true);
+    });
     const after = galleryCalls();
     await user.click(entryButton('Chip'));
     await user.click(entryButton('Button'));
