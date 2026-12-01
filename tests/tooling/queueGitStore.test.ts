@@ -307,14 +307,13 @@ describe('painel.py init-store', () => {
     const toolsCfg = readJson<{ tools: Record<string, JsonObj> }>(
       path.join(storeDir, 'config', 'tools.json'),
     );
-    expect(Object.keys(toolsCfg.tools)).toEqual([
-      'claude-code',
-      'antigravity-hydrogen',
-      'antigravity-carbon',
-      'antigravity-neon',
-    ]);
+    expect(Object.keys(toolsCfg.tools)).toEqual(['claude-code', 'generic-runner']);
     expect(toolsCfg.tools['claude-code']?.max_slots).toBe(2);
-    expect(toolsCfg.tools['antigravity-neon']?.max_slots).toBe(1);
+    expect(toolsCfg.tools['generic-runner']?.max_slots).toBe(2);
+    expect(
+      (toolsCfg.tools['generic-runner']?.context_control as JsonObj | undefined)?.mode,
+    ).toBe('budget');
+    expect(toolsCfg.tools['generic-runner']?.tiers).toEqual(['lite', 'fast', 'standard']);
 
     expect(readJson(path.join(storeDir, 'state', 'queue.json'))).toEqual([]);
     expect(readJson(path.join(storeDir, 'state', 'log.json'))).toEqual([]);

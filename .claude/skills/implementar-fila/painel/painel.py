@@ -2554,23 +2554,7 @@ STORE_DEFAULT_TOOLS_CONFIG = {
                 ],
             },
         },
-        "antigravity-hydrogen": {
-            "max_slots": 2,
-            "capabilities": ["code", "browser-xvfb", "spawn-children"],
-            "subagent_model": "inherit",
-            "context_control": {
-                "mode": "budget",
-                "max_jobs_per_session": 12,
-                "max_session_hours": 6,
-                "tester_batch_steps": 10,
-            },
-            "tiers": ["lite", "fast"],
-            "routing": {
-                "mode": "only",
-                "job_kinds": ["epic_init", "sync_main", "tester", "retest", "via_rapida"],
-            },
-        },
-        "antigravity-carbon": {
+        "generic-runner": {
             "max_slots": 2,
             "capabilities": ["code", "browser-xvfb", "spawn-children"],
             "subagent_model": "inherit",
@@ -2582,27 +2566,11 @@ STORE_DEFAULT_TOOLS_CONFIG = {
                 "max_local_gate_cycles": 3,
                 "max_ci_fix_commits": 2,
             },
-            "tiers": ["standard"],
+            "tiers": ["lite", "fast", "standard"],
             "routing": {
-                "mode": "only",
+                "mode": "prefer",
                 "issue_kinds": ["bug", "etapa", "via-rapida"],
-                "job_kinds": ["phase", "fix", "sync_main", "via_rapida", "closing"],
-            },
-        },
-        "antigravity-neon": {
-            "max_slots": 1,
-            "capabilities": ["code", "spawn-children"],
-            "subagent_model": "inherit",
-            "context_control": {
-                "mode": "budget",
-                "max_jobs_per_session": 8,
-                "max_session_hours": 6,
-            },
-            "tiers": ["reasoning"],
-            "routing": {
-                "mode": "only",
-                "job_kinds": ["code_review", "ci_cycle_diagnosis"],
-                "prefer_cross_review": True,
+                "job_kinds": ["epic_init", "phase", "fix", "sync_main", "tester", "retest", "via_rapida", "closing"],
             },
         },
     }
