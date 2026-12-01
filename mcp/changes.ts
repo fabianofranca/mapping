@@ -245,7 +245,7 @@ export async function prepareBatch(
     refs: new Refs({ ...loaded, project: result.project, catalog: result.catalog }),
     changes: () =>
       (changes ??= computeChanges(result.before, result.project, {
-        catalog: startLoaded.catalog,
+        catalog: loaded.catalog,
       })),
     valid: result.errors.length === 0 && result.invariantIssues.length === 0,
   };

@@ -163,9 +163,9 @@ entry points pass it **with the catalog** (`options.catalog`, absent = no markin
 `patchProject` (so `previewProject`, `validateAccepted`, `applyAccepted` and `prepareRevision`, which build on it), `simulateApplied`
 (so `computeChanges` and `buildProposal`) and the arrival in Main (`arriveInPrincipal`); each settle reads the minimum over the project
 handed to it, so a marking the proposal creates with its typed annotation counts as a component, and in the space it comes from. The
-app passes the session's catalog to Apply, the Proposed view and the validation (the same one, so the view shows what Apply writes), and the MCP the catalog the batch started from; a component of the
+app passes the session's catalog to Apply, the Proposed view and the validation (the same one, so the view shows what Apply writes), and the MCP the catalog read with the project (the same one for the stored proposal, its changes and its views); a component of the
 proposal's own package is not in those catalogs and counts as a plain marking there, as before. The **repair on read**
-(`settleHierarchy` in `serialization.ts`) does not pass it: the catalog is read after the file is parsed.
+(`settleHierarchy` in `serialization.ts`) and the git merge driver (`mergeProjects`) do not pass it: the catalog is read after the file is parsed, and the driver has none (a merge keeps the size on screen, as before).
 
 **When it settles.** At the end of **every** model operation that touches geometry (draw, move, resize marking,
 move/resize/replace/delete container, apply proposal: `applyAccepted` settles after the patch). It does **not** settle on

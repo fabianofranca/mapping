@@ -1,15 +1,23 @@
+import { signal } from '@preact/signals';
 import { describe, expect, it } from 'vitest';
 import {
   addComponentMarking,
+  appendMessage,
   approximateMeasurer,
   createMarking,
+  openThread,
   setContainerDensity,
+  serializeThread,
   setContainerPlacement,
+  threadFilePath,
   type Project,
   type Rect,
 } from '../../src/model';
 import { createProjectStore, type ProjectStore } from '../../src/store/history';
 import { createProjectActions } from '../../src/store/project';
+import { createQuickReview } from '../../src/store/quickReview';
+import type { ToolWindowId } from '../../src/store/toolWindows';
+import { createEditorUi } from '../../src/store/ui';
 import {
   SPEC_FILE,
   SPEC_ID,
@@ -195,5 +203,67 @@ describe('a proposal keeps a component in units through the review', () => {
       rect: plain.rect,
     });
     expect(undoDepth(store)).toBe(1);
+  });
+});
+
+describe('the quick review preview keeps a component in units', () => {
+  it('the ghost of a rect change that carries a Text into a density 2 container is the rect Apply writes', async () => {
+    let base: Project = setContainerDensity(componentProject(), 'I1', 2);
+    base = setContainerPlacement(base, 'I1', { x: 0, y: 0, scale: 1 });
+    base = addComponentMarking(
+      base,
+      catalog,
+      {
+        markingId: 'T',
+        annotationId: 'AT',
+        containerId: null,
+        parentId: null,
+        specId: SPEC_ID,
+        typeId: 'text',
+        rect: TEXT_AT,
+      },
+      approximateMeasurer,
+    );
+    const after: Project = {
+      ...base,
+      markings: base.markings.map((m) => (m.id === 'T' ? { ...m, rect: UNDER_I1 } : m)),
+    };
+    const proposal = propose(base, after, { id: 'P1' });
+    const thread = openThread({
+      id: 'T1',
+      anchor: { kind: 'point', containerId: 'I1', x: 10, y: 10 },
+      author: { kind: 'human', name: 'Marina Alves', email: 'marina@example.com' },
+      text: 'move it',
+      at: '2026-11-19T10:00:00.000Z',
+      messageId: 'm0',
+    });
+    const linked = appendMessage(thread, {
+      id: 'm1',
+      author: { kind: 'agent', name: 'Claude Code', email: null },
+      at: '2026-11-19T10:01:00.000Z',
+      text: 'done',
+      proposal: 'P1',
+    });
+    const h = await openHarness({
+      project: base,
+      proposals: [proposal],
+      files: {
+        [SPEC_FILE]: JSON.stringify(SPEC_JSON),
+        ...Object.fromEntries(packageTexts()),
+        [threadFilePath('T1', false)]: serializeThread(linked),
+      },
+    });
+    await h.session.components.whenIdle();
+    const ui = createEditorUi();
+    ui.conversation.value = { kind: 'thread', id: 'T1' };
+    const quick = createQuickReview({
+      session: h.session,
+      ui,
+      reviewOpen: signal<string | null>(null),
+      windows: signal<ReadonlySet<ToolWindowId>>(new Set<ToolWindowId>(['conversation'])),
+    });
+    const ghost = marking(quick.current.value!.preview, 'T');
+    expect(ghost.containerId).toBe('I1');
+    expect(ghost.rect).toMatchObject({ width: 200, height: 80 });
   });
 });
