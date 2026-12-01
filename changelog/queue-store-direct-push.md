@@ -1,4 +1,4 @@
-# Queue state published straight to the store — [Não lançado] (épico `epic/queue-store-direct-push`, MCP unchanged, schema v28 unchanged)
+# Queue state published straight to the store — [Não lançado] (épico `epic/queue-store-direct-push`, PR #3485, MCP unchanged, schema v28 unchanged)
 
 MCP unchanged.
 
