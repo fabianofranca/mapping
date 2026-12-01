@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   addComponentMarking,
   approximateMeasurer,
+  createMarking,
   setContainerDensity,
   setContainerPlacement,
   type Project,
@@ -9,14 +10,27 @@ import {
 } from '../../src/model';
 import { createProjectStore, type ProjectStore } from '../../src/store/history';
 import { createProjectActions } from '../../src/store/project';
-import { SPEC_ID, componentProject, testCatalog } from '../model/componentFixtures';
+import {
+  SPEC_FILE,
+  SPEC_ID,
+  SPEC_JSON,
+  componentProject,
+  packageTexts,
+  testCatalog,
+} from '../model/componentFixtures';
 import { marking } from '../model/fixtures';
+import { propose } from '../model/proposalFixtures';
+import { openHarness } from './proposalHarness';
 
 // Stage #2210: through the store actions, a component that the geometry moves to another space keeps
 // its size in units (the store passes `minSizeOf`), in one undo entry per gesture.
 
 const catalog = testCatalog();
 const TEXT_AT: Rect = { x: 5000, y: 100, width: 100, height: 40 };
+/** Where the Text sits when the proposal moves I1 over it. */
+const UNDER_I1: Rect = { x: 100, y: 100, width: 100, height: 40 };
+/** A plain marking that travels with it: the settle scales the set, so this one tells units from screen size. */
+const PLAIN_AT: Rect = { x: 400, y: 300, width: 50, height: 50 };
 
 /** I1 (1000 × 800 at the canvas origin, scale 1) with density 2, and a `text` component of the test library on the canvas. */
 function setup() {
@@ -111,5 +125,75 @@ describe('a component keeps its units through the store actions', () => {
       width: 100,
       height: 40,
     });
+  });
+});
+
+describe('a proposal keeps a component in units through the review', () => {
+  // I1 (density 2) waits far from the canvas, and the proposal only moves it over the canvas Text `T` and the plain
+  // marking `P`. The materialized layout re-lays `T` out, so `P` is the one that shows the settle's own units.
+  async function reviewOfMovedContainer() {
+    const away = { x: 20000, y: 0, scale: 1 };
+    let base: Project = setContainerDensity(componentProject(), 'I1', 2);
+    base = setContainerPlacement(base, 'I1', away);
+    base = addComponentMarking(
+      base,
+      catalog,
+      {
+        markingId: 'T',
+        annotationId: 'AT',
+        containerId: null,
+        parentId: null,
+        specId: SPEC_ID,
+        typeId: 'text',
+        rect: UNDER_I1,
+      },
+      approximateMeasurer,
+    );
+    base = createMarking(base, { id: 'P', containerId: null, rect: PLAIN_AT });
+    const after: Project = {
+      ...base,
+      containers: base.containers.map((c) =>
+        c.id === 'I1' ? { ...c, placement: { x: 0, y: 0, scale: 1 } } : c,
+      ),
+    };
+    const proposal = propose(base, after);
+    expect(proposal.changes.map((c) => `${c.entity}.${c.field}`)).toEqual([
+      'image.placement',
+    ]);
+    const h = await openHarness({
+      project: base,
+      proposals: [proposal],
+      files: {
+        [SPEC_FILE]: JSON.stringify(SPEC_JSON),
+        ...Object.fromEntries(packageTexts()),
+      },
+    });
+    await h.session.components.whenIdle();
+    return h;
+  }
+
+  it('the Proposed view shows the units rect that Apply writes, in one undo entry', async () => {
+    const h = await reviewOfMovedContainer();
+    const store = h.session.store;
+    expect(h.review.open('P1').ok).toBe(true);
+    h.review.setView('proposed');
+    await h.review.components.whenIdle();
+    const proposed = marking(h.review.derived.shownProject.value as Project, 'T');
+    expect(proposed.containerId).toBe('I1');
+    expect(proposed.rect).toMatchObject({ x: 100, y: 100, width: 200, height: 80 });
+    // The set scales by 2 around its top-left corner, (100, 100).
+    const plain = marking(h.review.derived.shownProject.value as Project, 'P');
+    expect(plain.rect).toEqual({ x: 700, y: 500, width: 100, height: 100 });
+    expect(await h.review.decideVisible('accepted')).toMatchObject({ ok: true });
+    expect(await h.review.apply()).toMatchObject({ ok: true });
+    expect(marking(current(store), 'T')).toMatchObject({
+      containerId: 'I1',
+      rect: proposed.rect,
+    });
+    expect(marking(current(store), 'P')).toMatchObject({
+      containerId: 'I1',
+      rect: plain.rect,
+    });
+    expect(undoDepth(store)).toBe(1);
   });
 });

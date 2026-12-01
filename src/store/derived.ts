@@ -1575,7 +1575,7 @@ export function createReviewDerived(
     ) {
       return { ok: true, changeIds: NO_IDS, issues: [], project: current };
     }
-    return validateAccepted(current, p);
+    return validateAccepted(current, p, { catalog: sources.components?.catalog.value });
   });
 
   const validation = computed((): AcceptedValidation | null => {
@@ -1643,7 +1643,9 @@ export function createReviewDerived(
   const unlaidPreview = computed((): PatchResult | null => {
     const p = proposal.value;
     const current = project.value;
-    return p && current ? previewProject(current, p) : null;
+    return p && current
+      ? previewProject(current, p, { catalog: sources.components?.catalog.value })
+      : null;
   });
   // The previewed project laid out as the apply will leave it (decision 10 of #3136). The base is the
   // confirmed project, which is laid out where its inputs did not change.
@@ -1694,7 +1696,11 @@ export function createReviewDerived(
     const current = project.value;
     const p = untracked(() => proposal.value);
     if (!changes || !applied || !current || !p) return null;
-    const full = previewProject(current, { ...p, decisions: NO_DECISIONS }).project;
+    const full = previewProject(
+      current,
+      { ...p, decisions: NO_DECISIONS },
+      { catalog: sources.components?.catalog.value },
+    ).project;
     const components = sources.components;
     return components
       ? layoutAfterOperation(

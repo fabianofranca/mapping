@@ -1,3 +1,4 @@
+import { componentMinSize, type ComponentCatalog } from './componentCatalog';
 import { IMAGE_GAP, nearestFreeSpot } from './containers';
 import { fail } from './errors';
 import {
@@ -342,6 +343,7 @@ export function arriveInPrincipal(
   p: Project,
   rootId: string,
   from: Perspective,
+  options: { readonly catalog?: ComponentCatalog } = {},
 ): { project: Project; kind: RootPlacement['kind']; referenceId: string | null } {
   const roots = projectIndex(p).rootOf;
   if (!roots.has(rootId)) fail('not-found', rootId);
@@ -353,7 +355,12 @@ export function arriveInPrincipal(
   const place = placeRootIn(pageView(p, page), perspectiveView(p, from, page), rootId, {
     arrivalsFrom: from.id,
   });
-  const settled = settleHierarchy(moveRootTo(p, rootId, place), { before: p });
+  const moved = moveRootTo(p, rootId, place);
+  const { catalog } = options;
+  const settled = settleHierarchy(moved, {
+    before: p,
+    ...(catalog && { minSizeOf: (id: string) => componentMinSize(moved, catalog, id) }),
+  });
   const arrival: Arrival = { root: rootId, from: from.id, fromName: from.name };
   const arrivals = [...settled.arrivals.filter((a) => a.root !== rootId), arrival];
   return {

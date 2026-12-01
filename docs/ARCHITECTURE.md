@@ -158,6 +158,16 @@ and is halved can fit in it again), the whole set keeps the previous conversion;
 container target is always idempotent. The frozen reference of the tests (`tests/support/settleReference.ts`) carries the same rule
 and `settleEquivalence`/`settleSequences` compare against it.
 
+**Who passes `minSizeOf` (stages #2210 and #2335).** The store's geometry actions and the MCP batch always pass it. The proposal's
+entry points pass it **with the catalog** (`options.catalog`, absent = no marking counts as a component and the size on screen is kept):
+`patchProject` (so `previewProject`, `validateAccepted`, `applyAccepted` and `prepareRevision`, which build on it), `simulateApplied`
+(so `computeChanges` and `buildProposal`) and the arrival in Main (`arriveInPrincipal`); each settle reads the minimum over the project
+handed to it, so a marking the proposal creates with its typed annotation counts as a component, and in the space it comes from. The
+app passes the session's catalog to Apply and the review's catalog to the Proposed view and the validation (the session's, plus the
+proposal's own package while the Proposed view is open), and the MCP the catalog the batch started from; a component of the
+proposal's own package is not in the catalog Apply and the MCP read and counts as a plain marking there, as before. The **repair on read**
+(`settleHierarchy` in `serialization.ts`) does not pass it: the catalog is read after the file is parsed.
+
 **When it settles.** At the end of **every** model operation that touches geometry (draw, move, resize marking,
 move/resize/replace/delete container, apply proposal: `applyAccepted` settles after the patch). It does **not** settle on
 read, on migration or on open (reading never writes and never changes data), and the operation accepts `settle: false`, used **only**
