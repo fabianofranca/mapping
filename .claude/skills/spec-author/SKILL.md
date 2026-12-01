@@ -346,6 +346,8 @@ An element that must sit above the content a slot receives (a scrollbar over a l
 
 A translucent bar that blurs what is under it (a header over scrolling content) takes `"backdropBlur": 16` (a number >= 0 in component units, on `frame` and `rect`, `formatVersion` 4), usually with `overlay: true`. The app and the viewer blur only the component drawings below it (not the container's image); the MCP PNG blurs everything below it. Details: "Backdrop blur: `backdropBlur`".
 
+A shadow or highlight that a design tool exports with a blend mode (a `multiply` shadow, a `screen` highlight) takes `"blendMode": "multiply"` (one of the 16 CSS `mix-blend-mode` values, any node, `formatVersion` 4). It mixes only with the component drawings painted under it, never with the container's image or background color: to blend with a background, draw that background in the library. Each shape of the node's subtree blends on its own (pass-through), so on a frame with children prefer it on the leaf that needs it. Details: "Blend: `blendMode`".
+
 #### Rich text: runs and an inline chip in the middle of the line (component `formatVersion` 4)
 
 When the drawing shows **bold, another color or a box with a background in the middle of a sentence** ("Invoice for **March** `overdue`"), use `runs` on the `text` node, in place of `text`: a non-empty list of runs `{ "text", "weight"?, "italic"?, "color"?, "decoration"?, "decorationStyle"?, "family"?, "size"?, "background"?, "radius"?, "padding"? }`. The specialization does not change (its `formatVersion` stays as it is). Rules:
