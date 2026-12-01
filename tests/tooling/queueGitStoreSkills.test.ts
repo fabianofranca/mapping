@@ -83,3 +83,15 @@ describe('QS4 (#3410): Git queue store skill and flow contracts', () => {
     expect(conflict).toMatch(/legacy/i);
   });
 });
+
+// Fast track #3484: the owner authorizes the coordinator to publish the store's state straight to
+// its default branch with `painel.py push` (normal push, never forced, no pull request per write).
+describe('#3484: direct push of the queue state to the store', () => {
+  it('implementar-fila "Panel" states the owner authorization and its limits', () => {
+    const panel = section(read('.claude/skills/implementar-fila/SKILL.md'), 'Panel');
+    expect(panel).toMatch(/owner authorizes `painel\.py push` straight to the store's default branch/);
+    expect(panel).toMatch(/never forced/);
+    expect(panel).toMatch(/no pull request/);
+    expect(panel).toMatch(/session-branch rule/);
+  });
+});

@@ -1,0 +1,7 @@
+# Queue state published straight to the store — [Não lançado] (épico `epic/queue-store-direct-push`, MCP unchanged, schema v28 unchanged)
+
+MCP unchanged, schema unchanged.
+
+## Alterado
+
+- The `implementar-fila` coordinator, and every successor, publishes the queue state with `painel.py push` straight to the store's default branch: a normal push, never forced, with no pull request per write. Code changes in `fabianofranca/mapping` still go through branches and pull requests (#3484).
