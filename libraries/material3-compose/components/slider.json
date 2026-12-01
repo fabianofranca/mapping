@@ -841,18 +841,23 @@
         },
         "direction": "row",
         "gap": {
-          "$sub": [
+          "$max": [
             {
-              "$div": [
-                { "$sub": [{ "$size": "width" }, 20] },
+              "$sub": [
                 {
-                  "$if": { "$gte": [{ "$field": "steps" }, 1] },
-                  "then": { "$add": [{ "$floor": { "$field": "steps" } }, 1] },
-                  "else": 1
-                }
+                  "$div": [
+                    { "$sub": [{ "$size": "width" }, 20] },
+                    {
+                      "$if": { "$gte": [{ "$field": "steps" }, 1] },
+                      "then": { "$add": [{ "$floor": { "$field": "steps" } }, 1] },
+                      "else": 1
+                    }
+                  ]
+                },
+                4
               ]
             },
-            4
+            0
           ]
         },
         "template": {
