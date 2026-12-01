@@ -131,7 +131,7 @@ export function MarkingPanel({
   const rectField = (key: keyof Rect, short: string, label: string) => {
     const hint = fixedHint(key);
     return (
-      <label class="props-pair-item" title={hint ?? label}>
+      <label class="props-pair-item" title={hint ?? viewHint ?? label}>
         <span class="props-pair-label" aria-hidden="true">
           {short}
         </span>

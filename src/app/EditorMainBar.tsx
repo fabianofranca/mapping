@@ -41,7 +41,10 @@ export function EditorMainBar({ busy, onAdd, dialogs, commands }: EditorMainBarP
   const hasFormats = useComputed(() => declaredFormats(store.committed.value) > 0);
   const locked = useComputed(() => store.locked.value);
   return (
-    <header class="main-bar" aria-label={t('editor.appName')}>
+    <header
+      class={editing.value ? 'main-bar main-bar-editing' : 'main-bar'}
+      aria-label={t('editor.appName')}
+    >
       <span class="main-bar-logo" aria-hidden="true">
         <Icon name="marking" />
       </span>
