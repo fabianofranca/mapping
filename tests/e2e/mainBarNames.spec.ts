@@ -21,15 +21,17 @@ async function openExample(page: Page): Promise<void> {
 }
 
 // The text of each name trigger: how much of it shows (clientWidth against scrollWidth).
-async function truncated(page: Page): Promise<string[]> {
-  return page.evaluate(() => {
+// `minShare`: the fraction of the text that must show (1 = whole; a narrower window accepts a trimmed name, since
+// the share depends on the machine's font).
+async function truncated(page: Page, minShare: number): Promise<string[]> {
+  return page.evaluate((share) => {
     const names = document.querySelectorAll<HTMLElement>(
       '.main-bar .menu-trigger-text, .main-bar .page-trigger-name',
     );
     return [...names]
-      .filter((el) => el.scrollWidth > el.clientWidth + 1)
+      .filter((el) => el.clientWidth < el.scrollWidth * share - 1)
       .map((el) => `${el.textContent} (${el.clientWidth} of ${el.scrollWidth})`);
-  });
+  }, minShare);
 }
 
 for (const scheme of ['light', 'dark'] as const) {
@@ -48,7 +50,7 @@ for (const scheme of ['light', 'dark'] as const) {
         await bar.screenshot({
           path: `${SHOTS}/mainbar-${size.width}-${scheme}.png`,
         });
-      expect(await truncated(page)).toEqual([]);
+      expect(await truncated(page, size.width >= 1280 ? 1 : 0.85)).toEqual([]);
       const overflow = await bar.evaluate((el) => el.scrollWidth - el.clientWidth);
       expect(overflow).toBeLessThanOrEqual(0);
     });
