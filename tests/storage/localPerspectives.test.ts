@@ -54,6 +54,38 @@ const mobile: Perspective = {
 const tablet: Perspective = { id: 'PS2', name: 'Tablet', hiddenLayers: [], items: [] };
 
 describe('LocalPerspectiveStore (IndexedDB)', () => {
+  it('an "Only me" perspective without `arrows` (stored before v28) still loads', async () => {
+    await rawPut('p1', [mobile]);
+    const [loaded] = await store.load('p1');
+    expect(loaded).toEqual(mobile);
+    expect(loaded?.arrows).toBeUndefined();
+  });
+
+  it('a perspective with own arrow layouts round-trips; an empty list reads as none', async () => {
+    const own: Perspective = {
+      ...mobile,
+      arrows: [
+        {
+          arrow: 'R1',
+          fromSide: 'left',
+          toSide: null,
+          points: [{ x: 1, y: 2 }],
+          style: 'elbow',
+        },
+      ],
+    };
+    await store.save('p1', [own]);
+    expect(await store.load('p1')).toEqual([own]);
+    await rawPut('p1', [{ ...mobile, arrows: [] }]);
+    const [empty] = await store.load('p1');
+    expect(empty?.arrows).toBeUndefined();
+  });
+
+  it('an entry that does not validate discards the perspective', async () => {
+    await rawPut('p1', [{ ...mobile, arrows: [{ arrow: 'R1', style: 'wavy' }] }, tablet]);
+    expect(await store.load('p1')).toEqual([tablet]);
+  });
+
   it('with nothing stored, the list is empty', async () => {
     expect(await store.load('p1')).toEqual([]);
   });

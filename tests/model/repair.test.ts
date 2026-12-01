@@ -647,3 +647,62 @@ describe('repairProject: stored structure (v27)', () => {
     expect(repair(p)).toEqual({ project: p, repaired: [], unrepaired: [] });
   });
 });
+
+describe('repairProject: arrow layouts of the perspectives (v28)', () => {
+  const entry = (arrow: string, style: 'curve' | 'elbow' = 'curve') => ({
+    arrow,
+    fromSide: null,
+    toSide: null,
+    points: [],
+    style,
+  });
+  function broken(arrows: ReturnType<typeof entry>[]): Project {
+    const p = sampleProject();
+    return {
+      ...p,
+      arrows: [
+        {
+          id: 'R1',
+          from: 'M1',
+          to: 'M4',
+          fromSide: null,
+          toSide: null,
+          points: [],
+          style: 'curve',
+          name: null,
+          locked: false,
+        },
+      ],
+      perspectives: [
+        {
+          id: 'PS',
+          name: 'View',
+          hiddenLayers: [],
+          items: [{ root: 'I1', x: 0, y: 0 }],
+          arrows,
+        },
+      ],
+    };
+  }
+
+  it('drops the entry of a missing arrow and keeps the others', () => {
+    const result = repair(broken([entry('R9', 'elbow'), entry('R1')]));
+    expect(result.unrepaired).toEqual([]);
+    expect(result.project.perspectives[0]?.arrows).toEqual([entry('R1')]);
+    expect(result.repaired.map((x) => x.code)).toEqual(['perspective-arrow-missing']);
+    expect(validateProject(result.project)).toEqual([]);
+  });
+
+  it('keeps the first of the repeated entries', () => {
+    const result = repair(broken([entry('R1', 'elbow'), entry('R1')]));
+    expect(result.unrepaired).toEqual([]);
+    expect(result.project.perspectives[0]?.arrows).toEqual([entry('R1', 'elbow')]);
+    expect(result.repaired.map((x) => x.code)).toEqual(['perspective-arrow-duplicate']);
+  });
+
+  it('with only missing entries the key leaves', () => {
+    const result = repair(broken([entry('R9')]));
+    expect('arrows' in (result.project.perspectives[0] ?? {})).toBe(false);
+    expect(validateProject(result.project)).toEqual([]);
+  });
+});

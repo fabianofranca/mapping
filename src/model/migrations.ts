@@ -426,6 +426,13 @@ export const migrateFrom25To26: Migration = (data) => data;
  */
 export const migrateFrom26To27: Migration = (data) => data;
 
+/**
+ * v27 → v28 (arrow layout per perspective): only the version changes. `perspectives[].arrows` is optional (absent reads
+ * as no layouts of its own) and is written only when not empty; the new version exists so that an earlier app opens a
+ * file with those layouts read-only, instead of dropping the key when writing. It settles nothing.
+ */
+export const migrateFrom27To28: Migration = (data) => data;
+
 /** Migration registry: the key is the source version. */
 export const migrations: ReadonlyMap<number, Migration> = new Map([
   [1, migrateFrom1To2],
@@ -454,6 +461,7 @@ export const migrations: ReadonlyMap<number, Migration> = new Map([
   [24, migrateFrom24To25],
   [25, migrateFrom25To26],
   [26, migrateFrom26To27],
+  [27, migrateFrom27To28],
 ]);
 
 export type MigrationResult =

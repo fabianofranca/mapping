@@ -6,6 +6,9 @@ import {
   addPerspective,
   arriveInPrincipal,
   buildPerspective,
+  clearPerspectiveArrowLayout,
+  setPerspectiveArrowLayout,
+  pointsContainerOf,
   createArrow,
   createMarking,
   dismissArrival,
@@ -226,6 +229,26 @@ const OPS: readonly Op[] = [
       ? removePerspective(p, pick(r, p.perspectives).id)
       : p,
   (r, p) => (int(r, 8) === 0 ? removeLayer(p, 'L2') : p),
+  // The arrow layouts of the perspectives (v28): a random edit, or the way back to Full's layout.
+  (r, p) => {
+    const target = pickPerspective(r, p);
+    if (!target || p.arrows.length === 0) return p;
+    const arrow = pick(r, p.arrows).id;
+    const sides = [null, 'top', 'right', 'bottom', 'left'] as const;
+    const edit = [
+      { style: pick(r, ['straight', 'curve', 'elbow'] as const) },
+      { fromSide: pick(r, sides) },
+      { toSide: pick(r, sides) },
+      { points: [{ x: int(r, 40) * 25, y: int(r, 40) * 25 }] },
+    ][int(r, 4)] as Parameters<typeof setPerspectiveArrowLayout>[3];
+    return setPerspectiveArrowLayout(p, target.id, arrow, edit);
+  },
+  (r, p) => {
+    const target = pickPerspective(r, p);
+    return target && p.arrows.length > 0
+      ? clearPerspectiveArrowLayout(p, target.id, pick(r, p.arrows).id)
+      : p;
+  },
 ];
 
 /** Invariants specific to the perspectives, besides `validateProject`. */
@@ -255,6 +278,7 @@ function problems(p: Project): string[] {
     for (const layer of x.hiddenLayers) {
       if (!index.layers.has(layer)) out.push(`${x.id}: layer ${layer} does not exist`);
     }
+    out.push(...arrowEntryProblems(p, x));
     out.push(...viewProblems(p, x));
   }
   const arrived = new Set<string>();
@@ -262,6 +286,51 @@ function problems(p: Project): string[] {
     if (index.rootOf.get(a.root) !== a.root) out.push(`arrival ${a.root} is not a root`);
     if (arrived.has(a.root)) out.push(`arrival ${a.root} repeated`);
     arrived.add(a.root);
+  }
+  return out;
+}
+
+/** The own arrow layouts of a perspective: an existing arrow each, no repeats, no empty list. */
+function arrowEntryProblems(p: Project, x: Perspective): string[] {
+  const out: string[] = [];
+  const index = projectIndex(p);
+  if (x.arrows !== undefined && x.arrows.length === 0) out.push(`${x.id}: empty arrows`);
+  const seen = new Set<string>();
+  for (const e of x.arrows ?? []) {
+    if (!index.arrows.has(e.arrow)) out.push(`${x.id}: arrow ${e.arrow} does not exist`);
+    if (seen.has(e.arrow)) out.push(`${x.id}: arrow ${e.arrow} repeated`);
+    seen.add(e.arrow);
+  }
+  return out;
+}
+
+/** An entry whose arrow changed the space of its points between two steps must come out with no points. */
+function spaceChangeProblems(before: Project, after: Project): string[] {
+  const was = projectIndex(before);
+  const now = projectIndex(after);
+  const out: string[] = [];
+  for (const x of after.perspectives) {
+    const old = before.perspectives.find((y) => y.id === x.id);
+    for (const e of x.arrows ?? []) {
+      const prior = old?.arrows?.find((o) => o.arrow === e.arrow);
+      const a0 = was.arrows.get(e.arrow);
+      const a1 = now.arrows.get(e.arrow);
+      if (
+        !prior ||
+        prior.points.length === 0 ||
+        !a0 ||
+        !a1 ||
+        e.points === prior.points
+      ) {
+        continue;
+      }
+      if (
+        e.points.length > 0 &&
+        pointsContainerOf(was, a0) !== pointsContainerOf(now, a1)
+      ) {
+        out.push(`${x.id}: entry of ${e.arrow} kept its points after a space change`);
+      }
+    }
   }
   return out;
 }
@@ -295,6 +364,7 @@ describe('perspectives: property over sequences of operations', () => {
     expect(problems(p)).toEqual([]);
 
     let applied = 0;
+    let layouts = 0;
     let counter = 0;
     const started = performance.now();
     for (let step = 0; step < STEPS; step++) {
@@ -308,6 +378,8 @@ describe('perspectives: property over sequences of operations', () => {
         throw error;
       }
       if (next !== p) applied++;
+      const moved = spaceChangeProblems(p, next);
+      if (moved.length > 0) throw new Error(`step ${step}: ${moved.join('; ')}`);
       p = next;
       const issues = validateProject(p);
       if (issues.length > 0 || problems(p).length > 0) {
@@ -315,12 +387,16 @@ describe('perspectives: property over sequences of operations', () => {
           `step ${step}: ${JSON.stringify(issues.slice(0, 3))} ${problems(p).slice(0, 3).join('; ')}`,
         );
       }
+      if (p.perspectives.some((x) => x.arrows?.some((e) => e.points.length > 0)))
+        layouts++;
       expect(reconcilePerspectives(p, p)).toBe(p);
       expect(settleHierarchy(p)).toBe(p);
     }
     const elapsed = performance.now() - started;
     // How many operations actually changed the project: the sequence must exercise the model.
     expect(applied).toBeGreaterThanOrEqual(300);
+    // The own arrow layouts with a route are exercised along the way.
+    expect(layouts).toBeGreaterThan(20);
     expect(elapsed).toBeLessThan(3000);
   });
 });

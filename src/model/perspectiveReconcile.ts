@@ -1,8 +1,16 @@
 import { snapCoordinate } from './geometry';
 import { rootPosition } from './perspective';
+import { mapPerspectiveArrows, pointsContainerOf } from './perspectiveArrows';
 import { projectIndex } from './projectIndex';
 import type { SettleDelta } from './settleDelta';
-import type { Arrival, Marking, Perspective, PerspectiveItem, Project } from './types';
+import type {
+  Arrival,
+  Arrow,
+  Marking,
+  Perspective,
+  PerspectiveItem,
+  Project,
+} from './types';
 
 // Reconciliation of the perspectives with the project (v16, decision 4): after any operation
 // that changes the geometry (`settleHierarchy`), the roots of each perspective and the "Came from…"
@@ -139,7 +147,57 @@ export function reconcilePerspective(
   after: Project,
   perspective: Perspective,
 ): Perspective {
-  return reconcileWith(before, after, perspective, becameRoots(before, after));
+  const geometry = reconcileWith(before, after, perspective, becameRoots(before, after));
+  return reconcileEntries(before, after, geometry);
+}
+
+/**
+ * The perspective's own arrow layouts (v28) against the arrows of `after`: an entry whose arrow is gone leaves, a repeated
+ * one keeps the first, and the points of an entry whose arrow changed the space of its points between `before` and
+ * `after` (decision 10) are cleared, as `clearArrowRoutes` does in Main; sides and style stay. An arrow that is not in
+ * `before` has no space to compare. With `touched` (the ids of the markings the operation changed, for the lean path),
+ * the space is only compared for an arrow with an end in it: the arrows are looked up in maps of their own, so the
+ * cost does not follow the number of markings. With nothing to change it returns the perspective itself.
+ */
+function reconcileEntries(
+  before: Project,
+  after: Project,
+  perspective: Perspective,
+  touched?: ReadonlySet<string>,
+): Perspective {
+  if (!perspective.arrows || perspective.arrows.length === 0) return perspective;
+  const now = new Map(after.arrows.map((a) => [a.id, a]));
+  const was = new Map(before.arrows.map((a) => [a.id, a]));
+  const seen = new Set<string>();
+  const [result] = mapPerspectiveArrows([perspective], (entry) => {
+    const arrow = now.get(entry.arrow);
+    if (!arrow || seen.has(entry.arrow)) return null;
+    seen.add(entry.arrow);
+    const old = was.get(entry.arrow);
+    if (entry.points.length === 0 || !old || !mayHaveMoved(old, arrow, touched)) {
+      return entry;
+    }
+    return pointsContainerOf(projectIndex(before), old) ===
+      pointsContainerOf(projectIndex(after), arrow)
+      ? entry
+      : { ...entry, points: [] };
+  });
+  return result as Perspective;
+}
+
+/** Whether the space of the arrow's points can differ: an end was changed by the operation, or the arrow now has other ends. */
+function mayHaveMoved(
+  old: Arrow,
+  arrow: Arrow,
+  touched: ReadonlySet<string> | undefined,
+): boolean {
+  if (!touched) return true;
+  return (
+    old.from !== arrow.from ||
+    old.to !== arrow.to ||
+    touched.has(arrow.from) ||
+    touched.has(arrow.to)
+  );
 }
 
 /** The arrival that still holds: the root exists, is a root, does not repeat and did not move. */
@@ -164,6 +222,26 @@ function arrivalHolds(
  * perspective or arrival, or with nothing to change, it returns `after` (the same object).
  */
 export function reconcilePerspectives(before: Project, after: Project): Project {
+  return reconcileArrowEntries(before, reconcileGeometry(before, after));
+}
+
+/** The perspectives' own arrow layouts of `after` reconciled with the arrows (`reconcileEntries`); the same object if none changes. */
+function reconcileArrowEntries(
+  before: Project,
+  after: Project,
+  touched?: ReadonlySet<string>,
+): Project {
+  if (!after.perspectives.some((x) => x.arrows && x.arrows.length > 0)) return after;
+  const perspectives = after.perspectives.map((x) =>
+    reconcileEntries(before, after, x, touched),
+  );
+  return perspectives.every((x, i) => x === after.perspectives[i])
+    ? after
+    : { ...after, perspectives };
+}
+
+/** The roots, hidden layers and arrival marks of `after` (`reconcilePerspectives` without the arrow layouts). */
+function reconcileGeometry(before: Project, after: Project): Project {
   if (after.perspectives.length === 0 && after.arrivals.length === 0) return after;
   const becoming = becameRoots(before, after);
   const perspectives = after.perspectives.map((x) =>
@@ -205,9 +283,15 @@ export function reconcilePerspectivesFrom(
   });
   const leanBefore = lean(before, (m) => m.containerId === null || gone.has(m));
   const leanAfter = lean(after, (m, i) => m.containerId === null || changed.has(i));
-  const result = reconcilePerspectives(leanBefore, leanAfter);
-  if (result === leanAfter) return after;
-  return { ...after, perspectives: result.perspectives, arrivals: result.arrivals };
+  // The lean projects have no arrows: the roots go through the lean pair, the arrow layouts through the real one.
+  const result = reconcileGeometry(leanBefore, leanAfter);
+  const geometry =
+    result === leanAfter
+      ? after
+      : { ...after, perspectives: result.perspectives, arrivals: result.arrivals };
+  const touched = new Set<string>(delta.old.map((m) => m.id));
+  for (const i of delta.changed) touched.add((after.markings[i] as Marking).id);
+  return reconcileArrowEntries(before, geometry, touched);
 }
 
 /**

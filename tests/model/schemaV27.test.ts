@@ -32,8 +32,8 @@ function opened(raw: Raw): Project {
 }
 
 describe('schema v27', () => {
-  it('the current version is 27 and the registry has the v26 → v27 migration', () => {
-    expect(SCHEMA_VERSION).toBe(27);
+  it('the version is at least 27 and the registry has the v26 → v27 migration', () => {
+    expect(SCHEMA_VERSION).toBeGreaterThanOrEqual(27);
     expect(migrations.get(26)).toBe(migrateFrom26To27);
   });
 
@@ -44,9 +44,12 @@ describe('schema v27', () => {
 
   it('a v26 file migrates with only the number changed and nothing settled', () => {
     const raw = { ...rawOf(sampleProject()), schemaVersion: 26 };
-    expect(migrate(raw, 26)).toEqual({ ok: true, data: { ...raw, schemaVersion: 27 } });
+    expect(migrate(raw, 26)).toEqual({
+      ok: true,
+      data: { ...raw, schemaVersion: SCHEMA_VERSION },
+    });
     const migrated = opened(raw);
-    expect(migrated.schemaVersion).toBe(27);
+    expect(migrated.schemaVersion).toBe(SCHEMA_VERSION);
     expect(migrated.markings.every((m) => m.slot === undefined)).toBe(true);
   });
 

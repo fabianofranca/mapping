@@ -64,6 +64,8 @@ export type InvariantCode =
   | 'perspective-root-not-root'
   | 'perspective-root-duplicate'
   | 'perspective-layer-missing'
+  | 'perspective-arrow-missing'
+  | 'perspective-arrow-duplicate'
   | 'perspective-duplicate-name'
   | 'arrival-root-missing'
   | 'arrival-root-not-root'
@@ -277,6 +279,20 @@ function overlappingContainers(containers: Project['containers']): number[][] {
 
 type Report = (code: InvariantCode, item: Named, otherId?: string) => void;
 
+/** The own arrow layouts of a perspective (v28): an existing arrow, at most one entry per arrow. */
+function validatePerspectiveArrows(
+  x: Perspective,
+  arrowIds: ReadonlySet<string>,
+  report: Report,
+): void {
+  const seen = new Set<string>();
+  for (const { arrow } of x.arrows ?? []) {
+    if (!arrowIds.has(arrow)) report('perspective-arrow-missing', x, arrow);
+    else if (seen.has(arrow)) report('perspective-arrow-duplicate', x, arrow);
+    seen.add(arrow);
+  }
+}
+
 /** Hidden layers and items (an existing root, that is a root and without repeats) of a perspective. */
 function validatePerspectiveContent(
   x: Perspective,
@@ -320,6 +336,7 @@ function validateArrivals(
 function validatePerspectives(p: Project, perspective: Report, arrival: Report): void {
   const ids = rootIds(p);
   const layerIds = new Set(p.layers.map((l) => l.id));
+  const arrowIds = new Set(p.arrows.map((a) => a.id));
   const perspectiveIds = new Set<string>();
   const names = new Map<string, string>();
   for (const x of p.perspectives) {
@@ -330,6 +347,7 @@ function validatePerspectives(p: Project, perspective: Report, arrival: Report):
     if (first !== undefined) perspective('perspective-duplicate-name', x, first);
     else names.set(key, x.id);
     validatePerspectiveContent(x, layerIds, ids, perspective);
+    validatePerspectiveArrows(x, arrowIds, perspective);
   }
   validateArrivals(p, ids, arrival);
 }

@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 27,
+  "schemaVersion": 28,
   "revision": 4,
   "app": "mapping",
   "coordinateSystem": "image-pixels-exif-oriented",
