@@ -1,4 +1,4 @@
-# Queue Git store — [Não lançado] (épico `epic/queue-git-store`)
+# Queue Git store — 2026-12-01 (épico `epic/queue-git-store`)
 
 ## Pendências
 

@@ -1,4 +1,4 @@
-# Queue Git store — [Não lançado] (épico `epic/queue-git-store`, PR #3414, MCP unchanged, schema v27 unchanged)
+# Queue Git store — 2026-12-01 (épico `epic/queue-git-store`, PR #3414, MCP unchanged, schema v27 unchanged)
 
 MCP unchanged.
 
