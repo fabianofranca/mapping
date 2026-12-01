@@ -165,6 +165,8 @@ async function measure(size) {
   await settle(page);
   const open = await page.evaluate(() => window.__frameMs);
   const openWall = Date.now() - t0;
+  // A project opens in View (stage #3181): the gestures below (Navigate/Draw, drag) need Edit.
+  await page.getByRole('button', { name: /^(Editar|Edit)$/ }).click();
   await page.getByRole('button', { name: 'Enquadrar tudo' }).click();
   await settle(page);
   const box = await main.boundingBox();

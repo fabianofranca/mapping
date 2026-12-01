@@ -56,7 +56,7 @@ export interface EditorUi {
    * The editing state (stage #3181, decision 11): `true` offers every gesture and Edit-only
    * control; `false` (View) leaves the canvas to select, pan and zoom. UI state like the
    * selection: never saved, not in undo, and **not a store lock** (the store accepts every action;
-   * the interface does not offer them). Born `true` until the View | Edit toggle exists (VE4).
+   * the interface does not offer them). Born `false`: every opening starts in View.
    */
   readonly editing: Signal<boolean>;
   /** What the canvas shows (the eye; `store/canvasFilter.ts`), the same in View and in Edit; kept per project copy. */
@@ -184,7 +184,7 @@ function buildEditorUi(): EditorUi {
     selection: signal<Selection>(null),
     selectionGroup: signal<SelectionGroup | null>(null),
     mode: signal<EditorMode>('navigate'),
-    editing: signal<boolean>(true),
+    editing: signal<boolean>(false),
     canvasFilter: signal<CanvasFilter>(FILTER_START),
     viewPanel: signal<boolean>(false),
     hiddenLayers: signal<ReadonlySet<string>>(new Set()),

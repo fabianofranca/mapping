@@ -109,6 +109,11 @@ export const enUS = {
   'panel.nothingSelected': 'Nothing selected',
   'panel.empty': 'Click an image or marking on the canvas to see its details.',
 
+  'editor.view': 'View',
+  'editor.edit': 'Edit',
+  'editor.canvasModeGroup': 'Canvas mode',
+  'editor.editLocked': 'Read-only: Edit is not available.',
+  'editor.emptyCanvasView': 'No images yet. Choose Edit to add photos.',
   'editor.modeNavigate': 'Navigate',
   'editor.modeDraw': 'Draw',
   'editor.drawHint': 'Drag over an image to create a marking.',

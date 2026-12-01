@@ -5,7 +5,7 @@ import { overflowButton } from '../ui/CanvasFilterPanel';
 import { ActionMenu, type ActionMenuItem } from '../ui/ActionMenu';
 import { IconButton, Segmented } from '../ui/controls';
 import { armComment, cancelComment } from '../store/threadUi';
-import { editBlocked, selectedItems, showToast } from '../store/ui';
+import { editBlocked, selectedItems, setEditing, showToast } from '../store/ui';
 import { proposalErrorMessage } from '../ui/labels';
 import { REVIEW_ERROR_MS } from '../ui/review/useReviewCommands';
 import type { ProposalActionError } from '../store/proposalActions';
@@ -13,6 +13,35 @@ import { canFitSelection } from '../canvas/selectionBounds';
 import { SHORTCUT_LABELS } from './shortcuts';
 
 // Tool buttons of the main bar and of the breadcrumbs bar.
+
+/**
+ * View | Edit (stage #3181, decisions 2, 15 and 20): the first control of the main bar. Edit is
+ * disabled while the store is locked (read-only project, open review). Below 1199 px only the
+ * icons show, with tooltips (`compact`).
+ */
+export function ViewEditToggle() {
+  const { store, ui } = useEditor();
+  const locked = store.locked.value;
+  return (
+    <Segmented
+      compact
+      label={t('editor.canvasModeGroup')}
+      items={[
+        { id: 'view', label: t('editor.view'), icon: 'eye', showLabel: true },
+        {
+          id: 'edit',
+          label: t('editor.edit'),
+          icon: 'edit',
+          showLabel: true,
+          disabled: locked,
+          ...(locked ? { tooltip: t('editor.editLocked') } : {}),
+        },
+      ]}
+      value={ui.editing.value ? 'edit' : 'view'}
+      onSelect={(id) => setEditing(ui, id === 'edit')}
+    />
+  );
+}
 
 /** Navegar | Desenhar. */
 export function ModeButtons() {

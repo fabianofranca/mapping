@@ -13,6 +13,8 @@ export interface SegmentedItem<T extends string> {
   readonly showLabel?: boolean;
   readonly shortcut?: string;
   readonly disabled?: boolean;
+  /** Tooltip text when it differs from the label (e.g. why the item is disabled). */
+  readonly tooltip?: string;
 }
 
 interface SegmentedProps<T extends string> {
@@ -26,6 +28,11 @@ interface SegmentedProps<T extends string> {
   readonly disabled?: boolean;
   /** Invalid state (e.g. required option with no choice): error border. */
   readonly invalid?: boolean;
+  /**
+   * Narrow form: below 1199 px only the icons show (the text stays in the DOM, visually hidden)
+   * and every item gets a tooltip.
+   */
+  readonly compact?: boolean;
 }
 
 /** Group of joined toggle buttons (mode, enum options). */
@@ -36,10 +43,15 @@ export function Segmented<T extends string>({
   label,
   disabled,
   invalid,
+  compact,
 }: SegmentedProps<T>): JSX.Element {
   return (
     <div
-      class={classes('segmented', invalid && 'segmented-invalid')}
+      class={classes(
+        'segmented',
+        invalid && 'segmented-invalid',
+        compact && 'segmented-compact',
+      )}
       role="group"
       aria-label={label}
       aria-invalid={invalid}
@@ -60,12 +72,13 @@ export function Segmented<T extends string>({
             {text && <span class="segmented-text">{item.label}</span>}
           </button>
         );
-        return text ? (
+        const tip = item.tooltip ?? item.label;
+        return text && compact !== true && item.tooltip === undefined ? (
           <span key={item.id} class="segmented-cell">
             {button}
           </span>
         ) : (
-          <Tooltip key={item.id} label={item.label} shortcut={item.shortcut}>
+          <Tooltip key={item.id} label={tip} shortcut={item.shortcut}>
             {button}
           </Tooltip>
         );
