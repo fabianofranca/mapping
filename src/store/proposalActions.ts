@@ -12,6 +12,7 @@ import {
   reviewKey,
   reviewTree,
   serializeSpec,
+  type ComponentCatalog,
   type Project,
   type Proposal,
   type ProposalPackage,
@@ -228,6 +229,8 @@ export interface ProposalActionsDeps {
   readonly storage: ProjectStorage;
   readonly now: () => string;
   readonly newId: () => string;
+  /** The components of the project's specializations: the apply keeps a component's size in units (stage #2335). */
+  readonly catalog: () => ComponentCatalog;
   /** Writes the image to the project and registers it as written by the session (`stored`). */
   readonly putProjectImage: (path: string, data: Blob) => Promise<void>;
   /**
@@ -495,7 +498,7 @@ export function createProposalActions(deps: ProposalActionsDeps): ProposalAction
           }
           const decisionsBefore = original.decisions;
           const decisionsWritten = p.decisions;
-          const applying = applyAccepted(base, p, now());
+          const applying = applyAccepted(base, p, now(), { catalog: deps.catalog() });
           if (!applying.ok) {
             issues = applying.issues;
             return { ok: false, error: 'blocked' };

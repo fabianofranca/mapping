@@ -149,7 +149,11 @@ export function createQuickReview(deps: QuickReviewDeps): QuickReviewState {
   // Memoized by the committed project and the proposal: the only inputs of `candidate`.
   const preview = computed(() => {
     const c = candidate.value;
-    return c ? previewProject(c.project, c.proposal).project : null;
+    return c
+      ? previewProject(c.project, c.proposal, {
+          catalog: session.components.catalog.value,
+        }).project
+      : null;
   });
 
   const onOpenPage = (touched: readonly string[], project: Project, pageId: string) => {

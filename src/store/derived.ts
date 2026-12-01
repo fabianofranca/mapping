@@ -1090,6 +1090,11 @@ export interface ReviewSources {
    * materialized tree at its materialization, as the apply will leave it. Without it, the plain preview.
    */
   readonly components?: ComponentSources;
+  /**
+   * The catalog the settles of the preview and the validation read (stage #2335): the session's, the one Apply
+   * uses. It is not `components.catalog`, which is built from the preview itself (reading it there is a cycle).
+   */
+  readonly settleCatalog?: ReadonlySignal<ComponentCatalog>;
 }
 
 /** Counts of the open proposal (the review strip and the Proposals window). */
@@ -1575,7 +1580,7 @@ export function createReviewDerived(
     ) {
       return { ok: true, changeIds: NO_IDS, issues: [], project: current };
     }
-    return validateAccepted(current, p);
+    return validateAccepted(current, p, { catalog: sources.settleCatalog?.value });
   });
 
   const validation = computed((): AcceptedValidation | null => {
@@ -1643,7 +1648,9 @@ export function createReviewDerived(
   const unlaidPreview = computed((): PatchResult | null => {
     const p = proposal.value;
     const current = project.value;
-    return p && current ? previewProject(current, p) : null;
+    return p && current
+      ? previewProject(current, p, { catalog: sources.settleCatalog?.value })
+      : null;
   });
   // The previewed project laid out as the apply will leave it (decision 10 of #3136). The base is the
   // confirmed project, which is laid out where its inputs did not change.
@@ -1694,7 +1701,11 @@ export function createReviewDerived(
     const current = project.value;
     const p = untracked(() => proposal.value);
     if (!changes || !applied || !current || !p) return null;
-    const full = previewProject(current, { ...p, decisions: NO_DECISIONS }).project;
+    const full = previewProject(
+      current,
+      { ...p, decisions: NO_DECISIONS },
+      { catalog: sources.settleCatalog?.value },
+    ).project;
     const components = sources.components;
     return components
       ? layoutAfterOperation(
