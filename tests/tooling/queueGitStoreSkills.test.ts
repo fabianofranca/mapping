@@ -89,9 +89,17 @@ describe('QS4 (#3410): Git queue store skill and flow contracts', () => {
 describe('#3484: direct push of the queue state to the store', () => {
   it('implementar-fila "Panel" states the owner authorization and its limits', () => {
     const panel = section(read('.claude/skills/implementar-fila/SKILL.md'), 'Panel');
-    expect(panel).toMatch(/owner authorizes `painel\.py push` straight to the store's default branch/);
+    expect(panel).toMatch(/owner authorizes `painel\.py push` straight to the store's `main`/);
     expect(panel).toMatch(/never forced/);
     expect(panel).toMatch(/no pull request/);
     expect(panel).toMatch(/session-branch rule/);
+    expect(panel).toMatch(/`config\/` only on an owner decision/);
+  });
+
+  it('supervisionar-fila "Handoff" carries the same authorization for its handoff push', () => {
+    const handoff = section(read('.claude/skills/supervisionar-fila/SKILL.md'), 'Handoff');
+    expect(handoff).toMatch(/owner authorizes this push straight to the store's `main`/);
+    expect(handoff).toMatch(/never forced/);
+    expect(handoff).toMatch(/no pull request/);
   });
 });

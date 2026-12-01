@@ -105,7 +105,7 @@ The `sucessora` resume:
 - `## Schedules`
 - `## Lessons`
 
-**Read:** `painel.py pull <store>` and read `<store>/handoffs/supervisor.md`. **Write:** update `<store>/handoffs/supervisor.md` in the same turn as each owner decision, issue opened, schedule, or lesson (removing expired rules in the same turn) and sync it with `painel.py push <store> --paths handoffs/supervisor.md --message "handoff: <short summary>"`. Only the `registrada` session writes rules (a `nova` session may record owner decisions given before registration). Write rules, not states ("Writing rules").
+**Read:** `painel.py pull <store>` and read `<store>/handoffs/supervisor.md`. **Write:** update `<store>/handoffs/supervisor.md` in the same turn as each owner decision, issue opened, schedule, or lesson (removing expired rules in the same turn) and sync it with `painel.py push <store> --paths handoffs/supervisor.md --message "handoff: <short summary>"` (the owner authorizes this push straight to the store's `main`, as in "Panel" of `implementar-fila`: a normal push, never forced, and no pull request). Only the `registrada` session writes rules (a `nova` session may record owner decisions given before registration). Write rules, not states ("Writing rules").
 
 **One-time migration from legacy Artifact database:** On the first resume after switching from the legacy "Supervisão da fila" Artifact database, read the active documents from the `passagem` collection (`ArtifactData` `list`), write non-expired rules into `<store>/handoffs/supervisor.md` under `## Decisions`, `## Issues`, `## Schedules`, and `## Lessons`, and push with `painel.py push <store> --paths handoffs/supervisor.md --message "handoff: migrate from legacy artifact"`.
 
