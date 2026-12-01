@@ -457,11 +457,22 @@ export function setArrowEndpoint(
   const spaceChanged =
     arrowPointsSpace(p, moved).containerId !== arrowPointsSpace(p, arrow).containerId;
   const next = spaceChanged && moved.points.length > 0 ? { ...moved, points: [] } : moved;
-  // The points of the perspectives' own layouts are in the same space: they go too (v28).
-  const perspectives = spaceChanged
+  return {
+    ...p,
+    arrows: updateById(p.arrows, arrowId, () => next),
+    perspectives: perspectivesAfterMove(p, arrowId, spaceChanged),
+  };
+}
+
+/** The points of the perspectives' own layouts are in the same space as the arrow's: they go with it (v28). */
+function perspectivesAfterMove(
+  p: Project,
+  arrowId: string,
+  spaceChanged: boolean,
+): Project['perspectives'] {
+  return spaceChanged
     ? withClearedPerspectivePoints(p.perspectives, new Set([arrowId]))
     : p.perspectives;
-  return { ...p, arrows: updateById(p.arrows, arrowId, () => next), perspectives };
 }
 
 function samePoints(a: readonly ArrowPoint[], b: readonly ArrowPoint[]): boolean {

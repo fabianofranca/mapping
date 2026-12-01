@@ -1,4 +1,4 @@
-# Format of `mapping.json` (schema v27)
+# Format of `mapping.json` (schema v28)
 
 The project is a folder (or a zip with the same content) with `mapping.json`, `images/` (the containers' image files) and,
 if any specializations are applied, `specs/` (and, if there are change proposals, `proposals/`). All the markings' coordinates are
@@ -140,8 +140,8 @@ computed by the app since v13, stored for a materialized marking since v27); `sl
 (`top`, `right`, `bottom`, `left` or `null`); `points` (waypoints of the route); `style` (`straight`, `curve` or `elbow`);
 `name` (`string` or `null`); `locked` (boolean). See "Fields of v13 (arrows)".
 
-**`perspectives[]`** (v16): `id`; `name`; `hiddenLayers` (layer ids); `items` (`{ root, x, y }`). **`arrivals[]`** (v16): `{ root, from, fromName }`.
-See "Fields of v16 (perspectives)".
+**`perspectives[]`** (v16): `id`; `name`; `hiddenLayers` (layer ids); `items` (`{ root, x, y }`); `arrows` (v28, optional: `{ arrow, fromSide, toSide, points, style }`, the perspective's own layout of an arrow). **`arrivals[]`** (v16): `{ root, from, fromName }`.
+See "Fields of v16 (perspectives)" and "Fields of v28 (arrow layout per perspective)".
 
 **`annotations[]`**: `id`; `markingId` (the id of a marking **or of an arrow**, v13); `layerId`; `name` (`string` or `null`);
 `parentAnnotationId`; `parentRole` (v14: the role in the owner, `string` or `null`; see "Fields of v14"); `type`, `values` and `entries` (see v4). Free: `type` and `values` are `null`.
@@ -850,6 +850,7 @@ The fields `fromSide`, `toSide`, `points`, `style`, `name` and `locked` may be m
 - If an endpoint **changes space** (the marking is dropped outside the container, enters another, becomes floating, or the
   applied proposal moves it), the `points` are **deleted** and the arrow goes back to the default route. Moving an endpoint within
   its space leaves the route still: only the first and last stretches stretch.
+- A perspective can keep **its own** `points` for the arrow (v28, `perspectives[].arrows`): the same space rule, with the canvas units being the ones of that perspective's view (where it puts the roots). See "Fields of v28 (arrow layout per perspective)".
 
 **Anchors.** Each endpoint attaches to the **midpoint** of a side of the marking (`fromSide`/`toSide`); with the side `null`, the
 side is the box's side facing the next point (the first waypoint, or the other endpoint's center; at the arrival,
@@ -991,17 +992,19 @@ hidden. The content is the project's; **only the position of the roots** changes
 
 Each code below rejects opening (and has a mechanical repair, see "Inconsistent files"):
 
-| Code                         | When                                                                                   |
-| ---------------------------- | -------------------------------------------------------------------------------------- |
-| `perspective-root-missing`   | `items[].root` is neither a container nor an existing marking.                         |
-| `perspective-root-not-root`  | `items[].root` exists, but is not a root (it has a parent, or is a container marking). |
-| `perspective-root-duplicate` | The same root appears twice in the same perspective.                                   |
-| `perspective-layer-missing`  | `hiddenLayers` cites a layer that does not exist.                                      |
-| `perspective-duplicate-name` | Two perspectives with the same name (case-insensitive, with `trim`).                   |
-| `duplicate-id`               | Two perspectives with the same `id`.                                                   |
-| `arrival-root-missing`       | `arrivals[].root` does not exist.                                                      |
-| `arrival-root-not-root`      | `arrivals[].root` exists, but is not a root.                                           |
-| `arrival-duplicate`          | The same root has two arrivals.                                                        |
+| Code                          | When                                                                                   |
+| ----------------------------- | -------------------------------------------------------------------------------------- |
+| `perspective-root-missing`    | `items[].root` is neither a container nor an existing marking.                         |
+| `perspective-root-not-root`   | `items[].root` exists, but is not a root (it has a parent, or is a container marking). |
+| `perspective-root-duplicate`  | The same root appears twice in the same perspective.                                   |
+| `perspective-layer-missing`   | `hiddenLayers` cites a layer that does not exist.                                      |
+| `perspective-duplicate-name`  | Two perspectives with the same name (case-insensitive, with `trim`).                   |
+| `duplicate-id`                | Two perspectives with the same `id`.                                                   |
+| `arrival-root-missing`        | `arrivals[].root` does not exist.                                                      |
+| `arrival-root-not-root`       | `arrivals[].root` exists, but is not a root.                                           |
+| `arrival-duplicate`           | The same root has two arrivals.                                                        |
+| `perspective-arrow-missing`   | `perspectives[].arrows[].arrow` is not an arrow of the project (v28).                  |
+| `perspective-arrow-duplicate` | The same arrow has two entries in the same perspective (v28).                          |
 
 `x` and `y` must be finite numbers and `name` and `fromName` strings (the schema); an empty or repeated name of a
 perspective created in the app is refused by the model before reaching the file. Missing `perspectives` and `arrivals`
@@ -1012,6 +1015,7 @@ are worth `[]`.
 - **Group by `parentId` as always**: containment is the project's, the same in every perspective. A perspective's position
   is **interface-only**: it does not change `parentId`, `rect`, `placement` or any annotation, and
   no perspective changes what the markings mean.
+- **An arrow's layout** (v28): when a perspective has an entry for an arrow (`perspectives[].arrows`), the entry **replaces** the arrow's anchor sides, route (`points`) and `style` in that perspective; an arrow without an entry is drawn from `arrows[]` as always, and Main never reads the entries. The relation (`from`, `to`, annotations) is the arrow's and never changes. See "Fields of v28 (arrow layout per perspective)".
 - A reader that does not draw the canvas may **ignore** `perspectives` and `arrivals`. Whoever writes the file by hand does not
   need to declare them.
 - Key order: `project.id` first inside `project`; `perspectives` and `arrivals` right after `arrows`
@@ -1315,6 +1319,41 @@ v27 stores the structure of a **materialized** marking: its parent and the slot 
 
 Only `schemaVersion` changes to 27; no data is altered and nothing is settled. As in every migration, the original goes to `backups/` before the first write and the migration banner appears at the top.
 
+## Fields of v28 (arrow layout per perspective)
+
+v28 lets a **perspective** keep its own **layout** of an arrow: the anchor sides, the route and the style. Until v27 the layout was only the arrow's (`arrows[]`) and every perspective drew it the same way, with the route derived from it. An arrow drawn between two roots that sit far apart in one perspective and side by side in another needed two layouts and had only one.
+
+```json
+"perspectives": [
+  {
+    "id": "P1",
+    "name": "Analytics",
+    "hiddenLayers": [],
+    "items": [{ "root": "C2", "x": 1200, "y": 40 }],
+    "arrows": [
+      { "arrow": "5d1c…", "fromSide": "right", "toSide": null, "points": [{ "x": 1180, "y": 90 }], "style": "elbow" }
+    ]
+  }
+]
+```
+
+- **`perspectives[].arrows`** (optional list): at most **one entry per arrow**, written right after `items` and **only when the list is not empty** (an operation that empties it removes the key). Absent, or an empty list read from a hand-written file, means that the perspective has no layout of its own.
+- **An entry is whole**: `arrow` (the id of an arrow of the project), `fromSide` and `toSide` (`top`, `right`, `bottom`, `left` or `null` for the automatic side), `points` (finite `{ x, y }`) and `style` (`straight`, `curve` or `elbow`). All five keys are required: the entry **replaces** the arrow's whole layout in that perspective, never part of it.
+- **Who reads it.** The view of a perspective draws an arrow that has an entry with the entry's sides, style and points as they are; an arrow without an entry is drawn from `arrows[]` as before (the route derived from Full). Main (the implicit Full one) **never** reads the entries. The relation (`from`, `to`, `name`, `locked`, annotations) is always the arrow's.
+- **The first edit copies what the perspective shows.** The first edit of an arrow's layout in a perspective creates the entry from the arrow **as that perspective draws it** (Full's sides and style; the points kept when both ends are in the same container, shifted when both are in the same root, `[]` between roots) and then applies the edit. From then on a change of the arrow's sides, route or style in Full does not reach that perspective, until its entry is removed ("Use Full's layout").
+- **The space of `points`** follows the rule of "Fields of v13 (arrows)": container pixels when both ends are in the same container, otherwise canvas units **of the perspective's view**. They do not move when a root moves in the perspective: only the first and last stretches follow the ends.
+- **The lock freezes it everywhere.** An arrow's `locked` also blocks its layout in every perspective.
+- **Life of an entry.** It stays while the arrow exists, even when the arrow is not shown in that perspective (an end's root is not in it): it comes back as it was when the root returns. Deleting the arrow, directly or with the marking, container or page that takes it along, removes its entries from every perspective; deleting a perspective takes its entries. A perspective created from another one (duplicate, or "start from") copies its entries; Full and Empty start with none.
+- **An end changes space: the points go.** When an end of the arrow changes space (it settles into or out of a container, becomes floating, is swapped to a marking in another space, or an applied proposal moves it), every entry of that arrow gets `points: []` and keeps its sides and style, the same rule as the arrow's own `points`. Replacing a container's image rescales the container-pixel points of the entries, and moving roots to another page shifts the canvas-unit points of the entries by the offset that perspective gives its roots.
+- **Proposals never carry it.** A proposal has no field for an arrow's layout per perspective; applying one keeps the entries (except what the rules above do).
+- **Invariants and repair.** `perspective-arrow-missing` (an entry whose `arrow` is not an arrow of the project) and `perspective-arrow-duplicate` (a second entry of the same arrow in the same perspective); the issue is the perspective, with the arrow id in `otherId`. The repair drops the missing entries and keeps the first of the repeated ones.
+- **"Only me" perspectives** (the ones that stay in the browser) use the same format; one stored without `arrows` still loads.
+- **Why the version changes:** an earlier app would silently drop the unknown `arrows` key of a perspective when writing; with the new version it opens the file read-only instead.
+
+### Migration v27 → v28
+
+Only `schemaVersion` changes to 28; no data is altered (no `arrows` key appears in any perspective) and nothing is settled. As in every migration, the original goes to `backups/` before the first write and the migration banner appears at the top.
+
 ## Migration
 
 v1 files are migrated on opening: every image gets `name: null` and every annotation gets
@@ -1325,7 +1364,7 @@ image and each marking. v5 files get `revision: 0`. v6 files get `platformRepos:
 v7 files get `source: null` on each image and each marking. v8 files lose the values of the
 `codeRef` fields, by the type declared in the specialization copy (see "Fields of v9"). v9 files
 get `background: null` on each image (see "Fields of v10"). v10 files lose the `urlTemplate` of
-each `platformRepos` entry, and an entry that only had it goes away (see "Fields of v11"). v11 files swap `images` for `containers` and `imageId` for `containerId` (see "Fields of v12"). v12 files lose `inherit` from each annotation and gain `floating: false` on each marking, `parentId: null` on each container and `arrows: []` at the root (see "Fields of v13"). v13 files gain `parentRole: null` on each annotation and `docRepos: {}` at the root (see "Fields of v14"). v14 files only get the number bumped (see "Fields of v15"). v15 files gain `project.id` (a new UUID), `perspectives: []` and `arrivals: []` (see "Fields of v16"). v16 files only get the number bumped (see "Fields of v17"). v17 files only get the number bumped (see "Fields of v18"). v18 files only get the number bumped (see "Fields of v19"). v19 files only get the number bumped (see "Fields of v20"). v20 files gain `pages` (one page) and the `pageId` of each container and canvas marking (see "Fields of v21"). v21 files only get the number bumped (see "Fields of v22"). v22 files only get the number bumped (see "Fields of v23"). v23 files turn the string `drawingMode` of the project and of each container into the map `{ "mode": <string> }` (see "Fields of v24"). v24 files only get the number bumped (see "Fields of v25"). v25 files only get the number bumped (see "Fields of v26"). v26 files only get the number bumped (see "Fields of v27"). On save, the
-file becomes v27 (and, in folder mode, the original goes first to `backups/`, as in any
+each `platformRepos` entry, and an entry that only had it goes away (see "Fields of v11"). v11 files swap `images` for `containers` and `imageId` for `containerId` (see "Fields of v12"). v12 files lose `inherit` from each annotation and gain `floating: false` on each marking, `parentId: null` on each container and `arrows: []` at the root (see "Fields of v13"). v13 files gain `parentRole: null` on each annotation and `docRepos: {}` at the root (see "Fields of v14"). v14 files only get the number bumped (see "Fields of v15"). v15 files gain `project.id` (a new UUID), `perspectives: []` and `arrivals: []` (see "Fields of v16"). v16 files only get the number bumped (see "Fields of v17"). v17 files only get the number bumped (see "Fields of v18"). v18 files only get the number bumped (see "Fields of v19"). v19 files only get the number bumped (see "Fields of v20"). v20 files gain `pages` (one page) and the `pageId` of each container and canvas marking (see "Fields of v21"). v21 files only get the number bumped (see "Fields of v22"). v22 files only get the number bumped (see "Fields of v23"). v23 files turn the string `drawingMode` of the project and of each container into the map `{ "mode": <string> }` (see "Fields of v24"). v24 files only get the number bumped (see "Fields of v25"). v25 files only get the number bumped (see "Fields of v26"). v26 files only get the number bumped (see "Fields of v27"). v27 files only get the number bumped (see "Fields of v28"). On save, the
+file becomes v28 (and, in folder mode, the original goes first to `backups/`, as in any
 migration).
 Files of a newer version open read-only.
