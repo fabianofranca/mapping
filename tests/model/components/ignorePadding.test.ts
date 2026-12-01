@@ -319,6 +319,25 @@ describe('the intrinsic width', () => {
     expect(hug(column, null).width).toBe(Math.max(100, 60 + 32));
   });
 
+  it('a column whose only child takes both paddings off is as wide as the child in hug, max-content and min-content', () => {
+    for (const width of ['hug', 'max-content', 'min-content']) {
+      const outer: Json = {
+        type: 'frame',
+        name: 'outer',
+        width: 'hug',
+        height: 'hug',
+        layout: { type: 'row' },
+        children: [
+          card(COLUMN, [rect('narrow', 10, 20, ignoring('start', 'end'))], {
+            width,
+            height: 40,
+          }),
+        ],
+      };
+      expect(hug(outer, null).width, width).toBe(10);
+    }
+  });
+
   it('a row max-content width loses the padding the ends ignore', () => {
     const row = inside(ROW, [
       rect('a', 30, 20, ignoring('start')),

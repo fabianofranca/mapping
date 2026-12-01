@@ -153,6 +153,53 @@ describe('a negative gap in the validator', () => {
     ).toEqual([`template.children[0].gap: ${NEGATIVE}`]);
   });
 
+  it('keeps the error for a negative number inside a gap expression in formatVersions 1 to 3', () => {
+    for (const version of [1, 3]) {
+      expect(
+        validateComponent(
+          file(flow({ gap: { $field: 'g', default: -4 } }, avatars(2)), version),
+        ),
+      ).toEqual([`template.layout.gap.default: ${NEGATIVE}`]);
+      expect(
+        validateComponent(
+          file(
+            flow({ gap: { $if: { $has: 'g' }, then: 4, else: -4 } }, avatars(2)),
+            version,
+          ),
+        ),
+      ).toEqual([`template.layout.gap.else: ${NEGATIVE}`]);
+      expect(
+        validateComponent(
+          file(
+            flow(
+              { gap: { $switch: 'k', cases: { a: -2, b: 3 }, default: -1 } },
+              avatars(2),
+            ),
+            version,
+          ),
+        ),
+      ).toEqual([
+        `template.layout.gap.cases.a: ${NEGATIVE}`,
+        `template.layout.gap.default: ${NEGATIVE}`,
+      ]);
+    }
+    expect(
+      validateComponent(
+        file(
+          flow({}, [
+            {
+              type: 'repeat',
+              field: 'rows',
+              gap: { $field: 'g', default: -4 },
+              template: flow({}, [rect(20)]),
+            },
+          ]),
+          3,
+        ),
+      ),
+    ).toEqual([`template.children[0].gap.default: ${NEGATIVE}`]);
+  });
+
   it('a non-number gap still fails', () => {
     expect(validateComponent(file(flow({ gap: 'x' }, avatars(2))))).toHaveLength(1);
   });

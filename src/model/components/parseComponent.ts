@@ -2344,6 +2344,14 @@ function negativeGapVersionIssues(version: unknown, template: unknown): Componen
   const check = (gap: unknown, at: string): void => {
     if (isFiniteNumber(gap) && gap < 0)
       addIssue(out, at, 'expected a number greater than or equal to 0');
+    else if (isExprObject(gap)) {
+      // The literal positions of an expression: `$field`'s `default`, `$if`'s branches and `$switch`'s cases.
+      for (const key of ['then', 'else']) if (key in gap) check(gap[key], join(at, key));
+      if (isRecord(gap.cases))
+        for (const [name, c] of Object.entries(gap.cases))
+          check(c, join(join(at, 'cases'), name));
+      if ('default' in gap) check(gap.default, join(at, 'default'));
+    }
   };
   const walk = (node: unknown, at: string): void => {
     if (!isRecord(node)) return;

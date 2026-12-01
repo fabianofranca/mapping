@@ -2315,9 +2315,8 @@ function createEngine(
     if (sums)
       return flowExtent(parts, layout.gap) + padAxis(withMainBleed(layout, kids), 'w');
     const bleeds = crossBleeds(layout, kids, 'w');
-    const total = sums
-      ? flowExtent(parts, layout.gap)
-      : Math.max(0, ...parts.map((part, i) => part - bleedTotal(bleeds?.[i])));
+    // Not floored at 0 per child: `hugTotal` takes the same largest `size - bleed`, so the three sizings agree.
+    const total = Math.max(...parts.map((part, i) => part - bleedTotal(bleeds?.[i])));
     return total + padding;
   };
 
