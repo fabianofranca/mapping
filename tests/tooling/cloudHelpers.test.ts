@@ -46,6 +46,7 @@ const EXPECTED_EXPORTS = [
   'containerScreenPoint',
   'defaultApoioDir',
   'diffJson',
+  'edit',
   'formatState',
   'loadEnv',
   'makeCadastroPng',

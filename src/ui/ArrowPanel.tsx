@@ -1,3 +1,4 @@
+import { editOnlyTitle } from './editOnly';
 import { useId, useState } from 'preact/hooks';
 import { t, type TranslationKey } from '../i18n';
 import { ARROW_STYLES, type Arrow, type ArrowStyle, type Project } from '../model';
@@ -18,6 +19,8 @@ interface ArrowPanelProps {
   readonly project: Project;
   readonly arrow: Arrow;
   readonly readOnly: boolean;
+  /** View: the structural controls are disabled (stage #3181). */
+  readonly editOnly?: boolean;
   readonly onDelete: (arrow: Arrow) => void;
   readonly onGoToAnnotation: (annotation: AnnotationLocation) => void;
   /** Opens the Settings (the notice about a thread without identity leads there). */
@@ -38,6 +41,7 @@ export function ArrowPanel({
   project,
   arrow,
   readOnly,
+  editOnly = false,
   onDelete,
   onGoToAnnotation,
   onOpenSettings,
@@ -101,7 +105,7 @@ export function ArrowPanel({
                 label={t('arrow.lock')}
                 shortcut={SHORTCUT_LABELS.toggleLock}
                 pressed={arrow.locked}
-                disabled={readOnly}
+                disabled={readOnly || editOnly}
                 onClick={() => report(actions.setArrowLocked(arrow.id, !arrow.locked))}
               />
             </span>
@@ -133,7 +137,7 @@ export function ArrowPanel({
             <Segmented<ArrowStyle>
               label={t('arrow.style')}
               value={arrow.style}
-              disabled={readOnly || arrow.locked}
+              disabled={readOnly || editOnly || arrow.locked}
               items={ARROW_STYLES.map((style) => ({
                 id: style,
                 label: t(`arrow.style.${style}` satisfies TranslationKey),
@@ -175,8 +179,11 @@ export function ArrowPanel({
       <div class="row">
         <Button
           variant="danger"
-          disabled={readOnly || arrow.locked}
-          title={arrow.locked ? t('lock.deleteBlocked') : undefined}
+          disabled={readOnly || editOnly || arrow.locked}
+          title={
+            editOnlyTitle(editOnly, readOnly) ??
+            (arrow.locked ? t('lock.deleteBlocked') : undefined)
+          }
           onClick={() => onDelete(arrow)}
         >
           {t('arrow.delete')}

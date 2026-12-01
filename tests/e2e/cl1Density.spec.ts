@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { createProject } from './helpers';
+import { createProject, enterEdit } from './helpers';
 
 // CL1 (#2482), G1-5: the container Details Density select shows the whole selected text, also
 // with the custom value (the number field beside it takes the leftover width, not half).
@@ -13,6 +13,7 @@ for (const size of [
   }) => {
     await page.setViewportSize(size);
     await createProject(page, 'Density');
+    await enterEdit(page);
     await page.getByRole('button', { name: 'New container' }).first().click();
     const dialog = page.getByRole('dialog');
     await dialog.getByLabel('Name', { exact: true }).fill('Capture');

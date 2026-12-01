@@ -43,7 +43,6 @@ export type ArrowsFrame = Pick<
   | 'items'
   | 'hoverMarking'
   | 'review'
-  | 'view'
 >;
 
 /** What a frame touched: the markings layer (where the arrows live) and/or the drag group. */
@@ -102,11 +101,7 @@ interface Exceptions {
   readonly markings: ReadonlySet<string>;
 }
 
-const NO_IDS: ReadonlySet<string> = new Set();
-
 function exceptionsOf(frame: ArrowsFrame): Exceptions {
-  // In view mode there is no selection or mouse: only the size counts.
-  if (frame.view !== null) return { arrows: NO_IDS, markings: NO_IDS };
   const arrows = new Set<string>();
   const markings = new Set<string>();
   for (const item of [...frame.items, frame.selection]) {
@@ -165,7 +160,7 @@ class DetailPlan {
     const zoom = frame.viewport.scale;
     const area = paddedArea(frame);
     const { arrows, markings } = exceptionsOf(frame);
-    const marks = frame.view === null ? frame.review?.markings : undefined;
+    const marks = frame.review?.markings;
     const { lodMinMarking: minFull, lodHideMarking: hide } = frame.tokens;
     const always = (id: string) => markings.has(id) || marks?.has(id) === true;
     const full: ArrowShape[] = [];

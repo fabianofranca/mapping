@@ -1,11 +1,11 @@
-import { useEffect, useRef } from 'preact/hooks';
+import { useEffect } from 'preact/hooks';
 import { t } from '../i18n';
 import { useEditor } from '../ui/EditorContext';
-import { overflowButton, viewControl, viewModeButton } from '../ui/ViewModePanel';
+import { overflowButton } from '../ui/CanvasFilterPanel';
 import { ActionMenu, type ActionMenuItem } from '../ui/ActionMenu';
 import { IconButton, Segmented } from '../ui/controls';
 import { armComment, cancelComment } from '../store/threadUi';
-import { selectedItems, setViewMode, showToast } from '../store/ui';
+import { editBlocked, selectedItems, setEditing, showToast } from '../store/ui';
 import { proposalErrorMessage } from '../ui/labels';
 import { REVIEW_ERROR_MS } from '../ui/review/useReviewCommands';
 import type { ProposalActionError } from '../store/proposalActions';
@@ -13,6 +13,35 @@ import { canFitSelection } from '../canvas/selectionBounds';
 import { SHORTCUT_LABELS } from './shortcuts';
 
 // Tool buttons of the main bar and of the breadcrumbs bar.
+
+/**
+ * View | Edit (stage #3181, decisions 2, 15 and 20): the first control of the main bar. Edit is
+ * disabled while the store is locked (read-only project, open review). Below 1199 px only the
+ * icons show, with tooltips (`compact`).
+ */
+export function ViewEditToggle() {
+  const { store, ui } = useEditor();
+  const locked = store.locked.value;
+  return (
+    <Segmented
+      compact
+      label={t('editor.canvasModeGroup')}
+      items={[
+        { id: 'view', label: t('editor.view'), icon: 'eye', showLabel: true },
+        {
+          id: 'edit',
+          label: t('editor.edit'),
+          icon: 'edit',
+          showLabel: true,
+          disabled: locked,
+          ...(locked ? { tooltip: t('editor.editLocked') } : {}),
+        },
+      ]}
+      value={ui.editing.value ? 'edit' : 'view'}
+      onSelect={(id) => setEditing(ui, id === 'edit')}
+    />
+  );
+}
 
 /** Navegar | Desenhar. */
 export function ModeButtons() {
@@ -25,7 +54,7 @@ export function ModeButtons() {
           id: 'draw',
           label: t('editor.modeDraw'),
           icon: 'draw',
-          disabled: store.locked.value || ui.viewMode.value,
+          disabled: editBlocked(store, ui),
         },
       ]}
       value={ui.mode.value}
@@ -69,14 +98,13 @@ export function AddContainerButton({ onAdd }: { readonly onAdd: () => void }) {
 
 /**
  * Comment (decision 25), next to New container: turns the pins on and arms a click on the canvas
- * (on an item, the thread stays on the item; on an empty place, on a point). Disabled in read-only,
- * in review and in view mode.
+ * (on an item, the thread stays on the item; on an empty place, on a point). Disabled in read-only
+ * and in review; it works in View.
  */
 export function CommentButton() {
   const { store, ui, review } = useEditor();
   const armed = ui.commentArm.value !== null;
-  const blocked =
-    store.locked.value || review.proposalId.value !== null || ui.viewMode.value;
+  const blocked = store.locked.value || review.proposalId.value !== null;
   return (
     <IconButton
       icon="chatAdd"
@@ -91,7 +119,7 @@ export function CommentButton() {
 }
 
 /**
- * Threads (decision 24), in the canvas bar next to View: turns the pins on and off. When off,
+ * Threads (decision 24), in the canvas bar next to the eye: turns the pins on and off. When off,
  * it shows the count of the threads awaiting a human and a dot if there is an unread message.
  */
 function usePinsState() {
@@ -182,55 +210,21 @@ export function FitSelectionButton() {
       icon="fit-selection"
       label={t('editor.fitSelection')}
       shortcut={SHORTCUT_LABELS.fitSelection}
-      disabled={empty || ui.viewMode.value}
+      disabled={empty}
       onClick={() => canvas.current?.fitSelection()}
-    />
-  );
-}
-
-/** View: turns on view mode, the canvas just for looking (Alt+H). */
-export function ViewModeButton() {
-  const { ui } = useEditor();
-  const button = viewModeButton;
-  const on = ui.viewMode.value;
-  const wasOn = useRef(on);
-  // On leaving the mode the "Show on canvas" button gets disabled and the panel goes away: if the
-  // focus was on them (or got lost on the body), it goes to View.
-  useEffect(() => {
-    if (wasOn.current && !on) {
-      const active = document.activeElement;
-      const lost =
-        !active ||
-        active === document.body ||
-        (active instanceof HTMLButtonElement && active.disabled);
-      if (lost) viewControl()?.focus();
-    }
-    wasOn.current = on;
-  }, [on, button]);
-  return (
-    <IconButton
-      icon="eye"
-      label={t('view.viewMode')}
-      shortcut={SHORTCUT_LABELS.viewMode}
-      tooltip={t('view.viewModeHint')}
-      tooltipSuppressed={ui.viewPanel.value}
-      pressed={on}
-      buttonRef={button}
-      onClick={() => setViewMode(ui, !ui.viewMode.peek())}
     />
   );
 }
 
 /**
  * The "⋯" of the canvas bar narrowed in review (BC2): it holds the controls the bar hides
- * (Threads, View, Show on canvas, Fit all and selection), with the same actions and
+ * (Threads, Show on canvas, Fit all and selection), with the same actions and
  * texts as the buttons, and the thread badge and dot. Only the CSS shows it.
  */
 export function OverflowMenu() {
   const { ui, canvas, review } = useEditor();
   const shown = review.derived.shownProject.value;
   const { on: pins, showCount, waiting, alert } = usePinsState();
-  const view = ui.viewMode.value;
   const items: ActionMenuItem[] = [
     {
       label: t('comments.pins'),
@@ -238,14 +232,7 @@ export function OverflowMenu() {
       onSelect: () => (ui.commentPins.value = !ui.commentPins.peek()),
     },
     {
-      label: t('view.viewMode'),
-      checked: view,
-      shortcut: SHORTCUT_LABELS.viewMode,
-      onSelect: () => setViewMode(ui, !ui.viewMode.peek()),
-    },
-    {
       label: t('view.panelOpen'),
-      disabled: !view,
       onSelect: () => (ui.viewPanel.value = true),
     },
     {
@@ -256,7 +243,7 @@ export function OverflowMenu() {
     {
       label: t('editor.fitSelection'),
       shortcut: SHORTCUT_LABELS.fitSelection,
-      disabled: !canFitSelection(shown, selectedItems(ui)) || view,
+      disabled: !canFitSelection(shown, selectedItems(ui)),
       onSelect: () => canvas.current?.fitSelection(),
     },
   ];

@@ -50,6 +50,7 @@ export function useComponentDrop({
   const accepts = (e: DragEvent) =>
     dragHasComponent(e.dataTransfer) &&
     !store.locked.peek() &&
+    ui.editing.peek() &&
     review.proposalId.peek() === null;
 
   const onDragOver = (e: DragEvent) => {

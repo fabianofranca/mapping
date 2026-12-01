@@ -16,6 +16,7 @@ import {
   type MappingJson,
   type Point,
   type Rect,
+  enterEdit,
 } from './helpers';
 
 // Perspectives stage, PE3: the interface flow. Main bar picker, dialogs
@@ -134,6 +135,7 @@ test('perspectives: create, send, move inside it, arrival in Main, delete and un
   page,
 }) => {
   await createProject(page, 'Perspectives test');
+  await enterEdit(page);
   const host = page.locator('.canvas-host');
   // Details open from the start: opening it later would change the canvas size.
   await page.getByRole('button', { name: 'Details', exact: true }).click();

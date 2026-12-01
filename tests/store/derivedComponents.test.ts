@@ -15,7 +15,7 @@ import { createProjectStore } from '../../src/store/history';
 import { createProjectActions } from '../../src/store/project';
 import { setMarkingDisplay, setShowComponentsOnPhotos } from '../../src/store/settings';
 import { textMeasurer } from '../../src/store/textMeasure';
-import { createEditorUi, setViewMode, type EditorUi } from '../../src/store/ui';
+import { createEditorUi, type EditorUi } from '../../src/store/ui';
 import { SPEC_ID, componentProject, testCatalog } from '../model/componentFixtures';
 import { NOTES_SPEC_ID, notesCatalog, notesProject } from '../model/notesFixtures';
 
@@ -263,15 +263,11 @@ describe('derived: drawn markings', () => {
       showOnly(ui, store.project.value, typed.id);
       expect(derived.markingVisibility.value.get('C')).toBe('full');
     }
-    // View mode: no marking to the touch, not even the selected one, but the drawing stays in sight.
+    // The selected marking keeps its normal visibility and the drawing stays in sight.
     setMarkingDisplay('all');
     ui.selection.value = { kind: 'marking', id: 'T1' };
-    setViewMode(ui, true);
-    const clean = derived.markingVisibility.value;
-    expect(clean.size).toBeGreaterThan(0);
-    expect([...clean.values()].every((v) => v === 'hidden')).toBe(true);
+    expect(derived.markingVisibility.value.get('T1')).toBe('full');
     expect([...derived.drawnMarkings.value].sort()).toEqual([...drawable].sort());
-    setViewMode(ui, false);
     ui.selection.value = null;
     expect(derived.markingVisibility.value.get('T1')).toBe('full');
     // Without the option, nothing draws on the photo; the filter applies again to what does not draw.

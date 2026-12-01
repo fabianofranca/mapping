@@ -2,13 +2,13 @@ import { z } from 'zod';
 import { readSetting, writeSetting } from '../utils/safeStorage';
 import type { EditorUi } from './ui';
 
-// What view mode shows on the canvas (decisions 8, 9 and 13 of stage #656). The choice is
-// UI state: it does not go to `mapping.json` nor into undo. It is kept per project copy,
-// in this browser (`ProjectStorage.copyId`), following the model of the review resume (`review.ts`): a
-// versioned blob in `localStorage`, validated with zod, the most recent copies. Without `copyId`,
-// it only applies to the session. The mode itself (on or off) is never stored: it starts off.
+// The canvas filter (the eye; stage #3181): what the canvas shows, the same in View and in Edit.
+// The choice is UI state: it does not go to `mapping.json` nor into undo. It is kept per project
+// copy, in this browser (`ProjectStorage.copyId`), following the model of the review resume
+// (`review.ts`): a versioned blob in `localStorage`, validated with zod, the most recent copies.
+// Without `copyId`, it only applies to the session.
 
-export interface ViewShow {
+export interface CanvasFilter {
   /** The name above the container and the outline of the container without a file (the background stays). */
   readonly containers: boolean;
   /** The photos' bitmap. */
@@ -17,87 +17,63 @@ export interface ViewShow {
   readonly outline: boolean;
   /** The header with the name inside the marking. */
   readonly names: boolean;
-  /** As setas. */
+  /** The arrows. */
   readonly arrows: boolean;
   /**
-   * Layers with drawing that are unchecked. Storing the unchecked ones (and not the checked ones)
-   * makes a new layer start checked; ids that no longer exist have no effect.
+   * Ids of the specializations (`layer.spec.specId`) whose drawings are unchecked. Storing the
+   * unchecked ones (and not the checked ones) makes a new specialization start checked; ids that
+   * no longer exist have no effect.
    */
-  readonly hiddenDrawingLayers: ReadonlySet<string>;
+  readonly hiddenDrawings: ReadonlySet<string>;
 }
 
-type ViewFlag = 'containers' | 'images' | 'outline' | 'names' | 'arrows';
+type FilterFlag = 'containers' | 'images' | 'outline' | 'names' | 'arrows';
 
-const NO_LAYERS: ReadonlySet<string> = new Set();
+const NO_DRAWINGS: ReadonlySet<string> = new Set();
 
-/** The start: everything checked, except the markings' outline. */
-export const VIEW_SHOW_START: ViewShow = {
+/** The start: everything checked. */
+export const FILTER_START: CanvasFilter = {
   containers: true,
   images: true,
-  outline: false,
+  outline: true,
   names: true,
   arrows: true,
-  hiddenDrawingLayers: NO_LAYERS,
+  hiddenDrawings: NO_DRAWINGS,
 };
 
+/** True when something is unchecked: a flag is off or a specialization's drawings are hidden. */
+export function isFiltered(filter: CanvasFilter): boolean {
+  return (
+    !filter.containers ||
+    !filter.images ||
+    !filter.outline ||
+    !filter.names ||
+    !filter.arrows ||
+    filter.hiddenDrawings.size > 0
+  );
+}
+
 /** Changes the given items; the rest stays. */
-export function setViewShow(
+export function setCanvasFilter(
   ui: EditorUi,
-  patch: Partial<Pick<ViewShow, ViewFlag>>,
+  patch: Partial<Pick<CanvasFilter, FilterFlag>>,
 ): void {
-  ui.viewShow.value = { ...ui.viewShow.peek(), ...patch };
+  ui.canvasFilter.value = { ...ui.canvasFilter.peek(), ...patch };
 }
 
-/** Desmarca a camada com desenho se estava marcada, e marca se estava desmarcada. */
-export function toggleViewDrawingLayer(ui: EditorUi, layerId: string): void {
-  const current = ui.viewShow.peek();
-  const hidden = new Set(current.hiddenDrawingLayers);
-  if (!hidden.delete(layerId)) hidden.add(layerId);
-  ui.viewShow.value = { ...current, hiddenDrawingLayers: hidden };
-}
-
-/** Unchecks the layer with drawing (no effect if it already was). */
-export function hideViewDrawingLayer(ui: EditorUi, layerId: string): void {
-  const current = ui.viewShow.peek();
-  if (current.hiddenDrawingLayers.has(layerId)) return;
-  ui.viewShow.value = {
-    ...current,
-    hiddenDrawingLayers: new Set(current.hiddenDrawingLayers).add(layerId),
-  };
-}
-
-/** Show everything: checks everything, including the outline and every layer with a drawing. */
-export function showEverything(ui: EditorUi): void {
-  ui.viewShow.value = {
-    containers: true,
-    images: true,
-    outline: true,
-    names: true,
-    arrows: true,
-    hiddenDrawingLayers: NO_LAYERS,
-  };
-}
-
-/**
- * Only the screens: containers, images and all layers with drawing checked; outline, name and
- * arrows unchecked (the canvas of the former Clean view).
- */
-export function onlyScreens(ui: EditorUi): void {
-  ui.viewShow.value = {
-    containers: true,
-    images: true,
-    outline: false,
-    names: false,
-    arrows: false,
-    hiddenDrawingLayers: NO_LAYERS,
-  };
+/** Unchecks the specialization's drawings if they were checked, and checks them if they were unchecked. */
+export function toggleDrawings(ui: EditorUi, specId: string): void {
+  const current = ui.canvasFilter.peek();
+  const hidden = new Set(current.hiddenDrawings);
+  if (!hidden.delete(specId)) hidden.add(specId);
+  ui.canvasFilter.value = { ...current, hiddenDrawings: hidden };
 }
 
 // ---------------------------------------------------------------------------
 // Persistence per project copy
 
 const KEY = 'mapping.viewShow';
-const VERSION = 1;
+const VERSION = 2;
 /** Project copies with a stored choice (the most recent ones). */
 const MAX_COPIES = 20;
 
@@ -107,7 +83,7 @@ const copySchema = z.object({
   outline: z.boolean(),
   names: z.boolean(),
   arrows: z.boolean(),
-  hiddenLayers: z.array(z.string()),
+  hiddenDrawings: z.array(z.string()),
 });
 type StoredCopy = z.infer<typeof copySchema>;
 
@@ -133,25 +109,25 @@ function readCopies(): Blob {
   }
 }
 
-function toStored(show: ViewShow): StoredCopy {
+function toStored(show: CanvasFilter): StoredCopy {
   return {
     containers: show.containers,
     images: show.images,
     outline: show.outline,
     names: show.names,
     arrows: show.arrows,
-    hiddenLayers: [...show.hiddenDrawingLayers],
+    hiddenDrawings: [...show.hiddenDrawings],
   };
 }
 
-function fromStored(copy: StoredCopy): ViewShow {
+function fromStored(copy: StoredCopy): CanvasFilter {
   return {
     containers: copy.containers,
     images: copy.images,
     outline: copy.outline,
     names: copy.names,
     arrows: copy.arrows,
-    hiddenDrawingLayers: new Set(copy.hiddenLayers),
+    hiddenDrawings: new Set(copy.hiddenDrawings),
   };
 }
 
@@ -166,15 +142,15 @@ function withCopy(copies: Blob, scope: string, copy: StoredCopy): Blob {
  * `copyId` (`undefined` or empty), nothing is read or written: the choice only applies to the session.
  * Returns whoever stops storing.
  */
-export function attachViewShowPersistence(
+export function attachCanvasFilterPersistence(
   ui: EditorUi,
   copyId: string | undefined,
 ): () => void {
   if (copyId === undefined || copyId === '') return () => undefined;
   const saved = readCopies()[copyId];
-  if (saved !== undefined) ui.viewShow.value = fromStored(saved);
+  if (saved !== undefined) ui.canvasFilter.value = fromStored(saved);
   let first = true;
-  return ui.viewShow.subscribe((show) => {
+  return ui.canvasFilter.subscribe((show) => {
     // The first call is the current value (already stored or the start): only changes write.
     if (first) {
       first = false;

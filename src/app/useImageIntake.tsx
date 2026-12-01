@@ -128,6 +128,8 @@ export function useImageIntake({ dialogs, notices }: ImageIntakeOptions): ImageI
       if (isTextInput(e.target) || modalOpen.peek() > 0) return;
       const files = imagesFromPaste(e.clipboardData);
       if (files.length === 0 || !store.project.peek() || store.locked.peek()) return;
+      // View (stage #3181, decision 14): the image is not taken; the toast says how to add it.
+      if (!ui.editing.peek()) return void showToast(ui, t('editor.editToAddImages'));
       e.preventDefault();
       // Import in progress: ignore, like the drop (two imports would reset each other's progress).
       if (busyRef.current) return;
@@ -135,7 +137,7 @@ export function useImageIntake({ dialogs, notices }: ImageIntakeOptions): ImageI
     };
     window.addEventListener('paste', onPaste);
     return () => window.removeEventListener('paste', onPaste);
-  }, [store]);
+  }, [store, ui]);
 
   // ---- Arrastar e soltar arquivos ----
 
@@ -152,14 +154,20 @@ export function useImageIntake({ dialogs, notices }: ImageIntakeOptions): ImageI
     return { containerId: single ? replaceableImageAt(e) : null };
   };
 
+  /** A drag the canvas will not take: the cursor says so and, in View, the toast says how to add images. */
+  const rejectDrag = (e: DragEvent) => {
+    if (e.dataTransfer) e.dataTransfer.dropEffect = 'none';
+    // The browser fires no `drop` after `none`, so the hint comes now, once per drag.
+    const hint = t('editor.editToAddImages');
+    const inView = !readOnly && !busy && !ui.editing.peek();
+    if (inView && ui.toast.peek() !== hint) showToast(ui, hint);
+  };
+
   const onDragOver = (e: DragEvent) => {
     if (!dragHasFiles(e.dataTransfer)) return;
     // Always cancels the default action with a file: otherwise the browser opens the file in the tab (#972).
     e.preventDefault();
-    if (readOnly || busy) {
-      if (e.dataTransfer) e.dataTransfer.dropEffect = 'none';
-      return;
-    }
+    if (readOnly || busy || !ui.editing.peek()) return rejectDrag(e);
     if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
     canvas.current?.setDropTarget(dropTargetAt(e));
   };
@@ -177,6 +185,12 @@ export function useImageIntake({ dialogs, notices }: ImageIntakeOptions): ImageI
     e.preventDefault();
     canvas.current?.setDropTarget(null);
     if (readOnly || busy) return;
+    if (!ui.editing.peek()) return void showToast(ui, t('editor.editToAddImages'));
+    importDropped(e);
+  };
+
+  /** Replaces the image under the pointer with a single dropped file; otherwise adds the dropped files. */
+  const importDropped = (e: DragEvent) => {
     const { images, ignored } = splitImageFiles([...(e.dataTransfer?.files ?? [])]);
     const [only] = images;
     const overImage = replaceableImageAt(e);

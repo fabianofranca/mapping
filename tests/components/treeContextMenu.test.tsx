@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { t } from '../../src/i18n';
 import { locale } from '../../src/store/settings';
+import { setEditing } from '../../src/store/ui';
 import { CanvasContextMenu } from '../../src/ui/CanvasContextMenu';
 import { EditorContext } from '../../src/ui/EditorContext';
 import { MarkingTree } from '../../src/ui/MarkingTree';
@@ -92,5 +93,22 @@ describe('Tree row ⋯ menu', () => {
     expect(
       within(menu).queryByRole('menuitem', { name: t('export.image.action') }),
     ).toBeNull();
+  });
+});
+
+describe('Tree and canvas menu in View', () => {
+  it('a container row keeps Cite and Copy and leaves out the Edit-only items', async () => {
+    const harness = setup();
+    setEditing(harness.ui, false);
+    const row = document.querySelector<HTMLElement>('.tree-image') as HTMLElement;
+    fireEvent.contextMenu(row, { clientX: 40, clientY: 60 });
+    const menu = await screen.findByRole('menu', { name: t('copy.canvasMenu') });
+    expect(
+      within(menu).getByRole('menuitem', { name: t('copy.reference') }),
+    ).toBeTruthy();
+    expect(within(menu).queryByRole('menuitem', { name: /Move to page/ })).toBeNull();
+    expect(within(menu).queryByRole('menuitem', { name: t('multi.wrap') })).toBeNull();
+    expect(within(menu).queryByRole('menuitem', { name: t('common.delete') })).toBeNull();
+    expect(within(menu).queryByRole('menuitem', { name: t('fit.action') })).toBeNull();
   });
 });
