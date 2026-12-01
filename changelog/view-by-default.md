@@ -1,4 +1,4 @@
-# View by default — [Não lançado] (épico `epic/view-by-default`, PR #0, MCP 0.85.1 unchanged, schema v27 unchanged)
+# View by default — [Não lançado] (épico `epic/view-by-default`, PR #3416, MCP 0.85.1 unchanged, schema v27 unchanged)
 
 ## Adicionado
 
