@@ -1,6 +1,7 @@
 import { effect } from '@preact/signals';
 import { describe, expect, it, vi } from 'vitest';
 import {
+  addLayer,
   moveContainer,
   moveMarking,
   renameLayer,
@@ -83,11 +84,12 @@ describe('store: actions and history', () => {
 
   it('actions that create items return the generated id', () => {
     const { store, actions } = setup();
+    // The empty layer is dropped by the rule (no entry), but the action still returns its id.
     const layer = actions.addLayer('Tires', '#000000');
     expect(layer).toEqual({ ok: true, value: 'id1' });
     const m = actions.createMarking('I1', { x: 1700, y: 1700, width: 100, height: 100 });
     expect(m).toEqual({ ok: true, value: 'id2' });
-    const a = actions.addAnnotation('id2', 'id1', null, [{ key: 'k', value: 'v' }]);
+    const a = actions.addAnnotation('id2', 'L2', null, [{ key: 'k', value: 'v' }]);
     expect(a).toEqual({ ok: true, value: 'id3' });
     expect(project(store).markings.find((x) => x.id === 'id2')?.parentId).toBe('M1');
   });
@@ -984,5 +986,38 @@ describe('store: onStep (the page notice of an undo/redo) waits for the history 
     pending[1]?.({ ok: false, error: 'write-failed' });
     await flush();
     expect(onStep).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('store: the empty-layer rule only runs in apply', () => {
+  const withEmptied = () =>
+    addLayer(sampleProject(), { id: 'LE', name: 'E', color: '#43A047' });
+
+  it('apply drops a layer its operation emptied; load, undo and redo keep a layer as it comes', () => {
+    const store = createProjectStore({ now: () => NOW });
+    // Load: an emptied free layer stays.
+    store.load(withEmptied());
+    expect(store.project.peek()?.layers.map((l) => l.id)).toContain('LE');
+
+    // apply: the operation that empties a free layer takes it away in the same entry.
+    const used = addLayer(sampleProject(), { id: 'LU', name: 'U', color: '#43A047' });
+    const withAnnotation = { ...used, annotations: [...used.annotations] };
+    store.load(withAnnotation);
+    expect(
+      store.apply((p) => addLayer(p, { id: 'LN', name: 'N', color: '#43A047' })).ok,
+    ).toBe(true);
+    expect(store.canUndo.value).toBe(false);
+    expect(store.project.peek()?.layers.map((l) => l.id)).toContain('LU');
+    expect(store.project.peek()?.layers.map((l) => l.id)).not.toContain('LN');
+
+    // undo and redo restore the entry's projects verbatim, even with an emptied layer inside.
+    const emptied = withEmptied();
+    store.load(emptied);
+    expect(store.apply((p) => renameLayer(p, 'L1', 'X')).ok).toBe(true);
+    expect(store.project.peek()?.layers.map((l) => l.id)).toContain('LE');
+    expect(store.undo()).toBe(true);
+    expect(store.project.peek()?.layers.map((l) => l.id)).toContain('LE');
+    expect(store.redo()).toBe(true);
+    expect(store.project.peek()?.layers.map((l) => l.id)).toContain('LE');
   });
 });

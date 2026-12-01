@@ -143,12 +143,7 @@ function LayerRow({
   const canComment = !readOnly && !store.reviewing.value;
   const last = project.layers.length - 1;
   const lockedBySpec = layer.spec !== null;
-  const onlyLayer = project.layers.length === 1;
-  const deleteTip = lockedBySpec
-    ? t('layer.specLocked')
-    : onlyLayer
-      ? t('layer.lastLayer')
-      : undefined;
+  const deleteTip = lockedBySpec ? t('layer.specLocked') : undefined;
   return (
     <li class="layer-row" style={{ '--layer-color': layer.color }}>
       <label class="layer-visible" title={t('layer.visible', { name: layer.name })}>
@@ -244,7 +239,7 @@ function LayerRow({
               role="menuitem"
               variant="danger"
               title={deleteTip}
-              disabled={readOnly || lockedBySpec || onlyLayer}
+              disabled={readOnly || lockedBySpec}
               onClick={() => {
                 close();
                 onDelete(layer);

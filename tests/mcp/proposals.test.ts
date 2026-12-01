@@ -31,6 +31,7 @@ import {
   reviewDecide,
   reviewNote,
   acceptAllAndApply,
+  seedFreeLayer,
   type Proposed,
 } from './proposalSupport';
 import { connect, type Connection } from './workspace';
@@ -220,6 +221,7 @@ beforeAll(async () => {
   writeFileSync(join(root, 'fontes', 'tela2.png'), await encodePng(quadrants(600, 800)));
   mcp = await connect([root]);
   ok(await mcp.call('create_project', { path: 'store', name: 'Store' }));
+  seedFreeLayer(dir());
 });
 
 afterAll(async () => {

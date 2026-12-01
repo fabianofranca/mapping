@@ -153,7 +153,8 @@ describe('Layers as a window (B3)', () => {
 
     const before = harness.project().layers.length;
     await userEvent.click(within(head).getByRole('button', { name: t('layer.add') }));
-    expect(harness.project().layers).toHaveLength(before + 1);
+    // The new layer is empty, so the empty-layer rule drops it (the window goes away in L5).
+    expect(harness.project().layers).toHaveLength(before);
     // The list follows the project without the editor reopening anything.
     expect(isToolWindowOpen('layers')).toBe(true);
   });

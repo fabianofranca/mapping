@@ -225,7 +225,6 @@ export const ptBR: Dictionary = {
   'layer.deleteTitle': 'Excluir camada?',
   'layer.deleteMessage':
     '"{name}" será excluída com {annotations} anotação(ões). Dá para desfazer.',
-  'layer.lastLayer': 'O projeto precisa ter ao menos uma camada.',
   'layer.deleteCounts': 'Serão excluídas também anotações vinculadas em outras camadas:',
   'layer.deleteCount': '{name}: {count}',
   'layer.displayMode': 'Marcações sem anotação',
@@ -654,8 +653,6 @@ export const ptBR: Dictionary = {
   'spec.removeCounts': '{count} anotação(ões) afetada(s):',
   'spec.removeNoAnnotations': 'Nenhuma anotação será afetada.',
   'spec.removeBroken': '{count} referência(s) de outras anotações vão ficar quebradas.',
-  'spec.removeLastLayer':
-    'O projeto precisa ter ao menos uma camada. Crie outra camada livre antes de apagar os dados.',
   'spec.removeConfirmDelete': 'Apagar dados',
   'spec.removeConfirmConvert': 'Converter',
   'spec.removedMessage': '"{name}" removida.',

@@ -285,8 +285,7 @@ describe('script 13.9 created through the MCP', () => {
     const created = await mcp.call('create_project', {
       path: 'new/cadastro-mcp',
       name: 'Cadastro',
-      firstLayerName: 'Lataria',
-      // The script is not about notes: the starting project is just the "Lataria" layer.
+      // The script is not about notes: the starting project has no layer at all.
       notes: false,
     });
     expect(created.isError).toBe(false);
@@ -381,7 +380,13 @@ describe('script 13.9 created through the MCP', () => {
       width: 1000,
       height: 2000,
     });
-    expect(normalize(onDisk)).toEqual(normalize(cadastroProject()));
+    // The fixture starts with an unused free layer; a project created by the MCP has none.
+    const script = cadastroProject();
+    const expected = {
+      ...script,
+      layers: script.layers.filter((l) => l.name !== 'Lataria'),
+    };
+    expect(normalize(onDisk)).toEqual(normalize(expected));
     expect(readProposal(dir, proposed.proposal.id).status).toBe('applied');
   });
 

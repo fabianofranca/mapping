@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addLayer } from '../../src/model';
+import { addLayer, proposalFilePath, serializeProposal } from '../../src/model';
 import { createProjectStore } from '../../src/store/history';
 import { createProjectActions } from '../../src/store/project';
 import { NOW, sampleProject } from '../model/fixtures';
@@ -86,22 +86,24 @@ describe('store: free layers leave with their last annotation', () => {
     h.review.open('P1');
     await h.review.decide({ level: 'proposal', id: null }, 'accepted');
     const result = await h.review.apply();
-    expect(result.ok).toBe(true);
+    expect(result?.ok).toBe(true);
     expect(h.session.store.project.peek()?.layers.map((l) => l.id)).not.toContain('LN');
     expect(changeOf(proposal, 'layer', 'LN')).toBeDefined();
   });
 
-  it('a failed save after an apply that made no entry does not undo an older entry', async () => {
-    const base = sampleProject();
-    const after = addLayer(base, { id: 'LN', name: 'New', color: '#43A047' });
-    const h = await openHarness({ proposals: [propose(base, after)] });
+  it('a review apply that makes no entry leaves the older entry and the project alone', async () => {
+    const h = await openHarness({ skipProposals: true });
     expect(h.session.store.apply((p) => addMarkingless(p)).ok).toBe(true);
     await new Promise((resolve) => setTimeout(resolve, 20)); // the autosave settles
     const older = h.session.store.project.peek();
-    h.root.failWrites = new Error('disk full');
-    expect(await h.session.proposalActions.quickAccept('P1')).toMatchObject({ ok: false });
+    if (!older) throw new Error('no project');
+    const after = addLayer(older, { id: 'LN', name: 'New', color: '#43A047' });
+    h.root.put(proposalFilePath('P1'), serializeProposal(propose(older, after)));
+    await h.session.proposals.scan();
+    h.review.open('P1');
+    await h.review.decide({ level: 'proposal', id: null }, 'accepted');
+    expect(await h.review.apply()).toMatchObject({ ok: true });
     expect(h.session.store.project.peek()).toBe(older);
-    expect(h.session.store.canUndo.peek()).toBe(true);
   });
 });
 

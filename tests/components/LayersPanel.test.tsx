@@ -50,16 +50,12 @@ describe('LayersPanel', () => {
     expect(inputs).toEqual(names(harness.project()));
   });
 
-  it('new layer: default name and palette color', async () => {
+  it('new layer: the "+" adds an empty free layer, which the empty-layer rule drops (window removed in L5)', async () => {
     const { harness, user } = setup();
-    const before = harness.project().layers.length;
+    const before = harness.project();
     await user.click(screen.getByRole('button', { name: 'New layer' }));
-    const layers = harness.project().layers;
-    expect(layers).toHaveLength(before + 1);
-    expect(layers[before]?.name).toBe(`Layer ${before + 1}`);
-    expect(LAYER_PALETTE.map((c) => c.toUpperCase())).toContain(
-      layers[before]?.color.toUpperCase(),
-    );
+    expect(harness.project().layers).toEqual(before.layers);
+    expect(harness.store.canUndo.value).toBe(false);
   });
 
   it('renames a free layer on confirm, in its own row', async () => {
@@ -240,7 +236,7 @@ describe('LayersPanel', () => {
     expect(harness.project().annotations.some((a) => a.layerId === free.id)).toBe(false);
   });
 
-  it('the last layer cannot be deleted', async () => {
+  it('the only layer can be deleted (a project may have no layer)', async () => {
     const { harness } = setup();
     cleanup();
     const only = createHarness({
@@ -251,7 +247,7 @@ describe('LayersPanel', () => {
     renderLive(only, (p) => <LayersPanel project={p} readOnly={false} />);
     const user = userEvent.setup();
     const name = only.project().layers[0]?.name ?? '';
-    expect(await menuItem(user, name, 'Delete layer')).toHaveProperty('disabled', true);
+    expect(await menuItem(user, name, 'Delete layer')).toHaveProperty('disabled', false);
   });
 
   it('visibility: there is no "Make active" and any layer, even the last visible one, can be hidden', async () => {

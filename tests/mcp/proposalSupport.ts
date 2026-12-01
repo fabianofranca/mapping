@@ -214,3 +214,16 @@ export async function propose(
     }),
   );
 }
+
+/**
+ * Test fixture: gives the project in `dir` one free layer (a project created by the MCP has none since stage
+ * #3180), keeping its revision, so a batch that annotates "Layer 1" finds it.
+ */
+export function seedFreeLayer(dir: string, name = 'Layer 1'): void {
+  const project = readProject(dir);
+  const layer = { id: 'seed-layer', name, color: '#D32F2F', spec: null };
+  writeFileSync(
+    join(dir, 'mapping.json'),
+    serialize({ ...project, layers: [...project.layers, layer] }),
+  );
+}
