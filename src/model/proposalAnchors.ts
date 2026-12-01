@@ -1,3 +1,5 @@
+import type { CatalogOptions } from './proposalApply';
+import { componentMinSize } from './componentCatalog';
 import { area, containsRect, containsRectApprox, imageCanvasRect } from './geometry';
 import { settleHierarchy } from './hierarchySettle';
 import { materializedIds } from './nature';
@@ -28,6 +30,7 @@ export function simulateApplied(
   base: Project,
   after: Project,
   anchors: ReadonlyMap<string, string>,
+  options: CatalogOptions = {},
 ): Project {
   const afterById = new Map(after.markings.map((m) => [m.id, m]));
   const baseIds = new Set(base.markings.map((m) => m.id));
@@ -41,7 +44,7 @@ export function simulateApplied(
   const created = after.markings.filter((m) => !baseIds.has(m.id));
   const baseContainers = new Map(base.containers.map((c) => [c.id, c]));
   // Only membership and order matter here: without perspectives, there is nothing to reconcile.
-  return settleHierarchy({
+  const toSettle = {
     ...after,
     perspectives: [],
     arrivals: [],
@@ -51,7 +54,12 @@ export function simulateApplied(
     })),
     markings: placeCreatedMarkings([...kept, ...created], anchors),
     arrows: [],
-  });
+  };
+  const { catalog } = options;
+  return settleHierarchy(
+    toSettle,
+    catalog && { minSizeOf: (id) => componentMinSize(toSettle, catalog, id) },
+  );
 }
 
 /** What the applier knows about each marking before settling: the base's parent, or the proposed one. */

@@ -35,6 +35,12 @@ interface MarkingDelta {
 /**
  * Compares `before` and `next`. `null` when clipping does not pay off (more than half of the
  * markings changed, or the project has repeated ids): the whole project is settled.
+ *
+ * It reads only the `markings` and `containers` arrays of both projects (and what hangs off them),
+ * never the other top-level fields (annotations, arrows, layers, pages, perspectives, arrivals,
+ * specializations). `reusableDelta` (`hierarchySettle.ts`) relies on it: a settle that kept
+ * `next`'s `markings` and `containers` arrays gives the same delta for the settled project, so the
+ * first delta is reused. Reading another field here breaks that reuse.
  */
 export function settleDelta(before: Project, next: Project): SettleDelta | null {
   const markings = markingDelta(before.markings, next.markings);

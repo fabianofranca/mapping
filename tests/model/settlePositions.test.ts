@@ -172,6 +172,46 @@ describe('advancePositions: a move inside a space keeps the entry', () => {
     expect(knownPositions(before.markings)?.get('A')?.count).toBe(3);
   });
 
+  it('keeps the spare capacity of the buffer through a move: the next append writes in place', () => {
+    const before = warm();
+    const afterMove = moveMarking(before, 'far', 20, 5);
+    const movedBoxes = knownPositions(afterMove.markings)?.get('A')?.boxes;
+    // The copy keeps the length of the original buffer (room to grow), not just the used prefix.
+    expect(movedBoxes?.length).toBe(
+      knownPositions(before.markings)?.get('A')?.boxes.length,
+    );
+    const created = createMarking(afterMove, {
+      id: 'N',
+      containerId: 'A',
+      rect: { x: 400, y: 400, width: 20, height: 20 },
+    });
+    const createdEntry = knownPositions(created.markings)?.get('A');
+    expect(createdEntry?.count).toBe(4);
+    expect(createdEntry?.boxes).toBe(movedBoxes);
+    expect(boxAt(created, 'A', 'far')).toEqual([621, 605, 721, 705]);
+    expect(boxAt(created, 'A', 'N')).toEqual([400, 400, 420, 420]);
+  });
+
+  it('two appends from the same moved entry (undo and redo branches) keep their own boxes', () => {
+    const afterMove = moveMarking(warm(), 'far', 20, 5);
+    const first = createMarking(afterMove, {
+      id: 'P',
+      containerId: 'A',
+      rect: { x: 400, y: 400, width: 20, height: 20 },
+    });
+    const second = createMarking(afterMove, {
+      id: 'Q',
+      containerId: 'A',
+      rect: { x: 800, y: 800, width: 10, height: 10 },
+    });
+    expect(boxAt(first, 'A', 'P')).toEqual([400, 400, 420, 420]);
+    expect(boxAt(second, 'A', 'Q')).toEqual([800, 800, 810, 810]);
+    expect(boxAt(first, 'A', 'far')).toEqual([621, 605, 721, 705]);
+    expect(boxAt(second, 'A', 'far')).toEqual([621, 605, 721, 705]);
+    expect(knownPositions(afterMove.markings)?.get('A')?.count).toBe(3);
+    expect(boxAt(afterMove, 'A', 'far')).toEqual([621, 605, 721, 705]);
+  });
+
   it('resizes a marking and keeps the entry with the new box', () => {
     const before = warm();
     const after = setMarkingRect(before, 'far', {
