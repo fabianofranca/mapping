@@ -8,6 +8,7 @@
 
 - **View | Edit** in the main bar: every project opens in View, and **Edit** (not remembered between openings) brings back Navigate/Draw, Add images and New container and every gesture. Edit is disabled with a tooltip while the project is read-only or a review is open, and opening a review sets View. Below 1199 px the two segments show only their icons, with tooltips. The empty canvas in View says "No images yet. Choose Edit to add photos."
 - The tester's helper `edit(page)` and `edição: sim|não` in `state`.
+- Test scripts: the convention that a project opens in View (`docs/TESTING.md`, section 8), the new script R62 (View and Edit, 16 steps, in block 8), and R0, R1.20 to R1.20c, R9.12a, R12.22, the section 5 map and appendix A rewritten for View | Edit and the filter.
 
 ## Alterado
 
