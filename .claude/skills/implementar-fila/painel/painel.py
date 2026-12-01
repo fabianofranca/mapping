@@ -2773,6 +2773,8 @@ def is_non_fast_forward(err_text):
         "non-fast-forward" in lower
         or "fetch first" in lower
         or "[rejected]" in lower
+        or "cannot lock ref" in lower
+        or "failed to lock" in lower
     )
 
 
@@ -3806,6 +3808,8 @@ def read_live_leases(store_dir, current_now):
             continue
         if not isinstance(data, dict):
             continue
+        if data.get("expired_at"):
+            continue
         job_id = data.get("job")
         if not (isinstance(job_id, str) and job_id.strip()):
             continue
@@ -4173,7 +4177,7 @@ def tool_live_lease_count(live_leases, tool_id):
 
 
 def read_lease_job_ids(store_dir):
-    """Returns set of job IDs that have any lease file on disk in <store>/leases/."""
+    """Returns set of job IDs that have a non-stale lease file on disk in <store>/leases/."""
     leases_dir = os.path.join(store_dir, "leases")
     leased = set()
     if not os.path.isdir(leases_dir):
@@ -4181,13 +4185,16 @@ def read_lease_job_ids(store_dir):
     for name in sorted(os.listdir(leases_dir)):
         if not name.endswith(".json"):
             continue
-        leased.add(name[:-5])
         fpath = os.path.join(leases_dir, name)
         try:
             with open(fpath, encoding="utf-8") as f:
                 data = json.load(f)
         except (OSError, json.JSONDecodeError, UnicodeDecodeError):
+            leased.add(name[:-5])
             continue
+        if isinstance(data, dict) and data.get("expired_at"):
+            continue
+        leased.add(name[:-5])
         if isinstance(data, dict) and isinstance(data.get("job"), str) and data["job"].strip():
             leased.add(data["job"].strip())
     return leased
@@ -4378,8 +4385,507 @@ def cmd_pin(a):
     return 0
 
 
+# --- Multi-agent job board: leases and event inbox (JL3, stage #3403) ---
+
+RUNNER_ID_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
+JOB_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
+EMIT_OUTCOMES = ("done", "failed", "handoff", "refused")
+
+
+def validate_runner_id(runner):
+    if not (isinstance(runner, str) and RUNNER_ID_RE.fullmatch(runner)):
+        raise Erro(f"invalid --runner '{runner}': must match ^[A-Za-z0-9._-]{{1,64}}$")
+    return runner
+
+
+def validate_job_id(job_id):
+    if not (isinstance(job_id, str) and JOB_ID_RE.fullmatch(job_id)) or ".." in job_id:
+        raise Erro(f"invalid job id '{job_id}'")
+    return job_id
+
+
+def iso_plus_minutes(iso_str, minutes):
+    dt = datetime.datetime.fromisoformat(iso_str.replace("Z", "+00:00"))
+    return (dt + datetime.timedelta(minutes=minutes)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def lease_ttl_minutes(queue_cfg, job):
+    kind = (job or {}).get("kind", "")
+    if kind in ("tester", "retest"):
+        return int((queue_cfg or {}).get("tester_lease_ttl_minutes", 90))
+    return int((queue_cfg or {}).get("default_lease_ttl_minutes", 45))
+
+
+def ensure_clean_and_synced_checkout(repo_dir, remote, branch):
+    ensure_git_repo(repo_dir)
+    st = run_git(repo_dir, "status", "--porcelain")
+    if st.returncode != 0:
+        raise Erro(f"git status failed: {git_error_text(st)}")
+    if st.stdout.strip():
+        raise Erro("checkout has uncommitted changes; commit or clean first")
+    if git_ahead_count(repo_dir, remote, branch) > 0:
+        raise Erro("checkout has unpushed commits; push or reset first")
+
+
+def git_pull_clean(repo_dir, remote, branch):
+    fetched = run_git(repo_dir, "fetch", "--quiet", remote, branch)
+    if fetched.returncode != 0:
+        raise Erro(f"git fetch failed ({remote}/{branch}): {git_error_text(fetched)}")
+    pulled = run_git(repo_dir, "pull", "--rebase", "--quiet", remote, branch)
+    if pulled.returncode != 0:
+        run_git(repo_dir, "rebase", "--abort")
+        raise Erro(f"git pull --rebase failed ({remote}/{branch}): {git_error_text(pulled)}")
+
+
+def reset_to_remote(repo_dir, remote, branch):
+    run_git(repo_dir, "fetch", "--quiet", remote, branch)
+    run_git(repo_dir, "reset", "--hard", f"{remote}/{branch}")
+
+
+def read_single_json(fpath):
+    try:
+        with open(fpath, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, json.JSONDecodeError, UnicodeDecodeError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def remote_lease_is_non_stale(repo_dir, remote, branch, lease_rel):
+    show = run_git(repo_dir, "show", f"{remote}/{branch}:{lease_rel}")
+    if show.returncode != 0:
+        return False
+    try:
+        data = json.loads(show.stdout)
+    except json.JSONDecodeError:
+        return True
+    return not (isinstance(data, dict) and data.get("expired_at"))
+
+
+def cmd_claim(a):
+    repo_dir = a.dir
+    job_id = validate_job_id(a.job)
+    runner = validate_runner_id(a.runner)
+    remote = validate_git_ref_arg("--remote", a.remote)
+    branch = validate_git_ref_arg("--branch", a.branch)
+    retries = a.retries
+    if retries < 1:
+        raise Erro("--retries must be an integer >= 1")
+
+    ensure_clean_and_synced_checkout(repo_dir, remote, branch)
+    git_pull_clean(repo_dir, remote, branch)
+
+    queue_cfg, tools_cfg, errors = load_store_configs(repo_dir)
+    if errors:
+        print("\n".join(errors))
+        return 1
+    if (queue_cfg or {}).get("job_board", "off") != "on":
+        print(JOB_BOARD_OFF_MSG)
+        return JOB_BOARD_OFF_CODE
+    tools_map = (tools_cfg or {}).get("tools", {})
+    tool_id = a.tool
+    if tool_id not in tools_map:
+        raise Erro(f"unknown tool '{tool_id}' (not in config/tools.json)")
+    tool_entry = tools_map[tool_id]
+
+    job_path = os.path.join(repo_dir, "jobs", f"{job_id}.json")
+    job = read_single_json(job_path)
+    if job is None:
+        print(f"claim lost: {job_id} (job not found)")
+        return 1
+
+    current_now = now()
+    q = load(os.path.join(repo_dir, "state"), "queue")
+    row = find_row(q, job.get("issue", "")) if job.get("issue") else None
+    live_leases = read_live_leases(repo_dir, current_now)
+    leased_job_ids = read_lease_job_ids(repo_dir)
+    eligible, _, reason = check_tool_job_eligibility(
+        job, row, tool_id, tool_entry, live_leases, leased_job_ids=leased_job_ids
+    )
+    if not eligible:
+        print(f"claim lost: {job_id} ({reason})")
+        return 1
+
+    ttl = lease_ttl_minutes(queue_cfg, job)
+    expires_at = iso_plus_minutes(current_now, ttl)
+    lease_rel = f"leases/{job_id}.json"
+    lease_path = os.path.join(repo_dir, lease_rel)
+    existed_before = os.path.exists(lease_path)
+    lease = {
+        "v": 1,
+        "job": job_id,
+        "tool": tool_id,
+        "runner": runner,
+        "attempt": job.get("attempt", 1),
+        "claimed_at": current_now,
+        "heartbeat_at": current_now,
+        "expires_at": expires_at,
+    }
+    write_text_atomic(lease_path, json.dumps(lease, ensure_ascii=False, indent=2, sort_keys=True) + "\n")
+
+    added = run_git(repo_dir, "add", "--", lease_rel)
+    if added.returncode != 0:
+        if not existed_before:
+            try:
+                os.unlink(lease_path)
+            except OSError:
+                pass
+        reset_to_remote(repo_dir, remote, branch)
+        raise Erro(f"git add failed: {git_error_text(added)}")
+    committed = run_git(repo_dir, "commit", "--quiet", "-m", f"claim {job_id} ({tool_id})", "--", lease_rel)
+    if committed.returncode != 0:
+        reset_to_remote(repo_dir, remote, branch)
+        raise Erro(f"git commit failed: {git_error_text(committed)}")
+
+    for attempt in range(1, retries + 1):
+        pushed = run_git(repo_dir, "push", "--quiet", remote, f"HEAD:{branch}")
+        if pushed.returncode == 0:
+            print(f"claimed: {job_id} until {expires_at}")
+            return 0
+        err_text = git_error_text(pushed)
+        if not is_non_fast_forward(err_text):
+            reset_to_remote(repo_dir, remote, branch)
+            raise Erro(f"git push failed ({remote}/{branch}): {err_text}")
+        if attempt == retries:
+            reset_to_remote(repo_dir, remote, branch)
+            print(f"claim lost: {job_id} (push retries exhausted)")
+            return 1
+        rebased = run_git(repo_dir, "pull", "--rebase", "--quiet", remote, branch)
+        if rebased.returncode != 0:
+            run_git(repo_dir, "rebase", "--abort")
+            reset_to_remote(repo_dir, remote, branch)
+            print(f"claim lost: {job_id} (conflict)")
+            return 1
+
+        # Re-check remote lease, commit integrity, job attempt, and eligibility (including max_slots) after rebase
+        if remote_lease_is_non_stale(repo_dir, remote, branch, lease_rel):
+            reset_to_remote(repo_dir, remote, branch)
+            print(f"claim lost: {job_id} (already leased)")
+            return 1
+        if git_ahead_count(repo_dir, remote, branch) != 1:
+            reset_to_remote(repo_dir, remote, branch)
+            print(f"claim lost: {job_id} (job changed)")
+            return 1
+        queue_cfg2, tools_cfg2, errors2 = load_store_configs(repo_dir)
+        if errors2 or (queue_cfg2 or {}).get("job_board", "off") != "on":
+            reset_to_remote(repo_dir, remote, branch)
+            print(f"claim lost: {job_id} (config or board changed)")
+            return 1
+        tool_entry2 = (tools_cfg2 or {}).get("tools", {}).get(tool_id)
+        job2 = read_single_json(job_path)
+        if tool_entry2 is None or job2 is None:
+            reset_to_remote(repo_dir, remote, branch)
+            print(f"claim lost: {job_id} (job or tool removed)")
+            return 1
+        if job2.get("attempt", 1) != lease["attempt"]:
+            reset_to_remote(repo_dir, remote, branch)
+            print(f"claim lost: {job_id} (job changed)")
+            return 1
+        q2 = load(os.path.join(repo_dir, "state"), "queue")
+        row2 = find_row(q2, job2.get("issue", "")) if job2.get("issue") else None
+        live2 = {k: v for k, v in read_live_leases(repo_dir, current_now).items() if k != job_id}
+        leased2 = read_lease_job_ids(repo_dir) - {job_id}
+        elig2, _, reason2 = check_tool_job_eligibility(
+            job2, row2, tool_id, tool_entry2, live2, leased_job_ids=leased2
+        )
+        if not elig2:
+            reset_to_remote(repo_dir, remote, branch)
+            print(f"claim lost: {job_id} ({reason2})")
+            return 1
+
+    reset_to_remote(repo_dir, remote, branch)
+    print(f"claim lost: {job_id} (push retries exhausted)")
+    return 1
+
+
+def push_with_rebase_or_reset(repo_dir, remote, branch, retries):
+    """Pushes committed changes with rebase retry; on conflict/exhaustion resets to remote and returns False."""
+    for attempt in range(1, retries + 1):
+        pushed = run_git(repo_dir, "push", "--quiet", remote, f"HEAD:{branch}")
+        if pushed.returncode == 0:
+            return True
+        err_text = git_error_text(pushed)
+        if not is_non_fast_forward(err_text):
+            reset_to_remote(repo_dir, remote, branch)
+            raise Erro(f"git push failed ({remote}/{branch}): {err_text}")
+        if attempt == retries:
+            reset_to_remote(repo_dir, remote, branch)
+            return False
+        rebased = run_git(repo_dir, "pull", "--rebase", "--quiet", remote, branch)
+        if rebased.returncode != 0:
+            run_git(repo_dir, "rebase", "--abort")
+            reset_to_remote(repo_dir, remote, branch)
+            return False
+    reset_to_remote(repo_dir, remote, branch)
+    return False
+
+
+def cmd_heartbeat(a):
+    repo_dir = a.dir
+    job_id = validate_job_id(a.job)
+    runner = validate_runner_id(a.runner)
+    remote = validate_git_ref_arg("--remote", a.remote)
+    branch = validate_git_ref_arg("--branch", a.branch)
+    retries = a.retries
+    if retries < 1:
+        raise Erro("--retries must be an integer >= 1")
+
+    ensure_clean_and_synced_checkout(repo_dir, remote, branch)
+    git_pull_clean(repo_dir, remote, branch)
+
+    queue_cfg, _, errors = load_store_configs(repo_dir)
+    if errors:
+        print("\n".join(errors))
+        return 1
+
+    lease_rel = f"leases/{job_id}.json"
+    lease_path = os.path.join(repo_dir, lease_rel)
+    lease = read_single_json(lease_path)
+    if lease is None or lease.get("expired_at") or lease.get("runner") != runner:
+        print(f"lease lost: {job_id}")
+        return 1
+
+    current_now = now()
+    job = read_single_json(os.path.join(repo_dir, "jobs", f"{job_id}.json"))
+    ttl = lease_ttl_minutes(queue_cfg, job)
+    expires_at = iso_plus_minutes(current_now, ttl)
+    lease["heartbeat_at"] = current_now
+    lease["expires_at"] = expires_at
+    write_text_atomic(lease_path, json.dumps(lease, ensure_ascii=False, indent=2, sort_keys=True) + "\n")
+
+    added = run_git(repo_dir, "add", "--", lease_rel)
+    if added.returncode != 0:
+        reset_to_remote(repo_dir, remote, branch)
+        raise Erro(f"git add failed: {git_error_text(added)}")
+    committed = run_git(repo_dir, "commit", "--quiet", "-m", f"heartbeat {job_id} ({runner})", "--", lease_rel)
+    if committed.returncode != 0:
+        reset_to_remote(repo_dir, remote, branch)
+        raise Erro(f"git commit failed: {git_error_text(committed)}")
+
+    if not push_with_rebase_or_reset(repo_dir, remote, branch, retries):
+        print(f"lease lost: {job_id}")
+        return 1
+    print(f"heartbeat: {job_id} until {expires_at}")
+    return 0
+
+
+def cmd_release(a):
+    repo_dir = a.dir
+    job_id = validate_job_id(a.job)
+    runner = validate_runner_id(a.runner)
+    reason = (a.reason or "").strip()
+    if not reason:
+        raise Erro("--reason cannot be empty")
+    remote = validate_git_ref_arg("--remote", a.remote)
+    branch = validate_git_ref_arg("--branch", a.branch)
+    retries = a.retries
+    if retries < 1:
+        raise Erro("--retries must be an integer >= 1")
+
+    ensure_clean_and_synced_checkout(repo_dir, remote, branch)
+    git_pull_clean(repo_dir, remote, branch)
+
+    _, _, errors = load_store_configs(repo_dir)
+    if errors:
+        print("\n".join(errors))
+        return 1
+
+    lease_rel = f"leases/{job_id}.json"
+    lease_path = os.path.join(repo_dir, lease_rel)
+    lease = read_single_json(lease_path)
+    if lease is None or lease.get("expired_at") or lease.get("runner") != runner:
+        print(f"lease lost: {job_id}")
+        return 1
+
+    try:
+        os.unlink(lease_path)
+    except OSError as e:
+        raise Erro(f"cannot delete {lease_rel}: {e.strerror or e}")
+    staged = run_git(repo_dir, "add", "-A", "--", lease_rel)
+    if staged.returncode != 0:
+        reset_to_remote(repo_dir, remote, branch)
+        raise Erro(f"git add failed: {git_error_text(staged)}")
+    committed = run_git(
+        repo_dir, "commit", "--quiet", "-m", f"release {job_id} ({runner}): {reason}", "--", lease_rel
+    )
+    if committed.returncode != 0:
+        reset_to_remote(repo_dir, remote, branch)
+        raise Erro(f"git commit failed: {git_error_text(committed)}")
+
+    if not push_with_rebase_or_reset(repo_dir, remote, branch, retries):
+        print(f"lease lost: {job_id}")
+        return 1
+    print(f"released: {job_id}")
+    return 0
+
+
+def parse_findings_arg(raw):
+    parts = [p.strip() for p in raw.split(",") if p.strip()]
+    out = {}
+    for p in parts:
+        k, sep, v = p.partition("=")
+        k = k.strip()
+        v = v.strip()
+        if not sep or k not in ("high", "medium", "low") or k in out:
+            raise Erro(f"invalid --findings '{raw}': expected high=<k>,medium=<k>,low=<k>")
+        if not v.isdigit():
+            raise Erro(f"invalid --findings '{raw}': '{k}' must be a non-negative integer")
+        out[k] = int(v)
+    if set(out.keys()) != {"high", "medium", "low"}:
+        raise Erro(f"invalid --findings '{raw}': expected high=<k>,medium=<k>,low=<k>")
+    return out
+
+
+def parse_pr_arg(raw):
+    s = str(raw).strip().lstrip("#")
+    if not s.isdigit() or int(s) < 1:
+        raise Erro(f"invalid --pr '{raw}': must be a positive integer")
+    return int(s)
+
+
+def cmd_emit(a):
+    repo_dir = a.dir
+    job_id = validate_job_id(a.job)
+    runner = validate_runner_id(a.runner)
+    outcome = a.outcome
+    if outcome not in EMIT_OUTCOMES:
+        raise Erro(f"invalid --outcome '{outcome}'")
+    remote = validate_git_ref_arg("--remote", a.remote)
+    branch = validate_git_ref_arg("--branch", a.branch)
+    retries = a.retries
+    if retries < 1:
+        raise Erro("--retries must be an integer >= 1")
+
+    ensure_clean_and_synced_checkout(repo_dir, remote, branch)
+    git_pull_clean(repo_dir, remote, branch)
+
+    queue_cfg, tools_cfg, errors = load_store_configs(repo_dir)
+    if errors:
+        print("\n".join(errors))
+        return 1
+    if (queue_cfg or {}).get("job_board", "off") != "on":
+        print(JOB_BOARD_OFF_MSG)
+        return JOB_BOARD_OFF_CODE
+    tools_map = (tools_cfg or {}).get("tools", {})
+    tool_id = a.tool
+    if tool_id not in tools_map:
+        raise Erro(f"unknown tool '{tool_id}' (not in config/tools.json)")
+
+    job = read_single_json(os.path.join(repo_dir, "jobs", f"{job_id}.json"))
+    if job is None:
+        print(f"lease lost: {job_id}")
+        return 1
+    kind = job.get("kind", "")
+
+    # Validate outcome and kind-specific flags (decision 16)
+    findings = None
+    if a.findings is not None:
+        if kind not in ("tester", "retest"):
+            raise Erro(f"--findings is only allowed on tester/retest jobs, not '{kind}'")
+        findings = parse_findings_arg(a.findings)
+    elif outcome == "done" and kind in ("tester", "retest"):
+        raise Erro(f"--findings is required when emitting done for '{kind}'")
+
+    retest = None
+    if a.retest is not None:
+        if kind != "fix":
+            raise Erro(f"--retest is only allowed on fix jobs, not '{kind}'")
+        if a.retest not in ("yes", "no"):
+            raise Erro("--retest must be 'yes' or 'no'")
+        retest = a.retest
+    elif outcome == "done" and kind == "fix":
+        raise Erro("--retest is required when emitting done for 'fix'")
+
+    pr_num = None
+    if a.pr is not None:
+        pr_num = parse_pr_arg(a.pr)
+    elif outcome == "done" and kind in ("phase", "via_rapida"):
+        raise Erro(f"--pr is required when emitting done for '{kind}'")
+
+    if outcome == "refused" and kind != "via_rapida":
+        raise Erro(f"outcome 'refused' is only allowed on via_rapida jobs, not '{kind}'")
+
+    # Lease check (decision 16 + amendment A4: live lease or runner's own stale lease)
+    current_now = now()
+    lease = read_single_json(os.path.join(repo_dir, "leases", f"{job_id}.json"))
+    if lease is None or lease.get("runner") != runner or lease.get("tool") != tool_id:
+        print(f"lease lost: {job_id}")
+        return 1
+    is_stale = bool(lease.get("expired_at"))
+    if not is_stale:
+        exp_raw = lease.get("expires_at")
+        if not isinstance(exp_raw, str):
+            print(f"lease lost: {job_id}")
+            return 1
+        try:
+            exp_iso = check_iso(exp_raw)
+        except Erro:
+            print(f"lease lost: {job_id}")
+            return 1
+        if exp_iso < current_now:
+            print(f"lease lost: {job_id}")
+            return 1
+
+    compact_ts = current_now.replace("-", "").replace(":", "")
+    inbox_dir = os.path.join(repo_dir, "events", "inbox")
+    os.makedirs(inbox_dir, exist_ok=True)
+    base_name = f"{compact_ts}-{tool_id}-{job_id}"
+    event_rel = f"events/inbox/{base_name}.json"
+    event_path = os.path.join(repo_dir, event_rel)
+    seq = 1
+    while os.path.exists(event_path):
+        seq += 1
+        event_rel = f"events/inbox/{base_name}-{seq}.json"
+        event_path = os.path.join(repo_dir, event_rel)
+
+    payload = {
+        "v": 1,
+        "type": "job_result",
+        "job": job_id,
+        "tool": tool_id,
+        "runner": runner,
+        "attempt": lease.get("attempt", job.get("attempt", 1)),
+        "outcome": outcome,
+        "at": current_now,
+    }
+    if pr_num is not None:
+        payload["pr"] = pr_num
+    if findings is not None:
+        payload["findings"] = findings
+    if retest is not None:
+        payload["retest"] = retest
+    if a.note:
+        payload["note"] = a.note
+    if is_stale:
+        payload["late"] = True
+
+    write_text_atomic(event_path, json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n")
+
+    added = run_git(repo_dir, "add", "--", event_rel)
+    if added.returncode != 0:
+        try:
+            os.unlink(event_path)
+        except OSError:
+            pass
+        reset_to_remote(repo_dir, remote, branch)
+        raise Erro(f"git add failed: {git_error_text(added)}")
+    committed = run_git(
+        repo_dir, "commit", "--quiet", "-m", f"emit {job_id}: {outcome} ({tool_id})", "--", event_rel
+    )
+    if committed.returncode != 0:
+        reset_to_remote(repo_dir, remote, branch)
+        raise Erro(f"git commit failed: {git_error_text(committed)}")
+
+    if not push_with_rebase_or_reset(repo_dir, remote, branch, retries):
+        print(f"push conflict after {retries} attempts", file=sys.stderr)
+        return 1
+    print(f"emitted: {event_rel}")
+    return 0
+
+
 BATCH_REJECTED = ("show", "apply", "init", "published", "slug", "toca", "conflito", "costs", "roles", "requests", "import",
-                  "uso", "outliers", "init-store", "pull", "push", "migrate-store", "render-md", "config-check", "jobs", "next")
+                  "uso", "outliers", "init-store", "pull", "push", "migrate-store", "render-md", "config-check", "jobs", "next",
+                  "claim", "heartbeat", "release", "emit")
 
 
 def batch_lines(src):
@@ -5773,6 +6279,46 @@ def build_parser():
     sp.add_argument("tool", nargs="?", default=None, help="tool id from config/tools.json")
     sp.add_argument("--clear", action="store_true", help="clear the stage's toolPin")
     sp.set_defaults(fn=cmd_pin)
+    sp = sub.add_parser("claim", help="claims a job lease using an optimistic Git push lock")
+    sp.add_argument("dir", metavar="store", help="path to the Git queue store repository")
+    sp.add_argument("job", metavar="job-id", help="job id to claim")
+    sp.add_argument("--tool", required=True, help="tool id from config/tools.json")
+    sp.add_argument("--runner", required=True, help="runner id (^[A-Za-z0-9._-]{1,64}$)")
+    sp.add_argument("--remote", default="origin", help="git remote name (default: origin)")
+    sp.add_argument("--branch", default="main", help="git branch name (default: main)")
+    sp.add_argument("--retries", type=int, default=3, help="push attempts on non-fast-forward rejection (default: 3)")
+    sp.set_defaults(fn=cmd_claim)
+    sp = sub.add_parser("heartbeat", help="renews an active job lease TTL and pushes")
+    sp.add_argument("dir", metavar="store", help="path to the Git queue store repository")
+    sp.add_argument("job", metavar="job-id", help="job id to renew")
+    sp.add_argument("--runner", required=True, help="runner id holding the lease")
+    sp.add_argument("--remote", default="origin", help="git remote name (default: origin)")
+    sp.add_argument("--branch", default="main", help="git branch name (default: main)")
+    sp.add_argument("--retries", type=int, default=3, help="push attempts on non-fast-forward rejection (default: 3)")
+    sp.set_defaults(fn=cmd_heartbeat)
+    sp = sub.add_parser("release", help="voluntarily releases a held job lease, returning the job to the pool")
+    sp.add_argument("dir", metavar="store", help="path to the Git queue store repository")
+    sp.add_argument("job", metavar="job-id", help="job id to release")
+    sp.add_argument("--runner", required=True, help="runner id holding the lease")
+    sp.add_argument("--reason", required=True, help="reason for releasing the lease (included in commit message)")
+    sp.add_argument("--remote", default="origin", help="git remote name (default: origin)")
+    sp.add_argument("--branch", default="main", help="git branch name (default: main)")
+    sp.add_argument("--retries", type=int, default=3, help="push attempts on non-fast-forward rejection (default: 3)")
+    sp.set_defaults(fn=cmd_release)
+    sp = sub.add_parser("emit", help="appends a job result event to events/inbox/ and pushes")
+    sp.add_argument("dir", metavar="store", help="path to the Git queue store repository")
+    sp.add_argument("--job", required=True, help="job id")
+    sp.add_argument("--tool", required=True, help="tool id from config/tools.json")
+    sp.add_argument("--runner", required=True, help="runner id holding the lease (or named in stale lease)")
+    sp.add_argument("--outcome", required=True, choices=EMIT_OUTCOMES, help="job outcome")
+    sp.add_argument("--pr", default=None, help="PR number (required for done on phase and via_rapida)")
+    sp.add_argument("--findings", default=None, help="findings high=<k>,medium=<k>,low=<k> (tester/retest only)")
+    sp.add_argument("--retest", default=None, choices=("yes", "no"), help="retest required? yes|no (fix only)")
+    sp.add_argument("--note", default="", help="optional short note")
+    sp.add_argument("--remote", default="origin", help="git remote name (default: origin)")
+    sp.add_argument("--branch", default="main", help="git branch name (default: main)")
+    sp.add_argument("--retries", type=int, default=3, help="push attempts on non-fast-forward rejection (default: 3)")
+    sp.set_defaults(fn=cmd_emit)
     return p
 
 
