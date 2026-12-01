@@ -81,6 +81,15 @@ describe('CanvasController: the editing state', () => {
     s.controller.destroy();
   });
 
+  it('View: the frame is in Navigate even if the mode is still Draw', () => {
+    const s = setup(false);
+    s.ui.mode.value = 'draw';
+    s.ui.selection.value = { kind: 'marking', id: 'a1' };
+    flush();
+    expect(s.internals.frame.value.mode).toBe('navigate');
+    s.controller.destroy();
+  });
+
   it('View: the selected arrow has no handles', () => {
     const s = setup(false);
     s.ui.selection.value = { kind: 'arrow', id: 'r1' };

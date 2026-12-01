@@ -204,6 +204,20 @@ describe('useImageIntake: View (editing off)', () => {
     expect(s.harness.context.ui.toast.value).toBe(t('editor.editToAddImages'));
   });
 
+  it('dragging an image over the canvas shows the toast once (the browser fires no drop after dropEffect none)', () => {
+    const s = setup();
+    const { ui } = s.harness.context;
+    ui.editing.value = false;
+    s.intake().dropHandlers.onDragOver(dropEvent([png('a.png')]));
+    expect(ui.toast.value).toBe(t('editor.editToAddImages'));
+    ui.toast.value = null;
+    // Already showing: another dragover leaves it alone (it would renew the timer at every event).
+    ui.toast.value = t('editor.editToAddImages');
+    const spy = vi.spyOn(ui.toast, 'value', 'set');
+    s.intake().dropHandlers.onDragOver(dropEvent([png('a.png')]));
+    expect(spy).not.toHaveBeenCalled();
+  });
+
   it('a pasted image adds nothing and shows the toast', () => {
     const s = setup();
     s.harness.context.ui.editing.value = false;

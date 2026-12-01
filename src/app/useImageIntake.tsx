@@ -154,14 +154,20 @@ export function useImageIntake({ dialogs, notices }: ImageIntakeOptions): ImageI
     return { containerId: single ? replaceableImageAt(e) : null };
   };
 
+  /** A drag the canvas will not take: the cursor says so and, in View, the toast says how to add images. */
+  const rejectDrag = (e: DragEvent) => {
+    if (e.dataTransfer) e.dataTransfer.dropEffect = 'none';
+    // The browser fires no `drop` after `none`, so the hint comes now, once per drag.
+    const hint = t('editor.editToAddImages');
+    const inView = !readOnly && !busy && !ui.editing.peek();
+    if (inView && ui.toast.peek() !== hint) showToast(ui, hint);
+  };
+
   const onDragOver = (e: DragEvent) => {
     if (!dragHasFiles(e.dataTransfer)) return;
     // Always cancels the default action with a file: otherwise the browser opens the file in the tab (#972).
     e.preventDefault();
-    if (readOnly || busy || !ui.editing.peek()) {
-      if (e.dataTransfer) e.dataTransfer.dropEffect = 'none';
-      return;
-    }
+    if (readOnly || busy || !ui.editing.peek()) return rejectDrag(e);
     if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
     canvas.current?.setDropTarget(dropTargetAt(e));
   };
@@ -180,6 +186,11 @@ export function useImageIntake({ dialogs, notices }: ImageIntakeOptions): ImageI
     canvas.current?.setDropTarget(null);
     if (readOnly || busy) return;
     if (!ui.editing.peek()) return void showToast(ui, t('editor.editToAddImages'));
+    importDropped(e);
+  };
+
+  /** Replaces the image under the pointer with a single dropped file; otherwise adds the dropped files. */
+  const importDropped = (e: DragEvent) => {
     const { images, ignored } = splitImageFiles([...(e.dataTransfer?.files ?? [])]);
     const [only] = images;
     const overImage = replaceableImageAt(e);

@@ -574,7 +574,8 @@ export class CanvasController {
       viewport: this.view.viewport.value,
       selection: over.selection,
       items: this.selectedItems.value,
-      mode: view === null ? this.ui.mode.value : 'navigate',
+      // View mode and View never draw, even if `ui.mode` is still Draw.
+      mode: view === null && this.ui.editing.value ? this.ui.mode.value : 'navigate',
       locale: locale.value,
       incomplete: this.derived.incompleteMarkings.value,
       visibility: this.derived.canvasVisibility.value,
