@@ -77,7 +77,7 @@ Each message after more than 1 h rewrites the whole context, and supervision sit
 
 1. Check the lineage limit ("Lineage limit" of `implementar-fila`). The successor does not create queue sessions, so one slot is enough: with `lineage.depth + 1 > lineage.limit`, **do not create the successor**, send the owner a `PushNotification` "Supervisão acima de 50% e sem vaga na linhagem: abra uma sessão nova e mande `/supervisionar-fila`" and keep answering. Warn only once per session: if you already warned in this chat, do not repeat it at every turn.
 2. Check that the handoff is up to date.
-3. `create_session` with the repository's `source_url`, `model: claude-opus-5-5`, `effort: high`, title "Supervisor <n>" (<n> = the `n` of `roles` plus 1) and the message `/supervisionar-fila retomar anterior=<this session's id> painel=<url>`.
+3. `create_session` with the repository's `source_url`, `model: claude-opus-5-5`, `effort: high`, title "Supervisor <n>" (<n> = the `n` of `roles` plus 1) and the message `/supervisionar-fila retomar anterior=<this session's id>` in primary Git-store mode (or `/supervisionar-fila retomar anterior=<this session's id> painel=<url>` in legacy Artifact mode).
 4. Check the new session's `effort_level` in `get_session`; if it is not `high`, tell the owner.
 5. Send a `PushNotification` with the new session's link and stop: this session no longer acts. The schedules tied to it stay as they are: the successor recreates them.
 
