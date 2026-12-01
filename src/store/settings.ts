@@ -75,16 +75,6 @@ export function setShowComponentsOnPhotos(value: boolean): void {
   writeSetting(COMPONENTS_ON_PHOTOS_KEY, value ? 'on' : 'off');
 }
 
-const ARROWS_KEY = 'mapping.showArrows';
-
-/** Show the arrows on the canvas (on by default; ME4). Per device, it does not go into the project. */
-export const showArrows = signal<boolean>(readSetting(ARROWS_KEY) !== 'off');
-
-export function setShowArrows(value: boolean): void {
-  showArrows.value = value;
-  writeSetting(ARROWS_KEY, value ? 'on' : 'off');
-}
-
 const WHEEL_ZOOMS_KEY = 'mapping.wheelZooms';
 
 /** A plain mouse wheel zooms instead of panning (off by default; #2810). Per device, it does not go into the project. */

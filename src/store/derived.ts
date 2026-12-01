@@ -72,6 +72,7 @@ import {
   type Project,
   type ResizeAxes,
   type ProjectContainer,
+  type ProjectSpecialization,
   type Proposal,
   type ProposalApplied,
   type ProposalNote,
@@ -132,12 +133,6 @@ export interface EditorDerived {
   readonly layerDots: ReadonlySignal<ReadonlyMap<string, readonly LayerDot[]>>;
   /** Visibility of each marking according to the display mode and the visible layers. */
   readonly markingVisibility: ReadonlySignal<ReadonlyMap<string, MarkingVisibility>>;
-  /**
-   * The visibility the canvas draws. Outside view mode it is `markingVisibility`; in view mode
-   * all markings are whole (the filter does not apply and hiding the outline does not hide the
-   * marking for the arrow): the panel decides what appears.
-   */
-  readonly canvasVisibility: ReadonlySignal<ReadonlyMap<string, MarkingVisibility>>;
   /** Markings with an incomplete annotation in a visible layer (alert on the canvas). */
   readonly incompleteMarkings: ReadonlySignal<ReadonlySet<string>>;
   /** Markings with locked geometry (own or inherited from the parent); free ones do not appear. */
@@ -205,6 +200,11 @@ export interface EditorDerived {
    * in project order. Free and data-only ones do not enter. List of the view mode panel.
    */
   readonly drawingLayers: ReadonlySignal<readonly Layer[]>;
+  /**
+   * The specializations that have a layer in `drawingLayers`, one entry each, in the order of their first
+   * drawing layer; `color` is that layer's color. The eye panel's list. The same array while they do not change.
+   */
+  readonly drawingSpecs: ReadonlySignal<readonly DrawingSpec[]>;
   /**
    * The axes of each marking that draws a component that are resized by a number field (stage #3136, decision 19):
    * only those have handles, and dragging one writes the field. A marking with no field axis has an entry with both
@@ -290,16 +290,49 @@ const NO_ANNOTATIONS: ReadonlyMap<string, readonly Annotation[]> = new Map();
 const NO_DOTS: ReadonlyMap<string, readonly LayerDot[]> = new Map();
 const NO_VISIBILITY: ReadonlyMap<string, MarkingVisibility> = new Map();
 
-function hiddenVisibility(p: Project): ReadonlyMap<string, MarkingVisibility> {
-  return new Map(p.markings.map((m) => [m.id, 'hidden' as const]));
-}
-
 /** All the whole markings, once per project version (view mode). */
 export const fullVisibility = memoByProject(
   (p: Project): ReadonlyMap<string, MarkingVisibility> =>
     new Map(p.markings.map((m) => [m.id, 'full' as const])),
 );
 const NO_LAYER_IDS: ReadonlySet<string> = new Set();
+
+/** A specialization with drawings, for the canvas filter's list. */
+export interface DrawingSpec {
+  readonly specId: string;
+  readonly name: string;
+  readonly color: string;
+}
+
+function sameSpecs(a: readonly DrawingSpec[], b: readonly DrawingSpec[]): boolean {
+  return (
+    a.length === b.length &&
+    a.every((x, i) => {
+      const y = b[i];
+      return (
+        y !== undefined &&
+        x.specId === y.specId &&
+        x.name === y.name &&
+        x.color === y.color
+      );
+    })
+  );
+}
+
+/** One entry per specialization of the layers, in the order of its first layer. */
+function specsOfLayers(
+  layers: readonly Layer[],
+  specializations: readonly ProjectSpecialization[],
+): readonly DrawingSpec[] {
+  const result = new Map<string, DrawingSpec>();
+  for (const l of layers) {
+    if (l.spec === null || result.has(l.spec.specId)) continue;
+    const specId = l.spec.specId;
+    const name = specializations.find((x) => x.id === specId)?.spec?.name ?? specId;
+    result.set(specId, { specId, name, color: l.color });
+  }
+  return [...result.values()];
+}
 
 /** The project's layers from which any of the component types came (in project order). */
 function layersWithDrawing(
@@ -314,8 +347,8 @@ function layersWithDrawing(
 
 /**
  * Markings whose drawing may appear: the canvas's (no photo underneath) always; that of a container
- * without a file always; that of a photo only with the option on. `hiddenLayers`: layers with drawings
- * unchecked in view mode.
+ * without a file always; that of a photo only with the option on. `hiddenLayers`: layers whose
+ * specialization has its drawings unchecked in the canvas filter.
  */
 export function drawnIds(
   all: ComponentDrawings,
@@ -338,6 +371,7 @@ export function drawnIds(
   return result;
 }
 const NO_LAYERS: readonly Layer[] = [];
+const NO_SPECS: readonly DrawingSpec[] = [];
 const NO_MARKINGS: ReadonlySet<string> = new Set();
 const NO_LOCKS: ReadonlyMap<string, MarkingLockState> = new Map();
 const NO_DRAWN: ReadonlySet<string> = new Set();
@@ -738,17 +772,34 @@ export function createEditorDerived(
     return p ? layerDotsByMarking(p, visible.value) : NO_DOTS;
   });
 
-  // Layers with drawings unchecked in the view mode panel; empty outside the mode. The same
-  // set while the person does not check a layer: changing outline, name or arrows does not pass
-  // through here.
-  const hiddenDrawingLayers = computed(() =>
-    ui.viewMode.value ? ui.viewShow.value.hiddenDrawingLayers : NO_LAYER_IDS,
-  );
+  // Layers of the specializations whose drawings are unchecked in the canvas filter (View and Edit).
+  // The same set object while neither the unchecked specializations nor the layers change:
+  // changing outline, name or arrows does not recompute `drawn`.
+  const hiddenSpecs = computed(() => ui.canvasFilter.value.hiddenDrawings);
+  const layersOnly = computed(() => project.value?.layers);
+  let lastHiddenLayers: ReadonlySet<string> = NO_LAYER_IDS;
+  const hiddenDrawingLayers = computed((): ReadonlySet<string> => {
+    const specs = hiddenSpecs.value;
+    const layers = layersOnly.value;
+    const next = new Set<string>();
+    if (specs.size > 0 && layers) {
+      for (const l of layers)
+        if (l.spec !== null && specs.has(l.spec.specId)) next.add(l.id);
+    }
+    if (
+      next.size === lastHiddenLayers.size &&
+      [...next].every((id) => lastHiddenLayers.has(id))
+    ) {
+      return lastHiddenLayers;
+    }
+    lastHiddenLayers = next.size === 0 ? NO_LAYER_IDS : next;
+    return lastHiddenLayers;
+  });
 
   // Markings whose drawing may appear: container without a file, or a photo with the option on. It
   // does not depend
-  // on visibility: on the contrary, the "no annotation" filter does not hide what draws. In view
-  // mode, the layers unchecked in the panel remove their drawings (the cache does not change).
+  // on visibility: on the contrary, the "no annotation" filter does not hide what draws. The specializations
+  // unchecked in the canvas filter remove their drawings (the cache does not change).
   const drawn = computed((): ReadonlySet<string> => {
     const all = scenes.value;
     const p = project.value;
@@ -798,9 +849,6 @@ export function createEditorDerived(
   const visibility = computed(() => {
     const p = project.value;
     if (!p) return NO_VISIBILITY;
-    // View mode: nothing is selected, so no marking appears on touch (the
-    // drawn components stay in `drawn`; what the canvas draws is `canvasVisibility`).
-    if (ui.viewMode.value) return hiddenVisibility(p);
     const selection = ui.selection.value;
     return markingVisibility(
       p,
@@ -809,15 +857,6 @@ export function createEditorDerived(
       selection?.kind === 'marking' ? selection.id : null,
       drawnMarkings.value,
     );
-  });
-
-  // What the canvas draws: equal to the filter outside the mode; in the mode, all whole (the filter
-  // does not
-  // apply, and hiding the outline does not hide the marking for the arrow).
-  const canvasVisibility = computed(() => {
-    const p = project.value;
-    if (!ui.viewMode.value) return visibility.value;
-    return p ? fullVisibility(p) : NO_VISIBILITY;
   });
 
   const incompleteMarkings = computed(() => {
@@ -984,6 +1023,19 @@ export function createEditorDerived(
     return lastDrawingLayers;
   });
 
+  let lastDrawingSpecs = NO_SPECS;
+  const drawingSpecs = computed((): readonly DrawingSpec[] => {
+    const layers = drawingLayers.value;
+    const specializations = project.value?.specializations;
+    const next =
+      layers.length > 0 && specializations
+        ? specsOfLayers(layers, specializations)
+        : NO_SPECS;
+    if (sameSpecs(next, lastDrawingSpecs)) return lastDrawingSpecs;
+    lastDrawingSpecs = next.length === 0 ? NO_SPECS : next;
+    return lastDrawingSpecs;
+  });
+
   // The two lists in their own computeds: an edit that changes neither of them (most) does not
   // recompute anything. The previous table comes back while the suggestions are the same: the
   // Details panel does not redraw on every edit that does not touch the containers.
@@ -1030,7 +1082,6 @@ export function createEditorDerived(
     markingsBySpace,
     layerDots,
     markingVisibility: visibility,
-    canvasVisibility,
     incompleteMarkings,
     markingLocks,
     hasLocks,
@@ -1049,6 +1100,7 @@ export function createEditorDerived(
     drawingsOf,
     drawnMarkings,
     drawingLayers,
+    drawingSpecs,
     resizableAxes,
     remoteImageOrigins,
     pendingImageOrigins,

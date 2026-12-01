@@ -4,7 +4,7 @@
 //   npm run perf:canvas -- 500 2000        other sizes (multiples of 100)
 // Options (with none, the table is the usual one):
 //   --setas <n>      n arrows in the scenario (default: half the markings)
-//   --sem-setas      "Show arrows" off (mapping.showArrows = off in localStorage)
+//   --sem-setas      the canvas filter's Arrows unchecked (the eye's panel)
 //   --componentes    adds, in each container, the 21 instances of the M3_SCREEN screen (Material 3;
 //                    the library goes to the folder's specs/material3/)
 //   --vezes <k>      runs k times and prints the median of each cell (default 1)
@@ -88,7 +88,7 @@ async function measure(size) {
   // Sums the time of the `requestAnimationFrame` callbacks (the controller's frame and Konva's
   // drawing) and counts the cleared canvases (`clearRect`): two per redrawn layer (scene and hit).
   await page.addInitScript(
-    ([folder, hideArrows]) => {
+    ([folder]) => {
       window.__frameMs = 0;
       window.__clears = new Map();
       const raf = window.requestAnimationFrame.bind(window);
@@ -110,15 +110,8 @@ async function measure(size) {
         const dir = await navigator.storage.getDirectory();
         return dir.getDirectoryHandle(folder, { create: true });
       });
-      if (hideArrows) {
-        try {
-          localStorage.setItem('mapping.showArrows', 'off');
-        } catch {
-          // no storage: the arrows stay on
-        }
-      }
     },
-    [FOLDER, noArrows],
+    [FOLDER],
   );
   await page.goto('http://localhost:4174/');
   await page.evaluate(
@@ -167,6 +160,7 @@ async function measure(size) {
       timeout: 120_000,
     },
   );
+  if (noArrows) await uncheckArrows(page);
   await settle(page);
   const open = await page.evaluate(() => window.__frameMs);
   const openWall = Date.now() - t0;
@@ -263,6 +257,13 @@ async function measure(size) {
     'drag 10 moves (sum)': f(dragSample.ms),
     'drag (layers)': dragSample.layers,
   };
+}
+
+/** Unchecks Arrows in the eye's panel (the canvas filter), then closes it. */
+async function uncheckArrows(page) {
+  await page.getByRole('button', { name: 'Mostrar no canvas' }).click();
+  await page.getByRole('checkbox', { name: /^Setas/ }).uncheck();
+  await page.keyboard.press('Escape');
 }
 
 /** Arguments: sizes (numbers) and the options `--setas <n>`, `--sem-setas`, `--componentes`, `--vezes <k>`. */

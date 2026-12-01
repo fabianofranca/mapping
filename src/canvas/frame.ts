@@ -118,16 +118,25 @@ export function createInteractionState(): InteractionState {
 }
 
 /**
- * What view mode shows of the canvas (`ViewShow` without the layers with drawing, which already
- * arrive filtered in `drawn`). `null` in the frame outside the mode.
+ * What the canvas filter shows (`CanvasFilter` without the specializations whose drawings are
+ * unchecked, which already arrive filtered in `drawn`). The same in View and in Edit.
  */
-export interface ViewFrame {
+export interface CanvasFilterFrame {
   readonly containers: boolean;
   readonly images: boolean;
   readonly outline: boolean;
   readonly names: boolean;
   readonly arrows: boolean;
 }
+
+/** Everything checked: the start of the filter, and what the reference preview shows. */
+export const FILTER_ALL: CanvasFilterFrame = {
+  containers: true,
+  images: true,
+  outline: true,
+  names: true,
+  arrows: true,
+};
 
 /** The quick review on the canvas (stage #1932): the ghost, the project as it would be and how it shows. */
 export interface QuickFrame {
@@ -156,8 +165,7 @@ export interface Frame {
   readonly viewport: Viewport;
   readonly selection: Selection;
   /**
-   * All the selected items (multiple selection), the primary (`selection`) last; empty in view
-   * mode, like the selection. The handles, the padlock and the name label belong only to the primary;
+   * All the selected items (multiple selection), the primary (`selection`) last. The handles, the padlock and the name label belong only to the primary;
    * the others get the secondary selection outline (`overlay.ts`). Same object while the
    * selection does not change: the frame compares by reference.
    */
@@ -184,8 +192,8 @@ export interface Frame {
   /** Review marks of a proposal (stage 4); `null` outside the review. */
   readonly review: ReviewCanvas | null;
   /**
-   * Drawn arrows (v13): those of the drawn project with both ends visible; empty with
-   * "Show arrows" off (outside view mode, which has the Arrows item). The same array while they do not change.
+   * Drawn arrows (v13): those of the drawn project with both ends visible; empty with the
+   * filter's Arrows item off. The same array while they do not change.
    */
   readonly arrows: readonly ArrowShape[];
   /** Arrow gesture in progress (provisional line and target marking). */
@@ -193,15 +201,13 @@ export interface Frame {
   /** Rectangle of the Shift+drag selection (canvas); `null` outside the gesture. */
   readonly marquee: Rect | null;
   /**
-   * View mode: what the canvas shows (`ViewFrame`); `null` outside the mode. In the mode there is no
-   * selection, handles, hover, indicators, draft or review marks, and `visibility` carries all
-   * the markings whole (whoever hides the outline or the name is this item). The same object
-   * while the five items do not change.
+   * What the canvas filter shows (`CanvasFilterFrame`), never `null`. The selection, hover, indicators,
+   * draft and review marks show whatever it says. The same object while the five items do not change.
    */
-  readonly view: ViewFrame | null;
+  readonly filter: CanvasFilterFrame;
   /**
    * Thread pins (decision 24): empty with the pins off (except the selected thread's),
-   * in view mode and in review. The same array while the project, the threads and the
+   * in review. The same array while the project, the threads and the
    * visibility do not change: pan and zoom do not recompute it.
    */
   readonly pins: readonly PinPlace[];
@@ -211,7 +217,7 @@ export interface Frame {
   readonly draftPin: Point | null;
   /**
    * Arrival marks (PE3, decision 8): the "Came from <name>" stamp and the "Arrival area" band, only on the
-   * Main one; `null` with a perspective or an open proposal, in view mode or without a mark.
+   * Main one; `null` with a perspective or an open proposal or without a mark.
    * The same object while the project does not change: pan and zoom do not recompute it.
    */
   readonly arrivals?: ArrivalMarks | null;
@@ -238,7 +244,7 @@ export const IMAGE_KEYS = [
   'preview',
   'tokens',
   'locale',
-  'view',
+  'filter',
 ] as const;
 /** What changes the components layer (the images' positions too, compared separately). */
 export const COMPONENT_KEYS = ['drawings', 'drawn', 'floating', 'tokens'] as const;
@@ -251,7 +257,6 @@ export const ARROW_KEYS = [
   'items',
   'hoverMarking',
   'review',
-  'view',
 ] as const;
 /** What changes the quick-review ghost (besides the zoom scale, compared separately). */
 export const QUICK_KEYS = ['quickGhost', 'tokens', 'locale'] as const;

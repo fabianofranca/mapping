@@ -12,7 +12,7 @@ import {
   type ThreadAnchor,
   type ThreadStatusFilter,
 } from '../model';
-import { VIEW_SHOW_START, type ViewShow } from './viewMode';
+import { FILTER_START, type CanvasFilter } from './canvasFilter';
 
 /**
  * **Primary** item of the selection (the last one clicked): what Details, the breadcrumb, the
@@ -59,14 +59,9 @@ export interface EditorUi {
    * the interface does not offer them). Born `true` until the View | Edit toggle exists (VE4).
    */
   readonly editing: Signal<boolean>;
-  /**
-   * View mode (Alt+H): the canvas is only for viewing and shows what `viewShow` chooses. It is not
-   * a preference: it is born off with each project's editor and is not saved.
-   */
-  readonly viewMode: Signal<boolean>;
-  /** What view mode shows (`store/viewMode.ts`); kept per project copy. */
-  readonly viewShow: Signal<ViewShow>;
-  /** The "Show on canvas" panel is open (opens on entering the mode, closes on leaving). */
+  /** What the canvas shows (the eye; `store/canvasFilter.ts`), the same in View and in Edit; kept per project copy. */
+  readonly canvasFilter: Signal<CanvasFilter>;
+  /** The "Show on canvas" panel is open (opened only by the eye trigger). */
   readonly viewPanel: Signal<boolean>;
   /**
    * Hidden layers. Storing the hidden ones (and not the visible ones) makes new layers,
@@ -190,8 +185,7 @@ function buildEditorUi(): EditorUi {
     selectionGroup: signal<SelectionGroup | null>(null),
     mode: signal<EditorMode>('navigate'),
     editing: signal<boolean>(true),
-    viewMode: signal<boolean>(false),
-    viewShow: signal<ViewShow>(VIEW_SHOW_START),
+    canvasFilter: signal<CanvasFilter>(FILTER_START),
     viewPanel: signal<boolean>(false),
     hiddenLayers: signal<ReadonlySet<string>>(new Set()),
     listShowEmpty: signal<boolean>(false),
@@ -366,16 +360,6 @@ export function editBlocked(
   const locked = store.locked.value;
   const editing = ui.editing.value;
   return locked || !editing;
-}
-
-/**
- * Turns view mode on or off. Turning on goes back to Navigate and opens the "Show on
- * canvas" panel; turning off closes it and does not touch the mode.
- */
-export function setViewMode(ui: EditorUi, on: boolean): void {
-  if (on && ui.mode.peek() === 'draw') ui.mode.value = 'navigate';
-  ui.viewMode.value = on;
-  ui.viewPanel.value = on;
 }
 
 /** How long the short notice stays on screen. */

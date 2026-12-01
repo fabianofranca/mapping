@@ -22,7 +22,6 @@ import {
   peekSelectedItems,
   resolveSelection,
   selectItems,
-  setViewMode,
   type Selection,
 } from '../store/ui';
 import { cancelComment } from '../store/threadUi';
@@ -84,12 +83,11 @@ function focusedWindow(): FocusedWindow | null {
 }
 
 /**
- * Does the keyboard belong to the focused field, not the shortcut? Alt+H, undo and redo apply in checkboxes and radios; Ctrl+C in a
+ * Does the keyboard belong to the focused field, not the shortcut? Undo and redo apply in checkboxes and radios; Ctrl+C in a
  * text field of a property, with no selected text, copies its reference (with
  * a selection, or outside a property, the native copy continues).
  */
 function fieldOwnsKey(shortcut: Shortcut, target: EventTarget | null): boolean {
-  if (shortcut.kind === 'view-mode') return isTypingField(target);
   // Ctrl+, has no native action in a field, so Settings opens from any text field (#2226).
   if (shortcut.kind === 'settings') return false;
   // Undo and redo have no native action in a checkbox, radio or other control that takes no text: they reach the editor.
@@ -229,9 +227,7 @@ export function useEditorShortcuts(
       if (EDIT_ONLY_SHORTCUTS.has(shortcut.kind) && !ui.editing.peek()) return false;
       if (shortcut.kind === 'wrap') return canWrapNow(editor, currentWrapItems(editor));
       if (shortcut.kind === 'fit-selection') {
-        return (
-          !ui.viewMode.peek() && canFitSelection(shown.peek(), peekSelectedItems(ui))
-        );
+        return canFitSelection(shown.peek(), peekSelectedItems(ui));
       }
       return true;
     };
@@ -271,8 +267,6 @@ export function useEditorShortcuts(
           if (closeCatalogOnStripEscape()) return;
           // Comment armed: Esc disarms and returns to the previous tool.
           if (cancelComment(ui)) return;
-          // In view mode Esc leaves the mode (the open panel already consumed its Esc).
-          if (ui.viewMode.peek()) return setViewMode(ui, false);
           if (!collapseToPrimary(ui)) selectItems(ui, []);
           return;
         case 'delete': {
@@ -320,8 +314,6 @@ export function useEditorShortcuts(
           }
           return;
         }
-        case 'view-mode':
-          return setViewMode(ui, !ui.viewMode.peek());
         case 'hide-window': {
           // Whoever makes the selection rectangle has Shift pressed: with a gesture in progress, Esc cancels.
           if (canvas.current?.cancelInteraction()) return;

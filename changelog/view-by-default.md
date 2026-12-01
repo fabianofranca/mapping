@@ -4,6 +4,7 @@
 
 - The editing state (`EditorUi.editing`, `setEditing`, `editBlocked`): UI state like the selection, never saved and not in undo. It is not a store lock: the store accepts every action and the MCP and the agents see no difference. It is born `true` for now, so nothing changes for the person until the View | Edit toggle exists.
 - `data-editing="true|false"` on the canvas host, for the tests and the tester.
+- The eye in the canvas bar opens the canvas filter: Elements (Containers, Images, Outline, Names, Arrows) and Drawings, one checkbox per specialization that draws. The eye gets an accent dot while anything is unchecked.
 
 ## Alterado
 
@@ -14,3 +15,11 @@
 - In View, Details keeps the annotations, names and Confirm review editable and disables every structural control with the hint "Available in Edit"; the canvas and Tree menu offers only Comment, Cite and Copy, and the Incomplete window has no Fit all to materialization.
 - In View the Catalog's Add and the Palette's Add and drag are off ("Choose Edit to add components.").
 - The Catalog says **container** instead of screen ("Add to container {name}", "Select or center a container", "The component does not fit in this container.").
+- The canvas filter applies identically in View and in Edit. A selected marking and the one under the mouse keep their border with Outline off. Selection and rectangle selection ignore the filter, except for arrows: a hidden arrow is not reached.
+- The filter's saved format is now version 2 (per project copy, in this browser); the choices saved by the old View mode are discarded once.
+- Arrows on the canvas are decided only by the filter's Arrows item, in View and in Edit.
+
+## Removido
+
+- The View mode (the eye toggle, `Alt+H`, the status bar notice): `Alt+H` is free.
+- **Show arrows** in Settings (the filter's Arrows replaces it).

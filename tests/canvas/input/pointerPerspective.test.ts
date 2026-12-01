@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { createInteractionState } from '../../../src/canvas/frame';
 import { PointerInput } from '../../../src/canvas/input/pointer';
 import { ViewportController } from '../../../src/canvas/viewportController';
@@ -8,7 +8,6 @@ import {
   setArrowStyle,
   type Project,
 } from '../../../src/model';
-import { setShowArrows } from '../../../src/store/settings';
 import { arrowProject } from '../../model/arrowFixtures';
 import { canvasProject, editorFor } from '../harness';
 
@@ -80,8 +79,6 @@ function setup(project: Project, perspectiveOpen: boolean) {
     },
   };
 }
-
-afterEach(() => setShowArrows(true));
 
 describe.each([
   { open: false, label: 'in Main' },

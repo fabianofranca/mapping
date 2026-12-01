@@ -130,7 +130,7 @@ describe('ArrowRenderer', () => {
     render({ arrows: visibleArrowShapes(project, new Map([['b2', 'hidden']])) });
     expect(renderer.size).toBe(1);
     expect(paint().filter((c) => c[0] === 'closePath')).toHaveLength(2);
-    // No arrows in view ("Show arrows" off, Clean view): nothing.
+    // The filter's Arrows item off: the controller hands no arrows, nothing is drawn.
     render({ arrows: [] });
     expect(renderer.size).toBe(0);
   });

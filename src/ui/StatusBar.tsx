@@ -258,17 +258,6 @@ function PerspectiveItem() {
   );
 }
 
-/** View mode: reminds that the canvas is view-only and how to leave. */
-function ViewModeItem() {
-  const { ui } = useEditor();
-  if (!ui.viewMode.value) return null;
-  return (
-    <Item class="status-item" aria-live="polite" icon="eye">
-      {t('status.viewMode')}
-    </Item>
-  );
-}
-
 /** Save destination, "not exported", schema and channel: common to both bars. */
 function useStatusTexts() {
   const { open } = useEditor();
@@ -299,7 +288,6 @@ export function StatusBar() {
       <ProposalsItem />
       <NoticesItem />
       <CommentsItem />
-      <ViewModeItem />
       <span class="statusbar-gap" />
       <SelectionItem />
       <Separator />

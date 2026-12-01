@@ -297,23 +297,16 @@ export const enUS = {
   'editor.projectMenuName': '{name}: project actions',
   'editor.appName': 'Mapping',
 
-  'view.viewMode': 'View',
-  'view.viewModeHint':
-    'View mode: the canvas for viewing only, with no selection or editing',
   'view.panelOpen': 'Show on canvas',
   'view.panelTitle': 'Show on canvas',
-  'view.panelHint': 'View only: nothing is selected or edited.',
+  'view.groupDrawings': 'Drawings',
   'view.groupElements': 'Elements',
-  'view.groupLayers': 'Layers with drawings',
   'view.containers': 'Containers',
   'view.images': 'Images',
   'view.outline': 'Marking outlines',
   'view.names': 'Marking names',
   'view.panelArrows': 'Arrows',
   'view.panelArrowsHint': 'still connect the same points',
-  'view.showAll': 'Show all',
-  'view.onlyScreens': 'Screens only',
-  'status.viewMode': 'View mode: view only. Esc or Alt+H exits.',
   'view.list': 'List',
 
   'list.title': 'Annotation list',
@@ -1187,7 +1180,6 @@ export const enUS = {
   'image.replaceLocked':
     'The image or one of its markings is locked: it can only be replaced by a file of the same size.',
   'marking.error.locked': 'The marking is locked. Unlock it to change it.',
-  'shortcuts.viewMode': 'View',
   'shortcuts.toggleLock': 'Lock or unlock the selected item',
   'editor.externalUpdated': 'Project updated from outside.',
   'review.readOnly': 'Read-only during review. Leave the review to edit the project.',
@@ -1551,8 +1543,6 @@ export const enUS = {
   'image.deleteArrows': '{arrows} arrow(s) attached to its markings also go away.',
   'multi.arrows': '{count} arrow(s)',
   'multi.deleteArrows': '{arrows} attached arrow(s) also go away.',
-  'view.arrows': 'Show arrows',
-  'view.arrowsHint': 'Draws the arrows that link markings on the canvas',
   'view.wheelZooms': 'Mouse wheel zooms',
   'view.wheelZoomsHint':
     'On: the wheel without Ctrl or ⌘ zooms instead of panning. On a trackpad, two fingers then zoom too (the browser does not tell them apart). Pinch always zooms.',

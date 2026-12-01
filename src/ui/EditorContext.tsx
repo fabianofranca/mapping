@@ -16,7 +16,7 @@ import { createQuickReview, type QuickReviewState } from '../store/quickReview';
 import { createReviewState, type ReviewState } from '../store/review';
 import type { ProjectSession } from '../store/session';
 import { createEditorUi, type EditorUi } from '../store/ui';
-import { attachViewShowPersistence } from '../store/viewMode';
+import { attachCanvasFilterPersistence } from '../store/canvasFilter';
 
 /** Everything the editor components share, without going through props. */
 /**
@@ -53,7 +53,7 @@ export interface EditorContextValue {
    */
   readonly moveRefusal: Signal<MoveRefusal | null>;
   /** Stops storing the view mode choice (when closing the editor). */
-  readonly stopViewShow: () => void;
+  readonly stopCanvasFilter: () => void;
 }
 
 /** Builds the context of an open project. `ui` can be injected (tests). */
@@ -103,7 +103,7 @@ export function createEditorContextValue(
     view: createCanvasViewState(),
     moveRefusal: signal<MoveRefusal | null>(null),
     // What the view mode shows is restored, from a copy of the project, in this browser.
-    stopViewShow: attachViewShowPersistence(ui, session.storage.copyId),
+    stopCanvasFilter: attachCanvasFilterPersistence(ui, session.storage.copyId),
   };
 }
 
@@ -122,7 +122,7 @@ export function EditorProvider({
     () => () => {
       value.review.dispose();
       value.quick.dispose();
-      value.stopViewShow();
+      value.stopCanvasFilter();
     },
     [value],
   );
