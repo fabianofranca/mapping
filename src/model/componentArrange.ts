@@ -185,13 +185,14 @@ function slotsWithKids(
   templates: ReturnType<typeof componentSlots>,
   bySlot: ReadonlyMap<string, readonly Marking[]>,
   values: FieldValues,
+  formatVersion: number,
 ): ContainerSlot[] {
   return templates.flatMap((template): ContainerSlot[] => {
     const id = slotKey(template);
     const own = bySlot.get(id) ?? [];
     return own.length === 0
       ? []
-      : [{ id, layout: resolveSlotLayout(template, values), kids: own }];
+      : [{ id, layout: resolveSlotLayout(template, values, formatVersion), kids: own }];
   });
 }
 
@@ -232,7 +233,7 @@ function containerOf(
   const bySlot = refusedByLegacy(templates, kids)
     ? NO_KIDS
     : kidsBySlot(p, catalog, marking, mc, drawn, values, kids, measure);
-  const slots = slotsWithKids(templates, bySlot, values);
+  const slots = slotsWithKids(templates, bySlot, values, drawn.component.formatVersion);
   if (!relaxed && slots.every((slot) => isPlainNone(slot.layout))) return null;
   return {
     id: markingId,

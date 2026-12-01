@@ -281,6 +281,15 @@ const checkNonNegative = tokenCheck('number', (v, p, out) => {
     add(out, p, 'expected a number greater than or equal to 0');
 });
 
+/**
+ * The `gap` of a `row`/`column` layout and of a `repeat` (v4): any finite number; a negative one overlaps the
+ * children. A negative literal in a version before 4 is flagged by `negativeGapVersionIssues`, and the grid's
+ * `gap` and the `lineGap` keep `checkNonNegative`.
+ */
+const checkFlowGap = tokenCheck('number', (v, p, out) => {
+  if (!isFiniteNumber(v)) add(out, p, 'expected a number');
+});
+
 const checkUnit = tokenCheck('number', (v, p, out) => {
   if (!isFiniteNumber(v) || v < 0 || v > 1)
     add(out, p, 'expected a number between 0 and 1');
@@ -1182,7 +1191,7 @@ function checkLayoutFlow(value: Rec, path: string, out: Ctx): void {
   else
     for (const key of GRID_TRACK_KEYS)
       if (key in value) add(out, join(path, key), 'only valid in a grid layout');
-  if ('gap' in value) checkExpr(value.gap, join(path, 'gap'), checkNonNegative, out);
+  if ('gap' in value) checkExpr(value.gap, join(path, 'gap'), checkFlowGap, out);
   if ('padding' in value)
     checkExpr(value.padding, join(path, 'padding'), checkPadding, out);
   if ('align' in value)
@@ -1930,7 +1939,7 @@ function checkRepeat(value: Rec, path: string, out: Ctx): void {
   checkRepeatSource(value, path, out);
   if ('direction' in value)
     oneOf(['column', 'row'])(value.direction, join(path, 'direction'), out);
-  if ('gap' in value) checkExpr(value.gap, join(path, 'gap'), checkNonNegative, out);
+  if ('gap' in value) checkExpr(value.gap, join(path, 'gap'), checkFlowGap, out);
   if ('distribute' in value)
     oneOf(['none', 'fill'])(value.distribute, join(path, 'distribute'), out);
   checkWrapKeys(value, path, out);
@@ -2298,6 +2307,27 @@ function keyExpressionVersionIssues(
       for (const key of ['x', 'y', 'blur'])
         if (isPlainPaddingExpr(node.shadow[key]))
           addIssue(out, join(join(at, 'shadow'), key), V4_ONLY_MESSAGE);
+    if (Array.isArray(node.children))
+      node.children.forEach((c: unknown, i) => walk(c, `${join(at, 'children')}[${i}]`));
+    if (node.type === 'repeat') walk(node.template, join(at, 'template'));
+  };
+  walk(template, 'template');
+  return out;
+}
+
+/** A negative literal `gap` (`row`/`column` layout, slot or `repeat`) before version 4 keeps the original error. */
+function negativeGapVersionIssues(version: unknown, template: unknown): ComponentIssue[] {
+  if (typeof version === 'number' && version >= COMPONENT_FORMAT_VERSION_FIDELITY)
+    return [];
+  const out: ComponentIssue[] = [];
+  const check = (gap: unknown, at: string): void => {
+    if (isFiniteNumber(gap) && gap < 0)
+      addIssue(out, at, 'expected a number greater than or equal to 0');
+  };
+  const walk = (node: unknown, at: string): void => {
+    if (!isRecord(node)) return;
+    if (isRecord(node.layout)) check(node.layout.gap, join(at, 'layout.gap'));
+    if (node.type === 'repeat') check(node.gap, join(at, 'gap'));
     if (Array.isArray(node.children))
       node.children.forEach((c: unknown, i) => walk(c, `${join(at, 'children')}[${i}]`));
     if (node.type === 'repeat') walk(node.template, join(at, 'template'));
@@ -2974,6 +3004,7 @@ function collectIssues(
     issues.push(...noneAlignVersionIssues(version, template));
     issues.push(...tokenVersionIssues(version, template));
     issues.push(...paddingSpacingVersionIssues(version, template));
+    issues.push(...negativeGapVersionIssues(version, template));
     issues.push(...numericVersionIssues(version, template));
     issues.push(...linesIssues(template));
     issues.push(...indexIssues(version, template));
