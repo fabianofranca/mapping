@@ -74,7 +74,8 @@ Mapping is a web app to mark rectangular areas on images, organize them into lay
 | 62 | R69 — Catalog preview | the `libraries/material3-compose/` package and the `tests/fixtures/catalog-preview/` fixture (the shell copies them), the shell, ImageMagick, the MCP over stdio, Playwright over CDP at 1280×800 with `prefers-color-scheme: dark` and the app; with its own visual pass | 30 min |
 | 63 | R70 — Proposals over perspectives | a folder `persp-propostas` (built by the MCP, with the copy `persp-propostas-v16`), the shell, `jq`, the MCP over stdio (section 6), Playwright over CDP and the app; with its own visual pass | 40 min |
 | 64 | R71 — Fill in a slot and the drawing order | the `tests/fixtures/slot-fill/` library and a copy of `libraries/material3-compose/` (the shell copies them and makes an edited copy of the project), the shell, `python3`, ImageMagick, the MCP over stdio (section 6), Playwright over CDP and the app; with its own visual pass | 35 min |
-| 65 | R62 — View and Edit | `REPO/examples/full-example.zip` (**Open zip**), Playwright over CDP and the app; no MCP and no section 6 | 35 min |
+| 65 | R72 — Arrow layout per perspective | a folder `setas-persp` (a schema 27 `mapping.json` that the shell writes), the shell, `python3`, the MCP over stdio (section 6), Playwright over CDP and the app; with its own visual pass | 35 min |
+| 66 | R62 — View and Edit | `REPO/examples/full-example.zip` (**Open zip**), Playwright over CDP and the app; no MCP and no section 6 | 35 min |
 | on demand | RP — Installed app (PWA), in the **on-demand scripts (manual)** | main version or preview (`https:`) and the installable app; only when the owner asks | 15 min |
 | on demand | RF — `index.html` over `file://` (formerly R0.5), in the **on-demand scripts (manual)** | shell with access to GitHub Pages and the computer's Chrome; only when the owner asks | 10 min |
 | on demand | RA — Close the tab in the middle of a save (formerly R6.2), in the **on-demand scripts (manual)** | the `principal` folder and a `tela2.png`; only when the owner asks | 10 min |
@@ -82,7 +83,7 @@ Mapping is a web app to mark rectangular areas on images, organize them into lay
 | on demand | RT — Folder on an Android tablet, in the **on-demand scripts (manual)** | an Android tablet with Chrome and a real project folder; only when the owner asks | 15 min |
 | on demand | RQ — Concept question in a clean Claude Code session (formerly R3.6a), in the **on-demand scripts (manual)** | section 6, the `principal` from R1 moved into the test repository and a new Claude Code session; only when the owner asks | 5 min |
 
-The times are approximate (by number of steps); record the real time in the report. Without the MCP, do only step 2 of section 6 from row 4 (the test repository and the folders, without the `mapping-mcp.js`), run R3.1 to R3.5 and skip R3.6, R3.21, R3.23 and R5, marking them "not executed (no MCP)". The main scripts (R0 to R71) are made for the cloud agent to run **alone**. The **on-demand scripts (manual)**, today RP, RF, RA, RB, RT and RQ, are not part of the full round or the directed one: they run apart, in an on-demand session, only when the owner asks (end of section 8). The dependencies between the scripts are at the start of section 8. Section 9 (advanced manual testing) is a script of its own, after a full round without high or medium findings.
+The times are approximate (by number of steps); record the real time in the report. Without the MCP, do only step 2 of section 6 from row 4 (the test repository and the folders, without the `mapping-mcp.js`), run R3.1 to R3.5 and skip R3.6, R3.21, R3.23 and R5, marking them "not executed (no MCP)". The main scripts (R0 to R72) are made for the cloud agent to run **alone**. The **on-demand scripts (manual)**, today RP, RF, RA, RB, RT and RQ, are not part of the full round or the directed one: they run apart, in an on-demand session, only when the owner asks (end of section 8). The dependencies between the scripts are at the start of section 8. Section 9 (advanced manual testing) is a script of its own, after a full round without high or medium findings.
 
 What this guide **does not** test: whether a panel is easy to find or whether a text is clear to someone who has not read the documentation. That is left to people, in real use.
 
@@ -286,7 +287,7 @@ Also counted as a finding: noticeable slowness (more than a second to respond), 
 - **[person]** marks the steps the cloud agent does not do alone (appendix A); whoever tests by hand can ignore the mark. The "or `action`" names the recipe that replaces the person in native dialogs (`select_folder`, `save_file`, `open_file`, `accept_permission_prompt`, `cancel_dialog`; each name is a recipe in appendix A, "Native dialogs in the cloud (Xvfb)") and the MCP client over stdio in the requests to Claude Code. In the main scripts no step is left without a substitute (a test checks).
 - **Who changes the guide: marked passages.** `round-guide.mjs` generates the guide with only the requested scripts (also by step range, `R6.3-R6.7`). A passage of this introduction or of appendix A that only certain scripts use goes between `<!-- roteiros: R12 R22 -->` and `<!-- /roteiros -->`, on their own lines; it only enters the guide if one of them is requested. Without a mark, it goes in all of them (when in doubt, do not mark).
 - **A project opens in View.** Before the first step that draws, moves, resizes, deletes or adds images, containers or components, choose **Edit** in the main bar (`edit(page)`, appendix A); reopening the project or reloading the page goes back to View. A step that fails only because **Edit** was forgotten is a script defect (cause `roteiro`). R62 tests the two modes.
-- **Rule for whoever changes the scripts (agents and people).** The main scripts (R0 to R71) are made for the cloud agent to run **alone**: every new or changed step needs a way for the cloud agent to do it (cloud recipe from appendix A, Playwright over CDP, shell or MCP client over stdio) and must say so in the Action.
+- **Rule for whoever changes the scripts (agents and people).** The main scripts (R0 to R72) are made for the cloud agent to run **alone**: every new or changed step needs a way for the cloud agent to do it (cloud recipe from appendix A, Playwright over CDP, shell or MCP client over stdio) and must say so in the Action.
 - **A test that needs the owner.** If a test needs interaction from the owner (no cloud recipe does it) and **is not very relevant**, it goes to the **on-demand scripts (manual)** (end of this section), which the owner does by hand.
 - **A test that needs the owner and is very relevant.** If it needs interaction from the owner and **is very relevant** (risk of data loss, integrity of the `mapping.json`, security), the agent **does not decide alone**: it warns the owner, in the conversation and in the PR description, so they decide together; until they decide, the step stays where it is, marked as **pending decision**.
 
@@ -600,6 +601,11 @@ Also counted as a finding: noticeable slowness (more than a second to respond), 
 - R71 uses folders of its own (`slot-fill` and `material3-compose` copies, the projects `encher`, `encher-old`, `m3g` and `m3l`, built from `REPO/tests/fixtures/slot-fill/` and `REPO/libraries/material3-compose/`) and a work folder `W70`, the shell, `python3`, ImageMagick, the MCP client over stdio, Playwright over CDP and the app; the steps follow in sequence (R71.1 creates the project the rest use) and depend on no other script. Without the MCP, mark R71.1, R71.7 and the MCP half of R71.9 "not executed (no MCP)".
 
 <!-- /roteiros -->
+<!-- roteiros: R72 -->
+
+- R72 uses the folder of its own `setas-persp` (a schema 27 `mapping.json` that the shell writes in `design/mapeamentos/`, which the MCP reads) and a work folder `W72`, the shell, `python3`, the MCP client over stdio, Playwright over CDP and the app; the steps follow in sequence and depend on no other script. Without the MCP, mark R72.11 "not executed (no MCP)".
+
+<!-- /roteiros -->
 <!-- roteiros: R62 -->
 
 - R62 uses no folder: it opens `REPO/examples/full-example.zip` (**Open zip**), so it needs no MCP and no section 6; the steps follow in sequence (R62.5 renames `Save` to `Save now`, R62.12 makes an arrow and undoes it).
@@ -815,7 +821,7 @@ Use an empty folder `principal` and the `cadastro.png`. After each step that sav
 
 **Prerequisite:** section 6 (the test repository with `git init`, `tools/mapping-mcp.js`, the `design/mapeamentos/` and `assets/` folders and the `.mcp.json`). Without the MCP, step 2 of it is enough: R3.1 to R3.5 do not use the server, only R3.6, R3.21 and R3.23 do. Use the R1 `principal` project (with SDUI and the Data model applied); if the round does not include R1, build it beforehand through the MCP (`create_project` and `propose_changes`, reviewed in the app): the two specializations, the **Signup** container (`cadastro.png`) and the **Form**, **Name**, **Age**, **Email** and **Register** markings. Move the folder, with the project closed, to `design/mapeamentos/principal` inside that repository. Once moved, **Open** on the `principal` row of the recents leads to the **Folder unavailable** notice: use **Locate folder…**, choose the folder in the new place **[person]** and allow editing **[person]** (both, or `select_folder`); from then on the row opens the new place.
 
-**Preparing R3.8, R3.8b, R3.8c, R3.8d, R3.8e and R3.9** (only for them; there is no ready-made v8 or v10 project, because the app only saves v27). With a text editor or the shell:
+**Preparing R3.8, R3.8b, R3.8c, R3.8d, R3.8e and R3.9** (only for them; there is no ready-made v8 or v10 project, because the app only saves v28). With a text editor or the shell:
 
 1. Copy `sdui.json` to `sdui-antigo.json` and, in the `screen` type (in `layers[].annotationTypes[]`, the one with `"id": "screen"`), add at the end of the `fields` list the field `{ "key": "implementacao", "label": "implementation", "type": "codeRef" }`: that is how old specializations declared the removed field.
 2. In the app, create the `migracao` folder (**Open folder** on a new folder, **[person]** or `select_folder`), add `cadastro.png`, draw a marking, apply the **normal** `sdui.json` and create a **Screen** on it with `name` = `Signup` and `route` = `/signup`. Wait for **Saved** and close the project.
@@ -3697,7 +3703,7 @@ The projects are created by the MCP with `create_project` (`root` `ROOT`, `notes
 | R44.15 | **Isolation.** Open `sonda-app`; **Apply folder…** `$F/fpa-probe`. With Playwright over CDP, `page.on('request')` collecting every URL; **Export in a format…** **fpa-probe › Probe**, **Export**, download and read the text. | **Text:** `{"found":[],"fetch":"threw","indexedDB":"threw"}` (no `fetch`, `XMLHttpRequest`, `WebSocket`, `importScripts`, `indexedDB`, `caches` or timers inside the plugin). **Requests:** none to a host outside the app (`example.invalid` never requested); the project is still open and intact. |
 | R44.16 | **Over `file://`.** Open `file://<REPO>/dist/index.html` in Chrome (recipe 1 builds it); **Open folder** `ROOT/formatos-app`; repeat R44.9. | `diff` prints nothing: the export over `file://` equals `shop.openapi.yaml`. |
 | R44.17 | **Clean reopening.** Reopen the three projects from **Recent projects**; for each open **Diagnostics** (`Ctrl+Shift+6`). In the shell: `ls $ROOT/formatos-app $ROOT/telas-sdui-app $ROOT/medido-app`. | **Screen:** no error and no warning from the formats (a project never runs a plugin when it opens). **Shell:** no `proposals/` folder in any of them. |
-| R44.18 | **Help.** **Help** › **Specializations**. | The current **specialization** `formatVersion` is 23 (`SPEC_FORMAT_VERSION`; it is not the project's "Format version" that About shows, 24) and the text says `origins` is "only allowed up to formatVersion 21", with the file format plugin as the replacement. |
+| R44.18 | **Help.** **Help** › **Specializations**. | The current **specialization** `formatVersion` is 23 (`SPEC_FORMAT_VERSION`; it is not the project's "Format version" that About shows, 28) and the text says `origins` is "only allowed up to formatVersion 21", with the file format plugin as the replacement. |
 
 ### R45 — Quick review on the canvas
 
@@ -4905,6 +4911,90 @@ To read the disk, after **Saved** (call it **read the markings**): `python3 -c "
 
 R71 leaves its folders (`slot-fill`, `encher`, `encher-old`, `m3g`, `m3l` and `material3-compose` copy) in `ROOT` and the files in `W70`; no other script uses them.
 
+### R72 — Arrow layout per perspective
+
+**What it covers:** the stage "Arrow layout per perspective" (#2798, AP1 to AP4: project schema 28, proposal `formatVersion` unchanged, MCP minor): with a perspective open, an arrow's anchor sides, route and style are edited in that perspective only (`perspectives[].arrows`), the first edit copies what the perspective shows, **Use Full's layout** goes back (Details and the arrow's context menu), the lock freezes the layout everywhere, duplicating a perspective copies it, an arrow's life (delete, removing the root) and an "Only me" perspective carry it, and the MCP read (`get_marking`: `style` and `ownLayout` per perspective) with a proposal that never changes it.
+
+**Setup.** Section 6 done **before the script starts** (test repository, `mapping-mcp.js` and `.mcp.json` with the root `design/mapeamentos`) and the stdio client from appendix A. `S` is the `apoio/` folder and `REPO` the Mapping clone. The script's own folder `setas-persp` is born from a schema 27 `mapping.json` that the shell writes (three containers with no image, `Screen A`, `Screen B` and `Screen C`, one marking each: `Buy`, `List` and `Chart`; the arrows `S1` (`Buy` → `List`, `curve`, no waypoint) and `S2` (`List` → `Chart`, `curve`, one waypoint in canvas units); the perspective `Mobile` with the three screens stacked). **The block runs only once, at the start;** to redo R72, close the project and delete `setas-persp` first. Without the MCP, mark R72.11 "not executed (no MCP)". The fine drags (R72.4) are "not executed (fine drag)" when the 14 px handle does not grab.
+
+```bash
+export W72=<working folder>/r72 && mkdir -p "$W72"
+export PROJ=<test repository>/design/mapeamentos/setas-persp
+cat > "$W72/v27.py" <<'PY'
+import json, os, sys
+root = sys.argv[1]
+T = '2026-12-01T12:00:00.000Z'
+def cont(i, name, x):
+    return {"id": i, "name": name, "file": None, "width": 400, "height": 300, "placement": {"x": x, "y": 0, "scale": 1},
+            "parentId": None, "markingColor": None, "locked": False, "source": None, "background": "#FFFFFF"}
+def mark(i, c, name):
+    return {"id": i, "containerId": c, "parentId": None, "name": name, "rect": {"x": 20, "y": 20, "width": 200, "height": 100},
+            "needsReview": False, "locked": False, "floating": False, "source": None}
+def arrow(i, src, dst, points):
+    return {"id": i, "from": src, "to": dst, "fromSide": "right", "toSide": "left", "points": points, "style": "curve", "name": None, "locked": False}
+doc = {"schemaVersion": 27, "revision": 0, "app": "mapping", "coordinateSystem": "image-pixels-exif-oriented",
+       "project": {"id": "00000000-0000-4000-8000-000000000072", "name": "Arrow layouts", "createdAt": T, "updatedAt": T},
+       "specializations": [], "platformRepos": {}, "docRepos": {}, "layers": [],
+       "containers": [cont("C1", "Screen A", 0), cont("C2", "Screen B", 500), cont("C3", "Screen C", 1000)],
+       "markings": [mark("M1", "C1", "Buy"), mark("M2", "C2", "List"), mark("M3", "C3", "Chart")],
+       "arrows": [arrow("S1", "M1", "M2", []), arrow("S2", "M2", "M3", [{"x": 900, "y": -80}])],
+       "annotations": [],
+       "perspectives": [{"id": "P1", "name": "Mobile", "hiddenLayers": [], "items": [{"root": "C1", "x": 0, "y": 0}, {"root": "C2", "x": 0, "y": 400}, {"root": "C3", "x": 0, "y": 800}]}],
+       "arrivals": []}
+os.makedirs(root, exist_ok=True)
+open(os.path.join(root, "mapping.json"), "w", encoding="utf-8").write(json.dumps(doc, ensure_ascii=False, indent=2) + "\n")
+PY
+if [ -e "$PROJ" ]; then echo "$PROJ already exists: the setup already ran; do not run it again"
+else python3 -I "$W72/v27.py" "$PROJ" && cp "$PROJ/mapping.json" "$W72/original.json"; fi
+cat > "$W72/estado.py" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1] + '/mapping.json', encoding='utf-8'))
+print('schema', d['schemaVersion'], 'rev', d['revision'], '| containers', len(d['containers']), 'arrows', len(d['arrows']))
+for a in d['arrows']:
+    print(' A', a['id'], a['style'], a['fromSide'], a['toSide'], 'points', len(a['points']), 'locked', a['locked'])
+for p in d.get('perspectives', []):
+    print(' P', p['name'], '| roots', len(p['items']), '| arrows', [(e['arrow'], e['style'], e['fromSide'], e['toSide'], len(e['points'])) for e in p.get('arrows', [])] or 'no key')
+PY
+cat > "$W72/idb.mjs" <<'JS'
+const { connect } = await import(`${process.env.REPO}/scripts/testing/cloud.mjs`);
+const { page } = await connect(process.env.S);
+const output = await page.evaluate(async () => {
+  if (!(await indexedDB.databases()).some((b) => b.name === 'mapping-perspectivas')) return {};
+  const db = await new Promise((ok, fail) => { const r = indexedDB.open('mapping-perspectivas'); r.onsuccess = () => ok(r.result); r.onerror = () => fail(r.error); });
+  const out = {};
+  if (db.objectStoreNames.contains('perspectives')) {
+    const st = db.transaction('perspectives').objectStore('perspectives');
+    const keys = await new Promise((ok) => { const q = st.getAllKeys(); q.onsuccess = () => ok(q.result); });
+    for (const k of keys) out[k.slice(0, 8)] = await new Promise((ok) => { const q = st.get(k); q.onsuccess = () => ok(q.result.map((p) => [p.name, (p.arrows || []).length])); });
+  }
+  db.close();
+  return out;
+});
+console.log(JSON.stringify(output));
+process.exit(0);
+JS
+estado() { python3 -I "$W72/estado.py" "$PROJ"; }
+snap() { sha256sum "$PROJ/mapping.json"; }
+idb() { node "$W72/idb.mjs"; }
+```
+
+| Step | Action | Expected |
+| --- | --- | --- |
+| R72.1 | **Open the previous schema; the first write.** **Open folder** `PROJ` **[person]** (or `select_folder`); choose **Edit** (`edit(page)`). Read the status bar and the picker button; `snap`; `cmp "$PROJ/mapping.json" "$W72/original.json"`. In the **Tree** (`Ctrl+Shift+1`) select **Buy** and rename it to `Buy now` (Details, Enter), then back to `Buy`; wait for **Saved**. Run `estado` and `ls "$PROJ/backups"`; `cmp "$PROJ"/backups/mapping.v27.*.json "$W72/original.json"`. | **Screen:** opens with no error; the status bar says `schema v28` and the button "Perspective: Full, everything"; a strip says "Project upgraded from format v27; a copy of the original was saved." (click **Dismiss**). **Disk:** before the first write `cmp` reports no difference (the file stays v27); after it, `estado` shows `schema 28`, `A S1 curve right left points 0` and `A S2 curve right left points 1`, and for `Mobile` 3 roots and `arrows no key`; `backups/` has one `mapping.v27.<YYYYMMDD-HHMMSS>.json` equal to the original. |
+| R72.2 | **No own layout yet.** Picker › **Mobile**; **Fit all**. Select the `S2` arrow (in the **Tree**, or click the stroke at the `center` of `arrowHandlesOf(page)`). Read **Details** › **Arrow** (the **Layout** line, the buttons) and right-click the stroke to read the menu. Esc. | **Screen:** the stroke of `S2` goes from `List` to `Chart` by the automatic route (no waypoint, because the roots are stacked in this perspective); **Details** › **Arrow** has the line **Layout** saying "Follows Full" and **no** **Use Full's layout** button; the menu lists **Straight**, **Curve**, **Elbow** and **Delete arrow**, and **no** **Use Full's layout**. **Disk:** `snap` unchanged. |
+| R72.3 | **The first edit copies what the perspective shows.** With `S2` selected in **Mobile**, right-click the stroke and choose **Elbow**. Wait for **Saved**. Read **Details** › **Arrow** and run `estado`. Switch to **Full** and read `S2`'s **Style**; back to **Mobile**. | **Screen:** the stroke gets right angles; **Details** says "Own to this perspective" and shows **Use Full's layout**, and **Style** reads `Elbow`; in **Full**, **Style** is still `Curve` and the waypoint is still there. **Disk:** `Mobile` has one entry `S2 elbow right left 0` (Full's sides, `points` `[]`); the arrows list is unchanged (`S2 curve right left points 1`). |
+| R72.4 | **The route, in the perspective only.** With `S2` selected in **Mobile**, set **Style** › **Curve** in Details. With the arrow selected, drag the **middle handle** (the middle of the stroke, `data-arrow-handles`) about 60 px up and release; wait for **Saved**; run `estado`. `Ctrl+Z` once; run `estado`. Switch to **Full** and read `estado`. | **Screen:** the stroke bends through the point where it was released; Full's drawing does not change. **Disk:** after the drag the entry is `S2 curve right left 1` (one point) and the arrows list unchanged; after `Ctrl+Z` the entry is `S2 curve right left 0`. **Fine drag:** if the handle does not grab, "not executed (fine drag)". |
+| R72.5 | **Full changes; the perspective keeps its own.** In **Full** select `S2`, **Style** › **Straight**; select `S1`, **Style** › **Elbow**. Wait for **Saved**; run `estado`. Picker › **Mobile**; read each arrow's **Style** in Details (select `S1`, then `S2`) and the **Layout** line. | **Disk:** the arrows are `S1 elbow` and `S2 straight`; the `Mobile` entry for `S2` is unchanged (`curve`, 0 points). **Screen:** in **Mobile**, `S2` still shows `Curve` and "Own to this perspective"; `S1` shows `Elbow` (Full's) and "Follows Full". |
+| R72.6 | **Duplicate and Start from.** Picker › **Manage perspectives…** › **Duplicate Mobile**; Close. Read the picker list and run `estado`. Picker › **New perspective…**: **Name** `Fresh`, **Start from** **Full**, **Who sees it** **Everyone on the project**, **Create perspective**. Select `S2` in **Fresh**, read the **Layout** line. Run `estado`. | **Disk:** `Mobile (copy)` has the same entry as `Mobile` (`S2 curve right left 0`) and 3 roots; `Fresh` has no `arrows` key. **Screen:** in `Fresh`, `S2` says "Follows Full" and shows Full's `Straight`. |
+| R72.7 | **The lock freezes it.** In **Mobile** select `S2` and click **Lock arrow** (Details). Read the menu items (right-click the stroke) and **Details** › **Arrow**. Press Esc. Unlock it (**Lock arrow** again). Run `estado`. | **Screen:** with the arrow locked, **Straight**, **Curve**, **Elbow** and **Use Full's layout** are disabled in the menu, **Use Full's layout** in Details is disabled and the handles do nothing; after unlocking they are enabled again. **Disk:** `S2 … locked True` while locked and `False` after; the `Mobile` entry stays. |
+| R72.8 | **Use Full's layout.** In **Mobile** with `S2` selected, click **Use Full's layout** in Details. Wait for **Saved**; run `estado`; read **Details**. `Ctrl+Z` once; run `estado`. Press `Ctrl+Shift+Z` and run `estado` again. Right-click the stroke and read the menu. | **Screen:** `S2` shows Full's `Straight` and Details says "Follows Full" with no button; the menu has no **Use Full's layout**. After `Ctrl+Z` it comes back (`Curve`, "Own to this perspective", the menu item present). **Disk:** after the click `Mobile` has `arrows no key` (the key leaves); after `Ctrl+Z`, the entry `S2 curve right left 0`; after redo the key leaves again, and undo once more to bring it back for the next step. |
+| R72.9 | **An arrow's life.** In **Mobile**, right-click an empty point of `Screen C` and choose **Remove from this perspective**; wait for **Saved**; run `estado`. Send `Screen C` back (in **Full**, right-click an empty point of it › **Send to perspective** › **Mobile**); back to **Mobile** and read `S2`. In **Full** select `S2` and delete it (**Delete arrow**); run `estado`; `Ctrl+Z` once; run `estado`. | **Disk:** with `Screen C` out of `Mobile` the entry `S2 curve right left 0` **stays**; after sending it back `S2` shows `Curve` and "Own to this perspective" again; after deleting `S2`, the arrows list has only `S1` and **both** `Mobile` and `Mobile (copy)` have `arrows no key`; after `Ctrl+Z`, `S2` and both entries are back. |
+| R72.10 | **Only me.** Picker › **New perspective…**: **Name** `Draft`, **Start from** **Mobile**, **Who sees it** **Only me**, **Create perspective**. Select `S2`, read the **Layout** line. Run `idb`, `estado` and `snap`. | **Screen:** Draft opens (button "Perspective: Draft, only me") and `S2` says "Own to this perspective". **Disk:** `idb` prints `{"00000000":[["Draft",1]]}` (the entry is in IndexedDB); `estado` lists no `Draft` and the `mapping.json` has no entry of it. |
+| R72.11 | **The MCP; proposals never change it.** `snap > "$W72/antes.txt"`. Through the stdio client, with `project` `setas-persp`: `get_marking` of the arrow `S2` (its `ref` is in `list_markings` of the project, the arrow named by its two ends `List` → `Chart`); `get_perspective` with `id` `Mobile`; then `propose_changes` (title `Elbow S2`) with `operations` `[{"op":"update_arrow","arrow":"<ref of S2>","style":"elbow"}]`. In the app, **Proposals** (`Ctrl+Shift+7`) › **Review** › **Accept all changes** › **Apply accepted** › **Exit review**; wait for **Saved**; run `estado` and `snap`. | **Response:** `get_marking` lists in `perspectives` the item `Mobile` with `style` `curve` and `ownLayout` `true`, `Mobile (copy)` the same, and `Fresh` with `style` `straight` and `ownLayout` `false`; `get_perspective` does not change shape (no `ownLayout`). `propose_changes` is `valid` `true`. **Disk:** `snap` equal to `antes.txt` before the apply; after it `S2` is `elbow` in the arrows list and the `Mobile` entry is still `S2 curve right left 0`. |
+| R72.12 | **Visual pass.** At `1280×720` and `900×720`, in the light and dark themes (Settings), in **Mobile** with `S2` selected: capture **Details** › **Arrow** with the **Layout** line and **Use Full's layout**, and the arrow's context menu with the item; one "Visual: <name>" line each (suffix "900" at 900). | **Screen:** the **Layout** line, the button and the menu item fit without a cut-off text or a horizontal bar, with readable contrast in both themes. |
+
+R72 leaves `setas-persp` in `ROOT` (with the perspectives `Mobile`, `Mobile (copy)` and `Fresh`) and the files in `W72`; no other script uses them.
+
 ### R62 — View and Edit
 
 **What it covers:** the stage "View by default" (#3181; MCP unchanged, schema v26 unchanged): a project **always opens in View**, where the canvas selects, pans and zooms but never moves, resizes, draws or deletes, and Details edits only the content; **Edit** brings back the whole canvas until the project is reopened; the eye in the canvas bar opens **Show on canvas**, a visual filter that acts the same in both modes (**Elements** and **Drawings** per specialization, with the accent dot on the eye and the choice kept per project); **Settings** has no **Show arrows**; the Catalog says **container**. Each step reads the screen and the numbers the host publishes (`data-editing`, `data-selection`, `data-selection-box`, `data-viewport`, `data-arrows`, `data-components`) and the `revision`.
@@ -4934,7 +5024,7 @@ R62 leaves the `full-example` project **On this device** with the label `Save al
 
 ### On-demand scripts (manual)
 
-**Entry criterion.** The main test scripts (R0 to R71) are made for the cloud agent to run on its own. A test goes here when it needs the owner's interaction and is **not very relevant** (the rule is in the conventions at the start of this section). These test scripts **only run when the owner asks**, in an on-demand session: they never enter the full round or the directed one, and outside the requested session they do not even appear in the report. The codes and the content do not change. R0.5, R6.2 and R3.6a have already moved here (RF, RA and RQ), by the owner's decision, after not working on their own in a round without interaction.
+**Entry criterion.** The main test scripts (R0 to R72) are made for the cloud agent to run on its own. A test goes here when it needs the owner's interaction and is **not very relevant** (the rule is in the conventions at the start of this section). These test scripts **only run when the owner asks**, in an on-demand session: they never enter the full round or the directed one, and outside the requested session they do not even appear in the report. The codes and the content do not change. R0.5, R6.2 and R3.6a have already moved here (RF, RA and RQ), by the owner's decision, after not working on their own in a round without interaction.
 
 #### RP — Installed app (PWA)
 
