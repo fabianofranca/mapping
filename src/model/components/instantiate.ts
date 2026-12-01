@@ -146,6 +146,7 @@ import { createMessageSet, textsOf, type Params } from '../messages/collector';
 import type { ModelMessageTemplateCode } from '../messages';
 import type { ModelMessage } from '../modelMessage';
 import { expandRepeats } from './repeat';
+import { flowExtent } from './flexShare';
 import { applyGaps } from './strokeGaps';
 import { approximateExtents, lineBaseline, type CapMetrics } from './baseline';
 import { withMeasureMemo } from './measureCache';
@@ -1631,6 +1632,12 @@ function createEngine(
     grid: gridTracksOf(spec),
   });
 
+  /** The `row`/`column` gap: a negative one overlaps the children from formatVersion 4; before it counts as 0, and the grid always does. */
+  const flowGapOf = (expr: Expr<number> | undefined): number => {
+    const gap = num(expr, 0);
+    return original.formatVersion >= 4 ? gap : Math.max(0, gap);
+  };
+
   /** The frame's layout without the direction (`dir` ltr); `layoutOf` puts the node's effective one. */
   const layoutBase = (frame: FrameTemplate): FrameLayout => {
     const spec = frame.layout;
@@ -1641,7 +1648,7 @@ function createEngine(
       dir: 'ltr',
       kind,
       main: kind === 'row' ? 'w' : 'h',
-      gap: Math.max(0, num(spec.gap, 0)),
+      gap: flowGapOf(spec.gap),
       pad: paddingOf(spec.padding),
       align: checked(spec.align, alignsFor(kind), 'start', 'layout.align'),
       justify: checked(spec.justify, LAYOUT_JUSTIFIES, 'start', 'layout.justify'),
@@ -2296,9 +2303,7 @@ function createEngine(
     // Only `row` sums; `row` with `wrap` sums in `max-content` (a single line) and takes the largest in `min-content`.
     const sums =
       layout.kind === 'row' && (layout.wrap === 'none' || mode === 'max-content');
-    const total = sums
-      ? parts.reduce((sum, part) => sum + part, 0) + layout.gap * (parts.length - 1)
-      : maxOf(parts);
+    const total = sums ? flowExtent(parts, layout.gap) : maxOf(parts);
     return total + padding;
   };
 
@@ -2681,10 +2686,7 @@ function createEngine(
       });
       return edge + padding;
     }
-    if (layout.main === axis)
-      return (
-        sizes.reduce((sum, s) => sum + s, 0) + layout.gap * (sizes.length - 1) + padding
-      );
+    if (layout.main === axis) return flowExtent(sizes, layout.gap) + padding;
     return Math.max(...sizes) + padding;
   };
 
@@ -2917,9 +2919,7 @@ function createEngine(
         indices.map((i) => isIntended(kids[i] as Kid)),
       );
     });
-    const usedOf = (line: readonly number[]) =>
-      line.reduce((sum, v) => sum + v, 0) + layout.gap * Math.max(0, line.length - 1);
-    const total = mainTotal(maxOf(resolved.map(usedOf)));
+    const total = mainTotal(maxOf(resolved.map((line) => flowExtent(line, layout.gap))));
     const lines = broken.lines.map((indices, k): WrappedLine => {
       const lineKids = indices.map((i) => kids[i] as Kid);
       const main = resolved[k] ?? [];

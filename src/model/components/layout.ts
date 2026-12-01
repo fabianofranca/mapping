@@ -59,7 +59,7 @@ import {
   resolveWeight,
   resolveWeightLimits,
 } from './sizing';
-import { shareByWeight } from './flexShare';
+import { flowExtent, shareByWeight } from './flexShare';
 import type { Library } from './library';
 import type { Instance, Screen } from './screen';
 import { componentSlots, slotForPlacement, slotKey } from './slots';
@@ -429,7 +429,7 @@ export function layoutScreen(
       groups: slots.map((slot) => ({
         slot,
         key: slotKey(slot),
-        layout: resolveSlotLayout(slot, node.values),
+        layout: resolveSlotLayout(slot, node.values, component.formatVersion),
         kids: kidsOf.get(slotKey(slot)) ?? [],
       })),
       sizing,
@@ -508,8 +508,7 @@ export function layoutScreen(
     if (mode === 'min-content' && layout.type !== 'none' && layout.wrap !== 'none')
       return maxOf(widths);
     if (layout.type !== 'row' && layout.wrap === 'none') return maxOf(widths);
-    if (layout.wrap === 'none')
-      return sum(widths) + layout.gap * Math.max(0, widths.length - 1);
+    if (layout.wrap === 'none') return flowExtent(widths, layout.gap);
     const { lines } = breakLines(widths, null, {
       gap: layout.gap,
       maxPerLine: layout.maxPerLine,
@@ -517,7 +516,7 @@ export function layoutScreen(
     });
     const of = (line: readonly number[]) => line.map((i) => widths[i] ?? 0);
     if (layout.type === 'row')
-      return maxOf(lines.map((line) => sum(of(line)) + layout.gap * (line.length - 1)));
+      return maxOf(lines.map((line) => flowExtent(of(line), layout.gap)));
     return (
       sum(lines.map((line) => maxOf(of(line)))) +
       layout.lineGap * Math.max(0, lines.length - 1)
@@ -913,7 +912,7 @@ export function layoutScreen(
         return f ?? { h: withMin(kid, 'height', shares[i] ?? 0), hug: false };
       });
       const heights = sized.map((s) => s.h);
-      const usedH = sum(heights) + gaps;
+      const usedH = flowExtent(heights, layout.gap);
       const usedW = maxOf(widths.map((x) => x.w));
       const ys = mainPositions(heights, layout.gap, ch, layout.justify, layout.reverse);
       return {
@@ -971,7 +970,10 @@ export function layoutScreen(
         if (others.length === 0) return heightOf(kid, i);
         return { h: withMin(kid, 'height', maxOf(others)), hug: false };
       });
-      const usedW = sum(widths.map((x) => x.w)) + gaps;
+      const usedW = flowExtent(
+        widths.map((x) => x.w),
+        layout.gap,
+      );
       const usedH = maxOf(heights.map((x) => x.h));
       const xs = mainPositions(
         widths.map((x) => x.w),

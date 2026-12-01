@@ -3062,7 +3062,8 @@
               "$ref": "#/$defs/expr_layoutFlow"
             },
             "gap": {
-              "$ref": "#/$defs/expr_nonNegative"
+              "description": "A number; in formatVersion 4 a negative one overlaps the children of a row or column (the hug never goes below the largest child). A literal grid layout and lineGap stay at 0 or more, and formatVersion 1 to 3 do not accept a negative literal (parseComponent checks it, the schema does not).",
+              "$ref": "#/$defs/expr_number"
             },
             "padding": {
               "$ref": "#/$defs/expr_padding"
@@ -4179,7 +4180,8 @@
           "enum": ["column", "row"]
         },
         "gap": {
-          "$ref": "#/$defs/expr_nonNegative"
+          "description": "A number; in formatVersion 4 a negative one overlaps the rows (see the gap of a row or column layout).",
+          "$ref": "#/$defs/expr_number"
         },
         "layout": {
           "description": "formatVersion 4: the full layout of the generated frame (row, column or grid) in place of direction and gap; it does not combine with direction or gap, and distribute fill is not valid with grid (the schema does not check: that is parseComponent's job).",
