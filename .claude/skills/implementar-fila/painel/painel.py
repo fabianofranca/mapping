@@ -2525,6 +2525,8 @@ STORE_DEFAULT_QUEUE_CONFIG = {
     "tester_lease_ttl_minutes": 90,
     "cross_tool_code_review": "prefer",
     "escalate_tier_on_retry": True,
+    "job_board": "off",
+    "max_attempts": 3,
 }
 
 STORE_DEFAULT_TOOLS_CONFIG = {
@@ -3526,8 +3528,562 @@ def cmd_render_md(a):
     return 0
 
 
+# --- Multi-agent job board: config validation & job derivation (stage #3403) ---
+
+JOB_KINDS = (
+    "epic_init",
+    "phase",
+    "fix",
+    "sync_main",
+    "tester",
+    "retest",
+    "closing",
+    "via_rapida",
+    "code_review",
+)
+MODEL_TIERS = ("lite", "fast", "standard", "reasoning")
+TOOL_CAPABILITIES = ("code", "browser-xvfb", "claude-design", "spawn-children")
+ROUTING_MODES = ("only", "prefer")
+TOOL_ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
+HIGH_OR_ABOVE_EFFORTS = ("high", "xhigh", "max")
+
+JOB_KIND_SPEC = {
+    "epic_init": ("fast", "medium", ["code"]),
+    "phase": ("standard", "medium", ["code"]),
+    "fix": ("standard", "medium", ["code"]),
+    "sync_main": ("standard", "medium", ["code"]),
+    "tester": ("fast", "medium", ["code", "browser-xvfb"]),
+    "retest": ("fast", "medium", ["code", "browser-xvfb"]),
+    "closing": ("standard", "medium", ["code"]),
+    "via_rapida": ("standard", "high", ["code"]),
+    "code_review": ("standard", "high", ["code"]),
+}
+
+
+def is_plain_int(value):
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def validate_queue_config(cfg):
+    errors = []
+    if not isinstance(cfg, dict):
+        return [("root", "must be a JSON object")]
+    int_keys = ("paralelo", "default_lease_ttl_minutes", "tester_lease_ttl_minutes")
+    for key in int_keys:
+        val = cfg.get(key)
+        if not (is_plain_int(val) and val >= 1):
+            errors.append((key, "must be an integer >= 1"))
+    if "max_attempts" in cfg:
+        val = cfg["max_attempts"]
+        if not (is_plain_int(val) and val >= 1):
+            errors.append(("max_attempts", "must be an integer >= 1"))
+    if "job_board" in cfg:
+        if cfg["job_board"] not in ("on", "off"):
+            errors.append(("job_board", "must be 'on' or 'off'"))
+    if not isinstance(cfg.get("escalate_tier_on_retry"), bool):
+        errors.append(("escalate_tier_on_retry", "must be a boolean"))
+    return errors
+
+
+def validate_tool_routing(prefix, routing):
+    errors = []
+    if not isinstance(routing, dict):
+        return [(f"{prefix}.routing", "must be a JSON object")]
+    mode = routing.get("mode", "prefer")
+    if mode not in ROUTING_MODES:
+        errors.append((f"{prefix}.routing.mode", "must be 'only' or 'prefer'"))
+    list_checks = (
+        ("issue_kinds", KINDS),
+        ("job_kinds", JOB_KINDS),
+        ("efforts", EFFORTS),
+        ("severities", SEVERITIES),
+    )
+    for key, allowed in list_checks:
+        if key not in routing:
+            continue
+        val = routing[key]
+        if not isinstance(val, list) or not all(isinstance(x, str) for x in val):
+            errors.append((f"{prefix}.routing.{key}", "must be a list of strings"))
+            continue
+        bad = [x for x in val if x not in allowed]
+        if bad:
+            errors.append((f"{prefix}.routing.{key}", "unknown values: " + ", ".join(bad)))
+    return errors
+
+
+def validate_tools_config(cfg):
+    errors = []
+    if not isinstance(cfg, dict):
+        return [("root", "must be a JSON object")]
+    tools = cfg.get("tools")
+    if not isinstance(tools, dict):
+        return [("tools", "must be a JSON object")]
+    for tool_id, entry in tools.items():
+        prefix = f"tools.{tool_id}"
+        if not (isinstance(tool_id, str) and TOOL_ID_RE.fullmatch(tool_id)):
+            errors.append((prefix, "tool id must match ^[a-z0-9][a-z0-9-]{0,39}$"))
+        if not isinstance(entry, dict):
+            errors.append((prefix, "must be a JSON object"))
+            continue
+        max_slots = entry.get("max_slots")
+        if not (is_plain_int(max_slots) and max_slots >= 0):
+            errors.append((f"{prefix}.max_slots", "must be an integer >= 0"))
+        caps = entry.get("capabilities")
+        if not isinstance(caps, list) or not all(isinstance(x, str) for x in caps):
+            errors.append((f"{prefix}.capabilities", "must be a list of strings"))
+        else:
+            bad_caps = [x for x in caps if x not in TOOL_CAPABILITIES]
+            if bad_caps:
+                errors.append((f"{prefix}.capabilities", "unknown capabilities: " + ", ".join(bad_caps)))
+
+        valid_tiers = set()
+        if "tiers" in entry:
+            tiers = entry["tiers"]
+            if not isinstance(tiers, list) or not all(isinstance(x, str) for x in tiers):
+                errors.append((f"{prefix}.tiers", "must be a list of strings"))
+            else:
+                bad_tiers = [x for x in tiers if x not in MODEL_TIERS]
+                if bad_tiers:
+                    errors.append((f"{prefix}.tiers", "unknown tiers: " + ", ".join(bad_tiers)))
+                valid_tiers.update(x for x in tiers if x in MODEL_TIERS)
+        if "tier_map" in entry:
+            tmap = entry["tier_map"]
+            if not isinstance(tmap, dict):
+                errors.append((f"{prefix}.tier_map", "must be a JSON object"))
+            else:
+                for tier_key, spec in tmap.items():
+                    if tier_key not in MODEL_TIERS:
+                        errors.append((f"{prefix}.tier_map", f"unknown tier '{tier_key}'"))
+                    else:
+                        valid_tiers.add(tier_key)
+                    if not isinstance(spec, dict):
+                        errors.append((f"{prefix}.tier_map.{tier_key}", "must be a JSON object"))
+                        continue
+                    model = spec.get("model")
+                    if not (isinstance(model, str) and model.strip()):
+                        errors.append((f"{prefix}.tier_map.{tier_key}.model", "must be a non-empty string"))
+                    if "effort" in spec and spec["effort"] not in EFFORTS:
+                        errors.append((f"{prefix}.tier_map.{tier_key}.effort", "unknown effort"))
+        if not valid_tiers:
+            errors.append((prefix, "must declare at least one valid tier in tiers or tier_map"))
+        if "routing" in entry:
+            errors.extend(validate_tool_routing(prefix, entry["routing"]))
+    return errors
+
+
+def load_store_configs(store_dir):
+    """Loads and validates config/queue.json and config/tools.json.
+
+    Returns (queue_cfg, tools_cfg, error_lines). Missing job_board/max_attempts default to off/3.
+    """
+    error_lines = []
+    q_path = os.path.join(store_dir, "config", "queue.json")
+    t_path = os.path.join(store_dir, "config", "tools.json")
+    queue_cfg = None
+    tools_cfg = None
+
+    try:
+        with open(q_path, encoding="utf-8") as f:
+            queue_cfg = json.load(f)
+    except OSError as e:
+        error_lines.append(f"invalid: config/queue.json: file — {e.strerror or e}")
+    except (json.JSONDecodeError, UnicodeDecodeError) as e:
+        error_lines.append(f"invalid: config/queue.json: json — {e}")
+    else:
+        for key, reason in validate_queue_config(queue_cfg):
+            error_lines.append(f"invalid: config/queue.json: {key} — {reason}")
+        if isinstance(queue_cfg, dict):
+            queue_cfg = dict(queue_cfg)
+            queue_cfg.setdefault("job_board", "off")
+            queue_cfg.setdefault("max_attempts", 3)
+
+    try:
+        with open(t_path, encoding="utf-8") as f:
+            tools_cfg = json.load(f)
+    except OSError as e:
+        error_lines.append(f"invalid: config/tools.json: file — {e.strerror or e}")
+    except (json.JSONDecodeError, UnicodeDecodeError) as e:
+        error_lines.append(f"invalid: config/tools.json: json — {e}")
+    else:
+        for key, reason in validate_tools_config(tools_cfg):
+            error_lines.append(f"invalid: config/tools.json: {key} — {reason}")
+
+    return queue_cfg, tools_cfg, error_lines
+
+
+def cmd_config_check(a):
+    _, tools_cfg, errors = load_store_configs(a.dir)
+    if errors:
+        print("\n".join(errors))
+        return 1
+    n = len((tools_cfg or {}).get("tools", {}))
+    print(f"config ok: {n} tools")
+    return 0
+
+
+def parse_plan_phases(plan):
+    """Returns [(code, sub_issue, effort)] from the ficha's `fases=` field in order."""
+    raw = plan_field(plan or "", "fases")
+    if raw is None or raw.strip() in ("", "?"):
+        return []
+    out = []
+    seen = set()
+    for item in raw.split(","):
+        parts = [p.strip() for p in item.strip().split(":")]
+        if not parts or not PHASE_CODE.fullmatch(parts[0]) or parts[0] in seen:
+            continue
+        code = parts[0]
+        seen.add(code)
+        sub_issue = parts[1] if len(parts) >= 2 and parts[1].startswith("#") else ""
+        effort = parts[2] if len(parts) >= 3 and parts[2] in EFFORTS else "medium"
+        out.append((code, sub_issue, effort))
+    return out
+
+
+def parse_row_phases(phases_str):
+    """Returns [(code, state)] from row['phases'] preserving order."""
+    out = []
+    for item in (phases_str or "").split("|"):
+        if not item:
+            continue
+        code, _, st = item.partition(":")
+        if code:
+            out.append((code, st or "open"))
+    return out
+
+
+def tester_effort_from_plan(plan):
+    """Extracts Tester effort from the ficha `testador=... ; visual=... ; <model effort>` segment."""
+    if not plan:
+        return "medium"
+    parts = [p.strip() for p in plan.replace(";", "|").split("|")]
+    for idx, part in enumerate(parts):
+        if part.startswith("visual="):
+            if idx + 1 < len(parts) and "=" not in parts[idx + 1]:
+                for tok in reversed(parts[idx + 1].split()):
+                    if tok in EFFORTS:
+                        return tok
+    return "medium"
+
+
+def read_live_leases(store_dir, current_now):
+    """Returns {job_id: lease_dict} for non-expired lease files in <store>/leases/."""
+    leases_dir = os.path.join(store_dir, "leases")
+    live = {}
+    if not os.path.isdir(leases_dir):
+        return live
+    for name in sorted(os.listdir(leases_dir)):
+        if not name.endswith(".json"):
+            continue
+        fpath = os.path.join(leases_dir, name)
+        try:
+            with open(fpath, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, json.JSONDecodeError, UnicodeDecodeError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        job_id = data.get("job") or name[:-5]
+        expires_at = data.get("expires_at")
+        if isinstance(expires_at, str) and expires_at and expires_at < current_now:
+            continue
+        live[job_id] = data
+    return live
+
+
+def ds_pendencias_has_items(text):
+    """Returns True if the `## Pendências` section contains at least one markdown list item."""
+    in_section = False
+    for line in text.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("## "):
+            if in_section:
+                break
+            if stripped == "## Pendências":
+                in_section = True
+            continue
+        if in_section and (stripped.startswith("- ") or stripped.startswith("* ")):
+            return True
+    return False
+
+
+def check_claude_design_requirement(epic, mapping_dir):
+    """Returns (requires_design: bool, unknown: bool) per decision 8."""
+    if not mapping_dir or not epic or epic == "?":
+        return True, True
+    branch = epic if epic.startswith("epic/") else f"epic/{epic}"
+    slug = branch[len("epic/"):]
+    if not slug or ".." in slug or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", slug):
+        return True, True
+    fetch_res = run_git(mapping_dir, "fetch", "--quiet", "--depth=1", "--", "origin", f"refs/heads/epic/{slug}")
+    if fetch_res.returncode != 0:
+        return True, True
+    show_res = run_git(mapping_dir, "show", f"FETCH_HEAD:docs/design-system/{slug}.md")
+    if show_res.returncode != 0:
+        return True, True
+    return ds_pendencias_has_items(show_res.stdout), False
+
+
+def read_existing_jobs(store_dir):
+    jobs_dir = os.path.join(store_dir, "jobs")
+    existing = {}
+    if not os.path.isdir(jobs_dir):
+        return existing
+    for name in sorted(os.listdir(jobs_dir)):
+        if not name.endswith(".json"):
+            continue
+        fpath = os.path.join(jobs_dir, name)
+        try:
+            with open(fpath, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, json.JSONDecodeError, UnicodeDecodeError):
+            continue
+        if isinstance(data, dict) and isinstance(data.get("id"), str):
+            existing[data["id"]] = data
+    return existing
+
+
+def job_id_for(issue, kind, code=""):
+    digits = re.sub(r"\D", "", str(issue or ""))
+    return f"{digits}-{kind}-{code}" if code else f"{digits}-{kind}"
+
+
+def can_sync_row(r, q, merged):
+    """True when an `esperando entrega` row has all holders resolved with at least one merged."""
+    holders = (r.get("cedo") or "").split()
+    if not holders:
+        return False
+    outcomes = [holder_outcome(h, q, merged) for h in holders]
+    return all(outcomes) and "mesclada" in outcomes
+
+
+def next_sync_code(row_phases):
+    """Open SM<k> if present, otherwise SM<max_k + 1>."""
+    sm_items = []
+    for code, st in row_phases:
+        m = re.fullmatch(r"SM(\d+)", code)
+        if m:
+            sm_items.append((int(m.group(1)), code, st))
+    for _, code, st in sm_items:
+        if st != "ok":
+            return code
+    next_k = (max(k for k, _, _ in sm_items) + 1) if sm_items else 1
+    return f"SM{next_k}"
+
+
+def latest_cl_phase(row_phases):
+    """Returns (code, state) for the latest CL<k> phase, or (None, None)."""
+    cl_items = []
+    for code, st in row_phases:
+        m = re.fullmatch(r"CL(\d+)", code)
+        if m:
+            cl_items.append((int(m.group(1)), code, st))
+    if not cl_items:
+        return None, None
+    cl_items.sort(key=lambda x: x[0])
+    _, code, st = cl_items[-1]
+    return code, st
+
+
+def derive_jobs(store_dir, mapping_dir=None):
+    """Derives the current queue jobs from state/queue.json and state/meta.json.
+
+    Returns (jobs_list, info_dict) where info_dict has 'leases' and 'unknown_design' set.
+    """
+    state_dir = os.path.join(store_dir, "state")
+    q = load(state_dir, "queue")
+    meta_list = load(state_dir, "meta")
+    meta = meta_list[0] if meta_list else {}
+    merged = set(meta.get("merged", []))
+    current_now = now()
+    live_leases = read_live_leases(store_dir, current_now)
+    existing = read_existing_jobs(store_dir)
+
+    closing_design = {}
+    design_waiting = set()
+    for r in q:
+        if r.get("hold") or r.get("status") != "em andamento" or r.get("stage") != "Fechamento":
+            continue
+        epic = plan_field(r.get("plan") or "", "epico") or ""
+        req_ds, unknown_ds = check_claude_design_requirement(epic, mapping_dir)
+        closing_design[r["issue"]] = (req_ds, unknown_ds)
+        jid = job_id_for(r["issue"], "closing")
+        if req_ds and jid not in live_leases:
+            design_waiting.add(r["issue"])
+
+    _, agora, _, _, _ = slots_plan(q, meta, exclude_busy=design_waiting)
+    agora_set = set(agora)
+
+    jobs_out = []
+    unknown_design_ids = set()
+
+    for r in sorted(q, key=lambda x: x.get("order", 0)):
+        if r.get("hold"):
+            continue
+        status = r.get("status", "")
+        stage = r.get("stage", "")
+        plan = r.get("plan") or ""
+        epic_raw = plan_field(plan, "epico") or ""
+        epic = "" if epic_raw == "?" else epic_raw
+        plan_phases = parse_plan_phases(plan)
+        row_phases = parse_row_phases(r.get("phases") or "")
+        row_phase_map = dict(row_phases)
+        last_sub = plan_phases[-1][1] if plan_phases else ""
+
+        kind = None
+        code = ""
+        effort = None
+        requires = None
+        inputs = {"sub_issue": ""}
+
+        if status == "aguardando" and not r.get("started") and r["issue"] in agora_set:
+            kind = "via_rapida" if r.get("kind") == "via-rapida" else "epic_init"
+        elif status == "em andamento":
+            if stage == "Fases":
+                for pcode, psub, peffort in plan_phases:
+                    if row_phase_map.get(pcode, "todo") != "ok":
+                        kind = "phase"
+                        code = pcode
+                        effort = peffort
+                        inputs = {"sub_issue": psub}
+                        break
+            elif stage == "Testador":
+                kind = "tester"
+                effort = tester_effort_from_plan(plan)
+                inputs = {
+                    "sub_issue": last_sub,
+                    "scripts": plan_field(plan, "testador") or "",
+                    "visual": plan_field(plan, "visual") or "",
+                }
+            elif stage == "Correção":
+                cl_code, cl_state = latest_cl_phase(row_phases)
+                if cl_code is not None:
+                    if cl_state == "ok":
+                        kind = "retest"
+                        code = cl_code
+                        effort = tester_effort_from_plan(plan)
+                        inputs = {
+                            "sub_issue": last_sub,
+                            "scripts": plan_field(plan, "testador") or "",
+                            "visual": plan_field(plan, "visual") or "",
+                        }
+                    else:
+                        kind = "fix"
+                        code = cl_code
+                        inputs = {"sub_issue": last_sub}
+            elif stage == "Fechamento":
+                kind = "closing"
+                has_high = any(pe in HIGH_OR_ABOVE_EFFORTS for _, _, pe in plan_phases)
+                effort = "high" if has_high else "medium"
+                req_ds, unknown_ds = closing_design.get(r["issue"], (True, True))
+                requires = ["code", "claude-design"] if req_ds else ["code"]
+                if unknown_ds:
+                    unknown_design_ids.add(job_id_for(r["issue"], "closing"))
+        elif status == WAITS_DELIVERY and can_sync_row(r, q, merged):
+            kind = "sync_main"
+            code = next_sync_code(row_phases)
+
+        if kind is None:
+            continue
+
+        tier, default_effort, default_requires = JOB_KIND_SPEC[kind]
+        jid = job_id_for(r["issue"], kind, code)
+        prev = existing.get(jid)
+        created_at = prev.get("created_at") if prev and isinstance(prev.get("created_at"), str) else current_now
+        attempt = prev.get("attempt") if prev and is_plain_int(prev.get("attempt")) and prev.get("attempt") >= 1 else 1
+        job = {
+            "v": 1,
+            "id": jid,
+            "kind": kind,
+            "issue": r["issue"],
+            "code": code,
+            "epic": epic,
+            "tier": tier,
+            "effort": effort or default_effort,
+            "requires": list(requires if requires is not None else default_requires),
+            "attempt": attempt,
+            "origin": "queue",
+            "inputs": inputs,
+            "created_at": created_at,
+        }
+        if prev and is_plain_int(prev.get("handoffs")) and prev.get("handoffs") > 0:
+            job["handoffs"] = prev["handoffs"]
+        jobs_out.append(job)
+
+    return jobs_out, {"leases": live_leases, "unknown_design": unknown_design_ids}
+
+
+def write_derived_jobs(store_dir, jobs_list):
+    jobs_dir = os.path.join(store_dir, "jobs")
+    os.makedirs(jobs_dir, exist_ok=True)
+    derived_ids = {j["id"] for j in jobs_list}
+
+    for j in jobs_list:
+        dest = os.path.join(jobs_dir, f"{j['id']}.json")
+        rendered = json.dumps(j, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
+        if os.path.exists(dest):
+            try:
+                with open(dest, encoding="utf-8") as f:
+                    if f.read() == rendered:
+                        continue
+            except (OSError, UnicodeDecodeError):
+                pass
+        write_text_atomic(dest, rendered)
+
+    for name in sorted(os.listdir(jobs_dir)):
+        if not name.endswith(".json"):
+            continue
+        jid = name[:-5]
+        if jid in derived_ids:
+            continue
+        fpath = os.path.join(jobs_dir, name)
+        try:
+            with open(fpath, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, json.JSONDecodeError, UnicodeDecodeError):
+            continue
+        if isinstance(data, dict) and data.get("origin") == "queue":
+            try:
+                os.unlink(fpath)
+            except OSError:
+                pass
+
+
+def format_hhmm(iso_str):
+    if isinstance(iso_str, str) and "T" in iso_str:
+        time_part = iso_str.split("T", 1)[1]
+        if len(time_part) >= 5:
+            return time_part[:5]
+    return str(iso_str or "")
+
+
+def cmd_jobs(a):
+    _, _, errors = load_store_configs(a.dir)
+    if errors:
+        print("\n".join(errors))
+        return 1
+    jobs_list, info = derive_jobs(a.dir, mapping_dir=a.mapping_dir)
+    if a.write:
+        write_derived_jobs(a.dir, jobs_list)
+    leases = info["leases"]
+    unknown_design = info["unknown_design"]
+    for j in jobs_list:
+        caps = ",".join(j["requires"])
+        line = f"{j['id']} {j['tier']}/{j['effort']} requires={caps}"
+        lease = leases.get(j["id"])
+        if lease:
+            tool = lease.get("tool", "?")
+            until = format_hhmm(lease.get("expires_at", ""))
+            line += f" leased by {tool} until {until}"
+        if j["id"] in unknown_design:
+            line += " claude-design: unknown"
+        print(line)
+    print(f"jobs: {len(jobs_list)}")
+    return 0
+
+
 BATCH_REJECTED = ("show", "apply", "init", "published", "slug", "toca", "conflito", "costs", "roles", "requests", "import",
-                  "uso", "outliers", "init-store", "pull", "push", "migrate-store", "render-md")
+                  "uso", "outliers", "init-store", "pull", "push", "migrate-store", "render-md", "config-check", "jobs")
 
 
 def batch_lines(src):
@@ -4166,7 +4722,7 @@ def schema_block(plan, taking):
     return "", ""
 
 
-def slots_plan(q, meta):
+def slots_plan(q, meta, exclude_busy=()):
     """(text of meta.vagas, [issues that start now], pieces of the text, reasons, exclusive stage at the front).
 
     Decisions 4 and 5 of #1440. The reasons (decision 4 of #1761) are `{issue: (reason text, #N that holds, early holders)}` per
@@ -4185,7 +4741,8 @@ def slots_plan(q, meta):
     merged = set(meta.get("merged", []))
     done = {r["issue"] for r in q if r["status"] == "concluída"}
     refused = refused_issues(q)
-    busy = sum(1 for r in q if r["status"] == "em andamento")
+    excluded = set(exclude_busy)
+    busy = sum(1 for r in q if r["status"] == "em andamento" and r["issue"] not in excluded)
     started = [r for r in q if is_started(r)]
     cands = sorted((r for r in q if r["status"] == "aguardando" and not r.get("started")),
                    key=lambda r: r["order"])
@@ -4900,6 +5457,14 @@ def build_parser():
     sp.add_argument("--config", help="path to config/queue.json (defaults to <state-dir>/../config/queue.json if present)")
     sp.add_argument("--repo", help="target GitHub repository slug owner/repo (defaults to config target_repo or fabianofranca/mapping)")
     sp.set_defaults(fn=cmd_render_md)
+    sp = sub.add_parser("config-check", help="validates config/queue.json and config/tools.json in a Git queue store")
+    sp.add_argument("dir", metavar="store", help="path to the Git queue store repository")
+    sp.set_defaults(fn=cmd_config_check)
+    sp = sub.add_parser("jobs", help="derives and lists queue jobs from the Git queue store")
+    sp.add_argument("dir", metavar="store", help="path to the Git queue store repository")
+    sp.add_argument("--write", action="store_true", help="write derived job files to <store>/jobs/ and prune stale queue jobs")
+    sp.add_argument("--mapping-dir", help="path to a mapping checkout used to check docs/design-system/<name>.md on epic branches")
+    sp.set_defaults(fn=cmd_jobs)
     return p
 
 
