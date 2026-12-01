@@ -11,13 +11,13 @@ import {
 import {
   addContainer,
   createMarking,
-  createProject,
   serialize,
   specFiles,
   type Project,
 } from '../../src/model';
 import { NOW } from '../model/fixtures';
 import { cadastroProject } from '../model/specFixtures';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 const bundle = resolve('dist-mcp/mapping-mcp.js');
 
@@ -63,7 +63,7 @@ export const COLLIDING_IDS = {
 } as const;
 
 function collidingProject(): Project {
-  let p = createProject({
+  let p = projectWithLayer({
     name: 'Collision',
     now: NOW,
     firstLayer: {

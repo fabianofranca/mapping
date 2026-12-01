@@ -5,7 +5,6 @@ import {
   arrivalArea,
   createArrow,
   createMarking,
-  createProject,
   createPage,
   moveContainer,
   moveMarking,
@@ -21,6 +20,7 @@ import {
   type Project,
 } from '../../src/model';
 import { NOW, image, marking } from './fixtures';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 // Pages (v21, PG1): containment is decided inside a page; no parent and no arrow crosses pages.
 
@@ -33,7 +33,7 @@ const rect = (x: number, y: number, width: number, height: number) => ({
 
 /** PG1 and PG2, each with a 1000×1000 container at (0, 0): the same place, on different pages. */
 function overlappingPages(): Project {
-  let p = createProject({
+  let p = projectWithLayer({
     name: 'Pages',
     now: NOW,
     firstLayer: { id: 'L1', name: 'Layer', color: '#D32F2F' },

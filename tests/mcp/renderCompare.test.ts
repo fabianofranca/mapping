@@ -14,7 +14,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   addContainer,
   applySpecialization,
-  createProject,
   parseSpecText,
   serialize,
 } from '../../src/model';
@@ -24,6 +23,7 @@ import { decodeImage, encodeImage } from '../../mcp/image/codecs';
 import { createRaster, type PixelRect, type Raster } from '../../mcp/image/raster';
 import { NOW } from '../model/fixtures';
 import { acceptAllAndApply } from './proposalSupport';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 // PC5 (#2978, decisions 8 to 10): the `compare` mode of `render_container`: the before side (today, a
 // batch or a proposal) against the call's own side, as a count of different pixels, boxes of the changed
@@ -154,7 +154,7 @@ beforeAll(async () => {
   writeFileSync(join(dir, 'images', 'tall.png'), await encodeImage(photo, 'png'));
   const parsed = parseSpecText(JSON.stringify(SPEC));
   if (!parsed.ok) throw new Error('invalid spec');
-  let p = createProject({
+  let p = projectWithLayer({
     name: 'Telas',
     now: NOW,
     firstLayer: { id: LAYER, name: 'Layer 1', color: '#D32F2F' },
@@ -165,7 +165,7 @@ beforeAll(async () => {
   // A second project, for the `project-mismatch` of a proposal from another one.
   const other = join(base, 'outros');
   mkdirSync(other, { recursive: true });
-  const q = createProject({
+  const q = projectWithLayer({
     name: 'Outros',
     now: NOW,
     firstLayer: { id: OTHER_LAYER, name: 'Layer 1', color: '#D32F2F' },

@@ -7,8 +7,8 @@ import { LayerActions, LayersPanel } from '../../src/ui/LayersPanel';
 import { cadastroProject } from '../model/specFixtures';
 import { createHarness, renderLive } from './harness';
 
-// Layers (B3): the window content is the `LayersPanel`; New layer and Show all
-// come from `LayerActions`.
+// Layers (B3): the window content is the `LayersPanel`; Show all
+// comes from `LayerActions`.
 
 beforeEach(() => {
   locale.value = 'en-US';
@@ -50,16 +50,9 @@ describe('LayersPanel', () => {
     expect(inputs).toEqual(names(harness.project()));
   });
 
-  it('new layer: default name and palette color', async () => {
-    const { harness, user } = setup();
-    const before = harness.project().layers.length;
-    await user.click(screen.getByRole('button', { name: 'New layer' }));
-    const layers = harness.project().layers;
-    expect(layers).toHaveLength(before + 1);
-    expect(layers[before]?.name).toBe(`Layer ${before + 1}`);
-    expect(LAYER_PALETTE.map((c) => c.toUpperCase())).toContain(
-      layers[before]?.color.toUpperCase(),
-    );
+  it('has no "+" New layer button: a free layer is created with its first annotation', () => {
+    setup();
+    expect(screen.queryByRole('button', { name: 'New layer' })).toBeNull();
   });
 
   it('renames a free layer on confirm, in its own row', async () => {
@@ -240,7 +233,7 @@ describe('LayersPanel', () => {
     expect(harness.project().annotations.some((a) => a.layerId === free.id)).toBe(false);
   });
 
-  it('the last layer cannot be deleted', async () => {
+  it('the only layer can be deleted (a project may have no layer)', async () => {
     const { harness } = setup();
     cleanup();
     const only = createHarness({
@@ -251,7 +244,7 @@ describe('LayersPanel', () => {
     renderLive(only, (p) => <LayersPanel project={p} readOnly={false} />);
     const user = userEvent.setup();
     const name = only.project().layers[0]?.name ?? '';
-    expect(await menuItem(user, name, 'Delete layer')).toHaveProperty('disabled', true);
+    expect(await menuItem(user, name, 'Delete layer')).toHaveProperty('disabled', false);
   });
 
   it('visibility: there is no "Make active" and any layer, even the last visible one, can be hidden', async () => {
@@ -289,12 +282,9 @@ describe('LayersPanel', () => {
     setMarkingDisplay('dim');
   });
 
-  it('read-only disables create, rename, color, move and delete', async () => {
+  it('read-only disables rename, color, move and delete', async () => {
     const { harness, user } = setup(cadastroProject(), true);
-    expect(screen.getByRole('button', { name: 'New layer' })).toHaveProperty(
-      'disabled',
-      true,
-    );
+    expect(screen.queryByRole('button', { name: 'New layer' })).toBeNull();
     for (const input of screen.getAllByLabelText('Layer name')) {
       expect(input).toHaveProperty('disabled', true);
     }

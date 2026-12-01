@@ -8,7 +8,6 @@ import {
   buildPerspective,
   createArrow,
   createMarking,
-  createProject,
   serialize,
   type Project,
 } from '../../src/model';
@@ -16,6 +15,7 @@ import { NOW } from '../model/fixtures';
 import { hashOf, ok, errorOf } from './proposalSupport';
 import { applyPerspectiveOp } from '../../mcp/perspectiveOps';
 import { codeOf, connect, PNG_1X1, uuidFor, type Connection } from './workspace';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 // Perspectives through the MCP (stage #659, PE4): the reads (the writes are in `perspectivesWrite.test.ts`). `get_project` brings the summary and the
 // arrival marks, `get_perspective` the roots with their position, `get_marking` and `get_container`
@@ -68,7 +68,7 @@ let mappingPath: string;
 
 /** Two containers and a floating marking; "Analytics" shows a screen and the floating one, hides "Data". */
 function sample(): Project {
-  let p = createProject({
+  let p = projectWithLayer({
     name: 'Perspectives',
     now: NOW,
     firstLayer: { id: id('L1'), name: 'Layer 1', color: '#D32F2F' },

@@ -7,7 +7,6 @@ import {
   addLayer,
   buildPerspective,
   createMarking,
-  createProject,
   serialize,
   setImageLocked,
   setMarkingLocked,
@@ -24,6 +23,7 @@ import {
   readProposal,
 } from './proposalSupport';
 import { codeOf, connect, uuidFor, type Connection } from './workspace';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 // The six perspective operations of the batch (stage #2802, PP3, decision 8): `add_perspective`,
 // `rename_perspective`, `delete_perspective`, `send_to_perspective`, `remove_from_perspective` and
@@ -80,7 +80,7 @@ const ref = (kind: 'i' | 'm', uuid: string) => `mapping://pw/${kind}/${codeOf(uu
 
 /** Three containers (one locked), two canvas markings (one locked), a marking inside Home and two perspectives. */
 function sample(): Project {
-  let p = createProject({
+  let p = projectWithLayer({
     name: 'pw',
     now: NOW,
     firstLayer: { id: id('L1'), name: 'Layer 1', color: '#D32F2F' },

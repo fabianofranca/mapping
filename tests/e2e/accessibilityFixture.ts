@@ -4,7 +4,6 @@ import {
   addTypedAnnotation,
   applySpecialization,
   createMarking,
-  createProject,
   renameMarking,
   serialize,
   setContainerDensity,
@@ -12,6 +11,7 @@ import {
   specFiles,
 } from '../../src/model';
 import { A11Y_SPEC_ID, a11ySpec } from '../model/accessibilityProject';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 // Project with one accessibility warning (R29): a `button` below the touch minimum at 3x, in a
 // background container, so the Notices window has a row to lay out.
@@ -19,7 +19,7 @@ import { A11Y_SPEC_ID, a11ySpec } from '../model/accessibilityProject';
 const NOW = '2026-11-05T12:00:00.000Z';
 
 export async function accessibilityZip(): Promise<Buffer> {
-  let p = createProject({
+  let p = projectWithLayer({
     id: '00000000-0000-4000-8000-000000000a11',
     name: 'Accessibility',
     now: NOW,

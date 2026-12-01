@@ -13,7 +13,6 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   applySpecialization,
-  createProject,
   parseSpecText,
   serialize,
   type Project,
@@ -28,6 +27,7 @@ import { loadProject, findProject } from '../../mcp/projects';
 import { openPreview } from '../../mcp/renderPreview';
 import { createServer } from '../../mcp/server';
 import { NOW } from '../model/fixtures';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 // PC1 (#2971, stage #2928, decisions 1 to 3 and 11): `render_container` draws a library's new `fonts`
 // before the batch or the proposal that brings them is applied.
@@ -88,7 +88,7 @@ function applied(
 }
 
 const empty = () =>
-  createProject({
+  projectWithLayer({
     name: 'P',
     now: NOW,
     firstLayer: {

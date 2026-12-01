@@ -4,7 +4,6 @@ import {
   LAYER_PALETTE,
   MARKING_DISPLAY_MODES,
   layerDeletionImpact,
-  nextLayerColor,
   projectIndex,
   type Layer,
   type Project,
@@ -49,24 +48,11 @@ function useLayerVisibility(readOnly: boolean) {
   };
 }
 
-/** New layer and Show all: icons in the window header. */
-export function LayerActions({ project, readOnly }: LayersProps) {
-  const { actions } = useEditor();
+/** Show all: icon in the window header. */
+export function LayerActions({ readOnly }: LayersProps) {
   const visibility = useLayerVisibility(readOnly);
-  const onAdd = () => {
-    actions.addLayer(
-      t('layer.newName', { n: project.layers.length + 1 }),
-      nextLayerColor(project),
-    );
-  };
   return (
     <>
-      <IconButton
-        icon="plus"
-        label={t('layer.add')}
-        disabled={readOnly}
-        onClick={onAdd}
-      />
       <IconButton
         icon="eye"
         label={t('layer.showAll')}
@@ -143,12 +129,7 @@ function LayerRow({
   const canComment = !readOnly && !store.reviewing.value;
   const last = project.layers.length - 1;
   const lockedBySpec = layer.spec !== null;
-  const onlyLayer = project.layers.length === 1;
-  const deleteTip = lockedBySpec
-    ? t('layer.specLocked')
-    : onlyLayer
-      ? t('layer.lastLayer')
-      : undefined;
+  const deleteTip = lockedBySpec ? t('layer.specLocked') : undefined;
   return (
     <li class="layer-row" style={{ '--layer-color': layer.color }}>
       <label class="layer-visible" title={t('layer.visible', { name: layer.name })}>
@@ -244,7 +225,7 @@ function LayerRow({
               role="menuitem"
               variant="danger"
               title={deleteTip}
-              disabled={readOnly || lockedBySpec || onlyLayer}
+              disabled={readOnly || lockedBySpec}
               onClick={() => {
                 close();
                 onDelete(layer);

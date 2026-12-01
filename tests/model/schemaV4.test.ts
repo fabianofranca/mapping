@@ -572,11 +572,11 @@ describe('removing a specialization', () => {
     expect(issueCodes(after, 'AIE')).toEqual(['broken-ref:dado']);
   });
 
-  it('deleting data cannot leave the project without layers', () => {
+  it('deleting the last specialization can leave the project without layers', () => {
     let p = specProject();
-    p = removeLayer(removeLayer(p, 'L1'), 'LM');
+    p = p.layers.filter((l) => !l.spec).reduce((acc, l) => removeLayer(acc, l.id), p);
     p = removeSpecialization(p, 'data-model', 'delete');
-    expect(codeOf(() => removeSpecialization(p, 'sdui', 'delete'))).toBe('last-layer');
+    expect(removeSpecialization(p, 'sdui', 'delete').layers).toEqual([]);
     expect(removeSpecialization(p, 'sdui', 'convert').layers.every((l) => !l.spec)).toBe(
       true,
     );

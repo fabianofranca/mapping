@@ -16,7 +16,6 @@ import {
   hasBundledLibrary,
 } from '../../src/model/bundledLibrary';
 import { validateLibrary } from '../../src/model/library';
-import { createProject } from '../../src/model/project';
 import { parseSpecText } from '../../src/model/spec';
 import { ModelError } from '../../src/model/errors';
 import {
@@ -47,6 +46,7 @@ import type { FrameNode, SceneNode, TextNode } from '../../src/model/components/
 import { buildCatalog, drawEntry, findEntry } from '../../src/model/catalog';
 import { projectNamedLookup } from '../../src/model/projectTokens';
 import { frozenNotesSpec, notesCatalog, notesProject } from './notesFixtures';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 /** The `formatVersion` of the bundled notes library: it declares `visibleWhen` (26) and nothing newer, so it stays at 26 while the current version moves on. */
 const NOTES_FORMAT_VERSION = 26;
@@ -87,7 +87,7 @@ const PACKAGE_FILES = [
 ];
 
 const project = () =>
-  createProject({
+  projectWithLayer({
     name: 'P',
     now: '2026-10-22T00:00:00.000Z',
     firstLayer: { id: 'L1', name: 'Layer 1', color: '#336699' },

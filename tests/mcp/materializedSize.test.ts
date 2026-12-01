@@ -11,7 +11,6 @@ import { join, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   applySpecialization,
-  createProject,
   parseSpecText,
   serialize,
   setMarkingRect,
@@ -25,6 +24,7 @@ import { findProject, loadProject, type LoadedProject } from '../../mcp/projects
 import { NOW } from '../model/fixtures';
 import { ok } from './proposalSupport';
 import { connect, type Connection } from './workspace';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 // The MCP and the materialized size (stage #3136, MZ7, decisions 20 and 23): `rect` of a materialized marking gives
 // only the position, `fit_marking` is Fit to materialization, `arrange_marking` is an accepted no-op, and
@@ -45,7 +45,7 @@ function project(): Project {
     readFileSync(join(LIBRARY, 'materialized-size.spec.json'), 'utf8'),
   );
   if (!parsed.ok) throw new Error('invalid materialized-size');
-  const p = createProject({
+  const p = projectWithLayer({
     name: 'Size',
     now: NOW,
     firstLayer: { id: LAYER, name: 'Layer 1', color: '#D32F2F' },

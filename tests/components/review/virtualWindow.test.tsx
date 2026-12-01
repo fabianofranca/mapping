@@ -4,7 +4,6 @@ import {
   addContainer,
   addPerspective,
   createMarking,
-  createProject,
   type Project,
   type Proposal,
 } from '../../../src/model';
@@ -14,6 +13,7 @@ import { ReviewLevels } from '../../../src/ui/review/ReviewLevels';
 import { buildLevelRows, rowDomId } from '../../../src/ui/review/levelRows';
 import { AT, propose } from '../../model/proposalFixtures';
 import { openReviewHarness, renderInEditor } from './reviewHarness';
+import { projectWithLayer } from '../../support/projectWithLayer';
 
 // Stage #954, phase 5 (items 58, 60 and 61): the row measure comes from an item row (not from
 // the group header), the shortcuts footer is a named group and the tree scrolls to the
@@ -61,7 +61,7 @@ afterEach(() => {
 
 function manyMarkings(count: number): { base: Project; proposal: Proposal } {
   const base = addContainer(
-    createProject({
+    projectWithLayer({
       name: 'Large',
       now: AT,
       firstLayer: { id: 'L1', name: 'Layer 1', color: '#D32F2F' },

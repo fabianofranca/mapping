@@ -12,7 +12,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   addContainer,
   applySpecialization,
-  createProject,
   getAnnotationIssues,
   parseSpecText,
   serialize,
@@ -24,6 +23,7 @@ import type { Operation } from '../../mcp/operations';
 import { Roots } from '../../mcp/paths';
 import { findProject, loadProject, type LoadedProject } from '../../mcp/projects';
 import { NOW } from '../model/fixtures';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 // The component catalog of the batch follows the specializations of the batch (Source and
 // preview stage, FP2; bug #746): after apply/update/remove_specialization, create_marking sees the
@@ -52,7 +52,7 @@ function writeLibrary(dir: string, version: number): void {
 }
 
 function baseProject(): Project {
-  const p = createProject({
+  const p = projectWithLayer({
     name: 'Telas',
     now: NOW,
     firstLayer: { id: LAYER, name: 'Layer 1', color: '#D32F2F' },

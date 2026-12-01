@@ -12,7 +12,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   addContainer,
   applySpecialization,
-  createProject,
   parseSpecText,
   serialize,
   siblingPosition,
@@ -29,6 +28,7 @@ import { findProject, loadProject, type LoadedProject } from '../../mcp/projects
 import { markingRow } from '../../mcp/views';
 import { NOW } from '../model/fixtures';
 import { encodePng, quadrants } from './images';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 // Container with Material 3 components in the MCP: the catalog is read when loading the project,
 // the new operations (add_container, create_marking with annotation, move_marking) and the
@@ -48,7 +48,7 @@ function project(): Project {
   );
   if (!parsed.ok) throw new Error('invalid material3');
   const spec = parsed.spec;
-  let p = createProject({
+  let p = projectWithLayer({
     name: 'Screens',
     now: NOW,
     firstLayer: { id: LAYER, name: 'Layer 1', color: '#D32F2F' },

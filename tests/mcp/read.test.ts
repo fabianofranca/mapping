@@ -856,18 +856,15 @@ describe('create_project', () => {
       projectName: 'Shop',
       schemaVersion: 28,
       revision: 0,
-      // "Layer 1" and the Notas layer of the bundled library (applied by default).
-      counts: { containers: 0, markings: 0, annotations: 0, layers: 2 },
+      // Only the Notes layer of the bundled library (applied by default): no free layer.
+      counts: { containers: 0, markings: 0, annotations: 0, layers: 1 },
     });
     const dir = ws.projectDir('fresh/shop');
     expect(readFileSync(join(dir, '.gitignore'), 'utf8')).toBe('backups/\n');
     // The app only creates `images/` when writing the first image; the server does the same (M2).
     expect(existsSync(join(dir, 'images'))).toBe(false);
     const parsed = deserialize(readFileSync(join(dir, 'mapping.json'), 'utf8'));
-    expect(parsed.ok && parsed.project.layers.map((l) => l.name)).toEqual([
-      'Layer 1',
-      'Notes',
-    ]);
+    expect(parsed.ok && parsed.project.layers.map((l) => l.name)).toEqual(['Notes']);
     // The notes library package, written along with mapping.json.
     for (const file of [
       'notes.spec.json',

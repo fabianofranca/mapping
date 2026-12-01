@@ -36,7 +36,6 @@ export const ptBR: Dictionary = {
   'common.copied': 'ID copiado.',
   'common.copyFailed': 'Não foi possível copiar.',
 
-  'layer.defaultName': 'Camada 1',
   'project.untitled': 'Projeto sem nome',
   'project.name': 'Nome do projeto',
 
@@ -211,9 +210,7 @@ export const ptBR: Dictionary = {
   'tree.collapse': 'Recolher {name}',
   'tree.layerDot': 'Camada {name}',
 
-  'layer.newName': 'Camada {n}',
   'layer.title': 'Camadas',
-  'layer.add': 'Nova camada',
   'layer.showAll': 'Mostrar todas',
   'layer.visible': 'Mostrar a camada {name}',
   'layer.name': 'Nome da camada',
@@ -226,7 +223,6 @@ export const ptBR: Dictionary = {
   'layer.deleteTitle': 'Excluir camada?',
   'layer.deleteMessage':
     '"{name}" será excluída com {annotations} anotação(ões). Dá para desfazer.',
-  'layer.lastLayer': 'O projeto precisa ter ao menos uma camada.',
   'layer.deleteCounts': 'Serão excluídas também anotações vinculadas em outras camadas:',
   'layer.deleteCount': '{name}: {count}',
   'layer.displayMode': 'Marcações sem anotação',
@@ -655,8 +651,6 @@ export const ptBR: Dictionary = {
   'spec.removeCounts': '{count} anotação(ões) afetada(s):',
   'spec.removeNoAnnotations': 'Nenhuma anotação será afetada.',
   'spec.removeBroken': '{count} referência(s) de outras anotações vão ficar quebradas.',
-  'spec.removeLastLayer':
-    'O projeto precisa ter ao menos uma camada. Crie outra camada livre antes de apagar os dados.',
   'spec.removeConfirmDelete': 'Apagar dados',
   'spec.removeConfirmConvert': 'Converter',
   'spec.removedMessage': '"{name}" removida.',

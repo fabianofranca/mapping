@@ -11,7 +11,6 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   applySpecialization,
-  createProject,
   parseSpecText,
   serialize,
   type ProjectSpecialization,
@@ -24,6 +23,7 @@ import {
   type LoadedProject,
 } from '../../mcp/projects';
 import { NOW } from '../model/fixtures';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 // PI2 (stage #2544): the MCP resolver reads a package image only for a specialization that the app
 // treats as a package (a loaded spec and `specs/<id>/…`, `hasLoadedPackage`). Any other one is a
@@ -54,7 +54,7 @@ beforeAll(async () => {
     readFileSync(join(EXAMPLE, 'drawing-extras.spec.json'), 'utf8'),
   );
   if (!parsed.ok) throw new Error(`invalid spec: ${JSON.stringify(parsed)}`);
-  let p = createProject({
+  let p = projectWithLayer({
     name: 'Telas',
     now: NOW,
     firstLayer: { id: LAYER, name: 'Layer 1', color: '#D32F2F' },

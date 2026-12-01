@@ -11,6 +11,7 @@ import {
   openExport,
   selectedRect,
 } from './helpers';
+import { openFreeLayerProject } from './freeLayerFixture';
 
 const SDUI = join(process.cwd(), 'examples', 'specs', 'sdui.json');
 const MODELO = join(process.cwd(), 'examples', 'specs', 'data-model.json');
@@ -18,11 +19,12 @@ const MODELO = join(process.cwd(), 'examples', 'specs', 'data-model.json');
 test('new project → image → marking → annotation → zip with the mapping.json', async ({
   page,
 }) => {
-  await createProject(page, 'E2E project');
+  // Stage #3180: a new project has no free layer, so start from one that has it.
+  await openFreeLayerProject(page, 'E2E project');
   await addImage(page);
   await drawMarking(page, await canvasPoint(page));
   await page
-    .getByRole('button', { name: /Add annotation to layer/ })
+    .getByRole('button', { name: 'Add annotation to layer Layer 1' })
     .first()
     .click();
   await page.getByLabel('Annotation name').fill('Sign in button');
@@ -64,7 +66,8 @@ test('new project → image → marking → annotation → zip with the mapping.
 });
 
 test('SDUI example → Input with `data` pointing to a free tuple', async ({ page }) => {
-  await createProject(page, 'SDUI project');
+  // Stage #3180: the free annotation needs a free layer, which a new project no longer has.
+  await openFreeLayerProject(page, 'SDUI project');
   await addImage(page);
   await drawMarking(page, await canvasPoint(page));
   await applySpecialization(page, SDUI);
@@ -105,11 +108,8 @@ test('SDUI example → Input with `data` pointing to a free tuple', async ({ pag
 
   const { mapping } = await exportMapping(page);
   expect(mapping.specializations).toEqual(
-    // The notes library comes already applied in every new project (ME3).
-    [
-      { id: 'notes', version: 8 },
-      { id: 'sdui', version: 4 },
-    ].map((s) => expect.objectContaining(s)),
+    // Stage #3180: the prepared project does not carry the notes library (a new one does).
+    [{ id: 'sdui', version: 4 }].map((s) => expect.objectContaining(s)),
   );
   const free = mapping.annotations.find((a) => a.type === null);
   const input = mapping.annotations.find((a) => a.type?.typeId === 'input');
@@ -189,7 +189,7 @@ test('desktop: tool windows open, resize and are remembered', async ({ page }) =
 
 // R6: Tree and Layers as windows on the left (B3).
 test('desktop: Tree and Layers share the left column', async ({ page }) => {
-  await createProject(page, 'Layers project');
+  await openFreeLayerProject(page, 'Layers project');
   await addImage(page);
   await drawMarking(page, await canvasPoint(page));
 
@@ -203,14 +203,15 @@ test('desktop: Tree and Layers share the left column', async ({ page }) => {
   expect(l.width).toBe(t.width);
   expect(l.y).toBeGreaterThanOrEqual(t.y + t.height - 1);
 
-  // New layer from the header; rename in the row itself. The new project already has the
-  // Notes layer (notes library applied by default): the new one is the third.
-  await layers.getByRole('button', { name: 'New layer' }).click();
+  // Stage #3180: there is no "New layer" button (a free layer is born with its first annotation);
+  // the prepared project has one free layer, renamed in the row itself.
+  await expect(layers.getByRole('button', { name: 'New layer' })).toHaveCount(0);
   const names = layers.getByLabel('Layer name');
-  await expect(names).toHaveCount(3);
-  await names.nth(2).fill('Painting');
-  await names.nth(2).press('Enter');
-  await expect(names.nth(2)).toHaveValue('Painting');
+  await expect(names).toHaveCount(1);
+  const free = names.nth(0);
+  await free.fill('Painting');
+  await free.press('Enter');
+  await expect(free).toHaveValue('Painting');
 
   // The palette opens in a popover, changes the color and closes.
   await layers.getByRole('button', { name: 'Color of layer Painting' }).click();
@@ -231,7 +232,7 @@ test('desktop: Tree and Layers share the left column', async ({ page }) => {
   await layers.getByRole('button', { name: 'More actions for layer Painting' }).click();
   await page.getByRole('menuitem', { name: 'Delete layer' }).click();
   await page.getByRole('button', { name: 'Delete', exact: true }).click();
-  await expect(names).toHaveCount(2);
+  await expect(names).toHaveCount(0);
 
   // The "without annotation" mode is in the window footer.
   const mode = layers.getByLabel('Markings without annotations');
@@ -280,7 +281,8 @@ test('desktop: the tree collapses nodes, collapses all and locates the selection
 test('desktop: Details with shortcuts, pair dragging and collapsible sections', async ({
   page,
 }) => {
-  await createProject(page, 'Details project');
+  // Stage #3180: needs a free layer for "Add annotation to layer", which a new project lacks.
+  await openFreeLayerProject(page, 'Details project');
   await addImage(page);
   await drawMarking(page, await canvasPoint(page));
   const details = page.getByRole('region', { name: 'Details' });
@@ -516,7 +518,8 @@ test('no horizontal bar: Settings, windows and the editor', async ({ page }) => 
   expect(await horizontalOverflow(page, 'dialog[open]')).toEqual([]);
   await page.getByRole('dialog').getByRole('button', { name: 'Close dialog' }).click();
 
-  await createProject(page, 'No scrolling');
+  // Stage #3180: needs a free layer for "Add annotation to layer", which a new project lacks.
+  await openFreeLayerProject(page, 'No scrolling');
   await addImage(page);
   await drawMarking(page, await canvasPoint(page));
   await applySpecialization(page, SDUI);
@@ -552,8 +555,8 @@ test('specialization badge inside the row with the Layers window short', async (
 
   const layers = page.getByRole('region', { name: 'Layers', exact: true });
   const rows = layers.locator('.layer-row');
-  // The previous six plus Notes (notes library applied by default).
-  await expect(rows).toHaveCount(7);
+  // Stage #3180: the five of the two specializations plus Notes (no free "Layer 1" anymore).
+  await expect(rows).toHaveCount(6);
   for (const row of await rows.all()) {
     const badge = row.locator('.layer-badge');
     if ((await badge.count()) === 0) continue;

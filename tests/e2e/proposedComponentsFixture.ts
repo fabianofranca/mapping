@@ -7,7 +7,6 @@ import {
   applySpecialization,
   approximateMeasurer,
   buildProposal,
-  createProject,
   decide,
   loadSpecComponents,
   parseSpec,
@@ -24,6 +23,7 @@ import {
   type Proposal,
   type Spec,
 } from '../../src/model';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 // Proposed-with-components stage: projects and proposals built by the model, with the packages of the
 // `material3-compose` library (`libraries/material3-compose`). Used by the e2e (`proposedComponents.spec.ts`)
@@ -130,7 +130,7 @@ export const PROPOSAL_ID = 'new-screens';
 
 /** The project "Screens" (Material 3 applied, blank screen 360 × 800). */
 function baseProject(counter: { n: number }): Project {
-  let base = createProject({
+  let base = projectWithLayer({
     id: '00000000-0000-4000-8000-000000000e2e',
     name: 'Screens',
     now: NOW,

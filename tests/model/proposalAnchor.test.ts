@@ -8,7 +8,6 @@ import {
   applyAccepted,
   buildProposal,
   createMarking,
-  createProject,
   decide,
   parseProposal,
   proposalFormatVersionFor,
@@ -22,6 +21,7 @@ import {
   type Project,
   type Proposal,
 } from '../../src/model';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 // Anchor in a proposal (schema v20, R3): the marking's `anchor` field (anchor value or `null`) and
 // the `anchor` of a created marking's value; `formatVersion` 9, written only when the proposal
@@ -34,7 +34,7 @@ const B = { x: 100, y: 5, width: 10, height: 10 };
 const base = createMarking(
   createMarking(
     addBackgroundContainer(
-      createProject({
+      projectWithLayer({
         name: 'Test',
         now: AT,
         firstLayer: { id: 'l1', name: 'Layer 1', color: '#FF0000' },

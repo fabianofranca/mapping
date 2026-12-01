@@ -37,7 +37,6 @@ export const enUS = {
   'common.copied': 'ID copied.',
   'common.copyFailed': 'Could not copy.',
 
-  'layer.defaultName': 'Layer 1',
   'project.untitled': 'Untitled project',
   'project.name': 'Project name',
 
@@ -210,9 +209,7 @@ export const enUS = {
   'tree.collapse': 'Collapse {name}',
   'tree.layerDot': 'Layer {name}',
 
-  'layer.newName': 'Layer {n}',
   'layer.title': 'Layers',
-  'layer.add': 'New layer',
   'layer.showAll': 'Show all',
   'layer.visible': 'Show layer {name}',
   'layer.name': 'Layer name',
@@ -225,7 +222,6 @@ export const enUS = {
   'layer.deleteTitle': 'Delete layer?',
   'layer.deleteMessage':
     '"{name}" will be deleted along with {annotations} annotation(s). You can undo this.',
-  'layer.lastLayer': 'The project needs at least one layer.',
   'layer.deleteCounts': 'Linked annotations in other layers will be deleted too:',
   'layer.deleteCount': '{name}: {count}',
   'layer.displayMode': 'Markings without annotations',
@@ -652,8 +648,6 @@ export const enUS = {
   'spec.removeCounts': '{count} annotation(s) affected:',
   'spec.removeNoAnnotations': 'No annotations will be affected.',
   'spec.removeBroken': '{count} reference(s) from other annotations will break.',
-  'spec.removeLastLayer':
-    'The project needs at least one layer. Create another free layer before deleting the data.',
   'spec.removeConfirmDelete': 'Delete data',
   'spec.removeConfirmConvert': 'Convert',
   'spec.removedMessage': '"{name}" removed.',

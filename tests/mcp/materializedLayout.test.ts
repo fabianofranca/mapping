@@ -11,7 +11,6 @@ import { join, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   applySpecialization,
-  createProject,
   parseSpecText,
   proposalFilePath,
   serialize,
@@ -27,6 +26,7 @@ import { NOW } from '../model/fixtures';
 import { connect, type Connection } from './workspace';
 import { openPreview } from '../../mcp/renderPreview';
 import { propose, readProposal } from './proposalSupport';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 // The continuous layout in the MCP batch (stage #3136, MZ2, decision 10): the result of each operation is laid
 // out, so `plan_changes`, `propose_changes` and the proposal's changes carry the materialized rectangles.
@@ -45,7 +45,7 @@ function project(): Project {
     readFileSync(join(LIBRARY, 'materialized-size.spec.json'), 'utf8'),
   );
   if (!parsed.ok) throw new Error('invalid materialized-size');
-  const p = createProject({
+  const p = projectWithLayer({
     name: 'Size',
     now: NOW,
     firstLayer: { id: LAYER, name: 'Layer 1', color: '#D32F2F' },

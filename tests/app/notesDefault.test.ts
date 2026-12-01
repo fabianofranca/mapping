@@ -105,8 +105,8 @@ describe('new project', () => {
     expect(project.specializations).toEqual([
       expect.objectContaining({ id: 'notes', file: SPEC_FILE }),
     ]);
-    // The first layer takes the name in the interface language; the notes one comes from the library.
-    expect(project.layers).toHaveLength(2);
+    // A new project has no free layer: only the notes library's layer.
+    expect(project.layers).toHaveLength(1);
     expect(project.layers.at(-1)?.name).toBe('Notes');
     expect(notesLayers(project)).toHaveLength(1);
     expect(project.layers.at(-1)?.spec).toEqual({ specId: 'notes', layerId: 'notes' });
@@ -158,7 +158,7 @@ describe('new project', () => {
     expect(saved.project.specializations).toEqual([
       expect.objectContaining({ id: 'notes', file: SPEC_FILE }),
     ]);
-    expect(saved.project.layers).toHaveLength(2);
+    expect(saved.project.layers).toHaveLength(1);
     expect(saved.project.layers.at(-1)?.name).toBe('Notes');
 
     const opened = await openedSession();

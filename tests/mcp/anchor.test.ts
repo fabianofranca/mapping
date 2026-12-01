@@ -9,7 +9,6 @@ import {
   approximateMeasurer,
   createDrawingCache,
   createMarking,
-  createProject,
   imageCanvasRect,
   loadSpecComponents,
   parseSpec,
@@ -44,6 +43,7 @@ import {
   reviewDecide,
 } from './proposalSupport';
 import { connect, type Connection } from './workspace';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 // R3 of stage #1096: the anchor in the MCP. `anchor` in `create_marking` (without `rect` it is born snapped) and
 // in `update_marking` (`null` removes it), the `snap_to_anchor` op (in the batch and in the proposal), `get_marking`
@@ -111,7 +111,7 @@ let mcp: Connection;
 
 /** A target, a tooltip already anchored to it (the snap is done), a locked anchored one and a loose one. */
 function project(): Project {
-  let p = createProject({
+  let p = projectWithLayer({
     name: 'Screens',
     now: NOW,
     firstLayer: { id: LAYER, name: 'Layer 1', color: '#D32F2F' },

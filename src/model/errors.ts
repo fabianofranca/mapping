@@ -7,7 +7,6 @@ export type ModelErrorCode =
   | 'invalid-name'
   | 'invalid-color'
   | 'invalid-index'
-  | 'last-layer'
   | 'invalid-dimensions'
   | 'invalid-placement'
   | 'image-overlap'
