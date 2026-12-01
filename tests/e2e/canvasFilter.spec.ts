@@ -6,6 +6,7 @@ import {
   setMode,
   type Point,
   type Rect,
+  enterEdit,
 } from './helpers';
 
 // Stage #3181, VE3: the canvas filter (the eye of the canvas bar and its "Show on canvas" panel).
@@ -113,6 +114,7 @@ test('the eye filters the canvas: outline, a specialization and arrows, with the
   page,
 }) => {
   await createProject(page, 'Filter');
+  await enterEdit(page);
   const host = page.locator('.canvas-host');
   const [first, second] = await twoMarkedScreens(page, host);
 
@@ -179,6 +181,7 @@ test('the eye filters the canvas: outline, a specialization and arrows, with the
 
 test('Settings has no Show arrows switch', async ({ page }) => {
   await createProject(page, 'Settings');
+  await enterEdit(page);
   await page.keyboard.press('Control+,');
   const dialog = page.getByRole('dialog', { name: 'Settings' });
   await expect(dialog).toBeVisible();

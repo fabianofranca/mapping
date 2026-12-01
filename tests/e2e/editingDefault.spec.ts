@@ -23,10 +23,14 @@ test('the main bar at 1280×720: View pressed, the labels show, nothing overflow
   await expect(edit).toHaveAttribute('aria-pressed', 'false');
   await expect(view).toContainText('View');
   await expect(page.locator('.canvas-host')).toHaveAttribute('data-editing', 'false');
-  await expect(page.getByRole('button', { name: 'Add images' })).toHaveCount(0);
+  await expect(
+    page.locator('.main-bar').getByRole('button', { name: 'Add images' }),
+  ).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Draw', exact: true })).toHaveCount(0);
   await edit.click();
-  await expect(page.getByRole('button', { name: 'Add images' })).toBeVisible();
+  await expect(
+    page.locator('.main-bar').getByRole('button', { name: 'Add images' }),
+  ).toBeVisible();
   await expect(page.getByRole('button', { name: 'Draw', exact: true })).toBeVisible();
   const overflow = await page
     .locator('.main-bar')

@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import JSZip from 'jszip';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { createProject, projectAction } from './helpers';
+import { createProject, projectAction, enterEdit } from './helpers';
 
 // Library stage, B5: Catalog opened from the home screen (no project) and from inside the project.
 
@@ -155,6 +155,7 @@ test('inside a project: apply the package, open the Catalog and add a component'
   page,
 }) => {
   await createProject(page, 'Screens');
+  await enterEdit(page);
   const host = page.locator('.canvas-host');
 
   await page.getByRole('button', { name: 'New container' }).first().click();

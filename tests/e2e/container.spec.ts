@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import JSZip from 'jszip';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { createProject, exportMapping, projectAction } from './helpers';
+import { createProject, exportMapping, projectAction, enterEdit } from './helpers';
 
 // Library stage, B3: container and components drawn on the product canvas.
 
@@ -24,6 +24,7 @@ async function packageZip(): Promise<Buffer> {
 
 test('container with a Library component, with no saved drawing', async ({ page }) => {
   await createProject(page, 'Screens');
+  await enterEdit(page);
   const host = page.locator('.canvas-host');
 
   // New container (Custom, 360×800).
@@ -70,6 +71,7 @@ test('dragging a type from the Palette to the canvas creates the instance where 
   page,
 }) => {
   await createProject(page, 'Drag');
+  await enterEdit(page);
   const host = page.locator('.canvas-host');
   await page.getByRole('button', { name: 'New container' }).first().click();
   const dialog = page.getByRole('dialog');
@@ -126,6 +128,7 @@ test('a new project brings the notes library: Add › Note creates a floating po
   page,
 }) => {
   await createProject(page, 'Notes');
+  await enterEdit(page);
   const host = page.locator('.canvas-host');
   await page.getByRole('button', { name: 'New container' }).first().click();
   const dialog = page.getByRole('dialog');
