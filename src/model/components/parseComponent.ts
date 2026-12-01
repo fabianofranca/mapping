@@ -8,6 +8,7 @@
  */
 import {
   BLEND_MODES,
+  IGNORED_SIDES,
   COMPONENT_FORMAT,
   COMPONENT_FORMAT_VERSIONS,
   COMPONENT_FORMAT_VERSION_FIDELITY,
@@ -216,6 +217,7 @@ const BASE_KEYS = [
   'direction',
   'overflow',
   'position',
+  'ignorePadding',
 ];
 
 /** The only value of `overflow` and `childOverflow` (v4): the overflow is meant (decisions 3 and 4 of #2913). */
@@ -1609,6 +1611,7 @@ function checkNode(
   checkIntendedKeys(value, path, type, out);
   checkScaleFilter(value, path, out);
   checkBlendMode(value, path, out);
+  checkIgnorePadding(value, path, out);
   checkOverlay(value, path, out);
   checkBackdropBlur(value, path, out);
   checkNodeSizes(value, path, type, out);
@@ -1730,6 +1733,22 @@ function checkBlendMode(value: Rec, path: string, out: Ctx): void {
     checkExpr(value.blendMode, join(path, 'blendMode'), oneOf(BLEND_MODES), out);
 }
 
+/** `ignorePadding` (v4): a literal, non-empty list of distinct sides among `IGNORED_SIDES`; no expression. */
+function checkIgnorePadding(value: Rec, path: string, out: Ctx): void {
+  if (!('ignorePadding' in value)) return;
+  const at = join(path, 'ignorePadding');
+  const sides: unknown = value.ignorePadding;
+  if (!Array.isArray(sides) || sides.length === 0)
+    return add(out, at, 'expected a non-empty list of sides');
+  const seen = new Set<unknown>();
+  for (const side of sides) {
+    if (!(IGNORED_SIDES as readonly unknown[]).includes(side))
+      add(out, at, `expected one of: ${IGNORED_SIDES.join(', ')}`);
+    else if (seen.has(side)) add(out, at, `repeated side: ${String(side)}`);
+    seen.add(side);
+  }
+}
+
 /** `overlay` (v4): a literal boolean; on the root it is rejected by the root check, in the version before 4 by `V4_NODE_KEYS`. */
 function checkOverlay(value: Rec, path: string, out: Ctx): void {
   if ('overlay' in value && typeof value.overlay !== 'boolean')
@@ -1792,6 +1811,7 @@ function checkComponentBase(
   checkIntendedKeys(value, path, 'component', out);
   checkScaleFilter(value, path, out);
   checkBlendMode(value, path, out);
+  checkIgnorePadding(value, path, out);
   checkOverlay(value, path, out);
   checkNodeSizes(value, path, 'component', out);
   checkSpanWeight(value, path, 'component', parent, out);
@@ -2035,6 +2055,7 @@ const V4_NODE_KEYS: readonly (readonly string[])[] = [
   ['scale'],
   ['filter'],
   ['blendMode'],
+  ['ignorePadding'],
   ['overlay'],
   ['backdropBlur'],
   ['startAngle'],
@@ -2978,7 +2999,7 @@ function collectIssues(
       version >= COMPONENT_FORMAT_VERSION_FIDELITY &&
       isRecord(template)
     )
-      for (const key of ['rotation', 'overflow', 'position', 'overlay'])
+      for (const key of ['rotation', 'overflow', 'position', 'overlay', 'ignorePadding'])
         if (key in template) add(out, `template.${key}`, 'not valid on the root');
     checkNode(template, 'template', out);
     checkGapNodes(template, out);

@@ -3144,6 +3144,15 @@
           "description": "formatVersion 4: \"absolute\" takes the node out of the flow of a row, column or grid parent (CSS position: absolute): no place on the main axis, no gap, fill share, justify spacing, grid cell or flow line, and the parent's hug, min-content, max-content and baselines ignore it. It is sized and placed by its anchors like a child of a none frame of the parent's whole box (the padding does not apply). Draw order stays the template order. In a none parent it changes nothing. Not valid on the root or on a repeat's template. In a lower formatVersion, parseComponent refuses.",
           "const": "absolute"
         },
+        "ignorePadding": {
+          "description": "formatVersion 4: a literal, non-empty list of distinct sides of the parent's padding that the node does not respect when a row or column parent lays it out (start and end follow the node's effective direction). No expression. No effect in a none or grid parent or on an absolute child. Not valid on the template root; valid on the root of a repeat's template (each row ignores the repeat layout's padding). In a lower formatVersion, parseComponent refuses.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": ["start", "end", "top", "bottom"]
+          }
+        },
         "scale": {
           "$ref": "#/$defs/expr_nonNegative"
         },
@@ -3255,6 +3264,15 @@
           "description": "formatVersion 4: \"absolute\" takes the node out of the flow of a row, column or grid parent (CSS position: absolute): no place on the main axis, no gap, fill share, justify spacing, grid cell or flow line, and the parent's hug, min-content, max-content and baselines ignore it. It is sized and placed by its anchors like a child of a none frame of the parent's whole box (the padding does not apply). Draw order stays the template order. In a none parent it changes nothing. Not valid on the root or on a repeat's template. In a lower formatVersion, parseComponent refuses.",
           "const": "absolute"
         },
+        "ignorePadding": {
+          "description": "formatVersion 4: a literal, non-empty list of distinct sides of the parent's padding that the node does not respect when a row or column parent lays it out (start and end follow the node's effective direction). No expression. No effect in a none or grid parent or on an absolute child. Not valid on the template root; valid on the root of a repeat's template (each row ignores the repeat layout's padding). In a lower formatVersion, parseComponent refuses.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": ["start", "end", "top", "bottom"]
+          }
+        },
         "scale": {
           "$ref": "#/$defs/expr_nonNegative"
         },
@@ -3352,6 +3370,15 @@
         "position": {
           "description": "formatVersion 4: \"absolute\" takes the node out of the flow of a row, column or grid parent (CSS position: absolute): no place on the main axis, no gap, fill share, justify spacing, grid cell or flow line, and the parent's hug, min-content, max-content and baselines ignore it. It is sized and placed by its anchors like a child of a none frame of the parent's whole box (the padding does not apply). Draw order stays the template order. In a none parent it changes nothing. Not valid on the root or on a repeat's template. In a lower formatVersion, parseComponent refuses.",
           "const": "absolute"
+        },
+        "ignorePadding": {
+          "description": "formatVersion 4: a literal, non-empty list of distinct sides of the parent's padding that the node does not respect when a row or column parent lays it out (start and end follow the node's effective direction). No expression. No effect in a none or grid parent or on an absolute child. Not valid on the template root; valid on the root of a repeat's template (each row ignores the repeat layout's padding). In a lower formatVersion, parseComponent refuses.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": ["start", "end", "top", "bottom"]
+          }
         },
         "scale": {
           "$ref": "#/$defs/expr_nonNegative"
@@ -3463,6 +3490,15 @@
         "position": {
           "description": "formatVersion 4: \"absolute\" takes the node out of the flow of a row, column or grid parent (CSS position: absolute): no place on the main axis, no gap, fill share, justify spacing, grid cell or flow line, and the parent's hug, min-content, max-content and baselines ignore it. It is sized and placed by its anchors like a child of a none frame of the parent's whole box (the padding does not apply). Draw order stays the template order. In a none parent it changes nothing. Not valid on the root or on a repeat's template. In a lower formatVersion, parseComponent refuses.",
           "const": "absolute"
+        },
+        "ignorePadding": {
+          "description": "formatVersion 4: a literal, non-empty list of distinct sides of the parent's padding that the node does not respect when a row or column parent lays it out (start and end follow the node's effective direction). No expression. No effect in a none or grid parent or on an absolute child. Not valid on the template root; valid on the root of a repeat's template (each row ignores the repeat layout's padding). In a lower formatVersion, parseComponent refuses.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": ["start", "end", "top", "bottom"]
+          }
         },
         "scale": {
           "$ref": "#/$defs/expr_nonNegative"
@@ -3598,6 +3634,15 @@
           "description": "formatVersion 4: \"absolute\" takes the node out of the flow of a row, column or grid parent (CSS position: absolute): no place on the main axis, no gap, fill share, justify spacing, grid cell or flow line, and the parent's hug, min-content, max-content and baselines ignore it. It is sized and placed by its anchors like a child of a none frame of the parent's whole box (the padding does not apply). Draw order stays the template order. In a none parent it changes nothing. Not valid on the root or on a repeat's template. In a lower formatVersion, parseComponent refuses.",
           "const": "absolute"
         },
+        "ignorePadding": {
+          "description": "formatVersion 4: a literal, non-empty list of distinct sides of the parent's padding that the node does not respect when a row or column parent lays it out (start and end follow the node's effective direction). No expression. No effect in a none or grid parent or on an absolute child. Not valid on the template root; valid on the root of a repeat's template (each row ignores the repeat layout's padding). In a lower formatVersion, parseComponent refuses.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": ["start", "end", "top", "bottom"]
+          }
+        },
         "scale": {
           "$ref": "#/$defs/expr_nonNegative"
         },
@@ -3719,6 +3764,15 @@
         "position": {
           "description": "formatVersion 4: \"absolute\" takes the node out of the flow of a row, column or grid parent (CSS position: absolute): no place on the main axis, no gap, fill share, justify spacing, grid cell or flow line, and the parent's hug, min-content, max-content and baselines ignore it. It is sized and placed by its anchors like a child of a none frame of the parent's whole box (the padding does not apply). Draw order stays the template order. In a none parent it changes nothing. Not valid on the root or on a repeat's template. In a lower formatVersion, parseComponent refuses.",
           "const": "absolute"
+        },
+        "ignorePadding": {
+          "description": "formatVersion 4: a literal, non-empty list of distinct sides of the parent's padding that the node does not respect when a row or column parent lays it out (start and end follow the node's effective direction). No expression. No effect in a none or grid parent or on an absolute child. Not valid on the template root; valid on the root of a repeat's template (each row ignores the repeat layout's padding). In a lower formatVersion, parseComponent refuses.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": ["start", "end", "top", "bottom"]
+          }
         },
         "scale": {
           "$ref": "#/$defs/expr_nonNegative"
@@ -3867,6 +3921,15 @@
           "description": "formatVersion 4: \"absolute\" takes the node out of the flow of a row, column or grid parent (CSS position: absolute): no place on the main axis, no gap, fill share, justify spacing, grid cell or flow line, and the parent's hug, min-content, max-content and baselines ignore it. It is sized and placed by its anchors like a child of a none frame of the parent's whole box (the padding does not apply). Draw order stays the template order. In a none parent it changes nothing. Not valid on the root or on a repeat's template. In a lower formatVersion, parseComponent refuses.",
           "const": "absolute"
         },
+        "ignorePadding": {
+          "description": "formatVersion 4: a literal, non-empty list of distinct sides of the parent's padding that the node does not respect when a row or column parent lays it out (start and end follow the node's effective direction). No expression. No effect in a none or grid parent or on an absolute child. Not valid on the template root; valid on the root of a repeat's template (each row ignores the repeat layout's padding). In a lower formatVersion, parseComponent refuses.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": ["start", "end", "top", "bottom"]
+          }
+        },
         "scale": {
           "$ref": "#/$defs/expr_nonNegative"
         },
@@ -3976,6 +4039,15 @@
         "position": {
           "description": "formatVersion 4: \"absolute\" takes the node out of the flow of a row, column or grid parent (CSS position: absolute): no place on the main axis, no gap, fill share, justify spacing, grid cell or flow line, and the parent's hug, min-content, max-content and baselines ignore it. It is sized and placed by its anchors like a child of a none frame of the parent's whole box (the padding does not apply). Draw order stays the template order. In a none parent it changes nothing. Not valid on the root or on a repeat's template. In a lower formatVersion, parseComponent refuses.",
           "const": "absolute"
+        },
+        "ignorePadding": {
+          "description": "formatVersion 4: a literal, non-empty list of distinct sides of the parent's padding that the node does not respect when a row or column parent lays it out (start and end follow the node's effective direction). No expression. No effect in a none or grid parent or on an absolute child. Not valid on the template root; valid on the root of a repeat's template (each row ignores the repeat layout's padding). In a lower formatVersion, parseComponent refuses.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": ["start", "end", "top", "bottom"]
+          }
         },
         "scale": {
           "$ref": "#/$defs/expr_nonNegative"
@@ -4131,6 +4203,15 @@
         "position": {
           "description": "formatVersion 4: \"absolute\" takes the node out of the flow of a row, column or grid parent (CSS position: absolute): no place on the main axis, no gap, fill share, justify spacing, grid cell or flow line, and the parent's hug, min-content, max-content and baselines ignore it. It is sized and placed by its anchors like a child of a none frame of the parent's whole box (the padding does not apply). Draw order stays the template order. In a none parent it changes nothing. Not valid on the root or on a repeat's template. In a lower formatVersion, parseComponent refuses.",
           "const": "absolute"
+        },
+        "ignorePadding": {
+          "description": "formatVersion 4: a literal, non-empty list of distinct sides of the parent's padding that the node does not respect when a row or column parent lays it out (start and end follow the node's effective direction). No expression. No effect in a none or grid parent or on an absolute child. Not valid on the template root; valid on the root of a repeat's template (each row ignores the repeat layout's padding). In a lower formatVersion, parseComponent refuses.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": ["start", "end", "top", "bottom"]
+          }
         },
         "scale": {
           "$ref": "#/$defs/expr_nonNegative"
@@ -5988,6 +6069,15 @@
         "position": {
           "description": "formatVersion 4: \"absolute\" takes the node out of the flow of a row, column or grid parent (CSS position: absolute): no place on the main axis, no gap, fill share, justify spacing, grid cell or flow line, and the parent's hug, min-content, max-content and baselines ignore it. It is sized and placed by its anchors like a child of a none frame of the parent's whole box (the padding does not apply). Draw order stays the template order. In a none parent it changes nothing. Not valid on the root or on a repeat's template. In a lower formatVersion, parseComponent refuses.",
           "const": "absolute"
+        },
+        "ignorePadding": {
+          "description": "formatVersion 4: a literal, non-empty list of distinct sides of the parent's padding that the node does not respect when a row or column parent lays it out (start and end follow the node's effective direction). No expression. No effect in a none or grid parent or on an absolute child. Not valid on the template root; valid on the root of a repeat's template (each row ignores the repeat layout's padding). In a lower formatVersion, parseComponent refuses.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": ["start", "end", "top", "bottom"]
+          }
         },
         "scale": {
           "$ref": "#/$defs/expr_nonNegative"
