@@ -1,5 +1,9 @@
 import * as model from '../model';
 import type {
+  ArrowEnd,
+  ArrowPoint,
+  ArrowSide,
+  ArrowStyle,
   ItemRef,
   Marking,
   Perspective,
@@ -17,9 +21,10 @@ import type { ArrivalInfo } from './perspectives';
 // `perspectiveView(project, perspective)` and calls the SAME actions with coordinates IN THE VIEW; here
 // they become what actually changes: dragging a root changes only its position in the perspective (only
 // `perspectives[].items`), what is inside a container follows the usual geometry, and what
-// decides membership (drawing on the canvas, arrow route, arranging, deleting a root) only applies in the
-// Main one. Convention of the `…InView` functions: they return `null` when the perspective is `null` (the
-// Main one) or when the model's usual rule applies; the caller falls back to the model operation.
+// decides membership (drawing on the canvas, arranging, deleting a root) only applies in the
+// Main one; an arrow's style, route and sides are written in the perspective's own layout (stage #2798).
+// Convention of the `…InView` functions: they return `null` when the perspective is `null` (the Main one) or
+// when the model's usual rule applies; the caller falls back to the model operation.
 
 /** Command refused outside the Main one; `project.ts` returns it as the `principal-only` code. */
 export class PrincipalOnlyError extends Error {
@@ -33,7 +38,7 @@ function refusePrincipalOnly(): never {
   throw new PrincipalOnlyError();
 }
 
-/** Refuses (`principal-only`) the arrow-route, fit and snap commands in a perspective. */
+/** Refuses (`principal-only`) the fit and snap commands in a perspective. */
 export function requirePrincipal(perspective: Perspective | null): void {
   if (perspective !== null) refusePrincipalOnly();
 }
@@ -49,13 +54,12 @@ export function refuseRootDeletion(
   }
 }
 
-export type PrincipalOnlyCommand =
-  'draw-canvas' | 'arrow-route' | 'fit' | 'snap' | 'delete';
+export type PrincipalOnlyCommand = 'draw-canvas' | 'fit' | 'snap' | 'delete';
 
 /**
  * Does the interface disable the command with the hint "only in Main"? `true` when there is a
  * perspective open in `p` and the command only applies outside it: drawing a canvas marking that is not
- * floating (`draw-canvas`), editing an arrow's route (`arrow-route`), fitting to the materialization (`fit`), snapping to the anchor (`snap`) and
+ * floating (`draw-canvas`), fitting to the materialization (`fit`), snapping to the anchor (`snap`) and
  * deleting a root (`delete`, with the ids in `targets`: one being a root is enough).
  */
 export function principalOnly(
@@ -547,4 +551,67 @@ function enterPerspective(p: Project, perspectiveId: string, root: string): Proj
         : x,
     ),
   };
+}
+
+// ---------------------------------------------------------------------------
+// Arrow layout (stage #2798, decisions 5 to 7)
+
+/**
+ * The arrow's style in the perspective: it goes to the perspective's own layout (the first edit copies what the
+ * perspective shows) and `arrows[]` stays as it is. `null` in the Main one: the model operation applies.
+ */
+export function arrowStyleInView(
+  p: Project,
+  perspective: Perspective | null,
+  arrowId: string,
+  style: ArrowStyle,
+): Project | null {
+  if (perspective === null) return null;
+  return model.setPerspectiveArrowLayout(p, perspective.id, arrowId, { style });
+}
+
+/** The arrow's waypoints (in the view's space) in the perspective's own layout; `null` in the Main one. */
+export function arrowRouteInView(
+  p: Project,
+  perspective: Perspective | null,
+  arrowId: string,
+  points: readonly ArrowPoint[],
+): Project | null {
+  if (perspective === null) return null;
+  return model.setPerspectiveArrowLayout(p, perspective.id, arrowId, { points });
+}
+
+/**
+ * A tip of the arrow in the perspective. The same marking only changes the side of that end in the
+ * perspective's own layout; another marking is a project change (`arrows[]`, in every view) and, when the
+ * perspective already has its own layout, that end's side there becomes `side` too. `null` in the Main one.
+ */
+export function arrowEndpointInView(
+  p: Project,
+  perspective: Perspective | null,
+  arrowId: string,
+  end: ArrowEnd,
+  markingId: string,
+  side: ArrowSide | null,
+): Project | null {
+  if (perspective === null) return null;
+  const arrow =
+    model.projectIndex(p).arrows.get(arrowId) ?? model.fail('not-found', arrowId);
+  const sideEdit = end === 'from' ? { fromSide: side } : { toSide: side };
+  if ((end === 'from' ? arrow.from : arrow.to) === markingId) {
+    return model.setPerspectiveArrowLayout(p, perspective.id, arrowId, sideEdit);
+  }
+  const moved = model.setArrowEndpoint(p, arrowId, end, markingId, side);
+  if (!model.perspectiveArrowOf(perspective, arrowId)) return moved;
+  return model.setPerspectiveArrowLayout(moved, perspective.id, arrowId, sideEdit);
+}
+
+/** "Use Full's layout": the perspective without its own layout of the arrow; `null` in the Main one. */
+export function useFullLayoutInView(
+  p: Project,
+  perspective: Perspective | null,
+  arrowId: string,
+): Project | null {
+  if (perspective === null) return null;
+  return model.clearPerspectiveArrowLayout(p, perspective.id, arrowId);
 }

@@ -19,6 +19,7 @@ import {
   setArrowName,
   setArrowRoute,
   setArrowStyle,
+  setPerspectiveArrowLayout,
   validateAccepted,
   validateProject,
   type Change,
@@ -612,5 +613,79 @@ describe('create-arrow: comparison between proposals', () => {
     const result = compareProposals(previous, next);
     expect(result.get(changeOf(previous, 'marking', 'N1').id)).toBe('same');
     expect(result.get(changeOf(previous, 'arrow', 'RA').id)).toBe('same');
+  });
+});
+
+describe('a proposal and the arrow layouts of the perspectives (v28, decision 13)', () => {
+  const allAccepted = (p: Proposal): Proposal => ({
+    ...p,
+    decisions: Object.fromEntries(
+      p.changes.map((c) => [c.id, { state: 'accepted', at: AT }]),
+    ),
+  });
+
+  /** `withArrows` and a perspective `PS` showing both containers, with its own layout of R1 and R2. */
+  function withEntries(): Project {
+    const base = withArrows();
+    const shown: Project = {
+      ...base,
+      perspectives: [
+        {
+          id: 'PS',
+          name: 'View',
+          hiddenLayers: [],
+          items: [
+            { root: 'I1', x: 0, y: 0 },
+            { root: 'I2', x: 5000, y: 0 },
+          ],
+        },
+      ],
+    };
+    const own = setPerspectiveArrowLayout(shown, 'PS', 'R1', { style: 'straight' });
+    return setPerspectiveArrowLayout(own, 'PS', 'R2', {
+      style: 'elbow',
+      toSide: 'left',
+      points: [{ x: 1250, y: 1500 }],
+    });
+  }
+
+  it('a proposal changes no difference of the entries and leaves them as they are', () => {
+    const base = withEntries();
+    const after = setArrowStyle(setArrowLocked(base, 'R1', true), 'R1', 'elbow');
+    expect(propose(base, after).changes).toEqual([]);
+    const moved = moveMarking(base, 'M1', 0, 25);
+    const p = propose(base, moved);
+    const result = applyAccepted(base, allAccepted(p), AT);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.project.perspectives[0]?.arrows).toEqual(base.perspectives[0]?.arrows);
+  });
+
+  it('one that deletes the arrow drops its entries', () => {
+    const base = withEntries();
+    const p = propose(base, removeArrow(base, 'R2'));
+    const result = applyAccepted(base, allAccepted(p), AT);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.project.perspectives[0]?.arrows?.map((e) => e.arrow)).toEqual(['R1']);
+  });
+
+  it('one that takes an end out of the space clears the entry points and keeps sides and style', () => {
+    const base = withEntries();
+    const p = propose(base, moveMarking(base, 'M3', 5000, 0));
+    const result = applyAccepted(base, allAccepted(p), AT);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const entry = result.project.perspectives[0]?.arrows?.find((e) => e.arrow === 'R2');
+    expect(entry).toEqual({
+      arrow: 'R2',
+      fromSide: null,
+      toSide: 'left',
+      points: [],
+      style: 'elbow',
+    });
+    expect(result.project.perspectives[0]?.arrows?.find((e) => e.arrow === 'R1')).toEqual(
+      base.perspectives[0]?.arrows?.find((e) => e.arrow === 'R1'),
+    );
   });
 });

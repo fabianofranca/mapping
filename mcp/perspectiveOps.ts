@@ -1,6 +1,7 @@
 import {
   addPerspective,
   buildPerspective,
+  withPerspectiveArrows,
   canEditImagePlacement,
   canEditMarkingGeometry,
   fail,
@@ -78,8 +79,11 @@ function add(
 ): PerspectiveStep {
   const id = crypto.randomUUID();
   const startFrom = startOf(op.start, cx);
-  // `hiddenLayers: []` even when copying: a proposal never carries them.
-  const built = buildPerspective(p, { id, name: op.name, startFrom, hiddenLayers: [] });
+  // `hiddenLayers: []` and no arrow layouts even when copying: a proposal never carries them.
+  const built = withPerspectiveArrows(
+    buildPerspective(p, { id, name: op.name, startFrom, hiddenLayers: [] }),
+    [],
+  );
   const project = addPerspective(p, built);
   const made = project.perspectives.at(-1) as Perspective;
   return {

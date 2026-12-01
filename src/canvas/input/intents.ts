@@ -151,8 +151,8 @@ export interface IntentContext {
   readonly rectSelect?: boolean;
   /**
    * A perspective is open (stage #659, decision 5): what only applies in the Main one does not start.
-   * It does not draw in the empty canvas (canvas marking) and does not touch the arrow's waypoints;
-   * drawing inside a container and the arrow's tips continue.
+   * It does not draw in the empty canvas (canvas marking); drawing inside a container and every arrow handle
+   * (tips, waypoints, segments; stage #2798, decision 15) continue.
    */
   readonly perspectiveOpen?: boolean;
 }
@@ -377,8 +377,7 @@ function arrowIntentAt(
     return arrowsAt([shape], c, ctx.zoom).length > 0 ? LOCKED : null;
   }
   const handle = arrowHandleAt(shape, c, ctx.zoom);
-  // In a perspective, only the arrow's tips move: the route (waypoints) belongs to the Main one.
-  if (handle && ctx.perspectiveOpen && handle.kind !== 'end') return null;
+  // Every handle works in a perspective too (stage #2798, decision 15): the route goes to its own layout.
   return handle ? { kind: 'arrow-handle', arrowId, handle } : null;
 }
 
