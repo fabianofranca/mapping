@@ -832,7 +832,11 @@
       // absent, load `queue.json`, `meta.json`, and `log.json` via `fetch` from `../state` (or a
       // validated relative `?state=` override) and expose the same `calc`/`data`/`onData` contract.
       const createStandaloneDash = () => {
-        const datasets = { queue: [], meta: [], log: [] };
+        const datasets = Object.assign(Object.create(null), {
+          queue: [],
+          meta: [],
+          log: [],
+        });
         const calcs = new Map();
         const listeners = [];
         let started = false;
@@ -854,7 +858,9 @@
               return fallback;
             }
             const clean = raw.replace(/\/+$/, '');
-            return clean || fallback;
+            const rest = clean.startsWith('../') ? clean.slice(3) : clean;
+            if (!rest || rest.split('/').includes('..')) return fallback;
+            return clean;
           } catch (e) {
             return fallback;
           }

@@ -101,7 +101,7 @@ function makeFixture(): FixtureData {
             retrabalhos: 0,
             volta: 2,
             estado: 'ativo',
-            resumo: { veredito: 'em observação' },
+            resumo: { veredito: 'promover' },
           },
         ],
         requests: [
@@ -280,11 +280,17 @@ describe('painel/index.html standalone fetch adapter (QS3, #3409)', () => {
 
     for (const [search, expectedBase] of [
       ['?state=custom/state', 'custom/state'],
+      ['?state=custom/state/', 'custom/state'],
       ['?state=./nested/state', './nested/state'],
+      ['?state=../state', '../state'],
+      ['?state=', '../state'],
       ['?state=https://evil.test/s', '../state'],
       ['?state=//evil.test/s', '../state'],
       ['?state=foo\\bar', '../state'],
       ['?state=/etc/passwd', '../state'],
+      ['?state=../../etc', '../state'],
+      ['?state=a/../../b', '../state'],
+      ['?state=../', '../state'],
     ] as const) {
       const fetchMock = mockFetchForFixture(fixture);
       vi.stubGlobal('fetch', fetchMock);
@@ -304,7 +310,7 @@ describe('painel/index.html standalone fetch adapter (QS3, #3409)', () => {
     }
   });
 
-  it('displays a concise error in #mp-cur on HTTP error, network failure, or non-array JSON without unhandled rejections', async () => {
+  it('displays a concise error in #mp-cur on HTTP error, network failure, malformed JSON, or non-array JSON without unhandled rejections', async () => {
     const unhandled: unknown[] = [];
     const onUnhandled = (reason: unknown) => unhandled.push(reason);
     process.on('unhandledRejection', onUnhandled);
@@ -330,7 +336,25 @@ describe('painel/index.html standalone fetch adapter (QS3, #3409)', () => {
       await flushPromises();
       expect(document.querySelector('#mp-cur')?.textContent).toMatch(/network down/);
 
-      // 3) Non-array JSON payload
+      // 3) Malformed JSON payload (SyntaxError from res.json)
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(
+          async () =>
+            ({
+              ok: true,
+              status: 200,
+              json: async () => {
+                throw new SyntaxError('Unexpected token');
+              },
+            }) as unknown as Response,
+        ),
+      );
+      runStandalone();
+      await flushPromises();
+      expect(document.querySelector('#mp-cur')?.textContent).toMatch(/Unexpected token/);
+
+      // 4) Non-array JSON payload
       vi.stubGlobal(
         'fetch',
         vi.fn(
