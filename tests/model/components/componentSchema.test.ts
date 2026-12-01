@@ -897,3 +897,97 @@ describe('component.schema.json — arcs on ellipse (FG6)', () => {
     });
   });
 });
+
+describe('component.schema.json — blendMode (FB1 of #3131)', () => {
+  function withBlend(value: unknown): Record<string, unknown> {
+    const c = clone();
+    c.formatVersion = 4;
+    (c.template as Record<string, unknown>).blendMode = value;
+    return c;
+  }
+
+  it('accepts each of the 16 literals and an expression, like the parser', () => {
+    for (const value of [
+      'normal',
+      'multiply',
+      'color-dodge',
+      'luminosity',
+      { $field: 'mode' },
+      { $if: { $field: 'dark' }, then: 'screen', else: 'multiply' },
+    ]) {
+      const c = withBlend(value);
+      expect(checkSchema(schema, c), JSON.stringify(value)).toEqual([]);
+      expect(parseComponent(c).ok, JSON.stringify(value)).toBe(true);
+    }
+  });
+
+  it('rejects a literal outside the set, like the parser', () => {
+    for (const value of ['plus-lighter', 'Multiply', 3, true]) {
+      const c = withBlend(value);
+      expect(checkSchema(schema, c).length, JSON.stringify(value)).toBeGreaterThan(0);
+      expect(parseComponent(c).ok, JSON.stringify(value)).toBe(false);
+    }
+  });
+});
+
+describe('component.schema.json — a negative gap (FB4 of #3131)', () => {
+  const frame = (layout: Record<string, unknown>): Record<string, unknown> => {
+    const c = clone();
+    c.formatVersion = 4;
+    (c.template as Record<string, unknown>).layout = layout;
+    return c;
+  };
+  const repeat = (extra: Record<string, unknown>): Record<string, unknown> => {
+    const c = clone();
+    c.formatVersion = 4;
+    (c.template as Record<string, unknown>).children = [
+      {
+        type: 'repeat',
+        field: 'rows',
+        template: { type: 'frame', layout: { type: 'row' }, children: [] },
+        ...extra,
+      },
+    ];
+    return c;
+  };
+
+  it('accepts a negative gap in a row or column layout, literal or by expression, like the parser', () => {
+    for (const gap of [-8, 0, 4, { $field: 'g', default: -8 }]) {
+      for (const type of ['row', 'column']) {
+        const c = frame({ type, gap });
+        expect(checkSchema(schema, c), JSON.stringify(gap)).toEqual([]);
+        expect(parseComponent(c).ok, JSON.stringify(gap)).toBe(true);
+      }
+    }
+  });
+
+  it('accepts a negative gap in a repeat, like the parser', () => {
+    for (const extra of [
+      { direction: 'row', gap: -4 },
+      { layout: { type: 'column', gap: -4 } },
+    ]) {
+      const c = repeat(extra);
+      expect(checkSchema(schema, c), JSON.stringify(extra)).toEqual([]);
+      expect(parseComponent(c).ok, JSON.stringify(extra)).toBe(true);
+    }
+  });
+
+  it('rejects a non-number gap, like the parser', () => {
+    for (const gap of ['x', true]) {
+      const c = frame({ type: 'row', gap });
+      expect(checkSchema(schema, c).length, JSON.stringify(gap)).toBeGreaterThan(0);
+      expect(parseComponent(c).ok, JSON.stringify(gap)).toBe(false);
+    }
+  });
+
+  it('keeps a literal grid gap and lineGap at 0 or more, like the parser', () => {
+    for (const layout of [
+      { type: 'grid', columns: 2, gap: -1 },
+      { type: 'grid', columns: 2, lineGap: -1 },
+    ]) {
+      const c = frame(layout);
+      expect(checkSchema(schema, c).length, JSON.stringify(layout)).toBeGreaterThan(0);
+      expect(parseComponent(c).ok, JSON.stringify(layout)).toBe(false);
+    }
+  });
+});

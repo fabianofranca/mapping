@@ -1,0 +1,71 @@
+{
+  "format": "mapping-spec",
+  "formatVersion": 28,
+  "id": "format-blend-runs-gap",
+  "name": "Blend, runs, gap and ignorePadding",
+  "version": 1,
+  "description": "The test library of the blend-runs-gap stage (script R59). The Blend card (`blend-card`) layers a `multiply` rect, a `screen` ellipse and a `luminosity` rect over a solid fill; the Blend sticker (`blend-sticker`) is a `multiply` root; the Status text (`status-text`) draws a text, an icon and a text from a `pieces` table whose `kind` picks the run; the Avatar row (`avatar-row`) overlaps four circles with a gap of -8; the Bleed card (`bleed-card`) has a header that ignores the padding; the Stack (`stack`) overlaps its Tiles (`tile`) with a slot gap of -12.",
+  "icons": "icons/icons.json",
+  "layers": [
+    {
+      "id": "blend",
+      "name": "Blend",
+      "color": "#7C3AED",
+      "annotationTypes": [
+        {
+          "id": "blend-card",
+          "name": "Blend card",
+          "component": "components/blend-card.json",
+          "fields": []
+        },
+        {
+          "id": "blend-sticker",
+          "name": "Blend sticker",
+          "component": "components/blend-sticker.json",
+          "fields": []
+        },
+        {
+          "id": "status-text",
+          "name": "Status text",
+          "component": "components/status-text.json",
+          "fields": [
+            {
+              "key": "pieces",
+              "type": "table",
+              "columns": [
+                { "key": "kind", "type": "string" },
+                { "key": "text", "type": "string" },
+                { "key": "name", "type": "string" }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "avatar-row",
+          "name": "Avatar row",
+          "component": "components/avatar-row.json",
+          "fields": []
+        },
+        {
+          "id": "bleed-card",
+          "name": "Bleed card",
+          "component": "components/bleed-card.json",
+          "fields": []
+        },
+        {
+          "id": "stack",
+          "name": "Stack",
+          "component": "components/stack.json",
+          "fields": [],
+          "slots": [{ "id": "tiles", "name": "Tiles", "accepts": ["tile"] }]
+        },
+        {
+          "id": "tile",
+          "name": "Tile",
+          "component": "components/tile.json",
+          "fields": [{ "key": "color", "type": "string", "default": "#DB2777" }]
+        }
+      ]
+    }
+  ]
+}

@@ -16,7 +16,7 @@
  */
 
 import type { Box } from './box';
-import type { ImageFit } from './componentFormat';
+import type { BlendMode, ImageFit } from './componentFormat';
 import type { RunLayout } from './richText';
 
 export interface Point {
@@ -267,6 +267,13 @@ interface NodeBase {
    * `component` node). The tree stays whole; `splitOverlay` cuts it for whoever draws.
    */
   readonly overlay?: true;
+  /**
+   * Mixes the node's shapes with what the component drawings of the same space painted under them
+   * (`blendMode` of the template node, one of the CSS `mix-blend-mode` values); absent = `normal`. It is
+   * the node's own value: each shape blends on its own with the mode of its nearest node (self or
+   * ancestor) that is not `normal`, which whoever draws resolves down the tree.
+   */
+  readonly blendMode?: BlendMode;
   /** The node's local box (px); in `path` and `line` it is the box of the points, informative. */
   readonly width: number;
   readonly height: number;

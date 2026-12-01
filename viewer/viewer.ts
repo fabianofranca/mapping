@@ -1,10 +1,11 @@
 /**
  * Embeddable viewer: shows ONE screen of the component library in a host container, with no
- * framework. It creates its own `Konva.Stage` with two layers: the content one (the `artboard`
- * with the screen background at index 0 of the group and, on top of it, the `ScreenRenderer`) and
- * the overlay one (hover and selection rectangles, `listening: false`).
+ * framework. It creates its own `Konva.Stage` with three layers: the background one (the `artboard`
+ * with the screen background), the content one (the `ScreenRenderer`'s drawings, which a `blendMode`
+ * mixes only with each other, never with the background) and the overlay one (hover and selection
+ * rectangles, `listening: false`).
  *
- * Scale and position (framing) live on the STAGE, not on the groups: both layers share the same
+ * Scale and position (framing) live on the STAGE, not on the groups: all layers share the same
  * transformation and the overlay follows the content, with the boxes in screen coordinates. There
  * is no pan or wheel zoom: the host sizes the container and the `ResizeObserver` (when it exists)
  * reframes. Drawing happens at most once per frame.
@@ -277,11 +278,14 @@ export function createViewer(
   // The size changes through `resizeStage`, which redraws only once (Konva's listener would
   // redraw synchronously on each of the two properties).
   stage.off('widthChange.konva heightChange.konva');
+  // The screen background (`artboard`) has a layer of its own, below the drawings': a `blendMode` of a component
+  // mixes only with the drawings of the content layer, never with the background (decision 3 of #3131).
+  const background = new Layer();
   const content = new Layer();
   const overlay = new Layer({ listening: false });
   const screenGroup = new Group();
   const artboard = new Rect({ fill: '#FFFFFF', visible: false });
-  screenGroup.add(artboard);
+  background.add(artboard);
   content.add(screenGroup);
   const hoverRect = new Rect({
     stroke: hoverColor,
@@ -291,7 +295,7 @@ export function createViewer(
     visible: false,
   });
   overlay.add(hoverRect);
-  stage.add(content, overlay);
+  stage.add(background, content, overlay);
 
   const measure = options.measure ?? konvaMeasurer;
   const fonts: HostFonts = options.fonts ?? viewerHostFonts();
@@ -458,7 +462,7 @@ export function createViewer(
     });
     const changed = renderer.update(withFonts(library), current, {
       force,
-      zBase: 1,
+      zBase: 0,
       ...(direction !== undefined ? { direction } : {}),
     });
     if (screen && fittedKey !== fitKeyOf(screen)) applyFit();

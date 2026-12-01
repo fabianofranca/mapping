@@ -41,8 +41,13 @@ function stageOf(el: HTMLElement): Konva.Stage {
 }
 
 /** The overlay rectangles (the layer that does not listen to events). */
+/** The stage's layers, bottom to top: the screen background, the drawings (content) and the hover/selection overlay. */
+const BACKGROUND = 0;
+const CONTENT = 1;
+const OVERLAY = 2;
+
 function overlayRects(stage: Konva.Stage): Konva.Rect[] {
-  const layer = stage.getLayers()[1];
+  const layer = stage.getLayers()[OVERLAY];
   return layer ? layer.find<Konva.Rect>('Rect') : [];
 }
 
@@ -78,18 +83,21 @@ describe('createViewer', () => {
     const viewer = make(el);
     viewer.update({ library, screen: SAMPLE_SCREEN });
     const stage = stageOf(el);
-    const artboard = stage.getLayers()[0]?.findOne<Konva.Rect>('Rect');
+    const artboard = stage.getLayers()[BACKGROUND]?.findOne<Konva.Rect>('Rect');
     expect(artboard?.fill()).toBe(SAMPLE_SCREEN.background);
     expect(artboard?.size()).toEqual({
       width: SAMPLE_SCREEN.width,
       height: SAMPLE_SCREEN.height,
     });
-    const group = stage.getLayers()[0]?.getChildren()[0] as Konva.Group;
-    // The artboard is index 0; the instances come after, in drawing order.
-    expect(group.getChildren()[0]).toBe(artboard);
-    expect(group.getChildren()).toHaveLength(1 + SAMPLE_SCREEN.instances.length);
+    // The background has a layer of its own, below the drawings: a `blendMode` never mixes with it.
+    expect(stage.getLayers()).toHaveLength(3);
+    expect(stage.getLayers()[BACKGROUND]?.getChildren()).toEqual([artboard]);
+    const group = stage.getLayers()[CONTENT]?.getChildren()[0] as Konva.Group;
+    // The group holds only the instances, in drawing order.
+    expect(group.getChildren()).not.toContain(artboard);
+    expect(group.getChildren()).toHaveLength(SAMPLE_SCREEN.instances.length);
     expect(
-      (group.getChildren()[1] as Konva.Node | undefined)?.getAttr('instanceId'),
+      (group.getChildren()[0] as Konva.Node | undefined)?.getAttr('instanceId'),
     ).toBe('i-bar');
     expect(viewer.warnings().size).toBe(0);
   });
@@ -243,7 +251,7 @@ describe('createViewer', () => {
     const el = container(800, 600);
     make(el, { library, screen: SAMPLE_SCREEN });
     frames.splice(0).forEach((frame) => frame());
-    const draw = vi.spyOn(stageOf(el).getLayers()[0] as Konva.Layer, 'draw');
+    const draw = vi.spyOn(stageOf(el).getLayers()[CONTENT] as Konva.Layer, 'draw');
     Object.defineProperty(el, 'clientWidth', { value: 500, configurable: true });
     Object.defineProperty(el, 'clientHeight', { value: 300, configurable: true });
     notify?.();
@@ -258,7 +266,7 @@ describe('createViewer', () => {
     const el = container();
     const viewer = make(el, { library, screen: SAMPLE_SCREEN });
     const stage = stageOf(el);
-    const overlay = stage.getLayers()[1];
+    const overlay = stage.getLayers()[OVERLAY];
     expect(overlay?.listening()).toBe(false);
     const boxOf = (id: string) => SAMPLE_SCREEN.instances.find((i) => i.id === id)?.box;
 
@@ -344,7 +352,7 @@ describe('createViewer', () => {
         ?.visible(),
     ).toBe(true);
 
-    const artboard = stage.getLayers()[0]?.findOne('Rect');
+    const artboard = stage.getLayers()[BACKGROUND]?.findOne('Rect');
     stage.fire('mousemove', { target: artboard, evt: new MouseEvent('mousemove') });
     expect(onHover).toHaveBeenLastCalledWith(undefined);
     expect(onHover).toHaveBeenCalledTimes(2);
@@ -522,9 +530,10 @@ describe('createViewer', () => {
     expect(viewer.boxOf('i-bar')).toBeDefined();
     viewer.update({ screen: undefined });
     expect(viewer.boxOf('i-bar')).toBeUndefined();
-    const group = stageOf(el).getLayers()[0]?.getChildren()[0] as Konva.Group;
-    expect(group.getChildren()).toHaveLength(1);
-    expect(group.getChildren()[0]?.visible()).toBe(false);
+    const stage = stageOf(el);
+    const group = stage.getLayers()[CONTENT]?.getChildren()[0] as Konva.Group;
+    expect(group.getChildren()).toHaveLength(0);
+    expect(stage.getLayers()[BACKGROUND]?.getChildren()[0]?.visible()).toBe(false);
     expect(viewer.toDataURL()).toBe('');
     viewer.update({ screen: SAMPLE_SCREEN });
     expect(viewer.boxOf('i-bar')).toBeDefined();
@@ -551,7 +560,7 @@ describe('createViewer', () => {
     const viewer = make(el, { library, screen: SAMPLE_SCREEN });
     const url = viewer.toDataURL(1);
     expect(url).toBe('data:image/png;base64,AA');
-    expect(stageOf(el).getLayers()[1]?.visible()).toBe(true);
+    expect(stageOf(el).getLayers()[OVERLAY]?.visible()).toBe(true);
   });
 
   it('dispose does not throw, destroys the stage and ignores updates afterwards', () => {

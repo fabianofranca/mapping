@@ -1,0 +1,45 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "status-text",
+  "name": "Status text",
+  "description": "A line whose pieces come from a table: each row chooses a text run or an icon run by its kind. An unknown kind draws nothing.",
+  "size": { "width": 200, "height": 24 },
+  "sizing": { "width": "hug", "height": "hug" },
+  "preview": {
+    "pieces": [
+      { "kind": "text", "text": "Paid ", "name": "" },
+      { "kind": "icon", "text": "", "name": "check" },
+      { "kind": "text", "text": " today", "name": "" }
+    ]
+  },
+  "template": {
+    "type": "frame",
+    "name": "box",
+    "width": "hug",
+    "height": "hug",
+    "layout": { "type": "column", "align": "start", "justify": "start" },
+    "children": [
+      {
+        "type": "text",
+        "name": "body",
+        "width": "hug",
+        "height": "hug",
+        "color": "#111111",
+        "font": { "size": 16, "lineHeight": 24 },
+        "runs": [
+          {
+            "field": "pieces",
+            "template": {
+              "$switch": "kind",
+              "cases": {
+                "text": { "text": { "$field": "text" } },
+                "icon": { "icon": { "$field": "name" }, "size": 16, "color": "#16A34A" }
+              }
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

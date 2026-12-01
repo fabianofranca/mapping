@@ -1,0 +1,23 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "stack",
+  "name": "Stack",
+  "description": "A row slot whose Tiles overlap by 12 (a gap of -12), the later Tile on top.",
+  "size": { "width": 200, "height": 56 },
+  "template": {
+    "type": "frame",
+    "name": "stack",
+    "layout": { "type": "none" },
+    "fill": "#F3F4F6",
+    "children": [
+      {
+        "type": "slot",
+        "id": "tiles",
+        "name": "tiles",
+        "anchors": { "left": 0, "right": 0, "top": 0, "bottom": 0 },
+        "layout": { "type": "row", "padding": 8, "gap": -12, "align": "center" }
+      }
+    ]
+  }
+}

@@ -2,7 +2,7 @@
  * Minimal JSON Schema checker for the tests (no dependency). Understands only the subset
  * used in `docs/*.schema.json`: type (including list), enum, const, required, properties,
  * additionalProperties, items, prefixItems, $ref/$defs, oneOf, anyOf, pattern, minimum, maximum,
- * exclusiveMinimum, minLength, minItems, maxItems, propertyNames (`pattern` only). An unknown keyword fails (it is not ignored).
+ * exclusiveMinimum, minLength, minItems, maxItems, uniqueItems, propertyNames (`pattern` only). An unknown keyword fails (it is not ignored).
  */
 type Rec = Record<string, unknown>;
 
@@ -30,6 +30,7 @@ const KNOWN = new Set([
   'minLength',
   'minItems',
   'maxItems',
+  'uniqueItems',
   'propertyNames',
 ]);
 
@@ -107,6 +108,11 @@ function walk(root: Rec, schema: unknown, value: unknown, at: string): string[] 
       out.push(`${at}: too few items`);
     if (typeof schema.maxItems === 'number' && value.length > schema.maxItems)
       out.push(`${at}: too many items`);
+    if (
+      schema.uniqueItems === true &&
+      new Set(value.map((v) => JSON.stringify(v))).size < value.length
+    )
+      out.push(`${at}: repeated items`);
     const prefix = Array.isArray(schema.prefixItems) ? schema.prefixItems : [];
     value.forEach((item, i) => {
       const s = i < prefix.length ? prefix[i] : schema.items;

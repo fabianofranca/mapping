@@ -1,4 +1,6 @@
+import type { BlendMode } from '../../src/model/components/componentFormat';
 import type { Point } from '../../src/model/components/scene';
+import { blendOver } from './blendModes';
 import type { PixelRect, Raster } from './raster';
 
 // Rasterizer effects: stroke dashing and the blurred shadow mask.
@@ -172,7 +174,8 @@ export const MAX_SHADOW_PIXELS = 4096 * 4096;
 
 /**
  * Paints the shadow: `mask` is the coverage (0..1) of the outline in `box` (raster pixels); it is
- * blurred (`sigma`), shifted by `offset` (`dx`, `dy`) and blended in `color` over `raster`, within `clip`.
+ * blurred (`sigma`), shifted by `offset` (`dx`, `dy`) and blended in `color` over `raster`, within `clip`
+ * (with `mode`, a node's `blendMode`: `normal` is the plain paint).
  */
 export function compositeShadow(
   raster: Raster,
@@ -182,6 +185,7 @@ export function compositeShadow(
   offset: { dx: number; dy: number },
   color: { rgb: readonly [number, number, number]; alpha: number },
   clip: PixelRect,
+  mode: BlendMode = 'normal',
 ): void {
   blurAlpha(mask, box.width, box.height, sigma);
   const x0 = Math.max(0, Math.floor(clip.x));
@@ -196,6 +200,18 @@ export function compositeShadow(
       if (a <= 0.002) continue;
       const i = (y * raster.width + x) * 4;
       const dstA = raster.data[i + 3]! / 255;
+      if (mode !== 'normal' && dstA > 0) {
+        const { data } = raster;
+        const out = blendOver(
+          mode,
+          [data[i]!, data[i + 1]!, data[i + 2]!],
+          dstA,
+          color.rgb,
+          Math.min(1, a),
+        );
+        data.set([out.rgb[0], out.rgb[1], out.rgb[2], out.alpha * 255], i);
+        continue;
+      }
       const outA = a + dstA * (1 - a);
       for (let c = 0; c < 3; c++) {
         raster.data[i + c] =
@@ -210,7 +226,7 @@ export function compositeShadow(
  * Paints an inner shadow (CSS `inset`): `hole` is the coverage (0..1) of the shape shrunk by
  * `spread` and already shifted by the offset, `inside` the coverage of the shape itself, both in
  * `box`. The inverted `hole` is blurred (`sigma`) and multiplied by `inside`, and the result is
- * blended in `color` over `raster`, within `clip`.
+ * blended in `color` over `raster`, within `clip` (with `mode`, as `compositeShadow`).
  */
 export function compositeInnerShadow(
   raster: Raster,
@@ -219,11 +235,12 @@ export function compositeInnerShadow(
   sigma: number,
   color: { rgb: readonly [number, number, number]; alpha: number },
   clip: PixelRect,
+  mode: BlendMode = 'normal',
 ): void {
   const { hole, inside } = masks;
   const mask = new Float32Array(hole.length);
   for (let i = 0; i < mask.length; i++) mask[i] = 1 - hole[i]!;
   blurAlpha(mask, box.width, box.height, sigma);
   for (let i = 0; i < mask.length; i++) mask[i] = mask[i]! * inside[i]!;
-  compositeShadow(raster, mask, box, 0, { dx: 0, dy: 0 }, color, clip);
+  compositeShadow(raster, mask, box, 0, { dx: 0, dy: 0 }, color, clip, mode);
 }

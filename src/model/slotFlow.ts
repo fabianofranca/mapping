@@ -39,7 +39,7 @@ export function slotFlows(
   );
   return new Map(
     componentSlots(drawn.component).map((slot) => {
-      const layout = resolveSlotLayout(slot, values);
+      const layout = resolveSlotLayout(slot, values, drawn.component.formatVersion);
       const wraps = layout.wrap !== 'none' && layout.type !== 'grid';
       const flow: SlotFlow = {
         type: wraps ? 'grid' : layout.type,

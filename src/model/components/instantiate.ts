@@ -77,6 +77,7 @@ import type {
   LayoutJustify,
   LayoutWrap,
   ImageFit,
+  BlendMode,
   ImageTemplate,
   IntrinsicSize,
   EllipseTemplate,
@@ -93,7 +94,7 @@ import type {
   TextTemplate,
 } from './componentFormat';
 import type { Box } from './box';
-import { IMAGE_FITS_V4, STROKE_SIDES, isRunsTable } from './componentFormat';
+import { BLEND_MODES, IMAGE_FITS_V4, STROKE_SIDES, isRunsTable } from './componentFormat';
 import { clipBoxOf } from './clipBox';
 import { arcPath } from './arc';
 import { clampGrayscale, grayscaleNode } from './grayscale';
@@ -145,6 +146,7 @@ import { createMessageSet, textsOf, type Params } from '../messages/collector';
 import type { ModelMessageTemplateCode } from '../messages';
 import type { ModelMessage } from '../modelMessage';
 import { expandRepeats } from './repeat';
+import { flowExtent } from './flexShare';
 import { applyGaps } from './strokeGaps';
 import { approximateExtents, lineBaseline, type CapMetrics } from './baseline';
 import { withMeasureMemo } from './measureCache';
@@ -637,6 +639,14 @@ interface Placement {
   /** Out of the flow (`position: "absolute"` in a `row`, `column` or `grid` parent). */
   readonly absolute?: true;
 }
+
+/** Padding px a child takes off on the physical start (left/top) and end (right/bottom) of an axis (`ignorePadding`). */
+interface Bleed {
+  readonly start: number;
+  readonly end: number;
+}
+
+type PaddingSide = 'left' | 'right' | 'top' | 'bottom';
 
 /** Space of one axis when sizing the children: null `content` = the parent is being measured (hug). */
 interface AxisSpace {
@@ -1630,6 +1640,12 @@ function createEngine(
     grid: gridTracksOf(spec),
   });
 
+  /** The `row`/`column` gap: a negative one overlaps the children from formatVersion 4; before it counts as 0, and the grid always does. */
+  const flowGapOf = (expr: Expr<number> | undefined): number => {
+    const gap = num(expr, 0);
+    return original.formatVersion >= 4 ? gap : Math.max(0, gap);
+  };
+
   /** The frame's layout without the direction (`dir` ltr); `layoutOf` puts the node's effective one. */
   const layoutBase = (frame: FrameTemplate): FrameLayout => {
     const spec = frame.layout;
@@ -1640,7 +1656,7 @@ function createEngine(
       dir: 'ltr',
       kind,
       main: kind === 'row' ? 'w' : 'h',
-      gap: Math.max(0, num(spec.gap, 0)),
+      gap: flowGapOf(spec.gap),
       pad: paddingOf(spec.padding),
       align: checked(spec.align, alignsFor(kind), 'start', 'layout.align'),
       justify: checked(spec.justify, LAYOUT_JUSTIFIES, 'start', 'layout.justify'),
@@ -2295,9 +2311,12 @@ function createEngine(
     // Only `row` sums; `row` with `wrap` sums in `max-content` (a single line) and takes the largest in `min-content`.
     const sums =
       layout.kind === 'row' && (layout.wrap === 'none' || mode === 'max-content');
-    const total = sums
-      ? parts.reduce((sum, part) => sum + part, 0) + layout.gap * (parts.length - 1)
-      : maxOf(parts);
+    // `ignorePadding`: a row's ends lose their padding; a column's child takes its cross padding off its own part.
+    if (sums)
+      return flowExtent(parts, layout.gap) + padAxis(withMainBleed(layout, kids), 'w');
+    const bleeds = crossBleeds(layout, kids, 'w');
+    // Not floored at 0 per child: `hugTotal` takes the same largest `size - bleed`, so the three sizings agree.
+    const total = Math.max(...parts.map((part, i) => part - bleedTotal(bleeds?.[i])));
     return total + padding;
   };
 
@@ -2622,10 +2641,12 @@ function createEngine(
     axis: Axis,
     space: AxisSpace,
     others: readonly number[] | null,
+    bleeds?: readonly Bleed[],
   ): number[] => {
     const limits = kids.map((kid) => limitOf(kid.node, axis));
     const sizes = kids.map((kid, i): number | 'fill' => {
-      const size = kidSize(kid, axis, space, others?.[i], layout);
+      const kidSpace = bledSpace(space, bleeds?.[i], kid.node, axis);
+      const size = kidSize(kid, axis, kidSpace, others?.[i], layout);
       return size === 'fill' ? size : clampTo(limits[i] ?? NO_SIZE_LIMIT, size);
     });
     const tolerance = kids.some((kid) => kid.node.type === 'text') ? TEXT_TOLERANCE : EPS;
@@ -2650,16 +2671,122 @@ function createEngine(
     const numbers = sizes.map((s) => (s === 'fill' ? 0 : s));
     if (space.content !== null) {
       const content = space.content;
+      // A child that ignores padding is checked against the frame's box on that side.
+      const checked = numbers.map((n, i) => n - bleedTotal(bleeds?.[i]));
       const keep = (skip: boolean): number =>
         crossWidest(
           layout,
           kids.filter((kid) => !(skip && isIntended(kid))),
           axis,
-          numbers.filter((_, i) => !(skip && isIntended(kids[i] as Kid))),
+          checked.filter((_, i) => !(skip && isIntended(kids[i] as Kid))),
         );
       warnFit(nodeName(frame), keep(false) - content, keep(true) - content, tolerance);
     }
     return numbers;
+  };
+
+  // --- `ignorePadding` (decision 11 of #3131) -------------------------------------------------
+
+  const NO_SIDES: ReadonlySet<PaddingSide> = new Set();
+  const sidesMemo = new Map<TemplateNode, ReadonlySet<PaddingSide>>();
+
+  /** The physical sides of the parent's padding that a child lists in `ignorePadding` (`start`/`end` follow its direction). */
+  const ignoredSides = (node: TemplateNode): ReadonlySet<PaddingSide> => {
+    const listed = node.ignorePadding;
+    if (listed === undefined || listed.length === 0) return NO_SIDES;
+    let sides = sidesMemo.get(node);
+    if (sides === undefined) {
+      const rtl = dirOf(node) === 'rtl';
+      sides = new Set(
+        listed.map((side): PaddingSide => {
+          if (side === 'start') return rtl ? 'right' : 'left';
+          return side === 'end' ? (rtl ? 'left' : 'right') : side;
+        }),
+      );
+      sidesMemo.set(node, sides);
+    }
+    return sides;
+  };
+
+  const isFlow = (layout: FrameLayout): boolean =>
+    layout.kind === 'row' || layout.kind === 'column';
+
+  /** The padding of the physical sides of `axis` that `node` ignores, as a `Bleed` (0 when it ignores none). */
+  const bleedOfNode = (layout: FrameLayout, node: TemplateNode, axis: Axis): Bleed => {
+    const sides = ignoredSides(node);
+    const [start, end]: PaddingSide[] =
+      axis === 'w' ? ['left', 'right'] : ['top', 'bottom'];
+    return {
+      start: sides.has(start as PaddingSide) ? layout.pad[start as PaddingSide] : 0,
+      end: sides.has(end as PaddingSide) ? layout.pad[end as PaddingSide] : 0,
+    };
+  };
+
+  /**
+   * What each child takes off the padding on the cross axis: the child's area reaches the frame's
+   * edge on the ignored side. `undefined` when no child does, and in `none`, `grid`, `wrap` and
+   * `baseline` frames, where the cross sides have no effect.
+   */
+  const crossBleeds = (
+    layout: FrameLayout,
+    kids: readonly Kid[],
+    axis: Axis,
+  ): Bleed[] | undefined => {
+    if (!isFlow(layout) || layout.main === axis) return undefined;
+    if (layout.wrap !== 'none' || layout.align === 'baseline') return undefined;
+    const bleeds = kids.map((kid) => bleedOfNode(layout, kid.node, axis));
+    return bleeds.some((b) => b.start > 0 || b.end > 0) ? bleeds : undefined;
+  };
+
+  /**
+   * The padding of the main axis that the children at the two ends of the line take off: the
+   * first child for the physical start side, the last for the end side (swapped by `reverse` and
+   * by `rtl` on the horizontal axis, as `positionAxis` mirrors them).
+   */
+  const mainBleed = (layout: FrameLayout, kids: readonly Kid[]): Bleed => {
+    const axis = layout.main;
+    const first = kids[0];
+    const last = kids[kids.length - 1];
+    if (!isFlow(layout) || axis === null || first === undefined || last === undefined)
+      return { start: 0, end: 0 };
+    const firstAtStart = layout.reverse === (axis === 'w' && layout.dir === 'rtl');
+    return {
+      start: bleedOfNode(layout, (firstAtStart ? first : last).node, axis).start,
+      end: bleedOfNode(layout, (firstAtStart ? last : first).node, axis).end,
+    };
+  };
+
+  /** The layout with the main-axis padding that the children at the ends of the line take off. */
+  const withMainBleed = (layout: FrameLayout, kids: readonly Kid[]): FrameLayout => {
+    const { start, end } = mainBleed(layout, kids);
+    if (start === 0 && end === 0) return layout;
+    const { pad } = layout;
+    return {
+      ...layout,
+      pad:
+        layout.main === 'w'
+          ? { ...pad, left: pad.left - start, right: pad.right - end }
+          : { ...pad, top: pad.top - start, bottom: pad.bottom - end },
+    };
+  };
+
+  const bleedTotal = (bleed: Bleed | undefined): number =>
+    bleed === undefined ? 0 : bleed.start + bleed.end;
+
+  /** The space a child sees on the cross axis: the content area plus the padding it ignores (`fill` and `hug`; a percentage stays on the content). */
+  const bledSpace = (
+    space: AxisSpace,
+    bleed: Bleed | undefined,
+    node: TemplateNode,
+    axis: Axis,
+  ): AxisSpace => {
+    const spec = specOf(node, axis);
+    if (bleed === undefined || (spec !== 'fill' && spec !== 'hug')) return space;
+    const extra = bleedTotal(bleed);
+    return {
+      content: space.content === null ? null : space.content + extra,
+      bound: space.bound === null ? null : space.bound + extra,
+    };
   };
 
   /** The frame's size on an axis from the children (`hug`), with the padding. */
@@ -2669,6 +2796,7 @@ function createEngine(
     axis: Axis,
     sizes: readonly number[],
     padding: number,
+    bleeds?: readonly Bleed[],
   ): number => {
     if (sizes.length === 0) return padding;
     if (layout.kind === 'none') {
@@ -2680,11 +2808,8 @@ function createEngine(
       });
       return edge + padding;
     }
-    if (layout.main === axis)
-      return (
-        sizes.reduce((sum, s) => sum + s, 0) + layout.gap * (sizes.length - 1) + padding
-      );
-    return Math.max(...sizes) + padding;
+    if (layout.main === axis) return flowExtent(sizes, layout.gap) + padding;
+    return Math.max(...sizes.map((size, i) => size - bleedTotal(bleeds?.[i]))) + padding;
   };
 
   /** `start` and `end` swapped when the horizontal axis runs right to left. */
@@ -2711,6 +2836,7 @@ function createEngine(
     axis: Axis,
     sizes: readonly number[],
     total: number,
+    bleeds?: readonly Bleed[],
   ): number[] => {
     const startPad = axis === 'w' ? layout.pad.left : layout.pad.top;
     const endPad = axis === 'w' ? layout.pad.right : layout.pad.bottom;
@@ -2747,10 +2873,14 @@ function createEngine(
       });
     }
     const align = logicalSide(layout.align, flipSide);
-    return sizes.map((size) => {
-      if (align === 'center') return startPad + (content - size) / 2;
-      if (align === 'end') return startPad + content - size;
-      return startPad;
+    return sizes.map((size, i) => {
+      // The area of a child that ignores padding reaches the frame's edge on that side.
+      const bleed = bleeds?.[i];
+      const from = startPad - (bleed?.start ?? 0);
+      const area = content + bleedTotal(bleed);
+      if (align === 'center') return from + (area - size) / 2;
+      if (align === 'end') return from + area - size;
+      return from;
     });
   };
 
@@ -2896,7 +3026,16 @@ function createEngine(
         name: nodeName(frame),
       });
     const tolerance = kids.some((kid) => kid.node.type === 'text') ? TEXT_TOLERANCE : EPS;
-    const resolved = broken.lines.map((indices) => {
+    // `ignorePadding`: the ends of each line lose their padding on the main axis.
+    const lineLayouts = broken.lines.map((indices) =>
+      withMainBleed(
+        layout,
+        indices.map((i) => kids[i] as Kid),
+      ),
+    );
+    const lineBleed = (k: number): number =>
+      padAxis(layout, space.main) - padAxis(lineLayouts[k] ?? layout, space.main);
+    const resolved = broken.lines.map((indices, k) => {
       const lineSizes = indices.map((i) =>
         sizes[i] === 'fill' && space.mainContent === null
           ? (bases[i] ?? 0)
@@ -2907,7 +3046,7 @@ function createEngine(
         layout,
         lineSizes,
         indices.map((i) => limitOf((kids[i] as Kid).node, space.main)),
-        space.mainContent,
+        space.mainContent === null ? null : space.mainContent + lineBleed(k),
         tolerance,
         weightsFor(
           indices.map((i) => kids[i] as Kid),
@@ -2916,16 +3055,25 @@ function createEngine(
         indices.map((i) => isIntended(kids[i] as Kid)),
       );
     });
-    const usedOf = (line: readonly number[]) =>
-      line.reduce((sum, v) => sum + v, 0) + layout.gap * Math.max(0, line.length - 1);
-    const total = mainTotal(maxOf(resolved.map(usedOf)));
+    // The widest line, with its own padding: a line narrower than the padding it ignores may go below 0.
+    const widest = resolved.reduce(
+      (most, line, k) => Math.max(most, flowExtent(line, layout.gap) - lineBleed(k)),
+      -Infinity,
+    );
+    const total = mainTotal(Number.isFinite(widest) ? widest : 0);
     const lines = broken.lines.map((indices, k): WrappedLine => {
       const lineKids = indices.map((i) => kids[i] as Kid);
       const main = resolved[k] ?? [];
       return {
         kids: lineKids,
         main,
-        mainPos: positionAxis(layout, lineKids, space.main, main, total),
+        mainPos: positionAxis(
+          lineLayouts[k] ?? layout,
+          lineKids,
+          space.main,
+          main,
+          total,
+        ),
         ...crossOfLine(space, lineKids, main),
       };
     });
@@ -3346,14 +3494,20 @@ function createEngine(
   /** The plan of the children that take part in the flow (all of them in a `none` frame). */
   const planFlow = (
     frame: FrameTemplate,
-    layout: FrameLayout,
+    declared: FrameLayout,
     kids: readonly Kid[],
     w: number | null,
     h: number | null,
     bounds: Limits,
   ): Plan => {
-    if (layout.kind === 'grid') return planGrid(frame, layout, kids, w, h, bounds);
-    if (layout.wrap !== 'none') return planWrapped(frame, layout, kids, w, h, bounds);
+    if (declared.kind === 'grid') return planGrid(frame, declared, kids, w, h, bounds);
+    if (declared.wrap !== 'none') return planWrapped(frame, declared, kids, w, h, bounds);
+    // `ignorePadding`: the ends of the main axis lose their padding; the cross axis grows per child.
+    const bleeds = {
+      w: crossBleeds(declared, kids, 'w'),
+      h: crossBleeds(declared, kids, 'h'),
+    };
+    const layout = withMainBleed(declared, kids);
     const padW = layout.pad.left + layout.pad.right;
     const padH = layout.pad.top + layout.pad.bottom;
     const baselined = layout.kind === 'row' && layout.align === 'baseline';
@@ -3371,20 +3525,38 @@ function createEngine(
           content: null,
           bound: limit === null ? null : Math.max(0, limit - pad),
         };
-        const preliminary = resolveAxis(frame, layout, kids, axis, space, others);
+        const preliminary = resolveAxis(
+          frame,
+          layout,
+          kids,
+          axis,
+          space,
+          others,
+          bleeds[axis],
+        );
         total =
           baselined && axis === 'h'
             ? baselineExtent(kids, others ?? [], preliminary) + pad
-            : hugTotal(layout, kids, axis, preliminary, pad);
+            : hugTotal(layout, kids, axis, preliminary, pad, bleeds[axis]);
       }
       const space: AxisSpace = { content: Math.max(0, total - pad), bound: null };
-      return { total, sizes: resolveAxis(frame, layout, kids, axis, space, others) };
+      return {
+        total,
+        sizes: resolveAxis(frame, layout, kids, axis, space, others, bleeds[axis]),
+      };
     };
 
     const horizontal = solve('w', w, null);
     const vertical = solve('h', h, horizontal.sizes);
-    const xs = positionAxis(layout, kids, 'w', horizontal.sizes, horizontal.total);
-    const ys = positionAxis(layout, kids, 'h', vertical.sizes, vertical.total);
+    const xs = positionAxis(
+      layout,
+      kids,
+      'w',
+      horizontal.sizes,
+      horizontal.total,
+      bleeds.w,
+    );
+    const ys = positionAxis(layout, kids, 'h', vertical.sizes, vertical.total, bleeds.h);
     if (baselined)
       baselineShifts(kidBaselines(kids, horizontal.sizes, vertical.sizes)).forEach(
         (offset, i) => (ys[i] = layout.pad.top + offset),
@@ -3671,6 +3843,27 @@ function createEngine(
       ? { overlay: true }
       : {};
 
+  /**
+   * The evaluated `blendMode`; with no value, an empty one or `normal` the node has none; a value outside the 16
+   * (from an expression) is `normal` with a warning.
+   */
+  const blendModeOf = (node: TemplateNode): { blendMode?: BlendMode } => {
+    const value = ev<unknown>(node.blendMode as Expr<unknown> | undefined, undefined);
+    if (value === undefined || value === null || value === '') return {};
+    const mode = allowedValue(value, BLEND_MODES);
+    if (mode === undefined) {
+      invalidValue('blendMode', value);
+      return {};
+    }
+    return mode === 'normal' ? {} : { blendMode: mode };
+  };
+
+  /** The inner root's own non-normal mode is the nearer one and wins; otherwise the `component` node's reaches the drawing. */
+  const innerBlendOf = (
+    node: TemplateNode,
+    root: SceneNode,
+  ): { blendMode?: BlendMode } => (root.blendMode === undefined ? blendModeOf(node) : {});
+
   /** The evaluated `scale`; with no value or 1 the node does not scale, an invalid one (negative, not a number) is 1 with a warning. */
   const scaleOf = (node: TemplateNode): { scale?: number } => {
     const value = ev<unknown>(node.scale as Expr<unknown> | undefined, undefined);
@@ -3732,6 +3925,7 @@ function createEngine(
     transform: translate(x, y),
     ...rotationOf(node),
     ...scaleOf(node),
+    ...blendModeOf(node),
     ...overlayOf(node),
     width: w,
     height: h,
@@ -4241,6 +4435,7 @@ function createEngine(
       opacity: root.opacity * Math.min(1, Math.max(0, num(node.opacity, 1))),
       ...(rotation === 0 ? {} : { rotation }),
       ...(scale === 1 ? {} : { scale }),
+      ...innerBlendOf(node, root),
       ...overlayOf(node),
     };
   };
@@ -4407,7 +4602,10 @@ function createEngine(
       warn(message.code as ModelMessageTemplateCode, message.params);
     for (const [text, missing] of Object.entries(drawn.shortfalls ?? {}))
       shortfalls.set(text, Math.max(shortfalls.get(text) ?? 0, missing));
-    return drawn.root.children.length === 0 ? undefined : drawn.root;
+    // The slot's `blendMode` reaches its default content, unless the fallback's own root has a nearer one.
+    return drawn.root.children.length === 0
+      ? undefined
+      : { ...drawn.root, ...innerBlendOf(node, drawn.root) };
   };
 
   /** What the slot offers to its children: each `provide` evaluated with this instance's values. */
