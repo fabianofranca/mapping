@@ -12,7 +12,7 @@ function layersInUse(p: Project): Set<string> {
 
 /**
  * Whether an empty layer of `after` goes away: it is free and, in `before`, it had an annotation, did not
- * exist or was a specialization layer. A free layer empty in both stays (the person just created it).
+ * exist or was a specialization layer. A free layer that was already empty before the operation stays.
  */
 function isEmptied(
   layer: Layer,
