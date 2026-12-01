@@ -3512,6 +3512,12 @@ def write_render_output(dest, flag_name, content):
 def cmd_render_md(a):
     q_rows, meta, log_entries = load_render_state(a.dir)
     cfg = load_render_config(a.dir, a.config)
+    if cfg:
+        q_errors = validate_queue_config(cfg, partial=True)
+        if q_errors:
+            for key, reason in q_errors:
+                print(f"invalid: config/queue.json: {key} — {reason}")
+            return 1
     repo = resolve_render_repo(a.repo, cfg)
     if a.out is None and a.tower is None:
         sys.stdout.write(render_queue_markdown(q_rows, meta, log_entries, cfg, repo, tower=False))
@@ -3546,6 +3552,10 @@ TOOL_CAPABILITIES = ("code", "browser-xvfb", "claude-design", "spawn-children")
 ROUTING_MODES = ("only", "prefer")
 TOOL_ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
 HIGH_OR_ABOVE_EFFORTS = ("high", "xhigh", "max")
+DS_NO_PENDING_RE = re.compile(
+    r"^(?:[A-Za-z][A-Za-z0-9_-]*\s*:\s*)?(?:nenhum[ao]?|none|nothing|n/a|sem\s+pend[e\u00ea]ncias?|sem\s+impacto)(?:[\s.,;:(].*)?$",
+    re.IGNORECASE,
+)
 
 JOB_KIND_SPEC = {
     "epic_init": ("fast", "medium", ["code"]),
@@ -3564,12 +3574,14 @@ def is_plain_int(value):
     return isinstance(value, int) and not isinstance(value, bool)
 
 
-def validate_queue_config(cfg):
+def validate_queue_config(cfg, partial=False):
     errors = []
     if not isinstance(cfg, dict):
         return [("root", "must be a JSON object")]
     int_keys = ("paralelo", "default_lease_ttl_minutes", "tester_lease_ttl_minutes")
     for key in int_keys:
+        if partial and key not in cfg:
+            continue
         val = cfg.get(key)
         if not (is_plain_int(val) and val >= 1):
             errors.append((key, "must be an integer >= 1"))
@@ -3580,8 +3592,9 @@ def validate_queue_config(cfg):
     if "job_board" in cfg:
         if cfg["job_board"] not in ("on", "off"):
             errors.append(("job_board", "must be 'on' or 'off'"))
-    if not isinstance(cfg.get("escalate_tier_on_retry"), bool):
-        errors.append(("escalate_tier_on_retry", "must be a boolean"))
+    if not partial or "escalate_tier_on_retry" in cfg:
+        if not isinstance(cfg.get("escalate_tier_on_retry"), bool):
+            errors.append(("escalate_tier_on_retry", "must be a boolean"))
     return errors
 
 
@@ -3753,21 +3766,29 @@ def parse_row_phases(phases_str):
 
 
 def tester_effort_from_plan(plan):
-    """Extracts Tester effort from the ficha `testador=... ; visual=... ; <model effort>` segment."""
+    """Extracts Tester effort from the last segment of the ficha `testador=` group, ignoring punctuation."""
     if not plan:
         return "medium"
-    parts = [p.strip() for p in plan.replace(";", "|").split("|")]
-    for idx, part in enumerate(parts):
-        if part.startswith("visual="):
-            if idx + 1 < len(parts) and "=" not in parts[idx + 1]:
-                for tok in reversed(parts[idx + 1].split()):
-                    if tok in EFFORTS:
-                        return tok
+    for field in plan.split("|"):
+        stripped = field.strip()
+        if not stripped.startswith("testador="):
+            continue
+        segments = [s.strip() for s in stripped.split(";") if s.strip()]
+        if len(segments) < 2:
+            return "medium"
+        last = segments[-1]
+        if "=" in last:
+            return "medium"
+        for tok in reversed(last.split()):
+            cleaned = tok.strip(".,;:()[]{}\"'`")
+            if cleaned in EFFORTS:
+                return cleaned
+        return "medium"
     return "medium"
 
 
 def read_live_leases(store_dir, current_now):
-    """Returns {job_id: lease_dict} for non-expired lease files in <store>/leases/."""
+    """Returns {job_id: lease_dict} for valid, non-expired lease files in <store>/leases/."""
     leases_dir = os.path.join(store_dir, "leases")
     live = {}
     if not os.path.isdir(leases_dir):
@@ -3783,16 +3804,24 @@ def read_live_leases(store_dir, current_now):
             continue
         if not isinstance(data, dict):
             continue
-        job_id = data.get("job") or name[:-5]
+        job_id = data.get("job")
+        if not (isinstance(job_id, str) and job_id.strip()):
+            continue
         expires_at = data.get("expires_at")
-        if isinstance(expires_at, str) and expires_at and expires_at < current_now:
+        if not isinstance(expires_at, str):
+            continue
+        try:
+            exp_iso = check_iso(expires_at)
+        except Erro:
+            continue
+        if exp_iso < current_now:
             continue
         live[job_id] = data
     return live
 
 
 def ds_pendencias_has_items(text):
-    """Returns True if the `## Pendências` section contains at least one markdown list item."""
+    """Returns True if the `## Pendências` section contains at least one non-empty, non-placeholder list item."""
     in_section = False
     for line in text.splitlines():
         stripped = line.strip()
@@ -3803,6 +3832,9 @@ def ds_pendencias_has_items(text):
                 in_section = True
             continue
         if in_section and (stripped.startswith("- ") or stripped.startswith("* ")):
+            item = stripped[2:].strip()
+            if not item or DS_NO_PENDING_RE.fullmatch(item):
+                continue
             return True
     return False
 
@@ -3811,17 +3843,36 @@ def check_claude_design_requirement(epic, mapping_dir):
     """Returns (requires_design: bool, unknown: bool) per decision 8."""
     if not mapping_dir or not epic or epic == "?":
         return True, True
+    if not os.path.isdir(mapping_dir):
+        return True, True
     branch = epic if epic.startswith("epic/") else f"epic/{epic}"
     slug = branch[len("epic/"):]
     if not slug or ".." in slug or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", slug):
         return True, True
-    fetch_res = run_git(mapping_dir, "fetch", "--quiet", "--depth=1", "--", "origin", f"refs/heads/epic/{slug}")
-    if fetch_res.returncode != 0:
+    try:
+        fetch_res = run_git(mapping_dir, "fetch", "--quiet", "--", "origin", f"refs/heads/epic/{slug}")
+        if fetch_res.returncode != 0:
+            return True, True
+        show_res = run_git(mapping_dir, "show", f"FETCH_HEAD:docs/design-system/{slug}.md")
+        if show_res.returncode == 0:
+            return ds_pendencias_has_items(show_res.stdout), False
+        ls_res = run_git(mapping_dir, "ls-tree", "--name-only", "FETCH_HEAD", "docs/design-system/")
+        if ls_res.returncode != 0:
+            return True, True
+        suffix = f"-{slug}.md"
+        dated = sorted(
+            p.strip()
+            for p in ls_res.stdout.splitlines()
+            if p.strip().startswith("docs/design-system/") and p.strip().endswith(suffix)
+        )
+        if not dated:
+            return True, True
+        show_dated = run_git(mapping_dir, "show", f"FETCH_HEAD:{dated[-1]}")
+        if show_dated.returncode != 0:
+            return True, True
+        return ds_pendencias_has_items(show_dated.stdout), False
+    except (Erro, OSError):
         return True, True
-    show_res = run_git(mapping_dir, "show", f"FETCH_HEAD:docs/design-system/{slug}.md")
-    if show_res.returncode != 0:
-        return True, True
-    return ds_pendencias_has_items(show_res.stdout), False
 
 
 def read_existing_jobs(store_dir):
@@ -3846,6 +3897,14 @@ def read_existing_jobs(store_dir):
 def job_id_for(issue, kind, code=""):
     digits = re.sub(r"\D", "", str(issue or ""))
     return f"{digits}-{kind}-{code}" if code else f"{digits}-{kind}"
+
+
+def escalated_effort(base_effort, attempt, escalate):
+    """Computes effective effort from base_effort and attempt (decision 21)."""
+    if not escalate or attempt <= 1 or base_effort not in EFFORTS:
+        return base_effort
+    idx = EFFORTS.index(base_effort)
+    return EFFORTS[min(idx + (attempt - 1), len(EFFORTS) - 1)]
 
 
 def can_sync_row(r, q, merged):
@@ -3885,7 +3944,7 @@ def latest_cl_phase(row_phases):
     return code, st
 
 
-def derive_jobs(store_dir, mapping_dir=None):
+def derive_jobs(store_dir, mapping_dir=None, escalate_on_retry=True):
     """Derives the current queue jobs from state/queue.json and state/meta.json.
 
     Returns (jobs_list, info_dict) where info_dict has 'leases' and 'unknown_design' set.
@@ -3908,7 +3967,7 @@ def derive_jobs(store_dir, mapping_dir=None):
         req_ds, unknown_ds = check_claude_design_requirement(epic, mapping_dir)
         closing_design[r["issue"]] = (req_ds, unknown_ds)
         jid = job_id_for(r["issue"], "closing")
-        if req_ds and jid not in live_leases:
+        if req_ds and not unknown_ds and jid not in live_leases:
             design_waiting.add(r["issue"])
 
     _, agora, _, _, _ = slots_plan(q, meta, exclude_busy=design_waiting)
@@ -3991,6 +4050,8 @@ def derive_jobs(store_dir, mapping_dir=None):
         prev = existing.get(jid)
         created_at = prev.get("created_at") if prev and isinstance(prev.get("created_at"), str) else current_now
         attempt = prev.get("attempt") if prev and is_plain_int(prev.get("attempt")) and prev.get("attempt") >= 1 else 1
+        base_effort = effort or default_effort
+        eff = escalated_effort(base_effort, attempt, escalate_on_retry)
         job = {
             "v": 1,
             "id": jid,
@@ -3999,7 +4060,7 @@ def derive_jobs(store_dir, mapping_dir=None):
             "code": code,
             "epic": epic,
             "tier": tier,
-            "effort": effort or default_effort,
+            "effort": eff,
             "requires": list(requires if requires is not None else default_requires),
             "attempt": attempt,
             "origin": "queue",
@@ -4014,9 +4075,14 @@ def derive_jobs(store_dir, mapping_dir=None):
 
 
 def write_derived_jobs(store_dir, jobs_list):
+    """Writes derived queue jobs atomically, never overwriting non-queue origin files.
+
+    Returns a list of conflict lines for skipped non-queue job files.
+    """
     jobs_dir = os.path.join(store_dir, "jobs")
     os.makedirs(jobs_dir, exist_ok=True)
     derived_ids = {j["id"] for j in jobs_list}
+    conflicts = []
 
     for j in jobs_list:
         dest = os.path.join(jobs_dir, f"{j['id']}.json")
@@ -4024,10 +4090,19 @@ def write_derived_jobs(store_dir, jobs_list):
         if os.path.exists(dest):
             try:
                 with open(dest, encoding="utf-8") as f:
-                    if f.read() == rendered:
-                        continue
+                    raw = f.read()
             except (OSError, UnicodeDecodeError):
-                pass
+                raw = None
+            if raw is not None:
+                try:
+                    existing_obj = json.loads(raw)
+                except json.JSONDecodeError:
+                    existing_obj = None
+                if isinstance(existing_obj, dict) and existing_obj.get("origin") not in (None, "queue"):
+                    conflicts.append(f"conflict: {j['id']} exists with origin={existing_obj.get('origin')} (skipped)")
+                    continue
+                if raw == rendered:
+                    continue
         write_text_atomic(dest, rendered)
 
     for name in sorted(os.listdir(jobs_dir)):
@@ -4048,6 +4123,8 @@ def write_derived_jobs(store_dir, jobs_list):
             except OSError:
                 pass
 
+    return conflicts
+
 
 def format_hhmm(iso_str):
     if isinstance(iso_str, str) and "T" in iso_str:
@@ -4058,13 +4135,15 @@ def format_hhmm(iso_str):
 
 
 def cmd_jobs(a):
-    _, _, errors = load_store_configs(a.dir)
+    queue_cfg, _, errors = load_store_configs(a.dir)
     if errors:
         print("\n".join(errors))
         return 1
-    jobs_list, info = derive_jobs(a.dir, mapping_dir=a.mapping_dir)
+    escalate = bool((queue_cfg or {}).get("escalate_tier_on_retry", True))
+    jobs_list, info = derive_jobs(a.dir, mapping_dir=a.mapping_dir, escalate_on_retry=escalate)
+    conflicts = []
     if a.write:
-        write_derived_jobs(a.dir, jobs_list)
+        conflicts = write_derived_jobs(a.dir, jobs_list)
     leases = info["leases"]
     unknown_design = info["unknown_design"]
     for j in jobs_list:
@@ -4078,6 +4157,8 @@ def cmd_jobs(a):
         if j["id"] in unknown_design:
             line += " claude-design: unknown"
         print(line)
+    for c in conflicts:
+        print(c)
     print(f"jobs: {len(jobs_list)}")
     return 0
 

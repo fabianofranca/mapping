@@ -1,5 +1,5 @@
 // @vitest-environment node
-// Phase JL1 (stage #3403, issue #3445): Config validation (`config-check`), job schema,
+// Phase JL1 (stage #3403, issue #3445): Config validation (`config-check`, `render-md`), job schema,
 // tier/effort/capability table, `jobs` derivation, `claude-design` check, design wait, and `apply` rejection.
 import { execFileSync, spawnSync } from 'node:child_process';
 import {
@@ -18,6 +18,10 @@ const SCRIPT = '.claude/skills/implementar-fila/painel/painel.py';
 const NOW = '2026-12-01T12:00:00Z';
 const LATER = '2026-12-01T13:30:00Z';
 const SUBPROCESS_TIMEOUT = 30_000;
+const DS_HEADING = '## Pend' + '\u00ea' + 'ncias';
+const STAGE_CORRECTION = 'Corre' + '\u00e7\u00e3' + 'o';
+const STATUS_DONE = 'conclu' + '\u00ed' + 'da';
+const NO_WORD = 'n' + '\u00e3' + 'o';
 
 type JsonObj = Record<string, unknown>;
 
@@ -64,13 +68,40 @@ function initStore(name = 'store'): string {
   return dir;
 }
 
+function makePlan(opts: {
+  epico?: string;
+  fases?: string;
+  toca?: string;
+  nivel?: string;
+  testador?: string;
+}): string {
+  const epico = opts.epico ?? 'epic/alpha';
+  const fases = opts.fases ?? 'A1:#201:medium,A2:#202:medium';
+  const toca = opts.toca ?? 'src/a.ts';
+  const nivel = opts.nivel ?? 'impact: medium';
+  const testador = opts.testador ?? 'R1 ; visual=nenhuma ; fast low';
+  return [
+    'dep=nenhuma',
+    `nivel=${nivel}`,
+    `mcp=${NO_WORD}`,
+    `schema=${NO_WORD}`,
+    `formato=${NO_WORD}`,
+    `epico=${epico}`,
+    `fases=${fases}`,
+    `toca=${toca}`,
+    `testador=${testador}`,
+  ].join(' | ');
+}
+
 function makeMappingRepoWithDesignDoc(
   epicBranch: string,
   designDocContent: string | null,
+  customFileName?: string,
 ): string {
-  const bare = path.join(root, `mapping-bare-${epicBranch.replace(/\W+/g, '-')}.git`);
-  const seed = path.join(root, `mapping-seed-${epicBranch.replace(/\W+/g, '-')}`);
-  const clone = path.join(root, `mapping-clone-${epicBranch.replace(/\W+/g, '-')}`);
+  const tag = `${epicBranch.replace(/\W+/g, '-')}-${customFileName ? customFileName.replace(/\W+/g, '-') : 'std'}`;
+  const bare = path.join(root, `mapping-bare-${tag}.git`);
+  const seed = path.join(root, `mapping-seed-${tag}`);
+  const clone = path.join(root, `mapping-clone-${tag}`);
 
   execFileSync('git', ['-c', 'init.defaultBranch=main', 'init', '--bare', bare], {
     encoding: 'utf8',
@@ -91,9 +122,10 @@ function makeMappingRepoWithDesignDoc(
   git(seed, 'checkout', '-b', epicBranch);
   if (designDocContent !== null) {
     const slug = epicBranch.replace(/^epic\//, '');
+    const fileName = customFileName ?? `${slug}.md`;
     const dsDir = path.join(seed, 'docs', 'design-system');
     mkdirSync(dsDir, { recursive: true });
-    writeFileSync(path.join(dsDir, `${slug}.md`), designDocContent, 'utf8');
+    writeFileSync(path.join(dsDir, fileName), designDocContent, 'utf8');
     git(seed, 'add', '.');
     git(seed, 'commit', '-m', 'docs: ds record');
   }
@@ -123,7 +155,7 @@ function makeRow(overrides: JsonObj): JsonObj {
     phasesTotal: 0,
     phasesDone: 0,
     stage: '',
-    plan: 'dep=nenhuma | nivel=impact: medium | mcp=não | schema=não | formato=não | epico=epic/alpha | fases=A1:#201:medium,A2:#202:medium | toca=src/a.ts | testador=R1 ; visual=nenhuma ; fast low',
+    plan: makePlan({}),
     child: '',
     childAt: '',
     ciWait: '',
@@ -162,7 +194,7 @@ afterEach(() => {
   if (root) rmSync(root, { recursive: true, force: true });
 });
 
-describe('JL1: config-check and defaults (decisions 3 and 4)', () => {
+describe('JL1: config-check, render-md validation, and defaults (decisions 3 and 4)', () => {
   it('accepts the default initialized store and reports tool count', () => {
     const store = initStore();
     const queueCfg = readJson<JsonObj>(path.join(store, 'config', 'queue.json'));
@@ -206,7 +238,7 @@ describe('JL1: config-check and defaults (decisions 3 and 4)', () => {
     expect(res.stdout.trim()).toBe('config ok: 3 tools');
   });
 
-  it('reports every invalid case in config/queue.json and config/tools.json with exit 1', () => {
+  it('reports every invalid case in config/queue.json and config/tools.json with exit 1, including in jobs and render-md', () => {
     const store = initStore();
     writeJson(path.join(store, 'config', 'queue.json'), {
       target_repo: 'fabianofranca/mapping',
@@ -274,40 +306,64 @@ describe('JL1: config-check and defaults (decisions 3 and 4)', () => {
     const jobsRes = runPainel('jobs', store);
     expect(jobsRes.status).toBe(1);
     expect(jobsRes.stdout).toContain('invalid: config/queue.json: paralelo —');
+
+    // render-md also validates config/queue.json and exits 1 with the same invalid: lines
+    const renderRes = runPainel('render-md', path.join(store, 'state'));
+    expect(renderRes.status).toBe(1);
+    expect(renderRes.stdout).toContain('invalid: config/queue.json: paralelo —');
+    expect(renderRes.stdout).toContain('invalid: config/queue.json: job_board —');
   });
 });
 
-describe('JL1: jobs derivation, tier table, schema and byte stability (decisions 5–7)', () => {
+describe('JL1: jobs derivation, tier table, schema, effort escalation and byte stability (decisions 5–7, 21)', () => {
   it('derives all job kinds accurately and skips terminal/held/waiting rows', () => {
     const store = initStore();
     writeStoreState(
       store,
       [
-        // 1. aguardando -> epic_init (fits slot)
+        // 1. waiting row -> epic_init (fits slot)
         makeRow({
           order: 1,
           issue: '#101',
           kind: 'etapa',
           status: 'aguardando',
-          plan: 'dep=nenhuma | nivel=impact: high | mcp=não | schema=não | formato=não | epico=epic/one | fases=A1:#111:high | toca=src/one.ts | testador=nenhum ; visual=nenhuma ; nenhum',
+          plan: makePlan({
+            nivel: 'impact: high',
+            epico: 'epic/one',
+            fases: 'A1:#111:high',
+            toca: 'src/one.ts',
+            testador: 'nenhum ; visual=nenhuma ; nenhum',
+          }),
         }),
-        // 2. aguardando via-rapida -> via_rapida (fits slot)
+        // 2. waiting fast-track row -> via_rapida (fits slot)
         makeRow({
           order: 2,
           issue: '#102',
           kind: 'via-rapida',
           status: 'aguardando',
-          plan: 'dep=nenhuma | nivel=impact: low | mcp=não | schema=não | formato=não | epico=? | fases=VR:#102:high | toca=scripts/ci/fast.mjs | testador=nenhum ; visual=nenhuma ; nenhum',
+          plan: makePlan({
+            nivel: 'impact: low',
+            epico: '?',
+            fases: 'VR:#102:high',
+            toca: 'scripts/ci/fast.mjs',
+            testador: 'nenhum ; visual=nenhuma ; nenhum',
+          }),
         }),
-        // 3. aguardando but slots full (paralelo=6, 4 em andamento + 2 above = 6) -> no job
+        // 3. waiting row when slots are full -> no job
         makeRow({
           order: 3,
           issue: '#103',
           kind: 'etapa',
           status: 'aguardando',
-          plan: 'dep=nenhuma | nivel=impact: low | mcp=não | schema=não | formato=não | epico=epic/three | fases=C1:#113:medium | toca=src/three.ts | testador=nenhum ; visual=nenhuma ; nenhum',
+          plan: makePlan({
+            nivel: 'impact: low',
+            epico: 'epic/three',
+            fases: 'C1:#113:medium',
+            toca: 'src/three.ts',
+            testador: 'nenhum ; visual=nenhuma ; nenhum',
+          }),
         }),
-        // 4. em andamento Fases -> first non-ok phase (P2)
+        // 4. active phases stage -> first non-ok phase (P2)
         makeRow({
           order: 4,
           issue: '#104',
@@ -315,9 +371,14 @@ describe('JL1: jobs derivation, tier table, schema and byte stability (decisions
           stage: 'Fases',
           started: NOW,
           phases: 'P1:ok|P2:todo|P3:todo',
-          plan: 'dep=nenhuma | nivel=impact: medium | mcp=não | schema=não | formato=não | epico=epic/four | fases=P1:#141:medium,P2:#142:high,P3:#143:low | toca=src/four.ts | testador=R1 ; visual=nenhuma ; fast low',
+          plan: makePlan({
+            epico: 'epic/four',
+            fases: 'P1:#141:medium,P2:#142:high,P3:#143:low',
+            toca: 'src/four.ts',
+            testador: 'R1 ; visual=nenhuma ; fast low',
+          }),
         }),
-        // 5. em andamento Testador -> tester
+        // 5. active tester stage -> tester
         makeRow({
           order: 5,
           issue: '#105',
@@ -325,29 +386,44 @@ describe('JL1: jobs derivation, tier table, schema and byte stability (decisions
           stage: 'Testador',
           started: NOW,
           phases: 'T1:ok|T2:ok',
-          plan: 'dep=nenhuma | nivel=impact: medium | mcp=não | schema=não | formato=não | epico=epic/five | fases=T1:#151:medium,T2:#152:medium | toca=src/five.ts | testador=R1, R2 ; visual=canvas ; fast high',
+          plan: makePlan({
+            epico: 'epic/five',
+            fases: 'T1:#151:medium,T2:#152:medium',
+            toca: 'src/five.ts',
+            testador: 'R1, R2 ; visual=canvas ; fast high',
+          }),
         }),
-        // 6. em andamento Correção with CL1:open -> fix
+        // 6. active fix stage with CL1:open -> fix
         makeRow({
           order: 6,
           issue: '#106',
           status: 'em andamento',
-          stage: 'Correção',
+          stage: STAGE_CORRECTION,
           started: NOW,
           phases: 'F1:ok|CL1:open',
-          plan: 'dep=nenhuma | nivel=impact: medium | mcp=não | schema=não | formato=não | epico=epic/six | fases=F1:#161:medium | toca=src/six.ts | testador=R3 ; visual=panel ; fast low',
+          plan: makePlan({
+            epico: 'epic/six',
+            fases: 'F1:#161:medium',
+            toca: 'src/six.ts',
+            testador: 'R3 ; visual=panel ; fast low',
+          }),
         }),
-        // 7. em andamento Correção with CL1:ok -> retest
+        // 7. active fix stage with CL1:ok -> retest
         makeRow({
           order: 7,
           issue: '#107',
           status: 'em andamento',
-          stage: 'Correção',
+          stage: STAGE_CORRECTION,
           started: NOW,
           phases: 'G1:ok|CL1:ok',
-          plan: 'dep=nenhuma | nivel=impact: medium | mcp=não | schema=não | formato=não | epico=epic/seven | fases=G1:#171:medium | toca=src/seven.ts | testador=R4 ; visual=toolbar ; fast low',
+          plan: makePlan({
+            epico: 'epic/seven',
+            fases: 'G1:#171:medium',
+            toca: 'src/seven.ts',
+            testador: 'R4 ; visual=toolbar ; fast low',
+          }),
         }),
-        // 8. esperando entrega with holder #900 merged -> sync_main SM1
+        // 8. waiting delivery with holder #900 merged -> sync_main SM1
         makeRow({
           order: 8,
           issue: '#108',
@@ -356,9 +432,14 @@ describe('JL1: jobs derivation, tier table, schema and byte stability (decisions
           started: NOW,
           cedo: '#900',
           phases: 'S1:ok',
-          plan: 'dep=nenhuma | nivel=impact: medium | mcp=não | schema=não | formato=não | epico=epic/eight | fases=S1:#181:medium | toca=src/eight.ts | testador=R5 ; visual=nenhuma ; fast medium',
+          plan: makePlan({
+            epico: 'epic/eight',
+            fases: 'S1:#181:medium',
+            toca: 'src/eight.ts',
+            testador: 'R5 ; visual=nenhuma ; fast medium',
+          }),
         }),
-        // 9. esperando entrega with holder still open -> no job
+        // 9. waiting delivery with holder still open -> no job
         makeRow({
           order: 9,
           issue: '#109',
@@ -367,9 +448,14 @@ describe('JL1: jobs derivation, tier table, schema and byte stability (decisions
           started: NOW,
           cedo: '#104',
           phases: 'Q1:ok',
-          plan: 'dep=nenhuma | nivel=impact: medium | mcp=não | schema=não | formato=não | epico=epic/nine | fases=Q1:#191:medium | toca=src/nine.ts | testador=R6 ; visual=nenhuma ; fast medium',
+          plan: makePlan({
+            epico: 'epic/nine',
+            fases: 'Q1:#191:medium',
+            toca: 'src/nine.ts',
+            testador: 'R6 ; visual=nenhuma ; fast medium',
+          }),
         }),
-        // 10. non-derivable rows: esperando dono, falhou, concluída, recusada, held
+        // 10. non-derivable rows (owner-wait, failed, completed, refused, held)
         makeRow({
           order: 10,
           issue: '#110',
@@ -387,7 +473,7 @@ describe('JL1: jobs derivation, tier table, schema and byte stability (decisions
         makeRow({
           order: 12,
           issue: '#112',
-          status: 'concluída',
+          status: STATUS_DONE,
           stage: 'Fechamento',
           started: NOW,
           ended: NOW,
@@ -496,7 +582,7 @@ describe('JL1: jobs derivation, tier table, schema and byte stability (decisions
     }
   });
 
-  it('produces byte-stable job files, preserves created_at/attempt, deletes stale queue jobs and keeps non-queue jobs', () => {
+  it('produces byte-stable job files, computes effort from attempt with escalate_tier_on_retry, prunes stale queue jobs, and never overwrites non-queue files', () => {
     const store = initStore();
     writeStoreState(store, [
       makeRow({
@@ -506,11 +592,17 @@ describe('JL1: jobs derivation, tier table, schema and byte stability (decisions
         stage: 'Fases',
         started: NOW,
         phases: 'A1:todo',
-        plan: 'dep=nenhuma | nivel=impact: low | mcp=não | schema=não | formato=não | epico=epic/stable | fases=A1:#301:medium | toca=src/s.ts | testador=nenhum ; visual=nenhuma ; nenhum',
+        plan: makePlan({
+          nivel: 'impact: low',
+          epico: 'epic/stable',
+          fases: 'A1:#301:medium',
+          toca: 'src/s.ts',
+          testador: 'nenhum ; visual=nenhuma ; nenhum',
+        }),
       }),
     ]);
 
-    // Seed a stale origin="queue" job and a manual origin="manual" job
+    // Seed a stale origin="queue" job and an unrelated manual origin="manual" job
     writeJson(path.join(store, 'jobs', '999-epic_init.json'), {
       v: 1,
       id: '999-epic_init',
@@ -525,42 +617,173 @@ describe('JL1: jobs derivation, tier table, schema and byte stability (decisions
     const first = runPainelWithNow(NOW, 'jobs', store, '--write');
     expect(first.status, first.stderr).toBe(0);
     const jobPath = path.join(store, 'jobs', '201-phase-A1.json');
-    const firstBytes = readFileSync(jobPath, 'utf8');
+    expect(readJson<JsonObj>(jobPath).effort).toBe('medium');
 
-    // Simulate attempt bumped to 2
-    const mutated = JSON.parse(firstBytes) as JsonObj;
-    mutated.attempt = 2;
-    writeJson(jobPath, mutated);
-    const afterBumpBytes = readFileSync(jobPath, 'utf8');
+    // Bump attempt to 2 -> derivation raises effort from medium to high (escalate_tier_on_retry=true)
+    const bumped = readJson<JsonObj>(jobPath);
+    bumped.attempt = 2;
+    writeJson(jobPath, bumped);
 
-    // Second write at a later timestamp preserves created_at and attempt, byte-for-byte
     const second = runPainelWithNow(LATER, 'jobs', store, '--write');
     expect(second.status, second.stderr).toBe(0);
-    const secondBytes = readFileSync(jobPath, 'utf8');
-    expect(secondBytes).toBe(afterBumpBytes);
-    const parsed = JSON.parse(secondBytes) as JsonObj;
-    expect(parsed.created_at).toBe(NOW);
-    expect(parsed.attempt).toBe(2);
+    const afterSecondBytes = readFileSync(jobPath, 'utf8');
+    const parsedSecond = JSON.parse(afterSecondBytes) as JsonObj;
+    expect(parsedSecond.created_at).toBe(NOW);
+    expect(parsedSecond.attempt).toBe(2);
+    expect(parsedSecond.effort).toBe('high');
 
-    // Stale queue job removed, manual job preserved
+    // Third write with same attempt=2 is byte-identical
+    const third = runPainelWithNow(LATER, 'jobs', store, '--write');
+    expect(third.status, third.stderr).toBe(0);
+    expect(readFileSync(jobPath, 'utf8')).toBe(afterSecondBytes);
+
+    // Attempt 5 caps at max; with escalate_tier_on_retry=false, effort stays medium
+    parsedSecond.attempt = 5;
+    writeJson(jobPath, parsedSecond);
+    expect(runPainel('jobs', store, '--write').status).toBe(0);
+    expect(readJson<JsonObj>(jobPath).effort).toBe('max');
+
+    const qCfgPath = path.join(store, 'config', 'queue.json');
+    const qCfg = readJson<JsonObj>(qCfgPath);
+    qCfg.escalate_tier_on_retry = false;
+    writeJson(qCfgPath, qCfg);
+    expect(runPainel('jobs', store, '--write').status).toBe(0);
+    expect(readJson<JsonObj>(jobPath).effort).toBe('medium');
+
+    // Stale queue job removed, unrelated manual job preserved
     expect(existsSync(path.join(store, 'jobs', '999-epic_init.json'))).toBe(false);
     expect(existsSync(path.join(store, 'jobs', '888-code_review.json'))).toBe(true);
+
+    // Same-id file with non-queue origin is skipped (never overwritten) and reported
+    const manualPayload = { v: 1, id: '201-phase-A1', origin: 'manual', custom: true };
+    writeJson(jobPath, manualPayload);
+    const conflictRes = runPainel('jobs', store, '--write');
+    expect(conflictRes.status, conflictRes.stderr).toBe(0);
+    expect(conflictRes.stdout).toContain(
+      'conflict: 201-phase-A1 exists with origin=manual',
+    );
+    expect(readJson<JsonObj>(jobPath)).toEqual(manualPayload);
+  });
+
+  it('extracts tester effort from the last segment of testador= with or without visual=, ignoring punctuation', () => {
+    const store = initStore();
+    writeStoreState(store, [
+      makeRow({
+        order: 1,
+        issue: '#211',
+        status: 'em andamento',
+        stage: 'Testador',
+        started: NOW,
+        phases: 'A1:ok',
+        plan: makePlan({
+          epico: 'epic/t1',
+          fases: 'A1:#2110:medium',
+          toca: 'src/t1.ts',
+          testador: 'R1 ; fast low.',
+        }),
+      }),
+      makeRow({
+        order: 2,
+        issue: '#212',
+        status: 'em andamento',
+        stage: 'Testador',
+        started: NOW,
+        phases: 'B1:ok',
+        plan: makePlan({
+          epico: 'epic/t2',
+          fases: 'B1:#2120:medium',
+          toca: 'src/t2.ts',
+          testador: 'R2 ; visual=canvas ; (high)',
+        }),
+      }),
+      makeRow({
+        order: 3,
+        issue: '#213',
+        status: 'em andamento',
+        stage: 'Testador',
+        started: NOW,
+        phases: 'C1:ok',
+        plan: 'dep=nenhuma | testador=R3 ; visual=nenhuma | nivel=impact: high | epico=epic/t3 | fases=C1:#2130:medium | toca=src/t3.ts',
+      }),
+    ]);
+
+    const res = runPainel('jobs', store, '--write');
+    expect(res.status, res.stderr).toBe(0);
+    expect(readJson<JsonObj>(path.join(store, 'jobs', '211-tester.json')).effort).toBe(
+      'low',
+    );
+    expect(readJson<JsonObj>(path.join(store, 'jobs', '212-tester.json')).effort).toBe(
+      'high',
+    );
+    expect(readJson<JsonObj>(path.join(store, 'jobs', '213-tester.json')).effort).toBe(
+      'medium',
+    );
+  });
+
+  it('ignores malformed, non-string job, missing or invalid expires_at, and expired leases without crashing', () => {
+    const store = initStore();
+    writeStoreState(store, [
+      makeRow({
+        order: 1,
+        issue: '#221',
+        status: 'em andamento',
+        stage: 'Fases',
+        started: NOW,
+        phases: 'L1:todo',
+        plan: makePlan({
+          epico: 'epic/leases',
+          fases: 'L1:#2210:medium',
+          toca: 'src/l1.ts',
+          testador: 'nenhum ; visual=nenhuma ; nenhum',
+        }),
+      }),
+    ]);
+
+    writeJson(path.join(store, 'leases', 'bad-job-type.json'), {
+      job: 123,
+      tool: 'tool-a',
+      expires_at: LATER,
+    });
+    writeJson(path.join(store, 'leases', 'missing-exp.json'), {
+      job: '221-phase-L1',
+      tool: 'tool-a',
+    });
+    writeJson(path.join(store, 'leases', 'bad-exp.json'), {
+      job: '221-phase-L1',
+      tool: 'tool-a',
+      expires_at: 'not-an-iso-timestamp',
+    });
+    writeJson(path.join(store, 'leases', 'expired.json'), {
+      job: '221-phase-L1',
+      tool: 'tool-a',
+      expires_at: '2026-12-01T11:00:00Z',
+    });
+
+    const res = runPainel('jobs', store);
+    expect(res.status, res.stderr).toBe(0);
+    expect(res.stdout).toContain('221-phase-L1 standard/medium requires=code');
+    expect(res.stdout).not.toContain('leased by');
   });
 });
 
 describe('JL1: claude-design requirement and design wait (decisions 7, 8 and 9)', () => {
-  it('checks ## Pendências in docs/design-system/<name>.md and sets closing effort from ficha phases', () => {
+  it('checks DS pending items without making mapping-dir shallow, supports dated records, ignores none-marker bullets, and handles missing mapping-dir safely', () => {
     const store = initStore();
     const mappingWithItems = makeMappingRepoWithDesignDoc(
       'epic/with-ds',
-      '# Epic with DS — [Não lançado]\n\n## Pendências\n\n- Update Button token\n\n## Sincronização\n',
+      `# Epic with DS\n\n${DS_HEADING}\n\n- Update Button token\n\n## Sync\n`,
     );
     const mappingNoItems = makeMappingRepoWithDesignDoc(
       'epic/no-ds',
-      '# Epic no DS — [Não lançado]\n\n## Pendências\n\nNone (process only).\n\n## Sincronização\n',
+      `# Epic no DS\n\n${DS_HEADING}\n\n- CF1: nenhuma (no interface).\n* None (process only).\n\n## Sync\n`,
+    );
+    const mappingDated = makeMappingRepoWithDesignDoc(
+      'epic/dated-ds',
+      `# Dated DS\n\n${DS_HEADING}\n\nNone (process only).\n`,
+      '2026-12-01-dated-ds.md',
     );
 
-    // 1. With list item in ## Pendências + high phase -> closing high, requires code + claude-design
+    // 1. With real list item + high phase -> closing high, requires code + claude-design, mapping-dir stays non-shallow
     writeStoreState(store, [
       makeRow({
         order: 1,
@@ -569,18 +792,24 @@ describe('JL1: claude-design requirement and design wait (decisions 7, 8 and 9)'
         stage: 'Fechamento',
         started: NOW,
         phases: 'X1:ok',
-        plan: 'dep=nenhuma | nivel=impact: medium | mcp=não | schema=não | formato=não | epico=epic/with-ds | fases=X1:#311:high | toca=src/x.ts | testador=nenhum ; visual=nenhuma ; nenhum',
+        plan: makePlan({
+          epico: 'epic/with-ds',
+          fases: 'X1:#311:high',
+          toca: 'src/x.ts',
+          testador: 'nenhum ; visual=nenhuma ; nenhum',
+        }),
       }),
     ]);
     const r1 = runPainel('jobs', store, '--write', '--mapping-dir', mappingWithItems);
     expect(r1.status, r1.stderr).toBe(0);
     expect(r1.stdout).toContain('301-closing standard/high requires=code,claude-design');
     expect(r1.stdout).not.toContain('claude-design: unknown');
+    expect(git(mappingWithItems, 'rev-parse', '--is-shallow-repository')).toBe('false');
     const j1 = readJson<JsonObj>(path.join(store, 'jobs', '301-closing.json'));
     expect(j1.requires).toEqual(['code', 'claude-design']);
     expect(j1.effort).toBe('high');
 
-    // 2. With "None (process only)." + medium phases -> closing medium, requires code only
+    // 2. With none-marker bullets + medium phases -> closing medium, requires code only
     writeStoreState(store, [
       makeRow({
         order: 1,
@@ -589,31 +818,66 @@ describe('JL1: claude-design requirement and design wait (decisions 7, 8 and 9)'
         stage: 'Fechamento',
         started: NOW,
         phases: 'Y1:ok',
-        plan: 'dep=nenhuma | nivel=impact: low | mcp=não | schema=não | formato=não | epico=epic/no-ds | fases=Y1:#321:medium | toca=src/y.ts | testador=nenhum ; visual=nenhuma ; nenhum',
+        plan: makePlan({
+          nivel: 'impact: low',
+          epico: 'epic/no-ds',
+          fases: 'Y1:#321:medium',
+          toca: 'src/y.ts',
+          testador: 'nenhum ; visual=nenhuma ; nenhum',
+        }),
       }),
     ]);
     const r2 = runPainel('jobs', store, '--write', '--mapping-dir', mappingNoItems);
     expect(r2.status, r2.stderr).toBe(0);
     expect(r2.stdout).toContain('302-closing standard/medium requires=code');
     expect(r2.stdout).not.toContain('claude-design');
-    const j2 = readJson<JsonObj>(path.join(store, 'jobs', '302-closing.json'));
-    expect(j2.requires).toEqual(['code']);
-    expect(j2.effort).toBe('medium');
+    expect(
+      readJson<JsonObj>(path.join(store, 'jobs', '302-closing.json')).requires,
+    ).toEqual(['code']);
 
-    // 3. Without --mapping-dir -> conservative claude-design + "claude-design: unknown"
-    const r3 = runPainel('jobs', store, '--write');
+    // 3. Dated DS record (docs/design-system/2026-12-01-dated-ds.md) is found and read
+    writeStoreState(store, [
+      makeRow({
+        order: 1,
+        issue: '#303',
+        status: 'em andamento',
+        stage: 'Fechamento',
+        started: NOW,
+        phases: 'Z1:ok',
+        plan: makePlan({
+          nivel: 'impact: low',
+          epico: 'epic/dated-ds',
+          fases: 'Z1:#331:medium',
+          toca: 'src/z.ts',
+          testador: 'nenhum ; visual=nenhuma ; nenhum',
+        }),
+      }),
+    ]);
+    const r3 = runPainel('jobs', store, '--write', '--mapping-dir', mappingDated);
     expect(r3.status, r3.stderr).toBe(0);
-    expect(r3.stdout).toContain(
-      '302-closing standard/medium requires=code,claude-design',
+    expect(r3.stdout).toContain('303-closing standard/medium requires=code');
+    expect(r3.stdout).not.toContain('claude-design: unknown');
+
+    // 4. Missing or invalid --mapping-dir -> conservative claude-design: unknown (exit 0, not exit 2)
+    const r4 = runPainel(
+      'jobs',
+      store,
+      '--write',
+      '--mapping-dir',
+      path.join(root, 'no-such-dir'),
     );
-    expect(r3.stdout).toContain('claude-design: unknown');
+    expect(r4.status, r4.stderr).toBe(0);
+    expect(r4.stdout).toContain(
+      '303-closing standard/medium requires=code,claude-design',
+    );
+    expect(r4.stdout).toContain('claude-design: unknown');
   });
 
-  it('frees a slot for the next epic_init when closing is design-waiting, without changing show vagas', () => {
+  it('frees a slot only when claude-design is confirmed, not when unknown, while keeping show vagas unchanged', () => {
     const store = initStore();
     const mappingWithItems = makeMappingRepoWithDesignDoc(
       'epic/design-wait',
-      '# Epic — [Não lançado]\n\n## Pendências\n\n* Add new icon\n',
+      `# Epic\n\n${DS_HEADING}\n\n* Add new icon\n`,
     );
     writeStoreState(
       store,
@@ -625,19 +889,38 @@ describe('JL1: claude-design requirement and design wait (decisions 7, 8 and 9)'
           stage: 'Fechamento',
           started: NOW,
           phases: 'D1:ok',
-          plan: 'dep=nenhuma | nivel=impact: medium | mcp=não | schema=não | formato=não | epico=epic/design-wait | fases=D1:#411:medium | toca=src/d.ts | testador=nenhum ; visual=nenhuma ; nenhum',
+          plan: makePlan({
+            epico: 'epic/design-wait',
+            fases: 'D1:#411:medium',
+            toca: 'src/d.ts',
+            testador: 'nenhum ; visual=nenhuma ; nenhum',
+          }),
         }),
         makeRow({
           order: 2,
           issue: '#402',
           status: 'aguardando',
-          plan: 'dep=nenhuma | nivel=impact: low | mcp=não | schema=não | formato=não | epico=epic/next | fases=N1:#421:medium | toca=src/n.ts | testador=nenhum ; visual=nenhuma ; nenhum',
+          plan: makePlan({
+            nivel: 'impact: low',
+            epico: 'epic/next',
+            fases: 'N1:#421:medium',
+            toca: 'src/n.ts',
+            testador: 'nenhum ; visual=nenhuma ; nenhum',
+          }),
         }),
       ],
       { paralelo: 1 },
     );
 
-    // Without live lease on 401-closing: #401 is design-waiting -> #402 gets epic_init
+    // Without --mapping-dir (unknown): #401 counts as busy -> no 402-epic_init
+    const unknownRes = runPainel('jobs', store);
+    expect(unknownRes.status, unknownRes.stderr).toBe(0);
+    expect(unknownRes.stdout).toContain('401-closing');
+    expect(unknownRes.stdout).toContain('claude-design: unknown');
+    expect(unknownRes.stdout).not.toContain('402-epic_init');
+    expect(unknownRes.stdout).toContain('jobs: 1');
+
+    // With confirmed claude-design and no live lease: #401 is design-waiting -> #402 gets epic_init
     const jobsRes = runPainel(
       'jobs',
       store,
