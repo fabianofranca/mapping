@@ -1,6 +1,7 @@
 import type { TextMeasurer } from '../../src/model/components/instantiate';
 import type { ScreenAnchor } from '../../src/model/components/componentFormat';
 import { CUT_REACH, cutsText } from '../../src/model/components/textWrap';
+import type { BlendMode } from '../../src/model/components/componentFormat';
 import { gapOutlines } from '../../src/model/components/strokeGaps';
 import { parseFormatColor } from '../../src/model/components/tokens';
 import {
@@ -31,10 +32,11 @@ import {
   compositeShadow,
   dashPaths,
 } from './effects';
+import { blendOver } from './blendModes';
 import { gradientShader, type Shader } from './gradientShader';
 import { imageShader } from './imageShader';
 import type { PackageImages } from './packageImages';
-import { createRaster, type PixelRect, type Raster } from './raster';
+import { clampRect, createRaster, crop, type PixelRect, type Raster } from './raster';
 import { iconPlacements, textBars, type TextBar } from './textBars';
 import { iconInk, textInk } from './textLayout';
 import type { FontBook } from './textMeasurer';
@@ -688,11 +690,31 @@ interface Edge {
   readonly dir: 1 | -1;
 }
 
-function blend(raster: Raster, index: number, color: Color, coverage: number): void {
+function blend(
+  raster: Raster,
+  index: number,
+  color: Color,
+  coverage: number,
+  mode: BlendMode = 'normal',
+): void {
   const a = Math.min(1, coverage * color.alpha);
   if (a <= 0) return;
   const { data } = raster;
   const dstA = data[index + 3]! / 255;
+  if (mode !== 'normal' && dstA > 0) {
+    const out = blendOver(
+      mode,
+      [data[index]!, data[index + 1]!, data[index + 2]!],
+      dstA,
+      color.rgb,
+      a,
+    );
+    data[index] = out.rgb[0];
+    data[index + 1] = out.rgb[1];
+    data[index + 2] = out.rgb[2];
+    data[index + 3] = out.alpha * 255;
+    return;
+  }
   const outA = a + dstA * (1 - a);
   for (let c = 0; c < 3; c++) {
     const src = color.rgb[c]!;
@@ -706,7 +728,7 @@ function blend(raster: Raster, index: number, color: Color, coverage: number): v
  * Fills the polygons (in raster pixels) with the even-odd or non-zero rule, within
  * `clip`. The coverage of each pixel comes from `SUBSAMPLES` vertical samples with exact
  * horizontal coverage. `source` is a solid color (the fast path) or a shader, which gives the
- * color of each pixel from its center.
+ * color of each pixel from its center. `mode` blends it with what the raster holds (`normal` = plain paint).
  */
 export function fillPolygons(
   raster: Raster,
@@ -714,6 +736,7 @@ export function fillPolygons(
   rule: 'nonzero' | 'evenodd',
   source: Color | Shader,
   clip: PixelRect,
+  mode: BlendMode = 'normal',
 ): void {
   const solid = typeof source === 'function' ? undefined : source;
   if (solid !== undefined && solid.alpha <= 0) return;
@@ -794,7 +817,7 @@ export function fillPolygons(
       const c = coverage[x]!;
       if (c <= 0) continue;
       const color = solid ?? (source as Shader)(bx0 + x + 0.5, y + 0.5);
-      blend(raster, (y * raster.width + bx0 + x) * 4, color, Math.min(1, c));
+      blend(raster, (y * raster.width + bx0 + x) * 4, color, Math.min(1, c), mode);
     }
   }
 }
@@ -895,6 +918,33 @@ function cutStrip(node: TextNode): Polygon {
   ];
 }
 
+/**
+ * Puts back a layer that was painted over a copy of the raster region at `origin`: each pixel is the mix of
+ * the raster's and the layer's, weighted by the mask's coverage (premultiplied, so it equals a plain
+ * source-over for a layer of plain paints).
+ */
+function mixLayer(raster: Raster, layer: Raster, mask: Raster, origin: Point): void {
+  for (let y = 0; y < layer.height; y++) {
+    for (let x = 0; x < layer.width; x++) {
+      const at = (y * layer.width + x) * 4;
+      const covered = mask.data[at + 3]! / 255;
+      if (covered <= 0) continue;
+      const into = ((y + origin.y) * raster.width + x + origin.x) * 4;
+      const rasterA = raster.data[into + 3]! / 255;
+      const layerA = layer.data[at + 3]! / 255;
+      const a = rasterA * (1 - covered) + layerA * covered;
+      if (a <= 0) continue;
+      for (let c = 0; c < 3; c++) {
+        raster.data[into + c] =
+          (raster.data[into + c]! * rasterA * (1 - covered) +
+            layer.data[at + c]! * layerA * covered) /
+          a;
+      }
+      raster.data[into + 3] = a * 255;
+    }
+  }
+}
+
 /** The decoded package image of an `asset` of one specialization's package. */
 type ImageLookup = (asset: string) => Raster | undefined;
 
@@ -906,9 +956,33 @@ class Painter {
     private readonly fonts?: FontBook,
     /** The package image of an `asset` for the drawing's specialization (absent = the placeholder). */
     private readonly images?: ImageLookup,
+    /**
+     * Some node of the call has a `blendMode`: a layer (`masked`) is then painted over a copy of its backdrop,
+     * so the shapes it holds blend with what is under them. Without it the layer is composed as always.
+     */
+    private readonly blending = false,
   ) {}
 
+  /** The effective `blendMode` of the node being painted: its nearest ancestor-or-self that is not `normal`. */
+  private mode: BlendMode = 'normal';
+
   paint(node: SceneNode, parent: Matrix, opacity: number, clip: PixelRect): void {
+    const outer = this.mode;
+    if (node.blendMode !== undefined && node.blendMode !== 'normal')
+      this.mode = node.blendMode;
+    try {
+      this.paintNode(node, parent, opacity, clip);
+    } finally {
+      this.mode = outer;
+    }
+  }
+
+  private paintNode(
+    node: SceneNode,
+    parent: Matrix,
+    opacity: number,
+    clip: PixelRect,
+  ): void {
     // `scale` 0 draws nothing.
     if (!node.visible || node.scale === 0) return;
     const matrix = multiply(parent, nodeMatrix(node));
@@ -1057,8 +1131,19 @@ class Painter {
     const y1 = Math.min(raster.height, Math.ceil(region.y + region.height));
     if (x1 <= x0 || y1 <= y0) return;
     const [width, height] = [x1 - x0, y1 - y0];
-    const layer = createRaster(width, height);
-    const inner = new Painter(layer, this.measure, this.scale, this.fonts, this.images);
+    // With a blend in the call the layer starts as a copy of the backdrop, so a shape that blends sees it.
+    const layer = this.blending
+      ? crop(raster, { x: x0, y: y0, width, height })
+      : createRaster(width, height);
+    const inner = new Painter(
+      layer,
+      this.measure,
+      this.scale,
+      this.fonts,
+      this.images,
+      this.blending,
+    );
+    inner.mode = this.mode;
     draw(inner, translate(-x0, -y0), {
       x: region.x - x0,
       y: region.y - y0,
@@ -1069,6 +1154,10 @@ class Painter {
     const shifted = masks.map((mask) => mask.map((p) => ({ x: p.x - x0, y: p.y - y0 })));
     const whole = { x: 0, y: 0, width, height };
     fillPolygons(coverage, shifted, rule, { rgb: [0, 0, 0], alpha: 1 }, whole);
+    if (this.blending) {
+      mixLayer(raster, layer, coverage, { x: x0, y: y0 });
+      return;
+    }
     for (let y = 0; y < height; y++) {
       for (let x = 0; x < width; x++) {
         const at = (y * width + x) * 4;
@@ -1267,6 +1356,7 @@ class Painter {
       sigma,
       { rgb: paint.color.rgb, alpha: paint.color.alpha * paint.alpha },
       paint.clip,
+      this.mode,
     );
   }
 
@@ -1398,6 +1488,7 @@ class Painter {
       { dx: shadow.offset.x * scale, dy: shadow.offset.y * scale },
       { rgb: paint.color.rgb, alpha: paint.color.alpha * paint.alpha },
       paint.clip,
+      this.mode,
     );
   }
 
@@ -1517,6 +1608,7 @@ class Painter {
         ? source
         : { rgb: source.rgb, alpha: source.alpha * opacity },
       clip,
+      this.mode,
     );
   }
 
@@ -1772,6 +1864,7 @@ class PainterPool {
     private readonly raster: Raster,
     private readonly measure: TextMeasurer,
     private readonly view: SceneView,
+    private readonly blending: boolean,
   ) {}
 
   get(specId: string | undefined, scale: number): Painter {
@@ -1781,16 +1874,34 @@ class PainterPool {
     let painter = byScale.get(scale);
     if (painter === undefined) {
       const lookup = imageLookup(this.view.images, specId);
-      painter = new Painter(this.raster, this.measure, scale, this.view.fonts, lookup);
+      painter = new Painter(
+        this.raster,
+        this.measure,
+        scale,
+        this.view.fonts,
+        lookup,
+        this.blending,
+      );
       byScale.set(scale, painter);
     }
     return painter;
   }
 }
 
+/** Some node of the tree has a `blendMode` other than `normal`. */
+function hasBlend(node: SceneNode): boolean {
+  if (node.blendMode !== undefined && node.blendMode !== 'normal') return true;
+  return (node.type === 'frame' || node.type === 'group') && node.children.some(hasBlend);
+}
+
 /**
  * Paints the scenes onto `raster`, in order (the last ones end up on top), only within
  * `view.clip`. A scene whose box does not touch the region is ignored.
+ *
+ * A node's `blendMode` mixes only with what the drawings of this call painted under it, never with the
+ * raster (the container's image or background color). So when some drawing has a blend, they all go on a
+ * transparent layer of the region and the layer is then composed source-over onto the raster; with no
+ * blend they are painted straight onto the raster, as always.
  */
 export function paintScene(
   raster: Raster,
@@ -1798,8 +1909,51 @@ export function paintScene(
   measure: TextMeasurer,
   view: SceneView,
 ): void {
+  const list = [...drawings];
+  if (!list.some((drawing) => hasBlend(drawing.root))) {
+    paintDrawings(raster, list, measure, view, false);
+    return;
+  }
+  const region = clampRect(view.clip, raster);
+  if (region === null) return;
+  const layer = createRaster(region.width, region.height);
+  paintDrawings(
+    layer,
+    list,
+    measure,
+    {
+      ...view,
+      clip: { ...view.clip, x: view.clip.x - region.x, y: view.clip.y - region.y },
+      originX: (view.originX ?? 0) - region.x,
+      originY: (view.originY ?? 0) - region.y,
+    },
+    true,
+  );
+  for (let y = 0; y < layer.height; y++) {
+    for (let x = 0; x < layer.width; x++) {
+      const at = (y * layer.width + x) * 4;
+      const alpha = layer.data[at + 3]!;
+      if (alpha === 0) continue;
+      const rgb: Rgb = [layer.data[at]!, layer.data[at + 1]!, layer.data[at + 2]!];
+      blend(
+        raster,
+        ((y + region.y) * raster.width + x + region.x) * 4,
+        { rgb, alpha: alpha / 255 },
+        1,
+      );
+    }
+  }
+}
+
+function paintDrawings(
+  raster: Raster,
+  drawings: readonly SceneDrawing[],
+  measure: TextMeasurer,
+  view: SceneView,
+  blending: boolean,
+): void {
   const scale = Math.sqrt(view.scaleX * view.scaleY);
-  const pool = new PainterPool(raster, measure, view);
+  const pool = new PainterPool(raster, measure, view, blending);
   const clip = intersect(view.clip, {
     x: 0,
     y: 0,
