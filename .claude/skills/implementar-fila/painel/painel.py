@@ -239,9 +239,11 @@ Standard library only. Usage: painel.py [--now ISO] <subcommand> DIR ...
 (the subcommand comes BEFORE the folder: `painel.py row <folder> '#n' status=...`).
 """
 import argparse
+import contextlib
 import datetime
 import fnmatch
 import functools
+import io
 import json
 import math
 import os
@@ -3950,19 +3952,23 @@ def latest_cl_phase(row_phases):
     return code, st
 
 
-def derive_jobs(store_dir, mapping_dir=None, escalate_on_retry=True):
+def derive_jobs(store_dir, mapping_dir=None, escalate_on_retry=True, job_overrides=None, q_override=None, meta_override=None):
     """Derives the current queue jobs from state/queue.json and state/meta.json.
 
     Returns (jobs_list, info_dict) where info_dict has 'leases' and 'unknown_design' set.
     """
     state_dir = os.path.join(store_dir, "state")
-    q = load(state_dir, "queue")
-    meta_list = load(state_dir, "meta")
-    meta = meta_list[0] if meta_list else {}
+    q = q_override if q_override is not None else load(state_dir, "queue")
+    if meta_override is not None:
+        meta = meta_override
+    else:
+        meta_list = load(state_dir, "meta")
+        meta = meta_list[0] if meta_list else {}
     merged = set(meta.get("merged", []))
     current_now = now()
     live_leases = read_live_leases(store_dir, current_now)
     existing = read_existing_jobs(store_dir)
+    overrides = job_overrides or {}
 
     closing_design = {}
     design_waiting = set()
@@ -4054,8 +4060,14 @@ def derive_jobs(store_dir, mapping_dir=None, escalate_on_retry=True):
         tier, default_effort, default_requires = JOB_KIND_SPEC[kind]
         jid = job_id_for(r["issue"], kind, code)
         prev = existing.get(jid)
+        ov = overrides.get(jid) or {}
         created_at = prev.get("created_at") if prev and isinstance(prev.get("created_at"), str) else current_now
-        attempt = prev.get("attempt") if prev and is_plain_int(prev.get("attempt")) and prev.get("attempt") >= 1 else 1
+        if is_plain_int(ov.get("attempt")) and ov["attempt"] >= 1:
+            attempt = ov["attempt"]
+        elif prev and is_plain_int(prev.get("attempt")) and prev.get("attempt") >= 1:
+            attempt = prev["attempt"]
+        else:
+            attempt = 1
         base_effort = effort or default_effort
         eff = escalated_effort(base_effort, attempt, escalate_on_retry)
         job = {
@@ -4073,8 +4085,12 @@ def derive_jobs(store_dir, mapping_dir=None, escalate_on_retry=True):
             "inputs": inputs,
             "created_at": created_at,
         }
-        if prev and is_plain_int(prev.get("handoffs")) and prev.get("handoffs") > 0:
-            job["handoffs"] = prev["handoffs"]
+        handoffs = ov.get("handoffs") if "handoffs" in ov else (prev.get("handoffs") if prev else 0)
+        if is_plain_int(handoffs) and handoffs > 0:
+            job["handoffs"] = handoffs
+        expiries = ov.get("expiries") if "expiries" in ov else (prev.get("expiries") if prev else 0)
+        if is_plain_int(expiries) and expiries > 0:
+            job["expiries"] = expiries
         jobs_out.append(job)
 
     return jobs_out, {"leases": live_leases, "unknown_design": unknown_design_ids}
@@ -4883,9 +4899,425 @@ def cmd_emit(a):
     return 0
 
 
+# --- Multi-agent job board: reconcile (JL4, stage #3403) ---
+
+
+def validate_inbox_event_base(ev):
+    if not isinstance(ev, dict):
+        return False
+    if not (is_plain_int(ev.get("v")) and ev["v"] == 1) or ev.get("type") != "job_result":
+        return False
+    job_val = ev.get("job")
+    tool_val = ev.get("tool")
+    runner_val = ev.get("runner")
+    if not (isinstance(job_val, str) and job_val.strip()):
+        return False
+    if not (isinstance(tool_val, str) and TOOL_ID_RE.fullmatch(tool_val)):
+        return False
+    if not (isinstance(runner_val, str) and RUNNER_ID_RE.fullmatch(runner_val)):
+        return False
+    if ev.get("outcome") not in EMIT_OUTCOMES:
+        return False
+    if "note" in ev and ev["note"] is not None and not isinstance(ev["note"], str):
+        return False
+    return True
+
+
+def validate_inbox_event_for_kind(ev, kind):
+    outcome = ev["outcome"]
+    if outcome == "refused" and kind != "via_rapida":
+        return False
+    if "findings" in ev:
+        if kind not in ("tester", "retest"):
+            return False
+        f = ev["findings"]
+        if not isinstance(f, dict):
+            return False
+        for k in ("high", "medium", "low"):
+            if not (is_plain_int(f.get(k)) and f[k] >= 0):
+                return False
+    elif outcome == "done" and kind in ("tester", "retest"):
+        return False
+    if "retest" in ev:
+        if kind != "fix" or ev["retest"] not in ("yes", "no"):
+            return False
+    elif outcome == "done" and kind == "fix":
+        return False
+    if "pr" in ev:
+        if not (is_plain_int(ev["pr"]) and ev["pr"] >= 1):
+            return False
+    elif outcome == "done" and kind in ("phase", "via_rapida"):
+        return False
+    return True
+
+
+def move_file_unique(src, dest_dir, name):
+    os.makedirs(dest_dir, exist_ok=True)
+    stem, ext = os.path.splitext(name)
+    dest = os.path.join(dest_dir, name)
+    seq = 1
+    while os.path.exists(dest):
+        seq += 1
+        dest = os.path.join(dest_dir, f"{stem}-{seq}{ext}")
+    os.replace(src, dest)
+
+
+def run_batch_subcmd(parser, state_dir, argv):
+    try:
+        sub = parser.parse_args([argv[0], state_dir] + argv[1:])
+        rc = sub.fn(sub)
+    except SystemExit as e:
+        raise Erro(f"batch subcommand '{argv[0]}' invalid arguments (exit {e.code})")
+    if rc:
+        raise Erro(f"batch subcommand '{argv[0]}' failed with exit {rc}")
+
+
+def next_stage_after_phases(plan):
+    raw_tester = (plan_field(plan or "", "testador") or "").strip().lower()
+    return "Fechamento" if raw_tester == "nenhum" else "Testador"
+
+
+def count_cl_phases(row):
+    return sum(1 for code, _ in parse_row_phases(row.get("phases") or "") if re.fullmatch(r"CL\d+", code))
+
+
+def all_plan_phases_ok(row):
+    plan_phases = parse_plan_phases(row.get("plan") or "")
+    if not plan_phases:
+        return False
+    pmap = dict(parse_row_phases(row.get("phases") or ""))
+    return all(pmap.get(code) == "ok" for code, _, _ in plan_phases)
+
+
+def handle_failed_attempt(parser, state_dir, job, job_overrides, existing_jobs, max_attempts, note):
+    jid = job["id"]
+    ov = job_overrides.setdefault(jid, {})
+    prev = existing_jobs.get(jid) or {}
+    cur_attempt = ov.get("attempt", prev.get("attempt", job.get("attempt", 1)))
+    if not (is_plain_int(cur_attempt) and cur_attempt >= 1):
+        cur_attempt = 1
+    if cur_attempt >= max_attempts:
+        step_text = f"{job['kind']} failed {cur_attempt} times: {note or 'failed'}"
+        run_batch_subcmd(parser, state_dir, ["row", job["issue"], "status=falhou", f"step={step_text}"])
+    else:
+        ov["attempt"] = cur_attempt + 1
+
+
+def cmd_reconcile(a):
+    global BATCH
+    store_dir = a.dir
+    queue_cfg, _, errors = load_store_configs(store_dir)
+    if errors:
+        print("\n".join(errors))
+        return 1
+
+    # Step 1: owner guard (decision 17.1)
+    if a.event_author is not None or a.event_issue is not None:
+        owner_login = str((queue_cfg or {}).get("owner_login") or "fabianofranca")
+        tower_issue = str((queue_cfg or {}).get("control_tower_issue") or 1)
+        author_mismatch = a.event_author is not None and a.event_author != owner_login
+        issue_mismatch = a.event_issue is not None and str(a.event_issue).lstrip("#") != tower_issue
+        if author_mismatch or issue_mismatch:
+            print(f"ignored: comment by {a.event_author or 'unknown'}")
+            return 0
+
+    current_now = now()
+    escalate = bool((queue_cfg or {}).get("escalate_tier_on_retry", True))
+    max_attempts = int((queue_cfg or {}).get("max_attempts", 3))
+
+    # Step 2: board off -> preview jobs/ only (decision 3 & 17.2)
+    if (queue_cfg or {}).get("job_board", "off") != "on":
+        jobs_list, _ = derive_jobs(store_dir, mapping_dir=a.mapping_dir, escalate_on_retry=escalate)
+        write_derived_jobs(store_dir, jobs_list)
+        print(f"reconciled: 0 events (0 rejected, 0 stale), 0 leases expired, {len(jobs_list)} jobs")
+        return 0
+
+    state_dir = os.path.join(store_dir, "state")
+    inbox_dir = os.path.join(store_dir, "events", "inbox")
+    ym = current_now[:7]
+    archive_dir = os.path.join(store_dir, "events", "archive", ym)
+    rejected_dir = os.path.join(archive_dir, "rejected")
+    existing_jobs = read_existing_jobs(store_dir)
+
+    inbox_files = []
+    if os.path.isdir(inbox_dir):
+        inbox_files = sorted(f for f in os.listdir(inbox_dir) if f.endswith(".json"))
+
+    rejected_moves = []
+    archive_moves = []
+    leases_to_delete = set()
+    leases_to_mark_stale = []
+    job_overrides = {}
+    rejected_count = 0
+    stale_count = 0
+    processed_count = 0
+    expired_count = 0
+
+    # Steps 3-5: single atomic apply transaction over state/
+    parser = build_parser()
+    BATCH = open_session(state_dir)
+    BATCH.deferred = True
+    try:
+        # Step 3: sync paralelo from config/queue.json into meta
+        cfg_paralelo = queue_cfg["paralelo"]
+        meta_list = BATCH.get("meta")
+        if meta_list and meta_list[0].get("paralelo") != cfg_paralelo:
+            meta_list[0]["paralelo"] = cfg_paralelo
+            BATCH.touch("meta")
+            run_batch_subcmd(parser, state_dir, ["log", "--", f"paralelo={cfg_paralelo} (from config/queue.json)"])
+
+        # Step 4: process inbox in filename order
+        for fname in inbox_files:
+            fpath = os.path.join(inbox_dir, fname)
+            ev = read_single_json(fpath)
+            if not validate_inbox_event_base(ev):
+                rejected_moves.append((fpath, fname))
+                rejected_count += 1
+                continue
+
+            cur_jobs, _ = derive_jobs(
+                store_dir,
+                mapping_dir=a.mapping_dir,
+                escalate_on_retry=escalate,
+                job_overrides=job_overrides,
+                q_override=BATCH.get("queue"),
+                meta_override=BATCH.get("meta")[0] if BATCH.get("meta") else {},
+            )
+            cur_jobs_map = {j["id"]: j for j in cur_jobs}
+            jid = ev["job"]
+            job = cur_jobs_map.get(jid)
+            if job is None:
+                archive_moves.append((fpath, fname))
+                stale_count += 1
+                continue
+
+            kind = job["kind"]
+            if not validate_inbox_event_for_kind(ev, kind):
+                rejected_moves.append((fpath, fname))
+                rejected_count += 1
+                continue
+
+            tool = ev["tool"]
+            outcome = ev["outcome"]
+            pr = ev.get("pr")
+            note = ev.get("note") or ""
+            issue = job["issue"]
+            code = job.get("code") or ""
+            row = find_row(BATCH.get("queue"), issue)
+            if row is None:
+                archive_moves.append((fpath, fname))
+                stale_count += 1
+                continue
+
+            log_line = f"{tool} {jid}: {outcome}"
+            if pr:
+                log_line += f" (PR #{pr})"
+            if note:
+                log_line += f": {note}"
+            run_batch_subcmd(parser, state_dir, ["log", "--", log_line])
+
+            if outcome == "done":
+                if kind == "epic_init":
+                    ev_at = ev.get("at") if isinstance(ev.get("at"), str) else current_now
+                    try:
+                        ev_at = check_iso(ev_at)
+                    except Erro:
+                        ev_at = current_now
+                    row_args = ["row", issue, "status=em andamento", "stage=Fases", f"started={ev_at}"]
+                    if pr:
+                        row_args.append(f"pr={pr}")
+                    run_batch_subcmd(parser, state_dir, row_args)
+                elif kind == "phase":
+                    run_batch_subcmd(parser, state_dir, ["phase", issue, f"{code}=ok"])
+                    row_args = ["row", issue]
+                    if pr:
+                        row_args.append(f"pr={pr}")
+                    if all_plan_phases_ok(row):
+                        if (row.get("cedo") or "").strip():
+                            row_args.append(f"status={WAITS_DELIVERY}")
+                        else:
+                            row_args.append(f"stage={next_stage_after_phases(row.get('plan') or '')}")
+                    if len(row_args) > 2:
+                        run_batch_subcmd(parser, state_dir, row_args)
+                elif kind == "sync_main":
+                    run_batch_subcmd(parser, state_dir, ["phase", issue, f"{code}=ok"])
+                    nxt = next_stage_after_phases(row.get("plan") or "")
+                    run_batch_subcmd(parser, state_dir, ["row", issue, "cedo=", "status=em andamento", f"stage={nxt}"])
+                elif kind in ("tester", "retest"):
+                    f = ev["findings"]
+                    total_f = f["high"] + f["medium"] + f["low"]
+                    if total_f == 0:
+                        run_batch_subcmd(parser, state_dir, ["row", issue, "stage=Fechamento"])
+                    else:
+                        next_cl = count_cl_phases(row) + 1
+                        if next_cl > 5:
+                            run_batch_subcmd(
+                                parser, state_dir, ["row", issue, "status=falhou", "step=tester failed 6 rounds"]
+                            )
+                        else:
+                            run_batch_subcmd(parser, state_dir, ["row", issue, "stage=Correção"])
+                            run_batch_subcmd(parser, state_dir, ["phase", issue, f"CL{next_cl}=open"])
+                elif kind == "fix":
+                    run_batch_subcmd(parser, state_dir, ["phase", issue, f"{code}=ok"])
+                    if ev["retest"] == "no":
+                        run_batch_subcmd(parser, state_dir, ["row", issue, "stage=Fechamento"])
+                elif kind in ("closing", "via_rapida"):
+                    pr_val = pr or (row.get("pr") or "").strip()
+                    pr_clean = str(pr_val).lstrip("#").strip()
+                    pr_ref = f"PR #{pr_clean}" if pr_clean else "PR"
+                    row_args = ["row", issue, "status=esperando dono", f"wait={MERGE_ASK_PREFIX} {pr_ref}"]
+                    if pr:
+                        row_args.append(f"pr={pr}")
+                    run_batch_subcmd(parser, state_dir, row_args)
+            elif outcome == "refused":
+                run_batch_subcmd(
+                    parser, state_dir, ["row", issue, "status=recusada", "child=", f"step={note or 'refused'}"]
+                )
+            elif outcome == "failed":
+                job_overrides.setdefault(jid, {})["expiries"] = 0
+                handle_failed_attempt(parser, state_dir, job, job_overrides, existing_jobs, max_attempts, note)
+            elif outcome == "handoff":
+                ov = job_overrides.setdefault(jid, {})
+                ov["expiries"] = 0
+                prev = existing_jobs.get(jid) or {}
+                cur_h = ov.get("handoffs", prev.get("handoffs", 0))
+                if not (is_plain_int(cur_h) and cur_h >= 0):
+                    cur_h = 0
+                new_h = cur_h + 1
+                if new_h >= 5:
+                    ov["handoffs"] = 0
+                    handle_failed_attempt(
+                        parser, state_dir, job, job_overrides, existing_jobs, max_attempts, note or "5th handoff"
+                    )
+                else:
+                    ov["handoffs"] = new_h
+
+            leases_to_delete.add(jid)
+            archive_moves.append((fpath, fname))
+            processed_count += 1
+
+        # Step 5: expired leases -> stale (A4) + expiries counter without failing attempt (A5)
+        leases_dir = os.path.join(store_dir, "leases")
+        if os.path.isdir(leases_dir):
+            post_jobs, _ = derive_jobs(
+                store_dir,
+                mapping_dir=a.mapping_dir,
+                escalate_on_retry=escalate,
+                job_overrides=job_overrides,
+                q_override=BATCH.get("queue"),
+                meta_override=BATCH.get("meta")[0] if BATCH.get("meta") else {},
+            )
+            post_jobs_map = {j["id"]: j for j in post_jobs}
+            for lname in sorted(os.listdir(leases_dir)):
+                if not lname.endswith(".json"):
+                    continue
+                lpath = os.path.join(leases_dir, lname)
+                lease = read_single_json(lpath)
+                if lease is None or lease.get("expired_at"):
+                    continue
+                jid = lease.get("job")
+                if not (isinstance(jid, str) and jid.strip()) or jid in leases_to_delete:
+                    continue
+                exp_raw = lease.get("expires_at")
+                if not isinstance(exp_raw, str):
+                    continue
+                try:
+                    exp_iso = check_iso(exp_raw)
+                except Erro:
+                    continue
+                if exp_iso >= current_now:
+                    continue
+
+                expired_count += 1
+                stale_lease = dict(lease)
+                stale_lease["expired_at"] = current_now
+                leases_to_mark_stale.append((lpath, stale_lease))
+
+                job = post_jobs_map.get(jid)
+                if job is not None:
+                    ov = job_overrides.setdefault(jid, {})
+                    prev = existing_jobs.get(jid) or {}
+                    cur_exp = ov.get("expiries", prev.get("expiries", 0))
+                    if not (is_plain_int(cur_exp) and cur_exp >= 0):
+                        cur_exp = 0
+                    new_exp = cur_exp + 1
+                    ov["expiries"] = new_exp
+                    if new_exp >= 2:
+                        step_msg = f"{jid}: lease expired twice without a result"
+                        run_batch_subcmd(
+                            parser, state_dir, ["row", job["issue"], "status=esperando dono", f"step={step_msg}"]
+                        )
+                        run_batch_subcmd(parser, state_dir, ["log", step_msg])
+
+        if BATCH.dirty:
+            with contextlib.redirect_stdout(io.StringIO()):
+                BATCH.flush()
+    finally:
+        BATCH = None
+
+    # Commit non-state filesystem updates after the state transaction succeeded
+    for src, fname in rejected_moves:
+        move_file_unique(src, rejected_dir, fname)
+    for src, fname in archive_moves:
+        move_file_unique(src, archive_dir, fname)
+    for jid in leases_to_delete:
+        lpath = os.path.join(store_dir, "leases", f"{jid}.json")
+        if os.path.exists(lpath):
+            try:
+                os.unlink(lpath)
+            except OSError:
+                pass
+    for lpath, stale_lease in leases_to_mark_stale:
+        write_text_atomic(lpath, json.dumps(stale_lease, ensure_ascii=False, indent=2, sort_keys=True) + "\n")
+
+    # Step 6: rewrite jobs/ and remove leases of jobs that no longer exist (decision 19)
+    final_jobs, _ = derive_jobs(
+        store_dir, mapping_dir=a.mapping_dir, escalate_on_retry=escalate, job_overrides=job_overrides
+    )
+    write_derived_jobs(store_dir, final_jobs)
+    leases_dir = os.path.join(store_dir, "leases")
+    jobs_dir = os.path.join(store_dir, "jobs")
+    if os.path.isdir(leases_dir):
+        for lname in sorted(os.listdir(leases_dir)):
+            if not lname.endswith(".json"):
+                continue
+            jid = lname[:-5]
+            if not os.path.exists(os.path.join(jobs_dir, f"{jid}.json")):
+                try:
+                    os.unlink(os.path.join(leases_dir, lname))
+                except OSError:
+                    pass
+
+    # Step 7: render README.md and optional --tower
+    q_rows, meta_r, log_entries = load_render_state(state_dir)
+    repo = resolve_render_repo(a.repo, queue_cfg)
+    readme_md = render_queue_markdown(q_rows, meta_r, log_entries, queue_cfg, repo, tower=False)
+    readme_path = os.path.join(store_dir, "README.md")
+    should_write_readme = True
+    if os.path.exists(readme_path):
+        try:
+            with open(readme_path, encoding="utf-8") as f:
+                if f.read() == readme_md:
+                    should_write_readme = False
+        except (OSError, UnicodeDecodeError):
+            pass
+    if should_write_readme:
+        write_text_atomic(readme_path, readme_md)
+    if a.tower is not None:
+        tower_md = render_queue_markdown(q_rows, meta_r, log_entries, queue_cfg, repo, tower=True)
+        write_render_output(a.tower, "--tower", tower_md)
+
+    total_events = processed_count + rejected_count + stale_count
+    print(
+        f"reconciled: {total_events} events ({rejected_count} rejected, {stale_count} stale), "
+        f"{expired_count} leases expired, {len(final_jobs)} jobs"
+    )
+    return 0
+
+
 BATCH_REJECTED = ("show", "apply", "init", "published", "slug", "toca", "conflito", "costs", "roles", "requests", "import",
                   "uso", "outliers", "init-store", "pull", "push", "migrate-store", "render-md", "config-check", "jobs", "next",
-                  "claim", "heartbeat", "release", "emit")
+                  "claim", "heartbeat", "release", "emit", "reconcile")
 
 
 def batch_lines(src):
@@ -6319,6 +6751,14 @@ def build_parser():
     sp.add_argument("--branch", default="main", help="git branch name (default: main)")
     sp.add_argument("--retries", type=int, default=3, help="push attempts on non-fast-forward rejection (default: 3)")
     sp.set_defaults(fn=cmd_emit)
+    sp = sub.add_parser("reconcile", help="reconciles inbox events, expired leases, jobs/, README.md and Control Tower")
+    sp.add_argument("dir", metavar="store", help="path to the Git queue store repository")
+    sp.add_argument("--mapping-dir", help="path to a mapping checkout used for claude-design checks")
+    sp.add_argument("--repo", help="target GitHub repository slug owner/repo")
+    sp.add_argument("--tower", help="write rendered Control Tower Markdown atomically to this file path")
+    sp.add_argument("--event-author", default=None, help="GitHub login of an issue_comment author (owner guard)")
+    sp.add_argument("--event-issue", default=None, help="GitHub issue number of an issue_comment event (owner guard)")
+    sp.set_defaults(fn=cmd_reconcile)
     return p
 
 
