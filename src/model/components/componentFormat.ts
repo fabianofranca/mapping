@@ -688,13 +688,88 @@ export type TextRunTemplate = TextRunText | IconRunTemplate;
  * A `runs` item that comes from a `table` field of the type (v4): `{ "field", "template" }` gives
  * one run per row, between the fixed runs, with the words of the `repeat` node. The `template` is
  * ONE run (text or icon) that reads the row's columns with `$field`, `$index` being the row's
- * index. The expansion (`expandRepeats`) replaces the item with the rows' runs before the engine,
- * which only sees literal runs. It does not combine with `count`, and it is not valid inside the
- * `template` of a `repeat`.
+ * index, or a `$switch` / `$if` that picks that run per row (`RunsTableSwitch`, `RunsTableIf`: their
+ * results are runs, one level only). The expansion (`expandRepeats`) replaces the item with the
+ * rows' runs before the engine, which only sees literal runs. It does not combine with `count`,
+ * and it is not valid inside the `template` of a `repeat`.
  */
 export interface RunsTableTemplate {
   readonly field: string;
-  readonly template: TextRunTemplate;
+  readonly template: TextRunTemplate | RunsTableSwitch | RunsTableIf;
+}
+
+/**
+ * The `template` of a runs table that picks its run per row by a column (or a field of the type):
+ * the case named by the value, else `default`; with neither, the row gives no run.
+ */
+export interface RunsTableSwitch {
+  readonly $switch: string;
+  readonly cases: Readonly<Record<string, TextRunTemplate>>;
+  readonly default?: TextRunTemplate;
+}
+
+/** The `template` of a runs table that picks its run per row by a condition: `then`, else `else`; with neither, no run. */
+export interface RunsTableIf {
+  readonly $if: Condition;
+  readonly then: TextRunTemplate;
+  readonly else?: TextRunTemplate;
+}
+
+/** A run of a runs table's `template`, with its path inside the item (`template`, `template.cases.<k>`, `template.default`, `template.then`, `template.else`). */
+export interface RunsTableBranch {
+  readonly path: string;
+  readonly run: unknown;
+}
+
+/**
+ * The runs of a runs table item's `template` as the JSON has them: the single run, or each result
+ * of a `$switch` (`cases`, `default`) or `$if` (`then`, `else`). Whatever is there is returned, valid
+ * or not (the parser checks each one).
+ */
+export function runsTableBranches(template: unknown): RunsTableBranch[] {
+  return isBranchingTemplate(template)
+    ? branchResults(template)
+    : [{ path: 'template', run: template }];
+}
+
+/**
+ * The runs an item of `runs` stands for, each with its path: the run itself (`at`), or, for a runs
+ * table, every run of its `template` (`at.template`, `at.template.cases.<k>`, …).
+ */
+export function runItemRuns(item: unknown, at: string): { run: unknown; at: string }[] {
+  if (!isRunsTable(item)) return [{ run: item, at }];
+  return runsTableBranches(item.template).map((branch) => ({
+    run: branch.run,
+    at: `${at}.${branch.path}`,
+  }));
+}
+
+/** Is the runs table `template` a `$switch` or a `$if` (and not a run)? */
+export function isBranchingTemplate(
+  template: unknown,
+): template is Record<string, unknown> {
+  return (
+    typeof template === 'object' &&
+    template !== null &&
+    !Array.isArray(template) &&
+    ('$switch' in template || '$if' in template)
+  );
+}
+
+/** The results of a branching `template`: each case, then `default`, `then` and `else` when present. */
+function branchResults(template: Record<string, unknown>): RunsTableBranch[] {
+  const cases = template.cases;
+  const fromCases =
+    typeof cases === 'object' && cases !== null && !Array.isArray(cases)
+      ? Object.entries(cases).map(([key, run]) => ({
+          path: `template.cases.${key}`,
+          run,
+        }))
+      : [];
+  const named = (['default', 'then', 'else'] as const)
+    .filter((key) => key in template)
+    .map((key) => ({ path: `template.${key}`, run: template[key] }));
+  return [...fromCases, ...named];
 }
 
 /** An item of `runs`: a run or a runs table (`field` + `template`). */
