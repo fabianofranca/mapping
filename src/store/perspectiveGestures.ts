@@ -22,8 +22,9 @@ import type { ArrivalInfo } from './perspectives';
 // they become what actually changes: dragging a root changes only its position in the perspective (only
 // `perspectives[].items`), what is inside a container follows the usual geometry, and what
 // decides membership (drawing on the canvas, arranging, deleting a root) only applies in the
-// Main one; an arrow's style, route and sides are written in the perspective's own layout (stage #2798). Convention of the `…InView` functions: they return `null` when the perspective is `null` (the
-// Main one) or when the model's usual rule applies; the caller falls back to the model operation.
+// Main one; an arrow's style, route and sides are written in the perspective's own layout (stage #2798).
+// Convention of the `…InView` functions: they return `null` when the perspective is `null` (the Main one) or
+// when the model's usual rule applies; the caller falls back to the model operation.
 
 /** Command refused outside the Main one; `project.ts` returns it as the `principal-only` code. */
 export class PrincipalOnlyError extends Error {
