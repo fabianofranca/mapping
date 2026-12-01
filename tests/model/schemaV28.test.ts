@@ -92,6 +92,8 @@ describe('schema v28', () => {
     (perspectivesOf(raw)[0] as Raw).arrows = [];
     const p = opened(raw);
     expect('arrows' in (perspectivesOf(rawOf(p))[0] as Raw)).toBe(false);
+    // The read perspective has no `arrows` key at all (not an own key set to `undefined`).
+    expect('arrows' in (p.perspectives[0] as Perspective)).toBe(false);
   });
 
   it.each([

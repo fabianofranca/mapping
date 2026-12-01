@@ -200,17 +200,19 @@ export const perspectiveArrowSchema = z.object({
 export const perspectiveItemSchema = z.object({ root: id, x: finite, y: finite });
 
 /** "For everyone" perspective (v16). Name uniqueness and root validity are invariants. */
-export const perspectiveSchema = z.object({
-  id,
-  name: z.string(),
-  hiddenLayers: z.array(id),
-  items: z.array(perspectiveItemSchema),
-  /** Layout of arrows of its own (v28); absent or empty reads as none. */
-  arrows: z
-    .array(perspectiveArrowSchema)
-    .optional()
-    .transform((list) => (list && list.length > 0 ? list : undefined)),
-});
+export const perspectiveSchema = z
+  .object({
+    id,
+    name: z.string(),
+    hiddenLayers: z.array(id),
+    items: z.array(perspectiveItemSchema),
+    /** Layout of arrows of its own (v28); absent or empty reads as none. */
+    arrows: z.array(perspectiveArrowSchema).optional(),
+  })
+  // An empty list reads as absent: the key is left out, not set to `undefined`.
+  .transform(({ arrows, ...rest }) =>
+    arrows && arrows.length > 0 ? { ...rest, arrows } : rest,
+  );
 
 /** "Came from…" mark (v16). */
 export const arrivalSchema = z.object({ root: id, from: id, fromName: z.string() });

@@ -9,6 +9,7 @@ import {
 import { canEditArrow, requireUnlocked } from './locks';
 import { findById, normalizeOptionalName, updateById } from './project';
 import {
+  samePoints,
   withClearedPerspectivePoints,
   withoutPerspectiveArrows,
 } from './perspectiveArrows';
@@ -473,12 +474,6 @@ function perspectivesAfterMove(
   return spaceChanged
     ? withClearedPerspectivePoints(p.perspectives, new Set([arrowId]))
     : p.perspectives;
-}
-
-function samePoints(a: readonly ArrowPoint[], b: readonly ArrowPoint[]): boolean {
-  return (
-    a.length === b.length && a.every((pt, i) => pt.x === b[i]?.x && pt.y === b[i]?.y)
-  );
 }
 
 /**

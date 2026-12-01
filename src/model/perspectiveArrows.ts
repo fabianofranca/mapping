@@ -48,7 +48,8 @@ function checkEdit(edit: PerspectiveArrowEdit): void {
   }
 }
 
-function samePoints(a: readonly ArrowPoint[], b: readonly ArrowPoint[]): boolean {
+/** Whether two routes have the same points, in order. */
+export function samePoints(a: readonly ArrowPoint[], b: readonly ArrowPoint[]): boolean {
   return (
     a.length === b.length && a.every((pt, i) => pt.x === b[i]?.x && pt.y === b[i]?.y)
   );
