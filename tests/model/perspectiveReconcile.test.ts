@@ -10,6 +10,8 @@ import {
   projectIndex,
   reconcilePerspective,
   reconcilePerspectives,
+  reconcilePerspectivesFrom,
+  setPerspectiveArrowLayout,
   removeContainer,
   removeLayer,
   removeMarking,
@@ -21,6 +23,8 @@ import {
   type Perspective,
   type Project,
 } from '../../src/model';
+import { settleDelta } from '../../src/model/settleDelta';
+import { arrowBase, withArrow } from './arrowFixtures';
 import { multiProject } from './multiSelectionFixtures';
 
 // Reconciliation of the perspectives with the project (v16, decision 4). Geometry of `multiProject`
@@ -301,5 +305,103 @@ describe('reconciliation: applying a proposal', () => {
     expect(problems).toEqual([]);
     expect(itemsOf(project)).toEqual([['D', 7000, 0]]);
     expect(project.arrivals).toEqual([]);
+  });
+});
+
+describe('reconciliation of the own arrow layouts (v28, decisions 9 and 10)', () => {
+  /** Arrows r1 a1 → a3 (container A) and r4 a1 → H (between roots), each with a layout in `P`. */
+  function withEntries(): Project {
+    let p = arrowBase();
+    p = withArrow(p, 'r1', 'a1', 'a3', { points: [{ x: 5, y: 6 }] });
+    p = withArrow(p, 'r4', 'a1', 'H', { points: [{ x: 500, y: 1200 }] });
+    p = {
+      ...p,
+      perspectives: [
+        persp([
+          ['G', 0, 0],
+          ['H', 0, 0],
+        ]),
+      ],
+    };
+    p = setPerspectiveArrowLayout(p, 'P', 'r1', {
+      toSide: 'top',
+      points: [{ x: 7, y: 8 }],
+    });
+    return setPerspectiveArrowLayout(p, 'P', 'r4', { style: 'elbow' });
+  }
+  const entries = (p: Project) =>
+    new Map(p.perspectives[0]?.arrows?.map((e) => [e.arrow, e]));
+
+  it('with nothing to change it returns the same objects', () => {
+    const p = withEntries();
+    expect(reconcilePerspectives(p, p)).toBe(p);
+    expect(reconcilePerspective(p, p, p.perspectives[0] as Perspective)).toBe(
+      p.perspectives[0],
+    );
+  });
+
+  it('an entry of an arrow that is gone leaves, and a repeated one keeps the first', () => {
+    const p = withEntries();
+    const base = p.perspectives[0] as Perspective;
+    const dirty: Project = {
+      ...p,
+      perspectives: [
+        {
+          ...base,
+          arrows: [
+            ...(base.arrows ?? []),
+            { arrow: 'gone', fromSide: null, toSide: null, points: [], style: 'curve' },
+            {
+              ...(base.arrows?.[0] as NonNullable<Perspective['arrows']>[number]),
+              style: 'straight',
+            },
+          ],
+        },
+      ],
+    };
+    const clean = reconcilePerspectives(dirty, dirty);
+    expect(clean.perspectives[0]?.arrows).toEqual(base.arrows);
+  });
+
+  it('an end that changes space clears the points and keeps sides and style; clipped equals full', () => {
+    const before = withEntries();
+    // a3 leaves container A and becomes a canvas marking, without settling (the settle reconciles).
+    const after: Project = {
+      ...before,
+      markings: before.markings.map((m) =>
+        m.id === 'a3'
+          ? {
+              ...m,
+              containerId: null,
+              rect: { x: 3000, y: 3000, width: 200, height: 200 },
+            }
+          : m,
+      ),
+    };
+    const delta = settleDelta(before, after);
+    expect(delta).not.toBeNull();
+    const full = reconcilePerspectives(before, after);
+    const clipped = reconcilePerspectivesFrom(
+      before,
+      after,
+      delta as NonNullable<typeof delta>,
+    );
+    expect(clipped.perspectives).toEqual(full.perspectives);
+    const e = entries(full).get('r1');
+    expect(e).toEqual({
+      arrow: 'r1',
+      fromSide: null,
+      toSide: 'top',
+      points: [],
+      style: 'curve',
+    });
+    // r4 did not change space: untouched.
+    expect(entries(full).get('r4')).toEqual(entries(before).get('r4'));
+  });
+
+  it('an arrow that stays in the same space keeps the points', () => {
+    const before = withEntries();
+    const after = moveMarking(before, 'a3', 10, 10);
+    expect(entries(after).get('r1')?.points).toEqual([{ x: 7, y: 8 }]);
   });
 });

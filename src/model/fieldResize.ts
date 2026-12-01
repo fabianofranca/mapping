@@ -236,6 +236,6 @@ export function placedByLayout(
         : undefined;
   if (slot === undefined) return false;
   const { values } = drawingValues(p, parent.annotation, parent.type);
-  const layout = resolveSlotLayout(slot, values);
+  const layout = resolveSlotLayout(slot, values, parent.component.formatVersion);
   return !isPlainNone(layout);
 }

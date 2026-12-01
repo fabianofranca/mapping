@@ -13,6 +13,7 @@ import { canEditImagePlacement, canEditMarkingGeometry, requireUnlocked } from '
 import { releasedAnchors } from './anchorRelease';
 import { DEFAULT_PAGE_NAME } from './migrations';
 import { perspectiveView, rootFootprint } from './perspective';
+import { withMovedPerspectivePoints } from './perspectiveArrows';
 import { findById, moveItem, updateById } from './project';
 import { idInUse, projectIndex } from './projectIndex';
 import { refsBrokenBy } from './refs';
@@ -154,18 +155,33 @@ function crossingAnchors(
   return out;
 }
 
+/** Both ends in the same container: the points are in its pixels and move along with it. */
+function pointsInContainer(p: Project, arrow: Arrow): boolean {
+  const { markings } = projectIndex(p);
+  const from = markings.get(arrow.from);
+  const to = markings.get(arrow.to);
+  return from?.containerId != null && from.containerId === to?.containerId;
+}
+
+/** The arrows of the group whose points are in canvas units (they follow the group; the entries of the perspectives too). */
+function shiftingArrowIds(
+  p: Project,
+  markingIds: ReadonlySet<string>,
+): ReadonlySet<string> {
+  return new Set(
+    p.arrows
+      .filter((a) => markingIds.has(a.from) && !pointsInContainer(p, a))
+      .map((a) => a.id),
+  );
+}
+
 /** The waypoints of an arrow inside the group follow it when they are in canvas units. */
 function shiftedArrow(
   p: Project,
   arrow: Arrow,
   d: { readonly dx: number; readonly dy: number },
 ): Arrow {
-  if (arrow.points.length === 0) return arrow;
-  const { markings } = projectIndex(p);
-  const from = markings.get(arrow.from);
-  const to = markings.get(arrow.to);
-  // Points in container pixels (both ends in the same container) move along with it.
-  if (from?.containerId != null && from.containerId === to?.containerId) return arrow;
+  if (arrow.points.length === 0 || pointsInContainer(p, arrow)) return arrow;
   return {
     ...arrow,
     points: arrow.points.map((pt) => ({ x: pt.x + d.dx, y: pt.y + d.dy })),
@@ -180,6 +196,7 @@ function repositionPerspectives(
   next: Project,
   moving: ReadonlySet<string>,
   pageId: string,
+  shifting: ReadonlySet<string>,
 ): readonly Perspective[] {
   return next.perspectives.map((perspective) => {
     const moved = perspective.items.filter((item) => moving.has(item.root));
@@ -199,12 +216,16 @@ function repositionPerspectives(
     const box = boundingBox(boxes);
     if (box === null) return perspective;
     const d = offsetBeside(box, shown);
-    return {
-      ...perspective,
-      items: perspective.items.map((item) =>
-        moving.has(item.root) ? { ...item, x: item.x + d.dx, y: item.y + d.dy } : item,
-      ),
-    };
+    const items = perspective.items.map((item) =>
+      moving.has(item.root) ? { ...item, x: item.x + d.dx, y: item.y + d.dy } : item,
+    );
+    // The own layouts of the arrows that go with the group follow the offset this perspective gives its items (v28).
+    const [shifted] = withMovedPerspectivePoints(
+      [{ ...perspective, items }],
+      shifting,
+      (pt) => ({ x: pt.x + d.dx, y: pt.y + d.dy }),
+    );
+    return shifted as Perspective;
   });
 }
 
@@ -258,7 +279,12 @@ function moveRoots(
   const next = withGroupOnPage(p, group, pageId, d);
   const withPerspectives = {
     ...next,
-    perspectives: repositionPerspectives(next, moving, pageId),
+    perspectives: repositionPerspectives(
+      next,
+      moving,
+      pageId,
+      shiftingArrowIds(p, group.markingIds),
+    ),
   };
   return settleFrom(p, withPerspectives, options);
 }

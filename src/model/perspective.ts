@@ -5,6 +5,7 @@ import type {
   Arrow,
   Marking,
   Perspective,
+  PerspectiveArrow,
   Project,
   ProjectContainer,
   Rect,
@@ -120,6 +121,55 @@ function arrowInView(
   return { ...arrow, points };
 }
 
+/** The arrow with the layout of its entry (v28): the entry replaces sides, route and style as they are. */
+function withEntry(arrow: Arrow, entry: PerspectiveArrow): Arrow {
+  return {
+    ...arrow,
+    fromSide: entry.fromSide,
+    toSide: entry.toSide,
+    points: entry.points,
+    style: entry.style,
+  };
+}
+
+const entryCache = new WeakMap<Perspective, ReadonlyMap<string, PerspectiveArrow>>();
+const NO_ENTRIES: ReadonlyMap<string, PerspectiveArrow> = new Map();
+
+/** The perspective's own arrow layouts by arrow id (v28; the first entry of each arrow wins), memoized per perspective. */
+export function perspectiveArrowMap(
+  perspective: Perspective,
+): ReadonlyMap<string, PerspectiveArrow> {
+  if (!perspective.arrows || perspective.arrows.length === 0) return NO_ENTRIES;
+  let map = entryCache.get(perspective);
+  if (!map) {
+    const built = new Map<string, PerspectiveArrow>();
+    for (const e of perspective.arrows) if (!built.has(e.arrow)) built.set(e.arrow, e);
+    entryCache.set(perspective, (map = built));
+  }
+  return map;
+}
+
+const NO_SHIFT: CanvasPosition = { x: 0, y: 0 };
+
+/**
+ * The arrow as the perspective shows it when it has no layout of its own (decision 4 of the arrow layout stage): Full's
+ * sides and style, with the points kept in a container, shifted within a root and erased between roots. An arrow whose
+ * end root is not in the perspective is read with no shift. `null` if an end does not exist.
+ */
+export function arrowAsShownIn(
+  p: Project,
+  perspective: Perspective,
+  arrowId: string,
+): Arrow | null {
+  const index = projectIndex(p);
+  const arrow = index.arrows.get(arrowId);
+  if (!arrow) return null;
+  const fromRoot = index.rootOf.get(arrow.from) ?? '';
+  const toRoot = index.rootOf.get(arrow.to) ?? '';
+  const shift = viewShifts(index, perspective).get(fromRoot) ?? NO_SHIFT;
+  return arrowInView(index, arrow, shift, fromRoot === toRoot);
+}
+
 function movedContainer(c: ProjectContainer, d: CanvasPosition): ProjectContainer {
   if (isStill(d)) return c;
   return {
@@ -155,6 +205,7 @@ function arrowsInView(
   index: ProjectIndex,
   arrows: readonly Arrow[],
   shifts: Shifts,
+  entries: ReadonlyMap<string, PerspectiveArrow>,
   keptArrows: Set<string>,
 ): Arrow[] {
   const kept: Arrow[] = [];
@@ -162,9 +213,11 @@ function arrowsInView(
     const fromRoot = index.rootOf.get(a.from) ?? '';
     const toRoot = index.rootOf.get(a.to) ?? '';
     const d = shifts.get(fromRoot);
-    const next =
+    const shown =
       d && shifts.has(toRoot) ? arrowInView(index, a, d, fromRoot === toRoot) : null;
-    if (!next) continue;
+    if (!shown) continue;
+    const entry = entries.get(a.id);
+    const next = entry ? withEntry(shown, entry) : shown;
     kept.push(next);
     keptArrows.add(next.id);
   }
@@ -202,7 +255,13 @@ function buildView(p: Project, perspective: Perspective): Project {
   );
   const markings = shiftedItems(p.markings, index.markingRoots, shifts, movedMarking);
   const keptArrows = new Set<string>();
-  const arrows = arrowsInView(index, p.arrows, shifts, keptArrows);
+  const arrows = arrowsInView(
+    index,
+    p.arrows,
+    shifts,
+    perspectiveArrowMap(perspective),
+    keptArrows,
+  );
   const annotations = annotationsInView(p, index.annotationRoots, shifts, keptArrows);
   return { ...p, containers, markings, arrows, annotations };
 }

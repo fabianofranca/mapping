@@ -17,6 +17,7 @@ import type {
   LayoutWrap,
   SlotTemplate,
 } from './componentFormat';
+import { COMPONENT_FORMAT_VERSION_FIDELITY } from './componentFormat';
 import { mirrorX } from './direction';
 import { evaluate, evaluateBoolean } from './expressions';
 import {
@@ -65,7 +66,7 @@ import {
   validTrack,
 } from './gridPlan';
 import { breakLines, stackLines } from './wrapLines';
-import { shareByWeight } from './flexShare';
+import { flowExtent, shareByWeight } from './flexShare';
 
 /**
  * The tracks of the grid (`layout.type: "grid"`): `count` (`columns`/`rows`) or `min`
@@ -229,19 +230,27 @@ function paddingItem(item: unknown, values: FieldValues): number {
   return Math.max(0, toNumber(value, 0));
 }
 
-/** Evaluates the slot's layout with the instance's values (`gap`/`padding` can be expressions). Without a layout → type 'none'. */
+/** The slot's `gap`: it keeps its sign when `signed` (a negative one overlaps the children); otherwise it counts as 0 at the least. */
+function flowGap(layout: LayoutSpec, values: FieldValues, signed: boolean): number {
+  const gap = toNumber(evaluate<unknown>(layout.gap as Expr<unknown>, values, 0), 0);
+  return signed ? gap : Math.max(0, gap);
+}
+
+/**
+ * Evaluates the slot's layout with the instance's values (`gap`/`padding` can be expressions). Without a layout →
+ * type 'none'. A `row`/`column` `gap` keeps its sign (a negative one overlaps the children) from formatVersion 4;
+ * before it, and in a grid, it counts as 0.
+ */
 export function resolveSlotLayout(
   slot: SlotTemplate,
   values: FieldValues,
+  formatVersion: number = COMPONENT_FORMAT_VERSION_FIDELITY,
 ): ResolvedSlotLayout {
   const layout = slot.layout;
   if (!layout) return NO_LAYOUT;
   const type = choice(layout.type, LAYOUT_TYPES, 'none', values);
   if (type === 'none') return resolveNoneLayout(layout, values);
-  const gap = Math.max(
-    0,
-    toNumber(evaluate<unknown>(layout.gap as Expr<unknown>, values, 0), 0),
-  );
+  const gap = flowGap(layout, values, type !== 'grid' && formatVersion >= 4);
   const rawPadding = layout.padding
     ? evaluate<unknown>(layout.padding as Expr<unknown>, values, 0)
     : 0;
@@ -710,9 +719,9 @@ export function contentExtent(
           maxLines: layout.maxLines,
         }).lines;
   const used = lines.map((line) =>
-    Math.max(
-      0,
-      line.reduce((sum, i) => sum + (mains[i] ?? 0), 0) + layout.gap * (line.length - 1),
+    flowExtent(
+      line.map((i) => mains[i] ?? 0),
+      layout.gap,
     ),
   );
   const crosses = lines.map((line) =>
@@ -985,7 +994,7 @@ function childTargets(
   const component = tokenizedComponent(raw);
   const slot = findSlot(component);
   if (!slot) return null;
-  const layout = resolveSlotLayout(slot, instance.values);
+  const layout = resolveSlotLayout(slot, instance.values, component.formatVersion);
   if (isPlainNone(layout)) return null;
   const box = slotBox(component, instance, measure, direction);
   if (!box) return null;

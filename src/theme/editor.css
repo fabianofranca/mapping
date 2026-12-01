@@ -108,6 +108,14 @@
   box-shadow: var(--shadow-popup);
 }
 
+/* Opens upward when it does not fit below the visible area of the panel that holds it. */
+.menu-list-up {
+  top: auto;
+  bottom: 100%;
+  margin-top: 0;
+  margin-bottom: var(--space-1);
+}
+
 .menu-list .button {
   justify-content: flex-start;
   border-color: transparent;

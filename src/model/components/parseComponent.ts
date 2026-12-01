@@ -7,6 +7,8 @@
  * root use the key's name (`format`).
  */
 import {
+  BLEND_MODES,
+  IGNORED_SIDES,
   COMPONENT_FORMAT,
   COMPONENT_FORMAT_VERSIONS,
   COMPONENT_FORMAT_VERSION_FIDELITY,
@@ -18,7 +20,9 @@ import {
   STROKE_SIDES,
   isRowsNode,
   isRunsKey,
+  isBranchingTemplate,
   isRunsTable,
+  runItemRuns,
   type ComponentFile,
 } from './componentFormat';
 import { checkRemoteImageUrl } from '../remoteImages';
@@ -195,6 +199,7 @@ const BASE_KEYS = [
   'rotation',
   'scale',
   'filter',
+  'blendMode',
   'overlay',
   'width',
   'height',
@@ -212,6 +217,7 @@ const BASE_KEYS = [
   'direction',
   'overflow',
   'position',
+  'ignorePadding',
 ];
 
 /** The only value of `overflow` and `childOverflow` (v4): the overflow is meant (decisions 3 and 4 of #2913). */
@@ -275,6 +281,15 @@ const checkNumber = tokenCheck('number', (v, p, out) => {
 const checkNonNegative = tokenCheck('number', (v, p, out) => {
   if (!isFiniteNumber(v) || v < 0)
     add(out, p, 'expected a number greater than or equal to 0');
+});
+
+/**
+ * The `gap` of a `row`/`column` layout and of a `repeat` (v4): any finite number; a negative one overlaps the
+ * children. A negative literal in a version before 4 is flagged by `negativeGapVersionIssues`, and the grid's
+ * `gap` and the `lineGap` keep `checkNonNegative`.
+ */
+const checkFlowGap = tokenCheck('number', (v, p, out) => {
+  if (!isFiniteNumber(v)) add(out, p, 'expected a number');
 });
 
 const checkUnit = tokenCheck('number', (v, p, out) => {
@@ -1178,7 +1193,7 @@ function checkLayoutFlow(value: Rec, path: string, out: Ctx): void {
   else
     for (const key of GRID_TRACK_KEYS)
       if (key in value) add(out, join(path, key), 'only valid in a grid layout');
-  if ('gap' in value) checkExpr(value.gap, join(path, 'gap'), checkNonNegative, out);
+  if ('gap' in value) checkExpr(value.gap, join(path, 'gap'), checkFlowGap, out);
   if ('padding' in value)
     checkExpr(value.padding, join(path, 'padding'), checkPadding, out);
   if ('align' in value)
@@ -1377,12 +1392,48 @@ function checkRun(value: unknown, path: string, out: Ctx): void {
   if ('italic' in value) checkBoolExpr(value.italic, join(path, 'italic'), out);
 }
 
-/** A runs table item (v4): `{ field, template }`, `field` the key of a `table` field and `template` ONE run. */
+/** A result of a branching runs table `template`: a run; a nested `$switch` or `$if` is not one. */
+function checkRunsBranch(value: unknown, path: string, out: Ctx): void {
+  if (isBranchingTemplate(value)) return add(out, path, 'expected an object (run)');
+  checkRun(value, path, out);
+}
+
+/** A branching runs table `template` with `$switch`: the field key, the cases and the `default`, each result a run. */
+function checkRunsSwitch(value: Rec, path: string, out: Ctx): void {
+  checkKeys(value, ['$switch', 'cases', 'default'], path, out);
+  checkFieldKey(value.$switch, join(path, '$switch'), out);
+  const cases = join(path, 'cases');
+  if (!isRecord(value.cases)) add(out, cases, 'expected an object of cases');
+  else
+    for (const [key, run] of Object.entries(value.cases))
+      checkRunsBranch(run, join(cases, key), out);
+  if ('default' in value) checkRunsBranch(value.default, join(path, 'default'), out);
+}
+
+/** A branching runs table `template` with `$if`: the condition, `then` and `else`, each result a run. */
+function checkRunsIf(value: Rec, path: string, out: Ctx): void {
+  checkKeys(value, ['$if', 'then', 'else'], path, out);
+  checkCondition(value.$if, join(path, '$if'), out);
+  if (!('then' in value)) add(out, join(path, 'then'), 'required field');
+  else checkRunsBranch(value.then, join(path, 'then'), out);
+  if ('else' in value) checkRunsBranch(value.else, join(path, 'else'), out);
+}
+
+/** The `template` of a runs table: ONE run, or a `$switch` / `$if` whose results are runs (one level). */
+function checkRunsTemplate(value: unknown, path: string, out: Ctx): void {
+  if (!isBranchingTemplate(value)) return checkRun(value, path, out);
+  if ('$switch' in value && '$if' in value)
+    return add(out, path, 'expression with more than one operator: $switch, $if');
+  if ('$switch' in value) return checkRunsSwitch(value, path, out);
+  checkRunsIf(value, path, out);
+}
+
+/** A runs table item (v4): `{ field, template }`, `field` the key of a `table` field and `template` ONE run, or a `$switch` / `$if` of runs. */
 function checkRunsTable(value: Rec, path: string, out: Ctx): void {
   checkKeys(value, ['field', 'template'], path, out);
   if ('field' in value) checkString(value.field, join(path, 'field'), out);
   else add(out, join(path, 'field'), 'required field');
-  if ('template' in value) checkRun(value.template, join(path, 'template'), out);
+  if ('template' in value) checkRunsTemplate(value.template, join(path, 'template'), out);
   else add(out, join(path, 'template'), 'required field');
 }
 
@@ -1559,6 +1610,8 @@ function checkNode(
     checkExpr(value.rotation, join(path, 'rotation'), checkNumber, out);
   checkIntendedKeys(value, path, type, out);
   checkScaleFilter(value, path, out);
+  checkBlendMode(value, path, out);
+  checkIgnorePadding(value, path, out);
   checkOverlay(value, path, out);
   checkBackdropBlur(value, path, out);
   checkNodeSizes(value, path, type, out);
@@ -1674,6 +1727,28 @@ function checkComponentId(value: Rec, path: string, out: Ctx): void {
   else checkTypeId(value.id, at, out);
 }
 
+/** `blendMode` (v4): one of the 16 CSS `mix-blend-mode` values, a literal or an expression; drawing only. */
+function checkBlendMode(value: Rec, path: string, out: Ctx): void {
+  if ('blendMode' in value)
+    checkExpr(value.blendMode, join(path, 'blendMode'), oneOf(BLEND_MODES), out);
+}
+
+/** `ignorePadding` (v4): a literal, non-empty list of distinct sides among `IGNORED_SIDES`; no expression. */
+function checkIgnorePadding(value: Rec, path: string, out: Ctx): void {
+  if (!('ignorePadding' in value)) return;
+  const at = join(path, 'ignorePadding');
+  const sides: unknown = value.ignorePadding;
+  if (!Array.isArray(sides) || sides.length === 0)
+    return add(out, at, 'expected a non-empty list of sides');
+  const seen = new Set<unknown>();
+  for (const side of sides) {
+    if (!(IGNORED_SIDES as readonly unknown[]).includes(side))
+      add(out, at, `expected one of: ${IGNORED_SIDES.join(', ')}`);
+    else if (seen.has(side)) add(out, at, `repeated side: ${String(side)}`);
+    seen.add(side);
+  }
+}
+
 /** `overlay` (v4): a literal boolean; on the root it is rejected by the root check, in the version before 4 by `V4_NODE_KEYS`. */
 function checkOverlay(value: Rec, path: string, out: Ctx): void {
   if ('overlay' in value && typeof value.overlay !== 'boolean')
@@ -1735,6 +1810,8 @@ function checkComponentBase(
     checkExpr(value.rotation, join(path, 'rotation'), checkNumber, out);
   checkIntendedKeys(value, path, 'component', out);
   checkScaleFilter(value, path, out);
+  checkBlendMode(value, path, out);
+  checkIgnorePadding(value, path, out);
   checkOverlay(value, path, out);
   checkNodeSizes(value, path, 'component', out);
   checkSpanWeight(value, path, 'component', parent, out);
@@ -1882,7 +1959,7 @@ function checkRepeat(value: Rec, path: string, out: Ctx): void {
   checkRepeatSource(value, path, out);
   if ('direction' in value)
     oneOf(['column', 'row'])(value.direction, join(path, 'direction'), out);
-  if ('gap' in value) checkExpr(value.gap, join(path, 'gap'), checkNonNegative, out);
+  if ('gap' in value) checkExpr(value.gap, join(path, 'gap'), checkFlowGap, out);
   if ('distribute' in value)
     oneOf(['none', 'fill'])(value.distribute, join(path, 'distribute'), out);
   checkWrapKeys(value, path, out);
@@ -1977,6 +2054,8 @@ const V4_NODE_KEYS: readonly (readonly string[])[] = [
   ['rotation'],
   ['scale'],
   ['filter'],
+  ['blendMode'],
+  ['ignorePadding'],
   ['overlay'],
   ['backdropBlur'],
   ['startAngle'],
@@ -2257,6 +2336,35 @@ function keyExpressionVersionIssues(
   return out;
 }
 
+/** A negative literal `gap` (`row`/`column` layout, slot or `repeat`) before version 4 keeps the original error. */
+function negativeGapVersionIssues(version: unknown, template: unknown): ComponentIssue[] {
+  if (typeof version === 'number' && version >= COMPONENT_FORMAT_VERSION_FIDELITY)
+    return [];
+  const out: ComponentIssue[] = [];
+  const check = (gap: unknown, at: string): void => {
+    if (isFiniteNumber(gap) && gap < 0)
+      addIssue(out, at, 'expected a number greater than or equal to 0');
+    else if (isExprObject(gap)) {
+      // The literal positions of an expression: `$field`'s `default`, `$if`'s branches and `$switch`'s cases.
+      for (const key of ['then', 'else']) if (key in gap) check(gap[key], join(at, key));
+      if (isRecord(gap.cases))
+        for (const [name, c] of Object.entries(gap.cases))
+          check(c, join(join(at, 'cases'), name));
+      if ('default' in gap) check(gap.default, join(at, 'default'));
+    }
+  };
+  const walk = (node: unknown, at: string): void => {
+    if (!isRecord(node)) return;
+    if (isRecord(node.layout)) check(node.layout.gap, join(at, 'layout.gap'));
+    if (node.type === 'repeat') check(node.gap, join(at, 'gap'));
+    if (Array.isArray(node.children))
+      node.children.forEach((c: unknown, i) => walk(c, `${join(at, 'children')}[${i}]`));
+    if (node.type === 'repeat') walk(node.template, join(at, 'template'));
+  };
+  walk(template, 'template');
+  return out;
+}
+
 /** The `padding` of a frame, slot, `repeat` or run (a list of items) and `font.letterSpacing` (percent) before version 4. */
 function paddingSpacingVersionIssues(
   version: unknown,
@@ -2283,10 +2391,8 @@ function paddingSpacingVersionIssues(
     if (Array.isArray(node.runs))
       node.runs.forEach((item: unknown, i) => {
         const base = `${join(at, 'runs')}[${i}]`;
-        const table = isRunsTable(item);
-        const run = table ? item.template : item;
-        if (isRecord(run))
-          items(run.padding, `${table ? join(base, 'template') : base}.padding`);
+        for (const { run, at: runAt } of runItemRuns(item, base))
+          if (isRecord(run)) items(run.padding, `${runAt}.padding`);
       });
     if (isRecord(node.font) && 'letterSpacing' in node.font)
       percents(node.font.letterSpacing, join(at, 'font.letterSpacing'));
@@ -2901,7 +3007,7 @@ function collectIssues(
       version >= COMPONENT_FORMAT_VERSION_FIDELITY &&
       isRecord(template)
     )
-      for (const key of ['rotation', 'overflow', 'position', 'overlay'])
+      for (const key of ['rotation', 'overflow', 'position', 'overlay', 'ignorePadding'])
         if (key in template) add(out, `template.${key}`, 'not valid on the root');
     checkNode(template, 'template', out);
     checkGapNodes(template, out);
@@ -2927,6 +3033,7 @@ function collectIssues(
     issues.push(...noneAlignVersionIssues(version, template));
     issues.push(...tokenVersionIssues(version, template));
     issues.push(...paddingSpacingVersionIssues(version, template));
+    issues.push(...negativeGapVersionIssues(version, template));
     issues.push(...numericVersionIssues(version, template));
     issues.push(...linesIssues(template));
     issues.push(...indexIssues(version, template));
@@ -3159,15 +3266,14 @@ function nodeColorWarnings(
     out.push(...colorWarning(node.stroke.color, join(path, 'stroke.color')));
   if (Array.isArray(node.runs))
     node.runs.forEach((item: unknown, i) => {
-      const table = isRunsTable(item);
-      const run = table ? (item as { template: unknown }).template : item;
-      if (!isRecord(run)) return;
       const base = `${join(path, 'runs')}[${i}]`;
-      const at = table ? join(base, 'template') : base;
-      out.push(
-        ...colorWarning(run.color, join(at, 'color')),
-        ...colorWarning(run.background, join(at, 'background')),
-      );
+      for (const { run, at } of runItemRuns(item, base)) {
+        if (!isRecord(run)) continue;
+        out.push(
+          ...colorWarning(run.color, join(at, 'color')),
+          ...colorWarning(run.background, join(at, 'background')),
+        );
+      }
     });
   return out;
 }
@@ -3184,11 +3290,8 @@ function collectWarnings(node: unknown, path: string): ComponentIssue[] {
   if (Array.isArray(node.runs))
     node.runs.forEach((item: unknown, i) => {
       const at = `${join(path, 'runs')}[${i}]`;
-      out.push(
-        ...(isRunsTable(item)
-          ? familyWarning(item.template, join(at, 'template'))
-          : familyWarning(item, at)),
-      );
+      for (const branch of runItemRuns(item, at))
+        out.push(...familyWarning(branch.run, branch.at));
     });
   const children = Array.isArray(node.children) ? node.children : [];
   children.forEach((child: unknown, i) =>

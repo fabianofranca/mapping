@@ -63,9 +63,9 @@ function instanceCount(stage: Konva.Stage): number {
   return stage.find((n: Konva.Node) => n.getAttr('instanceId') !== undefined).length;
 }
 
-/** Rectangles of the selection color in the overlay layer (the second; the content one has the components). */
+/** Rectangles of the selection color in the overlay layer (the third; the first is the background, the second has the components). */
 function selectionRects(stage: Konva.Stage): Konva.Rect[] {
-  const overlay = stage.getLayers()[1];
+  const overlay = stage.getLayers()[2];
   return (overlay?.find<Konva.Rect>('Rect') ?? []).filter(
     (r) => r.stroke() === '#1a63cc',
   );
@@ -73,7 +73,7 @@ function selectionRects(stage: Konva.Stage): Konva.Rect[] {
 
 /** Internal ids of all the nodes of the content layer (they change when the drawing is redone). */
 function contentIds(stage: Konva.Stage): number[] {
-  return (stage.getLayers()[0]?.find(() => true) ?? []).map((n: Konva.Node) => n._id);
+  return (stage.getLayers()[1]?.find(() => true) ?? []).map((n: Konva.Node) => n._id);
 }
 
 afterEach(async () => {
@@ -95,7 +95,7 @@ describe('<MappingViewer/>', () => {
     const div = viewerDiv();
     expect(div.style.width).toBe('100%');
     expect(div.style.height).toBe('100%');
-    expect(el.querySelectorAll('canvas').length).toBe(2);
+    expect(el.querySelectorAll('canvas').length).toBe(3);
     // The StrictMode mount-unmount-mount leaves no stage behind.
     expect(Konva.stages.filter((s) => s.container() === div).length).toBe(1);
     expect(instanceCount(stageOf(div))).toBe(SAMPLE_SCREEN.instances.length);
@@ -167,7 +167,7 @@ describe('<MappingViewer/>', () => {
     await mount({ library, screen: SAMPLE_SCREEN, onHover });
     const stage = stageOf(viewerDiv());
     const hoverRects = (): Konva.Rect[] =>
-      (stage.getLayers()[1]?.find<Konva.Rect>('Rect') ?? []).filter(
+      (stage.getLayers()[2]?.find<Konva.Rect>('Rect') ?? []).filter(
         (r) => r.stroke() === 'rgba(26, 99, 204, 0.8)' && r.visible(),
       );
     expect(hoverRects().length).toBe(0);
@@ -190,7 +190,7 @@ describe('<MappingViewer/>', () => {
       hover: SAMPLE_SCREEN.instances[1]?.id,
     });
     const stage = stageOf(viewerDiv());
-    const strokes = (stage.getLayers()[1]?.find<Konva.Rect>('Rect') ?? [])
+    const strokes = (stage.getLayers()[2]?.find<Konva.Rect>('Rect') ?? [])
       .filter((r) => r.visible())
       .map((r) => r.stroke());
     expect(strokes).toContain('#112233');

@@ -53,3 +53,13 @@ export function shareByWeight(
   }
   return sizes;
 }
+
+/**
+ * The main extent of the children of a `row`/`column` line: the sizes plus the `gap`s, never below the largest child.
+ * A negative `gap` overlaps the children, and a frame that hugs them stays at least as large as the biggest one.
+ */
+export function flowExtent(sizes: readonly number[], gap: number): number {
+  if (sizes.length === 0) return 0;
+  const total = sizes.reduce((sum, size) => sum + size, 0) + gap * (sizes.length - 1);
+  return Math.max(total, ...sizes);
+}

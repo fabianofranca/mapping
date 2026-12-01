@@ -1,0 +1,54 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "avatar-row",
+  "name": "Avatar row",
+  "description": "Four 32 by 32 circles of distinct colors that overlap by 8 (a gap of -8): the row is 104 wide and the later circle draws on top.",
+  "size": {
+    "width": 104,
+    "height": 32
+  },
+  "sizing": {
+    "width": "hug",
+    "height": "hug"
+  },
+  "template": {
+    "type": "frame",
+    "name": "row",
+    "width": "hug",
+    "height": "hug",
+    "layout": {
+      "type": "row",
+      "gap": 0
+    },
+    "children": [
+      {
+        "type": "repeat",
+        "name": "avatars",
+        "count": 4,
+        "direction": "row",
+        "gap": -8,
+        "template": {
+          "type": "frame",
+          "name": "avatar",
+          "width": 32,
+          "height": 32,
+          "cornerRadius": 16,
+          "fill": {
+            "$switch": "$index",
+            "cases": {
+              "0": "#EF4444",
+              "1": "#22C55E",
+              "2": "#3B82F6",
+              "3": "#EAB308"
+            },
+            "default": "#000000"
+          },
+          "layout": {
+            "type": "none"
+          }
+        }
+      }
+    ]
+  }
+}

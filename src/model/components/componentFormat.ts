@@ -466,6 +466,33 @@ export type TrackList = readonly (number | string)[];
 // Template nodes
 // ---------------------------------------------------------------------------------------
 
+/** The 16 CSS `mix-blend-mode` values `blendMode` takes (`normal` is the default). */
+export const BLEND_MODES = [
+  'normal',
+  'multiply',
+  'screen',
+  'overlay',
+  'darken',
+  'lighten',
+  'color-dodge',
+  'color-burn',
+  'hard-light',
+  'soft-light',
+  'difference',
+  'exclusion',
+  'hue',
+  'saturation',
+  'color',
+  'luminosity',
+] as const;
+
+export type BlendMode = (typeof BLEND_MODES)[number];
+
+/** The sides `ignorePadding` takes: `start`/`end` are logical (they follow the node's effective direction). */
+export const IGNORED_SIDES = ['start', 'end', 'top', 'bottom'] as const;
+
+export type IgnoredSide = (typeof IGNORED_SIDES)[number];
+
 /** The `filter` of a node: only `grayscale` (0 to 1, the CSS `grayscale()` amount). */
 export interface FilterSpec {
   readonly grayscale?: Expr<number>;
@@ -495,6 +522,15 @@ interface TemplateNodeBase {
    * the root.
    */
   readonly filter?: FilterSpec;
+  /**
+   * `formatVersion` 4: mixes the node's shapes with what the component drawings of the same space already
+   * painted under them, like CSS `mix-blend-mode` (one of `BLEND_MODES`, a literal or an expression;
+   * `normal` is the default). Each shape of the subtree blends on its own (pass-through): the nearest node,
+   * self or ancestor, whose mode is not `normal` decides. It never mixes with the container's image or
+   * background color. Drawing only, valid on the root: layout, measurement, `hug`, anchors and warnings do
+   * not change.
+   */
+  readonly blendMode?: Expr<BlendMode>;
   /**
    * `formatVersion` 4: draws the node (and its subtree) above the child markings of the same
    * container, in a second pass, instead of in its place in the drawing. A literal boolean, not
@@ -549,6 +585,14 @@ interface TemplateNodeBase {
    * a `repeat`'s `template` (the `repeat` itself takes it).
    */
   readonly position?: 'absolute';
+  /**
+   * `formatVersion` 4: a literal, non-empty list of distinct sides (`start`, `end`, `top`, `bottom`; `start` and
+   * `end` follow the node's effective direction) of the parent's padding that the node does not respect when a
+   * `row` or `column` parent lays it out. No expression. Not valid on the template root; valid on the root of a
+   * `repeat`'s `template` (each row ignores the repeat layout's padding) and inherited by the `repeat`'s frame.
+   * No effect in a `none` or `grid` parent or on an absolute child.
+   */
+  readonly ignorePadding?: readonly IgnoredSide[];
   /** Only with a `layout: none` parent, or on a `position: "absolute"` node. */
   readonly anchors?: Anchors;
   readonly fill?: Expr<FillSpec>;
@@ -657,13 +701,88 @@ export type TextRunTemplate = TextRunText | IconRunTemplate;
  * A `runs` item that comes from a `table` field of the type (v4): `{ "field", "template" }` gives
  * one run per row, between the fixed runs, with the words of the `repeat` node. The `template` is
  * ONE run (text or icon) that reads the row's columns with `$field`, `$index` being the row's
- * index. The expansion (`expandRepeats`) replaces the item with the rows' runs before the engine,
- * which only sees literal runs. It does not combine with `count`, and it is not valid inside the
- * `template` of a `repeat`.
+ * index, or a `$switch` / `$if` that picks that run per row (`RunsTableSwitch`, `RunsTableIf`: their
+ * results are runs, one level only). The expansion (`expandRepeats`) replaces the item with the
+ * rows' runs before the engine, which only sees literal runs. It does not combine with `count`,
+ * and it is not valid inside the `template` of a `repeat`.
  */
 export interface RunsTableTemplate {
   readonly field: string;
-  readonly template: TextRunTemplate;
+  readonly template: TextRunTemplate | RunsTableSwitch | RunsTableIf;
+}
+
+/**
+ * The `template` of a runs table that picks its run per row by a column (or a field of the type):
+ * the case named by the value, else `default`; with neither, the row gives no run.
+ */
+export interface RunsTableSwitch {
+  readonly $switch: string;
+  readonly cases: Readonly<Record<string, TextRunTemplate>>;
+  readonly default?: TextRunTemplate;
+}
+
+/** The `template` of a runs table that picks its run per row by a condition: `then`, else `else`; with neither, no run. */
+export interface RunsTableIf {
+  readonly $if: Condition;
+  readonly then: TextRunTemplate;
+  readonly else?: TextRunTemplate;
+}
+
+/** A run of a runs table's `template`, with its path inside the item (`template`, `template.cases.<k>`, `template.default`, `template.then`, `template.else`). */
+export interface RunsTableBranch {
+  readonly path: string;
+  readonly run: unknown;
+}
+
+/**
+ * The runs of a runs table item's `template` as the JSON has them: the single run, or each result
+ * of a `$switch` (`cases`, `default`) or `$if` (`then`, `else`). Whatever is there is returned, valid
+ * or not (the parser checks each one).
+ */
+export function runsTableBranches(template: unknown): RunsTableBranch[] {
+  return isBranchingTemplate(template)
+    ? branchResults(template)
+    : [{ path: 'template', run: template }];
+}
+
+/**
+ * The runs an item of `runs` stands for, each with its path: the run itself (`at`), or, for a runs
+ * table, every run of its `template` (`at.template`, `at.template.cases.<k>`, …).
+ */
+export function runItemRuns(item: unknown, at: string): { run: unknown; at: string }[] {
+  if (!isRunsTable(item)) return [{ run: item, at }];
+  return runsTableBranches(item.template).map((branch) => ({
+    run: branch.run,
+    at: `${at}.${branch.path}`,
+  }));
+}
+
+/** Is the runs table `template` a `$switch` or a `$if` (and not a run)? */
+export function isBranchingTemplate(
+  template: unknown,
+): template is Record<string, unknown> {
+  return (
+    typeof template === 'object' &&
+    template !== null &&
+    !Array.isArray(template) &&
+    ('$switch' in template || '$if' in template)
+  );
+}
+
+/** The results of a branching `template`: each case, then `default`, `then` and `else` when present. */
+function branchResults(template: Record<string, unknown>): RunsTableBranch[] {
+  const cases = template.cases;
+  const fromCases =
+    typeof cases === 'object' && cases !== null && !Array.isArray(cases)
+      ? Object.entries(cases).map(([key, run]) => ({
+          path: `template.cases.${key}`,
+          run,
+        }))
+      : [];
+  const named = (['default', 'then', 'else'] as const)
+    .filter((key) => key in template)
+    .map((key) => ({ path: `template.${key}`, run: template[key] }));
+  return [...fromCases, ...named];
 }
 
 /** An item of `runs`: a run or a runs table (`field` + `template`). */

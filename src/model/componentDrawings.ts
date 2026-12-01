@@ -830,7 +830,7 @@ function planSlots(
       continue;
     }
     const slot = tokenizedSlot(mc.component, tokens, id) ?? template;
-    const { padding } = resolveSlotLayout(slot, values);
+    const { padding } = resolveSlotLayout(slot, values, mc.component.formatVersion);
     content.set(
       id,
       contentSize(
