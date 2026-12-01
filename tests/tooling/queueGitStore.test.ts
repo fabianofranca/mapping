@@ -302,6 +302,8 @@ describe('painel.py init-store', () => {
       tester_lease_ttl_minutes: 90,
       cross_tool_code_review: 'prefer',
       escalate_tier_on_retry: true,
+      job_board: 'off',
+      max_attempts: 3,
     });
 
     const toolsCfg = readJson<{ tools: Record<string, JsonObj> }>(

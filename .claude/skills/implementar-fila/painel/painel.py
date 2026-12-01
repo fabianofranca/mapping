@@ -239,9 +239,11 @@ Standard library only. Usage: painel.py [--now ISO] <subcommand> DIR ...
 (the subcommand comes BEFORE the folder: `painel.py row <folder> '#n' status=...`).
 """
 import argparse
+import contextlib
 import datetime
 import fnmatch
 import functools
+import io
 import json
 import math
 import os
@@ -302,6 +304,8 @@ QUEUE_EMPTY = {
     # The eligible holders (`#S #T`, separated by spaces) an early-start stage waits for before its tester; written by `row` itself
     # when the stage starts with the reason `começa cedo`, cleared (`cedo=`) when the sync with `main` is merged; empty: not early.
     "cedo": "",
+    # Tool id pinned to this stage by `pin` (overrides routing filters, not capabilities/tiers/max_slots); empty: unpinned.
+    "toolPin": "",
 }
 TIME_FIELDS = ["started", "ended", "childAt", "ciWaitAt"]
 LATE_MINUTES = 30
@@ -619,6 +623,9 @@ def validate_row_pairs(pairs, issue):
         validate_phases(pairs["phases"])
 
 
+RECONCILE_EXCLUDE_BUSY = ()
+
+
 def stamp_early_start(s, pairs, row):
     """Decision 3 of #2373: a candidate that starts (`status=em andamento`) with the reason `começa cedo` gets `cedo` = its holders,
     computed by `slots_plan` on the state before the write; an explicit `cedo=` in the same call wins."""
@@ -626,7 +633,9 @@ def stamp_early_start(s, pairs, row):
         return
     if row is None or row["status"] != "aguardando" or row.get("started"):
         return
-    why, _, early = slots_plan(s.get("queue"), s.get("meta")[0])[3].get(row["issue"], ("", "", []))
+    why, _, early = slots_plan(
+        s.get("queue"), s.get("meta")[0], exclude_busy=RECONCILE_EXCLUDE_BUSY
+    )[3].get(row["issue"], ("", "", []))
     if why.startswith(STARTS_EARLY):
         pairs["cedo"] = " ".join(early)
 
@@ -2525,6 +2534,8 @@ STORE_DEFAULT_QUEUE_CONFIG = {
     "tester_lease_ttl_minutes": 90,
     "cross_tool_code_review": "prefer",
     "escalate_tier_on_retry": True,
+    "job_board": "off",
+    "max_attempts": 3,
 }
 
 STORE_DEFAULT_TOOLS_CONFIG = {
@@ -2583,6 +2594,122 @@ SUPERVISOR_HANDOFF_TEMPLATE = (
     "## Schedules\n\n"
     "## Lessons\n"
 )
+
+STORE_RECONCILE_WORKFLOW = """\
+name: Reconcile queue job board
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'events/inbox/**'
+      - 'config/**'
+  issue_comment:
+    types: [created]
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: reconcile
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  reconcile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout queue store
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          fetch-depth: 0
+
+      - name: Checkout mapping engine
+        uses: actions/checkout@v4
+        with:
+          repository: fabianofranca/mapping
+          ref: main
+          token: ${{ secrets.MAPPING_REPO_TOKEN }}
+          fetch-depth: 1
+          path: mapping
+
+      - name: Configure git identity
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Reconcile and push
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_AUTHOR: ${{ github.event.comment.user.login }}
+          EVENT_ISSUE: ${{ github.event.issue.number }}
+          TOWER_FILE: ${{ runner.temp }}/control-tower.md
+        run: |
+          set -euo pipefail
+          ENGINE="mapping/.claude/skills/implementar-fila/painel/painel.py"
+
+          for attempt in 1 2 3; do
+            rm -f "$TOWER_FILE"
+            args=(reconcile . --mapping-dir mapping --tower "$TOWER_FILE")
+            if [ "$EVENT_NAME" = "issue_comment" ]; then
+              args+=(--event-author "$EVENT_AUTHOR" --event-issue "$EVENT_ISSUE")
+            fi
+
+            python3 "$ENGINE" "${args[@]}"
+
+            set +e
+            python3 "$ENGINE" push . \\
+              --paths state,jobs,leases,events,README.md \\
+              --message "reconcile [skip ci]" \\
+              --retries 1
+            push_rc=$?
+            set -e
+
+            if [ "$push_rc" -eq 0 ]; then
+              break
+            fi
+            if [ "$push_rc" -eq 1 ] && [ "$attempt" -lt 3 ]; then
+              echo "Push conflict on attempt $attempt; resetting to origin/main and rerunning reconcile..."
+              git fetch origin main
+              git reset --hard origin/main
+              git clean -fd state jobs leases events
+              continue
+            fi
+            exit "$push_rc"
+          done
+
+      - name: Update Control Tower issue
+        if: success()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TOWER_FILE: ${{ runner.temp }}/control-tower.md
+        run: |
+          set -euo pipefail
+          if [ ! -s "$TOWER_FILE" ]; then
+            echo "No Control Tower update needed."
+            exit 0
+          fi
+          board="$(python3 -c 'import json; d=json.load(open("config/queue.json")); print(d.get("job_board", "off"))')"
+          if [ "$board" != "on" ]; then
+            echo "Job board is off; skipping Control Tower update."
+            exit 0
+          fi
+          issue_num="$(python3 -c 'import json; d=json.load(open("config/queue.json")); print(d.get("control_tower_issue") or "")')"
+          if [ -z "$issue_num" ]; then
+            echo "No control_tower_issue configured; skipping."
+            exit 0
+          fi
+          gh api -X PATCH "repos/${GITHUB_REPOSITORY}/issues/${issue_num}" \\
+            -F "body=@${TOWER_FILE}" \\
+            --silent
+          echo "Updated Control Tower issue #${issue_num}."
+"""
 
 
 def write_text_atomic(dest, content):
@@ -2704,6 +2831,21 @@ def cmd_init_store(a):
         else:
             kept.append(dash_rel)
 
+    wf_rel = ".github/workflows/reconcile.yml"
+    wf_dest = os.path.join(repo_dir, wf_rel)
+    should_write_wf = a.force or not os.path.exists(wf_dest)
+    if not should_write_wf and getattr(a, "sync_workflow", False):
+        try:
+            with open(wf_dest, "rb") as f:
+                should_write_wf = f.read() != STORE_RECONCILE_WORKFLOW.encode("utf-8")
+        except OSError:
+            should_write_wf = True
+    if should_write_wf:
+        write_text_atomic(wf_dest, STORE_RECONCILE_WORKFLOW)
+        created.append(wf_rel)
+    else:
+        kept.append(wf_rel)
+
     c_str = ", ".join(created) if created else "none"
     k_str = ", ".join(kept) if kept else "none"
     print(f"store initialized: {repo_dir} (created: {c_str}; kept: {k_str})")
@@ -2769,6 +2911,8 @@ def is_non_fast_forward(err_text):
         "non-fast-forward" in lower
         or "fetch first" in lower
         or "[rejected]" in lower
+        or "cannot lock ref" in lower
+        or "failed to lock" in lower
     )
 
 
@@ -3510,6 +3654,12 @@ def write_render_output(dest, flag_name, content):
 def cmd_render_md(a):
     q_rows, meta, log_entries = load_render_state(a.dir)
     cfg = load_render_config(a.dir, a.config)
+    if cfg:
+        q_errors = validate_queue_config(cfg, partial=True)
+        if q_errors:
+            for key, reason in q_errors:
+                print(f"invalid: config/queue.json: {key} — {reason}")
+            return 1
     repo = resolve_render_repo(a.repo, cfg)
     if a.out is None and a.tower is None:
         sys.stdout.write(render_queue_markdown(q_rows, meta, log_entries, cfg, repo, tower=False))
@@ -3526,8 +3676,1795 @@ def cmd_render_md(a):
     return 0
 
 
+# --- Multi-agent job board: config validation & job derivation (stage #3403) ---
+
+JOB_KINDS = (
+    "epic_init",
+    "phase",
+    "fix",
+    "sync_main",
+    "tester",
+    "retest",
+    "closing",
+    "via_rapida",
+    "code_review",
+)
+MODEL_TIERS = ("lite", "fast", "standard", "reasoning")
+TOOL_CAPABILITIES = ("code", "browser-xvfb", "claude-design", "spawn-children")
+ROUTING_MODES = ("only", "prefer")
+TOOL_ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
+HIGH_OR_ABOVE_EFFORTS = ("high", "xhigh", "max")
+DS_NO_PENDING_RE = re.compile(
+    r"^(?:\*\*)?(?:[A-Za-z][A-Za-z0-9_-]*\s*:\s*(?:\*\*\s*)?|\*\*\s*)?(?:nenhum[ao]?|none|nothing|n/a|sem\s+pend[e\u00ea]ncias?|sem\s+impacto)(?:[\s.,;:(].*)?$",
+    re.IGNORECASE,
+)
+
+JOB_KIND_SPEC = {
+    "epic_init": ("fast", "medium", ["code"]),
+    "phase": ("standard", "medium", ["code"]),
+    "fix": ("standard", "medium", ["code"]),
+    "sync_main": ("standard", "medium", ["code"]),
+    "tester": ("fast", "medium", ["code", "browser-xvfb"]),
+    "retest": ("fast", "medium", ["code", "browser-xvfb"]),
+    "closing": ("standard", "medium", ["code"]),
+    "via_rapida": ("standard", "high", ["code"]),
+    "code_review": ("standard", "high", ["code"]),
+}
+
+
+def is_plain_int(value):
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def validate_queue_config(cfg, partial=False):
+    errors = []
+    if not isinstance(cfg, dict):
+        return [("root", "must be a JSON object")]
+    int_keys = ("paralelo", "default_lease_ttl_minutes", "tester_lease_ttl_minutes")
+    for key in int_keys:
+        if partial and key not in cfg:
+            continue
+        val = cfg.get(key)
+        if not (is_plain_int(val) and val >= 1):
+            errors.append((key, "must be an integer >= 1"))
+    if "max_attempts" in cfg:
+        val = cfg["max_attempts"]
+        if not (is_plain_int(val) and val >= 1):
+            errors.append(("max_attempts", "must be an integer >= 1"))
+    if "job_board" in cfg:
+        if cfg["job_board"] not in ("on", "off"):
+            errors.append(("job_board", "must be 'on' or 'off'"))
+    if not partial or "escalate_tier_on_retry" in cfg:
+        if not isinstance(cfg.get("escalate_tier_on_retry"), bool):
+            errors.append(("escalate_tier_on_retry", "must be a boolean"))
+    return errors
+
+
+def validate_tool_routing(prefix, routing):
+    errors = []
+    if not isinstance(routing, dict):
+        return [(f"{prefix}.routing", "must be a JSON object")]
+    mode = routing.get("mode", "prefer")
+    if mode not in ROUTING_MODES:
+        errors.append((f"{prefix}.routing.mode", "must be 'only' or 'prefer'"))
+    list_checks = (
+        ("issue_kinds", KINDS),
+        ("job_kinds", JOB_KINDS),
+        ("efforts", EFFORTS),
+        ("severities", SEVERITIES),
+    )
+    for key, allowed in list_checks:
+        if key not in routing:
+            continue
+        val = routing[key]
+        if not isinstance(val, list) or not all(isinstance(x, str) for x in val):
+            errors.append((f"{prefix}.routing.{key}", "must be a list of strings"))
+            continue
+        bad = [x for x in val if x not in allowed]
+        if bad:
+            errors.append((f"{prefix}.routing.{key}", "unknown values: " + ", ".join(bad)))
+    return errors
+
+
+def validate_tools_config(cfg):
+    errors = []
+    if not isinstance(cfg, dict):
+        return [("root", "must be a JSON object")]
+    tools = cfg.get("tools")
+    if not isinstance(tools, dict):
+        return [("tools", "must be a JSON object")]
+    for tool_id, entry in tools.items():
+        prefix = f"tools.{tool_id}"
+        if not (isinstance(tool_id, str) and TOOL_ID_RE.fullmatch(tool_id)):
+            errors.append((prefix, "tool id must match ^[a-z0-9][a-z0-9-]{0,39}$"))
+        if not isinstance(entry, dict):
+            errors.append((prefix, "must be a JSON object"))
+            continue
+        max_slots = entry.get("max_slots")
+        if not (is_plain_int(max_slots) and max_slots >= 0):
+            errors.append((f"{prefix}.max_slots", "must be an integer >= 0"))
+        caps = entry.get("capabilities")
+        if not isinstance(caps, list) or not all(isinstance(x, str) for x in caps):
+            errors.append((f"{prefix}.capabilities", "must be a list of strings"))
+        else:
+            bad_caps = [x for x in caps if x not in TOOL_CAPABILITIES]
+            if bad_caps:
+                errors.append((f"{prefix}.capabilities", "unknown capabilities: " + ", ".join(bad_caps)))
+
+        valid_tiers = set()
+        if "tiers" in entry:
+            tiers = entry["tiers"]
+            if not isinstance(tiers, list) or not all(isinstance(x, str) for x in tiers):
+                errors.append((f"{prefix}.tiers", "must be a list of strings"))
+            else:
+                bad_tiers = [x for x in tiers if x not in MODEL_TIERS]
+                if bad_tiers:
+                    errors.append((f"{prefix}.tiers", "unknown tiers: " + ", ".join(bad_tiers)))
+                valid_tiers.update(x for x in tiers if x in MODEL_TIERS)
+        if "tier_map" in entry:
+            tmap = entry["tier_map"]
+            if not isinstance(tmap, dict):
+                errors.append((f"{prefix}.tier_map", "must be a JSON object"))
+            else:
+                for tier_key, spec in tmap.items():
+                    if tier_key not in MODEL_TIERS:
+                        errors.append((f"{prefix}.tier_map", f"unknown tier '{tier_key}'"))
+                    else:
+                        valid_tiers.add(tier_key)
+                    if not isinstance(spec, dict):
+                        errors.append((f"{prefix}.tier_map.{tier_key}", "must be a JSON object"))
+                        continue
+                    model = spec.get("model")
+                    if not (isinstance(model, str) and model.strip()):
+                        errors.append((f"{prefix}.tier_map.{tier_key}.model", "must be a non-empty string"))
+                    if "effort" in spec and spec["effort"] not in EFFORTS:
+                        errors.append((f"{prefix}.tier_map.{tier_key}.effort", "unknown effort"))
+        if not valid_tiers:
+            errors.append((prefix, "must declare at least one valid tier in tiers or tier_map"))
+        if "routing" in entry:
+            errors.extend(validate_tool_routing(prefix, entry["routing"]))
+    return errors
+
+
+def load_store_configs(store_dir):
+    """Loads and validates config/queue.json and config/tools.json.
+
+    Returns (queue_cfg, tools_cfg, error_lines). Missing job_board/max_attempts default to off/3.
+    """
+    error_lines = []
+    q_path = os.path.join(store_dir, "config", "queue.json")
+    t_path = os.path.join(store_dir, "config", "tools.json")
+    queue_cfg = None
+    tools_cfg = None
+
+    try:
+        with open(q_path, encoding="utf-8") as f:
+            queue_cfg = json.load(f)
+    except OSError as e:
+        error_lines.append(f"invalid: config/queue.json: file — {e.strerror or e}")
+    except (json.JSONDecodeError, UnicodeDecodeError) as e:
+        error_lines.append(f"invalid: config/queue.json: json — {e}")
+    else:
+        for key, reason in validate_queue_config(queue_cfg):
+            error_lines.append(f"invalid: config/queue.json: {key} — {reason}")
+        if isinstance(queue_cfg, dict):
+            queue_cfg = dict(queue_cfg)
+            queue_cfg.setdefault("job_board", "off")
+            queue_cfg.setdefault("max_attempts", 3)
+
+    try:
+        with open(t_path, encoding="utf-8") as f:
+            tools_cfg = json.load(f)
+    except OSError as e:
+        error_lines.append(f"invalid: config/tools.json: file — {e.strerror or e}")
+    except (json.JSONDecodeError, UnicodeDecodeError) as e:
+        error_lines.append(f"invalid: config/tools.json: json — {e}")
+    else:
+        for key, reason in validate_tools_config(tools_cfg):
+            error_lines.append(f"invalid: config/tools.json: {key} — {reason}")
+
+    return queue_cfg, tools_cfg, error_lines
+
+
+def cmd_config_check(a):
+    _, tools_cfg, errors = load_store_configs(a.dir)
+    if errors:
+        print("\n".join(errors))
+        return 1
+    n = len((tools_cfg or {}).get("tools", {}))
+    print(f"config ok: {n} tools")
+    return 0
+
+
+def parse_plan_phases(plan):
+    """Returns [(code, sub_issue, effort)] from the ficha's `fases=` field in order."""
+    raw = plan_field(plan or "", "fases")
+    if raw is None or raw.strip() in ("", "?"):
+        return []
+    out = []
+    seen = set()
+    for item in raw.split(","):
+        parts = [p.strip() for p in item.strip().split(":")]
+        if not parts or not PHASE_CODE.fullmatch(parts[0]) or parts[0] in seen:
+            continue
+        code = parts[0]
+        seen.add(code)
+        sub_issue = parts[1] if len(parts) >= 2 and parts[1].startswith("#") else ""
+        effort = parts[2] if len(parts) >= 3 and parts[2] in EFFORTS else "medium"
+        out.append((code, sub_issue, effort))
+    return out
+
+
+def parse_row_phases(phases_str):
+    """Returns [(code, state)] from row['phases'] preserving order."""
+    out = []
+    for item in (phases_str or "").split("|"):
+        if not item:
+            continue
+        code, _, st = item.partition(":")
+        if code:
+            out.append((code, st or "open"))
+    return out
+
+
+def tester_effort_from_plan(plan):
+    """Extracts Tester effort from the last segment of the ficha `testador=` group, ignoring punctuation."""
+    if not plan:
+        return "medium"
+    for field in plan.split("|"):
+        stripped = field.strip()
+        if not stripped.startswith("testador="):
+            continue
+        segments = [s.strip() for s in stripped.split(";") if s.strip()]
+        if len(segments) < 2:
+            return "medium"
+        last = segments[-1]
+        if "=" in last:
+            return "medium"
+        for tok in reversed(last.split()):
+            cleaned = tok.strip(".,;:()[]{}\"'`")
+            if cleaned in EFFORTS:
+                return cleaned
+        return "medium"
+    return "medium"
+
+
+def read_live_leases(store_dir, current_now):
+    """Returns {job_id: lease_dict} for valid, non-expired lease files in <store>/leases/."""
+    leases_dir = os.path.join(store_dir, "leases")
+    live = {}
+    if not os.path.isdir(leases_dir):
+        return live
+    for name in sorted(os.listdir(leases_dir)):
+        if not name.endswith(".json"):
+            continue
+        fpath = os.path.join(leases_dir, name)
+        try:
+            with open(fpath, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, json.JSONDecodeError, UnicodeDecodeError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        if data.get("expired_at"):
+            continue
+        job_id = data.get("job")
+        if not (isinstance(job_id, str) and job_id.strip()):
+            continue
+        expires_at = data.get("expires_at")
+        if not isinstance(expires_at, str):
+            continue
+        try:
+            exp_iso = check_iso(expires_at)
+        except Erro:
+            continue
+        if exp_iso < current_now:
+            continue
+        live[job_id] = data
+    return live
+
+
+def ds_pendencias_has_items(text):
+    """Returns True if the `## Pendências` section contains at least one non-empty, non-placeholder list item."""
+    in_section = False
+    for line in text.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("## "):
+            if in_section:
+                break
+            if stripped == "## Pendências":
+                in_section = True
+            continue
+        if in_section and (stripped.startswith("- ") or stripped.startswith("* ")):
+            item = stripped[2:].strip()
+            if not item or DS_NO_PENDING_RE.fullmatch(item):
+                continue
+            return True
+    return False
+
+
+def check_claude_design_requirement(epic, mapping_dir):
+    """Returns (requires_design: bool, unknown: bool) per decision 8."""
+    if not mapping_dir or not epic or epic == "?":
+        return True, True
+    if not os.path.isdir(mapping_dir):
+        return True, True
+    branch = epic if epic.startswith("epic/") else f"epic/{epic}"
+    slug = branch[len("epic/"):]
+    if not slug or ".." in slug or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", slug):
+        return True, True
+    try:
+        fetch_res = run_git(mapping_dir, "fetch", "--quiet", "--", "origin", f"refs/heads/epic/{slug}")
+        if fetch_res.returncode != 0:
+            return True, True
+        show_res = run_git(mapping_dir, "show", f"FETCH_HEAD:docs/design-system/{slug}.md")
+        if show_res.returncode == 0:
+            return ds_pendencias_has_items(show_res.stdout), False
+        ls_res = run_git(mapping_dir, "ls-tree", "--name-only", "FETCH_HEAD", "docs/design-system/")
+        if ls_res.returncode != 0:
+            return True, True
+        suffix = f"-{slug}.md"
+        dated = sorted(
+            p.strip()
+            for p in ls_res.stdout.splitlines()
+            if p.strip().startswith("docs/design-system/") and p.strip().endswith(suffix)
+        )
+        if not dated:
+            return True, True
+        show_dated = run_git(mapping_dir, "show", f"FETCH_HEAD:{dated[-1]}")
+        if show_dated.returncode != 0:
+            return True, True
+        return ds_pendencias_has_items(show_dated.stdout), False
+    except (Erro, OSError):
+        return True, True
+
+
+def read_existing_jobs(store_dir):
+    jobs_dir = os.path.join(store_dir, "jobs")
+    existing = {}
+    if not os.path.isdir(jobs_dir):
+        return existing
+    for name in sorted(os.listdir(jobs_dir)):
+        if not name.endswith(".json"):
+            continue
+        fpath = os.path.join(jobs_dir, name)
+        try:
+            with open(fpath, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, json.JSONDecodeError, UnicodeDecodeError):
+            continue
+        if isinstance(data, dict) and isinstance(data.get("id"), str):
+            existing[data["id"]] = data
+    return existing
+
+
+def job_id_for(issue, kind, code=""):
+    digits = re.sub(r"\D", "", str(issue or ""))
+    return f"{digits}-{kind}-{code}" if code else f"{digits}-{kind}"
+
+
+def escalated_effort(base_effort, attempt, escalate):
+    """Computes effective effort from base_effort and attempt (decision 21)."""
+    if not escalate or attempt <= 1 or base_effort not in EFFORTS:
+        return base_effort
+    idx = EFFORTS.index(base_effort)
+    return EFFORTS[min(idx + (attempt - 1), len(EFFORTS) - 1)]
+
+
+def can_sync_row(r, q, merged):
+    """True when an `esperando entrega` row has all holders resolved with at least one merged."""
+    holders = (r.get("cedo") or "").split()
+    if not holders:
+        return False
+    outcomes = [holder_outcome(h, q, merged) for h in holders]
+    return all(outcomes) and "mesclada" in outcomes
+
+
+def next_sync_code(row_phases):
+    """Open SM<k> if present, otherwise SM<max_k + 1>."""
+    sm_items = []
+    for code, st in row_phases:
+        m = re.fullmatch(r"SM(\d+)", code)
+        if m:
+            sm_items.append((int(m.group(1)), code, st))
+    for _, code, st in sm_items:
+        if st != "ok":
+            return code
+    next_k = (max(k for k, _, _ in sm_items) + 1) if sm_items else 1
+    return f"SM{next_k}"
+
+
+def latest_cl_phase(row_phases):
+    """Returns (code, state) for the latest CL<k> phase, or (None, None)."""
+    cl_items = []
+    for code, st in row_phases:
+        m = re.fullmatch(r"CL(\d+)", code)
+        if m:
+            cl_items.append((int(m.group(1)), code, st))
+    if not cl_items:
+        return None, None
+    cl_items.sort(key=lambda x: x[0])
+    _, code, st = cl_items[-1]
+    return code, st
+
+
+def compute_design_waiting(q, live_leases, mapping_dir):
+    closing_design = {}
+    design_waiting = set()
+    for r in q:
+        if r.get("hold") or r.get("status") != "em andamento" or r.get("stage") != "Fechamento":
+            continue
+        epic = plan_field(r.get("plan") or "", "epico") or ""
+        req_ds, unknown_ds = check_claude_design_requirement(epic, mapping_dir)
+        closing_design[r["issue"]] = (req_ds, unknown_ds)
+        jid = job_id_for(r["issue"], "closing")
+        if req_ds and not unknown_ds and jid not in live_leases:
+            design_waiting.add(r["issue"])
+    return closing_design, design_waiting
+
+
+def derive_jobs(store_dir, mapping_dir=None, escalate_on_retry=True, job_overrides=None, q_override=None, meta_override=None):
+    """Derives the current queue jobs from state/queue.json and state/meta.json.
+
+    Returns (jobs_list, info_dict) where info_dict has 'leases' and 'unknown_design' set.
+    """
+    state_dir = os.path.join(store_dir, "state")
+    q = q_override if q_override is not None else load(state_dir, "queue")
+    if meta_override is not None:
+        meta = meta_override
+    else:
+        meta_list = load(state_dir, "meta")
+        meta = meta_list[0] if meta_list else {}
+    merged = set(meta.get("merged", []))
+    current_now = now()
+    live_leases = read_live_leases(store_dir, current_now)
+    existing = read_existing_jobs(store_dir)
+    overrides = job_overrides or {}
+
+    closing_design, design_waiting = compute_design_waiting(q, live_leases, mapping_dir)
+
+    _, agora, _, _, _ = slots_plan(q, meta, exclude_busy=design_waiting)
+    agora_set = set(agora)
+
+    jobs_out = []
+    unknown_design_ids = set()
+
+    for r in sorted(q, key=lambda x: x.get("order", 0)):
+        if r.get("hold"):
+            continue
+        status = r.get("status", "")
+        stage = r.get("stage", "")
+        plan = r.get("plan") or ""
+        epic_raw = plan_field(plan, "epico") or ""
+        epic = "" if epic_raw == "?" else epic_raw
+        plan_phases = parse_plan_phases(plan)
+        row_phases = parse_row_phases(r.get("phases") or "")
+        row_phase_map = dict(row_phases)
+        last_sub = plan_phases[-1][1] if plan_phases else ""
+
+        kind = None
+        code = ""
+        effort = None
+        requires = None
+        inputs = {"sub_issue": ""}
+
+        if status == "aguardando" and not r.get("started") and r["issue"] in agora_set:
+            kind = "via_rapida" if r.get("kind") == "via-rapida" else "epic_init"
+        elif status == "em andamento":
+            if stage == "Fases":
+                for pcode, psub, peffort in plan_phases:
+                    if row_phase_map.get(pcode, "todo") != "ok":
+                        kind = "phase"
+                        code = pcode
+                        effort = peffort
+                        inputs = {"sub_issue": psub}
+                        break
+            elif stage == "Testador":
+                kind = "tester"
+                effort = tester_effort_from_plan(plan)
+                inputs = {
+                    "sub_issue": last_sub,
+                    "scripts": plan_field(plan, "testador") or "",
+                    "visual": plan_field(plan, "visual") or "",
+                }
+            elif stage == "Correção":
+                cl_code, cl_state = latest_cl_phase(row_phases)
+                if cl_code is not None:
+                    if cl_state == "ok":
+                        kind = "retest"
+                        code = cl_code
+                        effort = tester_effort_from_plan(plan)
+                        inputs = {
+                            "sub_issue": last_sub,
+                            "scripts": plan_field(plan, "testador") or "",
+                            "visual": plan_field(plan, "visual") or "",
+                        }
+                    else:
+                        kind = "fix"
+                        code = cl_code
+                        inputs = {"sub_issue": last_sub}
+            elif stage == "Fechamento":
+                kind = "closing"
+                has_high = any(pe in HIGH_OR_ABOVE_EFFORTS for _, _, pe in plan_phases)
+                effort = "high" if has_high else "medium"
+                req_ds, unknown_ds = closing_design.get(r["issue"], (True, True))
+                requires = ["code", "claude-design"] if req_ds else ["code"]
+                if unknown_ds:
+                    unknown_design_ids.add(job_id_for(r["issue"], "closing"))
+        elif status == WAITS_DELIVERY and can_sync_row(r, q, merged):
+            kind = "sync_main"
+            code = next_sync_code(row_phases)
+
+        if kind is None:
+            continue
+
+        tier, default_effort, default_requires = JOB_KIND_SPEC[kind]
+        jid = job_id_for(r["issue"], kind, code)
+        prev = existing.get(jid)
+        ov = overrides.get(jid) or {}
+        created_at = prev.get("created_at") if prev and isinstance(prev.get("created_at"), str) else current_now
+        if is_plain_int(ov.get("attempt")) and ov["attempt"] >= 1:
+            attempt = ov["attempt"]
+        elif prev and is_plain_int(prev.get("attempt")) and prev.get("attempt") >= 1:
+            attempt = prev["attempt"]
+        else:
+            attempt = 1
+        base_effort = effort or default_effort
+        eff = escalated_effort(base_effort, attempt, escalate_on_retry)
+        job = {
+            "v": 1,
+            "id": jid,
+            "kind": kind,
+            "issue": r["issue"],
+            "code": code,
+            "epic": epic,
+            "tier": tier,
+            "effort": eff,
+            "requires": list(requires if requires is not None else default_requires),
+            "attempt": attempt,
+            "origin": "queue",
+            "inputs": inputs,
+            "created_at": created_at,
+        }
+        handoffs = ov.get("handoffs") if "handoffs" in ov else (prev.get("handoffs") if prev else 0)
+        if is_plain_int(handoffs) and handoffs > 0:
+            job["handoffs"] = handoffs
+        expiries = ov.get("expiries") if "expiries" in ov else (prev.get("expiries") if prev else 0)
+        if is_plain_int(expiries) and expiries > 0:
+            job["expiries"] = expiries
+        jobs_out.append(job)
+
+    return jobs_out, {"leases": live_leases, "unknown_design": unknown_design_ids}
+
+
+def write_derived_jobs(store_dir, jobs_list):
+    """Writes derived queue jobs atomically, never overwriting non-queue origin files.
+
+    Returns a list of conflict lines for skipped non-queue job files.
+    """
+    jobs_dir = os.path.join(store_dir, "jobs")
+    os.makedirs(jobs_dir, exist_ok=True)
+    derived_ids = {j["id"] for j in jobs_list}
+    conflicts = []
+
+    for j in jobs_list:
+        dest = os.path.join(jobs_dir, f"{j['id']}.json")
+        rendered = json.dumps(j, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
+        if os.path.exists(dest):
+            try:
+                with open(dest, encoding="utf-8") as f:
+                    raw = f.read()
+            except (OSError, UnicodeDecodeError):
+                raw = None
+            if raw is not None:
+                try:
+                    existing_obj = json.loads(raw)
+                except json.JSONDecodeError:
+                    existing_obj = None
+                if isinstance(existing_obj, dict) and existing_obj.get("origin") not in (None, "queue"):
+                    conflicts.append(f"conflict: {j['id']} exists with origin={existing_obj.get('origin')} (skipped)")
+                    continue
+                if raw == rendered:
+                    continue
+        write_text_atomic(dest, rendered)
+
+    for name in sorted(os.listdir(jobs_dir)):
+        if not name.endswith(".json"):
+            continue
+        jid = name[:-5]
+        if jid in derived_ids:
+            continue
+        fpath = os.path.join(jobs_dir, name)
+        try:
+            with open(fpath, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, json.JSONDecodeError, UnicodeDecodeError):
+            continue
+        if isinstance(data, dict) and data.get("origin") == "queue":
+            try:
+                os.unlink(fpath)
+            except OSError:
+                pass
+
+    return conflicts
+
+
+def format_hhmm(iso_str):
+    if isinstance(iso_str, str) and "T" in iso_str:
+        time_part = iso_str.split("T", 1)[1]
+        if len(time_part) >= 5:
+            return time_part[:5]
+    return str(iso_str or "")
+
+
+JOB_BOARD_OFF_CODE = 3
+JOB_BOARD_OFF_MSG = "job board is off (config/queue.json job_board)"
+
+
+def tool_effective_tiers(tool_entry):
+    tiers = set(tool_entry.get("tiers") or [])
+    tmap = tool_entry.get("tier_map")
+    if isinstance(tmap, dict):
+        tiers.update(tmap.keys())
+    return tiers
+
+
+def tool_model_for_tier(tool_entry, tier):
+    tmap = tool_entry.get("tier_map")
+    if isinstance(tmap, dict):
+        spec = tmap.get(tier)
+        if isinstance(spec, dict) and isinstance(spec.get("model"), str) and spec["model"].strip():
+            return spec["model"].strip()
+    return "inherit"
+
+
+def row_severity_level(row):
+    """Extracts severity/impact level (`high`/`medium`/`low`) from a row's ficha `nivel=`."""
+    if not row:
+        return ""
+    raw = plan_field(row.get("plan") or "", "nivel") or ""
+    if ":" in raw:
+        raw = raw.split(":", 1)[1]
+    level = raw.strip().lower()
+    return level if level in SEVERITIES else ""
+
+
+def tool_live_lease_count(live_leases, tool_id):
+    return sum(1 for lease in live_leases.values() if lease.get("tool") == tool_id)
+
+
+def read_lease_job_ids(store_dir):
+    """Returns set of job IDs that have a non-stale lease file on disk in <store>/leases/."""
+    leases_dir = os.path.join(store_dir, "leases")
+    leased = set()
+    if not os.path.isdir(leases_dir):
+        return leased
+    for name in sorted(os.listdir(leases_dir)):
+        if not name.endswith(".json"):
+            continue
+        fpath = os.path.join(leases_dir, name)
+        try:
+            with open(fpath, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, json.JSONDecodeError, UnicodeDecodeError):
+            leased.add(name[:-5])
+            continue
+        if isinstance(data, dict) and data.get("expired_at"):
+            continue
+        leased.add(name[:-5])
+        if isinstance(data, dict) and isinstance(data.get("job"), str) and data["job"].strip():
+            leased.add(data["job"].strip())
+    return leased
+
+
+def check_tool_job_eligibility(job, row, tool_id, tool_entry, live_leases, leased_job_ids=None):
+    """Checks whether `tool_id` can claim `job` (reused by `next` and `claim`).
+
+    Returns (eligible: bool, preferred: bool, reason: str).
+    """
+    jid = job.get("id", "")
+    leased = live_leases if leased_job_ids is None else leased_job_ids
+    if jid in leased:
+        return False, False, "already leased"
+    max_slots = tool_entry.get("max_slots", 0)
+    live_count = tool_live_lease_count(live_leases, tool_id)
+    if live_count >= max_slots:
+        return False, False, f"max_slots reached ({live_count}/{max_slots})"
+    pin = (row.get("toolPin") or "").strip() if row else ""
+    if pin and pin != tool_id:
+        return False, False, f"pinned to {pin}"
+    tool_caps = set(tool_entry.get("capabilities") or [])
+    req_caps = job.get("requires") or []
+    missing_caps = [c for c in req_caps if c not in tool_caps]
+    if missing_caps:
+        return False, False, "missing capabilities: " + ",".join(missing_caps)
+    tier = job.get("tier", "")
+    if tier not in tool_effective_tiers(tool_entry):
+        return False, False, f"tier {tier} not supported"
+
+    if pin == tool_id:
+        return True, True, ""
+
+    routing = tool_entry.get("routing")
+    if not isinstance(routing, dict):
+        return True, True, ""
+    mode = routing.get("mode", "prefer")
+    matched = True
+    if "job_kinds" in routing and job.get("kind") not in routing["job_kinds"]:
+        matched = False
+    if "issue_kinds" in routing:
+        issue_kind = (row.get("kind") or "") if row else ""
+        if issue_kind not in routing["issue_kinds"]:
+            matched = False
+    if "efforts" in routing and job.get("effort") not in routing["efforts"]:
+        matched = False
+    if "severities" in routing:
+        sev = row_severity_level(row)
+        if sev not in routing["severities"]:
+            matched = False
+    if mode == "only" and not matched:
+        return False, False, "filtered by routing"
+    return True, matched, ""
+
+
+def cmd_jobs(a):
+    queue_cfg, tools_cfg, errors = load_store_configs(a.dir)
+    if errors:
+        print("\n".join(errors))
+        return 1
+    escalate = bool((queue_cfg or {}).get("escalate_tier_on_retry", True))
+    jobs_list, info = derive_jobs(a.dir, mapping_dir=a.mapping_dir, escalate_on_retry=escalate)
+    conflicts = []
+    if a.write:
+        conflicts = write_derived_jobs(a.dir, jobs_list)
+    leases = info["leases"]
+    unknown_design = info["unknown_design"]
+    q = load(os.path.join(a.dir, "state"), "queue")
+    rows_by_issue = {r.get("issue"): r for r in q}
+    tools_map = (tools_cfg or {}).get("tools", {})
+    for j in jobs_list:
+        caps = ",".join(j["requires"])
+        line = f"{j['id']} {j['tier']}/{j['effort']} requires={caps}"
+        lease = leases.get(j["id"])
+        if lease:
+            tool = lease.get("tool", "?")
+            until = format_hhmm(lease.get("expires_at", ""))
+            line += f" leased by {tool} until {until}"
+        if j["id"] in unknown_design:
+            line += " claude-design: unknown"
+        row = rows_by_issue.get(j.get("issue"))
+        pin = (row.get("toolPin") or "").strip() if row else ""
+        if pin and pin in tools_map:
+            tool_caps = set(tools_map[pin].get("capabilities") or [])
+            missing = [c for c in j["requires"] if c not in tool_caps]
+            if missing:
+                line += f" pinned to {pin}: missing {','.join(missing)}"
+        print(line)
+    for c in conflicts:
+        print(c)
+    print(f"jobs: {len(jobs_list)}")
+    return 0
+
+
+def cmd_next(a):
+    queue_cfg, tools_cfg, errors = load_store_configs(a.dir)
+    if errors:
+        print("\n".join(errors))
+        return 1
+    if (queue_cfg or {}).get("job_board", "off") != "on":
+        print(JOB_BOARD_OFF_MSG)
+        return JOB_BOARD_OFF_CODE
+    tools_map = (tools_cfg or {}).get("tools", {})
+    tool_id = a.tool
+    if tool_id not in tools_map:
+        raise Erro(f"unknown tool '{tool_id}' (not in config/tools.json)")
+    tool_entry = tools_map[tool_id]
+
+    current_now = now()
+    live_leases = read_live_leases(a.dir, current_now)
+    leased_job_ids = read_lease_job_ids(a.dir)
+    max_slots = tool_entry.get("max_slots", 0)
+    live_count = tool_live_lease_count(live_leases, tool_id)
+    if live_count >= max_slots:
+        print(f"next: none (max_slots reached ({live_count}/{max_slots}))")
+        return 0
+
+    state_dir = os.path.join(a.dir, "state")
+    q = load(state_dir, "queue")
+    rows_by_issue = {r.get("issue"): r for r in q}
+    existing_jobs = read_existing_jobs(a.dir)
+
+    candidates = []
+    for j in existing_jobs.values():
+        if not isinstance(j.get("id"), str) or not isinstance(j.get("kind"), str):
+            continue
+        row = rows_by_issue.get(j.get("issue"))
+        eligible, preferred, _ = check_tool_job_eligibility(
+            j, row, tool_id, tool_entry, live_leases, leased_job_ids=leased_job_ids
+        )
+        if not eligible:
+            continue
+        order = row.get("order", 10**9) if row else 10**9
+        candidates.append((0 if preferred else 1, order, j["id"], j))
+
+    if not candidates:
+        print("next: none (no eligible job)")
+        return 0
+
+    candidates.sort(key=lambda item: (item[0], item[1], item[2]))
+    chosen = candidates[0][3]
+    model = tool_model_for_tier(tool_entry, chosen.get("tier", ""))
+    print(
+        f"next: {chosen['id']} kind={chosen['kind']} issue={chosen.get('issue', '')} "
+        f"tier={chosen.get('tier', '')} effort={chosen.get('effort', '')} model={model}"
+    )
+    return 0
+
+
+def cmd_pin(a):
+    if a.clear and a.tool is not None:
+        raise Erro("specify either <tool> or --clear, not both")
+    if not a.clear and not a.tool:
+        raise Erro("specify <tool> or --clear")
+
+    tool = "" if a.clear else a.tool
+    if tool:
+        tools_path = os.path.normpath(os.path.join(a.dir, "..", "config", "tools.json"))
+        if os.path.isfile(tools_path):
+            try:
+                with open(tools_path, encoding="utf-8") as f:
+                    tools_cfg = json.load(f)
+            except (OSError, json.JSONDecodeError, UnicodeDecodeError) as e:
+                raise Erro(f"cannot read config/tools.json: {e}")
+            t_errors = validate_tools_config(tools_cfg)
+            if t_errors:
+                for key, reason in t_errors:
+                    print(f"invalid: config/tools.json: {key} — {reason}")
+                return 1
+            if tool not in tools_cfg.get("tools", {}):
+                raise Erro(f"unknown tool '{tool}' (not in config/tools.json)")
+        elif not TOOL_ID_RE.fullmatch(tool):
+            raise Erro(f"invalid tool id '{tool}'")
+
+    s = open_session(a.dir)
+    q = s.get("queue")
+    issue = norm_issue(a.issue)
+    row = find_row(q, issue)
+    if row is None:
+        raise Erro(f"{issue} is not in the queue")
+    row["toolPin"] = tool
+    log_msg = f"{issue}: toolPin={tool}" if tool else f"{issue}: toolPin cleared"
+    s.get("log").append({"at": now(), "text": log_msg})
+    s.touch("queue")
+    s.touch("log")
+    s.commit()
+    print(f"pinned: {issue} -> {tool}" if tool else f"unpinned: {issue}")
+    return 0
+
+
+# --- Multi-agent job board: leases and event inbox (JL3, stage #3403) ---
+
+RUNNER_ID_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
+JOB_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
+EMIT_OUTCOMES = ("done", "failed", "handoff", "refused")
+
+
+def validate_runner_id(runner):
+    if not (isinstance(runner, str) and RUNNER_ID_RE.fullmatch(runner)):
+        raise Erro(f"invalid --runner '{runner}': must match ^[A-Za-z0-9._-]{{1,64}}$")
+    return runner
+
+
+def validate_job_id(job_id):
+    if not (isinstance(job_id, str) and JOB_ID_RE.fullmatch(job_id)) or ".." in job_id:
+        raise Erro(f"invalid job id '{job_id}'")
+    return job_id
+
+
+def iso_plus_minutes(iso_str, minutes):
+    dt = datetime.datetime.fromisoformat(iso_str.replace("Z", "+00:00"))
+    return (dt + datetime.timedelta(minutes=minutes)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def lease_ttl_minutes(queue_cfg, job):
+    kind = (job or {}).get("kind", "")
+    if kind in ("tester", "retest"):
+        return int((queue_cfg or {}).get("tester_lease_ttl_minutes", 90))
+    return int((queue_cfg or {}).get("default_lease_ttl_minutes", 45))
+
+
+def ensure_clean_and_synced_checkout(repo_dir, remote, branch):
+    ensure_git_repo(repo_dir)
+    st = run_git(repo_dir, "status", "--porcelain")
+    if st.returncode != 0:
+        raise Erro(f"git status failed: {git_error_text(st)}")
+    if st.stdout.strip():
+        raise Erro("checkout has uncommitted changes; commit or clean first")
+    if git_ahead_count(repo_dir, remote, branch) > 0:
+        raise Erro("checkout has unpushed commits; push or reset first")
+
+
+def git_pull_clean(repo_dir, remote, branch):
+    fetched = run_git(repo_dir, "fetch", "--quiet", remote, branch)
+    if fetched.returncode != 0:
+        raise Erro(f"git fetch failed ({remote}/{branch}): {git_error_text(fetched)}")
+    pulled = run_git(repo_dir, "pull", "--rebase", "--quiet", remote, branch)
+    if pulled.returncode != 0:
+        run_git(repo_dir, "rebase", "--abort")
+        raise Erro(f"git pull --rebase failed ({remote}/{branch}): {git_error_text(pulled)}")
+
+
+def reset_to_remote(repo_dir, remote, branch):
+    run_git(repo_dir, "fetch", "--quiet", remote, branch)
+    run_git(repo_dir, "reset", "--hard", f"{remote}/{branch}")
+
+
+def read_single_json(fpath):
+    try:
+        with open(fpath, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, json.JSONDecodeError, UnicodeDecodeError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def remote_lease_is_non_stale(repo_dir, remote, branch, lease_rel):
+    show = run_git(repo_dir, "show", f"{remote}/{branch}:{lease_rel}")
+    if show.returncode != 0:
+        return False
+    try:
+        data = json.loads(show.stdout)
+    except json.JSONDecodeError:
+        return True
+    return not (isinstance(data, dict) and data.get("expired_at"))
+
+
+def cmd_claim(a):
+    repo_dir = a.dir
+    job_id = validate_job_id(a.job)
+    runner = validate_runner_id(a.runner)
+    remote = validate_git_ref_arg("--remote", a.remote)
+    branch = validate_git_ref_arg("--branch", a.branch)
+    retries = a.retries
+    if retries < 1:
+        raise Erro("--retries must be an integer >= 1")
+
+    ensure_clean_and_synced_checkout(repo_dir, remote, branch)
+    git_pull_clean(repo_dir, remote, branch)
+
+    queue_cfg, tools_cfg, errors = load_store_configs(repo_dir)
+    if errors:
+        print("\n".join(errors))
+        return 1
+    if (queue_cfg or {}).get("job_board", "off") != "on":
+        print(JOB_BOARD_OFF_MSG)
+        return JOB_BOARD_OFF_CODE
+    tools_map = (tools_cfg or {}).get("tools", {})
+    tool_id = a.tool
+    if tool_id not in tools_map:
+        raise Erro(f"unknown tool '{tool_id}' (not in config/tools.json)")
+    tool_entry = tools_map[tool_id]
+
+    job_path = os.path.join(repo_dir, "jobs", f"{job_id}.json")
+    job = read_single_json(job_path)
+    if job is None:
+        print(f"claim lost: {job_id} (job not found)")
+        return 1
+
+    current_now = now()
+    q = load(os.path.join(repo_dir, "state"), "queue")
+    row = find_row(q, job.get("issue", "")) if job.get("issue") else None
+    live_leases = read_live_leases(repo_dir, current_now)
+    leased_job_ids = read_lease_job_ids(repo_dir)
+    eligible, _, reason = check_tool_job_eligibility(
+        job, row, tool_id, tool_entry, live_leases, leased_job_ids=leased_job_ids
+    )
+    if not eligible:
+        print(f"claim lost: {job_id} ({reason})")
+        return 1
+
+    ttl = lease_ttl_minutes(queue_cfg, job)
+    expires_at = iso_plus_minutes(current_now, ttl)
+    lease_rel = f"leases/{job_id}.json"
+    lease_path = os.path.join(repo_dir, lease_rel)
+    existed_before = os.path.exists(lease_path)
+    lease = {
+        "v": 1,
+        "job": job_id,
+        "tool": tool_id,
+        "runner": runner,
+        "attempt": job.get("attempt", 1),
+        "claimed_at": current_now,
+        "heartbeat_at": current_now,
+        "expires_at": expires_at,
+    }
+    write_text_atomic(lease_path, json.dumps(lease, ensure_ascii=False, indent=2, sort_keys=True) + "\n")
+
+    added = run_git(repo_dir, "add", "--", lease_rel)
+    if added.returncode != 0:
+        if not existed_before:
+            try:
+                os.unlink(lease_path)
+            except OSError:
+                pass
+        reset_to_remote(repo_dir, remote, branch)
+        raise Erro(f"git add failed: {git_error_text(added)}")
+    committed = run_git(repo_dir, "commit", "--quiet", "-m", f"claim {job_id} ({tool_id})", "--", lease_rel)
+    if committed.returncode != 0:
+        reset_to_remote(repo_dir, remote, branch)
+        raise Erro(f"git commit failed: {git_error_text(committed)}")
+
+    for attempt in range(1, retries + 1):
+        pushed = run_git(repo_dir, "push", "--quiet", remote, f"HEAD:{branch}")
+        if pushed.returncode == 0:
+            print(f"claimed: {job_id} until {expires_at}")
+            return 0
+        err_text = git_error_text(pushed)
+        if not is_non_fast_forward(err_text):
+            reset_to_remote(repo_dir, remote, branch)
+            raise Erro(f"git push failed ({remote}/{branch}): {err_text}")
+        if attempt == retries:
+            reset_to_remote(repo_dir, remote, branch)
+            print(f"claim lost: {job_id} (push retries exhausted)")
+            return 1
+        rebased = run_git(repo_dir, "pull", "--rebase", "--quiet", remote, branch)
+        if rebased.returncode != 0:
+            run_git(repo_dir, "rebase", "--abort")
+            reset_to_remote(repo_dir, remote, branch)
+            print(f"claim lost: {job_id} (conflict)")
+            return 1
+
+        # Re-check remote lease, commit integrity, job attempt, and eligibility (including max_slots) after rebase
+        if remote_lease_is_non_stale(repo_dir, remote, branch, lease_rel):
+            reset_to_remote(repo_dir, remote, branch)
+            print(f"claim lost: {job_id} (already leased)")
+            return 1
+        if git_ahead_count(repo_dir, remote, branch) != 1:
+            reset_to_remote(repo_dir, remote, branch)
+            print(f"claim lost: {job_id} (job changed)")
+            return 1
+        queue_cfg2, tools_cfg2, errors2 = load_store_configs(repo_dir)
+        if errors2 or (queue_cfg2 or {}).get("job_board", "off") != "on":
+            reset_to_remote(repo_dir, remote, branch)
+            print(f"claim lost: {job_id} (config or board changed)")
+            return 1
+        tool_entry2 = (tools_cfg2 or {}).get("tools", {}).get(tool_id)
+        job2 = read_single_json(job_path)
+        if tool_entry2 is None or job2 is None:
+            reset_to_remote(repo_dir, remote, branch)
+            print(f"claim lost: {job_id} (job or tool removed)")
+            return 1
+        if job2.get("attempt", 1) != lease["attempt"]:
+            reset_to_remote(repo_dir, remote, branch)
+            print(f"claim lost: {job_id} (job changed)")
+            return 1
+        q2 = load(os.path.join(repo_dir, "state"), "queue")
+        row2 = find_row(q2, job2.get("issue", "")) if job2.get("issue") else None
+        live2 = {k: v for k, v in read_live_leases(repo_dir, current_now).items() if k != job_id}
+        leased2 = read_lease_job_ids(repo_dir) - {job_id}
+        elig2, _, reason2 = check_tool_job_eligibility(
+            job2, row2, tool_id, tool_entry2, live2, leased_job_ids=leased2
+        )
+        if not elig2:
+            reset_to_remote(repo_dir, remote, branch)
+            print(f"claim lost: {job_id} ({reason2})")
+            return 1
+
+    reset_to_remote(repo_dir, remote, branch)
+    print(f"claim lost: {job_id} (push retries exhausted)")
+    return 1
+
+
+def push_with_rebase_or_reset(repo_dir, remote, branch, retries):
+    """Pushes committed changes with rebase retry; on conflict/exhaustion resets to remote and returns False."""
+    for attempt in range(1, retries + 1):
+        pushed = run_git(repo_dir, "push", "--quiet", remote, f"HEAD:{branch}")
+        if pushed.returncode == 0:
+            return True
+        err_text = git_error_text(pushed)
+        if not is_non_fast_forward(err_text):
+            reset_to_remote(repo_dir, remote, branch)
+            raise Erro(f"git push failed ({remote}/{branch}): {err_text}")
+        if attempt == retries:
+            reset_to_remote(repo_dir, remote, branch)
+            return False
+        rebased = run_git(repo_dir, "pull", "--rebase", "--quiet", remote, branch)
+        if rebased.returncode != 0:
+            run_git(repo_dir, "rebase", "--abort")
+            reset_to_remote(repo_dir, remote, branch)
+            return False
+    reset_to_remote(repo_dir, remote, branch)
+    return False
+
+
+def cmd_heartbeat(a):
+    repo_dir = a.dir
+    job_id = validate_job_id(a.job)
+    runner = validate_runner_id(a.runner)
+    remote = validate_git_ref_arg("--remote", a.remote)
+    branch = validate_git_ref_arg("--branch", a.branch)
+    retries = a.retries
+    if retries < 1:
+        raise Erro("--retries must be an integer >= 1")
+
+    ensure_clean_and_synced_checkout(repo_dir, remote, branch)
+    git_pull_clean(repo_dir, remote, branch)
+
+    queue_cfg, _, errors = load_store_configs(repo_dir)
+    if errors:
+        print("\n".join(errors))
+        return 1
+
+    lease_rel = f"leases/{job_id}.json"
+    lease_path = os.path.join(repo_dir, lease_rel)
+    lease = read_single_json(lease_path)
+    if lease is None or lease.get("expired_at") or lease.get("runner") != runner:
+        print(f"lease lost: {job_id}")
+        return 1
+
+    current_now = now()
+    job = read_single_json(os.path.join(repo_dir, "jobs", f"{job_id}.json"))
+    ttl = lease_ttl_minutes(queue_cfg, job)
+    expires_at = iso_plus_minutes(current_now, ttl)
+    lease["heartbeat_at"] = current_now
+    lease["expires_at"] = expires_at
+    write_text_atomic(lease_path, json.dumps(lease, ensure_ascii=False, indent=2, sort_keys=True) + "\n")
+
+    added = run_git(repo_dir, "add", "--", lease_rel)
+    if added.returncode != 0:
+        reset_to_remote(repo_dir, remote, branch)
+        raise Erro(f"git add failed: {git_error_text(added)}")
+    committed = run_git(repo_dir, "commit", "--quiet", "-m", f"heartbeat {job_id} ({runner})", "--", lease_rel)
+    if committed.returncode != 0:
+        reset_to_remote(repo_dir, remote, branch)
+        raise Erro(f"git commit failed: {git_error_text(committed)}")
+
+    if not push_with_rebase_or_reset(repo_dir, remote, branch, retries):
+        print(f"lease lost: {job_id}")
+        return 1
+    print(f"heartbeat: {job_id} until {expires_at}")
+    return 0
+
+
+def cmd_release(a):
+    repo_dir = a.dir
+    job_id = validate_job_id(a.job)
+    runner = validate_runner_id(a.runner)
+    reason = (a.reason or "").strip()
+    if not reason:
+        raise Erro("--reason cannot be empty")
+    remote = validate_git_ref_arg("--remote", a.remote)
+    branch = validate_git_ref_arg("--branch", a.branch)
+    retries = a.retries
+    if retries < 1:
+        raise Erro("--retries must be an integer >= 1")
+
+    ensure_clean_and_synced_checkout(repo_dir, remote, branch)
+    git_pull_clean(repo_dir, remote, branch)
+
+    _, _, errors = load_store_configs(repo_dir)
+    if errors:
+        print("\n".join(errors))
+        return 1
+
+    lease_rel = f"leases/{job_id}.json"
+    lease_path = os.path.join(repo_dir, lease_rel)
+    lease = read_single_json(lease_path)
+    if lease is None or lease.get("expired_at") or lease.get("runner") != runner:
+        print(f"lease lost: {job_id}")
+        return 1
+
+    try:
+        os.unlink(lease_path)
+    except OSError as e:
+        raise Erro(f"cannot delete {lease_rel}: {e.strerror or e}")
+    staged = run_git(repo_dir, "add", "-A", "--", lease_rel)
+    if staged.returncode != 0:
+        reset_to_remote(repo_dir, remote, branch)
+        raise Erro(f"git add failed: {git_error_text(staged)}")
+    committed = run_git(
+        repo_dir, "commit", "--quiet", "-m", f"release {job_id} ({runner}): {reason}", "--", lease_rel
+    )
+    if committed.returncode != 0:
+        reset_to_remote(repo_dir, remote, branch)
+        raise Erro(f"git commit failed: {git_error_text(committed)}")
+
+    if not push_with_rebase_or_reset(repo_dir, remote, branch, retries):
+        print(f"lease lost: {job_id}")
+        return 1
+    print(f"released: {job_id}")
+    return 0
+
+
+def parse_findings_arg(raw):
+    parts = [p.strip() for p in raw.split(",") if p.strip()]
+    out = {}
+    for p in parts:
+        k, sep, v = p.partition("=")
+        k = k.strip()
+        v = v.strip()
+        if not sep or k not in ("high", "medium", "low") or k in out:
+            raise Erro(f"invalid --findings '{raw}': expected high=<k>,medium=<k>,low=<k>")
+        if not v.isdigit():
+            raise Erro(f"invalid --findings '{raw}': '{k}' must be a non-negative integer")
+        out[k] = int(v)
+    if set(out.keys()) != {"high", "medium", "low"}:
+        raise Erro(f"invalid --findings '{raw}': expected high=<k>,medium=<k>,low=<k>")
+    return out
+
+
+def parse_pr_arg(raw):
+    s = str(raw).strip().lstrip("#")
+    if not s.isdigit() or int(s) < 1:
+        raise Erro(f"invalid --pr '{raw}': must be a positive integer")
+    return int(s)
+
+
+def cmd_emit(a):
+    repo_dir = a.dir
+    job_id = validate_job_id(a.job)
+    runner = validate_runner_id(a.runner)
+    outcome = a.outcome
+    if outcome not in EMIT_OUTCOMES:
+        raise Erro(f"invalid --outcome '{outcome}'")
+    remote = validate_git_ref_arg("--remote", a.remote)
+    branch = validate_git_ref_arg("--branch", a.branch)
+    retries = a.retries
+    if retries < 1:
+        raise Erro("--retries must be an integer >= 1")
+
+    ensure_clean_and_synced_checkout(repo_dir, remote, branch)
+    git_pull_clean(repo_dir, remote, branch)
+
+    queue_cfg, tools_cfg, errors = load_store_configs(repo_dir)
+    if errors:
+        print("\n".join(errors))
+        return 1
+    if (queue_cfg or {}).get("job_board", "off") != "on":
+        print(JOB_BOARD_OFF_MSG)
+        return JOB_BOARD_OFF_CODE
+    tools_map = (tools_cfg or {}).get("tools", {})
+    tool_id = a.tool
+    if tool_id not in tools_map:
+        raise Erro(f"unknown tool '{tool_id}' (not in config/tools.json)")
+
+    job = read_single_json(os.path.join(repo_dir, "jobs", f"{job_id}.json"))
+    if job is None:
+        print(f"lease lost: {job_id}")
+        return 1
+    kind = job.get("kind", "")
+
+    # Validate outcome and kind-specific flags (decision 16)
+    findings = None
+    if a.findings is not None:
+        if kind not in ("tester", "retest"):
+            raise Erro(f"--findings is only allowed on tester/retest jobs, not '{kind}'")
+        findings = parse_findings_arg(a.findings)
+    elif outcome == "done" and kind in ("tester", "retest"):
+        raise Erro(f"--findings is required when emitting done for '{kind}'")
+
+    retest = None
+    if a.retest is not None:
+        if kind != "fix":
+            raise Erro(f"--retest is only allowed on fix jobs, not '{kind}'")
+        if a.retest not in ("yes", "no"):
+            raise Erro("--retest must be 'yes' or 'no'")
+        retest = a.retest
+    elif outcome == "done" and kind == "fix":
+        raise Erro("--retest is required when emitting done for 'fix'")
+
+    pr_num = None
+    if a.pr is not None:
+        pr_num = parse_pr_arg(a.pr)
+    elif outcome == "done" and kind in ("phase", "via_rapida"):
+        raise Erro(f"--pr is required when emitting done for '{kind}'")
+
+    if outcome == "refused" and kind != "via_rapida":
+        raise Erro(f"outcome 'refused' is only allowed on via_rapida jobs, not '{kind}'")
+
+    # Lease check (decision 16 + amendment A4: live lease or runner's own stale lease)
+    current_now = now()
+    lease = read_single_json(os.path.join(repo_dir, "leases", f"{job_id}.json"))
+    if lease is None or lease.get("runner") != runner or lease.get("tool") != tool_id:
+        print(f"lease lost: {job_id}")
+        return 1
+    is_stale = bool(lease.get("expired_at"))
+    if not is_stale:
+        exp_raw = lease.get("expires_at")
+        if not isinstance(exp_raw, str):
+            print(f"lease lost: {job_id}")
+            return 1
+        try:
+            exp_iso = check_iso(exp_raw)
+        except Erro:
+            print(f"lease lost: {job_id}")
+            return 1
+        if exp_iso < current_now:
+            is_stale = True
+
+    compact_ts = current_now.replace("-", "").replace(":", "")
+    inbox_dir = os.path.join(repo_dir, "events", "inbox")
+    os.makedirs(inbox_dir, exist_ok=True)
+    base_name = f"{compact_ts}-{tool_id}-{job_id}"
+    event_rel = f"events/inbox/{base_name}.json"
+    event_path = os.path.join(repo_dir, event_rel)
+    seq = 1
+    while os.path.exists(event_path):
+        seq += 1
+        event_rel = f"events/inbox/{base_name}-{seq}.json"
+        event_path = os.path.join(repo_dir, event_rel)
+
+    payload = {
+        "v": 1,
+        "type": "job_result",
+        "job": job_id,
+        "tool": tool_id,
+        "runner": runner,
+        "attempt": lease.get("attempt", job.get("attempt", 1)),
+        "outcome": outcome,
+        "at": current_now,
+    }
+    if pr_num is not None:
+        payload["pr"] = pr_num
+    if findings is not None:
+        payload["findings"] = findings
+    if retest is not None:
+        payload["retest"] = retest
+    if a.note:
+        payload["note"] = a.note
+    if is_stale:
+        payload["late"] = True
+
+    write_text_atomic(event_path, json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n")
+
+    added = run_git(repo_dir, "add", "--", event_rel)
+    if added.returncode != 0:
+        try:
+            os.unlink(event_path)
+        except OSError:
+            pass
+        reset_to_remote(repo_dir, remote, branch)
+        raise Erro(f"git add failed: {git_error_text(added)}")
+    committed = run_git(
+        repo_dir, "commit", "--quiet", "-m", f"emit {job_id}: {outcome} ({tool_id})", "--", event_rel
+    )
+    if committed.returncode != 0:
+        reset_to_remote(repo_dir, remote, branch)
+        raise Erro(f"git commit failed: {git_error_text(committed)}")
+
+    if not push_with_rebase_or_reset(repo_dir, remote, branch, retries):
+        print(f"push conflict after {retries} attempts", file=sys.stderr)
+        return 1
+    print(f"emitted: {event_rel}")
+    return 0
+
+
+# --- Multi-agent job board: reconcile (JL4, stage #3403) ---
+
+
+def validate_inbox_event_base(ev):
+    if not isinstance(ev, dict):
+        return False
+    if not (is_plain_int(ev.get("v")) and ev["v"] == 1) or ev.get("type") != "job_result":
+        return False
+    job_val = ev.get("job")
+    tool_val = ev.get("tool")
+    runner_val = ev.get("runner")
+    if not (isinstance(job_val, str) and job_val.strip()):
+        return False
+    if not (isinstance(tool_val, str) and TOOL_ID_RE.fullmatch(tool_val)):
+        return False
+    if not (isinstance(runner_val, str) and RUNNER_ID_RE.fullmatch(runner_val)):
+        return False
+    if ev.get("outcome") not in EMIT_OUTCOMES:
+        return False
+    if "note" in ev and ev["note"] is not None and not isinstance(ev["note"], str):
+        return False
+    return True
+
+
+def validate_inbox_event_for_kind(ev, kind):
+    outcome = ev["outcome"]
+    if outcome == "refused" and kind != "via_rapida":
+        return False
+    if "findings" in ev:
+        if kind not in ("tester", "retest"):
+            return False
+        f = ev["findings"]
+        if not isinstance(f, dict):
+            return False
+        for k in ("high", "medium", "low"):
+            if not (is_plain_int(f.get(k)) and f[k] >= 0):
+                return False
+    elif outcome == "done" and kind in ("tester", "retest"):
+        return False
+    if "retest" in ev:
+        if kind != "fix" or ev["retest"] not in ("yes", "no"):
+            return False
+    elif outcome == "done" and kind == "fix":
+        return False
+    if "pr" in ev:
+        if not (is_plain_int(ev["pr"]) and ev["pr"] >= 1):
+            return False
+    elif outcome == "done" and kind in ("phase", "via_rapida"):
+        return False
+    return True
+
+
+def move_file_unique(src, dest_dir, name):
+    os.makedirs(dest_dir, exist_ok=True)
+    stem, ext = os.path.splitext(name)
+    dest = os.path.join(dest_dir, name)
+    seq = 1
+    while os.path.exists(dest):
+        seq += 1
+        dest = os.path.join(dest_dir, f"{stem}-{seq}{ext}")
+    os.replace(src, dest)
+
+
+def run_batch_subcmd(parser, state_dir, argv):
+    try:
+        sub = parser.parse_args([argv[0], state_dir] + argv[1:])
+        rc = sub.fn(sub)
+    except SystemExit as e:
+        raise Erro(f"batch subcommand '{argv[0]}' invalid arguments (exit {e.code})")
+    if rc:
+        raise Erro(f"batch subcommand '{argv[0]}' failed with exit {rc}")
+
+
+def next_stage_after_phases(plan):
+    raw_tester = (plan_field(plan or "", "testador") or "").strip().lower()
+    return "Fechamento" if raw_tester == "nenhum" else "Testador"
+
+
+def count_cl_phases(row):
+    return sum(1 for code, _ in parse_row_phases(row.get("phases") or "") if re.fullmatch(r"CL\d+", code))
+
+
+def all_plan_phases_ok(row):
+    plan_phases = parse_plan_phases(row.get("plan") or "")
+    if not plan_phases:
+        return False
+    pmap = dict(parse_row_phases(row.get("phases") or ""))
+    return all(pmap.get(code) == "ok" for code, _, _ in plan_phases)
+
+
+def handle_failed_attempt(parser, state_dir, job, job_overrides, existing_jobs, max_attempts, note):
+    jid = job["id"]
+    ov = job_overrides.setdefault(jid, {})
+    prev = existing_jobs.get(jid) or {}
+    cur_attempt = ov.get("attempt", prev.get("attempt", job.get("attempt", 1)))
+    if not (is_plain_int(cur_attempt) and cur_attempt >= 1):
+        cur_attempt = 1
+    if cur_attempt >= max_attempts:
+        step_text = f"{job['kind']} failed {cur_attempt} times: {note or 'failed'}"
+        run_batch_subcmd(parser, state_dir, ["row", job["issue"], "status=falhou", f"step={step_text}"])
+    else:
+        ov["attempt"] = cur_attempt + 1
+
+
+def cmd_reconcile(a):
+    global BATCH, RECONCILE_EXCLUDE_BUSY
+    store_dir = a.dir
+    queue_cfg, _, errors = load_store_configs(store_dir)
+    if errors:
+        print("\n".join(errors))
+        return 1
+
+    # Step 1: owner guard (decision 17.1)
+    if a.event_author is not None or a.event_issue is not None:
+        owner_login = str((queue_cfg or {}).get("owner_login") or "fabianofranca")
+        tower_issue = str((queue_cfg or {}).get("control_tower_issue") or 1)
+        author_mismatch = a.event_author is not None and a.event_author != owner_login
+        issue_mismatch = a.event_issue is not None and str(a.event_issue).lstrip("#") != tower_issue
+        if author_mismatch or issue_mismatch:
+            print(f"ignored: comment by {a.event_author or 'unknown'}")
+            return 0
+
+    current_now = now()
+    escalate = bool((queue_cfg or {}).get("escalate_tier_on_retry", True))
+    max_attempts = int((queue_cfg or {}).get("max_attempts", 3))
+
+    # Step 2: board off -> preview jobs/ only (decision 3 & 17.2)
+    if (queue_cfg or {}).get("job_board", "off") != "on":
+        jobs_list, _ = derive_jobs(store_dir, mapping_dir=a.mapping_dir, escalate_on_retry=escalate)
+        write_derived_jobs(store_dir, jobs_list)
+        print(f"reconciled: 0 events (0 rejected, 0 stale), 0 leases expired, {len(jobs_list)} jobs")
+        return 0
+
+    state_dir = os.path.join(store_dir, "state")
+    inbox_dir = os.path.join(store_dir, "events", "inbox")
+    ym = current_now[:7]
+    archive_dir = os.path.join(store_dir, "events", "archive", ym)
+    rejected_dir = os.path.join(archive_dir, "rejected")
+    existing_jobs = read_existing_jobs(store_dir)
+
+    inbox_files = []
+    if os.path.isdir(inbox_dir):
+        inbox_files = sorted(f for f in os.listdir(inbox_dir) if f.endswith(".json"))
+
+    rejected_moves = []
+    archive_moves = []
+    leases_to_delete = set()
+    leases_to_mark_stale = []
+    job_overrides = {}
+    rejected_count = 0
+    stale_count = 0
+    processed_count = 0
+    expired_count = 0
+
+    # Steps 3-5: single atomic apply transaction over state/
+    parser = build_parser()
+    BATCH = open_session(state_dir)
+    BATCH.deferred = True
+    try:
+        # Step 3: sync paralelo from config/queue.json into meta
+        cfg_paralelo = queue_cfg["paralelo"]
+        meta_list = BATCH.get("meta")
+        if meta_list and meta_list[0].get("paralelo") != cfg_paralelo:
+            meta_list[0]["paralelo"] = cfg_paralelo
+            BATCH.touch("meta")
+            run_batch_subcmd(parser, state_dir, ["log", "--", f"paralelo={cfg_paralelo} (from config/queue.json)"])
+
+        # Step 4: process inbox in filename order
+        for fname in inbox_files:
+            fpath = os.path.join(inbox_dir, fname)
+            ev = read_single_json(fpath)
+            if not validate_inbox_event_base(ev):
+                rejected_moves.append((fpath, fname))
+                rejected_count += 1
+                continue
+
+            cur_jobs, _ = derive_jobs(
+                store_dir,
+                mapping_dir=a.mapping_dir,
+                escalate_on_retry=escalate,
+                job_overrides=job_overrides,
+                q_override=BATCH.get("queue"),
+                meta_override=BATCH.get("meta")[0] if BATCH.get("meta") else {},
+            )
+            cur_jobs_map = {j["id"]: j for j in cur_jobs}
+            jid = ev["job"]
+            job = cur_jobs_map.get(jid)
+            if job is None:
+                archive_moves.append((fpath, fname))
+                stale_count += 1
+                continue
+
+            kind = job["kind"]
+            if not validate_inbox_event_for_kind(ev, kind):
+                rejected_moves.append((fpath, fname))
+                rejected_count += 1
+                continue
+
+            tool = ev["tool"]
+            outcome = ev["outcome"]
+            pr = ev.get("pr")
+            note = ev.get("note") or ""
+            issue = job["issue"]
+            code = job.get("code") or ""
+            row = find_row(BATCH.get("queue"), issue)
+            if row is None:
+                archive_moves.append((fpath, fname))
+                stale_count += 1
+                continue
+
+            log_line = f"{tool} {jid}: {outcome}"
+            if pr:
+                log_line += f" (PR #{pr})"
+            if note:
+                log_line += f": {note}"
+            run_batch_subcmd(parser, state_dir, ["log", "--", log_line])
+
+            if outcome == "done":
+                if kind == "epic_init":
+                    ev_at = ev.get("at") if isinstance(ev.get("at"), str) else current_now
+                    try:
+                        ev_at = check_iso(ev_at)
+                    except Erro:
+                        ev_at = current_now
+                    row_args = ["row", issue, "status=em andamento", "stage=Fases", f"started={ev_at}"]
+                    if pr:
+                        row_args.append(f"pr={pr}")
+                    _, design_waiting = compute_design_waiting(
+                        BATCH.get("queue"), read_live_leases(store_dir, current_now), a.mapping_dir
+                    )
+                    RECONCILE_EXCLUDE_BUSY = design_waiting
+                    try:
+                        run_batch_subcmd(parser, state_dir, row_args)
+                    finally:
+                        RECONCILE_EXCLUDE_BUSY = ()
+                elif kind == "phase":
+                    run_batch_subcmd(parser, state_dir, ["phase", issue, f"{code}=ok"])
+                    row_args = ["row", issue]
+                    if pr:
+                        row_args.append(f"pr={pr}")
+                    if all_plan_phases_ok(row):
+                        if (row.get("cedo") or "").strip():
+                            row_args.append(f"status={WAITS_DELIVERY}")
+                        else:
+                            row_args.append(f"stage={next_stage_after_phases(row.get('plan') or '')}")
+                    if len(row_args) > 2:
+                        run_batch_subcmd(parser, state_dir, row_args)
+                elif kind == "sync_main":
+                    run_batch_subcmd(parser, state_dir, ["phase", issue, f"{code}=ok"])
+                    nxt = next_stage_after_phases(row.get("plan") or "")
+                    run_batch_subcmd(parser, state_dir, ["row", issue, "cedo=", "status=em andamento", f"stage={nxt}"])
+                elif kind in ("tester", "retest"):
+                    f = ev["findings"]
+                    total_f = f["high"] + f["medium"] + f["low"]
+                    if total_f == 0:
+                        run_batch_subcmd(parser, state_dir, ["row", issue, "stage=Fechamento"])
+                    else:
+                        next_cl = count_cl_phases(row) + 1
+                        if next_cl > 5:
+                            run_batch_subcmd(
+                                parser, state_dir, ["row", issue, "status=falhou", "step=tester failed 6 rounds"]
+                            )
+                        else:
+                            run_batch_subcmd(parser, state_dir, ["row", issue, "stage=Correção"])
+                            run_batch_subcmd(parser, state_dir, ["phase", issue, f"CL{next_cl}=open"])
+                elif kind == "fix":
+                    run_batch_subcmd(parser, state_dir, ["phase", issue, f"{code}=ok"])
+                    if ev["retest"] == "no":
+                        run_batch_subcmd(parser, state_dir, ["row", issue, "stage=Fechamento"])
+                elif kind in ("closing", "via_rapida"):
+                    pr_val = pr or (row.get("pr") or "").strip()
+                    pr_clean = re.sub(r"^(?:PR\s*)?#*", "", str(pr_val).strip(), flags=re.IGNORECASE).strip()
+                    pr_ref = f"PR #{pr_clean}" if pr_clean else "PR"
+                    row_args = ["row", issue, "status=esperando dono", f"wait={MERGE_ASK_PREFIX} {pr_ref}"]
+                    if pr:
+                        row_args.append(f"pr={pr}")
+                    run_batch_subcmd(parser, state_dir, row_args)
+            elif outcome == "refused":
+                run_batch_subcmd(
+                    parser, state_dir, ["row", issue, "status=recusada", "child=", f"step={note or 'refused'}"]
+                )
+            elif outcome == "failed":
+                job_overrides.setdefault(jid, {})["expiries"] = 0
+                handle_failed_attempt(parser, state_dir, job, job_overrides, existing_jobs, max_attempts, note)
+            elif outcome == "handoff":
+                ov = job_overrides.setdefault(jid, {})
+                ov["expiries"] = 0
+                prev = existing_jobs.get(jid) or {}
+                cur_h = ov.get("handoffs", prev.get("handoffs", 0))
+                if not (is_plain_int(cur_h) and cur_h >= 0):
+                    cur_h = 0
+                new_h = cur_h + 1
+                if new_h >= 5:
+                    ov["handoffs"] = 0
+                    handle_failed_attempt(
+                        parser, state_dir, job, job_overrides, existing_jobs, max_attempts, note or "5th handoff"
+                    )
+                else:
+                    ov["handoffs"] = new_h
+
+            leases_to_delete.add(jid)
+            archive_moves.append((fpath, fname))
+            processed_count += 1
+
+        # Step 5: expired leases -> stale (A4) + expiries counter without failing attempt (A5)
+        leases_dir = os.path.join(store_dir, "leases")
+        if os.path.isdir(leases_dir):
+            post_jobs, _ = derive_jobs(
+                store_dir,
+                mapping_dir=a.mapping_dir,
+                escalate_on_retry=escalate,
+                job_overrides=job_overrides,
+                q_override=BATCH.get("queue"),
+                meta_override=BATCH.get("meta")[0] if BATCH.get("meta") else {},
+            )
+            post_jobs_map = {j["id"]: j for j in post_jobs}
+            for lname in sorted(os.listdir(leases_dir)):
+                if not lname.endswith(".json"):
+                    continue
+                lpath = os.path.join(leases_dir, lname)
+                lease = read_single_json(lpath)
+                if lease is None or lease.get("expired_at"):
+                    continue
+                jid = lease.get("job")
+                if not (isinstance(jid, str) and jid.strip()) or jid in leases_to_delete:
+                    continue
+                exp_raw = lease.get("expires_at")
+                if not isinstance(exp_raw, str):
+                    continue
+                try:
+                    exp_iso = check_iso(exp_raw)
+                except Erro:
+                    continue
+                if exp_iso >= current_now:
+                    continue
+
+                expired_count += 1
+                stale_lease = dict(lease)
+                stale_lease["expired_at"] = current_now
+                leases_to_mark_stale.append((lpath, stale_lease))
+
+                job = post_jobs_map.get(jid)
+                if job is not None:
+                    ov = job_overrides.setdefault(jid, {})
+                    prev = existing_jobs.get(jid) or {}
+                    cur_exp = ov.get("expiries", prev.get("expiries", 0))
+                    if not (is_plain_int(cur_exp) and cur_exp >= 0):
+                        cur_exp = 0
+                    new_exp = cur_exp + 1
+                    ov["expiries"] = new_exp
+                    if new_exp >= 2:
+                        step_msg = f"{jid}: lease expired twice without a result"
+                        run_batch_subcmd(
+                            parser, state_dir, ["row", job["issue"], "status=esperando dono", f"step={step_msg}"]
+                        )
+                        run_batch_subcmd(parser, state_dir, ["log", step_msg])
+
+        if BATCH.dirty:
+            with contextlib.redirect_stdout(io.StringIO()):
+                BATCH.flush()
+    finally:
+        BATCH = None
+
+    # Commit non-state filesystem updates after the state transaction succeeded
+    for src, fname in rejected_moves:
+        move_file_unique(src, rejected_dir, fname)
+    for src, fname in archive_moves:
+        move_file_unique(src, archive_dir, fname)
+    for jid in leases_to_delete:
+        lpath = os.path.join(store_dir, "leases", f"{jid}.json")
+        if os.path.exists(lpath):
+            try:
+                os.unlink(lpath)
+            except OSError:
+                pass
+    for lpath, stale_lease in leases_to_mark_stale:
+        write_text_atomic(lpath, json.dumps(stale_lease, ensure_ascii=False, indent=2, sort_keys=True) + "\n")
+
+    # Step 6: rewrite jobs/ and remove leases of jobs that no longer exist (decision 19)
+    final_jobs, _ = derive_jobs(
+        store_dir, mapping_dir=a.mapping_dir, escalate_on_retry=escalate, job_overrides=job_overrides
+    )
+    write_derived_jobs(store_dir, final_jobs)
+    leases_dir = os.path.join(store_dir, "leases")
+    jobs_dir = os.path.join(store_dir, "jobs")
+    if os.path.isdir(leases_dir):
+        for lname in sorted(os.listdir(leases_dir)):
+            if not lname.endswith(".json"):
+                continue
+            jid = lname[:-5]
+            if not os.path.exists(os.path.join(jobs_dir, f"{jid}.json")):
+                try:
+                    os.unlink(os.path.join(leases_dir, lname))
+                except OSError:
+                    pass
+
+    # Step 7: render README.md and optional --tower
+    q_rows, meta_r, log_entries = load_render_state(state_dir)
+    repo = resolve_render_repo(a.repo, queue_cfg)
+    readme_md = render_queue_markdown(q_rows, meta_r, log_entries, queue_cfg, repo, tower=False)
+    readme_path = os.path.join(store_dir, "README.md")
+    should_write_readme = True
+    if os.path.exists(readme_path):
+        try:
+            with open(readme_path, encoding="utf-8") as f:
+                if f.read() == readme_md:
+                    should_write_readme = False
+        except (OSError, UnicodeDecodeError):
+            pass
+    if should_write_readme:
+        write_text_atomic(readme_path, readme_md)
+    if a.tower is not None:
+        tower_md = render_queue_markdown(q_rows, meta_r, log_entries, queue_cfg, repo, tower=True)
+        write_render_output(a.tower, "--tower", tower_md)
+
+    total_events = processed_count + rejected_count + stale_count
+    print(
+        f"reconciled: {total_events} events ({rejected_count} rejected, {stale_count} stale), "
+        f"{expired_count} leases expired, {len(final_jobs)} jobs"
+    )
+    return 0
+
+
 BATCH_REJECTED = ("show", "apply", "init", "published", "slug", "toca", "conflito", "costs", "roles", "requests", "import",
-                  "uso", "outliers", "init-store", "pull", "push", "migrate-store", "render-md")
+                  "uso", "outliers", "init-store", "pull", "push", "migrate-store", "render-md", "config-check", "jobs", "next",
+                  "claim", "heartbeat", "release", "emit", "reconcile")
 
 
 def batch_lines(src):
@@ -3569,7 +5506,9 @@ def cmd_apply(a):
         for n, argv in parsed:
             try:
                 sub = parser.parse_args(argv)
-                sub.fn(sub)
+                rc = sub.fn(sub)
+                if rc:
+                    return rc
             except Erro as e:
                 raise Erro(e if str(e).startswith(f"linha {n}:") else f"linha {n}: {e}")
             except SystemExit:  # argparse's `-h`: not a command
@@ -4166,7 +6105,7 @@ def schema_block(plan, taking):
     return "", ""
 
 
-def slots_plan(q, meta):
+def slots_plan(q, meta, exclude_busy=()):
     """(text of meta.vagas, [issues that start now], pieces of the text, reasons, exclusive stage at the front).
 
     Decisions 4 and 5 of #1440. The reasons (decision 4 of #1761) are `{issue: (reason text, #N that holds, early holders)}` per
@@ -4185,7 +6124,8 @@ def slots_plan(q, meta):
     merged = set(meta.get("merged", []))
     done = {r["issue"] for r in q if r["status"] == "concluída"}
     refused = refused_issues(q)
-    busy = sum(1 for r in q if r["status"] == "em andamento")
+    excluded = set(exclude_busy)
+    busy = sum(1 for r in q if r["status"] == "em andamento" and r["issue"] not in excluded)
     started = [r for r in q if is_started(r)]
     cands = sorted((r for r in q if r["status"] == "aguardando" and not r.get("started")),
                    key=lambda r: r["order"])
@@ -4872,7 +6812,8 @@ def build_parser():
     sp.add_argument("dir", metavar="repo-dir", help="path to the Git queue store repository")
     sp.add_argument("--dashboard", help="path to dashboard index.html (defaults to sibling index.html if present)")
     sp.add_argument("--sync-dashboard", action="store_true", help="update dashboard/index.html when source content differs")
-    sp.add_argument("--force", action="store_true", help="overwrite existing config, state, handoff, and dashboard files")
+    sp.add_argument("--sync-workflow", action="store_true", help="update .github/workflows/reconcile.yml when template content differs")
+    sp.add_argument("--force", action="store_true", help="overwrite existing config, state, handoff, dashboard, and workflow files")
     sp.set_defaults(fn=cmd_init_store)
     sp = sub.add_parser("pull", help="fetches and rebases the Git queue store repository from its remote")
     sp.add_argument("dir", metavar="repo-dir", help="path to the Git queue store repository")
@@ -4900,6 +6841,72 @@ def build_parser():
     sp.add_argument("--config", help="path to config/queue.json (defaults to <state-dir>/../config/queue.json if present)")
     sp.add_argument("--repo", help="target GitHub repository slug owner/repo (defaults to config target_repo or fabianofranca/mapping)")
     sp.set_defaults(fn=cmd_render_md)
+    sp = sub.add_parser("config-check", help="validates config/queue.json and config/tools.json in a Git queue store")
+    sp.add_argument("dir", metavar="store", help="path to the Git queue store repository")
+    sp.set_defaults(fn=cmd_config_check)
+    sp = sub.add_parser("jobs", help="derives and lists queue jobs from the Git queue store")
+    sp.add_argument("dir", metavar="store", help="path to the Git queue store repository")
+    sp.add_argument("--write", action="store_true", help="write derived job files to <store>/jobs/ and prune stale queue jobs")
+    sp.add_argument("--mapping-dir", help="path to a mapping checkout used to check docs/design-system/<name>.md on epic branches")
+    sp.set_defaults(fn=cmd_jobs)
+    sp = sub.add_parser("next", help="selects the next eligible job for a tool (read-only)")
+    sp.add_argument("dir", metavar="store", help="path to the Git queue store repository")
+    sp.add_argument("--tool", required=True, help="tool id from config/tools.json")
+    sp.set_defaults(fn=cmd_next)
+    sp = sub.add_parser("pin", help="pins or unpins a stage to a specific tool (writes toolPin and logs)")
+    sp.add_argument("dir", metavar="state-dir", help="folder containing queue.json, meta.json, and log.json")
+    sp.add_argument("issue", help="stage issue number, e.g. '#101'")
+    sp.add_argument("tool", nargs="?", default=None, help="tool id from config/tools.json")
+    sp.add_argument("--clear", action="store_true", help="clear the stage's toolPin")
+    sp.set_defaults(fn=cmd_pin)
+    sp = sub.add_parser("claim", help="claims a job lease using an optimistic Git push lock")
+    sp.add_argument("dir", metavar="store", help="path to the Git queue store repository")
+    sp.add_argument("job", metavar="job-id", help="job id to claim")
+    sp.add_argument("--tool", required=True, help="tool id from config/tools.json")
+    sp.add_argument("--runner", required=True, help="runner id (^[A-Za-z0-9._-]{1,64}$)")
+    sp.add_argument("--remote", default="origin", help="git remote name (default: origin)")
+    sp.add_argument("--branch", default="main", help="git branch name (default: main)")
+    sp.add_argument("--retries", type=int, default=3, help="push attempts on non-fast-forward rejection (default: 3)")
+    sp.set_defaults(fn=cmd_claim)
+    sp = sub.add_parser("heartbeat", help="renews an active job lease TTL and pushes")
+    sp.add_argument("dir", metavar="store", help="path to the Git queue store repository")
+    sp.add_argument("job", metavar="job-id", help="job id to renew")
+    sp.add_argument("--runner", required=True, help="runner id holding the lease")
+    sp.add_argument("--remote", default="origin", help="git remote name (default: origin)")
+    sp.add_argument("--branch", default="main", help="git branch name (default: main)")
+    sp.add_argument("--retries", type=int, default=3, help="push attempts on non-fast-forward rejection (default: 3)")
+    sp.set_defaults(fn=cmd_heartbeat)
+    sp = sub.add_parser("release", help="voluntarily releases a held job lease, returning the job to the pool")
+    sp.add_argument("dir", metavar="store", help="path to the Git queue store repository")
+    sp.add_argument("job", metavar="job-id", help="job id to release")
+    sp.add_argument("--runner", required=True, help="runner id holding the lease")
+    sp.add_argument("--reason", required=True, help="reason for releasing the lease (included in commit message)")
+    sp.add_argument("--remote", default="origin", help="git remote name (default: origin)")
+    sp.add_argument("--branch", default="main", help="git branch name (default: main)")
+    sp.add_argument("--retries", type=int, default=3, help="push attempts on non-fast-forward rejection (default: 3)")
+    sp.set_defaults(fn=cmd_release)
+    sp = sub.add_parser("emit", help="appends a job result event to events/inbox/ and pushes")
+    sp.add_argument("dir", metavar="store", help="path to the Git queue store repository")
+    sp.add_argument("--job", required=True, help="job id")
+    sp.add_argument("--tool", required=True, help="tool id from config/tools.json")
+    sp.add_argument("--runner", required=True, help="runner id holding the lease (or named in stale lease)")
+    sp.add_argument("--outcome", required=True, choices=EMIT_OUTCOMES, help="job outcome")
+    sp.add_argument("--pr", default=None, help="PR number (required for done on phase and via_rapida)")
+    sp.add_argument("--findings", default=None, help="findings high=<k>,medium=<k>,low=<k> (tester/retest only)")
+    sp.add_argument("--retest", default=None, choices=("yes", "no"), help="retest required? yes|no (fix only)")
+    sp.add_argument("--note", default="", help="optional short note")
+    sp.add_argument("--remote", default="origin", help="git remote name (default: origin)")
+    sp.add_argument("--branch", default="main", help="git branch name (default: main)")
+    sp.add_argument("--retries", type=int, default=3, help="push attempts on non-fast-forward rejection (default: 3)")
+    sp.set_defaults(fn=cmd_emit)
+    sp = sub.add_parser("reconcile", help="reconciles inbox events, expired leases, jobs/, README.md and Control Tower")
+    sp.add_argument("dir", metavar="store", help="path to the Git queue store repository")
+    sp.add_argument("--mapping-dir", help="path to a mapping checkout used for claude-design checks")
+    sp.add_argument("--repo", help="target GitHub repository slug owner/repo")
+    sp.add_argument("--tower", help="write rendered Control Tower Markdown atomically to this file path")
+    sp.add_argument("--event-author", default=None, help="GitHub login of an issue_comment author (owner guard)")
+    sp.add_argument("--event-issue", default=None, help="GitHub issue number of an issue_comment event (owner guard)")
+    sp.set_defaults(fn=cmd_reconcile)
     return p
 
 
