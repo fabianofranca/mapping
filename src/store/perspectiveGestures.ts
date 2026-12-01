@@ -504,6 +504,7 @@ export function creationInPerspective(
   before: Project,
   after: Project,
   perspectiveId: string,
+  catalog?: model.ComponentCatalog,
 ): { readonly project: Project; readonly arrivals: readonly ArrivalInfo[] } {
   if (!findPerspective(after, perspectiveId)) return { project: after, arrivals: [] };
   const known = model.projectIndex(before);
@@ -519,6 +520,7 @@ export function creationInPerspective(
       entered,
       root,
       perspectiveIn(entered, perspectiveId),
+      { catalog },
     );
     project = arrived.project;
     arrivals.push({

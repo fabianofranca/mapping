@@ -339,7 +339,10 @@ export function proposedProject(
   loaded: Pick<LoadedProject, 'project' | 'catalog' | 'fonts'>,
   p: Proposal,
 ): Project {
-  const patched = patchProject(loaded.project, p.changes, patchOptionsOf(p)).project;
+  const patched = patchProject(loaded.project, p.changes, {
+    ...patchOptionsOf(p),
+    catalog: loaded.catalog,
+  }).project;
   return layoutAfterOperation(
     loaded.project,
     patched,

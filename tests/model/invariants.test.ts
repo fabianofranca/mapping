@@ -575,7 +575,7 @@ describe('images-overlap', () => {
   function seeded(seed: number): (max: number) => number {
     let state = seed;
     return (max) => {
-      state = (state * 1103515245 + 12345) % 2147483648;
+      state = (Math.imul(state, 1103515245) + 12345) & 0x7fffffff;
       return state % max;
     };
   }
@@ -590,6 +590,18 @@ describe('images-overlap', () => {
     }));
     rects.push({ x: 2000, y: 2000, width: 25600, height: 25600 });
     expect(expectSamePairs(rects)).toBeGreaterThan(10);
+  });
+
+  it('never pairs a container with a non-finite rectangle and keeps the other pairs', () => {
+    const rects = [
+      { x: 0, y: 0, width: 200, height: 200 },
+      { x: Number.NaN, y: 0, width: 200, height: 200 },
+      { x: 100, y: 100, width: 200, height: 200 },
+      { x: 0, y: Number.NaN, width: 200, height: 200 },
+      { x: 150, y: 50, width: 100, height: 100 },
+    ];
+    // Finite ones: 0 overlaps 2 and 4, and 2 overlaps 4; the non-finite ones (1 and 3) pair with none.
+    expect(expectSamePairs(rects)).toBe(3);
   });
 
   it('finds the same pairs with containers of the same position and size', () => {

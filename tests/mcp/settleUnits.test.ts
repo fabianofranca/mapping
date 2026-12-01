@@ -1,9 +1,17 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Project } from '../../src/model';
-import { acceptAllAndApply, ok, propose, readProject } from './proposalSupport';
+import { writeFileSync } from 'node:fs';
+import { deserialize, serialize } from '../../src/model';
+import {
+  acceptAllAndApply,
+  ok,
+  propose,
+  readProject,
+  readProposal,
+} from './proposalSupport';
 import { codeOf, connect, type Connection } from './workspace';
 
 // Stage #2210 (UN1): a component marking that the settle moves between spaces keeps its size in
@@ -219,6 +227,92 @@ describe('a plain area carries its Text and the set scales as a whole', () => {
       containerId: null,
       parentId: area.id,
       rect: { x: 530, y: 110, width: 29, height: 17 },
+    });
+  });
+});
+
+describe('revise_proposal keeps a component in units when the project changed under the proposal', () => {
+  const revised = 'settle-units-revise';
+  let revisedDir: string;
+
+  /** `Far` (400 × 300, density 2) waits at the canvas x 20000; `Label` (a Text) and `Other` are on the canvas. */
+  beforeAll(async () => {
+    ok(await mcp.call('create_project', { path: `projetos/${revised}`, name: revised }));
+    revisedDir = join(root, 'projetos', revised);
+    const seed = await propose(mcp, revised, [
+      {
+        op: 'add_container',
+        name: 'Far',
+        width: 400,
+        height: 300,
+        background: '#FFFFFF',
+        density: 2,
+      },
+      { op: 'update_container', container: 'Far', x: 20000, y: 0, scale: 1 },
+      {
+        op: 'create_marking',
+        rect: { x: 5000, y: 100, width: 80, height: 20 },
+        annotation: { type: 'notes/text', values: { text: 'Label' } },
+        name: 'Label',
+      },
+      {
+        op: 'create_marking',
+        rect: { x: 9000, y: 9000, width: 50, height: 50 },
+        name: 'Other',
+      },
+    ]);
+    expect(seed.valid, JSON.stringify(seed.errors)).toBe(true);
+    acceptAllAndApply(revisedDir, seed.proposal.id);
+  });
+
+  /** What the app does when the person drags the Text on the canvas: the rect changes and `revision` rises by one. */
+  function moveLabelOnTheCanvas(): void {
+    const path = join(revisedDir, 'mapping.json');
+    const parsed = deserialize(readFileSync(path, 'utf8'));
+    if (!parsed.ok) throw new Error(JSON.stringify(parsed.error));
+    const project = parsed.project;
+    writeFileSync(
+      path,
+      serialize({
+        ...project,
+        revision: project.revision + 1,
+        markings: project.markings.map((m) =>
+          m.name === 'Label' ? { ...m, rect: { ...m.rect, x: 100, y: 100 } } : m,
+        ),
+      }),
+    );
+  }
+
+  it('the change that carries the Text into the container has its rect in units', async () => {
+    const moveContainer = await propose(mcp, revised, [
+      { op: 'update_container', container: 'Far', x: 0, y: 0, scale: 1 },
+    ]);
+    expect(moveContainer.valid, JSON.stringify(moveContainer.errors)).toBe(true);
+    moveLabelOnTheCanvas();
+    const before = byName(readProject(revisedDir), 'Label');
+    expect(before.containerId).toBeNull();
+    const result = ok(
+      await mcp.call<{ revised: boolean }>('revise_proposal', {
+        project: revised,
+        ref: moveContainer.proposal.ref,
+        operations: [
+          {
+            op: 'update_marking',
+            marking: byName(readProject(revisedDir), 'Other').id,
+            name: 'Other2',
+          },
+        ],
+      }),
+    );
+    expect(result.revised, JSON.stringify(result)).toBe(true);
+    const proposal = readProposal(revisedDir, moveContainer.proposal.id);
+    const space = proposal.changes.find(
+      (c) => c.entity === 'marking' && c.entityId === before.id && c.field === 'space',
+    );
+    expect(space, JSON.stringify(proposal.changes)).toBeDefined();
+    expect((space!.to as { rect: unknown }).rect).toMatchObject({
+      width: before.rect.width * 2,
+      height: before.rect.height * 2,
     });
   });
 });

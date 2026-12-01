@@ -867,7 +867,8 @@ export function settleFrom(
 
 /**
  * The first delta, when the reconciliation can reuse it: the reference is `before` and the settle
- * kept `next`'s markings and containers arrays (the only thing `settleDelta` compares).
+ * kept `next`'s markings and containers arrays (the only thing `settleDelta` reads; see its doc
+ * comment, which this relies on).
  */
 function reusableDelta(
   reference: Project,

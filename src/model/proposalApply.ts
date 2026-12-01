@@ -1,3 +1,4 @@
+import { componentMinSize, type ComponentCatalog } from './componentCatalog';
 import { isSameAspect, scaleRect } from './containers';
 import { pruneLoneVariantGroups, variantGroupsOf } from './containerVariants';
 import { withoutDensity } from './density';
@@ -599,6 +600,17 @@ export interface PatchOptions {
    * proposal at 14 or earlier means it: the parent is the one the geometry gives, once, whatever the value says. Absent: the stored `parentId` and `slot` are applied as they come (formatVersion 15).
    */
   readonly creationRule?: boolean;
+  /**
+   * The components the project's specializations draw (stage #2335). With it, the settle keeps a component's size
+   * in units when it moves it to a space with another `density × scale`; without it no marking counts as a
+   * component and the size on screen is kept, as before.
+   */
+  readonly catalog?: ComponentCatalog;
+}
+
+/** The catalog an entry point of the proposal flow reads to tell which markings draw a component. */
+export interface CatalogOptions {
+  readonly catalog?: ComponentCatalog;
 }
 
 /** The patch options of a proposal: before formatVersion 15 the creation rule decides the parent. */
@@ -606,6 +618,16 @@ export function patchOptionsOf(p: Pick<Proposal, 'formatVersion'>): PatchOptions
   return p.formatVersion < PROPOSAL_STRUCTURE_FORMAT_VERSION
     ? { creationRule: true }
     : {};
+}
+
+/** The patch options of a proposal, with the catalog the caller has (absent: the settle knows no component). */
+function patchOptionsWith(
+  p: Pick<Proposal, 'formatVersion'>,
+  options: CatalogOptions,
+): PatchOptions {
+  return options.catalog === undefined
+    ? patchOptionsOf(p)
+    : { ...patchOptionsOf(p), catalog: options.catalog };
 }
 
 /**
@@ -754,14 +776,21 @@ export function patchProject(
     if (legacy !== null)
       markings = markings.map((m) => (legacy.has(m.id) ? loose(m) : m));
     // The perspectives are reconciled only once, at the end, with the final project (below).
-    const settled = settleHierarchy({
+    const toSettle = {
       ...draft,
       perspectives: [],
       arrivals: [],
       containers,
       markings,
       arrows,
-    });
+    };
+    // The patched specializations and annotations are in `toSettle`, so a marking the proposal creates with its
+    // typed annotation counts as a component; the minimum is read in the space the marking comes from.
+    const { catalog } = options;
+    const settled = settleHierarchy(
+      toSettle,
+      catalog && { minSizeOf: (id) => componentMinSize(toSettle, catalog, id) },
+    );
     markings = [...settled.markings];
     if (legacy !== null) markings = ruleParents(settled, legacy);
     containers = [...settled.containers];
@@ -961,6 +990,7 @@ let lastOutcome: {
   project: Project;
   pending: readonly Change[];
   creationRule: boolean;
+  catalog: ComponentCatalog | undefined;
   outcome: Outcome;
 } | null = null;
 
@@ -981,6 +1011,7 @@ function validateOutcome(
     last &&
     last.project === project &&
     last.creationRule === (options.creationRule === true) &&
+    last.catalog === options.catalog &&
     last.pending.length === pending.length &&
     last.pending.every((c, i) => c === pending[i])
   ) {
@@ -1013,6 +1044,7 @@ function validateOutcome(
     project,
     pending,
     creationRule: options.creationRule === true,
+    catalog: options.catalog,
     outcome,
   };
   return outcome;
@@ -1023,7 +1055,11 @@ function validateOutcome(
  * specializations and changes that could not be applied. Only new problems count (the ones the
  * current project already had do not block).
  */
-export function validateAccepted(project: Project, p: Proposal): AcceptedValidation {
+export function validateAccepted(
+  project: Project,
+  p: Proposal,
+  options: CatalogOptions = {},
+): AcceptedValidation {
   const pending = acceptedPending(p);
   const changeIds = pending.map((c) => c.id);
   if (p.status !== 'open' && p.status !== 'superseded') {
@@ -1043,7 +1079,7 @@ export function validateAccepted(project: Project, p: Proposal): AcceptedValidat
     fresh,
     freshSpecs,
     freshAnchors,
-  } = validateOutcome(project, pending, patchOptionsOf(p));
+  } = validateOutcome(project, pending, patchOptionsWith(p, options));
   const byEntity = new Map<string, Change[]>();
   for (const c of p.changes) {
     if (Object.hasOwn(p.applied, c.id)) continue;
@@ -1168,8 +1204,9 @@ export function applyAccepted(
   project: Project,
   p: Proposal,
   at: string,
+  options: CatalogOptions = {},
 ): ApplyAcceptedResult {
-  const validation = validateAccepted(project, p);
+  const validation = validateAccepted(project, p, options);
   if (!validation.ok) return { ok: false, issues: validation.issues };
   const ids = new Set(validation.changeIds);
   const applied = p.changes.filter((c) => ids.has(c.id));
@@ -1223,12 +1260,16 @@ export function applyAccepted(
  * The "as it would be" project (the Proposed view): the current one plus the changes not
  * rejected and not yet applied, without validating. What does not fit stays out (`problems`).
  */
-export function previewProject(project: Project, p: Proposal): PatchResult {
+export function previewProject(
+  project: Project,
+  p: Proposal,
+  options: CatalogOptions = {},
+): PatchResult {
   return patchProject(
     project,
     p.changes.filter(
       (c) => p.decisions[c.id]?.state !== 'rejected' && !Object.hasOwn(p.applied, c.id),
     ),
-    patchOptionsOf(p),
+    patchOptionsWith(p, options),
   );
 }

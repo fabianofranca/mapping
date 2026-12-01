@@ -222,10 +222,15 @@ function* candidatesIn(
 
 type SizeGrids = Map<number, Map<string, number[]>>;
 
-/** One grid per size class, each rectangle in the cells of its own class (buckets grow with `push`). */
+/**
+ * One grid per size class, each rectangle in the cells of its own class (buckets grow with `push`).
+ * `classOf` is dense: `-1` for a rectangle with no class (a non-finite one), so the caller walks
+ * every index and checks `classOf[i] >= 0`.
+ */
 function gridsBySize(rects: Rect[], classOf: number[]): SizeGrids {
   const grids: SizeGrids = new Map();
   rects.forEach((r, i) => {
+    classOf[i] = -1;
     if (!Number.isFinite(r.x + r.y + r.width + r.height)) return;
     const e = sizeClass(r);
     classOf[i] = e;
@@ -258,7 +263,7 @@ function overlappingContainers(containers: Project['containers']): number[][] {
   const rects = containers.map((c) => imageCanvasRect(c, c.placement));
   const pages = containers.map((c) => c.pageId);
   const found = rects.map(() => new Set<number>());
-  const classOf: number[] = [];
+  const classOf: number[] = new Array<number>(rects.length).fill(-1);
   const grids = gridsBySize(rects, classOf);
   const present = [...grids.keys()].sort((a, b) => a - b);
   const markFrom = (i: number, own: number): void => {
@@ -273,7 +278,10 @@ function overlappingContainers(containers: Project['containers']): number[][] {
       }
     }
   };
-  classOf.forEach((own, i) => markFrom(i, own));
+  for (let i = 0; i < classOf.length; i++) {
+    const own = classOf[i] as number;
+    if (own >= 0) markFrom(i, own);
+  }
   return found.map((set) => [...set].sort((a, b) => a - b));
 }
 
