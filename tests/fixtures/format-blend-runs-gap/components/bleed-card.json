@@ -1,0 +1,36 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "bleed-card",
+  "name": "Bleed card",
+  "description": "A hug column with a padding of 16 whose 48 high header is flush with the top and both sides (ignorePadding) while the text keeps the padding.",
+  "size": { "width": 240, "height": 120 },
+  "sizing": { "width": "hug", "height": "hug" },
+  "template": {
+    "type": "frame",
+    "name": "card",
+    "width": 240,
+    "height": "hug",
+    "layout": { "type": "column", "padding": 16, "gap": 8 },
+    "fill": "#FFFFFF",
+    "children": [
+      {
+        "type": "rect",
+        "name": "header",
+        "width": "fill",
+        "height": 48,
+        "fill": "#2563EB",
+        "ignorePadding": ["start", "end", "top"]
+      },
+      {
+        "type": "text",
+        "name": "title",
+        "width": "fill",
+        "height": "hug",
+        "text": "Bleed",
+        "color": "#111111",
+        "font": { "size": 16, "lineHeight": 24 }
+      }
+    ]
+  }
+}

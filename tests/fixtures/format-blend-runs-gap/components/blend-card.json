@@ -1,0 +1,43 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "blend-card",
+  "name": "Blend card",
+  "description": "A solid frame with three blended shapes over it: a multiply rect, a screen ellipse and a luminosity rect.",
+  "size": { "width": 240, "height": 120 },
+  "template": {
+    "type": "frame",
+    "name": "card",
+    "layout": { "type": "none" },
+    "fill": "#808080",
+    "children": [
+      {
+        "type": "rect",
+        "name": "multiply",
+        "width": 60,
+        "height": 60,
+        "anchors": { "left": 10, "top": 10 },
+        "fill": "#FF8000",
+        "blendMode": "multiply"
+      },
+      {
+        "type": "ellipse",
+        "name": "screen",
+        "width": 60,
+        "height": 60,
+        "anchors": { "left": 90, "top": 10 },
+        "fill": "#0080FF",
+        "blendMode": "screen"
+      },
+      {
+        "type": "rect",
+        "name": "luminosity",
+        "width": 60,
+        "height": 60,
+        "anchors": { "left": 170, "top": 10 },
+        "fill": "#00FF00",
+        "blendMode": "luminosity"
+      }
+    ]
+  }
+}

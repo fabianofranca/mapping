@@ -134,7 +134,7 @@ The full round (R0 to R71) runs in **simultaneous sessions, one per block of the
 | 5     | R0, section 6, R17, R21, R23, R29, R46, R51 and R53                                          | 155   |
 | 6     | R0, section 6, R11, R18, R32, R37, R38, R39, R42, R48, R50, R57 and R60                      | 179   |
 | 7     | R0, section 6, R19, R20, R28, R30, R41, R47, R54 and R65                                     | 174   |
-| 8     | R0, section 6, R58, R66, R64, R69, R70 and R71                                               | 76    |
+| 8     | R0, section 6, R58, R66, R64, R69, R70, R71 and R59                                          | 89    |
 
 There are 8 blocks. The visual pass stays in block 4. The limit (`MAX_BLOCK_GUIDE_CHARS`), sizes, dependencies and baselines: `cloud.mjs secao consulta.historico`.
 
