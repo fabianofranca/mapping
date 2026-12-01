@@ -70,6 +70,19 @@ describe('Details in View — marking', () => {
     expect(del.getAttribute('title')).toBe(t('editor.editOnly'));
   });
 
+  it('titles the X and Y labels with the Edit-only hint, in View and after Edit and back', () => {
+    const harness = inView({ kind: 'marking', id: 'MN' });
+    const titleOf = (label: string) =>
+      screen.getByLabelText(label).closest('label')?.getAttribute('title');
+    expect(titleOf(t('marking.x'))).toBe(t('editor.editOnly'));
+    expect(titleOf(t('marking.y'))).toBe(t('editor.editOnly'));
+    act(() => setEditing(harness.ui, true));
+    expect(titleOf(t('marking.x'))).toBe(t('marking.x'));
+    act(() => setEditing(harness.ui, false));
+    expect(titleOf(t('marking.x'))).toBe(t('editor.editOnly'));
+    expect(titleOf(t('marking.y'))).toBe(t('editor.editOnly'));
+  });
+
   it('keeps Add annotation enabled', () => {
     inView({ kind: 'marking', id: 'MN' });
     const add = screen.getAllByRole('button', { name: /Add annotation|\+ Annotation/ });
