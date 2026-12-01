@@ -731,11 +731,13 @@ describe('layout list', () => {
   });
 });
 
-describe('Add to screen', () => {
+describe('Add to container', () => {
   it('calls the callback with the type id', async () => {
     const onAddToScreen = vi.fn();
     const { user } = view({ initialTypeId: 'm3-button', onAddToScreen });
-    await user.click(screen.getByRole('button', { name: t('catalog.page.addToScreen') }));
+    await user.click(
+      screen.getByRole('button', { name: t('catalog.page.addToContainer') }),
+    );
     expect(onAddToScreen).toHaveBeenCalledWith('m3-button');
   });
 
@@ -746,7 +748,7 @@ describe('Add to screen', () => {
       addDisabledReason: 'Select a screen',
     });
     const button = screen.getByRole<HTMLButtonElement>('button', {
-      name: t('catalog.page.addToScreen'),
+      name: t('catalog.page.addToContainer'),
     });
     expect(button.disabled).toBe(true);
     expect(button.title).toBe('Select a screen');
@@ -755,7 +757,7 @@ describe('Add to screen', () => {
   it('with no callback there is no button', () => {
     view({ initialTypeId: 'm3-button' });
     expect(
-      screen.queryByRole('button', { name: t('catalog.page.addToScreen') }),
+      screen.queryByRole('button', { name: t('catalog.page.addToContainer') }),
     ).toBeNull();
   });
 });

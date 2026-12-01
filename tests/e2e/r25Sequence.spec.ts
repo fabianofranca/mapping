@@ -193,7 +193,7 @@ async function addFromPalette(page: Page, type: string, x: number, y: number) {
   await page.keyboard.press('Control+Shift+9');
   await page.getByRole('tab', { name: 'Palette' }).click();
   await page
-    .getByRole('button', { name: new RegExp(`^Add to screen Screens: ${type}$`) })
+    .getByRole('button', { name: new RegExp(`^Add to container Screens: ${type}$`) })
     .click();
   await setPosition(page, x, y);
 }

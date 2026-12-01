@@ -62,7 +62,7 @@ function buildDom() {
       <table><tr><td><input id="cell" value="A" /></td></tr></table>
       <label id="label">Position</label>
     </aside>
-    <aside data-window="palette"><button id="add">Add to screen</button>
+    <aside data-window="palette"><button id="add">Add to container</button>
       <ul role="menu"><li role="menuitem" tabindex="0" id="menuitem">Item</li></ul></aside>
     <div role="dialog" id="dialog"><button id="ok">OK</button></div>`;
   document.body.append(root);

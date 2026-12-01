@@ -29,7 +29,8 @@ export function IncompleteView({ onGoToAnnotation }: IncompleteViewProps) {
   const list = derived.incompleteList.value;
   if (!project) return null;
   // "Fit all to materialization": shown while some marking has the pending item (stage #3136, decision 20).
-  const toFit = markingsToFit(editor);
+  // Edit-only (stage #3181, decision 21): in View the header has no Fit all.
+  const toFit = ui.editing.value ? markingsToFit(editor) : [];
 
   return (
     <div class="list-view">
