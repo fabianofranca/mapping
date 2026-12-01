@@ -1,3 +1,4 @@
+import { enterEdit } from './helpers';
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
@@ -16,6 +17,7 @@ test('pt-BR review: toolbar text buttons stay on a single line', async ({ page }
       buffer: readFileSync('examples/full-example.zip'),
     });
   await expect(page.getByRole('main')).toBeVisible();
+  await enterEdit(page);
   await page.getByRole('button', { name: /^Propostas/ }).click();
   await page
     .getByRole('button', { name: /^Revisar/ })

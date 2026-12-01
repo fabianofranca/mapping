@@ -3,6 +3,7 @@
 // offers (the blue `default` of the empty `ink`; red after the `Ink` field is `#D32F2F`) and the
 // loose Text, in its green `default`. The color is read from the PNG crop of the canvas (as the script does),
 // and `mapping.json` stores nothing of the drawing.
+import { enterEdit } from './helpers';
 import { execFileSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -138,6 +139,7 @@ test('R25.84 to R25.86: the child inherits the Card color and the disk does not 
   await page.getByRole('textbox').fill(FOLDER);
   await page.getByRole('button', { name: 'Create' }).click();
   await expect(page.getByRole('main', { name: 'Project canvas' })).toBeVisible();
+  await enterEdit(page);
   await page
     .locator('.main-bar')
     .getByRole('button', { name: 'Specializations', exact: true })

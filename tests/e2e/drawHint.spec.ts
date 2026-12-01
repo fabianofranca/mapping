@@ -24,6 +24,7 @@ async function openExample(page: Page): Promise<void> {
       buffer: readFileSync('examples/full-example.zip'),
     });
   await expect(page.getByRole('main', { name: 'Project canvas' })).toBeVisible();
+  await enterEdit(page);
 }
 
 async function drawAtLowZoom(page: Page): Promise<void> {

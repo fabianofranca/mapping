@@ -82,7 +82,7 @@ export async function createProject(page: Page, name: string, url = '/'): Promis
  * this after the opening. A no-op when the editor is already in Edit.
  */
 export async function enterEdit(page: Page): Promise<void> {
-  const edit = page.getByRole('button', { name: 'Edit', exact: true });
+  const edit = page.getByRole('button', { name: /^(Edit|Editar)$/ });
   if ((await edit.getAttribute('aria-pressed')) === 'true') return;
   await edit.click();
   await expect(edit).toHaveAttribute('aria-pressed', 'true');
