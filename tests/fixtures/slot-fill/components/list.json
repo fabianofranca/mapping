@@ -1,0 +1,45 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "list",
+  "name": "List",
+  "description": "A fill x fill column slot: it clips, pads and spaces its children, aligned by the align field.",
+  "size": {
+    "width": 200,
+    "height": 200
+  },
+  "sizing": {
+    "width": "fill",
+    "height": "fill"
+  },
+  "template": {
+    "type": "frame",
+    "layout": {
+      "type": "none"
+    },
+    "fill": "#ECEFF1",
+    "children": [
+      {
+        "type": "slot",
+        "id": "items",
+        "name": "items",
+        "anchors": {
+          "left": 0,
+          "right": 0,
+          "top": 0,
+          "bottom": 0
+        },
+        "clip": true,
+        "layout": {
+          "type": "column",
+          "gap": 8,
+          "padding": 8,
+          "align": {
+            "$field": "align",
+            "default": "start"
+          }
+        }
+      }
+    ]
+  }
+}

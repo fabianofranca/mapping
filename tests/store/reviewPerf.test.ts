@@ -156,7 +156,6 @@ describe('derived state of the open page', () => {
       d.annotationsByMarking.value,
       d.layerDots.value,
       d.markingVisibility.value,
-      d.canvasVisibility.value,
       d.incompleteMarkings.value,
       d.listing.value,
       d.incompleteList.value,

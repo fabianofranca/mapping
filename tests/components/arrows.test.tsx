@@ -13,7 +13,7 @@ import { EditorDialogs } from '../../src/app/EditorDialogs';
 import { useEditorDialogs } from '../../src/app/useEditorDialogs';
 import { t } from '../../src/i18n';
 import type { Arrow, Marking, Project } from '../../src/model';
-import { locale, setShowArrows, showArrows, theme } from '../../src/store/settings';
+import { locale, theme } from '../../src/store/settings';
 import { showToolWindow } from '../../src/store/toolWindows';
 import { selectItems, selectedItems } from '../../src/store/ui';
 import { ArrowPanel } from '../../src/ui/ArrowPanel';
@@ -476,19 +476,11 @@ describe('multi-selection and breadcrumb', () => {
   });
 });
 
-describe('Show arrows', () => {
-  it('the switch turns the preference on and off', async () => {
-    localStorage.clear();
-    setShowArrows(true);
+describe('Settings', () => {
+  it('has no Show arrows switch: the canvas filter decides (stage #3181)', () => {
     render(<SettingsBar />);
-    const box = screen.getByRole<HTMLInputElement>('checkbox', {
-      name: new RegExp(t('view.arrows')),
-    });
-    expect(box.checked).toBe(true);
-    await userEvent.click(box);
-    expect(showArrows.value).toBe(false);
-    expect(box.checked).toBe(false);
-    await userEvent.click(box);
-    expect(showArrows.value).toBe(true);
+    expect(screen.queryByRole('checkbox', { name: /Show arrows/ })).toBeNull();
+    expect(screen.queryByRole('checkbox', { name: /Mostrar setas/ })).toBeNull();
+    expect(screen.getAllByRole('checkbox').length).toBeGreaterThan(0);
   });
 });

@@ -27,6 +27,7 @@ import {
   showQuickAgain,
 } from '../../src/store/quickReview';
 import type { ToolWindowId } from '../../src/store/toolWindows';
+import { setCanvasFilter } from '../../src/store/canvasFilter';
 import { createEditorUi } from '../../src/store/ui';
 import { clearReportedErrors } from '../../src/utils/report';
 import { sampleProject } from '../model/fixtures';
@@ -186,15 +187,14 @@ describe('QuickReviewState.current: which proposal', () => {
 });
 
 describe('QuickReviewState.current: where it shows (decision 3)', () => {
-  it('is off while a review is open, in view mode and in a read-only project', async () => {
+  it('is off while a review is open and in a read-only project; the canvas filter does not turn it off', async () => {
     const h = await open();
     expect(h.quick.current.value).not.toBeNull();
     h.reviewOpen.value = 'P1';
     expect(h.quick.current.value).toBeNull();
     h.reviewOpen.value = null;
-    h.ui.viewMode.value = true;
-    expect(h.quick.current.value).toBeNull();
-    h.ui.viewMode.value = false;
+    setCanvasFilter(h.ui, { outline: false, arrows: false });
+    expect(h.quick.current.value).not.toBeNull();
     const project = h.session.store.committed.peek();
     if (!project) throw new Error('no project');
     h.session.store.load(project, { readOnly: true });

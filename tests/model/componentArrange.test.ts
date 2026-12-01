@@ -604,9 +604,14 @@ describe('arrangeMarking: Material 3', () => {
   }
 
   const SHORT = 'Short text.';
-  const LONG =
-    'A much longer supporting text, which needs to wrap into several lines inside the card in order ' +
-    'to push its height and the column height down, and along with them whatever comes after.';
+  // The card's width is `fill`: it takes the column's (the room to the image edge, #3350), so the text is long
+  // enough to wrap into several lines at that width.
+  const LONG = Array.from(
+    { length: 4 },
+    () =>
+      'A much longer supporting text, which needs to wrap into several lines inside the card in order ' +
+      'to push its height and the column height down, and along with them whatever comes after.',
+  ).join(' ');
 
   it('hug supporting text inside a hug column: the card and column heights follow the text', () => {
     const short = arrange(cardScreen(SHORT), 'Col', m3Catalog);
@@ -618,9 +623,9 @@ describe('arrangeMarking: Material 3', () => {
       const card = rectOf(project, 'Card');
       const col = rectOf(project, 'Col');
       const ok = rectOf(project, 'Ok');
-      // the column is just the card (padding 0) and the card changes neither place nor width
-      expect(col).toEqual({ ...card, width: col.width });
-      expect(card).toMatchObject({ x: 20, y: 100, width: 360 });
+      // the column is just the card (padding 0); the card keeps its place and takes the column's width (`fill`)
+      expect(col).toEqual(card);
+      expect(card).toMatchObject({ x: 20, y: 100 });
       // the button sits at the bottom right of the card (padding 16, justify end)
       expect(ok.y + ok.height).toBe(card.y + card.height - 16);
       expect(ok.x + ok.width).toBe(card.x + card.width - 16);

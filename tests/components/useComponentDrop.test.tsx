@@ -134,6 +134,17 @@ describe('dropping a palette type on the canvas', () => {
     expect(s.harness.project().markings).toHaveLength(before);
   });
 
+  it('View (editing off): does not accept (stage #3181, VE1)', async () => {
+    const s = await setup();
+    s.harness.ui.editing.value = false;
+    const before = s.harness.project().markings.length;
+    const over = event('dragover');
+    s.handlers().onDragOver(over);
+    expect(over.defaultPrevented).toBe(false);
+    s.handlers().onDrop(event('drop'));
+    expect(s.harness.project().markings).toHaveLength(before);
+  });
+
   it('drag without the component MIME is ignored', async () => {
     const s = await setup();
     const e = new Event('dragover', { cancelable: true }) as DragEvent;

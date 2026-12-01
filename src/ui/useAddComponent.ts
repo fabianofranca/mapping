@@ -78,6 +78,7 @@ export function useAddComponent(): AddComponent {
   }).value;
 
   const add = (specId: string, typeId: string): boolean => {
+    if (!ui.editing.peek()) return false;
     const type = editor.derived.componentTypes
       .peek()
       .find((c) => c.specId === specId && c.typeId === typeId);
@@ -107,11 +108,14 @@ export function useAddComponent(): AddComponent {
     return true;
   };
 
+  const viewing = !ui.editing.value;
   const disabledReason = readOnly
     ? t('library.readOnly')
-    : hasTarget
-      ? undefined
-      : t('library.noScreen');
+    : viewing
+      ? t('library.editOnly')
+      : hasTarget
+        ? undefined
+        : t('library.noContainer');
   const generic = label ?? t('library.add');
   const labelFor = (type: AddableType) => {
     if (type.floating) return t('library.addToCanvas');

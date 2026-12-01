@@ -31,6 +31,11 @@ export interface NodeSizeInput {
   readonly owned: Readonly<Record<SizingAxis, boolean>>;
   /** The room a `fill` axis takes outside a slot (decision 13); an axis without an entry keeps its value. */
   readonly room: Readonly<Partial<Record<SizingAxis, number>>>;
+  /**
+   * The main axis of the parent's `row`/`column` slot when the marking is not weighted on it: a `fill` axis there is
+   * the component's `size` (decision 2 of #3350), since only the root `weight` shares the free space.
+   */
+  readonly slotMain?: SizingAxis | undefined;
   /** The room to the image's edge, which limits a `hug` width (decision 14); `undefined` = no limit. */
   readonly edge: number | undefined;
   /** The smallest an axis can be, in units (1 image pixel). */
@@ -50,9 +55,16 @@ type Plan = { readonly kind: 'px'; readonly value: number } | { readonly kind: '
 
 function planOf(axis: SizingAxis, spec: InstanceSizeSpec, input: NodeSizeInput): Plan {
   if (input.owned[axis]) return { kind: 'px', value: input.rect[axis] };
-  if (spec === 'fill') return { kind: 'px', value: input.room[axis] ?? input.rect[axis] };
+  if (spec === 'fill') return { kind: 'px', value: fillValue(axis, input) };
   if (typeof spec === 'number') return { kind: 'px', value: spec };
   return { kind: 'hug' };
+}
+
+/** A `fill` axis: the room outside a slot, the type's `size` on a slot's main axis, or what the parent gave it. */
+function fillValue(axis: SizingAxis, input: NodeSizeInput): number {
+  const room = input.room[axis];
+  if (room !== undefined) return room;
+  return input.slotMain === axis ? input.component.size[axis] : input.rect[axis];
 }
 
 /** The axis between the floor and the cap (a floor above the cap wins). */

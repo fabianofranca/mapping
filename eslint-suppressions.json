@@ -124,11 +124,6 @@
       "count": 3
     }
   },
-  "src/app/useImageIntake.tsx": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "src/canvas/CanvasController.ts": {
     "complexity": {
       "count": 2

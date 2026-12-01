@@ -81,14 +81,16 @@ button.tree-toggle:hover {
   background: var(--color-accent-hover);
 }
 
+/* The item keeps the name's floor (see `.tree-label`): the name shrinks inside it, so its ellipsis stays in view. */
 .tree-item {
   flex: 1;
-  min-width: 0;
+  min-width: calc(var(--size-grid-col-min) * 0.5);
   align-self: stretch;
   display: flex;
   align-items: center;
-  gap: var(--space-1);
-  padding: 0 var(--space-1);
+  /* No flex gap: the one before the dots belongs to the dots, so it shrinks with them (see `.tree-dots`). */
+  gap: 0;
+  padding: 0 var(--space-0-5);
   font: inherit;
   text-align: left;
   color: inherit;
@@ -101,6 +103,10 @@ button.tree-toggle:hover {
   overflow: hidden;
 }
 
+.tree-item > :not(.tree-label):not(.tree-dots) {
+  margin-right: var(--space-1);
+}
+
 .tree-row-current .muted {
   color: inherit;
 }
@@ -111,11 +117,12 @@ button.tree-toggle:hover {
 
 /*
  * With a narrow Tree (900×720 with three windows open) the indentation and the row's fixed buttons
- * ate the whole width and the name was left with 0 px, with no ellipsis: the name keeps a floor and
- * the list scrolls horizontally, instead of vanishing.
+ * ate the whole width and the name was left with 0 px, with no ellipsis: the item keeps the floor (the
+ * list scrolls horizontally) and the name shrinks inside it with its ellipsis, instead of vanishing or
+ * being cut by the item's `overflow: hidden`.
  */
 .tree-label {
-  min-width: calc(var(--size-grid-col-min) * 0.5);
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -127,6 +134,35 @@ button.tree-toggle:hover {
 
 .tree-row-current .tree-warning {
   color: inherit;
+}
+
+/*
+ * The padlock of an unlocked row takes no width: it sits over the item's right end (zero-width slot, anchored
+ * at the ⋯ button) and the item reserves its room only while it shows. At 900×720 the Tree is ~171 px wide and a
+ * nested name was left with 28 px (R71.11.1 of #3350). A lock that is on, or inherited, stays in the flow.
+ */
+.tree-lock-slot {
+  flex: none;
+  position: relative;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  width: 0;
+}
+
+.tree-lock-slot > .tree-lock:not(.tree-lock-on):not(.tree-lock-inherited) {
+  position: absolute;
+  right: 0;
+}
+
+.tree-lock-slot:has(.tree-lock-on, .tree-lock-inherited) {
+  width: auto;
+}
+
+.tree-row:hover .tree-item,
+.tree-row:focus-within .tree-item,
+.tree-row-current .tree-item {
+  padding-right: calc(var(--control-height-sm) + var(--space-1));
 }
 
 /* Tree row ⋯ menu: shows with the mouse, focus or the selected row. */
@@ -193,11 +229,19 @@ button.tree-toggle:hover {
 
 /* Dots of the visible layers that reach the marking (the inherited ones, faded). */
 .tree-dots {
-  flex: none;
+  /* In a narrow Tree the dots give way before the name does (shrink factor 100 against the name's 1). */
+  flex: 0 100 auto;
+  min-width: 0;
+  overflow: hidden;
   display: flex;
   align-items: center;
   gap: var(--space-0-5);
   margin-left: auto;
+}
+
+.tree-dots > :first-child {
+  /* The space before the dots lives inside them, so it goes away as they shrink (a padding would be a floor). */
+  margin-left: var(--space-1);
 }
 
 .tree-dot {

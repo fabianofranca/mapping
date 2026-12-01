@@ -69,18 +69,24 @@ export function depthOf(p: Project, markingId: string): number {
 }
 
 /**
- * Markings of an image ordered top-down in the hierarchy
- * (every parent appears before its children).
+ * Markings in drawing order (stage #3350, decision 10): the pre-order traversal of the hierarchy. Each
+ * root comes with its whole subtree before the next root, and roots and siblings keep the array order, as
+ * in CSS and Compose's `Box`: a later root is drawn above an earlier root's tree. Every parent still appears
+ * before its children (the inherited color and the slot clip read the parent first). Iterative and O(n).
  */
 export function topDown(markings: readonly Marking[]): Marking[] {
   const ids = new Set(markings.map((m) => m.id));
   const index = childrenIndex(markings);
   const roots = markings.filter((m) => m.parentId === null || !ids.has(m.parentId));
   const result: Marking[] = [];
-  // The queue is the result itself, read by an index (no `shift`, which would be O(n) per item).
-  result.push(...roots);
-  for (let read = 0; read < result.length; read++) {
-    for (const child of index.get((result[read] as Marking).id) ?? []) result.push(child);
+  // The stack holds what is still to visit; the next one to pop is the earliest, so each list is pushed reversed.
+  const stack: Marking[] = [];
+  for (let i = roots.length - 1; i >= 0; i--) stack.push(roots[i] as Marking);
+  while (stack.length > 0) {
+    const marking = stack.pop() as Marking;
+    result.push(marking);
+    const children = index.get(marking.id) ?? [];
+    for (let i = children.length - 1; i >= 0; i--) stack.push(children[i] as Marking);
   }
   return result;
 }

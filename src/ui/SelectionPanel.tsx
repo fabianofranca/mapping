@@ -1,3 +1,4 @@
+import { editOnlyTitle } from './editOnly';
 import { useId, useState } from 'preact/hooks';
 import { SHORTCUT_LABELS } from '../app/shortcuts';
 import { t } from '../i18n';
@@ -41,6 +42,8 @@ interface SelectionPanelProps {
   readonly project?: Project | null;
   readonly display: DisplayImage<unknown> | undefined;
   readonly readOnly: boolean;
+  /** View: the structural controls are disabled (stage #3181). */
+  readonly editOnly?: boolean;
   readonly busy: boolean;
   readonly onReplace: (image: ProjectContainer) => void;
   readonly onDelete: (image: ProjectContainer) => void;
@@ -54,6 +57,7 @@ export function SelectionPanel({
   project: given,
   display,
   readOnly,
+  editOnly = false,
   busy,
   onReplace,
   onDelete,
@@ -80,7 +84,11 @@ export function SelectionPanel({
   const bare = image.file === null;
   const missing = !bare && display?.status === 'missing';
   const broken = missing || (!bare && display?.status === 'error');
-  const disabled = readOnly || busy;
+  // The name is content; everything else here is structure, which View blocks.
+  const nameDisabled = readOnly || busy;
+  const disabled = nameDisabled || editOnly;
+  const viewHint = editOnlyTitle(editOnly, readOnly || busy);
+  const structural = readOnly || editOnly;
   const dimensions = t('image.dimensions', { width: image.width, height: image.height });
   // Lock: the image's and its markings' ("lock all" becomes "unlock all").
   const own = project?.markings.filter((m) => m.containerId === image.id) ?? [];
@@ -115,7 +123,7 @@ export function SelectionPanel({
                 label={t('lock.imageLock')}
                 shortcut={SHORTCUT_LABELS.toggleLock}
                 pressed={image.locked}
-                disabled={readOnly}
+                disabled={structural}
                 onClick={() => actions.setImageLocked(image.id, !image.locked)}
               />
             </span>
@@ -154,7 +162,7 @@ export function SelectionPanel({
               size="sm"
               value={image.name ?? ''}
               placeholder={image.file ?? t('image.containerUntitled')}
-              disabled={disabled}
+              disabled={nameDisabled}
               onCommit={(text) => {
                 // Surrounding spaces do not count as a change.
                 if ((text.trim() || null) === image.name) return false;
@@ -209,14 +217,14 @@ export function SelectionPanel({
         anchor={{ kind: 'container', id: image.id }}
         onOpenSettings={onOpenSettings}
       />
-      <ContainerVariantsSection image={image} readOnly={readOnly} />
-      <PerspectivesSection itemId={image.id} readOnly={readOnly} />
-      <MovePageControl itemId={image.id} readOnly={readOnly} />
+      <ContainerVariantsSection image={image} readOnly={structural} />
+      <PerspectivesSection itemId={image.id} readOnly={structural} />
+      <MovePageControl itemId={image.id} readOnly={structural} />
       {ext?.others(image.id)}
       {own.length > 0 && (
         <div class="row">
           <Button
-            disabled={readOnly}
+            disabled={structural}
             onClick={() => actions.setImageMarkingsLocked(image.id, !allMarkingsLocked)}
           >
             {t(allMarkingsLocked ? 'lock.unlockAll' : 'lock.lockAll')}
@@ -225,7 +233,7 @@ export function SelectionPanel({
       )}
       <div class="row">
         {!broken && !bare && (
-          <Button disabled={disabled} onClick={() => onReplace(image)}>
+          <Button disabled={disabled} title={viewHint} onClick={() => onReplace(image)}>
             {t('image.replace')}
           </Button>
         )}
@@ -233,11 +241,12 @@ export function SelectionPanel({
           variant="danger"
           disabled={disabled || !deletable || deleteBlocked}
           title={
-            deleteBlocked
+            viewHint ??
+            (deleteBlocked
               ? t('perspective.principalOnly')
               : deletable
                 ? undefined
-                : t('lock.deleteBlocked')
+                : t('lock.deleteBlocked'))
           }
           onClick={() => onDelete(image)}
         >

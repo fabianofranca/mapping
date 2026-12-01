@@ -8,6 +8,7 @@ import { useEditorShortcuts } from '../../src/app/useEditorShortcuts';
 import { t } from '../../src/i18n';
 import type { Rect } from '../../src/model';
 import { locale } from '../../src/store/settings';
+import { setEditing } from '../../src/store/ui';
 import { CanvasContextMenu } from '../../src/ui/CanvasContextMenu';
 import { EditorContext } from '../../src/ui/EditorContext';
 import { IncompleteView } from '../../src/ui/IncompleteView';
@@ -231,6 +232,23 @@ describe('Incomplete: Fit all to materialization', () => {
 
   it('is not shown while every tree is its materialization', async () => {
     const { harness } = await scene();
+    renderIncomplete(harness);
+    expect(fitAll()).toBeNull();
+  });
+
+  it('has no Fit all in View (Edit-only)', async () => {
+    const { harness, first } = await scene();
+    const project = harness.project();
+    harness.store.load({
+      ...project,
+      markings: project.markings.map((m) =>
+        m.id === first ? { ...m, rect: { ...m.rect, width: m.rect.width + 25 } } : m,
+      ),
+    });
+    renderIncomplete(harness);
+    expect(fitAll()).not.toBeNull();
+    cleanup();
+    setEditing(harness.ui, false);
     renderIncomplete(harness);
     expect(fitAll()).toBeNull();
   });

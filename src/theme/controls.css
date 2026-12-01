@@ -471,7 +471,8 @@ a.button {
   position: relative;
 }
 
-.icon-button-alert {
+.icon-button-alert,
+.icon-button-marked {
   position: absolute;
   top: var(--space-1);
   right: var(--space-1);
@@ -479,6 +480,11 @@ a.button {
   height: var(--space-1-5);
   background: var(--color-danger);
   border-radius: var(--radius-full);
+}
+
+/* The accent dot (a filter is on), not an alert */
+.icon-button-marked {
+  background: var(--color-accent);
 }
 
 /* Icon button numeric badge (`mp-sb__badge--info`: news on the side strip) */

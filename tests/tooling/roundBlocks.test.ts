@@ -28,14 +28,15 @@ const MAX_BLOCK_GUIDE_CHARS = 245_000;
  * on-demand sections (`mandatoryOnly`: the mandatory base plus the test scripts), and the base of each block
  * (without the test scripts, which come out through `passo`) has up to 45 thousand characters (the largest base, block 2, measures 42,922 after the seventh block of #2625).
  */
-const MAX_BLOCK_BASE_CHARS = 45_000;
+// VE5 of #3201 raised the base ceiling by 1,000 (45,000 -> 46,000): the View | Edit convention, the section 5 map and the `data-editing` line of appendix A took block 2's base from 44,955 to 45,633.
+const MAX_BLOCK_BASE_CHARS = 46_000;
 
 const GUIDE = readFileSync('docs/TESTING.md', 'utf8');
 const CLOUD = readFileSync('docs/TESTING-NUVEM.md', 'utf8');
 
 const STEP_RE = /^\|\s*(?:\*\*)?(R\d+\.\d+[a-z]?)(?:\*\*)?[^|]*\|/;
 
-/** The steps of the main test scripts (R0 to R70), in the order of the guide, outside the on-demand test scripts. */
+/** The steps of the main test scripts (R0 to R71), in the order of the guide, outside the on-demand test scripts. */
 function guideSteps(): string[] {
   const lines = GUIDE.split('\n');
   const start = lines.findIndex((l) => /^## 8\. Test scripts/.test(l));
@@ -127,7 +128,7 @@ const blockOf = (step: string): number[] =>
   blocks.filter((b) => b.steps.includes(step)).map((b) => b.n);
 
 describe('split of the full round into blocks (stages #424, #841, #2024 and #2625)', () => {
-  it('the guide has the steps from R0 to R70 and the table has 8 blocks numbered 1 to 8', () => {
+  it('the guide has the steps from R0 to R71 and the table has 8 blocks numbered 1 to 8', () => {
     expect(steps.length).toBeGreaterThan(200);
     expect(steps.some((s) => s.startsWith('R17.'))).toBe(true);
     expect(steps.some((s) => s.startsWith('R26.'))).toBe(true);
@@ -140,7 +141,7 @@ describe('split of the full round into blocks (stages #424, #841, #2024 and #262
     expect(steps.filter((s) => s.startsWith('R60.'))).toHaveLength(9);
   });
 
-  it('every step from R0 to R70 is in exactly one block, and R0 in all of them', () => {
+  it('every step from R0 to R71 is in exactly one block, and R0 in all of them', () => {
     for (const s of steps) {
       const where = blockOf(s);
       if (scriptOf(s) === 'R0') expect(where, s).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);

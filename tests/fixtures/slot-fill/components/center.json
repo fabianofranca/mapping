@@ -1,0 +1,40 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "center",
+  "name": "Center",
+  "description": "A fixed 200 x 120 aligned none slot: each child is centered.",
+  "size": {
+    "width": 200,
+    "height": 120
+  },
+  "sizing": {
+    "width": 200,
+    "height": 120
+  },
+  "template": {
+    "type": "frame",
+    "layout": {
+      "type": "none"
+    },
+    "fill": "#E0F2F1",
+    "children": [
+      {
+        "type": "slot",
+        "id": "items",
+        "name": "items",
+        "anchors": {
+          "left": 0,
+          "right": 0,
+          "top": 0,
+          "bottom": 0
+        },
+        "layout": {
+          "type": "none",
+          "align": "center",
+          "justify": "center"
+        }
+      }
+    ]
+  }
+}

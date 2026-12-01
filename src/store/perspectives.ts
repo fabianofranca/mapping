@@ -106,7 +106,7 @@ export function fileProject(p: Project, localIds: ReadonlySet<string>): Project 
 
 const OPEN_KEY = 'mapping.openPerspective';
 const OPEN_VERSION = 1;
-/** Projects with the open perspective kept (the most recent ones), in the mold of `viewMode`. */
+/** Projects with the open perspective kept (the most recent ones), in the mold of `canvasFilter`. */
 const MAX_PROJECTS = 20;
 
 const openSchema = z.object({ id: z.string().min(1), name: z.string() });

@@ -47,7 +47,7 @@ export const catalogEnUS = {
   'catalog.view.close': 'Close',
   'catalog.view.unknownLink': 'Destination not found: {link}',
 
-  'catalog.page.addToScreen': 'Add to screen',
+  'catalog.page.addToContainer': 'Add to container',
   'catalog.page.componentProblem': 'The component did not load: {problem}',
   'catalog.page.document': 'Document',
   'catalog.page.noDoc': 'This component has no document.',
@@ -182,7 +182,7 @@ export const catalogPtBR: Record<keyof typeof catalogEnUS, string> = {
   'catalog.view.close': 'Fechar',
   'catalog.view.unknownLink': 'Destino não encontrado: {link}',
 
-  'catalog.page.addToScreen': 'Adicionar à tela',
+  'catalog.page.addToContainer': 'Adicionar ao container',
   'catalog.page.componentProblem': 'O componente não carregou: {problem}',
   'catalog.page.document': 'Documento',
   'catalog.page.noDoc': 'Este componente não tem documento.',

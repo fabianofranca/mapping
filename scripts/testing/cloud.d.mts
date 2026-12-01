@@ -68,6 +68,8 @@ export interface TesterState {
   focus: { role: string; name: string } | null;
   /** What is selected (`data-selection`); `name` only with `mapping.json` read. */
   selection?: { type: string; id: string; name?: string } | null;
+  /** `data-editing` of the canvas: `true` in Edit, `false` in View; absent without a canvas. */
+  editing?: boolean;
   windows: string[];
   project?: {
     revision: number | null;
@@ -87,6 +89,7 @@ export function clickNoWait(
   name: string,
   options?: { scope?: unknown; exact?: boolean },
 ): Promise<void>;
+export function edit(page: unknown): Promise<void>;
 export function waitForWindow(
   names: string[],
   options?: {

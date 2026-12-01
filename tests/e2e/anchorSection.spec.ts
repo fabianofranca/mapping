@@ -1,3 +1,4 @@
+import { enterEdit } from './helpers';
 import { expect, test, type Page } from '@playwright/test';
 import JSZip from 'jszip';
 import {
@@ -55,6 +56,7 @@ async function openAnchored(page: Page): Promise<void> {
       buffer: await anchoredZip(),
     });
   await expect(page.getByRole('main', { name: 'Project canvas' })).toBeVisible();
+  await enterEdit(page);
   await page.keyboard.press('Control+Shift+Digit3');
   await page.keyboard.press('Control+Shift+Digit2');
   await page.locator('.tree-row', { hasText: 'Anchored' }).first().click();

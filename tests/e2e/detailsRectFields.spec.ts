@@ -1,3 +1,4 @@
+import { enterEdit } from './helpers';
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import JSZip from 'jszip';
@@ -104,6 +105,7 @@ test('review at 900 px: X, Y, W and H with 4 digits fit whole', async ({ page })
     });
   // pt-BR kept: UI text in pt-BR (locale pinned above)
   await expect(page.getByRole('main', { name: 'Canvas do projeto' })).toBeVisible();
+  await enterEdit(page);
   await page.keyboard.press('Control+Shift+Digit3');
   await page.keyboard.press('Control+Shift+Digit7');
   await page.keyboard.press('Control+Shift+Digit2');
@@ -128,6 +130,7 @@ test('outside review, in a 280 px panel, the 3-digit Y fits whole', async ({ pag
     });
   // pt-BR kept: UI text in pt-BR (locale pinned above)
   await expect(page.getByRole('main', { name: 'Canvas do projeto' })).toBeVisible();
+  await enterEdit(page);
   await page.keyboard.press('Control+Shift+Digit3');
   await page.keyboard.press('Control+Shift+Digit2');
   await page.locator('.tree-row', { hasText: 'Register' }).first().click();

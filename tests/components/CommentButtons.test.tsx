@@ -1,12 +1,13 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/preact';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { CommentButton, PinsButton } from '../../src/app/EditorTools';
+import { CommentButton, FitSelectionButton, PinsButton } from '../../src/app/EditorTools';
 import { t } from '../../src/i18n';
 import type { Thread } from '../../src/model';
 import { clearIdentity, setIdentity } from '../../src/store/identity';
 import { locale } from '../../src/store/settings';
 import { hideToolWindow, isToolWindowOpen } from '../../src/store/toolWindows';
 import { composingAnchor } from '../../src/store/threadUi';
+import { selectItems, setEditing } from '../../src/store/ui';
 import { CanvasContextMenu } from '../../src/ui/CanvasContextMenu';
 import { EditorContext } from '../../src/ui/EditorContext';
 import { sampleProject } from '../model/fixtures';
@@ -92,13 +93,27 @@ describe('Comment button', () => {
     ).toBe(true);
   });
 
-  it('is disabled in view mode', async () => {
+  it('stays enabled in View (editing off): Comment is a View gesture', async () => {
     const h = await setup();
-    h.ui.viewMode.value = true;
+    act(() => setEditing(h.ui, false));
     mount(h, <CommentButton />);
     expect(
       screen.getByRole('button', { name: t('comments.add') }).hasAttribute('disabled'),
-    ).toBe(true);
+    ).toBe(false);
+  });
+
+  it('Fit selection is not disabled by View when there is something to fit', async () => {
+    const h = await setup();
+    act(() => {
+      selectItems(h.ui, [{ kind: 'marking', id: 'M1' }]);
+      setEditing(h.ui, false);
+    });
+    mount(h, <FitSelectionButton />);
+    expect(
+      screen
+        .getByRole('button', { name: new RegExp(t('editor.fitSelection')) })
+        .hasAttribute('disabled'),
+    ).toBe(false);
   });
 });
 

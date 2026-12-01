@@ -80,8 +80,9 @@ interface LibraryPaletteProps {
 }
 
 export function LibraryPalette({ onOpenSpecs }: LibraryPaletteProps) {
-  const { derived, review, store, canvas } = useEditor();
-  const draggable = !store.locked.value && review.proposalId.value === null;
+  const { derived, review, store, canvas, ui } = useEditor();
+  const draggable =
+    !store.locked.value && ui.editing.value && review.proposalId.value === null;
   const { add, labelFor, disabledReason, error } = useAddComponent();
   const project = review.derived.shownProject.value;
   const types = derived.componentTypes.value;

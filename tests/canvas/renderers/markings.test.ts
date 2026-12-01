@@ -6,12 +6,12 @@ import { MarkingRenderer } from '../../../src/canvas/renderers/markings';
 import {
   CORNER_MARGIN,
   REVIEW_BADGE_SIZE,
-  TEXT_PADDING,
   cornerLayout,
 } from '../../../src/canvas/renderers/metrics';
 import {
   createMarking,
   removeMarking,
+  reorderMarking,
   setContainerMarkingColor,
   setMarkingFloating,
   type LayerDot,
@@ -167,21 +167,74 @@ describe('MarkingRenderer', () => {
         100 + cornerLayout(true, true).nameX,
       );
     });
+  });
 
-    it('a "to review" marking in view mode: the badge is not drawn, the name starts at the margin', () => {
+  describe('canvas filter', () => {
+    const ALL = {
+      containers: true,
+      images: true,
+      outline: true,
+      names: true,
+      arrows: true,
+    };
+
+    it('a "to review" marking keeps the badge under any filter (it is not a View-only hiding)', () => {
       const { renderer, render } = setup();
       render({
         project: withReview(canvasProject(), 'M1'),
-        view: {
-          containers: true,
-          images: true,
-          outline: true,
-          names: true,
-          arrows: true,
-        },
+        filter: { ...ALL, names: false },
       });
-      expect(textOf(renderer, 'M1').header.x()).toBe(100 + TEXT_PADDING);
-      expect(node(renderer, 'M1').badge?.visible() ?? false).toBe(false);
+      expect(node(renderer, 'M1').badge?.visible()).toBe(true);
+    });
+
+    it('outline off: no border nor halo at rest; the selected and the hovered keep them', () => {
+      const { renderer, render } = setup();
+      const filter = { ...ALL, outline: false };
+      render({ filter });
+      expect(node(renderer, 'M2').border.visible()).toBe(false);
+      expect(node(renderer, 'M2').halo?.visible() ?? false).toBe(false);
+      render({ filter, hoverMarking: 'M2' });
+      expect(node(renderer, 'M2').border.visible()).toBe(true);
+      expect(node(renderer, 'M2').halo?.visible()).toBe(true);
+      render({ filter, selection: { kind: 'marking', id: 'M2' } });
+      expect(node(renderer, 'M2').border.visible()).toBe(true);
+    });
+
+    it('outline off: the marking with a review line keeps the border', () => {
+      const { renderer, render } = setup();
+      render({
+        filter: { ...ALL, outline: false },
+        review: {
+          view: 'proposed',
+          markings: new Map([['M2', { line: 'created', dim: false, badges: [] }]]),
+          images: new Map(),
+          ghosts: [],
+          removed: [],
+        } as unknown as Frame['review'],
+      });
+      expect(node(renderer, 'M2').border.visible()).toBe(true);
+    });
+
+    it('names off: no header', () => {
+      const { renderer, render } = setup();
+      render();
+      expect(textOf(renderer, 'M1').group.visible()).toBe(true);
+      render({ filter: { ...ALL, names: false } });
+      expect(node(renderer, 'M1').text?.group.visible() ?? false).toBe(false);
+      expect(node(renderer, 'M1').border.visible()).toBe(true);
+    });
+
+    it('neither outline nor name: no node at rest; the selected and the hovered one are drawn', () => {
+      const { renderer, render } = setup();
+      const filter = { ...ALL, outline: false, names: false };
+      render({ filter });
+      expect(renderer.node('M2')?.group.visible() ?? false).toBe(false);
+      render({ filter, hoverMarking: 'M2' });
+      expect(node(renderer, 'M2').group.visible()).toBe(true);
+      render({ filter, selection: { kind: 'marking', id: 'M2' } });
+      expect(node(renderer, 'M2').group.visible()).toBe(true);
+      expect(node(renderer, 'M2').border.visible()).toBe(true);
+      expect(renderer.node('M1')?.group.visible() ?? false).toBe(false);
     });
   });
 
@@ -381,6 +434,39 @@ describe('MarkingRenderer', () => {
 });
 
 // Canvas and floating markings (Spatial markings stage, ME1).
+describe('MarkingRenderer: the drawing order (stage #3350)', () => {
+  /** M1 › M2 in I1, then R2: a root of I1 later in the array, over M2 and not inside M1. */
+  function overlay(): Project {
+    return createMarking(canvasProject(), {
+      id: 'R2',
+      containerId: 'I1',
+      rect: { x: 150, y: 150, width: 800, height: 100 },
+    });
+  }
+
+  function zOrder(p: Project): string[] {
+    const layer = new Konva.Layer();
+    const renderer = new MarkingRenderer(layer);
+    const editor = editorFor(p);
+    renderer.render(frameOf(editor, { size: SIZE }), PLACEMENTS);
+    return ['M1', 'M2', 'R2'].sort(
+      (a, b) => node(renderer, a).group.zIndex() - node(renderer, b).group.zIndex(),
+    );
+  }
+
+  it('a later root, with its outline, is above the earlier root’s children: the click selects it', () => {
+    const p = overlay();
+    expect(p.markings.find((m) => m.id === 'R2')?.parentId).toBeNull();
+    expect(p.markings.find((m) => m.id === 'M2')?.parentId).toBe('M1');
+    // Each root’s tree whole, in array order: M1, M2, then R2.
+    expect(zOrder(p)).toEqual(['M1', 'M2', 'R2']);
+  });
+
+  it('moved backward, the root goes below the earlier tree again', () => {
+    expect(zOrder(reorderMarking(overlay(), 'R2', 0))).toEqual(['R2', 'M1', 'M2']);
+  });
+});
+
 describe('MarkingRenderer: canvas markings', () => {
   /** A canvas marking C1 around the two images and the floating N1 over the Door. */
   function spatial(): Project {

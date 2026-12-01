@@ -19,16 +19,16 @@ import {
   type Project,
 } from '../../../src/model';
 import { t } from '../../../src/i18n';
-import { setShowArrows, setWheelZooms } from '../../../src/store/settings';
+import { setWheelZooms } from '../../../src/store/settings';
 import {
   peekSelectedItems,
   selectItems,
-  setViewMode,
+  setEditing,
   type Selection,
   type SelectionItem,
 } from '../../../src/store/ui';
 import { arrowProject, withArrow } from '../../model/arrowFixtures';
-import { canvasProject, editorFor, setOnlyScreens } from '../harness';
+import { canvasProject, editorFor, setFilter, setOnlyScreens } from '../harness';
 import { signal } from '@preact/signals';
 import type { ComponentSources } from '../../../src/store/derived';
 import { setFieldValue } from '../../../src/model';
@@ -213,6 +213,23 @@ describe('PointerInput: resizing by a field', () => {
     expect(field('w')).toBe(100);
     expect(s.markingRect('S')).toEqual({ x: 100, y: 100, width: 100, height: 60 });
     expect(s.store.canUndo.value).toBe(false);
+    s.cleanup();
+  });
+
+  it('a click on the east handle of the selected marking keeps it selected, and the drag after it resizes it (CL1, F1)', () => {
+    const { s, field } = fieldSetup();
+    s.ui.selection.value = { kind: 'marking', id: 'S' };
+    // The tester's helper clicks at the start point to select, then drags: the click must not climb to the container.
+    s.click(200, 130);
+    expect(s.ui.selection.value).toEqual({ kind: 'marking', id: 'S' });
+    s.click(198, 130);
+    expect(s.ui.selection.value).toEqual({ kind: 'marking', id: 'S' });
+    s.drag([200, 130], [260, 130]);
+    expect(s.ui.selection.value).toEqual({ kind: 'marking', id: 'S' });
+    expect(field('w')).toBe(160);
+    expect(s.markingRect('S')).toEqual({ x: 100, y: 100, width: 160, height: 60 });
+    expect(s.store.undo()).toBe(true);
+    expect(field('w')).toBe(100);
     s.cleanup();
   });
 
@@ -1809,8 +1826,6 @@ describe('PointerInput: arrows (ME4)', () => {
     return n;
   };
 
-  afterEach(() => setShowArrows(true));
-
   describe('selection by the stroke', () => {
     it('clicking near the stroke selects the arrow; far from it, the container; Shift toggles', () => {
       const s = setup(false, straightProject());
@@ -1829,25 +1844,50 @@ describe('PointerInput: arrows (ME4)', () => {
       s.cleanup();
     });
 
-    it('"Show arrows" off or view mode: the stroke does not receive the tap', () => {
+    it('the Arrows filter off (or Screens only): the stroke does not receive the tap', () => {
       const s = setup(false, straightProject());
-      setShowArrows(false);
-      s.click(500, 475);
-      expect(s.ui.selection.value).toEqual({ kind: 'image', id: 'A' });
-      setShowArrows(true);
-      setOnlyScreens(s.ui, true);
+      setFilter(s.ui, { arrows: false });
       s.click(500, 475);
       expect(s.ui.selection.value).toEqual({ kind: 'image', id: 'A' });
       s.cleanup();
+      const screens = setup(false, straightProject());
+      setOnlyScreens(screens.ui, true);
+      screens.click(500, 475);
+      expect(screens.ui.selection.value).toEqual({ kind: 'image', id: 'A' });
+      screens.cleanup();
     });
 
-    it('in view mode, even with the arrows in view, the stroke does not receive the tap and the mode does not become Draw', () => {
+    it('in View the stroke receives the tap too (selection works), and the mode stays Navigate', () => {
       const s = setup(false, straightProject());
       s.ui.mode.value = 'draw';
-      setViewMode(s.ui, true);
+      setEditing(s.ui, false);
       expect(s.ui.mode.value).toBe('navigate');
       s.click(500, 475);
-      expect(s.ui.selection.value).toEqual({ kind: 'image', id: 'A' });
+      expect(s.ui.selection.value).toEqual({ kind: 'arrow', id: 'r1' });
+      s.cleanup();
+    });
+
+    it('a hidden arrow (Arrows off) is not reached by the selection rectangle', () => {
+      const s = setup(false, straightProject());
+      const sweep = () => {
+        s.ui.selection.value = null;
+        s.fire('pointerdown', -50, -50, { shift: true });
+        s.fire('pointermove', 800, 500, { shift: true });
+        s.fire('pointermove', 2000, 2000, { shift: true });
+        s.fire('pointerup', 2000, 2000, { shift: true });
+        return peekSelectedItems(s.ui).map((i) => i.kind);
+      };
+      expect(sweep()).toContain('arrow');
+      setFilter(s.ui, { arrows: false });
+      expect(sweep()).not.toContain('arrow');
+      s.cleanup();
+    });
+
+    it('a marking with neither outline nor name is still clicked by its area', () => {
+      const s = setup();
+      setFilter(s.ui, { outline: false, names: false });
+      s.click(250, 250);
+      expect(s.ui.selection.value).toEqual({ kind: 'marking', id: 'M2' });
       s.cleanup();
     });
 
@@ -2609,5 +2649,84 @@ describe('PointerInput: a press grabs the item a click would select', () => {
     expect(s.containerOf('I1')?.placement).toEqual(before);
     expect(s.store.canUndo.value).toBe(false);
     s.cleanup();
+  });
+});
+
+// View (stage #3181, VE1, decision 12): with `ui.editing` off the pointer only selects, pans and zooms. Shift+drag still
+// selects by rectangle; Draw and the waypoint double-click belong to Edit.
+describe('PointerInput: View (editing off)', () => {
+  const view = (project?: Project) => {
+    const s = setup(false, project);
+    s.ui.editing.value = false;
+    return s;
+  };
+
+  it('a press on the selected marking pans: rect and revision stay', () => {
+    const s = view();
+    s.ui.selection.value = { kind: 'marking', id: 'M1' };
+    const revision = s.store.revision.value;
+    s.drag([400, 400], [450, 430]);
+    expect(s.markingRect('M1')).toEqual({ x: 100, y: 100, width: 600, height: 500 });
+    expect(s.store.revision.value).toBe(revision);
+    expect(s.store.canUndo.value).toBe(false);
+    expect(s.viewport.viewport.value).toMatchObject({ x: 50, y: 30 });
+    s.cleanup();
+  });
+
+  it('the corners of the selected marking do not resize', () => {
+    const s = view();
+    s.ui.selection.value = { kind: 'marking', id: 'M2' };
+    s.drag([300, 300], [340, 360]);
+    expect(s.markingRect('M2')).toEqual({ x: 200, y: 200, width: 100, height: 100 });
+    expect(s.store.canUndo.value).toBe(false);
+    s.cleanup();
+  });
+
+  it('a click selects', () => {
+    const s = view();
+    s.click(250, 250);
+    expect(s.ui.selection.value).toEqual({ kind: 'marking', id: 'M2' });
+    s.cleanup();
+  });
+
+  it('Shift+drag selects by rectangle', () => {
+    const s = view();
+    // Around I1 (0..1000 × 0..800) and I2 (1100..1600 × 0..500).
+    s.fire('pointerdown', -50, -50, { shift: true });
+    s.fire('pointermove', 1700, 900, { shift: true });
+    s.fire('pointerup', 1700, 900, { shift: true });
+    expect(peekSelectedItems(s.ui).length).toBeGreaterThan(1);
+    expect(s.store.canUndo.value).toBe(false);
+    s.cleanup();
+  });
+
+  it('Draw does not draw: the drag pans even if the mode is still Draw', () => {
+    const s = view();
+    s.ui.mode.value = 'draw';
+    const count = s.store.project.peek()?.markings.length;
+    s.drag([750, 650], [850, 720]);
+    expect(s.store.project.peek()?.markings.length).toBe(count);
+    expect(s.state.draft.value).toBeNull();
+    expect(s.viewport.viewport.value).toMatchObject({ x: 100, y: 70 });
+    s.cleanup();
+  });
+
+  it('double-clicking a waypoint removes nothing in View (and removes it in Edit)', () => {
+    const project = setArrowRoute(setArrowStyle(arrowProject(), 'r1', 'straight'), 'r1', [
+      { x: 700, y: 300 },
+    ]);
+    const pointsOf = (s: ReturnType<typeof setup>) =>
+      s.store.project.peek()?.arrows.find((a) => a.id === 'r1')?.points;
+    const v = view(project);
+    v.ui.selection.value = { kind: 'arrow', id: 'r1' };
+    v.doubleClick(700, 300);
+    expect(pointsOf(v)).toEqual([{ x: 700, y: 300 }]);
+    expect(v.store.canUndo.value).toBe(false);
+    v.cleanup();
+    const e = setup(false, project);
+    e.ui.selection.value = { kind: 'arrow', id: 'r1' };
+    e.doubleClick(700, 300);
+    expect(pointsOf(e)).toEqual([]);
+    e.cleanup();
   });
 });

@@ -201,10 +201,10 @@ describe('CanvasController', () => {
     flush();
     expect(internals.frame.peek().items).toBe(items);
 
-    // view mode hides the whole selection, as it hides the primary one.
+    // The canvas filter does not hide the selection (View and Edit alike).
     setOnlyScreens(ui, true);
     flush();
-    expect(lit()).toHaveLength(0);
+    expect(lit()).toHaveLength(2);
     setOnlyScreens(ui, false);
     flush();
     expect(lit()).toHaveLength(2);
