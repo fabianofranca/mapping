@@ -1,4 +1,5 @@
 import { arrowIdsAttachedTo, withoutArrows } from './arrows';
+import { withMovedPerspectivePoints } from './perspectiveArrows';
 import { normalizedContainerClasses } from './containerClasses';
 import {
   checkVariantGroup,
@@ -973,17 +974,27 @@ export function replaceContainer(
   const sy = next.height / image.height;
   // Arrow with both ends in this container: the waypoints are in its pixels and
   // follow the new image (the route survives the replacement; with the same resolution nothing changes).
-  const arrows =
+  const scaled =
     sx === 1 && sy === 1
+      ? []
+      : p.arrows.filter((a) => ownIds.has(a.from) && ownIds.has(a.to));
+  const scaledIds = new Set(scaled.map((a) => a.id));
+  const arrows =
+    scaledIds.size === 0
       ? p.arrows
       : p.arrows.map((a) =>
-          a.points.length > 0 && ownIds.has(a.from) && ownIds.has(a.to)
+          a.points.length > 0 && scaledIds.has(a.id)
             ? {
                 ...a,
                 points: a.points.map((pt) => ({ x: pt.x * sx, y: pt.y * sy })),
               }
             : a,
         );
+  // The perspectives' own layouts of those arrows are in the same pixels (v28).
+  const perspectives = withMovedPerspectivePoints(p.perspectives, scaledIds, (pt) => ({
+    x: pt.x * sx,
+    y: pt.y * sy,
+  }));
 
   const updated = withReplacedFile(image, next, placement);
   return settleFrom(
@@ -993,6 +1004,7 @@ export function replaceContainer(
       containers: p.containers.map((i) => (i.id === containerId ? updated : i)),
       markings: p.markings.map((m) => rescaled.get(m.id) ?? m),
       arrows,
+      perspectives,
     },
     options,
   );

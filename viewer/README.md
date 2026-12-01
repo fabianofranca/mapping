@@ -6,7 +6,7 @@ A Mapping tool for those who develop `mapping-viewer`: a **read-only viewer**, f
 
 - Core, at the root of the folder:
   - `index.ts`: public entry of the core (`createViewer` and the engine re-exports).
-  - `viewer.ts`: `createViewer`, `Viewer`, `ViewerOptions`; applies Konva's pixel ratio cap (2) when the first viewer is created.
+  - `viewer.ts`: `createViewer`, `Viewer`, `ViewerOptions`; applies Konva's pixel ratio cap (2) when the first viewer is created. Its stage has three layers, bottom to top: the background (the screen's `artboard`), the content (the `ScreenRenderer`'s drawings) and the overlay (hover and selection, `listening: false`). The background has a layer of its own because a component's `blendMode` mixes only with the drawings of the content layer, never with the screen background.
   - `react.tsx`: `<MappingViewer/>` wrapper, a `<div>` that hosts a `createViewer`.
   - `tree.ts`: `screenTree` and `flattenTree` (tree of instances, pure).
   - `formats.ts`: the `mapping-viewer/formats` entry (stage #2059): `screenFromFormat` reads a file through the specialization's format plugin (`formatVersion` 22), `disposeFormatSandbox` and `FORMAT_SANDBOX_CSP`. Its own bundle, because it carries the plugin path (about twice the core).

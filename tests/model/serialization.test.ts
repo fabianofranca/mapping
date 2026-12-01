@@ -55,7 +55,7 @@ describe('serialization', () => {
   it('uses 2 spaces, a fixed key order and a trailing newline', () => {
     const text = serialize(emptyProject());
     expect(text.endsWith('}\n')).toBe(true);
-    expect(text.split('\n')[1]).toBe('  "schemaVersion": 27,');
+    expect(text.split('\n')[1]).toBe('  "schemaVersion": 28,');
     expect(Object.keys(JSON.parse(text))).toEqual([
       'schemaVersion',
       'revision',
@@ -231,8 +231,8 @@ describe('product name (app)', () => {
 
 describe('migrations', () => {
   it('the current registry has no pending migrations', () => {
-    expect(SCHEMA_VERSION).toBe(27);
-    expect(migrate({ a: 1 }, 27)).toEqual({ ok: true, data: { a: 1 } });
+    expect(SCHEMA_VERSION).toBe(28);
+    expect(migrate({ a: 1 }, 28)).toEqual({ ok: true, data: { a: 1 } });
   });
 
   it('applies the registered migrations in sequence', () => {
@@ -324,5 +324,65 @@ describe('serializeSpec: completion (formatVersion 28)', () => {
     const again = parseSpec(JSON.parse(text));
     if (!again.ok) throw new Error(again.errors.join('\n'));
     expect(serializeSpec(again.spec)).toBe(text);
+  });
+});
+
+describe("serialization of the perspectives' own arrow layouts (v28)", () => {
+  it('writes the entries whole, only when not empty, and a round trip is stable', () => {
+    const base = sampleProject();
+    const entry = {
+      arrow: 'R1',
+      fromSide: 'top',
+      toSide: null,
+      points: [{ x: 1.5, y: 2 }],
+      style: 'straight',
+    } as const;
+    const withArrow = {
+      ...base,
+      arrows: [
+        {
+          id: 'R1',
+          from: 'M1',
+          to: 'M4',
+          fromSide: null,
+          toSide: null,
+          points: [],
+          style: 'curve' as const,
+          name: null,
+          locked: false,
+        },
+      ],
+      perspectives: [
+        { id: 'PS', name: 'View', hiddenLayers: [], items: [{ root: 'I1', x: 0, y: 0 }] },
+        {
+          id: 'PT',
+          name: 'Other',
+          hiddenLayers: [],
+          items: [{ root: 'I1', x: 0, y: 0 }],
+          arrows: [entry],
+        },
+        {
+          id: 'PU',
+          name: 'Empty list',
+          hiddenLayers: [],
+          items: [{ root: 'I1', x: 0, y: 0 }],
+          arrows: [],
+        },
+      ],
+    };
+    const text = serialize(withArrow);
+    const written = (JSON.parse(text) as { perspectives: Record<string, unknown>[] })
+      .perspectives;
+    expect(written.map((x) => 'arrows' in x)).toEqual([false, true, false]);
+    expect(Object.keys(written[1] as object)).toEqual([
+      'id',
+      'name',
+      'hiddenLayers',
+      'items',
+      'arrows',
+    ]);
+    const again = ok(text).project;
+    expect(again.perspectives[1]?.arrows).toEqual([entry]);
+    expect(serialize(again)).toBe(text);
   });
 });

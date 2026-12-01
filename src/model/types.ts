@@ -1,10 +1,10 @@
 import type { TokenSelection } from './components/tokens';
 import type { Spec } from './spec';
 
-// Types of the `mapping.json` (schema v26). See docs/FORMAT.md. Everything is `readonly`: the model is immutable and
+// Types of the `mapping.json` (schema v28). See docs/FORMAT.md. Everything is `readonly`: the model is immutable and
 // the operations always return a new project.
 
-export const SCHEMA_VERSION = 27;
+export const SCHEMA_VERSION = 28;
 /** Longest `containers[].variantGroup` the file accepts (v26). */
 export const MAX_VARIANT_GROUP_LENGTH = 64;
 /** Drawing mode (v24): axis → entry of the specializations' `tokens` (the same shape as a token selection). */
@@ -391,6 +391,20 @@ export interface PerspectiveItem {
 }
 
 /**
+ * The layout of one arrow in one perspective (v28): its anchor sides, route and style, as a whole entry that replaces
+ * the arrow's own (`arrows[]`) in that perspective. At most one per arrow. `points` live in the perspective's view:
+ * container pixels when both ends are in the same container, canvas units of the view otherwise.
+ */
+export interface PerspectiveArrow {
+  /** Id of an arrow of the project. */
+  readonly arrow: string;
+  readonly fromSide: ArrowSide | null;
+  readonly toSide: ArrowSide | null;
+  readonly points: readonly ArrowPoint[];
+  readonly style: ArrowStyle;
+}
+
+/**
  * Perspective (v16): a cut of the project. Which roots appear (`items`), where they sit on the
  * canvas and which layers are hidden. The content is the project's; only the roots' position
  * changes. The `mapping.json` stores only the "For everyone" ones; the "Only me" ones stay in the
@@ -404,6 +418,11 @@ export interface Perspective {
   readonly hiddenLayers: readonly string[];
   /** One entry per root, no repeats. */
   readonly items: readonly PerspectiveItem[];
+  /**
+   * The arrows that have a layout of their own in this perspective (v28), one entry per arrow. Absent or empty: every
+   * arrow follows the Main one. Written only when not empty.
+   */
+  readonly arrows?: readonly PerspectiveArrow[];
 }
 
 /** "Came from…" mark (v16): a root created outside the Main one that arrived in it. */

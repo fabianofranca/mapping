@@ -41,8 +41,12 @@ const SAMPLES = Array.from({ length: SAMPLE_COUNT }, () => ({
 }));
 
 /** A `none` slot lays the blocks out in a row; the others use their own layout. */
-function layoutOf(slot: SlotTemplate, values: FieldValues): ResolvedSlotLayout {
-  const layout = resolveSlotLayout(slot, values);
+function layoutOf(
+  slot: SlotTemplate,
+  values: FieldValues,
+  formatVersion: number,
+): ResolvedSlotLayout {
+  const layout = resolveSlotLayout(slot, values, formatVersion);
   return layout.type === 'none' ? { ...layout, type: 'row', gap: PLAIN_GAP } : layout;
 }
 
@@ -81,7 +85,7 @@ export function structureContent(
   for (const slot of slots) {
     const placed = found.get(slotKey(slot));
     if (placed === undefined || !isEmptyLine(placed.box)) continue;
-    const layout = layoutOf(slot, values);
+    const layout = layoutOf(slot, values, component.formatVersion);
     const { padding } = layout;
     const available = Math.max(0, placed.box.width - padding.left - padding.right);
     const extent = contentExtent(layout, SAMPLES, available);
@@ -106,7 +110,10 @@ export function addSampleBlocks(
     const key = slotKey(slot);
     const box = placed.get(key)?.box;
     if (!content.has(key) || box === undefined) continue;
-    blocks.set(key, sampleNodes(slot, values, box, `${root.id}/sample-${key}`));
+    blocks.set(
+      key,
+      sampleNodes(slot, values, component.formatVersion, box, `${root.id}/sample-${key}`),
+    );
   }
   return withBlocks(root, 0, 0, blocks);
 }
@@ -114,10 +121,11 @@ export function addSampleBlocks(
 function sampleNodes(
   slot: SlotTemplate,
   values: FieldValues,
+  formatVersion: number,
   box: Box,
   idPrefix: string,
 ): SceneNode[] {
-  const boxes = layoutChildren(box, layoutOf(slot, values), SAMPLES);
+  const boxes = layoutChildren(box, layoutOf(slot, values, formatVersion), SAMPLES);
   return boxes.map((b, i) => ({
     ...baseNode({
       id: `${idPrefix}/${i}`,

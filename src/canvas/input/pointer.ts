@@ -1005,10 +1005,8 @@ export class PointerInput {
     if (ui.editing.peek() && ui.mode.peek() !== 'navigate') return;
     const index = projectIndex(project);
     if (target.kind === 'arrow') {
-      // The arrow's route (waypoints) belongs to Main only.
-      // Removing a waypoint is Edit-only (stage #3181, decision 12).
-      if (!this.o.perspectiveOpen?.() && ui.editing.peek())
-        this.removeWaypointAt(e, project, target.id);
+      // Removing a waypoint is Edit-only (stage #3181, decision 12); in a perspective it edits only that view.
+      if (ui.editing.peek()) this.removeWaypointAt(e, project, target.id);
       return;
     }
     if (target.kind === 'marking') {

@@ -686,3 +686,70 @@ describe('invariant validator: stored structure (v27)', () => {
     expect(codes(p)).toEqual(['missing-parent:card']);
   });
 });
+
+describe('invariant validator: arrow layouts of the perspectives (v28)', () => {
+  const entry = (arrow: string) => ({
+    arrow,
+    fromSide: null,
+    toSide: null,
+    points: [],
+    style: 'curve' as const,
+  });
+  /** `sampleProject` with the arrow `R1` (M1 → M4) and a perspective `PS` with the given own layouts. */
+  function withEntries(...arrows: string[]): Project {
+    const p = sampleProject();
+    return {
+      ...p,
+      arrows: [
+        {
+          id: 'R1',
+          from: 'M1',
+          to: 'M4',
+          fromSide: null,
+          toSide: null,
+          points: [],
+          style: 'curve',
+          name: null,
+          locked: false,
+        },
+      ],
+      perspectives: [
+        {
+          id: 'PS',
+          name: 'View',
+          hiddenLayers: [],
+          items: [{ root: 'I1', x: 0, y: 0 }],
+          arrows: arrows.map(entry),
+        },
+      ],
+    };
+  }
+
+  it('an entry of an existing arrow is valid', () => {
+    expect(validateProject(withEntries('R1'))).toEqual([]);
+  });
+
+  it('perspective-arrow-missing: the perspective is the item and the arrow goes in `otherId`', () => {
+    expect(validateProject(withEntries('R1', 'R9'))).toEqual([
+      {
+        code: 'perspective-arrow-missing',
+        entity: 'perspective',
+        id: 'PS',
+        name: 'View',
+        otherId: 'R9',
+      },
+    ]);
+  });
+
+  it('perspective-arrow-duplicate: the second entry of the same arrow', () => {
+    expect(validateProject(withEntries('R1', 'R1'))).toEqual([
+      {
+        code: 'perspective-arrow-duplicate',
+        entity: 'perspective',
+        id: 'PS',
+        name: 'View',
+        otherId: 'R1',
+      },
+    ]);
+  });
+});

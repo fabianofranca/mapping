@@ -162,3 +162,89 @@ describe('validateLibrary with a runs table item', () => {
     expect(report.errors.map((e) => e.code)).not.toContain('library.repeatNotTable');
   });
 });
+
+describe('validateLibrary with a branching runs table template (#3161)', () => {
+  const kind = (over: Raw = {}): Raw => ({
+    $switch: 'text',
+    cases: {
+      a: { text: { $field: 'text' } },
+      b: { text: 'B', color: { $field: 'tint' } },
+    },
+    default: { text: 'other' },
+    ...over,
+  });
+
+  it('a $switch and a $if of runs pass; a selector that is a column counts as a read', () => {
+    expect(validate(component({ template: kind() })).errors).toEqual([]);
+    const byIf = {
+      $if: { $has: 'text' },
+      then: { text: { $field: 'text' } },
+      else: { text: { $field: 'tint' } },
+    };
+    expect(validate(component({ template: byIf })).errors).toEqual([]);
+  });
+
+  it('the selector may be a field of the type, and it counts as used', () => {
+    const report = validate(component({ template: kind({ $switch: 'title' }) }));
+    expect(report.errors).toEqual([]);
+    expect(report.warnings.map((w) => w.message).join('\n')).not.toContain(
+      'field "title"',
+    );
+  });
+
+  it('a selector that is neither a column nor a field is library.repeatRowUnknownColumn, at …template.$switch', () => {
+    const report = validate(component({ template: kind({ $switch: 'gone' }) }));
+    expect(report.errors.map(brief)).toEqual([
+      [
+        'error',
+        'components/doc.json',
+        'template.children[0].runs[1].template.$switch',
+        'the row drawing uses "gone", which is neither a column of the table "pieces" nor a field of the type "doc"',
+      ],
+    ]);
+    expect(report.errors[0]!.code).toBe('library.repeatRowUnknownColumn');
+  });
+
+  it('a name read inside any branch is checked at the branch path', () => {
+    const report = validate(
+      component({
+        template: {
+          $switch: 'text',
+          cases: { a: { text: { $field: 'gone1' } } },
+          default: { text: { $field: 'gone2' } },
+        },
+      }),
+    );
+    expect(report.errors.map((e) => e.path)).toEqual([
+      'template.children[0].runs[1].template.cases.a.text.$field',
+      'template.children[0].runs[1].template.default.text.$field',
+    ]);
+    const byIf = validate(
+      component({
+        template: {
+          $if: { $has: 'gone3' },
+          then: { text: { $field: 'gone4' } },
+          else: { text: { $field: 'gone5' } },
+        },
+      }),
+    );
+    expect(byIf.errors.map((e) => e.path)).toEqual([
+      'template.children[0].runs[1].template.$if.$has',
+      'template.children[0].runs[1].template.then.text.$field',
+      'template.children[0].runs[1].template.else.text.$field',
+    ]);
+  });
+
+  it('a type field read only inside a branch counts as used', () => {
+    const report = validate(component({ template: kind() }));
+    expect(report.errors).toEqual([]);
+    const warnings = report.warnings.map((w) => w.message).join('\n');
+    expect(warnings).not.toContain('field "tint"');
+    expect(warnings).not.toContain('field "pieces"');
+  });
+
+  it('a field that is not a table is still library.repeatNotTable', () => {
+    const report = validate(component({ field: 'title', template: kind() }));
+    expect(report.errors.map((e) => e.code)).toContain('library.repeatNotTable');
+  });
+});

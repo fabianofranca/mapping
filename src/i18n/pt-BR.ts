@@ -505,6 +505,10 @@ export const ptBR: Dictionary = {
   'invariant.perspective-root-not-root':
     'item da perspectiva não é uma raiz (container sem pai, marcação do canvas ou flutuante)',
   'invariant.perspective-root-duplicate': 'raiz repetida na perspectiva',
+  'invariant.perspective-arrow-missing':
+    'seta com layout próprio que não existe no projeto',
+  'invariant.perspective-arrow-duplicate':
+    'seta com mais de um layout próprio na perspectiva',
   'invariant.perspective-layer-missing': 'camada escondida inexistente',
   'invariant.perspective-duplicate-name': 'nome de perspectiva repetido',
   'invariant.arrival-root-missing': 'raiz da chegada inexistente',
@@ -1247,6 +1251,7 @@ export const ptBR: Dictionary = {
   'arrow.canvasMenu.curve': 'Curva',
   'arrow.canvasMenu.elbow': 'Canto',
   'arrow.canvasMenu.delete': 'Excluir seta',
+  'arrow.canvasMenu.useFull': 'Usar o layout da Completa',
   'shortcuts.copyReference':
     'Copiar a referência do item selecionado ou da propriedade em foco',
   'shortcuts.copyCrop': 'Copiar o recorte da marcação selecionada',
@@ -1511,6 +1516,10 @@ export const ptBR: Dictionary = {
   'arrow.style.straight': 'Reta',
   'arrow.style.curve': 'Curva',
   'arrow.style.elbow': 'Canto',
+  'arrow.layout': 'Layout',
+  'arrow.layout.full': 'Segue a Completa',
+  'arrow.layout.own': 'Próprio desta perspectiva',
+  'arrow.layout.useFull': 'Usar o layout da Completa',
   'arrow.lock': 'Trancar seta',
   'arrow.lockNotice':
     'Trancada: a rota, as pontas e o estilo não mudam e ela não pode ser excluída. O nome e as anotações continuam livres.',

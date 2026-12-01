@@ -460,7 +460,10 @@ function slotArea(
     drawn.container,
   );
   const density = effectiveDensity(p, container.containerId);
-  const layout = scaledLayout(resolveSlotLayout(slot, values), density);
+  const layout = scaledLayout(
+    resolveSlotLayout(slot, values, drawn.component.formatVersion),
+    density,
+  );
   return {
     area,
     padding: layout.padding,
