@@ -1,7 +1,13 @@
 import { editOnlyTitle } from './editOnly';
 import { useId, useState } from 'preact/hooks';
 import { t, type TranslationKey } from '../i18n';
-import { ARROW_STYLES, type Arrow, type ArrowStyle, type Project } from '../model';
+import {
+  ARROW_STYLES,
+  perspectiveArrowOf,
+  type Arrow,
+  type ArrowStyle,
+  type Project,
+} from '../model';
 import { SHORTCUT_LABELS } from '../app/shortcuts';
 import type { ActionResult } from '../store/history';
 import type { AnnotationLocation } from '../store/ui';
@@ -46,7 +52,7 @@ export function ArrowPanel({
   onGoToAnnotation,
   onOpenSettings,
 }: ArrowPanelProps) {
-  const { actions, ui, derived, layers } = useEditor();
+  const { actions, ui, derived, layers, session } = useEditor();
   const ext = useDetailsExtension();
   // The Editor recreates the panel (via `key`) when switching arrows, which clears the error.
   const [error, setError] = useState<string | null>(null);
@@ -56,6 +62,14 @@ export function ArrowPanel({
     setError(result.ok ? null : arrowErrorMessage(result.error));
     return result.ok;
   };
+
+  // The Layout line (stage #2798, decision 15): only with a perspective open.
+  const openId = session.perspective.id.value;
+  const openPerspective =
+    openId === null ? null : (project.perspectives.find((x) => x.id === openId) ?? null);
+  const ownLayout =
+    openPerspective !== null &&
+    perspectiveArrowOf(openPerspective, arrow.id) !== undefined;
 
   const ends = arrowEnds(project, arrow);
   const identity = ext?.identity(arrow.id) ?? null;
@@ -147,6 +161,23 @@ export function ArrowPanel({
               }}
             />
           </Property>
+          {openPerspective !== null && (
+            <Property label={t('arrow.layout')}>
+              <span class="props-text">
+                {t(ownLayout ? 'arrow.layout.own' : 'arrow.layout.full')}
+              </span>
+              {ownLayout && (
+                <Button
+                  size="sm"
+                  disabled={readOnly || editOnly || arrow.locked}
+                  title={editOnlyTitle(editOnly, readOnly)}
+                  onClick={() => report(actions.useFullArrowLayout(arrow.id))}
+                >
+                  {t('arrow.layout.useFull')}
+                </Button>
+              )}
+            </Property>
+          )}
         </PropertyGrid>
       </Section>
 

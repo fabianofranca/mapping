@@ -6,6 +6,8 @@ import {
   addLayer,
   addPerspective,
   approximateMeasurer,
+  createArrow,
+  setPerspectiveArrowLayout,
   type Project,
   type Thread,
 } from '../../src/model';
@@ -208,6 +210,59 @@ describe('CanvasController: open perspective', () => {
     expect(internals.drawnProject.peek()).toBe(drawn);
     expect(derived.perspective.peek()).toBe(shown);
     expect(internals.frame.peek().pins).toBe(pins);
+    controller.destroy();
+  });
+
+  it("draws the perspective's own arrow layout (route and style) and Full's in Main (stage #2798, AP3)", async () => {
+    let p = createArrow(projectWithView(), { id: 'R1', from: 'M1', to: 'M2' });
+    p = addPerspective(p, {
+      ...viewOf(p, { id: 'W', root: 'I1', at: { x: 0, y: 0 } }),
+      name: 'Wide',
+    });
+    p = setPerspectiveArrowLayout(p, 'W', 'R1', {
+      style: 'elbow',
+      points: [{ x: 650, y: 150 }],
+    });
+    const harness = await openHarness({ project: p });
+    const { perspective } = harness.session;
+    const ui = createEditorUi();
+    const derived = createEditorDerived(
+      harness.session.store,
+      ui,
+      harness.review.derived.shownProject,
+      harness.review.components,
+      { threads: signal([]), copyId: null, identity: signal(null) },
+      createOpenPerspective(harness.session.store, perspective.id),
+    );
+    const container = document.createElement('div');
+    Object.defineProperty(container, 'clientWidth', { value: 1200 });
+    Object.defineProperty(container, 'clientHeight', { value: 900 });
+    document.body.append(container);
+    const controller = new CanvasController({
+      container,
+      store: harness.session.store,
+      actions: harness.session.actions,
+      display: createDisplayImages<ImageBitmap>(() => new Promise(() => undefined)),
+      ui,
+      derived,
+      view: createCanvasViewState(),
+      review: harness.review,
+      perspective,
+    });
+    const drawn = () =>
+      (
+        controller as unknown as { drawnProject: ReadonlySignal<Project | null> }
+      ).drawnProject
+        .peek()
+        ?.arrows.find((a) => a.id === 'R1');
+    flush();
+    expect(drawn()?.style).not.toBe('elbow');
+    perspective.open('W');
+    flush();
+    expect(drawn()).toMatchObject({ style: 'elbow', points: [{ x: 650, y: 150 }] });
+    perspective.open(null);
+    flush();
+    expect(drawn()?.points).toEqual([]);
     controller.destroy();
   });
 });

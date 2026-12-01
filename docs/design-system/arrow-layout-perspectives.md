@@ -2,7 +2,8 @@
 
 ## Pendências
 
-Pending: none (phase AP1 has no interface; the layout edits and the "Use Full's layout" command come with the later phases).
+- **Details, Arrow section:** a **Layout** property line (text "Follows Full" or "Own to this perspective") with a small `Button` **Use Full's layout** beside it, shown only with a perspective open (the button only with an own layout; disabled when the arrow is locked or the project read-only). Existing controls only (`Property`, `Button`).
+- **Arrow context menu:** the item **Use Full's layout** after the styles, only where the arrow has its own layout; disabled like the styles. Existing menu item pattern.
 
 ## Sincronização
 

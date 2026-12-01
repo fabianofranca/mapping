@@ -6,6 +6,7 @@ import { wrapAvailable } from '../app/wrapSelection';
 import {
   ARROW_STYLES,
   canEditArrow,
+  perspectiveArrowOf,
   projectIndex,
   type ArrowStyle,
   type ThreadAnchor,
@@ -73,7 +74,7 @@ function ArrowMenuItems({
   readonly arrowId: string;
   readonly close: () => void;
 }) {
-  const { actions, store, review, ui } = useEditor();
+  const { actions, store, review, ui, session } = useEditor();
   const project = review.derived.shownProject.value;
   const arrow = project ? projectIndex(project).arrows.get(arrowId) : undefined;
   if (!project || !arrow) return null;
@@ -86,6 +87,10 @@ function ArrowMenuItems({
     );
   }
   const editable = !store.locked.value && canEditArrow(project, arrowId);
+  const openId = session.perspective.id.value;
+  const open =
+    openId === null ? undefined : project.perspectives.find((x) => x.id === openId);
+  const ownLayout = open !== undefined && perspectiveArrowOf(open, arrowId) !== undefined;
   return (
     <div class="menu-items">
       {ARROW_STYLES.map((style) => (
@@ -103,6 +108,18 @@ function ArrowMenuItems({
           {t(ARROW_STYLE_LABELS[style])}
         </Button>
       ))}
+      {ownLayout && (
+        <Button
+          role="menuitem"
+          disabled={!editable}
+          onClick={() => {
+            close();
+            actions.useFullArrowLayout(arrowId);
+          }}
+        >
+          {t('arrow.canvasMenu.useFull')}
+        </Button>
+      )}
       <CiteItem target={{ kind: 'arrow', id: arrowId }} close={close} />
       <Button
         role="menuitem"
