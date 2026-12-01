@@ -72,6 +72,7 @@ const INHERITED_KEYS = [
   'span',
   'weight',
   'position',
+  'ignorePadding',
 ] as const;
 
 /** What the generated frame inherits from the `repeat` (only the keys present). */

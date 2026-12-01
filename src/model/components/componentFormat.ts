@@ -488,6 +488,11 @@ export const BLEND_MODES = [
 
 export type BlendMode = (typeof BLEND_MODES)[number];
 
+/** The sides `ignorePadding` takes: `start`/`end` are logical (they follow the node's effective direction). */
+export const IGNORED_SIDES = ['start', 'end', 'top', 'bottom'] as const;
+
+export type IgnoredSide = (typeof IGNORED_SIDES)[number];
+
 /** The `filter` of a node: only `grayscale` (0 to 1, the CSS `grayscale()` amount). */
 export interface FilterSpec {
   readonly grayscale?: Expr<number>;
@@ -580,6 +585,14 @@ interface TemplateNodeBase {
    * a `repeat`'s `template` (the `repeat` itself takes it).
    */
   readonly position?: 'absolute';
+  /**
+   * `formatVersion` 4: a literal, non-empty list of distinct sides (`start`, `end`, `top`, `bottom`; `start` and
+   * `end` follow the node's effective direction) of the parent's padding that the node does not respect when a
+   * `row` or `column` parent lays it out. No expression. Not valid on the template root; valid on the root of a
+   * `repeat`'s `template` (each row ignores the repeat layout's padding) and inherited by the `repeat`'s frame.
+   * No effect in a `none` or `grid` parent or on an absolute child.
+   */
+  readonly ignorePadding?: readonly IgnoredSide[];
   /** Only with a `layout: none` parent, or on a `position: "absolute"` node. */
   readonly anchors?: Anchors;
   readonly fill?: Expr<FillSpec>;

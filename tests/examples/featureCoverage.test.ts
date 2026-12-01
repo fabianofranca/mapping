@@ -76,6 +76,10 @@ const MISSING_TODAY: string[] = [
   // stage (each one needs its `examples/README.md` section, held by #1905). Covered by
   // tests/fixtures/format-blend-runs-gap/ (FB6), tests/model/components/blendMode.test.ts and script R59.
   'component:node.blendMode',
+  // `ignorePadding` (component formatVersion 4, stage #3131, FB5; decision 11): no example package adopts it in this
+  // stage (each one needs its `examples/README.md` section, held by #1905). Covered by
+  // tests/fixtures/format-blend-runs-gap/ (FB6), tests/model/components/ignorePadding*.test.ts and script R59.
+  'component:node.ignorePadding',
   // `completion` on a `string` field and column (formatVersion 28, stage #3166, CP2; decision 15): no distributed
   // library or example adopts it in this stage. Covered by tests/fixtures/completion/ (CP5), tests/model/specCompletion.test.ts
   // and tests/model/completionPattern*.test.ts and, for the app, by script R64.
