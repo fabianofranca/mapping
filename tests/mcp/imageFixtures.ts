@@ -5,7 +5,6 @@ import {
   addBackgroundContainer,
   addContainer,
   createMarking,
-  createProject,
   serialize,
   type Project,
 } from '../../src/model';
@@ -18,6 +17,7 @@ import {
 } from '../../mcp/image/raster';
 import type { ImageFormat } from '../../mcp/image/formats';
 import { NOW } from '../model/fixtures';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 // Fixture images generated in the test (PNG, JPEG and WebP) with the same codec as the server and a
 // project of temporary folders that uses them. The pixels follow formulas, so the tests
@@ -124,7 +124,7 @@ export const IMAGE_FILES = {
 } as const;
 
 function imageProject(): Project {
-  let p = createProject({
+  let p = projectWithLayer({
     name: 'Imagens',
     now: NOW,
     firstLayer: { id: IDS.layer, name: 'Layer 1', color: '#D32F2F' },

@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { applySpecialization, createProject, serialize } from '../../src/model';
+import { applySpecialization, serialize } from '../../src/model';
 import type { DirectoryHandleLike } from '../../src/storage/folder';
 import {
   FORMAT_LIB_DIR,
@@ -9,6 +9,7 @@ import {
   notesSpecOf,
 } from '../support/notesFormat';
 import { MemoryDirectory } from '../storage/memoryFs';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 // Decision 10 of stage #2035 (AF5): a format's plugin runs only on an explicit action (applying or
 // updating a package, opening a library from the home screen, opening the Catalog's "File formats"
@@ -43,7 +44,7 @@ afterEach(async () => {
 /** A project folder whose `specs/format-library/` holds the notes format: the specialization is applied. */
 async function projectWithFormats(): Promise<MemoryDirectory> {
   const spec = notesSpecOf();
-  const base = createProject({
+  const base = projectWithLayer({
     name: 'Formats',
     now: '2026-01-01T00:00:00.000Z',
     firstLayer: { id: 'layer-1', name: 'Layer 1', color: '#D32F2F' },

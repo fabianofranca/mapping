@@ -123,13 +123,6 @@ describe('incomplete list', () => {
     expect(list[0]?.items[1]?.issues).toEqual([{ code: 'required-empty', key: 'id' }]);
   });
 
-  it('only in the given layers (the visible ones); an image without pending items disappears', () => {
-    const l1 = p.layers.filter((l) => l.id === 'L1');
-    const list = buildIncompleteList(p, issues, l1);
-    expect(list.map((i) => i.items.map((x) => x.annotation.id))).toEqual([['A3']]);
-    expect(buildIncompleteList(p, issues, [])).toEqual([]);
-  });
-
   it('a pending item of a canvas marking goes in the Canvas group', () => {
     let q = createMarking(p, {
       id: 'C1',
@@ -159,14 +152,6 @@ describe('incomplete list', () => {
     expect(
       list.flatMap((i) => i.items.map((x) => [x.annotation.id, x.layer.id])),
     ).toEqual([['AX', 'LX']]);
-    // With "Visible layers only" it is left out: the layer does not exist, so it is not visible.
-    expect(
-      buildIncompleteList(
-        q,
-        new Map([['AX', [{ code: 'component-overflow' as const }]]]),
-        [],
-      ),
-    ).toEqual([]);
   });
 
   it('with no pending items the list is empty', () => {

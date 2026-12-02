@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   ModelError,
   addBackgroundContainer,
-  addLayer,
   addPerspective,
   buildPerspective,
   createArrow,
@@ -19,7 +18,6 @@ import {
   sendRoots,
   sendRootsToPerspective,
   setContainerPlacement,
-  setPerspectiveHiddenLayers,
   type ModelErrorCode,
   type Perspective,
   type Project,
@@ -34,9 +32,8 @@ function persp(
   id: string,
   name: string,
   items: [string, number, number][] = [],
-  hiddenLayers: string[] = [],
 ): Perspective {
-  return { id, name, hiddenLayers, items: items.map(([root, x, y]) => ({ root, x, y })) };
+  return { id, name, items: items.map(([root, x, y]) => ({ root, x, y })) };
 }
 
 function code(run: () => unknown): ModelErrorCode | null {
@@ -84,7 +81,6 @@ describe('buildPerspective: Start from', () => {
     expect(built).toEqual({
       id: 'N1',
       name: 'New',
-      hiddenLayers: [],
       items: [
         { root: 'D', x: 7000, y: 0 },
         { root: 'E', x: 9000, y: 0 },
@@ -95,52 +91,20 @@ describe('buildPerspective: Start from', () => {
     });
   });
 
-  it('Empty: no roots; the hiddenLayers argument applies to all', () => {
+  it('Empty: no roots', () => {
     expect(
       buildPerspective(p, { id: 'N1', name: 'V', startFrom: 'empty' }).items,
     ).toEqual([]);
-    expect(
-      buildPerspective(p, {
-        id: 'N1',
-        name: 'V',
-        startFrom: 'empty',
-        hiddenLayers: ['L1'],
-      }).hiddenLayers,
-    ).toEqual(['L1']);
-    expect(
-      buildPerspective(p, { id: 'N1', name: 'V', startFrom: null, hiddenLayers: ['L1'] })
-        .hiddenLayers,
-    ).toEqual(['L1']);
   });
 
-  it('a perspective: copies roots, positions and hidden layers', () => {
-    const from = persp(
-      'X',
-      'Origem',
-      [
-        ['E', 5, 6],
-        ['H', 7, 8],
-      ],
-      ['L1'],
-    );
+  it('a perspective: copies roots and positions', () => {
+    const from = persp('X', 'Origem', [
+      ['E', 5, 6],
+      ['H', 7, 8],
+    ]);
     const built = buildPerspective(p, { id: 'N1', name: 'Copy', startFrom: from });
     expect(built.items).toEqual(from.items);
-    expect(built.hiddenLayers).toEqual(['L1']);
     expect(built.items).not.toBe(from.items);
-    expect(
-      buildPerspective(p, { id: 'N1', name: 'Copy', startFrom: from, hiddenLayers: [] })
-        .hiddenLayers,
-    ).toEqual([]);
-  });
-
-  it('only takes layers that exist', () => {
-    const built = buildPerspective(p, {
-      id: 'N1',
-      name: 'V',
-      startFrom: null,
-      hiddenLayers: ['L1', 'ghost'],
-    });
-    expect(built.hiddenLayers).toEqual(['L1']);
   });
 });
 
@@ -171,16 +135,15 @@ describe('project perspectives: add, rename, duplicate, delete', () => {
     expect(code(() => renamePerspective(p, 'zzz', 'X'))).toBe('not-found');
   });
 
-  it('duplicate copies the roots and layers with a new id and name', () => {
+  it('duplicate copies the roots with a new id and name', () => {
     const p = {
       ...base(),
-      perspectives: [persp('P', 'Flow', [['D', 1, 2]], ['L1'])],
+      perspectives: [persp('P', 'Flow', [['D', 1, 2]])],
     };
     const next = duplicatePerspective(p, 'P', 'P2', 'Flow (copy)');
     expect(next.perspectives[1]).toEqual({
       id: 'P2',
       name: 'Flow (copy)',
-      hiddenLayers: ['L1'],
       items: [{ root: 'D', x: 1, y: 2 }],
     });
     expect(code(() => duplicatePerspective(p, 'P', 'P2', 'flow'))).toBe(
@@ -341,16 +304,5 @@ describe('move in the perspective', () => {
   it('a zero offset returns the same perspective; the value version too', () => {
     const target = p.perspectives[0] as Perspective;
     expect(moveRoots(p, target, [{ root: 'D', dx: 0, dy: 0 }])).toBe(target);
-  });
-});
-
-describe('hidden layers', () => {
-  it("only layers that exist, without repeating, in the project's layer order", () => {
-    const p = {
-      ...addLayer(base(), { id: 'L2', name: 'Two', color: '#1E88E5' }),
-    };
-    const next = setPerspectiveHiddenLayers(p, 'P', ['L2', 'ghost', 'L1', 'L2']);
-    expect(next.perspectives[0]?.hiddenLayers).toEqual(['L1', 'L2']);
-    expect(code(() => setPerspectiveHiddenLayers(p, 'zzz', []))).toBe('not-found');
   });
 });

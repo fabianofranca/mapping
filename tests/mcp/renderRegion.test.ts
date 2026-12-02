@@ -7,7 +7,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   addContainer,
   applySpecialization,
-  createProject,
   parseSpecText,
   serialize,
 } from '../../src/model';
@@ -15,6 +14,7 @@ import { createServer } from '../../mcp/server';
 import { decodeImage, encodeImage } from '../../mcp/image/codecs';
 import { createRaster, type Raster } from '../../mcp/image/raster';
 import { NOW } from '../model/fixtures';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 // PC3 (#2975, decision 7): `region` in `render_container`, in container pixels, at the asked zoom.
 
@@ -81,7 +81,7 @@ beforeAll(async () => {
   writeFileSync(join(dir, 'images', 'tall.png'), await encodeImage(photo, 'png'));
   const parsed = parseSpecText(JSON.stringify(SPEC));
   if (!parsed.ok) throw new Error('invalid spec');
-  let p = createProject({
+  let p = projectWithLayer({
     name: 'Telas',
     now: NOW,
     firstLayer: { id: LAYER, name: 'Layer 1', color: '#D32F2F' },

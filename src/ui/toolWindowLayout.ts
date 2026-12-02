@@ -133,7 +133,7 @@ export function toggleToolWindowFocus(id: ToolWindowId): void {
 }
 
 /**
- * Opens the window and moves focus to it (the active layer chip and Ctrl+L). Focus
+ * Opens the window and moves focus to it (the active layer chip). Focus
  * waits for the window to be drawn: opening is just a signal change, and the rendering that
  * it schedules runs in a microtask before this one. It is one of the two documented exceptions to the
  * `useFocusRequest` idiom (module function, no component; `docs/ARCHITECTURE.md`,

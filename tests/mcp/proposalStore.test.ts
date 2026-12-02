@@ -14,7 +14,6 @@ import {
   addContainer,
   addLayer,
   buildProposal,
-  createProject,
   imageCanvasRect,
   parseProposalText,
   rectsOverlap,
@@ -38,6 +37,7 @@ import {
 } from '../../mcp/proposalStore';
 import type { ProjectLocation } from '../../mcp/projects';
 import { NOW } from '../model/fixtures';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 // The `revision` check of the proposal file (like the mapping.json one): whoever updates
 // rereads the file right before writing and writes `revision + 1`.
@@ -47,7 +47,7 @@ function setup() {
   const dir = join(root, 'p');
   mkdirSync(dir);
   const location: ProjectLocation = { name: 'p', dir, root, path: 'p' };
-  const base = createProject({
+  const base = projectWithLayer({
     name: 'P',
     now: NOW,
     firstLayer: { id: 'L1', name: 'Layer 1', color: '#D32F2F' },
@@ -173,7 +173,7 @@ describe('updateStored', () => {
 
 // Proposal with four image creations: accepted, pending, rejected and applied.
 function withImages(): Proposal {
-  const base = createProject({
+  const base = projectWithLayer({
     name: 'P',
     now: NOW,
     firstLayer: { id: 'L1', name: 'Layer 1', color: '#D32F2F' },
@@ -259,7 +259,7 @@ describe('reservedContainers leaves out the containers the proposal deletes (#29
     created: readonly ProjectContainer[],
     id = 'swap',
   ): Proposal {
-    const empty = createProject({
+    const empty = projectWithLayer({
       name: 'P',
       now: NOW,
       firstLayer: { id: 'L1', name: 'Layer 1', color: '#D32F2F' },

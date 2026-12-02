@@ -232,7 +232,6 @@ describe('arriveInPrincipal', () => {
     const from: Perspective = {
       id: 'PS',
       name: 'Flow',
-      hiddenLayers: [],
       items: [{ root: 'X', x: 0, y: 0 }],
     };
     return { p: { ...p, perspectives: [from] }, from };

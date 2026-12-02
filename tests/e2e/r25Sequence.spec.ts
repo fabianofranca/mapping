@@ -1,4 +1,4 @@
-import { enterEdit } from './helpers';
+import { enterEdit, openMarkingSection } from './helpers';
 import { execFileSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -179,6 +179,7 @@ async function selectInTree(page: Page, name: string): Promise<void> {
 }
 
 async function setPosition(page: Page, x: number, y: number): Promise<void> {
+  await openMarkingSection(page);
   for (const [label, value] of [
     ['X', x],
     ['Y', y],
@@ -248,7 +249,7 @@ test('R25.3 to R25.12: no marking moves without a request', async ({ page }) => 
 
   let raw = await settled(page);
   let mapping = expectRects(raw, {}, 'R25.3');
-  expect(mapping.schemaVersion).toBe(28);
+  expect(mapping.schemaVersion).toBe(29);
   expect(mapping.containers).toMatchObject([{ name: 'Screens', background: '#DDEEFF' }]);
 
   // R25.4: Card, Text field and Divider.

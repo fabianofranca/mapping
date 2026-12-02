@@ -48,22 +48,16 @@ test('Details in review at 900 px without a horizontal bar with the project open
   await openExampleFolder(page);
   await page.keyboard.press('Control+Shift+Digit3');
   await page.keyboard.press('Control+Shift+Digit7');
-  await page.keyboard.press('Control+Shift+Digit2');
   await page.keyboard.press('Control+Shift+Digit1');
   await page
     .getByRole('button', { name: 'Review: Profile screen and Sign up tweak' })
     .click();
   await expect(page.getByText('Read-only').first()).toBeVisible();
-  for (const box of await page.getByRole('checkbox', { name: /^Show layer / }).all()) {
-    if ((await box.isChecked()) && (await box.isEnabled()))
-      await box.uncheck({ force: true });
-  }
   await page
     .getByRole('group', { name: 'Canvas view' })
     .getByRole('button', { name: 'Proposed', exact: true })
     .click();
   await page.locator('.tree-row', { hasText: 'Account details' }).first().click();
-  await page.getByRole('button', { name: 'Show here' }).first().click();
   await expect(
     page.getByRole('button', { name: 'Copy reference' }).first(),
   ).toBeVisible();

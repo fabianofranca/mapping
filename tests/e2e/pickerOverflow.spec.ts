@@ -22,7 +22,6 @@ async function zipWithManyItems(): Promise<Buffer> {
     project = addPerspective(project, {
       id: `PEX${i}`,
       name: `View ${num(i)}`,
-      hiddenLayers: [],
       items: [],
     });
   }

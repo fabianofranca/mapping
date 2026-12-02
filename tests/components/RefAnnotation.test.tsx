@@ -52,9 +52,7 @@ function setupEditor(id: string, project: Project) {
       <AnnotationEditor
         project={p}
         annotation={annotationOf(p, id)}
-        visibleLayerIds={new Set(p.layers.map((l) => l.id))}
         onGoToAnnotation={onGoToAnnotation}
-        onShowLayer={vi.fn()}
         readOnly={false}
       />
     ) : null,

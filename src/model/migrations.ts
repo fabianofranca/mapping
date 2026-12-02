@@ -433,6 +433,34 @@ export const migrateFrom26To27: Migration = (data) => data;
  */
 export const migrateFrom27To28: Migration = (data) => data;
 
+/**
+ * v28 → v29 (perspectives without layers): each perspective loses `hiddenLayers` and every free layer
+ * (`spec: null`) that no annotation uses is removed (a specialization layer stays, empty or not). A
+ * conversation anchored on a removed layer becomes an orphan: the migration never reads `comments/`.
+ */
+export const migrateFrom28To29: Migration = (data) => {
+  const used = new Set<string>();
+  if (Array.isArray(data.annotations)) {
+    for (const a of data.annotations) {
+      if (isRecord(a) && typeof a.layerId === 'string') used.add(a.layerId);
+    }
+  }
+  const layers = Array.isArray(data.layers)
+    ? data.layers.filter(
+        (l) =>
+          !isRecord(l) ||
+          (l.spec !== null && l.spec !== undefined) ||
+          used.has(String(l.id)),
+      )
+    : data.layers;
+  const perspectives = mapItems(data.perspectives, (x) => {
+    const { hiddenLayers: _hidden, ...rest } = x;
+    void _hidden;
+    return rest;
+  });
+  return { ...data, layers, perspectives };
+};
+
 /** Migration registry: the key is the source version. */
 export const migrations: ReadonlyMap<number, Migration> = new Map([
   [1, migrateFrom1To2],
@@ -462,6 +490,7 @@ export const migrations: ReadonlyMap<number, Migration> = new Map([
   [25, migrateFrom25To26],
   [26, migrateFrom26To27],
   [27, migrateFrom27To28],
+  [28, migrateFrom28To29],
 ]);
 
 export type MigrationResult =

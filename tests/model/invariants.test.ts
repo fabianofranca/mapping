@@ -717,7 +717,6 @@ describe('invariant validator: arrow layouts of the perspectives (v28)', () => {
         {
           id: 'PS',
           name: 'View',
-          hiddenLayers: [],
           items: [{ root: 'I1', x: 0, y: 0 }],
           arrows: arrows.map(entry),
         },

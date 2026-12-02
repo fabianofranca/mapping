@@ -59,7 +59,7 @@ describe('Notices window', () => {
     expect(head).toContain(t('notices.accessibility.title'));
     expect(head).toContain(t('notices.accessibility.count', { count: 1 }));
     expect(listRows()).toHaveLength(1);
-    expect(screen.getAllByRole('checkbox')).toHaveLength(1);
+    expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
   });
 
   it('the headers carry their full text as a title', () => {
@@ -79,14 +79,6 @@ describe('Notices window', () => {
     withContext(harness, <NoticesView onGoToAnnotation={onGo} />);
     await userEvent.click(within(listRows()[0]!).getByRole('button'));
     expect(onGo).toHaveBeenCalledWith(expect.objectContaining({ id: 'A' }));
-  });
-
-  it('"Only visible layers" empties the list when no layer is visible', () => {
-    const harness = createHarness(warned());
-    harness.ui.noticesVisibleOnly.value = true;
-    harness.ui.hiddenLayers.value = new Set(harness.project().layers.map((l) => l.id));
-    withContext(harness, <NoticesView onGoToAnnotation={vi.fn()} />);
-    expect(screen.getByText('No warnings in the visible layers.')).toBeTruthy();
   });
 });
 

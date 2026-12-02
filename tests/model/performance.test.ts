@@ -219,8 +219,7 @@ describe('large project with typed annotations and references', () => {
         projectIndex(p);
         projectIssues(p);
         const dots = layerDotsByMarking(p, p.layers);
-        const active = layerDotsByMarking(p, p.layers.slice(0, 1));
-        markingVisibility(p, active, 'hide', null);
+        markingVisibility(p);
         return dots;
       }, project);
       expectBelow(ms, FRAME_BUDGET_MS);

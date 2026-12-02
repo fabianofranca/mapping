@@ -3,7 +3,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildProposal,
-  createProject,
   parseProposalText,
   parseSpec,
   patchProject,
@@ -11,6 +10,7 @@ import {
   type Project,
   type Spec,
 } from '../../src/model';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 type Json = Record<string, unknown>;
 
@@ -50,7 +50,7 @@ function parsed(data: unknown): Spec {
 }
 
 function withSpec(spec: Spec): { base: Project; after: Project } {
-  const base = createProject({
+  const base = projectWithLayer({
     name: 'P',
     now: '2026-10-09T12:00:00.000Z',
     firstLayer: { id: 'L1', name: 'L', color: '#112233' },

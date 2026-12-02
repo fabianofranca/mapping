@@ -13,12 +13,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import {
-  applySpecialization,
-  createProject,
-  parseSpecText,
-  serialize,
-} from '../../src/model';
+import { applySpecialization, parseSpecText, serialize } from '../../src/model';
 import { validateComponent } from '../../src/model/components/parseComponent';
 import { runBatch, type BatchResult } from '../../mcp/batch';
 import { decodeImage } from '../../mcp/image/codecs';
@@ -31,6 +26,7 @@ import { renderContainer } from '../../mcp/renderImage';
 import { NOW } from '../model/fixtures';
 import { acceptAllAndApply, ok, propose, readProject } from './proposalSupport';
 import { connect, type Connection } from './workspace';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 interface Validated {
   valid: boolean;
@@ -65,7 +61,7 @@ beforeAll(async () => {
     readFileSync(join(lib, 'material3-compose.spec.json'), 'utf8'),
   );
   if (!parsed.ok) throw new Error(`invalid spec: ${JSON.stringify(parsed)}`);
-  let p = createProject({
+  let p = projectWithLayer({
     name: 'Screens',
     now: NOW,
     firstLayer: { id: LAYER, name: 'Layer 1', color: '#D32F2F' },

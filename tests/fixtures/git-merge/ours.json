@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 28,
+  "schemaVersion": 29,
   "revision": 5,
   "app": "mapping",
   "coordinateSystem": "image-pixels-exif-oriented",
@@ -127,7 +127,6 @@
     {
       "id": "P1",
       "name": "Ours view",
-      "hiddenLayers": [],
       "items": [
         {
           "root": "I1",

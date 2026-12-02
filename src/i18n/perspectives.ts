@@ -30,21 +30,19 @@ export const perspectivesEnUS = {
   // New perspective
   'perspective.new.title': 'New perspective',
   'perspective.new.intro':
-    'A slice of the project: which items appear, where they sit and which layers you see.',
+    'A slice of the project: which items appear and where they sit.',
   'perspective.new.name': 'Name',
   'perspective.new.nameEmpty': 'Give the perspective a name.',
   'perspective.new.nameTaken': 'A perspective named “{name}” already exists.',
   'perspective.new.startFrom': 'Start from',
   'perspective.new.startEmpty': 'Empty',
   'perspective.new.startHint':
-    'Copies its items, positions and hidden layers. After that, each one goes its own way.',
+    'Copies its items and positions. After that, each one goes its own way.',
   'perspective.new.who': 'Who sees it',
   'perspective.new.whoAll': 'Everyone on the project',
   'perspective.new.whoMine': 'Only me',
   'perspective.new.localUnavailable':
     'This browser does not keep local data, so “Only me” is not available.',
-  'perspective.new.layers': 'Layers',
-  'perspective.new.layersHint': 'Shown in Details and in the List of this perspective.',
   'perspective.new.create': 'Create perspective',
 
   // Manage perspectives
@@ -72,8 +70,7 @@ export const perspectivesEnUS = {
   'perspective.delete.stays': 'Stays in the project, in Full',
   'perspective.delete.staysBody': '{content}, with their annotations and arrows.',
   'perspective.delete.goes': 'Goes away',
-  'perspective.delete.goesBody':
-    'What this perspective shows, its positions and its chosen layers.',
+  'perspective.delete.goesBody': 'What this perspective shows and its positions.',
   'perspective.delete.note': 'Anyone in it goes back to Full. You can undo with Ctrl+Z.',
   'perspective.delete.confirm': 'Delete perspective',
 
@@ -147,22 +144,19 @@ export const perspectivesPtBR: Record<keyof typeof perspectivesEnUS, string> = {
   'perspective.picker.manage': 'Gerenciar perspectivas…',
 
   'perspective.new.title': 'Nova perspectiva',
-  'perspective.new.intro':
-    'Um recorte do projeto: quais itens aparecem, onde ficam e quais camadas se veem.',
+  'perspective.new.intro': 'Um recorte do projeto: quais itens aparecem e onde ficam.',
   'perspective.new.name': 'Nome',
   'perspective.new.nameEmpty': 'Dê um nome à perspectiva.',
   'perspective.new.nameTaken': 'Já existe uma perspectiva chamada “{name}”.',
   'perspective.new.startFrom': 'Começar de',
   'perspective.new.startEmpty': 'Vazia',
   'perspective.new.startHint':
-    'Copia os itens, as posições e as camadas escondidas dela. Depois cada uma segue sozinha.',
+    'Copia os itens e as posições dela. Depois cada uma segue sozinha.',
   'perspective.new.who': 'Quem vê',
   'perspective.new.whoAll': 'Todos do projeto',
   'perspective.new.whoMine': 'Só eu',
   'perspective.new.localUnavailable':
     'Este navegador não guarda dados locais, então “Só eu” não está disponível.',
-  'perspective.new.layers': 'Camadas',
-  'perspective.new.layersHint': 'Aparecem nos Detalhes e na Lista desta perspectiva.',
   'perspective.new.create': 'Criar perspectiva',
 
   'perspective.manage.title': 'Gerenciar perspectivas',
@@ -188,8 +182,7 @@ export const perspectivesPtBR: Record<keyof typeof perspectivesEnUS, string> = {
   'perspective.delete.stays': 'Continua no projeto, na Completa',
   'perspective.delete.staysBody': '{content}, com as anotações e as setas.',
   'perspective.delete.goes': 'Some',
-  'perspective.delete.goesBody':
-    'O que aparece nesta perspectiva, as posições dela e as camadas escolhidas.',
+  'perspective.delete.goesBody': 'O que aparece nesta perspectiva e as posições dela.',
   'perspective.delete.note':
     'Quem estiver nela volta para a Completa. Dá para desfazer com Ctrl+Z.',
   'perspective.delete.confirm': 'Apagar perspectiva',

@@ -4,12 +4,9 @@ import { t } from '../i18n';
 import {
   WINDOW_SIDE,
   conversationWindowHeight,
-  layersWindowHeight,
   resetConversationWindowHeight,
-  resetLayersWindowHeight,
   resetToolWindowSize,
   resizeConversationWindow,
-  resizeLayersWindow,
   resizeToolWindow,
   sideWidth,
   toolWindowSizes,
@@ -25,8 +22,8 @@ import { toolWindowMeta } from './toolWindowMeta';
 // Docked tool window (B1 and B2): 32px header with a title (or, in the
 // bottom one, the tabs) and actions,
 // scrolling body and an 8px drag divider. The size lives in the UI state
-// (`store/toolWindows`), not in the project. The left width belongs to the column that holds
-// Tree and Layers (`EditorWindows`); the Layers window, when below the Tree,
+// (`store/toolWindows`), not in the project. The width of a side belongs to the column that holds
+// its windows (`EditorWindows`); the Conversation window, when below Details,
 // also gets a horizontal divider and its own height.
 
 interface ToolWindowProps {
@@ -39,17 +36,10 @@ interface ToolWindowProps {
 }
 
 /** The width belongs to the column (`data-tool-column`) on both sides; a stacked window gets its height. */
-function windowStyle(
-  id: ToolWindowId,
-  side: ToolWindowSide,
-  size: number,
-  stacked: boolean,
-) {
+function windowStyle(side: ToolWindowSide, size: number, stacked: boolean) {
   if (side === 'bottom') return { height: `${size}px` };
   if (!stacked) return undefined;
-  const height =
-    id === 'conversation' ? conversationWindowHeight.value : layersWindowHeight.value;
-  return { height: `${height}px` };
+  return { height: `${conversationWindowHeight.value}px` };
 }
 
 /**
@@ -84,7 +74,7 @@ export function ToolWindow({ id, actions, stacked = false, children }: ToolWindo
   return (
     <section
       class={`tool-window tool-window-${side}${stacked ? ' tool-window-stacked' : ''}`}
-      style={windowStyle(id, side, size, stacked)}
+      style={windowStyle(side, size, stacked)}
       aria-label={title}
       data-side={side}
       data-window={id}
@@ -92,7 +82,7 @@ export function ToolWindow({ id, actions, stacked = false, children }: ToolWindo
       onKeyDown={(e) => closeOnEscape(id, e)}
     >
       <ToolResizer side={side} name={title} />
-      {stacked && <ToolSplitter id={id} name={title} />}
+      {stacked && <ToolSplitter name={title} />}
       <header class="tool-window-head">
         {side === 'bottom' ? (
           <div class="tool-window-tabs">
@@ -188,24 +178,17 @@ function columnHeight(el: Element): number {
 }
 
 /**
- * Horizontal divider between the Tree and the Layers: dragging up grows the
- * Layers, double click returns to the default height. Same drag as the side divider.
+ * Horizontal divider between Details and the Conversation: dragging up grows the
+ * Conversation, double click returns to the default height. Same drag as the side divider.
  */
-function ToolSplitter({
-  id,
-  name,
-}: {
-  readonly id: ToolWindowId;
-  readonly name: string;
-}) {
-  const conversation = id === 'conversation';
-  const resize = conversation ? resizeConversationWindow : resizeLayersWindow;
-  const reset = conversation ? resetConversationWindowHeight : resetLayersWindowHeight;
+function ToolSplitter({ name }: { readonly name: string }) {
   const onPointerDown = (e: PointerEvent) => {
     const column = columnHeight(e.currentTarget as HTMLElement);
-    const from = (conversation ? conversationWindowHeight : layersWindowHeight).peek();
+    const from = conversationWindowHeight.peek();
     const origin = e.clientY;
-    startDrag(e, (move) => resize(from - (move.clientY - origin), column));
+    startDrag(e, (move) =>
+      resizeConversationWindow(from - (move.clientY - origin), column),
+    );
   };
 
   return (
@@ -215,7 +198,7 @@ function ToolSplitter({
       aria-label={t('window.resize', { name })}
       aria-orientation="horizontal"
       onPointerDown={onPointerDown}
-      onDblClick={(e) => reset(columnHeight(e.currentTarget))}
+      onDblClick={(e) => resetConversationWindowHeight(columnHeight(e.currentTarget))}
     />
   );
 }

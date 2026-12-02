@@ -21,7 +21,6 @@ export interface ToolWindowMeta {
 
 const META: Readonly<Record<ToolWindowId, ToolWindowMeta>> = {
   tree: { icon: 'tree', title: () => t('panel.treeTitle'), tab: () => t('panel.tree') },
-  layers: { icon: 'layers', title: () => t('layer.title') },
   details: { icon: 'panelRight', title: () => t('panel.details') },
   conversation: { icon: 'conversation', title: () => t('conversation.title') },
   list: { icon: 'list', title: () => t('list.title'), tab: () => t('view.list') },

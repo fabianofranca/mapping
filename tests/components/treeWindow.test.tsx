@@ -143,7 +143,7 @@ describe('tree: selection from outside', () => {
 });
 
 describe('layer dots on the row', () => {
-  it('each marking shows the visible layers that reach it', () => {
+  it('each marking shows the layers that reach it', () => {
     const harness = createHarness(sampleProject());
     withContext(harness, <TreeWindow onSelect={vi.fn()} />);
     const dots = (name: string) =>
@@ -153,16 +153,6 @@ describe('layer dots on the row', () => {
     // A1 (M1/L1) and A2 (M1/L2); A3 (M2/L1).
     expect(dots('Porta')).toEqual(['Layer Lataria', 'Layer Vidros']);
     expect(dots('Maçaneta')).toEqual(['Layer Lataria']);
-  });
-
-  it('hiding a layer removes its dot', () => {
-    const harness = createHarness(sampleProject());
-    harness.ui.hiddenLayers.value = new Set(['L2']);
-    withContext(harness, <TreeWindow onSelect={vi.fn()} />);
-    const titles = [...rowOf('Porta').querySelectorAll<HTMLElement>('.tree-dot')].map(
-      (d) => d.title,
-    );
-    expect(titles).toEqual(['Layer Lataria']);
   });
 
   it('the image has no dots', () => {

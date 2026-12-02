@@ -1,13 +1,13 @@
-import { act, cleanup, screen, within } from '@testing-library/preact';
+import { act, cleanup, within } from '@testing-library/preact';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { t } from '../../src/i18n';
 import { locale } from '../../src/store/settings';
 import { goToAnnotation } from '../../src/store/ui';
 import { MarkingPanel } from '../../src/ui/MarkingPanel';
 import { layerOf } from '../model/specFixtures';
 import { roleProject, withRoles } from '../model/roleFixtures';
 import type { Json } from '../model/specV11Fixtures';
+import { addInLayer } from './annotationMenu';
 import { createHarness, renderLive } from './harness';
 
 beforeEach(() => {
@@ -42,11 +42,7 @@ async function openOwnerStep(edit: (s: Json) => void) {
   // pt-BR kept: shared fixture data asserted by tests/model (layer id of specV11Fixtures)
   const eventos = layerOf(harness.project(), 's', 'eventos');
   const layerName = harness.project().layers.find((l) => l.id === eventos)?.name ?? '';
-  await user.click(
-    await screen.findByRole('button', {
-      name: t('annotation.addIn', { layer: layerName }),
-    }),
-  );
+  await addInLayer(user, layerName);
   const dialog = await vi.waitFor(() => {
     const el = document.querySelector('dialog');
     if (!el) throw new Error('no dialog');

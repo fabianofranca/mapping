@@ -2,7 +2,6 @@ import { signal } from '@preact/signals';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   addComponentMarking,
-  createMarking,
   approximateMeasurer,
   setFieldValue,
   type ComponentCatalog,
@@ -13,9 +12,9 @@ import {
 import { createEditorDerived } from '../../src/store/derived';
 import { createProjectStore } from '../../src/store/history';
 import { createProjectActions } from '../../src/store/project';
-import { setMarkingDisplay, setShowComponentsOnPhotos } from '../../src/store/settings';
+import { setShowComponentsOnPhotos } from '../../src/store/settings';
 import { textMeasurer } from '../../src/store/textMeasure';
-import { createEditorUi, type EditorUi } from '../../src/store/ui';
+import { createEditorUi } from '../../src/store/ui';
 import { SPEC_ID, componentProject, testCatalog } from '../model/componentFixtures';
 import { NOTES_SPEC_ID, notesCatalog, notesProject } from '../model/notesFixtures';
 
@@ -60,13 +59,6 @@ function screen(): Project {
   return p;
 }
 
-/** Leaves only one layer visible (the "no annotation" filter applies to the visible ones). */
-function showOnly(ui: EditorUi, project: Project | null, layerId: string): void {
-  ui.hiddenLayers.value = new Set(
-    (project?.layers ?? []).filter((l) => l.id !== layerId).map((l) => l.id),
-  );
-}
-
 function setup(
   initial: Project = screen(),
   components: { catalog: ComponentCatalog } = { catalog },
@@ -101,7 +93,6 @@ function setup(
 const drawnText = (root: unknown): string => JSON.stringify(root);
 
 beforeEach(() => {
-  setMarkingDisplay('all');
   setShowComponentsOnPhotos(false);
 });
 afterEach(() => {
@@ -240,46 +231,8 @@ describe('derived: drawn markings', () => {
     expect(store.project.value?.markings).toHaveLength(3);
   });
 
-  it('the "no annotation" filter does not hide a marking that draws; the plain one follows the rule', () => {
-    // Container with a child, plus a plain marking with no annotation, in the container... and on the photo.
-    let p = add(screen(), 'C', 'row', box(100, 300, 300, 100));
-    p = add(p, 'K', 'text', box(100, 300, 100, 40), { parentId: 'C' });
-    p = createMarking(p, { id: 'P', containerId: 'I1', rect: box(500, 500, 50, 50) });
-    const { derived, ui, store } = setup(p);
-    setShowComponentsOnPhotos(true);
-    const layers = store.project.value?.layers ?? [];
-    const other = layers.find((l) => l.spec === null);
-    const typed = layers.find((l) => l.spec !== null);
-    if (!other || !typed) throw new Error('layers');
-    const drawable = ['T1', 'T2', 'C', 'K'];
-    for (const mode of ['hide', 'dim'] as const) {
-      setMarkingDisplay(mode);
-      // Only a layer without the components' annotations visible: they stay whole and drawn.
-      showOnly(ui, store.project.value, other.id);
-      const marks = derived.markingVisibility.value;
-      for (const id of drawable) expect(marks.get(id)).toBe('full');
-      expect(marks.get('P')).toBe(mode === 'hide' ? 'hidden' : 'dim');
-      expect([...derived.drawnMarkings.value].sort()).toEqual([...drawable].sort());
-      showOnly(ui, store.project.value, typed.id);
-      expect(derived.markingVisibility.value.get('C')).toBe('full');
-    }
-    // The selected marking keeps its normal visibility and the drawing stays in sight.
-    setMarkingDisplay('all');
-    ui.selection.value = { kind: 'marking', id: 'T1' };
-    expect(derived.markingVisibility.value.get('T1')).toBe('full');
-    expect([...derived.drawnMarkings.value].sort()).toEqual([...drawable].sort());
-    ui.selection.value = null;
-    expect(derived.markingVisibility.value.get('T1')).toBe('full');
-    // Without the option, nothing draws on the photo; the filter applies again to what does not draw.
-    setShowComponentsOnPhotos(false);
-    setMarkingDisplay('hide');
-    showOnly(ui, store.project.value, other.id);
-    expect(derived.drawnMarkings.value.size).toBe(0);
-    expect(derived.markingVisibility.value.get('T1')).toBe('hidden');
-  });
-
   it('in the container the component shows even with the photos option off', () => {
-    const { derived, actions, ui, store } = setup();
+    const { derived, actions } = setup();
     const bgContainer = actions.addBackgroundContainer({
       name: null,
       width: 400,
@@ -294,10 +247,6 @@ describe('derived: drawn markings', () => {
       typeId: 'row',
     });
     if (!created.ok) throw new Error('addComponent');
-    const other = store.project.value?.layers.find((l) => l.spec === null);
-    if (!other) throw new Error('layer');
-    setMarkingDisplay('hide');
-    showOnly(ui, store.project.value, other.id);
     expect(derived.markingVisibility.value.get(created.value.markingId)).toBe('full');
     expect([...derived.drawnMarkings.value]).toEqual([created.value.markingId]);
   });

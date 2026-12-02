@@ -6,12 +6,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import {
-  applySpecialization,
-  createProject,
-  parseSpecText,
-  serialize,
-} from '../../src/model';
+import { applySpecialization, parseSpecText, serialize } from '../../src/model';
 import { runBatch } from '../../mcp/batch';
 import { decodeImage } from '../../mcp/image/codecs';
 import type { Raster } from '../../mcp/image/raster';
@@ -23,6 +18,7 @@ import { renderMarking } from '../../mcp/renderImage';
 import { NOW } from '../model/fixtures';
 import { ok } from './proposalSupport';
 import { connect, type Connection } from './workspace';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 const LAYER = 'cccccccc-0000-4000-8000-000000000001';
 
@@ -144,7 +140,7 @@ function writeProject(name: string, card: Doc | null): void {
   writeCard(lib, card);
   const parsed = parseSpecText(readFileSync(join(lib, 'lib.spec.json'), 'utf8'));
   if (!parsed.ok) throw new Error(`invalid spec: ${JSON.stringify(parsed)}`);
-  let p = createProject({
+  let p = projectWithLayer({
     name,
     now: NOW,
     firstLayer: { id: LAYER, name: 'Layer 1', color: '#D32F2F' },

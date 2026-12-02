@@ -6,7 +6,6 @@ import {
   PROPOSAL_CONTAINER_CLASSES_FORMAT_VERSION,
   PROPOSAL_FORMAT_VERSION,
   applySpecialization,
-  createProject,
   serialize,
   specFiles,
   type Spec,
@@ -14,6 +13,7 @@ import {
 import { NOW } from '../model/fixtures';
 import { acceptAllAndApply, ok, propose, readProposal } from './proposalSupport';
 import { connect, type Connection } from './workspace';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 // Container classes (schema v23) in the MCP: `add_container` and `update_container` accept
 // `classes` (set → class id, `null` per set; `classes: null` removes them all); `get_container`
@@ -65,7 +65,7 @@ afterAll(async () => {
 function newProject(spec: Spec = SPEC, ...more: Spec[]): { name: string; dir: string } {
   const name = `classes-${++counter}`;
   const dir = join(root, 'projetos', name);
-  let p = createProject({
+  let p = projectWithLayer({
     name,
     now: NOW,
     firstLayer: { id: 'l1', name: 'Layer 1', color: '#D32F2F' },

@@ -149,7 +149,6 @@ describe('fitToMaterialization in a perspective', () => {
   const PERSPECTIVE: Perspective = {
     id: 'P',
     name: 'View',
-    hiddenLayers: [],
     items: [{ root: 'I1', x: 0, y: 0 }],
   };
 

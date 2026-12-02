@@ -108,14 +108,12 @@ function guideData(root: string): unknown {
         values: a.values,
         entries: a.entries,
       })),
-    // "Everyone" perspectives: the guide only filters containers (the items that are containers) and
-    // hidden layers; the position and the loose notes stay in the app. Arrivals carry the marking name.
+    // "Everyone" perspectives: the guide only filters containers (the items that are containers); the position and the loose notes stay in the app. Arrivals carry the marking name.
     perspectives: project.perspectives.map((p) => ({
       name: p.name,
       containers: p.items
         .map((item) => item.root)
         .filter((root) => project.containers.some((c) => c.id === root)),
-      hiddenLayers: p.hiddenLayers,
     })),
     arrivals: project.arrivals.map((arrival) => ({
       name: arrivalName(project, arrival.root),
@@ -151,7 +149,6 @@ function windowTitles(
   };
   return {
     tree: title('panel.tree'),
-    layers: title('layer.title'),
     details: title('panel.details'),
     conversation: title('conversation.title'),
     list: title('view.list'),

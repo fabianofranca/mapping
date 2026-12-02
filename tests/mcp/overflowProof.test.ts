@@ -14,7 +14,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   addContainer,
   applySpecialization,
-  createProject,
   parseSpecText,
   serialize,
   type Project,
@@ -25,6 +24,7 @@ import { Roots } from '../../mcp/paths';
 import { findProject, loadProject } from '../../mcp/projects';
 import { createServer } from '../../mcp/server';
 import { NOW } from '../model/fixtures';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 // CF10 (decisions 27 and 28): `plan_changes` and `propose_changes` instantiate the component of each
 // created or changed marking and return the "does not fit" in `issues` (`component-overflow`, without
@@ -273,7 +273,7 @@ async function workspace(withFonts: boolean): Promise<Workspace> {
   writeFileSync(join(dir, 'images', 'photo.png'), Buffer.from([0]));
   const parsed = parseSpecText(JSON.stringify(spec(withFonts)));
   if (!parsed.ok) throw new Error(`invalid spec: ${JSON.stringify(parsed)}`);
-  let p = createProject({
+  let p = projectWithLayer({
     name: 'Screens',
     now: NOW,
     firstLayer: { id: LAYER, name: 'Layer 1', color: '#D32F2F' },

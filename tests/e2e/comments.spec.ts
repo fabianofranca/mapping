@@ -1,3 +1,4 @@
+import { addAnnotationIn } from './freeLayerFixture';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -215,7 +216,7 @@ async function projectWithField(page: Page): Promise<Point> {
   await setIdentity(page);
   const at = await namedMarking(page, 1 / 3, 'Door');
   await applySpecialization(page, SDUI);
-  await page.getByRole('button', { name: 'Add annotation to layer Components' }).click();
+  await addAnnotationIn(page, 'Components');
   await page.getByRole('button', { name: /^Input/ }).click();
   const id = page.getByLabel('id', { exact: true });
   await id.fill('input_name');

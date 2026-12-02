@@ -13,7 +13,6 @@ import {
   applySpecialization,
   arrangeMarking,
   componentMinSize,
-  createProject,
   parseSpecText,
   serialize,
   setMarkingLocked,
@@ -30,6 +29,7 @@ import { findProject, loadProject, type LoadedProject } from '../../mcp/projects
 import { NOW } from '../model/fixtures';
 import { acceptAllAndApply, ok, propose } from './proposalSupport';
 import { connect, type Connection } from './workspace';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 // AR1 (decisions 1 to 7 of #2927): `arrange_marking` in the batch is the model's Arrange. The batch creates the
 // parent and its children with `inside` and ends with one `arrange_marking` on the outermost parent; the
@@ -52,7 +52,7 @@ function project(): Project {
     readFileSync(join(LIBRARY, 'arrange-slots.spec.json'), 'utf8'),
   );
   if (!parsed.ok) throw new Error('invalid arrange-slots');
-  const p = createProject({
+  const p = projectWithLayer({
     name: 'Screens',
     now: NOW,
     firstLayer: { id: LAYER, name: 'Layer 1', color: '#D32F2F' },

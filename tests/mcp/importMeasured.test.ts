@@ -8,7 +8,6 @@ import {
   ModelError,
   addContainer,
   applySpecialization,
-  createProject,
   parseSpecText,
   serialize,
 } from '../../src/model';
@@ -18,6 +17,7 @@ import { Roots } from '../../mcp/paths';
 import { findProject, loadProject } from '../../mcp/projects';
 import { createServer } from '../../mcp/server';
 import { NOW } from '../model/fixtures';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 // CF11 (decision 29): the `import_measured` batch op reads a tree of measured rectangles (inline or
 // from a `.json` inside the roots) and creates one marking per typed node, through the `sources` of the types
@@ -121,7 +121,7 @@ beforeAll(async () => {
   writeFileSync(join(lib, 'components', 'btn.json'), JSON.stringify(component));
   const parsed = parseSpecText(JSON.stringify(spec));
   if (!parsed.ok) throw new Error(`invalid spec: ${JSON.stringify(parsed)}`);
-  let p = createProject({
+  let p = projectWithLayer({
     name: 'Screens',
     now: NOW,
     firstLayer: { id: LAYER, name: 'Layer 1', color: '#D32F2F' },

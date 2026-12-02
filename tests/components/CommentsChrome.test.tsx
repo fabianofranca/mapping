@@ -1,9 +1,9 @@
 import { act, cleanup, render, screen, within } from '@testing-library/preact';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { shortcutFor } from '../../src/app/shortcuts';
 import { t } from '../../src/i18n';
-import type { Thread } from '../../src/model';
+import type { Project, Thread } from '../../src/model';
 import { clearIdentity, setIdentity } from '../../src/store/identity';
 import { locale } from '../../src/store/settings';
 import { composingAnchor } from '../../src/store/threadUi';
@@ -13,7 +13,7 @@ import {
   showToolWindow,
 } from '../../src/store/toolWindows';
 import { EditorContext } from '../../src/ui/EditorContext';
-import { LayersPanel } from '../../src/ui/LayersPanel';
+import { AnnotationsPanel } from '../../src/ui/AnnotationsPanel';
 import { StatusBar } from '../../src/ui/StatusBar';
 import { ToolStrip } from '../../src/ui/ToolStrip';
 import { ToolWindow } from '../../src/ui/ToolWindow';
@@ -152,12 +152,27 @@ describe.each(['pt-BR', 'en-US'] as const)('strip, tab and status bar (%s)', (la
   });
 });
 
+/** The Details Annotations section of M1 (cards of the layers Lataria and Vidros). */
+function layerCards(p: Project, readOnly: boolean) {
+  const marking = p.markings.find((m) => m.id === 'M1');
+  if (!marking) throw new Error('no M1');
+  return (
+    <AnnotationsPanel
+      project={p}
+      marking={marking}
+      readOnly={readOnly}
+      onGoToAnnotation={vi.fn()}
+      focusAnnotation={null}
+      onFocusDone={vi.fn()}
+    />
+  );
+}
+
 describe('Comment in the layer menu', () => {
-  it('opens a draft thread anchored to the layer and goes to the Details', async () => {
+  it('opens a draft thread anchored to the layer', async () => {
     const user = userEvent.setup();
-    hideToolWindow('details');
     const harness = await harnessWith([]);
-    renderLive(harness, (p) => <LayersPanel project={p} readOnly={false} />);
+    renderLive(harness, (p) => layerCards(p, false));
     const layer = harness.project().layers[0];
     if (!layer) throw new Error('no layer');
     await user.click(
@@ -168,13 +183,12 @@ describe('Comment in the layer menu', () => {
     });
     await user.click(within(menu).getByRole('menuitem', { name: t('comments.layer') }));
     expect(composingAnchor(harness.ui)).toEqual({ kind: 'layer', id: layer.id });
-    expect(isToolWindowOpen('details')).toBe(true);
   });
 
   it('is disabled in read-only and in review', async () => {
     const user = userEvent.setup();
     const harness = await harnessWith([], true);
-    renderLive(harness, (p) => <LayersPanel project={p} readOnly={true} />);
+    renderLive(harness, (p) => layerCards(p, true));
     const layer = harness.project().layers[0];
     if (!layer) throw new Error('no layer');
     await user.click(
@@ -186,7 +200,7 @@ describe('Comment in the layer menu', () => {
     ).toBe(true);
     cleanup();
     const h2 = await harnessWith([]);
-    renderLive(h2, (p) => <LayersPanel project={p} readOnly={false} />);
+    renderLive(h2, (p) => layerCards(p, false));
     act(() => h2.store.setReviewing('R'));
     await user.click(
       screen.getByRole('button', { name: t('layer.more', { name: layer.name }) }),
