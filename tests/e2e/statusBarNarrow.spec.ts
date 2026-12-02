@@ -214,7 +214,7 @@ test.describe('readable path at 900×720 (BS3)', () => {
     await expect(page.locator('.review-canvas-controls')).toBeVisible();
     // pt-BR kept: UI text in pt-BR (locale pinned above)
     await page
-      .getByRole('button', { name: /^Atual$/ })
+      .getByRole('button', { name: /^Antes$/ })
       .first()
       .click();
     await page.getByRole('button', { name: 'Promo banner', exact: true }).first().click();
