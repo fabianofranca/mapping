@@ -1,4 +1,11 @@
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -226,20 +233,31 @@ const CASES: Case[] = [
     library: 'materialized-size',
     operations: [
       ...creation(),
-      op({ op: 'update_marking', marking: '$a', rect: { x: 900, y: 280, width: 8, height: 8 } }),
+      op({
+        op: 'update_marking',
+        marking: '$a',
+        rect: { x: 900, y: 280, width: 8, height: 8 },
+      }),
     ],
   },
   {
     name: 'a label moved by update_marking move',
     library: 'materialized-size',
-    operations: [...creation(), op({ op: 'update_marking', marking: '$a', move: { dx: 30, dy: 12 } })],
+    operations: [
+      ...creation(),
+      op({ op: 'update_marking', marking: '$a', move: { dx: 30, dy: 12 } }),
+    ],
   },
   {
     name: 'fit_marking after a stretched rect',
     library: 'materialized-size',
     operations: [
       ...creation(),
-      op({ op: 'update_marking', marking: '$bar', rect: { x: 40, y: 200, width: 400, height: 90 } }),
+      op({
+        op: 'update_marking',
+        marking: '$bar',
+        rect: { x: 40, y: 200, width: 400, height: 90 },
+      }),
       op({ op: 'fit_marking', marking: '$bar' }),
       op({ op: 'fit_marking', marking: '$box' }),
     ],
@@ -284,7 +302,12 @@ const CASES: Case[] = [
         annotation: slot('dot'),
         rect: { x: 60, y: 60, width: 40, height: 40 },
       }),
-      op({ op: 'create_marking', as: '$dot2', inside: '$panel', annotation: slot('dot') }),
+      op({
+        op: 'create_marking',
+        as: '$dot2',
+        inside: '$panel',
+        annotation: slot('dot'),
+      }),
     ],
   },
   {
@@ -332,7 +355,12 @@ const CASES: Case[] = [
         }),
       ),
       op({ op: 'create_marking', as: '$row', inside: '$cells', annotation: slot('row') }),
-      op({ op: 'create_marking', as: '$in', inside: '$row', annotation: slot('label', { text: 'x' }) }),
+      op({
+        op: 'create_marking',
+        as: '$in',
+        inside: '$row',
+        annotation: slot('label', { text: 'x' }),
+      }),
     ],
   },
   {
@@ -366,7 +394,10 @@ const CASES: Case[] = [
   {
     name: 'wrap_items over deferred creations',
     library: 'materialized-size',
-    operations: [...creation(), op({ op: 'wrap_items', as: '$wrap', items: ['$box', '$bar'], name: 'Wrap' })],
+    operations: [
+      ...creation(),
+      op({ op: 'wrap_items', as: '$wrap', items: ['$box', '$bar'], name: 'Wrap' }),
+    ],
   },
   {
     name: 'update_specialization after a deferred batch',
@@ -374,7 +405,10 @@ const CASES: Case[] = [
     operations: [
       ...creation(),
       labelIn('$c', '$box', LONG),
-      op({ op: 'update_specialization', file: join(base, 'updated', 'materialized-size') }),
+      op({
+        op: 'update_specialization',
+        file: join(base, 'updated', 'materialized-size'),
+      }),
       labelIn('$d', '$box', 'After the update'),
     ],
   },
@@ -455,6 +489,38 @@ const CASES: Case[] = [
     ],
   },
   {
+    name: 'creations inside an observation parent next to a tree that grows',
+    library: 'materialized-size',
+    operations: [
+      ...creation(),
+      op({
+        op: 'create_marking',
+        as: '$outer',
+        container: '$screen',
+        rect: { x: 20, y: 60, width: 500, height: 200 },
+      }),
+      op({ op: 'update_annotation', annotation: '$aText', values: { text: LONG } }),
+      op({
+        op: 'create_marking',
+        as: '$c',
+        inside: '$outer',
+        annotation: sized('label', { text: 'Centered in a plain parent' }),
+      }),
+      op({
+        op: 'create_marking',
+        as: '$d',
+        inside: '$outer',
+        annotation: sized('label', { text: 'Second one' }),
+      }),
+    ],
+  },
+  {
+    name: 'a creation inside a reference that does not resolve',
+    library: 'materialized-size',
+    errors: 1,
+    operations: [...creation(), labelIn('$bad', '$nowhere', 'x')],
+  },
+  {
     name: 'delete_annotation of the component type of a parent',
     library: 'materialized-size',
     operations: [...creation(), op({ op: 'delete_annotation', annotation: '$aText' })],
@@ -490,7 +556,14 @@ const CASES: Case[] = [
     library: 'materialized-size',
     operations: [
       ...creation(),
-      op({ op: 'add_container', as: '$other', name: 'Other', width: 500, height: 200, background: '#EEEEEE' }),
+      op({
+        op: 'add_container',
+        as: '$other',
+        name: 'Other',
+        width: 500,
+        height: 200,
+        background: '#EEEEEE',
+      }),
       op({
         op: 'create_marking',
         as: '$otherBox',
@@ -526,7 +599,10 @@ const CASES: Case[] = [
         op: 'create_marking',
         as: '$card',
         inside: '$column',
-        annotation: m3('m3-card', { headline: 'Headline', body: 'A body that wraps over more than one line' }),
+        annotation: m3('m3-card', {
+          headline: 'Headline',
+          body: 'A body that wraps over more than one line',
+        }),
       }),
       op({
         op: 'create_marking',
@@ -554,7 +630,12 @@ const CASES: Case[] = [
         annotation: m3('m3-column'),
         rect: { x: 20, y: 20, width: 100, height: 100 },
       }),
-      op({ op: 'create_marking', as: '$row', inside: '$column', annotation: m3('m3-row') }),
+      op({
+        op: 'create_marking',
+        as: '$row',
+        inside: '$column',
+        annotation: m3('m3-row'),
+      }),
       op({
         op: 'create_marking',
         as: '$chip',

@@ -5,6 +5,11 @@ import type { Operation } from './operations';
 // an operation that is not on this list, and at the end of the batch). The list only shrinks: a case of
 // `tests/mcp/batchLayoutParity.test.ts` that differs between the deferred and the per-operation layout takes that operation
 // (or that argument condition) off it.
+//
+// Off the list by the parity suite: `create_marking` with `inside` a marking that draws a component (a slot). The step's
+// description cites the rectangle the child was placed at (`x`, `y`), which depends on the laid-out geometry of the
+// slot's siblings, so only the per-operation layout reproduces that text. A creation `inside` an observation marking
+// stays blind (its rectangle comes from the parent's own, which the layout never moves).
 
 const BLIND_OPERATIONS: ReadonlySet<string> = new Set([
   'move_marking',
@@ -32,13 +37,21 @@ const BLIND_UPDATE_MARKING_KEYS: ReadonlySet<string> = new Set([
 
 /**
  * Whether the operation can run before the pending trees are laid out: it does not read the geometry the layout
- * writes. Every other operation (`create_marking` with a `rect`, `fit_marking`, `snap_to_anchor`, `wrap_items`, the
+ * writes. `insideIsObservation` says whether the `inside` reference of a creation points to an observation marking
+ * (the batch resolves aliases and ids). Every other operation (`create_marking` with a `rect`, `fit_marking`, `snap_to_anchor`, `wrap_items`, the
  * specialization, container, page and perspective operations, `delete_marking`, `update_marking` with geometry...) gets
  * the pending trees laid out first.
  */
-export function isBlindOperation(op: Operation): boolean {
+export function isBlindOperation(
+  op: Operation,
+  insideIsObservation: (ref: string) => boolean,
+): boolean {
   if (BLIND_OPERATIONS.has(op.op)) return true;
-  if (op.op === 'create_marking') return op.inside !== undefined && op.anchor === undefined;
+  if (op.op === 'create_marking') {
+    return (
+      op.inside !== undefined && op.anchor === undefined && insideIsObservation(op.inside)
+    );
+  }
   if (op.op === 'update_marking') {
     return Object.entries(op).every(
       ([key, value]) => value === undefined || BLIND_UPDATE_MARKING_KEYS.has(key),

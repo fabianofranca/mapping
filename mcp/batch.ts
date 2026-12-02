@@ -89,6 +89,7 @@ import {
   markingDeletionImpact,
   nextLayerColor,
   pastedFileName,
+  natureOf,
   projectIndex,
   projectIssues,
   projectLayerFor,
@@ -530,7 +531,8 @@ class Batch {
           throw new ToolError('duplicate-alias', `alias repeated in the batch: ${alias}`);
         }
         // An operation that may read the geometry of a materialized tree finds the pending trees laid out.
-        if (!isBlindOperation(op)) this.layOutPending();
+        if (!isBlindOperation(op, (ref) => this.isObservationMarking(ref)))
+          this.layOutPending();
         const step = await this.apply(op);
         this.checkRowAliases(step, [alias, secondAlias]);
         this.p = step.project;
@@ -623,6 +625,18 @@ class Batch {
     };
   }
 
+  /** Whether `ref` (an alias, id or reference) points to an existing observation marking; anything else, so a failing reference, is not. */
+  private isObservationMarking(ref: string): boolean {
+    try {
+      const id = this.item(ref, 'm');
+      return (
+        projectIndex(this.p).markings.has(id) && natureOf(this.p, id) === 'observation'
+      );
+    } catch {
+      return false;
+    }
+  }
+
   /**
    * A flush of the continuous layout (stage #3560, decision 6): lays out the trees that changed since the last
    * flush, with the batch's current catalog, through the same function as the per-operation layout (a delta of the
@@ -630,7 +644,12 @@ class Batch {
    */
   private layOutPending(): void {
     if (this.p === this.laidOut) return;
-    this.p = layoutAfterOperation(this.laidOut, this.p, this.catalog, this.measurer).project;
+    this.p = layoutAfterOperation(
+      this.laidOut,
+      this.p,
+      this.catalog,
+      this.measurer,
+    ).project;
     this.laidOut = this.p;
   }
 

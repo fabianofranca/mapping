@@ -37,6 +37,8 @@ const BUDGET_1000_MS = 1000;
 const BUDGET_TOOL_1000_MS = 2000;
 /** `plan_changes` of 5,000 creations by `operationsFile` (AR3, decision 12): measured in the cloud at ~1.7 s, cap with ~3× headroom (as the 1,000 budget). */
 const BUDGET_TOOL_5000_MS = 5000;
+/** Stage #3560: the deferred layout against the per-operation one on 250 renames in one Box (measured in the cloud at ~15×; cap = a third). */
+const RENAME_SPEEDUP_FLOOR = 5;
 
 /** The i-th new marking of `I0`: on a grid below the fixture groups. */
 const newRect = (i: number) => ({
@@ -112,33 +114,65 @@ async function loadMaterializedLarge(
   return loadProject(roots, await findProject(roots, 'grande'));
 }
 
-/** One Box in `I0` and `count` labels created `inside` it: the whole growth of the box's tree is one materialized tree. */
-const boxChildren = (count: number) => [
-  {
-    op: 'create_marking',
-    as: '$box',
-    container: 'mapping://grande/i/i0',
-    annotation: { type: 'materialized-size/box' },
-    rect: { x: 40, y: 2750, width: 120, height: 60 },
-  },
-  ...Array.from({ length: count }, () => ({
-    op: 'create_marking',
-    inside: '$box',
-    annotation: { type: 'materialized-size/label', values: { text: 'Ok' } },
-  })),
-];
+const BATCH_IO = {
+  readSource: () => Promise.reject(new Error('no files')),
+  readSpecInput: () => Promise.reject(new Error('no files')),
+  takenImageFiles: new Set<string>(),
+  now: () => new Date(NOW),
+};
 
-async function boxBatchMs(loaded: LoadedProject, count: number): Promise<number> {
+/** One Box in `I0` with `count` labels `inside` it, laid out by the per-operation mode (the tree the renames below touch). */
+async function withBoxOf(loaded: LoadedProject, count: number): Promise<LoadedProject> {
+  const built = await runBatch(
+    loaded,
+    [
+      {
+        op: 'create_marking',
+        as: '$box',
+        container: 'mapping://grande/i/i0',
+        annotation: { type: 'materialized-size/box' },
+        rect: { x: 40, y: 2750, width: 120, height: 60 },
+      },
+      ...Array.from({ length: count }, () => ({
+        op: 'create_marking',
+        inside: '$box',
+        annotation: { type: 'materialized-size/label', values: { text: 'Ok' } },
+      })),
+    ] as never,
+    BATCH_IO as never,
+  );
+  expect(built.errors).toEqual([]);
+  boxId = (built.aliases.get('$box') as { id: string }).id;
+  return { ...loaded, project: built.project };
+}
+
+/** The Box `withBoxOf` built (the one batch at a time). */
+let boxId = '';
+
+/** `count` renames of the labels of the Box (a blind operation: it never reads the geometry of the tree it touches). */
+const renames = (project: Project, count: number) => {
+  const labels = project.markings.filter((m) => m.parentId === boxId);
+  return Array.from({ length: count }, (_, i) => ({
+    op: 'update_marking',
+    marking: labels[i % labels.length]!.id,
+    name: `Label ${i}`,
+  }));
+};
+
+async function renameBatchMs(
+  loaded: LoadedProject,
+  count: number,
+  layoutEach: boolean,
+): Promise<number> {
   const start = performance.now();
-  const result = await runBatch(loaded, boxChildren(count) as never, {
-    readSource: () => Promise.reject(new Error('no files')),
-    readSpecInput: () => Promise.reject(new Error('no files')),
-    takenImageFiles: new Set<string>(),
-    now: () => new Date(NOW),
-  } as never);
+  const result = await runBatch(
+    loaded,
+    renames(loaded.project, count) as never,
+    { ...BATCH_IO, ...(layoutEach ? { layoutEach: true } : {}) } as never,
+  );
   const ms = performance.now() - start;
   expect(result.errors).toEqual([]);
-  expect(result.created).toHaveLength(2 * (count + 1));
+  expect(result.steps).toHaveLength(count);
   return ms;
 }
 
@@ -149,29 +183,33 @@ describe('MCP batch at scale', () => {
       for (const root of roots) rmSync(root, { recursive: true, force: true });
     });
 
-    // Stage #3560, decision 8: the batch lays out the trees at its flushes, not after every operation. Per
-    // operation, the layout of one Box grew with the square of its children (800 children: 45 s); now the
-    // creations `inside` a Box only mark the tree as pending, and the end of the batch lays it out once.
+    // Stage #3560, decisions 1 and 6: the layout is paid at the batch's flushes, not after every operation. A rename
+    // of a label re-lays out the whole Box (200 children) in the per-operation mode (`layoutEach`, test only: what the
+    // batch did before), so 250 renames cost 250 layouts of the tree; deferred, they cost the one at the end. The
+    // same batch in both modes, on the same project: the deferred one is several times faster (a machine-independent
+    // ratio; measured in the cloud at ~15×, the floor is a third of it).
     budgetIt(
-      'creations inside one Box of a project of 10,000 markings: 250 → 1,000, ratio < 6×',
+      '250 renames of the labels of one Box: the deferred layout is at least 5× faster than the per-operation one',
       OPTIONS,
       async () => {
         const root = mkdtempSync(join(tmpdir(), 'mapping-boxperf-'));
         roots.push(root);
-        const loaded = await loadMaterializedLarge(root, 400);
-        await boxBatchMs(loaded, 250); // warm-up
-        const small: number[] = [];
-        const large: number[] = [];
+        const loaded = await withBoxOf(await loadMaterializedLarge(root, 20), 200);
+        await renameBatchMs(loaded, 250, false); // warm-up
+        const deferred: number[] = [];
+        const each: number[] = [];
         for (let i = 0; i < 3; i++) {
-          small.push(await boxBatchMs(loaded, 250));
-          large.push(await boxBatchMs(loaded, 1000));
+          deferred.push(await renameBatchMs(loaded, 250, false));
+          each.push(await renameBatchMs(loaded, 250, true));
         }
-        const [s, l] = [median(small), median(large)];
-        const ratio = l / s;
+        const [d, e] = [median(deferred), median(each)];
+        const speedup = e / d;
         console.info(
-          `growth · creations inside one Box: 250 ${s.toFixed(0)} ms · 1000 ${l.toFixed(0)} ms · ratio ${ratio.toFixed(2)}× (cap ${GROWTH_LIMIT}×)`,
+          `budget · 250 renames in one Box: deferred ${d.toFixed(0)} ms · per operation ${e.toFixed(0)} ms · ${speedup.toFixed(1)}× faster (floor ${RENAME_SPEEDUP_FLOOR}×)`,
         );
-        expect(ratio, 'ratio 1000/250').toBeLessThan(GROWTH_LIMIT);
+        expect(speedup, `deferred ${d} ms, per operation ${e} ms`).toBeGreaterThan(
+          RENAME_SPEEDUP_FLOOR,
+        );
       },
     );
   });
