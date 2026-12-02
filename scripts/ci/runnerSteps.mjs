@@ -71,6 +71,9 @@ export function parseArgs(argv) {
   for (const k of ['worktree', 'script', 'prompt', 'allow'])
     if (!existsSync(out[k])) throw new Error(`--${k} does not exist: ${out[k]}`);
   out.quota = parseQuota(out.quota);
+  const runDir = path.join(out['job-dir'], `run-${out.run}`);
+  if (existsSync(runDir) && readdirSync(runDir).length > 0)
+    throw new Error(`${runDir} already has files: use a new --run number.`);
   return out;
 }
 
@@ -124,7 +127,7 @@ function readTail(file) {
 }
 
 function git(cwd, args) {
-  return execFileSync('git', args, {
+  return execFileSync('git', ['--literal-pathspecs', ...args], {
     cwd,
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -177,16 +180,18 @@ function runLogged(command, argv, options, logFile) {
   const before = existsSync(logFile) ? statSync(logFile).size : 0;
   const fd = openSync(logFile, 'a');
   let status;
+  let signal;
   let error;
   try {
     const r = spawnSync(command, argv, { ...options, stdio: ['ignore', fd, fd] });
     status = r.status;
+    signal = r.signal;
     error = r.error;
   } finally {
     closeSync(fd);
   }
   const added = readFileSync(logFile).subarray(before).toString('utf8');
-  return { status, error, output: added };
+  return { status, signal, error, output: added };
 }
 
 function runPrivateScript(args, runDir) {
@@ -223,8 +228,10 @@ function errorLogTail(runDir) {
 }
 
 function describeRunFailure(run) {
+  if (run.error?.code === 'ETIMEDOUT') return 'the private script timed out';
   if (run.error) return `the private script could not run: ${run.error.message}`;
-  if (run.status === null) return 'the private script was killed (timeout)';
+  if (run.status === null)
+    return `the private script was killed by ${run.signal ?? 'a signal'}`;
   if (run.status === SIGN_IN_EXIT)
     return `the private script could not decrypt the sign-in token (exit ${SIGN_IN_EXIT})`;
   return `the private script exited ${run.status}`;
@@ -321,7 +328,17 @@ export function execute(args) {
     return failed('run', a.ok ? reason : `${reason}; ${line}`, errorLogTail(runDir));
   }
   if (!a.ok) return failed('audit', a.reason, line);
-  const outside = scopeCheck(args);
+  let outside;
+  try {
+    outside = scopeCheck(args);
+  } catch (e) {
+    const message = e instanceof Error ? e.message : String(e);
+    return failed(
+      'scope',
+      `scope check failed: ${message.split('\n')[0]}`,
+      tailOf(message),
+    );
+  }
   if (outside.length > 0)
     return failed(
       'scope',

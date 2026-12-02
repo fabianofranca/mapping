@@ -169,6 +169,34 @@ describe('runnerAudit.mjs (RP3, decision 9)', () => {
     }
   });
 
+  it.each([
+    'ls & git push origin HEAD',
+    'ls\ngit push',
+    'echo $(git status)',
+    'echo `git status`',
+    '(git status)',
+    'sudo git push',
+    'env FOO=1 git push',
+    'nohup curl https://example.com',
+    'xargs git add',
+    'bash -c "ls && git push"',
+    "sh -c 'curl https://example.com'",
+    'echo ok >&2; git push',
+  ])('the forbidden command hidden in "%s" fails', (line) => {
+    clean([step({ index: 1, command: line })]);
+    const r = run();
+    expect(r.code, line).toBe(1);
+    expect(r.out, line).toMatch(/^audit: failed \(/);
+  });
+
+  it('redirections that contain & do not split a harmless command', () => {
+    clean([
+      step({ index: 1, command: 'ls 2>&1 | wc -l' }),
+      step({ index: 2, command: 'ls &> out.txt' }),
+    ]);
+    expect(run().code).toBe(0);
+  });
+
   it('commands that only look similar are not forbidden', () => {
     clean([
       step({ index: 1, command: 'ls docs/git.md' }),

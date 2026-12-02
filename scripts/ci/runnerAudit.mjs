@@ -28,7 +28,11 @@ function isObject(v) {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
 }
 
-/** Splits a command line into its segments on `;`, `&&`, `||` and `|`, outside quotes. */
+/**
+ * Splits a command line into its segments on `;`, `&&`, `||`, `|`, a lone `&`, a newline, a backtick and
+ * parentheses (so `$(…)` and `(…)` expose their command), outside quotes. A `&` that belongs to a redirection
+ * (`2>&1`, `&>`) does not split.
+ */
 export function segments(line) {
   const out = [];
   let cur = '';
@@ -38,17 +42,12 @@ export function segments(line) {
     if (quote) {
       cur += c;
       if (c === quote) quote = '';
-      continue;
-    }
-    if (c === '"' || c === "'") {
+    } else if (c === '"' || c === "'") {
       quote = c;
       cur += c;
-    } else if (c === ';' || c === '|' || c === '&') {
-      if ((c === '|' || c === '&') && line[i + 1] === c) i++;
-      else if (c === '&') {
-        cur += c;
-        continue;
-      }
+    } else if (c === '&' && (line[i - 1] === '>' || line[i + 1] === '>')) {
+      cur += c;
+    } else if (';|&\n`()'.includes(c)) {
       out.push(cur);
       cur = '';
     } else cur += c;
@@ -57,16 +56,46 @@ export function segments(line) {
   return out.map((s) => s.trim()).filter((s) => s !== '');
 }
 
-/** Words of a segment, dropping leading `VAR=value` assignments and the directory of the program. */
+const WRAPPERS = new Set([
+  'sudo',
+  'env',
+  'nohup',
+  'time',
+  'command',
+  'exec',
+  'xargs',
+  'nice',
+  'stdbuf',
+]);
+const SHELL_C = /^(?:\S*\/)?(?:ba|z|da|k)?sh\s+-\w*c\w*\s+(['"])([\s\S]*)\1$/;
+
+/** Words of a segment, dropping leading `VAR=value` assignments, wrappers with their flags and the program's directory. */
 function words(segment) {
   const ws = segment.split(/\s+/).filter((w) => w !== '');
-  while (ws.length > 0 && /^[A-Za-z_][A-Za-z0-9_]*=/.test(ws[0])) ws.shift();
+  const dropLeading = () => {
+    while (ws.length > 0 && /^[A-Za-z_][A-Za-z0-9_]*=/.test(ws[0])) ws.shift();
+  };
+  dropLeading();
   if (ws.length > 0) ws[0] = ws[0].replace(/^.*\//, '');
-  return ws;
+  while (ws.length > 1 && WRAPPERS.has(ws[0])) {
+    ws.shift();
+    while (ws.length > 0 && ws[0].startsWith('-')) ws.shift();
+    dropLeading();
+    ws[0] = ws[0]?.replace(/^.*\//, '');
+  }
+  return ws.filter((w) => w !== undefined);
 }
 
 /** The reason a segment is forbidden, or null. */
 export function forbiddenReason(segment) {
+  const shell = SHELL_C.exec(segment);
+  if (shell) {
+    for (const inner of segments(shell[2])) {
+      const why = forbiddenReason(inner);
+      if (why) return why;
+    }
+    return null;
+  }
   const ws = words(segment);
   const program = ws[0];
   if (program === undefined) return null;

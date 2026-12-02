@@ -39,6 +39,7 @@ if (s.stream) writeFileSync(path.join(out, 'stream.jsonl'), s.stream.join('\\n')
 if (s.bypass !== undefined) writeFileSync(path.join(out, 'bypass-denied.log'), s.bypass);
 if (s.errorLog) writeFileSync(path.join(out, 'error.log'), s.errorLog);
 if (s.quota) writeFileSync(path.join(out, 'quota.txt'), s.quota);
+if (s.killSelf) process.kill(process.pid, 'SIGKILL');
 process.exit(s.exit ?? 0);
 `;
 
@@ -110,6 +111,7 @@ function ok(tokens = { in: 100, out: 20, cache: 300 }, duration = 5): string[] {
 
 type Scenario = {
   exit?: number;
+  killSelf?: boolean;
   stream?: string[];
   bypass?: string;
   errorLog?: string;
@@ -435,6 +437,33 @@ describe('runnerSteps.mjs (RP3, decision 20)', () => {
     expect(usageJson()).not.toHaveProperty('q5h');
     expect(usageJson()).not.toHaveProperty('qweek');
     expect(String(r.json.usage)).not.toContain('q5h');
+  });
+
+  it('a private script killed by a signal is reported with the signal, not as a timeout', () => {
+    scenario(1, { killSelf: true, stream: ok(), bypass: '' });
+    const r = steps(1);
+    expect(r.json).toMatchObject({ step: 'run', result: 'failed' });
+    expect(String(r.json.reason)).toContain('SIGKILL');
+    expect(String(r.json.reason)).not.toContain('timeout');
+  });
+
+  it('a git failure in the scope check is a failed scope step with the JSON line, not a usage error', () => {
+    scenario(1, { stream: ok(), bypass: '' });
+    rmSync(path.join(worktree, '.git'), { recursive: true, force: true });
+    const r = steps(1);
+    expect(r.code).toBe(1);
+    expect(r.json).toMatchObject({ run: 1, step: 'scope', result: 'failed' });
+    expect(String(r.json.reason)).toContain('scope check failed');
+    expect(String(r.json.usage)).toContain('runs=1');
+  });
+
+  it('a run folder that already has files is a usage error: the audit must see one run only', () => {
+    scenario(1, { stream: ok(), bypass: '' });
+    expect(steps(1).code).toBe(0);
+    const again = steps(1);
+    expect(again.code).toBe(2);
+    expect(again.err).toContain('run-1');
+    expect(usageJson()).toMatchObject({ runs: 1 });
   });
 
   it('a failed run still updates usage.json', () => {
