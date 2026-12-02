@@ -158,6 +158,23 @@ describe('docs/WORKER-PROTOCOL.md', () => {
     expect(body).toContain('`gh api`');
   });
 
+  it('states which pieces later phases of the stage deliver', () => {
+    const intro = text.split('\n## ')[0] ?? '';
+    expect(intro).toContain('later phases of stage #3404');
+    for (const piece of [
+      'painel.py brief',
+      'queue-runner',
+      'runnerSteps.mjs',
+      'runnerAudit.mjs',
+    ]) {
+      expect(intro, piece).toContain(piece);
+    }
+  });
+
+  it('Runner steps: a run failure that is not sign-in or audit is reported, not retried', () => {
+    expect(section('Runner steps')).toContain('run failed: <reason>');
+  });
+
   it('Checks before any push: allowlist, scope check and gates', () => {
     const body = section('Checks before any push');
     expect(body).toContain('{"permissions":{"allow":["command(pwd)"]}}');
@@ -197,6 +214,7 @@ describe('docs/WORKER-PROTOCOL.md', () => {
       expect(body).toContain(`\`${cmd}\``);
     }
     expect(body).toContain('fail-closed');
+    expect(body).toContain('best-effort');
     expect(body).toContain('`state: ERROR`');
   });
 
@@ -298,9 +316,6 @@ describe('docs/WORKER-PROTOCOL.md', () => {
       'tool-b',
     ]);
     for (const id of ids) expect(generic.has(id as string), `tool id "${id}"`).toBe(true);
-    for (const id of text.matchAll(/`(claude-code|generic-runner|tool-a|tool-b)`/g)) {
-      expect(id[1]).toBeDefined();
-    }
   });
 
   it('names no third-party product, model or private repository', () => {

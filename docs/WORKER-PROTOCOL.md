@@ -4,6 +4,8 @@ How a stage pinned to another harness runs from the queue's job board while Clau
 
 The protocol is tool-agnostic: this repository names no second harness, model, quota bucket or private repository. The text says "the second harness", "its headless CLI", "the private credentials repository" and "the private script"; examples use the generic tool ids `claude-code`, `generic-runner`, `tool-a` and `tool-b`. The concrete tier → model map, the runner environment name, the credentials repository, the private script's path and the quota bucket ids live only in the private store's `config/tools.json`.
 
+This protocol is written ahead of the code it names: `painel.py brief` and the other `painel.py` additions, `scripts/ci/runnerAudit.mjs`, `scripts/ci/runnerSteps.mjs` and the `queue-runner` skill are delivered by later phases of stage #3404 (RP2 to RP4) and the coordinator adapter by RP5; no job is handed to a runner before the epic is merged and the prerequisites at the end of this file are met.
+
 Every runner reads this file, `.agents/skills/queue-runner/SKILL.md` and `AGENTS.md` explicitly, with no reliance on discovery (`docs/HARNESSES.md`).
 
 ## Roles
@@ -51,7 +53,7 @@ The bracketed lines are optional; there is no other text. The runner attaches an
 3. Send `Runner <job-id>: started` to the coordinator (it has already claimed the job with this session's id).
 4. Make the worktree `/tmp/runner-wt/<job-id>` on `branch`, from `origin/epic/<name>` (or the `Resume:` branch), run `npm ci` and push the branch at once: this checks push access before any CLI run.
 5. Write the prompt and the allowlist (see "Checks before any push") into the job folder (see "Logs"), then run `scripts/ci/runnerSteps.mjs` **as a background command** and wait for its exit: a run plus the gates takes longer than a foreground command may.
-6. Read its summary. An audit failure stops the job (see "Sandbox audit"); a `run` failure with the private script's exit 3, or a sign-in error in the CLI's error log, stops it as a sign-in failure (see "Sign-in token").
+6. Read its summary. An audit failure stops the job (see "Sandbox audit"); a `run` failure with the private script's exit 3, or a sign-in error in the CLI's error log, stops it as a sign-in failure (see "Sign-in token"). Any other `run` failure (a timeout, a crash, a non-zero exit) is not retried by the runner: it pushes nothing new and notifies `failed` with the note `run failed: <reason>`, and the coordinator counts the attempt (see "Failure, retry and handoff").
 7. A failing `scope` or `gates` step goes back to the CLI with the summary's tail as the next run of step 5, up to `max_local_gate_cycles`.
 8. Run the review when `review` is not `none` (see below).
 9. Commit with the session's git identity. Push and open the PR to the epic ("Parte de #<sub-issue>", the usual sections of `docs/PROCESS.md`, plus a "Runner audit" section with the audit summary lines and the usage), with the `mcp-rc` label when `mcp_rc: yes`.
@@ -103,7 +105,7 @@ It prints one summary line, `audit: ok|failed (<reason>); steps <n>; commands <n
 - a command (any segment split on `;`, `&&`, `||` or `|`) starts with `git`, `gh`, `curl`, `wget` or `ssh`, or is `npm install`, `npm i`, `npm ci` or `npx --yes`/`npx -y`;
 - the folder has no `*.jsonl` or more than one; a line is not JSON; an `event` is not `init`, `step_update` or `result`; a `run_command` step has no string `CommandLine`; or the `result` event or its `usage` is missing.
 
-Other commands outside the allowlist are only counted.
+Other commands outside the allowlist are only counted. The command check reads what the stream log shows and is **best-effort**: the control that denies a bypass is the private script's `PreToolUse` hook, and the audit's job is to fail closed on its evidence (the missing or non-empty `bypass-denied.log`, a denied step) and to catch the forbidden commands it can recognize.
 
 **Why.** A bypassed command would run with the session's network and git credentials, the CLI controls the code it runs, and the CLI needs no bypass. On an audit failure the runner pushes nothing new and notifies `failed` with `audit: <reason>`; the coordinator emits it and sets the stage `esperando dono` with a notice to the owner. It is a security finding: no automatic retry.
 
