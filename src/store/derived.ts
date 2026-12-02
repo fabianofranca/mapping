@@ -37,6 +37,8 @@ import {
   projectIssues,
   reviewKey,
   canConcludeProposal,
+  replacementPairs,
+  replacementWarnings as replacementWarningsOf,
   reviewProgress,
   reviewTree,
   sceneRemoteImageUrls,
@@ -81,6 +83,8 @@ import {
   type ReviewFilters,
   type ReviewProgress,
   type ProjectWithRemoved,
+  type ReplacementPairs,
+  type ReplacementWarning,
   type ReviewTree,
   latestRevisionSummary,
   visibleRevisedChanges,
@@ -295,6 +299,8 @@ export const fullVisibility = memoByProject(
 );
 const NO_LAYER_IDS: ReadonlySet<string> = new Set();
 const NO_REMOVED_KEYS: ReadonlySet<string> = new Set();
+const NO_REPLACEMENTS: ReplacementPairs = { pairs: [], of: new Map() };
+const NO_REPLACEMENT_WARNINGS: readonly ReplacementWarning[] = [];
 
 /** A specialization with drawings, for the canvas filter's list. */
 export interface DrawingSpec {
@@ -1364,6 +1370,16 @@ export interface ReviewDerived {
   readonly fullPreview: ReadonlySignal<Project | null>;
   /** Changes by entity and field (the Details markers); memoized by the changes. */
   readonly fieldIndex: ReadonlySignal<FieldChangeIndex>;
+  /**
+   * The replacement pairs of the open proposal (stage #3206, RV7, decision 11): geometry only, computed once
+   * per proposal and project version (a decision does not recompute them). Empty with no proposal open.
+   */
+  readonly replacements: ReadonlySignal<ReplacementPairs>;
+  /**
+   * The pairs whose creation is accepted and whose removal is rejected, with the new marking ending
+   * inside the old one in the project the accepted set gives (decision 13). They never block Apply.
+   */
+  readonly replacementWarnings: ReadonlySignal<readonly ReplacementWarning[]>;
   /** Changes that pass the filters, in proposal order. */
   readonly visibleIds: ReadonlySignal<readonly string[]>;
   /** Undecided (all, in proposal order). */
@@ -1782,6 +1798,24 @@ export function createReviewDerived(
     return changes ? fieldChangeIndex(changes) : NO_FIELD_INDEX;
   });
 
+  const replacements = computed((): ReplacementPairs => {
+    const changes = changesOf.value;
+    const applied = appliedOf.value;
+    const current = project.value;
+    const p = untracked(() => proposal.value);
+    if (!changes || !applied || !current || !p) return NO_REPLACEMENTS;
+    return replacementPairs(p, current, fullPreview.value);
+  });
+
+  const replacementWarnings = computed((): readonly ReplacementWarning[] => {
+    const p = proposal.value;
+    const pairs = replacements.value;
+    const accepted = validation.value;
+    if (!p || pairs.pairs.length === 0 || !accepted) return NO_REPLACEMENT_WARNINGS;
+    const warnings = replacementWarningsOf(pairs, p, accepted.project);
+    return warnings.length === 0 ? NO_REPLACEMENT_WARNINGS : warnings;
+  });
+
   const visibleIds = computed((): readonly string[] => {
     const p = proposal.value;
     const current = project.value;
@@ -1856,6 +1890,8 @@ export function createReviewDerived(
     proposedBase,
     fullPreview,
     fieldIndex,
+    replacements,
+    replacementWarnings,
     visibleIds,
     pendingIds,
     notes,
