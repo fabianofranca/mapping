@@ -1,4 +1,4 @@
-# `provide` on a frame and inherited fields — [Não lançado] (épico `epic/provide-inherit`, stage #3286, MCP 0.89.0 (provisional), schema v29 unchanged; MCP minor, schema unchanged, component formatVersion 4 unchanged, specialization formatVersion unchanged)
+# `provide` on a frame and inherited fields — [Não lançado] (épico `epic/provide-inherit`, stage #3286, PR #3550 (PI1; the closing swaps it for the epic PR), MCP 0.89.0 (provisional), schema v29 unchanged; MCP minor, schema unchanged, component formatVersion 4 unchanged, specialization formatVersion unchanged)
 
 ## Adicionado
 
