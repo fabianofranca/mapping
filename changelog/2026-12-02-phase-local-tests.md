@@ -1,4 +1,4 @@
-# Targeted local tests in queue phases — [Não lançado]
+# Targeted local tests in queue phases — 2026-12-02 (épico `epic/phase-local-tests`, PR #3546, MCP unchanged, schema v29 unchanged)
 
 ## Alterado
 

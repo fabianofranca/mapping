@@ -1,4 +1,4 @@
-# Targeted local tests in queue phases — [Não lançado] (épico `epic/phase-local-tests`)
+# Targeted local tests in queue phases — 2026-12-02 (épico `epic/phase-local-tests`)
 
 ## Pendências
 
