@@ -1,6 +1,6 @@
 ---
 name: via-rapida
-description: Takes a small process tweak (skill text, docs/PROCESS.md, docs/FLOW.md, AGENTS.md, CLAUDE.md, CI, scripts/ci, tests/tooling; up to 80 lines) from a `roadmap` or `bug` issue of fabianofranca/mapping straight to a one-PR epic, outside the queue, with no detailing, phases or tester, with the usual gates, /code-review and CI and the merge asked of the owner. Use when the owner asks for the fast track, a small process tweak, or to run /via-rapida #<n>. The queue (`implementar-fila`) also runs it for the released fast tracks (`via-rapida` label), as `/via-rapida #<n> fila=<id>`.
+description: 'Takes a small process tweak (skill text, docs/PROCESS.md, docs/FLOW.md, AGENTS.md, CLAUDE.md, CI, scripts/ci, tests/tooling; up to 80 lines) from a `roadmap` or `bug` issue of fabianofranca/mapping straight to a one-PR epic, outside the queue, with no detailing, phases or tester, with the usual gates, /code-review and CI and the merge asked of the owner. Use when the owner asks for the fast track, a small process tweak, or to run /via-rapida #<n>. The queue (`implementar-fila`) also runs it for the released fast tracks (`via-rapida` label), as `/via-rapida #<n> fila=<id>`.'
 compatibility: Requires git, gh (REST API via gh api), Python 3 (for painel.py), and Node.js. Manual mode runs anywhere with the fallbacks in docs/HARNESSES.md; queue mode (fila=<id>) requires session actions. A harness without session actions or scheduled wake-ups can run a stage pinned to it, but cannot coordinate the queue.
 ---
 
