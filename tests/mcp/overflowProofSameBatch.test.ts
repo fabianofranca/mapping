@@ -4,9 +4,10 @@ import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { addContainer, createProject, serialize } from '../../src/model';
+import { addContainer, serialize } from '../../src/model';
 import { createServer } from '../../mcp/server';
 import { NOW } from '../model/fixtures';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 // The drawing proof uses the catalog AFTER the batch: a component applied in the same
 // plan_changes batch (apply_specialization) also warns `component-overflow`, as in two steps.
@@ -80,7 +81,7 @@ beforeAll(async () => {
   writeFileSync(join(lib, 'lib.spec.json'), JSON.stringify(spec));
   writeFileSync(join(lib, 'components', 'chip.json'), JSON.stringify(chipComponent));
   writeFileSync(join(dir, 'images', 'photo.png'), Buffer.from([0]));
-  let p = createProject({
+  let p = projectWithLayer({
     name: 'Screens',
     now: NOW,
     firstLayer: { id: LAYER, name: 'Layer 1', color: '#D32F2F' },

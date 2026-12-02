@@ -5,7 +5,6 @@ import {
   addBackgroundContainer,
   applyAccepted,
   buildProposal,
-  createProject,
   decide,
   parseProposal,
   reviewTree,
@@ -13,13 +12,14 @@ import {
   setContainerDensity,
   usesDensity,
 } from '../../src/model';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 // Density in a proposal (schema v19): the container's `density` field and `formatVersion` 7,
 // written only when the proposal uses it (an earlier app refuses 7 instead of dropping the field).
 
 const AT = '2026-11-12T10:00:00.000Z';
 const base = addBackgroundContainer(
-  createProject({
+  projectWithLayer({
     name: 'Test',
     now: AT,
     firstLayer: { id: 'l1', name: 'Layer 1', color: '#FF0000' },

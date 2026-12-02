@@ -6,7 +6,6 @@ import {
   addContainer,
   buildProposal,
   createMarking,
-  createProject,
   proposalFilePath,
   renameContainer,
   renameMarking,
@@ -14,6 +13,7 @@ import {
   serializeProposal,
 } from '../../src/model';
 import { blocksPng } from './png';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 // Position and Size of Details in a narrow panel (900 px): X, Y, W and H show the whole
 // value (4 digits in review, 3 digits outside it), without the field cutting it (#465, AC1).
@@ -25,7 +25,7 @@ const NOW = '2026-11-05T12:00:00.000Z';
 
 /** Zip with a marking with 4-digit coordinates and a proposal that renames it. */
 async function bigNumbersZip(): Promise<Buffer> {
-  let base = createProject({
+  let base = projectWithLayer({
     name: 'Big',
     now: NOW,
     firstLayer: { id: 'L1', name: 'Componentes', color: '#1e88e5' },

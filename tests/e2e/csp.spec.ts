@@ -11,6 +11,7 @@ import {
   projectAction,
   watchViolations,
 } from './helpers';
+import { openFreeLayerProject, addAnnotationIn } from './freeLayerFixture';
 import { solidPng } from './png';
 
 // Stage 2.4: the CSP of index.html is a privacy guarantee enforced by the browser.
@@ -20,13 +21,11 @@ const DIST = join(process.cwd(), 'dist');
 
 /** Main flow of the app: create project, image, marking, annotation and export. */
 async function mainFlow(page: Page, url = '/') {
-  await createProject(page, 'CSP project', url);
+  // Stage #3180: a free annotation needs a free layer, which a new project lacks.
+  await openFreeLayerProject(page, 'CSP project', url);
   await addImage(page);
   await drawMarking(page, await canvasPoint(page));
-  await page
-    .getByRole('button', { name: /Add annotation to layer/ })
-    .first()
-    .click();
+  await addAnnotationIn(page);
   await page.getByLabel('Annotation name').fill('Sign-in button');
   await page.getByLabel('Annotation name').press('Enter');
   await page.getByRole('button', { name: '+ Pair' }).click();

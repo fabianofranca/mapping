@@ -106,7 +106,7 @@ describe('concurrency with the app (M3)', () => {
     const before = proposalDirs();
     const hash = hashOf(mapping);
     try {
-      const operations = [{ op: 'create_layer', name: 'Future' }];
+      const operations = [{ op: 'add_perspective', name: 'Future' }];
       for (const tool of ['plan_changes', 'propose_changes']) {
         const result = await mcp.call(tool, { project: 'store', title: 'F', operations });
         expect(errorOf(result).code, tool).toBe('read-only');
@@ -119,7 +119,7 @@ describe('concurrency with the app (M3)', () => {
   });
 
   it('the previous one changes on every read: the new one is written and the supersede-failed warning comes', async () => {
-    const first = await propose(mcp, 'store', [{ op: 'create_layer', name: 'A' }]);
+    const first = await propose(mcp, 'store', [{ op: 'add_perspective', name: 'A' }]);
     arm({
       afterRead: [
         {
@@ -130,7 +130,7 @@ describe('concurrency with the app (M3)', () => {
     });
     let second: Proposed;
     try {
-      second = await propose(mcp, 'store', [{ op: 'create_layer', name: 'B' }], {
+      second = await propose(mcp, 'store', [{ op: 'add_perspective', name: 'B' }], {
         supersedes: first.proposal.ref,
       });
     } finally {
@@ -143,7 +143,7 @@ describe('concurrency with the app (M3)', () => {
   });
 
   it('a disk error when marking the previous one is also only the supersede-failed warning (Q3)', async () => {
-    const first = await propose(mcp, 'store', [{ op: 'create_layer', name: 'C' }]);
+    const first = await propose(mcp, 'store', [{ op: 'add_perspective', name: 'C' }]);
     arm({
       fail: [{ fn: 'rename', match: proposalFilePath(first.proposal.id), code: 'EIO' }],
     });
@@ -152,7 +152,7 @@ describe('concurrency with the app (M3)', () => {
       result = await mcp.call<Proposed>('propose_changes', {
         project: 'store',
         title: 'D',
-        operations: [{ op: 'create_layer', name: 'D' }],
+        operations: [{ op: 'add_perspective', name: 'D' }],
         supersedes: first.proposal.ref,
       });
     } finally {
@@ -218,7 +218,7 @@ describe('best-effort cleanup of the temporary file (gate return, 0.3.4)', () =>
         result = await mcp.call<Proposed>('propose_changes', {
           project: 'store',
           title: `Mounted folder ${code}`,
-          operations: [{ op: 'create_layer', name: `Mounted ${code}` }],
+          operations: [{ op: 'add_perspective', name: `Mounted ${code}` }],
         });
       } finally {
         disarm();
@@ -360,7 +360,7 @@ describe('reserved images/ names (M5)', () => {
       { op: 'add_image', file: 'fontes/velha.png' },
     ]);
     expect(f.files.images.map(imageOf)).toEqual(['images/velha.webp']);
-    await propose(mcp, 'store', [{ op: 'create_layer', name: 'Replacement' }], {
+    await propose(mcp, 'store', [{ op: 'add_perspective', name: 'Replacement' }], {
       supersedes: f.proposal.ref,
     });
     expect(readProposal(dir(), f.proposal.id).status).toBe('superseded');

@@ -3,7 +3,6 @@ import {
   MAX_IMAGE_SIDE,
   addContainer,
   chooseOutputFormat,
-  createProject,
   extensionForMime,
   isJpegSource,
   isPngSource,
@@ -13,6 +12,7 @@ import {
   shouldUseEncoded,
   withExtension,
 } from '../../src/model';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 describe('planOutputSize', () => {
   it('reduces the longer side to 2560 keeping the aspect ratio', () => {
@@ -100,7 +100,7 @@ describe('file names', () => {
 
 describe('placementNear', () => {
   const project = () =>
-    createProject({
+    projectWithLayer({
       name: 'p',
       now: '2026-01-01T00:00:00.000Z',
       firstLayer: { id: 'L', name: 'L', color: '#000' },

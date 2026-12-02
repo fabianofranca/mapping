@@ -14,7 +14,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   applySpecialization,
   approximateMeasurer,
-  createProject,
   parseSpecText,
   serialize,
 } from '../../src/model';
@@ -29,6 +28,7 @@ import { Roots } from '../../mcp/paths';
 import { findProject, loadProject } from '../../mcp/projects';
 import { renderContainer } from '../../mcp/renderImage';
 import { NOW } from '../model/fixtures';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 const RED = [255, 0, 0, 255];
 const BLUE = [0, 0, 255, 255];
@@ -143,7 +143,7 @@ beforeAll(() => {
     readFileSync(join(lib, 'drawing-fidelity.spec.json'), 'utf8'),
   );
   if (!parsed.ok) throw new Error(`invalid spec: ${JSON.stringify(parsed)}`);
-  let p = createProject({
+  let p = projectWithLayer({
     name: 'p',
     now: NOW,
     firstLayer: { id: LAYER, name: 'Layer 1', color: '#D32F2F' },

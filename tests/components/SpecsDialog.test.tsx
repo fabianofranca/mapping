@@ -438,7 +438,7 @@ describe('SpecsDialog', () => {
     expect(harness.project().specializations.map((s) => s.id)).toEqual(['sdui']);
   });
 
-  it('remove and convert: the layers become free', async () => {
+  it('remove and convert: the layers become free (and the empty ones leave)', async () => {
     const { harness, choose, user } = setup();
     choose(exampleText('sdui'));
     await screen.findByText(/applied/);
@@ -456,7 +456,8 @@ describe('SpecsDialog', () => {
     const p = harness.project();
     expect(p.specializations).toHaveLength(0);
     expect(p.layers.every((l) => l.spec === null)).toBe(true);
-    expect(p.layers.length).toBe(SDUI_LAYERS + 1); // + the initial free layer
+    // The converted layers hold no annotation, so the empty-layer rule drops them; only the initial one stays.
+    expect(p.layers.map((l) => l.id)).toEqual(['L1']);
   });
 
   it('remove and delete: the specialization layers disappear', async () => {
@@ -471,16 +472,17 @@ describe('SpecsDialog', () => {
     expect(harness.project().layers.map((l) => l.id)).toEqual(['L1']);
   });
 
-  it('delete data is blocked if only specialization layers remain', async () => {
+  it('delete data works when only specialization layers remain and leaves zero layers', async () => {
     const { harness, user } = setup(onlySpecLayers());
     await user.click(screen.getByRole('button', { name: 'Remove' }));
     const dialog = await dialogTitled('Remove "SDUI"?');
     await user.click(within(dialog).getByRole('radio', { name: /Delete data/ }));
-    expect(within(dialog).getByText(/needs at least one layer/)).toBeTruthy();
-    expect(
-      within(dialog).getAllByRole('button', { name: 'Delete data' })[0],
-    ).toHaveProperty('disabled', true);
-    expect(harness.project().specializations).toHaveLength(1);
+    expect(within(dialog).queryByText(/needs at least one layer/)).toBeNull();
+    const confirm = within(dialog).getAllByRole('button', { name: 'Delete data' })[0]!;
+    expect(confirm).toHaveProperty('disabled', false);
+    await user.click(confirm);
+    await waitFor(() => expect(harness.project().specializations).toHaveLength(0));
+    expect(harness.project().layers).toEqual([]);
   });
 
   it('read-only disables apply, update and remove', () => {

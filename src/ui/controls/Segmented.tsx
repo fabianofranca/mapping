@@ -78,6 +78,11 @@ interface SegmentedButtonProps<T extends string> {
   readonly onSelect: () => void;
 }
 
+/** A text option carries its full text as a title: the Details may cut it with an ellipsis. */
+function textTitle(text: boolean, label: string): string | undefined {
+  return text ? label : undefined;
+}
+
 function SegmentedButton<T extends string>({
   item,
   pressed,
@@ -93,6 +98,7 @@ function SegmentedButton<T extends string>({
       aria-pressed={pressed}
       aria-label={text ? undefined : item.label}
       aria-keyshortcuts={ariaKeys(item.shortcut)}
+      title={textTitle(text, item.label)}
       disabled={disabled}
       onClick={onSelect}
     >

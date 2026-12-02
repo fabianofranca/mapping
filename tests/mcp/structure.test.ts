@@ -11,7 +11,6 @@ import { join, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   applySpecialization,
-  createProject,
   parseSpecText,
   serialize,
   type Marking,
@@ -25,6 +24,7 @@ import { findProject, loadProject, type LoadedProject } from '../../mcp/projects
 import { NOW } from '../model/fixtures';
 import { acceptAllAndApply, propose } from './proposalSupport';
 import { connect, type Connection } from './workspace';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 // MS6 (decisions 7 and 14 of #3087): the MCP stores the parent of a materialized marking. `create_marking.inside`
 // sets it (a slot of a materialized marking, or an observation marking), without `inside` the creation rule
@@ -45,7 +45,7 @@ function project(): Project {
     readFileSync(join(LIBRARY, 'structure.spec.json'), 'utf8'),
   );
   if (!parsed.ok) throw new Error('invalid structure spec');
-  const p = createProject({
+  const p = projectWithLayer({
     name: 'Structure',
     now: NOW,
     firstLayer: { id: LAYER, name: 'Layer 1', color: '#D32F2F' },

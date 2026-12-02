@@ -146,7 +146,6 @@ function rawPlacement(
 const persp = (id: string, items: [string, number, number][]): Perspective => ({
   id,
   name: `Vista ${id}`,
-  hiddenLayers: [],
   items: items.map(([root, x, y]) => ({ root, x, y })),
 });
 

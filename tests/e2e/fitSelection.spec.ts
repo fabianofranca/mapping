@@ -1,5 +1,12 @@
 import { expect, test } from '@playwright/test';
-import { addImage, canvasPoint, createProject, drawMarking, enterEdit } from './helpers';
+import {
+  addImage,
+  canvasPoint,
+  createProject,
+  drawMarking,
+  enterEdit,
+  openMarkingSection,
+} from './helpers';
 
 const viewportOf = async (page: import('@playwright/test').Page) =>
   page.locator('.canvas-host').getAttribute('data-viewport');
@@ -144,6 +151,7 @@ test('Shift+1 after the Palette Add fits; in the Position field it belongs to th
 
   // With the focus on the X field of Position, Shift+1 types in the field and the view stays the same.
   await page.keyboard.press('Control+Shift+Digit3');
+  await openMarkingSection(page);
   const x = page
     .locator('section[data-window="details"]')
     .getByLabel('X', { exact: true });

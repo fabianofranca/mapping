@@ -7,6 +7,7 @@ import { locale } from '../../src/store/settings';
 import { AnnotationsPanel } from '../../src/ui/AnnotationsPanel';
 import { emptyProject } from '../model/fixtures';
 import { notesProject, withNoteInstance } from '../model/notesFixtures';
+import { addInLayer } from './annotationMenu';
 import { createHarness, renderLive, type Harness } from './harness';
 
 // The + of the Notes layer in the Details (stage #1280, decisions 4 to 6).
@@ -28,9 +29,7 @@ function renderPanel(harness: Harness, markingId: string, ownerKind?: 'arrow') {
         project={p}
         marking={marking}
         {...(ownerKind ? { ownerKind } : {})}
-        layers={p.layers}
         readOnly={false}
-        onShowLayer={vi.fn()}
         onGoToAnnotation={vi.fn()}
         focusAnnotation={null}
         onFocusDone={vi.fn()}
@@ -48,14 +47,11 @@ function plainMarking() {
   });
 }
 
-const plusOfNotes = () =>
-  screen.getByRole('button', { name: t('annotation.addIn', { layer: 'Notes' }) });
-
 describe('+ of the Notes layer', () => {
   it('on a plain marking it offers only Text (the Note is floating)', async () => {
     const harness = createHarness(plainMarking());
     const user = renderPanel(harness, 'M1');
-    await user.click(plusOfNotes());
+    await addInLayer(user, 'Notes');
     expect(screen.queryByText(emptyMessage())).toBeNull();
     const dialog = screen.getByRole('dialog');
     expect(within(dialog).getByRole('button', { name: /^Text/ })).toBeTruthy();
@@ -65,7 +61,7 @@ describe('+ of the Notes layer', () => {
   it('on an arrow, it says that no type applies to arrows', async () => {
     const harness = createHarness(plainMarking());
     const user = renderPanel(harness, 'M1', 'arrow');
-    await user.click(plusOfNotes());
+    await addInLayer(user, 'Notes');
     expect(screen.getByText(t('typed.empty.arrow'))).toBeTruthy();
     expect(screen.queryByText(emptyMessage())).toBeNull();
   });
@@ -73,7 +69,7 @@ describe('+ of the Notes layer', () => {
   it('on a floating marking (the Note), it still offers the types', async () => {
     const harness = createHarness(withNoteInstance(emptyProject()));
     const user = renderPanel(harness, 'N1');
-    await user.click(plusOfNotes());
+    await addInLayer(user, 'Notes');
     expect(screen.queryByText(emptyMessage())).toBeNull();
     expect(
       within(screen.getByRole('dialog')).getByRole('button', { name: /^Note/ }),

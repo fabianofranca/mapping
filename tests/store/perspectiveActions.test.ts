@@ -31,7 +31,6 @@ const mark = (id: string): ItemRef => ({ kind: 'marking', id });
 const PERSPECTIVE: Perspective = {
   id: 'P',
   name: 'View',
-  hiddenLayers: [],
   items: [
     { root: 'G', x: 1000, y: 1000 },
     { root: 'D', x: 7000, y: 3000 },

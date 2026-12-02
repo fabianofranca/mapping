@@ -24,7 +24,6 @@ import {
 import { IncompleteView } from '../ui/IncompleteView';
 import { NoticesView } from '../ui/NoticesView';
 import { ListView } from '../ui/ListView';
-import { LayersWindow } from '../ui/LayersWindow';
 import { ToolStrip } from '../ui/ToolStrip';
 import { ToolWindow } from '../ui/ToolWindow';
 import { TreeWindow } from '../ui/TreeWindow';
@@ -49,7 +48,7 @@ interface EditorWindowsProps {
 
 /**
  * Each window, with its own header.
- * `stacked`: the window shares the column with another (Layers below the Tree).
+ * `stacked`: the window shares the column with another (Conversation below Details).
  */
 function Window({
   id,
@@ -65,8 +64,6 @@ function Window({
   switch (id) {
     case 'tree':
       return <TreeWindow onSelect={onSelect} />;
-    case 'layers':
-      return <LayersWindow stacked={stacked} />;
     case 'catalog':
       return (
         <CatalogWindow
@@ -186,7 +183,7 @@ export function EditorWindows({ panel, onSelect, canvas }: EditorWindowsProps) {
       <ToolStrip side="left" />
       <div class={PANES_CLASS} data-panes ref={panes}>
         {left.length > 0 && (
-          // The width belongs to the column: stacked Tree and Layers share the same one.
+          // The width belongs to the column: the Tree (or the Catalog) takes all of it.
           <div
             class="tool-column"
             data-tool-column

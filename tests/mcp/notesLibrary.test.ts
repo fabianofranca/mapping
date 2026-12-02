@@ -35,7 +35,7 @@ describe('create_project with the notes library', () => {
         name: 'With notes',
       }),
     );
-    expect(created.counts.layers).toBe(2);
+    expect(created.counts.layers).toBe(1);
     const dir = join(root, 'with-notes');
     for (const [path, text] of NOTES_FILES) {
       const onDisk = readFileSync(
@@ -56,7 +56,6 @@ describe('create_project with the notes library', () => {
       expect.objectContaining({ id: 'notes', file: 'specs/notes/notes.spec.json' }),
     ]);
     expect(parsed.project.layers.map((l) => [l.name, l.spec])).toEqual([
-      ['Layer 1', null],
       ['Notes', { specId: 'notes', layerId: 'notes' }],
     ]);
   });
@@ -78,7 +77,7 @@ describe('create_project with the notes library', () => {
       }),
     ]);
     expect(project.specializations[0]).not.toHaveProperty('problem');
-    expect(project.layers.map((l) => l.name)).toEqual(['Layer 1', 'Notes']);
+    expect(project.layers.map((l) => l.name)).toEqual(['Notes']);
     expect(project.issues.total).toBe(0);
   });
 
@@ -106,7 +105,7 @@ describe('create_project with the notes library', () => {
     });
   });
 
-  it('notes: false creates only the "Layer 1", without specs/', async () => {
+  it('notes: false creates no layer, without specs/', async () => {
     const created = ok(
       await mcp.call<{ counts: { layers: number } }>('create_project', {
         path: 'without-notes',
@@ -114,14 +113,14 @@ describe('create_project with the notes library', () => {
         notes: false,
       }),
     );
-    expect(created.counts.layers).toBe(1);
+    expect(created.counts.layers).toBe(0);
     const dir = join(root, 'without-notes');
     expect(existsSync(join(dir, 'specs'))).toBe(false);
     expect(existsSync(join(dir, 'mapping.json'))).toBe(true);
     const parsed = deserialize(readFileSync(join(dir, 'mapping.json'), 'utf8'));
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
-    expect(parsed.project.layers.map((l) => l.name)).toEqual(['Layer 1']);
+    expect(parsed.project.layers.map((l) => l.name)).toEqual([]);
     expect(parsed.project.specializations).toEqual([]);
 
     const project = ok(

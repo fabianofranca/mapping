@@ -5,13 +5,13 @@ import {
   addContainer,
   applySpecialization,
   approximateMeasurer,
-  createProject,
   loadSpecComponents,
   parseSpecText,
   type NewComponentArgs,
   type Project,
 } from '../../src/model';
 import { NOW } from '../model/fixtures';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 // The project of the `tests/fixtures/slots` library with a few component markings (stage #1080, SL4 and SL5):
 // pure model, shared by the model tests and the MCP workspace.
@@ -73,7 +73,7 @@ export function slotsProject(
   options: SlotsOptions = {},
 ): Project {
   const { spec, catalog } = slotsLibrary(options);
-  let p = createProject({
+  let p = projectWithLayer({
     name: 'Slots',
     now: NOW,
     firstLayer: { id: LAYER, name: 'Layer 1', color: '#D32F2F' },

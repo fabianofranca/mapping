@@ -48,10 +48,7 @@ import { useIssuesOf } from './useIssues';
 interface AnnotationEditorProps {
   readonly project: Project;
   readonly annotation: Annotation;
-  /** Ids of the visible layers (the ones linked in hidden layers offer to show them). */
-  readonly visibleLayerIds: ReadonlySet<string>;
   readonly onGoToAnnotation: (annotation: AnnotationLocation) => void;
-  readonly onShowLayer: (layerId: string) => void;
   readonly readOnly: boolean;
 }
 
@@ -191,9 +188,7 @@ function TypedBody({
 export function AnnotationEditor({
   project,
   annotation,
-  visibleLayerIds,
   onGoToAnnotation,
-  onShowLayer,
   readOnly,
 }: AnnotationEditorProps) {
   const { actions, ui } = useEditor();
@@ -201,11 +196,6 @@ export function AnnotationEditor({
   const ownerId = useId();
   const header = useSplitHeader();
   const [pending, setPending] = useState<PendingDelete | null>(null);
-  /** Child created in a hidden layer: offers to show it. */
-  const [hiddenChild, setHiddenChild] = useState<{
-    readonly child: ChildType;
-    readonly layer: Layer;
-  } | null>(null);
   const typed = annotation.type !== null;
   const resolved = typeOfAnnotation(project, annotation);
   const section = { kind: 'annotation', id: annotation.id } as const;
@@ -292,16 +282,11 @@ export function AnnotationEditor({
       roleId,
     );
     if (!result.ok) return;
-    if (visibleLayerIds.has(child.layer.id)) {
-      setHiddenChild(null);
-      onGoToAnnotation({
-        id: result.value,
-        markingId: annotation.markingId,
-        layerId: child.layer.id,
-      });
-    } else {
-      setHiddenChild({ child, layer: child.layer });
-    }
+    onGoToAnnotation({
+      id: result.value,
+      markingId: annotation.markingId,
+      layerId: child.layer.id,
+    });
   };
 
   return (
@@ -449,10 +434,8 @@ export function AnnotationEditor({
           <LinkedRow
             project={project}
             annotation={annotation}
-            visibleLayerIds={visibleLayerIds}
             readOnly={readOnly}
             onGoToAnnotation={onGoToAnnotation}
-            onShowLayer={onShowLayer}
             onAddChild={addChild}
           />
           <ReferencedByRow
@@ -460,24 +443,6 @@ export function AnnotationEditor({
             annotation={annotation}
             onGoToAnnotation={onGoToAnnotation}
           />
-          {hiddenChild && (
-            <p class="notice notice-info" role="status">
-              {t('typed.childHidden', {
-                type: hiddenChild.child.definition.name,
-                layer: hiddenChild.layer.name,
-              })}{' '}
-              <button
-                type="button"
-                class="link-button"
-                onClick={() => {
-                  onShowLayer(hiddenChild.layer.id);
-                  setHiddenChild(null);
-                }}
-              >
-                {t('typed.showLayer', { layer: hiddenChild.layer.name })}
-              </button>
-            </p>
-          )}
         </>
       )}
 

@@ -7,7 +7,6 @@ import {
   addBackgroundContainer,
   applyAccepted,
   buildProposal,
-  createProject,
   decide,
   parseProposal,
   proposalFormatVersionFor,
@@ -21,6 +20,7 @@ import {
   type Project,
   type Proposal,
 } from '../../src/model';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 // Direction in a proposal (schema v20): the `direction` field of the container and the project, and
 // `formatVersion` 8, written only when the proposal uses it (an earlier app refuses 8 instead of
@@ -28,7 +28,7 @@ import {
 
 const AT = '2026-11-13T10:00:00.000Z';
 const base = addBackgroundContainer(
-  createProject({
+  projectWithLayer({
     name: 'Test',
     now: AT,
     firstLayer: { id: 'l1', name: 'Layer 1', color: '#FF0000' },

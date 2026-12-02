@@ -2,12 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import {
-  applySpecialization,
-  createProject,
-  parseSpecText,
-  serialize,
-} from '../../src/model';
+import { applySpecialization, parseSpecText, serialize } from '../../src/model';
 import { runBatch, type BatchResult } from '../../mcp/batch';
 import { decodeImage } from '../../mcp/image/codecs';
 import type { Raster } from '../../mcp/image/raster';
@@ -17,6 +12,7 @@ import { Roots } from '../../mcp/paths';
 import { findProject, loadProject, type LoadedProject } from '../../mcp/projects';
 import { renderContainer, renderMarking } from '../../mcp/renderImage';
 import { NOW } from '../model/fixtures';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 // R2 (#1096, decision 3): `render_container` and `render_marking` with `direction` fix the direction in the
 // image, like `drawingMode`. A component with a `row` of two colored children comes out
@@ -77,7 +73,7 @@ beforeAll(async () => {
   writeFileSync(join(lib, 'components', 'pair.json'), JSON.stringify(PAIR));
   const parsed = parseSpecText(readFileSync(join(lib, 'lib.spec.json'), 'utf8'));
   if (!parsed.ok) throw new Error(`invalid spec: ${JSON.stringify(parsed)}`);
-  let p = createProject({
+  let p = projectWithLayer({
     name: 'Telas',
     now: NOW,
     firstLayer: { id: LAYER, name: 'Layer 1', color: '#D32F2F' },

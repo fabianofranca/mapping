@@ -127,7 +127,6 @@ describe('interface renders during a gesture', () => {
         await Promise.resolve();
       });
       const shown = context.review.derived.shownProject.value;
-      const visible = context.derived.visibleLayers.value;
       const controller = context.canvas.current;
       if (!controller) throw new Error('canvas not mounted');
 
@@ -139,7 +138,6 @@ describe('interface renders during a gesture', () => {
         await settle();
       }
       expect(context.review.derived.shownProject.value).toBe(shown);
-      expect(context.derived.visibleLayers.value).toBe(visible);
       for (const name of WATCHED) expect(counts.get(name) ?? 0, name).toBe(0);
     },
     MOUNT_TIMEOUT_MS,

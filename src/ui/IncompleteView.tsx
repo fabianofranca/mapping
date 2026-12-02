@@ -1,7 +1,7 @@
 import { t } from '../i18n';
 import type { AnnotationLocation } from '../store/ui';
 import { AnnotationTitle } from './AnnotationSummary';
-import { Button, Choice } from './controls';
+import { Button } from './controls';
 import { useEditor } from './EditorContext';
 import { fitAllMarkings, markingsToFit } from './fit';
 import { LayerCell, MarkingCell, markingPathLabel } from './ListView';
@@ -10,14 +10,13 @@ import { issueMessage } from './typedText';
 import { usePrincipalOnly } from './PerspectivesSection';
 
 interface IncompleteViewProps {
-  /** Goes to the annotation (shows the layer, selects the marking and scrolls the panel to it). */
+  /** Goes to the annotation (selects the marking and scrolls the panel to it). */
   readonly onGoToAnnotation: (annotation: AnnotationLocation) => void;
 }
 
 /**
  * Incomplete window (B5): the project's pending items grouped by image, each with
- * the marking, the layer and the reasons. Choosing one goes to the annotation. "Visible
- * layers only" restricts the list to the layers the canvas shows.
+ * the marking, the layer and the reasons. Choosing one goes to the annotation.
  */
 export function IncompleteView({ onGoToAnnotation }: IncompleteViewProps) {
   const editor = useEditor();
@@ -25,7 +24,6 @@ export function IncompleteView({ onGoToAnnotation }: IncompleteViewProps) {
   const fitBlocked = usePrincipalOnly('fit');
   // The project in view, the same as `derived.incompleteList` (in the Proposed view, the preview).
   const project = review.derived.shownProject.value;
-  const visibleOnly = ui.incompleteVisibleOnly.value;
   const list = derived.incompleteList.value;
   if (!project) return null;
   // "Fit all to materialization": shown while some marking has the pending item (stage #3136, decision 20).
@@ -35,11 +33,6 @@ export function IncompleteView({ onGoToAnnotation }: IncompleteViewProps) {
   return (
     <div class="list-view">
       <div class="list-filters">
-        <Choice
-          checked={visibleOnly}
-          label={t('incomplete.visibleOnly')}
-          onChange={(e) => (ui.incompleteVisibleOnly.value = e.currentTarget.checked)}
-        />
         {toFit.length > 0 && (
           <Button
             title={t(fitBlocked ? 'perspective.principalOnly' : 'fit.allHint')}
@@ -52,9 +45,7 @@ export function IncompleteView({ onGoToAnnotation }: IncompleteViewProps) {
       </div>
 
       {list.length === 0 ? (
-        <p class="muted list-message">
-          {t(visibleOnly ? 'incomplete.emptyVisible' : 'incomplete.empty')}
-        </p>
+        <p class="muted list-message">{t('incomplete.empty')}</p>
       ) : (
         <div class="list-scroll">
           <table

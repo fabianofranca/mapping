@@ -10,7 +10,6 @@ import type {
   EntryInput,
   JsonValue,
   LabelTexts,
-  Layer,
   Marking,
   Perspective,
   Placement,
@@ -484,17 +483,11 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
   };
 
   return {
-    newProject(
-      name: string,
-      now: string,
-      firstLayer: Omit<Layer, 'id' | 'spec'>,
-      firstPageName?: string,
-    ): void {
+    newProject(name: string, now: string, firstPageName?: string): void {
       store.load(
         model.createProject({
           name,
           now,
-          firstLayer: { ...firstLayer, id: newId() },
           ...(firstPageName === undefined ? {} : { firstPage: { name: firstPageName } }),
         }),
       );
@@ -592,15 +585,19 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
     },
 
     // Camadas
-    addLayer: (name: string, color: string) =>
-      create((id) => (p) => model.addLayer(p, { id, name, color })),
+    /** Adds a free layer and its first annotation (no name, no pairs) on the owner; one entry, returns the annotation id. */
+    addLayerWithAnnotation: (ownerId: string, name: string, color: string) => {
+      const layerId = newId();
+      const annotationId = newId();
+      const result = applyCreating((p) =>
+        model.addLayerWithAnnotation(p, { layerId, name, color, annotationId, ownerId }),
+      );
+      return result.ok ? { ok: true, value: annotationId } : result;
+    },
     renameLayer: (layerId: string, name: string) =>
       store.apply((p) => model.renameLayer(p, layerId, name)),
     setLayerColor: (layerId: string, color: string) =>
       store.apply((p) => model.setLayerColor(p, layerId, color)),
-    moveLayer: (layerId: string, toIndex: number) =>
-      store.apply((p) => model.moveLayer(p, layerId, toIndex)),
-    removeLayer: (layerId: string) => store.apply((p) => model.removeLayer(p, layerId)),
 
     // Imagens
     addContainer: (

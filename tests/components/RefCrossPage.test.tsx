@@ -58,9 +58,7 @@ describe('Details: ref to another page', () => {
         <AnnotationEditor
           project={shown}
           annotation={annotationOf(shown, 'AL')}
-          visibleLayerIds={new Set(shown.layers.map((l) => l.id))}
           onGoToAnnotation={vi.fn()}
-          onShowLayer={vi.fn()}
           readOnly={false}
         />
       </EditorContext.Provider>,

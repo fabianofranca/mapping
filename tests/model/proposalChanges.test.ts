@@ -8,7 +8,6 @@ import {
   computeChanges,
   createMarking,
   moveContainer,
-  moveLayer,
   moveMarking,
   parseProposalText,
   removeAnnotation,
@@ -39,7 +38,7 @@ import {
   updateSpecialization,
   type Project,
 } from '../../src/model';
-import { sampleProject } from './fixtures';
+import { moveLayerForTest, sampleProject } from './fixtures';
 import { AT, changeOf, propose } from './proposalFixtures';
 import { cadastroProject, codeProject, idGen, loadExample } from './specFixtures';
 
@@ -342,7 +341,7 @@ describe('change computation: Project group', () => {
     let after = addLayer(base, { id: 'L4', name: 'Headlights', color: '#E65100' });
     after = renameLayer(after, 'L1', 'Paint');
     after = setLayerColor(after, 'L1', '#000000');
-    after = moveLayer(after, 'L3', 0);
+    after = moveLayerForTest(after, 'L3', 0);
     const p = propose(base, after);
     expect(changeOf(p, 'layer', 'L4')).toMatchObject({ kind: 'create', imageId: null });
     expect(changeOf(p, 'layer', 'L1', 'name').to).toBe('Paint');

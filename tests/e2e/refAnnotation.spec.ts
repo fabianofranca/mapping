@@ -1,3 +1,4 @@
+import { addAnnotationIn } from './freeLayerFixture';
 import { writeFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import {
@@ -87,10 +88,7 @@ test('picker and Referenced by row without a horizontal bar at 900 px', async ({
   await page.getByRole('button', { name: 'Details', exact: true }).click();
 
   // The item: typed annotation of the Components layer, with the long title.
-  await page
-    .getByRole('button', { name: /Add annotation to layer Components/ })
-    .first()
-    .click();
+  await addAnnotationIn(page, 'Components');
   await page
     .getByRole('dialog')
     .getByRole('button', { name: /List item/ })
@@ -101,10 +99,7 @@ test('picker and Referenced by row without a horizontal bar at 900 px', async ({
 
   // The event points to the item through the picker.
   await drawMarking(page, await canvasPoint(page, 2 / 3));
-  await page
-    .getByRole('button', { name: /Add annotation to layer Events/ })
-    .first()
-    .click();
+  await addAnnotationIn(page, 'Events');
   await page.getByRole('dialog').getByRole('button', { name: /Event/ }).click();
   await page.getByRole('button', { name: /^Choose: main/i }).click();
   const picker = page.getByRole('dialog');
@@ -149,10 +144,7 @@ test('the target name of the ref field fits at 900 and 1280 px', async ({
   await drawMarking(page, await canvasPoint(page, 1 / 4));
   await applySpecialization(page, file);
   await page.getByRole('button', { name: 'Details', exact: true }).click();
-  await page
-    .getByRole('button', { name: /Add annotation to layer Components/ })
-    .first()
-    .click();
+  await addAnnotationIn(page, 'Components');
   await page
     .getByRole('dialog')
     .getByRole('button', { name: /List item/ })
@@ -161,10 +153,7 @@ test('the target name of the ref field fits at 900 and 1280 px', async ({
   await title.fill('Plugin B');
   await title.press('Enter');
   await drawMarking(page, await canvasPoint(page, 2 / 3));
-  await page
-    .getByRole('button', { name: /Add annotation to layer Events/ })
-    .first()
-    .click();
+  await addAnnotationIn(page, 'Events');
   await page.getByRole('dialog').getByRole('button', { name: /Event/ }).click();
   await page.getByRole('button', { name: /^Choose: main/i }).click();
   await page.getByRole('dialog').getByRole('option').first().click();
@@ -199,12 +188,8 @@ test('with 3 windows open the target label stays whole and the tooltip carries e
   await drawMarking(page, await canvasPoint(page, 1 / 4));
   await applySpecialization(page, file);
   await page.keyboard.press('Control+Shift+1');
-  await page.keyboard.press('Control+Shift+2');
   await page.keyboard.press('Control+Shift+3');
-  await page
-    .getByRole('button', { name: /Add annotation to layer Components/ })
-    .first()
-    .click();
+  await addAnnotationIn(page, 'Components');
   await page
     .getByRole('dialog')
     .getByRole('button', { name: /List item/ })
@@ -213,10 +198,7 @@ test('with 3 windows open the target label stays whole and the tooltip carries e
   await title.fill('Plugin B');
   await title.press('Enter');
   await drawMarking(page, await canvasPoint(page, 2 / 3));
-  await page
-    .getByRole('button', { name: /Add annotation to layer Events/ })
-    .first()
-    .click();
+  await addAnnotationIn(page, 'Events');
   await page.getByRole('dialog').getByRole('button', { name: /Event/ }).click();
   await page.getByRole('button', { name: /^Choose: main/i }).click();
   await page.getByRole('dialog').getByRole('option').first().click();
@@ -319,16 +301,12 @@ for (const width of [1280, 900]) {
     await createProject(page, 'Outside the image');
     await addImage(page);
     await page.keyboard.press('Control+Shift+1');
-    await page.keyboard.press('Control+Shift+2');
     await page.keyboard.press('Control+Shift+3');
     await expect(page.getByRole('region', { name: 'Details' })).toBeVisible();
     await page.waitForTimeout(300); // the canvas readjusts its size after the windows open
     await drawMarking(page, await canvasPoint(page, 1 / 4));
     await applySpecialization(page, file);
-    await page
-      .getByRole('button', { name: /Add annotation to layer Components/ })
-      .first()
-      .click();
+    await addAnnotationIn(page, 'Components');
     await page
       .getByRole('dialog')
       .getByRole('button', { name: /List item/ })
@@ -337,10 +315,7 @@ for (const width of [1280, 900]) {
     await title.fill('Plugin A');
     await title.press('Enter');
     await drawMarking(page, await canvasPoint(page, 2 / 3));
-    await page
-      .getByRole('button', { name: /Add annotation to layer Events/ })
-      .first()
-      .click();
+    await addAnnotationIn(page, 'Events');
     await page.getByRole('dialog').getByRole('button', { name: /Event/ }).click();
     await page.getByRole('button', { name: '+ Row' }).click();
     await page.getByRole('button', { name: /^Choose: item/i }).click();

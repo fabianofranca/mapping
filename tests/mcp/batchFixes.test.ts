@@ -14,7 +14,6 @@ import {
   applySpecialization,
   createArrow,
   createMarking,
-  createProject,
   parseSpecText,
   serialize,
 } from '../../src/model';
@@ -24,6 +23,7 @@ import type { Operation } from '../../mcp/operations';
 import { Roots } from '../../mcp/paths';
 import { findProject, loadProject } from '../../mcp/projects';
 import { NOW } from '../model/fixtures';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 // Stage #965, phase 2 (CRM-MCP2): low defects of `mcp/batch.ts` and `mcp/changes.ts` (findings 10 to
 // 13 of the MCP CR). Each case failed before the fix.
@@ -83,7 +83,7 @@ beforeAll(() => {
   writeFileSync(join(lib, 'lib.spec.json'), JSON.stringify(spec));
   const parsed = parseSpecText(JSON.stringify(spec));
   if (!parsed.ok) throw new Error(`invalid spec: ${JSON.stringify(parsed)}`);
-  let p = createProject({
+  let p = projectWithLayer({
     name: 'Telas',
     now: NOW,
     firstLayer: { id: LAYER, name: 'Layer 1', color: '#D32F2F' },

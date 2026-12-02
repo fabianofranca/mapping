@@ -48,10 +48,9 @@ afterEach(() => store.close());
 const mobile: Perspective = {
   id: 'PS1',
   name: 'Mobile',
-  hiddenLayers: ['L2'],
   items: [{ root: 'I1', x: 10, y: 20 }],
 };
-const tablet: Perspective = { id: 'PS2', name: 'Tablet', hiddenLayers: [], items: [] };
+const tablet: Perspective = { id: 'PS2', name: 'Tablet', items: [] };
 
 describe('LocalPerspectiveStore (IndexedDB)', () => {
   it('an "Only me" perspective without `arrows` (stored before v28) still loads', async () => {
@@ -59,6 +58,22 @@ describe('LocalPerspectiveStore (IndexedDB)', () => {
     const [loaded] = await store.load('p1');
     expect(loaded).toEqual(mobile);
     expect(loaded?.arrows).toBeUndefined();
+  });
+
+  it('an old entry with a `hiddenLayers` key loads without it, and save never writes it', async () => {
+    await rawPut('p1', [{ ...mobile, hiddenLayers: ['L2'] }]);
+    const [loaded] = await store.load('p1');
+    expect(loaded).toEqual(mobile);
+    expect(loaded).not.toHaveProperty('hiddenLayers');
+    await store.save('p1', [loaded as Perspective]);
+    const db = await rawDb();
+    try {
+      const raw = (await db.get('perspectives', 'p1')) as Record<string, unknown>[];
+      expect(raw).toHaveLength(1);
+      expect(raw[0]).not.toHaveProperty('hiddenLayers');
+    } finally {
+      db.close();
+    }
   });
 
   it('a perspective with own arrow layouts round-trips; an empty list reads as none', async () => {

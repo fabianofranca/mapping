@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { EMPTY_CATALOG, ModelError, createProject } from '../../src/model';
+import { EMPTY_CATALOG, ModelError } from '../../src/model';
 import { runBatch } from '../../mcp/batch';
 import { ToolError } from '../../mcp/errors';
 import { decodeImage } from '../../mcp/image/codecs';
@@ -8,6 +8,7 @@ import { MODEL_ERROR_MESSAGES } from '../../mcp/modelErrors';
 import { operationSchema } from '../../mcp/operations';
 import { failure } from '../../mcp/tools';
 import { NOW } from '../model/fixtures';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 // Server memory limits: decoded pixels and size of the received base64.
 
@@ -64,7 +65,7 @@ describe('base64 of the image operations', () => {
 
   it('above the limit, refuses before decoding (without Buffer.from)', async () => {
     const from = vi.spyOn(Buffer, 'from');
-    const project = createProject({
+    const project = projectWithLayer({
       name: 'Limits',
       now: NOW,
       firstLayer: {

@@ -782,8 +782,6 @@ function RemoveDialog({
 }) {
   const [mode, setMode] = useState<SpecRemovalMode | null>(null);
   const name = entry.spec?.name ?? entry.id;
-  const onlySpecLayers = project.layers.every((l) => l.spec?.specId === entry.id);
-  const blocked = mode === 'delete' && onlySpecLayers;
   const modes: readonly SpecRemovalMode[] = ['delete', 'convert'];
 
   return (
@@ -796,7 +794,7 @@ function RemoveDialog({
           <Button onClick={onCancel}>{t('common.cancel')}</Button>
           <Button
             variant={mode === 'delete' ? 'danger' : 'primary'}
-            disabled={mode === null || blocked}
+            disabled={mode === null}
             onClick={() => mode && onConfirm(mode)}
           >
             {mode === 'delete'
@@ -825,10 +823,7 @@ function RemoveDialog({
           />
         ))}
       </fieldset>
-      {mode && !blocked && (
-        <RemoveImpact project={project} specId={entry.id} mode={mode} />
-      )}
-      {blocked && <p class="notice notice-error">{t('spec.removeLastLayer')}</p>}
+      {mode && <RemoveImpact project={project} specId={entry.id} mode={mode} />}
     </Dialog>
   );
 }

@@ -36,9 +36,7 @@ function setup(project: Project, annotationId: string) {
     <AnnotationEditor
       project={p}
       annotation={annotationOf(p, annotationId)}
-      visibleLayerIds={new Set(p.layers.map((l) => l.id))}
       onGoToAnnotation={vi.fn()}
-      onShowLayer={vi.fn()}
       readOnly={false}
     />
   ));

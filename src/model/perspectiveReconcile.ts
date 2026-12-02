@@ -121,25 +121,14 @@ function reconcileWith(
   becoming: Becoming,
 ): Perspective {
   const items = reconcileItems(before, after, perspective.items, becoming);
-  const layers = projectIndex(after).layers;
-  const kept = new Set(perspective.hiddenLayers.filter((id) => layers.has(id)));
-  const hidden =
-    kept.size === perspective.hiddenLayers.length
-      ? perspective.hiddenLayers
-      : perspective.hiddenLayers.filter(
-          (id, i, all) => kept.has(id) && all.indexOf(id) === i,
-        );
-  return items === perspective.items && hidden === perspective.hiddenLayers
-    ? perspective
-    : { ...perspective, items, hiddenLayers: hidden };
+  return items === perspective.items ? perspective : { ...perspective, items };
 }
 
 /**
  * Takes a perspective from the before project (`before`) to the after one (`after`) without
  * moving anything on screen: a deleted root leaves; one that stopped being a root gives way to the
  * new root, placed so that it stays where it was; the item that became a root comes in where it
- * was (by its position from before); no repeated root (the first wins); `hiddenLayers` only with
- * layers that exist; whole marking position. With `before === after` (an "Only me" on open) it
+ * was (by its position from before); no repeated root (the first wins); whole marking position. With `before === after` (an "Only me" on open) it
  * only cleans up. With nothing to change it returns the perspective itself.
  */
 export function reconcilePerspective(
@@ -240,7 +229,7 @@ function reconcileArrowEntries(
     : { ...after, perspectives };
 }
 
-/** The roots, hidden layers and arrival marks of `after` (`reconcilePerspectives` without the arrow layouts). */
+/** The roots and arrival marks of `after` (`reconcilePerspectives` without the arrow layouts). */
 function reconcileGeometry(before: Project, after: Project): Project {
   if (after.perspectives.length === 0 && after.arrivals.length === 0) return after;
   const becoming = becameRoots(before, after);
@@ -292,21 +281,4 @@ export function reconcilePerspectivesFrom(
   const touched = new Set<string>(delta.old.map((m) => m.id));
   for (const i of delta.changed) touched.add((after.markings[i] as Marking).id);
   return reconcileArrowEntries(before, geometry, touched);
-}
-
-/**
- * Removes from the perspectives' `hiddenLayers` the layers the project no longer has (deleting a
- * layer, removing a specialization). With nothing to remove it returns `p`.
-
- */
-export function pruneHiddenLayers(p: Project): Project {
-  if (p.perspectives.length === 0) return p;
-  const layers = projectIndex(p).layers;
-  let changed = false;
-  const perspectives = p.perspectives.map((x) => {
-    if (x.hiddenLayers.every((id) => layers.has(id))) return x;
-    changed = true;
-    return { ...x, hiddenLayers: x.hiddenLayers.filter((id) => layers.has(id)) };
-  });
-  return changed ? { ...p, perspectives } : p;
 }

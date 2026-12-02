@@ -81,7 +81,9 @@ export function startComposing(
   project: Project,
   anchor: ThreadAnchor,
 ): void {
-  const target = selectionFor(project, anchor);
+  // A layer has no host item: commenting on it from its card keeps the selection (decision 31 of #3180).
+  const target =
+    anchor.kind === 'layer' ? ui.selection.peek() : selectionFor(project, anchor);
   batch(() => {
     ui.selection.value = target;
     ui.conversation.value = { kind: 'new', anchor };

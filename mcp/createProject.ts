@@ -3,7 +3,6 @@ import { mkdir, readFile, realpath, stat } from 'node:fs/promises';
 import { basename, dirname, join, relative } from 'node:path';
 import { NOTES_LIBRARY } from '../libraries/notes';
 import {
-  DEFAULT_LAYER_COLOR,
   GITIGNORE_FILE,
   MAPPING_FILE,
   applyBundledLibrary,
@@ -15,8 +14,6 @@ import {
 import { ToolError } from './errors';
 import { Roots, writeFileAtomic } from './paths';
 import { errnoCode, writeNewFile } from './proposalStore';
-
-const DEFAULT_FIRST_LAYER = 'Layer 1';
 
 async function exists(path: string): Promise<boolean> {
   try {
@@ -74,6 +71,7 @@ export interface CreateProjectArgs {
   readonly path: string;
   readonly name: string;
   readonly root?: string;
+  /** Ignored, with an `ignored-argument` warning: a project is born without a free layer. */
   readonly firstLayerName?: string;
   /**
    * Applies the bundled notes library (the `Notes` layer, `specs/notes/`). Default `true`; `false`
@@ -82,10 +80,30 @@ export interface CreateProjectArgs {
   readonly notes?: boolean;
 }
 
+/** A warning of `create_project` (nothing blocks it). */
+export interface CreateProjectWarning {
+  readonly code: 'ignored-argument';
+  readonly message: string;
+}
+
 export interface CreatedProject {
   readonly name: string;
   readonly path: string;
   readonly dir: string;
+  /** Present only when an argument was ignored. */
+  readonly warnings?: readonly CreateProjectWarning[];
+}
+
+/** Stage #3180, decision 24: `firstLayerName` stays in the schema, is ignored and answered with a warning. */
+function ignoredArgumentWarnings(args: CreateProjectArgs): CreateProjectWarning[] {
+  if (args.firstLayerName === undefined) return [];
+  return [
+    {
+      code: 'ignored-argument',
+      message:
+        'firstLayerName was ignored: a project is born without a free layer (a free layer is created with its first annotation)',
+    },
+  ];
 }
 
 /** Creates the project folder (`mapping.json` and `.gitignore`) inside a root. */
@@ -115,11 +133,6 @@ export async function createProjectFolder(
   let project = createProject({
     name,
     now: new Date().toISOString(),
-    firstLayer: {
-      id: randomUUID(),
-      name: args.firstLayerName?.trim() || DEFAULT_FIRST_LAYER,
-      color: DEFAULT_LAYER_COLOR,
-    },
   });
   // Like the app: the notes library goes in by default, through the path of any library.
   let packageFiles = new Map<string, string>();
@@ -139,9 +152,11 @@ export async function createProjectFolder(
     await writeFileAtomic(target, text);
   }
   await writeMappingFile(dir, serialize(project), args.path);
+  const warnings = ignoredArgumentWarnings(args);
   return {
     name: basename(dir),
     path: relative(inside.realRoot, inside.real).split('\\').join('/') || '.',
     dir: inside.real,
+    ...(warnings.length > 0 ? { warnings } : {}),
   };
 }

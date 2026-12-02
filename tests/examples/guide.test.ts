@@ -188,7 +188,6 @@ describe('interactive guide', () => {
     combos.forEach((combo) => known.add(combo));
     const titlesOf = (dict: Record<string, string>): Record<ToolWindowId, string> => ({
       tree: dict['panel.tree']!,
-      layers: dict['layer.title']!,
       details: dict['panel.details']!,
       list: dict['view.list']!,
       incomplete: dict['incomplete.title']!,
@@ -199,7 +198,8 @@ describe('interactive guide', () => {
       catalog: dict['catalog.window.title']!,
       conversation: dict['conversation.title']!,
     });
-    const expected = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `Ctrl+Shift+${n}`);
+    // Ctrl+Shift+2 belonged to the removed Layers window and is unassigned.
+    const expected = [0, 1, 3, 4, 5, 6, 7, 8, 9].map((n) => `Ctrl+Shift+${n}`);
     for (const locale of LOCALES) {
       const dict = DICTIONARIES[locale] as Record<string, string>;
       const titles = titlesOf(dict);
@@ -311,21 +311,17 @@ describe('interactive guide', () => {
     const data = JSON.parse(json ?? '{}') as {
       images: { id: string; name: string }[];
       layers: { id: string; name: string }[];
-      perspectives: { name: string; containers: string[]; hiddenLayers: string[] }[];
+      perspectives: { name: string; containers: string[] }[];
       arrivals: { name: string; fromName: string }[];
     };
     const imageName = (id: string) => data.images.find((i) => i.id === id)?.name;
-    const layerName = (id: string) => data.layers.find((l) => l.id === id)?.name;
     expect(data.perspectives.map((p) => p.name)).toEqual(['Data', 'Material 3']);
     const [dataPerspective, material] = data.perspectives;
     expect(dataPerspective?.containers.map(imageName)).toEqual(['Sign up', 'Login']);
-    expect(dataPerspective?.hiddenLayers.map(layerName).sort()).toEqual([
-      'Components',
-      'Events',
-      'Questions',
-    ]);
     expect(material?.containers.map(imageName)).toEqual(['Settings', 'Order details']);
-    expect(material?.hiddenLayers).toEqual([]);
+    for (const p of data.perspectives) {
+      expect(Object.keys(p).sort()).toEqual(['containers', 'name']);
+    }
     expect(data.arrivals).toEqual([{ name: 'Sign up', fromName: 'Data' }]);
     // The template does not repeat the perspective names: they come from D.perspectives.
     const template = readFileSync('scripts/guide/template.html', 'utf8');
@@ -377,5 +373,15 @@ describe('interactive guide', () => {
     const store = { 'mapping.locale': 'en-US', 'preview:mapping.locale': 'pt-BR' };
     expect(chosen('/preview/guide/', store, 'en-US').locale).toBe('pt-BR');
     expect(chosen('/guide/', store, 'pt-BR').locale).toBe('en-US');
+  });
+});
+
+describe('interactive guide — step titles (2.8)', () => {
+  it('the title of the events step is translated in pt-BR, like the others', () => {
+    const events = GUIDE_MESSAGES['pt-BR'].steps.find((s) => /^Eventos/.test(s.t));
+    expect(events?.t).toBe('Eventos');
+    for (const step of GUIDE_MESSAGES['pt-BR'].steps) {
+      expect(step.t, step.t).not.toBe('{n:events}');
+    }
   });
 });

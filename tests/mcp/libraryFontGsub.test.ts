@@ -5,18 +5,14 @@ import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import {
-  applySpecialization,
-  createProject,
-  parseSpecText,
-  serialize,
-} from '../../src/model';
+import { applySpecialization, parseSpecText, serialize } from '../../src/model';
 import { runBatch } from '../../mcp/batch';
 import { Roots } from '../../mcp/paths';
 import { findProject, loadProject } from '../../mcp/projects';
 import { createServer } from '../../mcp/server';
 import { createMeasurer } from '../../mcp/image/textMeasurer';
 import { NOW } from '../model/fixtures';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 // Stage #2089 (FM1), stage #2121 (HB2): a project whose library cites a font with chaining and contextual GSUB
 // subtables (which `opentype.js` could not apply) is read, planned and drawn through the MCP without
@@ -89,7 +85,7 @@ beforeAll(async () => {
   execFileSync('node', ['scripts/testing/gsub-font.mjs', join(lib, 'fonts', 'Gsub.ttf')]);
   const parsed = parseSpecText(JSON.stringify(spec));
   if (!parsed.ok) throw new Error(`invalid spec: ${JSON.stringify(parsed)}`);
-  let p = createProject({
+  let p = projectWithLayer({
     name: 'Screens',
     now: NOW,
     firstLayer: { id: LAYER, name: 'Layer 1', color: '#D32F2F' },

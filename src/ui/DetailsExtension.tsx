@@ -62,17 +62,17 @@ export interface DetailsExtension {
   } | null;
   /** Extra summary in the header of a collapsible section ("3 changes"), or `null`. */
   readonly sectionSummary: (section: DetailsSection) => string | null;
-  /** Layers whose groups the annotations panel shows, instead of the editor's visible ones. */
-  readonly layers: (visible: readonly Layer[]) => readonly Layer[];
-  /** Extra badge in the header of a layer's group. */
-  readonly layerTag: (layerId: string) => ComponentChildren;
-  /** Warning at the top of the marking's annotations. */
-  readonly annotationsNotice: (markingId: string) => ComponentChildren;
   /** Annotations that left the marking in this layer, to draw where they were. */
   readonly removedAnnotations: (
     markingId: string,
     layerId: string,
   ) => readonly RemovedAnnotation[];
+  /**
+   * Layers that are not in the shown project (the proposal drops a free layer with its last
+   * annotation) but still have an annotation of this marking to draw struck through, in the
+   * order of the current project.
+   */
+  readonly removedLayers: (markingId: string) => readonly Layer[];
   /** Pairs that left the free annotation, to draw struck through where they were. */
   readonly removedEntries: (annotationId: string) => readonly RemovedEntry[];
   /** New rows and the note of those that went away from a table field, or `null`. */

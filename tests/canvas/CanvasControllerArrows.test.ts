@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { CanvasController } from '../../src/canvas/CanvasController';
 import { createCanvasViewState } from '../../src/canvas/viewState';
 import type { ArrowRenderer } from '../../src/canvas/renderers/arrows';
@@ -6,7 +6,6 @@ import type { OverlayRenderer } from '../../src/canvas/renderers/overlay';
 import { createArrow } from '../../src/model';
 import { createEditorDerived } from '../../src/store/derived';
 import { createDisplayImages } from '../../src/store/displayImages';
-import { setMarkingDisplay } from '../../src/store/settings';
 import { createEditorUi, selectItems, setEditing } from '../../src/store/ui';
 import { changeOf, propose } from '../model/proposalFixtures';
 import { arrowProject, withArrow } from '../model/arrowFixtures';
@@ -34,9 +33,6 @@ describe('CanvasController: arrows', () => {
   afterAll(() => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
-  });
-  afterEach(() => {
-    setMarkingDisplay('dim');
   });
 
   function setup(project = arrowProject()) {
@@ -86,20 +82,6 @@ describe('CanvasController: arrows', () => {
     setOnlyScreens(ui, false);
     flush();
     expect(container.dataset.arrows).toBe('1');
-    controller.destroy();
-  });
-
-  it('the arrow disappears when one of the ends is hidden by the display mode', () => {
-    // "Hide": with no annotation in any visible layer the marking disappears, and the arrow with it. The arrows
-    // have annotations (ra1), but the ends a1 and a3 do not.
-    const { container, controller, ui } = setup();
-    setMarkingDisplay('hide');
-    flush();
-    expect(container.dataset.arrows).toBe('0');
-    // Selecting an end shows it, but the other one stays hidden: the arrow remains hidden.
-    ui.selection.value = { kind: 'marking', id: 'a1' };
-    flush();
-    expect(container.dataset.arrows).toBe('0');
     controller.destroy();
   });
 

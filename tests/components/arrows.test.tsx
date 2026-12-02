@@ -26,6 +26,7 @@ import { MarkingTree } from '../../src/ui/MarkingTree';
 import { MultiSelectionPanel } from '../../src/ui/MultiSelectionPanel';
 import { SettingsBar } from '../../src/ui/SettingsBar';
 import { sampleProject } from '../model/fixtures';
+import { openAnnotationMenu } from './annotationMenu';
 import { descriptionOf } from './describedBy';
 import { createHarness, renderLive, type Harness } from './harness';
 
@@ -164,11 +165,10 @@ describe('Arrow Details', () => {
     const harness = withArrow();
     const user = renderArrowPanel(harness);
     const arrow = arrowOf(harness.project());
-    const add = screen.getAllByRole('button', {
-      name: (name) => name.startsWith(t('annotation.addIn', { layer: '' }).trim()),
-    })[0];
-    if (!add) throw new Error('no annotation button');
-    await user.click(add);
+    await openAnnotationMenu(user);
+    const first = screen.getAllByRole('menuitem')[0];
+    if (!first) throw new Error('no layer in the menu');
+    await user.click(first);
     const created = harness.project().annotations.filter((a) => a.markingId === arrow.id);
     expect(created).toHaveLength(1);
   });

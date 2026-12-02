@@ -8,7 +8,6 @@ import {
   applySpecialization,
   approximateMeasurer,
   buildProposal,
-  createProject,
   loadSpecComponents,
   parseSpec,
   proposalFilePath,
@@ -21,6 +20,7 @@ import {
 } from '../../src/model';
 import { projectAction, watchViolations } from './helpers';
 import { solidPng } from './png';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 // Remote images stage (RI3): consent per origin, the Privacy switches, the
 // URL policy and the loader, end to end. Playwright answers the fictitious origins
@@ -175,7 +175,7 @@ function catalogOf(spec: Spec): ComponentCatalog {
 /** Blank screen 360 × 800, without a specialization. */
 function blankProject(): Project {
   return addBackgroundContainer(
-    createProject({
+    projectWithLayer({
       name: 'People',
       now: NOW,
       firstLayer: { id: 'L1', name: 'Components', color: '#1e88e5' },
