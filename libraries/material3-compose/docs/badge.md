@@ -54,7 +54,7 @@ Reference: Compose `material3` 1.4.0, commit `5113b82a4ed6416d6344efa50e41db8cb6
 **How the drawing follows Compose**
 
 - Small: 6 circle in `error`. With a counter: pill 16 tall and at least 16 wide, with 4 of padding on the sides, in `error`, with the `corner-full` shape; it grows with the text (`99+` is wider than one digit, which stays at 16).
-- The text uses `label-small-*` (11, weight 500, line 16, spacing 0.5) in `on-error`, in the theme font (`font-sans`), with no `family` in the file.
+- The text uses `label-small` (11, weight 500, line 16, spacing 0.5) in `on-error`, in the theme font (`font-sans`), with no `family` in the file.
 - In both modes the color comes from the mode's `error` and `on-error` roles.
 - Single-line label centered by the capital letter (`cap-middle`): the `number` node uses `font.verticalAlign: "cap-middle"` and stays `hug` in height, because the parent also measures by the text; the text box is the line, centered in the parent. Compose's `Text` centers by the font's line box (ascent and descent); the drawing centers the capital height in the box, and with Roboto the two coincide to within 1 px.
 

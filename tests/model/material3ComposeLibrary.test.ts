@@ -699,6 +699,15 @@ describe('Material 3 (Compose) library — named values of the tokens (stage #19
         false,
       );
     }
+    // A wildcard such as `label-large-*` or `elevation-2-*` names the removed family, too.
+    const wildcard = new RegExp(
+      `(?<![a-z0-9-])(?:${[...Object.keys(reference.typography), 'elevation-\\d'].join('|')})-\\*`,
+    );
+    for (const file of files) {
+      if (file.text === undefined || !file.path.startsWith('docs/')) continue;
+      expect(wildcard.test(file.text), `${file.path} names a removed family`).toBe(false);
+    }
+    expect(wildcard.test(readme), 'README').toBe(false);
   });
 
   it('every token is a wrapper with the $group of its family', () => {
