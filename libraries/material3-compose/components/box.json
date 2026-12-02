@@ -9,20 +9,27 @@
     "height": 120
   },
   "sizing": {
-    "width": "fill",
-    "height": {
-      "$if": {
-        "$or": [
-          {
-            "$eq": ["height", "fill"]
-          },
-          {
-            "$eq": ["height", "fixed"]
-          }
-        ]
+    "width": {
+      "$switch": "width",
+      "cases": {
+        "wrap": "hug",
+        "fill": "fill",
+        "fixed": {
+          "$field": "fixedWidth"
+        }
       },
-      "then": "fill",
-      "else": "hug"
+      "default": "hug"
+    },
+    "height": {
+      "$switch": "height",
+      "cases": {
+        "wrap": "hug",
+        "fill": "fill",
+        "fixed": {
+          "$field": "fixedHeight"
+        }
+      },
+      "default": "hug"
     }
   },
   "preview": {

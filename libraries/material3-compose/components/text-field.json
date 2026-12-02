@@ -13,24 +13,62 @@
     "height": 56
   },
   "sizing": {
-    "width": "fill",
-    "height": {
-      "$switch": "style",
+    "width": {
+      "$switch": "width",
       "cases": {
-        "outlined": {
-          "$if": {
-            "$has": "supportingText"
+        "wrap": "hug",
+        "fill": "fill",
+        "fixed": {
+          "$field": "fixedWidth"
+        }
+      },
+      "default": "hug"
+    },
+    "height": {
+      "$switch": "height",
+      "cases": {
+        "wrap": {
+          "$switch": "style",
+          "cases": {
+            "outlined": {
+              "$if": {
+                "$has": "supportingText"
+              },
+              "then": 84,
+              "else": 64
+            }
           },
-          "then": 84,
-          "else": 64
+          "default": {
+            "$if": {
+              "$has": "supportingText"
+            },
+            "then": 76,
+            "else": 56
+          }
+        },
+        "fill": "fill",
+        "fixed": {
+          "$field": "fixedHeight"
         }
       },
       "default": {
-        "$if": {
-          "$has": "supportingText"
+        "$switch": "style",
+        "cases": {
+          "outlined": {
+            "$if": {
+              "$has": "supportingText"
+            },
+            "then": 84,
+            "else": 64
+          }
         },
-        "then": 76,
-        "else": 56
+        "default": {
+          "$if": {
+            "$has": "supportingText"
+          },
+          "then": 76,
+          "else": 56
+        }
       }
     }
   },

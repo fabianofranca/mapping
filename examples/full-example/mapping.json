@@ -413,7 +413,7 @@
       "rect": {
         "x": 16,
         "y": 88,
-        "width": 344,
+        "width": 300,
         "height": 32
       },
       "needsReview": false,
@@ -481,7 +481,7 @@
       "rect": {
         "x": 16,
         "y": 144,
-        "width": 344,
+        "width": 280,
         "height": 84
       },
       "needsReview": false,
@@ -498,7 +498,7 @@
       "rect": {
         "x": 16,
         "y": 248,
-        "width": 344,
+        "width": 219,
         "height": 120
       },
       "needsReview": false,
@@ -515,7 +515,7 @@
       "rect": {
         "x": 16,
         "y": 248,
-        "width": 344,
+        "width": 219,
         "height": 32
       },
       "needsReview": false,
@@ -532,7 +532,7 @@
       "rect": {
         "x": 16,
         "y": 288,
-        "width": 344,
+        "width": 219,
         "height": 32
       },
       "needsReview": false,
@@ -549,7 +549,7 @@
       "rect": {
         "x": 16,
         "y": 328,
-        "width": 344,
+        "width": 219,
         "height": 40
       },
       "needsReview": false,
@@ -566,7 +566,7 @@
       "rect": {
         "x": 16,
         "y": 392,
-        "width": 344,
+        "width": 321,
         "height": 104
       },
       "needsReview": false,
@@ -651,7 +651,7 @@
       "rect": {
         "x": 16,
         "y": 88,
-        "width": 344,
+        "width": 157,
         "height": 104
       },
       "needsReview": false,

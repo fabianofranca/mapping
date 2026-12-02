@@ -6,12 +6,14 @@ Annotation type: `scaffold` (layer Layout).
 
 ## Fields
 
-| Key                            | Label                           | Type | Required | Options                                | Default      | Description                                                                                        |
-| ------------------------------ | ------------------------------- | ---- | -------- | -------------------------------------- | ------------ | -------------------------------------------------------------------------------------------------- |
-| `containerColor`               | Background color                | enum | no       | `ColorScheme` roles                    | `background` | Theme color role used as the screen background.                                                    |
-| `floatingActionButtonPosition` | Floating action button position | enum | no       | `Start`, `Center`, `End`, `EndOverlay` | `End`        | Where the FAB goes (FabPosition). EndOverlay overlaps it on the bottom bar.                        |
-| `width`                        | Width                           | enum | no       | `wrap`, `fill`, `fixed`                | `fill`       | wrap fits the content, fill takes all the available width and fixed uses the marking width (dp).   |
-| `height`                       | Height                          | enum | no       | `wrap`, `fill`, `fixed`                | `fill`       | wrap fits the content, fill takes all the available height and fixed uses the marking height (dp). |
+| Key                            | Label                           | Type   | Required | Options                                | Default      | Description                                                                                  |
+| ------------------------------ | ------------------------------- | ------ | -------- | -------------------------------------- | ------------ | -------------------------------------------------------------------------------------------- |
+| `containerColor`               | Background color                | enum   | no       | `ColorScheme` roles                    | `background` | Theme color role used as the screen background.                                              |
+| `floatingActionButtonPosition` | Floating action button position | enum   | no       | `Start`, `Center`, `End`, `EndOverlay` | `End`        | Where the FAB goes (FabPosition). EndOverlay overlaps it on the bottom bar.                  |
+| `width`                        | Width                           | enum   | no       | `wrap`, `fill`, `fixed`                | `fill`       | wrap fits the content, fill takes all the available width and fixed uses Fixed width (dp).   |
+| `fixedWidth`                   | Fixed width (dp)                | number | no       |                                        |              | Width in dp when Width is fixed. Dragging the marking's edge writes it.                      |
+| `height`                       | Height                          | enum   | no       | `wrap`, `fill`, `fixed`                | `fill`       | wrap fits the content, fill takes all the available height and fixed uses Fixed height (dp). |
+| `fixedHeight`                  | Fixed height (dp)               | number | no       |                                        |              | Height in dp when Height is fixed. Dragging the marking's edge writes it.                    |
 
 ## Slots by child type
 

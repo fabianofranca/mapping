@@ -9,8 +9,32 @@
     "height": 24
   },
   "sizing": {
-    "width": 96,
-    "height": 24
+    "width": {
+      "$switch": "width",
+      "cases": {
+        "wrap": 96,
+        "fill": "fill",
+        "fixed": {
+          "$field": "fixedWidth"
+        }
+      },
+      "default": {
+        "$field": "fixedWidth"
+      }
+    },
+    "height": {
+      "$switch": "height",
+      "cases": {
+        "wrap": 24,
+        "fill": "fill",
+        "fixed": {
+          "$field": "fixedHeight"
+        }
+      },
+      "default": {
+        "$field": "fixedHeight"
+      }
+    }
   },
   "preview": {
     "width": "fixed",

@@ -212,9 +212,11 @@ describe('scripts/testing/slots.mjs propose', () => {
     }
   });
 
-  it('leaves the values empty', () => {
+  it('leaves the values empty, except the swipe-to-dismiss ones, which fill the width (LA4)', () => {
     for (const o of ops.filter((x) => x.op === 'create_annotation')) {
-      expect(o.values).toEqual({});
+      expect(o.values).toEqual(
+        o.type === 'material3-compose/swipe-to-dismiss' ? { width: 'fill' } : {},
+      );
       expect(o.type).toMatch(/^material3-compose\//);
     }
   });

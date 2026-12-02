@@ -14,13 +14,39 @@
   },
   "sizing": {
     "width": {
-      "$switch": "style",
+      "$switch": "width",
       "cases": {
-        "docked": 360
+        "wrap": {
+          "$switch": "style",
+          "cases": {
+            "docked": 360
+          },
+          "default": "hug"
+        },
+        "fill": "fill",
+        "fixed": {
+          "$field": "fixedWidth"
+        }
       },
-      "default": "fill"
+      "default": {
+        "$switch": "style",
+        "cases": {
+          "docked": 360
+        },
+        "default": "hug"
+      }
     },
-    "height": 56
+    "height": {
+      "$switch": "height",
+      "cases": {
+        "wrap": 56,
+        "fill": "fill",
+        "fixed": {
+          "$field": "fixedHeight"
+        }
+      },
+      "default": 56
+    }
   },
   "preview": {
     "query": "",

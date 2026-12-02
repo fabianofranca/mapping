@@ -13,7 +13,7 @@
 //
 // What `propose` creates: the **Slots** container (400 x 2400, blank, #FFFFFF) and, for the type k (in the
 // order below) in a band of 400 px, a `<Type> bare` at (20, 400k + 20) and a `<Type> full` at (20, 400k + 200),
-// each with an annotation of `material3-compose/<type>` and empty `values`. The children's offsets are (x, y)
+// each with an annotation of `material3-compose/<type>` and empty `values` (except the `swipe-to-dismiss` ones, with `width` `fill`). The children's offsets are (x, y)
 // from the parent's top-left corner; each child's rect is the parent's (x, y) plus the offset.
 //   k  type              size      children (size at offset)
 //   0  bottom-app-bar    360 x 80  icon-button 48 x 48 at (+4, +16) and (+56, +16)
@@ -116,6 +116,9 @@ const TYPES = [
     name: 'Swipe to dismiss',
     width: 360,
     height: 72,
+    // The type's `sizing` follows the Width option (LA4, #3177) and its default `wrap` hugs the slot's child (66
+    // wide): `fill` keeps the marking 360 wide, so the bare and the full drawings differ (R17.57).
+    values: { width: 'fill' },
     kids: [
       {
         id: 'list-item',
@@ -157,7 +160,7 @@ function propose() {
       background: '#FFFFFF',
     },
   ];
-  const marking = (as, name, type, x, y, width, height) => {
+  const marking = (as, name, type, x, y, width, height, values = {}) => {
     operations.push({
       op: 'create_marking',
       as,
@@ -169,13 +172,13 @@ function propose() {
       op: 'create_annotation',
       marking: as,
       type: `${SPEC}/${type}`,
-      values: {},
+      values,
     });
   };
   TYPES.forEach((t, k) => {
     const y = BAND * k;
-    marking(`$${k}b`, `${t.name} bare`, t.id, 20, y + 20, t.width, t.height);
-    marking(`$${k}f`, `${t.name} full`, t.id, 20, y + 200, t.width, t.height);
+    marking(`$${k}b`, `${t.name} bare`, t.id, 20, y + 20, t.width, t.height, t.values);
+    marking(`$${k}f`, `${t.name} full`, t.id, 20, y + 200, t.width, t.height, t.values);
     t.kids.forEach((c, i) => {
       marking(`$${k}c${i}`, c.name, c.id, 20 + c.dx, y + 200 + c.dy, c.width, c.height);
     });

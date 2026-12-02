@@ -14,8 +14,10 @@ Annotation type: `row` (Layout layer).
 | `background`            | Background             | enum   | no       | `none` and the `ColorScheme` roles                                     | `none`  | Theme color role used as the background (Modifier.background). none = no background.                             |
 | `padding`               | Padding (dp)           | number | no       |                                                                        |         | Modifier.padding in dp. Empty = 0.                                                                               |
 | `scroll`                | Scroll                 | enum   | no       | `false`, `true`                                                        | `false` | true makes the content scrollable without using lazy (verticalScroll/horizontalScroll with rememberScrollState). |
-| `width`                 | Width                  | enum   | no       | `wrap`, `fill`, `fixed`                                                | `wrap`  | wrap fits the content, fill takes all the available width and fixed uses the marking's width (dp).               |
-| `height`                | Height                 | enum   | no       | `wrap`, `fill`, `fixed`                                                | `wrap`  | wrap fits the content, fill takes all the available height and fixed uses the marking's height (dp).             |
+| `width`                 | Width                  | enum   | no       | `wrap`, `fill`, `fixed`                                                | `wrap`  | wrap fits the content, fill takes all the available width and fixed uses Fixed width (dp).                       |
+| `fixedWidth`            | Fixed width (dp)       | number | no       |                                                                        |         | Width in dp when Width is fixed. Dragging the marking's edge writes it.                                          |
+| `height`                | Height                 | enum   | no       | `wrap`, `fill`, `fixed`                                                | `wrap`  | wrap fits the content, fill takes all the available height and fixed uses Fixed height (dp).                     |
+| `fixedHeight`           | Fixed height (dp)      | number | no       |                                                                        |         | Height in dp when Height is fixed. Dragging the marking's edge writes it.                                        |
 | `weight`                | Weight                 | number | no       |                                                                        |         | Share of the space left over in a Row or Column (Modifier.weight). Empty = no weight.                            |
 
 ## Compose
@@ -40,7 +42,7 @@ Row(
 
 Notes from `code` (what the tool hands to the agent):
 
-> The children go in the `content`. With `spacing`, pass `Arrangement.spacedBy(<spacing>.dp)` in place of `horizontalArrangement` (to keep Center or End use `Arrangement.spacedBy(<spacing>.dp, Alignment.CenterHorizontally)` or `Alignment.End`). Build the `modifier` in the order size, `background`, `padding` and, with `scroll = true`, `Modifier.horizontalScroll(rememberScrollState())`. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<marking width>.dp)`/`height(<marking height>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside a Row, Column or FlowRow).
+> The children go in the `content`. With `spacing`, pass `Arrangement.spacedBy(<spacing>.dp)` in place of `horizontalArrangement` (to keep Center or End use `Arrangement.spacedBy(<spacing>.dp, Alignment.CenterHorizontally)` or `Alignment.End`). Build the `modifier` in the order size, `background`, `padding` and, with `scroll = true`, `Modifier.horizontalScroll(rememberScrollState())`. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside a Row, Column or FlowRow).
 
 ## Examples
 

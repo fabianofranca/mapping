@@ -11,6 +11,7 @@ import type { Spec, SpecField } from '../../src/model/spec';
 import { resolveCode } from '../../src/model/codeVariants';
 import { buildCatalog, findEntry } from '../../src/model/catalog';
 import { computedClassOf } from '../../src/model/containerClasses';
+import { resolveSizing } from '../../src/model/components/sizing';
 import { resolveTokens } from '../../src/model/components/tokens';
 import { missingMigrations } from '../../src/model/specVersions';
 import reference from '../fixtures/material3-tokens-reference.json';
@@ -1819,7 +1820,8 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
         expect(extent.height).toBe(308);
         expect(extent.height).toBeGreaterThan(slot.box.height);
       }
-      expect(entry.component!.sizing).toMatchObject({ height: 'hug' });
+      // LA4: `wrap` (the default) is the `hug` content size; `fill` and `fixed` follow the option.
+      expect(resolveSizing(entry.component!, { height: 'wrap' }).height.spec).toBe('hug');
     });
 
     it('lazy-vertical-grid: a child keeps its own size at the start of its cell', () => {
@@ -2272,7 +2274,8 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
       for (const mode of MODES) {
         const { box, drawing } = drawFitted(
           'secure-text-field',
-          { label: 'Password', supportingText: long },
+          // LA4: the width is `fill` (the 280 of the size), where the long text wraps; `wrap` would hug it on one line.
+          { label: 'Password', supportingText: long, width: 'fill' },
           mode,
         );
         expect(box.height).toBe(76);
@@ -2467,6 +2470,67 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
           mode,
         );
         expect(findText(d.root)?.text).toBe('Team meeting');
+      }
+    });
+  });
+});
+
+// LA4 (#3177, decision 11 of #1905): the 22 types with the Width/Height option carry the `fixedWidth`/`fixedHeight`
+// number fields right after their option, and the option text names the field.
+describe('LA4: Fixed width (dp) and Fixed height (dp) fields', () => {
+  const WITH_OPTION = types.filter((t) =>
+    t.fields.some(
+      (f) => f.key === 'width' && f.type === 'enum' && f.options?.includes('fixed'),
+    ),
+  );
+
+  it('are 22 types and 43 axes', () => {
+    expect(WITH_OPTION).toHaveLength(22);
+    const axes = WITH_OPTION.flatMap((t) =>
+      t.fields.filter(
+        (f) =>
+          (f.key === 'width' || f.key === 'height') &&
+          f.type === 'enum' &&
+          f.options?.includes('fixed'),
+      ),
+    );
+    expect(axes).toHaveLength(43);
+  });
+
+  describe.each(['width', 'height'] as const)('%s', (axis) => {
+    const fixedKey = axis === 'width' ? 'fixedWidth' : 'fixedHeight';
+    const label = axis === 'width' ? 'Fixed width (dp)' : 'Fixed height (dp)';
+    const owners = WITH_OPTION.filter((t) =>
+      t.fields.some((f) => f.key === axis && f.type === 'enum'),
+    );
+
+    it.each(owners.map((t) => [t.id]))(
+      '%s: the field follows its option with the visibleWhen of the option',
+      (id) => {
+        const fields = typeOf(id).fields;
+        const at = fields.findIndex((f) => f.key === axis);
+        const field = fields[at + 1];
+        expect(field?.key).toBe(fixedKey);
+        expect(field?.label).toBe(label);
+        expect(field?.type).toBe('number');
+        expect(field).not.toHaveProperty('default');
+        expect(field?.visibleWhen).toEqual({ [axis]: 'fixed' });
+        expect(field?.description).toBe(
+          `${axis === 'width' ? 'Width' : 'Height'} in dp when ${axis === 'width' ? 'Width' : 'Height'} is fixed. Dragging the marking's edge writes it.`,
+        );
+        expect(fields.filter((f) => f.key === fixedKey)).toHaveLength(1);
+        // Like the option, the field stays out of `params`.
+        expect(JSON.stringify(typeOf(id).code?.compose?.params ?? {})).not.toContain(
+          fixedKey,
+        );
+      },
+    );
+
+    it('no option description says "the marking\'s ' + axis + '"', () => {
+      for (const t of owners) {
+        const option = t.fields.find((f) => f.key === axis)!;
+        expect(option.description, t.id).not.toContain(`the marking's ${axis}`);
+        expect(option.description, t.id).toContain(`fixed uses ${label}`);
       }
     });
   });

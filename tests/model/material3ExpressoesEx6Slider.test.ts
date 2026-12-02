@@ -819,7 +819,11 @@ describe('EX6 slider — without enumerated tables', () => {
   });
 
   it('the slider has no $switch of tenths and the value fields are number', () => {
-    expect(text('components/slider.json')).not.toContain('$switch');
+    // The only `$switch` left is the one of `sizing` (LA4, #3177), over the width option; none is over the value.
+    const switches = [
+      ...text('components/slider.json').matchAll(/"\$switch":\s*"([^"]+)"/g),
+    ].map((m) => m[1]);
+    expect(switches).toEqual(['width']);
     const fields = typeOf('slider').fields;
     for (const key of ['value', 'valueStart', 'valueEnd'])
       expect(fields.find((f) => f.key === key)?.type, key).toBe('number');

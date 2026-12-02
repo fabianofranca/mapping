@@ -735,6 +735,9 @@ export function v1WithEstados(
     .filter(
       (f) =>
         f.key !== 'interaction' &&
+        // LA4 (#3177): the Fixed width (dp) and Fixed height (dp) fields that the width/height options use.
+        f.key !== 'fixedWidth' &&
+        f.key !== 'fixedHeight' &&
         !EX4_FIELDS[id]?.includes(f.key as string) &&
         !MF5_FIELDS[id]?.includes(f.key as string) &&
         !IMPORTED_FIELDS[id]?.includes(f.key as string) &&

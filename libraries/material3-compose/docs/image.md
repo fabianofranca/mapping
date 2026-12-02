@@ -6,14 +6,16 @@ Annotation type: `image` (Content layer).
 
 ## Fields
 
-| Key                  | Label       | Type   | Required | Options                                                                  | Default | Description                                                                                                          |
-| -------------------- | ----------- | ------ | -------- | ------------------------------------------------------------------------ | ------- | -------------------------------------------------------------------------------------------------------------------- |
-| `url`                | Image URL   | string | yes      |                                                                          |         | https:// address of the image. The component shows it on the canvas; in code it goes through the app's image loader. |
-| `contentDescription` | Description | string | no       |                                                                          |         | Accessibility text of the image. Empty = decorative (null).                                                          |
-| `contentScale`       | Scale       | enum   | no       | `Crop`, `Fit`, `FillBounds`, `FillWidth`, `FillHeight`, `Inside`, `None` | `Fit`   | How the image fills the space (ContentScale).                                                                        |
-| `width`              | Width       | enum   | no       | `wrap`, `fill`, `fixed`                                                  | `wrap`  | wrap fits the content, fill takes all the available width and fixed uses the marking width (dp).                     |
-| `height`             | Height      | enum   | no       | `wrap`, `fill`, `fixed`                                                  | `wrap`  | wrap fits the content, fill takes all the available height and fixed uses the marking height (dp).                   |
-| `weight`             | Weight      | number | no       |                                                                          |         | Share of the leftover space in a Row or Column (Modifier.weight). Empty = no weight.                                 |
+| Key                  | Label             | Type   | Required | Options                                                                  | Default | Description                                                                                                          |
+| -------------------- | ----------------- | ------ | -------- | ------------------------------------------------------------------------ | ------- | -------------------------------------------------------------------------------------------------------------------- |
+| `url`                | Image URL         | string | yes      |                                                                          |         | https:// address of the image. The component shows it on the canvas; in code it goes through the app's image loader. |
+| `contentDescription` | Description       | string | no       |                                                                          |         | Accessibility text of the image. Empty = decorative (null).                                                          |
+| `contentScale`       | Scale             | enum   | no       | `Crop`, `Fit`, `FillBounds`, `FillWidth`, `FillHeight`, `Inside`, `None` | `Fit`   | How the image fills the space (ContentScale).                                                                        |
+| `width`              | Width             | enum   | no       | `wrap`, `fill`, `fixed`                                                  | `wrap`  | wrap fits the content, fill takes all the available width and fixed uses Fixed width (dp).                           |
+| `fixedWidth`         | Fixed width (dp)  | number | no       |                                                                          |         | Width in dp when Width is fixed. Dragging the marking's edge writes it.                                              |
+| `height`             | Height            | enum   | no       | `wrap`, `fill`, `fixed`                                                  | `wrap`  | wrap fits the content, fill takes all the available height and fixed uses Fixed height (dp).                         |
+| `fixedHeight`        | Fixed height (dp) | number | no       |                                                                          |         | Height in dp when Height is fixed. Dragging the marking's edge writes it.                                            |
+| `weight`             | Weight            | number | no       |                                                                          |         | Share of the leftover space in a Row or Column (Modifier.weight). Empty = no weight.                                 |
 
 ## Compose
 
@@ -42,7 +44,7 @@ AsyncImage(
 
 Notes from `code` (what the tool hands to the agent):
 
-> `Image` takes a `Painter`: a local image is `Image(painter = painterResource(R.drawable.x), contentDescription, contentScale)`; the remote `url` uses the app's image loader (for example Coil `AsyncImage(model = <url>, contentDescription, contentScale)`), which lives outside androidx and this library. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<marking width>.dp)`/`height(<marking height>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside a Row, Column or FlowRow).
+> `Image` takes a `Painter`: a local image is `Image(painter = painterResource(R.drawable.x), contentDescription, contentScale)`; the remote `url` uses the app's image loader (for example Coil `AsyncImage(model = <url>, contentDescription, contentScale)`), which lives outside androidx and this library. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside a Row, Column or FlowRow).
 
 ## Examples
 
