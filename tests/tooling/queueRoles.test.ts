@@ -371,8 +371,8 @@ describe('implementar-fila: switch at 35% and one active session per role (decis
     );
     expect(block).toContain('arquivamento negado (Auto)');
     expect(block).toContain('never the question picker');
-    expect(block).toContain('no `PushNotification`');
-    expect(block).toMatch(/`archive_session` is not called again/);
+    expect(block).toContain('no `notify-owner`');
+    expect(block).toMatch(/`archive-session` is not called again/);
     expect(block).toMatch(/ids go back to pending/);
     expect(block).toContain('"pode arquivar"');
     expect(block).toContain('`pode arquivar`');

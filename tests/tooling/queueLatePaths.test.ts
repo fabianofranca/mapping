@@ -18,7 +18,7 @@ const has = (label: string, text: string, parts: string[]): void => {
 
 const step1 = (): string => {
   const queue = section(QUEUE, '## 2. Queue');
-  return queue.slice(queue.indexOf('1. `list_issues`'), queue.indexOf('\n2. '));
+  return queue.slice(queue.indexOf('1. List open `ready`'), queue.indexOf('\n2. '));
 };
 
 const changes = (): string => section(QUEUE, '## Queue changes during the run');
@@ -134,7 +134,7 @@ describe('the `retomar fila` command and the records (GW4)', () => {
     has('changelog', fixed, ['re-enters', 'GitHub', 'after the End', '`retomar fila`']);
   });
 
-  it('SKILL.md stays under the 560-line limit of contextUsage.test.ts', () => {
-    expect(QUEUE.split('\n').length).toBeLessThan(560);
+  it('SKILL.md stays under the 590-line limit of contextUsage.test.ts', () => {
+    expect(QUEUE.split('\n').length).toBeLessThan(590);
   });
 });

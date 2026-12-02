@@ -297,7 +297,7 @@ describe('rule texts: the closing writes to the artifact (#1390, DS2)', () => {
     expect(step).toContain('## Ficou sem gravar');
     expect(step).toContain('Motivo');
     expect(step).toContain('subagent');
-    expect(step).toContain('Artifact');
+    expect(step).toContain('publish-page');
     expect(step).not.toContain('pending items applied in the DS artifact');
   });
 

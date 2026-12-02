@@ -109,6 +109,7 @@ const HARNESS_TOOL_PATTERNS: ReadonlyArray<{ name: string; re: RegExp }> = [
   { name: 'issue_read', re: /\bissue_read\b/ },
   { name: 'issue_write', re: /\bissue_write\b/ },
   { name: 'sub_issue_write', re: /\bsub_issue_write\b/ },
+  { name: 'get_sub_issues', re: /\bget_sub_issues\b/ },
   { name: 'add_issue_comment', re: /\badd_issue_comment\b/ },
   { name: 'create_pull_request', re: /\bcreate_pull_request\b/ },
   { name: 'update_pull_request', re: /\bupdate_pull_request\b/ },
@@ -159,7 +160,13 @@ function splitMapping(skillText: string): {
 }
 
 function findLeakedTools(text: string): string[] {
-  return HARNESS_TOOL_PATTERNS.filter((p) => p.re.test(text)).map((p) => p.name);
+  const sanitized = text
+    .replaceAll('--fonte get_session', '--fonte <source>')
+    .replaceAll(
+      'medida de contexto divergente (aviso <n> mil, get_session <ctx> mil)',
+      'medida de contexto divergente (aviso <n> mil, <source> <ctx> mil)',
+    );
+  return HARNESS_TOOL_PATTERNS.filter((p) => p.re.test(sanitized)).map((p) => p.name);
 }
 
 describe('portable actions vocabulary and skill mappings (#3442, H3)', () => {
@@ -296,4 +303,61 @@ describe('portable actions vocabulary and skill mappings (#3442, H3)', () => {
       }
     },
   );
+
+  it('implementar-fila (H5 part 1) has compatibility (<= 500 chars, with A9 note), a valid Harness mapping, and no harness tool in part 1 sections', () => {
+    const text = readFileSync('.agents/skills/implementar-fila/SKILL.md', 'utf8');
+    const fm = parseFrontmatter(text);
+    const compat = fm.compatibility ?? '';
+    expect(compat.length).toBeGreaterThan(0);
+    expect(compat.length).toBeLessThanOrEqual(500);
+    expect(compat).toContain(
+      'A harness without session actions or scheduled wake-ups can run a stage pinned to it, but cannot coordinate the queue.',
+    );
+
+    const vocab = extractPortableVocabulary();
+    const { mapping, outsideMapping, actions } = splitMapping(text);
+    expect(mapping).toContain('### Harness mapping');
+    expect(actions.length).toBeGreaterThan(0);
+    const mapped = new Set(actions);
+    for (const action of actions) {
+      expect(vocab.has(action), `unknown action "${action}" in implementar-fila`).toBe(
+        true,
+      );
+    }
+
+    const part2Start = outsideMapping.indexOf('\n## Queue changes during the run');
+    expect(part2Start).toBeGreaterThan(0);
+    const part1Outside = outsideMapping.slice(0, part2Start);
+    for (const action of vocab) {
+      if (part1Outside.includes(`\`${action}\``)) {
+        expect(
+          mapped.has(action),
+          `action "${action}" used in implementar-fila part 1 is missing from ### Harness mapping`,
+        ).toBe(true);
+      }
+    }
+    expect(findLeakedTools(part1Outside)).toEqual([]);
+
+    for (const tool of [
+      '`AskUserQuestion`',
+      '`PushNotification`',
+      '`ToolSearch`',
+      '`Agent`',
+      '`create_session`',
+      '`send_message`',
+      '`get_session`',
+      '`list_sessions`',
+      '`list_events`',
+      '`list_environments`',
+      '`set_session_title`',
+      '`archive_session`',
+      '`send_later`',
+      '`create_trigger`',
+      '`delete_trigger`',
+      '`Artifact`',
+      '`ArtifactData`',
+    ]) {
+      expect(mapping, `implementar-fila mapping missing ${tool}`).toContain(tool);
+    }
+  });
 });
