@@ -10,7 +10,7 @@ import type {
   FieldValue,
   FieldValues,
 } from './componentFormat';
-import { isRowsNode, isRunsKey } from './componentFormat';
+import { isRowsNode, isRunsKey, rowScopeKeys } from './componentFormat';
 import { textUnits } from './textUnits';
 
 /** Numeric operations (format 4): the key and the arity (list of `min` or more, or fixed). */
@@ -551,7 +551,7 @@ export function repeatInnerFields(
   if (typeof node !== 'object' || node === null) return out;
   const record = node as Record<string, unknown>;
   if (isRowsNode(record, runsItem)) {
-    referencedFields(record.template, out);
+    for (const key of rowScopeKeys(record)) referencedFields(record[key], out);
     return out;
   }
   for (const [key, value] of Object.entries(record))
@@ -574,10 +574,11 @@ export function referencedFields(
   // A runs table item (`{ field, template }`, only as an item of a text node's `runs`) reads its
   // `table` field and its `template` like a `repeat`.
   const isRepeat = isRowsNode(record, runsItem);
+  const rowKeys = isRepeat ? rowScopeKeys(record) : [];
   for (const [key, value] of Object.entries(record)) {
-    // `repeat`: counts the `table` field and the expressions of the node itself; the `template` reads the columns
-    // of the row (`repeatInnerFields`), not the type's fields.
-    if (isRepeat && key === 'template') continue;
+    // `repeat` and `polyline`: count the `table` field and the expressions of the node itself; the `template` (or the
+    // `x` and `y`) reads the columns of the row (`repeatInnerFields`), not the type's fields.
+    if (rowKeys.includes(key)) continue;
     if (isRepeat && key === 'field' && typeof value === 'string') {
       out.add(value);
     } else if (

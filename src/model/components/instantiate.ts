@@ -64,6 +64,7 @@ import type {
   ComponentNodeTemplate,
   Direction,
   Expr,
+  FieldRow,
   FieldValue,
   FieldValues,
   FillSpec,
@@ -82,6 +83,7 @@ import type {
   IntrinsicSize,
   EllipseTemplate,
   PathTemplate,
+  PolylineTemplate,
   ResolvedComponent,
   ShadowSpec,
   SizeSpec,
@@ -112,6 +114,7 @@ import {
   evaluateBoolean,
   evaluateText,
   DIRECTION_FIELD,
+  INDEX_FIELD,
   linesCitations,
   linesKey,
   linesNodeName,
@@ -145,7 +148,8 @@ import { ownDirection, resolveDirections } from './direction';
 import { createMessageSet, textsOf, type Params } from '../messages/collector';
 import type { ModelMessageTemplateCode } from '../messages';
 import type { ModelMessage } from '../modelMessage';
-import { expandRepeats } from './repeat';
+import { polylineGeometry, type PolylinePoint } from './polyline';
+import { columnsOf, expandRepeats, rowsOf } from './repeat';
 import { flowExtent } from './flexShare';
 import { applyGaps } from './strokeGaps';
 import { approximateExtents, lineBaseline, type CapMetrics } from './baseline';
@@ -4020,6 +4024,123 @@ function createEngine(
     };
   };
 
+  /**
+   * The values one row of a `polyline` reads (decision 8 of #3436): the instance's values, the row's
+   * columns (which shadow a type field of the same name; a column the row lacks is empty) and
+   * `$index`, the row's position from 0.
+   */
+  const rowScope = (
+    row: FieldRow,
+    index: number,
+    columns: readonly string[],
+  ): FieldValues => {
+    const scope: Record<string, FieldValue> = { ...values };
+    for (const column of columns) scope[column] = row[column] ?? null;
+    scope[INDEX_FIELD] = index;
+    return scope;
+  };
+
+  /** The columns of a `polyline`'s table: the keys of its rows, and the names `x` and `y` cite that are no type field. */
+  const polylineColumns = (
+    node: PolylineTemplate,
+    rows: readonly FieldRow[],
+  ): string[] => {
+    const columns = new Set(columnsOf(rows));
+    if (rows.length > 0)
+      for (const key of referencedFields([node.x, node.y]))
+        if (!(key in values)) columns.add(key);
+    return [...columns];
+  };
+
+  /** The points of a `polyline`, one per row; a row with no number in `x` or `y` is a gap (`undefined`). */
+  const polylinePoints = (node: PolylineTemplate): (PolylinePoint | undefined)[] => {
+    const rows = rowsOf(values[node.field]);
+    const columns = polylineColumns(node, rows);
+    const read = (expr: Expr<number>, scope: FieldValues): number | undefined =>
+      toNumber(evaluate<unknown>(expr as Expr<unknown>, scope, undefined, colorContext));
+    return rows.map((row, i) => {
+      const scope = rowScope(row, i, columns);
+      const x = node.x === undefined ? i : read(node.x, scope);
+      const y = read(node.y, scope);
+      return x === undefined || y === undefined ? undefined : { x, y };
+    });
+  };
+
+  /** A bound of the range (instance scope): a number, or none (the data's bound applies, with no warning). */
+  const polylineBound = (expr: Expr<number> | undefined): number | undefined =>
+    expr === undefined ? undefined : toNumber(ev<unknown>(expr as Expr<unknown>, undefined));
+
+  /** `curve`: `linear`; another value from an expression draws `linear` with a warning. */
+  const polylineCurve = (node: PolylineTemplate): 'linear' => {
+    const value = ev<unknown>(node.curve as Expr<unknown> | undefined, undefined);
+    if (value !== undefined && value !== null && value !== 'linear')
+      invalidValue('curve', value);
+    return 'linear';
+  };
+
+  /** One path of the polyline's group, in the node's local box. */
+  const polylinePath = (
+    id: string,
+    name: string,
+    w: number,
+    h: number,
+    d: string,
+    paint: Pick<PathNode, 'fills' | 'effects'> & { stroke?: Stroke },
+  ): PathNode => ({
+    ...baseNode({ id, name }),
+    width: w,
+    height: h,
+    ...paint,
+    type: 'path',
+    d,
+    fillRule: 'nonzero',
+  });
+
+  /**
+   * `polyline`: a scene `group` with the area (`fill`, closed down to the bottom edge of the box) and
+   * the line (`stroke`, always centered) as paths in the node's local space. The shadow goes on the
+   * line or, with no line, on the area. Nothing is drawn with fewer than 2 valid points.
+   */
+  const buildPolyline = (
+    node: PolylineTemplate,
+    id: string,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+  ): SceneNode => {
+    polylineCurve(node);
+    const mirror = dirOf(node) === 'rtl' && bool(node.mirror, false);
+    const bounds = {
+      xMin: polylineBound(node.xMin),
+      xMax: polylineBound(node.xMax),
+      yMin: polylineBound(node.yMin),
+      yMax: polylineBound(node.yMax),
+    };
+    const geometry = polylineGeometry(polylinePoints(node), bounds, w, h, { mirror });
+    const fills = fillsOf(node.fill, w, h);
+    const edge = strokeOf(node.stroke, 'center', 1);
+    const line = edge && geometry.line !== '' ? { ...edge, align: 'center' as const } : undefined;
+    const shadows = effectsOf(node, 1);
+    const children: PathNode[] = [];
+    if (fills.length > 0 && geometry.area !== '')
+      children.push(
+        polylinePath(`${id}/area`, 'area', w, h, geometry.area, {
+          fills,
+          effects: line ? [] : shadows,
+        }),
+      );
+    if (line)
+      children.push(
+        polylinePath(`${id}/line`, 'line', w, h, geometry.line, {
+          fills: [],
+          effects: shadows,
+          stroke: line,
+        }),
+      );
+    return { ...common(node, id, x, y, w, h), fills: [], effects: [], type: 'group', children };
+  };
+
   const icons = options.icons ?? original.resolvedIcons;
 
   /** The node's icon name, already evaluated. */
@@ -4565,6 +4686,8 @@ function createEngine(
         return buildFrame(node, path, x, y, w, h, false);
       case 'path':
         return buildPath(node, id, x, y, w, h);
+      case 'polyline':
+        return buildPolyline(node, id, x, y, w, h);
       case 'icon':
         return buildIcon(node, id, x, y, w, h);
       case 'text':

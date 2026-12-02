@@ -55,6 +55,8 @@ export const templatePtBR: {
     '"{column}" não é coluna da table "{key}" do tipo "{typeId}"',
   'model.library.repeatNotTable':
     'o repeat repete as linhas de "{key}", que é um campo {fieldType} do tipo "{typeId}", não uma table',
+  'model.library.polylineNotTable':
+    'o polyline desenha as linhas de "{key}", que é um campo {fieldType} do tipo "{typeId}", não uma table',
   'model.library.repeatRowUnknownColumn':
     'o desenho da linha usa "{name}", que não é coluna da table "{key}" nem campo do tipo "{typeId}"',
   'model.library.repeatRowUnknown':
@@ -622,6 +624,10 @@ export const templatePtBR: {
     'o nó image não aceita hug: a arrumação não depende da imagem baixada',
   'model.component.imageNoIntrinsic':
     'o nó image não aceita min-content nem max-content: a arrumação não depende da imagem baixada',
+  'model.component.polylineNoHug':
+    'o nó polyline não aceita hug: a arrumação não depende dos dados',
+  'model.component.polylineNoIntrinsic':
+    'o nó polyline não aceita min-content nem max-content: a arrumação não depende dos dados',
   'model.component.notGreaterThan': 'não pode ser maior que {max}',
   'model.component.expectedSides': 'esperava lista de lados',
   'model.component.expectedOneSide': 'esperava ao menos um lado',

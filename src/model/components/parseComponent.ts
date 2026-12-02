@@ -20,6 +20,7 @@ import {
   STROKE_SIDES,
   isRowsNode,
   isRunsKey,
+  rowScopeKeys,
   isBranchingTemplate,
   isRunsTable,
   runItemRuns,
@@ -134,6 +135,7 @@ const NODE_TYPES = [
   'ellipse',
   'text',
   'path',
+  'polyline',
   'slot',
   'repeat',
   'image',
@@ -228,6 +230,9 @@ const POSITION_VALUES = ['absolute'] as const;
 
 /** Base keys a `repeat` does not have: the drawing belongs to each row's `template`. */
 const REPEAT_REJECTED_BASE_KEYS = ['overflow'];
+
+/** Base keys a `polyline` does not have: it has no corners. */
+const POLYLINE_REJECTED_BASE_KEYS = ['cornerRadius'];
 
 /** An object with some `$…` operator: an expression, not a literal. */
 function isExprObject(value: unknown): value is Rec {
@@ -785,22 +790,32 @@ const checkSize = tokenCheck('number', (value, path, out) => {
   );
 });
 
-/** Like `checkSize`, but without `hug` or the intrinsic measure: the `image` node does not depend on the downloaded image. */
-const checkSizeNoHug = tokenCheck('number', (v, p, out) => {
-  if (v === 'hug')
-    add(
-      out,
-      p,
-      'the image node does not accept hug: the layout does not depend on the downloaded image',
-    );
-  else if (isIntrinsicSize(v))
-    add(
-      out,
-      p,
-      'the image node does not accept min-content or max-content: the layout does not depend on the downloaded image',
-    );
-  else checkSize(v, p, out);
-});
+/**
+ * Like `checkSize`, but without `hug` or the intrinsic measure: the layout of the node does not
+ * depend on `reason` (the downloaded image, the data of the rows).
+ */
+function sizeWithoutHug(node: string, reason: string): Check {
+  return tokenCheck('number', (v, p, out) => {
+    if (v === 'hug')
+      add(out, p, `the ${node} node does not accept hug: the layout does not depend on ${reason}`);
+    else if (isIntrinsicSize(v))
+      add(
+        out,
+        p,
+        `the ${node} node does not accept min-content or max-content: the layout does not depend on ${reason}`,
+      );
+    else checkSize(v, p, out);
+  });
+}
+
+const checkSizeNoHug = sizeWithoutHug('image', 'the downloaded image');
+const checkPolylineSize = sizeWithoutHug('polyline', 'the data');
+
+/** The nodes whose layout does not depend on what they draw: no `hug`, no intrinsic measure. */
+const SIZE_CHECKS: Readonly<Record<string, Check | undefined>> = {
+  image: checkSizeNoHug,
+  polyline: checkPolylineSize,
+};
 
 const SIZE_LIMIT_AXES = [
   ['minWidth', 'maxWidth'],
@@ -809,7 +824,7 @@ const SIZE_LIMIT_AXES = [
 
 /** `width`/`height` (literal or expression), `min*`/`max*` and the order between `min` and `max`. */
 function checkNodeSizes(value: Rec, path: string, nodeType: string, out: Ctx): void {
-  const check = nodeType === 'image' ? checkSizeNoHug : checkSize;
+  const check = SIZE_CHECKS[nodeType] ?? checkSize;
   for (const key of ['width', 'height']) {
     if (key in value) checkExpr(value[key], join(path, key), check, out);
   }
@@ -1575,6 +1590,7 @@ function checkNode(
     ellipse: ['startAngle', 'sweepAngle'],
     text: ['text', 'runs', 'font', 'color', 'baselinePadding'],
     path: ['d', 'viewBox', 'fillRule', 'mirror'],
+    polyline: ['field', 'x', 'y', 'xMin', 'xMax', 'yMin', 'yMax', 'curve', 'mirror'],
     slot: ['label', 'layout', 'clip', 'provide', 'id', 'fallback', 'childOverflow'],
     repeat: [
       'field',
@@ -1637,7 +1653,7 @@ function checkNode(
   if ('fill' in value) checkExpr(value.fill, join(path, 'fill'), checkFill, out);
   if ('stroke' in value) checkStroke(value.stroke, join(path, 'stroke'), out, type);
   if ('shadow' in value) checkShadow(value.shadow, join(path, 'shadow'), out, type);
-  if ('cornerRadius' in value)
+  if ('cornerRadius' in value && type !== 'polyline')
     checkExpr(value.cornerRadius, join(path, 'cornerRadius'), checkCornerRadius, out);
 
   switch (type) {
@@ -1671,6 +1687,9 @@ function checkNode(
       if ('fillRule' in value)
         oneOf(['nonzero', 'evenodd'])(value.fillRule, join(path, 'fillRule'), out);
       if ('mirror' in value) checkBoolExpr(value.mirror, join(path, 'mirror'), out);
+      return;
+    case 'polyline':
+      checkPolyline(value, path, out);
       return;
     case 'slot':
       if ('label' in value) checkExpr(value.label, join(path, 'label'), checkString, out);
@@ -1786,6 +1805,7 @@ function isKnownKey(
   extra: Readonly<Record<string, readonly string[] | undefined>>,
 ): boolean {
   if (type === 'repeat' && REPEAT_REJECTED_BASE_KEYS.includes(key)) return false;
+  if (type === 'polyline' && POLYLINE_REJECTED_BASE_KEYS.includes(key)) return false;
   return BASE_KEYS.includes(key) || (extra[type]?.includes(key) ?? false);
 }
 
@@ -1893,6 +1913,26 @@ function isPathExpression(src: unknown): boolean {
     results !== undefined &&
     results.every((r) => typeof r === 'string' && isPackageImagePath(r))
   );
+}
+
+/** The numbers of a `polyline`: `x` (optional) and `y` per row, and the four optional bounds of the range. */
+const POLYLINE_NUMBER_KEYS = ['x', 'y', 'xMin', 'xMax', 'yMin', 'yMax'];
+
+/**
+ * `polyline` (formatVersion 4): `field` (literal text) and `y` required; `x`, the bounds, `curve`
+ * (only `linear` for now) and `mirror` optional. Whether `field` is a `table` of the type and what
+ * `x` and `y` read is level 2's business (`library.polylineNotTable`); the sizes refuse `hug`
+ * (see `checkNodeSizes`) and the nesting inside a `repeat` is refused by `checkRepeat`.
+ */
+function checkPolyline(value: Rec, path: string, out: Ctx): void {
+  if (!('field' in value)) add(out, join(path, 'field'), 'required field');
+  else checkString(value.field, join(path, 'field'), out);
+  if (!('y' in value)) add(out, join(path, 'y'), 'required field');
+  for (const key of POLYLINE_NUMBER_KEYS)
+    if (key in value) checkExpr(value[key], join(path, key), checkNumber, out);
+  if ('curve' in value)
+    checkExpr(value.curve, join(path, 'curve'), oneOf(['linear']), out);
+  if ('mirror' in value) checkBoolExpr(value.mirror, join(path, 'mirror'), out);
 }
 
 /** `src` as a `$switch` or `$if` of package paths: the keys of the expression (field, condition) are checked. */
@@ -2018,7 +2058,7 @@ function runsTablesInRepeat(node: unknown, path: string, found: string[] = []): 
 }
 
 /**
- * The `repeat`s and `slot`s in a row's template, without entering the `template` of a nested
+ * The `repeat`s, `slot`s and `polyline`s in a row's template, without entering the `template` of a nested
  * `repeat`: its own `checkRepeat` already reports what is inside (only once).
  */
 function forbiddenInRepeat(
@@ -2027,7 +2067,7 @@ function forbiddenInRepeat(
   found: { path: string; type: string }[] = [],
 ): { path: string; type: string }[] {
   if (!isRecord(node)) return found;
-  if (node.type === 'repeat' || node.type === 'slot')
+  if (node.type === 'repeat' || node.type === 'slot' || node.type === 'polyline')
     found.push({ path: join(path, 'type'), type: node.type });
   if (node.type !== 'repeat' && Array.isArray(node.children))
     node.children.forEach((child: unknown, i) =>
@@ -2554,7 +2594,7 @@ function indexCitation(key: string, value: unknown): string | undefined {
 
 /**
  * `$index` (the row index of a `repeat`): before 4 `only allowed with formatVersion 4`; in 4,
- * it is only valid inside a `repeat`'s `template`. The path is that of the key that cites it.
+ * it is only valid inside a `repeat`'s `template` and in the `x` and `y` of a `polyline`. The path is that of the key that cites it.
  */
 function indexIssues(version: unknown, template: unknown): ComponentIssue[] {
   const out: ComponentIssue[] = [];
@@ -2571,7 +2611,7 @@ function indexIssues(version: unknown, template: unknown): ComponentIssue[] {
       const here = join(at, key);
       const cited = indexCitation(key, value);
       if (cited !== undefined) flag(`${here}${cited}`, inRepeat);
-      const rows = key === 'template' && isRowsNode(node, runsItem);
+      const rows = isRowsNode(node, runsItem) && rowScopeKeys(node).includes(key);
       walk(value, here, inRepeat || rows, isRunsKey(node, key));
     }
   };
@@ -2667,6 +2707,15 @@ function imageSrcVersionIssues(version: unknown, template: unknown): ComponentIs
   };
   walk(template, 'template');
   return out;
+}
+
+/** The `polyline` node in a version before 4: `only allowed with formatVersion 4`, at the `type`'s path. */
+function polylineVersionIssues(version: unknown, template: unknown): ComponentIssue[] {
+  if (typeof version === 'number' && version >= COMPONENT_FORMAT_VERSION_FIDELITY)
+    return [];
+  return nodesOfTypes(template, 'template', ['polyline']).map((node) =>
+    issueOf(node.path, V4_ONLY_MESSAGE),
+  );
 }
 
 /** The `icon` node in a version before 4: `only allowed with formatVersion 4`, at the `type`'s path. */
@@ -3065,6 +3114,7 @@ function collectIssues(
     }
     issues.push(...imageSrcVersionIssues(version, template));
     issues.push(...iconVersionIssues(version, template));
+    issues.push(...polylineVersionIssues(version, template));
     issues.push(...componentNodeVersionIssues(version, template));
     issues.push(...slotVersionIssues(version, template));
     issues.push(...slotNameIssues(version, template));
