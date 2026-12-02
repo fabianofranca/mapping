@@ -32,6 +32,7 @@ import {
   type ArrowShape,
 } from '../arrowGeometry';
 import type { DragMode } from '../gestureMachine';
+import type { ReviewShape } from '../reviewMarks';
 import {
   cornerAt,
   containerTitleAt,
@@ -475,8 +476,103 @@ export function hitChain(
 }
 
 /**
+ * A live removed marking or container that the review's Both view draws faded (stage #3206, RV4,
+ * decision 7): the review shape, which carries the space's `placement` and the `rect` in that space.
+ * It is not in the previewed project, so it is not in `hitChain` on its own.
+ */
+export type RemovedHit = Pick<
+  ReviewShape,
+  'entity' | 'id' | 'placement' | 'rect' | 'containerId'
+>;
+
+/** The marking-like geometry of a chain item: its space (`null`: the canvas) and its rectangle. */
+interface ChainGeometry {
+  readonly containerId: string | null;
+  readonly rect: Rect;
+}
+
+const removedCanvasRect = (hit: RemovedHit): Rect =>
+  markingCanvasRect(hit.placement, hit.rect);
+
+/**
+ * The review's click chain in Both (decision 7): the preview's `hitChain` plus what leaves.
+ *
+ * - Each removed marking under the point, from the innermost (smallest area) out, goes before the
+ *   first chain item that is not a marking of its own space lying entirely inside its rectangle;
+ *   the floating markings and the arrows at the start of the chain stay first.
+ * - A removed container under the point goes at the end (its markings are not drawn).
+ *
+ * Without `removed` (outside the review, in Before and in After) it is the plain `hitChain`.
+ */
+export function reviewChain(
+  project: Project,
+  visibility: ReadonlyMap<string, MarkingVisibility>,
+  c: Point,
+  arrows?: ArrowHit,
+  titles?: ReadonlyMap<string, Rect>,
+  removed?: readonly RemovedHit[],
+): HitItem[] {
+  const chain = hitChain(project, visibility, c, arrows, titles);
+  if (!removed || removed.length === 0) return chain;
+  const under = removed.filter((r) => pointInRect(c, removedCanvasRect(r)));
+  insertRemovedMarkings(chain, project, under);
+  for (const r of under) {
+    if (r.entity === 'image' && !chain.some((i) => i.kind === 'image' && i.id === r.id)) {
+      chain.push({ kind: 'image', id: r.id });
+    }
+  }
+  return chain;
+}
+
+function insertRemovedMarkings(
+  chain: HitItem[],
+  project: Project,
+  under: readonly RemovedHit[],
+): void {
+  const markings = projectIndex(project).markings;
+  const geometry = new Map<string, ChainGeometry>();
+  const geometryOf = (item: HitItem | undefined): ChainGeometry | null => {
+    if (item?.kind !== 'marking') return null;
+    const placed = geometry.get(item.id);
+    if (placed) return placed;
+    const marking = markings.get(item.id);
+    return marking ? { containerId: marking.containerId, rect: marking.rect } : null;
+  };
+  // Floating markings and arrows stay first.
+  let first = 0;
+  while (first < chain.length && staysFirst(chain[first], markings)) first++;
+  const area = (r: RemovedHit) =>
+    removedCanvasRect(r).width * removedCanvasRect(r).height;
+  const ordered = under
+    .filter((r) => r.entity === 'marking')
+    .sort((a, b) => area(a) - area(b));
+  for (const r of ordered) {
+    if (chain.some((i) => i.kind === 'marking' && i.id === r.id)) continue;
+    const space = r.containerId ?? null;
+    let at = first;
+    while (at < chain.length) {
+      const g = geometryOf(chain[at]);
+      if (!g || g.containerId !== space || !containsRect(r.rect, g.rect)) break;
+      at++;
+    }
+    chain.splice(at, 0, { kind: 'marking', id: r.id });
+    geometry.set(r.id, { containerId: space, rect: r.rect });
+  }
+}
+
+function staysFirst(
+  item: HitItem | undefined,
+  markings: ReadonlyMap<string, Marking>,
+): boolean {
+  if (!item) return false;
+  if (item.kind === 'arrow') return true;
+  return item.kind === 'marking' && markings.get(item.id)?.floating === true;
+}
+
+/**
  * Selection after a touch at `c`: the first of the chain (`hitChain`); touching again at the same
  * point (`repeat`) goes up one step and, after the last, returns to the first. Outside everything, nothing.
+ * In the review's Both view, `removed` adds what leaves to the chain (`reviewChain`).
  */
 export function tapSelection(
   project: Project | null,
@@ -486,9 +582,10 @@ export function tapSelection(
   repeat: boolean,
   arrows?: ArrowHit,
   titles?: ReadonlyMap<string, Rect>,
+  removed?: readonly RemovedHit[],
 ): Selection {
   if (!project) return null;
-  const chain = hitChain(project, visibility, c, arrows, titles);
+  const chain = reviewChain(project, visibility, c, arrows, titles, removed);
   const keyOf = (pick: HitItem) => `${pick.kind}:${pick.id}`;
   const next = nextInChain(chain.map(keyOf), selection ? keyOf(selection) : null, repeat);
   return chain.find((pick) => keyOf(pick) === next) ?? null;

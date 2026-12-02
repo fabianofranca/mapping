@@ -128,6 +128,25 @@ button.tree-toggle:hover {
   white-space: nowrap;
 }
 
+/*
+ * A row the proposal removes (the review's Both view, stage #3206): the name struck in the danger color and
+ * the `−` icon, so color is never the only cue. The selected row keeps the accent text.
+ */
+.tree-row-removed .tree-label {
+  color: var(--color-danger);
+  text-decoration: line-through;
+}
+
+.tree-row-removed .tree-item > .icon {
+  flex: none;
+  color: var(--color-danger);
+}
+
+.tree-row-removed.tree-row-current .tree-label,
+.tree-row-removed.tree-row-current .tree-item > .icon {
+  color: inherit;
+}
+
 .tree-warning {
   color: var(--color-warning);
 }

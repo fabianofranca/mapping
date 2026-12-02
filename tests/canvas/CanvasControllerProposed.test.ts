@@ -425,6 +425,40 @@ describe('CanvasController: Proposed view with components', () => {
       t.controller.destroy();
     });
 
+    /** What the click reaches that the preview does not have (stage #3206, RV4, decision 7). */
+    const hits = (t: { controller: unknown }) =>
+      (
+        t.controller as unknown as {
+          removedHits: { readonly value: readonly { entity: string; id: string }[] };
+        }
+      ).removedHits.value.map((h) => `${h.entity}:${h.id}`);
+
+    it('the click reaches the live removed marking in Both only; a rejected removal is no longer one', async () => {
+      const { base, catalog, proposal } = removal();
+      const changeId = changeOf(proposal, 'marking', 'T1').id;
+      const t = await setup(base, catalog, proposal);
+      t.show('both');
+      expect(hits(t)).toEqual(['marking:T1']);
+      t.show('before');
+      expect(hits(t)).toEqual([]);
+      t.show('after');
+      expect(hits(t)).toEqual([]);
+      t.show('both');
+      await t.review.decide({ level: 'change', id: changeId }, 'rejected');
+      flush();
+      expect(hits(t)).toEqual([]);
+      t.controller.destroy();
+    });
+
+    it('the click reaches a removed container but not the markings inside it (they are not drawn)', async () => {
+      const { base, catalog } = baseProject();
+      const proposal = propose(base, removeContainer(base, 'B1'));
+      const t = await setup(base, catalog, proposal);
+      t.show('both');
+      expect(hits(t)).toEqual(['image:B1']);
+      t.controller.destroy();
+    });
+
     it('a removed container is drawn faded in Both (its markings are not) and outlined in Before', async () => {
       const { base, catalog } = baseProject();
       const proposal = propose(base, removeContainer(base, 'B1'));

@@ -1624,6 +1624,34 @@ describe('PointerInput: multiple selection', () => {
       s.cleanup();
     });
 
+    it('in the review, a click on a removed marking selects it; clicking again goes up to the container (stage #3206, RV4)', () => {
+      const removed = {
+        entity: 'marking',
+        id: 'GONE',
+        placement: { x: 0, y: 0, scale: 1 },
+        rect: { x: 600, y: 600, width: 200, height: 150 },
+        containerId: 'I1',
+      } as const;
+      const s = setup(false, canvasProject(), new Map(), {
+        removedHits: () => [removed],
+      });
+      s.setReviewing(true);
+      s.click(700, 700);
+      expect(ids(s)).toEqual(['marking:GONE']);
+      s.click(700, 700);
+      expect(ids(s)).toEqual(['image:I1']);
+      s.click(700, 700);
+      expect(ids(s)).toEqual(['marking:GONE']);
+      s.cleanup();
+    });
+
+    it('without removed hits (outside the review, Before, After) the same click selects the container', () => {
+      const s = setup();
+      s.click(700, 700);
+      expect(ids(s)).toEqual(['image:I1']);
+      s.cleanup();
+    });
+
     it('in review, Shift+click is a simple click', () => {
       const s = setup();
       s.click(250, 250); // M2
