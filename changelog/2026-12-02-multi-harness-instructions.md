@@ -1,4 +1,4 @@
-# Multi-harness repository instructions and portable skills — [Não lançado] (MCP patch at the closing, schema unchanged)
+# Multi-harness repository instructions and portable skills — 2026-12-02 (épico `epic/multi-harness-instructions`, PR #3497, MCP 0.87.1, schema v28 unchanged)
 
 ## Alterado
 
