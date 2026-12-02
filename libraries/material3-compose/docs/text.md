@@ -56,7 +56,7 @@ Reference: Compose `material3` 1.4.0, commit `5113b82a4ed6416d6344efa50e41db8cb6
 
 **How the drawing follows Compose**
 
-- Each style reads `<scale>-size`, `<scale>-line-height`, `<scale>-weight` and `<scale>-tracking` (for example `body-large-size`); without `style`, `bodyLarge` applies.
+- Each style reads the fields of its scale composite, `<scale>.size`, `<scale>.lineHeight`, `<scale>.weight` and `<scale>.letterSpacing` (for example `body-large.size`); without `style`, `bodyLarge` applies.
 - The family is not written in the component: the text inherits the specialization's `font-sans` (Roboto), as the Compose `TypefaceTokens.Plain` inherits the theme font.
 - The color is the role chosen in `color`; without `color`, the inherited content color (`on-surface` when nothing offers one). Each role has the `light` mode color and the `dark` one.
 - `maxLines` cuts the text at the last allowed line, with no ellipsis, because the `Text` default is `TextOverflow.Clip` (`font.maxLines`, without `ellipsis`).

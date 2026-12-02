@@ -419,18 +419,7 @@
                       "$field": "query"
                     },
                     "font": {
-                      "size": {
-                        "$token": "body-large-size"
-                      },
-                      "weight": {
-                        "$token": "body-large-weight"
-                      },
-                      "lineHeight": {
-                        "$token": "body-large-line-height"
-                      },
-                      "letterSpacing": {
-                        "$token": "body-large-tracking"
-                      },
+                      "$token": "body-large",
                       "wrap": "none",
                       "maxLines": 1,
                       "verticalAlign": "cap-middle"
@@ -449,18 +438,7 @@
                   "$field": "placeholder"
                 },
                 "font": {
-                  "size": {
-                    "$token": "body-large-size"
-                  },
-                  "weight": {
-                    "$token": "body-large-weight"
-                  },
-                  "lineHeight": {
-                    "$token": "body-large-line-height"
-                  },
-                  "letterSpacing": {
-                    "$token": "body-large-tracking"
-                  },
+                  "$token": "body-large",
                   "verticalAlign": "cap-middle"
                 },
                 "color": {

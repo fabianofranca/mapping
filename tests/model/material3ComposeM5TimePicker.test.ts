@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { buildCatalog, findEntry } from '../../src/model/catalog';
 import { absoluteBoxes, walk } from '../../src/model/components/scene';
 import type { PathNode, SceneNode, TextNode } from '../../src/model/components/scene';
-import { drawIn, files, solid, spec } from '../support/material3Library';
+import { drawIn, files, solid, plainTokens } from '../support/material3Library';
 
 const NAMES = {
   header: 'header',
@@ -35,7 +35,7 @@ const MODES: Mode[] = ['light', 'dark'];
 const draw = (values: Values, mode: Mode): Drawing =>
   drawIn(catalog, entry, values, mode);
 
-const tokens = spec.tokens!.values as Record<string, unknown>;
+const tokens = plainTokens;
 /** Value of the specialization token in the mode (color). */
 const tok = (name: string, mode: Mode): string => {
   const value = tokens[name] as string | Record<Mode, string>;
@@ -43,10 +43,10 @@ const tok = (name: string, mode: Mode): string => {
 };
 const num = (name: string): number => tokens[name] as number;
 const scale = (name: string): number[] => [
-  num(`${name}-size`),
-  num(`${name}-line-height`),
-  num(`${name}-weight`),
-  num(`${name}-tracking`),
+  num(`${name}.size`),
+  num(`${name}.lineHeight`),
+  num(`${name}.weight`),
+  num(`${name}.letterSpacing`),
 ];
 
 const named = (d: Drawing, name: string): SceneNode | undefined => {

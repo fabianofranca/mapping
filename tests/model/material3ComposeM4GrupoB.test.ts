@@ -10,7 +10,7 @@ import { absoluteBoxes, walk } from '../../src/model/components/scene';
 import type { PathNode, SceneNode, TextNode } from '../../src/model/components/scene';
 import { resolveTokens } from '../../src/model/components/tokens';
 import { defaultValues } from '../../src/model/libraryDrawing';
-import { files, solid, spec } from '../support/material3Library';
+import { files, solid, plainTokens } from '../support/material3Library';
 
 const catalog = buildCatalog(files);
 const entryOf = (id: string) => findEntry(catalog, id)!;
@@ -42,7 +42,7 @@ function draw(
 }
 type Drawing = ReturnType<typeof draw>;
 
-const tokens = spec.tokens!.values as Record<string, unknown>;
+const tokens = plainTokens;
 /** Value of the specialization token in the mode (color or number). */
 const tok = (name: string, mode: Mode): string => {
   const value = tokens[name] as string | Record<Mode, string>;
@@ -75,10 +75,10 @@ const iconColor = (node: SceneNode | undefined): string | undefined => {
   return path === undefined ? undefined : solid(path.fills);
 };
 const typo = (scale: string) => [
-  num(`${scale}-size`),
-  num(`${scale}-line-height`),
-  num(`${scale}-weight`),
-  num(`${scale}-tracking`),
+  num(`${scale}.size`),
+  num(`${scale}.lineHeight`),
+  num(`${scale}.weight`),
+  num(`${scale}.letterSpacing`),
 ];
 const fontOf = (node: SceneNode | undefined) => {
   const style = textOf(node).style;

@@ -12,7 +12,7 @@ import { absoluteBoxes, hasChildren } from '../../src/model/components/scene';
 import type { SceneNode } from '../../src/model/components/scene';
 import { defaultValues } from '../../src/model/libraryDrawing';
 import { compositeOver, isComposite } from '../support/material3Composite';
-import { solid, spec, text, typeOf } from '../support/material3Library';
+import { solid, text, typeOf, plainTokens } from '../support/material3Library';
 import { catalog, draw, missingNodes, oldScenes } from '../support/material3Ex6Fixture';
 import type {
   Drawing,
@@ -303,7 +303,7 @@ interface Mark {
   readonly kind: Kind;
 }
 
-const tokens = spec.tokens!.values as Record<string, unknown>;
+const tokens = plainTokens;
 const tok = (name: string, mode: Mode): string => {
   const value = tokens[name] as string | Record<Mode, string>;
   return typeof value === 'string' ? value : value[mode];

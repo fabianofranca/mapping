@@ -188,18 +188,7 @@
                         "$token": "on-surface"
                       },
                       "font": {
-                        "size": {
-                          "$token": "body-large-size"
-                        },
-                        "weight": {
-                          "$token": "body-large-weight"
-                        },
-                        "lineHeight": {
-                          "$token": "body-large-line-height"
-                        },
-                        "letterSpacing": {
-                          "$token": "body-large-tracking"
-                        },
+                        "$token": "body-large",
                         "maxLines": 1,
                         "ellipsis": true
                       }
@@ -218,18 +207,7 @@
                         "$has": "supportingText"
                       },
                       "font": {
-                        "size": {
-                          "$token": "body-medium-size"
-                        },
-                        "weight": {
-                          "$token": "body-medium-weight"
-                        },
-                        "lineHeight": {
-                          "$token": "body-medium-line-height"
-                        },
-                        "letterSpacing": {
-                          "$token": "body-medium-tracking"
-                        },
+                        "$token": "body-medium",
                         "maxLines": 1,
                         "ellipsis": true
                       }

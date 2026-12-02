@@ -6,7 +6,14 @@ import { describe, expect, it } from 'vitest';
 import { buildCatalog, findEntry } from '../../src/model/catalog';
 import { absoluteBoxes, walk } from '../../src/model/components/scene';
 import type { SceneNode, TextNode } from '../../src/model/components/scene';
-import { drawIn, files, solid, spec, text, typeOf } from '../support/material3Library';
+import {
+  drawIn,
+  files,
+  solid,
+  text,
+  typeOf,
+  plainTokens,
+} from '../support/material3Library';
 import v1 from '../fixtures/material3-ex4-v1.json';
 
 const catalog = buildCatalog(files);
@@ -21,7 +28,7 @@ const drawDate = (v: Values, mode: Mode = 'light'): Drawing =>
 const drawTime = (v: Values, mode: Mode = 'light'): Drawing =>
   drawIn(catalog, timePicker, v, mode);
 
-const tokens = spec.tokens!.values as Record<string, unknown>;
+const tokens = plainTokens;
 const tok = (name: string, mode: Mode): string => {
   const value = tokens[name] as string | Record<Mode, string>;
   return typeof value === 'string' ? value : value[mode];

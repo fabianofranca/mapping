@@ -170,212 +170,212 @@
             "$switch": "style",
             "cases": {
               "displayLarge": {
-                "$token": "display-large-size"
+                "$token": "display-large.size"
               },
               "displayMedium": {
-                "$token": "display-medium-size"
+                "$token": "display-medium.size"
               },
               "displaySmall": {
-                "$token": "display-small-size"
+                "$token": "display-small.size"
               },
               "headlineLarge": {
-                "$token": "headline-large-size"
+                "$token": "headline-large.size"
               },
               "headlineMedium": {
-                "$token": "headline-medium-size"
+                "$token": "headline-medium.size"
               },
               "headlineSmall": {
-                "$token": "headline-small-size"
+                "$token": "headline-small.size"
               },
               "titleLarge": {
-                "$token": "title-large-size"
+                "$token": "title-large.size"
               },
               "titleMedium": {
-                "$token": "title-medium-size"
+                "$token": "title-medium.size"
               },
               "titleSmall": {
-                "$token": "title-small-size"
+                "$token": "title-small.size"
               },
               "bodyLarge": {
-                "$token": "body-large-size"
+                "$token": "body-large.size"
               },
               "bodyMedium": {
-                "$token": "body-medium-size"
+                "$token": "body-medium.size"
               },
               "bodySmall": {
-                "$token": "body-small-size"
+                "$token": "body-small.size"
               },
               "labelLarge": {
-                "$token": "label-large-size"
+                "$token": "label-large.size"
               },
               "labelMedium": {
-                "$token": "label-medium-size"
+                "$token": "label-medium.size"
               },
               "labelSmall": {
-                "$token": "label-small-size"
+                "$token": "label-small.size"
               }
             },
             "default": {
-              "$token": "body-large-size"
+              "$token": "body-large.size"
             }
           },
           "weight": {
             "$switch": "style",
             "cases": {
               "displayLarge": {
-                "$token": "display-large-weight"
+                "$token": "display-large.weight"
               },
               "displayMedium": {
-                "$token": "display-medium-weight"
+                "$token": "display-medium.weight"
               },
               "displaySmall": {
-                "$token": "display-small-weight"
+                "$token": "display-small.weight"
               },
               "headlineLarge": {
-                "$token": "headline-large-weight"
+                "$token": "headline-large.weight"
               },
               "headlineMedium": {
-                "$token": "headline-medium-weight"
+                "$token": "headline-medium.weight"
               },
               "headlineSmall": {
-                "$token": "headline-small-weight"
+                "$token": "headline-small.weight"
               },
               "titleLarge": {
-                "$token": "title-large-weight"
+                "$token": "title-large.weight"
               },
               "titleMedium": {
-                "$token": "title-medium-weight"
+                "$token": "title-medium.weight"
               },
               "titleSmall": {
-                "$token": "title-small-weight"
+                "$token": "title-small.weight"
               },
               "bodyLarge": {
-                "$token": "body-large-weight"
+                "$token": "body-large.weight"
               },
               "bodyMedium": {
-                "$token": "body-medium-weight"
+                "$token": "body-medium.weight"
               },
               "bodySmall": {
-                "$token": "body-small-weight"
+                "$token": "body-small.weight"
               },
               "labelLarge": {
-                "$token": "label-large-weight"
+                "$token": "label-large.weight"
               },
               "labelMedium": {
-                "$token": "label-medium-weight"
+                "$token": "label-medium.weight"
               },
               "labelSmall": {
-                "$token": "label-small-weight"
+                "$token": "label-small.weight"
               }
             },
             "default": {
-              "$token": "body-large-weight"
+              "$token": "body-large.weight"
             }
           },
           "lineHeight": {
             "$switch": "style",
             "cases": {
               "displayLarge": {
-                "$token": "display-large-line-height"
+                "$token": "display-large.lineHeight"
               },
               "displayMedium": {
-                "$token": "display-medium-line-height"
+                "$token": "display-medium.lineHeight"
               },
               "displaySmall": {
-                "$token": "display-small-line-height"
+                "$token": "display-small.lineHeight"
               },
               "headlineLarge": {
-                "$token": "headline-large-line-height"
+                "$token": "headline-large.lineHeight"
               },
               "headlineMedium": {
-                "$token": "headline-medium-line-height"
+                "$token": "headline-medium.lineHeight"
               },
               "headlineSmall": {
-                "$token": "headline-small-line-height"
+                "$token": "headline-small.lineHeight"
               },
               "titleLarge": {
-                "$token": "title-large-line-height"
+                "$token": "title-large.lineHeight"
               },
               "titleMedium": {
-                "$token": "title-medium-line-height"
+                "$token": "title-medium.lineHeight"
               },
               "titleSmall": {
-                "$token": "title-small-line-height"
+                "$token": "title-small.lineHeight"
               },
               "bodyLarge": {
-                "$token": "body-large-line-height"
+                "$token": "body-large.lineHeight"
               },
               "bodyMedium": {
-                "$token": "body-medium-line-height"
+                "$token": "body-medium.lineHeight"
               },
               "bodySmall": {
-                "$token": "body-small-line-height"
+                "$token": "body-small.lineHeight"
               },
               "labelLarge": {
-                "$token": "label-large-line-height"
+                "$token": "label-large.lineHeight"
               },
               "labelMedium": {
-                "$token": "label-medium-line-height"
+                "$token": "label-medium.lineHeight"
               },
               "labelSmall": {
-                "$token": "label-small-line-height"
+                "$token": "label-small.lineHeight"
               }
             },
             "default": {
-              "$token": "body-large-line-height"
+              "$token": "body-large.lineHeight"
             }
           },
           "letterSpacing": {
             "$switch": "style",
             "cases": {
               "displayLarge": {
-                "$token": "display-large-tracking"
+                "$token": "display-large.letterSpacing"
               },
               "displayMedium": {
-                "$token": "display-medium-tracking"
+                "$token": "display-medium.letterSpacing"
               },
               "displaySmall": {
-                "$token": "display-small-tracking"
+                "$token": "display-small.letterSpacing"
               },
               "headlineLarge": {
-                "$token": "headline-large-tracking"
+                "$token": "headline-large.letterSpacing"
               },
               "headlineMedium": {
-                "$token": "headline-medium-tracking"
+                "$token": "headline-medium.letterSpacing"
               },
               "headlineSmall": {
-                "$token": "headline-small-tracking"
+                "$token": "headline-small.letterSpacing"
               },
               "titleLarge": {
-                "$token": "title-large-tracking"
+                "$token": "title-large.letterSpacing"
               },
               "titleMedium": {
-                "$token": "title-medium-tracking"
+                "$token": "title-medium.letterSpacing"
               },
               "titleSmall": {
-                "$token": "title-small-tracking"
+                "$token": "title-small.letterSpacing"
               },
               "bodyLarge": {
-                "$token": "body-large-tracking"
+                "$token": "body-large.letterSpacing"
               },
               "bodyMedium": {
-                "$token": "body-medium-tracking"
+                "$token": "body-medium.letterSpacing"
               },
               "bodySmall": {
-                "$token": "body-small-tracking"
+                "$token": "body-small.letterSpacing"
               },
               "labelLarge": {
-                "$token": "label-large-tracking"
+                "$token": "label-large.letterSpacing"
               },
               "labelMedium": {
-                "$token": "label-medium-tracking"
+                "$token": "label-medium.letterSpacing"
               },
               "labelSmall": {
-                "$token": "label-small-tracking"
+                "$token": "label-small.letterSpacing"
               }
             },
             "default": {
-              "$token": "body-large-tracking"
+              "$token": "body-large.letterSpacing"
             }
           },
           "align": {

@@ -81,32 +81,10 @@
         },
         "shadow": [
           {
-            "color": {
-              "$token": "elevation-point-shadow"
-            },
-            "y": {
-              "$token": "elevation-2-point-y"
-            },
-            "blur": {
-              "$token": "elevation-2-point-blur"
-            },
-            "spread": {
-              "$token": "elevation-2-point-spread"
-            }
+            "$token": "elevation-2-point"
           },
           {
-            "color": {
-              "$token": "elevation-ambient-shadow"
-            },
-            "y": {
-              "$token": "elevation-2-ambient-y"
-            },
-            "blur": {
-              "$token": "elevation-2-ambient-blur"
-            },
-            "spread": {
-              "$token": "elevation-2-ambient-spread"
-            }
+            "$token": "elevation-2-ambient"
           }
         ]
       },
@@ -420,6 +398,7 @@
         },
         "shadow": [
           {
+            "$token": "elevation-1-point",
             "color": {
               "$if": {
                 "$and": [
@@ -467,18 +446,10 @@
                 "$token": "elevation-point-shadow"
               },
               "else": "none"
-            },
-            "y": {
-              "$token": "elevation-1-point-y"
-            },
-            "blur": {
-              "$token": "elevation-1-point-blur"
-            },
-            "spread": {
-              "$token": "elevation-1-point-spread"
             }
           },
           {
+            "$token": "elevation-1-ambient",
             "color": {
               "$if": {
                 "$and": [
@@ -526,15 +497,6 @@
                 "$token": "elevation-ambient-shadow"
               },
               "else": "none"
-            },
-            "y": {
-              "$token": "elevation-1-ambient-y"
-            },
-            "blur": {
-              "$token": "elevation-1-ambient-blur"
-            },
-            "spread": {
-              "$token": "elevation-1-ambient-spread"
             }
           }
         ]
@@ -1218,18 +1180,7 @@
               "default": "Label"
             },
             "font": {
-              "size": {
-                "$token": "label-large-size"
-              },
-              "weight": {
-                "$token": "label-large-weight"
-              },
-              "lineHeight": {
-                "$token": "label-large-line-height"
-              },
-              "letterSpacing": {
-                "$token": "label-large-tracking"
-              },
+              "$token": "label-large",
               "verticalAlign": "cap-middle"
             },
             "color": {
