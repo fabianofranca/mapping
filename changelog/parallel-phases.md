@@ -1,4 +1,4 @@
-# Run independent phases of a stage in parallel — [Não lançado] (épico `epic/parallel-phases`, PR #0, MCP unchanged, schema v29 unchanged)
+# Run independent phases of a stage in parallel — [Não lançado] (épico `epic/parallel-phases`, PR #3578, MCP unchanged, schema v29 unchanged)
 
 ## Alterado
 
