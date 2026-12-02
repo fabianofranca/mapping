@@ -88,3 +88,35 @@ describe('place', () => {
     expect(top(panel)).toBe(82);
   });
 });
+
+describe('place — width measured without the previous left', () => {
+  // A fixed panel's width shrinks to the room right of its `left`: a panel placed at the right
+  // edge and then grown (the "New layer…" form replacing the menu) must be measured from 0.
+  for (const viewport of [1591, 1600]) {
+    it(`a panel that grows after being placed stays inside a ${viewport}px window`, () => {
+      Object.defineProperty(globalThis, 'innerWidth', {
+        value: viewport,
+        configurable: true,
+      });
+      Object.defineProperty(globalThis, 'innerHeight', {
+        value: 700,
+        configurable: true,
+      });
+      const host = document.createElement('span');
+      host.getBoundingClientRect = () =>
+        ({ top: 100, bottom: 118, left: viewport - 30, right: viewport - 12 }) as DOMRect;
+      const panel = document.createElement('div');
+      let wanted = 120;
+      Object.defineProperty(panel, 'offsetWidth', {
+        get: () =>
+          Math.min(wanted, viewport - (Number.parseFloat(panel.style.left) || 0)),
+      });
+      Object.defineProperty(panel, 'offsetHeight', { value: 100 });
+      place(host, panel, 'end');
+      wanted = 345;
+      place(host, panel, 'end');
+      const left = Number.parseFloat(panel.style.left);
+      expect(left + 345).toBeLessThanOrEqual(viewport - 8);
+    });
+  }
+});

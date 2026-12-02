@@ -237,10 +237,14 @@
 
 .props-value > .segmented .segmented-cell {
   flex: 1 1 auto;
+  /* An option wider than the panel shrinks to it (ellipsis; the title carries the full text). */
+  min-width: 0;
+  max-width: 100%;
 }
 
 .props-value > .segmented .segmented-item:not(.segmented-item-icon) {
   width: 100%;
+  min-width: 0;
 }
 
 .props-value > .segmented-invalid .segmented-item {
@@ -248,6 +252,9 @@
 }
 
 .props-value > .segmented .segmented-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 

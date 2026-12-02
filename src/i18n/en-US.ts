@@ -301,9 +301,9 @@ export const enUS = {
 
   'list.title': 'Annotation list',
   'list.showEmpty': 'Show markings without annotations',
-  'list.empty': 'No annotations in the visible layers.',
+  'list.empty': 'No annotations.',
   'list.emptyNoImages': 'No images yet.',
-  'list.noAnnotations': 'No annotations in the visible layers.',
+  'list.noAnnotations': 'No annotations.',
   'list.select': 'Show {name} on the canvas',
   'list.col.marking': 'Marking',
   'list.col.layer': 'Layer',
@@ -1087,7 +1087,7 @@ export const enUS = {
   'issue.accessible-label-missing-part-row':
     'Missing accessible label on the part {part}, row {row}',
   'list.incomplete': 'Incomplete only',
-  'list.emptyIncomplete': 'No incomplete annotations in the visible layers.',
+  'list.emptyIncomplete': 'No incomplete annotations.',
   // Details (R5)
   'marking.section': 'Marking',
   'marking.position': 'Position',
@@ -1515,7 +1515,7 @@ export const enUS = {
   'arrowLinks.in': 'Comes from',
   'arrowLinks.selectArrow': 'Select the arrow',
   'arrowLinks.onArrow': 'On the arrow',
-  'arrowLinks.empty': 'No annotations in the visible layers.',
+  'arrowLinks.empty': 'No annotations.',
   'arrow.linkTo': 'Link to…',
   'arrow.linkToHint': 'Creates an arrow from this marking to another one',
   'arrow.pickerTitle': 'Link {name} to…',

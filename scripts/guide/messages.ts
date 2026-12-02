@@ -321,7 +321,7 @@ const ptBR: GuideMessages = {
       try: 'Clique no link do campo {n:dataField} para ir ao {n:form}.',
     },
     {
-      t: '{n:events}',
+      t: 'Eventos',
       p: 'O botão tem dois eventos, cada um num <b>papel</b>: a <b>{n:roleAction}</b> no <b>{n:triggerClick}</b> e o <b>{n:roleFeedback}</b> em <b>{n:triggerPress}</b>. Eles ficam na camada {n:events}, separados do visual do componente, e o <b>{ui:typed.linkAction}</b> do botão cria um novo no papel escolhido.',
       try: 'Veja em {ui:annotation.linkedHeading} o evento de cada papel e leia as ações no painel.',
     },

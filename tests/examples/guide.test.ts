@@ -375,3 +375,13 @@ describe('interactive guide', () => {
     expect(chosen('/guide/', store, 'pt-BR').locale).toBe('en-US');
   });
 });
+
+describe('interactive guide — step titles (2.8)', () => {
+  it('the title of the events step is translated in pt-BR, like the others', () => {
+    const events = GUIDE_MESSAGES['pt-BR'].steps.find((s) => /^Eventos/.test(s.t));
+    expect(events?.t).toBe('Eventos');
+    for (const step of GUIDE_MESSAGES['pt-BR'].steps) {
+      expect(step.t, step.t).not.toBe('{n:events}');
+    }
+  });
+});

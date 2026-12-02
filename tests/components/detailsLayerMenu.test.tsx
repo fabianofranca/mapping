@@ -215,3 +215,63 @@ describe('Details — the free card ⋮', () => {
     }
   });
 });
+
+describe('Details — New layer… popover placement (1.2 / 2.5)', () => {
+  const original = {
+    rect: Element.prototype.getBoundingClientRect,
+    width: Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth'),
+    ro: globalThis.ResizeObserver,
+  };
+  afterEach(() => {
+    Element.prototype.getBoundingClientRect = original.rect;
+    if (original.width)
+      Object.defineProperty(HTMLElement.prototype, 'offsetWidth', original.width);
+    globalThis.ResizeObserver = original.ro;
+  });
+
+  for (const viewport of [1591, 1600]) {
+    it(`the form grows the panel and it stays inside a ${viewport}px window`, async () => {
+      Object.defineProperty(globalThis, 'innerWidth', {
+        value: viewport,
+        configurable: true,
+      });
+      let notify: () => void = () => undefined;
+      globalThis.ResizeObserver = class {
+        constructor(callback: () => void) {
+          notify = callback;
+        }
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      } as unknown as typeof ResizeObserver;
+      // Details docked on the right: the + sits at the window's right edge.
+      Element.prototype.getBoundingClientRect = function (this: Element) {
+        return this.classList.contains('popover-host')
+          ? ({
+              top: 100,
+              bottom: 118,
+              left: viewport - 30,
+              right: viewport - 12,
+            } as DOMRect)
+          : original.rect.call(this);
+      };
+      // A fixed panel is as wide as its content, shrunk to the room right of its `left`.
+      Object.defineProperty(HTMLElement.prototype, 'offsetWidth', {
+        configurable: true,
+        get(this: HTMLElement) {
+          if (!this.classList.contains('popover')) return 0;
+          const wanted = this.querySelector('.new-layer-form') ? 345 : 120;
+          return Math.min(wanted, viewport - (Number.parseFloat(this.style.left) || 0));
+        },
+      });
+      const { user } = render('M3', sampleProject());
+      await user.click(plus());
+      await user.click(screen.getByRole('menuitem', { name: t('layer.newInMenu') }));
+      act(() => notify());
+      const panel = document.querySelector<HTMLElement>('.popover')!;
+      const left = Number.parseFloat(panel.style.left);
+      expect(left).toBeGreaterThanOrEqual(8);
+      expect(left + 345).toBeLessThanOrEqual(viewport - 8);
+    });
+  }
+});
