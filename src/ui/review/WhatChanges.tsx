@@ -7,6 +7,7 @@ import { Icon } from '../icons';
 import { changeTitle, type ValuePart } from './changeText';
 import { DecisionControl } from './DecisionControl';
 import { NoteField, useHasNote } from './NoteField';
+import { RectSketch, changeSketch } from './RectSketch';
 import { PAGE_FIRST, PAGE_STEP } from './reviewExtension';
 import { useDecide, useReviewNames } from './useReview';
 import {
@@ -102,6 +103,8 @@ function Row({ row }: { readonly row: WhatChangesRow }) {
   const [noteFocus, setNoteFocus] = useState(0);
   const target = { level: 'change', id: row.id } as const;
   const hasNote = useHasNote(target);
+  const names = useReviewNames();
+  const sketch = names ? changeSketch(names, row.change) : null;
   const selected = review.selected.value;
   const p = review.derived.proposal.value;
   if (!p) return null;
@@ -124,6 +127,7 @@ function Row({ row }: { readonly row: WhatChangesRow }) {
         noteOn={noteShown || hasNote}
         onNote={showNote}
       />
+      {sketch && <RectSketch {...sketch} />}
       <NoteField
         target={target}
         show={noteShown}

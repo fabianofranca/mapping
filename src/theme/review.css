@@ -1945,3 +1945,75 @@ del.identity-name {
   pointer-events: none;
   white-space: nowrap;
 }
+
+/* The position sketch on a What changes row and the Before/After preview (decision 10 of #3206, RV6). */
+.rect-sketch {
+  display: block;
+  grid-column: 1 / -1;
+  width: 100%;
+  max-width: var(--size-review-thumb);
+  height: auto;
+  max-height: var(--size-review-thumb);
+}
+
+.rect-sketch-box {
+  fill: var(--color-bg);
+  stroke: var(--color-border-control);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.rect-sketch-old,
+.rect-sketch-new {
+  fill: none;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.rect-sketch-old {
+  stroke: var(--color-danger);
+  stroke-dasharray: var(--space-1-5) var(--space-1);
+}
+
+.rect-sketch-new {
+  stroke: var(--color-success);
+}
+
+.review-preview {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.review-thumb {
+  display: flex;
+  flex: 1 1 var(--size-review-thumb);
+  flex-direction: column;
+  gap: var(--space-0-5);
+  min-width: 0;
+  margin: 0;
+}
+
+.review-thumb-view {
+  position: relative;
+  height: var(--size-review-thumb);
+  overflow: hidden;
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-sm);
+  background: var(--color-canvas-bg);
+}
+
+.review-thumb-view .preview-host {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.review-thumb-caption {
+  color: var(--color-text-muted);
+  font: var(--t-text-small);
+}
+
+.review-preview-compare {
+  min-width: 0;
+}

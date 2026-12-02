@@ -10,6 +10,7 @@ import { addAnnotation, addContainer, addLayer, createMarking } from '../../../s
 import { createDisplayImages } from '../../../src/store/displayImages';
 import { EditorContext, createEditorContextValue } from '../../../src/ui/EditorContext';
 import { AT, propose } from '../../model/proposalFixtures';
+import { installFakeCanvas } from '../../canvas/harness';
 import { openHarness, type HarnessOptions } from '../../store/proposalHarness';
 import { projectWithLayer } from '../../support/projectWithLayer';
 
@@ -19,6 +20,8 @@ import { projectWithLayer } from '../../support/projectWithLayer';
  * review (`context.review`) that the components read.
  */
 export async function openReviewHarness(options: HarnessOptions = {}) {
+  // The Details of an item mount the Before/After preview (a Konva stage): jsdom has no 2D context.
+  installFakeCanvas();
   const harness = await openHarness(options);
   // The store harness review is not used here: the context creates its own.
   harness.review.dispose();

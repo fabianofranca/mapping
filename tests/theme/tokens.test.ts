@@ -96,6 +96,12 @@ describe('tokens', () => {
     expect(css).not.toMatch(/@media \((?:min|max)-width/);
   });
 
+  it('size-review-thumb is the size of the Before/After thumbnails and the sketch (stage #3206, RV6)', () => {
+    expect(tokenValue('size-review-thumb', 'light')).toBe('132px');
+    expect(tokenValue('size-review-thumb', 'dark')).toBe('132px');
+    expect(css).toContain('--size-review-thumb: 132px');
+  });
+
   it('token names are valid as a CSS variable', () => {
     for (const name of Object.keys(TOKENS)) expect(name).toMatch(/^[a-z][a-z0-9-]*$/);
   });
