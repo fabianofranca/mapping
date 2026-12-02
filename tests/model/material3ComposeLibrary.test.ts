@@ -10,6 +10,7 @@ import { validateLibrary } from '../../src/model/library';
 import type { Spec, SpecField } from '../../src/model/spec';
 import { resolveCode } from '../../src/model/codeVariants';
 import { buildCatalog, findEntry } from '../../src/model/catalog';
+import { computedClassOf } from '../../src/model/containerClasses';
 import { resolveTokens } from '../../src/model/components/tokens';
 import { missingMigrations } from '../../src/model/specVersions';
 import reference from '../fixtures/material3-tokens-reference.json';
@@ -793,6 +794,52 @@ describe('Material 3 (Compose) library — named values of the tokens (stage #19
       };
       visit(component, '');
     }
+  });
+});
+
+describe('Material 3 (Compose) library — ready-made sizes and window size classes (stage #1905, LA2)', () => {
+  it('the four sizes fill the background with the background token', () => {
+    expect(spec.containers?.map((c) => c.id)).toEqual([
+      'phone',
+      'phone-large',
+      'tablet',
+      'desktop',
+    ]);
+    for (const c of spec.containers ?? [])
+      expect(c.background, c.id).toEqual({ $token: 'background' });
+  });
+
+  it('containerClasses is exactly the computed window set, and no size carries classes', () => {
+    expect(spec.containerClasses).toEqual([
+      {
+        id: 'window',
+        name: 'Window',
+        by: 'width',
+        classes: [
+          { id: 'compact', name: 'Compact', below: 600 },
+          { id: 'medium', name: 'Medium', below: 840 },
+          { id: 'expanded', name: 'Expanded' },
+        ],
+      },
+    ]);
+    for (const c of spec.containers ?? []) expect(c.classes, c.id).toBeUndefined();
+  });
+
+  it('the window class of each size: compact for 360 and 412, medium for 800, expanded for 1440', () => {
+    const set = spec.containerClasses?.[0];
+    expect(set).toBeDefined();
+    const byId = (id: string) => spec.containers?.find((c) => c.id === id);
+    const classOf = (id: string) => computedClassOf(set!, byId(id)!.width)?.id;
+    expect(classOf('phone')).toBe('compact');
+    expect(classOf('phone-large')).toBe('compact');
+    expect(classOf('tablet')).toBe('medium');
+    expect(classOf('desktop')).toBe('expanded');
+  });
+
+  it('no type has appliesIn and containerClasses comes right after containers in the root order', () => {
+    for (const t of types) expect(t.appliesIn, t.id).toBeUndefined();
+    const keys = Object.keys(JSON.parse(readFileSync(join(ROOT, SPEC_FILE), 'utf8')));
+    expect(keys.indexOf('containerClasses')).toBe(keys.indexOf('containers') + 1);
   });
 });
 
