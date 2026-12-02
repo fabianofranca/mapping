@@ -1,4 +1,4 @@
-# Supervisor handoff lessons in the skills — [Não lançado] (épico `epic/supervisor-lessons`, MCP unchanged, schema v29 unchanged)
+# Supervisor handoff lessons in the skills — [Não lançado] (épico `epic/supervisor-lessons`, PR #3521, MCP unchanged, schema v29 unchanged)
 
 ## Alterado
 
