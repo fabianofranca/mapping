@@ -72,6 +72,10 @@ const PENDING_AFTER_REMOVAL: string[] = [];
  * ('Out' decision of #486); the feature is covered by tests/model/specV10.test.ts and by script R18.
  */
 const MISSING_TODAY: string[] = [
+  // `provide` on a `frame` (component formatVersion 4, stage #3286, PI1; decision 13): no example package adopts it in
+  // this stage (each one needs its `examples/README.md` section, held by #1905). Covered by
+  // tests/fixtures/provide-inherit/ (PI2), tests/model/components/frameProvide.test.ts and script R67.
+  'component:node.frame.provide',
   // `blendMode` (component formatVersion 4, stage #3131, FB1; decision 12): no example package adopts it in this
   // stage (each one needs its `examples/README.md` section, held by #1905). Covered by
   // tests/fixtures/format-blend-runs-gap/ (FB6), tests/model/components/blendMode.test.ts and script R59.

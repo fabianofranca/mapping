@@ -1553,7 +1553,7 @@ function checkNode(
   if (type === 'component') return checkComponentNode(value, path, out, parent);
 
   const extra: Record<string, readonly string[]> = {
-    frame: ['clip', 'layout', 'children', 'backdropBlur'],
+    frame: ['clip', 'layout', 'children', 'backdropBlur', 'provide'],
     rect: ['backdropBlur'],
     ellipse: ['startAngle', 'sweepAngle'],
     text: ['text', 'runs', 'font', 'color', 'baselinePadding'],
@@ -1624,20 +1624,9 @@ function checkNode(
     checkExpr(value.cornerRadius, join(path, 'cornerRadius'), checkCornerRadius, out);
 
   switch (type) {
-    case 'frame': {
-      if ('clip' in value) checkBoolExpr(value.clip, join(path, 'clip'), out);
-      if ('layout' in value) checkLayout(value.layout, join(path, 'layout'), out);
-      if ('children' in value) {
-        const children = join(path, 'children');
-        if (!Array.isArray(value.children))
-          add(out, children, 'expected a list of nodes');
-        else
-          value.children.forEach((c: unknown, i) =>
-            checkNode(c, `${children}[${i}]`, out, layoutParent(value.layout)),
-          );
-      }
+    case 'frame':
+      checkFrameNode(value, path, out);
       return;
-    }
     case 'ellipse':
       for (const key of ['startAngle', 'sweepAngle'])
         if (key in value) checkExpr(value[key], join(path, key), checkNumber, out);
@@ -1677,6 +1666,24 @@ function checkNode(
     case 'icon':
       checkIconNode(value, path, out);
       return;
+  }
+}
+
+/**
+ * The keys that only a `frame` has: `clip`, `layout`, `children` and `provide` (v4, the slot's shape: it
+ * offers values to the inner drawing of every `component` node of the frame's subtree).
+ */
+function checkFrameNode(value: Rec, path: string, out: Ctx): void {
+  if ('clip' in value) checkBoolExpr(value.clip, join(path, 'clip'), out);
+  if ('layout' in value) checkLayout(value.layout, join(path, 'layout'), out);
+  if ('provide' in value) checkProvide(value.provide, join(path, 'provide'), out);
+  if ('children' in value) {
+    const children = join(path, 'children');
+    if (!Array.isArray(value.children)) add(out, children, 'expected a list of nodes');
+    else
+      value.children.forEach((c: unknown, i) =>
+        checkNode(c, `${children}[${i}]`, out, layoutParent(value.layout)),
+      );
   }
 }
 
