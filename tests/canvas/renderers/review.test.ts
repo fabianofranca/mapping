@@ -207,7 +207,8 @@ describe('ReviewRenderer', () => {
         .filter((t) => t.visible())
         .map((t) => t.getAttr('text')),
     ).toEqual(['Banner']);
-    expect(layer.find('Shape').some((n) => n.getAttr('sceneFunc'))).toBe(false);
+    // The hatch was a bare `Konva.Shape` with its own scene function; none is drawn any more.
+    expect(layer.find('Shape').some((n) => n.className === 'Shape')).toBe(false);
 
     // Without a review, nothing is drawn.
     renderer.render(frame(null), PLACEMENTS);

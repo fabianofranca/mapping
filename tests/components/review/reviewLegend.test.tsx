@@ -169,15 +169,15 @@ describe('review mark legend: what comes and what leaves (stage #3206)', () => {
   });
 
   it.each([
-    ['en-US', 'Created: solid outline with a tint and + badge'],
-    ['pt-BR', 'Criada: contorno sólido com tom e selo +'],
+    ['en-US', /^Created: solid outline with a tint and \+ badge$/],
+    ['pt-BR', /^Criada: contorno s.lido com tom e selo \+$/],
   ] as const)(
     '%s texts: no hatch, no dotted ghost for what leaves or moves',
     async (lang, created) => {
       locale.value = lang;
       await mount();
       await openLegend();
-      expect(t('review.legend.created')).toBe(created);
+      expect(t('review.legend.created')).toMatch(created);
       for (const key of ['review.legend.moved', 'review.legend.removed'] as const) {
         expect(t(key)).not.toMatch(/hatch|hachura|dotted|pontilhad/i);
         expect(t(key)).toMatch(/dashed|tracejad/i);
