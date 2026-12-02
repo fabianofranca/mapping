@@ -13,7 +13,7 @@ CONTEXT_LIMIT and the notices for a hand-given measure and for a stale measure (
 Incomplete ficha (decision 11 of #1532): `dep`, `toca` or `fases` set to `?` (or `dep` and `toca` without the field) gives the reason
 `ficha incompleta (<fields>)` and goes into `fichas a refazer:` of `show`; a stage started with `toca=?` keeps conflicting
 with every candidate (`arquivo ? com #N`). The `toca=` lists files and sections (#1812): a file, a file pattern
-(`*` only in the last segment, which does not start with `*`, and never in `docs/`, in `.claude/` or in a root `.md`), a section of a
+(`*` only in the last segment, which does not start with `*`, and never in `docs/`, in `.claude/`, in `.agents/` or in a root `.md`), a section of a
 document with sections (`docs/TESTING.md#R9`, `AGENTS.md#architecture-rules`) or a document with sections that does not
 exist yet, cited whole. A folder (ends in `/` or `/**`, or exists at the repository root), `**`, a pattern outside that form,
 an existing document with sections but no anchor, and an anchor outside the form (in `docs/TESTING.md`, `R<n>`, `RP`, `RF`, `RA`, `RB`, a
@@ -39,7 +39,7 @@ ficha, merged dependencies and that does not start in this calculation, if it is
 (`segurada para a exclusiva #N`, after `exclusiva #N <status>` and before `exclusiva (espera a fila esvaziar)`) until the
 last started one is merged; an ordinary one at the front that waits for a file, schema or slot is the first and there is no draining. `show`
 says `drenando para a exclusiva: #N` (or `nenhuma`) after `começar agora:`; nothing is written (recalculated on every write).
-Every `.md` under `docs/`, the root `.md` files (`AGENTS.md`, `README.md`) and the `.claude/skills/*/SKILL.md` are the documents
+Every `.md` under `docs/`, the root `.md` files (`AGENTS.md`, `README.md`) and the `.agents/skills/*/SKILL.md` are the documents
 with sections, and are compared
 by section (`docs/ARCHITECTURE.md#performance`, `AGENTS.md#architecture-rules`; `docs/TESTING.md` by script, `#R12`); the other
 files, including the `.md` files of other folders, count whole; `slug "<title>"` prints the slug of a `##`.
@@ -179,7 +179,7 @@ code 3 and writes nothing (1 is an uncaught error, 2 an unreadable folder or a b
 or a missing folder or file is code 2. It reads another folder, so it stays out of `apply` (an `Erro` there, as `usar`).
 `canario DIR usar <fase|correção|reteste|testador> '#n' modelo=<m> esforco=<e>` only reads (outside `apply`) and prints `canario=<id> modelo=<m> esforco=<e>` when the
 requested configuration is the `de` of an `ativo` canary of the role that has not counted `n` and, with `filtro=processo`, the ficha of `#n`
-passes (decision 14: `testador=nenhum` and every citation of `toca=` is `.claude/`, `.github/`, `scripts/ci/`, `tests/tooling/`, `changelog/`,
+passes (decision 14: `testador=nenhum` and every citation of `toca=` is `.agents/`, `.claude/`, `.github/`, `scripts/ci/`, `tests/tooling/`, `changelog/`,
 `docs/design-system/`, `docs/PROCESS.md`, `docs/FLOW.md`, `docs/TESTING-NUVEM.md` or `AGENTS.md`, with or without `#section`); otherwise `atual`.
 `session DIR '#n' <id> kind=<role> [label=] canario=<id>` adds the session to the canary (code 2 for an unknown canary, another role or a
 canary that is not `ativo`; a phase also takes its successor by context, the same stage and label, while the canary is `em avaliação`).
@@ -342,7 +342,7 @@ CANARIO_HELP = "canaries B (phase) and C (tester), A is history: add <id> papel=
 CANARY_BUSY = ("ativo", "em avaliação")  # the canary still running: its role has no candidate and `usar` may offer it
 CANARY_FULL = ("em avaliação", "encerrado")  # reached n: a later session runs outside it
 CANARY_FINAL = ("revertido", "terminado pelo dono")  # the states that never change again
-PROCESS_PREFIXES = (".claude/", ".github/", "scripts/ci/", "tests/tooling/", "changelog/", "docs/design-system/")
+PROCESS_PREFIXES = (".agents/", ".claude/", ".github/", "scripts/ci/", "tests/tooling/", "changelog/", "docs/design-system/")
 PROCESS_FILES = ("docs/PROCESS.md", "docs/FLOW.md", "docs/TESTING-NUVEM.md", "AGENTS.md", "CLAUDE.md")  # with or without `#section`
 
 NOW_OVERRIDE = None
@@ -2652,7 +2652,7 @@ jobs:
           TOWER_FILE: ${{ runner.temp }}/control-tower.md
         run: |
           set -euo pipefail
-          ENGINE="mapping/.claude/skills/implementar-fila/painel/painel.py"
+          ENGINE="mapping/.agents/skills/implementar-fila/painel/painel.py"
 
           for attempt in 1 2 3; do
             rm -f "$TOWER_FILE"
@@ -5529,7 +5529,7 @@ IGNORED_EXACT = ("mcp/version.ts", "docs/TESTING-NUVEM.md#blocos", "docs/TESTING
 APPEND_ONLY = (
     "docs/MCP.md#tools",
     "docs/AGENT-GUIDE.md#changing-a-project-proposals-for-review",
-    ".claude/skills/spec-author/SKILL.md#method",
+    ".agents/skills/spec-author/SKILL.md#method",
     "docs/ARCHITECTURE.md#where-everything-lives",
     "docs/TESTING.md#start-here",
     "docs/TESTING.md#8-test-scripts",
@@ -5537,7 +5537,7 @@ APPEND_ONLY = (
     "src/i18n/en-US.ts",
     "src/i18n/pt-BR.ts",
 )
-SECTION_GLOB = ".claude/skills/*/SKILL.md"  # besides every `.md` of docs/ and of the root: compared by anchor (`##` section)
+SECTION_GLOB = ".agents/skills/*/SKILL.md"  # besides every `.md` of docs/ and of the root: compared by anchor (`##` section)
 TESTING_DOC = "docs/TESTING.md"  # its anchors are also scripts (`R<n>`, `RP`, `RF`, `RA`, `RB`)
 STARTED_STATUS = ("em andamento", "esperando dono", "falhou", "esperando entrega")
 WAITS_DELIVERY = "esperando entrega"  # a stage that finished its phases and waits for its holders' merge before its tester
@@ -5563,6 +5563,8 @@ def norm_path(x):
         x = x[2:]
     if x == "CLAUDE.md" or x.startswith("CLAUDE.md#"):
         return "AGENTS.md" + x[len("CLAUDE.md"):]
+    if x.startswith(".claude/skills/"):
+        return ".agents/skills/" + x[len(".claude/skills/"):]
     return x
 
 
@@ -5703,7 +5705,7 @@ def is_folder(p):
 
 def bad_pattern(p):
     """Pattern outside decision 1: `*` outside the last segment, a last segment that starts with `*`,
-    or a pattern in `docs/`, in `.claude/` or in a root `.md` (there the file and the section are cited)."""
+    or a pattern in `docs/`, in `.claude/`, in `.agents/` or in a root `.md` (there the file and the section are cited)."""
     if any(c in p for c in "?[]"):
         return True  # only `*` is a pattern: `covers` and `glob_overlap` do not understand `?` or `[...]`
     if "*" not in p:
@@ -5711,7 +5713,7 @@ def bad_pattern(p):
     segs = p.split("/")
     if any("*" in s for s in segs[:-1]) or segs[-1].startswith("*"):
         return True
-    return p.startswith(("docs/", ".claude/")) or (len(segs) == 1 and p.endswith(".md"))
+    return p.startswith(("docs/", ".claude/", ".agents/")) or (len(segs) == 1 and p.endswith(".md"))
 
 
 @functools.lru_cache(maxsize=None)

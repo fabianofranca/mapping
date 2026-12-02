@@ -507,7 +507,7 @@ describe('CH1 — contextGuard.mjs: the coordinator notice (decision 5)', () => 
     const text = notice();
     expect(text).toContain('"above 35%"');
     expect(text).toContain('"Session switch"');
-    expect(text).toContain('.claude/skills/implementar-fila/SKILL.md');
+    expect(text).toContain('.agents/skills/implementar-fila/SKILL.md');
     expect(text).toContain('in this turn');
     expect(text).toContain('"Lineage limit"');
     expect(text).toContain('without rereading a changed SKILL.md');
@@ -516,7 +516,7 @@ describe('CH1 — contextGuard.mjs: the coordinator notice (decision 5)', () => 
   it('names the `current` phrase that the skill\'s "Lineage limit" writes', () => {
     const phrase = 'aguardando o dono abrir a sessão nova da fila';
     expect(notice()).toContain(phrase);
-    expect(readFileSync('.claude/skills/implementar-fila/SKILL.md', 'utf8')).toContain(
+    expect(readFileSync('.agents/skills/implementar-fila/SKILL.md', 'utf8')).toContain(
       `"${phrase}"`,
     );
   });
@@ -760,7 +760,7 @@ describe('GC1 — contextGuard.mjs: failures never block the call (decision 6)',
 });
 
 describe('CH1 — the "Session switch" section of the implementar-fila skill (decision 6)', () => {
-  const skill = readFileSync('.claude/skills/implementar-fila/SKILL.md', 'utf8');
+  const skill = readFileSync('.agents/skills/implementar-fila/SKILL.md', 'utf8');
   const switching = section(skill, '## Session switch');
   const first = switching.split('\n\n')[1] ?? '';
   const newSkill = between(switching, '**New skill on `main`.**', '**Lineage limit.**');
@@ -779,7 +779,7 @@ describe('CH1 — the "Session switch" section of the implementar-fila skill (de
     expect(newSkill).toContain("hook's notice");
     expect(newSkill).not.toContain('skip this check entirely');
     expect(newSkill).toContain(
-      'run only `git fetch -q origin main && git diff --quiet HEAD origin/main -- .claude/skills/implementar-fila/`',
+      'run only `git fetch -q origin main && git diff --quiet HEAD origin/main -- .agents/skills/implementar-fila/`',
     );
     expect(newSkill).toContain('no pull and no reread');
     expect(newSkill).toContain('"Session switch" or "Rules of this queue"');
@@ -1586,7 +1586,7 @@ describe('CG1 — the phase notice (decision 6)', () => {
     expect(text).not.toContain('refuses to open the PR');
     expect(text).toBe(
       `Context hook: this coordinator session is at 321 thousand, above its trigger of 320 thousand. ` +
-        `This counts as "above 35%" of "Session switch" in .claude/skills/implementar-fila/SKILL.md: ` +
+        `This counts as "above 35%" of "Session switch" in .agents/skills/implementar-fila/SKILL.md: ` +
         `hand the coordination over now, in this turn, after the lineage check ("Lineage limit"), ` +
         `without rereading a changed SKILL.md. ` +
         `With no room in the lineage, follow the owner's path of "Lineage limit" and keep working. This hook cannot see the lineage and repeats this notice every 10 thousand: if the \`current\` of the panel already says "aguardando o dono abrir a sessão nova da fila", the owner was notified, so do not send it again. ` +

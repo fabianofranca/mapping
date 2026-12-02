@@ -174,10 +174,10 @@ describe('implementar-fila: a `painel/` change reaches a running coordinator (#2
 
   it('the check covers the whole skill folder, not only `SKILL.md`', () => {
     expect(newSkill).toContain(
-      'git diff --quiet HEAD origin/main -- .claude/skills/implementar-fila/`',
+      'git diff --quiet HEAD origin/main -- .agents/skills/implementar-fila/`',
     );
     expect(newSkill).not.toContain(
-      'origin/main -- .claude/skills/implementar-fila/SKILL.md',
+      'origin/main -- .agents/skills/implementar-fila/SKILL.md',
     );
   });
 
@@ -200,7 +200,7 @@ describe('implementar-fila: a `painel/` change reaches a running coordinator (#2
 
   it('the supervisor runs `painel.py` from `main`, not from its own checkout', () => {
     expect(sources).toContain(
-      'git show origin/main:.claude/skills/implementar-fila/painel/painel.py',
+      'git show origin/main:.agents/skills/implementar-fila/painel/painel.py',
     );
   });
 });

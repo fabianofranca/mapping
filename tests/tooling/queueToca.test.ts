@@ -653,3 +653,39 @@ print(m.is_process_stage({"plan": "testador=nenhum | toca=AGENTS.md#project"}))
     expect(r.stdout.trim()).toBe('True');
   });
 });
+
+describe('painel.py — .agents/skills/ alias (H2, #3442)', () => {
+  beforeEach(() => {
+    dir = mkdtempSync(path.join(tmpdir(), 'toca-h2-'));
+    run('init', dir);
+    run('start', dir, '--paralelo', '9');
+  });
+
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('toca accepts both .claude/skills/ and .agents/skills/ section citations', () => {
+    for (const cite of [
+      '.claude/skills/implementar-fila/SKILL.md#parallel',
+      '.agents/skills/implementar-fila/SKILL.md#parallel',
+    ]) {
+      const r = runRaw('toca', cite);
+      expect([r.status, r.stdout], cite).toEqual([0, 'ok\n']);
+    }
+  });
+
+  it('.claude/skills/x/SKILL.md#y and .agents/skills/x/SKILL.md#y touch the same place, while different sections under .agents/skills/ do not', () => {
+    stage(
+      '#1',
+      ficha('nenhuma', '.claude/skills/implementar-fila/SKILL.md#parallel'),
+      'status=em andamento',
+    );
+    stage('#2', ficha('nenhuma', '.agents/skills/implementar-fila/SKILL.md#parallel'));
+    stage('#3', ficha('nenhuma', '.agents/skills/implementar-fila/SKILL.md#panel'));
+    expect(reasons().slice(0, 2)).toEqual([
+      '#2 arquivo .agents/skills/implementar-fila/SKILL.md#parallel com #1',
+      '#3 começa',
+    ]);
+  });
+});
