@@ -44,7 +44,10 @@ const STEP3 = between(SKILL, '3. Draft the whole plan', '4. Add to the body');
 
 // The input line format that `painel.py phase-plan --help` prints.
 const HELP = flat(run(['phase-plan', '--help']).stdout);
-const FORMAT = /<code> \| sub=#<n> \| effort=<effort> \| after=<[^>]*> \| toca=<[^>]*>/.exec(HELP)?.[0] ?? '';
+const FORMAT =
+  /<code> \| sub=#<n> \| effort=<effort> \| after=<[^>]*> \| toca=<[^>]*>/.exec(
+    HELP,
+  )?.[0] ?? '';
 
 describe('detalhar-backlog: the phase graph in step 3 (stage #3536, PP4)', () => {
   it(
@@ -89,7 +92,9 @@ describe('detalhar-backlog: the phase graph in step 3 (stage #3536, PP4)', () =>
 
   it('step 3 runs `phase-plan` with the phases and fixes every `invalid:` line before writing (decision 5)', () => {
     const t = flat(STEP3);
-    expect(t).toContain('python3 .agents/skills/implementar-fila/painel/painel.py phase-plan');
+    expect(t).toContain(
+      'python3 .agents/skills/implementar-fila/painel/painel.py phase-plan',
+    );
     expect(t).toContain('invalid:');
     expect(t).toMatch(/fix (every|each) `invalid:` line/);
     expect(t).toContain('fases=');
@@ -98,7 +103,11 @@ describe('detalhar-backlog: the phase graph in step 3 (stage #3536, PP4)', () =>
 
   it('step 4 keeps the `APPEND_ONLY` list and the report formats do not change', () => {
     const step4 = between(SKILL, '4. Add to the body', '5. Product decision');
-    for (const c of ['docs/MCP.md#tools', 'tests/tooling/roundBlocks.test.ts', 'src/i18n/pt-BR.ts']) {
+    for (const c of [
+      'docs/MCP.md#tools',
+      'tests/tooling/roundBlocks.test.ts',
+      'src/i18n/pt-BR.ts',
+    ]) {
       expect(step4).toContain(c);
     }
     expect(SKILL).toContain('PRONTA #<main> — <link>');
@@ -109,7 +118,13 @@ describe('detalhar-backlog: the phase graph in step 3 (stage #3536, PP4)', () =>
   it(
     'the quoted format is accepted by a real phase-plan run (a two-phase plan built from it)',
     () => {
-      const build = (code: string, sub: string, effort: string, after: string, toca: string) =>
+      const build = (
+        code: string,
+        sub: string,
+        effort: string,
+        after: string,
+        toca: string,
+      ) =>
         FORMAT.replace('<code>', code)
           .replace('#<n>', sub)
           .replace('<effort>', effort)
@@ -122,7 +137,11 @@ describe('detalhar-backlog: the phase graph in step 3 (stage #3536, PP4)', () =>
       const r = run(['phase-plan', '-'], lines.join('\n') + '\n');
       expect(r.stderr).toBe('');
       expect(r.status).toBe(0);
-      expect(r.stdout.split('\n')).toEqual(['ok', 'fases=P1:#10:high:-,P2:#11:medium:P1', '']);
+      expect(r.stdout.split('\n')).toEqual([
+        'ok',
+        'fases=P1:#10:high:-,P2:#11:medium:P1',
+        '',
+      ]);
     },
     TIMEOUT,
   );
@@ -174,7 +193,7 @@ describe('docs/PROCESS.md: the phase graph in "Workflow" (stage #3536, PP4)', ()
   });
 
   it('a stage detailed before this one has no After line and runs one phase at a time', () => {
-    const b = flat(bullet(PROCESS, '  - **Detailing a stage:**') + bullet(PROCESS, '  3. **Implementation:**'));
-    expect(b).toMatch(/without (an|the) `\*\*After:\*\*` line[^.]*one phase at a time/);
+    const item = flat(bullet(PROCESS, '  3. **Implementation:**'));
+    expect(item).toMatch(/without `\*\*After:\*\*` one at a time/);
   });
 });
