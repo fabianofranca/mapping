@@ -11,7 +11,6 @@ import { showToolWindow } from '../../src/store/toolWindows';
 import { CanvasContextMenu } from '../../src/ui/CanvasContextMenu';
 import { EditorContext } from '../../src/ui/EditorContext';
 import { KeyValueGrid } from '../../src/ui/KeyValueGrid';
-import { LayersPanel } from '../../src/ui/LayersPanel';
 import { MarkingPanel } from '../../src/ui/MarkingPanel';
 import { MarkingTree } from '../../src/ui/MarkingTree';
 import { TypedField } from '../../src/ui/TypedFields';
@@ -493,41 +492,6 @@ describe('canvas menu', () => {
     const cite = within(menu).getByRole('menuitem', { name: t('cite.insert') });
     expect(cite.hasAttribute('disabled')).toBe(true);
     expect(cite.getAttribute('title')).toBe(t('cite.needComposer'));
-  });
-});
-
-describe('layer', () => {
-  const openMenu = async (user: ReturnType<typeof userEvent.setup>, name: string) => {
-    await user.click(
-      screen.getByRole('button', { name: `More actions for layer ${name}` }),
-    );
-    return screen.getByRole('menu', { name: `More actions for layer ${name}` });
-  };
-
-  it('Cite in the thread and Copy reference (l/)', async () => {
-    const { user, writeText } = setupClipboard();
-    openComposer();
-    const harness = createHarness(cadastroProject());
-    renderLive(harness, (p) => <LayersPanel project={p} readOnly={false} />);
-    const first = harness.project().layers[0]!;
-    let menu = await openMenu(user, first.name);
-    await user.click(within(menu).getByRole('menuitem', { name: t('copy.reference') }));
-    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
-    expect(urlOf(writeText)).toMatch(/^mapping:\/\/projeto\/l\/[0-9a-z]+$/);
-
-    menu = await openMenu(user, first.name);
-    await user.click(within(menu).getByRole('menuitem', { name: t('cite.insert') }));
-    expect(insert).toHaveBeenCalledWith({ kind: 'layer', id: first.id });
-  });
-
-  it('outside a folder, the layer only cites', async () => {
-    const { user } = setupClipboard();
-    const harness = createHarness(cadastroProject());
-    makeNotAFolder(harness);
-    renderLive(harness, (p) => <LayersPanel project={p} readOnly={false} />);
-    const menu = await openMenu(user, harness.project().layers[0]!.name);
-    expect(names(menu)).not.toContain(t('copy.reference'));
-    expect(names(menu)).toContain(t('cite.insert'));
   });
 });
 

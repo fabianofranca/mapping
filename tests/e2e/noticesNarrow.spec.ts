@@ -1,8 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import { accessibilityZip } from './accessibilityFixture';
 
-// Notices window at the minimum width (stage #1783, CL1; stage #2085): the filter stays inside the
-// bottom window, the headers end in an ellipsis (with a `title`) and no word breaks in the table cells.
+// Notices window at the minimum width (stage #1783, CL1; stage #2085): the headers end in an
+// ellipsis (with a `title`) and no word breaks in the table cells.
 
 async function open(page: Page, width: number): Promise<void> {
   await page.setViewportSize({ width, height: 720 });
@@ -16,32 +16,8 @@ async function open(page: Page, width: number): Promise<void> {
     });
   await expect(page.getByRole('main')).toBeVisible();
   await expect(page.locator('main canvas').first()).toBeVisible();
-  for (const key of ['1', '2', '3', '8'])
-    await page.keyboard.press(`Control+Shift+${key}`);
-  await expect(page.locator('.list-filters input[type=checkbox]').first()).toBeVisible();
-}
-
-function panelOf(page: Page) {
-  return page.locator('[role="tabpanel"]:has(.list-filters)');
-}
-
-async function checkFilters(page: Page): Promise<void> {
-  const edge = await panelOf(page).evaluate((e) => e.getBoundingClientRect().right);
-  const rights = await page
-    .locator('.list-filters')
-    .first()
-    .evaluate((bar) =>
-      [...bar.querySelectorAll<HTMLElement>('label')].map((b) => ({
-        text: b.textContent ?? '',
-        right: b.getBoundingClientRect().right,
-        cut: b.scrollWidth > b.clientWidth,
-      })),
-    );
-  expect(rights.length).toBeGreaterThanOrEqual(1);
-  for (const r of rights) {
-    expect(r.right, r.text).toBeLessThanOrEqual(edge);
-    expect(r.cut, `${r.text} cut`).toBe(false);
-  }
+  for (const key of ['1', '3', '8']) await page.keyboard.press(`Control+Shift+${key}`);
+  await expect(page.getByRole('table', { name: 'Notices' })).toBeVisible();
 }
 
 async function checkTable(page: Page): Promise<void> {
@@ -71,11 +47,6 @@ async function checkTable(page: Page): Promise<void> {
 }
 
 for (const width of [900, 1280]) {
-  test(`${width}: the filter stays inside the window`, async ({ page }) => {
-    await open(page, width);
-    await checkFilters(page);
-  });
-
   test(`${width}: headers with an ellipsis, no word break in the cells`, async ({
     page,
   }) => {
@@ -83,11 +54,3 @@ for (const width of [900, 1280]) {
     await checkTable(page);
   });
 }
-
-test.describe('pt-BR', () => {
-  test.use({ locale: 'pt-BR' });
-  test('900: the filter stays inside the window', async ({ page }) => {
-    await open(page, 900);
-    await checkFilters(page);
-  });
-});

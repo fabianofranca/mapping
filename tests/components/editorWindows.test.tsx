@@ -14,7 +14,6 @@ import {
 import { EditorWindows } from '../../src/app/EditorWindows';
 import { Breadcrumbs } from '../../src/ui/Breadcrumbs';
 import { EditorContext } from '../../src/ui/EditorContext';
-import { LayersWindow } from '../../src/ui/LayersWindow';
 import { Minimap } from '../../src/ui/Minimap';
 import { StatusBar } from '../../src/ui/StatusBar';
 import { ToolStrip } from '../../src/ui/ToolStrip';
@@ -33,7 +32,6 @@ const SPACE = { width: 1400, height: 800, otherWidth: 0 };
 beforeEach(() => {
   locale.value = 'en-US';
   showToolWindow('tree');
-  showToolWindow('layers');
   showToolWindow('details');
   hideToolWindow('list');
   resetToolWindowSize('left', SPACE);
@@ -79,6 +77,8 @@ describe('strips and windows', () => {
     await user.click(listButton);
     expect(isToolWindowOpen('list')).toBe(true);
     expect(listButton.getAttribute('aria-pressed')).toBe('true');
+    // There is no Layers window: the strip has no such button (#3180 L5).
+    expect(screen.queryByRole('button', { name: t('layer.title') })).toBeNull();
   });
 
   it('the open button stays pressed', () => {
@@ -122,70 +122,6 @@ describe('strips and windows', () => {
       screen.getByRole('button', { name: t('window.closeWindow', { name: title }) }),
     );
     expect(isToolWindowOpen('tree')).toBe(false);
-  });
-});
-
-describe('Layers as a window (B3)', () => {
-  it('the left strip also opens and hides the Layers', async () => {
-    const harness = createHarness(sampleProject());
-    withContext(harness, <ToolStrip side="left" />);
-    const name = t('layer.title');
-    const user = userEvent.setup();
-    await user.click(screen.getByRole('button', { name }));
-    expect(isToolWindowOpen('layers')).toBe(false);
-    // Hiding the Layers does not hide the Tree: they share the left column.
-    expect(isToolWindowOpen('tree')).toBe(true);
-    await user.click(screen.getByRole('button', { name }));
-    expect(isToolWindowOpen('layers')).toBe(true);
-    expect(isToolWindowOpen('tree')).toBe(true);
-  });
-
-  it('the window brings New layer and Show all in the header and the list in the body', async () => {
-    const harness = createHarness(sampleProject());
-    withContext(harness, <LayersWindow stacked />);
-    const region = screen.getByRole('region', { name: t('layer.title') });
-    const head = region.querySelector<HTMLElement>('.tool-window-head');
-    if (!head) throw new Error('no header');
-    expect(within(head).getByRole('button', { name: t('layer.add') })).toBeTruthy();
-    expect(within(head).getByRole('button', { name: t('layer.showAll') })).toBeTruthy();
-    expect(screen.getAllByLabelText(t('layer.name'))).toHaveLength(2);
-    expect(screen.getByLabelText(t('layer.displayMode'))).toBeTruthy();
-
-    const before = harness.project().layers.length;
-    await userEvent.click(within(head).getByRole('button', { name: t('layer.add') }));
-    expect(harness.project().layers).toHaveLength(before + 1);
-    // The list follows the project without the editor reopening anything.
-    expect(isToolWindowOpen('layers')).toBe(true);
-  });
-
-  it('stacked has the divider with the Tree; alone, it does not', () => {
-    const harness = createHarness(sampleProject());
-    const { unmount } = withContext(harness, <LayersWindow stacked />);
-    const name = t('layer.title');
-    const label = t('window.resize', { name });
-    // Two dividers: the lateral one (column width) and the horizontal one (height).
-    expect(screen.getAllByRole('separator', { name: label })).toHaveLength(2);
-    expect(
-      screen
-        .getAllByRole('separator', { name: label })
-        .map((s) => s.getAttribute('aria-orientation'))
-        .sort(),
-    ).toEqual(['horizontal', 'vertical']);
-    unmount();
-    withContext(harness, <LayersWindow stacked={false} />);
-    expect(screen.getAllByRole('separator', { name: label })).toHaveLength(1);
-  });
-
-  it('closes from the header without touching the Tree', async () => {
-    const harness = createHarness(sampleProject());
-    withContext(harness, <LayersWindow stacked />);
-    await userEvent.click(
-      screen.getByRole('button', {
-        name: t('window.closeWindow', { name: t('layer.title') }),
-      }),
-    );
-    expect(isToolWindowOpen('layers')).toBe(false);
-    expect(isToolWindowOpen('tree')).toBe(true);
   });
 });
 

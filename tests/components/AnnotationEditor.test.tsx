@@ -21,21 +21,18 @@ afterEach(cleanup);
 function setup(annotationId: string, project: Project = cadastroProject()) {
   const harness: Harness = createHarness(project);
   const onGoToAnnotation = vi.fn();
-  const onShowLayer = vi.fn();
   renderLive(harness, (p) =>
     // As in the panel: once the annotation is deleted, the editor ceases to exist.
     p.annotations.some((a) => a.id === annotationId) ? (
       <AnnotationEditor
         project={p}
         annotation={annotationOf(p, annotationId)}
-        visibleLayerIds={new Set(p.layers.map((l) => l.id))}
         onGoToAnnotation={onGoToAnnotation}
-        onShowLayer={onShowLayer}
         readOnly={harness.store.readOnly.value}
       />
     ) : null,
   );
-  return { harness, onGoToAnnotation, onShowLayer, user: userEvent.setup() };
+  return { harness, onGoToAnnotation, user: userEvent.setup() };
 }
 
 describe('AnnotationEditor — free annotation', () => {
@@ -199,9 +196,7 @@ describe('AnnotationEditor — free annotation', () => {
       <AnnotationEditor
         project={p}
         annotation={annotationOf(p, 'AU')}
-        visibleLayerIds={new Set(p.layers.map((l) => l.id))}
         onGoToAnnotation={() => undefined}
-        onShowLayer={() => undefined}
         readOnly
       />
     ));

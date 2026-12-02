@@ -79,9 +79,9 @@ function add(
 ): PerspectiveStep {
   const id = crypto.randomUUID();
   const startFrom = startOf(op.start, cx);
-  // `hiddenLayers: []` and no arrow layouts even when copying: a proposal never carries them.
+  // No arrow layouts even when copying: a proposal never carries them.
   const built = withPerspectiveArrows(
-    buildPerspective(p, { id, name: op.name, startFrom, hiddenLayers: [] }),
+    buildPerspective(p, { id, name: op.name, startFrom }),
     [],
   );
   const project = addPerspective(p, built);

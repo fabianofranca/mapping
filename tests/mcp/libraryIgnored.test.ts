@@ -2,10 +2,11 @@ import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createProject, addBackgroundContainer, serialize } from '../../src/model';
+import { addBackgroundContainer, serialize } from '../../src/model';
 import { NOW } from '../model/fixtures';
 import { ok } from './proposalSupport';
 import { connect, type Connection } from './workspace';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 // Phase CRM4 (#965): the package read from disk ignores subfolders deeper than 8 levels, hidden
 // entries and `node_modules`, and warns which ones it skipped (`ignored-paths`); `plan_library_update` reads the
@@ -59,7 +60,7 @@ beforeAll(async () => {
   mkdirSync(join(many, 'extras'), { recursive: true });
   for (let i = 0; i < 520; i++) writeFileSync(join(many, 'extras', `f${i}.bin`), 'x');
 
-  let empty = createProject({
+  let empty = projectWithLayer({
     name: 'Empty',
     now: NOW,
     firstLayer: { id: layer, name: 'Free', color: '#D32F2F' },

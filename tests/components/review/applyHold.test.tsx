@@ -122,9 +122,10 @@ describe('applying accepted changes without false warnings (return from the 8.2 
     expectNoFalseWarnings();
 
     const { hold, bar } = await applyAndHold(h);
-    // The project already has the layer; the proposal does not yet say it was applied.
+    // The accepted Project group only creates a layer with no annotation: the empty-layer rule drops it, so the
+    // apply makes no entry (the project is as before); the proposal does not yet say it was applied.
     // pt-BR kept: shared fixture data asserted by tests/components/review (layer name from firstImport)
-    expect(h.session.store.committed.value?.layers.map((l) => l.name)).toContain(
+    expect(h.session.store.committed.value?.layers.map((l) => l.name)).not.toContain(
       'Eventos',
     );
     expect(h.review.derived.proposal.value?.applied).toEqual({});
@@ -143,7 +144,7 @@ describe('applying accepted changes without false warnings (return from the 8.2 
     );
     expectNoFalseWarnings();
     // pt-BR kept: shared fixture data asserted by tests/components/review (layer name from firstImport)
-    expect(h.session.store.committed.value?.layers.map((l) => l.name)).toContain(
+    expect(h.session.store.committed.value?.layers.map((l) => l.name)).not.toContain(
       'Eventos',
     );
   });

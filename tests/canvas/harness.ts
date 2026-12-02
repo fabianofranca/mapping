@@ -11,7 +11,6 @@ import {
   type ComponentCatalog,
   addContainer,
   createMarking,
-  createProject,
   setContainerPlacement,
   type Project,
 } from '../../src/model';
@@ -31,6 +30,7 @@ import {
 } from '../../src/store/canvasFilter';
 import { createEditorUi, itemsOf, type EditorUi } from '../../src/store/ui';
 import { SPEC_ID, componentProject, testCatalog } from '../model/componentFixtures';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 export { fakeContext, installFakeCanvas } from './fakeCanvas';
 
@@ -113,7 +113,7 @@ export const NOW = '2026-10-02T12:00:00.000Z';
 // pt-BR kept: shared fixture data asserted by tests/canvas/renderers, tests/canvas/input and tests/app
 // (layer 'Lataria', markings 'Porta' and 'Maçaneta', annotation 'Amassado' and its pairs)
 export function canvasProject(): Project {
-  let p = createProject({
+  let p = projectWithLayer({
     name: 'Canvas',
     now: NOW,
     firstLayer: { id: 'L1', name: 'Lataria', color: '#E53935' },

@@ -1530,7 +1530,6 @@ export async function settle(
 /** Ids of the tool windows (`src/store/toolWindows.ts`), those of `[data-strip-window]`. */
 export const TOOL_WINDOW_IDS = [
   'tree',
-  'layers',
   'details',
   'conversation',
   'list',
@@ -2693,7 +2692,7 @@ export const HELP = {
   },
   openWindow: {
     sig: 'openWindow(page, id)',
-    desc: 'opens the tool window only if closed (idempotent); id: tree, layers, details, list, incomplete, diagnostics, proposals, notices, comments, catalog',
+    desc: 'opens the tool window only if closed (idempotent); id: tree, details, list, incomplete, diagnostics, proposals, notices, comments, catalog',
   },
   closeWindow: {
     sig: 'closeWindow(page, id)',

@@ -1,5 +1,6 @@
 import { batch, computed, signal, type ReadonlySignal } from '@preact/signals';
 import { ModelError, type ModelErrorCode } from '../model/errors';
+import { dropEmptiedLayers } from '../model/layerLifecycle';
 import { touchProject } from '../model/project';
 import type { Project } from '../model/types';
 import { reportError } from '../utils/report';
@@ -147,7 +148,11 @@ export interface ProjectStore {
   setReviewing(tag: string | null): void;
   /** Is the layout hook installed? (The actions defer the settle past the layout only when it is.) */
   readonly laysOut: boolean;
-  /** Applies the operation and creates a history entry. */
+  /**
+   * Applies the operation and creates a history entry. The free layers the operation left without annotation
+   * leave in the same entry (`dropEmptiedLayers`; undo brings back both); a result that equals the project
+   * before the rule makes no entry. Gestures, undo, redo and load never run the rule.
+   */
   apply(op: Operation, options?: ApplyOptions): ActionResult;
   /**
    * Discards the "redo" if any entry of it has the effect of `tag`: the proposal changed
@@ -194,6 +199,12 @@ function run(
     if (e instanceof ModelError) return { ok: false, error: e.code };
     throw e;
   }
+}
+
+/** The result of `run` after the empty-layer rule; back to `p` itself when the rule leaves the same content. */
+function withoutEmptiedLayers(p: Project, result: Project): Project {
+  const next = result === p ? p : dropEmptiedLayers(p, result);
+  return next !== result && sameProject(p, next) ? p : next;
 }
 
 export function createProjectStore(deps: ProjectStoreDeps = {}): ProjectStore {
@@ -364,7 +375,8 @@ export function createProjectStore(deps: ProjectStoreDeps = {}): ProjectStore {
       if (!current.ok) return current;
       const result = run(op, current.value, deps.layout, true);
       if (!result.ok) return result;
-      if (result.value !== current.value) commit(current.value, result.value, link);
+      const next = withoutEmptiedLayers(current.value, result.value);
+      if (next !== current.value) commit(current.value, next, link);
       return { ok: true, value: undefined };
     },
 

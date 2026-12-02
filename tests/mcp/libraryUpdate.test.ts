@@ -19,7 +19,6 @@ import {
   applyAccepted,
   applySpecialization,
   createMarking,
-  createProject,
   getAnnotationIssues,
   parseSpecText,
   serialize,
@@ -37,6 +36,7 @@ import {
   reviewDecide,
 } from './proposalSupport';
 import { connect, type Connection } from './workspace';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 // Library update through the server (B4): `plan_library_update` (preview) and the
 // `apply_specialization`/`update_specialization` operations of `propose_changes` with the v4 package FOLDER.
@@ -112,7 +112,7 @@ function material3(): Spec {
 
 /** Project with Material 3 v1 applied (folder `specs/material3/`) and two typed annotations. */
 function projectWithLibrary(): Project {
-  let p = createProject({
+  let p = projectWithLayer({
     name: 'Screens',
     now: NOW,
     firstLayer: { id: ids.layer, name: 'Free', color: '#D32F2F' },
@@ -396,7 +396,7 @@ beforeAll(async () => {
     true,
   );
   // Project without the library, with a container.
-  let empty = createProject({
+  let empty = projectWithLayer({
     name: 'Empty',
     now: NOW,
     firstLayer: { id: ids.layer, name: 'Free', color: '#D32F2F' },

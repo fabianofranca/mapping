@@ -3,7 +3,7 @@
 // offers (the blue `default` of the empty `ink`; red after the `Ink` field is `#D32F2F`) and the
 // loose Text, in its green `default`. The color is read from the PNG crop of the canvas (as the script does),
 // and `mapping.json` stores nothing of the drawing.
-import { enterEdit } from './helpers';
+import { enterEdit, openMarkingSection } from './helpers';
 import { execFileSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -50,6 +50,7 @@ async function readRaw(page: Page): Promise<string> {
 }
 
 async function setPosition(page: Page, x: number, y: number): Promise<void> {
+  await openMarkingSection(page);
   for (const [label, value] of [
     ['X', x],
     ['Y', y],

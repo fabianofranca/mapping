@@ -10,7 +10,6 @@ import type { DisplayImages } from '../store/displayImages';
 import type { ProjectStore } from '../store/history';
 import type { ProjectActions } from '../store/project';
 import { identity } from '../store/identity';
-import { createLayerVisibility, type LayerVisibility } from '../store/layerVisibility';
 import { createOpenPerspective } from '../store/perspectiveShown';
 import { createQuickReview, type QuickReviewState } from '../store/quickReview';
 import { createReviewState, type ReviewState } from '../store/review';
@@ -37,8 +36,6 @@ export interface EditorContextValue {
   readonly display: DisplayImages<ImageBitmap>;
   readonly ui: EditorUi;
   readonly derived: EditorDerived;
-  /** Visibility of the layers known to the open perspective (the UI's only write path). */
-  readonly layers: LayerVisibility;
   /** Proposal review (stage 4): open proposal, filters, decisions and its derived state. */
   readonly review: ReviewState;
   /** Quick review on the canvas (stage #1932): the chat proposal shown as a ghost, accept and reject in place. */
@@ -64,10 +61,9 @@ export function createEditorContextValue(
   const { session, display } = open;
   const { store, actions } = session;
   // The review comes before the editor's derived state: it reads the shown project (`shownProject`),
-  // so Layers, List, Incomplete and the canvas follow the Current/Proposed view (phase 8.2).
+  // so List, Incomplete and the canvas follow the Current/Proposed view (phase 8.2).
   const review = createReviewState(session);
-  // The open perspective: the shown project already comes cropped by it, and the derived state's
-  // hidden layers become its own.
+  // The open perspective: the shown project already comes cropped by it.
   const perspective = createOpenPerspective(store, session.perspective.id);
   return {
     open,
@@ -92,11 +88,6 @@ export function createEditorContextValue(
       },
       perspective,
     ),
-    layers: createLayerVisibility({
-      ui,
-      perspective,
-      perspectiveActions: session.perspectiveActions,
-    }),
     review,
     quick: createQuickReview({ session, ui, reviewOpen: review.proposalId }),
     canvas: { current: null },

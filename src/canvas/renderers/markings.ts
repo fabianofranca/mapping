@@ -8,7 +8,6 @@ import {
   projectIndex,
   topDown,
   type Marking,
-  type MarkingVisibility,
   type Placement,
   type Project,
   type Rect,
@@ -365,7 +364,6 @@ export class MarkingRenderer {
           placement,
           selected,
           showBorder,
-          visibility,
           markingIncomplete,
           lineColor ?? tokens.line,
           tokens,
@@ -377,10 +375,9 @@ export class MarkingRenderer {
         syncParts(node);
         touch(marking.floating);
       }
-      // Context ancestor (Hide mode): only the border, no name. The drawing takes the
-      // place of the name of markings with a component in view.
+      // The drawing takes the place of the name of markings with a component in view.
       const textMode =
-        visibility !== 'outline' && !withDrawing && filter.names
+        !withDrawing && filter.names
           ? semanticMode({
               screenWidth: marking.rect.width * pxPerUnit,
               screenHeight: marking.rect.height * pxPerUnit,
@@ -481,7 +478,6 @@ function updateMarkingNode(
   placement: Placement,
   selected: boolean,
   showBorder: boolean,
-  visibility: MarkingVisibility,
   incomplete: boolean,
   lineColor: string,
   tokens: CanvasTokens,
@@ -491,15 +487,8 @@ function updateMarkingNode(
   detail: LevelOfDetail = 'full',
 ): void {
   const rect = markingCanvasRect(placement, marking.rect);
-  // No annotation (own or inherited) in the visible layers: faded (the selected one, never).
-  // In review, the rejected one (Current view) too.
-  node.group.opacity(
-    visibility === 'dim'
-      ? tokens.opacity.dimmed
-      : visibility === 'outline' || review?.dim
-        ? tokens.opacity.ancestor
-        : 1,
-  );
+  // In review, the rejected one (Current view) is faded.
+  node.group.opacity(review?.dim ? tokens.opacity.ancestor : 1);
   const line = review?.line ?? null;
   const base = selected
     ? MARKING_SELECTED_STROKE
@@ -550,10 +539,9 @@ function updateMarkingNode(
     });
   } else node.inner?.visible(false);
   // Konva text re-measures on every attribute change: only touch those that show.
-  // Context ancestor (Hide mode): only the border, no alert.
-  const outline = visibility === 'outline' || !full;
-  updateBadge(node, marking.needsReview && !outline, rect, tokens, zoom);
-  updateAlert(node, marking, rect, incomplete && !outline, tokens, zoom);
+  // From afar (`border`): only the border, no alert.
+  updateBadge(node, marking.needsReview && full, rect, tokens, zoom);
+  updateAlert(node, marking, rect, incomplete && full, tokens, zoom);
 }
 
 /** Parts born on demand (decision 5): created the first time they become visible. */

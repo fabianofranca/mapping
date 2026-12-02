@@ -7,7 +7,6 @@ import {
   addLayer,
   buildPerspective,
   createMarking,
-  createProject,
   serialize,
   setImageLocked,
   setMarkingLocked,
@@ -24,6 +23,7 @@ import {
   readProposal,
 } from './proposalSupport';
 import { codeOf, connect, uuidFor, type Connection } from './workspace';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 // The six perspective operations of the batch (stage #2802, PP3, decision 8): `add_perspective`,
 // `rename_perspective`, `delete_perspective`, `send_to_perspective`, `remove_from_perspective` and
@@ -80,7 +80,7 @@ const ref = (kind: 'i' | 'm', uuid: string) => `mapping://pw/${kind}/${codeOf(uu
 
 /** Three containers (one locked), two canvas markings (one locked), a marking inside Home and two perspectives. */
 function sample(): Project {
-  let p = createProject({
+  let p = projectWithLayer({
     name: 'pw',
     now: NOW,
     firstLayer: { id: id('L1'), name: 'Layer 1', color: '#D32F2F' },
@@ -115,7 +115,6 @@ function sample(): Project {
     perspectives: [
       {
         ...mobile,
-        hiddenLayers: [id('L2')],
         items: [
           { root: HOME, x: 100, y: 100 },
           { root: NOTE, x: 5000, y: 0 },
@@ -205,7 +204,7 @@ describe('add_perspective', () => {
     );
   });
 
-  it('a perspective `start` copies the roots and positions, never the hidden layers', async () => {
+  it('a perspective `start` copies the roots and positions', async () => {
     const operations = [
       { op: 'add_perspective', as: '$copy', name: 'Mobile copy', start: 'Mobile' },
     ];
@@ -217,13 +216,13 @@ describe('add_perspective', () => {
       [ref('m', LOCKED_NOTE), 5200, 0],
     ]);
     const found = ok(
-      await mcp.call<{ hiddenLayers: unknown[] }>('get_perspective', {
+      await mcp.call<Record<string, unknown>>('get_perspective', {
         project: shared,
         id: '$copy',
         operations,
       }),
     );
-    expect(found.hiddenLayers).toEqual([]);
+    expect(found).not.toHaveProperty('hiddenLayers');
   });
 
   it('`start` accepts the id and the alias of another perspective', async () => {

@@ -2,16 +2,12 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import {
-  applySpecialization,
-  createProject,
-  parseSpecText,
-  serialize,
-} from '../../src/model';
+import { applySpecialization, parseSpecText, serialize } from '../../src/model';
 import { MAX_DOC_BYTES } from '../../mcp/docFiles';
 import { NOW } from '../model/fixtures';
 import { errorOf, ok } from './proposalSupport';
 import { connect, type Connection } from './workspace';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 // `get_library_document` (stage #1901, CX5; decision 22): a document of the library at the root of
 // the specialization (`documents`, formatVersion 21), read from the applied copy (`project` +
@@ -94,7 +90,7 @@ function project(name: string, docRepos: Record<string, { localPath: string }>):
   put(join(dir, 'specs/events/docs/conventions.md'), '# Conventions\n\nsnake_case.\n');
   const parsed = parseSpecText(JSON.stringify(SPEC));
   if (!parsed.ok) throw new Error(JSON.stringify(parsed));
-  let p = createProject({
+  let p = projectWithLayer({
     name,
     now: NOW,
     firstLayer: {

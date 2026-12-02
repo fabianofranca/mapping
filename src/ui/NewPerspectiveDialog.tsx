@@ -1,8 +1,8 @@
 import { useId, useState } from 'preact/hooks';
 import { t } from '../i18n';
-import { projectPerspectiveNameIssue, type Project } from '../model';
+import { projectPerspectiveNameIssue } from '../model';
 import type { NewPerspectiveStart } from '../store/perspectiveActions';
-import { Button, Choice, Segmented, Select, TextField } from './controls';
+import { Button, Segmented, Select, TextField } from './controls';
 import { Dialog } from './Dialog';
 import { useEditor } from './EditorContext';
 import { perspectiveNameMessage } from './perspectiveNameMessage';
@@ -20,15 +20,8 @@ function startOf(value: string): NewPerspectiveStart {
   return value.slice(PREFIX.length);
 }
 
-/** The layers hidden when starting from `value` (Main and Empty show all of them). */
-function hiddenFrom(project: Project, value: string): readonly string[] {
-  if (!value.startsWith(PREFIX)) return [];
-  const source = project.perspectives.find((x) => x.id === value.slice(PREFIX.length));
-  return source ? source.hiddenLayers : [];
-}
-
 /**
- * New perspective: name, where it starts from, who sees it and which layers appear. Once
+ * New perspective: name, where it starts from, who sees it. Once
  * created, the new perspective is opened.
  */
 export function NewPerspectiveDialog({ onClose }: { readonly onClose: () => void }) {
@@ -39,7 +32,6 @@ export function NewPerspectiveDialog({ onClose }: { readonly onClose: () => void
   const [touched, setTouched] = useState(false);
   const [start, setStart] = useState(MAIN);
   const [who, setWho] = useState<Who>('all');
-  const [hidden, setHidden] = useState<readonly string[]>([]);
   const [failed, setFailed] = useState(false);
   if (!project) return null;
 
@@ -55,7 +47,6 @@ export function NewPerspectiveDialog({ onClose }: { readonly onClose: () => void
       name: name.trim(),
       startFrom: startOf(start),
       local: who === 'mine',
-      hiddenLayers: hidden,
     });
     if (!result.ok) {
       setFailed(true);
@@ -64,9 +55,6 @@ export function NewPerspectiveDialog({ onClose }: { readonly onClose: () => void
     onClose();
     session.perspective.open(result.value);
   };
-
-  const toggleLayer = (id: string, shown: boolean) =>
-    setHidden(shown ? hidden.filter((x) => x !== id) : [...hidden, id]);
 
   return (
     <Dialog
@@ -118,9 +106,7 @@ export function NewPerspectiveDialog({ onClose }: { readonly onClose: () => void
               id={`${ids}-start`}
               value={start}
               onChange={(e) => {
-                const value = e.currentTarget.value;
-                setStart(value);
-                setHidden(hiddenFrom(project, value));
+                setStart(e.currentTarget.value);
               }}
             >
               <option value={MAIN}>{t('perspective.principal')}</option>
@@ -157,30 +143,6 @@ export function NewPerspectiveDialog({ onClose }: { readonly onClose: () => void
             )}
           </div>
         </div>
-        {project.layers.length > 0 && (
-          <div class="perspective-row">
-            <span class="perspective-row-label" id={`${ids}-layers`}>
-              {t('perspective.new.layers')}
-            </span>
-            <div class="perspective-row-field">
-              <div
-                class="perspective-layers"
-                role="group"
-                aria-labelledby={`${ids}-layers`}
-              >
-                {project.layers.map((layer) => (
-                  <Choice
-                    key={layer.id}
-                    label={layer.name}
-                    checked={!hidden.includes(layer.id)}
-                    onChange={(e) => toggleLayer(layer.id, e.currentTarget.checked)}
-                  />
-                ))}
-              </div>
-              <p class="muted perspective-hint">{t('perspective.new.layersHint')}</p>
-            </div>
-          </div>
-        )}
         {failed && (
           <p class="field-error" role="alert">
             {t('perspective.error')}

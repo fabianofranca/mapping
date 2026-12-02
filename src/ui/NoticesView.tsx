@@ -2,7 +2,6 @@ import { t } from '../i18n';
 import type { AuditRow, Project } from '../model';
 import type { AnnotationLocation } from '../store/ui';
 import { AnnotationTitle } from './AnnotationSummary';
-import { Choice } from './controls';
 import { useEditor } from './EditorContext';
 import { LayerCell, MarkingCell, markingPathLabel } from './ListView';
 import { arrowText } from './labels';
@@ -74,30 +73,19 @@ function AccessibilitySection({
 
 /**
  * Notices window (stage #486, AV3; stage #2085): only the Accessibility section, the audit's warnings
- * with one row per warning. Choosing a row goes to the annotation. "Only visible layers" is UI state.
+ * with one row per warning. Choosing a row goes to the annotation.
  */
 export function NoticesView({ onGoToAnnotation }: NoticesViewProps) {
-  const { review, ui, derived } = useEditor();
+  const { review, derived } = useEditor();
   // The project in view (in the Proposed view, the preview).
   const project = review.derived.shownProject.value;
   const audit = derived.auditList.value;
   if (!project) return null;
-  const visibleOnly = ui.noticesVisibleOnly.value;
 
   return (
     <div class="list-view">
-      <div class="list-filters">
-        <Choice
-          checked={visibleOnly}
-          label={t('notices.visibleOnly')}
-          onChange={(e) => (ui.noticesVisibleOnly.value = e.currentTarget.checked)}
-        />
-      </div>
-
       {audit.length === 0 ? (
-        <p class="muted list-message">
-          {t(visibleOnly ? 'notices.emptyFiltered' : 'notices.empty')}
-        </p>
+        <p class="muted list-message">{t('notices.empty')}</p>
       ) : (
         <div class="list-scroll">
           <table

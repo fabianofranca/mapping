@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addAnnotation, createArrow, removeLayer, removeMarking } from '../../src/model';
+import { addAnnotation, createArrow, removeMarking } from '../../src/model';
 import {
   addSelectedItems,
   collapseTree,
@@ -14,11 +14,8 @@ import {
   resolveSelection,
   revealInTree,
   selectItems,
-  showAllLayers,
-  toggleLayerVisible,
   toggleTreeNode,
   treeKey,
-  visibleLayers,
 } from '../../src/store/ui';
 import { sampleProject } from '../model/fixtures';
 
@@ -49,45 +46,6 @@ describe('editor UI state', () => {
     const p = removeMarking(sampleProject(), 'M1');
     expect(resolveSelection(p, { kind: 'marking', id: 'M3' })).toBeNull();
     expect(resolveSelection(p, { kind: 'image', id: 'X' })).toBeNull();
-  });
-
-  describe('visible layers', () => {
-    const ids = (ui: ReturnType<typeof createEditorUi>) =>
-      visibleLayers(sampleProject(), ui.hiddenLayers.value).map((l) => l.id);
-
-    it('starts with all visible', () => {
-      const ui = createEditorUi();
-      expect(ids(ui)).toEqual(['L1', 'L2']);
-      expect(visibleLayers(null, new Set())).toEqual([]);
-    });
-
-    it('toggles the visibility', () => {
-      const ui = createEditorUi();
-      toggleLayerVisible(ui, 'L2');
-      expect(ids(ui)).toEqual(['L1']);
-      toggleLayerVisible(ui, 'L2');
-      expect(ids(ui)).toEqual(['L1', 'L2']);
-    });
-
-    it('any layer can be hidden, including the last visible one', () => {
-      const ui = createEditorUi();
-      toggleLayerVisible(ui, 'L1');
-      expect(ids(ui)).toEqual(['L2']);
-      toggleLayerVisible(ui, 'L2');
-      expect(ids(ui)).toEqual([]);
-    });
-
-    it('showing all clears the hidden ones', () => {
-      const ui = createEditorUi();
-      toggleLayerVisible(ui, 'L2');
-      showAllLayers(ui);
-      expect(ids(ui)).toEqual(['L1', 'L2']);
-    });
-
-    it('a hidden and deleted layer disappears from the visible list', () => {
-      const p = removeLayer(sampleProject(), 'L2');
-      expect(visibleLayers(p, new Set(['L1'])).map((l) => l.id)).toEqual([]);
-    });
   });
 
   describe('collapsed tree nodes', () => {
@@ -158,7 +116,17 @@ describe('editor UI state', () => {
     expandSections(ui, [layer]);
     expect(ui.collapsed.value).toBe(before);
     expandSections(ui, [{ kind: 'marking' }]);
-    expect(ui.collapsed.value.size).toBe(0);
+    expect([...ui.collapsed.value].sort()).toEqual([
+      'materializedAnchor',
+      'materializedMarking',
+    ]);
+  });
+
+  it('the Marking and Anchor sections of a materialized marking start collapsed', () => {
+    const ui = createEditorUi();
+    expect(isSectionCollapsed(ui, { kind: 'materializedMarking' })).toBe(true);
+    expect(isSectionCollapsed(ui, { kind: 'materializedAnchor' })).toBe(true);
+    expect(isSectionCollapsed(ui, { kind: 'marking' })).toBe(false);
   });
 
   it('going to an annotation opens the collapsed layer and annotation and asks for focus on the field', () => {
@@ -167,10 +135,10 @@ describe('editor UI state', () => {
     toggleSection(ui, { kind: 'layer', id: 'L1' });
     toggleSection(ui, { kind: 'annotation', id: 'A1' });
     toggleSection(ui, { kind: 'layer', id: 'L2' });
-    ui.hiddenLayers.value = new Set(['L1']);
     goToAnnotation(ui, { id: 'A1', markingId: 'M1', layerId: 'L1' }, 'owner');
-    expect([...ui.collapsed.value]).toEqual(['layer:L2']);
-    expect(ui.hiddenLayers.value.has('L1')).toBe(false);
+    expect([...ui.collapsed.value].filter((k) => !k.startsWith('materialized'))).toEqual([
+      'layer:L2',
+    ]);
     expect(ui.selection.value).toEqual({ kind: 'marking', id: 'M1' });
     expect(ui.focusAnnotation.value).toBe('A1');
     expect(ui.focusField.value).toBe('owner');

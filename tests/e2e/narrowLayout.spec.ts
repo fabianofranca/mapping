@@ -205,7 +205,7 @@ test('windows opened wide and then narrowing the window: nothing falls off the s
   await page.addInitScript(() => {
     localStorage.setItem(
       'mapping.toolWindows',
-      JSON.stringify({ open: ['tree', 'layers', 'details'], left: 271, right: 560 }),
+      JSON.stringify({ open: ['tree', 'details'], left: 271, right: 560 }),
     );
   });
   await page.setViewportSize({ width: 1540, height: 860 });

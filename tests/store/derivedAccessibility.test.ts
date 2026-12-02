@@ -21,7 +21,7 @@ import { createCanvasViewState } from '../../src/canvas/viewState';
 import { createEditorDerived, sameFinding } from '../../src/store/derived';
 import { createProjectStore } from '../../src/store/history';
 import { createProjectActions } from '../../src/store/project';
-import { setMarkingDisplay, setShowComponentsOnPhotos } from '../../src/store/settings';
+import { setShowComponentsOnPhotos } from '../../src/store/settings';
 import { createEditorUi } from '../../src/store/ui';
 import { emptyProject } from '../model/fixtures';
 import { idGen, layerOf } from '../model/specFixtures';
@@ -57,7 +57,6 @@ function setup(initial: Project, withCatalog = false) {
 }
 
 beforeEach(() => {
-  setMarkingDisplay('all');
   setShowComponentsOnPhotos(false);
   vi.mocked(model.accessibilityAudit).mockClear();
 });

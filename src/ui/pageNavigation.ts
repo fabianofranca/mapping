@@ -44,13 +44,7 @@ export function goToAnnotationOnAnyPage(
     kind: 'annotation',
     id: annotation.id,
   });
-  goToAnnotation(
-    editor.ui,
-    annotation,
-    null,
-    editor.store.committed.peek(),
-    editor.layers.show,
-  );
+  goToAnnotation(editor.ui, annotation, null, editor.store.committed.peek());
   if (!sameItem || outcome.pageChanged || outcome.perspectiveChanged) {
     editor.canvas.current?.centerSelection();
   }

@@ -9,12 +9,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import {
-  applySpecialization,
-  createProject,
-  parseSpecText,
-  serialize,
-} from '../../src/model';
+import { applySpecialization, parseSpecText, serialize } from '../../src/model';
 import { runBatch } from '../../mcp/batch';
 import { decodeImage } from '../../mcp/image/codecs';
 import type { Raster } from '../../mcp/image/raster';
@@ -24,6 +19,7 @@ import { Roots } from '../../mcp/paths';
 import { findProject, loadProject } from '../../mcp/projects';
 import { renderMarking } from '../../mcp/renderImage';
 import { NOW } from '../model/fixtures';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 // CC5: `render_marking` of the `icon-button` of the example package `composition`: while loading, the
 // spinner is painted in the content color the button passes by `provide` (not in the spinner's own
@@ -45,7 +41,7 @@ beforeAll(() => {
   );
   const parsed = parseSpecText(specText);
   if (!parsed.ok) throw new Error(`invalid spec: ${JSON.stringify(parsed)}`);
-  let p = createProject({
+  let p = projectWithLayer({
     name: 'Telas',
     now: NOW,
     firstLayer: { id: LAYER, name: 'Layer 1', color: '#D32F2F' },

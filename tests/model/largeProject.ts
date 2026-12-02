@@ -1,10 +1,10 @@
 import {
-  createProject,
   type Annotation,
   type Marking,
   type Project,
   type ProjectContainer,
 } from '../../src/model';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 interface LargeProjectOptions {
   readonly images?: number;
@@ -25,7 +25,7 @@ export function buildLargeProject(options: LargeProjectOptions = {}): Project {
     imageWidth = 4000,
     imageHeight = 3000,
   } = options;
-  const base = createProject({
+  const base = projectWithLayer({
     name: 'Large',
     now: '2026-09-30T12:00:00.000Z',
     firstLayer: { id: 'L1', name: 'Bodywork', color: '#E53935' },

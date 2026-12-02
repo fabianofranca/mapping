@@ -199,23 +199,16 @@ describe('the Accessibility section of the Notices window', () => {
     expect(onGo).toHaveBeenCalledWith(expect.objectContaining({ id: 'A' }));
   });
 
-  it('shows only the Accessibility section, with "Only visible layers" as its single filter', async () => {
+  it('shows only the Accessibility section, with no filters', async () => {
     const harness = createHarness(world());
     withContext(harness, <NoticesView onGoToAnnotation={vi.fn()} />);
     const count = () =>
       screen.getAllByRole('row').filter((r) => r.classList.contains('list-row')).length;
     expect(count()).toBe(1);
-    expect(screen.getAllByRole('checkbox')).toHaveLength(1);
-    expect(screen.getByRole('checkbox', { name: t('notices.visibleOnly') })).toBeTruthy();
+    expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
     expect(document.querySelector('.notices-kinds')).toBeNull();
     expect(screen.queryByRole('group')).toBeNull();
-    act(() => {
-      harness.ui.noticesVisibleOnly.value = true;
-      harness.ui.hiddenLayers.value = new Set(harness.project().layers.map((l) => l.id));
-    });
-    expect(screen.queryByText(t('notices.accessibility.title'))).toBeNull();
-    expect(screen.getByText(t('notices.emptyFiltered'))).toBeTruthy();
-    expect(t('notices.emptyFiltered')).toBe('No warnings in the visible layers.');
+    expect(screen.getByText(t('notices.accessibility.title'))).toBeTruthy();
   });
 
   it('shows the empty state without warnings', () => {

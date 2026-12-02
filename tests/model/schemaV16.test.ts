@@ -66,7 +66,6 @@ function withPerspectives(): Project {
       {
         id: 'P1',
         name: 'Analytics',
-        hiddenLayers: ['L2'],
         items: [
           { root: 'I1', x: 0, y: 0 },
           { root: 'MC', x: 101, y: -40 },
@@ -75,7 +74,6 @@ function withPerspectives(): Project {
       {
         id: 'P2',
         name: 'Other',
-        hiddenLayers: [],
         items: [
           { root: 'I2', x: 5, y: 5 },
           { root: 'MF', x: 1, y: 1 },
@@ -114,7 +112,7 @@ describe('schema v16', () => {
     const result = load(JSON.stringify(v15Raw(), null, 2));
     expect(result.migratedFrom).toBe(15);
     expect(result.readOnly).toBe(false);
-    expect(result.project.schemaVersion).toBe(28);
+    expect(result.project.schemaVersion).toBe(29);
     expect(result.project.project.id).toMatch(UUID);
     expect(result.project.perspectives).toEqual([]);
     expect(result.project.arrivals).toEqual([]);
@@ -125,7 +123,7 @@ describe('schema v16', () => {
     };
     expect(serialize(sameId)).toBe(serialize(original));
     const saved = JSON.parse(serialize(result.project)) as Raw;
-    expect(saved.schemaVersion).toBe(28);
+    expect(saved.schemaVersion).toBe(29);
     expect(saved.project.id).toBe(result.project.project.id);
     expect(saved.perspectives).toEqual([]);
     expect(saved.arrivals).toEqual([]);
@@ -153,12 +151,7 @@ describe('schema v16', () => {
       'arrivals',
       'annotations',
     ]);
-    expect(Object.keys(raw.perspectives[0])).toEqual([
-      'id',
-      'name',
-      'hiddenLayers',
-      'items',
-    ]);
+    expect(Object.keys(raw.perspectives[0])).toEqual(['id', 'name', 'items']);
     expect(Object.keys(raw.perspectives[0].items[0])).toEqual(['root', 'x', 'y']);
     expect(Object.keys(raw.arrivals[0])).toEqual(['root', 'from', 'fromName']);
   });
@@ -239,11 +232,6 @@ const CASES: readonly (readonly [string, InvalidCase])[] = (
       })),
     ],
     [
-      'perspective-layer-missing',
-      'perspective',
-      withFirstPerspective((x) => ({ ...x, hiddenLayers: [...x.hiddenLayers, 'L9'] })),
-    ],
-    [
       'perspective-duplicate-name',
       'perspective',
       (p: Project) => ({
@@ -314,7 +302,6 @@ describe('perspective invariants', () => {
         i === 0
           ? {
               ...x,
-              hiddenLayers: ['L2', 'L9'],
               items: [...x.items, { root: 'X9', x: 0, y: 0 }, { root: 'I1', x: 9, y: 9 }],
             }
           : x,

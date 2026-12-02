@@ -7,7 +7,6 @@ import {
   addTableRow,
   applySpecialization,
   approximateMeasurer,
-  createProject,
   loadSpecComponents,
   parseSpec,
   serialize,
@@ -19,6 +18,7 @@ import {
   type Spec,
 } from '../../src/model';
 import { solidPng } from './png';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 // Text-field Suggestions stage: the "Kotlin Suggestions" project (Kotlin library applied and
 // two data classes) for script R14 of `docs/TESTING.md`. The zip comes from here
@@ -82,7 +82,7 @@ export function project(): Project {
   const spec = loadKotlinSpec();
   const texts = packageTexts();
   let n = 0;
-  let p = createProject({
+  let p = projectWithLayer({
     id: '00000000-0000-4000-8000-000000000e2e',
     name: 'Kotlin Suggestions',
     now: NOW,

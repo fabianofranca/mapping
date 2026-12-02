@@ -2,12 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import {
-  createProject,
-  serialize,
-  addContainer,
-  applySpecialization,
-} from '../../src/model';
+import { serialize, addContainer, applySpecialization } from '../../src/model';
 import {
   FIT_COMPONENTS,
   FIT_SPEC_ID,
@@ -17,6 +12,7 @@ import {
 import { NOW } from '../model/fixtures';
 import { ok } from './proposalSupport';
 import { connect, type Connection } from './workspace';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 // FM2 (decision 11 of #2089): a `hug` component drawn at scale 0.96 (`fit-scaled`) is fitted by `fit_marking`
 // and born at the measured size without a `component-overflow` caused by the fit.
@@ -41,7 +37,7 @@ beforeAll(async () => {
       JSON.stringify(component),
     );
   }
-  let p = createProject({
+  let p = projectWithLayer({
     name: 'Screens',
     now: NOW,
     firstLayer: { id: LAYER, name: 'Layer 1', color: '#D32F2F' },

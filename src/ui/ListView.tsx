@@ -25,7 +25,7 @@ interface ListViewProps {
 /** One table row: an annotation of a marking. */
 type ListRow =
   | { readonly kind: 'own'; readonly layer: Layer; readonly annotation: Annotation }
-  /** Marking without an annotation in the visible layers (only with "show without annotation"). */
+  /** Marking without an annotation (only with "show without annotation"). */
   | { readonly kind: 'empty' };
 
 /** Rows of the marking, in layer order. */
@@ -135,18 +135,15 @@ function AnnotationCell({
 /**
  * List window (P7): table Marking | Layer | Annotation | Content, grouped by
  * image, with one row per annotation. Choosing a row selects the marking. The
- * filters are the visible layers (shared with the canvas and the panel), "markings
- * without annotation" and "incomplete only".
+ * filters are "markings without annotation" and "incomplete only".
  */
 export function ListView({ onSelect }: ListViewProps) {
-  // Visible layers (the list respects this filter) and the list's already assembled data.
-  const { review, ui, derived, layers: layerVisibility } = useEditor();
+  const { review, ui, derived } = useEditor();
   // The project in view, the same as `derived.listing` (in the Proposed view, the "as it would be").
   const project = review.derived.shownProject.value;
   const selection: Selection = ui.selection.value;
   const showEmpty = ui.listShowEmpty.value;
   const incompleteOnly = ui.listIncompleteOnly.value;
-  const layers = derived.visibleLayers.value;
   const listing = derived.listing.value;
   // The selected arrow highlights its row (arrow and marking ids do not repeat).
   const selectedId =
@@ -164,22 +161,9 @@ export function ListView({ onSelect }: ListViewProps) {
 
   if (!project) return null;
 
-  const shownIds = new Set(layers.map((l) => l.id));
-
   return (
     <div class="list-view" ref={root}>
       <div class="list-filters">
-        <div class="list-layers" role="group" aria-label={t('list.layers')}>
-          {project.layers.map((layer) => (
-            <Choice
-              key={layer.id}
-              checked={shownIds.has(layer.id)}
-              aria-label={t('layer.visible', { name: layer.name })}
-              label={<LayerCell layer={layer} />}
-              onChange={() => layerVisibility.toggle(layer.id)}
-            />
-          ))}
-        </div>
         <Choice
           checked={showEmpty}
           label={t('list.showEmpty')}

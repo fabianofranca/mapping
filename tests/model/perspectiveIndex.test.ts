@@ -63,7 +63,6 @@ describe('projectIndex: roots', () => {
     const one: Perspective = {
       id: 'P1',
       name: 'One',
-      hiddenLayers: [],
       items: [
         { root: 'D', x: 0, y: 0 },
         { root: 'H', x: 0, y: 0 },

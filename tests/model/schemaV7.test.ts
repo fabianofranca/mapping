@@ -13,7 +13,7 @@ import {
   type Annotation,
   type Project,
 } from '../../src/model';
-import { sampleProject } from './fixtures';
+import { sampleProject, withoutEmptyFreeLayers } from './fixtures';
 import { legacyJson } from './legacyShape';
 import { cadastroProject, codeProject, specProject } from './specFixtures';
 
@@ -53,7 +53,7 @@ describe('migration v6 → v7 (code references)', () => {
     const result = load(v6Text(sampleProject()), sampleProject());
     expect(result.migratedFrom).toBe(6);
     expect(result.readOnly).toBe(false);
-    expect(result.project.schemaVersion).toBe(28);
+    expect(result.project.schemaVersion).toBe(29);
     expect(result.project.platformRepos).toEqual({});
     expect(result.project).toEqual(sampleProject());
   });
@@ -66,7 +66,10 @@ describe('migration v6 → v7 (code references)', () => {
     const result = load(v6Text(p), p);
     expect(result.migratedFrom).toBe(6);
     expect(result.specWarnings).toEqual([]);
-    expect(result.project).toEqual({ ...p, platformRepos: {} });
+    expect(result.project).toEqual({
+      ...withoutEmptyFreeLayers(p),
+      platformRepos: {},
+    });
     // Nothing else changes in the data.
     const screen = result.project.annotations.find((a) => a.id === 'AS');
     expect(screen?.values).toEqual({ nome: 'Cadastro', rota: null });
@@ -79,7 +82,7 @@ describe('migration v6 → v7 (code references)', () => {
     const p = cadastroProject();
     const first = load(v6Text(p), p);
     const saved = serialize(first.project);
-    expect(JSON.parse(saved)).toMatchObject({ schemaVersion: 28, platformRepos: {} });
+    expect(JSON.parse(saved)).toMatchObject({ schemaVersion: 29, platformRepos: {} });
     const again = load(saved, p);
     expect(again.migratedFrom).toBeNull();
     expect(serialize(again.project)).toBe(saved);

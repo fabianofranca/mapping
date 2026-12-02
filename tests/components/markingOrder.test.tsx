@@ -42,6 +42,8 @@ async function scene(options: { readOnly?: boolean } = {}): Promise<Scene> {
 }
 
 function renderPanel(harness: LibraryHarness, markingId: string) {
+  // The Marking and Anchor sections of a materialized marking start collapsed: these tests need them open.
+  harness.ui.collapsed.value = new Set();
   renderLive(harness, (project) => {
     const marking = project.markings.find((m) => m.id === markingId);
     const image = project.containers.find((i) => i.id === marking?.containerId);

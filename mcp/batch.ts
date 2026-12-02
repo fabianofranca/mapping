@@ -84,9 +84,9 @@ import {
   getSpecialization,
   packageDirOf,
   containerDeletionImpact,
+  dropEmptiedLayers,
   layerDeletionImpact,
   markingDeletionImpact,
-  moveLayer,
   nextLayerColor,
   pastedFileName,
   projectIndex,
@@ -344,6 +344,7 @@ const DEPRECATED_OPS: Partial<Record<Operation['op'], string>> = {
     'delete_image is old: use delete_container (the `image` argument became `container`)',
   arrange_marking:
     'the layout is continuous: Arrange is no longer needed, every operation leaves the trees it touched at their materialization (`fit_marking` fixes a marking of an old project)',
+  move_layer: 'the layer order follows the creation order: move_layer changes nothing',
 };
 
 /** The items of a wrap are on one page (`page-mixed` otherwise); arrows count through their ends. */
@@ -470,8 +471,8 @@ class Batch {
   }[] = [];
   private readonly rolesCleared: RoleCleared[] = [];
   private readonly errors: OperationError[] = [];
-  private readonly steps: { index: number; description: string }[] = [];
-  private readonly created: CreatedItem[] = [];
+  private steps: { index: number; description: string }[] = [];
+  private created: CreatedItem[] = [];
   /**
    * The batch's component catalog: it starts from what was read when loading the project and follows the
    * specializations that the batch itself applies, updates or removes.
@@ -589,6 +590,7 @@ class Batch {
         this.errors.push(this.describeError(index, op.op, error));
       }
     }
+    this.dropEmptiedLayers();
     const invariantIssues = validateProject(this.p).map(
       (issue) => `${issue.code}: ${issue.id}`,
     );
@@ -608,6 +610,38 @@ class Batch {
       invariantIssues,
       catalog: this.catalog,
     };
+  }
+
+  /**
+   * A free layer lives only while it has annotations (stage #3180, decisions 2 and 21): once, at the end, the
+   * batch drops the free layers it left empty (against the project it started from, so the intermediate
+   * state, such as a `create_layer` followed by its `create_annotation`, works). A layer the batch itself
+   * created and left empty is not created, with the warning `layer-without-annotation`; one it emptied by
+   * its removals simply goes away, and the proposal shows that removal.
+   */
+  private dropEmptiedLayers(): void {
+    const after = dropEmptiedLayers(this.loaded.project, this.p);
+    if (after === this.p) return;
+    const kept = new Set(after.layers.map((l) => l.id));
+    const gone = new Set(this.p.layers.filter((l) => !kept.has(l.id)).map((l) => l.id));
+    const droppedCreations = new Set<number>();
+    for (const item of this.created) {
+      if (item.kind !== 'layer' || !gone.has(item.id)) continue;
+      droppedCreations.add(item.index);
+      const name = this.p.layers.find((l) => l.id === item.id)?.name ?? '';
+      this.deprecations.push({
+        index: item.index,
+        op: 'create_layer',
+        code: 'layer-without-annotation',
+        message: `the free layer "${name}" was left with no annotation at the end of the batch: it is not created (a free layer lives only with an annotation; create its first one in the same batch)`,
+      });
+    }
+    this.created = this.created.filter((c) => c.kind !== 'layer' || !gone.has(c.id));
+    this.steps = this.steps.filter((st) => !droppedCreations.has(st.index));
+    for (const [name, target] of this.aliases) {
+      if (target.kind === 'layer' && gone.has(target.id)) this.aliases.delete(name);
+    }
+    this.p = after;
   }
 
   /** The operation's alias cannot repeat a row `_as` of the same operation. */
@@ -1130,10 +1164,11 @@ class Batch {
         };
       }
       case 'move_layer': {
+        // The order follows the creation order (stage #3180, decision 22): accepted, with its warning.
         const layer = this.layer(op.layer);
         return {
-          project: moveLayer(p, layer.id, op.index),
-          description: `Move the layer "${layer.name}" to position ${op.index}`,
+          project: p,
+          description: `Keep the layer "${layer.name}" where it is (the order follows the creation order)`,
         };
       }
       case 'delete_layer': {

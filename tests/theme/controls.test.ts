@@ -55,7 +55,7 @@ describe('janelas de ferramenta', () => {
 });
 
 // Stage 6 (6.4): CSS rules behind findings 2, 3, 5 and 6 (e2e measures the layout).
-describe('stage 6.4: tooltips, layers, table and Diagnostics', () => {
+describe('stage 6.4: tooltips, table and Diagnostics', () => {
   it('the hint stays out of the flow (fixed position): hidden, it neither widens nor scrolls the container', () => {
     expect(css['controls.css']).toMatch(/\.tooltip\s*\{[^}]*position:\s*fixed/);
   });
@@ -68,10 +68,6 @@ describe('stage 6.4: tooltips, layers, table and Diagnostics', () => {
 
   it('the editor clips instead of scrolling (overflow: clip): focus does not shift it', () => {
     expect(css['layout.css']).toMatch(/\.editor\s*\{[^}]*overflow:\s*clip/);
-  });
-
-  it('the rows of the Layers window do not shrink: the list scrolls', () => {
-    expect(css['panels.css']).toMatch(/\.layer-row\s*\{[^}]*flex:\s*none/);
   });
 
   it('Diagnostics: Time and Context without a break in the middle', () => {

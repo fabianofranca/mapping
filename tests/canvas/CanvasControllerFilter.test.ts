@@ -270,9 +270,8 @@ describe.each([
     controller.destroy();
   });
 
-  it('the "Markings without annotations" filter does not hide the arrows by itself', () => {
+  it('the Arrows filter alone turns the arrows off', () => {
     const { controller, ui, container } = setup();
-    ui.hiddenLayers.value = new Set(viewProject().layers.map((l) => l.id));
     flush();
     expect(container.dataset.arrows).toBeDefined();
     setFilter(ui, { arrows: false });
