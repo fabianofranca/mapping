@@ -1,12 +1,26 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { afterAll, describe, expect, it } from 'vitest';
 import { runBatch } from '../../mcp/batch';
+import { Roots } from '../../mcp/paths';
+import { findProject, loadProject, type LoadedProject } from '../../mcp/projects';
 import { createServer } from '../../mcp/server';
-import { serialize, type Project } from '../../src/model';
+import {
+  applySpecialization,
+  parseSpecText,
+  serialize,
+  type Project,
+} from '../../src/model';
 import { buildLargeProject } from '../model/largeProject';
 import { GROWTH_LIMIT, GROWTH_OPTIONS } from '../support/growth';
 import { NOW } from '../model/fixtures';
@@ -74,7 +88,94 @@ async function medianBatchMs(project: Project, count: number): Promise<number> {
   return median(times);
 }
 
+const MATERIALIZED_LIBRARY = resolve('tests/fixtures/materialized-size');
+
+/** The large project with the `materialized-size` library applied, loaded from a folder (project, catalog and fonts), as the server reads it. */
+async function loadMaterializedLarge(
+  root: string,
+  images: number,
+): Promise<LoadedProject> {
+  const parsed = parseSpecText(
+    readFileSync(join(MATERIALIZED_LIBRARY, 'materialized-size.spec.json'), 'utf8'),
+  );
+  if (!parsed.ok) throw new Error('invalid materialized-size');
+  const project = applySpecialization(buildLargeProject({ images }), parsed.spec, {
+    packageSpecName: 'materialized-size.spec.json',
+  });
+  const dir = join(root, 'grande');
+  mkdirSync(join(dir, 'specs'), { recursive: true });
+  cpSync(MATERIALIZED_LIBRARY, join(dir, 'specs', 'materialized-size'), {
+    recursive: true,
+  });
+  writeFileSync(join(dir, 'mapping.json'), serialize(project));
+  const roots = new Roots([root]);
+  return loadProject(roots, await findProject(roots, 'grande'));
+}
+
+/** One Box in `I0` and `count` labels created `inside` it: the whole growth of the box's tree is one materialized tree. */
+const boxChildren = (count: number) => [
+  {
+    op: 'create_marking',
+    as: '$box',
+    container: 'mapping://grande/i/i0',
+    annotation: { type: 'materialized-size/box' },
+    rect: { x: 40, y: 2750, width: 120, height: 60 },
+  },
+  ...Array.from({ length: count }, () => ({
+    op: 'create_marking',
+    inside: '$box',
+    annotation: { type: 'materialized-size/label', values: { text: 'Ok' } },
+  })),
+];
+
+async function boxBatchMs(loaded: LoadedProject, count: number): Promise<number> {
+  const start = performance.now();
+  const result = await runBatch(loaded, boxChildren(count) as never, {
+    readSource: () => Promise.reject(new Error('no files')),
+    readSpecInput: () => Promise.reject(new Error('no files')),
+    takenImageFiles: new Set<string>(),
+    now: () => new Date(NOW),
+  } as never);
+  const ms = performance.now() - start;
+  expect(result.errors).toEqual([]);
+  expect(result.created).toHaveLength(2 * (count + 1));
+  return ms;
+}
+
 describe('MCP batch at scale', () => {
+  describe('materialized trees', () => {
+    const roots: string[] = [];
+    afterAll(() => {
+      for (const root of roots) rmSync(root, { recursive: true, force: true });
+    });
+
+    // Stage #3560, decision 8: the batch lays out the trees at its flushes, not after every operation. Per
+    // operation, the layout of one Box grew with the square of its children (800 children: 45 s); now the
+    // creations `inside` a Box only mark the tree as pending, and the end of the batch lays it out once.
+    budgetIt(
+      'creations inside one Box of a project of 10,000 markings: 250 → 1,000, ratio < 6×',
+      OPTIONS,
+      async () => {
+        const root = mkdtempSync(join(tmpdir(), 'mapping-boxperf-'));
+        roots.push(root);
+        const loaded = await loadMaterializedLarge(root, 400);
+        await boxBatchMs(loaded, 250); // warm-up
+        const small: number[] = [];
+        const large: number[] = [];
+        for (let i = 0; i < 3; i++) {
+          small.push(await boxBatchMs(loaded, 250));
+          large.push(await boxBatchMs(loaded, 1000));
+        }
+        const [s, l] = [median(small), median(large)];
+        const ratio = l / s;
+        console.info(
+          `growth · creations inside one Box: 250 ${s.toFixed(0)} ms · 1000 ${l.toFixed(0)} ms · ratio ${ratio.toFixed(2)}× (cap ${GROWTH_LIMIT}×)`,
+        );
+        expect(ratio, 'ratio 1000/250').toBeLessThan(GROWTH_LIMIT);
+      },
+    );
+  });
+
   budgetIt(
     'creations in a container of a project of 10,000 markings: 250 → 1,000, ratio < 6×',
     OPTIONS,
