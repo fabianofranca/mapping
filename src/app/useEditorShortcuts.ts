@@ -358,7 +358,7 @@ export function useEditorShortcuts(
           }
           return;
         case 'toggle-view':
-          review.setView(review.view.peek() === 'current' ? 'proposed' : 'current');
+          review.setView(review.view.peek() === 'before' ? 'after' : 'before');
           return;
         case 'legend':
           toggleReviewLegend(ui);

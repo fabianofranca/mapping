@@ -687,6 +687,25 @@ const checkComponentValue: Check = Object.assign(
   { tokenKind: 'color' as TokenKind, anyTokenKind: true as const },
 );
 
+/**
+ * The file's `inherit` (v4, decisions 1 and 3 of #3286): field key → the name of a provided value, both
+ * non-empty text. Which fields exist and their kinds are the library's level 2 check.
+ */
+function checkInherit(value: unknown, version: unknown, out: Ctx): void {
+  if (!isRecord(value)) return add(out, 'inherit', 'expected an object');
+  if (typeof version === 'number' && version < COMPONENT_FORMAT_VERSION_FIDELITY)
+    add(out, 'inherit', V4_ONLY_MESSAGE);
+  for (const [key, name] of Object.entries(value)) {
+    if (key.trim() === '') add(out, 'inherit', 'empty field key');
+    else if (typeof name !== 'string' || name.trim() === '')
+      add(
+        out,
+        join('inherit', key),
+        'expected the name of a provided value (non-empty text)',
+      );
+  }
+}
+
 /** The slot's `provide` (v4): name → value, the name non-empty. */
 function checkProvide(value: unknown, path: string, out: Ctx): void {
   if (!isRecord(value)) return add(out, path, 'expected an object');
@@ -1553,7 +1572,7 @@ function checkNode(
   if (type === 'component') return checkComponentNode(value, path, out, parent);
 
   const extra: Record<string, readonly string[]> = {
-    frame: ['clip', 'layout', 'children', 'backdropBlur'],
+    frame: ['clip', 'layout', 'children', 'backdropBlur', 'provide'],
     rect: ['backdropBlur'],
     ellipse: ['startAngle', 'sweepAngle'],
     text: ['text', 'runs', 'font', 'color', 'baselinePadding'],
@@ -1624,20 +1643,9 @@ function checkNode(
     checkExpr(value.cornerRadius, join(path, 'cornerRadius'), checkCornerRadius, out);
 
   switch (type) {
-    case 'frame': {
-      if ('clip' in value) checkBoolExpr(value.clip, join(path, 'clip'), out);
-      if ('layout' in value) checkLayout(value.layout, join(path, 'layout'), out);
-      if ('children' in value) {
-        const children = join(path, 'children');
-        if (!Array.isArray(value.children))
-          add(out, children, 'expected a list of nodes');
-        else
-          value.children.forEach((c: unknown, i) =>
-            checkNode(c, `${children}[${i}]`, out, layoutParent(value.layout)),
-          );
-      }
+    case 'frame':
+      checkFrameNode(value, path, out);
       return;
-    }
     case 'ellipse':
       for (const key of ['startAngle', 'sweepAngle'])
         if (key in value) checkExpr(value[key], join(path, key), checkNumber, out);
@@ -1677,6 +1685,24 @@ function checkNode(
     case 'icon':
       checkIconNode(value, path, out);
       return;
+  }
+}
+
+/**
+ * The keys that only a `frame` has: `clip`, `layout`, `children` and `provide` (v4, the slot's shape: it
+ * offers values to the inner drawing of every `component` node of the frame's subtree).
+ */
+function checkFrameNode(value: Rec, path: string, out: Ctx): void {
+  if ('clip' in value) checkBoolExpr(value.clip, join(path, 'clip'), out);
+  if ('layout' in value) checkLayout(value.layout, join(path, 'layout'), out);
+  if ('provide' in value) checkProvide(value.provide, join(path, 'provide'), out);
+  if ('children' in value) {
+    const children = join(path, 'children');
+    if (!Array.isArray(value.children)) add(out, children, 'expected a list of nodes');
+    else
+      value.children.forEach((c: unknown, i) =>
+        checkNode(c, `${children}[${i}]`, out, layoutParent(value.layout)),
+      );
   }
 }
 
@@ -2764,6 +2790,7 @@ const ROOT_KEYS = [
   'screen',
   'anchor',
   'preview',
+  'inherit',
   'template',
 ];
 
@@ -2995,6 +3022,8 @@ function collectIssues(
           );
       }
   }
+
+  if ('inherit' in input) checkInherit(input.inherit, version, out);
 
   if (!('template' in input)) {
     add(out, 'template', 'required field');

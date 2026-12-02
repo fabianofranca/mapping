@@ -1,8 +1,8 @@
 import { signal, type Signal } from '@preact/signals';
-import { useLayoutEffect, useMemo, useRef } from 'preact/hooks';
+import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { t } from '../../i18n';
 import { projectIndex, proposalIndex, type Project } from '../../model';
-import type { ReviewView } from '../../store/derived';
+import { reviewSide, type ReviewView } from '../../store/derived';
 import {
   collapseSections,
   expandSections,
@@ -11,6 +11,7 @@ import {
   type Selection,
 } from '../../store/ui';
 import { Button } from '../controls';
+import { Icon } from '../icons';
 import { DetailsExtensionContext } from '../DetailsExtension';
 import { useEditor } from '../EditorContext';
 import { ArrowPanel } from '../ArrowPanel';
@@ -21,6 +22,10 @@ import { createOpenMark, OpenMarkContext } from './ChangeMark';
 import { canvasSelectionOf } from './canvasSelection';
 import { ReviewDetails } from './ReviewDetails';
 import { reviewExtension, sectionsFor, sectionsForChange } from './reviewExtension';
+import { ReplacementCard } from './ReplacementCard';
+import { decideEachOf, setDecideEach } from './replacementUi';
+import { ReviewSummary } from './ReviewSummary';
+import { formFieldCount } from './whatChangesRows';
 
 // Details in review (phases 9.5 and 9.6, HANDOFF-REVIEW-DETAILS 5.1): an image and an item show
 // the normal panel (`MarkingPanel`/`SelectionPanel` with the annotations), read-only, over
@@ -41,7 +46,7 @@ interface ShownItem {
    * Why the item comes from another project: it does not exist in the Proposed view (removed), it does
    * not exist yet in the current one (created) or its creation was rejected (not in the preview either).
    */
-  readonly away: 'proposed' | 'current' | 'rejected' | null;
+  readonly away: 'before' | 'after' | 'rejected' | null;
 }
 
 const has = (project: Project | null, sel: NonNullable<Selection>): boolean =>
@@ -53,8 +58,8 @@ const has = (project: Project | null, sel: NonNullable<Selection>): boolean =>
       : projectIndex(project).markings.has(sel.id));
 
 /**
- * Where the item is: in the project in view; otherwise, in the Proposed view, in the current one (removed) and,
- * in the Current view, in the preview (created); then, in the Proposed view, in the whole proposed project
+ * Where the item is: in the project in view; otherwise, on the Proposed side, in the current one (removed:
+ * "Not in After", none in Both, where it is drawn) and, in Before, in the preview (created: "Not in Before"); then, in the Proposed view, in the whole proposed project
  * (an item on a page that is not open); lastly, in the "how it would look" without the decisions (a
  * rejected creation). `null` if it is nowhere (ReviewDetails shows the change).
  */
@@ -78,8 +83,8 @@ function shownItem(
       : null;
   return (
     at(shown, null) ??
-    at(other(), view === 'proposed' ? 'proposed' : 'current') ??
-    (view === 'proposed' ? at(proposed(), null) : null) ??
+    at(other(), view === 'before' ? 'before' : view === 'after' ? 'after' : null) ??
+    (reviewSide(view) === 'proposed' ? at(proposed(), null) : null) ??
     at(full(), 'rejected')
   );
 }
@@ -114,7 +119,8 @@ export function ReviewPanel({ onGoToAnnotation }: ReviewPanelProps) {
         sel,
         view,
         shown,
-        () => (view === 'proposed' ? current : (d.preview.value?.project ?? null)),
+        () =>
+          reviewSide(view) === 'proposed' ? current : (d.preview.value?.project ?? null),
         () => d.proposedProject.value,
         () => d.fullPreview.value,
       )
@@ -240,6 +246,12 @@ function ReviewItemPanel({
   const { kind, id, project } = item;
   const level = kind === 'marking' ? 'item' : 'image';
   const hasNode = tree?.nodes.has(`${level}:${id}`) === true;
+  // The full form stays closed every time an item is reached (the panel is keyed by the item).
+  const [formOpen, setFormOpen] = useState(false);
+  // A marking in a replacement pair shows the Replacement card in place of its summary, until the
+  // person chooses to decide each side (stage #3206, RV7).
+  const pair = kind === 'marking' ? d.replacements.value.of.get(id) : undefined;
+  const eachSide = pair !== undefined && decideEachOf(review).value.has(pair.removed);
 
   const ext = useMemo(
     () =>
@@ -251,7 +263,7 @@ function ReviewItemPanel({
             current,
             index,
             view,
-            onShowCurrent: () => review.setView('current'),
+            onShowCurrent: () => review.setView('before'),
             proposal: d.proposal,
             hasNode,
             reveal,
@@ -291,29 +303,29 @@ function ReviewItemPanel({
     id,
   } as NonNullable<Selection>);
   const away =
-    item.away === 'proposed' ? (
+    item.away === 'after' ? (
       <Notice
         tone="info"
         size="sm"
         actions={
-          <Button size="sm" onClick={() => review.setView('current')}>
-            {t('review.panel.seeCurrent')}
+          <Button size="sm" onClick={() => review.setView('before')}>
+            {t('review.panel.seeBefore')}
           </Button>
         }
       >
-        <span>{t('review.panel.notInView.proposed')}</span>
+        <span>{t('review.panel.notInView.after')}</span>
       </Notice>
-    ) : item.away === 'current' ? (
+    ) : item.away === 'before' ? (
       <Notice
         tone="info"
         size="sm"
         actions={
-          <Button size="sm" onClick={() => review.setView('proposed')}>
-            {t('review.panel.seeProposed')}
+          <Button size="sm" onClick={() => review.setView('after')}>
+            {t('review.panel.seeAfter')}
           </Button>
         }
       >
-        <span>{t('review.panel.notInView.current')}</span>
+        <span>{t('review.panel.notInView.before')}</span>
       </Notice>
     ) : item.away === 'rejected' ? (
       <Notice tone="info" size="sm">
@@ -322,6 +334,8 @@ function ReviewItemPanel({
     ) : null;
 
   const image = resolved?.kind === 'image' ? resolved.image : null;
+  const itemId = item.id;
+  const fieldCount = formFieldCount(project, kind, itemId, item.arrow);
   const sameFile =
     image !== null && projectIndex(current).containers.get(image.id)?.file === image.file;
 
@@ -330,40 +344,69 @@ function ReviewItemPanel({
       <DetailsExtensionContext.Provider value={ext}>
         <OpenMarkContext.Provider value={openMark}>
           {away}
-          <div class="review-panel">
-            {resolved?.kind === 'arrow' ? (
-              <ArrowPanel
-                project={project}
-                arrow={resolved.arrow}
-                readOnly
-                onDelete={noop}
-                onGoToAnnotation={onGoToAnnotation}
-              />
-            ) : resolved?.kind === 'marking' ? (
-              <MarkingPanel
-                project={project}
-                marking={resolved.marking}
-                image={resolved.image}
-                readOnly
-                onDelete={noop}
-                onGoToAnnotation={onGoToAnnotation}
-              />
-            ) : (
-              <SelectionPanel
-                image={image}
-                project={project}
-                display={
-                  image?.file && sameFile
-                    ? display.images.value.get(image.file)
-                    : undefined
-                }
-                readOnly
-                busy={false}
-                onReplace={noop}
-                onDelete={noop}
-              />
-            )}
-          </div>
+          {hasNode && pair && !eachSide && <ReplacementCard pair={pair} />}
+          {hasNode && pair && eachSide && (
+            <Button
+              size="sm"
+              class="review-replacement-back"
+              onClick={() => setDecideEach(review, pair.removed, false)}
+            >
+              <Icon name="chevronLeft" />
+              {t('review.replacement.back')}
+            </Button>
+          )}
+          {hasNode && (!pair || eachSide) && (
+            <ReviewSummary kind={kind} id={itemId} formOpen={formOpen} />
+          )}
+          {hasNode && (
+            <Button
+              size="sm"
+              class="review-show-fields"
+              aria-expanded={formOpen}
+              onClick={() => setFormOpen(!formOpen)}
+            >
+              <Icon name={formOpen ? 'chevronDown' : 'chevronRight'} />
+              {formOpen
+                ? t('review.hideAllFields')
+                : t('review.showAllFields', { count: fieldCount })}
+            </Button>
+          )}
+          {(formOpen || !hasNode) && (
+            <div class="review-panel">
+              {resolved?.kind === 'arrow' ? (
+                <ArrowPanel
+                  project={project}
+                  arrow={resolved.arrow}
+                  readOnly
+                  onDelete={noop}
+                  onGoToAnnotation={onGoToAnnotation}
+                />
+              ) : resolved?.kind === 'marking' ? (
+                <MarkingPanel
+                  project={project}
+                  marking={resolved.marking}
+                  image={resolved.image}
+                  readOnly
+                  onDelete={noop}
+                  onGoToAnnotation={onGoToAnnotation}
+                />
+              ) : (
+                <SelectionPanel
+                  image={image}
+                  project={project}
+                  display={
+                    image?.file && sameFile
+                      ? display.images.value.get(image.file)
+                      : undefined
+                  }
+                  readOnly
+                  busy={false}
+                  onReplace={noop}
+                  onDelete={noop}
+                />
+              )}
+            </div>
+          )}
           <FollowTarget item={item} reveal={reveal} />
         </OpenMarkContext.Provider>
       </DetailsExtensionContext.Provider>

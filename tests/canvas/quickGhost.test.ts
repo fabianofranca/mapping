@@ -55,7 +55,7 @@ describe('quickGhost', () => {
     });
     const ghost = quickGhost(viewOf(propose(base, after)), base, drawingsOf('M9'));
     expect(ghost.proposalId).toBe('P1');
-    expect(ghost.review.view).toBe('proposed');
+    expect(ghost.review.view).toBe('after');
     expect(ghost.review.markings.get('M9')).toEqual({
       line: 'created',
       dim: false,

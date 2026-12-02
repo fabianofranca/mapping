@@ -34,6 +34,7 @@ import {
   createArrow,
   createMarking,
   renameMarking,
+  removeMarking,
   createDrawingCache,
   loadSpecComponents,
   parseSpec,
@@ -1224,7 +1225,7 @@ describe('Proposed view with 60 new components', () => {
       files: Object.fromEntries(specFiles(base)),
     });
     review.open('P1');
-    review.setView('current');
+    review.setView('before');
     const sources = componentSources(catalog);
     const ui = createEditorUi();
     const derived = createEditorDerived(
@@ -1259,10 +1260,10 @@ describe('Proposed view with 60 new components', () => {
   it('switching to Proposed draws the 60 new scenes and Current draws none', async () => {
     const { controller, container, review } = await setup();
     expect(container.dataset.components).toBe('0');
-    review.setView('proposed');
+    review.setView('both');
     flush();
     expect(container.dataset.components).toBe(String(PROPOSED_COUNT));
-    review.setView('current');
+    review.setView('before');
     flush();
     expect(container.dataset.components).toBe('0');
     controller.destroy();
@@ -1274,10 +1275,10 @@ describe('Proposed view with 60 new components', () => {
     async () => {
       const { controller, review } = await setup();
       const toggle = (): number => {
-        review.setView('current');
+        review.setView('before');
         flush();
         const start = performance.now();
-        review.setView('proposed'); // Re-instantiates the 60 scenes (Current discarded their cache).
+        review.setView('both'); // Re-instantiates the 60 scenes (Current discarded their cache).
         flush();
         return performance.now() - start;
       };
@@ -1292,7 +1293,7 @@ describe('Proposed view with 60 new components', () => {
     BUDGET_OPTIONS,
     async () => {
       const { controller, review, derived } = await setup();
-      review.setView('proposed');
+      review.setView('both');
       flush();
       const shown = (): ReturnType<typeof derived.drawingsOf> =>
         derived.drawingsOf(review.derived.shownProject.value);
@@ -1453,6 +1454,116 @@ describe('quick review with the whole project in view (2,000 markings)', () => {
       expectBelow(median(samples.map((r) => r.zoom)), RENDER_BUDGET_MS, 'zoom');
       expectBelow(median(samples.map((r) => r.edit)), RENDER_BUDGET_MS, 'edit');
       s.destroy();
+    },
+  );
+});
+
+// The review labels (stage #3206, RV3): the created names and the removed ones' struck names are
+// placed against every name header and badge in view, once per frame; pan and zoom stay in budget.
+describe('review labels with 200 removed and 200 created names in view', () => {
+  const frames: FrameRequestCallback[] = [];
+  const flush = (): number => {
+    const start = performance.now();
+    for (const frame of frames.splice(0)) frame(performance.now());
+    return performance.now() - start;
+  };
+  const COUNT = 200;
+
+  beforeAll(() => {
+    installFakeCanvas();
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+      frames.push(cb);
+      return frames.length;
+    });
+    vi.stubGlobal('cancelAnimationFrame', () => undefined);
+  });
+  afterAll(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  budgetIt(
+    'pan and zoom of a review with the labels placed draw in under RENDER_BUDGET_MS',
+    BUDGET_OPTIONS,
+    async () => {
+      let base = addBackgroundContainer(emptyProject(), {
+        id: 'B1',
+        width: 4000,
+        height: 4000,
+        background: '#FFFFFF',
+        center: { x: 2000, y: 2000 },
+      });
+      const grid = (i: number): Rect => ({
+        x: 20 + (i % 20) * 190,
+        y: 20 + Math.floor(i / 20) * 190,
+        width: 160,
+        height: 120,
+      });
+      for (let i = 0; i < COUNT; i++) {
+        base = createMarking(base, {
+          id: `R${i}`,
+          containerId: 'B1',
+          rect: grid(i),
+          name: `Removed ${i}`,
+        });
+      }
+      let after = base;
+      for (let i = 0; i < COUNT; i++) {
+        after = removeMarking(after, `R${i}`);
+        // Created under the removed one: the same top-left corner, so its label must move.
+        after = createMarking(after, {
+          id: `C${i}`,
+          containerId: 'B1',
+          rect: grid(i),
+          name: `Created ${i}`,
+        });
+      }
+      const { session, review } = await openHarness({
+        project: base,
+        proposals: [propose(base, after)],
+        files: {},
+      });
+      review.open('P1');
+      const ui = createEditorUi();
+      const derived = createEditorDerived(
+        session.store,
+        ui,
+        review.derived.shownProject,
+        componentSources(testCatalog()),
+      );
+      const container = document.createElement('div');
+      Object.defineProperty(container, 'clientWidth', { value: 1800 });
+      Object.defineProperty(container, 'clientHeight', { value: 1000 });
+      document.body.append(container);
+      const controller = new CanvasController({
+        container,
+        store: session.store,
+        actions: session.actions,
+        display: createDisplayImages<ImageBitmap>(() => new Promise(() => undefined)),
+        ui,
+        derived,
+        view: createCanvasViewState(),
+        review,
+      });
+      flush();
+      controller.fitAll();
+      flush();
+      expect(Number(container.dataset.reviewRemoved)).toBeGreaterThan(100);
+      let step = 0;
+      const round = (): { pan: number; zoom: number } => {
+        step++;
+        controller.centerOnPoint({ x: 2000 + 20 * (step % 5), y: 2000 });
+        const pan = flush();
+        controller.zoomBy(step % 2 ? 1.1 : 1 / 1.1);
+        return { pan, zoom: flush() };
+      };
+      for (let i = 0; i < 3; i++) round();
+      const samples = Array.from({ length: 15 }, round);
+      const median = (xs: number[]) =>
+        [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] ?? Number.NaN;
+      expectBelow(median(samples.map((r) => r.pan)), RENDER_BUDGET_MS, 'pan');
+      expectBelow(median(samples.map((r) => r.zoom)), RENDER_BUDGET_MS, 'zoom');
+      controller.destroy();
     },
   );
 });

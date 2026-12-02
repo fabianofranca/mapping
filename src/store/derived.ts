@@ -18,6 +18,8 @@ import {
   createDrawingCache,
   filterChanges,
   layerDotsByMarking,
+  liveRemovals,
+  withRemovedItems,
   leftBehind,
   levelType,
   markingLockStates,
@@ -35,6 +37,8 @@ import {
   projectIssues,
   reviewKey,
   canConcludeProposal,
+  replacementPairs,
+  replacementWarnings as replacementWarningsOf,
   reviewProgress,
   reviewTree,
   sceneRemoteImageUrls,
@@ -78,6 +82,9 @@ import {
   type ProposalNote,
   type ReviewFilters,
   type ReviewProgress,
+  type ProjectWithRemoved,
+  type ReplacementPairs,
+  type ReplacementWarning,
   type ReviewTree,
   latestRevisionSummary,
   visibleRevisedChanges,
@@ -291,6 +298,9 @@ export const fullVisibility = memoByProject(
     new Map(p.markings.map((m) => [m.id, 'full' as const])),
 );
 const NO_LAYER_IDS: ReadonlySet<string> = new Set();
+const NO_REMOVED_KEYS: ReadonlySet<string> = new Set();
+const NO_REPLACEMENTS: ReplacementPairs = { pairs: [], of: new Map() };
+const NO_REPLACEMENT_WARNINGS: readonly ReplacementWarning[] = [];
 
 /** A specialization with drawings, for the canvas filter's list. */
 export interface DrawingSpec {
@@ -1077,8 +1087,19 @@ export function createEditorDerived(
 // ---------------------------------------------------------------------------
 // Proposal review (stage 4)
 
-/** Canvas (and Tree) view in the review: the project as it is or "as it would be". */
-export type ReviewView = 'current' | 'proposed';
+/**
+ * Canvas (and Tree) view in the review (stage #3206): Both (the proposal drawn over what it
+ * changes), Before (the project as it is) or After ("as it would be").
+ */
+export type ReviewView = 'both' | 'before' | 'after';
+
+/**
+ * Which project a view shows: Before the committed one (`'current'`), Both and After the one "as it
+ * would be" (`'proposed'`). The only test for "which project is shown"; only the canvas marks read the three.
+ */
+export function reviewSide(view: ReviewView): 'current' | 'proposed' {
+  return view === 'before' ? 'current' : 'proposed';
+}
 
 /**
  * Where the review's derived state reads from: the session's proposals and what the interface
@@ -1314,6 +1335,17 @@ export interface ReviewDerived {
    */
   readonly shownProject: ReadonlySignal<Project | null>;
   /**
+   * What the Tree lists (stage #3206, RV4, decision 7): `shownProject` and, in the Both view, the live
+   * removed markings and containers read from the committed project, each in its place; `removed` says
+   * which rows they are (`marking:<id>`, `image:<id>`). In Before and After, `shownProject` itself.
+   */
+  readonly shownTree: ReadonlySignal<ProjectWithRemoved | null>;
+  /**
+   * The committed project (`store.committed`), in every view: what a live removed item is resolved
+   * by in the Both view, where the "as it would be" no longer has it (stage #3206, RV4).
+   */
+  readonly committedProject: ReadonlySignal<Project | null>;
+  /**
    * `shownProject` before the page cut (stage #883): the same project in view, with every page. The
    * conversations resolve their anchors against it, so a conversation on another page is not an
    * orphan and going to it can switch the page (`ThreadSources.project`).
@@ -1338,6 +1370,16 @@ export interface ReviewDerived {
   readonly fullPreview: ReadonlySignal<Project | null>;
   /** Changes by entity and field (the Details markers); memoized by the changes. */
   readonly fieldIndex: ReadonlySignal<FieldChangeIndex>;
+  /**
+   * The replacement pairs of the open proposal (stage #3206, RV7, decision 11): geometry only, computed once
+   * per proposal and project version (a decision does not recompute them). Empty with no proposal open.
+   */
+  readonly replacements: ReadonlySignal<ReplacementPairs>;
+  /**
+   * The pairs whose creation is accepted and whose removal is rejected, with the new marking ending
+   * inside the old one in the project the accepted set gives (decision 13). They never block Apply.
+   */
+  readonly replacementWarnings: ReadonlySignal<readonly ReplacementWarning[]>;
   /** Changes that pass the filters, in proposal order. */
   readonly visibleIds: ReadonlySignal<readonly string[]>;
   /** Undecided (all, in proposal order). */
@@ -1689,7 +1731,7 @@ export function createReviewDerived(
   // page and then by the open perspective (decision 3; pages, decision 16). `projectInPerspective` is memoized by project and perspective, and nothing
   // here reads the viewport: pan and zoom do not recompute.
   const viewBase = computed((): Project | null =>
-    sources.proposalId.value === null || sources.view.value === 'current'
+    sources.proposalId.value === null || reviewSide(sources.view.value) === 'current'
       ? project.value
       : (preview.value?.project ?? project.value),
   );
@@ -1700,11 +1742,28 @@ export function createReviewDerived(
       sources.pageId?.value,
     ),
   );
+  const shownTree = computed((): ProjectWithRemoved | null => {
+    const shown = shownProject.value;
+    if (!shown) return null;
+    const p = proposal.value;
+    if (sources.proposalId.value === null || sources.view.value !== 'both' || !p) {
+      return { project: shown, removed: NO_REMOVED_KEYS };
+    }
+    // The committed project cut as the shown one (the same page and perspective).
+    const before = projectInPerspective(
+      project.value,
+      sources.perspectiveId?.value ?? null,
+      sources.pageId?.value,
+    );
+    return before
+      ? withRemovedItems(shown, before, liveRemovals(p))
+      : { project: shown, removed: NO_REMOVED_KEYS };
+  });
   const shownAcrossPages = computed((): Project | null =>
     projectInPerspective(viewBase.value, sources.perspectiveId?.value ?? null),
   );
   const proposedProject = computed((): Project | null =>
-    sources.proposalId.value === null || sources.view.value === 'current'
+    sources.proposalId.value === null || reviewSide(sources.view.value) === 'current'
       ? null
       : (preview.value?.project ?? null),
   );
@@ -1737,6 +1796,24 @@ export function createReviewDerived(
   const fieldIndex = computed((): FieldChangeIndex => {
     const changes = changesOf.value;
     return changes ? fieldChangeIndex(changes) : NO_FIELD_INDEX;
+  });
+
+  const replacements = computed((): ReplacementPairs => {
+    const changes = changesOf.value;
+    const applied = appliedOf.value;
+    const current = project.value;
+    const p = untracked(() => proposal.value);
+    if (!changes || !applied || !current || !p) return NO_REPLACEMENTS;
+    return replacementPairs(p, current, fullPreview.value);
+  });
+
+  const replacementWarnings = computed((): readonly ReplacementWarning[] => {
+    const p = proposal.value;
+    const pairs = replacements.value;
+    const accepted = validation.value;
+    if (!p || pairs.pairs.length === 0 || !accepted) return NO_REPLACEMENT_WARNINGS;
+    const warnings = replacementWarningsOf(pairs, p, accepted.project);
+    return warnings.length === 0 ? NO_REPLACEMENT_WARNINGS : warnings;
   });
 
   const visibleIds = computed((): readonly string[] => {
@@ -1806,11 +1883,15 @@ export function createReviewDerived(
     hold,
     preview,
     shownProject,
+    shownTree,
+    committedProject: project,
     shownAcrossPages,
     proposedProject,
     proposedBase,
     fullPreview,
     fieldIndex,
+    replacements,
+    replacementWarnings,
     visibleIds,
     pendingIds,
     notes,

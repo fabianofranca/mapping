@@ -16,6 +16,7 @@ import { visibleArea, type Frame } from '../frame';
 import { semanticMode } from '../semanticText';
 import { levelOfDetail, type LevelOfDetail } from './levelOfDetail';
 import type { MarkingReviewMark } from '../reviewMarks';
+import type { CreatedName, ReviewLabelSource } from '../reviewLabels';
 import { markingCanvasRect, placementOfSpace } from '../markingGeometry';
 import type { CanvasTokens } from '../theme';
 import {
@@ -42,11 +43,13 @@ export const MARKING_STROKE = 1;
 const MARKING_SELECTED_STROKE = 2;
 /** Double line of a marking changed in review (screen px). */
 export const REVIEW_DOUBLE_STROKE = 3;
-/** Dash and gap of the created marking's line (screen px). */
+/** Dash and gap of the quick-review ghost's created line and of the invalid one (screen px). */
 export const REVIEW_DASH: readonly [number, number] = [6, 4];
+/** The solid line of what comes in review (`cv-review-in`: created, moved, resized; screen px). */
+export const REVIEW_IN_STROKE = 2;
+/** Mask of the parts hung when the node is created: only the border (index 2 in `partsOf`). */
+const BORDER_ONLY = 0b000100;
 /** Stroke of the canvas marking's border (screen px): long dash and gap, unlike "to review". */
-/** Mask of the parts hung when the node is created: only the border (index 1 in `partsOf`). */
-const BORDER_ONLY = 0b000010;
 const CANVAS_DASH: readonly [number, number] = [10, 6];
 
 /**
@@ -57,6 +60,8 @@ const CANVAS_DASH: readonly [number, number] = [10, 6];
 export interface MarkingNode {
   readonly group: Konva.Group;
   readonly border: KonvaRect;
+  /** Tint of the created marking in review (`cv-review-in` at `opacity.dimmed`), under the line. */
+  tint?: KonvaRect;
   halo?: KonvaRect;
   /** Middle line of the "double line" (changed, in proposal review). */
   inner?: KonvaRect;
@@ -145,6 +150,7 @@ function selectedMarkingIds(frame: MarkingFrame): ReadonlySet<string> {
 /** Parts of the node in draw order. */
 function partsOf(node: MarkingNode): readonly (Konva.Group | Konva.Shape | undefined)[] {
   return [
+    node.tint,
     node.halo,
     node.border,
     node.inner,
@@ -188,11 +194,27 @@ function destroyNode(node: MarkingNode): void {
 /** Markings in drawing order (each root's tree whole, in array order), once per project version. */
 const topDownMarkings = memoByProject((p: Project) => topDown(p.markings));
 
+function sameCreatedName(a: CreatedName, b: CreatedName | undefined): boolean {
+  return (
+    b !== undefined &&
+    a.id === b.id &&
+    a.name === b.name &&
+    a.rect.x === b.rect.x &&
+    a.rect.y === b.rect.y &&
+    a.rect.width === b.rect.width &&
+    a.rect.height === b.rect.height
+  );
+}
+
+function sameCreatedNames(a: readonly CreatedName[], b: readonly CreatedName[]): boolean {
+  return a.length === b.length && a.every((n, i) => sameCreatedName(n, b[i]));
+}
+
 /**
  * Marking nodes, reused between frames (one group per marking). The floating ones go to
  * `floatingParent`, above everything (containers, components and the other markings' borders).
  */
-export class MarkingRenderer {
+export class MarkingRenderer implements ReviewLabelSource {
   private readonly layer: Konva.Container;
   private readonly floatingParent: Konva.Container;
   private readonly nodes = new Map<string, MarkingNode>();
@@ -201,6 +223,14 @@ export class MarkingRenderer {
   private dragTargets: DragTargets | null = null;
   /** Markings drawn (with a visible node) in the last frame. */
   shown = 0;
+  /**
+   * The created markings' names in the last frame, in drawing order (stage #3206, RV3): in the
+   * review a created marking's name is drawn outside its top-start edge by the review labels, so
+   * its own header stays off.
+   */
+  createdNames: readonly CreatedName[] = [];
+  /** Bumps when a name header or the created names changed: the review labels are placed again. */
+  headersRevision = 0;
 
   constructor(layer: Konva.Container, floatingParent: Konva.Container = layer) {
     this.layer = layer;
@@ -275,6 +305,8 @@ export class MarkingRenderer {
     let index = 0;
     let floatingIndex = 0;
     this.shown = 0;
+    const createdNames: CreatedName[] = [];
+    let headersChanged = false;
     for (const marking of ordered) {
       const placement = placementOfSpace(placements, marking.containerId);
       if (!placement) continue;
@@ -313,6 +345,7 @@ export class MarkingRenderer {
       if (node.group.visible() !== onScreen) {
         node.group.visible(onScreen);
         touch(marking.floating);
+        headersChanged = true;
       }
       // Reordering is expensive in Konva: only when the position in the stack changed. The node in
       // the drag group keeps the order in which it arrived (top to bottom), and does not count in
@@ -376,13 +409,26 @@ export class MarkingRenderer {
         touch(marking.floating);
       }
       // The drawing takes the place of the name of markings with a component in view.
-      const textMode =
+      const wantedMode =
         !withDrawing && filter.names
           ? semanticMode({
               screenWidth: marking.rect.width * pxPerUnit,
               screenHeight: marking.rect.height * pxPerUnit,
             })
           : 'none';
+      // A created marking's name leaves its inside for the top-start edge (the review labels).
+      const nameOutside =
+        wantedMode !== 'none' &&
+        (marking.name ?? '') !== '' &&
+        reviewMark?.badges.includes('created') === true;
+      if (nameOutside) {
+        createdNames.push({
+          id: marking.id,
+          name: marking.name ?? '',
+          rect: markingRect,
+        });
+      }
+      const textMode = nameOutside ? 'none' : wantedMode;
       const parentHeader = marking.parentId ? headers.get(marking.parentId) : undefined;
       // Child starting under the parent's name: its own drops one line.
       const headerFloor =
@@ -424,6 +470,7 @@ export class MarkingRenderer {
         );
         syncParts(node);
         touch(marking.floating);
+        headersChanged = true;
       }
       const header = node.band;
       if (header) headers.set(marking.id, header);
@@ -433,7 +480,11 @@ export class MarkingRenderer {
       this.touchParent(changes, node.group.getParent());
       destroyNode(node);
       this.nodes.delete(id);
+      headersChanged = true;
     }
+    if (!sameCreatedNames(this.createdNames, createdNames)) headersChanged = true;
+    this.createdNames = createdNames;
+    if (headersChanged) this.headersRevision++;
     return changes;
   }
 
@@ -441,6 +492,16 @@ export class MarkingRenderer {
   destroy(): void {
     for (const node of this.nodes.values()) destroyNode(node);
     this.nodes.clear();
+  }
+
+  /** The name headers drawn in the last frame (canvas), for the review labels' obstacles. */
+  headerRects(): Rect[] {
+    const rects: Rect[] = [];
+    for (const id of this.nodes.keys()) {
+      const rect = this.headerRect(id);
+      if (rect) rects.push(rect);
+    }
+    return rects;
   }
 
   private headerRect(id: string): Rect | undefined {
@@ -490,24 +551,34 @@ function updateMarkingNode(
   // In review, the rejected one (Current view) is faded.
   node.group.opacity(review?.dim ? tokens.opacity.ancestor : 1);
   const line = review?.line ?? null;
+  // What comes in review: the created marking (solid in with a tint) and the moved or resized one
+  // (solid in without it); the double line of a changed one keeps `cv-line` and only its middle
+  // thread says "in". The invalid line stays dashed in `cv-invalid`.
+  const created = line === 'created';
+  const comingIn =
+    (created || review?.outlineIn === true) && line !== 'changed' && line !== 'invalid';
   const base = selected
     ? MARKING_SELECTED_STROKE
     : line === 'changed'
       ? REVIEW_DOUBLE_STROKE
       : line === 'invalid'
         ? MARKING_SELECTED_STROKE
-        : MARKING_STROKE;
+        : comingIn
+          ? REVIEW_IN_STROKE
+          : MARKING_STROKE;
   const stroke = base / zoom;
-  // Dashed: "to review" (rescaled) and, in review, created and invalid; dotted: rejected;
-  // long dash: the canvas marking (no container).
+  // Dashed: "to review" (rescaled) and, in review, the invalid one; dotted: rejected;
+  // long dash: the canvas marking (no container). What comes in review is solid.
   const dash =
     line === 'rejected'
       ? [1.5 / zoom, 2.5 / zoom]
-      : marking.needsReview || line === 'created' || line === 'invalid'
+      : marking.needsReview || line === 'invalid'
         ? REVIEW_DASH.map((d) => d / zoom)
-        : canvasMarking
-          ? CANVAS_DASH.map((d) => d / zoom)
-          : [];
+        : comingIn
+          ? []
+          : canvasMarking
+            ? CANVAS_DASH.map((d) => d / zoom)
+            : [];
   // Halo outside and inside the line (a wider stroke underneath), on every marking:
   // the line shows over light and dark photos.
   // From afar (`border`): only the border, no halo, double line, badge or ⚠.
@@ -524,16 +595,32 @@ function updateMarkingNode(
   node.border.setAttrs({
     ...rect,
     visible: showBorder,
-    stroke: selected ? tokens.select : line === 'invalid' ? tokens.invalid : lineColor,
+    stroke: selected
+      ? tokens.select
+      : line === 'invalid'
+        ? tokens.invalid
+        : comingIn
+          ? tokens.reviewIn
+          : lineColor,
     strokeWidth: stroke,
     dash,
   });
-  // Changed: double line (the 3px stroke with a thread of the halo in the middle).
+  // The tint of the created marking: `cv-review-in` at `opacity.dimmed`, under the halo and the line.
+  if (created && showBorder && full) {
+    ensureTint(node).setAttrs({
+      ...rect,
+      visible: true,
+      fill: tokens.reviewIn,
+      opacity: tokens.opacity.dimmed,
+    });
+  } else node.tint?.visible(false);
+  // Changed: double line (the 3px stroke with a thread of the halo in the middle; in `cv-review-in`
+  // when its rectangle changes too).
   if (line === 'changed' && showBorder && full) {
     ensureInner(node).setAttrs({
       ...rect,
       visible: true,
-      stroke: tokens.halo,
+      stroke: review?.outlineIn === true ? tokens.reviewIn : tokens.halo,
       strokeWidth: 1 / zoom,
       dash,
     });
@@ -547,6 +634,10 @@ function updateMarkingNode(
 /** Parts born on demand (decision 5): created the first time they become visible. */
 function ensureHalo(node: MarkingNode): KonvaRect {
   return (node.halo ??= new KonvaRect());
+}
+
+function ensureTint(node: MarkingNode): KonvaRect {
+  return (node.tint ??= new KonvaRect({ listening: false }));
 }
 
 function ensureInner(node: MarkingNode): KonvaRect {

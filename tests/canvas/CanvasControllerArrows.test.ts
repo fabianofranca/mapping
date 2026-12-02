@@ -266,10 +266,10 @@ describe('CanvasController: arrows in proposal review', () => {
       review,
     });
     flush();
-    review.setView('proposed');
+    review.setView('both');
     flush();
     expect(container.dataset.arrows).toBe('1');
-    review.setView('current');
+    review.setView('before');
     flush();
     expect(container.dataset.arrows).toBe('0');
     controller.destroy();
