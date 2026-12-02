@@ -27,7 +27,7 @@ The read-only command `painel.py brief <store> <job-id> --tool <id> [--review <l
 3. `lease_ttl_minutes` (see "Lease heartbeat");
 4. one `budget.<key>` line per `context_control` key of the tool, in the order of "Context budget";
 5. `review`: `--review <level>` when given, else `/code-review <effort>` when the job's effort is `high` or above, else `none`;
-6. `mcp_rc`: `yes` only on the last ficha phase of a row whose ficha `mcp=` is not `não`, and `no` otherwise (a `fix` is always `no`);
+6. `mcp_rc`: `yes` only on the last ficha phase of a row whose ficha `mcp=` field does not opt out of the MCP release, and `no` otherwise (a `fix` is always `no`);
 7. `runner_environment`, `runner_source`, `runner_script` and `runner_quota` (`q5h=<id>,qweek=<id>`, or `none`) from the tool's `runner` object (see "Permissions").
 
 `brief` exits 1 with `brief: <reason>` when the job, the tool or the `runner` object is missing, and writes nothing.
