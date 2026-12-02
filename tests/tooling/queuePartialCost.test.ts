@@ -7,7 +7,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const SCRIPT = '.claude/skills/implementar-fila/painel/painel.py';
 const PAGE = '.claude/skills/implementar-fila/painel/index.html';
@@ -18,6 +18,9 @@ const SUBPROCESS_TIMEOUT = 30_000;
 type Row = Record<string, unknown>;
 
 let root = '';
+// Each test spawns `painel.py` several times: under the full suite's load the 5 s default is too short.
+vi.setConfig({ testTimeout: SUBPROCESS_TIMEOUT, hookTimeout: SUBPROCESS_TIMEOUT });
+
 let dir = '';
 let oldDir = '';
 
