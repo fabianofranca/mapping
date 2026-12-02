@@ -42,7 +42,7 @@ const PLAN = [
   'P4 | sub=#13 | effort=high | after=P2,P3 | toca=src/d.ts',
 ].join('\n');
 const FICHA =
-  'dep=nenhuma | nivel=impact: low | mcp=não | schema=não | formato=não | toca=src/a.ts | ' +
+  'dep=nenhuma | nivel=impact: low | toca=src/a.ts | ' +
   'fases=P1:#10:high:-,P2:#11:medium:P1,P3:#12:medium:P1,P4:#13:high:P2+P3 | testador=nenhum';
 
 const seen = {
@@ -166,7 +166,7 @@ describe('parallel phases text (PP6, #3536): the terms come from the real output
     for (const term of [
       '`changelog/<name>.md`',
       '`docs/design-system/<name>.md`',
-      'Pendências',
+      'None yet.',
       'epic PR',
     ]) {
       expect(epic).toContain(term);
@@ -225,6 +225,8 @@ describe('parallel phases text (PP6, #3536): the terms come from the real output
     ]) {
       expect(panel).toContain(term);
     }
-    expect(panel).toContain(seen.second.split(':')[0]! + ':');
+    expect(panel).toContain(
+      `${seen.second.replace('#7', '#12')}; ${seen.allMerged.replace('phases to start: #7', '#14')}`,
+    );
   });
 });
