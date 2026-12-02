@@ -280,7 +280,7 @@ describe('docs and supervisionar-fila cite the commands (decision 14)', () => {
     const b = s.slice(s.indexOf('- **Type B**'), s.indexOf('- **Reading:**'));
     expect(b).toMatch(/through the picker in the queue chat/);
     expect(b).toContain('`Aprovar SUP-<k>`');
-    expect(b).not.toContain('PushNotification');
+    expect(b).not.toContain('notify-owner');
     expect(b).toMatch(/Supervision never relays an owner's "yes"/);
   });
 });

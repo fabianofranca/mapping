@@ -16,7 +16,7 @@ const DETALHAR = read('.claude/skills/detalhar-backlog/SKILL.md');
 
 describe('skill via-rapida', () => {
   it('has the frontmatter with name and the usage triggers in the description', () => {
-    const m = SKILL.match(/^---\nname: via-rapida\ndescription: (.+)\n---\n/);
+    const m = SKILL.match(/^---\nname: via-rapida\ndescription: (.+)\n[\s\S]*?---\n/);
     expect(m).not.toBeNull();
     for (const trigger of ['fast track', 'small process tweak', '/via-rapida']) {
       expect(m![1], trigger).toContain(trigger);
@@ -53,11 +53,11 @@ describe('skill via-rapida', () => {
   it('decision 3: merge with the "Mesclar" of the owner, and `mesclar=auto` only written by them', () => {
     const s = section(SKILL, '## Merge');
     for (const t of [
-      'PushNotification',
-      'AskUserQuestion',
+      'notify-owner',
+      'ask-owner',
       'Mesclar (Recomendado)',
       'Ainda não',
-      'merge_method: merge',
+      'merge_method=merge',
       '`mesclar=auto`',
       'is never added on its own',
     ]) {
@@ -146,8 +146,8 @@ describe('skill via-rapida', () => {
     for (const t of [
       '.github/workflows/',
       'item 8',
-      'PushNotification',
-      'AskUserQuestion',
+      'notify-owner',
+      'ask-owner',
       'relayed',
     ]) {
       expect(s, t).toContain(t);

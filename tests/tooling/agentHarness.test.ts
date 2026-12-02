@@ -225,4 +225,75 @@ describe('portable actions vocabulary and skill mappings (#3442, H3)', () => {
     expect(mapping).toContain('`delete_trigger`');
     expect(mapping).toContain('`archive_session`');
   });
+
+  it.each([
+    {
+      skillName: 'via-rapida',
+      claudeTools: [
+        '`AskUserQuestion`',
+        '`PushNotification`',
+        '`ToolSearch`',
+        '`create_session`',
+        '`get_session`',
+        '`send_message`',
+        '`Artifact`',
+        '`ArtifactData`',
+      ],
+    },
+    {
+      skillName: 'supervisionar-fila',
+      claudeTools: [
+        '`get_session`',
+        '`list_events`',
+        '`list_sessions`',
+        '`create_session`',
+        '`send_message`',
+        '`archive_session`',
+        '`PushNotification`',
+        '`Agent`',
+        '`send_later`',
+        '`delete_trigger`',
+        '`create_trigger`',
+        '`get_trigger`',
+        '`update_trigger`',
+        '`Artifact`',
+        '`ArtifactData`',
+      ],
+    },
+  ])(
+    '$skillName has compatibility (<= 500 chars, with A9 note), a valid Harness mapping, and no harness tool outside it',
+    ({ skillName, claudeTools }) => {
+      const text = readFileSync(join(AGENTS_SKILLS_DIR, skillName, 'SKILL.md'), 'utf8');
+      const fm = parseFrontmatter(text);
+      const compat = fm.compatibility ?? '';
+      expect(compat.length, skillName).toBeGreaterThan(0);
+      expect(compat.length, skillName).toBeLessThanOrEqual(500);
+      expect(compat, skillName).toContain(
+        'A harness without session actions or scheduled wake-ups can run a stage pinned to it, but cannot coordinate the queue.',
+      );
+
+      const vocab = extractPortableVocabulary();
+      const { mapping, outsideMapping, actions } = splitMapping(text);
+      expect(mapping, skillName).toContain('### Harness mapping');
+      expect(actions.length, skillName).toBeGreaterThan(0);
+      const mapped = new Set(actions);
+      for (const action of actions) {
+        expect(vocab.has(action), `unknown action "${action}" in ${skillName}`).toBe(
+          true,
+        );
+      }
+      for (const action of vocab) {
+        if (outsideMapping.includes(`\`${action}\``)) {
+          expect(
+            mapped.has(action),
+            `action "${action}" used in ${skillName} body is missing from ### Harness mapping`,
+          ).toBe(true);
+        }
+      }
+      expect(findLeakedTools(outsideMapping), skillName).toEqual([]);
+      for (const tool of claudeTools) {
+        expect(mapping, `${skillName} mapping missing ${tool}`).toContain(tool);
+      }
+    },
+  );
 });
