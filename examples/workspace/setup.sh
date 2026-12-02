@@ -258,7 +258,7 @@ download_all() {
     SKILL_FROM="release ${TAG:-latest}"
   else
     warn "using the skill from main."
-    local url="$RAW_BASE/.claude/skills/spec-author/SKILL.md"
+    local url="$RAW_BASE/.agents/skills/spec-author/SKILL.md"
     download "$url" "$TMP/SKILL.md" || die "$(failure_message SKILL.md "$url" "a main")"
     SKILL_FROM="main (old release)"
   fi

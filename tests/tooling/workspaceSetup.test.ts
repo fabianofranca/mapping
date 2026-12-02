@@ -113,8 +113,8 @@ function setup(options: Options = {}): Env {
     rmSync(join(release, `${name}.sha256`));
   }
   const raw = tmp('raw');
-  mkdirSync(join(raw, '.claude/skills/spec-author'), { recursive: true });
-  writeFileSync(join(raw, '.claude/skills/spec-author/SKILL.md'), RAW_SKILL);
+  mkdirSync(join(raw, '.agents/skills/spec-author'), { recursive: true });
+  writeFileSync(join(raw, '.agents/skills/spec-author/SKILL.md'), RAW_SKILL);
   const ws = tmp('ws');
   cpSync(SKELETON, ws, { recursive: true, filter: (src) => !src.endsWith('setup.sh') });
   // The skeleton carries the skill source; a workspace starts without its installed copy.
@@ -1261,5 +1261,34 @@ describe('merge driver (stage #3220, MG4)', () => {
     const touches = header.slice(header.indexOf('# Touches:'));
     expect(touches).toContain('.gitattributes');
     expect(touches).toContain('git config');
+  });
+});
+
+describe('$RAW_BASE/ fallback URLs (#3442, CL1)', () => {
+  it('every $RAW_BASE/ path in setup.sh exists as a regular file without passing through any symlink', () => {
+    for (const setupPath of [
+      'examples/workspace/setup.sh',
+      'mappings-workspace/setup.sh',
+    ]) {
+      const text = readFileSync(join(REPO, setupPath), 'utf8');
+      const matches = [...text.matchAll(/\$\{?RAW_BASE\}?\/([^\s"'`]+)/g)];
+      expect(matches.length, setupPath).toBeGreaterThan(0);
+      for (const m of matches) {
+        const relPath = m[1]!;
+        const segments = relPath.split('/');
+        for (let i = 0; i < segments.length; i += 1) {
+          const prefix = join(REPO, ...segments.slice(0, i + 1));
+          expect(existsSync(prefix), `${setupPath}: missing ${prefix}`).toBe(true);
+          expect(
+            lstatSync(prefix).isSymbolicLink(),
+            `${setupPath}: $RAW_BASE/${relPath} passes through symlink ${segments.slice(0, i + 1).join('/')}`,
+          ).toBe(false);
+        }
+        expect(
+          lstatSync(join(REPO, relPath)).isFile(),
+          `${setupPath}: $RAW_BASE/${relPath} must be a regular file`,
+        ).toBe(true);
+      }
+    }
   });
 });

@@ -31,7 +31,26 @@ function parseFrontmatter(text: string): Record<string, string> {
     const colon = line.indexOf(':');
     if (colon < 0) continue;
     const key = line.slice(0, colon).trim();
-    const value = line.slice(colon + 1).trim();
+    const rawValue = line.slice(colon + 1).trim();
+    let value: string;
+    if (rawValue.startsWith('"')) {
+      if (!rawValue.endsWith('"') || rawValue.length < 2) {
+        throw new Error(`Unclosed double-quoted YAML frontmatter value for "${key}"`);
+      }
+      value = JSON.parse(rawValue) as string;
+    } else if (rawValue.startsWith("'")) {
+      if (!/^'(?:[^']|'')*'$/.test(rawValue)) {
+        throw new Error(`Malformed single-quoted YAML frontmatter value for "${key}"`);
+      }
+      value = rawValue.slice(1, -1).replaceAll("''", "'");
+    } else {
+      if (/(^|\s)#/.test(rawValue)) {
+        throw new Error(
+          `Unquoted YAML frontmatter value for "${key}" contains " #", which starts a YAML comment`,
+        );
+      }
+      value = rawValue;
+    }
     out[key] = value;
   }
   return out;
@@ -62,23 +81,53 @@ describe('multi-harness layout and Agent Skills frontmatter (#3442, H2)', () => 
   });
 
   it('every SKILL.md has valid Agent Skills frontmatter (name, description, allowed keys)', () => {
-    const entries = readdirSync(AGENTS_SKILLS_DIR).sort();
-    expect(entries.length).toBeGreaterThan(0);
-    for (const dirName of entries) {
-      const skillPath = join(AGENTS_SKILLS_DIR, dirName, 'SKILL.md');
-      const fm = parseFrontmatter(readFileSync(skillPath, 'utf8'));
-      const name = fm.name ?? '';
-      const description = fm.description ?? '';
-      expect(name, skillPath).toBe(dirName);
-      expect(name, skillPath).toMatch(SKILL_NAME_RE);
-      expect(name.length, skillPath).toBeLessThanOrEqual(64);
-      expect(description.length, skillPath).toBeGreaterThan(0);
-      expect(description.length, skillPath).toBeLessThanOrEqual(1024);
-      for (const key of Object.keys(fm)) {
-        const allowed = AGENT_SKILLS_KEYS.has(key) || key in HARNESS_ONLY_KEYS;
-        expect(allowed, `${skillPath}: unexpected frontmatter key "${key}"`).toBe(true);
+    const skillDirs = [AGENTS_SKILLS_DIR, 'examples/workspace/.agents/skills'];
+    for (const baseDir of skillDirs) {
+      const entries = readdirSync(baseDir, { withFileTypes: true })
+        .filter((entry) => entry.isDirectory())
+        .map((entry) => entry.name)
+        .sort();
+      expect(entries.length, baseDir).toBeGreaterThan(0);
+      for (const dirName of entries) {
+        const skillPath = join(baseDir, dirName, 'SKILL.md');
+        const fm = parseFrontmatter(readFileSync(skillPath, 'utf8'));
+        const name = fm.name ?? '';
+        const description = fm.description ?? '';
+        expect(name, skillPath).toBe(dirName);
+        expect(name, skillPath).toMatch(SKILL_NAME_RE);
+        expect(name.length, skillPath).toBeLessThanOrEqual(64);
+        expect(description.length, skillPath).toBeGreaterThan(0);
+        expect(description.length, skillPath).toBeLessThanOrEqual(1024);
+        for (const key of Object.keys(fm)) {
+          const allowed = AGENT_SKILLS_KEYS.has(key) || key in HARNESS_ONLY_KEYS;
+          expect(allowed, `${skillPath}: unexpected frontmatter key "${key}"`).toBe(true);
+        }
       }
     }
+  });
+
+  it('frontmatter parser rejects unquoted YAML comments and malformed quotes while accepting quoted # values', () => {
+    expect(() =>
+      parseFrontmatter('---\nname: x\ndescription: run /cmd #<n>\n---\n'),
+    ).toThrow(/YAML comment/);
+    expect(() =>
+      parseFrontmatter('---\nname: x\ndescription: run /cmd\t#<n>\n---\n'),
+    ).toThrow(/YAML comment/);
+    expect(() => parseFrontmatter('---\nname: x\ndescription: #leading\n---\n')).toThrow(
+      /YAML comment/,
+    );
+    expect(() => parseFrontmatter('---\nname: x\ndescription: "unclosed\n---\n')).toThrow(
+      /Unclosed/,
+    );
+    expect(() =>
+      parseFrontmatter("---\nname: x\ndescription: 'don't #1'\n---\n"),
+    ).toThrow(/Malformed/);
+    expect(
+      parseFrontmatter("---\nname: x\ndescription: 'run /cmd #<n>'\n---\n").description,
+    ).toBe('run /cmd #<n>');
+    expect(
+      parseFrontmatter('---\nname: x\ndescription: "run /cmd #<n>"\n---\n').description,
+    ).toBe('run /cmd #<n>');
   });
 });
 
@@ -143,8 +192,8 @@ function splitMapping(skillText: string): {
   actions: string[];
 } {
   const firstH2 = skillText.indexOf('\n## ');
-  const inicio = firstH2 < 0 ? skillText : skillText.slice(0, firstH2);
-  const mapStart = inicio.indexOf('### Harness mapping');
+  const head = firstH2 < 0 ? skillText : skillText.slice(0, firstH2);
+  const mapStart = head.indexOf('### Harness mapping');
   if (mapStart < 0) {
     return { mapping: '', outsideMapping: skillText, actions: [] };
   }
@@ -231,6 +280,8 @@ describe('portable actions vocabulary and skill mappings (#3442, H3)', () => {
     expect(mapping).toContain('`send_later`');
     expect(mapping).toContain('`delete_trigger`');
     expect(mapping).toContain('`archive_session`');
+    expect(text).toContain('state_reason=duplicate');
+    expect(text).toContain('Duplicate of #<a>');
   });
 
   it.each([

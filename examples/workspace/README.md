@@ -173,4 +173,4 @@ To map, review proposals and write specializations, open the agent in this folde
 
 ## Reference
 
-Server and tools: Mapping's `docs/MCP.md` and `docs/AGENT-GUIDE.md`. Specialization format: `docs/SPEC-FORMAT.md`. Skill: `.claude/skills/spec-author/SKILL.md` in the Mapping repository (the source of the `SKILL.md` that each release publishes and `setup.sh` brings).
+Server and tools: Mapping's `docs/MCP.md` and `docs/AGENT-GUIDE.md`. Specialization format: `docs/SPEC-FORMAT.md`. Skill: `.agents/skills/spec-author/SKILL.md` in the Mapping repository (the source of the `SKILL.md` that each release publishes and `setup.sh` brings).
