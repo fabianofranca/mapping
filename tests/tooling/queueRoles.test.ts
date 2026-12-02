@@ -267,7 +267,7 @@ describe('painel.py roles --sessao (stage #1643, SV1, decisions 3 and 4)', () =>
 describe('implementar-fila: "Find or create", step 1, finds the panel by the pinned one (stage #1643, SV1, decision 2)', () => {
   const skill = readFileSync('.claude/skills/implementar-fila/SKILL.md', 'utf8');
   const find = section(skill, '## Panel');
-  const step1 = between(find, '\n1. `Artifact` `list`', '\n2. Found:');
+  const step1 = between(find, '\n1. List pages via `publish-page`', '\n2. Found:');
 
   it('lists the candidates by the three titles, with limit 50, the pinned ones first and then the newest', () => {
     expect(step1).toContain('scope: "mine"');
@@ -283,8 +283,8 @@ describe('implementar-fila: "Find or create", step 1, finds the panel by the pin
     expect(step1).toMatch(/from newest to oldest/);
   });
 
-  it('the panel is the first whose meta has roles, read by ArtifactData get and Artifact read with out_dir', () => {
-    expect(step1).toContain('ArtifactData');
+  it('the panel is the first whose meta has roles, read via publish-page with out_dir', () => {
+    expect(step1).toContain('publish-page');
     expect(step1).toContain('datasets');
     expect(step1).toContain('`meta`');
     expect(step1).toContain('out_dir');
@@ -320,7 +320,7 @@ describe('implementar-fila: switch at 35% and one active session per role (decis
     expect(step4).toContain('only if `roles` does not list this session');
   });
 
-  it('"Session switch": 35%, successor title, role, archive_session and the check in get_session', () => {
+  it('"Session switch": 35%, successor title, role, archive-session and the check via read-session', () => {
     const switching = section(skill, '## Session switch');
     expect(switching).toContain('Above 35%');
     expect(switching).not.toContain('60%');
@@ -328,10 +328,10 @@ describe('implementar-fila: switch at 35% and one active session per role (decis
     expect(switching).toMatch(/<d>[^\n]*`lineage\.depth`[^\n]*plus 1/);
     const newSession = switching.slice(switching.indexOf('**In the new session**'));
     expect(newSession).toContain('role');
-    expect(newSession).toContain('archive_session');
+    expect(newSession).toContain('archive-session');
     const step4 = newSession.slice(newSession.indexOf('4. '));
     expect(step4).toMatch(
-      /get_session[^\n]*archived state|archived state[^\n]*get_session/,
+      /read-session[^\n]*archived state|archived state[^\n]*read-session/,
     );
     expect(
       switching.slice(
@@ -342,7 +342,7 @@ describe('implementar-fila: switch at 35% and one active session per role (decis
     expect(switching).toContain('`previous`');
     expect(switching).toContain('https://claude.ai/code/<new id>');
     expect(newSession).toMatch(/once more/);
-    expect(newSession).toContain('PushNotification');
+    expect(newSession).toContain('notify-owner');
     const oldSession = between(
       switching,
       '**In the old session:**',
@@ -358,7 +358,7 @@ describe('implementar-fila: switch at 35% and one active session per role (decis
     expect(block).toContain('`anterior`');
     expect(skill).toMatch(/that is not the one registered/);
     expect(skill).toMatch(
-      /send_message[^\n]*current session|current session[^\n]*send_message/,
+      /message-session[^\n]*current session|current session[^\n]*message-session/,
     );
   });
 

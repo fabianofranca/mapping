@@ -306,7 +306,7 @@ describe('rule texts: the closing writes to the artifact (#1390, DS2)', () => {
     expect(merge).toContain('## Pendências');
     expect(merge).toContain('pending defect');
     expect(merge).toContain('esperando dono');
-    expect(merge).toContain('PushNotification');
+    expect(merge).toContain('notify-owner');
     expect(merge).toMatch(/sem acesso/i);
   });
 

@@ -68,8 +68,9 @@ describe('implementar-fila: merge asked by text (decision 3, finding 4 of #1789)
 
   it('"Default" does not use the question picker', () => {
     expect(dflt).not.toContain('AskUserQuestion');
+    expect(dflt).not.toContain('ask-owner');
     expect(dflt).not.toContain('Mesclar (Recomendado)');
-    expect(dflt).toContain('PushNotification');
+    expect(dflt).toContain('notify-owner');
   });
 
   it('"Default" writes the chat line with `mesclar #<n>` and `ainda não #<n>`', () => {
@@ -88,7 +89,7 @@ describe('implementar-fila: merge asked by text (decision 3, finding 4 of #1789)
   it('"mesclar #<n>" runs the pre-merge check and merges; "ainda não #<n>" only logs', () => {
     expect(merge).toContain('`pode mesclar #<n>`');
     expect(merge).toMatch(/`ainda não #<n>`[^\n]*`log`/);
-    expect(merge).toContain('merge_pull_request');
+    expect(merge).toContain('merge_method=merge');
   });
 
   it('the late merge after the End is served by the registered coordinator', () => {
