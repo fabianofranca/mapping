@@ -10,6 +10,7 @@ import { goToAnnotation } from '../../src/store/ui';
 import { AnnotationEditor } from '../../src/ui/AnnotationEditor';
 import { MarkingPanel } from '../../src/ui/MarkingPanel';
 import { cadastroProject } from '../model/specFixtures';
+import { openAnnotationMenu } from './annotationMenu';
 import { annotationOf, createHarness, renderLive, type Harness } from './harness';
 import { layerOf } from '../model/specFixtures';
 
@@ -40,22 +41,6 @@ function renderMarking(markingId: string, project: Project = cadastroProject()) 
   });
   return { harness, user: userEvent.setup() };
 }
-
-describe('Details — all layers hidden', () => {
-  it('the Annotations section says they are hidden and "Show all" brings them back', async () => {
-    const { harness, user } = renderMarking('MN');
-    expect(screen.queryByText('All layers are hidden.')).toBeNull();
-    act(() => {
-      harness.ui.hiddenLayers.value = new Set(harness.project().layers.map((l) => l.id));
-    });
-    expect(screen.getByText('All layers are hidden.')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /^Add annotation in layer/ })).toBeNull();
-    expect(screen.queryByRole('button', { name: '+ Annotation' })).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Show all' }));
-    expect(harness.ui.hiddenLayers.value.size).toBe(0);
-    expect(screen.queryByText('All layers are hidden.')).toBeNull();
-  });
-});
 
 describe('Details — marking', () => {
   it('identity: name, where it is and the ID with copy', async () => {
@@ -159,9 +144,7 @@ function renderAnnotation(id: string): {
     <AnnotationEditor
       project={p}
       annotation={annotationOf(p, id)}
-      visibleLayerIds={new Set(p.layers.map((l) => l.id))}
       onGoToAnnotation={() => undefined}
-      onShowLayer={() => undefined}
       readOnly={false}
     />
   ));
@@ -337,10 +320,8 @@ describe('Details — new typed annotation with owner (F3)', () => {
     // The + of the Events layer (the only way to add an annotation: there is no button at the top).
     const eventos = layerOf(harness.project(), 'sdui', 'eventos');
     const layerName = harness.project().layers.find((l) => l.id === eventos)?.name ?? '';
-    const add = await screen.findByRole('button', {
-      name: t('annotation.addIn', { layer: layerName }),
-    });
-    await user.click(add);
+    const add = await openAnnotationMenu(user);
+    await user.click(screen.getByRole('menuitem', { name: new RegExp(`^${layerName}`) }));
     const types = await vi.waitFor(() => {
       const el = document.querySelector('dialog');
       if (!el) throw new Error('no type step');
@@ -457,6 +438,8 @@ describe('Details — a materialized marking (resizing by a field)', () => {
   };
 
   function renderPanel(harness: Harness, markingId: string) {
+    // A materialized marking's Marking section starts collapsed: these tests need it open.
+    harness.ui.collapsed.value = new Set();
     renderLive(harness, (p) => {
       const marking = p.markings.find((m) => m.id === markingId);
       const image = p.containers.find((i) => i.id === marking?.containerId);

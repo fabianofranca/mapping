@@ -13,7 +13,6 @@ import {
   addContainer,
   applySpecialization,
   createMarking,
-  createProject,
   parseSpecText,
   serialize,
 } from '../../src/model';
@@ -28,6 +27,7 @@ import { findProject, loadProject, type LoadedProject } from '../../mcp/projects
 import { renderContainer, renderMarking } from '../../mcp/renderImage';
 import { NOW } from '../model/fixtures';
 import { encodeJpegWithExif } from './images';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 // CF9 (decision 32): `render_marking` and `render_container`, the `get_marking_image` of a container without
 // a file with the same drawing and the library's `fonts` in place of the embedded one.
@@ -268,7 +268,7 @@ beforeAll(async () => {
   writeFileSync(join(dir, 'images', 'girada.jpg'), await encodeJpegWithExif(rotated, 6));
   const parsed = parseSpecText(readFileSync(join(lib, 'lib.spec.json'), 'utf8'));
   if (!parsed.ok) throw new Error(`invalid spec: ${JSON.stringify(parsed)}`);
-  let p = createProject({
+  let p = projectWithLayer({
     name: 'Telas',
     now: NOW,
     firstLayer: { id: LAYER, name: 'Layer 1', color: '#D32F2F' },
@@ -670,7 +670,7 @@ describe('package images of the example library drawing-extras', () => {
       readFileSync(join(EXAMPLE, 'drawing-extras.spec.json'), 'utf8'),
     );
     if (!parsed.ok) throw new Error(`invalid spec: ${JSON.stringify(parsed)}`);
-    let p = createProject({
+    let p = projectWithLayer({
       name: 'Telas',
       now: NOW,
       firstLayer: { id: LAYER, name: 'Layer 1', color: '#D32F2F' },

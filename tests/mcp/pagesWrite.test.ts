@@ -16,7 +16,6 @@ import {
   createMarking,
   createPage,
   applySpecialization,
-  createProject,
   parseSpecText,
   serialize,
   setMarkingAnchor,
@@ -36,6 +35,7 @@ import {
   readProposal,
 } from './proposalSupport';
 import { connect, PNG_1X1, uuidFor, type Connection } from './workspace';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 // Pages through the MCP write side (stage #883, PG5): a root needs a page in a project with
 // several, `wrap_items` and arrows do not cross pages, and `add_page`, `update_page`,
@@ -77,7 +77,7 @@ const bg = { width: 300, height: 200, background: '#FFFFFF' };
  * "Flows" (container Detail with a marking) and "Empty".
  */
 function sample(): Project {
-  let p = createProject({
+  let p = projectWithLayer({
     name: 'Pages',
     now: NOW,
     firstLayer: { id: id('L1'), name: 'Layer 1', color: '#D32F2F' },
@@ -164,7 +164,7 @@ function fresh(source: Project = sample()): { name: string; dir: string } {
 }
 
 function single(): Project {
-  let p = createProject({
+  let p = projectWithLayer({
     name: 'One page',
     now: NOW,
     firstLayer: { id: id('L1'), name: 'Layer 1', color: '#D32F2F' },
@@ -554,7 +554,7 @@ describe('create_marking with `inside` a canvas parent of the second page', () =
       readFileSync(join(LIBRARY, 'material3.spec.json'), 'utf8'),
     );
     if (!parsed.ok) throw new Error('invalid material3');
-    let p = createProject({
+    let p = projectWithLayer({
       name: 'Screens',
       now: NOW,
       firstLayer: { id: id('IL1'), name: 'Layer 1', color: '#D32F2F' },

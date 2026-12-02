@@ -204,7 +204,6 @@ export const perspectiveSchema = z
   .object({
     id,
     name: z.string(),
-    hiddenLayers: z.array(id),
     items: z.array(perspectiveItemSchema),
     /** Layout of arrows of its own (v28); absent or empty reads as none. */
     arrows: z.array(perspectiveArrowSchema).optional(),

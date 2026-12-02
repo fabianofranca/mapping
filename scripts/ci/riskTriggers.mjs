@@ -10,12 +10,40 @@ import { execFileSync } from 'node:child_process';
 import process from 'node:process';
 import { pathToFileURL } from 'node:url';
 
-/** Path triggers: the file matches if it is `path` or under it (`path` ending in `/`). */
+/** Path triggers: the file matches if it is `path` or under it (`path` ending in `/`), or any entry of `paths`. */
 const PATH_TRIGGERS = [
-  { id: 'implementar-fila', path: '.claude/skills/implementar-fila/' },
-  { id: 'detalhar-backlog', path: '.claude/skills/detalhar-backlog/' },
-  { id: 'supervisionar-fila', path: '.claude/skills/supervisionar-fila/' },
-  { id: 'via-rapida', path: '.claude/skills/via-rapida/' },
+  {
+    id: 'implementar-fila',
+    paths: [
+      '.agents/skills/implementar-fila/',
+      '.claude/skills/implementar-fila/',
+      '.claude/skills/implementar-fila',
+    ],
+  },
+  {
+    id: 'detalhar-backlog',
+    paths: [
+      '.agents/skills/detalhar-backlog/',
+      '.claude/skills/detalhar-backlog/',
+      '.claude/skills/detalhar-backlog',
+    ],
+  },
+  {
+    id: 'supervisionar-fila',
+    paths: [
+      '.agents/skills/supervisionar-fila/',
+      '.claude/skills/supervisionar-fila/',
+      '.claude/skills/supervisionar-fila',
+    ],
+  },
+  {
+    id: 'via-rapida',
+    paths: [
+      '.agents/skills/via-rapida/',
+      '.claude/skills/via-rapida/',
+      '.claude/skills/via-rapida',
+    ],
+  },
   // Any change counts (decision 2): the script does not tell a rule from text.
   { id: 'docs/FLOW.md', path: 'docs/FLOW.md' },
   { id: 'docs/PROCESS.md', path: 'docs/PROCESS.md' },
@@ -37,7 +65,11 @@ export const FORMAT_VERSION_REGEX =
   '[A-Z_]*(FORMAT|SCHEMA)_VERSION[A-Z_]*(: [a-z]+)? = [0-9]+';
 
 export const TRIGGERS = [
-  ...PATH_TRIGGERS.map(({ id, path }) => ({ id, kind: 'path', path })),
+  ...PATH_TRIGGERS.map((entry) => ({
+    id: entry.id,
+    kind: 'path',
+    paths: entry.paths ?? [entry.path],
+  })),
   {
     id: 'formatVersion',
     kind: 'content',
@@ -57,7 +89,9 @@ export function triggerLines(files, contentFiles) {
   const lines = [];
   for (const t of TRIGGERS) {
     const hit =
-      t.kind === 'path' ? files.filter((f) => matchesPath(f, t.path)) : [...contentFiles];
+      t.kind === 'path'
+        ? files.filter((f) => t.paths.some((p) => matchesPath(f, p)))
+        : [...contentFiles];
     if (hit.length > 0) lines.push(`gatilho: ${t.id}: ${hit.join(', ')}`);
   }
   return lines;

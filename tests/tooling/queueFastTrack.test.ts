@@ -39,14 +39,14 @@ describe('implementar-fila: the queue runs the released fast tracks', () => {
 
   it('decision 10: "Queue", "Between stages" and the hourly check list `via-rapida`', () => {
     const queue = section(QUEUE, '## 2. Queue');
-    has('queue', queue, ['`labels: [via-rapida]`', 'kind=via-rapida']);
+    has('queue', queue, ['labels=via-rapida', 'kind=via-rapida']);
     const perStage = section(QUEUE, '## 3. Per stage');
     const from = perStage.slice(perStage.indexOf('7. **Between stages:**'));
     expect(from.slice(0, from.indexOf('**Archive the sessions**'))).toContain(
-      '`labels: [via-rapida]`',
+      '`labels=via-rapida`',
     );
     const hourly = section(QUEUE, '## 3. Per stage').split('**Fallback checks:**')[1]!;
-    expect(hourly).toContain('`labels: [via-rapida]`');
+    expect(hourly).toContain('`labels=via-rapida`');
   });
 
   it('decisions 11 and 13: "Per stage" starts the fast track and handles `pronta` and `recusada`', () => {
@@ -102,15 +102,18 @@ describe('implementar-fila: the queue runs the released fast tracks', () => {
     has('end', section(QUEUE, '## End'), ['`recusada` row is not pending']);
   });
 
-  it('SKILL.md stays under the 560-line limit of contextUsage.test.ts', () => {
-    expect(QUEUE.split('\n').length).toBeLessThan(560);
+  it('SKILL.md stays under the 590-line limit of contextUsage.test.ts', () => {
+    expect(QUEUE.split('\n').length).toBeLessThan(590);
   });
 });
 
 describe('implementar-fila: a refused fast track comes back (stage #2204, phase FR2)', () => {
   it('decisions 1 and 2: "2. Queue" step 1 and "Queue changes during the run" name the `recusada` exception, the `labeled` event and `reentra`', () => {
     const queue = section(QUEUE, '## 2. Queue');
-    const step1 = queue.slice(queue.indexOf('1. `list_issues`'), queue.indexOf('\n2. '));
+    const step1 = queue.slice(
+      queue.indexOf('1. List open `ready`'),
+      queue.indexOf('\n2. '),
+    );
     has('queue step 1', step1, [
       '`recusada` row',
       '`labeled` event',

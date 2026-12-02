@@ -5,7 +5,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   PROPOSAL_VARIANT_GROUP_FORMAT_VERSION,
   applySpecialization,
-  createProject,
   serialize,
   specFiles,
   type Spec,
@@ -13,6 +12,7 @@ import {
 import { NOW } from '../model/fixtures';
 import { acceptAllAndApply, errorOf, ok, propose, readProposal } from './proposalSupport';
 import { connect, type Connection } from './workspace';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 // Variants of a screen (schema v26, stage #2034 VR2): `add_container` and `update_container` accept
 // `variantOf` (a container reference or `$name`; `null` in `update_container` leaves the group);
@@ -67,7 +67,7 @@ function newProject(): { name: string; dir: string } {
   const name = `variants-${++counter}`;
   const dir = join(root, 'projetos', name);
   const p = applySpecialization(
-    createProject({
+    projectWithLayer({
       name,
       now: NOW,
       firstLayer: { id: 'l1', name: 'Layer 1', color: '#D32F2F' },

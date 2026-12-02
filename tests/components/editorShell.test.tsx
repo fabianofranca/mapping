@@ -7,7 +7,6 @@ import { useState } from 'preact/hooks';
 import { t } from '../../src/i18n';
 import { locale } from '../../src/store/settings';
 import type { CanvasController } from '../../src/canvas/CanvasController';
-import { hideToolWindow, isToolWindowOpen } from '../../src/store/toolWindows';
 import { EditorContext } from '../../src/ui/EditorContext';
 import { sampleProject } from '../model/fixtures';
 import { createHarness } from './harness';
@@ -246,15 +245,6 @@ describe('useEditorShortcuts', () => {
     harness.ui.selection.value = { kind: 'image', id: 'I1' };
     fireEvent.keyDown(window, { key: 'Delete' });
     expect(dialogs.requestDeleteImage).toHaveBeenCalledOnce();
-  });
-
-  it('Ctrl+L opens and focuses the Layers window on the desktop', async () => {
-    const { dialogs } = setup();
-    hideToolWindow('layers');
-    expect(isToolWindowOpen('layers')).toBe(false);
-    fireEvent.keyDown(window, { key: 'l', ctrlKey: true });
-    expect(isToolWindowOpen('layers')).toBe(true);
-    expect(dialogs.show).not.toHaveBeenCalled();
   });
 
   it('read-only does not delete', () => {

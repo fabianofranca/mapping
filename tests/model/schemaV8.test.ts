@@ -14,7 +14,7 @@ import {
   specFiles,
   type Project,
 } from '../../src/model';
-import { sampleProject } from './fixtures';
+import { sampleProject, withoutEmptyFreeLayers } from './fixtures';
 import { legacyJson } from './legacyShape';
 import { codeProject } from './specFixtures';
 
@@ -49,7 +49,7 @@ describe('migration v7 → v8 (external source)', () => {
     const result = load(v7Text(sampleProject()));
     expect(result.migratedFrom).toBe(7);
     expect(result.readOnly).toBe(false);
-    expect(result.project.schemaVersion).toBe(28);
+    expect(result.project.schemaVersion).toBe(29);
     expect(result.project.containers.every((i) => i.source === null)).toBe(true);
     expect(result.project.markings.every((m) => m.source === null)).toBe(true);
     expect(result.project).toEqual(sampleProject());
@@ -57,12 +57,12 @@ describe('migration v7 → v8 (external source)', () => {
 
   it('a project with specializations and repositories migrates without losing anything', () => {
     const p = codeProject();
-    expect(load(v7Text(p), p).project).toEqual(p);
+    expect(load(v7Text(p), p).project).toEqual(withoutEmptyFreeLayers(p));
   });
 
   it('the migrated v7 saves as a stable v16 (round-trip)', () => {
     const saved = serialize(load(v7Text(sampleProject())).project);
-    expect(JSON.parse(saved).schemaVersion).toBe(28);
+    expect(JSON.parse(saved).schemaVersion).toBe(29);
     const again = load(saved);
     expect(again.migratedFrom).toBeNull();
     expect(serialize(again.project)).toBe(saved);

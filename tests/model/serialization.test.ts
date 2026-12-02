@@ -55,7 +55,7 @@ describe('serialization', () => {
   it('uses 2 spaces, a fixed key order and a trailing newline', () => {
     const text = serialize(emptyProject());
     expect(text.endsWith('}\n')).toBe(true);
-    expect(text.split('\n')[1]).toBe('  "schemaVersion": 28,');
+    expect(text.split('\n')[1]).toBe('  "schemaVersion": 29,');
     expect(Object.keys(JSON.parse(text))).toEqual([
       'schemaVersion',
       'revision',
@@ -231,8 +231,8 @@ describe('product name (app)', () => {
 
 describe('migrations', () => {
   it('the current registry has no pending migrations', () => {
-    expect(SCHEMA_VERSION).toBe(28);
-    expect(migrate({ a: 1 }, 28)).toEqual({ ok: true, data: { a: 1 } });
+    expect(SCHEMA_VERSION).toBe(29);
+    expect(migrate({ a: 1 }, 29)).toEqual({ ok: true, data: { a: 1 } });
   });
 
   it('applies the registered migrations in sequence', () => {
@@ -353,18 +353,16 @@ describe("serialization of the perspectives' own arrow layouts (v28)", () => {
         },
       ],
       perspectives: [
-        { id: 'PS', name: 'View', hiddenLayers: [], items: [{ root: 'I1', x: 0, y: 0 }] },
+        { id: 'PS', name: 'View', items: [{ root: 'I1', x: 0, y: 0 }] },
         {
           id: 'PT',
           name: 'Other',
-          hiddenLayers: [],
           items: [{ root: 'I1', x: 0, y: 0 }],
           arrows: [entry],
         },
         {
           id: 'PU',
           name: 'Empty list',
-          hiddenLayers: [],
           items: [{ root: 'I1', x: 0, y: 0 }],
           arrows: [],
         },
@@ -374,13 +372,7 @@ describe("serialization of the perspectives' own arrow layouts (v28)", () => {
     const written = (JSON.parse(text) as { perspectives: Record<string, unknown>[] })
       .perspectives;
     expect(written.map((x) => 'arrows' in x)).toEqual([false, true, false]);
-    expect(Object.keys(written[1] as object)).toEqual([
-      'id',
-      'name',
-      'hiddenLayers',
-      'items',
-      'arrows',
-    ]);
+    expect(Object.keys(written[1] as object)).toEqual(['id', 'name', 'items', 'arrows']);
     const again = ok(text).project;
     expect(again.perspectives[1]?.arrows).toEqual([entry]);
     expect(serialize(again)).toBe(text);

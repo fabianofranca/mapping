@@ -17,7 +17,6 @@ import {
   addContainer,
   applySpecialization,
   createMarking,
-  createProject,
   parseSpecText,
   proposalFilePath,
   serialize,
@@ -30,6 +29,7 @@ import { decodeImage, encodeImage } from '../../mcp/image/codecs';
 import { createRaster, type Raster } from '../../mcp/image/raster';
 import { NOW } from '../model/fixtures';
 import { applyAcceptedOnDisk, readProposal, reviewDecide } from './proposalSupport';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 // BP2 (#2099, decisions 5 to 10): `render_container` and `render_marking` draw a batch, an open
 // proposal or a batch over a proposal, without writing anything.
@@ -155,7 +155,7 @@ beforeAll(async () => {
   cpSync('mcp/fonts/MappingMono-Bold.ttf', join(pkg, 'fonts', 'Acme.ttf'));
   const parsed = parseSpecText(readFileSync(join(lib, 'lib.spec.json'), 'utf8'));
   if (!parsed.ok) throw new Error(`invalid spec: ${JSON.stringify(parsed)}`);
-  let p = createProject({
+  let p = projectWithLayer({
     name: 'Telas',
     now: NOW,
     firstLayer: { id: LAYER, name: 'Layer 1', color: '#D32F2F' },

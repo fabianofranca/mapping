@@ -323,7 +323,11 @@ export const operationSchema = z.discriminatedUnion('op', [
   z.object({
     op: z.literal('create_layer'),
     as: alias,
-    name: z.string(),
+    name: z
+      .string()
+      .describe(
+        'Name of the free layer. A free layer lives only while it has annotations: create its first annotation (`create_annotation` with `layer` set to this one, by alias) in the same batch, or the layer is not created (warning `layer-without-annotation`). It goes to the end of the order.',
+      ),
     color: z
       .string()
       .optional()
@@ -338,12 +342,16 @@ export const operationSchema = z.discriminatedUnion('op', [
   z.object({
     op: z.literal('move_layer'),
     layer,
-    index: int.min(0).describe('New position (0 = first).'),
+    index: int
+      .min(0)
+      .describe(
+        'Accepted and does nothing, with a warning: the layer order follows the creation order and cannot be changed.',
+      ),
   }),
   z.object({
     op: z.literal('delete_layer'),
     layer: layer.describe(
-      'Free-form layer to delete (with its annotations and the ones linked to them).',
+      'Free-form layer to delete (with its annotations and the ones linked to them, and so the layer itself).',
     ),
   }),
   // Pages
@@ -408,7 +416,7 @@ export const operationSchema = z.discriminatedUnion('op', [
       .string()
       .optional()
       .describe(
-        'Where it starts from: `"empty"` (the default: no roots), `"main"` (every root of the project at its Full position, like the app\'s **Start from** Full) or another perspective (id, name or alias: a copy of its roots and positions). A copy never takes hidden layers. The words `empty` and `main` always mean those starts.',
+        'Where it starts from: `"empty"` (the default: no roots), `"main"` (every root of the project at its Full position, like the app\'s **Start from** Full) or another perspective (id, name or alias: a copy of its roots and positions). The words `empty` and `main` always mean those starts.',
       ),
   }),
   z.object({

@@ -21,7 +21,6 @@ export type Shortcut =
   /** Shift+2: frames the selection (zoom and view center). */
   | { readonly kind: 'fit-selection' }
   | { readonly kind: 'export' }
-  | { readonly kind: 'layers' }
   | { readonly kind: 'help' }
   | { readonly kind: 'settings' }
   /** Alt+L: locks or unlocks the selected item. */
@@ -43,7 +42,6 @@ export const SHORTCUT_LABELS = {
   undo: 'Ctrl+Z',
   redo: 'Ctrl+Shift+Z',
   export: 'Ctrl+E',
-  layers: 'Ctrl+L',
   help: 'F1',
   settings: 'Ctrl+,',
   toggleLock: 'Alt+L',
@@ -160,7 +158,6 @@ const MOD_KEYS: Readonly<Record<string, Shortcut>> = {
   c: { kind: 'copy-reference' },
   e: { kind: 'export' },
   g: { kind: 'wrap' },
-  l: { kind: 'layers' },
   ',': { kind: 'settings' },
   '=': { kind: 'zoom', factor: ZOOM_STEP },
   '+': { kind: 'zoom', factor: ZOOM_STEP },

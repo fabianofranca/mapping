@@ -163,7 +163,6 @@ describe('dictionaries', () => {
       // The canvas name and the "Container" label are the same in both languages.
       'canvas.name',
       'crumbs.canvas',
-      'marking.container',
       'multi.containers',
       // Words that are the same in both languages (component library, B3).
       'library.container',

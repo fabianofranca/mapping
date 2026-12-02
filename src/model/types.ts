@@ -4,7 +4,7 @@ import type { Spec } from './spec';
 // Types of the `mapping.json` (schema v28). See docs/FORMAT.md. Everything is `readonly`: the model is immutable and
 // the operations always return a new project.
 
-export const SCHEMA_VERSION = 28;
+export const SCHEMA_VERSION = 29;
 /** Longest `containers[].variantGroup` the file accepts (v26). */
 export const MAX_VARIANT_GROUP_LENGTH = 64;
 /** Drawing mode (v24): axis → entry of the specializations' `tokens` (the same shape as a token selection). */
@@ -405,8 +405,8 @@ export interface PerspectiveArrow {
 }
 
 /**
- * Perspective (v16): a cut of the project. Which roots appear (`items`), where they sit on the
- * canvas and which layers are hidden. The content is the project's; only the roots' position
+ * Perspective (v16): a cut of the project. Which roots appear (`items`) and where they sit on the
+ * canvas (v29: it no longer hides layers). The content is the project's; only the roots' position
  * changes. The `mapping.json` stores only the "For everyone" ones; the "Only me" ones stay in the
  * browser, in the same format.
  */
@@ -414,8 +414,6 @@ export interface Perspective {
   readonly id: string;
   /** Unique among the perspectives, case-insensitive. */
   readonly name: string;
-  /** Layers hidden in this perspective (a new layer is born visible). */
-  readonly hiddenLayers: readonly string[];
   /** One entry per root, no repeats. */
   readonly items: readonly PerspectiveItem[];
   /**

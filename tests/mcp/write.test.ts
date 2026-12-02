@@ -21,6 +21,7 @@ import { encodeJpegWithExif, encodePng, quadrants, webpSize } from './images';
 import {
   errorOf,
   hashOf,
+  ok,
   propose,
   readProject,
   readProposal,
@@ -285,8 +286,7 @@ describe('script 13.9 created through the MCP', () => {
     const created = await mcp.call('create_project', {
       path: 'new/cadastro-mcp',
       name: 'Cadastro',
-      firstLayerName: 'Lataria',
-      // The script is not about notes: the starting project is just the "Lataria" layer.
+      // The script is not about notes: the starting project has no layer at all.
       notes: false,
     });
     expect(created.isError).toBe(false);
@@ -381,7 +381,13 @@ describe('script 13.9 created through the MCP', () => {
       width: 1000,
       height: 2000,
     });
-    expect(normalize(onDisk)).toEqual(normalize(cadastroProject()));
+    // The fixture starts with an unused free layer; a project created by the MCP has none.
+    const script = cadastroProject();
+    const expected = {
+      ...script,
+      layers: script.layers.filter((l) => l.name !== 'Lataria'),
+    };
+    expect(normalize(onDisk)).toEqual(normalize(expected));
     expect(readProposal(dir, proposed.proposal.id).status).toBe('applied');
   });
 
@@ -749,8 +755,15 @@ describe('project with an old schema', () => {
     const dir = ws.projectDir('legado');
     const path = join(dir, 'mapping.json');
     const before = hashOf(path);
+    // A free layer lives only with an annotation (stage #3180): the batch creates both.
+    const marking = ok(
+      await mcp.call<{ markings: { ref: string }[] }>('list_markings', {
+        project: 'legado',
+      }),
+    ).markings[0]!.ref;
     const proposed = await propose(mcp, 'legado', [
-      { op: 'create_layer', name: 'Notas' },
+      { op: 'create_layer', as: '$notas', name: 'Notas' },
+      { op: 'create_annotation', marking, layer: '$notas', name: 'Nota' },
     ]);
     expect(proposed.proposed).toBe(true);
     // Neither the migration nor the backup is the agent's: they are left for the app's first write.
@@ -759,7 +772,7 @@ describe('project with an old schema', () => {
     expect(readProposal(dir, proposed.proposal.id).baseRevision).toBe(0);
 
     const saved = acceptAllAndApply(dir, proposed.proposal.id);
-    expect(saved.schemaVersion).toBe(28);
+    expect(saved.schemaVersion).toBe(29);
     expect(saved.platformRepos).toEqual({});
     expect(saved.layers.at(-1)!.name).toBe('Notas');
   });

@@ -6,7 +6,6 @@ import {
   addBackgroundContainer,
   applyAccepted,
   buildProposal,
-  createProject,
   decide,
   parseProposal,
   reviewTree,
@@ -15,13 +14,14 @@ import {
   setProjectDrawingMode,
   usesDrawingMode,
 } from '../../src/model';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 // Phase CF6: the drawing mode in a proposal (`project` entity, the container's `drawingMode` field)
 // and the map axis -> entry, written in `formatVersion` 12 only when the proposal uses it.
 
 const AT = '2026-11-07T10:00:00.000Z';
 const base = addBackgroundContainer(
-  createProject({
+  projectWithLayer({
     name: 'Test',
     now: AT,
     firstLayer: { id: 'l1', name: 'Layer 1', color: '#FF0000' },

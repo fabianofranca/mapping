@@ -124,7 +124,6 @@ export function shortcutGroups(): readonly ShortcutGroup[] {
       title: t('shortcuts.group.project'),
       rows: [
         row('shortcuts.export', combo(SHORTCUT_LABELS.export)),
-        row('shortcuts.layers', combo(SHORTCUT_LABELS.layers)),
         row('shortcuts.help', combo(SHORTCUT_LABELS.help)),
         row('shortcuts.settings', ['Ctrl', ',']),
       ],

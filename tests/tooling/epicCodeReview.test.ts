@@ -72,7 +72,7 @@ describe('CN1 — the nightly CR skips the epics with a CR at the closing', () =
     expect(reviewerMessage).toContain('{nome}');
     expect(reviewerMessage).toContain('{pr}');
     expect(reviewerMessage).toContain('{sha}');
-    expect(reviewerMessage).toContain('Read CLAUDE.md before starting.');
+    expect(reviewerMessage).toContain('Read AGENTS.md before starting.');
     expect(reviewerMessage).not.toContain('<nome>');
     expect(reviewerMessage).not.toContain('<pr>');
     expect(reviewerMessage).not.toContain('<sha>');

@@ -546,12 +546,4 @@ describe('useExternalChanges', () => {
       await session.close();
     });
   });
-
-  it('hidden layers stay as they were', () => {
-    const harness = createHarness(sampleProject());
-    mount(harness);
-    harness.ui.hiddenLayers.value = new Set(['L2']);
-    reloadsOf(harness).value++;
-    expect([...harness.ui.hiddenLayers.value]).toEqual(['L2']);
-  });
 });

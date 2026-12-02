@@ -200,7 +200,6 @@ describe('project shapes', () => {
     expect(all.map((s) => s.arrow.id)).toEqual(['r1']);
     expect(visibleArrowShapes(p, NONE)).toBe(all);
     expect(visibleArrowShapes(p, new Map([['a3', 'hidden' as const]]))).toEqual([]);
-    expect(visibleArrowShapes(p, new Map([['a1', 'dim' as const]]))).toHaveLength(1);
     expect(visibleArrowShapes(null, NONE)).toEqual([]);
     const base = visibleArrowShapes(p, NONE);
     // An edit that does not touch the arrows returns the same array (the layer is not redone).

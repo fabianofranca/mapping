@@ -32,8 +32,8 @@ describe('editor shortcuts', () => {
     expect(shortcutFor(key('¬', { alt: true }, 'KeyL'))).toEqual({ kind: 'toggle-lock' });
     expect(shortcutFor(key('l', { alt: true, shift: true }))).toBeNull();
     expect(shortcutFor(key('l', { alt: true, ctrl: true }))).toBeNull();
-    // Ctrl+L is still the Layers window and L alone does nothing.
-    expect(shortcutFor(key('l', { ctrl: true }))).toEqual({ kind: 'layers' });
+    // Ctrl+L belonged to the removed Layers window: it does nothing, and neither does L alone.
+    expect(shortcutFor(key('l', { ctrl: true }))).toBeNull();
     expect(shortcutFor(key('l'))).toBeNull();
   });
 
@@ -100,10 +100,8 @@ describe('editor shortcuts', () => {
       kind: 'toggle-window',
       window: 'list',
     });
-    expect(shortcutFor(key('2', { ctrl: true, shift: true }))).toEqual({
-      kind: 'toggle-window',
-      window: 'layers',
-    });
+    // Ctrl+Shift+2 belonged to the removed Layers window.
+    expect(shortcutFor(key('2', { ctrl: true, shift: true }))).toBeNull();
     expect(shortcutFor(key('5', { ctrl: true, shift: true }))).toEqual({
       kind: 'toggle-window',
       window: 'incomplete',
@@ -202,7 +200,7 @@ describe('editor shortcuts', () => {
     expect(SHORTCUT_LABELS.fitAll).toBe('Shift+1');
   });
 
-  it('zoom, export, layers, help and settings', () => {
+  it('zoom, export, help and settings', () => {
     expect(shortcutFor(key('=', { ctrl: true }))).toMatchObject({ kind: 'zoom' });
     // Ctrl+Shift+= (Ctrl++ on the US keyboard) also zooms in (#971, item 5).
     expect(shortcutFor(key('+', { ctrl: true, shift: true }))).toMatchObject({
@@ -214,7 +212,8 @@ describe('editor shortcuts', () => {
     expect(shortcutFor(key('-', { ctrl: true }))).toMatchObject({ kind: 'zoom' });
     expect(shortcutFor(key('0', { ctrl: true }))).toEqual({ kind: 'zoom-reset' });
     expect(shortcutFor(key('e', { ctrl: true }))).toEqual({ kind: 'export' });
-    expect(shortcutFor(key('l', { ctrl: true }))).toEqual({ kind: 'layers' });
+    // Ctrl+L belonged to the removed Layers window: it does nothing.
+    expect(shortcutFor(key('l', { ctrl: true }))).toBeNull();
     expect(shortcutFor(key(',', { ctrl: true }))).toEqual({ kind: 'settings' });
     expect(shortcutFor(key('F1'))).toEqual({ kind: 'help' });
   });

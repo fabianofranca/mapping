@@ -633,7 +633,6 @@ describe('a proposal and the arrow layouts of the perspectives (v28, decision 13
         {
           id: 'PS',
           name: 'View',
-          hiddenLayers: [],
           items: [
             { root: 'I1', x: 0, y: 0 },
             { root: 'I2', x: 5000, y: 0 },

@@ -1,24 +1,30 @@
-// CLAUDE.md enters the context of every session and every subagent: it stays lean, and the
-// delivery process lives in docs/PROCESS.md (stage #1306).
-import { readFileSync } from 'node:fs';
+// AGENTS.md (and its CLAUDE.md symlink) enters the context of every session and every subagent: it stays lean, and the
+// delivery process lives in docs/PROCESS.md (stage #1306; moved to AGENTS.md in stage #3442, H1).
+import { lstatSync, readFileSync, readlinkSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 const read = (path: string): string => readFileSync(path, 'utf8');
 const LIMIT = 15000;
 
-describe('lean CLAUDE.md', () => {
+describe('lean AGENTS.md', () => {
   it(`has at most ${LIMIT} characters`, () => {
-    expect(read('CLAUDE.md').length).toBeLessThanOrEqual(LIMIT);
+    expect(read('AGENTS.md').length).toBeLessThanOrEqual(LIMIT);
+  });
+
+  it('CLAUDE.md is a relative symlink to AGENTS.md with identical content', () => {
+    expect(lstatSync('CLAUDE.md').isSymbolicLink()).toBe(true);
+    expect(readlinkSync('CLAUDE.md')).toBe('AGENTS.md');
+    expect(read('CLAUDE.md')).toBe(read('AGENTS.md'));
   });
 
   it('points to docs/PROCESS.md at the top and in the workflow summary', () => {
-    const claude = read('CLAUDE.md');
-    const project = claude.slice(
-      claude.indexOf('## Project'),
-      claude.indexOf('## Stack'),
+    const agents = read('AGENTS.md');
+    const project = agents.slice(
+      agents.indexOf('## Project'),
+      agents.indexOf('## Stack'),
     );
     expect(project).toContain('docs/PROCESS.md');
-    const summary = claude.slice(claude.indexOf('## Workflow (summary)'));
+    const summary = agents.slice(agents.indexOf('## Workflow (summary)'));
     expect(summary).toContain('docs/PROCESS.md');
   });
 

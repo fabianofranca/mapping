@@ -24,7 +24,7 @@ const AGENTS_PATH = 'examples/workspace/AGENTS.md';
 /** Sources (relative to the root) of the published files: `releaseInputs.mjs` spreads them into the inputs list. */
 export const WORKSPACE_SOURCES = [
   'examples/workspace/setup.sh',
-  '.claude/skills/spec-author/SKILL.md',
+  '.agents/skills/spec-author/SKILL.md',
   AGENTS_PATH,
   'examples/workspace/watch-comments.mjs',
   'examples/workspace/.agents/skills/watch-conversations/SKILL.md',

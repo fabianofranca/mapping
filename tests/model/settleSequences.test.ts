@@ -12,7 +12,6 @@ import {
   arriveInPrincipal,
   buildPerspective,
   createMarking,
-  createProject,
   moveContainer,
   moveItems,
   moveMarking,
@@ -40,6 +39,7 @@ import type { SettleOptions } from '../../src/model/hierarchySettle';
 import { COMPONENT_LAYER, materialize } from '../support/structureFixtures';
 import { SPEC_ID, componentProject } from './componentFixtures';
 import { AT, decided, propose } from './proposalFixtures';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 // Equivalence by sequences of public operations (#882, decision 5): for each operation that settles,
 // what `settleFrom` returns is EQUAL to the whole settle (`settleHierarchy(next, { before })`) of the same
@@ -599,7 +599,7 @@ function startProject(rng: Rng, seed: number): { p: Project; counter: { n: numbe
   const next = (prefix: string): string => `${prefix}${seed}-${counter.n++}`;
   let p = check.natures
     ? componentProject()
-    : createProject({
+    : projectWithLayer({
         name: 'Sequences',
         now: '2026-11-09T12:00:00.000Z',
         firstLayer: { id: 'L1', name: 'Layer', color: '#D32F2F' },

@@ -29,7 +29,6 @@ type Setup = ReturnType<typeof setup>;
 
 function readAll({ derived }: Setup) {
   return [
-    derived.visibleLayers.value,
     derived.issues.value,
     derived.annotationsByMarking.value,
     derived.layerDots.value,
@@ -43,9 +42,9 @@ function readAll({ derived }: Setup) {
 
 describe('derived state growth (n = 1,250, 4n = 5,000 markings)', () => {
   it('reads everything once and checks that there is something to measure', () => {
-    const [layers, , annotations, dots, visibility, incomplete, listing, , count] =
-      readAll(setup(100));
-    expect(layers.length).toBeGreaterThan(0);
+    const [, annotations, dots, visibility, incomplete, listing, , count] = readAll(
+      setup(100),
+    );
     expect(annotations.size).toBeGreaterThan(0);
     expect(dots.size).toBeGreaterThan(0);
     expect(visibility.size).toBeGreaterThan(0);
@@ -55,7 +54,7 @@ describe('derived state growth (n = 1,250, 4n = 5,000 markings)', () => {
   });
 
   it(
-    'recomputes visible layers, indicators, visibility, pending items and list on a new version',
+    'recomputes indicators, visibility, pending items and list on a new version',
     GROWTH_OPTIONS,
     () => {
       expectLinearGrowth('editor derived state', {

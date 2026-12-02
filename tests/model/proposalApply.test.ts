@@ -12,7 +12,6 @@ import {
   deserialize,
   getAnnotationIssues,
   moveContainer,
-  moveLayer,
   moveMarking,
   previewProject,
   removeAnnotation,
@@ -53,7 +52,7 @@ import {
   type Proposal,
   type SpecMigrationStep,
 } from '../../src/model';
-import { emptyProject, sampleProject } from './fixtures';
+import { emptyProject, moveLayerForTest, sampleProject } from './fixtures';
 import { AT, LATER, changeOf, decided, propose } from './proposalFixtures';
 import {
   annotationOf,
@@ -201,8 +200,8 @@ const scenarios: [string, () => [Project, Project]][] = [
       let after = addLayer(base, { id: 'L4', name: 'Lights', color: '#E65100' });
       after = renameLayer(after, 'L1', 'Paint');
       after = setLayerColor(after, 'L1', '#000000');
-      after = moveLayer(after, 'L3', 0);
-      after = moveLayer(after, 'L4', 1);
+      after = moveLayerForTest(after, 'L3', 0);
+      after = moveLayerForTest(after, 'L4', 1);
       after = removeLayer(after, 'L2');
       return [base, after];
     },

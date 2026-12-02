@@ -64,7 +64,7 @@ export interface CanvasTokens {
   /** Alert as text over `surface`/`card` (the canvas `warning` color has no contrast there). */
   readonly warningText: string;
   readonly opacity: {
-    /** Marking with no annotation in the visible layers. */
+    /** Dimmed opacity (a body that must not compete with the rest). */
     readonly dimmed: number;
     /** Ghost of the quick review (the proposal drawn translucent over the canvas). */
     readonly ghost: number;

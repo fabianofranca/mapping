@@ -1,5 +1,4 @@
 import { signal } from '@preact/signals';
-import { MARKING_DISPLAY_MODES, type MarkingDisplayMode } from '../model';
 import { readSetting, writeSetting } from '../utils/safeStorage';
 
 export const LOCALES = ['pt-BR', 'en-US'] as const;
@@ -23,7 +22,6 @@ export function detectLocale(language: string | undefined): Locale {
 
 const LOCALE_KEY = 'mapping.locale';
 const THEME_KEY = 'mapping.theme';
-const MARKING_DISPLAY_KEY = 'mapping.markingDisplay';
 const COMPONENTS_ON_PHOTOS_KEY = 'mapping.showComponentsOnPhotos';
 
 const storedLocale = readSetting(LOCALE_KEY);
@@ -36,21 +34,6 @@ export const locale = signal<Locale>(
 export const theme = signal<ThemePreference>(
   isTheme(storedTheme) ? storedTheme : 'system',
 );
-
-export function isMarkingDisplayMode(value: unknown): value is MarkingDisplayMode {
-  return MARKING_DISPLAY_MODES.some((m) => m === value);
-}
-
-const storedDisplay = readSetting(MARKING_DISPLAY_KEY);
-/** Markings without an annotation: show all, dim (default) or hide. Per device. */
-export const markingDisplay = signal<MarkingDisplayMode>(
-  isMarkingDisplayMode(storedDisplay) ? storedDisplay : 'dim',
-);
-
-export function setMarkingDisplay(value: MarkingDisplayMode): void {
-  markingDisplay.value = value;
-  writeSetting(MARKING_DISPLAY_KEY, value);
-}
 
 export function setLocale(value: Locale): void {
   locale.value = value;

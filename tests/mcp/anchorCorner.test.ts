@@ -8,7 +8,6 @@ import {
   applySpecialization,
   approximateMeasurer,
   createMarking,
-  createProject,
   serialize,
   setMarkingAnchor,
   type Project,
@@ -28,6 +27,7 @@ import {
 import { NOW } from '../model/fixtures';
 import { ok, propose, readProposal } from './proposalSupport';
 import { connect, type Connection } from './workspace';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 // Corner alignment in the MCP (stage #2093, CC3, decisions 12, 13 and 15): `create_marking` with
 // `anchor: { to, side: top, align: corner-end }` and no `rect` is born centered on the corner,
@@ -52,7 +52,7 @@ let loaded: LoadedProject;
 let mcp: Connection;
 
 function project(): Project {
-  let p = createProject({
+  let p = projectWithLayer({
     name: 'Screens',
     now: NOW,
     firstLayer: { id: LAYER, name: 'Layer 1', color: '#D32F2F' },

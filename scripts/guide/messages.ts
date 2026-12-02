@@ -130,7 +130,7 @@ const enUS: GuideMessages = {
   main: '{ui:perspective.principal}',
   layersLabel: '{ui:layer.title}',
   detailsLabel: '{ui:panel.details}',
-  hint: 'Each outline is a marking, in the color of the layer of its annotation. Click a layer to hide or show it. The perspective narrows the tabs and the layers.',
+  hint: 'Each outline is a marking, in the color of the layer of its annotation. The perspective narrows the tabs.',
   proposalHeading: 'The example proposal',
   proposalText:
     'In the <b>{ui:proposals.title}</b> window (<kbd>Ctrl+Shift+7</kbd>) there is a ready-made proposal, written by an agent: <b>{n:proposalTitle}</b>. Click <b>{ui:proposals.action.review}</b>, compare <b>{ui:review.view.before}</b> × <b>{ui:review.view.after}</b> and accept or reject each change; at the end, <b>{ui:review.applyCount|count=N}</b>.',
@@ -159,9 +159,9 @@ const enUS: GuideMessages = {
     'Click a marking in the container to see its annotations. This container has %count markings.',
   and: ' and ',
   perspectivesIntro:
-    'A <b>perspective</b> is a slice of the project: which items show, where they sit and which layers are visible. <b>{ui:perspective.principal}</b> shows everything and is where the review of a proposal opens. The picker above the tabs does what the app’s does; this example has ',
+    'A <b>perspective</b> is a slice of the project: which items show and where they sit. <b>{ui:perspective.principal}</b> shows everything and is where the review of a proposal opens. The picker above the tabs does what the app’s does; this example has ',
   perspectivesApp:
-    ": each one shows only its containers (in the tabs) and hides its layers (in the chips). In the app, <b>{ui:perspective.picker.new}</b> creates another, for <b>{ui:perspective.new.whoAll}</b> (saved in <code>mapping.json</code>) or <b>{ui:perspective.new.whoMine}</b> (stays in this browser, so it is not in the example). <b>{ui:perspective.menu.send}</b> shows an item in another one too and <b>{ui:perspective.menu.remove}</b> removes it only from there; dragging changes only the position in the open perspective, and an arrow's sides, route and style edited in a perspective stay in it (<b>{ui:arrow.layout.useFull}</b> goes back to Full's). ",
+    ": each one shows only its containers (in the tabs). In the app, <b>{ui:perspective.picker.new}</b> creates another, for <b>{ui:perspective.new.whoAll}</b> (saved in <code>mapping.json</code>) or <b>{ui:perspective.new.whoMine}</b> (stays in this browser, so it is not in the example). <b>{ui:perspective.menu.send}</b> shows an item in another one too and <b>{ui:perspective.menu.remove}</b> removes it only from there; dragging changes only the position in the open perspective, and an arrow's sides, route and style edited in a perspective stay in it (<b>{ui:arrow.layout.useFull}</b> goes back to Full's). ",
   perspectivesArrival:
     'What is born in a perspective reaches {ui:perspective.principal} with the <b>{ui:perspective.canvas.cameFrom|name=…}</b> badge: the note “%item” came from %from (the status bar says <b>{ui:perspective.status.arrivals|count=%count}</b>), and <b>{ui:editor.dismiss}</b> removes the notice. ',
   perspectivesEnd: 'This guide does not draw the note or the positions.',
@@ -178,8 +178,8 @@ const enUS: GuideMessages = {
     },
     {
       t: 'Layers',
-      p: 'A marking can have several annotations, each one in a <b>layer</b> (<b>{ui:layer.title}</b> window, <kbd>Ctrl+Shift+2</kbd>). The {n:registerButton} button has a component, two events and a note. Layers tied to a specialization ({n:sdui}, {n:dataModel}, {n:material3Compose}) come with ready-made fields; free ones ({n:questions}, Model) accept whatever you want.',
-      try: 'Hide the “{n:events}” layer and watch the outline change color.',
+      p: 'A marking can have several annotations, each one in a <b>layer</b>. The {n:registerButton} button has a component, two events and a note. Layers tied to a specialization ({n:sdui}, {n:dataModel}, {n:material3Compose}) come with ready-made fields; free ones ({n:questions}, Model) accept whatever you want.',
+      try: 'Click the “{n:registerButton}” marking and read the layer of each annotation.',
     },
     {
       t: '{n:sdui} specialization',
@@ -259,7 +259,7 @@ const ptBR: GuideMessages = {
   main: '{ui:perspective.principal}',
   layersLabel: '{ui:layer.title}',
   detailsLabel: '{ui:panel.details}',
-  hint: 'Cada contorno é uma marcação, na cor da camada da sua anotação. Clique na camada para ocultar ou mostrar. A perspectiva recorta as abas e as camadas.',
+  hint: 'Cada contorno é uma marcação, na cor da camada da sua anotação. A perspectiva recorta as abas.',
   proposalHeading: 'A proposta de exemplo',
   proposalText:
     'Na janela <b>{ui:proposals.title}</b> (<kbd>Ctrl+Shift+7</kbd>) há uma proposta pronta, escrita por um agente: <b>{n:proposalTitle}</b>. Clique em <b>{ui:proposals.action.review}</b>, compare <b>{ui:review.view.before}</b> × <b>{ui:review.view.after}</b> e aceite ou rejeite cada mudança; no fim, <b>{ui:review.applyCount|count=N}</b>.',
@@ -288,9 +288,9 @@ const ptBR: GuideMessages = {
     'Clique numa marcação do container para ver as anotações dela. Este container tem %count marcações.',
   and: ' e ',
   perspectivesIntro:
-    'Uma <b>perspectiva</b> é um recorte do projeto: quais itens aparecem, onde ficam e quais camadas se veem. A <b>{ui:perspective.principal}</b> mostra tudo e é onde a revisão de uma proposta abre. O seletor acima das abas faz o que o da app faz; este exemplo traz ',
+    'Uma <b>perspectiva</b> é um recorte do projeto: quais itens aparecem e onde ficam. A <b>{ui:perspective.principal}</b> mostra tudo e é onde a revisão de uma proposta abre. O seletor acima das abas faz o que o da app faz; este exemplo traz ',
   perspectivesApp:
-    ': cada uma mostra só os containers dela (nas abas) e esconde as camadas dela (nos chips). Na app, <b>{ui:perspective.picker.new}</b> cria outra, para <b>{ui:perspective.new.whoAll}</b> (grava no <code>mapping.json</code>) ou <b>{ui:perspective.new.whoMine}</b> (fica neste navegador, por isso não está no exemplo). <b>{ui:perspective.menu.send}</b> mostra um item também em outra e <b>{ui:perspective.menu.remove}</b> o tira só dali; arrastar muda só a posição na perspectiva aberta, e os lados, o trajeto e o estilo de uma seta editados numa perspectiva ficam nela (<b>{ui:arrow.layout.useFull}</b> volta ao da Completa). ',
+    ': cada uma mostra só os containers dela (nas abas). Na app, <b>{ui:perspective.picker.new}</b> cria outra, para <b>{ui:perspective.new.whoAll}</b> (grava no <code>mapping.json</code>) ou <b>{ui:perspective.new.whoMine}</b> (fica neste navegador, por isso não está no exemplo). <b>{ui:perspective.menu.send}</b> mostra um item também em outra e <b>{ui:perspective.menu.remove}</b> o tira só dali; arrastar muda só a posição na perspectiva aberta, e os lados, o trajeto e o estilo de uma seta editados numa perspectiva ficam nela (<b>{ui:arrow.layout.useFull}</b> volta ao da Completa). ',
   perspectivesArrival:
     'O que nasce numa perspectiva chega à {ui:perspective.principal} com o selo <b>{ui:perspective.canvas.cameFrom|name=…}</b>: a nota “%item” veio de %from (a barra de status diz <b>{ui:perspective.status.arrivals|count=%count}</b>), e <b>{ui:editor.dismiss}</b> tira o aviso. ',
   perspectivesEnd: 'Este guia não desenha a nota nem as posições.',
@@ -307,8 +307,8 @@ const ptBR: GuideMessages = {
     },
     {
       t: 'Camadas',
-      p: 'Uma marcação pode ter várias anotações, cada uma em uma <b>camada</b> (janela <b>{ui:layer.title}</b>, <kbd>Ctrl+Shift+2</kbd>). O botão {n:registerButton} tem componente, dois eventos e uma nota. Camadas ligadas a uma especialização ({n:sdui}, {n:dataModel}, {n:material3Compose}) trazem campos prontos; as livres ({n:questions}, Model) aceitam o que você quiser.',
-      try: 'Oculte a camada “{n:events}” e veja o contorno mudar de cor.',
+      p: 'Uma marcação pode ter várias anotações, cada uma em uma <b>camada</b>. O botão {n:registerButton} tem componente, dois eventos e uma nota. Camadas ligadas a uma especialização ({n:sdui}, {n:dataModel}, {n:material3Compose}) trazem campos prontos; as livres ({n:questions}, Model) aceitam o que você quiser.',
+      try: 'Clique na marcação “{n:registerButton}” e leia a camada de cada anotação.',
     },
     {
       t: 'Especialização {n:sdui}',
@@ -321,7 +321,7 @@ const ptBR: GuideMessages = {
       try: 'Clique no link do campo {n:dataField} para ir ao {n:form}.',
     },
     {
-      t: '{n:events}',
+      t: 'Eventos',
       p: 'O botão tem dois eventos, cada um num <b>papel</b>: a <b>{n:roleAction}</b> no <b>{n:triggerClick}</b> e o <b>{n:roleFeedback}</b> em <b>{n:triggerPress}</b>. Eles ficam na camada {n:events}, separados do visual do componente, e o <b>{ui:typed.linkAction}</b> do botão cria um novo no papel escolhido.',
       try: 'Veja em {ui:annotation.linkedHeading} o evento de cada papel e leia as ações no painel.',
     },
