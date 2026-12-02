@@ -13,8 +13,10 @@ Annotation type: `lazy-vertical-grid` (Layout layer).
 | `verticalSpacing`   | Vertical spacing (dp)     | number | no       |                         |         | Space between the grid rows in dp (verticalArrangement).                                              |
 | `horizontalSpacing` | Horizontal spacing (dp)   | number | no       |                         |         | Space between the grid columns in dp (horizontalArrangement).                                         |
 | `contentPadding`    | Content padding (dp)      | number | no       |                         |         | Inner padding of the grid in dp (PaddingValues). Empty = 0.                                           |
-| `width`             | Width                     | enum   | no       | `wrap`, `fill`, `fixed` | `wrap`  | wrap fits the content, fill takes all the available width and fixed uses the marking's width (dp).    |
-| `height`            | Height                    | enum   | no       | `wrap`, `fill`, `fixed` | `wrap`  | wrap fits the content, fill takes all the available height and fixed uses the marking's height (dp).  |
+| `width`             | Width                     | enum   | no       | `wrap`, `fill`, `fixed` | `wrap`  | wrap fits the content, fill takes all the available width and fixed uses Fixed width (dp).            |
+| `fixedWidth`        | Fixed width (dp)          | number | no       |                         |         | Width in dp when Width is fixed. Dragging the marking's edge writes it.                               |
+| `height`            | Height                    | enum   | no       | `wrap`, `fill`, `fixed` | `wrap`  | wrap fits the content, fill takes all the available height and fixed uses Fixed height (dp).          |
+| `fixedHeight`       | Fixed height (dp)         | number | no       |                         |         | Height in dp when Height is fixed. Dragging the marking's edge writes it.                             |
 | `weight`            | Weight                    | number | no       |                         |         | Share of the space left over in a Row or Column (Modifier.weight). Empty = no weight.                 |
 
 ## Compose
@@ -39,7 +41,7 @@ LazyVerticalGrid(
 
 Notes from `code` (what the tool hands to the agent):
 
-> Pass `columns = GridCells.Fixed(<columns>)`; with `minColumnWidth` filled, use `GridCells.Adaptive(<minColumnWidth>.dp)` instead. Each child marking becomes an `item { … }` (identical, repeated children become `items(list) { … }`). `verticalSpacing` and `horizontalSpacing` become `Arrangement.spacedBy(<n>.dp)` in `verticalArrangement` and `horizontalArrangement`, and `contentPadding` becomes `PaddingValues(<contentPadding>.dp)`; the grid needs a bounded height. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<marking width>.dp)`/`height(<marking height>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside a Row, Column or FlowRow).
+> Pass `columns = GridCells.Fixed(<columns>)`; with `minColumnWidth` filled, use `GridCells.Adaptive(<minColumnWidth>.dp)` instead. Each child marking becomes an `item { … }` (identical, repeated children become `items(list) { … }`). `verticalSpacing` and `horizontalSpacing` become `Arrangement.spacedBy(<n>.dp)` in `verticalArrangement` and `horizontalArrangement`, and `contentPadding` becomes `PaddingValues(<contentPadding>.dp)`; the grid needs a bounded height. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside a Row, Column or FlowRow).
 
 ## Examples
 

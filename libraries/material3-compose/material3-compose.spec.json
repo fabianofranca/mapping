@@ -951,7 +951,14 @@
               "type": "enum",
               "default": "fill",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available width and fixed uses the marking's width (dp)."
+              "description": "wrap fits the content, fill takes all the available width and fixed uses Fixed width (dp)."
+            },
+            {
+              "key": "fixedWidth",
+              "label": "Fixed width (dp)",
+              "type": "number",
+              "visibleWhen": { "width": "fixed" },
+              "description": "Width in dp when Width is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "height",
@@ -959,7 +966,14 @@
               "type": "enum",
               "default": "fill",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available height and fixed uses the marking's height (dp)."
+              "description": "wrap fits the content, fill takes all the available height and fixed uses Fixed height (dp)."
+            },
+            {
+              "key": "fixedHeight",
+              "label": "Fixed height (dp)",
+              "type": "number",
+              "visibleWhen": { "height": "fixed" },
+              "description": "Height in dp when Height is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "contentColor",
@@ -1259,7 +1273,14 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available width and fixed uses the marking's width (dp)."
+              "description": "wrap fits the content, fill takes all the available width and fixed uses Fixed width (dp)."
+            },
+            {
+              "key": "fixedWidth",
+              "label": "Fixed width (dp)",
+              "type": "number",
+              "visibleWhen": { "width": "fixed" },
+              "description": "Width in dp when Width is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "height",
@@ -1267,7 +1288,14 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available height and fixed uses the marking's height (dp)."
+              "description": "wrap fits the content, fill takes all the available height and fixed uses Fixed height (dp)."
+            },
+            {
+              "key": "fixedHeight",
+              "label": "Fixed height (dp)",
+              "type": "number",
+              "visibleWhen": { "height": "fixed" },
+              "description": "Height in dp when Height is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "weight",
@@ -1521,7 +1549,7 @@
                   "surfaceContainerHighest": "MaterialTheme.colorScheme.surfaceContainerHighest"
                 }
               },
-              "notes": "The children go in `content`, which accepts a single root node (use Row, Column or Box for several). `tonalElevation` is emitted as `tonalElevation = <tonalElevation>.dp` only when filled. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<marking width>.dp)`/`height(<marking height>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
+              "notes": "The children go in `content`, which accepts a single root node (use Row, Column or Box for several). `tonalElevation` is emitted as `tonalElevation = <tonalElevation>.dp` only when filled. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
               "ignore": ["modifier", "content"],
               "signature": "signatures/surface.compose.json",
               "formats": {
@@ -1652,7 +1680,14 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available width and fixed uses the marking's width (dp)."
+              "description": "wrap fits the content, fill takes all the available width and fixed uses Fixed width (dp)."
+            },
+            {
+              "key": "fixedWidth",
+              "label": "Fixed width (dp)",
+              "type": "number",
+              "visibleWhen": { "width": "fixed" },
+              "description": "Width in dp when Width is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "height",
@@ -1660,7 +1695,14 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available height and fixed uses the marking's height (dp)."
+              "description": "wrap fits the content, fill takes all the available height and fixed uses Fixed height (dp)."
+            },
+            {
+              "key": "fixedHeight",
+              "label": "Fixed height (dp)",
+              "type": "number",
+              "visibleWhen": { "height": "fixed" },
+              "description": "Height in dp when Height is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "weight",
@@ -1750,7 +1792,7 @@
                   "surfaceContainerHighest": "MaterialTheme.colorScheme.surfaceContainerHighest"
                 }
               },
-              "notes": "The children go in `content`, stacked in order; each can have `Modifier.align(...)`. `background` becomes `Modifier.background(<color>)` (omit it with `none`) and `padding` becomes `Modifier.padding(<padding>.dp)`, in that order after the size. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<marking width>.dp)`/`height(<marking height>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
+              "notes": "The children go in `content`, stacked in order; each can have `Modifier.align(...)`. `background` becomes `Modifier.background(<color>)` (omit it with `none`) and `padding` becomes `Modifier.padding(<padding>.dp)`, in that order after the size. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
               "ignore": ["modifier"],
               "signature": "signatures/box.compose.json"
             }
@@ -1884,7 +1926,14 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available width and fixed uses the marking's width (dp)."
+              "description": "wrap fits the content, fill takes all the available width and fixed uses Fixed width (dp)."
+            },
+            {
+              "key": "fixedWidth",
+              "label": "Fixed width (dp)",
+              "type": "number",
+              "visibleWhen": { "width": "fixed" },
+              "description": "Width in dp when Width is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "height",
@@ -1892,7 +1941,14 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available height and fixed uses the marking's height (dp)."
+              "description": "wrap fits the content, fill takes all the available height and fixed uses Fixed height (dp)."
+            },
+            {
+              "key": "fixedHeight",
+              "label": "Fixed height (dp)",
+              "type": "number",
+              "visibleWhen": { "height": "fixed" },
+              "description": "Height in dp when Height is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "weight",
@@ -1969,7 +2025,7 @@
                   "surfaceContainerHighest": "MaterialTheme.colorScheme.surfaceContainerHighest"
                 }
               },
-              "notes": "The children go in `content`. With `spacing`, pass `Arrangement.spacedBy(<spacing>.dp)` in place of `horizontalArrangement` (to keep Center or End use `Arrangement.spacedBy(<spacing>.dp, Alignment.CenterHorizontally)` or `Alignment.End`). Build the `modifier` in the order size, `background`, `padding` and, with `scroll = true`, `Modifier.horizontalScroll(rememberScrollState())`. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<marking width>.dp)`/`height(<marking height>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
+              "notes": "The children go in `content`. With `spacing`, pass `Arrangement.spacedBy(<spacing>.dp)` in place of `horizontalArrangement` (to keep Center or End use `Arrangement.spacedBy(<spacing>.dp, Alignment.CenterHorizontally)` or `Alignment.End`). Build the `modifier` in the order size, `background`, `padding` and, with `scroll = true`, `Modifier.horizontalScroll(rememberScrollState())`. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
               "ignore": ["modifier"],
               "signature": "signatures/row.compose.json"
             }
@@ -2111,7 +2167,14 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available width and fixed uses the marking's width (dp)."
+              "description": "wrap fits the content, fill takes all the available width and fixed uses Fixed width (dp)."
+            },
+            {
+              "key": "fixedWidth",
+              "label": "Fixed width (dp)",
+              "type": "number",
+              "visibleWhen": { "width": "fixed" },
+              "description": "Width in dp when Width is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "height",
@@ -2119,7 +2182,14 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available height and fixed uses the marking's height (dp)."
+              "description": "wrap fits the content, fill takes all the available height and fixed uses Fixed height (dp)."
+            },
+            {
+              "key": "fixedHeight",
+              "label": "Fixed height (dp)",
+              "type": "number",
+              "visibleWhen": { "height": "fixed" },
+              "description": "Height in dp when Height is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "weight",
@@ -2196,7 +2266,7 @@
                   "surfaceContainerHighest": "MaterialTheme.colorScheme.surfaceContainerHighest"
                 }
               },
-              "notes": "The children go in `content`. With `spacing`, pass `Arrangement.spacedBy(<spacing>.dp)` in place of `verticalArrangement` (to keep Center or Bottom use `Arrangement.spacedBy(<spacing>.dp, Alignment.CenterVertically)` or `Alignment.Bottom`). Build the `modifier` in the order size, `background`, `padding` and, with `scroll = true`, `Modifier.verticalScroll(rememberScrollState())`. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<marking width>.dp)`/`height(<marking height>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
+              "notes": "The children go in `content`. With `spacing`, pass `Arrangement.spacedBy(<spacing>.dp)` in place of `verticalArrangement` (to keep Center or Bottom use `Arrangement.spacedBy(<spacing>.dp, Alignment.CenterVertically)` or `Alignment.Bottom`). Build the `modifier` in the order size, `background`, `padding` and, with `scroll = true`, `Modifier.verticalScroll(rememberScrollState())`. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
               "ignore": ["modifier"],
               "signature": "signatures/column.compose.json"
             }
@@ -2294,7 +2364,14 @@
               "type": "enum",
               "default": "fill",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available width and fixed uses the marking's width (dp)."
+              "description": "wrap fits the content, fill takes all the available width and fixed uses Fixed width (dp)."
+            },
+            {
+              "key": "fixedWidth",
+              "label": "Fixed width (dp)",
+              "type": "number",
+              "visibleWhen": { "width": "fixed" },
+              "description": "Width in dp when Width is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "height",
@@ -2302,7 +2379,14 @@
               "type": "enum",
               "default": "fill",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available height and fixed uses the marking's height (dp)."
+              "description": "wrap fits the content, fill takes all the available height and fixed uses Fixed height (dp)."
+            },
+            {
+              "key": "fixedHeight",
+              "label": "Fixed height (dp)",
+              "type": "number",
+              "visibleWhen": { "height": "fixed" },
+              "description": "Height in dp when Height is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "weight",
@@ -2365,7 +2449,7 @@
                   "End": "Alignment.End"
                 }
               },
-              "notes": "Each child marking becomes an `item { … }` in `content` (equal, repeated children become `items(list) { … }`). `contentPadding` becomes `PaddingValues(<contentPadding>.dp)` and `spacing` becomes `Arrangement.spacedBy(<spacing>.dp)` in place of `verticalArrangement`. The list needs a bounded height (`fill`, `fixed` or `weight`). Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<marking width>.dp)`/`height(<marking height>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
+              "notes": "Each child marking becomes an `item { … }` in `content` (equal, repeated children become `items(list) { … }`). `contentPadding` becomes `PaddingValues(<contentPadding>.dp)` and `spacing` becomes `Arrangement.spacedBy(<spacing>.dp)` in place of `verticalArrangement`. The list needs a bounded height (`fill`, `fixed` or `weight`). Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
               "ignore": ["modifier", "flingBehavior", "overscrollEffect"],
               "signature": "signatures/lazy-column.compose.json",
               "calls": {
@@ -2459,7 +2543,14 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available width and fixed uses the marking's width (dp)."
+              "description": "wrap fits the content, fill takes all the available width and fixed uses Fixed width (dp)."
+            },
+            {
+              "key": "fixedWidth",
+              "label": "Fixed width (dp)",
+              "type": "number",
+              "visibleWhen": { "width": "fixed" },
+              "description": "Width in dp when Width is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "height",
@@ -2467,7 +2558,14 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available height and fixed uses the marking's height (dp)."
+              "description": "wrap fits the content, fill takes all the available height and fixed uses Fixed height (dp)."
+            },
+            {
+              "key": "fixedHeight",
+              "label": "Fixed height (dp)",
+              "type": "number",
+              "visibleWhen": { "height": "fixed" },
+              "description": "Height in dp when Height is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "weight",
@@ -2530,7 +2628,7 @@
                   "Bottom": "Alignment.Bottom"
                 }
               },
-              "notes": "Each child marking becomes an `item { … }` in `content` (equal, repeated children become `items(list) { … }`). `contentPadding` becomes `PaddingValues(<contentPadding>.dp)` and `spacing` becomes `Arrangement.spacedBy(<spacing>.dp)` in place of `horizontalArrangement`. The list needs a bounded width (`fill` or `fixed`). Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<marking width>.dp)`/`height(<marking height>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
+              "notes": "Each child marking becomes an `item { … }` in `content` (equal, repeated children become `items(list) { … }`). `contentPadding` becomes `PaddingValues(<contentPadding>.dp)` and `spacing` becomes `Arrangement.spacedBy(<spacing>.dp)` in place of `horizontalArrangement`. The list needs a bounded width (`fill` or `fixed`). Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
               "ignore": ["modifier", "flingBehavior", "overscrollEffect"],
               "signature": "signatures/lazy-row.compose.json",
               "calls": {
@@ -2607,7 +2705,14 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available width and fixed uses the marking's width (dp)."
+              "description": "wrap fits the content, fill takes all the available width and fixed uses Fixed width (dp)."
+            },
+            {
+              "key": "fixedWidth",
+              "label": "Fixed width (dp)",
+              "type": "number",
+              "visibleWhen": { "width": "fixed" },
+              "description": "Width in dp when Width is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "height",
@@ -2615,7 +2720,14 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available height and fixed uses the marking's height (dp)."
+              "description": "wrap fits the content, fill takes all the available height and fixed uses Fixed height (dp)."
+            },
+            {
+              "key": "fixedHeight",
+              "label": "Fixed height (dp)",
+              "type": "number",
+              "visibleWhen": { "height": "fixed" },
+              "description": "Height in dp when Height is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "weight",
@@ -2670,7 +2782,7 @@
             "compose": {
               "symbol": "androidx.compose.foundation.lazy.grid.LazyVerticalGrid",
               "path": "compose/foundation/foundation/src/commonMain/kotlin/androidx/compose/foundation/lazy/grid/LazyGridDsl.kt",
-              "notes": "Pass `columns = GridCells.Fixed(<columns>)`; with `minColumnWidth` filled use `GridCells.Adaptive(<minColumnWidth>.dp)` instead. Each child marking becomes an `item { … }` (equal, repeated children become `items(list) { … }`). `verticalSpacing` and `horizontalSpacing` become `Arrangement.spacedBy(<n>.dp)` in `verticalArrangement` and `horizontalArrangement`, and `contentPadding` becomes `PaddingValues(<contentPadding>.dp)`; the grid needs a bounded height. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<marking width>.dp)`/`height(<marking height>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
+              "notes": "Pass `columns = GridCells.Fixed(<columns>)`; with `minColumnWidth` filled use `GridCells.Adaptive(<minColumnWidth>.dp)` instead. Each child marking becomes an `item { … }` (equal, repeated children become `items(list) { … }`). `verticalSpacing` and `horizontalSpacing` become `Arrangement.spacedBy(<n>.dp)` in `verticalArrangement` and `horizontalArrangement`, and `contentPadding` becomes `PaddingValues(<contentPadding>.dp)`; the grid needs a bounded height. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
               "ignore": ["modifier", "flingBehavior", "overscrollEffect"],
               "signature": "signatures/lazy-vertical-grid.compose.json",
               "params": {
@@ -2820,7 +2932,14 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available width and fixed uses the marking's width (dp)."
+              "description": "wrap fits the content, fill takes all the available width and fixed uses Fixed width (dp)."
+            },
+            {
+              "key": "fixedWidth",
+              "label": "Fixed width (dp)",
+              "type": "number",
+              "visibleWhen": { "width": "fixed" },
+              "description": "Width in dp when Width is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "height",
@@ -2828,7 +2947,14 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available height and fixed uses the marking's height (dp)."
+              "description": "wrap fits the content, fill takes all the available height and fixed uses Fixed height (dp)."
+            },
+            {
+              "key": "fixedHeight",
+              "label": "Fixed height (dp)",
+              "type": "number",
+              "visibleWhen": { "height": "fixed" },
+              "description": "Height in dp when Height is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "weight",
@@ -2878,7 +3004,7 @@
                   "Bottom": "Alignment.Bottom"
                 }
               },
-              "notes": "The children go in `content`. `spacing` and `verticalSpacing` become `Arrangement.spacedBy(<n>.dp)` in `horizontalArrangement` and `verticalArrangement`; `maxItemsInEachRow` and `maxLines` are emitted only when filled, and `padding` becomes `Modifier.padding(<padding>.dp)`. Use the overload without the `overflow` parameter, which is the stable one. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<marking width>.dp)`/`height(<marking height>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
+              "notes": "The children go in `content`. `spacing` and `verticalSpacing` become `Arrangement.spacedBy(<n>.dp)` in `horizontalArrangement` and `verticalArrangement`; `maxItemsInEachRow` and `maxLines` are emitted only when filled, and `padding` becomes `Modifier.padding(<padding>.dp)`. Use the overload without the `overflow` parameter, which is the stable one. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
               "ignore": ["modifier"],
               "signature": "signatures/flow-row.compose.json"
             }
@@ -2932,7 +3058,14 @@
               "type": "enum",
               "default": "fixed",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available width and fixed uses the marking's width (dp)."
+              "description": "wrap fits the content, fill takes all the available width and fixed uses Fixed width (dp)."
+            },
+            {
+              "key": "fixedWidth",
+              "label": "Fixed width (dp)",
+              "type": "number",
+              "visibleWhen": { "width": "fixed" },
+              "description": "Width in dp when Width is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "height",
@@ -2940,7 +3073,14 @@
               "type": "enum",
               "default": "fixed",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available height and fixed uses the marking's height (dp)."
+              "description": "wrap fits the content, fill takes all the available height and fixed uses Fixed height (dp)."
+            },
+            {
+              "key": "fixedHeight",
+              "label": "Fixed height (dp)",
+              "type": "number",
+              "visibleWhen": { "height": "fixed" },
+              "description": "Height in dp when Height is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "weight",
@@ -2960,7 +3100,7 @@
             "compose": {
               "symbol": "androidx.compose.foundation.layout.Spacer",
               "path": "compose/foundation/foundation-layout/src/commonMain/kotlin/androidx/compose/foundation/layout/Spacer.kt",
-              "notes": "`Spacer` only takes a `Modifier`: `fixed` becomes `Modifier.width(<marking width>.dp)`/`height(<marking height>.dp)`, `fill` becomes `fillMaxWidth()`/`fillMaxHeight()` and `weight` becomes `Modifier.weight(<weight>f)` (the common use, to push neighbors in a Row or Column). `wrap` takes no space; it has no children.",
+              "notes": "`Spacer` only takes a `Modifier`: `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)`, `fill` becomes `fillMaxWidth()`/`fillMaxHeight()` and `weight` becomes `Modifier.weight(<weight>f)` (the common use, to push neighbors in a Row or Column). `wrap` takes no space; it has no children.",
               "ignore": ["modifier"],
               "signature": "signatures/spacer.compose.json"
             }
@@ -3030,7 +3170,14 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available width and fixed uses the marking's width (dp)."
+              "description": "wrap fits the content, fill takes all the available width and fixed uses Fixed width (dp)."
+            },
+            {
+              "key": "fixedWidth",
+              "label": "Fixed width (dp)",
+              "type": "number",
+              "visibleWhen": { "width": "fixed" },
+              "description": "Width in dp when Width is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "height",
@@ -3038,7 +3185,14 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available height and fixed uses the marking's height (dp)."
+              "description": "wrap fits the content, fill takes all the available height and fixed uses Fixed height (dp)."
+            },
+            {
+              "key": "fixedHeight",
+              "label": "Fixed height (dp)",
+              "type": "number",
+              "visibleWhen": { "height": "fixed" },
+              "description": "Height in dp when Height is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "weight",
@@ -3092,7 +3246,7 @@
                   "Bottom": "Alignment.Bottom"
                 }
               },
-              "notes": "Each child marking is a page: create `val pagerState = rememberPagerState(pageCount = { <number of children> })`, pass `state = pagerState` and pick the child by index in `pageContent = { page -> … }`. `contentPadding` becomes `PaddingValues(<contentPadding>.dp)` and `pageSpacing` becomes `pageSpacing = <pageSpacing>.dp`. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<marking width>.dp)`/`height(<marking height>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
+              "notes": "Each child marking is a page: create `val pagerState = rememberPagerState(pageCount = { <number of children> })`, pass `state = pagerState` and pick the child by index in `pageContent = { page -> … }`. `contentPadding` becomes `PaddingValues(<contentPadding>.dp)` and `pageSpacing` becomes `pageSpacing = <pageSpacing>.dp`. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
               "ignore": [
                 "modifier",
                 "flingBehavior",
@@ -3256,7 +3410,14 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available width and fixed uses the marking's width (dp)."
+              "description": "wrap fits the content, fill takes all the available width and fixed uses Fixed width (dp)."
+            },
+            {
+              "key": "fixedWidth",
+              "label": "Fixed width (dp)",
+              "type": "number",
+              "visibleWhen": { "width": "fixed" },
+              "description": "Width in dp when Width is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "height",
@@ -3264,7 +3425,14 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available height and fixed uses the marking's height (dp)."
+              "description": "wrap fits the content, fill takes all the available height and fixed uses Fixed height (dp)."
+            },
+            {
+              "key": "fixedHeight",
+              "label": "Fixed height (dp)",
+              "type": "number",
+              "visibleWhen": { "height": "fixed" },
+              "description": "Height in dp when Height is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "weight",
@@ -3392,7 +3560,7 @@
                   "Justify": "TextAlign.Justify"
                 }
               },
-              "notes": "`color` and `textAlign` are emitted only when filled; with `maxLines`, consider `overflow = TextOverflow.Ellipsis`. If the app uses string resources, `text` becomes `stringResource(R.string.x)`. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<marking width>.dp)`/`height(<marking height>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
+              "notes": "`color` and `textAlign` are emitted only when filled; with `maxLines`, consider `overflow = TextOverflow.Ellipsis`. If the app uses string resources, `text` becomes `stringResource(R.string.x)`. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
               "ignore": ["modifier"],
               "signature": "signatures/text.compose.json",
               "formats": {
@@ -3844,7 +4012,14 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available width and fixed uses the marking's width (dp)."
+              "description": "wrap fits the content, fill takes all the available width and fixed uses Fixed width (dp)."
+            },
+            {
+              "key": "fixedWidth",
+              "label": "Fixed width (dp)",
+              "type": "number",
+              "visibleWhen": { "width": "fixed" },
+              "description": "Width in dp when Width is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "height",
@@ -3852,7 +4027,14 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available height and fixed uses the marking's height (dp)."
+              "description": "wrap fits the content, fill takes all the available height and fixed uses Fixed height (dp)."
+            },
+            {
+              "key": "fixedHeight",
+              "label": "Fixed height (dp)",
+              "type": "number",
+              "visibleWhen": { "height": "fixed" },
+              "description": "Height in dp when Height is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "weight",
@@ -3901,7 +4083,7 @@
                   "None": "ContentScale.None"
                 }
               },
-              "notes": "`Image` takes a `Painter`: a local image is `Image(painter = painterResource(R.drawable.x), contentDescription, contentScale)`; the remote `url` uses the app's image loader (for example Coil `AsyncImage(model = <url>, contentDescription, contentScale)`), which lives outside androidx and this library. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<marking width>.dp)`/`height(<marking height>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
+              "notes": "`Image` takes a `Painter`: a local image is `Image(painter = painterResource(R.drawable.x), contentDescription, contentScale)`; the remote `url` uses the app's image loader (for example Coil `AsyncImage(model = <url>, contentDescription, contentScale)`), which lives outside androidx and this library. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
               "ignore": ["modifier"],
               "signature": "signatures/image.compose.json"
             }
@@ -5444,7 +5626,14 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available width and fixed uses the marking's width (dp)."
+              "description": "wrap fits the content, fill takes all the available width and fixed uses Fixed width (dp)."
+            },
+            {
+              "key": "fixedWidth",
+              "label": "Fixed width (dp)",
+              "type": "number",
+              "visibleWhen": { "width": "fixed" },
+              "description": "Width in dp when Width is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "height",
@@ -5452,7 +5641,14 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available height and fixed uses the marking's height (dp)."
+              "description": "wrap fits the content, fill takes all the available height and fixed uses Fixed height (dp)."
+            },
+            {
+              "key": "fixedHeight",
+              "label": "Fixed height (dp)",
+              "type": "number",
+              "visibleWhen": { "height": "fixed" },
+              "description": "Height in dp when Height is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "weight",
@@ -5765,7 +5961,7 @@
                 "horizontal": "contentPadding.horizontal",
                 "vertical": "contentPadding.vertical"
               },
-              "notes": "`onClick` connects to the screen's logic and the text goes in `content = { Text(<label>) }`. With `icon` filled, put `Icon(Icons.Filled.<icon>, contentDescription = null, Modifier.size(ButtonDefaults.IconSize))` and `Spacer(Modifier.size(ButtonDefaults.IconSpacing))` before the text. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<marking width>.dp)`/`height(<marking height>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
+              "notes": "`onClick` connects to the screen's logic and the text goes in `content = { Text(<label>) }`. With `icon` filled, put `Icon(Icons.Filled.<icon>, contentDescription = null, Modifier.size(ButtonDefaults.IconSize))` and `Spacer(Modifier.size(ButtonDefaults.IconSpacing))` before the text. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
               "variants": {
                 "field": "style",
                 "cases": {
@@ -7587,7 +7783,14 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available width and fixed uses the marking's width (dp)."
+              "description": "wrap fits the content, fill takes all the available width and fixed uses Fixed width (dp)."
+            },
+            {
+              "key": "fixedWidth",
+              "label": "Fixed width (dp)",
+              "type": "number",
+              "visibleWhen": { "width": "fixed" },
+              "description": "Width in dp when Width is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "height",
@@ -7595,7 +7798,14 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available height and fixed uses the marking's height (dp)."
+              "description": "wrap fits the content, fill takes all the available height and fixed uses Fixed height (dp)."
+            },
+            {
+              "key": "fixedHeight",
+              "label": "Fixed height (dp)",
+              "type": "number",
+              "visibleWhen": { "height": "fixed" },
+              "description": "Height in dp when Height is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "weight",
@@ -7664,7 +7874,7 @@
                 "suffix": "suffix",
                 "supportingText": "supportingText"
               },
-              "notes": "`value` and `onValueChange` connect to a screen state. Filled `label`, `placeholder` and `supportingText` become `{ Text(<field>) }`; `leadingIcon` and `trailingIcon` become `{ Icon(Icons.Filled.<name>, contentDescription = <leadingIconDescription or trailingIconDescription>) }` (`null` when the description is empty). `maxLines` is emitted only when filled; filled and outlined do not require an opt-in. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<marking width>.dp)`/`height(<marking height>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow). The trailing icon is the action (clear, show the password): its description is required by the accessibility audit; the leading one is decorative when it has no description.",
+              "notes": "`value` and `onValueChange` connect to a screen state. Filled `label`, `placeholder` and `supportingText` become `{ Text(<field>) }`; `leadingIcon` and `trailingIcon` become `{ Icon(Icons.Filled.<name>, contentDescription = <leadingIconDescription or trailingIconDescription>) }` (`null` when the description is empty). `maxLines` is emitted only when filled; filled and outlined do not require an opt-in. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow). The trailing icon is the action (clear, show the password): its description is required by the accessibility audit; the leading one is decorative when it has no description.",
               "variants": {
                 "field": "style",
                 "cases": {
@@ -12521,7 +12731,14 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available width and fixed uses the marking's width (dp)."
+              "description": "wrap fits the content, fill takes all the available width and fixed uses Fixed width (dp)."
+            },
+            {
+              "key": "fixedWidth",
+              "label": "Fixed width (dp)",
+              "type": "number",
+              "visibleWhen": { "width": "fixed" },
+              "description": "Width in dp when Width is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "height",
@@ -12529,7 +12746,14 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available height and fixed uses the marking's height (dp)."
+              "description": "wrap fits the content, fill takes all the available height and fixed uses Fixed height (dp)."
+            },
+            {
+              "key": "fixedHeight",
+              "label": "Fixed height (dp)",
+              "type": "number",
+              "visibleWhen": { "height": "fixed" },
+              "description": "Height in dp when Height is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "weight",
@@ -12818,7 +13042,7 @@
             "compose": {
               "symbol": "androidx.compose.material3.Card",
               "path": "compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Card.kt",
-              "notes": "The content goes in `content` (a Column): `media` at the top, then `title`, `subtitle` and `supportingText` in `Text`. A remote `media` uses the app's image loader (for example Coil `AsyncImage(model = <media>, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth())`), outside androidx. A clickable card uses the overload with `onClick`. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<marking width>.dp)`/`height(<marking height>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
+              "notes": "The content goes in `content` (a Column): `media` at the top, then `title`, `subtitle` and `supportingText` in `Text`. A remote `media` uses the app's image loader (for example Coil `AsyncImage(model = <media>, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth())`), outside androidx. A clickable card uses the overload with `onClick`. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
               "variants": {
                 "field": "style",
                 "cases": {
@@ -17686,7 +17910,14 @@
               "type": "enum",
               "default": "fill",
               "options": ["wrap", "fill", "fixed"],
-              "description": "fill takes all the available width, wrap uses the Compose minimum width and fixed uses the marking's width (dp)."
+              "description": "fill takes all the available width, wrap uses the Compose minimum width and fixed uses Fixed width (dp)."
+            },
+            {
+              "key": "fixedWidth",
+              "label": "Fixed width (dp)",
+              "type": "number",
+              "visibleWhen": { "width": "fixed" },
+              "description": "Width in dp when Width is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "weight",
@@ -18161,13 +18392,13 @@
                 "disabledInactiveTrackColor": "colors.disabledInactiveTrackColor",
                 "disabledInactiveTickColor": "colors.disabledInactiveTickColor"
               },
-              "notes": "`Slider(value = <value>f, onValueChange = { … })`: `value` and `onValueChange` connect to a screen state, `valueRange` stays at the default `0f..1f` and `steps` is emitted only when filled and greater than 0; `onValueChangeFinished` is optional. Use the stable overload `(value, onValueChange, modifier, enabled, valueRange, steps, onValueChangeFinished, colors, interactionSource)`: the ones that take `SliderState` or the `thumb` and `track` slots require `@OptIn(ExperimentalMaterial3Api::class)` and are not the ones indicated here. Size: `fill` becomes `Modifier.fillMaxWidth()`, `fixed` becomes `Modifier.width(<marking width>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
+              "notes": "`Slider(value = <value>f, onValueChange = { … })`: `value` and `onValueChange` connect to a screen state, `valueRange` stays at the default `0f..1f` and `steps` is emitted only when filled and greater than 0; `onValueChangeFinished` is optional. Use the stable overload `(value, onValueChange, modifier, enabled, valueRange, steps, onValueChangeFinished, colors, interactionSource)`: the ones that take `SliderState` or the `thumb` and `track` slots require `@OptIn(ExperimentalMaterial3Api::class)` and are not the ones indicated here. Size: `fill` becomes `Modifier.fillMaxWidth()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
               "variants": {
                 "field": "type",
                 "cases": {
                   "range": {
                     "symbol": "androidx.compose.material3.RangeSlider",
-                    "notes": "`RangeSlider(value = <valueStart>f..<valueEnd>f, onValueChange = { range -> … })`: the value is a `ClosedFloatingPointRange<Float>` (`range.start`, `range.endInclusive`) connected to a screen state, with `valueRange = 0f..1f`. Use the stable overload `(value, onValueChange, …, steps, onValueChangeFinished, colors)`; the one that takes `RangeSliderState` requires `@OptIn(ExperimentalMaterial3Api::class)` and is not the one indicated here. Size: `fill` becomes `Modifier.fillMaxWidth()`, `fixed` becomes `Modifier.width(<marking width>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
+                    "notes": "`RangeSlider(value = <valueStart>f..<valueEnd>f, onValueChange = { range -> … })`: the value is a `ClosedFloatingPointRange<Float>` (`range.start`, `range.endInclusive`) connected to a screen state, with `valueRange = 0f..1f`. Use the stable overload `(value, onValueChange, …, steps, onValueChangeFinished, colors)`; the one that takes `RangeSliderState` requires `@OptIn(ExperimentalMaterial3Api::class)` and is not the one indicated here. Size: `fill` becomes `Modifier.fillMaxWidth()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
                     "ignore": ["modifier"],
                     "signature": "signatures/slider.range.compose.json"
                   }
@@ -19040,7 +19271,14 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available width and fixed uses the marking's width (dp)."
+              "description": "wrap fits the content, fill takes all the available width and fixed uses Fixed width (dp)."
+            },
+            {
+              "key": "fixedWidth",
+              "label": "Fixed width (dp)",
+              "type": "number",
+              "visibleWhen": { "width": "fixed" },
+              "description": "Width in dp when Width is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "height",
@@ -19048,7 +19286,14 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available height and fixed uses the marking's height (dp)."
+              "description": "wrap fits the content, fill takes all the available height and fixed uses Fixed height (dp)."
+            },
+            {
+              "key": "fixedHeight",
+              "label": "Fixed height (dp)",
+              "type": "number",
+              "visibleWhen": { "height": "fixed" },
+              "description": "Height in dp when Height is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "weight",
@@ -19191,7 +19436,7 @@
                 "tonalElevation": "tonalElevation",
                 "shadowElevation": "shadowElevation"
               },
-              "notes": "Requires @OptIn(ExperimentalMaterial3Api::class): the whole SearchBar family is experimental at the pinned commit. Use the `SearchBar(inputField, expanded, onExpandedChange, …, content)` overload; the overloads with `query` and `active` are `@Deprecated`. The field goes in `inputField = { SearchBarDefaults.InputField(query = <query>, onQueryChange = …, onSearch = …, expanded = <expanded>, onExpandedChange = …, placeholder = { Text(<placeholder>) }, leadingIcon = { Icon(Icons.Filled.<leadingIcon>, contentDescription = <leadingIconDescription>) }, trailingIcon = { Icon(Icons.Filled.<trailingIcon>, contentDescription = <trailingIconDescription>) }) }`, with `query` and `expanded` connected to screen states; `placeholder`, `leadingIcon` and `trailingIcon` are emitted only when filled. The child markings (results and suggestions) go in `content = { … }` (a Column), which only appears with `expanded = true`. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<marking width>.dp)`/`height(<marking height>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow). An empty description is `contentDescription = null`; the trailing icon is the action (clear the query) and its description is required by the accessibility audit.",
+              "notes": "Requires @OptIn(ExperimentalMaterial3Api::class): the whole SearchBar family is experimental at the pinned commit. Use the `SearchBar(inputField, expanded, onExpandedChange, …, content)` overload; the overloads with `query` and `active` are `@Deprecated`. The field goes in `inputField = { SearchBarDefaults.InputField(query = <query>, onQueryChange = …, onSearch = …, expanded = <expanded>, onExpandedChange = …, placeholder = { Text(<placeholder>) }, leadingIcon = { Icon(Icons.Filled.<leadingIcon>, contentDescription = <leadingIconDescription>) }, trailingIcon = { Icon(Icons.Filled.<trailingIcon>, contentDescription = <trailingIconDescription>) }) }`, with `query` and `expanded` connected to screen states; `placeholder`, `leadingIcon` and `trailingIcon` are emitted only when filled. The child markings (results and suggestions) go in `content = { … }` (a Column), which only appears with `expanded = true`. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow). An empty description is `contentDescription = null`; the trailing icon is the action (clear the query) and its description is required by the accessibility audit.",
               "variants": {
                 "field": "style",
                 "cases": {
@@ -25106,7 +25351,14 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available width and fixed uses the marking's width (dp)."
+              "description": "wrap fits the content, fill takes all the available width and fixed uses Fixed width (dp)."
+            },
+            {
+              "key": "fixedWidth",
+              "label": "Fixed width (dp)",
+              "type": "number",
+              "visibleWhen": { "width": "fixed" },
+              "description": "Width in dp when Width is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "height",
@@ -25114,7 +25366,14 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available height and fixed uses the marking's height (dp)."
+              "description": "wrap fits the content, fill takes all the available height and fixed uses Fixed height (dp)."
+            },
+            {
+              "key": "fixedHeight",
+              "label": "Fixed height (dp)",
+              "type": "number",
+              "visibleWhen": { "height": "fixed" },
+              "description": "Height in dp when Height is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "weight",
@@ -25176,7 +25435,7 @@
                 "suffix": "suffix",
                 "supportingText": "supportingText"
               },
-              "notes": "Stable, no opt-in. Instead of `value`/`onValueChange`, the field takes `state = rememberTextFieldState()` (`androidx.compose.foundation.text.input.TextFieldState`), which holds the text; `hasText` only affects the drawing and is not a parameter. Filled `label`, `placeholder` and `supportingText` become `{ Text(<field>) }`; `leadingIcon` and `trailingIcon` become `{ Icon(Icons.Filled.<name>, contentDescription = <leadingIconDescription or trailingIconDescription>) }` (`null` when the description is empty) (to show and hide the password, connect the icon to a `textObfuscationMode` that toggles `TextObfuscationMode.Visible` and `TextObfuscationMode.RevealLastTyped`). Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<marking width>.dp)`/`height(<marking height>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow). The trailing icon is the action (clear, show the password): its description is required by the accessibility audit; the leading one is decorative when it has no description.",
+              "notes": "Stable, no opt-in. Instead of `value`/`onValueChange`, the field takes `state = rememberTextFieldState()` (`androidx.compose.foundation.text.input.TextFieldState`), which holds the text; `hasText` only affects the drawing and is not a parameter. Filled `label`, `placeholder` and `supportingText` become `{ Text(<field>) }`; `leadingIcon` and `trailingIcon` become `{ Icon(Icons.Filled.<name>, contentDescription = <leadingIconDescription or trailingIconDescription>) }` (`null` when the description is empty) (to show and hide the password, connect the icon to a `textObfuscationMode` that toggles `TextObfuscationMode.Visible` and `TextObfuscationMode.RevealLastTyped`). Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow). The trailing icon is the action (clear, show the password): its description is required by the accessibility audit; the leading one is decorative when it has no description.",
               "variants": {
                 "field": "style",
                 "cases": {
@@ -31526,7 +31785,14 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available width and fixed uses the marking's width (dp)."
+              "description": "wrap fits the content, fill takes all the available width and fixed uses Fixed width (dp)."
+            },
+            {
+              "key": "fixedWidth",
+              "label": "Fixed width (dp)",
+              "type": "number",
+              "visibleWhen": { "width": "fixed" },
+              "description": "Width in dp when Width is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "height",
@@ -31534,7 +31800,14 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available height and fixed uses the marking's height (dp)."
+              "description": "wrap fits the content, fill takes all the available height and fixed uses Fixed height (dp)."
+            },
+            {
+              "key": "fixedHeight",
+              "label": "Fixed height (dp)",
+              "type": "number",
+              "visibleWhen": { "height": "fixed" },
+              "description": "Height in dp when Height is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "weight",
@@ -31601,7 +31874,7 @@
                 "horizontal": "contentPadding.horizontal",
                 "vertical": "contentPadding.vertical"
               },
-              "notes": "Requires @OptIn(ExperimentalMaterial3Api::class) (the three carousels, the `CarouselState` and the `CarouselItemScope` are experimental at the pinned commit). `state = rememberCarouselState { <number of rows of items> }` (the `itemCount` is the trailing lambda) and `content = { index -> … }` draws the item `items[index]`, inside the `CarouselItemScope`: a remote image with the app's loader (for example Coil `AsyncImage(model = <image>, contentDescription = <label>, contentScale = ContentScale.Crop, modifier = Modifier.height(205.dp).maskClip(MaterialTheme.shapes.extraLarge))`, outside androidx); `maskClip` belongs to the item's scope and gives the clip that follows the scroll; a filled `label` becomes a `Text(<label>)` over the image, in a `Box`. The item width is a required parameter depending on the style: `preferredItemWidth = <preferredItemWidth>.dp` in multi-browse and `itemWidth = <itemWidth>.dp` in uncontained; centered-hero takes no width (the optional `maxItemWidth` is not mapped). `itemSpacing` becomes `<itemSpacing>.dp`. The height comes from the item (`Modifier.height(…)`), not from the carousel. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<marking width>.dp)`/`height(<marking height>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
+              "notes": "Requires @OptIn(ExperimentalMaterial3Api::class) (the three carousels, the `CarouselState` and the `CarouselItemScope` are experimental at the pinned commit). `state = rememberCarouselState { <number of rows of items> }` (the `itemCount` is the trailing lambda) and `content = { index -> … }` draws the item `items[index]`, inside the `CarouselItemScope`: a remote image with the app's loader (for example Coil `AsyncImage(model = <image>, contentDescription = <label>, contentScale = ContentScale.Crop, modifier = Modifier.height(205.dp).maskClip(MaterialTheme.shapes.extraLarge))`, outside androidx); `maskClip` belongs to the item's scope and gives the clip that follows the scroll; a filled `label` becomes a `Text(<label>)` over the image, in a `Box`. The item width is a required parameter depending on the style: `preferredItemWidth = <preferredItemWidth>.dp` in multi-browse and `itemWidth = <itemWidth>.dp` in uncontained; centered-hero takes no width (the optional `maxItemWidth` is not mapped). `itemSpacing` becomes `<itemSpacing>.dp`. The height comes from the item (`Modifier.height(…)`), not from the carousel. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
               "variants": {
                 "field": "style",
                 "cases": {
@@ -31776,7 +32049,14 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available width and fixed uses the marking's width (dp)."
+              "description": "wrap fits the content, fill takes all the available width and fixed uses Fixed width (dp)."
+            },
+            {
+              "key": "fixedWidth",
+              "label": "Fixed width (dp)",
+              "type": "number",
+              "visibleWhen": { "width": "fixed" },
+              "description": "Width in dp when Width is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "height",
@@ -31784,7 +32064,14 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available height and fixed uses the marking's height (dp)."
+              "description": "wrap fits the content, fill takes all the available height and fixed uses Fixed height (dp)."
+            },
+            {
+              "key": "fixedHeight",
+              "label": "Fixed height (dp)",
+              "type": "number",
+              "visibleWhen": { "height": "fixed" },
+              "description": "Height in dp when Height is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "weight",
@@ -31821,7 +32108,7 @@
                   "BottomEnd": "Alignment.BottomEnd"
                 }
               },
-              "notes": "Stable, no opt-in. `isRefreshing` connects to a screen state (`var isRefreshing by remember { mutableStateOf(false) }`) and `onRefresh = { /* starts the refresh and sets isRefreshing to true; when done, back to false */ }`. The child markings form the `content` (a `BoxScope`) and must scroll (`LazyColumn` or `Modifier.verticalScroll`), because the gesture comes from nested scrolling. The `indicator` and the `state` (`rememberPullToRefreshState()`) stay at their defaults: the 40 dp circular indicator at the top. `contentAlignment` is the Box's own. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<marking width>.dp)`/`height(<marking height>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
+              "notes": "Stable, no opt-in. `isRefreshing` connects to a screen state (`var isRefreshing by remember { mutableStateOf(false) }`) and `onRefresh = { /* starts the refresh and sets isRefreshing to true; when done, back to false */ }`. The child markings form the `content` (a `BoxScope`) and must scroll (`LazyColumn` or `Modifier.verticalScroll`), because the gesture comes from nested scrolling. The `indicator` and the `state` (`rememberPullToRefreshState()`) stay at their defaults: the 40 dp circular indicator at the top. `contentAlignment` is the Box's own. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
               "ignore": ["modifier"],
               "signature": "signatures/pull-to-refresh.compose.json"
             }
@@ -32081,7 +32368,14 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available width and fixed uses the marking's width (dp)."
+              "description": "wrap fits the content, fill takes all the available width and fixed uses Fixed width (dp)."
+            },
+            {
+              "key": "fixedWidth",
+              "label": "Fixed width (dp)",
+              "type": "number",
+              "visibleWhen": { "width": "fixed" },
+              "description": "Width in dp when Width is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "height",
@@ -32089,7 +32383,14 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available height and fixed uses the marking's height (dp)."
+              "description": "wrap fits the content, fill takes all the available height and fixed uses Fixed height (dp)."
+            },
+            {
+              "key": "fixedHeight",
+              "label": "Fixed height (dp)",
+              "type": "number",
+              "visibleWhen": { "height": "fixed" },
+              "description": "Height in dp when Height is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "weight",
@@ -32130,7 +32431,7 @@
                   "EndToStart": "SwipeToDismissBoxValue.EndToStart"
                 }
               },
-              "notes": "Stable, no opt-in. Use the overload with `onDismiss` (the one that only takes `content` and `backgroundContent` and reads `state.currentValue` is `@Deprecated`). `state = rememberSwipeToDismissBoxState(initialValue = <direction>)`: the `direction` field is the state's `initialValue` (it is not a parameter of `SwipeToDismissBox`) and, in general, stays at `Settled`; the two `enableDismiss…` are parameters of the box. `onDismiss = { value -> … }` removes the item (the app handles `StartToEnd` and `EndToStart`). `backgroundContent` (a `RowScope`) is the revealed background: a `Box(Modifier.fillMaxSize().background(<color>).padding(horizontal = 24.dp), contentAlignment = if (state.dismissDirection == SwipeToDismissBoxValue.StartToEnd) Alignment.CenterStart else Alignment.CenterEnd) { Icon(Icons.Filled.<icon>, contentDescription = <iconDescription>) }`; the background colors belong to the app. The `content` (a `RowScope`) is the item, usually a `ListItem` or `Card` (the child marking, or whatever the app already has). Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<marking width>.dp)`/`height(<marking height>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow). `iconDescription` is empty (`null`) when the icon is decorative.",
+              "notes": "Stable, no opt-in. Use the overload with `onDismiss` (the one that only takes `content` and `backgroundContent` and reads `state.currentValue` is `@Deprecated`). `state = rememberSwipeToDismissBoxState(initialValue = <direction>)`: the `direction` field is the state's `initialValue` (it is not a parameter of `SwipeToDismissBox`) and, in general, stays at `Settled`; the two `enableDismiss…` are parameters of the box. `onDismiss = { value -> … }` removes the item (the app handles `StartToEnd` and `EndToStart`). `backgroundContent` (a `RowScope`) is the revealed background: a `Box(Modifier.fillMaxSize().background(<color>).padding(horizontal = 24.dp), contentAlignment = if (state.dismissDirection == SwipeToDismissBoxValue.StartToEnd) Alignment.CenterStart else Alignment.CenterEnd) { Icon(Icons.Filled.<icon>, contentDescription = <iconDescription>) }`; the background colors belong to the app. The `content` (a `RowScope`) is the item, usually a `ListItem` or `Card` (the child marking, or whatever the app already has). Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow). `iconDescription` is empty (`null`) when the icon is decorative.",
               "ignore": ["modifier"],
               "signature": "signatures/swipe-to-dismiss.compose.json",
               "calls": {

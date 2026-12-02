@@ -41,6 +41,8 @@ Each type has a component, a document in `material3-compose/docs/` and one to th
 
 **Minimum size (`minSize`).** Only a component whose composable defines an official minimum **on both axes** has `minSize`, with the value from the androidx code at the pinned commit (`compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/`); without an official source, the field does not exist and only the app's general minimum (8 px) applies.
 
+**Width and height (`sizing`).** The 22 types with the **Width**/**Height** option (`wrap`, `fill`, `fixed`) size the marking by it: `wrap` hugs the content (or keeps the type's own size: `spacer`, `image`, the 205 of `carousel`, the 72 of `swipe-to-dismiss`, the 56 of `search-bar`), `fill` fills the room of the parent and `fixed` reads **Fixed width (dp)** (`fixedWidth`) or **Fixed height (dp)** (`fixedHeight`), a `number` field shown only while its option is `fixed`; dragging the marking's edge writes it. The other 28 types keep their fixed, `hug` or `fill` size.
+
 | Type                                | `minSize`             | Official source                                                                                                              |
 | ----------------------------------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | `button`                            | 58 × 40               | `Button.kt:527,533` (`ButtonDefaults.MinWidth`, `MinHeight`), applied at `Button.kt:144`                                     |

@@ -58,6 +58,7 @@ Button and menu names are the app's English texts. On the home screen: **Open fo
 
 - The Button, with the variants table in the Catalog (`variants` in `code`): the `style` field switches the composable (`Button`, `OutlinedButton`, `TextButton`, `FilledTonalButton`, `ElevatedButton`). Twenty-six types have variants.
 - The complete `code` of each type on the Compose platform: `symbol`, `path` in the androidx repository (with `repo` pinned to a commit and `urlTemplate`), `params`, `values` (the translation of the options into the code expression) and `notes`.
+- The size by option: on the 22 types with **Width**/**Height** (`wrap`, `fill`, `fixed`), `wrap` hugs the content, `fill` fills and `fixed` reads **Fixed width (dp)**/**Fixed height (dp)** (`fixedWidth`/`fixedHeight`), which dragging the marking's edge writes.
 - The four ready-made container sizes (`containers`): Phone, Large phone, Tablet and Desktop, in the **New container** dialog, each filled with the `background` token (`#FEF7FF` in the light theme). With the package applied, a container's Details shows its **Window** class (`containerClasses`): Compact, Medium or Expanded by width.
 - The chip's role follows its style (`accessibility.variants`): `checkbox` for filter, filter-elevated and input, `button` for the others.
 - The Roboto 400 and 500 fonts as `.woff2` (`fonts`), so the texts come out in Roboto and validation gives no warnings.

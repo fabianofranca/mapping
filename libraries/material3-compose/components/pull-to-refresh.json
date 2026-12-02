@@ -9,8 +9,28 @@
     "height": 400
   },
   "sizing": {
-    "width": "fill",
-    "height": "fill"
+    "width": {
+      "$switch": "width",
+      "cases": {
+        "wrap": "hug",
+        "fill": "fill",
+        "fixed": {
+          "$field": "fixedWidth"
+        }
+      },
+      "default": "hug"
+    },
+    "height": {
+      "$switch": "height",
+      "cases": {
+        "wrap": "hug",
+        "fill": "fill",
+        "fixed": {
+          "$field": "fixedHeight"
+        }
+      },
+      "default": "hug"
+    }
   },
   "preview": {
     "isRefreshing": "true",

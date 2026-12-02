@@ -6,11 +6,13 @@ Annotation type: `spacer` (layer Layout).
 
 ## Fields
 
-| Key      | Label  | Type   | Required | Options                 | Default | Description                                                                                        |
-| -------- | ------ | ------ | -------- | ----------------------- | ------- | -------------------------------------------------------------------------------------------------- |
-| `width`  | Width  | enum   | no       | `wrap`, `fill`, `fixed` | `fixed` | wrap fits the content, fill takes all the available width and fixed uses the marking width (dp).   |
-| `height` | Height | enum   | no       | `wrap`, `fill`, `fixed` | `fixed` | wrap fits the content, fill takes all the available height and fixed uses the marking height (dp). |
-| `weight` | Weight | number | no       |                         |         | Share of the leftover space in a Row or Column (Modifier.weight). Empty = no weight.               |
+| Key           | Label             | Type   | Required | Options                 | Default | Description                                                                                  |
+| ------------- | ----------------- | ------ | -------- | ----------------------- | ------- | -------------------------------------------------------------------------------------------- |
+| `width`       | Width             | enum   | no       | `wrap`, `fill`, `fixed` | `fixed` | wrap fits the content, fill takes all the available width and fixed uses Fixed width (dp).   |
+| `fixedWidth`  | Fixed width (dp)  | number | no       |                         |         | Width in dp when Width is fixed. Dragging the marking's edge writes it.                      |
+| `height`      | Height            | enum   | no       | `wrap`, `fill`, `fixed` | `fixed` | wrap fits the content, fill takes all the available height and fixed uses Fixed height (dp). |
+| `fixedHeight` | Fixed height (dp) | number | no       |                         |         | Height in dp when Height is fixed. Dragging the marking's edge writes it.                    |
+| `weight`      | Weight            | number | no       |                         |         | Share of the leftover space in a Row or Column (Modifier.weight). Empty = no weight.         |
 
 ## Compose
 
@@ -26,7 +28,7 @@ Spacer(Modifier.weight(1f))        // weight = 1, inside a Row or Column
 
 `code` notes (what the tool hands to the agent):
 
-> `Spacer` only takes a `Modifier`: `fixed` becomes `Modifier.width(<marking width>.dp)`/`height(<marking height>.dp)`, `fill` becomes `fillMaxWidth()`/`fillMaxHeight()` and `weight` becomes `Modifier.weight(<weight>f)` (the common use, to push neighbors in a Row or Column). `wrap` takes no space; it has no children.
+> `Spacer` only takes a `Modifier`: `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)`, `fill` becomes `fillMaxWidth()`/`fillMaxHeight()` and `weight` becomes `Modifier.weight(<weight>f)` (the common use, to push neighbors in a Row or Column). `wrap` takes no space; it has no children.
 
 ## Examples
 

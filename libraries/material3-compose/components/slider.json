@@ -5,7 +5,20 @@
   "name": "Slider",
   "description": "44 slider: 16 track in secondary container, active segment in primary and a 4 × 44 handle with a 6 gap (SliderTokens). The values are numbers from 0 to 1; with steps the handle goes to the nearest step and the ticks are exactly those of steps; when they do not fit (less than 1 of space between centers, or more than 1000 ticks), each segment becomes a 4 strip. In range there are two handles.",
   "size": { "width": 328, "height": 48 },
-  "sizing": { "width": "fill", "height": 48 },
+  "sizing": {
+    "width": {
+      "$switch": "width",
+      "cases": {
+        "wrap": "hug",
+        "fill": "fill",
+        "fixed": {
+          "$field": "fixedWidth"
+        }
+      },
+      "default": "fill"
+    },
+    "height": 48
+  },
   "preview": {
     "type": "single",
     "value": 0.5,
