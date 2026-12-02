@@ -203,19 +203,8 @@
           "$token": "on-surface-variant"
         },
         "font": {
-          "size": {
-            "$token": "label-small-size"
-          },
-          "weight": {
-            "$token": "label-small-weight"
-          },
-          "lineHeight": {
-            "$token": "label-small-line-height"
-          },
-          "align": "center",
-          "letterSpacing": {
-            "$token": "label-small-tracking"
-          }
+          "$token": "label-small",
+          "align": "center"
         }
       }
     ]

@@ -1,8 +1,10 @@
 // Material 3 (Compose) library (`libraries/material3-compose/`, ready to use and applied by the person):
-// the specialization (`formatVersion` 18, with the named slots of SL7 of #1080 and the accessibility of A4 of #1081: light and dark tokens and an icon set) with the layout and content structures and the
+// the specialization (`formatVersion` 26, with the named slots of SL7 of #1080 and the accessibility of A4 of #1081: light and dark tokens and an icon set) with the layout and content structures and the
 // Jetpack Compose Material 3 components, 50 types in three layers, each with `code.compose` (symbol and file in
 // androidx, at the pinned commit), a component that draws, a document and examples. The variants that swap the
 // symbol (`variants`) and the icons by `suggestions` follow the library's pattern.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { validateLibrary } from '../../src/model/library';
 import type { Spec, SpecField } from '../../src/model/spec';
@@ -13,6 +15,7 @@ import { missingMigrations } from '../../src/model/specVersions';
 import reference from '../fixtures/material3-tokens-reference.json';
 import {
   MIGRATED,
+  ROOT,
   SPEC_FILE,
   drawIn,
   files,
@@ -324,11 +327,11 @@ describe('Material 3 (Compose) library', () => {
     expect(report.warnings).toEqual([]);
   }, 30_000);
 
-  it('is formatVersion 18, at least version 18, with tokens in light and dark modes and the compose platform in androidx pinned at the commit', () => {
+  it('is formatVersion 26, version 21, with tokens in light and dark modes and the compose platform in androidx pinned at the commit', () => {
     expect(spec).toMatchObject({
-      formatVersion: 18,
+      formatVersion: 26,
       id: 'material3-compose',
-      version: expect.any(Number),
+      version: 21,
       icons: 'icons/material-icons.json',
     });
     expect(spec.tokens?.modes).toEqual(['light', 'dark']);
@@ -536,7 +539,14 @@ describe('Material 3 (Compose) library', () => {
 
 type Rec = Record<string, unknown>;
 const specRaw = JSON.parse(text(SPEC_FILE)) as Rec;
-const tokenValues = (specRaw.tokens as { values: Rec } | undefined)?.values ?? {};
+const tokenEntries = (specRaw.tokens as { values: Rec } | undefined)?.values ?? {};
+/** Every token is a wrapper (`$value`, `$group`, `$description`); this is the `$value` of each name. */
+const tokenValues: Rec = Object.fromEntries(
+  Object.entries(tokenEntries).map(([name, entry]) => [
+    name,
+    (entry as { $value?: unknown }).$value,
+  ]),
+);
 const snake = (name: string): string =>
   name.replace(/(?<!^)([A-Z])/g, '_$1').toLowerCase();
 const iconSet = JSON.parse(text('icons/material-icons.json') || '{"icons":{}}') as {
@@ -560,16 +570,34 @@ describe('Material 3 (Compose) library v2 tokens', () => {
     expect(tokenValues.shadow).toEqual({ light: '#000000', dark: '#000000' });
   });
 
-  it('has the 15 typography scales with size, line-height, weight and tracking, and the Roboto font-sans', () => {
+  it('has the 15 typography scales as composites with size, lineHeight, weight and letterSpacing, and the Roboto font-sans', () => {
     const scales = Object.keys(reference.typography);
     expect(scales).toHaveLength(15);
+    const fields = {
+      size: 'size',
+      lineHeight: 'line-height',
+      weight: 'weight',
+      letterSpacing: 'tracking',
+    } as const;
     for (const scale of scales) {
       const expected = reference.typography[scale as keyof typeof reference.typography];
-      for (const prop of ['size', 'line-height', 'weight', 'tracking'] as const) {
-        expect(tokenValues[`${scale}-${prop}`], `${scale}-${prop}`).toBe(expected[prop]);
+      const composite = tokenValues[scale] as Record<string, unknown>;
+      expect(Object.keys(composite).sort(), scale).toEqual([
+        'letterSpacing',
+        'lineHeight',
+        'size',
+        'weight',
+      ]);
+      for (const [field, prop] of Object.entries(fields)) {
+        expect(composite[field], `${scale}.${field}`).toBe(expected[prop]);
       }
     }
-    expect(tokenValues['body-large-size']).toBe(16);
+    expect(tokenValues['body-large']).toEqual({
+      size: 16,
+      lineHeight: 24,
+      weight: 400,
+      letterSpacing: 0.5,
+    });
     expect(String(tokenValues['font-sans'])).toMatch(/^Roboto\b/);
   });
 
@@ -579,14 +607,34 @@ describe('Material 3 (Compose) library v2 tokens', () => {
     }
     expect(tokenValues['corner-full']).toBeGreaterThanOrEqual(1000);
     for (let n = 1; n <= 5; n++) {
-      expect(typeof tokenValues[`elevation-${n}-blur`], `elevation-${n}-blur`).toBe(
-        'number',
-      );
-      expect(typeof tokenValues[`elevation-${n}-y`], `elevation-${n}-y`).toBe('number');
+      for (const kind of ['point', 'ambient'] as const) {
+        const composite = tokenValues[`elevation-${n}-${kind}`] as Record<
+          string,
+          unknown
+        >;
+        expect(Object.keys(composite).sort(), `elevation-${n}-${kind}`).toEqual([
+          'blur',
+          'color',
+          'spread',
+          'y',
+        ]);
+        expect(composite.color).toEqual({ $token: `elevation-${kind}-shadow` });
+        for (const field of ['y', 'blur', 'spread']) {
+          expect(typeof composite[field], `elevation-${n}-${kind}.${field}`).toBe(
+            'number',
+          );
+        }
+      }
     }
-    expect(tokenValues['elevation-1-blur']).toBeLessThan(
-      Number(tokenValues['elevation-5-blur']),
+    expect((tokenValues['elevation-1-ambient'] as { blur: number }).blur).toBeLessThan(
+      (tokenValues['elevation-5-ambient'] as { blur: number }).blur,
     );
+    expect(tokenValues['elevation-1-point']).toMatchObject({ y: 1, blur: 2, spread: 0 });
+    expect(tokenValues['elevation-1-ambient']).toMatchObject({
+      y: 1,
+      blur: 3,
+      spread: 1,
+    });
     expect(tokenValues['state-disabled-content']).toBe(0.38);
     expect(tokenValues['state-disabled-container']).toBe(0.12);
   });
@@ -597,6 +645,145 @@ describe('Material 3 (Compose) library v2 tokens', () => {
     expect(light.primary).toBe('#6750A4');
     expect(dark.primary).toBe('#D0BCFF');
     expect(light.primary).not.toBe(dark.primary);
+  });
+});
+
+describe('Material 3 (Compose) library — named values of the tokens (stage #1905, LA1)', () => {
+  const REMOVED =
+    /^(?:(?:display|headline|title|body|label)-(?:large|medium|small)-(?:size|line-height|weight|tracking)|elevation-[1-5]-(?:point|ambient)-(?:y|blur|spread)|elevation-[1-5]-(?:y|blur)|elevation-shadow)$/;
+  const removedNames = (): string[] => {
+    const names: string[] = [];
+    for (const scale of ['display', 'headline', 'title', 'body', 'label']) {
+      for (const size of ['large', 'medium', 'small']) {
+        for (const prop of ['size', 'line-height', 'weight', 'tracking']) {
+          names.push(`${scale}-${size}-${prop}`);
+        }
+      }
+    }
+    for (let n = 1; n <= 5; n++) {
+      for (const kind of ['point', 'ambient']) {
+        for (const field of ['y', 'blur', 'spread'])
+          names.push(`elevation-${n}-${kind}-${field}`);
+      }
+      names.push(`elevation-${n}-y`, `elevation-${n}-blur`);
+    }
+    names.push('elevation-shadow');
+    return names;
+  };
+
+  it('has 94 tokens and none of the 101 removed names', () => {
+    expect(removedNames()).toHaveLength(101);
+    expect(new Set(removedNames()).size).toBe(101);
+    expect(Object.keys(tokenEntries)).toHaveLength(94);
+    for (const name of removedNames()) expect(tokenEntries[name], name).toBeUndefined();
+    expect(Object.keys(tokenEntries).filter((n) => REMOVED.test(n))).toEqual([]);
+  });
+
+  it('no component or package doc names a removed token', () => {
+    const names = removedNames();
+    for (const file of files) {
+      if (file.text === undefined || file.path === SPEC_FILE) continue;
+      if (!file.path.startsWith('components/') && !file.path.startsWith('docs/'))
+        continue;
+      for (const name of names) {
+        expect(
+          new RegExp(`(?<![a-z0-9-])${name}(?![a-z0-9-])`).test(file.text),
+          `${file.path} names ${name}`,
+        ).toBe(false);
+      }
+    }
+    // The README of the libraries folder, too ("Tokens and icons").
+    const readme = readFileSync(join(ROOT, '../README.md'), 'utf8');
+    for (const name of names) {
+      expect(new RegExp(`(?<![a-z0-9-])${name}(?![a-z0-9-])`).test(readme), name).toBe(
+        false,
+      );
+    }
+  });
+
+  it('every token is a wrapper with the $group of its family', () => {
+    const groupOf = (name: string): string => {
+      if (name === 'font-sans') return 'font';
+      if (name.startsWith('corner-')) return 'shape';
+      if (name.startsWith('state-')) return 'state';
+      if (name.startsWith('elevation-')) return 'elevation';
+      if (Object.keys(reference.typography).includes(name)) return 'typography';
+      return 'color';
+    };
+    const groups = new Map<string, number>();
+    for (const [name, entry] of Object.entries(tokenEntries)) {
+      const wrapper = entry as { $value?: unknown; $group?: string };
+      expect(wrapper.$value, name).toBeDefined();
+      expect(wrapper.$group, name).toBe(groupOf(name));
+      groups.set(groupOf(name), (groups.get(groupOf(name)) ?? 0) + 1);
+    }
+    expect(Object.fromEntries(groups)).toEqual({
+      color: 49,
+      typography: 15,
+      shape: 10,
+      elevation: 12,
+      state: 7,
+      font: 1,
+    });
+  });
+
+  it('has a $description on the 48 color roles and the 15 scales, and none on the rest', () => {
+    const described = Object.entries(tokenEntries)
+      .filter(
+        ([, e]) => typeof (e as { $description?: unknown }).$description === 'string',
+      )
+      .map(([n]) => n)
+      .sort();
+    expect(described).toEqual(
+      [...Object.keys(reference.colors), ...Object.keys(reference.typography)].sort(),
+    );
+    expect(described).toHaveLength(63);
+    for (const name of described) {
+      const d = (tokenEntries[name] as { $description: string }).$description;
+      expect(d.trim(), name).toBe(d);
+      expect(d, name).not.toMatch(/\s{2,}|\[[A-Za-z]+\]/);
+    }
+  });
+
+  it('the drawing reads the composites: no component has a loose font object or shadow built from tokens', () => {
+    for (const file of files) {
+      if (file.text === undefined || !file.path.startsWith('components/')) continue;
+      const component = JSON.parse(file.text) as unknown;
+      const visit = (node: unknown, path: string): void => {
+        if (Array.isArray(node)) return node.forEach((v, i) => visit(v, `${path}[${i}]`));
+        if (node === null || typeof node !== 'object') return;
+        for (const [key, value] of Object.entries(node)) {
+          if (key === 'font' && value !== null && typeof value === 'object') {
+            const font = value as Record<string, unknown>;
+            // The whole composite, or (the conditional ones) each field a literal, an `$if`/`$switch`, or one field `<scale>.<field>`.
+            const fieldOk = (f: string): boolean => {
+              const field = font[f] as Record<string, unknown> | number | undefined;
+              if (field === undefined || typeof field === 'number') return true;
+              return (
+                '$if' in field ||
+                '$switch' in field ||
+                (typeof field.$token === 'string' && field.$token.includes('.'))
+              );
+            };
+            const fields = ['size', 'weight', 'lineHeight', 'letterSpacing'];
+            expect(
+              '$token' in font || fields.every(fieldOk),
+              `${file.path} ${path}.font`,
+            ).toBe(true);
+          }
+          if (key === 'shadow') {
+            for (const item of Array.isArray(value) ? value : [value]) {
+              expect(
+                Object.keys(item as object),
+                `${file.path} ${path}.shadow`,
+              ).toContain('$token');
+            }
+          }
+          visit(value, `${path}.${key}`);
+        }
+      };
+      visit(component, '');
+    }
   });
 });
 
@@ -2078,10 +2265,10 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
           { width: 360, height: 72 },
         );
         const colorOf = (token: string) => {
-          const value = (spec.tokens?.values as Record<string, Record<string, string>>)[
-            token
-          ];
-          return value?.[mode];
+          const entry = (
+            spec.tokens?.values as Record<string, { $value: Record<string, string> }>
+          )[token];
+          return entry?.$value[mode];
         };
         const fills = [...walk(d.root)]
           .filter((n): n is TextNode => n.type === 'text' && n.visible)

@@ -14,13 +14,21 @@ import type { FrameNode, SceneNode } from '../../src/model/components/scene';
 import { validateLibrary } from '../../src/model/library';
 import type { Spec } from '../../src/model/spec';
 import { missingMigrations } from '../../src/model/specVersions';
-import { SPEC_FILE, drawIn, files, spec, text, types } from '../support/material3Library';
+import {
+  SPEC_FILE,
+  drawIn,
+  files,
+  spec,
+  text,
+  types,
+  plainTokens,
+} from '../support/material3Library';
 
 type Json = unknown;
 type Mode = 'light' | 'dark';
 const MODES: Mode[] = ['light', 'dark'];
 const catalog = buildCatalog(files);
-const tokenValues = (spec.tokens?.values ?? {}) as Record<
+const tokenValues = plainTokens as Record<
   string,
   { light: string; dark: string } | number
 >;

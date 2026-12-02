@@ -485,18 +485,7 @@
                                 "$field": "label"
                               },
                               "font": {
-                                "size": {
-                                  "$token": "title-small-size"
-                                },
-                                "weight": {
-                                  "$token": "title-small-weight"
-                                },
-                                "lineHeight": {
-                                  "$token": "title-small-line-height"
-                                },
-                                "letterSpacing": {
-                                  "$token": "title-small-tracking"
-                                },
+                                "$token": "title-small",
                                 "verticalAlign": "cap-middle"
                               },
                               "color": {
@@ -558,18 +547,7 @@
                                 "$field": "label"
                               },
                               "font": {
-                                "size": {
-                                  "$token": "title-small-size"
-                                },
-                                "weight": {
-                                  "$token": "title-small-weight"
-                                },
-                                "lineHeight": {
-                                  "$token": "title-small-line-height"
-                                },
-                                "letterSpacing": {
-                                  "$token": "title-small-tracking"
-                                },
+                                "$token": "title-small",
                                 "align": "center",
                                 "maxLines": 2
                               },
@@ -1123,18 +1101,7 @@
                                 "$field": "label"
                               },
                               "font": {
-                                "size": {
-                                  "$token": "title-small-size"
-                                },
-                                "weight": {
-                                  "$token": "title-small-weight"
-                                },
-                                "lineHeight": {
-                                  "$token": "title-small-line-height"
-                                },
-                                "letterSpacing": {
-                                  "$token": "title-small-tracking"
-                                },
+                                "$token": "title-small",
                                 "verticalAlign": "cap-middle"
                               },
                               "color": {
@@ -1196,18 +1163,7 @@
                                 "$field": "label"
                               },
                               "font": {
-                                "size": {
-                                  "$token": "title-small-size"
-                                },
-                                "weight": {
-                                  "$token": "title-small-weight"
-                                },
-                                "lineHeight": {
-                                  "$token": "title-small-line-height"
-                                },
-                                "letterSpacing": {
-                                  "$token": "title-small-tracking"
-                                },
+                                "$token": "title-small",
                                 "align": "center",
                                 "maxLines": 2
                               },

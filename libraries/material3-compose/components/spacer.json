@@ -76,18 +76,7 @@
           "$token": "outline"
         },
         "font": {
-          "size": {
-            "$token": "label-small-size"
-          },
-          "weight": {
-            "$token": "label-small-weight"
-          },
-          "lineHeight": {
-            "$token": "label-small-line-height"
-          },
-          "letterSpacing": {
-            "$token": "label-small-tracking"
-          },
+          "$token": "label-small",
           "wrap": "none",
           "ellipsis": true
         }
