@@ -285,6 +285,10 @@ function styleName(
     strokeWidth: 3 / zoom,
     fillAfterStrokeEnabled: true,
     textDecoration: '',
+    // Measured at the natural width: a label truncated in an earlier frame starts over.
+    width: undefined,
+    height: undefined,
+    ellipsis: false,
   });
 }
 

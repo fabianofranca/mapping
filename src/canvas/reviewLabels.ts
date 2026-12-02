@@ -41,8 +41,6 @@ export interface ReviewLabelSource {
   readonly createdNames: readonly CreatedName[];
   /** The name headers drawn in the last frame (canvas). */
   headerRects(): readonly Rect[];
-  /** Bumps when a header, or the set of created names, changed (the labels must be placed again). */
-  readonly headersRevision?: number;
 }
 
 export interface LabelRequest {

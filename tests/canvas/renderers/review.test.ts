@@ -692,6 +692,40 @@ describe('review labels', () => {
     expect((name?.x() ?? 0) + (name?.width() ?? 0)).toBeLessThanOrEqual(320);
   });
 
+  it('a label truncated in an earlier frame is measured at its natural width again', () => {
+    const { frame } = setup();
+    const layer = new Konva.Layer();
+    const renderer = new ReviewRenderer(layer);
+    const rect = { x: 300, y: 300, width: 200, height: 100 };
+    const removed = [
+      shape({
+        key: 'marking:M9',
+        kind: 'removed',
+        name: 'A very long removed name',
+        rect,
+      }),
+    ];
+    const walls: Rect[] = [
+      { x: 320, y: NAME_Y(rect), width: 400, height: LINE },
+      { x: 0, y: rect.y + 1, width: 2000, height: 4000 },
+      { x: 0, y: -4000, width: 2000, height: 4000 + NAME_Y(rect) - 2 },
+    ];
+    renderer.render(frame(review({ removed })), PLACEMENTS, {
+      createdNames: [],
+      headerRects: () => walls,
+    });
+    expect(visibleTexts(layer)[0]?.getAttr('ellipsis')).toBe(true);
+    // Next frame a header covers only the end of the natural top-start label (144 px): it does
+    // not fit there, so the label goes below, in full.
+    renderer.render(frame(review({ removed })), PLACEMENTS, {
+      createdNames: [],
+      headerRects: () => [{ x: 332, y: NAME_Y(rect), width: 80, height: LINE }],
+    });
+    const name = visibleTexts(layer)[0];
+    expect(name?.y()).toBe(BELOW_Y(rect));
+    expect(name?.getAttr('ellipsis')).toBe(false);
+  });
+
   it('the quick review keeps the name above the rectangle', () => {
     const { frame } = setup();
     const layer = new Konva.Layer();
