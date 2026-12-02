@@ -3380,6 +3380,14 @@ def issue_cost_map(meta):
 
 
 def format_phases_md(row):
+    """`<done>/<total>`, plus ` (open: P2, P3)` when the row has open phases (decision 10 of #3536)."""
+    cell = format_phases_count_md(row)
+    raw = row.get("phases")
+    open_codes = row_open_phases(row) if isinstance(raw, str) else []
+    return f"{cell} (open: {', '.join(open_codes)})" if open_codes and cell != "—" else cell
+
+
+def format_phases_count_md(row):
     total = row.get("phasesTotal")
     done = row.get("phasesDone")
     if isinstance(total, int) and not isinstance(total, bool) and total > 0:
@@ -4238,6 +4246,50 @@ def compute_design_waiting(q, live_leases, mapping_dir):
     return closing_design, design_waiting
 
 
+def build_queue_job(r, kind, code, effort, requires, inputs, epic, prev, ov, current_now, escalate_on_retry):
+    """One derived queue job (`prev`: its file on disk, if any; `ov`: the attempt, handoffs and expiries overrides of the reconcile)."""
+    tier, default_effort, default_requires = JOB_KIND_SPEC[kind]
+    created_at = prev.get("created_at") if prev and isinstance(prev.get("created_at"), str) else current_now
+    if is_plain_int(ov.get("attempt")) and ov["attempt"] >= 1:
+        attempt = ov["attempt"]
+    elif prev and is_plain_int(prev.get("attempt")) and prev.get("attempt") >= 1:
+        attempt = prev["attempt"]
+    else:
+        attempt = 1
+    job = {
+        "v": 1,
+        "id": job_id_for(r["issue"], kind, code),
+        "kind": kind,
+        "issue": r["issue"],
+        "code": code,
+        "epic": epic,
+        "tier": tier,
+        "effort": escalated_effort(effort or default_effort, attempt, escalate_on_retry),
+        "requires": list(requires if requires is not None else default_requires),
+        "attempt": attempt,
+        "origin": "queue",
+        "inputs": inputs,
+        "created_at": created_at,
+    }
+    handoffs = ov.get("handoffs") if "handoffs" in ov else (prev.get("handoffs") if prev else 0)
+    if is_plain_int(handoffs) and handoffs > 0:
+        job["handoffs"] = handoffs
+    expiries = ov.get("expiries") if "expiries" in ov else (prev.get("expiries") if prev else 0)
+    if is_plain_int(expiries) and expiries > 0:
+        job["expiries"] = expiries
+    return job
+
+
+def phase_job_specs(r, plan_phases, row_phase_map, startable):
+    """[(code, sub_issue, effort)] of the `phase` jobs of a row `em andamento` in `Fases` (decision 10 of #3536): every plan phase that is
+    `open`, plus the ones that start now by decision 7 (`startable`, from `phases_to_start`), in plan order. A row outside decision 7 (an
+    incomplete ficha, a fast track) keeps today's single job: the first plan phase not `ok`."""
+    if row_incomplete(r) or r.get("kind") == "via-rapida":
+        return [spec for spec in plan_phases if row_phase_map.get(spec[0], "todo") != "ok"][:1]
+    starting = startable if isinstance(startable, list) else []
+    return [spec for spec in plan_phases if row_phase_map.get(spec[0], "todo") == "open" or spec[0] in starting]
+
+
 def derive_jobs(store_dir, mapping_dir=None, escalate_on_retry=True, job_overrides=None, q_override=None, meta_override=None):
     """Derives the current queue jobs from state/queue.json and state/meta.json.
 
@@ -4263,6 +4315,7 @@ def derive_jobs(store_dir, mapping_dir=None, escalate_on_retry=True, job_overrid
 
     jobs_out = []
     unknown_design_ids = set()
+    startable = phases_to_start(q, meta)
 
     for r in sorted(q, key=lambda x: x.get("order", 0)):
         if r.get("hold"):
@@ -4282,18 +4335,18 @@ def derive_jobs(store_dir, mapping_dir=None, escalate_on_retry=True, job_overrid
         effort = None
         requires = None
         inputs = {"sub_issue": ""}
+        extra_phases = []
 
         if status == "aguardando" and not r.get("started") and r["issue"] in agora_set:
             kind = "via_rapida" if r.get("kind") == "via-rapida" else "epic_init"
         elif status == "em andamento":
             if stage == "Fases":
-                for pcode, psub, peffort in plan_phases:
-                    if row_phase_map.get(pcode, "todo") != "ok":
-                        kind = "phase"
-                        code = pcode
-                        effort = peffort
-                        inputs = {"sub_issue": psub}
-                        break
+                specs = phase_job_specs(r, plan_phases, row_phase_map, startable.get(r["issue"]))
+                if specs:
+                    kind = "phase"
+                    code, psub, effort = specs[0]
+                    inputs = {"sub_issue": psub}
+                    extra_phases = specs[1:]
             elif stage == "Testador":
                 kind = "tester"
                 effort = tester_effort_from_plan(plan)
@@ -4333,41 +4386,13 @@ def derive_jobs(store_dir, mapping_dir=None, escalate_on_retry=True, job_overrid
         if kind is None:
             continue
 
-        tier, default_effort, default_requires = JOB_KIND_SPEC[kind]
-        jid = job_id_for(r["issue"], kind, code)
-        prev = existing.get(jid)
-        ov = overrides.get(jid) or {}
-        created_at = prev.get("created_at") if prev and isinstance(prev.get("created_at"), str) else current_now
-        if is_plain_int(ov.get("attempt")) and ov["attempt"] >= 1:
-            attempt = ov["attempt"]
-        elif prev and is_plain_int(prev.get("attempt")) and prev.get("attempt") >= 1:
-            attempt = prev["attempt"]
-        else:
-            attempt = 1
-        base_effort = effort or default_effort
-        eff = escalated_effort(base_effort, attempt, escalate_on_retry)
-        job = {
-            "v": 1,
-            "id": jid,
-            "kind": kind,
-            "issue": r["issue"],
-            "code": code,
-            "epic": epic,
-            "tier": tier,
-            "effort": eff,
-            "requires": list(requires if requires is not None else default_requires),
-            "attempt": attempt,
-            "origin": "queue",
-            "inputs": inputs,
-            "created_at": created_at,
-        }
-        handoffs = ov.get("handoffs") if "handoffs" in ov else (prev.get("handoffs") if prev else 0)
-        if is_plain_int(handoffs) and handoffs > 0:
-            job["handoffs"] = handoffs
-        expiries = ov.get("expiries") if "expiries" in ov else (prev.get("expiries") if prev else 0)
-        if is_plain_int(expiries) and expiries > 0:
-            job["expiries"] = expiries
-        jobs_out.append(job)
+        job_specs = [(code, effort, inputs)] + [
+            (pcode, peffort, {"sub_issue": psub}) for pcode, psub, peffort in extra_phases
+        ]
+        for jcode, jeffort, jinputs in job_specs:
+            jobs_out.append(build_queue_job(
+                r, kind, jcode, jeffort, requires, jinputs, epic, existing.get(job_id_for(r["issue"], kind, jcode)),
+                overrides.get(job_id_for(r["issue"], kind, jcode)) or {}, current_now, escalate_on_retry))
 
     return jobs_out, {"leases": live_leases, "unknown_design": unknown_design_ids}
 
@@ -6551,12 +6576,9 @@ def graph_blockers(nodes, state, wave, q, meta):
             if not is_started(r) and wave[k] and state[k][0] not in ("segurada", "ficha")}
 
 
-def first_open_phase(r):
-    for item in (r.get("phases") or "").split("|"):
-        code, _, st = item.partition(":")
-        if item and st == "open":
-            return code
-    return ""
+def open_phases_text(r):
+    """Every open phase code of the row, comma-separated (`P2, P3`); one open phase stays as its code, none is empty (decision 10 of #3536)."""
+    return ", ".join(row_open_phases(r))
 
 
 def queue_graph(q, meta, reasons):
@@ -6594,7 +6616,7 @@ def queue_graph(q, meta, reasons):
     graph_nodes = [{
         "issue": r["issue"], "titulo": r.get("title", ""), "onda": wave[r["issue"]],
         "rank": rank.get(r["issue"]), "estado": state[r["issue"]][0], "motivo": blocked.get(r["issue"], (None,))[0] or state[r["issue"]][1],
-        "fase": first_open_phase(r), "feitas": r.get("phasesDone", 0), "total": r.get("phasesTotal", 0),
+        "fase": open_phases_text(r), "feitas": r.get("phasesDone", 0), "total": r.get("phasesTotal", 0),
         "cedo": ", ".join(open_holders(r, q, merged)),
     } for r in listed]
     return graph_nodes, [{"de": d, "para": k, "tipo": t} for d, k, t in edges]
