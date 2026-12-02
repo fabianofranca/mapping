@@ -32,6 +32,7 @@
       "default": "hug"
     }
   },
+  "weight": { "$field": "weight" },
   "preview": {
     "text": "Section title",
     "style": "bodyLarge",

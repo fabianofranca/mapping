@@ -1301,14 +1301,7 @@
               "key": "weight",
               "label": "Weight",
               "type": "number",
-              "description": "Share of the leftover space in a Row or Column (Modifier.weight). Empty = no weight.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: the drawing does not apply the `weight`; mark the real width (or height) of the marking",
-                  "ref": "docs/surface.md"
-                }
-              ]
+              "description": "Share of the leftover space in a Row or Column (Modifier.weight); the layout applies it to the main axis. Empty = no weight."
             },
             {
               "key": "contentColor",
@@ -1708,14 +1701,7 @@
               "key": "weight",
               "label": "Weight",
               "type": "number",
-              "description": "Share of the leftover space in a Row or Column (Modifier.weight). Empty = no weight.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: the drawing does not apply the `weight`; mark the real width (or height) of the marking",
-                  "ref": "docs/box.md"
-                }
-              ]
+              "description": "Share of the leftover space in a Row or Column (Modifier.weight); the layout applies it to the main axis. Empty = no weight."
             },
             {
               "key": "propagateMinConstraints",
@@ -1954,14 +1940,7 @@
               "key": "weight",
               "label": "Weight",
               "type": "number",
-              "description": "Share of the leftover space in a Row or Column (Modifier.weight). Empty = no weight.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: the drawing does not apply the `weight`; mark the real width (or height) of the marking",
-                  "ref": "docs/row.md"
-                }
-              ]
+              "description": "Share of the leftover space in a Row or Column (Modifier.weight); the layout applies it to the main axis. Empty = no weight."
             }
           ],
           "code": {
@@ -2195,14 +2174,7 @@
               "key": "weight",
               "label": "Weight",
               "type": "number",
-              "description": "Share of the leftover space in a Row or Column (Modifier.weight). Empty = no weight.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: the drawing does not apply the `weight`; mark the real width (or height) of the marking",
-                  "ref": "docs/column.md"
-                }
-              ]
+              "description": "Share of the leftover space in a Row or Column (Modifier.weight); the layout applies it to the main axis. Empty = no weight."
             }
           ],
           "code": {
@@ -2392,14 +2364,7 @@
               "key": "weight",
               "label": "Weight",
               "type": "number",
-              "description": "Share of the leftover space in a Row or Column (Modifier.weight). Empty = no weight.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: the drawing does not apply the `weight`; mark the real width (or height) of the marking",
-                  "ref": "docs/lazy-column.md"
-                }
-              ]
+              "description": "Share of the leftover space in a Row or Column (Modifier.weight); the layout applies it to the main axis. Empty = no weight."
             },
             {
               "key": "horizontal",
@@ -2571,14 +2536,7 @@
               "key": "weight",
               "label": "Weight",
               "type": "number",
-              "description": "Share of the leftover space in a Row or Column (Modifier.weight). Empty = no weight.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: the drawing does not apply the `weight`; mark the real width (or height) of the marking",
-                  "ref": "docs/lazy-row.md"
-                }
-              ]
+              "description": "Share of the leftover space in a Row or Column (Modifier.weight); the layout applies it to the main axis. Empty = no weight."
             },
             {
               "key": "horizontal",
@@ -2733,14 +2691,7 @@
               "key": "weight",
               "label": "Weight",
               "type": "number",
-              "description": "Share of the leftover space in a Row or Column (Modifier.weight). Empty = no weight.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: the drawing does not apply the `weight`; mark the real width (or height) of the marking",
-                  "ref": "docs/lazy-vertical-grid.md"
-                }
-              ]
+              "description": "Share of the leftover space in a Row or Column (Modifier.weight); the layout applies it to the main axis. Empty = no weight."
             },
             {
               "key": "horizontal",
@@ -2960,14 +2911,7 @@
               "key": "weight",
               "label": "Weight",
               "type": "number",
-              "description": "Share of the leftover space in a Row or Column (Modifier.weight). Empty = no weight.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: the drawing does not apply the `weight`; mark the real width (or height) of the marking",
-                  "ref": "docs/flow-row.md"
-                }
-              ]
+              "description": "Share of the leftover space in a Row or Column (Modifier.weight); the layout applies it to the main axis. Empty = no weight."
             }
           ],
           "code": {
@@ -3086,14 +3030,7 @@
               "key": "weight",
               "label": "Weight",
               "type": "number",
-              "description": "Share of the leftover space in a Row or Column (Modifier.weight). Empty = no weight.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: the drawing does not apply the `weight`; mark the real width (or height) of the marking",
-                  "ref": "docs/spacer.md"
-                }
-              ]
+              "description": "Share of the leftover space in a Row or Column (Modifier.weight); the layout applies it to the main axis. Empty = no weight."
             }
           ],
           "code": {
@@ -3198,14 +3135,7 @@
               "key": "weight",
               "label": "Weight",
               "type": "number",
-              "description": "Share of the leftover space in a Row or Column (Modifier.weight). Empty = no weight.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: the drawing does not apply the `weight`; mark the real width (or height) of the marking",
-                  "ref": "docs/horizontal-pager.md"
-                }
-              ]
+              "description": "Share of the leftover space in a Row or Column (Modifier.weight); the layout applies it to the main axis. Empty = no weight."
             },
             {
               "key": "horizontal",
@@ -3438,14 +3368,7 @@
               "key": "weight",
               "label": "Weight",
               "type": "number",
-              "description": "Share of the leftover space in a Row or Column (Modifier.weight). Empty = no weight.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: the drawing does not apply the `weight`; mark the real width (or height) of the marking",
-                  "ref": "docs/text.md"
-                }
-              ]
+              "description": "Share of the leftover space in a Row or Column (Modifier.weight); the layout applies it to the main axis. Empty = no weight."
             },
             {
               "key": "fontSize",
@@ -4040,14 +3963,7 @@
               "key": "weight",
               "label": "Weight",
               "type": "number",
-              "description": "Share of the leftover space in a Row or Column (Modifier.weight). Empty = no weight.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: the drawing does not apply the `weight`; mark the real width (or height) of the marking",
-                  "ref": "docs/image.md"
-                }
-              ]
+              "description": "Share of the leftover space in a Row or Column (Modifier.weight); the layout applies it to the main axis. Empty = no weight."
             },
             {
               "key": "alpha",
@@ -5654,14 +5570,7 @@
               "key": "weight",
               "label": "Weight",
               "type": "number",
-              "description": "Share of the leftover space in a Row or Column (Modifier.weight). Empty = no weight.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: the drawing does not apply the `weight`; mark the real width (or height) of the marking",
-                  "ref": "docs/button.md"
-                }
-              ]
+              "description": "Share of the leftover space in a Row or Column (Modifier.weight); the layout applies it to the main axis. Empty = no weight."
             },
             {
               "key": "shape",
@@ -7811,14 +7720,7 @@
               "key": "weight",
               "label": "Weight",
               "type": "number",
-              "description": "Share of the leftover space in a Row or Column (Modifier.weight). Empty = no weight.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: the drawing does not apply the `weight`; mark the real width (or height) of the marking",
-                  "ref": "docs/text-field.md"
-                }
-              ]
+              "description": "Share of the leftover space in a Row or Column (Modifier.weight); the layout applies it to the main axis. Empty = no weight."
             },
             {
               "key": "readOnly",
@@ -12759,14 +12661,7 @@
               "key": "weight",
               "label": "Weight",
               "type": "number",
-              "description": "Share of the leftover space in a Row or Column (Modifier.weight). Empty = no weight.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: the drawing does not apply the `weight`; mark the real width (or height) of the marking",
-                  "ref": "docs/card.md"
-                }
-              ]
+              "description": "Share of the leftover space in a Row or Column (Modifier.weight); the layout applies it to the main axis. Empty = no weight."
             },
             {
               "key": "shape",
@@ -17923,14 +17818,7 @@
               "key": "weight",
               "label": "Weight",
               "type": "number",
-              "description": "Share of the leftover space in a Row or Column (Modifier.weight). Empty = no weight.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: the drawing does not apply the `weight`; mark the real width (or height) of the marking",
-                  "ref": "docs/slider.md"
-                }
-              ]
+              "description": "Share of the leftover space in a Row or Column (Modifier.weight); the layout applies it to the main axis. Empty = no weight."
             },
             {
               "key": "thumbColor",
@@ -19299,14 +19187,7 @@
               "key": "weight",
               "label": "Weight",
               "type": "number",
-              "description": "Share of the leftover space in a Row or Column (Modifier.weight). Empty = no weight.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: the drawing does not apply the `weight`; mark the real width (or height) of the marking",
-                  "ref": "docs/search-bar.md"
-                }
-              ]
+              "description": "Share of the leftover space in a Row or Column (Modifier.weight); the layout applies it to the main axis. Empty = no weight."
             },
             {
               "key": "interaction",
@@ -25379,14 +25260,7 @@
               "key": "weight",
               "label": "Weight",
               "type": "number",
-              "description": "Share of the leftover space in a Row or Column (Modifier.weight). Empty = no weight.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: the drawing does not apply the `weight`; mark the real width (or height) of the marking",
-                  "ref": "docs/secure-text-field.md"
-                }
-              ]
+              "description": "Share of the leftover space in a Row or Column (Modifier.weight); the layout applies it to the main axis. Empty = no weight."
             },
             {
               "key": "shape",
@@ -31813,14 +31687,7 @@
               "key": "weight",
               "label": "Weight",
               "type": "number",
-              "description": "Share of the leftover space in a Row or Column (Modifier.weight). Empty = no weight.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: the drawing does not apply the `weight`; mark the real width (or height) of the marking",
-                  "ref": "docs/carousel.md"
-                }
-              ]
+              "description": "Share of the leftover space in a Row or Column (Modifier.weight); the layout applies it to the main axis. Empty = no weight."
             },
             {
               "key": "userScrollEnabled",
@@ -32077,14 +31944,7 @@
               "key": "weight",
               "label": "Weight",
               "type": "number",
-              "description": "Share of the leftover space in a Row or Column (Modifier.weight). Empty = no weight.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: the drawing does not apply the `weight`; mark the real width (or height) of the marking",
-                  "ref": "docs/pull-to-refresh.md"
-                }
-              ]
+              "description": "Share of the leftover space in a Row or Column (Modifier.weight); the layout applies it to the main axis. Empty = no weight."
             }
           ],
           "code": {
@@ -32396,14 +32256,7 @@
               "key": "weight",
               "label": "Weight",
               "type": "number",
-              "description": "Share of the leftover space in a Row or Column (Modifier.weight). Empty = no weight.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: the drawing does not apply the `weight`; mark the real width (or height) of the marking",
-                  "ref": "docs/swipe-to-dismiss.md"
-                }
-              ]
+              "description": "Share of the leftover space in a Row or Column (Modifier.weight); the layout applies it to the main axis. Empty = no weight."
             },
             {
               "key": "gesturesEnabled",

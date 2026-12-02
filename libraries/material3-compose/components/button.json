@@ -36,6 +36,7 @@
       "default": "hug"
     }
   },
+  "weight": { "$field": "weight" },
   "preview": {
     "label": "Save",
     "style": "filled",

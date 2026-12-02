@@ -12,7 +12,7 @@ The children of a `scaffold` go to the parameter that fits their type: `top-app-
 
 ## Size
 
-`width` and `height` (`wrap`, `fill`, `fixed`) and `weight` do not go in `params`; they become modifiers: `Modifier.fillMaxWidth()` for `fill`, `Modifier.width(<fixedWidth>.dp)` and `Modifier.height(<fixedHeight>.dp)` for `fixed` (the **Fixed width (dp)** and **Fixed height (dp)** fields, which dragging the marking's edge writes) and `Modifier.weight(<weight>f)` for the weight. A `wrap` marking (the default of most types) is as big as its content, as a composable without `fillMaxWidth()` is; `fill` takes the room of its parent. In the library's containers 1 px = 1 dp; in a screenshot, divide by the density (image width in px ÷ device width in dp).
+`width` and `height` (`wrap`, `fill`, `fixed`) and `weight` do not go in `params`; they become modifiers: `Modifier.fillMaxWidth()` for `fill`, `Modifier.width(<fixedWidth>.dp)` and `Modifier.height(<fixedHeight>.dp)` for `fixed` (the **Fixed width (dp)** and **Fixed height (dp)** fields, which dragging the marking's edge writes) and `Modifier.weight(<weight>f)` for the weight (the layout shares a `row`/`column` slot's free space by the children's `weight`; a child without one keeps its size). A `wrap` marking (the default of most types) is as big as its content, as a composable without `fillMaxWidth()` is; `fill` takes the room of its parent. In the library's containers 1 px = 1 dp; in a screenshot, divide by the density (image width in px ÷ device width in dp).
 
 ## Alignment
 

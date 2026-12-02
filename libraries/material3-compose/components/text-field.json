@@ -72,6 +72,7 @@
       }
     }
   },
+  "weight": { "$field": "weight" },
   "preview": {
     "label": "Name",
     "value": "Maria Silva",

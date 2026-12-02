@@ -19,7 +19,7 @@ Annotation type: `swipe-to-dismiss` (layer Components).
 | `fixedWidth`                  | Fixed width (dp)            | number | no       |                                                           |           | Width in dp when Width is fixed. Dragging the marking's edge writes it.                                                                                          |
 | `height`                      | Height                      | enum   | no       | `wrap`, `fill`, `fixed`                                   | `wrap`    | wrap fits the content, fill takes all the available height and fixed uses Fixed height (dp).                                                                     |
 | `fixedHeight`                 | Fixed height (dp)           | number | no       |                                                           |           | Height in dp when Height is fixed. Dragging the marking's edge writes it.                                                                                        |
-| `weight`                      | Weight                      | number | no       |                                                           |           | Share of the leftover space in a Row or Column (Modifier.weight). Empty = no weight.                                                                             |
+| `weight`                      | Weight                      | number | no       |                                                           |           | Share of the leftover space in a Row or Column (Modifier.weight); the layout applies it to the main axis. Empty = no weight.                                     |
 
 ## Compose
 
@@ -88,7 +88,7 @@ Reference: Compose `material3` 1.4.0, commit `5113b82a4ed6416d6344efa50e41db8cb6
 
 - `content` (`RowScope.() -> Unit`, `SwipeToDismissBox.kt` lines 305 to 357) is the whole item, which moves with the swipe (its box is shifted by 56 to the side that the `direction` reveals); `backgroundContent` (`RowScope.() -> Unit`, line 331, the `Row(content = backgroundContent, Modifier.matchParentSize())`) is a 56 wide strip on the side that the item left, visible only when the swipe is enabled in that direction. The compose commit is `5113b82a4ed6416d6344efa50e41db8cb65928ff`.
 - A child in `content` replaces the item with `title` and `supportingText`; a child in `backgroundContent` replaces the `icon` field's icon; the `get_code_hints` writes `content = { ... }` and `backgroundContent = { ... }`. Without children the drawing is the one of before.
-- The children have no `weight`; the strip is 56 wide, not the whole width that Compose gives the `Row` (the background that the item leaves uncovered).
+- A child's `weight` shares the free space of the slot it sits in (the layout applies it); the strip is 56 wide, not the whole width that Compose gives the `Row` (the background that the item leaves uncovered).
 
 **What still differs from Compose**
 
