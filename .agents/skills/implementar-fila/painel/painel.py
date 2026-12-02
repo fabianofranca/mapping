@@ -235,6 +235,14 @@ non-final rows whose ficha has no `formato=` at all (it does not make the ficha 
 session kind `sincronização` (`SESSION_KINDS`) has no ruler, signals or context ceiling, and `sinal` refuses it. Graph: `estado` `entrega` (reason =
 the step) for `esperando entrega`, `cedo` on every node (the holders still open, `#S, #T`, or "") and an arrow `{de: #S, para: #E, tipo: entrega}` for
 each open holder of a started row with `cedo`; a `começa cedo` candidate is in wave 0 like `começa`.
+`show` prints `phases to start: #12 P2, P3; #14 all merged` (or `none`; stage #3536, decision 7), computed on the state: for each row `em andamento` in
+`Fases` (not `via-rapida`, complete ficha, no `SM<k>` open), the plan phases `todo` whose After (fourth part of `fases=`) are all `ok`, up to the stage's free
+phase slots (`start --phase-slots`, default 2) and the queue's (`paralelo` x phase slots, every `open` item of the started rows counted); `all merged` when
+every plan phase is `ok`. The `em andamento` line ends in ` · open: P2, P3`, and `apply`, a lone `row` that writes `stage` or `status` and a lone `phase`
+print the line when it is not `none`. Guards (decision 8): with a ficha that carries fourth parts, `phase` refuses a plan phase `open` before its After are `ok`;
+`row` refuses `stage=Testador`, `stage=Fechamento` and `status=esperando entrega` while a plan phase is `open` (or, with fourth parts, not `ok`). `waitChild=<id>`
+(decision 9) is the id of `child` that `wait` is about: a `child` write keeps `wait` and `waitChild` while it stays in `child` and clears both otherwise,
+`wait=` clears it, and `atrasadas:` still lists a row with `wait` whose `child` has another id.
 Standard library only. Usage: painel.py [--now ISO] <subcommand> DIR ...
 (the subcommand comes BEFORE the folder: `painel.py row <folder> '#n' status=...`).
 """
@@ -279,7 +287,7 @@ OWNER_WAIT_PREFIX = "dono no chat da fase:"  # the mark of the `wait` of a phase
 MERGE_ASK_PREFIX = "merge pedido ao dono:"  # the mark of the `wait` of a merge asked to the owner by text (decision 3 of #1791)
 OWNER_RECHECK_MINUTES = 60  # the hourly check rereads the phase waiting for the owner
 OWNER_DEADLINE_MINUTES = 240  # with no answer from the owner by here, the coordinator interrupts the question
-IMPORT_RUNNING_FIELDS = ["child", "childAt", "wait", "ciWait", "ciWaitAt", "sessions"]
+IMPORT_RUNNING_FIELDS = ["child", "childAt", "wait", "waitChild", "ciWait", "ciWaitAt", "sessions"]
 DEFAULT_PARALELO = 2
 INT_FIELDS = ["order", "phasesTotal", "phasesDone"]
 QUEUE_EMPTY = {
@@ -294,6 +302,8 @@ QUEUE_EMPTY = {
     "ciWait": "", "ciWaitAt": "",
     # Short reason the child waits for the coordinator (question, stuck CI, calls the owner); empty if it does not wait.
     "wait": "",
+    # The child (one of the ids of `child`) that `wait` is about; empty: `wait` is about the row (decision 9 of #3536).
+    "waitChild": "",
     # Sessions created for the stage (ids separated by spaces), to archive at the end.
     "sessions": "",
     # The owner's reason for holding a stage that has not started ("esperando dono (…)",
@@ -491,6 +501,7 @@ def count_phases(phases):
 
 PHASE_CODE = re.compile(r"[A-Za-z][A-Za-z0-9-]*")
 PHASE_STATES = ("todo", "open", "ok")
+PHASE_SM = re.compile(r"SM[0-9]+")  # a sync session of the stage: while it is open the row starts no new phase
 
 
 def validate_phases(value):
@@ -651,6 +662,42 @@ def check_delivery_wait(pairs, row):
         raise Erro("esperando entrega needs a row with cedo (the stage that started early waits for its holders)")
 
 
+def check_phases_merged(pairs, row):
+    """Decision 8 of #3536: `stage=Testador`, `stage=Fechamento` and `status=esperando entrega` wait for the plan phases: refused while one is
+    `open` (a phase session still running) or, with a ficha that carries fourth parts, while one is not `ok`."""
+    if not (pairs.get("stage") in ("Testador", "Fechamento") or pairs.get("status") == WAITS_DELIVERY) or row is None:
+        return
+    plan = pairs.get("plan", row.get("plan") or "")
+    codes = plan_phase_codes(plan)
+    if not codes:
+        return
+    state = dict(parse_row_phases(pairs.get("phases", row.get("phases") or "")))
+    strict = plan_has_after(plan)
+    pending = [c for c in codes if state.get(c, "todo") == "open" or (strict and state.get(c, "todo") != "ok")]
+    if pending:
+        raise Erro("the phases " + ", ".join(pending) + " are not merged yet: no stage Testador, Fechamento or esperando entrega before them")
+
+
+def apply_wait_child(pairs, row):
+    """Decision 9 of #3536: `waitChild` is one of the `child` ids. A `child` write keeps `wait` and `waitChild` while `waitChild` stays in
+    `child` and clears both otherwise; `wait=` clears `waitChild`."""
+    old = row or {}
+    if "wait" in pairs and not pairs["wait"]:
+        pairs["waitChild"] = ""
+    if "child" in pairs and "wait" not in pairs:
+        keep = old.get("waitChild") and old["waitChild"] in pairs["child"].split()
+        if not keep:
+            # Child replaced (session recreated) or removed: the previous one's wait does not apply to the new one.
+            pairs["wait"] = ""
+            pairs["waitChild"] = ""
+    wait_child = pairs.get("waitChild", old.get("waitChild") or "")
+    if wait_child and "waitChild" in pairs:
+        if wait_child not in pairs.get("child", old.get("child") or "").split():
+            raise Erro(f"waitChild '{wait_child}' is not in child")
+        if not pairs.get("wait", old.get("wait") or ""):
+            raise Erro("waitChild needs a wait")
+
+
 def cmd_row(a):
     s = open_session(a.dir)
     q = s.get("queue")
@@ -659,6 +706,7 @@ def cmd_row(a):
     validate_row_pairs(pairs, issue)
     row = find_row(q, issue)
     stamp_early_start(s, pairs, row)
+    check_phases_merged(pairs, row)
     check_delivery_wait(pairs, row)
     ended_follows_status(pairs, row)
     if pairs.get("child") == "":
@@ -672,9 +720,7 @@ def cmd_row(a):
     if (pairs.get("status") in FINAL_STATUS or pairs.get("ended")) and "ciWait" not in pairs:
         # A finished stage does not wait for CI: a forgotten ciWait does not stay in the check forever.
         pairs["ciWait"] = pairs["ciWaitAt"] = ""
-    if "child" in pairs and "wait" not in pairs:
-        # Child replaced (session recreated) or removed: the previous one's wait does not apply to the new one.
-        pairs["wait"] = ""
+    apply_wait_child(pairs, row)
     for k in TIME_FIELDS:
         if k in pairs:
             pairs[k] = now() if pairs[k] == "now" else (check_iso(pairs[k]) if pairs[k] else "")
@@ -697,10 +743,11 @@ def cmd_row(a):
     s.commit()
     if BATCH is None and ("stage" in pairs or "status" in pairs):
         print_starting(s)  # a lone write that can free a start; inside an `apply` the batch prints once at the end
+        print_phases_to_start(s)
 
 
 REENTRA_KINDS = ["via-rapida", "etapa", "bug"]
-REENTRA_CLEARED = ("stage", "started", "ended", "pr", "child", "childAt", "wait", "ciWait", "ciWaitAt", "hold", "phases", "cedo")
+REENTRA_CLEARED = ("stage", "started", "ended", "pr", "child", "childAt", "wait", "waitChild", "ciWait", "ciWaitAt", "hold", "phases", "cedo")
 
 
 def cmd_reentra(a):
@@ -748,10 +795,27 @@ def cmd_phase(a):
                 break
         else:
             parts.append([code, st])
+    check_phase_after(row, parts, changes)
     row["phases"] = "|".join(c + ":" + st for c, st in parts)
     row["phasesTotal"], row["phasesDone"] = count_phases(row["phases"])
     s.touch("queue")
     s.commit()
+    if BATCH is None:
+        print_phases_to_start(s)
+
+
+def check_phase_after(row, parts, changes):
+    """Decision 8 of #3536: with a ficha that carries fourth parts, a plan phase that goes `open` needs every After `ok`, counting the call's own
+    changes; `CL<k>`, `SM<k>` and `VR` (outside the ficha) are not checked."""
+    plan = row.get("plan") or ""
+    if not plan_has_after(plan):
+        return
+    state = dict((c, st) for c, st in parts)
+    after = plan_phase_after(plan)
+    for code, st in changes.items():
+        waiting = [c for c in after.get(code, []) if st == "open" and state.get(c) != "ok"]
+        if waiting:
+            raise Erro(f"phase {code} cannot be open: {', '.join(waiting)} not ok yet (its After)")
 
 
 def cmd_reorder(a):
@@ -3927,6 +3991,12 @@ def parse_plan_phases(plan):
     return out
 
 
+def plan_has_after(plan):
+    """Does the ficha's `fases=` carry a fourth part (an After) in any item? Without one the ficha runs one phase at a time, as before."""
+    raw = plan_field(plan or "", "fases")
+    return bool(raw) and any(len(item.split(":")) >= 4 for item in raw.split(","))
+
+
 def plan_phase_after(plan):
     """{code: [After codes]} of the ficha's `fases=`, in order (decision 3 of #3536): the fourth part of an item is its After codes joined with
     `+` (`-` for none); an item without it is after the previous code (the first: after none). The codes are returned as written, not checked
@@ -5581,6 +5651,7 @@ def cmd_apply(a):
         BATCH.deferred = False
         BATCH.flush()
         print_starting(BATCH)
+        print_phases_to_start(BATCH)
     finally:
         BATCH = None
 
@@ -6081,6 +6152,50 @@ def print_starting(s):
         print("começar agora: " + " ".join(starting_text(i, reasons) for i in agora))
 
 
+def row_open_phases(r):
+    """Codes `open` in the row's `phases` (plan phases, `CL<k>`, `SM<k>` and `VR` alike), in order."""
+    return [c for c, st in parse_row_phases(r.get("phases")) if st == "open"]
+
+
+def phases_to_start(q, meta):
+    """Decision 7 of #3536: {issue: [codes] or "all merged"} of the rows `em andamento` in `Fases` (not `via-rapida`, complete ficha, no `SM<k>`
+    open): the plan phases `todo` whose After are all `ok`, up to the stage's free phase slots (`meta.phaseSlots`) and the queue's
+    (`paralelo` x phase slots, every `open` item of the started rows counted), in queue order."""
+    slots = meta.get("phaseSlots") or DEFAULT_PHASE_SLOTS
+    overall = (meta.get("paralelo") or DEFAULT_PARALELO) * slots - sum(
+        len(row_open_phases(r)) for r in q if r["status"] in STARTED_STATUS)
+    out = {}
+    for r in sorted(q, key=lambda x: x["order"]):
+        codes = plan_phase_codes(r.get("plan") or "")
+        open_now = row_open_phases(r)
+        if (r["status"] != "em andamento" or r.get("stage") != "Fases" or r["kind"] == "via-rapida" or not codes
+                or row_incomplete(r) or any(PHASE_SM.fullmatch(c) for c in open_now)):
+            continue
+        state = dict(parse_row_phases(r.get("phases")))
+        if all(state.get(c) == "ok" for c in codes):
+            out[r["issue"]] = "all merged"
+            continue
+        after = plan_phase_after(r.get("plan") or "")
+        free = min(slots - len(open_now), overall)
+        ready = [c for c in codes if state.get(c, "todo") == "todo" and all(state.get(a) == "ok" for a in after.get(c, []))][:max(free, 0)]
+        if ready:
+            out[r["issue"]] = ready
+            overall -= len(ready)
+    return out
+
+
+def phases_to_start_text(q, meta):
+    """`#12 P2, P3; #14 all merged`, or `none`."""
+    return "; ".join(f"{i} " + (v if isinstance(v, str) else ", ".join(v)) for i, v in phases_to_start(q, meta).items()) or "none"
+
+
+def print_phases_to_start(s):
+    """`phases to start:` after a write, as `começar agora:`; silent when `none`."""
+    text = phases_to_start_text(s.get("queue"), s.get("meta")[0])
+    if text != "none":
+        print("phases to start: " + text)
+
+
 def waiting_delivery_text(q, meta):
     """`#E (espera #S, #T); …` of the `esperando entrega` rows with a holder still open, or `nenhuma`."""
     merged = set(meta.get("merged", []))
@@ -6506,9 +6621,15 @@ def context_notes(meta):
 
 
 def late_rows(q):
-    """A child with no notice for more than 30 min; one waiting for the coordinator (`wait`) does not count."""
-    return [r for r in q if r.get("child") and r.get("childAt") and not r.get("wait")
+    """A child with no notice for more than 30 min; one waiting for the coordinator (`wait`) does not count, unless its `child` has an id other
+    than `waitChild` (decision 9 of #3536)."""
+    return [r for r in q if r.get("child") and r.get("childAt") and (not r.get("wait") or other_child(r))
             and minutes_since(r["childAt"]) > LATE_MINUTES]
+
+
+def other_child(r):
+    """A row whose `wait` is about `waitChild`, with another id in `child` still owing its notice."""
+    return bool(r.get("waitChild")) and any(c != r["waitChild"] for c in r["child"].split())
 
 
 def is_owner_wait(r):
@@ -6842,6 +6963,7 @@ def cmd_show(a):
     vagas, agora, _, reasons, drena = slots_plan(q, meta)
     print(f"vagas: {vagas}")
     print("começar agora: " + (" ".join(starting_text(i, reasons) for i in agora) or "nenhuma"))
+    print("phases to start: " + phases_to_start_text(q, meta))
     print(f"drenando para a exclusiva: {drena or 'nenhuma'}")
     print(f"início: {meta.get('runStart') or '—'}  atualizado: {meta.get('updatedAt', '—')}")
     print(f"reserva: {meta.get('reserve') or '—'}")
@@ -6871,7 +6993,8 @@ def cmd_show(a):
     for r in q:
         if r["status"] == "em andamento":
             early = f" · cedo: {', '.join(r['cedo'].split())}" if r.get("cedo") else ""
-            print(f"  {r['issue']} {r['stage']} · {r['step']} · filhas: {r.get('child') or '—'}{early}")
+            opened = f" · open: {', '.join(row_open_phases(r))}" if row_open_phases(r) else ""
+            print(f"  {r['issue']} {r['stage']} · {r['step']} · filhas: {r.get('child') or '—'}{early}{opened}")
     late = late_rows(q)
     print("atrasadas: " + ("; ".join(
         f"{r['issue']} {r['child']} ({minutes_since(r['childAt'])} min)" for r in late) or "nenhuma"))
