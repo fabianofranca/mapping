@@ -3105,6 +3105,34 @@
         }
       ]
     },
+    "clip_path": {
+      "description": "formatVersion 4: clips the frame's children to a vector shape, as well as clip (the intersection). d is SVG path data in viewBox units (or a text expression), scaled on each axis to the frame's box like the path node (a different proportion stretches it, with no warning); empty data clips everything. The frame's own fill, stroke and shadow stay whole, and a child marking in a slot is not cut. Drawing only: layout and measurement do not change. Only on a frame (the template root included), never on a repeat. An old app or MCP refuses it (unknown key: clipPath); in a lower formatVersion, parseComponent refuses.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["d", "viewBox"],
+      "properties": {
+        "d": {
+          "$ref": "#/$defs/expr_string"
+        },
+        "viewBox": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          }
+        },
+        "fillRule": {
+          "description": "A literal (default nonzero).",
+          "enum": ["nonzero", "evenodd"]
+        },
+        "mirror": {
+          "description": "In rtl the path is mirrored horizontally inside the frame's box (default false), with the direction the frame fixes. In ltr nothing changes.",
+          "$ref": "#/$defs/expr_boolean"
+        }
+      }
+    },
     "node_frame": {
       "type": "object",
       "additionalProperties": false,
@@ -3221,6 +3249,9 @@
         "clip": {
           "description": "Boolean in all versions; expression from formatVersion 4 (the schema does not check the version: that is parseComponent's job).",
           "$ref": "#/$defs/expr_boolean"
+        },
+        "clipPath": {
+          "$ref": "#/$defs/clip_path"
         },
         "layout": {
           "$ref": "#/$defs/layout"

@@ -3933,6 +3933,25 @@ function createEngine(
     effects: effectsOf(node, 1),
   });
 
+  /**
+   * The frame's `clipPath` as the scene's: `d` in `viewBox` units with the matrix that scales each axis to the
+   * frame's box (a different proportion stretches it, with no warning), mirrored inside the box in `rtl` with `mirror`.
+   */
+  const frameClipPath = (
+    frame: FrameTemplate,
+    w: number,
+    h: number,
+  ): ClipPath | undefined => {
+    const clip = frame.clipPath;
+    if (clip === undefined) return undefined;
+    const [vbW, vbH] = clip.viewBox;
+    const sx = vbW > 0 ? w / vbW : 1;
+    const sy = vbH > 0 ? h / vbH : 1;
+    const mirror = dirOf(frame) === 'rtl' && bool(clip.mirror, false);
+    const transform: Matrix = mirror ? [-sx, 0, 0, sy, w, 0] : [sx, 0, 0, sy, 0, 0];
+    return { d: str(clip.d, ''), fillRule: clip.fillRule ?? 'nonzero', transform };
+  };
+
   const buildFrame = (
     frame: FrameTemplate,
     path: string,
@@ -3963,7 +3982,12 @@ function createEngine(
       children,
     };
     const clipBox = base.clip ? clipBoxOf(base) : undefined;
-    return clipBox ? { ...base, clipBox } : base;
+    const clipPath = frameClipPath(frame, w, h);
+    return {
+      ...base,
+      ...(clipBox ? { clipBox } : {}),
+      ...(clipPath ? { clipPath } : {}),
+    };
   };
 
   const buildPath = (

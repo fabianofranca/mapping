@@ -35,6 +35,7 @@ import type { Context, SceneContext } from 'konva/lib/Context';
 import { Shape as KonvaShape } from 'konva/lib/Shape';
 import { Text as KonvaText, type TextConfig } from 'konva/lib/shapes/Text';
 import {
+  type ClipPath,
   type CornerRadius,
   type FrameNode,
   type Matrix,
@@ -249,17 +250,8 @@ class Renderer {
       });
     }
 
-    if (node.type === 'group' && node.clipPath) {
-      const { clipPath } = node;
-      // The clip of an icon: its path in the group's local space, with the `viewBox` matrix. The
-      // path is read once here; each draw only replays it. The fill rule goes back to Konva, which
-      // hands it to `ctx.clip`.
-      const segments = KonvaPath.parsePathData(clipPath.d);
-      container.clipFunc((ctx) => {
-        iconClipPath(ctx, segments, clipPath.transform);
-        return [clipPath.fillRule];
-      });
-    }
+    if (node.type === 'group' && node.clipPath)
+      container.clipFunc(pathClipFunc(node.clipPath));
 
     if (node.type === 'text' && cutsText(node)) {
       const { width } = node;
@@ -319,6 +311,13 @@ class Renderer {
           clipFunc: (ctx) => roundedRectPath(ctx, width, height, cornerRadius),
         });
         container.add(holder);
+      }
+      // A frame's `clipPath`: the children go in one more holder that replays the path (the box clip, on the
+      // container or on the rounded holder, still applies: the children see both). Its own shapes stay outside.
+      if (node.type === 'frame' && node.clipPath) {
+        const pathHolder = new Konva.Group({ clipFunc: pathClipFunc(node.clipPath) });
+        holder.add(pathHolder);
+        holder = pathHolder;
       }
       for (const child of node.children) {
         holder.add(this.render(child, forward));
@@ -1774,6 +1773,21 @@ type ClipContext = Pick<
   | 'ellipse'
   | 'closePath'
 >;
+
+/**
+ * The clipFunc of a `clipPath` (an icon's `clip` or a frame's): its path in the node's local space, with the `viewBox`
+ * matrix. The path is read once here; each draw only replays it. The fill rule goes back to Konva, which hands it to
+ * `ctx.clip`.
+ */
+function pathClipFunc(
+  clipPath: ClipPath,
+): (ctx: Konva.Context) => [ClipPath['fillRule']] {
+  const segments = KonvaPath.parsePathData(clipPath.d);
+  return (ctx) => {
+    iconClipPath(ctx, segments, clipPath.transform);
+    return [clipPath.fillRule];
+  };
+}
 
 /**
  * Draws the clip path of an icon (`d` in `viewBox` units) under its matrix. The matrix applies only
