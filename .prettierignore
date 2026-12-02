@@ -3,6 +3,7 @@ dist-viewer
 dist-viewer-demo
 node_modules
 package-lock.json
+AGENTS.md
 CLAUDE.md
 coverage
 playwright-report

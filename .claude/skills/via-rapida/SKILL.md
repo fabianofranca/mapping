@@ -1,6 +1,6 @@
 ---
 name: via-rapida
-description: Takes a small process tweak (skill text, docs/PROCESS.md, docs/FLOW.md, CLAUDE.md, CI, scripts/ci, tests/tooling; up to 80 lines) from a `roadmap` or `bug` issue of fabianofranca/mapping straight to a one-PR epic, outside the queue, with no detailing, phases or tester, with the usual gates, /code-review and CI and the merge asked of the owner. Use when the owner asks for the fast track, a small process tweak, or to run /via-rapida #<n>. The queue (`implementar-fila`) also runs it for the released fast tracks (`via-rapida` label), as `/via-rapida #<n> fila=<id>`.
+description: Takes a small process tweak (skill text, docs/PROCESS.md, docs/FLOW.md, AGENTS.md, CLAUDE.md, CI, scripts/ci, tests/tooling; up to 80 lines) from a `roadmap` or `bug` issue of fabianofranca/mapping straight to a one-PR epic, outside the queue, with no detailing, phases or tester, with the usual gates, /code-review and CI and the merge asked of the owner. Use when the owner asks for the fast track, a small process tweak, or to run /via-rapida #<n>. The queue (`implementar-fila`) also runs it for the released fast tracks (`via-rapida` label), as `/via-rapida #<n> fila=<id>`.
 ---
 
 # Fast track
@@ -23,7 +23,7 @@ At the start, check the model (`session_context.model` from `get_session`): if i
 
 Check before creating anything, from the issue and the code, and again before the PR, from the diff. It fits when **all** of these hold:
 
-- only files in `.claude/skills/**`, `docs/PROCESS.md`, `docs/FLOW.md`, `docs/TESTING-NUVEM.md`, `CLAUDE.md`, `.github/**`, `scripts/ci/**` and `tests/tooling/**`, plus the epic's two records (`changelog/` and `docs/design-system/`);
+- only files in `.claude/skills/**`, `docs/PROCESS.md`, `docs/FLOW.md`, `docs/TESTING-NUVEM.md`, `AGENTS.md`, `CLAUDE.md`, `.github/**`, `scripts/ci/**` and `tests/tooling/**`, plus the epic's two records (`changelog/` and `docs/design-system/`);
 - excluding `.claude/skills/spec-author/` (its `SKILL.md` is an input of the MCP release and would call for a new version) and `.claude/skills/implementar-fila/painel/index.html` (the page needs to be published on the queue panel); no file in the diff is a release input (`isReleaseInput` of `scripts/release/releaseInputs.mjs`);
 - in `painel.py`, nothing that changes the "Toca em:" comparison, the slots, the exclusive ones or the draining (the `vagas:`, `começar agora:`, `drenando para a exclusiva:` and `fichas a refazer:` lines of `show` and the `toca` and `conflito` subcommands);
 - up to **80 lines** inserted plus removed in `git diff --numstat origin/main...HEAD`, not counting `changelog/` and `docs/design-system/`;
@@ -58,7 +58,7 @@ In queue mode the swap is the same (the session does it; the coordinator changes
 
 ## Step by step
 
-1. `git fetch origin main && git switch -C epic/<name> origin/main` (with an uncommitted change, or a local `epic/<name>` that already exists, stop and ask the owner first, as in "Session start" of `CLAUDE.md`; `<name>` must not collide with an existing `changelog/` or `docs/design-system/` one). Create `changelog/<name>.md` (`[Não lançado]`, "MCP unchanged", the schema of `main`, categories for whoever drives the flow) and `docs/design-system/<name>.md` (`[Não lançado]`, `## Pendências` "None (process only)."), which the `epic` job of `ci.yml` requires.
+1. `git fetch origin main && git switch -C epic/<name> origin/main` (with an uncommitted change, or a local `epic/<name>` that already exists, stop and ask the owner first, as in "Session start" of `AGENTS.md`; `<name>` must not collide with an existing `changelog/` or `docs/design-system/` one). Create `changelog/<name>.md` (`[Não lançado]`, "MCP unchanged", the schema of `main`, categories for whoever drives the flow) and `docs/design-system/<name>.md` (`[Não lançado]`, `## Pendências` "None (process only)."), which the `epic` job of `ci.yml` requires.
 2. Implement directly in the epic, with no phase branch. A change of **rule** gets a text test in `tests/tooling/` written beforehand and seen failing (name and failure in the PR Summary); text without a new rule, only the existing tests passing.
 3. Gates: `npm run lint && npm run typecheck && npm test && npm run build`.
 4. Review ("Review"); the findings follow the rule of item 10 of "For the phase session" in `docs/FLOW.md`; gates again.
