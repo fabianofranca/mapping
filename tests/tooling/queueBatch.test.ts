@@ -294,7 +294,7 @@ describe('implementar-fila/SKILL.md: publish every turn that wrote (FM1, decisio
   it('"Publishing an update" cites published before the batch and its at', () => {
     const pub = panel.slice(panel.indexOf('**Publishing an update:**'));
     const iPublished = pub.indexOf('painel.py published');
-    const iBatch = pub.indexOf('ArtifactData');
+    const iBatch = pub.indexOf('batch update');
     expect(iPublished).toBeGreaterThan(-1);
     expect(iBatch).toBeGreaterThan(iPublished);
     expect(pub).toMatch(/`updated\.at`/);
