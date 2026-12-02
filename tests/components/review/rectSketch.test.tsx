@@ -1,6 +1,13 @@
 import { cleanup, render, screen } from '@testing-library/preact';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { setMarkingRect, type Project, type Rect } from '../../../src/model';
+import {
+  setMarkingRect,
+  setMarkingSpace,
+  type Change,
+  type Project,
+  type Rect,
+} from '../../../src/model';
+import { changeSketch } from '../../../src/ui/review/RectSketch';
 import { locale } from '../../../src/store/settings';
 import { RectSketch } from '../../../src/ui/review/RectSketch';
 import { propose } from '../../model/proposalFixtures';
@@ -133,5 +140,25 @@ describe('the sketch on the position row of What changes', () => {
     };
     await show(before, after, 'P');
     expect(document.querySelector('svg.rect-sketch')).toBeNull();
+  });
+});
+
+describe('changeSketch', () => {
+  it('a rect change of a marking that also changes container has no sketch (two spaces, one box)', () => {
+    const current = structureProject([raw('P', r(600, 100, 100, 100))]);
+    const preview = setMarkingSpace(current, 'P', null, r(1200, 100, 100, 100));
+    const change = {
+      id: 'c1',
+      entity: 'marking',
+      entityId: 'P',
+      kind: 'update',
+      field: 'rect',
+      from: r(600, 100, 100, 100),
+      to: r(1200, 100, 100, 100),
+    } as unknown as Change;
+    const names = { current, preview, proposal: {} as never };
+    expect(changeSketch(names, change)).toBeNull();
+    // Same container on both sides: the sketch stays.
+    expect(changeSketch({ ...names, preview: current }, change)).not.toBeNull();
   });
 });

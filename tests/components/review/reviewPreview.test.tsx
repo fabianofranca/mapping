@@ -6,6 +6,7 @@ import {
   removeMarking,
   replaceContainer,
   setMarkingRect,
+  setMarkingSpace,
   type Project,
   type Rect,
 } from '../../../src/model';
@@ -189,6 +190,20 @@ describe('review preview, marking without a component drawing', () => {
     expect(hostOf('Before and after: Plain').outlines).toEqual([
       { rect: r(600, 100, 100, 100), kind: 'out' },
     ]);
+  });
+});
+
+describe('review preview, marking that changes group', () => {
+  it('a plain marking moved from a container to the canvas gets Before and After, not one crop', async () => {
+    const before = base();
+    const moved = r(1200, 100, 100, 100);
+    await show(before, setMarkingSpace(before, 'P', null, moved), 'P');
+    expect(screen.queryByRole('img', { name: /^Before and after:/ })).toBeNull();
+    const old = hostOf('Before: Plain');
+    const fresh = hostOf('After: Plain');
+    expect(old.outlines).toEqual([{ rect: r(600, 100, 100, 100), kind: 'out' }]);
+    expect(fresh.outlines).toEqual([{ rect: moved, kind: 'in' }]);
+    expect(fresh.frame).toBe(old.frame);
   });
 });
 

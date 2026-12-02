@@ -67,6 +67,17 @@ function hasComponentDrawing(
   );
 }
 
+/**
+ * Whether both rectangles live in one root group (one container, or the canvas): only then one
+ * crop can show both. A marking that changes group needs a thumbnail per side.
+ */
+function sameGroup(current: Project, preview: Project | null, id: string): boolean {
+  if (!preview) return true;
+  const was = projectIndex(current).rootOf.get(id);
+  const is = projectIndex(preview).rootOf.get(id);
+  return was === undefined || is === undefined || was === is;
+}
+
 /** One crop of the container, from the project that still has the marking, with both rectangles. */
 function cropPlan(
   current: Project,
@@ -95,7 +106,7 @@ export function markingPreviewPlan(
   const newRect = preview ? previewItemRect(preview, id) : null;
   const frame = previewFrameRect([oldRect, newRect].filter((r): r is Rect => r !== null));
   if (!frame) return NONE;
-  if (!hasComponentDrawing(current, preview, id)) {
+  if (!hasComponentDrawing(current, preview, id) && sameGroup(current, preview, id)) {
     return cropPlan(current, preview, id, { old: oldRect, new: newRect, frame });
   }
   const before = side(current, id, oldRect, 'out');

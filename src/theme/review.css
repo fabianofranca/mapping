@@ -1953,6 +1953,7 @@ del.identity-name {
   width: 100%;
   max-width: var(--size-review-thumb);
   height: auto;
+  max-height: var(--size-review-thumb);
 }
 
 .rect-sketch-box {

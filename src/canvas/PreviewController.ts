@@ -209,12 +209,11 @@ export class PreviewController {
   }
 
   update(
-    next: Partial<
-      Pick<
-        PreviewControllerOptions,
-        'project' | 'itemId' | 'drawings' | 'frame' | 'outlines'
-      >
-    >,
+    next: Partial<Pick<PreviewControllerOptions, 'project' | 'itemId' | 'drawings'>> & {
+      /** `null` goes back to framing the item. */
+      readonly frame?: Rect | null;
+      readonly outlines?: readonly PreviewOutline[];
+    },
   ): void {
     if (this.destroyed) return;
     if (next.project !== undefined) this.project = next.project;

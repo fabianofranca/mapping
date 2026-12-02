@@ -122,4 +122,29 @@ describe('PreviewHost', () => {
     rerender(next);
     expect(controllers.update.mock.lastCall?.[0]).toMatchObject({ frame: next });
   });
+
+  it('clears the frame and the outlines when the next render has none', () => {
+    const catalog = signal<ComponentCatalog>(EMPTY_CATALOG);
+    const value = {
+      display: createDisplayImages<ImageBitmap>(() => new Promise(() => undefined)),
+      review: { components: { catalog, fontsEpoch: signal(0) } },
+    } as unknown as EditorContextValue;
+    const project: Project = world();
+    const view = (extra: { frame?: Rect; outlines?: readonly PreviewOutline[] }) => (
+      <EditorContext.Provider value={value}>
+        <PreviewHost project={project} itemId="M1" {...extra} />
+      </EditorContext.Provider>
+    );
+    const first = render(
+      view({
+        frame: { x: 0, y: 0, width: 10, height: 10 },
+        outlines: [{ rect: { x: 1, y: 1, width: 2, height: 2 }, kind: 'in' }],
+      }),
+    );
+    first.rerender(view({}));
+    expect(controllers.update.mock.lastCall?.[0]).toMatchObject({
+      frame: null,
+      outlines: [],
+    });
+  });
 });

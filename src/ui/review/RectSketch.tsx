@@ -65,29 +65,37 @@ interface Located {
   readonly after: Rect | null;
 }
 
+/** The space of a `rect` change: the marking's container, or `null` when it changes container. */
+function rectSpace(names: ReviewNames, c: Change): Located | null {
+  const was = projectIndex(names.current).markings.get(c.entityId);
+  const is = names.preview
+    ? projectIndex(names.preview).markings.get(c.entityId)
+    : undefined;
+  // A rectangle in two containers cannot share one box.
+  if (was && is && was.containerId !== is.containerId) return null;
+  const marking = was ?? is;
+  return {
+    containerId: marking ? marking.containerId : undefined,
+    before: asRect(c.from),
+    after: asRect(c.to),
+  };
+}
+
+/** The space of a `space` change, when both sides are in the same one. */
+function spaceSpace(c: Change): Located | null {
+  const containerId = spaceContainer(c.from);
+  if (containerId === undefined || containerId !== spaceContainer(c.to)) return null;
+  return {
+    containerId,
+    before: asRect(isRecord(c.from) ? c.from.rect : undefined),
+    after: asRect(isRecord(c.to) ? c.to.rect : undefined),
+  };
+}
+
 /** Where a position or size change happens: its space and the two rectangles. */
 function locate(names: ReviewNames, c: Change): Located | null {
-  if (c.field === 'rect') {
-    const marking =
-      projectIndex(names.current).markings.get(c.entityId) ??
-      (names.preview ? projectIndex(names.preview).markings.get(c.entityId) : undefined);
-    return {
-      containerId: marking ? marking.containerId : undefined,
-      before: asRect(c.from),
-      after: asRect(c.to),
-    };
-  }
-  if (c.field === 'space') {
-    // Two spaces cannot share one box: the text row says where it goes.
-    const containerId = spaceContainer(c.from);
-    if (containerId === undefined || containerId !== spaceContainer(c.to)) return null;
-    return {
-      containerId,
-      before: asRect(isRecord(c.from) ? c.from.rect : undefined),
-      after: asRect(isRecord(c.to) ? c.to.rect : undefined),
-    };
-  }
-  return null;
+  if (c.field === 'rect') return rectSpace(names, c);
+  return c.field === 'space' ? spaceSpace(c) : null;
 }
 
 /** The size of a container in either project, or `undefined`. */

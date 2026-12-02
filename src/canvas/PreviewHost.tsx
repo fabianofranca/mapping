@@ -7,6 +7,8 @@ import { memoizedTextMeasurer, textMeasurer } from '../store/textMeasure';
 import { useEditor } from '../ui/EditorContext';
 import { PreviewController, type PreviewOutline } from './PreviewController';
 
+const NO_OUTLINES: readonly PreviewOutline[] = [];
+
 /**
  * Mounts a read-only `PreviewController` in a <div> (cross-page reference preview). It keeps its own
  * drawing cache, so the main canvas' cache is never touched, and the shared `display` bitmaps.
@@ -80,8 +82,9 @@ export function PreviewHost(props: {
       project: props.project,
       itemId: props.itemId,
       drawings: drawingsOf(props.project),
-      ...(props.frame ? { frame: props.frame } : {}),
-      ...(props.outlines ? { outlines: props.outlines } : {}),
+      // Always sent: a host reused for an item without them must not keep the last one's.
+      frame: props.frame ?? null,
+      outlines: props.outlines ?? NO_OUTLINES,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.project, props.itemId, props.frame, props.outlines]);
