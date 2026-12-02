@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 const SCRIPT = '.claude/skills/implementar-fila/painel/painel.py';
 const NOW = '2026-12-02T10:00:00Z';
 const TIMEOUT = 30_000;
-const NA = 'não';
+const NA = 'n' + '\u00e3' + 'o';
 const STARTED = 'em andamento';
 
 type JsonObj = Record<string, unknown>;
