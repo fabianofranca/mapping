@@ -1,7 +1,7 @@
 ---
 name: queue-runner
 description: 'The step by step of a runner session of the fabianofranca/mapping queue: one job (a phase or a fix) driven through the second harness''s headless CLI by the private script, from attaching the repository and the early push to the audit, the gates, the review, the PR, the CI wait, the merge and the outcome notice. Use when the session was created by the queue coordinator with a message that starts "Runner job <job-id>" and carries a job hand-off block; never for a session that is not a runner job.'
-compatibility: Requires git, gh (REST API via gh api), Node.js (npm ci and the scripts of scripts/ci), and the private script of the second harness (its path is the runner_script line of the job hand-off block). Needs session actions (spawn-subagent, message-session) and scheduled wake-ups (schedule-wakeup).
+compatibility: Requires git, gh (REST API via gh api), Node.js (npm ci and the scripts of scripts/ci), and the private script of the second harness (its path is the runner_script line of the job hand-off block). Needs session actions (spawn-subagent, read-session, message-session) and scheduled wake-ups (schedule-wakeup).
 ---
 
 # Queue runner
@@ -17,6 +17,7 @@ Portable actions used in this skill (vocabulary and fallbacks in [`docs/HARNESSE
 | Action            | Claude Code                                                        | Fallback                                                          |
 | ----------------- | ------------------------------------------------------------------ | ----------------------------------------------------------------- |
 | `spawn-subagent`  | `Agent` (`subagent_type: general-purpose`, `model: sonnet`)        | Run the review in the same session, at the job's effort.          |
+| `read-session`    | `get_session` (the `title` of the coordinator id)                  | None; required: the notice target is read from it.                |
 | `message-session` | `send_message` of `claude-code-remote` (check `status: delivered`) | None; required: the coordinator reads only these notices.         |
 | `schedule-wakeup` | `send_later` (`delay_minutes`, `message`)                          | None; required for the CI wait (a session cannot poll by itself). |
 
@@ -50,7 +51,7 @@ In the clone, read `docs/WORKER-PROTOCOL.md`, this file and `AGENTS.md`. Nothing
 
 ### 3. Started
 
-Send the coordinator `Runner <job-id>: started` (`message-session`; check `status: delivered`, and repeat once without it). It has already claimed the job with this session's id.
+Send the coordinator `Runner <job-id>: started` (`message-session`, to the target of "The milestone notices"; check `status: delivered`, and repeat once without it). It has already claimed the job with this session's id.
 
 ### 4. Worktree and early push
 
@@ -125,7 +126,7 @@ With green CI, merge the PR into the epic with `gh api repos/fabianofranca/mappi
 
 ### 12. Outcome notice and cleanup
 
-Send the coordinator **one line** (`message-session`; check `status: delivered`; repeat once; if it still fails, comment "Aviso não entregue: <text>" on the sub-issue):
+Send the coordinator **one line** (`message-session`, to the target of "The milestone notices"; check `status: delivered`; repeat once; if it still fails, comment "Aviso não entregue: <text>" on the sub-issue):
 
 ```text
 Runner <job-id>: <outcome>; PR <link|none>; audit <ok|failed: <reason>>; review <N> findings, <X> fixed|review not applicable; CI red after PR: <k>; gate cycles: <k>; token <unchanged|re-encrypted>; usage <the --usage string>; context <n>k
@@ -138,6 +139,8 @@ Every outcome, a `failed` and a `handoff` included, ends through this step: the 
 ## The milestone notices
 
 The runner sends one-line notices only at these points: `started` (step 3), `pr <n>` (step 9), `ci green` (step 10) and the outcome (step 12), each as `Runner <job-id>: <text>`. It sends nothing else (no progress, no questions to the owner): a product doubt the plan does not settle is a `failed` with the doubt as its note, and the coordinator decides.
+
+**The notice target.** The id on the `Coordinator: <id>` line of the spawn message is the one the job was born with, and the coordinator is replaced about every hour (bug #2704): at the switch the old coordinator writes ` · replaced by <new id>` at the end of its own session title. So before every notice (`started`, `pr <n>`, `ci green`, the outcome) the runner reads the `title` of the id it holds with `read-session` (`get_session`); a title that ends with `replaced by <id>` sends it to that id, and it repeats the reading there, up to 8 hops; the last id is the target and the one the runner keeps for the next notice. A notice to an archived coordinator gets `status: delivered` and is lost, so with the last id archived (or no live id after the 8 hops) the notice goes through the "Aviso não entregue:" path of step 12 (a comment on the sub-issue). The runner reads only the title: it still never attaches the queue store.
 
 ## Outcomes
 

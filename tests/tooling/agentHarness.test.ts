@@ -373,7 +373,7 @@ describe('portable actions vocabulary and skill mappings (#3442, H3)', () => {
     const { mapping, outsideMapping, actions } = splitMapping(text);
     expect(mapping).toContain('### Harness mapping');
     expect([...actions].sort()).toEqual(
-      ['message-session', 'schedule-wakeup', 'spawn-subagent'].sort(),
+      ['message-session', 'read-session', 'schedule-wakeup', 'spawn-subagent'].sort(),
     );
     for (const action of actions) {
       expect(vocab.has(action), `unknown action "${action}" in queue-runner`).toBe(true);
@@ -387,7 +387,7 @@ describe('portable actions vocabulary and skill mappings (#3442, H3)', () => {
       }
     }
     expect(findLeakedTools(outsideMapping)).toEqual([]);
-    for (const tool of ['`Agent`', '`send_message`', '`send_later`']) {
+    for (const tool of ['`Agent`', '`get_session`', '`send_message`', '`send_later`']) {
       expect(mapping, `queue-runner mapping missing ${tool}`).toContain(tool);
     }
     expect(text).toContain('docs/WORKER-PROTOCOL.md');
