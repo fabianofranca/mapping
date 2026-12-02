@@ -1,3 +1,4 @@
+import { fail } from './errors';
 import {
   deriveAnnotationGroup,
   deriveMarkingGroup,
@@ -636,6 +637,16 @@ export function projectIndex(p: Project): ProjectIndex {
 export function markingsById(p: Project): ReadonlyMap<string, Marking> | null {
   const markings = projectIndex(p).markings;
   return markings.size === p.markings.length ? markings : null;
+}
+
+/** The marking `id` through the index (O(1)); fails with `not-found` like `findById(p.markings, id)`. */
+export function markingOf(p: Project, id: string): Marking {
+  return projectIndex(p).markings.get(id) ?? fail('not-found', id);
+}
+
+/** The annotation `id` through the index (O(1)); fails with `not-found` like `findById(p.annotations, id)`. */
+export function annotationOf(p: Project, id: string): Annotation {
+  return projectIndex(p).annotations.get(id) ?? fail('not-found', id);
 }
 
 /**

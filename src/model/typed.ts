@@ -2,7 +2,7 @@ import { requireAnnotationOwner } from './arrows';
 import { fail } from './errors';
 import { annotationWithLinked, checkRole } from './links';
 import { findById, moveItem, normalizeOptionalName, updateById } from './project';
-import { projectIndex } from './projectIndex';
+import { annotationOf, projectIndex } from './projectIndex';
 import { applyNatureChanges, type NatureOptions } from './structure';
 import {
   DEFAULT_LABEL_TEXTS,
@@ -116,7 +116,7 @@ export interface ChildType {
 
 /** Types that can be linked to the annotation ("+ onClick", "+ onHold"… buttons). */
 export function childTypesOf(p: Project, annotationId: string): ChildType[] {
-  const owner = findById(p.annotations, annotationId);
+  const owner = annotationOf(p, annotationId);
   const resolved = typeOfAnnotation(p, owner);
   if (!resolved || !owner.type) return [];
   const specId = owner.type.specId;
@@ -170,7 +170,7 @@ export function addTypedAnnotation(
  * project that only reads values (the placement's defaults), never for one that is kept.
  */
 export function withTypedAnnotation(p: Project, args: NewTypedAnnotationArgs): Project {
-  if (p.annotations.some((a) => a.id === args.id)) fail('duplicate-id', args.id);
+  if (projectIndex(p).annotations.has(args.id)) fail('duplicate-id', args.id);
   requireAnnotationOwner(p, args.markingId);
   const layer = findById(p.layers, args.layerId);
   const resolved =
@@ -190,14 +190,14 @@ export function withTypedAnnotation(p: Project, args: NewTypedAnnotationArgs): P
   if (ownerId === null) {
     if (resolved.type.requiresOwner) fail('owner-required', args.type.typeId);
   } else {
-    const owner = findById(p.annotations, ownerId);
+    const owner = annotationOf(p, ownerId);
     if (owner.markingId !== args.markingId || !isAllowedOwner(p, args.type, owner)) {
       fail('invalid-annotation-parent', ownerId);
     }
   }
   const role = args.parentRole ?? null;
   if (role !== null) {
-    const owner = ownerId === null ? null : findById(p.annotations, ownerId);
+    const owner = ownerId === null ? null : annotationOf(p, ownerId);
     checkRole(owner && ownerRolesOf(p, owner), role, ownerId !== null);
   }
   const annotation: Annotation = {
@@ -511,7 +511,7 @@ export function convertAnnotationToFree(
   annotationId: string,
   options: ConvertOptions = {},
 ): Project {
-  const a = findById(p.annotations, annotationId);
+  const a = annotationOf(p, annotationId);
   if (!a.type) fail('not-typed', annotationId);
   const converted = freeVersionOf(p, a, options);
   return applyNatureChanges(

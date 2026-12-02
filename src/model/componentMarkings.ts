@@ -66,7 +66,7 @@ import { childrenOf } from './hierarchy';
 import { settleFrom } from './hierarchySettle';
 import { createMarking, placeFloatingNear, type FloatingNearTarget } from './markings';
 import { findById } from './project';
-import { projectIndex } from './projectIndex';
+import { annotationOf, markingOf, projectIndex } from './projectIndex';
 import { writeEmptySizeFields } from './sizeFields';
 import { firstPageId } from './spaces';
 import type { SpecAnnotationType } from './spec';
@@ -425,7 +425,7 @@ function slotArea(
   drawings?: ComponentDrawings,
   typeId?: string,
 ): SlotBox {
-  const container = findById(p.markings, containerId);
+  const container = markingOf(p, containerId);
   const none = { left: 0, top: 0, right: 0, bottom: 0 };
   const whole = {
     area: container.rect,
@@ -548,7 +548,7 @@ export function placementFitsSlot(
   slotId?: string,
   typeId?: string,
 ): boolean {
-  const target = findById(p.markings, targetId);
+  const target = markingOf(p, targetId);
   const image =
     target.containerId === null ? null : findById(p.containers, target.containerId);
   const slot = growWithContent(
@@ -624,7 +624,7 @@ function placementSpace(
   const { component, type, layerId } = resolveType(p, catalog, args.specId, args.typeId);
   const image =
     args.containerId === null ? null : findById(p.containers, args.containerId);
-  const parent = args.parentId === null ? null : findById(p.markings, args.parentId);
+  const parent = args.parentId === null ? null : markingOf(p, args.parentId);
   if (parent !== null && parent.containerId !== args.containerId)
     fail('invalid-parent', parent.id);
   const slot =
@@ -746,7 +746,7 @@ function initialValues(
       if (!(error instanceof ModelError)) throw error;
     }
   }
-  const annotation = findById(next.annotations, SCRATCH_ANNOTATION);
+  const annotation = annotationOf(next, SCRATCH_ANNOTATION);
   return drawingValues(next, annotation, space.type).values;
 }
 
@@ -1401,10 +1401,10 @@ function storeStructure(
   measure: TextMeasurer,
   args: NewComponentArgs,
 ): Project {
-  const marking = findById(created.markings, args.markingId);
+  const marking = markingOf(created, args.markingId);
   const parentId = args.parentId ?? marking.parentId;
   if (parentId === null) return created;
-  const parent = findById(created.markings, parentId);
+  const parent = markingOf(created, parentId);
   const staged: Project = {
     ...created,
     markings: created.markings.map((m) => (m.id === marking.id ? { ...m, parentId } : m)),
@@ -1505,7 +1505,7 @@ export function addComponentMarking(
       measure,
     );
   if (args.parentId !== null) {
-    const parent = findById(p.markings, args.parentId);
+    const parent = markingOf(p, args.parentId);
     // The same edge the settle accepts (`validEdge`): otherwise it would drop the parent without an error.
     if (
       parent.containerId !== args.containerId ||
