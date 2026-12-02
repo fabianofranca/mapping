@@ -33,7 +33,7 @@ interface ThumbProps {
   readonly frame: Rect;
 }
 
-function Thumb({ caption, name, itemId, side, frame }: ThumbProps) {
+export function Thumb({ caption, name, itemId, side, frame }: ThumbProps) {
   return (
     <figure class="review-thumb">
       <div class="review-thumb-view" role="img" aria-label={name}>

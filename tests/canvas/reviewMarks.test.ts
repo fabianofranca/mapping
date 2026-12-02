@@ -17,6 +17,7 @@ import {
   type Proposal,
 } from '../../src/model';
 import {
+  partnerOutline,
   proposedDisplay,
   reviewMarks,
   type ReviewView,
@@ -559,5 +560,75 @@ describe('reviewMarks: composite space (CL1, pending defect PG4-b)', () => {
         rect: { x: 10, y: 20, width: 60, height: 40 },
       }),
     ]);
+  });
+});
+
+describe('reviewMarks: the partner of a replacement pair (stage #3206, RV7)', () => {
+  function pairScenario() {
+    let base: Project = { ...sampleProject(), markings: [], annotations: [] };
+    base = createMarking(base, {
+      id: 'Hero',
+      containerId: 'I1',
+      rect: { x: 100, y: 100, width: 400, height: 300 },
+      name: 'Hero',
+    });
+    const after = createMarking(removeMarking(base, 'Hero'), {
+      id: 'Promo',
+      containerId: 'I1',
+      rect: { x: 150, y: 150, width: 100, height: 80 },
+      name: 'Promo',
+    });
+    return { base, p: propose(base, after) };
+  }
+
+  const withPair = (selected: string, view: ReviewView) => {
+    const { base, p } = pairScenario();
+    const preview = previewProject(base, p).project;
+    const drawn = view === 'before' ? base : proposedDisplay(preview, p);
+    const review = reviewMarks({
+      proposal: p,
+      tree: reviewTree(p, base),
+      types: new Map(p.changes.map((c) => [c.id, changeType(c)])),
+      conflicts: new Set(),
+      invalid: new Set(),
+      view,
+      current: base,
+      drawn,
+    });
+    return {
+      partner: partnerOutline(
+        { pair: { selected, removed: 'Hero', created: 'Promo' }, view, drawn },
+        review.removed,
+      ),
+    };
+  };
+
+  it('the created side selected outlines the removed marking (Both and Before)', () => {
+    for (const view of ['both', 'before'] as const) {
+      expect(withPair('Promo', view).partner, view).toEqual(
+        expect.objectContaining({
+          id: 'Hero',
+          rect: { x: 100, y: 100, width: 400, height: 300 },
+        }),
+      );
+    }
+    expect(withPair('Promo', 'after').partner).toBeNull();
+  });
+
+  it('the removed side selected outlines the created marking where it is drawn', () => {
+    expect(withPair('Hero', 'both').partner).toEqual(
+      expect.objectContaining({
+        id: 'Promo',
+        rect: { x: 150, y: 150, width: 100, height: 80 },
+      }),
+    );
+    expect(withPair('Hero', 'before').partner).toBeNull();
+  });
+
+  it('no pair, or another marking selected: no partner', () => {
+    expect(withPair('Other', 'both').partner).toBeNull();
+    const { base, p } = pairScenario();
+    const drawn = proposedDisplay(previewProject(base, p).project, p);
+    expect(partnerOutline({ pair: null, view: 'both', drawn }, [])).toBeNull();
   });
 });

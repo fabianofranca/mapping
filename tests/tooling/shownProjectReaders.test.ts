@@ -111,6 +111,10 @@ const ALLOWLIST = [
   'src/ui/review/ReviewCanvasControls.tsx',
   // The preview of a replaced image compares the committed file (the "before") with the proposed one.
   'src/ui/review/ReviewPreview.tsx',
+  // The Replacement card (stage #3206, RV7): the removed side of a pair exists only in the committed project (the "Before"), the created one in the preview.
+  'src/ui/review/ReplacementCard.tsx',
+  // The Apply confirmation (RV7) names both sides of each warning: the old marking from the committed project, the new one from the preview.
+  'src/ui/review/ReplacementApplyDialog.tsx',
   // `useReviewNames`: needs the current one and the preview (before/after names).
   'src/ui/review/useReview.ts',
   // `useAddComponent`: the slot of the new child comes from the drawings of the project that gets written; the shown

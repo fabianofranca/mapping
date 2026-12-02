@@ -84,6 +84,21 @@ export interface ImageReviewMark {
   readonly badges: readonly ReviewBadge[];
 }
 
+/** The other side of the selected replacement pair, outlined with the secondary selection (RV7). */
+export interface PartnerOutline {
+  readonly id: string;
+  readonly placement: Placement;
+  /** In image pixels. */
+  readonly rect: Rect;
+}
+
+/** The selected marking and the replacement pair it belongs to. */
+export interface ReplacementSelection {
+  readonly selected: string;
+  readonly removed: string;
+  readonly created: string;
+}
+
 export interface ReviewCanvas {
   readonly view: ReviewView;
   readonly markings: ReadonlyMap<string, MarkingReviewMark>;
@@ -92,6 +107,8 @@ export interface ReviewCanvas {
   readonly ghosts: readonly ReviewShape[];
   /** Removed (dashed out and struck-through name; none in After): whole markings and images. */
   readonly removed: readonly ReviewShape[];
+  /** The partner of the selected side of a replacement pair (stage #3206, RV7); the selection stays single. */
+  readonly partner?: PartnerOutline | null;
 }
 
 export interface ReviewMarksInput {
@@ -385,6 +402,36 @@ export function reviewMarks(input: ReviewMarksInput): ReviewCanvas {
     }
   }
   return { view, markings, images, ghosts, removed };
+}
+
+/**
+ * The other side of the selected replacement pair: the removed marking (from the `removed` shapes,
+ * drawn in Both and Before) or the created one (where the drawn project has it, Both and After).
+ */
+export function partnerOutline(
+  input: {
+    readonly pair: ReplacementSelection | null;
+    readonly view: ReviewView;
+    readonly drawn: Project;
+  },
+  removed: readonly ReviewShape[],
+): PartnerOutline | null {
+  const { pair, view, drawn } = input;
+  if (!pair) return null;
+  if (pair.selected === pair.created) {
+    if (view === 'after') return null;
+    const shape = removed.find((r) => r.entity === 'marking' && r.id === pair.removed);
+    return shape ? { id: shape.id, placement: shape.placement, rect: shape.rect } : null;
+  }
+  if (pair.selected !== pair.removed) return null;
+  const index = projectIndex(drawn);
+  const marking = index.markings.get(pair.created);
+  if (!marking) return null;
+  const placement =
+    marking.containerId === null
+      ? IDENTITY_PLACEMENT
+      : index.containers.get(marking.containerId)?.placement;
+  return placement ? { id: marking.id, placement, rect: marking.rect } : null;
 }
 
 /** Badges that stay in view when the marking is small on screen (low zoom, many marks). */

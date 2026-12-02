@@ -22,6 +22,8 @@ import { createOpenMark, OpenMarkContext } from './ChangeMark';
 import { canvasSelectionOf } from './canvasSelection';
 import { ReviewDetails } from './ReviewDetails';
 import { reviewExtension, sectionsFor, sectionsForChange } from './reviewExtension';
+import { ReplacementCard } from './ReplacementCard';
+import { decideEachOf, setDecideEach } from './replacementUi';
 import { ReviewSummary } from './ReviewSummary';
 import { formFieldCount } from './whatChangesRows';
 
@@ -246,6 +248,10 @@ function ReviewItemPanel({
   const hasNode = tree?.nodes.has(`${level}:${id}`) === true;
   // The full form stays closed every time an item is reached (the panel is keyed by the item).
   const [formOpen, setFormOpen] = useState(false);
+  // A marking in a replacement pair shows the Replacement card in place of its summary, until the
+  // person chooses to decide each side (stage #3206, RV7).
+  const pair = kind === 'marking' ? d.replacements.value.of.get(id) : undefined;
+  const eachSide = pair !== undefined && decideEachOf(review).value.has(pair.removed);
 
   const ext = useMemo(
     () =>
@@ -338,7 +344,20 @@ function ReviewItemPanel({
       <DetailsExtensionContext.Provider value={ext}>
         <OpenMarkContext.Provider value={openMark}>
           {away}
-          {hasNode && <ReviewSummary kind={kind} id={itemId} formOpen={formOpen} />}
+          {hasNode && pair && !eachSide && <ReplacementCard pair={pair} />}
+          {hasNode && pair && eachSide && (
+            <Button
+              size="sm"
+              class="review-replacement-back"
+              onClick={() => setDecideEach(review, pair.removed, false)}
+            >
+              <Icon name="chevronLeft" />
+              {t('review.replacement.back')}
+            </Button>
+          )}
+          {hasNode && (!pair || eachSide) && (
+            <ReviewSummary kind={kind} id={itemId} formOpen={formOpen} />
+          )}
           {hasNode && (
             <Button
               size="sm"

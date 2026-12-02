@@ -25,7 +25,12 @@ import {
 } from '../../utils/reviewGlyphs';
 import { visibleArea, type Frame } from '../frame';
 import { markingCanvasRect, placementOfSpace } from '../markingGeometry';
-import { importantBadge, type ReviewBadge, type ReviewShape } from '../reviewMarks';
+import {
+  importantBadge,
+  type PartnerOutline,
+  type ReviewBadge,
+  type ReviewShape,
+} from '../reviewMarks';
 import {
   LABEL_PLACES,
   placeReviewLabels,
@@ -392,6 +397,9 @@ interface ShownShape {
   readonly node: ShapeNode;
 }
 
+/** The secondary selection stroke of the replacement partner (screen px). */
+const PARTNER_STROKE = 2;
+
 export class ReviewRenderer {
   private readonly layer: Konva.Container;
   private readonly style: ReviewStyle;
@@ -402,10 +410,36 @@ export class ReviewRenderer {
   private readonly createdNames = new Map<string, KonvaText>();
   /** Removed shapes drawn in view in the last render, only in Both (where they are the faded ghosts). */
   removedShown = 0;
+  /** The partner outline of the selected replacement side (RV7), created on first use. */
+  private partnerNode: KonvaRect | null = null;
 
   constructor(layer: Konva.Container, style: ReviewStyle = 'review') {
     this.layer = layer;
     this.style = style;
+  }
+
+  /** The partner of the selected side of a replacement pair, with the secondary selection outline. */
+  private drawPartner(
+    partner: PartnerOutline | null,
+    zoom: number,
+    tokens: CanvasTokens,
+  ): void {
+    if (!partner) {
+      this.partnerNode?.visible(false);
+      return;
+    }
+    if (!this.partnerNode) {
+      this.partnerNode = new KonvaRect({ visible: false, listening: false });
+      this.layer.add(this.partnerNode);
+    }
+    this.partnerNode.setAttrs({
+      ...markingCanvasRect(partner.placement, partner.rect),
+      visible: true,
+      stroke: tokens.selectSecondary,
+      strokeWidth: PARTNER_STROKE / zoom,
+    });
+    // Above the ghosts and badges drawn after it was created.
+    this.partnerNode.moveToTop();
   }
 
   /**
@@ -496,6 +530,8 @@ export class ReviewRenderer {
       node.destroy();
       this.createdNames.delete(key);
     }
+    // Last, so the outline sits above every ghost, badge and name drawn in this frame.
+    this.drawPartner(review?.partner ?? null, zoom, tokens);
   }
 
   private badgeNodes(key: string): readonly BadgeNode[] {
