@@ -281,6 +281,8 @@ export class CanvasController {
   private readonly arrows: ArrowRenderer;
   private readonly overlay: OverlayRenderer;
   private readonly reviewLayer: ReviewRenderer;
+  /** `MarkingRenderer.headersRevision` the review labels were last placed against. */
+  private labelsRevision = -1;
   private readonly quickRenderer: QuickGhostRenderer;
   /** What leaves, faded, in the review's Both view (stage #3206): a group at the bottom of the components layer. */
   private readonly removedRenderer: RemovedGhostRenderer;
@@ -1304,8 +1306,11 @@ export class CanvasController {
   private renderOverlayMarks(frame: Frame, last: Frame | null, stale: boolean): void {
     const redo = (keys: readonly (keyof Frame)[]) =>
       stale || !sameFrame(last, frame, keys);
-    if (redo(REVIEW_KEYS)) {
-      this.reviewLayer.render(frame, this.placements);
+    // The review labels sit around the name headers: they are placed again when a header moved.
+    const headers = this.markings.headersRevision;
+    if (redo(REVIEW_KEYS) || headers !== this.labelsRevision) {
+      this.labelsRevision = headers;
+      this.reviewLayer.render(frame, this.placements, this.markings);
       this.dirty.add(this.layers.overlay);
     }
     if (redo(PIN_KEYS)) {

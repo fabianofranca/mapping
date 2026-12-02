@@ -17,6 +17,7 @@ import { visibleArea, type Frame } from '../frame';
 import { semanticMode } from '../semanticText';
 import { levelOfDetail, type LevelOfDetail } from './levelOfDetail';
 import type { MarkingReviewMark } from '../reviewMarks';
+import type { CreatedName, ReviewLabelSource } from '../reviewLabels';
 import { markingCanvasRect, placementOfSpace } from '../markingGeometry';
 import type { CanvasTokens } from '../theme';
 import {
@@ -198,7 +199,22 @@ const topDownMarkings = memoByProject((p: Project) => topDown(p.markings));
  * Marking nodes, reused between frames (one group per marking). The floating ones go to
  * `floatingParent`, above everything (containers, components and the other markings' borders).
  */
-export class MarkingRenderer {
+function sameCreatedNames(a: readonly CreatedName[], b: readonly CreatedName[]): boolean {
+  return (
+    a.length === b.length &&
+    a.every(
+      (n, i) =>
+        n.id === b[i]?.id &&
+        n.name === b[i]?.name &&
+        n.rect.x === b[i]?.rect.x &&
+        n.rect.y === b[i]?.rect.y &&
+        n.rect.width === b[i]?.rect.width &&
+        n.rect.height === b[i]?.rect.height,
+    )
+  );
+}
+
+export class MarkingRenderer implements ReviewLabelSource {
   private readonly layer: Konva.Container;
   private readonly floatingParent: Konva.Container;
   private readonly nodes = new Map<string, MarkingNode>();
@@ -207,6 +223,14 @@ export class MarkingRenderer {
   private dragTargets: DragTargets | null = null;
   /** Markings drawn (with a visible node) in the last frame. */
   shown = 0;
+  /**
+   * The created markings' names in the last frame, in drawing order (stage #3206, RV3): in the
+   * review a created marking's name is drawn outside its top-start edge by the review labels, so
+   * its own header stays off.
+   */
+  createdNames: readonly CreatedName[] = [];
+  /** Bumps when a name header or the created names changed: the review labels are placed again. */
+  headersRevision = 0;
 
   constructor(layer: Konva.Container, floatingParent: Konva.Container = layer) {
     this.layer = layer;
@@ -281,6 +305,8 @@ export class MarkingRenderer {
     let index = 0;
     let floatingIndex = 0;
     this.shown = 0;
+    const createdNames: CreatedName[] = [];
+    let headersChanged = false;
     for (const marking of ordered) {
       const placement = placementOfSpace(placements, marking.containerId);
       if (!placement) continue;
@@ -319,6 +345,7 @@ export class MarkingRenderer {
       if (node.group.visible() !== onScreen) {
         node.group.visible(onScreen);
         touch(marking.floating);
+        headersChanged = true;
       }
       // Reordering is expensive in Konva: only when the position in the stack changed. The node in
       // the drag group keeps the order in which it arrived (top to bottom), and does not count in
@@ -384,13 +411,26 @@ export class MarkingRenderer {
       }
       // Context ancestor (Hide mode): only the border, no name. The drawing takes the
       // place of the name of markings with a component in view.
-      const textMode =
+      const wantedMode =
         visibility !== 'outline' && !withDrawing && filter.names
           ? semanticMode({
               screenWidth: marking.rect.width * pxPerUnit,
               screenHeight: marking.rect.height * pxPerUnit,
             })
           : 'none';
+      // A created marking's name leaves its inside for the top-start edge (the review labels).
+      const nameOutside =
+        wantedMode !== 'none' &&
+        (marking.name ?? '') !== '' &&
+        reviewMark?.badges.includes('created') === true;
+      if (nameOutside) {
+        createdNames.push({
+          id: marking.id,
+          name: marking.name ?? '',
+          rect: markingRect,
+        });
+      }
+      const textMode = nameOutside ? 'none' : wantedMode;
       const parentHeader = marking.parentId ? headers.get(marking.parentId) : undefined;
       // Child starting under the parent's name: its own drops one line.
       const headerFloor =
@@ -432,6 +472,7 @@ export class MarkingRenderer {
         );
         syncParts(node);
         touch(marking.floating);
+        headersChanged = true;
       }
       const header = node.band;
       if (header) headers.set(marking.id, header);
@@ -441,7 +482,11 @@ export class MarkingRenderer {
       this.touchParent(changes, node.group.getParent());
       destroyNode(node);
       this.nodes.delete(id);
+      headersChanged = true;
     }
+    if (!sameCreatedNames(this.createdNames, createdNames)) headersChanged = true;
+    this.createdNames = createdNames;
+    if (headersChanged) this.headersRevision++;
     return changes;
   }
 
@@ -449,6 +494,16 @@ export class MarkingRenderer {
   destroy(): void {
     for (const node of this.nodes.values()) destroyNode(node);
     this.nodes.clear();
+  }
+
+  /** The name headers drawn in the last frame (canvas), for the review labels' obstacles. */
+  headerRects(): Rect[] {
+    const rects: Rect[] = [];
+    for (const id of this.nodes.keys()) {
+      const rect = this.headerRect(id);
+      if (rect) rects.push(rect);
+    }
+    return rects;
   }
 
   private headerRect(id: string): Rect | undefined {
