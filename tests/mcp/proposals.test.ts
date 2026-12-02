@@ -742,7 +742,7 @@ describe('new proposal with supersedes (only the corrections)', () => {
       project: 'store',
       title: 'x',
       supersedes: 'p/00000000',
-      operations: [{ op: 'create_layer', name: 'Outra' }],
+      operations: [{ op: 'add_perspective', name: 'Outra' }],
     });
     expect(errorOf(result).code).toBe('proposal-not-found');
     expect(readdirSync(join(dir(), 'proposals')).length).toBe(before);
@@ -1167,17 +1167,22 @@ describe('the agent never changes the mapping.json', () => {
     const before = files.map((f) => hashOf(f));
     const imagesBefore = projectImages();
 
-    const a = await propose(mcp, 'store', [{ op: 'create_layer', name: 'Test events' }], {
-      title: 'A',
-    });
-    const b = await propose(mcp, 'store', [{ op: 'create_layer', name: 'Others' }], {
+    const a = await propose(
+      mcp,
+      'store',
+      [{ op: 'add_perspective', name: 'Test events' }],
+      {
+        title: 'A',
+      },
+    );
+    const b = await propose(mcp, 'store', [{ op: 'add_perspective', name: 'Others' }], {
       title: 'B',
       supersedes: a.proposal.ref,
     });
     ok(
       await mcp.call('plan_changes', {
         project: 'store',
-        operations: [{ op: 'create_layer', name: 'C' }],
+        operations: [{ op: 'add_perspective', name: 'C' }],
       }),
     );
     ok(await mcp.call('list_proposals', { project: 'store' }));
