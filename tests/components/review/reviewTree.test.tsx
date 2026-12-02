@@ -17,6 +17,7 @@ import {
   removeMarking,
 } from '../../../src/model';
 import { locale } from '../../../src/store/settings';
+import { selectedItems } from '../../../src/store/ui';
 import { showToolWindow } from '../../../src/store/toolWindows';
 import { TreeWindow } from '../../../src/ui/TreeWindow';
 import { installFakeCanvas } from '../../canvas/harness';
@@ -183,6 +184,22 @@ describe('review Tree: what leaves (stage #3206, RV4)', () => {
     ).toBeNull();
     hero.click();
     expect(onSelect).toHaveBeenCalledWith({ kind: 'marking', id: 'M1' });
+  });
+
+  it('a Shift+click on a removed row selects it alone and does not group it', async () => {
+    const { base, marking } = removals();
+    const h = await openReviewHarness({ project: base, proposals: [marking] });
+    expect(h.review.open('P1').ok).toBe(true);
+    const onSelect = vi.fn();
+    renderInEditor(h, <TreeWindow onSelect={onSelect} />);
+    const hero = screen.getByRole('button', {
+      name: 'Hero card, removed by the proposal',
+    });
+    act(() => {
+      hero.dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }));
+    });
+    expect(onSelect).toHaveBeenCalledWith({ kind: 'marking', id: 'M1' });
+    expect(selectedItems(h.ui)).toEqual([]);
   });
 
   it('Before lists it as an ordinary row; After does not list it', async () => {

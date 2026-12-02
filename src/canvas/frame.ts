@@ -238,6 +238,11 @@ export interface Frame {
   readonly quickGhost?: QuickFrame | null;
   /** What leaves, faded, in the review's Both view; `null` or absent otherwise. */
   readonly removedGhost?: RemovedGhost | null;
+  /**
+   * The canvas rectangle of the selected item when it is one that leaves, in the review's Both view
+   * (stage #3206, RV4): it is not in the drawn project, so the overlay outlines it from here.
+   */
+  readonly removedSelection?: Rect | null;
 }
 
 /** `true` if `a` and `b` have the same values (by reference) on the given keys. */
@@ -293,6 +298,7 @@ export const OVERLAY_KEYS = [
   'hoverMarking',
   'tokens',
   'selection',
+  'removedSelection',
   'items',
   'resizeAxes',
   'mode',

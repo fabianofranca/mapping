@@ -11,6 +11,7 @@ import {
   type Placement,
   type Project,
   type ProjectContainer,
+  type Rect,
 } from '../model';
 import { reviewSide, type EditorDerived } from '../store/derived';
 import type { DisplayImages } from '../store/displayImages';
@@ -398,6 +399,26 @@ export class CanvasController {
   });
 
   /**
+   * The canvas rectangle of the selected item when it is one that leaves (stage #3206, RV4): the
+   * drawn project does not have it, so the selection outline and the centering read it from here.
+   */
+  private readonly removedSelection = computed((): Rect | null => {
+    const selection = this.ui.selection.value;
+    if (!selection || (selection.kind !== 'marking' && selection.kind !== 'image')) {
+      return null;
+    }
+    const hits = this.removedHits.value;
+    if (hits.length === 0) return null;
+    if (resolveSelection(this.drawnProject.value, selection)) return null;
+    const hit = hits.find(
+      (h) =>
+        h.id === selection.id &&
+        h.entity === (selection.kind === 'image' ? 'image' : 'marking'),
+    );
+    return hit ? markingCanvasRect(hit.placement, hit.rect) : null;
+  });
+
+  /**
    * Markings whose drawing shows. In peek, the markings that exist only in the proposal are not in
    * the derived set (it reads the committed project): the created ones that have a drawing join it.
    */
@@ -608,6 +629,7 @@ export class CanvasController {
       arrivals: over.arrivals,
       quickGhost: this.quickFrame.value,
       removedGhost: this.removedGhost.value,
+      removedSelection: this.removedSelection.value,
     };
   });
   /** Last drawn frame: what has not changed since it is not redrawn. */
@@ -889,7 +911,12 @@ export class CanvasController {
     this.view.measure(); // The canvas may have just reappeared (List → Canvas tab).
     const project = this.drawnProject.peek();
     const selected = resolveSelection(project, this.ui.selection.peek());
-    if (!project || !selected) return;
+    if (!selected) {
+      const gone = this.removedSelection.peek();
+      if (gone) this.view.centerOn(gone);
+      return;
+    }
+    if (!project) return;
     if (selected.kind === 'arrow') {
       // The arrow is fitted by its stroke box (the curve included).
       const shape = arrowShape(project, selected.arrow);
@@ -913,11 +940,16 @@ export class CanvasController {
       if (shape) this.view.reveal(shape.bounds);
       return;
     }
-    if (selected?.kind === 'image') {
+    if (!selected) {
+      const gone = this.removedSelection.peek();
+      if (gone) this.view.reveal(gone);
+      return;
+    }
+    if (selected.kind === 'image') {
       this.view.reveal(imageCanvasRect(selected.image, selected.image.placement));
       return;
     }
-    if (selected?.kind !== 'marking') return;
+    if (selected.kind !== 'marking') return;
     this.view.reveal(markingCanvasRect(selected.space.placement, selected.marking.rect));
   }
 

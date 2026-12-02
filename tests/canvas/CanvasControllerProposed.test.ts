@@ -450,6 +450,25 @@ describe('CanvasController: Proposed view with components', () => {
       t.controller.destroy();
     });
 
+    it('a selected removed marking is outlined on the canvas in Both only (it is not in the drawn project)', async () => {
+      const { base, catalog, proposal } = removal();
+      const t = await setup(base, catalog, proposal);
+      const gone = () =>
+        (
+          t.controller as unknown as {
+            removedSelection: { readonly value: unknown };
+          }
+        ).removedSelection.value;
+      t.ui.selection.value = { kind: 'marking', id: 'T1' };
+      t.show('both');
+      expect(gone()).toMatchObject({ width: expect.any(Number) });
+      t.show('before');
+      expect(gone()).toBeNull();
+      t.show('after');
+      expect(gone()).toBeNull();
+      t.controller.destroy();
+    });
+
     it('the click reaches a removed container but not the markings inside it (they are not drawn)', async () => {
       const { base, catalog } = baseProject();
       const proposal = propose(base, removeContainer(base, 'B1'));

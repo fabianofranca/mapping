@@ -516,9 +516,11 @@ export function reviewChain(
   if (!removed || removed.length === 0) return chain;
   const under = removed.filter((r) => pointInRect(c, removedCanvasRect(r)));
   insertRemovedMarkings(chain, project, under);
+  const images = new Set(chain.filter((i) => i.kind === 'image').map((i) => i.id));
   for (const r of under) {
-    if (r.entity === 'image' && !chain.some((i) => i.kind === 'image' && i.id === r.id)) {
+    if (r.entity === 'image' && !images.has(r.id)) {
       chain.push({ kind: 'image', id: r.id });
+      images.add(r.id);
     }
   }
   return chain;
@@ -546,10 +548,17 @@ function insertRemovedMarkings(
   const ordered = under
     .filter((r) => r.entity === 'marking')
     .sort((a, b) => area(a) - area(b));
+  const inChain = new Set(chain.filter((i) => i.kind === 'marking').map((i) => i.id));
+  // The canvas space comes last in `hitChain`, after the containers and their markings.
+  let canvasFirst = first;
+  chain.forEach((item, index) => {
+    if (item.kind === 'image' || geometryOf(item)?.containerId) canvasFirst = index + 1;
+  });
   for (const r of ordered) {
-    if (chain.some((i) => i.kind === 'marking' && i.id === r.id)) continue;
+    if (inChain.has(r.id)) continue;
+    inChain.add(r.id);
     const space = r.containerId ?? null;
-    let at = first;
+    let at = space === null ? Math.max(first, canvasFirst) : first;
     while (at < chain.length) {
       const g = geometryOf(chain[at]);
       if (!g || g.containerId !== space || !containsRect(r.rect, g.rect)) break;

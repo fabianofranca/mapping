@@ -103,8 +103,10 @@ export function MarkingTree({
     items.length > 1 && isItemSelected(items, { kind, id });
   /** Shift, Ctrl (outside macOS) or Cmd+click adds or removes the item from the selection; a plain click selects. */
   const pick = (e: MouseEvent, item: SelectionItem) => {
-    if (isMultiSelectClick(e)) toggleSelectedItem(ui, item);
-    else onSelect(item);
+    // A removed row (not in the shown project) is only ever selected alone, never grouped.
+    if (isMultiSelectClick(e) && !removed.has(`${item.kind}:${item.id}`)) {
+      toggleSelectedItem(ui, item);
+    } else onSelect(item);
   };
 
   /**
