@@ -58,7 +58,9 @@ it('scratch', { timeout: 3_000_000 }, async () => {
     })) as never, IO as never);
     log('inside', n, (performance.now() - t).toFixed(0), 'ms', r.errors.length);
   }
-  log('builds', g.__builds);
+  { const c2 = new Map<string, number>(); for (const l of ((globalThis as any).__why ?? [])) c2.set(l, (c2.get(l) ?? 0) + 1); for (const [k, v] of [...c2].sort((a, b) => b[1] - a[1]).slice(0, 12)) log('why', v, k); }
+  { const c2 = new Map<string, number>(); for (const l of ((globalThis as any).__why2 ?? [])) c2.set(l, (c2.get(l) ?? 0) + 1); for (const [k, v] of [...c2].sort((a, b) => b[1] - a[1]).slice(0, 12)) log('why2', v, k); }
+  log('builds', ((globalThis as any).__dbg ?? []).length); const cnt = new Map<string, number>(); for (const l of ((globalThis as any).__dbg ?? [])) cnt.set(l, (cnt.get(l) ?? 0) + 1); for (const [k, v] of [...cnt].sort((a, b) => b[1] - a[1]).slice(0, 8)) log(v, k);
   const rows = [...g.__idx!].sort((a, b) => b[1] - a[1]).slice(0, 60);
   for (const [k, v] of rows) log(v, k);
   const { profile } = await post('Profiler.stop');

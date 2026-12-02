@@ -14,27 +14,34 @@ const DELTA_LIMIT = 64;
 /** What differs between two arrays of items: the items replaced at the same position and the items appended. */
 export interface Delta<T> {
   readonly changed: readonly (readonly [T, T])[];
+  /** The position of each changed pair, and the length of the newer list. */
+  readonly changedAt: readonly number[];
+  readonly size: number;
   readonly added: readonly T[];
 }
 
-const EMPTY_DELTA: Delta<never> = { changed: [], added: [] };
+const EMPTY_DELTA: Delta<never> = { changed: [], changedAt: [], size: 0, added: [] };
 
 /** `null` when the arrays differ by more than a few items, lose an item or replace one with another id. */
 export function diffItems<T extends { readonly id: string }>(
   prev: readonly T[],
   next: readonly T[],
+  changedLimit = DELTA_LIMIT,
 ): Delta<T> | null {
-  if (prev === next) return EMPTY_DELTA;
+  if (prev === next)
+    return next.length === 0 ? EMPTY_DELTA : { ...EMPTY_DELTA, size: next.length };
   if (next.length < prev.length || next.length - prev.length > DELTA_LIMIT) return null;
   const changed: (readonly [T, T])[] = [];
+  const changedAt: number[] = [];
   for (let i = 0; i < prev.length; i++) {
     const before = prev[i] as T;
     const after = next[i] as T;
     if (before === after) continue;
-    if (before.id !== after.id || changed.length >= DELTA_LIMIT) return null;
+    if (before.id !== after.id || changed.length >= changedLimit) return null;
     changed.push([before, after]);
+    changedAt.push(i);
   }
-  return { changed, added: next.slice(prev.length) };
+  return { changed, changedAt, size: next.length, added: next.slice(prev.length) };
 }
 
 /** The indexes of the markings that the project's single pass over `markings` builds. */
@@ -79,6 +86,15 @@ class ListChanges<K, T> {
     return true;
   }
 
+  /** Takes `item` out of the list; `false` when it is not there. */
+  remove(key: K, item: T): boolean {
+    const list = this.list(key);
+    const at = list.indexOf(item);
+    if (at < 0) return false;
+    list.splice(at, 1);
+    return true;
+  }
+
   result(): ReadonlyMap<K, readonly T[]> {
     return layered<K, readonly T[]>(this.base, this.changes);
   }
@@ -86,55 +102,107 @@ class ListChanges<K, T> {
 
 const isCanvasRoot = (m: Marking) => m.containerId === null && m.parentId === null;
 
+const movesBetweenLists = (before: Marking, after: Marking) =>
+  before.parentId !== after.parentId ||
+  isCanvasRoot(before) !== isCanvasRoot(after) ||
+  before.anchor?.to !== after.anchor?.to;
+
+/** The lists of the marking indexes being changed, with the canvas roots copied on first edit. */
+class MarkingChanges {
+  readonly markings = new Map<string, Marking>();
+  readonly anchorOf = new Map<string, string>();
+  readonly children: ListChanges<string | null, Marking>;
+  readonly anchoredBy: ListChanges<string, Marking>;
+  canvasRoots: readonly Marking[];
+
+  constructor(private readonly prev: MarkingGroup) {
+    this.children = new ListChanges(prev.children);
+    this.anchoredBy = new ListChanges(prev.anchoredBy);
+    this.canvasRoots = prev.canvasRoots;
+  }
+
+  /**
+   * Puts `after` where `before` is in every list; `false` when the change is not covered. A marking that moved to
+   * another parent or space is covered when it is the last one of the array (the one a creation just added and
+   * re-parented): it leaves its old lists and goes to the end of the new ones, where the full build puts it.
+   */
+  replace(before: Marking, after: Marking, last: boolean): boolean {
+    if (this.prev.markings.get(before.id) !== before) return false;
+    if (before.anchor?.to !== after.anchor?.to) return false;
+    if (!movesBetweenLists(before, after)) return this.replaceInPlace(before, after);
+    return last && this.moveToEnd(before, after);
+  }
+
+  /** `before` leaves its parent's, anchor's and canvas lists and `after` goes to the end of the new ones. */
+  private moveToEnd(before: Marking, after: Marking): boolean {
+    this.markings.set(after.id, after);
+    if (!this.children.remove(before.parentId, before)) return false;
+    this.children.push(after.parentId, after);
+    if (before.anchor != null) {
+      if (!this.anchoredBy.remove(before.anchor.to, before)) return false;
+      this.anchoredBy.push(before.anchor.to, after);
+    }
+    if (!isCanvasRoot(before)) return this.endCanvasRoots(after);
+    const rest = this.canvasRoots.filter((m) => m !== before);
+    if (rest.length === this.canvasRoots.length) return false;
+    this.canvasRoots = rest;
+    return this.endCanvasRoots(after);
+  }
+
+  private endCanvasRoots(after: Marking): boolean {
+    if (isCanvasRoot(after)) this.canvasRoots = [...this.canvasRoots, after];
+    return true;
+  }
+
+  private replaceInPlace(before: Marking, after: Marking): boolean {
+    this.markings.set(after.id, after);
+    if (!this.children.replace(before.parentId, before, after)) return false;
+    if (
+      before.anchor != null &&
+      !this.anchoredBy.replace(before.anchor.to, before, after)
+    )
+      return false;
+    if (!isCanvasRoot(before)) return true;
+    const copy = [...this.canvasRoots];
+    if (!replaceIn(copy, before, after)) return false;
+    this.canvasRoots = copy;
+    return true;
+  }
+
+  add(m: Marking): void {
+    // With repeated ids the first wins, as in `find`.
+    if (!this.prev.markings.has(m.id) && !this.markings.has(m.id))
+      this.markings.set(m.id, m);
+    this.children.push(m.parentId, m);
+    if (isCanvasRoot(m)) this.canvasRoots = [...this.canvasRoots, m];
+    if (m.anchor == null) return;
+    this.anchoredBy.push(m.anchor.to, m);
+    this.anchorOf.set(m.id, m.anchor.to);
+  }
+
+  result(): MarkingGroup {
+    return {
+      markings: layered(this.prev.markings, this.markings),
+      children: this.children.result(),
+      canvasRoots: this.canvasRoots,
+      anchoredBy: this.anchoredBy.result(),
+      anchorOf: layered(this.prev.anchorOf, this.anchorOf),
+    };
+  }
+}
+
 /** The marking indexes of `next` from those of a recent version, or `null` when the change is not one this covers. */
 export function deriveMarkingGroup(
   prev: MarkingGroup,
   delta: Delta<Marking>,
 ): MarkingGroup | null {
-  const markings = new Map<string, Marking>();
-  const anchorOf = new Map<string, string>();
-  const children = new ListChanges(prev.children);
-  const anchoredBy = new ListChanges(prev.anchoredBy);
-  let canvasRoots = prev.canvasRoots;
-  const editCanvasRoots = (edit: (list: Marking[]) => boolean): boolean => {
-    const copy = [...canvasRoots];
-    if (!edit(copy)) return false;
-    canvasRoots = copy;
-    return true;
-  };
-  for (const [before, after] of delta.changed) {
-    // Same place in every list: only a replaced item; a marking that moved between lists is built in full.
-    const sameTarget = before.anchor?.to === after.anchor?.to;
-    if (
-      before.parentId !== after.parentId ||
-      isCanvasRoot(before) !== isCanvasRoot(after)
-    )
-      return null;
-    if (!sameTarget || prev.markings.get(before.id) !== before) return null;
-    markings.set(after.id, after);
-    if (!children.replace(before.parentId, before, after)) return null;
-    if (before.anchor != null && !anchoredBy.replace(before.anchor.to, before, after))
-      return null;
-    if (isCanvasRoot(before) && !editCanvasRoots((l) => replaceIn(l, before, after)))
+  const changes = new MarkingChanges(prev);
+  for (const [k, [before, after]] of delta.changed.entries()) {
+    if (!changes.replace(before, after, delta.changedAt[k] === delta.size - 1))
       return null;
   }
-  for (const m of delta.added) {
-    // With repeated ids the first wins, as in `find`.
-    if (!prev.markings.has(m.id) && !markings.has(m.id)) markings.set(m.id, m);
-    children.push(m.parentId, m);
-    if (isCanvasRoot(m)) editCanvasRoots((l) => l.push(m) > 0);
-    if (m.anchor != null) {
-      anchoredBy.push(m.anchor.to, m);
-      anchorOf.set(m.id, m.anchor.to);
-    }
-  }
-  return {
-    markings: layered(prev.markings, markings),
-    children: children.result(),
-    canvasRoots,
-    anchoredBy: anchoredBy.result(),
-    anchorOf: layered(prev.anchorOf, anchorOf),
-  };
+  for (const m of delta.added) changes.add(m);
+  return changes.result();
 }
 
 function replaceIn<T>(list: T[], previous: T, next: T): boolean {

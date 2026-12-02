@@ -548,7 +548,7 @@ class LazyIndex implements ProjectIndex {
 }
 
 /** The versions indexed last, newest first: the candidates a new version derives its index from. */
-const RECENT_LIMIT = 4;
+const RECENT_LIMIT = 8;
 let recent: WeakRef<Project>[] = [];
 const indexes = new WeakMap<Project, LazyIndex>();
 
@@ -571,16 +571,17 @@ function seedParts(prev: LazyIndex, next: Project): Parts {
     annotations &&
     deriveAnnotationGroup(have.annotationGroup as AnnotationGroup, annotations);
   if (annotationGroup) parts.annotationGroup = annotationGroup;
-  if (markings && 'pageOf' in have && parts.containers && parts.arrowsByMarking) {
-    const arrowsByMarking = parts.arrowsByMarking as ReadonlyMap<
-      string,
-      readonly Arrow[]
-    >;
+  if (
+    markings &&
+    'pageOf' in have &&
+    before.containers === next.containers &&
+    before.arrows === next.arrows
+  ) {
     const pageOf = derivePageOf(
       have.pageOf as ReadonlyMap<string, string>,
       markings,
-      parts.containers as ReadonlyMap<string, ProjectContainer>,
-      (id) => arrowsByMarking.has(id),
+      prev.containers,
+      (id) => prev.arrowsByMarking.has(id),
     );
     if (pageOf) parts.pageOf = pageOf;
   }
@@ -626,6 +627,15 @@ export function memoByProject<T>(fn: (p: Project) => T): (p: Project) => T {
  */
 export function projectIndex(p: Project): ProjectIndex {
   return indexes.get(p) ?? buildLazyIndex(p);
+}
+
+/**
+ * The markings by id when no id repeats (a lookup then equals a scan of the list), `null` otherwise: for the callers that
+ * read a few markings by id and keep the pass over the list for the rare project with repeated ids.
+ */
+export function markingsById(p: Project): ReadonlyMap<string, Marking> | null {
+  const markings = projectIndex(p).markings;
+  return markings.size === p.markings.length ? markings : null;
 }
 
 /**

@@ -1,10 +1,8 @@
 // A read-only map made of a base map plus a few changes (stage #3560, phase BL2): the index of a project that differs
-// from a recent one by a handful of items reads the recent index through this layer instead of copying it. A chain of
-// layers is flattened into one plain map once it is `MAX_LAYERS` deep, so a lookup walks a few maps at most and the copy
-// cost (the size of the map) is paid once every `MAX_LAYERS` versions.
-
-/** The most layers a lookup walks before the layered map is flattened into a plain `Map`. */
-const MAX_LAYERS = 8;
+// from a recent one by a handful of items reads the recent index through this layer instead of copying it. The layers
+// are merged like the levels of a log-structured tree: a new layer is merged into the one below it while that one is
+// not more than twice its size, so a lookup walks O(log n) maps and every entry is copied O(log n) times in all (a
+// layer that grows to half the root's size is merged into the root, a plain map).
 
 /**
  * A plain `root` with `layers` of changes on top, oldest first: a key in a layer takes that value (it keeps its place in
@@ -21,7 +19,8 @@ class LayeredMap<K, V> implements ReadonlyMap<K, V> {
   get(key: K): V | undefined {
     for (let i = this.layers.length - 1; i >= 0; i--) {
       const layer = this.layers[i] as ReadonlyMap<K, V>;
-      if (layer.has(key)) return layer.get(key);
+      const value = layer.get(key);
+      if (value !== undefined || layer.has(key)) return value;
     }
     return this.root.get(key);
   }
@@ -67,8 +66,8 @@ function flatten<K, V>(
 
 /**
  * `base` with `changes` applied: the same entries and order as a map built by setting each change on a copy of `base`.
- * A chain of layers that reaches `MAX_LAYERS` becomes one plain map (the flatten), so the copy cost is paid once every
- * `MAX_LAYERS` versions.
+ * The new layer is merged into the layer below while that one is at most twice its size (and into the root when it
+ * reaches half the root's size), so the work of a long run of small changes is O(change · log n) per version.
  */
 export function layered<K, V>(
   base: ReadonlyMap<K, V>,
@@ -76,9 +75,19 @@ export function layered<K, V>(
 ): ReadonlyMap<K, V> {
   if (changes.size === 0) return base;
   const root = base instanceof LayeredMap ? base.root : base;
-  const layers = base instanceof LayeredMap ? [...base.layers, changes] : [changes];
+  const layers = base instanceof LayeredMap ? [...base.layers] : [];
   let added = 0;
   for (const key of changes.keys()) if (!base.has(key)) added++;
-  if (layers.length >= MAX_LAYERS) return flatten(root, layers);
-  return new LayeredMap(root, layers, base.size + added);
+  const size = base.size + added;
+  let top: ReadonlyMap<K, V> = changes;
+  for (;;) {
+    const below =
+      layers.length > 0 ? (layers[layers.length - 1] as ReadonlyMap<K, V>) : root;
+    if (below.size > 2 * top.size) break;
+    if (layers.length === 0) return flatten(root, [top]);
+    layers.pop();
+    top = flatten(below, [top]);
+  }
+  layers.push(top);
+  return new LayeredMap(root, layers, size);
 }
