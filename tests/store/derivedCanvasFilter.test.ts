@@ -13,7 +13,7 @@ import { COMPONENTS } from '../model/componentFixtures';
 import { createEditorDerived } from '../../src/store/derived';
 import { createProjectStore } from '../../src/store/history';
 import { setShowComponentsOnPhotos } from '../../src/store/settings';
-import { createEditorUi, type EditorUi } from '../../src/store/ui';
+import { createEditorUi } from '../../src/store/ui';
 import { setCanvasFilter, toggleDrawings } from '../../src/store/canvasFilter';
 import { withArrow } from '../model/arrowFixtures';
 import { VIEW_SPEC_ID, viewCatalog, viewLayerIds, viewProject } from './viewModeFixtures';

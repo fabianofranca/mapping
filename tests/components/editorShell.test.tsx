@@ -7,7 +7,6 @@ import { useState } from 'preact/hooks';
 import { t } from '../../src/i18n';
 import { locale } from '../../src/store/settings';
 import type { CanvasController } from '../../src/canvas/CanvasController';
-import { hideToolWindow, isToolWindowOpen } from '../../src/store/toolWindows';
 import { EditorContext } from '../../src/ui/EditorContext';
 import { sampleProject } from '../model/fixtures';
 import { createHarness } from './harness';

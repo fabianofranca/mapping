@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addAnnotation, createArrow, removeLayer, removeMarking } from '../../src/model';
+import { addAnnotation, createArrow, removeMarking } from '../../src/model';
 import {
   addSelectedItems,
   collapseTree,

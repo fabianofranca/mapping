@@ -2,7 +2,6 @@ import { signal } from '@preact/signals';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   addComponentMarking,
-  createMarking,
   approximateMeasurer,
   setFieldValue,
   type ComponentCatalog,
@@ -15,7 +14,7 @@ import { createProjectStore } from '../../src/store/history';
 import { createProjectActions } from '../../src/store/project';
 import { setShowComponentsOnPhotos } from '../../src/store/settings';
 import { textMeasurer } from '../../src/store/textMeasure';
-import { createEditorUi, type EditorUi } from '../../src/store/ui';
+import { createEditorUi } from '../../src/store/ui';
 import { SPEC_ID, componentProject, testCatalog } from '../model/componentFixtures';
 import { NOTES_SPEC_ID, notesCatalog, notesProject } from '../model/notesFixtures';
 
@@ -233,7 +232,7 @@ describe('derived: drawn markings', () => {
   });
 
   it('in the container the component shows even with the photos option off', () => {
-    const { derived, actions, ui, store } = setup();
+    const { derived, actions } = setup();
     const bgContainer = actions.addBackgroundContainer({
       name: null,
       width: 400,
