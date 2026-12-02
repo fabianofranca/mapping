@@ -172,6 +172,8 @@ If the previous proposal's review still had changes without a decision or accept
 
 `withdraw_proposal(ref)` withdraws an **open** proposal (for example, if you sent the wrong one and the user has not reviewed it yet). `list_proposals(project, status?)` shows the project's proposals with the progress of each.
 
+**Replacing a marking** (a button turns into another component, a card is redrawn as a banner): send the removal of the old marking and the creation of the new one **in the same place** (the same container or canvas, rectangles that overlap by at least half of the smaller one) in the same batch. The review shows them as **one replacement**: a card with Before and After side by side and one decision for both sides (Accept replacement, or keep the old marking), so the user decides once. Nothing in the batch marks the pair (the format does not change): the app finds it by geometry. A creation that does not overlap the removal is reviewed on its own. If the user decides the sides separately and accepts the new marking while keeping the old one, the new one ends up inside the kept one (the app warns before applying).
+
 ### What the user reviews
 
 - **Changes.** The server applies the operations to a copy of the project and compares entity by entity, field by field: a creation is one change with the whole entity; a removal, one change (the model's cascade appears as separate removals); an alteration, **one change per field** (`name`, `rect`, `locked`, `source`, each key of `values`, each pair of `entries`…), with the value before (`from`) and after (`to`).

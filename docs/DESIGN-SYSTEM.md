@@ -140,6 +140,11 @@ Each DS component and its origin in the code. A DS name can cover several files,
 | `ReviewBar` | `src/ui/review/ReviewBar.tsx` |  |
 | `ReviewHeader` | `src/ui/review/ReviewHeader.tsx` | Also exports `IdentityFlags`. |
 | `ReviewRow` | `src/ui/review/ReviewRow.tsx` | Used in `ReviewLevels.tsx`; the guide and the preview also cover the collapsed filter row and the open panel. |
+| `ReviewViewToggle` | `src/ui/review/ReviewCanvasControls.tsx` | The **Both / Before / After** `Segmented` of the review canvas (stage #3206). |
+| `ReviewSummary` | `src/ui/review/ReviewSummary.tsx` | The header, the decision card, the preview and `WhatChanges` that open the Details of a review item. |
+| `WhatChanges` | `src/ui/review/WhatChanges.tsx` | Groups of rows, old value struck and new one; rows from `whatChangesRows.ts`. |
+| `ReviewPreview` | `src/ui/review/ReviewPreview.tsx` | The Before and After thumbnails at one frame (`size-review-thumb`); also `RectSketch.tsx`. |
+| `ReplacementCard` | `src/ui/review/ReplacementCard.tsx` | The Replacement card of a pair; the confirmation is `ReplacementApplyDialog.tsx`. |
 | `UpdateImpact` | `src/ui/UpdateImpact.tsx` |  |
 | `CatalogPage` | `src/ui/catalog/CatalogPage.tsx` | Also `CatalogView.tsx`, `Playground.tsx`, `renderer.ts` and `src/ui/markdown/Markdown.tsx`. |
 | `CatalogScreen` | `src/app/CatalogScreen.tsx` | Uses `src/store/libraryPreview.ts`. |

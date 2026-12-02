@@ -18,7 +18,7 @@ import {
   sameCatalog,
   type ComponentLibrary,
 } from './componentLibrary';
-import type { ComponentSources, ReviewView } from './derived';
+import { reviewSide, type ComponentSources, type ReviewView } from './derived';
 import { createFontSync } from './fontSync';
 import { createPendingTracker } from './pendingTracker';
 
@@ -235,7 +235,7 @@ export function createProposedComponents(
   const layoutCatalog = computed((): ComponentCatalog => proposedCatalog());
   // Current view, outside the review or without a proposed package: the base catalog itself.
   const catalog = computed((): ComponentCatalog =>
-    deps.view.value !== 'proposed' ? base.catalog.value : layoutCatalog.value,
+    reviewSide(deps.view.value) !== 'proposed' ? base.catalog.value : layoutCatalog.value,
   );
 
   const fontsEpoch = computed(() => base.fontsEpoch.value + epoch.value);

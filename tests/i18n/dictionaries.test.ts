@@ -106,6 +106,9 @@ describe('dictionaries', () => {
       'language.en-US',
       // Container classes: "Classes" is the same word in both languages.
       'review.field.classes',
+      // The Replacement card: "{name} · {type}" and "{type} · {field}" are only {parameters}.
+      'review.replacement.side',
+      'review.replacement.row.field',
       'image.dimensions',
       // Only {parameters}: the text comes from the parser.
       'model.catalog.invalidProblem',

@@ -18,7 +18,7 @@ async function importFixture(page: Page): Promise<void> {
   await expect(page.getByRole('main', { name: 'Project canvas' })).toBeVisible();
 }
 
-test('Proposed draws the components that the proposal creates; Current does not', async ({
+test('Both and After draw the components that the proposal creates; Before does not', async ({
   page,
 }) => {
   await importFixture(page);
@@ -34,14 +34,16 @@ test('Proposed draws the components that the proposal creates; Current does not'
   await expect(page.getByText('Read-only').first()).toBeVisible();
 
   const view = page.getByRole('group', { name: 'Canvas view' });
-  const proposed = view.getByRole('button', { name: 'Proposed', exact: true });
-  const current = view.getByRole('button', { name: 'Current', exact: true });
-  await expect(proposed).toHaveAttribute('aria-pressed', 'true');
+  const both = view.getByRole('button', { name: 'Both', exact: true });
+  const proposed = view.getByRole('button', { name: 'After', exact: true });
+  const current = view.getByRole('button', { name: 'Before', exact: true });
+  // The review opens on Both, which draws the proposed project.
+  await expect(both).toHaveAttribute('aria-pressed', 'true');
 
   // The already applied type and the one from the proposal package (read from proposals/<id>/) are drawn.
   await expect(host).toHaveAttribute('data-components', '2');
 
-  // In Current, neither of the two exists yet.
+  // In Before, neither of the two exists yet.
   await current.click();
   await expect(current).toHaveAttribute('aria-pressed', 'true');
   await expect(host).toHaveAttribute('data-components', '0');
