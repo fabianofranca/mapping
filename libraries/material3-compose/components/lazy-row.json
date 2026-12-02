@@ -32,6 +32,7 @@
       "default": "hug"
     }
   },
+  "weight": { "$field": "weight" },
   "preview": {
     "verticalAlignment": "Top",
     "spacing": 8,
@@ -52,6 +53,7 @@
       {
         "type": "slot",
         "name": "content",
+        "childOverflow": "intended",
         "label": {
           "$concat": [
             "LazyRow",

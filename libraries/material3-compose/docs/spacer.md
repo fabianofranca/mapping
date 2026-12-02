@@ -6,13 +6,13 @@ Annotation type: `spacer` (layer Layout).
 
 ## Fields
 
-| Key           | Label             | Type   | Required | Options                 | Default | Description                                                                                  |
-| ------------- | ----------------- | ------ | -------- | ----------------------- | ------- | -------------------------------------------------------------------------------------------- |
-| `width`       | Width             | enum   | no       | `wrap`, `fill`, `fixed` | `fixed` | wrap fits the content, fill takes all the available width and fixed uses Fixed width (dp).   |
-| `fixedWidth`  | Fixed width (dp)  | number | no       |                         |         | Width in dp when Width is fixed. Dragging the marking's edge writes it.                      |
-| `height`      | Height            | enum   | no       | `wrap`, `fill`, `fixed` | `fixed` | wrap fits the content, fill takes all the available height and fixed uses Fixed height (dp). |
-| `fixedHeight` | Fixed height (dp) | number | no       |                         |         | Height in dp when Height is fixed. Dragging the marking's edge writes it.                    |
-| `weight`      | Weight            | number | no       |                         |         | Share of the leftover space in a Row or Column (Modifier.weight). Empty = no weight.         |
+| Key           | Label             | Type   | Required | Options                 | Default | Description                                                                                                                  |
+| ------------- | ----------------- | ------ | -------- | ----------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `width`       | Width             | enum   | no       | `wrap`, `fill`, `fixed` | `fixed` | wrap fits the content, fill takes all the available width and fixed uses Fixed width (dp).                                   |
+| `fixedWidth`  | Fixed width (dp)  | number | no       |                         |         | Width in dp when Width is fixed. Dragging the marking's edge writes it.                                                      |
+| `height`      | Height            | enum   | no       | `wrap`, `fill`, `fixed` | `fixed` | wrap fits the content, fill takes all the available height and fixed uses Fixed height (dp).                                 |
+| `fixedHeight` | Fixed height (dp) | number | no       |                         |         | Height in dp when Height is fixed. Dragging the marking's edge writes it.                                                    |
+| `weight`      | Weight            | number | no       |                         |         | Share of the leftover space in a Row or Column (Modifier.weight); the layout applies it to the main axis. Empty = no weight. |
 
 ## Compose
 

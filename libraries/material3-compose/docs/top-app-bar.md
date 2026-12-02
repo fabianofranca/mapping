@@ -87,7 +87,7 @@ Reference: Compose `material3` 1.4.0, commit `5113b82a4ed6416d6344efa50e41db8cb6
 
 - `navigationIcon` (`() -> Unit`, `AppBar.kt` lines 160 to 440 and `TopAppBarLayout`, lines 2976 to 3254, where the `Box` of each side takes `TopAppBarHorizontalPadding`) is a slot with a 48 high hug box that takes one `icon-button` or `icon`, at the start; `actions` (`RowScope.() -> Unit`, same lines) is a hug slot at the end that takes `icon-button`, `icon-toggle-button` and `icon`. The compose commit is `5113b82a4ed6416d6344efa50e41db8cb65928ff`. The `title` stays a field.
 - A child in a slot replaces the default content: with a child in `navigationIcon` the `navigationIcon` field icon is not drawn, with children in `actions` the `actionIcon1` and `actionIcon2` icons are not, and the `get_code_hints` writes `navigationIcon = { ... }` and `actions = { ... }` with the children. Without children the drawing is the one of before; the title keeps the margins computed from the fields, so a child that is wider than 48 does not push it.
-- The children have no `weight`; the slot's `layout` only places the children side by side (see `docs/COMPONENT-FORMAT.md`, "Known limits").
+- A child's `weight` shares the slot's free width (the layout applies it); a child without one keeps its size.
 
 **What still differs from Compose**
 

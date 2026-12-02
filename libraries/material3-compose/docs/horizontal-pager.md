@@ -6,18 +6,18 @@ Annotation type: `horizontal-pager` (Layout layer).
 
 ## Fields
 
-| Key                 | Label                | Type   | Required | Options                             | Default            | Description                                                                                  |
-| ------------------- | -------------------- | ------ | -------- | ----------------------------------- | ------------------ | -------------------------------------------------------------------------------------------- |
-| `contentPadding`    | Content padding (dp) | number | no       |                                     |                    | Inner padding of the pager in dp (PaddingValues). Empty = 0.                                 |
-| `pageSpacing`       | Page spacing (dp)    | number | no       |                                     |                    | Space between the pages in dp (pageSpacing). Empty = 0.                                      |
-| `verticalAlignment` | Vertical alignment   | enum   | no       | `Top`, `CenterVertically`, `Bottom` | `CenterVertically` | How each page aligns on the vertical axis (Alignment).                                       |
-| `userScrollEnabled` | User scroll          | enum   | no       | `true`, `false`                     | `true`             | false locks the swipe (the page only changes by code).                                       |
-| `reverseLayout`     | Reverse layout       | enum   | no       | `true`, `false`                     | `false`            | true starts from the last page.                                                              |
-| `width`             | Width                | enum   | no       | `wrap`, `fill`, `fixed`             | `wrap`             | wrap fits the content, fill takes all the available width and fixed uses Fixed width (dp).   |
-| `fixedWidth`        | Fixed width (dp)     | number | no       |                                     |                    | Width in dp when Width is fixed. Dragging the marking's edge writes it.                      |
-| `height`            | Height               | enum   | no       | `wrap`, `fill`, `fixed`             | `wrap`             | wrap fits the content, fill takes all the available height and fixed uses Fixed height (dp). |
-| `fixedHeight`       | Fixed height (dp)    | number | no       |                                     |                    | Height in dp when Height is fixed. Dragging the marking's edge writes it.                    |
-| `weight`            | Weight               | number | no       |                                     |                    | Share of the leftover space in a Row or Column (Modifier.weight). Empty = no weight.         |
+| Key                 | Label                | Type   | Required | Options                             | Default            | Description                                                                                                                  |
+| ------------------- | -------------------- | ------ | -------- | ----------------------------------- | ------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| `contentPadding`    | Content padding (dp) | number | no       |                                     |                    | Inner padding of the pager in dp (PaddingValues). Empty = 0.                                                                 |
+| `pageSpacing`       | Page spacing (dp)    | number | no       |                                     |                    | Space between the pages in dp (pageSpacing). Empty = 0.                                                                      |
+| `verticalAlignment` | Vertical alignment   | enum   | no       | `Top`, `CenterVertically`, `Bottom` | `CenterVertically` | How each page aligns on the vertical axis (Alignment).                                                                       |
+| `userScrollEnabled` | User scroll          | enum   | no       | `true`, `false`                     | `true`             | false locks the swipe (the page only changes by code).                                                                       |
+| `reverseLayout`     | Reverse layout       | enum   | no       | `true`, `false`                     | `false`            | true starts from the last page.                                                                                              |
+| `width`             | Width                | enum   | no       | `wrap`, `fill`, `fixed`             | `wrap`             | wrap fits the content, fill takes all the available width and fixed uses Fixed width (dp).                                   |
+| `fixedWidth`        | Fixed width (dp)     | number | no       |                                     |                    | Width in dp when Width is fixed. Dragging the marking's edge writes it.                                                      |
+| `height`            | Height               | enum   | no       | `wrap`, `fill`, `fixed`             | `wrap`             | wrap fits the content, fill takes all the available height and fixed uses Fixed height (dp).                                 |
+| `fixedHeight`       | Fixed height (dp)    | number | no       |                                     |                    | Height in dp when Height is fixed. Dragging the marking's edge writes it.                                                    |
+| `weight`            | Weight               | number | no       |                                     |                    | Share of the leftover space in a Row or Column (Modifier.weight); the layout applies it to the main axis. Empty = no weight. |
 
 ## Compose
 

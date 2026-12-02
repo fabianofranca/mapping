@@ -32,6 +32,7 @@
       "default": "hug"
     }
   },
+  "weight": { "$field": "weight" },
   "preview": {
     "isRefreshing": "true",
     "contentAlignment": "TopStart",

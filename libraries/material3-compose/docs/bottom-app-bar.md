@@ -82,13 +82,13 @@ Reference: Compose `material3` 1.4.0, commit `5113b82a4ed6416d6344efa50e41db8cb6
 
 - `actions` (`RowScope.() -> Unit`, `AppBar.kt` lines 1035 to 1133) is a slot with the `icon-button`, `icon-toggle-button` and `icon` types, a hug box of 76 high starting 4 from the left; `floatingActionButton` (`() -> Unit`, same lines) is a 56 by 56 slot, 12 from the top and 16 from the right, that takes one `fab` or `extended-fab`. The compose commit is `5113b82a4ed6416d6344efa50e41db8cb65928ff`.
 - A child marking in a slot replaces its default content: with a child in `actions` the `actionIcon1` to `actionIcon4` icons are not drawn, with a child in `floatingActionButton` the FAB of the field is not drawn, and the `get_code_hints` writes `actions = { ... }` and `floatingActionButton = { ... }` with the children, with no `actionIconN`. Without children the drawing is the one of before.
-- The children have no `weight` (Compose's `RowScope.weight`): the `Row` of weight 1 that shrinks what exceeds the space stays a limit (see below), and the slot's `layout` only places the children side by side.
+- A child's `weight` (Compose's `RowScope.weight`) shares the slot's free width, as the layout applies it; the `Row` of weight 1 that shrinks what exceeds the space stays a limit (see below).
 
 **What still differs from Compose**
 
 - The height of 80 does not add the system navigation bar (the bottom `windowInsets`) or the collapse on scroll (`scrollBehavior`).
 - No pressed, focus and hover states on the actions and the FAB, and no minimum 48 touch target beyond the action's own area.
-- The default content of `actions` draws up to four 48 icons (the fields) and those that exceed the space before the FAB do not shrink like the `Row` of weight 1; the child markings of the slot have no `weight` either.
+- The default content of `actions` draws up to four 48 icons (the fields) and those that exceed the space before the FAB do not shrink like the `Row` of weight 1.
 - The icons are only those of the library set (`icons`); the `Icons.Filled` of the same name, without the mirroring ones (`AutoMirrored`).
 - The FAB of the `floatingActionButton` field is always the regular 56 one; the `fab` and `extended-fab` markings go in the slot (an `ExtendedFloatingActionButton`, for example).
 

@@ -36,6 +36,7 @@
       }
     }
   },
+  "weight": { "$field": "weight" },
   "preview": {
     "width": "fixed",
     "height": "fixed",

@@ -19,6 +19,7 @@
     },
     "height": 48
   },
+  "weight": { "$field": "weight" },
   "preview": {
     "type": "single",
     "value": 0.5,

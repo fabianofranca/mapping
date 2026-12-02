@@ -32,6 +32,7 @@
       "default": 120
     }
   },
+  "weight": { "$field": "weight" },
   "preview": {
     "url": "https://example.com/photo.jpg",
     "contentDescription": "Photo",

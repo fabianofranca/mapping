@@ -47,9 +47,6 @@ import { defaultValues } from '../../src/model/libraryDrawing';
 
 const COMMIT = '5113b82a4ed6416d6344efa50e41db8cb65928ff';
 
-/** The notice of the `weight` field (decision 3 of #1134): the drawing does not apply the weight of a child marking. */
-const WEIGHT_NOTICE =
-  'compose: the drawing does not apply the `weight`; mark the real width (or height) of the marking';
 /** The exact notice of the `list-item` (decision 9 of #1134); no `roadmap` of the lambda types exists, so it is `diverges` with no issue. */
 const LIST_ITEM_NOTICE =
   'compose: leadingContent and trailingContent accept any composable; the type draws only icon, avatar and text through the fields';
@@ -1117,15 +1114,14 @@ describe('Material 3 (Compose) fidelity notices (C1 of #1134)', () => {
     expect(typeOf('list-item').notices ?? []).toContainEqual(notice);
   });
 
-  it('the weight field of every type that has it carries the diverges notice, and no mother type carries it', () => {
+  it('the weight field of every type that has it carries no diverges notice, and the component declares the root key (LA5)', () => {
     const withWeight = types.filter((t) => t.fields.some((f) => f.key === 'weight'));
     expect(withWeight.length).toBeGreaterThanOrEqual(21);
     for (const t of withWeight) {
       const f = t.fields.find((x) => x.key === 'weight')!;
-      expect(
-        (f.notices ?? []).filter((n) => n.ref === t.doc && n.kind === 'diverges'),
-        `${t.id}.weight`,
-      ).toEqual([{ kind: 'diverges', message: WEIGHT_NOTICE, ref: t.doc }]);
+      expect(f.notices ?? [], `${t.id}.weight`).toEqual([]);
+      const body = JSON.parse(text(`components/${t.id}.json`)) as { weight?: unknown };
+      expect(body.weight, `${t.id} root weight`).toEqual({ $field: 'weight' });
     }
     for (const t of types)
       expect(
