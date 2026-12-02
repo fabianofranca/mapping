@@ -603,10 +603,27 @@ interface TemplateNodeBase {
   readonly cornerRadius?: Expr<number | readonly [Radius, Radius, Radius, Radius]>;
 }
 
+/**
+ * A clip path on a `frame` (`formatVersion` 4, stage #3436): SVG path data in `viewBox` units, scaled on each axis
+ * to the frame's box (like the `path` node), that clips the frame's children. The frame's own fill, stroke and
+ * shadow stay whole.
+ */
+export interface ClipPathTemplate {
+  /** SVG path data, or a text expression (`$switch`, `$if`, `$concat`…). Empty data clips everything. */
+  readonly d: Expr<string>;
+  readonly viewBox: readonly [number, number];
+  /** A literal (default `nonzero`). */
+  readonly fillRule?: 'nonzero' | 'evenodd';
+  /** Mirrors the path horizontally inside the box when the frame's direction is `rtl` (default `false`). */
+  readonly mirror?: BoolExpr;
+}
+
 export interface FrameTemplate extends TemplateNodeBase {
   readonly type: 'frame';
   /** Clips the children to the box (default: only the root clips). Expression only in v4. */
   readonly clip?: BoolExpr;
+  /** `formatVersion` 4: clips the children to an arbitrary path, as well as `clip` (the intersection). Drawing only. */
+  readonly clipPath?: ClipPathTemplate;
   readonly layout?: LayoutSpec;
   readonly children?: readonly TemplateNode[];
   /**

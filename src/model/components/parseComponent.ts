@@ -1316,6 +1316,23 @@ function checkViewBox(value: unknown, path: string, out: Ctx): void {
     add(out, path, 'expected [width, height] with positive numbers');
 }
 
+/** Keys of a frame's `clipPath`. */
+const CLIP_PATH_KEYS = ['d', 'viewBox', 'fillRule', 'mirror'];
+
+/** `clipPath` of a frame (v4): `d` and `viewBox` required, `fillRule` a literal, `mirror` a boolean or an expression. */
+function checkClipPath(value: unknown, path: string, out: Ctx): void {
+  if (!isRecord(value)) return add(out, path, 'expected an object');
+  for (const key of Object.keys(value))
+    if (!CLIP_PATH_KEYS.includes(key)) add(out, join(path, key), `unknown key: ${key}`);
+  if (!('d' in value)) add(out, join(path, 'd'), 'required field');
+  else checkExpr(value.d, join(path, 'd'), checkString, out);
+  if (!('viewBox' in value)) add(out, join(path, 'viewBox'), 'required field');
+  else checkViewBox(value.viewBox, join(path, 'viewBox'), out);
+  if ('fillRule' in value)
+    oneOf(['nonzero', 'evenodd'])(value.fillRule, join(path, 'fillRule'), out);
+  if ('mirror' in value) checkBoolExpr(value.mirror, join(path, 'mirror'), out);
+}
+
 /** Keys of a rich-text run (`runs[i]`). */
 const RUN_KEYS = [
   'text',
@@ -1553,7 +1570,7 @@ function checkNode(
   if (type === 'component') return checkComponentNode(value, path, out, parent);
 
   const extra: Record<string, readonly string[]> = {
-    frame: ['clip', 'layout', 'children', 'backdropBlur'],
+    frame: ['clip', 'clipPath', 'layout', 'children', 'backdropBlur'],
     rect: ['backdropBlur'],
     ellipse: ['startAngle', 'sweepAngle'],
     text: ['text', 'runs', 'font', 'color', 'baselinePadding'],
@@ -1626,6 +1643,7 @@ function checkNode(
   switch (type) {
     case 'frame': {
       if ('clip' in value) checkBoolExpr(value.clip, join(path, 'clip'), out);
+      if ('clipPath' in value) checkClipPath(value.clipPath, join(path, 'clipPath'), out);
       if ('layout' in value) checkLayout(value.layout, join(path, 'layout'), out);
       if ('children' in value) {
         const children = join(path, 'children');
@@ -2058,6 +2076,7 @@ const V4_NODE_KEYS: readonly (readonly string[])[] = [
   ['ignorePadding'],
   ['overlay'],
   ['backdropBlur'],
+  ['clipPath'],
   ['startAngle'],
   ['sweepAngle'],
   ['provide'],

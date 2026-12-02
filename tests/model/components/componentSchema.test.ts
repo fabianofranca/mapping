@@ -991,3 +991,48 @@ describe('component.schema.json — a negative gap (FB4 of #3131)', () => {
     }
   });
 });
+
+describe('component.schema.json — clipPath on a frame (stage #3436, CL1)', () => {
+  const withClip = (clipPath: unknown, type = 'frame') => {
+    const component = clone();
+    component.formatVersion = 4;
+    const template = component.template as { children?: Record<string, unknown>[] };
+    template.children = [{ type, width: 20, height: 20, clipPath }];
+    return component;
+  };
+  const silhouette = { d: 'M0 0H10V10H0Z', viewBox: [10, 10] };
+
+  it('accepts d (text or expression), viewBox, fillRule and mirror, and the parser agrees', () => {
+    for (const clip of [
+      silhouette,
+      { ...silhouette, fillRule: 'evenodd', mirror: true },
+      { ...silhouette, d: { $field: 'shape' }, mirror: { $field: 'flip' } },
+    ]) {
+      const component = withClip(clip);
+      expect(checkSchema(schema, component), JSON.stringify(clip)).toEqual([]);
+      expect(parseComponent(component).ok, JSON.stringify(clip)).toBe(true);
+    }
+  });
+
+  it('rejects a missing d or viewBox, a bad fillRule or viewBox and an unknown key, as the parser does', () => {
+    for (const clip of [
+      { viewBox: [10, 10] },
+      { d: 'M0 0' },
+      { ...silhouette, fillRule: 'both' },
+      { ...silhouette, viewBox: [0, 10] },
+      { ...silhouette, clip: true },
+    ]) {
+      const component = withClip(clip);
+      expect(checkSchema(schema, component).length, JSON.stringify(clip)).toBeGreaterThan(
+        0,
+      );
+      expect(parseComponent(component).ok, JSON.stringify(clip)).toBe(false);
+    }
+  });
+
+  it('is only valid on a frame', () => {
+    const component = withClip(silhouette, 'rect');
+    expect(checkSchema(schema, component).length).toBeGreaterThan(0);
+    expect(parseComponent(component).ok).toBe(false);
+  });
+});
