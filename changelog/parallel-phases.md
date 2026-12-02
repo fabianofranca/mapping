@@ -5,3 +5,4 @@
 - Stage workflow: phases of a stage that do not depend on each other can run in parallel (#3536).
 - Queue panel (`painel.py`): the `fases=` item of a ficha takes an optional fourth part with its After codes, `REGENERATED` lists the generated files two phases may share, `phase-plan` checks a stage's phase graph and `start --phase-slots` sets the phase slots (PP1, #3537).
 - Queue panel (`painel.py`): `show`, `apply` and the lone `row` and `phase` writes print `phases to start:` within the stage and queue phase slots, `phase` and `row` refuse a phase or a stage that skips its After, and `waitChild` names the child that waits when a row has several (PP2, #3538).
+- Queue panel (`painel.py` and its page): `jobs` derives one `phase` job per open or startable phase, the README Phases cell reads `<done>/<total> (open: P2, P3)`, the page marks every open phase of a row in progress as "now" and the graph node's `fase` lists every open phase (PP3, #3539).
