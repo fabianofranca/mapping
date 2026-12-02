@@ -18,6 +18,8 @@ import {
   createDrawingCache,
   filterChanges,
   layerDotsByMarking,
+  liveRemovals,
+  withRemovedItems,
   leftBehind,
   levelType,
   markingLockStates,
@@ -78,6 +80,7 @@ import {
   type ProposalNote,
   type ReviewFilters,
   type ReviewProgress,
+  type ProjectWithRemoved,
   type ReviewTree,
   latestRevisionSummary,
   visibleRevisedChanges,
@@ -291,6 +294,7 @@ export const fullVisibility = memoByProject(
     new Map(p.markings.map((m) => [m.id, 'full' as const])),
 );
 const NO_LAYER_IDS: ReadonlySet<string> = new Set();
+const NO_REMOVED_KEYS: ReadonlySet<string> = new Set();
 
 /** A specialization with drawings, for the canvas filter's list. */
 export interface DrawingSpec {
@@ -1325,6 +1329,17 @@ export interface ReviewDerived {
    */
   readonly shownProject: ReadonlySignal<Project | null>;
   /**
+   * What the Tree lists (stage #3206, RV4, decision 7): `shownProject` and, in the Both view, the live
+   * removed markings and containers read from the committed project, each in its place; `removed` says
+   * which rows they are (`marking:<id>`, `image:<id>`). In Before and After, `shownProject` itself.
+   */
+  readonly shownTree: ReadonlySignal<ProjectWithRemoved | null>;
+  /**
+   * The committed project (`store.committed`), in every view: what a live removed item is resolved
+   * by in the Both view, where the "as it would be" no longer has it (stage #3206, RV4).
+   */
+  readonly committedProject: ReadonlySignal<Project | null>;
+  /**
    * `shownProject` before the page cut (stage #883): the same project in view, with every page. The
    * conversations resolve their anchors against it, so a conversation on another page is not an
    * orphan and going to it can switch the page (`ThreadSources.project`).
@@ -1711,6 +1726,23 @@ export function createReviewDerived(
       sources.pageId?.value,
     ),
   );
+  const shownTree = computed((): ProjectWithRemoved | null => {
+    const shown = shownProject.value;
+    if (!shown) return null;
+    const p = proposal.value;
+    if (sources.proposalId.value === null || sources.view.value !== 'both' || !p) {
+      return { project: shown, removed: NO_REMOVED_KEYS };
+    }
+    // The committed project cut as the shown one (the same page and perspective).
+    const before = projectInPerspective(
+      project.value,
+      sources.perspectiveId?.value ?? null,
+      sources.pageId?.value,
+    );
+    return before
+      ? withRemovedItems(shown, before, liveRemovals(p))
+      : { project: shown, removed: NO_REMOVED_KEYS };
+  });
   const shownAcrossPages = computed((): Project | null =>
     projectInPerspective(viewBase.value, sources.perspectiveId?.value ?? null),
   );
@@ -1817,6 +1849,8 @@ export function createReviewDerived(
     hold,
     preview,
     shownProject,
+    shownTree,
+    committedProject: project,
     shownAcrossPages,
     proposedProject,
     proposedBase,

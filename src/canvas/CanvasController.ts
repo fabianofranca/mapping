@@ -11,6 +11,7 @@ import {
   type Placement,
   type Project,
   type ProjectContainer,
+  type Rect,
 } from '../model';
 import { reviewSide, type EditorDerived } from '../store/derived';
 import type { DisplayImages } from '../store/displayImages';
@@ -74,7 +75,7 @@ import type { PackageImages } from '../storage/packageImages';
 import { imageAt, imagesBounds } from './imageGeometry';
 import { watchSpaceKey } from './input/keyboard';
 import { PointerInput } from './input/pointer';
-import { hitChain } from './input/intents';
+import { hitChain, type RemovedHit } from './input/intents';
 import { canvasToImagePixel, markingCanvasRect } from './markingGeometry';
 import { ArrowRenderer, type ArrowChanges } from './renderers/arrows';
 import { ImageRenderer } from './renderers/images';
@@ -176,6 +177,7 @@ interface Overlays {
   readonly arrivals: Frame['arrivals'];
 }
 const NO_PINS: readonly PinPlace[] = [];
+const NO_HITS: readonly RemovedHit[] = [];
 
 /** What moves the markings' name label (the selected one's label shifts away from the parent's). */
 const LABEL_KEYS = ['visibility', 'incomplete', 'filter'] as const;
@@ -378,6 +380,42 @@ export class CanvasController {
     if (!review || review.view !== 'both' || review.removed.length === 0) return null;
     if (!committed) return null;
     return removedGhostOf(review, committed, this.derived.drawingsOf(committed));
+  });
+
+  /**
+   * What leaves in Both that a click reaches (stage #3206, RV4, decision 7): the live removed
+   * markings and containers. The markings of a removed container are not drawn, so they are not
+   * reached. Only from the review marks, so pan and zoom never recompute it.
+   */
+  private readonly removedHits = computed((): readonly RemovedHit[] => {
+    const review = this.reviewCanvas.value;
+    if (!review || review.view !== 'both' || review.removed.length === 0) return NO_HITS;
+    const containers = new Set(
+      review.removed.filter((s) => s.entity === 'image').map((s) => s.id),
+    );
+    return review.removed.filter(
+      (s) => s.entity === 'image' || !containers.has(s.containerId ?? ''),
+    );
+  });
+
+  /**
+   * The canvas rectangle of the selected item when it is one that leaves (stage #3206, RV4): the
+   * drawn project does not have it, so the selection outline and the centering read it from here.
+   */
+  private readonly removedSelection = computed((): Rect | null => {
+    const selection = this.ui.selection.value;
+    if (!selection || (selection.kind !== 'marking' && selection.kind !== 'image')) {
+      return null;
+    }
+    const hits = this.removedHits.value;
+    if (hits.length === 0) return null;
+    if (resolveSelection(this.drawnProject.value, selection)) return null;
+    const hit = hits.find(
+      (h) =>
+        h.id === selection.id &&
+        h.entity === (selection.kind === 'image' ? 'image' : 'marking'),
+    );
+    return hit ? markingCanvasRect(hit.placement, hit.rect) : null;
   });
 
   /**
@@ -591,6 +629,7 @@ export class CanvasController {
       arrivals: over.arrivals,
       quickGhost: this.quickFrame.value,
       removedGhost: this.removedGhost.value,
+      removedSelection: this.removedSelection.value,
     };
   });
   /** Last drawn frame: what has not changed since it is not redrawn. */
@@ -731,6 +770,7 @@ export class CanvasController {
         return pinHit(pins, c, this.view.scale, tokens.pin);
       },
       containerTitles: () => this.images.titleRects(),
+      removedHits: () => this.removedHits.peek(),
       openPageId: () => this.page?.id.value,
     });
 
@@ -871,7 +911,12 @@ export class CanvasController {
     this.view.measure(); // The canvas may have just reappeared (List → Canvas tab).
     const project = this.drawnProject.peek();
     const selected = resolveSelection(project, this.ui.selection.peek());
-    if (!project || !selected) return;
+    if (!selected) {
+      const gone = this.removedSelection.peek();
+      if (gone) this.view.centerOn(gone);
+      return;
+    }
+    if (!project) return;
     if (selected.kind === 'arrow') {
       // The arrow is fitted by its stroke box (the curve included).
       const shape = arrowShape(project, selected.arrow);
@@ -895,11 +940,16 @@ export class CanvasController {
       if (shape) this.view.reveal(shape.bounds);
       return;
     }
-    if (selected?.kind === 'image') {
+    if (!selected) {
+      const gone = this.removedSelection.peek();
+      if (gone) this.view.reveal(gone);
+      return;
+    }
+    if (selected.kind === 'image') {
       this.view.reveal(imageCanvasRect(selected.image, selected.image.placement));
       return;
     }
-    if (selected?.kind !== 'marking') return;
+    if (selected.kind !== 'marking') return;
     this.view.reveal(markingCanvasRect(selected.space.placement, selected.marking.rect));
   }
 

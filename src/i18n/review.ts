@@ -286,6 +286,8 @@ export const reviewEnUS = {
   'review.view.both': 'Both',
   'review.view.before': 'Before',
   'review.view.after': 'After',
+  // The Tree's row of a live removed marking or container in the Both view (stage #3206, RV4)
+  'review.tree.removed': '{name}, removed by the proposal',
   'review.legend.open': 'Mark legend',
   'review.legend.close': 'Close legend',
   'review.legend.title': 'Mark legend',
@@ -861,6 +863,7 @@ export const reviewPtBR: Record<keyof typeof reviewEnUS, string> = {
   'review.view.both': 'Ambos',
   'review.view.before': 'Antes',
   'review.view.after': 'Depois',
+  'review.tree.removed': '{name}, removida pela proposta',
   'review.legend.open': 'Legenda das marcas',
   'review.legend.close': 'Fechar legenda',
   'review.legend.title': 'Legenda das marcas',

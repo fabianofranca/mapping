@@ -5,11 +5,14 @@ import {
   hitChain,
   intentAt,
   isRepeatTap,
+  reviewChain,
   tapSelection,
   type IntentContext,
+  type RemovedHit,
 } from '../../../src/canvas/input/intents';
 import {
   createMarking,
+  removeMarking,
   setArrowRoute,
   setArrowStyle,
   setImageLocked,
@@ -1016,4 +1019,141 @@ describe('east handle of a narrow selected marking inside a container (CL1, F1 o
       });
     },
   );
+});
+
+describe('the review chain: what leaves is selected where it is drawn (stage #3206, RV4, decision 7)', () => {
+  // The preview ("how it would look"): M1 (and its M2) are gone, a created N sits inside the
+  // area M1 used to cover. M1's old rectangle is the removed marking the canvas still draws.
+  const preview = createMarking(removeMarking(project, 'M1'), {
+    id: 'N',
+    containerId: 'I1',
+    rect: { x: 150, y: 150, width: 200, height: 100 },
+  });
+  const IN_I1 = { x: 0, y: 0, scale: 1 };
+  const removedMarking = (id: string, rect: Rect): RemovedHit => ({
+    entity: 'marking',
+    id,
+    placement: IN_I1,
+    rect,
+    containerId: 'I1',
+  });
+  const M1 = removedMarking('M1', { x: 100, y: 100, width: 600, height: 500 });
+  const ids = (chain: readonly { kind: string; id: string }[]) =>
+    chain.map((item) => `${item.kind}:${item.id}`);
+
+  it('a point only in the removed marking gives it first, then the container', () => {
+    const chain = reviewChain(preview, NONE, { x: 600, y: 500 }, undefined, undefined, [
+      M1,
+    ]);
+    expect(ids(chain)).toEqual(['marking:M1', 'image:I1']);
+  });
+
+  it('a point in a created marking inside it gives the created one, then the removed one', () => {
+    const at = { x: 200, y: 200 };
+    expect(ids(reviewChain(preview, NONE, at, undefined, undefined, [M1]))).toEqual([
+      'marking:N',
+      'marking:M1',
+      'image:I1',
+    ]);
+    // The second click on the same point walks the chain: the removed one comes second.
+    const first = tapSelection(preview, null, NONE, at, false, undefined, undefined, [
+      M1,
+    ]);
+    expect(first).toEqual({ kind: 'marking', id: 'N' });
+    expect(
+      tapSelection(preview, first, NONE, at, true, undefined, undefined, [M1]),
+    ).toEqual({ kind: 'marking', id: 'M1' });
+  });
+
+  it('a created marking not entirely inside the removed one comes after it', () => {
+    const wide = createMarking(preview, {
+      id: 'W',
+      containerId: 'I1',
+      rect: { x: 50, y: 50, width: 800, height: 700 },
+    });
+    const chain = reviewChain(wide, NONE, { x: 600, y: 500 }, undefined, undefined, [M1]);
+    expect(ids(chain)).toEqual(['marking:M1', 'marking:W', 'image:I1']);
+  });
+
+  it('the removed markings come from the innermost (smallest area) out', () => {
+    const small = removedMarking('M2', { x: 200, y: 200, width: 100, height: 100 });
+    const chain = reviewChain(preview, NONE, { x: 250, y: 250 }, undefined, undefined, [
+      M1,
+      small,
+    ]);
+    // N is not entirely inside the small one, so the small one goes before it.
+    expect(ids(chain)).toEqual(['marking:M2', 'marking:N', 'marking:M1', 'image:I1']);
+  });
+
+  it('floating markings stay first, before the removed ones', () => {
+    const floating = createMarking(preview, {
+      id: 'F',
+      containerId: null,
+      rect: { x: 180, y: 180, width: 100, height: 100 },
+      floating: true,
+    });
+    const chain = reviewChain(floating, NONE, { x: 200, y: 200 }, undefined, undefined, [
+      M1,
+    ]);
+    expect(ids(chain)).toEqual(['marking:F', 'marking:N', 'marking:M1', 'image:I1']);
+  });
+
+  it('the removed container comes at the end of the chain', () => {
+    const container: RemovedHit = {
+      entity: 'image',
+      id: 'X',
+      placement: { x: 500, y: 700, scale: 1 },
+      rect: { x: 0, y: 0, width: 300, height: 300 },
+      containerId: null,
+    };
+    const at = { x: 600, y: 750 };
+    expect(
+      ids(reviewChain(preview, NONE, at, undefined, undefined, [container])),
+    ).toEqual(['image:I1', 'image:X']);
+    // Away from every other item, it is the only hit.
+    const alone = { x: 600, y: 900 };
+    expect(
+      ids(reviewChain(preview, NONE, alone, undefined, undefined, [container])),
+    ).toEqual(['image:X']);
+  });
+
+  it('a removed canvas marking goes after the container and its markings, not before them', () => {
+    const onCanvas: RemovedHit = {
+      entity: 'marking',
+      id: 'Q',
+      placement: IN_I1,
+      rect: { x: 100, y: 100, width: 600, height: 500 },
+      containerId: null,
+    };
+    const chain = reviewChain(preview, NONE, { x: 200, y: 200 }, undefined, undefined, [
+      onCanvas,
+    ]);
+    expect(ids(chain)).toEqual(['marking:N', 'image:I1', 'marking:Q']);
+  });
+
+  it('a removed marking is not picked outside its rectangle or in another space', () => {
+    expect(
+      ids(reviewChain(preview, NONE, { x: 720, y: 500 }, undefined, undefined, [M1])),
+    ).toEqual(['image:I1']);
+    // The same rectangle in I2's pixels is not under a point of I1.
+    const inI2: RemovedHit = {
+      ...M1,
+      id: 'Q',
+      containerId: 'I2',
+      placement: { x: 1100, y: 0, scale: 1 },
+    };
+    expect(
+      ids(reviewChain(preview, NONE, { x: 600, y: 500 }, undefined, undefined, [inI2])),
+    ).toEqual(['image:I1']);
+  });
+
+  it('with nothing removed (outside the review, Before and After) the chain is the plain one', () => {
+    const at = { x: 200, y: 200 };
+    const plain = hitChain(preview, NONE, at);
+    expect(reviewChain(preview, NONE, at, undefined, undefined, [])).toEqual(plain);
+    expect(reviewChain(preview, NONE, at, undefined, undefined, undefined)).toEqual(
+      plain,
+    );
+    expect(tapSelection(preview, null, NONE, at, false)).toEqual(plain[0]);
+  });
 });

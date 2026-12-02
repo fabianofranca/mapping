@@ -86,6 +86,7 @@ import {
   type ArrowHit,
   type Intent,
   type IntentContext,
+  type RemovedHit,
 } from './intents';
 
 export interface PointerInputOptions {
@@ -106,6 +107,11 @@ export interface PointerInputOptions {
   readonly perspectiveOpen?: () => boolean;
   /** Rectangles of the names above the containers (canvas), measured by the renderer. */
   readonly containerTitles?: () => ReadonlyMap<string, Rect>;
+  /**
+   * What leaves in the review's Both view (stage #3206, RV4, decision 7): the live removed markings
+   * and containers, drawn faded but absent from `project`. They join the click chain.
+   */
+  readonly removedHits?: () => readonly RemovedHit[];
   /** The thread pin under the canvas point (wins over the marking below); `null` if none. */
   readonly pinAt?: (c: Point) => PinPlace | null;
   /** The open page: a canvas point comment is created on it (stage #883, PG4). */
@@ -984,6 +990,7 @@ export class PointerInput {
       repeat,
       this.arrowHit(this.project()),
       this.o.containerTitles?.(),
+      this.o.removedHits?.(),
     );
   }
 
