@@ -405,4 +405,69 @@ describe('polyline: warnings', () => {
     expect(run(template, { rows: ROWS, shape: 'linear' }).warnings).toEqual([]);
     expect(run(template, { rows: ROWS, shape: null }).warnings).toEqual([]);
   });
+
+  it('draws `smooth` from an expression, with no warning', () => {
+    const template = root(line({ curve: { $field: 'shape' } }));
+    const smooth = run(template, { rows: ROWS, shape: 'smooth' });
+    expect(smooth.warnings).toEqual([]);
+    expect(smooth.stroke?.d).toMatch(/^M0 50 C/);
+  });
+});
+
+describe('polyline: curve smooth (decision 12)', () => {
+  const SERIES = [p(0, 0), p(10, 40), p(20, 90), p(30, 30), p(40, 30)];
+
+  it('polylineGeometry: `smooth` curves the line and the area follows the same curve', () => {
+    const g = polylineGeometry(SERIES, NO_BOUNDS, 40, 90, { curve: 'smooth' });
+    expect(g.line).toMatch(/^M0 90 C/);
+    expect(g.line).not.toContain('L');
+    expect(g.area.startsWith(g.line)).toBe(true);
+    expect(g.area.endsWith('L40 90 L0 90 Z')).toBe(true);
+  });
+
+  it('polylineGeometry: `linear` and no curve are the same straight segments', () => {
+    const none = polylineGeometry(SERIES, NO_BOUNDS, 40, 90);
+    expect(polylineGeometry(SERIES, NO_BOUNDS, 40, 90, { curve: 'linear' })).toEqual(
+      none,
+    );
+    expect(none.line).not.toContain('C');
+  });
+
+  it('polylineGeometry: a smooth run draws each run apart and breaks at a gap', () => {
+    const g = polylineGeometry(
+      [p(0, 0), p(1, 5), p(2, 3), undefined, p(4, 9), p(5, 2), p(6, 7)],
+      NO_BOUNDS,
+      60,
+      9,
+      { curve: 'smooth' },
+    );
+    expect(g.line.match(/M/g)).toHaveLength(2);
+    expect(g.line).toContain('C');
+  });
+
+  it('polylineGeometry: mirrors a smooth curve (x flipped, the curve kept)', () => {
+    const plain = polylineGeometry(SERIES, NO_BOUNDS, 40, 90, { curve: 'smooth' });
+    const mirrored = polylineGeometry(SERIES, NO_BOUNDS, 40, 90, {
+      curve: 'smooth',
+      mirror: true,
+    });
+    expect(mirrored.line).toMatch(/^M40 90 C/);
+    expect(mirrored.line).not.toBe(plain.line);
+    expect(mirrored.line).not.toContain('L');
+  });
+
+  it('draws the smooth line and area in the scene from a literal `curve`', () => {
+    const template = root(line({ curve: 'smooth', fill: '#2563EB40' }));
+    const out = run(template, { rows: ROWS });
+    expect(out.warnings).toEqual([]);
+    expect(out.stroke?.d).toMatch(/^M0 50 C/);
+    expect(out.area?.d.startsWith(out.stroke?.d as string)).toBe(true);
+  });
+
+  it('warns `invalid value in curve: <value>` from an expression and falls back to linear', () => {
+    const template = root(line({ curve: { $field: 'shape' } }));
+    const odd = run(template, { rows: ROWS, shape: 'step' });
+    expect(odd.warnings).toEqual(['invalid value in curve: step']);
+    expect(odd.stroke?.d).toBe('M0 50 L50 0 L100 25');
+  });
 });

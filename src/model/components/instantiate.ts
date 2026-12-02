@@ -4085,9 +4085,10 @@ function createEngine(
       ? undefined
       : toNumber(ev<unknown>(expr as Expr<unknown>, undefined));
 
-  /** `curve`: `linear`; another value from an expression draws `linear` with a warning. */
-  const polylineCurve = (node: PolylineTemplate): 'linear' => {
+  /** `curve`: `linear` or `smooth`; another value from an expression draws `linear` with a warning. */
+  const polylineCurve = (node: PolylineTemplate): 'linear' | 'smooth' => {
     const value = ev<unknown>(node.curve as Expr<unknown> | undefined, undefined);
+    if (value === 'smooth') return 'smooth';
     if (value !== undefined && value !== null && value !== 'linear')
       invalidValue('curve', value);
     return 'linear';
@@ -4124,7 +4125,7 @@ function createEngine(
     w: number,
     h: number,
   ): SceneNode => {
-    polylineCurve(node);
+    const curve = polylineCurve(node);
     const mirror = dirOf(node) === 'rtl' && bool(node.mirror, false);
     const bounds = {
       xMin: polylineBound(node.xMin),
@@ -4132,7 +4133,10 @@ function createEngine(
       yMin: polylineBound(node.yMin),
       yMax: polylineBound(node.yMax),
     };
-    const geometry = polylineGeometry(polylinePoints(node), bounds, w, h, { mirror });
+    const geometry = polylineGeometry(polylinePoints(node), bounds, w, h, {
+      mirror,
+      curve,
+    });
     const fills = fillsOf(node.fill, w, h);
     const edge = strokeOf(node.stroke, 'center', 1);
     const line =

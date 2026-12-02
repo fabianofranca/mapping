@@ -3887,7 +3887,7 @@
           "$ref": "#/$defs/expr_number"
         },
         "curve": {
-          "description": "The line between points (literal or expression). Only linear for now; an expression that gives another value draws linear with a warning.",
+          "description": "The line between points (literal or expression): linear (default, straight segments) or smooth (the monotone cubic in x, no overshoot). An expression that gives another value draws linear with a warning.",
           "$ref": "#/$defs/expr_curve"
         }
       },
@@ -5417,7 +5417,7 @@
       ]
     },
     "lit_curve": {
-      "enum": ["linear"]
+      "enum": ["linear", "smooth"]
     },
     "expr_curve": {
       "description": "Literal or expression ($field, $if, $switch, $concat).",

@@ -1920,7 +1920,7 @@ const POLYLINE_NUMBER_KEYS = ['x', 'y', 'xMin', 'xMax', 'yMin', 'yMax'];
 
 /**
  * `polyline` (formatVersion 4): `field` (literal text) and `y` required; `x`, the bounds, `curve`
- * (only `linear` for now) and `mirror` optional. Whether `field` is a `table` of the type and what
+ * (`linear` or `smooth`) and `mirror` optional. Whether `field` is a `table` of the type and what
  * `x` and `y` read is level 2's business (`library.polylineNotTable`); the sizes refuse `hug`
  * (see `checkNodeSizes`) and the nesting inside a `repeat` is refused by `checkRepeat`.
  */
@@ -1931,7 +1931,7 @@ function checkPolyline(value: Rec, path: string, out: Ctx): void {
   for (const key of POLYLINE_NUMBER_KEYS)
     if (key in value) checkExpr(value[key], join(path, key), checkNumber, out);
   if ('curve' in value)
-    checkExpr(value.curve, join(path, 'curve'), oneOf(['linear']), out);
+    checkExpr(value.curve, join(path, 'curve'), oneOf(['linear', 'smooth']), out);
   if ('mirror' in value) checkBoolExpr(value.mirror, join(path, 'mirror'), out);
 }
 
