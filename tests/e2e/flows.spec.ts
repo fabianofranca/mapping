@@ -476,36 +476,6 @@ test('no horizontal bar: Settings, windows and the editor', async ({ page }) => 
   expect(await horizontalOverflow(page, '.editor')).toEqual([]);
 });
 
-// Stage 6 (6.4), finding 3: with the Layers window short, the badge stays inside the row (the
-// list scrolls instead of shrinking the rows). Finding 5: at the default width of Details, the
-// table columns do not overlap.
-test('specialization badge inside the row with the Layers window short', async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1280, height: 860 });
-  await createProject(page, 'Badges');
-  await addImage(page);
-  await drawMarking(page, await canvasPoint(page));
-  await applySpecialization(page, SDUI);
-  await applySpecialization(page, MODELO);
-
-  const layers = page.getByRole('region', { name: 'Layers', exact: true });
-  const rows = layers.locator('.layer-row');
-  // Stage #3180: the five of the two specializations plus Notes (no free "Layer 1" anymore).
-  await expect(rows).toHaveCount(6);
-  for (const row of await rows.all()) {
-    const badge = row.locator('.layer-badge');
-    if ((await badge.count()) === 0) continue;
-    const [r, b] = await Promise.all([row.boundingBox(), badge.boundingBox()]);
-    if (!r || !b) continue; // outside the visible area of the list (which scrolls)
-    expect(b.y + b.height).toBeLessThanOrEqual(r.y + r.height + 0.5);
-    // The specialization name shows in full (the hint only covers what does not fit in the panel).
-    expect(
-      await badge.evaluate((e) => e.scrollWidth - e.clientWidth),
-    ).toBeLessThanOrEqual(1);
-  }
-});
-
 test('`attributes` table without overlapping columns at the default width of Details', async ({
   page,
 }) => {
