@@ -21,7 +21,7 @@ import { sampleProject } from '../model/fixtures';
 import { propose } from '../model/proposalFixtures';
 
 // What changes (stage #3206, RV5): the rows and groups of an item. pt-BR kept: shared
-// fixture data (names Porta, Amassado, Vidros, Maçaneta of sampleProject).
+// fixture data (names Porta, Amassado, Vidros, Handle of sampleProject).
 
 beforeEach(() => {
   locale.value = 'en-US';

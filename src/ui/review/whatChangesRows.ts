@@ -77,29 +77,42 @@ export function whatChangesRow(names: ReviewNames, c: Change): WhatChangesRow {
   };
 }
 
-/** "Type · Layer" of an annotation's group. */
-function annotationTitle(names: ReviewNames, c: Change): string {
-  const project = names.preview ?? names.current;
+/** The annotation type reference stored in a change's value, when there is one. */
+function storedTypeRef(c: Change): { specId: string; typeId: string } | null {
+  const record = [c.to, c.from].find(isRecord);
+  const type = record?.type;
+  if (!isRecord(type)) return null;
+  const { specId, typeId } = type;
+  return typeof specId === 'string' && typeof typeId === 'string'
+    ? { specId, typeId }
+    : null;
+}
+
+/** The type name of the changed annotation, or "free" when it has none. */
+function annotationTypeName(names: ReviewNames, project: Project, c: Change): string {
   const found =
     projectIndex(project).annotations.get(c.entityId) ??
     projectIndex(names.current).annotations.get(c.entityId);
-  const record = [c.to, c.from].find(isRecord);
-  const type = found?.type ?? (isRecord(record?.type) ? record.type : null);
-  const typeRef =
-    type && typeof type.specId === 'string' && typeof type.typeId === 'string'
-      ? { specId: type.specId, typeId: type.typeId }
-      : null;
-  const typeName =
-    (typeRef ? findSpecType(project, typeRef)?.type.name : null) ??
-    t('review.value.free');
+  const ref = found?.type ?? storedTypeRef(c);
+  const spec = ref ? findSpecType(project, ref) : null;
+  return spec?.type.name ?? t('review.value.free');
+}
+
+/** The name of the layer the annotation sits in, when it has one. */
+function annotationLayerName(names: ReviewNames, project: Project, c: Change) {
   const layerId = changeLayerId(c, names.current) ?? changeLayerId(c, project);
+  if (layerId === null) return null;
   const layer =
-    layerId === null
-      ? null
-      : (
-          projectIndex(project).layers.get(layerId) ??
-          projectIndex(names.current).layers.get(layerId)
-        )?.name;
+    projectIndex(project).layers.get(layerId) ??
+    projectIndex(names.current).layers.get(layerId);
+  return layer?.name ?? null;
+}
+
+/** "Type · Layer" of an annotation's group. */
+function annotationTitle(names: ReviewNames, c: Change): string {
+  const project = names.preview ?? names.current;
+  const typeName = annotationTypeName(names, project, c);
+  const layer = annotationLayerName(names, project, c);
   return layer ? `${typeName} · ${layer}` : typeName;
 }
 

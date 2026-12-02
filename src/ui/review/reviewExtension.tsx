@@ -16,7 +16,6 @@ import {
   type Layer,
   type Project,
   type Proposal,
-  type ReviewTarget,
 } from '../../model';
 import {
   reviewSide,
@@ -39,7 +38,7 @@ import { useEditor } from '../EditorContext';
 import { Flag } from './Flag';
 import { removalFlag } from './removalState';
 import { OtherChangesSection } from './OtherChanges';
-import { IdentityFlags, ReviewHeader, WholeDecision } from './ReviewHeader';
+import { WholeDecision } from './ReviewHeader';
 
 // The review in the Details extension point (phase 9.5): builds, for the shown item, what the
 // normal panel asks field by field (markers, badges, ghosts, sections that open, hidden
@@ -240,10 +239,6 @@ export function reviewExtension(args: ReviewExtensionArgs): DetailsExtension {
   const currentIndex = projectIndex(current);
   const byLayer = changesByLayer(args);
 
-  const itemTarget: ReviewTarget = {
-    level: args.kind === 'marking' ? 'item' : 'image',
-    id: args.id,
-  };
   // Struck through only while the removal holds: once rejected, the entity stays (a computed,
   // so the panel does not redo on every decision, only when this one flips).
   const wholeOf = index.entities.get(args.id)?.whole ?? null;

@@ -15,10 +15,11 @@ export function removalFlag(
   situation: ReadonlyMap<string, ChangeSituation>,
 ): RemovalFlag {
   if (change?.kind !== 'remove' || !proposal) return null;
+  const state = proposal.decisions[change.id]?.state;
   if (situation.get(change.id)?.applied === true) {
-    return proposal.decisions[change.id]?.state === 'accepted' ? 'removed' : null;
+    return state === 'accepted' ? 'removed' : null;
   }
-  if (proposal.decisions[change.id]?.state === 'rejected') return null;
+  if (state === 'rejected') return null;
   return proposal.status === 'open' ? 'pending' : null;
 }
 

@@ -1,5 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { t } from '../../i18n';
+import type { Proposal } from '../../model';
 import { Button, IconButton } from '../controls';
 import { useEditor } from '../EditorContext';
 import { Icon } from '../icons';
@@ -38,21 +39,77 @@ function Parts({ parts }: { readonly parts: readonly ValuePart[] }) {
   );
 }
 
-/** One change: the label, old struck, new, ✓ ✕ and the note. */
-function Row({ row }: { readonly row: WhatChangesRow }) {
+/** The old value struck and the new one beside it. */
+function RowValues({ row }: { readonly row: WhatChangesRow }) {
+  return (
+    <span class="what-changes-values">
+      {row.old && (
+        <del class="what-changes-old">
+          <Parts parts={row.old} />
+        </del>
+      )}
+      {row.new && (
+        <ins class="what-changes-new">
+          <Parts parts={row.new} />
+        </ins>
+      )}
+    </span>
+  );
+}
+
+interface RowActionsProps {
+  readonly row: WhatChangesRow;
+  readonly proposal: Proposal;
+  readonly noteOn: boolean;
+  readonly onNote: () => void;
+}
+
+/** ✓ ✕ and the note button of one change. */
+function RowActions({ row, proposal, noteOn, onNote }: RowActionsProps) {
   const { review } = useEditor();
   const names = useReviewNames();
   const decide = useDecide();
+  if (!names) return null;
+  const applied = review.derived.situation.value.get(row.id)?.applied === true;
+  const target = { level: 'change', id: row.id } as const;
+  return (
+    <span class="what-changes-actions">
+      <DecisionControl
+        value={proposal.decisions[row.id]?.state ?? null}
+        name={changeTitle(names, row.change)}
+        disabled={proposal.status !== 'open' || applied}
+        disabledReason={applied ? t('review.appliedReason') : t('review.closedReason')}
+        onDecide={(state) => decide(target, state)}
+        onRejectedByMouse={onNote}
+      />
+      {proposal.status === 'open' && (
+        <IconButton
+          icon="note"
+          size="sm"
+          label={t('review.note.add')}
+          pressed={noteOn}
+          onClick={onNote}
+        />
+      )}
+    </span>
+  );
+}
+
+/** One change: the label, old struck, new, ✓ ✕ and the note. */
+function Row({ row }: { readonly row: WhatChangesRow }) {
+  const { review } = useEditor();
   const [noteShown, setNoteShown] = useState(false);
   const [noteFocus, setNoteFocus] = useState(0);
   const target = { level: 'change', id: row.id } as const;
   const hasNote = useHasNote(target);
   const selected = review.selected.value;
   const p = review.derived.proposal.value;
-  if (!names || !p) return null;
-  const applied = review.derived.situation.value.get(row.id)?.applied === true;
-  const name = changeTitle(names, row.change);
+  if (!p) return null;
   const isTarget = selected?.level === 'change' && selected.id === row.id;
+  const showNote = () => {
+    setNoteShown(true);
+    setNoteFocus((n) => n + 1);
+  };
   return (
     <li
       class={isTarget ? 'what-changes-row is-target' : 'what-changes-row'}
@@ -60,43 +117,13 @@ function Row({ row }: { readonly row: WhatChangesRow }) {
       tabIndex={-1}
     >
       <span class="what-changes-label">{row.label}</span>
-      <span class="what-changes-values">
-        {row.old && (
-          <del class="what-changes-old">
-            <Parts parts={row.old} />
-          </del>
-        )}
-        {row.new && (
-          <ins class="what-changes-new">
-            <Parts parts={row.new} />
-          </ins>
-        )}
-      </span>
-      <span class="what-changes-actions">
-        <DecisionControl
-          value={p.decisions[row.id]?.state ?? null}
-          name={name}
-          disabled={p.status !== 'open' || applied}
-          disabledReason={applied ? t('review.appliedReason') : t('review.closedReason')}
-          onDecide={(state) => decide(target, state)}
-          onRejectedByMouse={() => {
-            setNoteShown(true);
-            setNoteFocus((n) => n + 1);
-          }}
-        />
-        {p.status === 'open' && (
-          <IconButton
-            icon="note"
-            size="sm"
-            label={t('review.note.add')}
-            pressed={noteShown || hasNote}
-            onClick={() => {
-              setNoteShown(true);
-              setNoteFocus((n) => n + 1);
-            }}
-          />
-        )}
-      </span>
+      <RowValues row={row} />
+      <RowActions
+        row={row}
+        proposal={p}
+        noteOn={noteShown || hasNote}
+        onNote={showNote}
+      />
       <NoteField
         target={target}
         show={noteShown}
@@ -150,6 +177,75 @@ function Group({ group, collapsed, limit, onToggle, onMore }: GroupProps) {
   );
 }
 
+type Host = { readonly current: HTMLElement | null };
+type Limits = Readonly<Record<string, number>>;
+
+/** The row of a change inside the section, when it is drawn. */
+function rowOf(host: Host, changeId: string): HTMLElement | null {
+  return (
+    host.current?.querySelector<HTMLElement>(`[data-change="${CSS.escape(changeId)}"]`) ??
+    null
+  );
+}
+
+interface RevealArgs {
+  readonly groups: readonly WhatChangesGroup[];
+  readonly host: Host;
+  readonly takesFocus: boolean;
+  readonly collapsed: ReadonlySet<string>;
+  readonly limits: Limits;
+  readonly setCollapsed: (f: (c: ReadonlySet<string>) => ReadonlySet<string>) => void;
+  readonly setLimits: (f: (l: Limits) => Limits) => void;
+}
+
+/** Opens the group and the page of the change selected in the Proposals list. */
+function useOpenSelectedGroup(args: RevealArgs, target: string | null) {
+  const { groups, setCollapsed, setLimits } = args;
+  const at = target ? whatChangesLocate(groups, target) : null;
+  const atGroup = at?.group ?? null;
+  const atRow = at?.row ?? 0;
+  useLayoutEffect(() => {
+    if (atGroup === null) return;
+    setCollapsed((c) => {
+      if (!c.has(atGroup)) return c;
+      const next = new Set(c);
+      next.delete(atGroup);
+      return next;
+    });
+    setLimits((l) =>
+      (l[atGroup] ?? PAGE_FIRST) > atRow ? l : { ...l, [atGroup]: atRow + 1 },
+    );
+  }, [target, atGroup, atRow, setCollapsed, setLimits]);
+  return atGroup !== null;
+}
+
+/**
+ * The change selected in the Proposals list: its group opens, its page shows it, the row
+ * scrolls into view and, on a click or Enter in the list (`review.requestMark`), takes focus.
+ */
+function useRevealSelectedChange(args: RevealArgs) {
+  const { host, takesFocus, collapsed, limits } = args;
+  const { review } = useEditor();
+  const selected = review.selected.value;
+  const target = selected?.level === 'change' ? selected.id : null;
+  const request = target ? review.markRequest.value : null;
+  const asked = request?.changeId === target ? (request?.seq ?? 0) : 0;
+  const located = useOpenSelectedGroup(args, target);
+  useLayoutEffect(() => {
+    if (!target || !located) return;
+    rowOf(host, target)?.scrollIntoView?.({ block: 'nearest' });
+  }, [host, target, located, collapsed, limits]);
+  useLayoutEffect(() => {
+    if (asked === 0 || !target || !takesFocus) return;
+    const row = rowOf(host, target);
+    if (!row) return;
+    review.clearMarkRequest();
+    row.focus({ preventScroll: true });
+    // Each request counts once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [asked, takesFocus, collapsed, limits]);
+}
+
 /** "What changes (N)" of an item; nothing when the item has no change. */
 export function WhatChanges({ kind, id, takesFocus }: WhatChangesProps) {
   const { review } = useEditor();
@@ -173,45 +269,15 @@ export function WhatChanges({ kind, id, takesFocus }: WhatChangesProps) {
         : [],
     [current, preview, proposal, index, kind, id],
   );
-
-  // The change selected in the Proposals list: its group opens, its page shows it, the row
-  // scrolls into view and, on a click or Enter in the list (`review.requestMark`), takes focus.
-  const selected = review.selected.value;
-  const target = selected?.level === 'change' ? selected.id : null;
-  const request = target ? review.markRequest.value : null;
-  const asked = request?.changeId === target ? (request?.seq ?? 0) : 0;
-  const at = target ? whatChangesLocate(groups, target) : null;
-  useLayoutEffect(() => {
-    if (!at) return;
-    setCollapsed((c) => {
-      if (!c.has(at.group)) return c;
-      const next = new Set(c);
-      next.delete(at.group);
-      return next;
-    });
-    setLimits((l) =>
-      (l[at.group] ?? PAGE_FIRST) > at.row ? l : { ...l, [at.group]: at.row + 1 },
-    );
-  }, [target, at?.group, at?.row]);
-  const count = at ? 1 : 0;
-  useLayoutEffect(() => {
-    if (!target || count === 0) return;
-    const row = host.current?.querySelector<HTMLElement>(
-      `[data-change="${CSS.escape(target)}"]`,
-    );
-    row?.scrollIntoView?.({ block: 'nearest' });
-  }, [target, count, collapsed, limits]);
-  useLayoutEffect(() => {
-    if (asked === 0 || !target || !takesFocus) return;
-    const row = host.current?.querySelector<HTMLElement>(
-      `[data-change="${CSS.escape(target)}"]`,
-    );
-    if (!row) return;
-    review.clearMarkRequest();
-    row.focus({ preventScroll: true });
-    // Each request counts once.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [asked, takesFocus, collapsed, limits]);
+  useRevealSelectedChange({
+    groups,
+    host,
+    takesFocus,
+    collapsed,
+    limits,
+    setCollapsed,
+    setLimits,
+  });
 
   if (groups.length === 0) return null;
   const total = whatChangesCount(groups);

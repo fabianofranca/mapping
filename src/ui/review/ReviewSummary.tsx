@@ -1,7 +1,7 @@
 import { t } from '../../i18n';
-import type { Change, ReviewTarget } from '../../model';
+import type { Change, Proposal, ReviewTarget } from '../../model';
 import { useEditor } from '../EditorContext';
-import { partsText, targetName, valueParts } from './changeText';
+import { partsText, targetName, valueParts, type ReviewNames } from './changeText';
 import { IdentityFlags, ReviewHeader } from './ReviewHeader';
 import { useReviewNames } from './useReview';
 import { WhatChanges } from './WhatChanges';
@@ -18,6 +18,32 @@ interface ReviewSummaryProps {
   readonly formOpen: boolean;
 }
 
+interface SummaryNames {
+  readonly newName: string;
+  readonly oldName: string;
+  readonly renamed: boolean;
+}
+
+/** The proposed name and, when the item is renamed, the old one. */
+function summaryNames(
+  names: ReviewNames,
+  target: ReviewTarget,
+  rename: Change | null,
+): SummaryNames {
+  if (!rename) {
+    return { newName: targetName(names, target), oldName: '', renamed: false };
+  }
+  const oldName = partsText(valueParts(names, rename, rename.from, rename.to));
+  const newName = partsText(valueParts(names, rename, rename.to, rename.from));
+  return { newName, oldName, renamed: oldName !== '' && oldName !== newName };
+}
+
+/** A removal stays struck until it is rejected. */
+function removalStands(whole: Change | null, proposal: Proposal | null): boolean {
+  if (whole?.kind !== 'remove') return false;
+  return proposal?.decisions[whole.id]?.state !== 'rejected';
+}
+
 /** The header: the proposed name, the old one struck when it changes, and the flags. */
 function SummaryHeader({
   target,
@@ -30,18 +56,9 @@ function SummaryHeader({
   const names = useReviewNames();
   const d = review.derived;
   if (!names) return null;
-  const entity = d.fieldIndex.value.entities.get(target.id ?? '');
-  const rename = entity?.fields.get('name') ?? null;
-  const oldName = rename
-    ? partsText(valueParts(names, rename, rename.from, rename.to))
-    : '';
-  const newName = rename
-    ? partsText(valueParts(names, rename, rename.to, rename.from))
-    : targetName(names, target);
-  // A removal stays struck until it is rejected.
-  const struck =
-    whole?.kind === 'remove' &&
-    d.proposal.value?.decisions[whole.id]?.state !== 'rejected';
+  const rename = d.fieldIndex.value.entities.get(target.id ?? '')?.fields.get('name');
+  const { newName, oldName, renamed } = summaryNames(names, target, rename ?? null);
+  const struck = removalStands(whole, d.proposal.value);
   return (
     <header class="review-summary-header">
       <span class="review-summary-names">
@@ -50,7 +67,7 @@ function SummaryHeader({
         ) : (
           <strong class="identity-name">{newName}</strong>
         )}
-        {rename && oldName !== '' && oldName !== newName && (
+        {renamed && (
           <del class="review-summary-old muted" title={t('review.summary.oldName')}>
             {oldName}
           </del>

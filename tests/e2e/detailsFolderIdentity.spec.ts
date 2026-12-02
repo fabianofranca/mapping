@@ -58,6 +58,7 @@ test('Details in review at 900 px without a horizontal bar with the project open
     .getByRole('button', { name: 'After', exact: true })
     .click();
   await page.locator('.tree-row', { hasText: 'Account details' }).first().click();
+  await page.getByRole('button', { name: /^Show all fields/ }).click();
   await expect(
     page.getByRole('button', { name: 'Copy reference' }).first(),
   ).toBeVisible();

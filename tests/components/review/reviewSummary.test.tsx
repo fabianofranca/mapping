@@ -8,7 +8,7 @@ import { showReviewPanel } from './reviewHarness';
 
 // The summary of an item in the review Details (stage #3206, RV5, decision 8): the header with
 // the old name struck, the decision card, What changes and "Show all fields (N)". pt-BR kept:
-// shared fixture data (names Porta, Maçaneta of sampleProject).
+// shared fixture data (names Porta, Handle of sampleProject).
 
 beforeEach(() => {
   locale.value = 'en-US';
@@ -45,19 +45,18 @@ describe('review summary of an item', () => {
     const header = summary.querySelector('.review-summary-header') as HTMLElement;
     expect(header.querySelector('.identity-name')?.textContent).toBe('Porta nova');
     expect(header.querySelector('del')?.textContent).toBe('Porta');
-    const order = ['.review-summary-header', '.review-header', '.what-changes'].map(
-      (sel) => summary.querySelector(sel),
-    );
-    expect(order.every((e) => e !== null)).toBe(true);
+    const [headerEl, cardEl, changesEl] = [
+      '.review-summary-header',
+      '.review-header',
+      '.what-changes',
+    ].map((sel) => summary.querySelector(sel) as Element);
     // Document order: header, decision card, What changes.
-    expect(
-      order[0]?.compareDocumentPosition(order[1] as Node) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    expect(
-      order[1]?.compareDocumentPosition(order[2] as Node) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+    const follows = (a: Element | undefined, b: Element | undefined): boolean =>
+      !!a &&
+      !!b &&
+      (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+    expect(follows(headerEl, cardEl)).toBe(true);
+    expect(follows(cardEl, changesEl)).toBe(true);
     expect(
       within(summary).getByRole('button', { name: 'Accept marking: Porta' }),
     ).toBeTruthy();
