@@ -92,7 +92,7 @@ print(m.plan_phase_after('dep=nenhuma | fases=P1:#1:high,P2:#2:high,P3:#3:medium
 import importlib.util
 spec = importlib.util.spec_from_file_location('painel', '${SCRIPT}')
 m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
-p = 'dep=nenhuma | fases=P1:#1:high:-,P2:#2:medium:P1,P3:#3:low:P1,P4:#4:high:P2+P3'
+p = 'dep=nenhuma | fases=P1:#1:high:-,P2:#2:medium:P1,P3:#3:low:P1,P4:#4:high:P2 + P3'
 print(m.plan_phase_after(p))
 print(m.parse_plan_phases(p))
 print(m.plan_phase_codes(p))
@@ -177,23 +177,13 @@ print(m.plan_phase_codes(p))
         ],
         [
           [
-            line('P1', 'none', A),
+            line('P1', 'none', D),
             line('P2', 'P1', B),
-            line('P3', 'P1', A + ',' + C),
-            line('P4', 'P2,P3', D),
+            line('P3', 'P1', B + ',' + C),
+            line('P4', 'P2,P3', A),
           ],
-          `invalid: P1 and P3 share`,
+          `invalid: P2 and P3 share ${B}: put one in the other's After`,
         ],
-      ];
-      // the last case: P1 and P3 are after each other (P3 after P1), so it is valid; use two independent ones instead
-      cases[cases.length - 1] = [
-        [
-          line('P1', 'none', D),
-          line('P2', 'P1', B),
-          line('P3', 'P1', B + ',' + C),
-          line('P4', 'P2,P3', A),
-        ],
-        `invalid: P2 and P3 share ${B}: put one in the other's After`,
       ];
       for (const [lines, expected] of cases) {
         const r = plan(lines);

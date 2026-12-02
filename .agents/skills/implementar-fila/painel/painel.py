@@ -3942,7 +3942,7 @@ def plan_phase_after(plan):
         if not PHASE_CODE.fullmatch(code) or code in out:
             continue
         if len(parts) >= 4:
-            out[code] = [] if parts[3] == "-" else parts[3].split("+")
+            out[code] = [] if parts[3] == "-" else [c.strip() for c in parts[3].split("+")]
         else:
             out[code] = [prev] if prev else []
         prev = code
