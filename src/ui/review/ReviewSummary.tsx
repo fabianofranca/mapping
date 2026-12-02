@@ -3,12 +3,13 @@ import type { Change, Proposal, ReviewTarget } from '../../model';
 import { useEditor } from '../EditorContext';
 import { partsText, targetName, valueParts, type ReviewNames } from './changeText';
 import { IdentityFlags, ReviewHeader } from './ReviewHeader';
+import { ReviewPreview } from './ReviewPreview';
 import { useReviewNames } from './useReview';
 import { WhatChanges } from './WhatChanges';
 
 // The summary at the top of the Details of an item in the review (decision 8 of stage #3206,
 // RV5): the header (the proposed name, the old one struck under it, the identity flags), the
-// decision card, the place of the preview (filled by RV6) and "What changes (N)". The full read-only
+// decision card, the preview (Before and After at one scale, RV6) and "What changes (N)". The full read-only
 // form goes below it, behind "Show all fields".
 
 interface ReviewSummaryProps {
@@ -88,7 +89,7 @@ export function ReviewSummary({ kind, id, formOpen }: ReviewSummaryProps) {
     <div class="review-summary">
       <SummaryHeader target={target} whole={whole} />
       <ReviewHeader target={target} whole={whole} />
-      {/* The preview (before and after, one scale) goes here (RV6). */}
+      <ReviewPreview kind={kind} id={id} />
       <WhatChanges kind={kind} id={id} takesFocus={!formOpen} />
     </div>
   );

@@ -101,6 +101,86 @@ describe('PreviewController', () => {
     expect(v.scale).toBe(1);
   });
 
+  describe('frame and outlines (stage #3206, RV6)', () => {
+    const FRAME = { x: 0, y: 0, width: 400, height: 200 };
+
+    function mountFramed(
+      extra: Partial<ConstructorParameters<typeof PreviewController>[0]>,
+    ) {
+      const container = document.createElement('div');
+      Object.defineProperty(container, 'clientWidth', { value: 200 });
+      Object.defineProperty(container, 'clientHeight', { value: 132 });
+      document.body.append(container);
+      const controller = new PreviewController({
+        container,
+        project: cutProject(),
+        itemId: 'M5',
+        display: createDisplayImages<ImageBitmap>(() => new Promise(() => undefined)),
+        drawings: NO_DRAWINGS,
+        ...extra,
+      });
+      flush();
+      const stage = (controller as unknown as { stage: Konva.Stage }).stage;
+      return { controller, stage };
+    }
+
+    it('frames the given rectangle in canvas units, centered, instead of the item', () => {
+      const { controller } = mountFramed({ frame: FRAME });
+      const v = controller.viewport;
+      // The frame fits the 200×132 box: its center lands on the center of the box.
+      expect(v.x + 200 * v.scale).toBeCloseTo(100);
+      expect(v.y + 100 * v.scale).toBeCloseTo(66);
+      expect(v.scale).toBeGreaterThan(0);
+      expect(v.scale).toBeLessThanOrEqual(1);
+      // The whole frame is inside the box.
+      expect(400 * v.scale).toBeLessThanOrEqual(200);
+      expect(200 * v.scale).toBeLessThanOrEqual(132);
+    });
+
+    it('two previews with the same frame and the same size share one scale, whatever the item', () => {
+      const first = mountFramed({ frame: FRAME, itemId: 'M5' });
+      const second = mountFramed({ frame: FRAME, itemId: 'M6' });
+      expect(second.controller.viewport).toEqual(first.controller.viewport);
+    });
+
+    it('a new frame through update moves the viewport', () => {
+      const { controller } = mountFramed({ frame: FRAME });
+      const before = controller.viewport.scale;
+      controller.update({ frame: { x: 0, y: 0, width: 40, height: 20 } });
+      expect(controller.viewport.scale).toBeGreaterThan(before);
+    });
+
+    it('draws an out outline dashed in cv-review-out and an in outline solid in cv-review-in', () => {
+      const { stage } = mountFramed({
+        frame: FRAME,
+        outlines: [
+          { rect: { x: 10, y: 10, width: 100, height: 50 }, kind: 'out' },
+          { rect: { x: 60, y: 20, width: 100, height: 50 }, kind: 'in' },
+        ],
+      });
+      const tokens = readCanvasTokens();
+      const lines = stage.find('.preview-outline') as Konva.Rect[];
+      const out = lines.find((n) => n.stroke() === tokens.reviewOut);
+      const inn = lines.find((n) => n.stroke() === tokens.reviewIn);
+      expect(out?.dash().length).toBeGreaterThan(0);
+      expect(out?.x()).toBe(10);
+      expect(inn?.dash() ?? []).toHaveLength(0);
+      expect(inn?.x()).toBe(60);
+    });
+
+    it('with outlines the item is not drawn as selected, and without them the outlines are gone', () => {
+      const { controller, stage } = mountFramed({
+        frame: FRAME,
+        outlines: [{ rect: { x: 0, y: 0, width: 100, height: 100 }, kind: 'in' }],
+      });
+      const frame = (controller as unknown as { frame: { items: unknown[] } }).frame;
+      expect(frame.items).toHaveLength(0);
+      controller.update({ outlines: [] });
+      flush();
+      expect(stage.find('.preview-outline')).toHaveLength(0);
+    });
+  });
+
   it('a large item is fitted between the group fit and 1', () => {
     const { controller } = mount('I3');
     const v = controller.viewport;

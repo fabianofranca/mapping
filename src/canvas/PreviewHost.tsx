@@ -1,11 +1,11 @@
 import { effect } from '@preact/signals';
 import { useEffect, useRef } from 'preact/hooks';
-import { createDrawingCache, type Project } from '../model';
+import { createDrawingCache, type Project, type Rect } from '../model';
 import { t } from '../i18n';
 import { locale } from '../store/settings';
 import { memoizedTextMeasurer, textMeasurer } from '../store/textMeasure';
 import { useEditor } from '../ui/EditorContext';
-import { PreviewController } from './PreviewController';
+import { PreviewController, type PreviewOutline } from './PreviewController';
 
 /**
  * Mounts a read-only `PreviewController` in a <div> (cross-page reference preview). It keeps its own
@@ -15,6 +15,10 @@ import { PreviewController } from './PreviewController';
 export function PreviewHost(props: {
   readonly project: Project;
   readonly itemId: string;
+  /** A canvas rectangle to fit instead of the item: Before and After share one (same scale). */
+  readonly frame?: Rect;
+  /** Rectangles outlined over the preview: what comes solid, what leaves dashed. */
+  readonly outlines?: readonly PreviewOutline[];
 }) {
   const { display, review } = useEditor();
   const { components } = review;
@@ -45,6 +49,8 @@ export function PreviewHost(props: {
       itemId: latest.current.itemId,
       display,
       drawings: drawingsOf(latest.current.project),
+      ...(latest.current.frame ? { frame: latest.current.frame } : {}),
+      ...(latest.current.outlines ? { outlines: latest.current.outlines } : {}),
       ...(components.images ? { packageImages: components.images } : {}),
     });
     controller.current = preview;
@@ -74,9 +80,11 @@ export function PreviewHost(props: {
       project: props.project,
       itemId: props.itemId,
       drawings: drawingsOf(props.project),
+      ...(props.frame ? { frame: props.frame } : {}),
+      ...(props.outlines ? { outlines: props.outlines } : {}),
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [props.project, props.itemId]);
+  }, [props.project, props.itemId, props.frame, props.outlines]);
 
   return <div ref={ref} class="preview-host" />;
 }
