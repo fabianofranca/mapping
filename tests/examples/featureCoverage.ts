@@ -343,6 +343,7 @@ export const ROOT_KEYS = [
   'screen',
   'anchor',
   'preview',
+  'inherit',
   'template',
 ] as const;
 /** Keys common to every node (except `type`). */

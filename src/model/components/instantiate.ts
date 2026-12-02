@@ -83,6 +83,7 @@ import type {
   EllipseTemplate,
   PathTemplate,
   ResolvedComponent,
+  ResolvedComponentField,
   ShadowSpec,
   SizeSpec,
   SlotTemplate,
@@ -317,6 +318,13 @@ export interface InstantiateOptions {
    */
   readonly provided?: ProvidedValues;
   /**
+   * The in-drawing scope (`inherit`, v4): only what the `provide` of the frames and nodes of the outer drawings
+   * offers, by name, already resolved. A field of a component drawn by a `component` node that the component
+   * maps in its `inherit` takes it. Absent (a marking's top level) = empty: what a slot or an ancestor marking
+   * offers never reaches it.
+   */
+  readonly inDrawing?: ProvidedValues;
+  /**
    * Where `$tokenNamed` looks a token up by name (v4): the project's applied libraries in the space's
    * drawing selection (`projectNamedLookup`). Absent = the component's own library (its `tokenTables`, in
    * `tokens`) and the built-ins.
@@ -409,6 +417,7 @@ const nestedKey = (
     options.direction ?? 'ltr',
     memoId(memo, options.tokenNamed),
     JSON.stringify(options.provided ?? null),
+    JSON.stringify(options.inDrawing ?? null),
     JSON.stringify(options.container ?? null),
     JSON.stringify(values),
     what,
@@ -1905,7 +1914,81 @@ function createEngine(
     return Array.isArray(value) ? (value as FieldValue) : null;
   };
 
-  /** The inner type's fields: what the node's `values` gives (outer scope), else the type's `default`, else empty. */
+  /** The values of a `provide` (a node's or a frame's) evaluated in the outer scope: text or a finite number; nothing else offers. */
+  const offeredBy = (
+    provide: Readonly<Record<string, unknown>> | undefined,
+  ): ProvidedValues | undefined => {
+    if (provide === undefined) return undefined;
+    const out: Record<string, string | number> = {};
+    for (const [name, expr] of Object.entries(provide)) {
+      const value = ev<unknown>(expr as Expr<unknown>, undefined);
+      if (typeof value === 'number' && Number.isFinite(value)) out[name] = value;
+      else if (typeof value === 'string' && value.trim() !== '') out[name] = value;
+    }
+    return Object.keys(out).length === 0 ? undefined : out;
+  };
+
+  /** The `component` nodes' enclosing frames that offer (decision 7 of #3286), by node. */
+  const enclosing = enclosingProvides(component.template);
+
+  /** What a node's inner drawing receives: the color scope (`$provided`) and the in-drawing one (`inherit`). */
+  interface InnerScopes {
+    readonly provided: ProvidedValues;
+    readonly drawing: ProvidedValues;
+  }
+
+  const innerScopes = new Map<ComponentNodeTemplate, InnerScopes>();
+
+  /**
+   * What the node's inner drawing receives (decisions 7 and 8 of #3286). `$provided` (color): the scope the
+   * outer instance received, then the enclosing frames' `provide` (the outermost first), then the node's own.
+   * `inherit` (any field): the same chain, but starting from the in-drawing scope the outer instance received,
+   * which never holds what a slot or an ancestor marking offers. The nearest wins, name by name. One value per
+   * node: the engine's values do not change.
+   */
+  const scopesOf = (node: ComponentNodeTemplate): InnerScopes => {
+    const known = innerScopes.get(node);
+    if (known !== undefined) return known;
+    let provided = options.provided ?? {};
+    let drawing = options.inDrawing ?? {};
+    const offered = [
+      ...(enclosing.get(node) ?? []).map((frame) => offeredBy(frame.provide)),
+      offeredBy(node.provide),
+    ];
+    for (const values of offered) {
+      provided = extendProvided(provided, values);
+      drawing = extendProvided(drawing, values);
+    }
+    const scopes = { provided, drawing };
+    innerScopes.set(node, scopes);
+    return scopes;
+  };
+
+  const innerScope = (node: ComponentNodeTemplate): ProvidedValues =>
+    scopesOf(node).provided;
+
+  /**
+   * The field's value from the in-drawing scope (`inherit`, decision 5 of #3286): when the inner component maps
+   * the field to a name that the scope has. Text or a number, as is; a `table` or `ref` field never inherits.
+   */
+  const inheritedValue = (
+    node: ComponentNodeTemplate,
+    entry: ResolvedComponent,
+    spec: ResolvedComponentField,
+  ): FieldValue | undefined => {
+    const mapped = entry.component.inherit;
+    if (mapped === undefined || spec.type === 'table' || spec.type === 'ref')
+      return undefined;
+    if (!Object.hasOwn(mapped, spec.key)) return undefined;
+    const scope = scopesOf(node).drawing;
+    const name = mapped[spec.key] as string;
+    return Object.hasOwn(scope, name) ? scope[name] : undefined;
+  };
+
+  /**
+   * The inner type's fields: the key in the node's `values` (outer scope; even when it evaluates empty), else
+   * what the component's `inherit` takes from the in-drawing scope, else the type's `default`, else empty.
+   */
   const componentValues = (
     node: ComponentNodeTemplate,
     entry: ResolvedComponent,
@@ -1915,7 +1998,9 @@ function createEngine(
     for (const spec of entry.fields) {
       out[spec.key] = Object.hasOwn(given, spec.key)
         ? innerFieldValue(ev<unknown>(given[spec.key] as Expr<unknown>, null))
-        : (spec.default ?? (spec.type === 'table' ? [] : null));
+        : (inheritedValue(node, entry, spec) ??
+          spec.default ??
+          (spec.type === 'table' ? [] : null));
     }
     return out;
   };
@@ -1976,41 +2061,6 @@ function createEngine(
     return plan ?? undefined;
   };
 
-  /** The values of a `provide` (a node's or a frame's) evaluated in the outer scope: text or a finite number; nothing else offers. */
-  const offeredBy = (
-    provide: Readonly<Record<string, unknown>> | undefined,
-  ): ProvidedValues | undefined => {
-    if (provide === undefined) return undefined;
-    const out: Record<string, string | number> = {};
-    for (const [name, expr] of Object.entries(provide)) {
-      const value = ev<unknown>(expr as Expr<unknown>, undefined);
-      if (typeof value === 'number' && Number.isFinite(value)) out[name] = value;
-      else if (typeof value === 'string' && value.trim() !== '') out[name] = value;
-    }
-    return Object.keys(out).length === 0 ? undefined : out;
-  };
-
-  /** The `component` nodes' enclosing frames that offer (decision 7 of #3286), by node. */
-  const enclosing = enclosingProvides(component.template);
-
-  const innerScopes = new Map<ComponentNodeTemplate, ProvidedValues>();
-
-  /**
-   * What the node's inner drawing receives for `$provided` (decisions 7 and 8 of #3286): the scope the outer
-   * instance received, then the enclosing frames' `provide` (the outermost first), then the node's own, so
-   * the nearest wins, name by name. One value per node: the engine's values do not change.
-   */
-  const innerScope = (node: ComponentNodeTemplate): ProvidedValues => {
-    const known = innerScopes.get(node);
-    if (known !== undefined) return known;
-    let scope = options.provided ?? {};
-    for (const frame of enclosing.get(node) ?? [])
-      scope = extendProvided(scope, offeredBy(frame.provide));
-    scope = extendProvided(scope, offeredBy(node.provide));
-    innerScopes.set(node, scope);
-    return scope;
-  };
-
   const { nestedMemo } = withNestedMemo(options);
 
   /** The options the inner component is instantiated with: the outer's scope, one level deeper, in its own ids. */
@@ -2025,6 +2075,7 @@ function createEngine(
       tokens,
       ...(icons === undefined ? {} : { icons }),
       provided: innerScope(node),
+      inDrawing: scopesOf(node).drawing,
       ...(options.tokenNamed === undefined ? {} : { tokenNamed: options.tokenNamed }),
       direction: dirOf(node),
       ...(options.container === undefined ? {} : { container: options.container }),
