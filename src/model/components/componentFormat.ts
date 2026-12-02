@@ -1142,6 +1142,12 @@ export interface ComponentFile {
    * specialization's type; here only the example values.
    */
   readonly preview?: FieldValues;
+  /**
+   * `formatVersion` 4: the fields that take what the outer drawing offers (field key → the name of a provided
+   * value). It belongs to the component that reads, the one a `component` node draws, and is opt-in: a field
+   * outside it never takes a provided value. Ignored when the component is drawn as a marking.
+   */
+  readonly inherit?: Readonly<Record<string, string>>;
   /** Root of the drawing: takes the whole rectangle of the instance. */
   readonly template: FrameTemplate;
   /**

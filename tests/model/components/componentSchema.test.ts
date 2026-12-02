@@ -103,6 +103,34 @@ describe('component.schema.json', () => {
     });
   });
 
+  describe('inherit at the root (formatVersion 4)', () => {
+    const v4 = (extra: Record<string, unknown>): Record<string, unknown> => ({
+      format: 'mapping-component',
+      formatVersion: 4,
+      id: 'radio',
+      name: 'Radio',
+      size: { width: 24, height: 24 },
+      template: { type: 'frame' },
+      ...extra,
+    });
+
+    it('accepts a field key to a provided name', () => {
+      expect(checkSchema(schema, v4({ inherit: { state: 'state' } }))).toEqual([]);
+    });
+
+    it('rejects a non-object, an empty or non-text name', () => {
+      for (const inherit of ['x', 3, { state: '' }, { state: 3 }, { state: null }])
+        expect(checkSchema(schema, v4({ inherit })).length).toBeGreaterThan(0);
+    });
+
+    it('stays unknown inside the template, as in the parser', () => {
+      expect(
+        checkSchema(schema, v4({ template: { type: 'frame', inherit: { a: 'b' } } }))
+          .length,
+      ).toBeGreaterThan(0);
+    });
+  });
+
   describe('component node (formatVersion 4)', () => {
     const v4 = (node: Record<string, unknown>): Record<string, unknown> => ({
       format: 'mapping-component',

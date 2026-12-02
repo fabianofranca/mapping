@@ -76,6 +76,10 @@ const MISSING_TODAY: string[] = [
   // this stage (each one needs its `examples/README.md` section, held by #1905). Covered by
   // tests/fixtures/provide-inherit/ (PI2), tests/model/components/frameProvide.test.ts and script R67.
   'component:node.frame.provide',
+  // `inherit` at the component file root (component formatVersion 4, stage #3286, PI2; decision 13): no example
+  // package adopts it in this stage (each one needs its `examples/README.md` section, held by #1905). Covered by
+  // tests/fixtures/provide-inherit/ (PI2), tests/model/components/inherit*.test.ts and script R67.
+  'component:root.inherit',
   // `blendMode` (component formatVersion 4, stage #3131, FB1; decision 12): no example package adopts it in this
   // stage (each one needs its `examples/README.md` section, held by #1905). Covered by
   // tests/fixtures/format-blend-runs-gap/ (FB6), tests/model/components/blendMode.test.ts and script R59.

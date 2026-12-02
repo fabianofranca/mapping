@@ -687,6 +687,25 @@ const checkComponentValue: Check = Object.assign(
   { tokenKind: 'color' as TokenKind, anyTokenKind: true as const },
 );
 
+/**
+ * The file's `inherit` (v4, decisions 1 and 3 of #3286): field key → the name of a provided value, both
+ * non-empty text. Which fields exist and their kinds are the library's level 2 check.
+ */
+function checkInherit(value: unknown, version: unknown, out: Ctx): void {
+  if (!isRecord(value)) return add(out, 'inherit', 'expected an object');
+  if (typeof version === 'number' && version < COMPONENT_FORMAT_VERSION_FIDELITY)
+    add(out, 'inherit', V4_ONLY_MESSAGE);
+  for (const [key, name] of Object.entries(value)) {
+    if (key.trim() === '') add(out, 'inherit', 'empty field key');
+    else if (typeof name !== 'string' || name.trim() === '')
+      add(
+        out,
+        join('inherit', key),
+        'expected the name of a provided value (non-empty text)',
+      );
+  }
+}
+
 /** The slot's `provide` (v4): name → value, the name non-empty. */
 function checkProvide(value: unknown, path: string, out: Ctx): void {
   if (!isRecord(value)) return add(out, path, 'expected an object');
@@ -2771,6 +2790,7 @@ const ROOT_KEYS = [
   'screen',
   'anchor',
   'preview',
+  'inherit',
   'template',
 ];
 
@@ -3002,6 +3022,8 @@ function collectIssues(
           );
       }
   }
+
+  if ('inherit' in input) checkInherit(input.inherit, version, out);
 
   if (!('template' in input)) {
     add(out, 'template', 'required field');

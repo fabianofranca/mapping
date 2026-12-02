@@ -83,6 +83,14 @@
       },
       "description": "formatVersion 4, root only. How the type prefers to sit against a marking's anchor: side (default top), align (default center) and offset (default 0, 0). All optional. In a lower formatVersion parseComponent refuses with 'only allowed with formatVersion 4'."
     },
+    "inherit": {
+      "type": "object",
+      "description": "formatVersion 4, root only. The fields that take what the outer drawing offers: field key to the name of a provided value (the `provide` of a frame or of a component node that encloses the node drawing this component). Opt-in, and ignored when the component is drawn as a marking. In a lower formatVersion parseComponent refuses with 'only allowed with formatVersion 4'; that the key is a non-table, non-ref field of the type is the library's check.",
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
     "preview": {
       "type": "object",
       "additionalProperties": {

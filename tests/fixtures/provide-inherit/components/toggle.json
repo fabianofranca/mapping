@@ -1,0 +1,32 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "toggle",
+  "name": "Toggle",
+  "description": "A pill filled by `state` (green, gray or light gray), 40 wide and 24 in `skeleton`, with a 16 by 16 Radio as the knob. It offers nothing: the knob inherits `state` from the drawing around the Toggle. `inherit` maps `state` to the offered one.",
+  "size": { "width": 40, "height": 24 },
+  "sizing": {
+    "width": { "$switch": "state", "cases": { "skeleton": 24 }, "default": 40 },
+    "height": 24
+  },
+  "inherit": { "state": "state" },
+  "template": {
+    "type": "frame",
+    "name": "toggle",
+    "layout": { "type": "row", "padding": 4, "align": "center" },
+    "cornerRadius": 12,
+    "fill": {
+      "$switch": "state",
+      "cases": {
+        "enabled": "#16A34A",
+        "disabled": "#9CA3AF",
+        "skeleton": "#E5E7EB"
+      },
+      "default": "#16A34A"
+    },
+    "children": [
+      { "type": "component", "name": "knob", "id": "radio", "width": 16, "height": 16 }
+    ]
+  },
+  "preview": { "state": "enabled" }
+}
