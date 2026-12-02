@@ -1,4 +1,4 @@
-# Component format: clipPath, polyline and $join — 2026-12-02 (epic `epic/clip-path-chart`, PR #0, MCP 0.90.0, schema unchanged)
+# Component format: clipPath, polyline and $join — 2026-12-02 (epic `epic/clip-path-chart`, PR #3595, MCP 0.90.0, schema unchanged)
 
 ## Added
 
