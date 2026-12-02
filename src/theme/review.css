@@ -1205,14 +1205,15 @@
 }
 
 .diff-value-before {
-  color: var(--color-text-muted);
-  background: var(--color-bg);
+  color: var(--color-danger);
+  text-decoration: line-through;
+  background: var(--color-danger-bg);
 }
 
 .diff-value-after {
   font-weight: 600;
-  color: var(--color-text);
-  background: var(--color-selection);
+  color: var(--color-success);
+  background: var(--color-success-bg);
 }
 
 .diff-value-current {
@@ -1260,6 +1261,13 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
+}
+
+.review-note-hint {
+  flex: 1 1 0;
+  min-width: 0;
+  font: var(--t-text-small);
+  color: var(--color-text-muted);
 }
 
 .review-header-info {
@@ -1346,6 +1354,113 @@
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.review-summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.review-summary-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+}
+
+.review-summary-names {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.review-summary-old {
+  font: var(--t-text-small);
+}
+
+.review-show-fields {
+  align-self: flex-start;
+}
+
+.what-changes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.what-changes-heading {
+  margin: 0;
+  font: var(--t-text-heading);
+}
+
+.what-changes-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.what-changes-header {
+  justify-content: flex-start;
+  gap: var(--space-1);
+}
+
+.what-changes-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.what-changes-row {
+  display: grid;
+  grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--space-0-5) var(--space-2);
+  padding: var(--space-1) var(--space-1-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.what-changes-row.is-target {
+  background: var(--color-selection);
+  border-color: var(--color-accent);
+}
+
+.what-changes-row > .review-note-field {
+  grid-column: 1 / -1;
+}
+
+.what-changes-label {
+  color: var(--color-text-muted);
+  font: var(--t-text-small);
+}
+
+.what-changes-values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  min-width: 0;
+  font: var(--t-code);
+  overflow-wrap: anywhere;
+}
+
+.what-changes-old {
+  color: var(--color-danger);
+  text-decoration: line-through;
+}
+
+.what-changes-new {
+  color: var(--color-success);
+  text-decoration: none;
+}
+
+.what-changes-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
 }
 
 .other-change-row {

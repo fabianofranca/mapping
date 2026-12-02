@@ -458,7 +458,11 @@ describe('Details in the review: the normal panel with the markers', () => {
     const { proposal } = richScenario();
     const h = await showLevel({ proposals: [proposal] }, { level: 'item', id: 'M1' });
     expect(screen.queryByRole('textbox', { name: 'Note for the agent' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Add note' }));
+    fireEvent.click(
+      within(screen.getByRole('region', { name: 'Decision' })).getByRole('button', {
+        name: 'Add note',
+      }),
+    );
     const box = screen.getByRole('textbox', { name: 'Note for the agent' });
     expect(document.activeElement).toBe(box);
     fireEvent.input(box, { target: { value: 'The old name was right.' } });
@@ -490,13 +494,15 @@ describe('Details in the review: the normal panel with the markers', () => {
     expect(
       screen.getByRole('button', { name: /^Image file: new, part of creating/ }),
     ).toBeTruthy();
-    expect(screen.queryByText(/suggested on a rejection/)).toBeNull();
+    expect(screen.queryByText(/Leave a note on what to change/)).toBeNull();
     // A rejection in the level: the note becomes suggested.
     await act(async () => {
       await h.review.decide({ level: 'change', id: ids.annotation }, 'rejected');
     });
     expect(
-      screen.getByText('suggested on a rejection: the agent reads it next round'),
+      screen.getByText(
+        'Leave a note on what to change: the agent reads it in the next round.',
+      ),
     ).toBeTruthy();
   });
 

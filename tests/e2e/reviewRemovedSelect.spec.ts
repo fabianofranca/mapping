@@ -154,5 +154,7 @@ test('the Tree in Both lists "Hero card" struck and selecting its row selects it
     .getByRole('button', { name: 'After', exact: true })
     .click();
   await expect(host).toHaveAttribute('data-review-removed', '0');
-  await expect(page.getByRole('button', { name: /^Hero card/ })).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: 'Hero card, removed by the proposal' }),
+  ).toHaveCount(0);
 });

@@ -71,6 +71,7 @@ test('Review at 900 px: X, Y, W and H fit the digits of 3- to 4-digit values', a
   await page.locator('.tree-row', { hasText: 'Pay b' }).click();
   const panel = page.locator('.review-details-panel');
   await expect(panel).toBeVisible();
+  await panel.getByRole('button', { name: /^Show all fields/ }).click();
   const fields = panel.locator('.props-pair-item .input');
   await expect(fields.first()).toBeVisible();
   for (const field of await fields.all()) {
