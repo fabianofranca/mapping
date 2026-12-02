@@ -22,53 +22,29 @@ import { annotationDisplayName } from './typedText';
 interface LinkedRowProps {
   readonly project: Project;
   readonly annotation: Annotation;
-  readonly visibleLayerIds: ReadonlySet<string>;
   readonly readOnly: boolean;
   readonly onGoToAnnotation: (annotation: AnnotationLocation) => void;
-  readonly onShowLayer: (layerId: string) => void;
   /** Creates the child of the type on the owner, with the role (`null` = owner without roles). */
   readonly onAddChild: (child: ChildType, roleId: string | null) => void;
 }
 
-type ItemProps = Pick<
-  LinkedRowProps,
-  'project' | 'visibleLayerIds' | 'onGoToAnnotation' | 'onShowLayer'
->;
+type ItemProps = Pick<LinkedRowProps, 'project' | 'onGoToAnnotation'>;
 
-/** Button that leads to a linked one (the hidden layer offers to show it first). */
+/** Button that leads to a linked annotation. */
 function LinkedItem({
   project,
   annotation,
-  layer,
-  visibleLayerIds,
   onGoToAnnotation,
-  onShowLayer,
-}: ItemProps & { readonly annotation: Annotation; readonly layer: Layer }) {
+}: ItemProps & { readonly annotation: Annotation }) {
   const name = annotationDisplayName(project, annotation);
-  if (visibleLayerIds.has(layer.id)) {
-    return (
-      <button
-        type="button"
-        class="link-button"
-        title={t('annotation.goToAnnotation', { name })}
-        onClick={() => onGoToAnnotation(annotation)}
-      >
-        {name}
-      </button>
-    );
-  }
-  const show = t('annotation.showLayer', { layer: layer.name });
   return (
     <button
       type="button"
       class="link-button"
-      title={show}
-      onClick={() => {
-        onShowLayer(layer.id);
-        onGoToAnnotation(annotation);
-      }}
+      title={t('annotation.goToAnnotation', { name })}
+      onClick={() => onGoToAnnotation(annotation)}
     >
-      {name} ({show})
+      {name}
     </button>
   );
 }
@@ -86,7 +62,7 @@ function LayerGroup({
         {layer.name}:
       </span>
       {items.map((a) => (
-        <LinkedItem key={a.id} annotation={a} layer={layer} {...rest} />
+        <LinkedItem key={a.id} annotation={a} {...rest} />
       ))}
     </span>
   );
@@ -159,9 +135,7 @@ function RoleRow({
       {row.items.length === 0 && <span class="muted">{t('typed.linkedNone')}</span>}
       {row.items.map((a) => {
         const layer = layers.get(a.layerId);
-        return layer ? (
-          <LinkedItem key={a.id} annotation={a} layer={layer} {...rest} />
-        ) : null;
+        return layer ? <LinkedItem key={a.id} annotation={a} {...rest} /> : null;
       })}
       <LinkAction disabled={!canLink} onClick={() => onLink(row.role)} />
     </div>
@@ -188,7 +162,7 @@ function UnassignedRow({
         return layer ? (
           <span key={a.id} class="linked-role-item">
             <IssueBadge project={rest.project} annotation={a} />
-            <LinkedItem annotation={a} layer={layer} {...rest} />
+            <LinkedItem annotation={a} {...rest} />
           </span>
         ) : null;
       })}
@@ -213,9 +187,7 @@ export function LinkedRow(props: LinkedRowProps) {
   const open = (role: SpecChildRole | null) => link.show({ role });
   const item: ItemProps = {
     project,
-    visibleLayerIds: props.visibleLayerIds,
     onGoToAnnotation: props.onGoToAnnotation,
-    onShowLayer: props.onShowLayer,
   };
 
   return (

@@ -188,7 +188,6 @@ describe('interactive guide', () => {
     combos.forEach((combo) => known.add(combo));
     const titlesOf = (dict: Record<string, string>): Record<ToolWindowId, string> => ({
       tree: dict['panel.tree']!,
-      layers: dict['layer.title']!,
       details: dict['panel.details']!,
       list: dict['view.list']!,
       incomplete: dict['incomplete.title']!,

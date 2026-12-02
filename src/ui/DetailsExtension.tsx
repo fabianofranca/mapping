@@ -1,7 +1,7 @@
 import type { ReadonlySignal } from '@preact/signals';
 import { createContext, type ComponentChildren } from 'preact';
 import { useContext } from 'preact/hooks';
-import type { Entry, Layer } from '../model';
+import type { Entry } from '../model';
 import type { DetailsSection } from '../store/ui';
 
 // Details extension point (phase 9.5): the normal panels (`MarkingPanel`,
@@ -62,12 +62,6 @@ export interface DetailsExtension {
   } | null;
   /** Extra summary in the header of a collapsible section ("3 changes"), or `null`. */
   readonly sectionSummary: (section: DetailsSection) => string | null;
-  /** Layers whose groups the annotations panel shows, instead of the editor's visible ones. */
-  readonly layers: (visible: readonly Layer[]) => readonly Layer[];
-  /** Extra badge in the header of a layer's group. */
-  readonly layerTag: (layerId: string) => ComponentChildren;
-  /** Warning at the top of the marking's annotations. */
-  readonly annotationsNotice: (markingId: string) => ComponentChildren;
   /** Annotations that left the marking in this layer, to draw where they were. */
   readonly removedAnnotations: (
     markingId: string,

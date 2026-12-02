@@ -196,7 +196,7 @@ export function ArrowLinksSection({
   readonly project: Project;
   readonly marking: Marking;
 }) {
-  const { derived, session, store } = useEditor();
+  const { session, store } = useEditor();
   const ext = useDetailsExtension();
   // With a perspective open, `project` is its slice, which drops the arrows whose other endpoint
   // is outside (decision 16: they appear as "Goes to…" with the badge): queries the whole
@@ -205,7 +205,7 @@ export function ArrowLinksSection({
   const source = whole ?? project;
   const links = arrowLinksOf(source, marking.id);
   if (links.length === 0) return null;
-  const layers = derived.visibleLayers.value;
+  const layers = project.layers;
   const items = links.map((link) => ({
     key: link.arrow.id,
     node: <ArrowLinkRow project={source} link={link} layers={layers} />,

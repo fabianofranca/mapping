@@ -248,15 +248,6 @@ describe('useEditorShortcuts', () => {
     expect(dialogs.requestDeleteImage).toHaveBeenCalledOnce();
   });
 
-  it('Ctrl+L opens and focuses the Layers window on the desktop', async () => {
-    const { dialogs } = setup();
-    hideToolWindow('layers');
-    expect(isToolWindowOpen('layers')).toBe(false);
-    fireEvent.keyDown(window, { key: 'l', ctrlKey: true });
-    expect(isToolWindowOpen('layers')).toBe(true);
-    expect(dialogs.show).not.toHaveBeenCalled();
-  });
-
   it('read-only does not delete', () => {
     const { harness, dialogs } = setup(true);
     harness.ui.selection.value = { kind: 'marking', id: 'M1' };

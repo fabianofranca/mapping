@@ -12,7 +12,7 @@ import {
 import { COMPONENTS } from '../model/componentFixtures';
 import { createEditorDerived } from '../../src/store/derived';
 import { createProjectStore } from '../../src/store/history';
-import { setMarkingDisplay, setShowComponentsOnPhotos } from '../../src/store/settings';
+import { setShowComponentsOnPhotos } from '../../src/store/settings';
 import { createEditorUi, type EditorUi } from '../../src/store/ui';
 import { setCanvasFilter, toggleDrawings } from '../../src/store/canvasFilter';
 import { withArrow } from '../model/arrowFixtures';
@@ -90,16 +90,9 @@ function setup(
   return { store, ui, derived, ids: viewLayerIds(project) };
 }
 
-function showOnlyLayer(ui: EditorUi, project: Project, layerId: string): void {
-  ui.hiddenLayers.value = new Set(
-    project.layers.filter((l) => l.id !== layerId).map((l) => l.id),
-  );
-}
-
 const sorted = (set: ReadonlySet<string>) => [...set].sort();
 
 beforeEach(() => {
-  setMarkingDisplay('all');
   setShowComponentsOnPhotos(false);
 });
 
@@ -165,15 +158,6 @@ describe('derived: unchecked specializations leave `drawn`', () => {
     toggleDrawings(ui, 'does-not-exist');
     expect(sorted(derived.drawnMarkings.value)).toEqual(['TA', 'TB']);
     expect(derived.drawingSpecs.value).toHaveLength(1);
-  });
-
-  it('a hidden drawing counts as not drawn for the marking visibility', () => {
-    const { ui, derived } = setup();
-    setMarkingDisplay('hide');
-    showOnlyLayer(ui, viewProject(), viewLayerIds(viewProject()).c);
-    expect(derived.markingVisibility.value.get('TA')).toBe('full');
-    toggleDrawings(ui, VIEW_SPEC_ID);
-    expect(derived.markingVisibility.value.get('TA')).toBe('hidden');
   });
 
   it('toggling outline, names and arrows keeps the same `drawn` set and drawings cache', () => {

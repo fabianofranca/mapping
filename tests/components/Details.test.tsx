@@ -42,22 +42,6 @@ function renderMarking(markingId: string, project: Project = cadastroProject()) 
   return { harness, user: userEvent.setup() };
 }
 
-describe('Details — all layers hidden', () => {
-  it('the Annotations section says they are hidden and "Show all" brings them back', async () => {
-    const { harness, user } = renderMarking('MN');
-    expect(screen.queryByText('All layers are hidden.')).toBeNull();
-    act(() => {
-      harness.ui.hiddenLayers.value = new Set(harness.project().layers.map((l) => l.id));
-    });
-    expect(screen.getByText('All layers are hidden.')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /^Add annotation in layer/ })).toBeNull();
-    expect(screen.queryByRole('button', { name: '+ Annotation' })).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Show all' }));
-    expect(harness.ui.hiddenLayers.value.size).toBe(0);
-    expect(screen.queryByText('All layers are hidden.')).toBeNull();
-  });
-});
-
 describe('Details — marking', () => {
   it('identity: name, where it is and the ID with copy', async () => {
     const { user } = renderMarking('MN');
@@ -160,9 +144,7 @@ function renderAnnotation(id: string): {
     <AnnotationEditor
       project={p}
       annotation={annotationOf(p, id)}
-      visibleLayerIds={new Set(p.layers.map((l) => l.id))}
       onGoToAnnotation={() => undefined}
-      onShowLayer={() => undefined}
       readOnly={false}
     />
   ));

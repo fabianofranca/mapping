@@ -68,7 +68,7 @@ describe('store: actions and history', () => {
   it('a model error changes neither the project nor the history', () => {
     const { store, actions } = setup();
     const before = project(store);
-    expect(actions.removeLayer('L9')).toEqual({ ok: false, error: 'not-found' });
+    expect(actions.renameLayer('L9', 'X')).toEqual({ ok: false, error: 'not-found' });
     expect(
       actions.setMarkingRect('M3', { x: 1300, y: 1250, width: 5, height: 50 }),
     ).toEqual({ ok: false, error: 'rect-too-small' });

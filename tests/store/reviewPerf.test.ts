@@ -151,7 +151,6 @@ describe('derived state of the open page', () => {
   /** Reads what the canvas, the panel and the list read. */
   function readAll(d: ReturnType<typeof createEditorDerived>): void {
     void [
-      d.visibleLayers.value,
       d.issues.value,
       d.annotationsByMarking.value,
       d.layerDots.value,

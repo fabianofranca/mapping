@@ -1,5 +1,5 @@
 import { signal, type Signal } from '@preact/signals';
-import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useLayoutEffect, useMemo, useRef } from 'preact/hooks';
 import { t } from '../../i18n';
 import { projectIndex, proposalIndex, type Project } from '../../model';
 import type { ReviewView } from '../../store/derived';
@@ -20,12 +20,7 @@ import { SelectionPanel } from '../SelectionPanel';
 import { createOpenMark, OpenMarkContext } from './ChangeMark';
 import { canvasSelectionOf } from './canvasSelection';
 import { ReviewDetails } from './ReviewDetails';
-import {
-  isChangeLayerHidden,
-  reviewExtension,
-  sectionsFor,
-  sectionsForChange,
-} from './reviewExtension';
+import { reviewExtension, sectionsFor, sectionsForChange } from './reviewExtension';
 
 // Details in review (phases 9.5 and 9.6, HANDOFF-REVIEW-DETAILS 5.1): an image and an item show
 // the normal panel (`MarkingPanel`/`SelectionPanel` with the annotations), read-only, over
@@ -203,11 +198,9 @@ export function ReviewPanel({ onGoToAnnotation }: ReviewPanelProps) {
 function FollowTarget({
   item,
   reveal,
-  onReveal,
 }: {
   readonly item: ShownItem;
   readonly reveal: Signal<string | null>;
-  readonly onReveal: (revealed: boolean) => void;
 }) {
   const { review, ui, store } = useEditor();
   const { kind, id, project } = item;
@@ -219,15 +212,11 @@ function FollowTarget({
       ? (proposalIndex(proposal).changes.get(targetId) ?? null)
       : null;
   const current = store.committed.peek();
-  const hidden = ui.hiddenLayers.peek();
   useLayoutEffect(() => {
     reveal.value = change?.entity === 'annotation' ? change.entityId : null;
     if (!current || !change) return;
     const args = { kind, id, project, current };
     expandSections(ui, sectionsForChange(change, args));
-    if (isChangeLayerHidden(change, { ...args, hiddenLayers: hidden })) {
-      onReveal(true);
-    }
     // Only when the selected change changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [targetId]);
@@ -245,9 +234,6 @@ function ReviewItemPanel({
   const tree = d.tree.value;
   const current = store.committed.value;
   const view = review.view.value;
-  const hidden = ui.hiddenLayers.value;
-  // "Show here" of the hidden layers: only in the panel, until the item changes (decision 4).
-  const [revealed, setRevealed] = useState(false);
   const openMark = useMemo(createOpenMark, []);
   // The annotation of the selected change, which the "show more" must not leave out.
   const reveal = useMemo(() => signal<string | null>(null), []);
@@ -265,9 +251,6 @@ function ReviewItemPanel({
             current,
             index,
             view,
-            hiddenLayers: hidden,
-            revealed,
-            onReveal: setRevealed,
             onShowCurrent: () => review.setView('current'),
             proposal: d.proposal,
             hasNode,
@@ -282,8 +265,6 @@ function ReviewItemPanel({
       current,
       index,
       view,
-      hidden,
-      revealed,
       review,
       d.proposal,
       d.fullPreview,
@@ -383,7 +364,7 @@ function ReviewItemPanel({
               />
             )}
           </div>
-          <FollowTarget item={item} reveal={reveal} onReveal={setRevealed} />
+          <FollowTarget item={item} reveal={reveal} />
         </OpenMarkContext.Provider>
       </DetailsExtensionContext.Provider>
     </div>

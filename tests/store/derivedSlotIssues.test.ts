@@ -19,7 +19,7 @@ import {
 import { createEditorDerived } from '../../src/store/derived';
 import { createProjectStore } from '../../src/store/history';
 import { createProjectActions } from '../../src/store/project';
-import { setMarkingDisplay, setShowComponentsOnPhotos } from '../../src/store/settings';
+import { setShowComponentsOnPhotos } from '../../src/store/settings';
 import { createEditorUi } from '../../src/store/ui';
 import { issueMessage } from '../../src/ui/typedText';
 import { emptyProject } from '../model/fixtures';
@@ -108,7 +108,6 @@ function setup(initial: Project = crowdedBar()) {
 }
 
 beforeEach(() => {
-  setMarkingDisplay('all');
   setShowComponentsOnPhotos(false);
 });
 

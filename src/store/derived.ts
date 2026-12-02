@@ -87,7 +87,7 @@ import type { ProjectStore } from './history';
 import * as imagePermissions from './imagePermissions';
 import type { PackageImages } from '../storage/packageImages';
 import { NO_PERSPECTIVE, projectInPerspective } from './perspectiveShown';
-import { markingDisplay, showComponentsOnPhotos } from './settings';
+import { showComponentsOnPhotos } from './settings';
 import { memoizedTextMeasurer, textMeasurer } from './textMeasure';
 import {
   NO_THREAD_SOURCES,
@@ -95,7 +95,7 @@ import {
   type ThreadDerived,
   type ThreadSources,
 } from './threadDerived';
-import { visibleLayers, type EditorUi } from './ui';
+import type { EditorUi } from './ui';
 
 // Derived editor state (docs/ARCHITECTURE.md, "Performance"): computed once from the project
 // and the UI and read by the canvas, panel and list. Nothing here depends on the viewport, so
@@ -104,11 +104,6 @@ import { visibleLayers, type EditorUi } from './ui';
 export interface EditorDerived {
   /** The open perspective (`null` = the Main one): the interface reads its name and layers. */
   readonly perspective: ReadonlySignal<Perspective | null>;
-  /**
-   * Visible layers, in project order (there may be none): the hidden ones are the interface's
-   * (`ui.hiddenLayers`), the same in every perspective.
-   */
-  readonly visibleLayers: ReadonlySignal<readonly Layer[]>;
   /** Pending items per annotation (only the incomplete ones). */
   readonly issues: ReadonlySignal<ReadonlyMap<string, readonly AnnotationIssue[]>>;
   /**
@@ -129,11 +124,11 @@ export interface EditorDerived {
   readonly markingsBySpace: ReadonlySignal<
     ReadonlyMap<string | null, readonly Marking[]>
   >;
-  /** Indicators (dots) of each marking in the visible layers. */
+  /** Indicators (dots) of each marking, over every layer. */
   readonly layerDots: ReadonlySignal<ReadonlyMap<string, readonly LayerDot[]>>;
-  /** Visibility of each marking according to the display mode and the visible layers. */
+  /** Visibility of each marking: `full`, or `hidden` (only View mode hides one). */
   readonly markingVisibility: ReadonlySignal<ReadonlyMap<string, MarkingVisibility>>;
-  /** Markings with an incomplete annotation in a visible layer (alert on the canvas). */
+  /** Markings with an incomplete annotation in any layer (alert on the canvas). */
   readonly incompleteMarkings: ReadonlySignal<ReadonlySet<string>>;
   /** Markings with locked geometry (own or inherited from the parent); free ones do not appear. */
   readonly markingLocks: ReadonlySignal<ReadonlyMap<string, MarkingLockState>>;
@@ -156,7 +151,7 @@ export interface EditorDerived {
    * `accessible-label-missing` is not here: it is in `issues`.
    */
   readonly auditFindings: ReadonlySignal<ReadonlyMap<string, readonly AuditFinding[]>>;
-  /** The rows of the Notices window's Accessibility section (it follows "Only visible layers"). */
+  /** The rows of the Notices window's Accessibility section . */
   readonly auditList: ReadonlySignal<readonly AuditRow[]>;
   /** Anchored threads (Comments stage): window rows, counts and threads per item. */
   readonly threads: ThreadDerived;
@@ -347,18 +342,18 @@ function layersWithDrawing(
 
 /**
  * Markings whose drawing may appear: the canvas's (no photo underneath) always; that of a container
- * without a file always; that of a photo only with the option on. `hiddenLayers`: layers whose
+ * without a file always; that of a photo only with the option on. `hiddenDrawingLayers`: layers whose
  * specialization has its drawings unchecked in the canvas filter.
  */
 export function drawnIds(
   all: ComponentDrawings,
   containers: ReadonlyMap<string, ProjectContainer>,
   onPhotos: boolean,
-  hiddenLayers: ReadonlySet<string>,
+  hiddenDrawingLayers: ReadonlySet<string>,
 ): ReadonlySet<string> {
   const result = new Set<string>();
   for (const [id, drawing] of all) {
-    if (hiddenLayers.has(drawing.layerId)) continue;
+    if (hiddenDrawingLayers.has(drawing.layerId)) continue;
     // Canvas marking (v13): no photo under its space, the drawing always appears
     // (the floating one, in particular, "over everything, including over photos").
     if (drawing.containerId === null) {
@@ -607,15 +602,6 @@ export function createEditorDerived(
 ): EditorDerived {
   const project = shown;
 
-  // Returns the previous list when the layers are the same: whoever depends on it
-  // (indicators, canvas cards) does not recompute on every edit that does not touch them.
-  let lastVisible: readonly Layer[] = [];
-  const visible = computed(() => {
-    const next = visibleLayers(project.value, ui.hiddenLayers.value);
-    if (!sameItems(next, lastVisible)) lastVisible = next;
-    return lastVisible;
-  });
-
   // A single cache for the drawings of the project in view and those of the project with the
   // gesture preview:
   // the dragged marking is the only one re-instantiated, and the others keep the same object.
@@ -767,7 +753,7 @@ export function createEditorDerived(
 
   const layerDots = computed(() => {
     const p = project.value;
-    return p ? layerDotsByMarking(p, visible.value) : NO_DOTS;
+    return p ? layerDotsByMarking(p, p.layers) : NO_DOTS;
   });
 
   // Layers of the specializations whose drawings are unchecked in the canvas filter (View and Edit).
@@ -801,7 +787,7 @@ export function createEditorDerived(
   const drawn = computed((): ReadonlySet<string> => {
     const all = scenes.value;
     const p = project.value;
-    const hiddenLayers = hiddenDrawingLayers.value;
+    const hiddenDrawingIds = hiddenDrawingLayers.value;
     if (!p) return NO_DRAWN;
     // Structural-type marking (v15): it does not draw, but counts as drawn for the outline
     // (only with mouse or selection) and for the name (without a header); the rest of the canvas
@@ -812,7 +798,7 @@ export function createEditorDerived(
       all,
       projectIndex(p).containers,
       showComponentsOnPhotos.value,
-      hiddenLayers,
+      hiddenDrawingIds,
     );
     if (structural.size === 0) return ids;
     const withStructural = new Set(ids);
@@ -847,25 +833,17 @@ export function createEditorDerived(
   const visibility = computed(() => {
     const p = project.value;
     if (!p) return NO_VISIBILITY;
-    const selection = ui.selection.value;
-    return markingVisibility(
-      p,
-      layerDots.value,
-      markingDisplay.value,
-      selection?.kind === 'marking' ? selection.id : null,
-      drawnMarkings.value,
-    );
+    return markingVisibility(p);
   });
 
   const incompleteMarkings = computed(() => {
     const p = project.value;
     if (!p) return NO_MARKINGS;
-    const shown = new Set(visible.value.map((l) => l.id));
     const { annotations } = projectIndex(p);
     const result = new Set<string>();
     for (const id of issues.value.keys()) {
       const a = annotations.get(id);
-      if (a && shown.has(a.layerId)) result.add(a.markingId);
+      if (a) result.add(a.markingId);
     }
     return result;
   });
@@ -883,7 +861,7 @@ export function createEditorDerived(
   const listing = computed((): readonly ListedImage[] => {
     const p = project.value;
     if (!p) return [];
-    return buildListing(p, visible.value, {
+    return buildListing(p, p.layers, {
       showEmpty: ui.listShowEmpty.value,
       onlyAnnotations: ui.listIncompleteOnly.value
         ? new Set(issues.value.keys())
@@ -891,31 +869,21 @@ export function createEditorDerived(
     });
   });
 
-  // With "Visible layers only" the list follows the canvas layer filter.
   const incompleteList = computed((): readonly IncompleteImage[] => {
     const p = project.value;
     if (!p) return [];
-    return buildIncompleteList(
-      p,
-      issues.value,
-      ui.incompleteVisibleOnly.value ? visible.value : undefined,
-    );
+    return buildIncompleteList(p, issues.value);
   });
 
   const incompleteCount = computed(() => issues.value.size);
 
   // The Notices window's count (stage #2085): the annotations with an accessibility warning.
   const auditedCountSignal = computed(() => auditedCount(audit.value));
-  // The Accessibility section: only the "Only visible layers" filter applies to it.
   let lastAuditRows = NO_AUDIT_ROWS;
   const auditList = computed((): readonly AuditRow[] => {
     const p = project.value;
     if (!p || audit.value.size === 0) return NO_AUDIT_ROWS;
-    const next = buildAuditRows(
-      p,
-      audit.value,
-      ui.noticesVisibleOnly.value ? visible.value : undefined,
-    );
+    const next = buildAuditRows(p, audit.value);
     if (next.length === 0) return NO_AUDIT_ROWS;
     const same =
       next.length === lastAuditRows.length &&
@@ -1073,7 +1041,6 @@ export function createEditorDerived(
 
   return {
     perspective,
-    visibleLayers: visible,
     issues,
     sizeDiffers,
     annotationsByMarking,

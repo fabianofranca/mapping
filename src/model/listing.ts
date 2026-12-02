@@ -163,7 +163,6 @@ export interface IncompleteImage {
 function collectPending(
   index: ProjectIndex,
   issues: ReadonlyMap<string, readonly AnnotationIssue[]>,
-  allowed: ReadonlySet<string> | undefined,
   items: IncompleteItem[],
   marking: Marking,
   path: readonly Marking[],
@@ -173,7 +172,7 @@ function collectPending(
     []) {
     const found = issues.get(annotation.id);
     const layer = layerOrOrphan(index.layers, annotation);
-    if (!found || (allowed && !allowed.has(layer.id))) continue;
+    if (!found) continue;
     items.push(
       arrow
         ? { annotation, marking, path, layer, issues: found, arrow }
@@ -209,11 +208,9 @@ function layerOrOrphan(
 export function buildIncompleteList(
   p: Project,
   issues: ReadonlyMap<string, readonly AnnotationIssue[]>,
-  onlyLayers?: readonly Layer[],
 ): IncompleteImage[] {
   if (issues.size === 0) return [];
   const index = projectIndex(p);
-  const allowed = onlyLayers && new Set(onlyLayers.map((l) => l.id));
   const rootsByContainer = groupRootsByContainer(index.children.get(null) ?? []);
   const result: IncompleteImage[] = [];
 
@@ -221,10 +218,10 @@ export function buildIncompleteList(
     const items: IncompleteItem[] = [];
     const visit = (marking: Marking, parents: readonly Marking[]) => {
       const path = [...parents, marking];
-      collectPending(index, issues, allowed, items, marking, path);
+      collectPending(index, issues, items, marking, path);
       for (const arrow of index.arrowsByMarking.get(marking.id) ?? []) {
         if (arrow.from !== marking.id) continue;
-        collectPending(index, issues, allowed, items, marking, path, arrow);
+        collectPending(index, issues, items, marking, path, arrow);
       }
       for (const child of index.children.get(marking.id) ?? []) visit(child, path);
     };

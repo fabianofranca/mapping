@@ -29,9 +29,7 @@ function renderPanel(harness: Harness, markingId: string, ownerKind?: 'arrow') {
         project={p}
         marking={marking}
         {...(ownerKind ? { ownerKind } : {})}
-        layers={p.layers}
         readOnly={false}
-        onShowLayer={vi.fn()}
         onGoToAnnotation={vi.fn()}
         focusAnnotation={null}
         onFocusDone={vi.fn()}

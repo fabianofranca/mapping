@@ -377,43 +377,6 @@ describe('Details in the review: the normal panel with the markers', () => {
     expect(within(head).getByText('1 change(s)')).toBeTruthy();
   });
 
-  it('hidden layer: the notice counts the changes and "Show here" shows the layer only in the panel', async () => {
-    const base = sampleProject();
-    const after = updateEntry(base, 'A2', 'E3', { key: 'tipo', value: 'break' });
-    const h = await openReviewHarness({
-      project: base,
-      proposals: [propose(base, after)],
-    });
-    h.ui.hiddenLayers.value = new Set(['L2']);
-    expect(h.review.open('P1').ok).toBe(true);
-    act(() => h.review.select({ level: 'item', id: 'M1' }));
-    renderInEditor(h, <ReviewPanel onGoToAnnotation={() => {}} />);
-    expect(screen.getByText('1 change(s) in a hidden layer: Vidros')).toBeTruthy();
-    expect(document.querySelector('[data-layer="L2"]')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Show here' }));
-    const group = document.querySelector('[data-layer="L2"]') as HTMLElement;
-    expect(within(group).getByText('hidden')).toBeTruthy();
-    // Only in the panel: the layer stays hidden in the editor.
-    expect(h.ui.hiddenLayers.value.has('L2')).toBe(true);
-    fireEvent.click(screen.getByRole('button', { name: 'Hide again' }));
-    expect(document.querySelector('[data-layer="L2"]')).toBeNull();
-  });
-
-  it('hidden layer with no exception: hiding L1 (the first) also counts in the notice', async () => {
-    const base = sampleProject();
-    const after = updateEntry(base, 'A1', 'E1', { key: 'tipo', value: 'break' });
-    const h = await openReviewHarness({
-      project: base,
-      proposals: [propose(base, after)],
-    });
-    h.ui.hiddenLayers.value = new Set(['L1', 'L2']);
-    expect(h.review.open('P1').ok).toBe(true);
-    act(() => h.review.select({ level: 'item', id: 'M1' }));
-    renderInEditor(h, <ReviewPanel onGoToAnnotation={() => {}} />);
-    expect(screen.getByText(/in a hidden layer: Lataria/)).toBeTruthy();
-    expect(document.querySelector('[data-layer="L1"]')).toBeNull();
-  });
-
   it('large item: a layer with more than 8 annotations starts collapsed, with the counts', async () => {
     const base = sampleProject();
     let after = base;

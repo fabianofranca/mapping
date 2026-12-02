@@ -7,7 +7,6 @@ import { useReviewSync } from '../../../src/app/useReviewSync';
 import { locale } from '../../../src/store/settings';
 import { changeOf } from '../../model/proposalFixtures';
 import { Breadcrumbs } from '../../../src/ui/Breadcrumbs';
-import { LayersWindow } from '../../../src/ui/LayersWindow';
 import { Minimap } from '../../../src/ui/Minimap';
 import { StatusBar } from '../../../src/ui/StatusBar';
 import { firstImport, openReviewHarness, renderInEditor } from './reviewHarness';
@@ -74,22 +73,6 @@ describe('shown project in the review (shownProject contract)', () => {
     expect(within(bar).getByTitle(t('status.selectionLabel', { name: 'Formulário' })));
     act(() => h.review.setView('current'));
     expect(within(bar).getByTitle(t('status.selectionLabel', { name: nothing() })));
-  });
-
-  it('Layers lists the layer created by the proposal in the Proposed view, and only the current ones in the Current view', async () => {
-    const h = await openProposed();
-    renderInEditor(h, <LayersWindow stacked />);
-    expect(
-      screen
-        .getAllByLabelText(t('layer.name'))
-        .map((el) => (el as HTMLInputElement).value),
-    ).toEqual(['Layer 1', 'Eventos']);
-    act(() => h.review.setView('current'));
-    expect(
-      screen
-        .getAllByLabelText(t('layer.name'))
-        .map((el) => (el as HTMLInputElement).value),
-    ).toEqual(['Layer 1']);
   });
 
   it('the minimap draws the image that exists only in the proposal; in the Current view, none', async () => {

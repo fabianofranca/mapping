@@ -22,7 +22,6 @@ function goToLayer(editor: EditorContextValue, project: Project, id: string): vo
   const selected = ui.selection.peek();
   if (selected === null || selected.kind === 'image') return;
   if (annotationsOf(project, selected.id, id).length === 0) return;
-  editor.layers.show(id);
   expandSections(ui, [{ kind: 'annotations' }, { kind: 'layer', id }]);
 }
 
@@ -35,7 +34,7 @@ function goToPart(
   const annotation = projectIndex(project).annotations.get(target.annotationId);
   if (!annotation) return;
   const field = target.kind === 'entry' ? null : target.key;
-  goToAnnotation(editor.ui, annotation, field, project, editor.layers.show);
+  goToAnnotation(editor.ui, annotation, field, project);
 }
 
 function goToItem(
@@ -49,7 +48,7 @@ function goToItem(
   const { ui } = editor;
   if (target.kind === 'annotation') {
     const annotation = projectIndex(project).annotations.get(target.id);
-    if (annotation) goToAnnotation(ui, annotation, null, project, editor.layers.show);
+    if (annotation) goToAnnotation(ui, annotation, null, project);
     return;
   }
   ui.selection.value = {

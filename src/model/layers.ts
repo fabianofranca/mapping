@@ -1,7 +1,7 @@
 import { fail } from './errors';
 import { HEX_COLOR_RE } from './hexColor';
 import { annotationWithLinked } from './links';
-import { findById, moveItem, updateById } from './project';
+import { findById, updateById } from './project';
 import { countBrokenRefs } from './refs';
 import { applyNatureChanges } from './structure';
 import type { Layer, Project } from './types';
@@ -80,12 +80,6 @@ export function setLayerColor(p: Project, layerId: string, color: string): Proje
     ...p,
     layers: updateById(p.layers, layerId, (l) => ({ ...l, color: checked })),
   };
-}
-
-/** Moves the layer to position `toIndex`. */
-export function moveLayer(p: Project, layerId: string, toIndex: number): Project {
-  const from = p.layers.indexOf(findById(p.layers, layerId));
-  return { ...p, layers: moveItem(p.layers, from, toIndex) };
 }
 
 /** Annotations of the layer plus the ones linked to them (recursively), even in other layers. */

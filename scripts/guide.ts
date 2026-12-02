@@ -149,7 +149,6 @@ function windowTitles(
   };
   return {
     tree: title('panel.tree'),
-    layers: title('layer.title'),
     details: title('panel.details'),
     conversation: title('conversation.title'),
     list: title('view.list'),

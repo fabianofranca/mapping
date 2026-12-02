@@ -4,13 +4,12 @@ import {
   ModelError,
   addLayer,
   layerDeletionImpact,
-  moveLayer,
   nextLayerColor,
   removeLayer,
   renameLayer,
   setLayerColor,
 } from '../../src/model';
-import { emptyProject, expectValid, sampleProject } from './fixtures';
+import { emptyProject, expectValid, moveLayerForTest, sampleProject } from './fixtures';
 
 describe('layers', () => {
   it('a new project starts with one layer', () => {
@@ -46,11 +45,11 @@ describe('layers', () => {
 
   it('reorders', () => {
     let p = addLayer(sampleProject(), { id: 'L3', name: 'Tires', color: '#000000' });
-    p = moveLayer(p, 'L3', 0);
+    p = moveLayerForTest(p, 'L3', 0);
     expect(p.layers.map((l) => l.id)).toEqual(['L3', 'L1', 'L2']);
-    p = moveLayer(p, 'L3', 1);
+    p = moveLayerForTest(p, 'L3', 1);
     expect(p.layers.map((l) => l.id)).toEqual(['L1', 'L3', 'L2']);
-    expect(() => moveLayer(p, 'L3', 3)).toThrow('invalid-index');
+    expect(() => moveLayerForTest(p, 'L3', 3)).toThrow('invalid-index');
   });
 
   it('cascade-deletes only the annotations of the layer', () => {

@@ -8,8 +8,6 @@ import {
   TOOL_WINDOWS,
   WINDOW_SIDE,
   isToolWindowOpen,
-  layersWindowHeight,
-  resizeLayersWindow,
   resizeToolWindow,
   toolWindowSizes,
   type ToolWindowId,
@@ -102,18 +100,12 @@ function fieldOwnsKey(shortcut: Shortcut, target: EventTarget | null): boolean {
 }
 
 /**
- * Resizes the focused window by 16px in the arrow direction (B2). In the stacked
- * Layers, ↑/↓ move the divider with the Tree and ←/→ the column width.
+ * Resizes the focused window by 16px in the arrow direction (B2).
  */
 function resizeFocused(dx: number, dy: number): void {
   const focused = focusedWindow();
   if (!focused) return;
-  const { id, side, el } = focused;
-  if (id === 'layers' && dy !== 0 && el.classList.contains('tool-window-stacked')) {
-    const column = el.closest('[data-tool-column]')?.getBoundingClientRect().height || 0;
-    resizeLayersWindow(layersWindowHeight.peek() - dy * RESIZE_STEP, column);
-    return;
-  }
+  const { side, el } = focused;
   const delta = side === 'bottom' ? -dy : side === 'left' ? dx : -dx;
   if (delta === 0) return;
   const size = toolWindowSizes.peek()[side];
@@ -345,8 +337,6 @@ export function useEditorShortcuts(
         case 'export':
           if (busyRef.current) return;
           return void commandsRef.current.exportProject();
-        case 'layers':
-          return showAndFocusToolWindow('layers');
         case 'help':
           return dialogsRef.current.show({ kind: 'help' });
         case 'settings':
