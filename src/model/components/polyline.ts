@@ -108,6 +108,15 @@ function mapRun(
 
 const at = (point: PolylinePoint): string => `${fmt(point.x)} ${fmt(point.y)}`;
 
+/** A mapped point that overflowed (a pinned range of 1e-320, a value of 1e308) is a gap: the run splits there. */
+function finiteRuns(run: readonly PolylinePoint[]): PolylinePoint[][] {
+  return runsOf(
+    run.map((point) =>
+      Number.isFinite(point.x) && Number.isFinite(point.y) ? point : undefined,
+    ),
+  );
+}
+
 /** `M x y L x y …` through the mapped points. */
 function linePath(run: readonly PolylinePoint[]): string {
   return run.map((point, i) => `${i === 0 ? 'M' : 'L'}${at(point)}`).join(' ');
@@ -136,8 +145,10 @@ export function polylineGeometry(
   if (runs.length === 0) return { line: '', area: '' };
   const range = rangeOf(runs, bounds);
   const mapped = runs
-    .filter((run) => run.length >= 2)
-    .map((run) => mapRun(run, range, width, height, options.mirror === true));
+    .flatMap((run) =>
+      finiteRuns(mapRun(run, range, width, height, options.mirror === true)),
+    )
+    .filter((run) => run.length >= 2);
   return {
     line: mapped.map(linePath).join(' '),
     area: mapped.map((run) => areaPath(run, height)).join(' '),

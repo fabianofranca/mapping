@@ -80,6 +80,17 @@ describe('polylineGeometry: the mapping to the box (decision 10)', () => {
 });
 
 describe('polylineGeometry: gaps and runs', () => {
+  it('treats a point whose mapped coordinate overflows as a gap', () => {
+    const g = polylineGeometry(
+      [p(0, 0), p(1, 1), p(2, 5), p(3, 6)],
+      { yMin: 0, yMax: 1e-320 },
+      100,
+      50,
+    );
+    expect(g.line).not.toMatch(/Infinity|NaN/);
+    expect(g.area).not.toMatch(/Infinity|NaN/);
+  });
+
   const points = [p(0, 0), p(1, 4), undefined, p(3, 8), p(4, 0)];
 
   it('breaks the line and the area at a gap and goes on from the next valid point', () => {
@@ -364,6 +375,16 @@ describe('polyline: the points from the rows (decisions 8 to 10)', () => {
 });
 
 describe('polyline: warnings', () => {
+  it('refuses a `hug` or intrinsic size that comes from an expression: invalid value, drawn as `fill`', () => {
+    for (const size of ['hug', 'min-content', 'max-content']) {
+      const template = root(line({ height: { $field: 'size' } }));
+      const drawn = run(template, { rows: ROWS, size });
+      expect(drawn.warnings).toEqual([`invalid value in height: ${size}`]);
+      expect(drawn.group.height).toBe(100);
+      expect(drawn.stroke?.d).toBe('M0 100 L50 0 L100 50');
+    }
+  });
+
   it('warns `field not provided` when the table is not in the values, and never for an empty table or cell', () => {
     expect(run(root(line()), {}).warnings).toEqual(['field not provided: rows']);
     expect(run(root(line()), { rows: null }).warnings).toEqual([]);

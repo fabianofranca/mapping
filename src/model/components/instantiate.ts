@@ -1480,6 +1480,17 @@ function createEngine(
     return isIntrinsicSize(parsed) && original.formatVersion < 4 ? undefined : parsed;
   };
 
+  /**
+   * The size an expression gave, or `undefined` when it is invalid. A polyline's size never comes from
+   * its data: `hug` and the intrinsic sizes (only reachable through an expression, the parser refuses
+   * the literal) are an invalid value there.
+   */
+  const sizeOfNode = (node: TemplateNode, value: unknown): SizeSpec | undefined => {
+    const parsed = parseVersionedSize(value);
+    const fromData = parsed === 'hug' || isIntrinsicSize(parsed);
+    return node.type === 'polyline' && fromData ? undefined : parsed;
+  };
+
   const resolveSpec = (node: TemplateNode, axis: Axis): SizeSpec => {
     // The fallback is asked only when the axis needs it (the `component` node reads the inner `sizing`).
     const fallback = (): SizeSpec =>
@@ -1492,7 +1503,7 @@ function createEngine(
     const value =
       expr === undefined ? undefined : ev<unknown>(expr as Expr<unknown>, undefined);
     if (value === undefined || value === null) return fallback();
-    const spec = parseVersionedSize(value);
+    const spec = sizeOfNode(node, value);
     if (spec === undefined) invalidValue(axis === 'w' ? 'width' : 'height', value);
     return spec ?? fallback();
   };
@@ -4025,16 +4036,17 @@ function createEngine(
   };
 
   /**
-   * The values one row of a `polyline` reads (decision 8 of #3436): the instance's values, the row's
-   * columns (which shadow a type field of the same name; a column the row lacks is empty) and
-   * `$index`, the row's position from 0.
+   * Fills `scope` (a copy of the instance's values, made once per table) with what one row of a
+   * `polyline` reads (decision 8 of #3436): the row's columns (which shadow a type field of the same
+   * name; a column the row lacks is empty) and `$index`, the row's position from 0. Every row sets
+   * every column, so the same object serves all rows; nothing keeps it after the evaluation.
    */
-  const rowScope = (
+  const fillRowScope = (
+    scope: Record<string, FieldValue>,
     row: FieldRow,
     index: number,
     columns: readonly string[],
   ): FieldValues => {
-    const scope: Record<string, FieldValue> = { ...values };
     for (const column of columns) scope[column] = row[column] ?? null;
     scope[INDEX_FIELD] = index;
     return scope;
@@ -4058,8 +4070,9 @@ function createEngine(
     const columns = polylineColumns(node, rows);
     const read = (expr: Expr<number>, scope: FieldValues): number | undefined =>
       toNumber(evaluate<unknown>(expr as Expr<unknown>, scope, undefined, colorContext));
+    const base: Record<string, FieldValue> = { ...values };
     return rows.map((row, i) => {
-      const scope = rowScope(row, i, columns);
+      const scope = fillRowScope(base, row, i, columns);
       const x = node.x === undefined ? i : read(node.x, scope);
       const y = read(node.y, scope);
       return x === undefined || y === undefined ? undefined : { x, y };

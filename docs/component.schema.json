@@ -3887,8 +3887,8 @@
           "$ref": "#/$defs/expr_number"
         },
         "curve": {
-          "description": "The line between points (literal or expression). Only linear for now; any other expression value draws linear.",
-          "enum": ["linear"]
+          "description": "The line between points (literal or expression). Only linear for now; an expression that gives another value draws linear with a warning.",
+          "$ref": "#/$defs/expr_curve"
         }
       },
       "description": "formatVersion 4: a line (an open polyline) drawn from the rows of a table field of the type: field names the table, y (and optionally x) are columns of its rows, like a chart series. The points are laid out by the range (xMin/xMax/yMin/yMax, otherwise the data extremes) in the node's box; a row with no number in x or y leaves a gap in the line. fill closes the line against the baseline (an area), stroke draws it. No hug or intrinsic size (the data does not size the node). Not valid on a repeat's template. In a lower formatVersion, parseComponent refuses; an old app or MCP says unknown node type."
@@ -5408,6 +5408,99 @@
             },
             "default": {
               "$ref": "#/$defs/expr_fit"
+            }
+          }
+        },
+        {
+          "$ref": "#/$defs/varRef"
+        }
+      ]
+    },
+    "lit_curve": {
+      "enum": ["linear"]
+    },
+    "expr_curve": {
+      "description": "Literal or expression ($field, $if, $switch, $concat).",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/lit_curve"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["$field"],
+          "properties": {
+            "$field": {
+              "$ref": "#/$defs/fieldKey"
+            },
+            "default": {
+              "$ref": "#/$defs/lit_curve"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["$if", "then"],
+          "properties": {
+            "$if": {
+              "$ref": "#/$defs/condition"
+            },
+            "then": {
+              "$ref": "#/$defs/expr_curve"
+            },
+            "else": {
+              "$ref": "#/$defs/expr_curve"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["$switch", "cases"],
+          "properties": {
+            "$switch": {
+              "$ref": "#/$defs/fieldKey"
+            },
+            "cases": {
+              "type": "object",
+              "additionalProperties": {
+                "$ref": "#/$defs/expr_curve"
+              }
+            },
+            "default": {
+              "$ref": "#/$defs/expr_curve"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["$concat"],
+          "properties": {
+            "$concat": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expr_textOrNumber"
+              }
+            }
+          }
+        },
+        {
+          "$ref": "#/$defs/textOps"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["$provided"],
+          "properties": {
+            "$provided": {
+              "description": "Name of a color or value offered by an ancestor (formatVersion 4): the nearest ancestor that offers the name wins; with no ancestor, the default applies.",
+              "type": "string",
+              "minLength": 1
+            },
+            "default": {
+              "$ref": "#/$defs/expr_curve"
             }
           }
         },
