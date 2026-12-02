@@ -623,6 +623,14 @@ export interface FrameTemplate extends TemplateNodeBase {
    * (engine, raster, viewer, Catalog) never sees it (`variables.ts`).
    */
   readonly let?: Readonly<Record<string, unknown>>;
+  /**
+   * `formatVersion` 4: values that the frame offers to the inner drawing of every `component` node of its
+   * subtree (nested ones included), by name, with the slot's shape: name → text or number expression,
+   * resolved in the frame's own scope (the outer fields, tokens and mode; in a `repeat`'s `template`,
+   * the row's columns and `$index`). The inner `$provided` reads them, and the nearest frame wins. It does not
+   * reach the `$provided` of the frame's own template nodes, the child markings of a slot or a slot's `fallback`.
+   */
+  readonly provide?: Readonly<Record<string, Expr<string | number>>>;
 }
 
 export interface RectTemplate extends TemplateNodeBase {
