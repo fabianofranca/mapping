@@ -4,7 +4,7 @@ import { FOCUSABLE, returnFocusToTrigger } from './focus';
 import { createOpenScrollGuard } from './openScrollGuard';
 import { menuKeyDown, useFocusFirstItem } from './useMenuNavigation';
 
-// Popover anchored to a button (color palette and row actions of the Layers window). It stays in
+// Popover anchored to a button (color palette and row actions). It stays in
 // `position: fixed`, so it is not clipped by the scrolling of the window it sits in. It closes
 // on Esc, on choosing, on an outside click, on scroll or on resize; on every close, the focus
 // that was inside it returns to the button (stage 8, F6). No new browser API: it works on

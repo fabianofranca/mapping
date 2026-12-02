@@ -78,7 +78,7 @@ export interface ListedImage {
 }
 
 export interface ListingOptions {
-  /** Includes markings (and images) without annotations in the visible layers. */
+  /** Includes markings (and images) without annotations. */
   readonly showEmpty: boolean;
   /**
    * Only the annotations with these ids ("Incomplete" filter): markings
@@ -90,7 +90,7 @@ export interface ListingOptions {
 /**
  * Data for the List View: Image → Marking → Layer → Annotations.
  * The markings of each image come depth-first (the parent before the children).
- * Respects the visible layers: without `showEmpty`, only markings with an
+ * Without `showEmpty`, only markings with an
  * annotation in them come in, and images with no such marking are left out.
  */
 export function buildListing(
@@ -202,8 +202,7 @@ function layerOrOrphan(
 /**
  * Pending items grouped by image ("Incomplete" window): images in project order,
  * markings depth-first (the parent before the children) and, in each one, the annotations in
- * project order. With `onlyLayers`, only annotations of those layers come in (the
- * visible ones); without it, all. Images with no pending item are left out.
+ * project order. Images with no pending item are left out.
  */
 export function buildIncompleteList(
   p: Project,

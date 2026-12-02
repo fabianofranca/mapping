@@ -110,7 +110,7 @@ export interface AuditRow {
 
 /**
  * The rows of the Notices window's Accessibility section, in Incomplete order (containers, markings
- * depth-first, annotations). `onlyLayers` restricts them to the visible layers; the `kind` and "Only
+ * depth-first, annotations). The `kind` and "Only
  * notices in use" filters of the table do not apply.
  */
 export function buildAuditRows(p: Project, audit: AccessibilityAudit): AuditRow[] {

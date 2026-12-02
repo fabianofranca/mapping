@@ -593,7 +593,7 @@ function FreeLayerMenu({
 }
 
 /**
- * Pending items of the marking (in the visible layers): each reason is a link that opens the
+ * Pending items of the marking : each reason is a link that opens the
  * layer and the annotation and takes focus to the field.
  */
 function IssuesNotice({

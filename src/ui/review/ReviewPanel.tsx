@@ -190,7 +190,7 @@ export function ReviewPanel({ onGoToAnnotation }: ReviewPanelProps) {
 
 /**
  * Follows the change selected in the Proposals window (HANDOFF-REVIEW-DETAILS 6): opens whatever
- * hides it (the section, the layer, the annotation and, in a hidden layer, the "Show here"), leaves
+ * hides it (the section, the layer and the annotation), leaves
  * the annotation in view beyond the "show more". Scrolling to the marker and moving focus to it belongs to
  * the marker itself (`ChangeMark`), in the commit that draws it. It is a separate component so that
  * changing the selection (or focusing a marker) rebuilds only it, not the panel.

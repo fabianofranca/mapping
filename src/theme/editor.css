@@ -277,13 +277,9 @@
   padding: var(--space-3);
 }
 
-/* Tree and Layers: the rows take the whole width of the window. */
-.tool-window[data-window='tree'] .tool-window-body,
-.tool-window[data-window='layers'] .tool-window-body {
-  display: flex;
-  flex-direction: column;
-  padding-bottom: 0;
-  overflow: hidden;
+/* Tree: the rows take the whole width of the window. */
+.tool-window[data-window='tree'] .tool-window-body {
+  padding: 0 var(--space-1) var(--space-1);
 }
 
 /* Popover anchored to a button (palette and layer actions) */

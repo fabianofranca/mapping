@@ -31,8 +31,8 @@ function useOutsidePerspective(otherId: string): boolean {
 }
 
 // "Linked by arrow" section of the marking Details (stage #658): one row per arrow that leaves or
-// arrives, with the other endpoint and its annotations (and those of the arrow itself) in the
-// visible layers. Read-only: to edit, the person goes to the other endpoint or to the arrow, via
+// arrives, with the other endpoint and its annotations (and those of the arrow itself).
+// Read-only: to edit, the person goes to the other endpoint or to the arrow, via
 // the row buttons.
 
 interface LayerGroupData {
