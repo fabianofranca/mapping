@@ -88,7 +88,12 @@ import { QuickGhostRenderer } from './renderers/quickGhost';
 import { RemovedGhostRenderer } from './renderers/removedGhost';
 import { ReviewRenderer } from './renderers/review';
 import { pinHit, pinPlaces, pointCanvas, type PinPlace } from './commentPins';
-import { proposedDisplay, reviewMarks, type ReviewCanvas } from './reviewMarks';
+import {
+  proposedDisplay,
+  reviewMarks,
+  type ReviewCanvas,
+  type ReviewMarksInput,
+} from './reviewMarks';
 import { readCanvasTokens, watchTheme, type CanvasTokens } from './theme';
 import { clampZoom, type Point, type Viewport } from './viewport';
 import { ViewportController } from './viewportController';
@@ -439,6 +444,16 @@ export class CanvasController {
     );
   }
 
+  /** The replacement pair of the selected marking, for the partner outline (stage #3206, RV7). */
+  private selectedPair(review: ReviewState): ReviewMarksInput['pair'] {
+    const selection = this.ui.selection.value;
+    if (selection?.kind !== 'marking') return null;
+    const pair = review.derived.replacements.value.of.get(selection.id);
+    return pair
+      ? { selected: selection.id, removed: pair.removed, created: pair.created }
+      : null;
+  }
+
   /** Review marks (type, conflict, invalid, ghosts, removed); `null` outside it. */
   private readonly reviewCanvas = computed((): ReviewCanvas | null => {
     const review = this.review;
@@ -458,6 +473,7 @@ export class CanvasController {
       view: review.view.value,
       current,
       drawn,
+      pair: this.selectedPair(review),
     });
   });
 

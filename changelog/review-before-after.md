@@ -1,6 +1,10 @@
-# Review: Both / Before / After — [Não lançado] (épico `epic/review-before-after`, PR #3507, MCP 0.87.1 provisional, schema v26 unchanged)
+# Review: Both / Before / After — [Não lançado] (épico `epic/review-before-after`, PR #3507, MCP 0.88.2 provisional, schema v26 unchanged)
 
 MCP patch, schema v26 unchanged.
+
+## Adicionado
+
+- **A removed marking and the one created in its place are one replacement (stage #3206, RV7):** when the proposal removes a marking and creates another that overlaps it in the same space (the intersection is at least half of the smaller area), the review pairs them by geometry alone (the proposal format does not change). Either side shows one **Replacement** card in Details in place of the item summary: the state, **Before** and **After** thumbnails at the same scale, a Before | After table (name, position, size and each annotation field either side has, with **—** for what only one side has), **Accept replacement** and **Keep “<old name>”**, each one decision for every change of both sides and one Undo, a note button, and **Decide each side** (with **Back to the replacement**) for the side's own summary. On the canvas, the selected side outlines its partner with the secondary selection color; the selection stays single. **Apply** asks first (**Apply anyway** / **Back**) when a pair is decided separately and would leave the new marking inside the one that was kept; the warning never blocks.
 
 ## Alterado
 

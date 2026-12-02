@@ -2,7 +2,7 @@ import { area } from './geometry';
 import { isRecord } from './isRecord';
 import { projectIndex } from './projectIndex';
 import type { Change, Proposal } from './proposal';
-import type { Project, Rect } from './types';
+import type { Marking, Project, Rect } from './types';
 
 // The replacement pairs of a proposal (stage #3206, RV7, decisions 11 and 13): a live removal of a
 // marking and a live creation of another one that overlap in the same space are one replacement,
@@ -83,23 +83,60 @@ function markingChanges(p: Proposal, kind: 'create' | 'remove'): Change[] {
   );
 }
 
+/** What a change carries about a marking (`from` of a removal, `to` of a creation), when it is an object. */
+type Carried = Record<string, unknown> | null;
+
+const rectOf = (marking: Marking | undefined, data: Carried): Rect | null =>
+  marking?.rect ?? asRect(data?.rect);
+
+const parentOf = (marking: Marking | undefined, data: Carried): unknown =>
+  marking ? marking.parentId : data?.parentId;
+
+const spaceOf = (marking: Marking | undefined, data: Carried): string =>
+  marking
+    ? spaceKey(marking.containerId, marking.pageId)
+    : spaceKey(data?.containerId, data?.pageId);
+
+/**
+ * Where a removal or creation puts a marking, from the project that has it (else as the change
+ * carries it); `null` when it has no rectangle or lives inside another marking of the same kind
+ * (`sameKind`: only the outermost ones pair).
+ */
+function placed(
+  change: Change,
+  index: number,
+  marking: Marking | undefined,
+  data: Carried,
+  sameKind: ReadonlySet<string>,
+): Placed | null {
+  const rect = rectOf(marking, data);
+  if (!rect) return null;
+  const parentId = parentOf(marking, data);
+  if (typeof parentId === 'string' && sameKind.has(parentId)) return null;
+  return {
+    id: change.entityId,
+    changeId: change.id,
+    index,
+    space: spaceOf(marking, data),
+    rect,
+  };
+}
+
 /** The removed markings that no other removal of the proposal takes along: the outermost ones. */
 function outermostRemovals(p: Proposal, current: Project): Placed[] {
   const removals = markingChanges(p, 'remove');
   const removedIds = new Set(removals.map((c) => c.entityId));
-  const index = projectIndex(current);
+  const markings = projectIndex(current).markings;
   const result: Placed[] = [];
   removals.forEach((c, i) => {
-    const marking = index.markings.get(c.entityId);
-    const from = isRecord(c.from) ? c.from : null;
-    const rect = marking?.rect ?? asRect(from?.rect);
-    if (!rect) return;
-    const parentId = marking ? marking.parentId : from?.parentId;
-    if (typeof parentId === 'string' && removedIds.has(parentId)) return;
-    const space = marking
-      ? spaceKey(marking.containerId, marking.pageId)
-      : spaceKey(from?.containerId, from?.pageId);
-    result.push({ id: c.entityId, changeId: c.id, index: i, space, rect });
+    const found = placed(
+      c,
+      i,
+      markings.get(c.entityId),
+      isRecord(c.from) ? c.from : null,
+      removedIds,
+    );
+    if (found) result.push(found);
   });
   return result;
 }
@@ -108,19 +145,17 @@ function outermostRemovals(p: Proposal, current: Project): Placed[] {
 function outermostCreations(p: Proposal, preview: Project | null): Placed[] {
   const creations = markingChanges(p, 'create');
   const createdIds = new Set(creations.map((c) => c.entityId));
-  const index = preview ? projectIndex(preview) : null;
+  const markings = preview ? projectIndex(preview).markings : null;
   const result: Placed[] = [];
   creations.forEach((c, i) => {
-    const marking = index?.markings.get(c.entityId);
-    const to = isRecord(c.to) ? c.to : null;
-    const rect = marking?.rect ?? asRect(to?.rect);
-    if (!rect) return;
-    const parentId = marking ? marking.parentId : to?.parentId;
-    if (typeof parentId === 'string' && createdIds.has(parentId)) return;
-    const space = marking
-      ? spaceKey(marking.containerId, marking.pageId)
-      : spaceKey(to?.containerId, to?.pageId);
-    result.push({ id: c.entityId, changeId: c.id, index: i, space, rect });
+    const found = placed(
+      c,
+      i,
+      markings?.get(c.entityId),
+      isRecord(c.to) ? c.to : null,
+      createdIds,
+    );
+    if (found) result.push(found);
   });
   return result;
 }

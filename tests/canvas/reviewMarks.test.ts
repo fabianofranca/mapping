@@ -561,3 +561,65 @@ describe('reviewMarks: composite space (CL1, pending defect PG4-b)', () => {
     ]);
   });
 });
+
+describe('reviewMarks: the partner of a replacement pair (stage #3206, RV7)', () => {
+  function pairScenario() {
+    let base: Project = { ...sampleProject(), markings: [], annotations: [] };
+    base = createMarking(base, {
+      id: 'Hero',
+      containerId: 'I1',
+      rect: { x: 100, y: 100, width: 400, height: 300 },
+      name: 'Hero',
+    });
+    const after = createMarking(removeMarking(base, 'Hero'), {
+      id: 'Promo',
+      containerId: 'I1',
+      rect: { x: 150, y: 150, width: 100, height: 80 },
+      name: 'Promo',
+    });
+    return { base, p: propose(base, after) };
+  }
+
+  const withPair = (selected: string, view: ReviewView) => {
+    const { base, p } = pairScenario();
+    const preview = previewProject(base, p).project;
+    return reviewMarks({
+      proposal: p,
+      tree: reviewTree(p, base),
+      types: new Map(p.changes.map((c) => [c.id, changeType(c)])),
+      conflicts: new Set(),
+      invalid: new Set(),
+      view,
+      current: base,
+      drawn: view === 'before' ? base : proposedDisplay(preview, p),
+      pair: { selected, removed: 'Hero', created: 'Promo' },
+    });
+  };
+
+  it('the created side selected outlines the removed marking (Both and Before)', () => {
+    for (const view of ['both', 'before'] as const) {
+      expect(withPair('Promo', view).partner, view).toEqual(
+        expect.objectContaining({
+          id: 'Hero',
+          rect: { x: 100, y: 100, width: 400, height: 300 },
+        }),
+      );
+    }
+    expect(withPair('Promo', 'after').partner).toBeNull();
+  });
+
+  it('the removed side selected outlines the created marking where it is drawn', () => {
+    expect(withPair('Hero', 'both').partner).toEqual(
+      expect.objectContaining({
+        id: 'Promo',
+        rect: { x: 150, y: 150, width: 100, height: 80 },
+      }),
+    );
+    expect(withPair('Hero', 'before').partner).toBeNull();
+  });
+
+  it('no pair, or another marking selected: no partner', () => {
+    expect(withPair('Other', 'both').partner).toBeNull();
+    expect(marks(pairScenario().p, pairScenario().base, 'both').partner).toBeNull();
+  });
+});

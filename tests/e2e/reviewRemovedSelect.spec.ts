@@ -118,8 +118,8 @@ test('a click on the faded removed marking selects it, and a second click inside
   const hero = await screenPoint(host, 200, 360);
   await page.mouse.click(hero.x, hero.y);
   await expect(crumb(page, 'Hero card')).toBeVisible();
-  // Details shows the removal card of the marking.
-  await expect(page.getByText('Marking removed').first()).toBeVisible();
+  // "Hero card" and "Promo banner" overlap, so they are one replacement (RV7): Details shows its card.
+  await expect(page.getByRole('region', { name: 'Replacement' })).toBeVisible();
   // It is not the container "Home".
   await expect(
     page.getByRole('navigation').getByRole('button', { name: 'Image Home' }),
@@ -146,7 +146,7 @@ test('the Tree in Both lists "Hero card" struck and selecting its row selects it
   );
   await row.click();
   await expect(crumb(page, 'Hero card')).toBeVisible();
-  await expect(page.getByText('Marking removed').first()).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Replacement' })).toBeVisible();
 
   // After: what leaves is neither drawn nor listed.
   await page

@@ -2017,3 +2017,60 @@ del.identity-name {
 .review-preview-compare {
   min-width: 0;
 }
+
+/* The Replacement card: a removed marking and the one created in its place (decision 12 of #3206, RV7). */
+.review-replacement {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.review-replacement-side {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1-5);
+  margin: 0;
+  font: var(--t-text-small);
+}
+
+.review-replacement-side b {
+  color: var(--color-text-muted);
+  font-weight: inherit;
+}
+
+.review-replacement-table {
+  width: 100%;
+  border-collapse: collapse;
+  font: var(--t-text-small);
+}
+
+.review-replacement-table th,
+.review-replacement-table td {
+  padding: var(--space-1) var(--space-1-5);
+  border-bottom: 1px solid var(--color-border);
+  text-align: start;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.review-replacement-table thead th,
+.review-replacement-table tbody th {
+  color: var(--color-text-muted);
+  font-weight: inherit;
+}
+
+.review-replacement-warning {
+  margin: 0;
+  padding: var(--space-1-5) var(--space-2);
+  background: var(--color-warning-bg);
+  border-radius: var(--radius-sm);
+  font: var(--t-text-small);
+}
+
+.review-replacement-back {
+  align-self: flex-start;
+}
