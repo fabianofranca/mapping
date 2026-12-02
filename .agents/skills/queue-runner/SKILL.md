@@ -17,7 +17,7 @@ Portable actions used in this skill (vocabulary and fallbacks in [`docs/HARNESSE
 | Action            | Claude Code                                                        | Fallback                                                          |
 | ----------------- | ------------------------------------------------------------------ | ----------------------------------------------------------------- |
 | `spawn-subagent`  | `Agent` (`subagent_type: general-purpose`, `model: sonnet`)        | Run the review in the same session, at the job's effort.          |
-| `read-session`    | `get_session` (the `title` of the coordinator id)                  | None; required: the notice target is read from it.                |
+| `read-session`    | `get_session` (the `title` and the status of the coordinator id)   | None; required: the notice target is read from it.                |
 | `message-session` | `send_message` of `claude-code-remote` (check `status: delivered`) | None; required: the coordinator reads only these notices.         |
 | `schedule-wakeup` | `send_later` (`delay_minutes`, `message`)                          | None; required for the CI wait (a session cannot poll by itself). |
 
@@ -106,7 +106,7 @@ When `review` is `none`, the review does not apply (`review not applicable` in t
 
 Commit what is left, if anything, with the session's git identity (no model name in the message) and push the branch. Open the PR with base the epic and title `<code> — <title>` through `gh api repos/fabianofranca/mapping/pulls -X POST`. The body starts with "Parte de #<sub_issue>" and has the usual sections of [`docs/PROCESS.md`](../../../docs/PROCESS.md) (Summary, How to test, Decisions made, DS impact, Agent impact), the review line when it applies, and a **"Runner audit"** section with the audit summary line of the last run (`audit-<n>.txt`) and the `usage` string of the last summary. When `mcp_rc` is `yes`, put the label `mcp-rc` on the PR (`gh api repos/fabianofranca/mapping/issues/<pr>/labels -X POST -f 'labels[]=mcp-rc'`); when it is `no`, put none.
 
-Send the coordinator `Runner <job-id>: pr <n>`.
+Send the coordinator `Runner <job-id>: pr <n>` (to the target of "The milestone notices").
 
 ### 10. CI wait
 
@@ -116,7 +116,7 @@ Never end the turn waiting for CI without a wake-up. Schedule one with `schedule
 gh api "repos/fabianofranca/mapping/commits/$(gh api repos/fabianofranca/mapping/pulls/<n> --jq .head.sha)/check-runs?per_page=100" > <job-dir>/checks.json && node scripts/ci/ciStatus.mjs --checks <job-dir>/checks.json
 ```
 
-The line is `ci=<green|red|running|none> sha=… failed=… pending=…`. `green`: send `Runner <job-id>: ci green` and go to step 11. `running`: schedule the next wake-up. `red`: save the tail of each failed job's log (the CLI's sandbox has no network): for each id in `failed=`, `gh api repos/fabianofranca/mapping/actions/jobs/<check run id>/logs | tail -n 80 > <job-dir>/ci-<n>.log` (the check run's `id` in `checks.json` is the job id), and put those tails in the next prompt (step 6, with the scope statement); the review is not repeated; commit, push and restart the wait. At most `budget.max_ci_fix_commits` such commits; after that send `failed` with the note `ci red after <k> fixes`. The commits whose CI was red are counted for the notice (`CI red after PR: <k>`; a rerun that turned green does not count). A run with `ci=none` ~10 min after the push, or a run stuck in the queue, is reported to the coordinator, never worked around: no closing and reopening of the PR, no empty commit.
+The line is `ci=<green|red|running|none> sha=… failed=… pending=…`. `green`: send `Runner <job-id>: ci green` (to the target of "The milestone notices") and go to step 11. `running`: schedule the next wake-up. `red`: save the tail of each failed job's log (the CLI's sandbox has no network): for each id in `failed=`, `gh api repos/fabianofranca/mapping/actions/jobs/<check run id>/logs | tail -n 80 > <job-dir>/ci-<n>.log` (the check run's `id` in `checks.json` is the job id), and put those tails in the next prompt (step 6, with the scope statement); the review is not repeated; commit, push and restart the wait. At most `budget.max_ci_fix_commits` such commits; after that send `failed` with the note `ci red after <k> fixes`. The commits whose CI was red are counted for the notice (`CI red after PR: <k>`; a rerun that turned green does not count). A run with `ci=none` ~10 min after the push, or a run stuck in the queue, is reported to the coordinator, never worked around: no closing and reopening of the PR, no empty commit.
 
 At every wake-up, also check the clock: at `budget.max_session_hours` since the start, hand over (below) instead of waiting longer.
 
@@ -140,7 +140,7 @@ Every outcome, a `failed` and a `handoff` included, ends through this step: the 
 
 The runner sends one-line notices only at these points: `started` (step 3), `pr <n>` (step 9), `ci green` (step 10) and the outcome (step 12), each as `Runner <job-id>: <text>`. It sends nothing else (no progress, no questions to the owner): a product doubt the plan does not settle is a `failed` with the doubt as its note, and the coordinator decides.
 
-**The notice target.** The id on the `Coordinator: <id>` line of the spawn message is the one the job was born with, and the coordinator is replaced about every hour (bug #2704): at the switch the old coordinator writes ` · replaced by <new id>` at the end of its own session title. So before every notice (`started`, `pr <n>`, `ci green`, the outcome) the runner reads the `title` of the id it holds with `read-session` (`get_session`); a title that ends with `replaced by <id>` sends it to that id, and it repeats the reading there, up to 8 hops; the last id is the target and the one the runner keeps for the next notice. A notice to an archived coordinator gets `status: delivered` and is lost, so with the last id archived (or no live id after the 8 hops) the notice goes through the "Aviso não entregue:" path of step 12 (a comment on the sub-issue). The runner reads only the title: it still never attaches the queue store.
+**The notice target.** The id on the `Coordinator: <id>` line of the spawn message is the one the job was born with, and the coordinator is replaced about every hour (bug #2704): at the switch the old coordinator writes ` · replaced by <new id>` at the end of its own session title. So before every notice (`started`, `pr <n>`, `ci green`, the outcome) the runner reads the `title` of the id it holds with `read-session`; a title that ends with `replaced by <id>` sends it to that id, and it repeats the reading there, up to 8 hops; the last id is the target and the one the runner keeps for the next notice. The same reading gives the session's status. A notice to an archived coordinator gets `status: delivered` and is lost, so with the last id archived, no live id after the 8 hops or the reading itself failing (repeat it once), the notice goes through the "Aviso não entregue:" path of step 12 (a comment on the sub-issue). The runner reads only the session of the coordinator, never the queue store: it still never attaches it.
 
 ## Outcomes
 

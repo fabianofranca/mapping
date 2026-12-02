@@ -12,12 +12,13 @@ const protocol = readFileSync('docs/WORKER-PROTOCOL.md', 'utf8');
 const mapping = section(skill, '### Harness mapping');
 const notices = section(skill, '## The milestone notices');
 const started = between(skill, '### 3. Started', '### 4. ');
+const prAndCi = between(skill, '### 9. ', '### 11. ');
 const outcome = between(
   skill,
   '### 12. Outcome notice and cleanup',
   '## The milestone notices',
 );
-const protocolNotices = between(protocol, 'The runner sends one-line notices', '\n');
+const protocolNotices = between(protocol, 'The runner sends one-line notices', '\n\n');
 
 describe('bug #3579 — the runner follows the coordinator pointer before every notice', () => {
   it('the Harness mapping gains read-session, over get_session', () => {
@@ -37,14 +38,22 @@ describe('bug #3579 — the runner follows the coordinator pointer before every 
     expect(notices).toContain('Aviso não entregue:');
   });
 
-  it('the started and outcome steps send through that rule', () => {
+  it('the same reading gives the status, and the archived or failed reading takes the undelivered path', () => {
+    expect(mapping).toMatch(/`get_session` \(the `title` and the status/);
+    expect(notices).toMatch(/archived/);
+    expect(notices).toMatch(/reading itself failing/);
+  });
+
+  it('every notice step (started, pr, ci green, outcome) sends through that rule', () => {
     expect(started).toContain('The milestone notices');
     expect(outcome).toContain('The milestone notices');
+    expect(prAndCi.match(/to the target of "The milestone notices"/g)).toHaveLength(2);
   });
 
   it('the worker protocol says the same where it describes the runner notices', () => {
     expect(protocolNotices).toContain('replaced by <id>');
     expect(protocolNotices).toMatch(/up to 8 hops/);
     expect(protocolNotices).toMatch(/before (every|each) notice/);
+    expect(protocolNotices).toMatch(/archived/);
   });
 });
