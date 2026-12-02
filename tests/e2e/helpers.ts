@@ -243,3 +243,14 @@ export async function watchViolations(page: Page): Promise<() => readonly Violat
   });
   return () => found;
 }
+
+/**
+ * Opens the Marking section of Details when it is collapsed: a materialized marking's starts collapsed, below
+ * the annotations (stage #3180). An observation marking's is already open, so this does nothing there.
+ */
+export async function openMarkingSection(page: Page): Promise<void> {
+  const collapsed = page
+    .locator('.details-section-toggle[aria-expanded="false"]')
+    .filter({ has: page.locator('.details-section-title', { hasText: /^Marking$/ }) });
+  if ((await collapsed.count()) > 0) await collapsed.first().click();
+}

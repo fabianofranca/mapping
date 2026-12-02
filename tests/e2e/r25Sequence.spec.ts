@@ -1,4 +1,4 @@
-import { enterEdit } from './helpers';
+import { enterEdit, openMarkingSection } from './helpers';
 import { execFileSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -179,6 +179,7 @@ async function selectInTree(page: Page, name: string): Promise<void> {
 }
 
 async function setPosition(page: Page, x: number, y: number): Promise<void> {
+  await openMarkingSection(page);
   for (const [label, value] of [
     ['X', x],
     ['Y', y],
