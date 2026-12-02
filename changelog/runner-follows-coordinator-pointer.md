@@ -1,4 +1,4 @@
-# Runner follows the coordinator's pointer — [Não lançado] (épico `epic/runner-follows-coordinator-pointer`, MCP unchanged, schema v29 unchanged)
+# Runner follows the coordinator's pointer — [Não lançado]
 
 MCP unchanged, schema unchanged.
 
