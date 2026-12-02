@@ -43,9 +43,9 @@ describe('review view toggle', () => {
 
   it('clicking a segment sets the view', async () => {
     const h = await mount();
-    fireEvent.click(screen.getByRole('button', { name: 'Before', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: /^Before$/ }));
     expect(h.review.view.value).toBe('before');
-    fireEvent.click(screen.getByRole('button', { name: 'After', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: /^After$/ }));
     expect(h.review.view.value).toBe('after');
   });
 
