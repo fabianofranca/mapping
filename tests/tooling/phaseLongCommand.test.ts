@@ -73,12 +73,22 @@ describe('#3534 — queue phases run targeted local tests; the full suite stays 
     for (const t of [
       '`npm run lint`',
       '`npm run typecheck`',
-      'npx vitest run --changed origin/<epic>',
+      'npx vitest run --changed origin/epic/<name>',
       '`npm run build`',
       'npx playwright test <spec>',
       'Do not run the full `npm test` locally',
       "the PR's CI is the gate",
       'passes alone does not justify re-running the suite',
+    ])
+      expect(item5).toContain(t);
+  });
+
+  it('item 5: a diff in docs, skills, changelog or AGENTS.md also runs `tests/tooling`; the e2e specs come with the Chromium variable', () => {
+    for (const t of [
+      'npx vitest run tests/tooling',
+      'PLAYWRIGHT_CHROMIUM_EXECUTABLE=<chrome> npx playwright test',
+      'tests/e2e',
+      '"the gates"',
     ])
       expect(item5).toContain(t);
   });
