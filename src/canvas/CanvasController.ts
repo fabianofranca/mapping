@@ -12,7 +12,7 @@ import {
   type Project,
   type ProjectContainer,
 } from '../model';
-import type { EditorDerived } from '../store/derived';
+import { reviewSide, type EditorDerived } from '../store/derived';
 import type { DisplayImages } from '../store/displayImages';
 import type { ProjectStore } from '../store/history';
 import { type PageState } from '../store/pages';
@@ -374,7 +374,10 @@ export class CanvasController {
 
   /** The review is in the Proposed view and the proposal has a "how it would look" to draw. */
   private previewShown(review: ReviewState): boolean {
-    return review.view.value !== 'current' && review.derived.preview.value !== null;
+    return (
+      reviewSide(review.view.value) === 'proposed' &&
+      review.derived.preview.value !== null
+    );
   }
 
   /** Review marks (type, conflict, invalid, ghosts, removed); `null` outside it. */
@@ -761,6 +764,7 @@ export class CanvasController {
         );
       }),
       this.watchPage(container),
+      this.watchReviewView(container),
       this.watchCursor(),
       () => {
         if (this.frameRequest !== null) cancelFrame(this.frameRequest);
@@ -769,6 +773,19 @@ export class CanvasController {
         this.cursorRequest = null;
       },
     );
+  }
+
+  /** Publishes the review's canvas view on the host (`data-review-view`; absent outside the review). */
+  private watchReviewView(host: HTMLElement): () => void {
+    const review = this.review;
+    if (review === null) return () => undefined;
+    return effect(() => {
+      setDataAttr(
+        host,
+        'reviewView',
+        review.proposalId.value === null ? null : review.view.value,
+      );
+    });
   }
 
   /**

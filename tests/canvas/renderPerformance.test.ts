@@ -1224,7 +1224,7 @@ describe('Proposed view with 60 new components', () => {
       files: Object.fromEntries(specFiles(base)),
     });
     review.open('P1');
-    review.setView('current');
+    review.setView('before');
     const sources = componentSources(catalog);
     const ui = createEditorUi();
     const derived = createEditorDerived(
@@ -1259,10 +1259,10 @@ describe('Proposed view with 60 new components', () => {
   it('switching to Proposed draws the 60 new scenes and Current draws none', async () => {
     const { controller, container, review } = await setup();
     expect(container.dataset.components).toBe('0');
-    review.setView('proposed');
+    review.setView('both');
     flush();
     expect(container.dataset.components).toBe(String(PROPOSED_COUNT));
-    review.setView('current');
+    review.setView('before');
     flush();
     expect(container.dataset.components).toBe('0');
     controller.destroy();
@@ -1274,10 +1274,10 @@ describe('Proposed view with 60 new components', () => {
     async () => {
       const { controller, review } = await setup();
       const toggle = (): number => {
-        review.setView('current');
+        review.setView('before');
         flush();
         const start = performance.now();
-        review.setView('proposed'); // Re-instantiates the 60 scenes (Current discarded their cache).
+        review.setView('both'); // Re-instantiates the 60 scenes (Current discarded their cache).
         flush();
         return performance.now() - start;
       };
@@ -1292,7 +1292,7 @@ describe('Proposed view with 60 new components', () => {
     BUDGET_OPTIONS,
     async () => {
       const { controller, review, derived } = await setup();
-      review.setView('proposed');
+      review.setView('both');
       flush();
       const shown = (): ReturnType<typeof derived.drawingsOf> =>
         derived.drawingsOf(review.derived.shownProject.value);

@@ -39,7 +39,7 @@ describe('review Details — "Linked by arrow" section', () => {
       [],
     );
 
-    act(() => h.review.setView('current'));
+    act(() => h.review.setView('before'));
     expect(
       within(section()).getByRole('button', {
         name: t('arrow.select', { name: t('marking.unnamed') }),

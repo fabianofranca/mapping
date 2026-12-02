@@ -205,7 +205,7 @@ describe('MarkingRenderer', () => {
       render({
         filter: { ...ALL, outline: false },
         review: {
-          view: 'proposed',
+          view: 'both',
           markings: new Map([['M2', { line: 'created', dim: false, badges: [] }]]),
           images: new Map(),
           ghosts: [],
@@ -601,7 +601,7 @@ describe('level of detail by zoom', () => {
   it('from afar, with the review mark "changed": the double line stays (full)', () => {
     const { renderer, render } = setup();
     const review = {
-      view: 'proposed' as const,
+      view: 'both' as const,
       markings: new Map([['M1', { line: 'changed' as const, dim: false, badges: [] }]]),
       images: new Map(),
       ghosts: [],
@@ -622,7 +622,7 @@ describe('level of detail by zoom', () => {
       Array(6).fill(undefined),
     );
     const review = {
-      view: 'proposed' as const,
+      view: 'both' as const,
       markings: new Map([['M1', { line: 'changed' as const, dim: false, badges: [] }]]),
       images: new Map(),
       ghosts: [],

@@ -402,7 +402,7 @@ describe('decision in the field popover', () => {
       { project: base, proposals: [proposal] },
       { level: 'item', id: 'M1' },
     );
-    act(() => h.review.setView('current'));
+    act(() => h.review.setView('before'));
     fireEvent.click(nameMark());
     fireEvent.click(
       within(screen.getByRole('dialog')).getByRole('button', { name: 'Accept: Name' }),

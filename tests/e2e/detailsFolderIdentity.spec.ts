@@ -60,7 +60,7 @@ test('Details in review at 900 px without a horizontal bar with the project open
   }
   await page
     .getByRole('group', { name: 'Canvas view' })
-    .getByRole('button', { name: 'Proposed', exact: true })
+    .getByRole('button', { name: 'After', exact: true })
     .click();
   await page.locator('.tree-row', { hasText: 'Account details' }).first().click();
   await page.getByRole('button', { name: 'Show here' }).first().click();

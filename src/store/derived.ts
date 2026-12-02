@@ -1112,8 +1112,19 @@ export function createEditorDerived(
 // ---------------------------------------------------------------------------
 // Proposal review (stage 4)
 
-/** Canvas (and Tree) view in the review: the project as it is or "as it would be". */
-export type ReviewView = 'current' | 'proposed';
+/**
+ * Canvas (and Tree) view in the review (stage #3206): Both (the proposal drawn over what it
+ * changes), Before (the project as it is) or After ("as it would be").
+ */
+export type ReviewView = 'both' | 'before' | 'after';
+
+/**
+ * Which project a view shows: Before the committed one (`'current'`), Both and After the one "as it
+ * would be" (`'proposed'`). The only test for "which project is shown"; only the canvas marks read the three.
+ */
+export function reviewSide(view: ReviewView): 'current' | 'proposed' {
+  return view === 'before' ? 'current' : 'proposed';
+}
 
 /**
  * Where the review's derived state reads from: the session's proposals and what the interface
@@ -1724,7 +1735,7 @@ export function createReviewDerived(
   // page and then by the open perspective (decision 3; pages, decision 16). `projectInPerspective` is memoized by project and perspective, and nothing
   // here reads the viewport: pan and zoom do not recompute.
   const viewBase = computed((): Project | null =>
-    sources.proposalId.value === null || sources.view.value === 'current'
+    sources.proposalId.value === null || reviewSide(sources.view.value) === 'current'
       ? project.value
       : (preview.value?.project ?? project.value),
   );
@@ -1739,7 +1750,7 @@ export function createReviewDerived(
     projectInPerspective(viewBase.value, sources.perspectiveId?.value ?? null),
   );
   const proposedProject = computed((): Project | null =>
-    sources.proposalId.value === null || sources.view.value === 'current'
+    sources.proposalId.value === null || reviewSide(sources.view.value) === 'current'
       ? null
       : (preview.value?.project ?? null),
   );

@@ -103,22 +103,19 @@ export function ReviewViewToggle() {
       value={review.view.value}
       onSelect={(view) => review.setView(view)}
       items={[
+        { id: 'both', label: t('review.view.both') },
         {
-          id: 'current',
-          label: t('review.view.current'),
+          id: 'before',
+          label: t('review.view.before'),
           shortcut: REVIEW_KEYS.toggleView,
         },
-        {
-          id: 'proposed',
-          label: t('review.view.proposed'),
-          shortcut: REVIEW_KEYS.toggleView,
-        },
+        { id: 'after', label: t('review.view.after'), shortcut: REVIEW_KEYS.toggleView },
       ]}
     />
   );
 }
 
-/** Current / Proposed, the legend and "Compare" (breadcrumbs bar). */
+/** Both / Before / After, the legend and "Compare" (breadcrumbs bar). */
 export function ReviewCanvasControls() {
   const { review, ui } = useEditor();
   const comparable = useComparable();

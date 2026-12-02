@@ -2,7 +2,7 @@ import { signal, type Signal } from '@preact/signals';
 import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { t } from '../../i18n';
 import { projectIndex, proposalIndex, type Project } from '../../model';
-import type { ReviewView } from '../../store/derived';
+import { reviewSide, type ReviewView } from '../../store/derived';
 import {
   collapseSections,
   expandSections,
@@ -46,7 +46,7 @@ interface ShownItem {
    * Why the item comes from another project: it does not exist in the Proposed view (removed), it does
    * not exist yet in the current one (created) or its creation was rejected (not in the preview either).
    */
-  readonly away: 'proposed' | 'current' | 'rejected' | null;
+  readonly away: 'before' | 'after' | 'rejected' | null;
 }
 
 const has = (project: Project | null, sel: NonNullable<Selection>): boolean =>
@@ -58,8 +58,8 @@ const has = (project: Project | null, sel: NonNullable<Selection>): boolean =>
       : projectIndex(project).markings.has(sel.id));
 
 /**
- * Where the item is: in the project in view; otherwise, in the Proposed view, in the current one (removed) and,
- * in the Current view, in the preview (created); then, in the Proposed view, in the whole proposed project
+ * Where the item is: in the project in view; otherwise, on the Proposed side, in the current one (removed:
+ * "Not in After", none in Both, where it is drawn) and, in Before, in the preview (created: "Not in Before"); then, in the Proposed view, in the whole proposed project
  * (an item on a page that is not open); lastly, in the "how it would look" without the decisions (a
  * rejected creation). `null` if it is nowhere (ReviewDetails shows the change).
  */
@@ -83,8 +83,8 @@ function shownItem(
       : null;
   return (
     at(shown, null) ??
-    at(other(), view === 'proposed' ? 'proposed' : 'current') ??
-    (view === 'proposed' ? at(proposed(), null) : null) ??
+    at(other(), view === 'before' ? 'before' : view === 'after' ? 'after' : null) ??
+    (reviewSide(view) === 'proposed' ? at(proposed(), null) : null) ??
     at(full(), 'rejected')
   );
 }
@@ -119,7 +119,8 @@ export function ReviewPanel({ onGoToAnnotation }: ReviewPanelProps) {
         sel,
         view,
         shown,
-        () => (view === 'proposed' ? current : (d.preview.value?.project ?? null)),
+        () =>
+          reviewSide(view) === 'proposed' ? current : (d.preview.value?.project ?? null),
         () => d.proposedProject.value,
         () => d.fullPreview.value,
       )
@@ -268,7 +269,7 @@ function ReviewItemPanel({
             hiddenLayers: hidden,
             revealed,
             onReveal: setRevealed,
-            onShowCurrent: () => review.setView('current'),
+            onShowCurrent: () => review.setView('before'),
             proposal: d.proposal,
             hasNode,
             reveal,
@@ -310,29 +311,29 @@ function ReviewItemPanel({
     id,
   } as NonNullable<Selection>);
   const away =
-    item.away === 'proposed' ? (
+    item.away === 'after' ? (
       <Notice
         tone="info"
         size="sm"
         actions={
-          <Button size="sm" onClick={() => review.setView('current')}>
-            {t('review.panel.seeCurrent')}
+          <Button size="sm" onClick={() => review.setView('before')}>
+            {t('review.panel.seeBefore')}
           </Button>
         }
       >
-        <span>{t('review.panel.notInView.proposed')}</span>
+        <span>{t('review.panel.notInView.after')}</span>
       </Notice>
-    ) : item.away === 'current' ? (
+    ) : item.away === 'before' ? (
       <Notice
         tone="info"
         size="sm"
         actions={
-          <Button size="sm" onClick={() => review.setView('proposed')}>
-            {t('review.panel.seeProposed')}
+          <Button size="sm" onClick={() => review.setView('after')}>
+            {t('review.panel.seeAfter')}
           </Button>
         }
       >
-        <span>{t('review.panel.notInView.current')}</span>
+        <span>{t('review.panel.notInView.before')}</span>
       </Notice>
     ) : item.away === 'rejected' ? (
       <Notice tone="info" size="sm">

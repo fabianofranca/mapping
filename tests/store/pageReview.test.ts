@@ -160,13 +160,13 @@ describe('the page state in the review (decision 13)', () => {
     const h = await openHarness({ project: base, proposals: [propose(base, after)] });
     const { review, session } = h;
     expect(review.open('P1').ok).toBe(true);
-    review.setView('proposed');
+    review.setView('both');
     expect(session.page.pages.value.map((g) => g.id)).toContain('PGD');
     expect(session.page.open('PGD')).toBe(true);
-    review.setView('current');
+    review.setView('before');
     expect(session.page.pages.value.map((g) => g.id)).not.toContain('PGD');
     expect(session.page.open('PGD')).toBe(false);
-    review.setView('proposed');
+    review.setView('both');
     expect(session.page.open('PGD')).toBe(true);
     review.close();
     expect(session.page.pages.value.map((g) => g.id)).not.toContain('PGD');

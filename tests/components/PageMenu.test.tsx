@@ -173,7 +173,7 @@ describe('PageMenu in the review', () => {
 
   it('the Proposed view lists the proposal\'s page with the "New in this proposal" tag', async () => {
     const h = await setupReview();
-    act(() => h.review.setView('proposed'));
+    act(() => h.review.setView('both'));
     const user = userEvent.setup();
     await user.click(trigger('Page 1'));
     expect(names()).toEqual(['Page 1', 'Page 2', 'Page 3', 'Drafts']);
@@ -188,7 +188,7 @@ describe('PageMenu in the review', () => {
 
   it('the Current view lists only the committed pages', async () => {
     const h = await setupReview();
-    act(() => h.review.setView('current'));
+    act(() => h.review.setView('before'));
     const user = userEvent.setup();
     await user.click(trigger('Page 1'));
     expect(names()).toEqual(['Page 1', 'Page 2', 'Page 3']);

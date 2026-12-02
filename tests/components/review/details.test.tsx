@@ -97,7 +97,7 @@ describe('Details in the review: the normal panel with the markers', () => {
     expect(within(pop).getByText('Decision: Undecided')).toBeTruthy();
 
     // Current view: the panel follows and the popover puts the proposed value first.
-    act(() => h.review.setView('current'));
+    act(() => h.review.setView('before'));
     expect(field('Name').value).toBe('Porta');
     expect(
       [...screen.getByRole('dialog').querySelectorAll('dt')].map((dt) => dt.textContent),
@@ -172,7 +172,7 @@ describe('Details in the review: the normal panel with the markers', () => {
     ).toBeTruthy();
 
     // In the Current view the item does not exist yet: the panel shows how it would look, with the notice.
-    act(() => h.review.setView('current'));
+    act(() => h.review.setView('before'));
     expect(
       screen.getByText('Not in the current project yet. Showing how it would look.'),
     ).toBeTruthy();
@@ -263,7 +263,7 @@ describe('Details in the review: the normal panel with the markers', () => {
     expect(within(ghost).getByText('Will be removed')).toBeTruthy();
 
     // In the Current view, the pair and the annotation exist: no ghost, with the "removed" marker.
-    act(() => h.review.setView('current'));
+    act(() => h.review.setView('before'));
     expect(document.querySelector('.is-removed')).toBeNull();
     expect(document.querySelector('.annotation-removed')).toBeNull();
     expect(

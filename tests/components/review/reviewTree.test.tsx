@@ -80,7 +80,7 @@ describe('review of a new import', () => {
     expect(onSelect).toHaveBeenCalledWith({ kind: 'marking', id: 'M1' });
 
     // In the Current view, the project as it is: still without images.
-    act(() => h.review.setView('current'));
+    act(() => h.review.setView('before'));
     expect(screen.getByText(TREE_EMPTY)).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Form/ })).toBeNull();
 
@@ -97,7 +97,7 @@ describe('review of a new import', () => {
     expect(screen.queryByText(CANVAS_EMPTY)).toBeNull();
     expect(container.querySelector('.canvas-empty')).toBeNull();
 
-    act(() => h.review.setView('current'));
+    act(() => h.review.setView('before'));
     expect(screen.getByText(CANVAS_EMPTY)).toBeTruthy();
 
     act(() => h.review.close());

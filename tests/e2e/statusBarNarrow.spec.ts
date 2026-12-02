@@ -275,7 +275,7 @@ test.describe('at 1440×900', () => {
       .click();
     await expect(page.locator('.review-canvas-controls')).toBeVisible();
     await page
-      .getByRole('button', { name: /^Current$/ })
+      .getByRole('button', { name: /^Before$/ })
       .first()
       .click();
     await page.getByRole('button', { name: 'Promo banner', exact: true }).first().click();

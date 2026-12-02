@@ -1,0 +1,88 @@
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/preact';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { t } from '../../../src/i18n';
+import { reviewSide } from '../../../src/store/derived';
+import { locale } from '../../../src/store/settings';
+import { EditorContext } from '../../../src/ui/EditorContext';
+import { ReviewCanvasControls } from '../../../src/ui/review/ReviewCanvasControls';
+import { richScenario } from '../../store/proposalHarness';
+import { PanelWithShortcuts, firstImport, openReviewHarness } from './reviewHarness';
+
+// Stage #3206 (RV1): the review canvas shows Both / Before / After; P toggles Before ↔ After
+// (from Both it goes to Before); the "not in this view" notices of Details.
+
+beforeEach(() => {
+  locale.value = 'en-US';
+  localStorage.clear();
+});
+afterEach(cleanup);
+
+async function mount() {
+  const { proposal } = richScenario();
+  const h = await openReviewHarness({ proposals: [proposal] });
+  expect(h.review.open('P1').ok).toBe(true);
+  render(
+    <EditorContext.Provider value={h.context}>
+      <ReviewCanvasControls />
+      <PanelWithShortcuts />
+    </EditorContext.Provider>,
+  );
+  return h;
+}
+
+describe('review view toggle', () => {
+  it('opens on Both and has three segments', async () => {
+    const h = await mount();
+    expect(h.review.view.value).toBe('both');
+    const group = screen.getByRole('radiogroup', { name: t('review.view.label') });
+    const labels = [...group.querySelectorAll('[role="radio"]')].map((el) =>
+      el.textContent?.trim(),
+    );
+    expect(labels).toEqual(['Both', 'Before', 'After']);
+  });
+
+  it('clicking a segment sets the view', async () => {
+    const h = await mount();
+    fireEvent.click(screen.getByRole('radio', { name: /Before/ }));
+    expect(h.review.view.value).toBe('before');
+    fireEvent.click(screen.getByRole('radio', { name: /After/ }));
+    expect(h.review.view.value).toBe('after');
+  });
+
+  it('P goes Both → Before → After → Before', async () => {
+    const h = await mount();
+    const press = () => {
+      fireEvent.keyDown(document.body, { key: 'p' });
+    };
+    act(press);
+    expect(h.review.view.value).toBe('before');
+    act(press);
+    expect(h.review.view.value).toBe('after');
+    act(press);
+    expect(h.review.view.value).toBe('before');
+  });
+
+  it('reviewSide: Before shows the current project; Both and After the proposed one', () => {
+    expect(reviewSide('before')).toBe('current');
+    expect(reviewSide('both')).toBe('proposed');
+    expect(reviewSide('after')).toBe('proposed');
+  });
+});
+
+describe('"not in this view" notices', () => {
+  it('Before: an item only the proposal creates says "Not in Before" with See After', async () => {
+    const { base, proposal } = firstImport();
+    const h = await openReviewHarness({ project: base, proposals: [proposal] });
+    expect(h.review.open('P1').ok).toBe(true);
+    act(() => h.review.select({ level: 'item', id: 'M1' }));
+    render(
+      <EditorContext.Provider value={h.context}>
+        <PanelWithShortcuts />
+      </EditorContext.Provider>,
+    );
+    act(() => h.review.setView('before'));
+    expect(screen.getByText(t('review.panel.notInView.before'))).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: t('review.panel.seeAfter') }));
+    expect(h.review.view.value).toBe('after');
+  });
+});

@@ -202,7 +202,7 @@ describe('CanvasController: Proposed view with components', () => {
       ((drawing(id) as Konva.Container | undefined)?.find('Text') ?? []).map(
         (t: Konva.Node) => String(t.getAttr('text')),
       );
-    const show = (view: 'current' | 'proposed') => {
+    const show = (view: 'before' | 'both') => {
       review.setView(view);
       flush();
     };
@@ -240,7 +240,7 @@ describe('CanvasController: Proposed view with components', () => {
   it('pending, Proposed: the created component is drawn with the proposed values and the created mark', async () => {
     const { base, catalog, proposal } = scenario();
     const t = await setup(base, catalog, proposal);
-    t.show('proposed');
+    t.show('both');
     expect(t.container.dataset.components).toBe('2');
     expect(t.drawing('N1')).toBeDefined();
     expect(t.texts('N1')).toContain('New');
@@ -255,7 +255,7 @@ describe('CanvasController: Proposed view with components', () => {
   it('accepted, Proposed: same as pending', async () => {
     const { base, catalog, proposal } = scenario();
     const pending = await setup(base, catalog, proposal);
-    pending.show('proposed');
+    pending.show('both');
     const pendingScene = pending.texts('N1');
     const pendingMark = pending.marks()?.markings.get('N1');
     pending.controller.destroy();
@@ -264,7 +264,7 @@ describe('CanvasController: Proposed view with components', () => {
     const t = await setup(base, catalog, proposal, async (review) => {
       await review.decide({ level: 'change', id: changeId }, 'accepted');
     });
-    t.show('proposed');
+    t.show('both');
     expect(t.drawing('N1')).toBeDefined();
     expect(t.texts('N1')).toEqual(pendingScene);
     expect(t.marks()?.markings.get('N1')).toEqual(pendingMark);
@@ -294,7 +294,7 @@ describe('CanvasController: Proposed view with components', () => {
       await review.decide({ level: 'change', id: create.id }, 'accepted');
       await review.decide({ level: 'change', id: annotation.id }, 'accepted');
     });
-    t.show('proposed');
+    t.show('both');
     expect(t.review.derived.invalid.value.changeIds.has(annotation.id)).toBe(true);
     expect(t.drawing('N1')).toBeDefined();
     expect(t.marks()?.markings.get('N1')).toMatchObject({
@@ -307,7 +307,7 @@ describe('CanvasController: Proposed view with components', () => {
   it('Current: the created component is not drawn and has no mark', async () => {
     const { base, catalog, proposal } = scenario();
     const t = await setup(base, catalog, proposal);
-    t.show('current');
+    t.show('before');
     expect(t.drawing('N1')).toBeUndefined();
     expect(t.container.dataset.components).toBe('1');
     expect(t.marks()?.markings.has('N1')).toBe(false);
@@ -323,7 +323,7 @@ describe('CanvasController: Proposed view with components', () => {
     const t = await setup(base, catalog, proposal, async (review) => {
       await review.decide({ level: 'change', id: changeId }, 'rejected');
     });
-    for (const view of ['proposed', 'current'] as const) {
+    for (const view of ['both', 'before'] as const) {
       t.show(view);
       expect(t.drawing('N1')).toBeUndefined();
       expect(t.container.dataset.components).toBe('1');
@@ -348,7 +348,7 @@ describe('CanvasController: Proposed view with components', () => {
     const changeId = changeOf(proposal, 'marking', 'T1').id;
     const t = await setup(base, catalog, proposal);
     t.ui.selection.value = { kind: 'marking', id: 'T1' };
-    t.show('current');
+    t.show('before');
     const strike = () => t.overlay.nameTag.findOne('.name-tag-strike');
     expect(t.overlay.nameTag.visible()).toBe(true);
     expect(strike()?.visible()).toBe(true);
@@ -361,9 +361,9 @@ describe('CanvasController: Proposed view with components', () => {
   it('changed existing component: proposed value and double line in the Proposed view', async () => {
     const { base, catalog, proposal } = scenario();
     const t = await setup(base, catalog, proposal);
-    t.show('current');
+    t.show('before');
     expect(t.texts('T1')).toContain('Old');
-    t.show('proposed');
+    t.show('both');
     expect(t.texts('T1')).toContain('Changed');
     expect(t.marks()?.markings.get('T1')).toMatchObject({ line: 'changed' });
     t.controller.destroy();
@@ -374,11 +374,11 @@ describe('CanvasController: Proposed view with components', () => {
     const after = addText(base, catalog, 'N1', 20, 100, { label: '' });
     const proposal = propose(base, after);
     const t = await setup(base, catalog, proposal);
-    t.show('proposed');
+    t.show('both');
     expect(t.drawing('N1')).toBeDefined();
     expect(t.derived.incompleteMarkings.value.has('N1')).toBe(true);
     expect(t.derived.incompleteMarkings.value.has('T1')).toBe(false);
-    t.show('current');
+    t.show('before');
     expect(t.derived.incompleteMarkings.value.has('N1')).toBe(false);
     t.controller.destroy();
   });
@@ -416,13 +416,13 @@ describe('CanvasController: Proposed view with components', () => {
       files[`proposals/P1/${path.replace('specs/test/', 'specs/extra/')}`] = text;
     }
     const t = await setup(base, catalog, propose(base, after), undefined, files);
-    t.show('proposed');
+    t.show('both');
     await t.whenLoaded();
     expect(t.drawing('N1')).toBeDefined();
     expect(t.texts('N1')).toContain('From the package');
     expect(t.container.dataset.components).toBe('2');
     expect(t.marks()?.markings.get('N1')).toMatchObject({ line: 'created' });
-    t.show('current');
+    t.show('before');
     expect(t.drawing('N1')).toBeUndefined();
     expect(t.container.dataset.components).toBe('1');
     t.controller.destroy();
@@ -438,12 +438,12 @@ describe('CanvasController: Proposed view with components', () => {
       const t1 = t.scenes().get('T1');
       const t2 = t.scenes().get('T2');
       expect(t1).toBeDefined();
-      t.show('proposed');
+      t.show('both');
       // T2 already exists in the base; only N1 is new.
       expect(t.scenes().get('T1')).toBe(t1);
       expect(t.scenes().get('T2')).toBe(t2);
       expect(t.scenes().has('N1')).toBe(true);
-      t.show('current');
+      t.show('before');
       expect(t.scenes().get('T1')).toBe(t1);
       expect(t.scenes().get('T2')).toBe(t2);
       expect(t.scenes().has('N1')).toBe(false);
@@ -453,7 +453,7 @@ describe('CanvasController: Proposed view with components', () => {
     it('deciding a change does not reinstantiate the others; pan and zoom do not reinstantiate anything', async () => {
       const { base, catalog, proposal } = scenario();
       const t = await setup(base, catalog, proposal);
-      t.show('proposed');
+      t.show('both');
       const before = new Map(t.scenes());
       const nodes = { N1: t.drawing('N1'), T1: t.drawing('T1') };
       const changeId = changeOf(proposal, 'marking', 'N1').id;

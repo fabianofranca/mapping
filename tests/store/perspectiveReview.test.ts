@@ -93,7 +93,7 @@ describe('a perspective only the proposal creates (decision 10)', () => {
   it('is refused while the Current view shows', async () => {
     const { session, review } = await open();
     expect(review.open('P1').ok).toBe(true);
-    review.setView('current');
+    review.setView('before');
     expect(session.perspective.open('N')).toBe(false);
   });
 
@@ -103,10 +103,10 @@ describe('a perspective only the proposal creates (decision 10)', () => {
     expect(session.perspective.open('V')).toBe(true);
     expect(session.perspective.open('N')).toBe(true);
     session.perspective.notice.value = null;
-    review.setView('current');
+    review.setView('before');
     expect(session.perspective.id.value).toBe('V');
     expect(session.perspective.notice.value).toBeNull();
-    review.setView('proposed');
+    review.setView('both');
     expect(session.perspective.id.value).toBe('V');
   });
 
@@ -127,17 +127,17 @@ describe('a perspective the proposal deletes (decision 10)', () => {
     expect(session.perspective.open('W')).toBe(true);
     expect(review.open('P1').ok).toBe(true);
     // Opening on Full dropped it from memory: pick it again inside the review.
-    review.setView('current');
+    review.setView('before');
     expect(session.perspective.open('W')).toBe(true);
     expect(session.perspective.id.value).toBe('W');
     session.perspective.notice.value = null;
-    review.setView('proposed');
+    review.setView('both');
     expect(session.perspective.id.value).toBeNull();
     expect(session.perspective.notice.value).toEqual({
       kind: 'deletedInProposal',
       name: 'Only I2',
     });
-    review.setView('current');
+    review.setView('before');
     expect(session.perspective.id.value).toBe('W');
   });
 
@@ -165,7 +165,7 @@ describe('the list and the ids the picker reads', () => {
   it('the Current view lists the committed perspectives with no ids', async () => {
     const { session, review } = await open();
     expect(review.open('P1').ok).toBe(true);
-    review.setView('current');
+    review.setView('before');
     const p = session.perspective;
     expect(p.perspectives.value.map((x) => x.id)).toEqual(['V', 'W']);
     expect(p.perspectives.value.find((x) => x.id === 'V')?.name).toBe('View');
@@ -196,7 +196,7 @@ describe('the shown project follows the open perspective (decision 10, 11)', () 
         .find((x) => x.id === 'V')
         ?.items.find((i) => i.root === id);
     expect(at('I1')).toMatchObject({ x: 30, y: 40 });
-    review.setView('current');
+    review.setView('before');
     expect(at('I1')).toMatchObject({ x: 0, y: 0 });
   });
 
@@ -217,7 +217,7 @@ describe('the shown project follows the open perspective (decision 10, 11)', () 
     expect(committedOpen.value).toBeNull();
     expect(session.perspective.open('V')).toBe(true);
     const proposedView = committedOpen.value?.hiddenLayers;
-    review.setView('current');
+    review.setView('before');
     expect(committedOpen.value?.hiddenLayers).toEqual(proposedView);
   });
 });

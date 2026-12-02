@@ -292,7 +292,7 @@ describe('CanvasController: pages', () => {
     expect(nameOf('M5')).toBe('Renamed on page 2');
 
     // Current view: the same page, the confirmed names.
-    review.setView('current');
+    review.setView('before');
     flush();
     expect(ids(internals.drawnProject.peek()).containers).toEqual(['I3']);
     expect(nameOf('M5')).not.toBe('Renamed on page 2');
