@@ -67,3 +67,47 @@ describe('#1922 — label `via-rapida` and spelling', () => {
     expect(code).toContain('`canceled`');
   });
 });
+
+describe('#3534 — queue phases run targeted local tests; the full suite stays in CI (docs/FLOW.md, item 5; AGENTS.md)', () => {
+  it('item 5: lint, typecheck, related tests, UI build and affected e2e specs; no full `npm test`', () => {
+    for (const t of [
+      '`npm run lint`',
+      '`npm run typecheck`',
+      'npx vitest run --changed origin/epic/<name>',
+      '`npm run build`',
+      'npx playwright test <spec>',
+      'Do not run the full `npm test` locally',
+      "the PR's CI is the gate",
+      'passes alone does not justify re-running the suite',
+    ])
+      expect(item5).toContain(t);
+  });
+
+  it('item 5: a diff in docs, skills, changelog or AGENTS.md also runs `tests/tooling`; the e2e specs come with the Chromium variable', () => {
+    for (const t of [
+      'npx vitest run tests/tooling',
+      'PLAYWRIGHT_CHROMIUM_EXECUTABLE=<chrome> npx playwright test',
+      'tests/e2e',
+      '"the gates"',
+    ])
+      expect(item5).toContain(t);
+  });
+
+  it('item 5: the closing and the sync phases keep the full gates', () => {
+    expect(item5).toContain('closing and the sync phases keep the full gates');
+    expect(item5).toContain(
+      'npm run lint && npm run typecheck && npm test && npm run build',
+    );
+  });
+
+  it('AGENTS.md: full gates outside the queue phases; phases and fixes point to item 5', () => {
+    const line = read('AGENTS.md')
+      .split('\n')
+      .find((l) => l.startsWith('Before finishing any task'));
+    expect(line).toContain(
+      'npm run lint && npm run typecheck && npm test && npm run build',
+    );
+    expect(line).toContain('item 5 of "For the phase session"');
+    expect(line).toContain('docs/FLOW.md');
+  });
+});

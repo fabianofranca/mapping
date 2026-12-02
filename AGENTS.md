@@ -38,7 +38,7 @@ npm run lint:ci   # the same lint with a cache in .cache/ (only CI uses it)
 npm run typecheck # tsc --noEmit (app and mcp/); types are only checked here: `build` and `build:mcp` do not run `tsc`
 ```
 
-Before finishing any task: `npm run lint && npm run typecheck && npm test && npm run build` must pass.
+Before finishing any task: `npm run lint && npm run typecheck && npm test && npm run build` must pass (queue: item 5 of "For the phase session", `docs/FLOW.md`).
 
 ## Architecture rules
 
