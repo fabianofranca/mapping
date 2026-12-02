@@ -490,13 +490,13 @@ describe('Details in the review: the normal panel with the markers', () => {
     expect(
       screen.getByRole('button', { name: /^Image file: new, part of creating/ }),
     ).toBeTruthy();
-    expect(screen.queryByText(/suggested on a rejection/)).toBeNull();
+    expect(screen.queryByText(/Leave a note on what to change/)).toBeNull();
     // A rejection in the level: the note becomes suggested.
     await act(async () => {
       await h.review.decide({ level: 'change', id: ids.annotation }, 'rejected');
     });
     expect(
-      screen.getByText('suggested on a rejection: the agent reads it next round'),
+      screen.getByText('Leave a note on what to change: the agent reads it in the next round.'),
     ).toBeTruthy();
   });
 

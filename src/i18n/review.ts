@@ -382,6 +382,7 @@ export const reviewEnUS = {
   'review.panel.seeAfter': 'See After',
   'review.panel.seeBefore': 'See Before',
   'review.panel.willBeRemoved': 'Will be removed',
+  'review.panel.removedByProposal': 'Removed',
   'review.panel.createdByProposal': 'Created by the proposal',
   'review.panel.changes': '{count} change(s)',
   'review.panel.allNew': 'all new',
@@ -483,7 +484,8 @@ export const reviewEnUS = {
   'review.locked.title': 'Locked item',
   'review.locked.text':
     'Accepting position or removal changes is allowed in review. The lock stays on after applying.',
-  'review.note.suggested': 'suggested on a rejection: the agent reads it next round',
+  'review.note.suggested':
+    'Leave a note on what to change: the agent reads it in the next round.',
   'review.note.edit': 'Note for the agent',
   'review.note.placeholder': 'E.g.: the old position was right.',
   'review.note.add': 'Add note',
@@ -957,6 +959,7 @@ export const reviewPtBR: Record<keyof typeof reviewEnUS, string> = {
   'review.panel.seeAfter': 'Ver Depois',
   'review.panel.seeBefore': 'Ver Antes',
   'review.panel.willBeRemoved': 'Será removida',
+  'review.panel.removedByProposal': 'Removida',
   'review.panel.createdByProposal': 'Criada pela proposta',
   'review.panel.changes': '{count} mudança(s)',
   'review.panel.allNew': 'tudo novo',
@@ -1059,7 +1062,8 @@ export const reviewPtBR: Record<keyof typeof reviewEnUS, string> = {
   'review.locked.title': 'Item trancado',
   'review.locked.text':
     'Aceitar mudanças de posição ou remoção é permitido na revisão. A trava continua ligada depois de aplicar.',
-  'review.note.suggested': 'sugerida numa rejeição: o agente lê na próxima rodada',
+  'review.note.suggested':
+    'Deixe uma nota sobre o que mudar: o agente lê na próxima rodada.',
   'review.note.edit': 'Nota para o agente',
   'review.note.placeholder': 'Ex.: a posição antiga estava certa.',
   'review.note.add': 'Adicionar nota',

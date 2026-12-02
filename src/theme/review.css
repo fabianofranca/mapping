@@ -1262,6 +1262,13 @@
   gap: var(--space-2);
 }
 
+.review-note-hint {
+  flex: 1 1 0;
+  min-width: 0;
+  font: var(--t-text-small);
+  color: var(--color-text-muted);
+}
+
 .review-header-info {
   display: flex;
   flex-direction: column;

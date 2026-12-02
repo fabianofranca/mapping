@@ -35,7 +35,9 @@ import type {
 import { annotationDisplayName, annotationSummary } from '../typedText';
 import { ChangeBelow } from './ChangeBelow';
 import { ChangeMark } from './ChangeMark';
+import { useEditor } from '../EditorContext';
 import { Flag } from './Flag';
+import { removalFlag } from './removalState';
 import { OtherChangesSection } from './OtherChanges';
 import { IdentityFlags, ReviewHeader, WholeDecision } from './ReviewHeader';
 
@@ -195,6 +197,12 @@ function RemovedAnnotationCard({
   readonly change: Change;
   readonly onShowCurrent: (() => void) | null;
 }) {
+  const { review } = useEditor();
+  const flag = removalFlag(
+    change,
+    review.derived.proposal.value,
+    review.derived.situation.value,
+  );
   const rejectedCreation = change.kind === 'create';
   const field = change.kind === 'update' ? 'markingId' : '';
   return (
@@ -204,8 +212,9 @@ function RemovedAnnotationCard({
         <del class="annotation-removed-name">
           {annotationDisplayName(project, annotation)}
         </del>
-        {change.kind === 'remove' && (
-          <Flag icon="minus">{t('review.panel.willBeRemoved')}</Flag>
+        {flag === 'pending' && <Flag icon="minus">{t('review.panel.willBeRemoved')}</Flag>}
+        {flag === 'removed' && (
+          <Flag icon="minus">{t('review.panel.removedByProposal')}</Flag>
         )}
         {rejectedCreation && (
           <Flag icon="close">{t('review.panel.creationRejected')}</Flag>
