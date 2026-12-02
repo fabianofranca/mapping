@@ -2,7 +2,7 @@
  * Component engine: the smooth curve of the `polyline` node (`curve: "smooth"`, decision 12 of #3436).
  * Pure: mapped points go in, path data comes out.
  *
- * It is the monotone cubic in x of Fritsch–Carlson, as d3's `curveMonotoneX`: a cubic Bézier per
+ * It is the monotone cubic in x of Fritsch–Carlson, as d3's `curveMonotoneX`: a cubic Bezier per
  * segment that passes through every point and never overshoots between two of them (a peak or a flat
  * stretch stays a peak or a flat stretch). A segment whose x does not increase is drawn straight, and
  * the points on each side of it are the ends of their own curve.
