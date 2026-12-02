@@ -320,7 +320,7 @@ describe('RP5 (#3529): docs/FLOW.md and docs/PROCESS.md', () => {
   });
 
   it('adds the RP5 item to the changelog', () => {
-    const log = read('changelog/runner-protocol.md');
+    const log = read('changelog/2026-12-02-runner-protocol.md');
     expect(log).toMatch(/\(RP5\)/);
     expect(log).toContain('implementar-fila');
   });

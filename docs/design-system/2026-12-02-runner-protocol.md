@@ -1,4 +1,4 @@
-# Runner protocol for stages pinned to another harness — [Não lançado] (épico `epic/runner-protocol`)
+# Runner protocol for stages pinned to another harness — 2026-12-02 (épico `epic/runner-protocol`)
 
 ## Pendências
 
@@ -6,7 +6,7 @@ None. The epic only touches the delivery workflow (process documents, scripts an
 
 ## Sincronização
 
-Nothing to write to the **Mapping** artifact: the epic does not change a component, token or icon of the app.
+Sem impacto no artefato **Mapping**: the epic does not change a component, token or icon of the app.
 
 ## Ficou sem gravar
 
