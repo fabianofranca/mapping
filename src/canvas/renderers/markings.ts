@@ -195,25 +195,26 @@ function destroyNode(node: MarkingNode): void {
 /** Markings in drawing order (each root's tree whole, in array order), once per project version. */
 const topDownMarkings = memoByProject((p: Project) => topDown(p.markings));
 
+function sameCreatedName(a: CreatedName, b: CreatedName | undefined): boolean {
+  return (
+    b !== undefined &&
+    a.id === b.id &&
+    a.name === b.name &&
+    a.rect.x === b.rect.x &&
+    a.rect.y === b.rect.y &&
+    a.rect.width === b.rect.width &&
+    a.rect.height === b.rect.height
+  );
+}
+
+function sameCreatedNames(a: readonly CreatedName[], b: readonly CreatedName[]): boolean {
+  return a.length === b.length && a.every((n, i) => sameCreatedName(n, b[i]));
+}
+
 /**
  * Marking nodes, reused between frames (one group per marking). The floating ones go to
  * `floatingParent`, above everything (containers, components and the other markings' borders).
  */
-function sameCreatedNames(a: readonly CreatedName[], b: readonly CreatedName[]): boolean {
-  return (
-    a.length === b.length &&
-    a.every(
-      (n, i) =>
-        n.id === b[i]?.id &&
-        n.name === b[i]?.name &&
-        n.rect.x === b[i]?.rect.x &&
-        n.rect.y === b[i]?.rect.y &&
-        n.rect.width === b[i]?.rect.width &&
-        n.rect.height === b[i]?.rect.height,
-    )
-  );
-}
-
 export class MarkingRenderer implements ReviewLabelSource {
   private readonly layer: Konva.Container;
   private readonly floatingParent: Konva.Container;

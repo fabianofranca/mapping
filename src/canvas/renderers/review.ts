@@ -321,6 +321,66 @@ function containerRect(
   return container && placement ? imageCanvasRect(container, placement) : null;
 }
 
+/**
+ * Styles the names and splits them: `floating` are the ones `placeReviewLabels` positions (the
+ * removed ones, when `floats`), `fixed` the ones that stay above their box.
+ */
+function splitNames(
+  shown: readonly ShownShape[],
+  frame: ReviewFrame,
+  floats: boolean,
+): { fixed: ShownShape[]; floating: ShownShape[] } {
+  const fixed: ShownShape[] = [];
+  const floating: ShownShape[] = [];
+  const zoom = frame.viewport.scale;
+  for (const item of shown) {
+    if (!nameStyle(item.node, item.shape, zoom, frame.tokens)) continue;
+    (floats && item.shape.kind === 'removed' ? floating : fixed).push(item);
+  }
+  return { fixed, floating };
+}
+
+/** The labels of a frame that `placeReviewLabels` positions: their requests and their texts. */
+class LabelBatch {
+  private readonly texts = new Map<string, KonvaText>();
+  private readonly requests: LabelRequest[] = [];
+
+  constructor(
+    private readonly zoom: number,
+    private readonly line: number,
+  ) {}
+
+  add(
+    key: string,
+    text: KonvaText,
+    anchor: Rect,
+    places: LabelRequest['places'],
+    container: Rect | null,
+  ): void {
+    this.texts.set(key, text);
+    this.requests.push({
+      key,
+      anchor: scaled(anchor, this.zoom),
+      size: { width: text.getTextWidth() * this.zoom, height: this.line },
+      places,
+      container: container ? scaled(container, this.zoom) : null,
+    });
+  }
+
+  /** Places every label against `obstacles` and moves its text (truncated ones get an ellipsis). */
+  place(obstacles: readonly Rect[]): void {
+    for (const spot of placeReviewLabels(obstacles, this.requests)) {
+      this.texts.get(spot.key)?.setAttrs({
+        x: spot.x / this.zoom,
+        y: spot.y / this.zoom,
+        width: spot.truncated ? spot.width / this.zoom : undefined,
+        height: spot.truncated ? this.line / this.zoom : undefined,
+        ellipsis: spot.truncated,
+      });
+    }
+  }
+}
+
 /** A shape drawn in this frame, with its node and rectangle (canvas), waiting for its name. */
 interface ShownShape {
   readonly shape: ReviewShape;
@@ -531,82 +591,69 @@ export class ReviewRenderer {
     obstacles: Rect[],
     seenNames: Set<string>,
   ): void {
-    const { review, tokens, project } = frame;
+    const { review, tokens } = frame;
     const zoom = frame.viewport.scale;
-    const line = tokens.type.name.line;
     const placed = this.style === 'review' && review !== null;
-    const moved = new Map<string, KonvaText>();
-    const requests: LabelRequest[] = [];
-    const index = project ? projectIndex(project) : null;
-    const request = (
-      key: string,
-      text: KonvaText,
-      anchor: Rect,
-      places: LabelRequest['places'],
-      container: Rect | null,
-    ): void => {
-      moved.set(key, text);
-      requests.push({
-        key,
-        anchor: scaled(anchor, zoom),
-        size: { width: text.getTextWidth() * zoom, height: line },
-        places,
-        container: container ? scaled(container, zoom) : null,
-      });
-    };
-    const fixed: ShownShape[] = [];
-    const floating: ShownShape[] = [];
-    for (const item of shown) {
-      const named = nameStyle(item.node, item.shape, zoom, tokens);
-      if (!named) continue;
-      const free = placed && item.shape.kind === 'removed' && review?.view === 'both';
-      (free ? floating : fixed).push(item);
-    }
+    const { fixed, floating } = splitNames(
+      shown,
+      frame,
+      placed && review.view === 'both',
+    );
     for (const item of fixed) {
-      const text = item.node.name;
-      text.setAttrs({
-        x: item.rect.x,
-        y: item.rect.y - (line + 2) / zoom,
-        width: undefined,
-        height: undefined,
-        ellipsis: false,
-      });
-      if (placed) {
-        obstacles.push(
-          scaled(
-            { x: text.x(), y: text.y(), width: text.getTextWidth(), height: line / zoom },
-            zoom,
-          ),
-        );
-      }
-      this.drawStrike(item.node, item.shape.kind === 'removed', zoom, tokens);
+      this.drawFixedName(item, zoom, tokens, placed ? obstacles : null);
     }
-    if (placed && labels) {
-      for (const name of labels.createdNames) {
-        seenNames.add(name.id);
-        const text = this.createdName(name.id);
-        styleName(text, name.name, zoom, tokens);
-        request(`created:${name.id}`, text, name.rect, ['top-start'], null);
-      }
-      obstacles.push(...labels.headerRects().map((r) => scaled(r, zoom)));
-    }
+    const batch = new LabelBatch(zoom, tokens.type.name.line);
+    if (placed && labels) this.addCreated(batch, labels, frame, obstacles, seenNames);
+    const index = frame.project ? projectIndex(frame.project) : null;
     for (const item of floating) {
       const container = containerRect(item.shape, index, placements);
-      request(item.shape.key, item.node.name, item.rect, LABEL_PLACES, container);
+      batch.add(item.shape.key, item.node.name, item.rect, LABEL_PLACES, container);
     }
-    const spots = placeReviewLabels(obstacles, requests);
-    for (const spot of spots) {
-      const text = moved.get(spot.key);
-      if (!text) continue;
-      text.setAttrs({
-        x: spot.x / zoom,
-        y: spot.y / zoom,
-        width: spot.truncated ? spot.width / zoom : undefined,
-        height: spot.truncated ? line / zoom : undefined,
-        ellipsis: spot.truncated,
-      });
-    }
+    batch.place(obstacles);
     for (const item of floating) this.drawStrike(item.node, true, zoom, tokens);
+  }
+
+  /** The created names go to the batch (top-start only); the headers become obstacles. */
+  private addCreated(
+    batch: LabelBatch,
+    labels: ReviewLabelSource,
+    frame: ReviewFrame,
+    obstacles: Rect[],
+    seenNames: Set<string>,
+  ): void {
+    const zoom = frame.viewport.scale;
+    for (const name of labels.createdNames) {
+      seenNames.add(name.id);
+      const text = this.createdName(name.id);
+      styleName(text, name.name, zoom, frame.tokens);
+      batch.add(`created:${name.id}`, text, name.rect, ['top-start'], null);
+    }
+    obstacles.push(...labels.headerRects().map((r) => scaled(r, zoom)));
+  }
+
+  /** A name that stays above its box; in the review it is also an obstacle (screen px). */
+  private drawFixedName(
+    item: ShownShape,
+    zoom: number,
+    tokens: CanvasTokens,
+    obstacles: Rect[] | null,
+  ): void {
+    const line = tokens.type.name.line;
+    const text = item.node.name;
+    text.setAttrs({
+      x: item.rect.x,
+      y: item.rect.y - (line + 2) / zoom,
+      width: undefined,
+      height: undefined,
+      ellipsis: false,
+    });
+    obstacles?.push(
+      scaled(
+        { x: text.x(), y: text.y(), width: text.getTextWidth(), height: line / zoom },
+        zoom,
+      ),
+    );
+    this.drawStrike(item.node, item.shape.kind === 'removed', zoom, tokens);
   }
 
   /** The node of the created marking's name (one text per marking, on the review layer). */
