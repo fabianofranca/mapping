@@ -631,7 +631,7 @@ export function ReviewHeader({ target, whole = null }: ReviewHeaderProps) {
             }}
           />
         )}
-        {rejected && (
+        {rejected && open && (
           <span class="review-note-hint muted">{t('review.note.suggested')}</span>
         )}
       </div>

@@ -6,7 +6,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/preact';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   addAnnotation,
   renameAnnotation,
@@ -174,6 +174,32 @@ describe('What changes', () => {
       expect(document.activeElement).toBe(row);
       expect(row?.classList.contains('is-target')).toBe(true);
     });
+  });
+
+  it('keeps the place of the reader: paging or collapsing does not scroll the selected row back', async () => {
+    let base: Project = sampleProject();
+    const entries = Array.from({ length: 30 }, (_, i) => ({
+      id: `X${i}`,
+      key: `k${i}`,
+      value: 'a',
+    }));
+    base = addAnnotation(base, { id: 'A8', markingId: 'M3', layerId: 'L1', entries });
+    let after = base;
+    for (const e of entries)
+      after = updateEntry(after, 'A8', e.id, { key: e.key, value: 'b' });
+    const proposal = propose(base, after);
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = scrolled;
+    const h = await showReviewPanel(
+      { project: base, proposals: [proposal] },
+      { level: 'item', id: 'M3' },
+      { form: false },
+    );
+    act(() => h.review.select({ level: 'change', id: proposal.changes[0]?.id ?? '' }));
+    await waitFor(() => expect(scrolled).toHaveBeenCalledTimes(1));
+    fireEvent.click(within(section()).getByRole('button', { name: 'Show 18 more' }));
+    expect(section().querySelectorAll('.what-changes-row')).toHaveLength(30);
+    expect(scrolled).toHaveBeenCalledTimes(1);
   });
 
   it('is in Portuguese in pt-BR', async () => {

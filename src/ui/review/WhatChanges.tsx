@@ -231,9 +231,18 @@ function useRevealSelectedChange(args: RevealArgs) {
   const request = target ? review.markRequest.value : null;
   const asked = request?.changeId === target ? (request?.seq ?? 0) : 0;
   const located = useOpenSelectedGroup(args, target);
+  // Once per selected change: paging or collapsing afterwards must not pull the reader back.
+  const scrolledFor = useRef<string | null>(null);
   useLayoutEffect(() => {
-    if (!target || !located) return;
-    rowOf(host, target)?.scrollIntoView?.({ block: 'nearest' });
+    if (!target) {
+      scrolledFor.current = null;
+      return;
+    }
+    if (!located || scrolledFor.current === target) return;
+    const row = rowOf(host, target);
+    if (!row) return;
+    scrolledFor.current = target;
+    row.scrollIntoView?.({ block: 'nearest' });
   }, [host, target, located, collapsed, limits]);
   useLayoutEffect(() => {
     if (asked === 0 || !target || !takesFocus) return;

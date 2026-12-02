@@ -363,6 +363,22 @@ describe('rejection hint (bug #3205)', () => {
     expect(actions.contains(hint) || actions.nextElementSibling === hint).toBe(true);
   });
 
+  it('is not shown once the proposal is closed: there is no note button to use it with', async () => {
+    const { proposal, ids } = richScenario();
+    const rejected = {
+      ...proposal,
+      decisions: {
+        [ids.name]: { state: 'rejected' as const, at: '2026-01-01T00:00:00.000Z' },
+      },
+    };
+    const h = await showReviewPanel(
+      { proposals: [{ ...rejected, status: 'rejected' }] },
+      { level: 'item', id: 'M1' },
+    );
+    expect(h.review.derived.proposal.value?.status).toBe('rejected');
+    expect(screen.queryByText(/Leave a note on what to change/)).toBeNull();
+  });
+
   it('is in Portuguese in pt-BR', async () => {
     locale.value = 'pt-BR';
     const { proposal, ids } = richScenario();
