@@ -83,25 +83,41 @@
       "id": "phone",
       "name": "Phone",
       "width": 360,
-      "height": 800
+      "height": 800,
+      "background": { "$token": "background" }
     },
     {
       "id": "phone-large",
       "name": "Large phone",
       "width": 412,
-      "height": 915
+      "height": 915,
+      "background": { "$token": "background" }
     },
     {
       "id": "tablet",
       "name": "Tablet",
       "width": 800,
-      "height": 1280
+      "height": 1280,
+      "background": { "$token": "background" }
     },
     {
       "id": "desktop",
       "name": "Desktop",
       "width": 1440,
-      "height": 900
+      "height": 900,
+      "background": { "$token": "background" }
+    }
+  ],
+  "containerClasses": [
+    {
+      "id": "window",
+      "name": "Window",
+      "by": "width",
+      "classes": [
+        { "id": "compact", "name": "Compact", "below": 600 },
+        { "id": "medium", "name": "Medium", "below": 840 },
+        { "id": "expanded", "name": "Expanded" }
+      ]
     }
   ],
   "fonts": [
@@ -12406,6 +12422,14 @@
             "role": "button",
             "label": {
               "fields": ["label"]
+            },
+            "variants": {
+              "field": "style",
+              "cases": {
+                "filter": { "role": "checkbox" },
+                "filter-elevated": { "role": "checkbox" },
+                "input": { "role": "checkbox" }
+              }
             },
             "parts": [
               {
