@@ -4,6 +4,7 @@
 // (decision 5), per-tool lease TTL (decision 14), pin scope (decision 2) and the `code_review` derivation (decision 19).
 import { execFileSync, spawnSync } from 'node:child_process';
 import {
+  chmodSync,
   existsSync,
   mkdtempSync,
   readdirSync,
@@ -927,6 +928,67 @@ describe('RP2: pin scope follows the pinned tool routing.job_kinds (decision 2)'
   });
 });
 
+describe('RP2: the claim re-check after a push race keeps the pin scope (review finding)', () => {
+  it('does not lose a claim of a job outside the pinned tool job_kinds when the first push is rejected', () => {
+    const tools = {
+      'tool-a': {
+        max_slots: 2,
+        capabilities: ['code'],
+        tiers: ['standard', 'fast'],
+        routing: { mode: 'only', job_kinds: ['phase', 'fix'] },
+      },
+      'tool-b': {
+        max_slots: 2,
+        capabilities: ['code', 'browser-xvfb'],
+        tiers: ['standard', 'fast'],
+      },
+    };
+    const { bare, clone } = createBareAndClone(tools, [
+      makeRow({
+        issue: '#302',
+        stage: 'Testador',
+        phases: 'T1:ok',
+        plan: makePlan({ epico: 'epic/two', fases: 'T1:#321:medium' }),
+        toolPin: 'tool-a',
+      }),
+    ]);
+    const other = path.join(root, 'other-clone');
+    execFileSync('git', ['clone', '--branch', 'main', bare, other]);
+    git(other, 'config', 'user.name', 'Other');
+    git(other, 'config', 'user.email', 'other@example.com');
+    // The first push of the claim is rejected: the hook moves origin ahead once, so `claim` rebases and re-checks.
+    const mark = path.join(root, 'hook-ran');
+    const hook = path.join(clone, '.git', 'hooks', 'pre-push');
+    writeFileSync(
+      hook,
+      [
+        '#!/bin/sh',
+        `if [ ! -f "${mark}" ]; then`,
+        `  touch "${mark}"`,
+        '  unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE',
+        `  echo x >> "${other}/other.txt"`,
+        `  git -C "${other}" add -A && git -C "${other}" commit -qm other && git -C "${other}" push -q origin HEAD:main`,
+        'fi',
+        'exit 0',
+        '',
+      ].join('\n'),
+    );
+    chmodSync(hook, 0o755);
+    const res = runPainel(
+      'claim',
+      clone,
+      '302-tester',
+      '--tool',
+      'tool-b',
+      '--runner',
+      RUNNER_SESSION,
+    );
+    expect(existsSync(mark)).toBe(true);
+    expect(res.status, res.stdout + res.stderr).toBe(0);
+    expect(res.stdout).toContain('claimed: 302-tester');
+  });
+});
+
 describe('RP2: the row field review and the code_review derivation (decision 19)', () => {
   function reviewRow(overrides: JsonObj = {}) {
     return makeRow({
@@ -997,5 +1059,78 @@ describe('RP2: the row field review and the code_review derivation (decision 19)
     const res = runPainel('next', store, '--tool', 'tool-b');
     expect(res.stdout.trim()).toContain('next: 401-code_review');
     expect(runPainel('jobs', store).stdout).not.toContain('pinned to');
+  });
+});
+
+describe('RP2: reconcile keeps a finished epic out of the failure paths of its code_review job (review finding)', () => {
+  function reviewStore() {
+    const store = initStore({
+      'tool-a': { max_slots: 2, capabilities: ['code'], tiers: ['standard'] },
+    });
+    writeState(store, [
+      makeRow({
+        issue: '#401',
+        status: CONCLUDED,
+        stage: '',
+        phases: 'P1:ok',
+        phasesTotal: 1,
+        phasesDone: 1,
+        review: 'pending',
+        plan: makePlan({ epico: 'epic/four', fases: 'P1:#411:medium' }),
+      }),
+    ]);
+    return store;
+  }
+
+  function drop(store: string, name: string, outcome: string) {
+    writeJson(path.join(store, 'events', 'inbox', name), {
+      v: 1,
+      type: 'job_result',
+      job: '401-code_review',
+      tool: 'tool-a',
+      runner: 'r1',
+      attempt: 1,
+      outcome,
+      at: NOW,
+      note: 'n',
+    });
+  }
+
+  function rowOf(store: string): JsonObj {
+    return readJson<JsonObj[]>(path.join(store, 'state', 'queue.json'))[0] as JsonObj;
+  }
+
+  it('sets review=done on a done result, so the job is not derived again', () => {
+    const store = reviewStore();
+    drop(store, '20261201T120000Z-tool-a-401-code_review.json', 'done');
+    const res = runPainel('reconcile', store);
+    expect(res.status, res.stdout + res.stderr).toBe(0);
+    expect(rowOf(store).review).toBe('done');
+    expect(existsSync(path.join(store, 'jobs', '401-code_review.json'))).toBe(false);
+  });
+
+  it('never turns the finished row into falhou, after failed results or a double lease expiry', () => {
+    const store = reviewStore();
+    for (let i = 1; i <= 3; i += 1) {
+      drop(store, `2026120112000${i}Z-tool-a-401-code_review.json`, 'failed');
+      expect(runPainel('reconcile', store).status).toBe(0);
+    }
+    expect(rowOf(store).status).toBe(CONCLUDED);
+    expect(rowOf(store).review).toBe('pending');
+
+    for (let i = 0; i < 2; i += 1) {
+      writeJson(path.join(store, 'leases', '401-code_review.json'), {
+        v: 1,
+        job: '401-code_review',
+        tool: 'tool-a',
+        runner: 'r1',
+        attempt: 1,
+        claimed_at: '2026-12-01T10:00:00Z',
+        heartbeat_at: '2026-12-01T10:00:00Z',
+        expires_at: '2026-12-01T11:00:00Z',
+      });
+      expect(runPainel('reconcile', store).status).toBe(0);
+    }
+    expect(rowOf(store).status).toBe(CONCLUDED);
   });
 });

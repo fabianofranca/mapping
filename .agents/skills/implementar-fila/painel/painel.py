@@ -4961,7 +4961,8 @@ def cmd_claim(a):
         live2 = {k: v for k, v in read_live_leases(repo_dir, current_now).items() if k != job_id}
         leased2 = read_lease_job_ids(repo_dir) - {job_id}
         elig2, _, reason2 = check_tool_job_eligibility(
-            job2, row2, tool_id, tool_entry2, live2, leased_job_ids=leased2
+            job2, row2, tool_id, tool_entry2, live2, leased_job_ids=leased2,
+            tools_map=(tools_cfg2 or {}).get("tools", {}),
         )
         if not elig2:
             reset_to_remote(repo_dir, remote, branch)
@@ -5400,6 +5401,10 @@ def handle_failed_attempt(parser, state_dir, job, job_overrides, existing_jobs, 
         cur_attempt = 1
     if cur_attempt >= max_attempts:
         step_text = f"{job['kind']} failed {cur_attempt} times: {note or 'failed'}"
+        if job["kind"] == "code_review":
+            # the row is already finished (`concluída`): a failing review is only logged, never a failed stage
+            run_batch_subcmd(parser, state_dir, ["log", "--", f"{job['issue']}: {step_text}"])
+            return
         run_batch_subcmd(parser, state_dir, ["row", job["issue"], "status=falhou", f"step={step_text}"])
     else:
         ov["attempt"] = cur_attempt + 1
@@ -5568,6 +5573,8 @@ def cmd_reconcile(a):
                         else:
                             run_batch_subcmd(parser, state_dir, ["row", issue, "stage=Correção"])
                             run_batch_subcmd(parser, state_dir, ["phase", issue, f"CL{next_cl}=open"])
+                elif kind == "code_review":
+                    run_batch_subcmd(parser, state_dir, ["row", issue, "review=done"])
                 elif kind == "fix":
                     run_batch_subcmd(parser, state_dir, ["phase", issue, f"{code}=ok"])
                     if ev["retest"] == "no":
@@ -5655,9 +5662,10 @@ def cmd_reconcile(a):
                     ov["expiries"] = new_exp
                     if new_exp >= 2:
                         step_msg = f"{jid}: lease expired twice without a result"
-                        run_batch_subcmd(
-                            parser, state_dir, ["row", job["issue"], "status=esperando dono", f"step={step_msg}"]
-                        )
+                        if job.get("kind") != "code_review":  # a finished row stays `concluída`; the log line is enough
+                            run_batch_subcmd(
+                                parser, state_dir, ["row", job["issue"], "status=esperando dono", f"step={step_msg}"]
+                            )
                         run_batch_subcmd(parser, state_dir, ["log", step_msg])
 
         if BATCH.dirty:
