@@ -56,6 +56,10 @@ export const componentMessages = {
     'the image node does not accept hug: the layout does not depend on the downloaded image',
   'component.imageNoIntrinsic':
     'the image node does not accept min-content or max-content: the layout does not depend on the downloaded image',
+  'component.polylineNoHug':
+    'the polyline node does not accept hug: the layout does not depend on the data',
+  'component.polylineNoIntrinsic':
+    'the polyline node does not accept min-content or max-content: the layout does not depend on the data',
   'component.notGreaterThan': 'cannot be greater than {max}',
   'component.expectedSides': 'expected a list of sides',
   'component.expectedOneSide': 'expected at least one side',
