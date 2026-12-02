@@ -1,7 +1,7 @@
 import type { ReadonlySignal } from '@preact/signals';
 import { createContext, type ComponentChildren } from 'preact';
 import { useContext } from 'preact/hooks';
-import type { Entry } from '../model';
+import type { Entry, Layer } from '../model';
 import type { DetailsSection } from '../store/ui';
 
 // Details extension point (phase 9.5): the normal panels (`MarkingPanel`,
@@ -67,6 +67,12 @@ export interface DetailsExtension {
     markingId: string,
     layerId: string,
   ) => readonly RemovedAnnotation[];
+  /**
+   * Layers that are not in the shown project (the proposal drops a free layer with its last
+   * annotation) but still have an annotation of this marking to draw struck through, in the
+   * order of the current project.
+   */
+  readonly removedLayers: (markingId: string) => readonly Layer[];
   /** Pairs that left the free annotation, to draw struck through where they were. */
   readonly removedEntries: (annotationId: string) => readonly RemovedEntry[];
   /** New rows and the note of those that went away from a table field, or `null`. */

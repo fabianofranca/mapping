@@ -161,6 +161,27 @@ describe('Details — New layer…', () => {
     ).toHaveLength(0);
   });
 
+  it('Enter on the color dot or a palette swatch opens the palette and picks the color, it does not create the layer', async () => {
+    const { harness, user } = await openForm();
+    const before = harness.project().layers.length;
+    await user.type(screen.getByRole('textbox', { name: t('layer.name') }), 'Questions');
+    const dot = screen.getByRole('button', { name: t('layer.newColor') });
+    dot.focus();
+    await user.keyboard('{Enter}');
+    expect(harness.project().layers).toHaveLength(before);
+    const swatch = screen.getByRole('button', { name: '#E65100' });
+    swatch.focus();
+    await user.keyboard('{Enter}');
+    expect(harness.project().layers).toHaveLength(before);
+    expect(
+      screen
+        .getByRole('button', { name: t('layer.newColor') })
+        .getAttribute('data-color'),
+    ).toBe('#E65100');
+    await user.click(create());
+    expect(harness.project().layers.at(-1)?.color).toBe('#E65100');
+  });
+
   it('Esc goes back to the list, then closes with focus on the +', async () => {
     const { user } = await openForm();
     await user.keyboard('{Escape}');

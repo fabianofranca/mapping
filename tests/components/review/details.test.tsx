@@ -12,6 +12,7 @@ import {
   addAnnotation,
   addLayer,
   applySpecialization,
+  dropEmptiedLayers,
   removeAnnotation,
   removeEntry,
   removeLayer,
@@ -269,6 +270,21 @@ describe('Details in the review: the normal panel with the markers', () => {
     expect(
       screen.getByRole('button', { name: /^Annotation .* removed: removed, pending\./ }),
     ).toBeTruthy();
+  });
+
+  it('ghost: the annotation that empties a free layer keeps its card in the Proposed view (the layer leaves with it)', async () => {
+    const base = sampleProject();
+    // L2 holds A2 (M1) and A4 (M4): removing both empties it and the batch drops the layer.
+    const emptied = removeAnnotation(removeAnnotation(base, 'A2'), 'A4');
+    const after = dropEmptiedLayers(base, emptied);
+    expect(after.layers.some((l) => l.id === 'L2')).toBe(false);
+    await showLevel(
+      { project: base, proposals: [propose(base, after)] },
+      { level: 'item', id: 'M1' },
+    );
+    const ghost = document.querySelector('[data-annotation="A2"]') as HTMLElement | null;
+    expect(ghost).not.toBeNull();
+    expect(ghost?.classList.contains('annotation-removed')).toBe(true);
   });
 
   it('conflict: the amber marker and the popover with Current, Before and After', async () => {

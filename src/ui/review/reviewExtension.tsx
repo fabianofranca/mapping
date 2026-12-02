@@ -13,6 +13,7 @@ import {
   type Annotation,
   type Change,
   type JsonValue,
+  type Layer,
   type Project,
   type Proposal,
   type ReviewTarget,
@@ -368,6 +369,13 @@ export function reviewExtension(args: ReviewExtensionArgs): DetailsExtension {
     return result.sort((a, b) => a.index - b.index);
   };
 
+  const removedLayers = (markingId: string): Layer[] =>
+    current.layers.filter(
+      (layer) =>
+        !shownIndex.layers.has(layer.id) &&
+        removedAnnotations(markingId, layer.id).length > 0,
+    );
+
   const removedEntries = (annotationId: string): RemovedEntry[] => {
     const e = index.entities.get(annotationId);
     if (!e) return [];
@@ -447,6 +455,7 @@ export function reviewExtension(args: ReviewExtensionArgs): DetailsExtension {
     },
     sectionSummary,
     removedAnnotations,
+    removedLayers,
     removedEntries,
     tableRows,
     annotationPage: {

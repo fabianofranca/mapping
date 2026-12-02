@@ -134,6 +134,20 @@ type CreateStep =
     };
 
 /**
+ * The cards of an owner: only the layers it uses. A review keeps the card of a layer whose annotation the
+ * proposal removes, even when the layer leaves with it (decisions 8 and 32 of #3180).
+ */
+function cardsOf(project: Project, markingId: string, ext: DetailsExtension | null) {
+  return [...project.layers, ...(ext?.removedLayers(markingId) ?? [])]
+    .map((layer) => ({
+      layer,
+      annotations: annotationsOf(project, markingId, layer.id),
+      removed: ext?.removedAnnotations(markingId, layer.id) ?? [],
+    }))
+    .filter((g) => g.annotations.length > 0 || g.removed.length > 0);
+}
+
+/**
  * Annotations of the marking: pending items with links to the field and one LayerGroup per
  * layer with annotations (header in the layer's color, collapsible).
  */
@@ -161,13 +175,7 @@ export function AnnotationsPanel({
   const collapsed = ui.collapsed.value;
   // Only the layers this owner uses have a card; a review keeps the card of a layer whose annotation the
   // proposal removes (decisions 8 and 32 of #3180).
-  const byLayer = layers
-    .map((layer) => ({
-      layer,
-      annotations: annotationsOf(project, marking.id, layer.id),
-      removed: ext?.removedAnnotations(marking.id, layer.id) ?? [],
-    }))
-    .filter((g) => g.annotations.length > 0 || g.removed.length > 0);
+  const byLayer = cardsOf(project, marking.id, ext);
   const count = byLayer.reduce((n, g) => n + g.annotations.length, 0);
 
   // "Go to the annotation" (backlinks, pending items, creation, "pick and go" in the picker): the

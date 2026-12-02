@@ -147,7 +147,8 @@ function NewLayerForm({
         if (e.key === 'Escape') {
           e.stopPropagation();
           onBack();
-        } else if (e.key === 'Enter') {
+        } else if (e.key === 'Enter' && e.target === input.current) {
+          // Only the name field: Enter on the color dot, a swatch or Create keeps its own action.
           e.preventDefault();
           submit();
         }
