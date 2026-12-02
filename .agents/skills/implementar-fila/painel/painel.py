@@ -4280,14 +4280,18 @@ def build_queue_job(r, kind, code, effort, requires, inputs, epic, prev, ov, cur
     return job
 
 
-def phase_job_specs(r, plan_phases, row_phase_map, startable):
+def phase_job_specs(r, plan_phases, row_phase_map, startable, leased=()):
     """[(code, sub_issue, effort)] of the `phase` jobs of a row `em andamento` in `Fases` (decision 10 of #3536): every plan phase that is
-    `open`, plus the ones that start now by decision 7 (`startable`, from `phases_to_start`), in plan order. A row outside decision 7 (an
+    `open`, plus the ones that start now by decision 7 (`startable`, from `phases_to_start`) and the ones whose job holds a live lease (`leased`,
+    job ids: a claimed phase keeps its job while other rows fill the queue slots), in plan order. A row outside decision 7 (an
     incomplete ficha, a fast track) keeps today's single job: the first plan phase not `ok`."""
     if row_incomplete(r) or r.get("kind") == "via-rapida":
         return [spec for spec in plan_phases if row_phase_map.get(spec[0], "todo") != "ok"][:1]
     starting = startable if isinstance(startable, list) else []
-    return [spec for spec in plan_phases if row_phase_map.get(spec[0], "todo") == "open" or spec[0] in starting]
+    return [spec for spec in plan_phases
+            if row_phase_map.get(spec[0], "todo") == "open"
+            or (row_phase_map.get(spec[0], "todo") != "ok"
+                and (spec[0] in starting or job_id_for(r["issue"], "phase", spec[0]) in leased))]
 
 
 def derive_jobs(store_dir, mapping_dir=None, escalate_on_retry=True, job_overrides=None, q_override=None, meta_override=None):
@@ -4341,7 +4345,7 @@ def derive_jobs(store_dir, mapping_dir=None, escalate_on_retry=True, job_overrid
             kind = "via_rapida" if r.get("kind") == "via-rapida" else "epic_init"
         elif status == "em andamento":
             if stage == "Fases":
-                specs = phase_job_specs(r, plan_phases, row_phase_map, startable.get(r["issue"]))
+                specs = phase_job_specs(r, plan_phases, row_phase_map, startable.get(r["issue"]), live_leases)
                 if specs:
                     kind = "phase"
                     code, psub, effort = specs[0]
@@ -6188,12 +6192,12 @@ def phases_to_start(q, meta):
     (`paralelo` x phase slots, every `open` item of the started rows counted), in queue order."""
     slots = meta.get("phaseSlots") or DEFAULT_PHASE_SLOTS
     overall = (meta.get("paralelo") or DEFAULT_PARALELO) * slots - sum(
-        len(row_open_phases(r)) for r in q if r["status"] in STARTED_STATUS)
+        len(row_open_phases(r)) for r in q if r.get("status") in STARTED_STATUS)
     out = {}
-    for r in sorted(q, key=lambda x: x["order"]):
+    for r in sorted(q, key=lambda x: x.get("order", 0)):
         codes = plan_phase_codes(r.get("plan") or "")
         open_now = row_open_phases(r)
-        if (r["status"] != "em andamento" or r.get("stage") != "Fases" or r["kind"] == "via-rapida" or not codes
+        if (r.get("status") != "em andamento" or r.get("stage") != "Fases" or r.get("kind") == "via-rapida" or not codes
                 or row_incomplete(r) or any(PHASE_SM.fullmatch(c) for c in open_now)):
             continue
         state = dict(parse_row_phases(r.get("phases")))

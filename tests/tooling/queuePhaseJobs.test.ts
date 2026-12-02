@@ -183,6 +183,26 @@ describe('PP3: jobs derives one phase job per startable phase (decision 10 of #3
     expect(phaseJobs()).toEqual(['101-phase-P2']);
   });
 
+  it('a phase with a live lease keeps its job when the queue phase slots fill up before it is opened', () => {
+    const rows = [
+      makeRow(DIAMOND, 'P1:ok|P2:todo|P3:todo|P4:todo'),
+      makeRow(DIAMOND, 'P1:open|P2:todo|P3:todo|P4:todo', { order: 2, issue: '#102' }),
+    ];
+    writeState(rows, { paralelo: 1, phaseSlots: 1 });
+    expect(phaseJobs()).toEqual(['102-phase-P1']);
+    writeJson(path.join(store, 'leases', '101-phase-P2.json'), {
+      v: 1,
+      job: '101-phase-P2',
+      tool: 'tool-a',
+      runner: 'r1',
+      attempt: 1,
+      claimed_at: '2026-12-02T09:50:00Z',
+      heartbeat_at: '2026-12-02T09:55:00Z',
+      expires_at: '2026-12-02T11:00:00Z',
+    });
+    expect(phaseJobs()).toEqual(['101-phase-P2', '102-phase-P1']);
+  });
+
   it('a row that is not em andamento in Fases derives no phase job', () => {
     writeState([
       makeRow(DIAMOND, 'P1:ok|P2:todo|P3:todo|P4:todo', { stage: 'Testador' }),
