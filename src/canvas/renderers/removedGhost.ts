@@ -1,0 +1,136 @@
+// The faded layer of what leaves in the review's Both view (stage #3206, RV2): the image or
+// background of the removed containers and the component drawings of the removed markings, in ONE
+// group at the bottom of the components layer (under the drawings of what stays and what comes),
+// at `opacity.ancestor`. The outline, the struck name and the `−`
+// badge are the review renderer's. Konva details live here; the data comes from `removedGhost.ts`.
+import Konva from 'konva/lib/Core';
+import type { Placement, Rect } from '../../model';
+import type { ComponentLayerRenderer } from '../components/componentLayer';
+import { visibleArea, type Frame } from '../frame';
+import type { CanvasTokens } from '../theme';
+import { ImageRenderer } from './images';
+import type { MakeDrawings } from './quickGhost';
+
+export type RemovedFrame = Pick<
+  Frame,
+  'removedGhost' | 'bitmaps' | 'tokens' | 'viewport' | 'size' | 'filter' | 'locale'
+>;
+
+const NO_DRAWINGS: Frame['drawings'] = new Map();
+
+export class RemovedGhostRenderer {
+  private readonly root = new Konva.Group({ listening: false, name: 'review-removed' });
+  private readonly imagesGroup = new Konva.Group({ listening: false });
+  private readonly images: ImageRenderer;
+  private readonly drawingsGroup = new Konva.Group({ listening: false });
+  private drawings: ComponentLayerRenderer;
+  private palette: CanvasTokens['component'] | null = null;
+  private active = false;
+  /** An embedded image of a faded drawing finished loading: the next frame redoes the layer. */
+  private stale = false;
+
+  constructor(
+    private readonly layer: Konva.Layer,
+    private readonly makeDrawings: MakeDrawings,
+  ) {
+    this.root.add(this.imagesGroup, this.drawingsGroup);
+    this.images = new ImageRenderer(this.imagesGroup);
+    this.drawings = makeDrawings(this.drawingsGroup, () => {
+      this.stale = true;
+    });
+  }
+
+  /** An image of a faded drawing finished loading: `render` must run even if the frame did not change. */
+  get isStale(): boolean {
+    return this.stale;
+  }
+
+  /**
+   * Updates the layer for `frame`. `placements` are the drawn project's (a removed container brings its
+   * own). Returns `true` if it touched any node (the layer needs a draw).
+   */
+  render(frame: RemovedFrame, placements: ReadonlyMap<string, Placement>): boolean {
+    const ghost = frame.removedGhost ?? null;
+    if (ghost === null) return this.clear(frame, placements);
+    const { tokens } = frame;
+    if (this.palette !== null && tokens.component !== this.palette) {
+      // The placeholder colors are fixed when a drawing is mounted: a new theme, new drawings.
+      this.drawings.destroy();
+      this.drawings = this.makeDrawings(this.drawingsGroup, () => {
+        this.stale = true;
+      });
+    }
+    this.palette = tokens.component;
+    this.stale = false;
+    this.active = true;
+    // Born on the first review that removes something, so nothing else changes the layer's children.
+    if (this.root.getParent() === null) this.layer.add(this.root);
+    this.root.moveToBottom();
+    this.root.visible(true);
+    this.root.opacity(tokens.opacity.ancestor);
+    const own = this.images.render({
+      project: ghost.project,
+      preview: null,
+      bitmaps: frame.bitmaps,
+      tokens,
+      viewport: frame.viewport,
+      filter: frame.filter,
+      locale: frame.locale,
+    });
+    const scale = frame.viewport.scale;
+    this.drawings.render(
+      ghost.drawings,
+      () => true,
+      new Map([...own, ...placements]),
+      scale,
+      visibleArea(frame.size, frame.viewport),
+    );
+    return true;
+  }
+
+  /** Pan: the drawings are born on demand (only on screen). Returns `true` if any node changed. */
+  reveal(area: Rect, scale: number): boolean {
+    return this.active && this.drawings.reveal(area, scale);
+  }
+
+  /** The drawings of the markings whose remote images changed (`null`: all of them). */
+  refreshImages(urls: ReadonlySet<string> | null): boolean {
+    return this.drawings.refreshImages(urls);
+  }
+
+  /** The drawings of the markings whose package images finished decoding. */
+  refreshPackageImages(keys: ReadonlySet<string>): boolean {
+    return this.drawings.refreshPackageImages(keys);
+  }
+
+  /** Number of faded component drawings mounted. */
+  get size(): number {
+    return this.drawings.size;
+  }
+
+  private clear(
+    frame: RemovedFrame,
+    placements: ReadonlyMap<string, Placement>,
+  ): boolean {
+    if (!this.active) return false;
+    this.active = false;
+    this.stale = false;
+    this.root.visible(false);
+    this.images.render({
+      project: null,
+      preview: null,
+      bitmaps: frame.bitmaps,
+      tokens: frame.tokens,
+      viewport: frame.viewport,
+      filter: frame.filter,
+      locale: frame.locale,
+    });
+    this.drawings.render(NO_DRAWINGS, () => true, placements, frame.viewport.scale, null);
+    return true;
+  }
+
+  destroy(): void {
+    this.drawings.destroy();
+    this.root.destroy();
+  }
+}

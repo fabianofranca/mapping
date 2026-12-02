@@ -17,6 +17,8 @@ const FAMILIES: Record<string, readonly string[]> = {
     'cv-select-secondary',
     'cv-invalid',
     'cv-warning',
+    'cv-review-in',
+    'cv-review-out',
     'cv-name-tag',
   ],
   layers: ['layer-01', 'layer-10'],

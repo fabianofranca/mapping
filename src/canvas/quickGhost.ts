@@ -92,7 +92,9 @@ function reviewOf(
     types: new Map(p.changes.map((c) => [c.id, changeType(c)])),
     conflicts: conflictsOf(p, committed),
     invalid: NO_IDS,
-    view: 'after',
+    // 'both' (not 'after') only so that the quick review keeps its look (stage #3206): the old
+    // rectangle of a moved marking stays as a ghost entry. The result is still the After look.
+    view: 'both',
     current: committed,
     drawn: view.preview,
   });

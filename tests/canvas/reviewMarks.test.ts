@@ -45,12 +45,12 @@ function marks(
     invalid: new Set(extra.invalid ?? []),
     view,
     current: base,
-    drawn: view === 'both' ? proposedDisplay(preview, p) : base,
+    drawn: view === 'before' ? base : proposedDisplay(preview, p),
   });
 }
 
 describe('reviewMarks', () => {
-  it('Proposed: created dashed, moved with a ghost at the old position, changed double', () => {
+  it('Both: created solid in, moved solid in with the old rectangle out, changed double', () => {
     const { base, proposal } = richScenario();
     const m = marks(proposal, base, 'both');
     expect(m.markings.get('M5')).toEqual({
@@ -59,7 +59,12 @@ describe('reviewMarks', () => {
       badges: ['created'],
     });
     expect(m.images.get('I3')).toEqual({ line: 'created', badges: ['created'] });
-    expect(m.markings.get('M4')).toEqual({ line: null, dim: false, badges: ['moved'] });
+    expect(m.markings.get('M4')).toEqual({
+      line: null,
+      dim: false,
+      badges: ['moved'],
+      outlineIn: true,
+    });
     expect(m.markings.get('M1')).toEqual({
       line: 'changed',
       dim: false,
@@ -68,19 +73,34 @@ describe('reviewMarks', () => {
     expect(m.ghosts).toEqual([
       expect.objectContaining({
         key: 'moved:M4',
+        kind: 'moved',
         rect: { x: 0, y: 0, width: 100, height: 100 },
       }),
     ]);
   });
 
-  it('Current: the created one does not appear; the ghost of the moved one is at the new position', () => {
+  it('Before: the created one does not appear; the moved one is outlined out at its current place', () => {
     const { base, proposal } = richScenario();
     const m = marks(proposal, base, 'before');
     expect(m.markings.has('M5')).toBe(false);
     expect(m.images.has('I3')).toBe(false);
-    expect(m.ghosts.map((g) => [g.key, g.rect])).toEqual([
-      ['moved:M4', { x: 10, y: 10, width: 100, height: 100 }],
+    expect(m.ghosts.map((g) => [g.key, g.kind, g.rect])).toEqual([
+      ['moved:M4', 'moved', { x: 0, y: 0, width: 100, height: 100 }],
     ]);
+    // The moved marking itself is not outlined in (the new place is not drawn in Before).
+    expect(m.markings.get('M4')?.outlineIn).toBeUndefined();
+  });
+
+  it('After: what comes is outlined as in Both and nothing that leaves is drawn', () => {
+    const { base, proposal } = richScenario();
+    const both = marks(proposal, base, 'both');
+    const after = marks(proposal, base, 'after');
+    expect(after.markings).toEqual(both.markings);
+    expect(after.images).toEqual(both.images);
+    expect(after.ghosts).toEqual([]);
+    expect(after.removed).toEqual([]);
+    const removal = propose(sampleProject(), removeMarking(sampleProject(), 'M3'));
+    expect(marks(removal, sampleProject(), 'after').removed).toEqual([]);
   });
 
   it('rejected: dotted and dimmed with ✕ only in the Current view', () => {
@@ -231,7 +251,7 @@ describe('reviewMarks', () => {
     }
   });
 
-  it('removed: hatching with the name (struck through) in both views', () => {
+  it('removed: the shape with the name (struck through) in Both and Before, none in After', () => {
     const base = sampleProject();
     const p = propose(base, removeMarking(base, 'M3'));
     for (const view of ['both', 'before'] as const) {
@@ -239,6 +259,9 @@ describe('reviewMarks', () => {
       expect(m.removed).toEqual([
         expect.objectContaining({
           key: 'marking:M3',
+          kind: 'removed',
+          entity: 'marking',
+          id: 'M3',
           // pt-BR kept: shared fixture data (sampleProject) asserted by tests/model, tests/components
           name: 'Fechadura',
           badges: ['removed'],
@@ -252,10 +275,15 @@ describe('reviewMarks', () => {
     const { base, proposal, ids } = richScenario();
     expect(
       marks(proposal, base, 'both', { conflicts: [ids.rect] }).markings.get('M4'),
-    ).toEqual({ line: null, dim: false, badges: ['conflict', 'moved'] });
+    ).toEqual({ line: null, dim: false, badges: ['conflict', 'moved'], outlineIn: true });
     expect(
       marks(proposal, base, 'both', { invalid: [ids.rect] }).markings.get('M4'),
-    ).toEqual({ line: 'invalid', dim: false, badges: ['invalid', 'moved'] });
+    ).toEqual({
+      line: 'invalid',
+      dim: false,
+      badges: ['invalid', 'moved'],
+      outlineIn: true,
+    });
   });
 
   it('created in Proposed: pending and accepted give the same mark; invalid changes the line and adds the badge', () => {
@@ -335,7 +363,7 @@ describe('reviewMarks: canvas markings', () => {
     });
   });
 
-  it('moved on the canvas: the ghost is in the identity space, at the old position (Proposed) or new (Current)', () => {
+  it('moved on the canvas: the old rectangle is in the identity space, in Both and Before; none in After', () => {
     const base = withCanvasMarking();
     const p = propose(base, moveMarking(base, 'C1', 100, 50));
     const proposed = marks(p, base, 'both');
@@ -343,6 +371,7 @@ describe('reviewMarks: canvas markings', () => {
       line: null,
       dim: false,
       badges: ['moved'],
+      outlineIn: true,
     });
     expect(proposed.ghosts).toEqual([
       expect.objectContaining({
@@ -355,12 +384,13 @@ describe('reviewMarks: canvas markings', () => {
       expect.objectContaining({
         key: 'moved:C1',
         placement: IDENTITY_PLACEMENT,
-        rect: { x: -2900, y: -2950, width: 400, height: 300 },
+        rect: { x: -3000, y: -3000, width: 400, height: 300 },
       }),
     ]);
+    expect(marks(p, base, 'after').ghosts).toEqual([]);
   });
 
-  it('space change (from a container to the canvas): the ghost is in the space of each side', () => {
+  it('space change (from a container to the canvas): the old rectangle is in the origin space, in Both and Before', () => {
     const base = sampleProject();
     // M4 (0,0,100×100 in I2, which is at (1050, 0) at scale 1) leaves by 5000 pixels to the left.
     const after = moveMarking(base, 'M4', -5000, 0);
@@ -376,16 +406,11 @@ describe('reviewMarks: canvas markings', () => {
         rect: { x: 0, y: 0, width: 100, height: 100 },
       }),
     ]);
-    expect(marks(p, base, 'before').ghosts).toEqual([
-      expect.objectContaining({
-        key: 'moved:M4',
-        placement: IDENTITY_PLACEMENT,
-        rect: moved?.rect,
-      }),
-    ]);
+    expect(marks(p, base, 'before').ghosts).toEqual(proposed.ghosts);
+    expect(marks(p, base, 'after').ghosts).toEqual([]);
   });
 
-  it('removed on the canvas: the hatching uses the identity position', () => {
+  it('removed on the canvas: the outline uses the identity position', () => {
     const base = withCanvasMarking();
     const p = propose(base, removeMarking(base, 'C1'));
     for (const view of ['both', 'before'] as const) {
@@ -398,6 +423,60 @@ describe('reviewMarks: canvas markings', () => {
         }),
       ]);
     }
+  });
+});
+
+describe('reviewMarks: what comes and what leaves per view (stage #3206, decision 4)', () => {
+  it('a resized marking (rect) is a moved one: solid in at the new rectangle, old one out in Both', () => {
+    const base = sampleProject();
+    const resized = {
+      ...base,
+      markings: base.markings.map((m) =>
+        m.id === 'M4' ? { ...m, rect: { ...m.rect, width: 150 } } : m,
+      ),
+    };
+    const p = propose(base, resized);
+    const both = marks(p, base, 'both');
+    expect(both.markings.get('M4')?.outlineIn).toBe(true);
+    expect(both.ghosts.map((g) => [g.kind, g.rect.width])).toEqual([['moved', 100]]);
+  });
+
+  it('a rejected move is not outlined in, and the old rectangle is not outlined out in Both', () => {
+    const base = sampleProject();
+    const moved = propose(base, moveMarking(base, 'M4', 10, 10));
+    const rejected = decided(moved, base, { level: 'item', id: 'M4' }, 'rejected');
+    expect(marks(rejected, base, 'both').ghosts).toEqual([]);
+    expect(marks(rejected, base, 'before').markings.get('M4')?.outlineIn).toBeUndefined();
+  });
+
+  it('the changed double line without a rect change is not outlined in', () => {
+    const { base, proposal } = richScenario();
+    expect(marks(proposal, base, 'both').markings.get('M1')?.outlineIn).toBeUndefined();
+  });
+
+  it('a removed container leaves in Both and Before (the badge says removed), not in After', () => {
+    const base = sampleProject();
+    const p = propose(base, {
+      ...base,
+      containers: base.containers.filter((c) => c.id !== 'I2'),
+      markings: base.markings.filter((m) => m.containerId !== 'I2'),
+    });
+    for (const view of ['both', 'before'] as const) {
+      const shape = marks(p, base, view).removed.find((s) => s.key === 'image:I2');
+      expect(shape, view).toEqual(
+        expect.objectContaining({ kind: 'removed', entity: 'image', id: 'I2' }),
+      );
+      expect(shape?.badges).toContain('removed');
+    }
+    expect(marks(p, base, 'after').removed).toEqual([]);
+  });
+
+  it('a removed marking with a conflict keeps both badges, the alert first', () => {
+    const base = sampleProject();
+    const p = propose(base, removeMarking(base, 'M3'));
+    const ids = p.changes.map((c) => c.id);
+    const m = marks(p, base, 'both', { conflicts: ids });
+    expect(m.removed[0]?.badges).toEqual(['conflict', 'removed']);
   });
 });
 
@@ -425,7 +504,7 @@ describe('reviewMarks: composite space (CL1, pending defect PG4-b)', () => {
     return { base, after, moved: after.markings.find((m) => m.id === 'M4') };
   }
 
-  it('accepted: the ghost is in the origin space (Proposed) and in the destination one (Current)', () => {
+  it('accepted: the old rectangle is in the origin space, in Both and Before', () => {
     const { base, after, moved } = crossContainer();
     expect(moved?.containerId).not.toBe('I2');
     const p = propose(base, after);
@@ -437,15 +516,7 @@ describe('reviewMarks: composite space (CL1, pending defect PG4-b)', () => {
         rect: { x: 0, y: 0, width: 100, height: 100 },
       }),
     ]);
-    const current = marks(p, base, 'before').ghosts;
-    const destination = base.containers.find((i) => i.id === moved?.containerId);
-    expect(current).toEqual([
-      expect.objectContaining({
-        key: 'moved:M4',
-        placement: destination?.placement,
-        rect: moved?.rect,
-      }),
-    ]);
+    expect(marks(p, base, 'before').ghosts).toEqual(marks(p, base, 'both').ghosts);
   });
 
   it('rejected: the Current view draws the ghost of the rejected destination, in its space', () => {

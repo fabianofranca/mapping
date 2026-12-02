@@ -147,6 +147,16 @@ export interface QuickFrame {
   readonly mode: 'ghost' | 'peek';
 }
 
+/**
+ * What leaves, drawn faded in Both (stage #3206, decision 4): the live removed containers (a
+ * project that only holds them) and the drawings of the live removed markings, read from the
+ * committed project. Derived only from the review and the committed project: pan and zoom do not change it.
+ */
+export interface RemovedGhost {
+  readonly project: Project;
+  readonly drawings: ComponentDrawings;
+}
+
 /** Everything a frame draws. Changing any item schedules a new frame. */
 export interface Frame {
   readonly project: Project | null;
@@ -226,6 +236,8 @@ export interface Frame {
    * review and the committed project, so pan and zoom do not change it.
    */
   readonly quickGhost?: QuickFrame | null;
+  /** What leaves, faded, in the review's Both view; `null` or absent otherwise. */
+  readonly removedGhost?: RemovedGhost | null;
 }
 
 /** `true` if `a` and `b` have the same values (by reference) on the given keys. */
@@ -257,6 +269,14 @@ export const ARROW_KEYS = [
   'items',
   'hoverMarking',
   'review',
+] as const;
+/** What changes the faded layer of what leaves (besides the zoom scale and the image positions, compared separately). */
+export const REMOVED_KEYS = [
+  'removedGhost',
+  'bitmaps',
+  'tokens',
+  'locale',
+  'filter',
 ] as const;
 /** What changes the quick-review ghost (besides the zoom scale, compared separately). */
 export const QUICK_KEYS = ['quickGhost', 'tokens', 'locale'] as const;

@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Frame } from '../../../src/canvas/frame';
 import { MarkingRenderer } from '../../../src/canvas/renderers/markings';
 import { ReviewRenderer } from '../../../src/canvas/renderers/review';
-import type { ReviewCanvas } from '../../../src/canvas/reviewMarks';
+import type { ReviewCanvas, ReviewShape } from '../../../src/canvas/reviewMarks';
 import type { Placement } from '../../../src/model';
 import { editorFor, frameOf, installFakeCanvas, TOKENS } from '../harness';
 
@@ -30,6 +30,20 @@ function review(partial: Partial<ReviewCanvas>): ReviewCanvas {
   };
 }
 
+function shape(
+  partial: Partial<ReviewShape> & Pick<ReviewShape, 'key' | 'kind'>,
+): ReviewShape {
+  return {
+    entity: 'marking',
+    id: partial.key.slice(partial.key.indexOf(':') + 1),
+    placement: { x: 0, y: 0, scale: 1 },
+    rect: { x: 300, y: 300, width: 200, height: 100 },
+    name: null,
+    badges: [],
+    ...partial,
+  };
+}
+
 function setup() {
   const editor = editorFor();
   const frame = (r: ReviewCanvas | null, overrides: Partial<Frame> = {}) =>
@@ -38,7 +52,7 @@ function setup() {
 }
 
 describe('marking line in the review', () => {
-  it('created dashed, changed double, rejected dotted and dimmed, invalid', () => {
+  it('created solid in with a tint, changed double in cv-line, rejected dotted and dimmed, invalid', () => {
     const { frame } = setup();
     const renderer = new MarkingRenderer(new Konva.Layer());
     renderer.render(
@@ -55,13 +69,23 @@ describe('marking line in the review', () => {
     );
     const m1 = renderer.node('M1');
     expect(m1?.border.strokeWidth()).toBe(3);
+    expect(m1?.border.stroke()).not.toBe(TOKENS.reviewIn);
     expect(m1?.inner?.visible()).toBe(true);
     expect(m1?.inner?.stroke()).toBe(TOKENS.halo);
-    expect(renderer.node('M2')?.border.dash()).toEqual([6, 4]);
-    expect(renderer.node('M2')?.inner?.visible() ?? false).toBe(false);
+    // Created: a solid `cv-review-in` outline and a tint of the same color at `opacity.dimmed`.
+    const m2 = renderer.node('M2');
+    expect(m2?.border.stroke()).toBe(TOKENS.reviewIn);
+    expect(m2?.border.dash()).toEqual([]);
+    expect(m2?.border.strokeWidth()).toBe(2);
+    expect(m2?.tint?.visible()).toBe(true);
+    expect(m2?.tint?.fill()).toBe(TOKENS.reviewIn);
+    expect(m2?.tint?.opacity()).toBe(TOKENS.opacity.dimmed);
+    expect(m2?.inner?.visible() ?? false).toBe(false);
+    expect(renderer.node('M1')?.tint?.visible() ?? false).toBe(false);
     expect(renderer.node('M3')?.border.dash()).toEqual([1.5, 2.5]);
+    expect(renderer.node('M3')?.tint?.visible() ?? false).toBe(false);
 
-    // Rejected (Current view): dimmed (M1 has an annotation, so it is not dimmed because of that).
+    // Rejected (Before view): dimmed (M1 has an annotation, so it is not dimmed because of that).
     renderer.render(
       frame(
         review({
@@ -87,11 +111,50 @@ describe('marking line in the review', () => {
     );
     expect(renderer.node('M1')?.border.stroke()).toBe(TOKENS.invalid);
     expect(renderer.node('M1')?.border.dash()).toEqual([6, 4]);
+    // An invalid creation is not tinted in.
+    expect(renderer.node('M1')?.tint?.visible() ?? false).toBe(false);
+  });
+
+  it('a moved or resized marking: solid in, no tint; with fields changed the thread is in', () => {
+    const { frame } = setup();
+    const renderer = new MarkingRenderer(new Konva.Layer());
+    renderer.render(
+      frame(
+        review({
+          markings: new Map([
+            ['M1', { line: null, dim: false, badges: ['moved'], outlineIn: true }],
+            ['M2', { line: 'changed', dim: false, badges: ['changed'], outlineIn: true }],
+          ]),
+        }),
+      ),
+      PLACEMENTS,
+    );
+    const moved = renderer.node('M1');
+    expect(moved?.border.stroke()).toBe(TOKENS.reviewIn);
+    expect(moved?.border.dash()).toEqual([]);
+    expect(moved?.tint?.visible() ?? false).toBe(false);
+    // The double line of a changed one keeps `cv-line`; the new rectangle shows in its middle thread.
+    const changed = renderer.node('M2');
+    expect(changed?.border.stroke()).not.toBe(TOKENS.reviewIn);
+    expect(changed?.border.strokeWidth()).toBe(3);
+    expect(changed?.inner?.stroke()).toBe(TOKENS.reviewIn);
   });
 });
 
+/** The y of the badge groups that are visible, by badge stroke color. */
+function badgeBoxes(layer: Konva.Layer) {
+  return layer
+    .find('Rect')
+    .filter((r) => r.getAttr('fill') === TOKENS.badge)
+    .map((r) => ({
+      stroke: r.getAttr('stroke') as string,
+      x: r.getParent()?.x() ?? 0,
+      y: r.getParent()?.y() ?? 0,
+    }));
+}
+
 describe('ReviewRenderer', () => {
-  it('badges at the top right corner, dotted ghost and removed one with hatching', () => {
+  it('badges at the top-end corner, the old rectangle dashed out, the removed one dashed out with no hatch', () => {
     const { frame } = setup();
     const layer = new Konva.Layer();
     const renderer = new ReviewRenderer(layer);
@@ -102,90 +165,164 @@ describe('ReviewRenderer', () => {
             ['M1', { line: 'changed', dim: false, badges: ['conflict', 'changed'] }],
           ]),
           ghosts: [
-            {
+            shape({
               key: 'moved:M2',
-              placement: { x: 0, y: 0, scale: 1 },
+              kind: 'moved',
               rect: { x: 10, y: 10, width: 100, height: 100 },
-              name: null,
-              badges: [],
-            },
+            }),
           ],
           removed: [
-            {
+            shape({
               key: 'marking:M9',
-              placement: { x: 0, y: 0, scale: 1 },
-              rect: { x: 300, y: 300, width: 200, height: 100 },
+              kind: 'removed',
               name: 'Banner',
               badges: ['removed'],
-            },
+            }),
           ],
         }),
       ),
       PLACEMENTS,
     );
     const rects = layer.find('Rect');
-    // Two badges of M1 (conflict in cv-warning and the type in cv-line) over cv-badge.
+    // Two badges of M1 (conflict in cv-warning and the type in cv-line) and the removed one's `−`.
     const badges = rects.filter((r) => r.getAttr('fill') === TOKENS.badge);
     expect(badges.map((b) => b.getAttr('stroke')).sort()).toEqual(
       [TOKENS.line, TOKENS.warning, TOKENS.line].sort(),
     );
-    // Dotted and dimmed ghost.
-    const ghost = rects.find(
-      (r) => r.getAttr('x') === 10 && r.getAttr('stroke') === TOKENS.line,
+    // The old rectangle of the moved one: dashed `cv-review-out`, at full opacity.
+    const old = rects.find(
+      (r) => r.getAttr('x') === 10 && r.getAttr('stroke') === TOKENS.reviewOut,
     );
-    expect(ghost?.getAttr('dash')).toEqual([1.5, 3]);
-    // Removed: struck-through name.
-    const name = layer.find('Text')[0];
-    expect(name?.getAttr('text')).toBe('Banner');
+    expect(old?.getAttr('dash')).toEqual([6, 4]);
+    expect(old?.getParent()?.opacity()).toBe(1);
+    // The removed one: dashed out too, with its struck name, and no hatch anywhere.
+    const removed = rects.find(
+      (r) => r.getAttr('x') === 300 && r.getAttr('stroke') === TOKENS.reviewOut,
+    );
+    expect(removed?.getAttr('dash')).toEqual([6, 4]);
+    expect(removed?.getParent()?.opacity()).toBe(1);
+    expect(
+      layer
+        .find('Text')
+        .filter((t) => t.visible())
+        .map((t) => t.getAttr('text')),
+    ).toEqual(['Banner']);
+    expect(layer.find('Shape').some((n) => n.getAttr('sceneFunc'))).toBe(false);
 
     // Without a review, nothing is drawn.
     renderer.render(frame(null), PLACEMENTS);
     expect(layer.getChildren()).toHaveLength(0);
   });
 
-  it('huge removed one with high zoom: the hatching only covers the visible area', () => {
+  it('the − badge of a removed one is at the bottom-end corner; every other one at the top-end corner', () => {
     const { frame } = setup();
     const layer = new Konva.Layer();
     const renderer = new ReviewRenderer(layer);
-    const zoom = 8;
-    // 40,000 × 40,000 units, with the screen (1800 × 900 px at 8×) seeing only a corner of it.
+    renderer.render(
+      frame(
+        review({
+          markings: new Map([
+            ['M1', { line: null, dim: false, badges: ['created'] }],
+            ['M2', { line: null, dim: false, badges: ['moved'], outlineIn: true }],
+          ]),
+          removed: [
+            shape({
+              key: 'marking:M9',
+              kind: 'removed',
+              // A conflict alert and the removed kind: the alert stays on top, the `−` goes down.
+              badges: ['conflict', 'removed'],
+            }),
+          ],
+        }),
+      ),
+      PLACEMENTS,
+    );
+    const boxes = badgeBoxes(layer);
+    const removedMinus = boxes.filter((b) => b.y > 300 + 50);
+    const removedTop = boxes.filter((b) => b.x > 400 && b.y < 300 + 50 && b.y >= 300);
+    // Bottom-end corner of {300,300,200,100}: 3 px inside, 16 px badge.
+    expect(removedMinus).toEqual([{ stroke: TOKENS.line, x: 481, y: 381 }]);
+    // The conflict alert is at the top-end corner of the same rectangle: never the same corner.
+    expect(removedTop).toEqual([{ stroke: TOKENS.warning, x: 481, y: 303 }]);
+  });
+
+  it('small removed one on screen: the − badge is important, the others of the corner are hidden', () => {
+    const { frame } = setup();
+    const layer = new Konva.Layer();
+    const renderer = new ReviewRenderer(layer);
     renderer.render(
       frame(
         review({
           removed: [
-            {
+            shape({
               key: 'marking:M9',
-              placement: { x: 0, y: 0, scale: 1 },
-              rect: { x: 0, y: 0, width: 40000, height: 40000 },
-              name: null,
+              kind: 'removed',
+              rect: { x: 300, y: 300, width: 30, height: 30 },
               badges: ['removed'],
-            },
+            }),
+          ],
+          ghosts: [
+            shape({
+              key: 'rejected:M7',
+              kind: 'rejected',
+              rect: { x: 600, y: 300, width: 10, height: 10 },
+              badges: ['rejected'],
+            }),
           ],
         }),
-        { viewport: { x: 0, y: 0, scale: zoom } },
       ),
       PLACEMENTS,
     );
-    const hatch = layer.find('Shape').find((n) => n.getAttr('sceneFunc'));
-    let strokes = 0;
-    let lines = 0;
-    const ctx = {
-      save: () => undefined,
-      restore: () => undefined,
-      beginPath: () => undefined,
-      rect: () => undefined,
-      clip: () => undefined,
-      moveTo: () => undefined,
-      lineTo: () => (lines += 1),
-      setAttr: () => undefined,
-      stroke: () => (strokes += 1),
-    };
-    (hatch?.getAttr('sceneFunc') as (c: unknown) => void)(ctx);
-    expect(strokes).toBe(2);
-    // Only the screen diagonals (about a thousand, the period is fixed in screen px), and not the ~320 thousand
-    // of the whole rectangle.
-    expect(lines).toBeGreaterThan(0);
-    expect(lines).toBeLessThan(2000);
+    // 30 px on screen: the `−` (important) shows at the bottom; 10 px: no badge at all.
+    expect(badgeBoxes(layer).filter((b) => b.y > 0 && b.x < 400)).toHaveLength(1);
+    expect(badgeBoxes(layer).filter((b) => b.x > 590)).toHaveLength(0);
+  });
+
+  it('counts the removed ones drawn in view (data-review-removed): only in Both, where they are faded', () => {
+    const { frame } = setup();
+    const layer = new Konva.Layer();
+    const renderer = new ReviewRenderer(layer);
+    const removed = [
+      shape({ key: 'marking:M9', kind: 'removed', badges: ['removed'] }),
+      shape({
+        key: 'marking:M8',
+        kind: 'removed',
+        // Out of the visible area.
+        rect: { x: 50000, y: 50000, width: 10, height: 10 },
+        badges: ['removed'],
+      }),
+    ];
+    renderer.render(frame(review({ view: 'both', removed })), PLACEMENTS);
+    expect(renderer.removedShown).toBe(1);
+    renderer.render(frame(review({ view: 'before', removed })), PLACEMENTS);
+    expect(renderer.removedShown).toBe(0);
+    renderer.render(frame(null), PLACEMENTS);
+    expect(renderer.removedShown).toBe(0);
+  });
+
+  it('the created image: a solid `cv-review-in` frame with a tint', () => {
+    const { editor, frame } = setup();
+    const id = editor.store.project.peek()?.containers[0]?.id ?? 'I1';
+    const layer = new Konva.Layer();
+    const renderer = new ReviewRenderer(layer);
+    renderer.render(
+      frame(
+        review({
+          images: new Map([[id, { line: 'created', badges: ['created'] }]]),
+        }),
+      ),
+      new Map([[id, { x: 0, y: 0, scale: 1 }]]),
+    );
+    const frameRect = layer
+      .find('Rect')
+      .find((r) => r.getAttr('stroke') === TOKENS.reviewIn);
+    expect(frameRect?.getAttr('dash') ?? []).toEqual([]);
+    const tint = layer
+      .find('Rect')
+      .find(
+        (r) => r.getAttr('fill') === TOKENS.reviewIn && r.getAttr('stroke') === undefined,
+      );
+    expect(tint?.opacity()).toBe(TOKENS.opacity.dimmed);
   });
 
   it.each([0.56, 1.1])(
@@ -194,15 +331,15 @@ describe('ReviewRenderer', () => {
       const { frame } = setup();
       const layer = new Konva.Layer();
       const renderer = new ReviewRenderer(layer);
-      const shape = (key: string, badges: ('removed' | 'rejected')[]) => ({
-        key,
-        placement: { x: 0, y: 0, scale: 1 },
-        rect: { x: 300, y: 300, width: 200, height: 100 },
-        name: 'Banner',
-        badges,
-      });
+      const one = (key: string, kind: 'removed' | 'rejected') =>
+        shape({
+          key,
+          kind,
+          name: 'Banner',
+          badges: [kind],
+        });
       renderer.render(
-        frame(review({ removed: [shape('marking:M9', ['removed'])] }), {
+        frame(review({ removed: [one('marking:M9', 'removed')] }), {
           viewport: { x: 0, y: 0, scale: zoom },
         }),
         PLACEMENTS,
@@ -232,7 +369,7 @@ describe('ReviewRenderer', () => {
 
       // Rejected name (ghost) gets no strike.
       renderer.render(
-        frame(review({ ghosts: [shape('rejected:M7', ['rejected'])] }), {
+        frame(review({ ghosts: [one('rejected:M7', 'rejected')] }), {
           viewport: { x: 0, y: 0, scale: zoom },
         }),
         PLACEMENTS,
@@ -241,7 +378,7 @@ describe('ReviewRenderer', () => {
     },
   );
 
-  it('ghost of the rejected creation in the Proposed view: dotted 1.5/2.5, name and ✕ badge', () => {
+  it('ghost of the rejected creation: dotted 1.5/2.5, faded, name and ✕ badge', () => {
     const { frame } = setup();
     const layer = new Konva.Layer();
     const renderer = new ReviewRenderer(layer);
@@ -250,13 +387,13 @@ describe('ReviewRenderer', () => {
         review({
           view: 'both',
           ghosts: [
-            {
+            shape({
               key: 'rejected:M7',
-              placement: { x: 0, y: 0, scale: 1 },
+              kind: 'rejected',
               rect: { x: 20, y: 30, width: 120, height: 80 },
               name: 'New',
               badges: ['rejected'],
-            },
+            }),
           ],
         }),
       ),
@@ -266,7 +403,34 @@ describe('ReviewRenderer', () => {
       .find('Rect')
       .find((r) => r.getAttr('x') === 20 && r.getAttr('stroke') === TOKENS.line);
     expect(ghost?.getAttr('dash')).toEqual([1.5, 2.5]);
+    expect(ghost?.getParent()?.opacity()).toBe(TOKENS.opacity.ancestor);
     expect(layer.find('Text').map((t) => t.getAttr('text'))).toContain('New');
     expect(layer.find('Rect').some((r) => r.getAttr('fill') === TOKENS.badge)).toBe(true);
+  });
+
+  it('the quick-review ghost keeps its look: the moved one stays dotted and faded', () => {
+    const { frame } = setup();
+    const layer = new Konva.Layer();
+    const renderer = new ReviewRenderer(layer, 'quick');
+    renderer.render(
+      frame(
+        review({
+          view: 'after',
+          ghosts: [
+            shape({
+              key: 'moved:M2',
+              kind: 'moved',
+              rect: { x: 10, y: 10, width: 100, height: 100 },
+            }),
+          ],
+        }),
+      ),
+      PLACEMENTS,
+    );
+    const ghost = layer
+      .find('Rect')
+      .find((r) => r.getAttr('x') === 10 && r.getAttr('stroke') === TOKENS.line);
+    expect(ghost?.getAttr('dash')).toEqual([1.5, 3]);
+    expect(ghost?.getParent()?.opacity()).toBe(TOKENS.opacity.ancestor);
   });
 });

@@ -142,3 +142,48 @@ describe('review mark legend', () => {
     outside.remove();
   });
 });
+
+// Stage #3206 (RV2): the legend describes the new look: what comes is a solid outline, what leaves a
+// dashed one (no hatch), and each row carries a swatch of its outline (color is never the only cue).
+describe('review mark legend: what comes and what leaves (stage #3206)', () => {
+  const rowOf = (text: string) => screen.getByText(text).closest('li') as HTMLElement;
+
+  it('created: solid in outline with a tint; moved: new in, old out; removed: dashed out', async () => {
+    await mount();
+    await openLegend();
+    const created = rowOf(t('review.legend.created'));
+    expect(created.querySelector('.legend-swatch-in.legend-swatch-tint')).not.toBeNull();
+    expect(created.querySelector('.legend-swatch-out')).toBeNull();
+    const moved = rowOf(t('review.legend.moved'));
+    expect(
+      moved.querySelector('.legend-swatch-in:not(.legend-swatch-tint)'),
+    ).not.toBeNull();
+    expect(moved.querySelector('.legend-swatch-out')).not.toBeNull();
+    const removed = rowOf(t('review.legend.removed'));
+    expect(removed.querySelector('.legend-swatch-out')).not.toBeNull();
+    expect(removed.querySelector('.legend-swatch-in')).toBeNull();
+    // The swatches are decoration: the text says the same.
+    for (const swatch of document.querySelectorAll('.legend-swatch')) {
+      expect(swatch.getAttribute('aria-hidden')).toBe('true');
+    }
+  });
+
+  it.each([
+    ['en-US', 'Created: solid outline with a tint and + badge'],
+    ['pt-BR', 'Criada: contorno sólido com tom e selo +'],
+  ] as const)(
+    '%s texts: no hatch, no dotted ghost for what leaves or moves',
+    async (lang, created) => {
+      locale.value = lang;
+      await mount();
+      await openLegend();
+      expect(t('review.legend.created')).toBe(created);
+      for (const key of ['review.legend.moved', 'review.legend.removed'] as const) {
+        expect(t(key)).not.toMatch(/hatch|hachura|dotted|pontilhad/i);
+        expect(t(key)).toMatch(/dashed|tracejad/i);
+      }
+      // The − badge is at the bottom corner, the others at the top one.
+      expect(t('review.legend.removed')).toMatch(/−/);
+    },
+  );
+});

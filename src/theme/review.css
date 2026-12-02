@@ -989,6 +989,34 @@
   border-style: dotted;
 }
 
+/* Samples of the outlines on the canvas (stage #3206): solid in what comes, dashed out what leaves. */
+.legend-swatch {
+  position: relative;
+  flex: none;
+  width: calc(var(--size-icon) + var(--space-0-5));
+  height: calc(var(--size-icon) + var(--space-0-5));
+  border-radius: var(--radius-xs);
+  border-width: 2px;
+}
+
+.legend-swatch-in {
+  border-style: solid;
+  border-color: var(--cv-review-in);
+}
+
+.legend-swatch-out {
+  border-style: dashed;
+  border-color: var(--cv-review-out);
+}
+
+.legend-swatch-tint::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--cv-review-in);
+  opacity: var(--opacity-dimmed);
+}
+
 /* ---------- ImageCompare ---------- */
 .image-compare {
   display: flex;

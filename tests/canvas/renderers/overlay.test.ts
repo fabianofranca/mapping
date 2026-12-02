@@ -206,6 +206,9 @@ describe('OverlayRenderer', () => {
 
     it('marking removed in the review: the name tag gets the strike, at any zoom', () => {
       const removed = {
+        kind: 'removed' as const,
+        entity: 'marking' as const,
+        id: 'M2',
         key: 'marking:M2',
         placement: { x: 0, y: 0, scale: 1 },
         rect: { x: 200, y: 200, width: 50, height: 50 },
@@ -260,6 +263,9 @@ describe('OverlayRenderer', () => {
           ghosts: [],
           removed: [
             {
+              kind: 'removed' as const,
+              entity: 'marking' as const,
+              id: 'M2',
               key: 'marking:M2',
               placement: { x: 0, y: 0, scale: 1 },
               rect: { x: 200, y: 200, width: 50, height: 50 },

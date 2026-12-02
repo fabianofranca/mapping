@@ -51,7 +51,7 @@ export class QuickGhostRenderer {
     group.filters([Grayscale]);
     this.drawings = makeDrawings(this.drawingsGroup, () => this.markStale());
     this.body = new GhostBodyRenderer(this.bodyGroup);
-    this.review = new ReviewRenderer(this.reviewGroup);
+    this.review = new ReviewRenderer(this.reviewGroup, 'quick');
   }
 
   private markStale(): void {
