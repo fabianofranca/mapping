@@ -9,6 +9,7 @@
 - MCP: a free layer created by a batch needs an annotation in the same batch, or it is not created (warning `layer-without-annotation`); one whose last annotation the batch deletes is removed with it and the proposal shows the removal. `move_layer` is accepted and changes nothing (the order follows the creation order), and `create_project.firstLayerName` is accepted and ignored with an `ignored-argument` warning.
 - Details shows a card only for the layers a marking or arrow uses. The "+" in the Annotations header opens a menu with every layer grouped by origin ("Free", then each specialization), with "has N" on the ones already used, and **New layer…** creates a free layer and its annotation in one step (one undo). A marking with no annotation shows "No annotation." and **Add annotation…**. A free layer's card has a ⋮ (Rename, Color…, Comment); a specialization layer's card has none. A layer's citation chip opens its card.
 - The Details of a materialized marking open on the annotations: the Marking and Anchor sections come below and start collapsed. The Container and Belongs to rows leave the Marking section.
+- The test guide (`docs/TESTING.md`) follows the stage: the new script R73 (Layers in Details, 14 steps, in block 8 of the full round) and the steps of R1, R3, R5, R9, R11, R12, R17, R18, R19, R23, R29, R49 and R64, section 5 and appendix A that named the Layers window, layer visibility, "Markings without annotations" or the per-layer "+" were rewritten.
 
 ## Removido
 
