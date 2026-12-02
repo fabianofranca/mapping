@@ -289,9 +289,11 @@ export const reviewEnUS = {
   'review.legend.open': 'Mark legend',
   'review.legend.close': 'Close legend',
   'review.legend.title': 'Mark legend',
-  'review.legend.created': 'Created: dashed line and + badge',
-  'review.legend.moved': 'Moved: dotted ghost at the other position and ⇄ badge',
-  'review.legend.removed': 'Removed: hatching, struck-through name and − badge',
+  'review.legend.created': 'Created: solid outline with a tint and + badge',
+  'review.legend.moved':
+    'Moved: solid outline at the new place, dashed outline at the old one and ⇄ badge',
+  'review.legend.removed':
+    'Removed: faded with a dashed outline, struck-through name and − badge at the bottom corner',
   'review.legend.changed': 'Changed: double line and ∿ badge',
   'review.legend.replaced': 'Image replaced: two frames in the badge; use Compare',
   'review.legend.conflict': 'Conflict: yellow ⚠ badge, next to the type',
@@ -866,9 +868,11 @@ export const reviewPtBR: Record<keyof typeof reviewEnUS, string> = {
   'review.legend.open': 'Legenda das marcas',
   'review.legend.close': 'Fechar legenda',
   'review.legend.title': 'Legenda das marcas',
-  'review.legend.created': 'Criada: linha tracejada e selo +',
-  'review.legend.moved': 'Movida: fantasma pontilhado na outra posição e selo ⇄',
-  'review.legend.removed': 'Removida: hachura, nome riscado e selo −',
+  'review.legend.created': 'Criada: contorno sólido com tom e selo +',
+  'review.legend.moved':
+    'Movida: contorno sólido no lugar novo, tracejado no antigo e selo ⇄',
+  'review.legend.removed':
+    'Removida: esmaecida com contorno tracejado, nome riscado e selo − no canto de baixo',
   'review.legend.changed': 'Alterada: linha dupla e selo ∿',
   'review.legend.replaced': 'Imagem trocada: dois quadros no selo; use Comparar',
   'review.legend.conflict': 'Conflito: selo ⚠ amarelo, somado ao tipo',

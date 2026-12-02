@@ -49,6 +49,8 @@ export const TOKENS: CanvasTokens = {
   nameTag: '#0057b9',
   nameTagText: '#010203',
   badge: '#0a0c10',
+  reviewIn: '#4ade81',
+  reviewOut: '#ff8081',
   component: {
     placeholderFill: 'rgba(120, 121, 122, 0.25)',
     placeholderLine: 'rgba(120, 121, 122, 0.8)',

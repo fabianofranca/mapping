@@ -32,6 +32,7 @@ import {
   formatSelection,
 } from './hostAttributes';
 import { quickBoxCss, quickGhost } from './quickGhost';
+import { removedGhostOf } from './removedGhost';
 import { composingAnchor, selectedThreadId } from '../store/threadUi';
 import {
   editBlocked,
@@ -46,6 +47,7 @@ import {
   IMAGE_KEYS,
   OVERLAY_KEYS,
   QUICK_KEYS,
+  REMOVED_KEYS,
   cancelFrame,
   createInteractionState,
   FILTER_ALL,
@@ -58,6 +60,7 @@ import {
   type HoverLock,
   type InteractionState,
   type QuickFrame,
+  type RemovedGhost,
 } from './frame';
 import { arrowShape, visibleArrowShapes, type ArrowShape } from './arrowGeometry';
 import { EMPTY_DRAG, dragSetOf, mergeDrag, type DragSet } from './dragSet';
@@ -81,6 +84,7 @@ import { CommentPinRenderer } from './renderers/commentPins';
 import { ArrivalRenderer } from './renderers/arrivals';
 import { arrivalMarks } from './arrivals';
 import { QuickGhostRenderer } from './renderers/quickGhost';
+import { RemovedGhostRenderer } from './renderers/removedGhost';
 import { ReviewRenderer } from './renderers/review';
 import { pinHit, pinPlaces, pointCanvas, type PinPlace } from './commentPins';
 import { proposedDisplay, reviewMarks, type ReviewCanvas } from './reviewMarks';
@@ -278,6 +282,8 @@ export class CanvasController {
   private readonly overlay: OverlayRenderer;
   private readonly reviewLayer: ReviewRenderer;
   private readonly quickRenderer: QuickGhostRenderer;
+  /** What leaves, faded, in the review's Both view (stage #3206): a group at the bottom of the components layer. */
+  private readonly removedRenderer: RemovedGhostRenderer;
   private readonly pinLayer: CommentPinRenderer;
   private readonly arrivalLayer: ArrivalRenderer;
   /** The minimap changed size: the arrival stamp is redone in the next frame. */
@@ -357,6 +363,19 @@ export class CanvasController {
       preview: view.preview,
       mode: this.ui.quickPeek.value ? 'peek' : 'ghost',
     };
+  });
+
+  /**
+   * What leaves, faded, in the Both view (decision 4 of stage #3206): the removed containers and the
+   * drawings of the removed markings, read from the committed project. Only from the review and the
+   * committed project, so pan and zoom never recompute it.
+   */
+  private readonly removedGhost = computed((): RemovedGhost | null => {
+    const review = this.reviewCanvas.value;
+    const committed = this.store.committed.value;
+    if (!review || review.view !== 'both' || review.removed.length === 0) return null;
+    if (!committed) return null;
+    return removedGhostOf(review, committed, this.derived.drawingsOf(committed));
   });
 
   /**
@@ -569,6 +588,7 @@ export class CanvasController {
       draftPin: over.draftPin,
       arrivals: over.arrivals,
       quickGhost: this.quickFrame.value,
+      removedGhost: this.removedGhost.value,
     };
   });
   /** Last drawn frame: what has not changed since it is not redrawn. */
@@ -635,6 +655,10 @@ export class CanvasController {
       overlay: overlayLayer,
     };
     this.images = new ImageRenderer(imageLayer);
+    this.removedRenderer = new RemovedGhostRenderer(
+      this.componentGroup,
+      (parent, onLoaded) => this.newComponentLayer(parent, onLoaded),
+    );
     this.componentPalette = this.tokens.peek().component;
     this.componentLayer = this.newComponentLayer(this.componentGroup);
     this.floatingDrawings = new Konva.Group({ listening: false });
@@ -915,6 +939,7 @@ export class CanvasController {
     this.componentLayer.destroy();
     this.floatingLayer.destroy();
     this.quickRenderer.destroy();
+    this.removedRenderer.destroy();
     this.viewState.quickReviewBox.value = null;
     this.arrivalLayer.destroy();
     this.arrows.destroy();
@@ -1134,6 +1159,7 @@ export class CanvasController {
     if (this.drag !== EMPTY_DRAG && this.dragRoot.zIndex() !== 1) this.dragRoot.zIndex(1);
     this.renderOverlayMarks(frame, last, moved || placementsChanged);
     this.renderQuickGhost(frame, last, placementsChanged, scaleChanged);
+    this.renderRemovedGhost(frame, last, placementsChanged || scaleChanged, moved);
     // The name label anchors to the visible part: follows pan and screen size;
     // and shifts away from the parent's label, which changes with the semantic zoom and the visible layers.
     const viewMoved =
@@ -1208,6 +1234,8 @@ export class CanvasController {
       ['pins', String(pins)],
       ['pinStates', pinStates],
       ['quickReview', quickReviewText(frame)],
+      // The removed ones drawn faded in view (Both); absent outside the review.
+      ['reviewRemoved', frame.review ? String(this.reviewLayer.removedShown) : null],
     ];
     for (const [key, text] of texts) {
       if (this.published.get(key) === text) continue;
@@ -1312,6 +1340,34 @@ export class CanvasController {
     }
   }
 
+  /**
+   * The faded layer of what leaves (Both): redone when its data, the theme, the images, the image
+   * positions or the zoom scale change; a pan only reveals the drawings that come on screen.
+   */
+  private renderRemovedGhost(
+    frame: Frame,
+    last: Frame | null,
+    placementsOrScaleChanged: boolean,
+    moved: boolean,
+  ): void {
+    const redo =
+      placementsOrScaleChanged ||
+      this.removedRenderer.isStale ||
+      !sameFrame(last, frame, REMOVED_KEYS);
+    if (redo) {
+      this.mark(
+        this.layers.components,
+        this.removedRenderer.render(frame, this.placements),
+      );
+    } else if (moved) {
+      const area = visibleArea(frame.size, frame.viewport);
+      this.mark(
+        this.layers.components,
+        this.removedRenderer.reveal(area, frame.viewport.scale),
+      );
+    }
+  }
+
   /** The ghost's box in CSS px for the bar; written only when it changes, `null` without a quick review. */
   private publishQuickBox(frame: Frame): void {
     const box = quickBoxCss(frame.quickGhost?.ghost.box ?? null, frame.viewport);
@@ -1334,6 +1390,7 @@ export class CanvasController {
     this.changedPackageKeys.clear();
     this.mark(this.layers.components, this.componentLayer.refreshPackageImages(keys));
     this.mark(this.layers.floating, this.floatingLayer.refreshPackageImages(keys));
+    this.mark(this.layers.components, this.removedRenderer.refreshPackageImages(keys));
     this.quickRenderer.refreshPackageImages(keys);
   }
 
@@ -1345,6 +1402,7 @@ export class CanvasController {
     this.changedImageUrls.clear();
     this.mark(this.layers.components, this.componentLayer.refreshImages(urls));
     this.mark(this.layers.floating, this.floatingLayer.refreshImages(urls));
+    this.mark(this.layers.components, this.removedRenderer.refreshImages(urls));
     this.quickRenderer.refreshImages(urls);
   }
 

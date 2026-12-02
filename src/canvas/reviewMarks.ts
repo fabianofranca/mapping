@@ -22,29 +22,54 @@ import {
   type ReviewTree,
 } from '../model';
 
-/** The review's canvas view (stage #3206): this phase draws Both and After as the Proposed look, Before as the Current one. */
+/**
+ * The review's canvas view (stage #3206): Both and After draw the "how it would look" project, Before
+ * the current one. Both adds what leaves (faded, outlined out); Before outlines what leaves and
+ * draws nothing that comes; After outlines what comes and draws nothing that leaves.
+ */
 export type ReviewView = 'both' | 'before' | 'after';
 
-/** Badge at the top-right corner (at most two per marking). */
+/**
+ * Badge: the `removed` one sits at the bottom-end corner, inside the rectangle; every other at the
+ * top-end corner (at most two per marking; decision 5).
+ */
 export type ReviewBadge = ChangeType | 'conflict' | 'invalid' | 'rejected';
 
 /**
- * The marking's line: created dashed, changed double, invalid dashed in `cv-invalid`,
- * rejected dotted (the existing one, only in the Current view; a rejected creation becomes just
- * the ghost, in both).
+ * The marking's line: created solid in `cv-review-in` with a tint (Both and After), changed double
+ * in `cv-line`, invalid dashed in `cv-invalid`, rejected dotted (the existing one, only in the
+ * Before view; a rejected creation becomes just the ghost, in all).
  */
 export type ReviewLine = 'created' | 'changed' | 'invalid' | 'rejected';
 
 export interface MarkingReviewMark {
   readonly line: ReviewLine | null;
-  /** Faded (rejected, in the Current view). */
+  /** Faded (rejected, in the Before view). */
   readonly dim: boolean;
   readonly badges: readonly ReviewBadge[];
+  /**
+   * The marking's new rectangle (`rect` or `space` moved or resized, live) is outlined solid in
+   * `cv-review-in`, with no tint. Absent when it is not; a created marking is solid in through `line`.
+   */
+  readonly outlineIn?: true;
 }
 
-/** Rectangle drawn separately: ghost of the other position, removed or rejected item. */
+/** What a separately drawn rectangle is (decision 4). */
+export type ReviewShapeKind =
+  /** A live removed marking or container: dashed `cv-review-out`; in Both with its faded drawing. */
+  | 'removed'
+  /** The old rectangle of a moved or resized marking: dashed `cv-review-out`, with no drawing. */
+  | 'moved'
+  /** A rejected item or creation: dotted and faded, as before. */
+  | 'rejected';
+
+/** Rectangle drawn separately: the old rectangle of a moved one, a removed item or a rejected one. */
 export interface ReviewShape {
   readonly key: string;
+  readonly kind: ReviewShapeKind;
+  /** What the shape is about: a marking or a container, and its id. */
+  readonly entity: 'marking' | 'image';
+  readonly id: string;
   readonly placement: Placement;
   /** In image pixels. */
   readonly rect: Rect;
@@ -61,9 +86,9 @@ export interface ReviewCanvas {
   readonly view: ReviewView;
   readonly markings: ReadonlyMap<string, MarkingReviewMark>;
   readonly images: ReadonlyMap<string, ImageReviewMark>;
-  /** Dotted ghosts: the old position (Proposed) or the new one (Current), and the rejected ones. */
+  /** The old rectangle of the moved ones (Both and Before, dashed out) and the rejected ones (dotted). */
   readonly ghosts: readonly ReviewShape[];
-  /** Removed (hatching and struck-through name): whole markings and images. */
+  /** Removed (dashed out and struck-through name; none in After): whole markings and images. */
   readonly removed: readonly ReviewShape[];
 }
 
@@ -209,13 +234,19 @@ export function reviewMarks(input: ReviewMarksInput): ReviewCanvas {
     if (node.level === 'image') {
       const image = currentIndex.containers.get(id);
       if (remove && !rejected(remove) && image) {
-        removed.push({
-          key: `image:${id}`,
-          placement: image.placement,
-          rect: { x: 0, y: 0, width: image.width, height: image.height },
-          name: image.name ?? image.file,
-          badges: badgesOf('removed', conflict, isInvalid),
-        });
+        // What leaves is not drawn in After.
+        if (view !== 'after') {
+          removed.push({
+            key: `image:${id}`,
+            kind: 'removed',
+            entity: 'image',
+            id,
+            placement: image.placement,
+            rect: { x: 0, y: 0, width: image.width, height: image.height },
+            name: image.name ?? image.file,
+            badges: badgesOf('removed', conflict, isInvalid),
+          });
+        }
         continue;
       }
       if (create && !rejected(create)) {
@@ -263,6 +294,9 @@ export function reviewMarks(input: ReviewMarksInput): ReviewCanvas {
         if (rect) {
           ghosts.push({
             key: `rejected:${id}`,
+            kind: 'rejected',
+            entity: 'marking',
+            id,
             placement,
             rect,
             name: textOf(record?.name) ?? createdTypeName(id),
@@ -277,9 +311,12 @@ export function reviewMarks(input: ReviewMarksInput): ReviewCanvas {
       const rect =
         asRect(isRecord(remove.from) ? remove.from.rect : undefined) ?? marking?.rect;
       if (!rejected(remove)) {
-        if (rect && placement) {
+        if (rect && placement && view !== 'after') {
           removed.push({
             key: `marking:${id}`,
+            kind: 'removed',
+            entity: 'marking',
+            id,
             placement,
             rect,
             name:
@@ -302,6 +339,9 @@ export function reviewMarks(input: ReviewMarksInput): ReviewCanvas {
         if (ghost) {
           ghosts.push({
             key: `rejected:${id}`,
+            kind: 'rejected',
+            entity: 'marking',
+            id,
             ...ghost,
             name: null,
             badges: ['rejected'],
@@ -316,20 +356,28 @@ export function reviewMarks(input: ReviewMarksInput): ReviewCanvas {
       : liveType === 'changed' || liveType === 'replaced'
         ? 'changed'
         : null;
+    const moved = rectChange !== undefined && !rejected(rectChange);
     markings.set(id, {
       line,
       dim: false,
       badges: badgesOf(liveType, conflict, isInvalid),
+      // The new rectangle is drawn solid in only where the "how it would look" is drawn.
+      ...(moved && view !== 'before' ? { outlineIn: true as const } : {}),
     });
-    // Moved: ghost at the old position (Proposed) or at the new one (Current), in its space.
-    if (rectChange && !rejected(rectChange)) {
-      const ghost = sideOf(
-        rectChange,
-        view !== 'before' ? rectChange.from : rectChange.to,
-        placement,
-      );
+    // Moved or resized: the old rectangle, dashed out, in its space (Both: over the new look;
+    // Before: where the marking is). After draws no ghost.
+    if (moved && view !== 'after') {
+      const ghost = sideOf(rectChange, rectChange.from, placement);
       if (ghost) {
-        ghosts.push({ key: `moved:${id}`, ...ghost, name: null, badges: [] });
+        ghosts.push({
+          key: `moved:${id}`,
+          kind: 'moved',
+          entity: 'marking',
+          id,
+          ...ghost,
+          name: null,
+          badges: [],
+        });
       }
     }
   }

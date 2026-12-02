@@ -1,14 +1,17 @@
-// Proposal review marks on the canvas (HANDOFF-PROPOSALS 4): kind badges in the upper
-// right corner (over `cv-badge`), dotted ghosts, removed ones with hatching and a
-// struck-through name, and the dashed frame of the created image. The markings' line (dashed,
-// double, dotted, invalid) stays in `MarkingRenderer`. All in screen px, at the
-// inverse of the zoom scale; colors and fonts only from the tokens.
+// Proposal review marks on the canvas (HANDOFF-PROPOSALS 4, stage #3206): kind badges (over
+// `cv-badge`; the `−` of a removed one at the bottom-end corner, every other at the top-end
+// corner), the old rectangle of a moved one and the removed ones as a dashed `cv-review-out`
+// outline (the removed with a struck-through name; no hatch), the dotted ghosts of the rejected ones, and
+// the solid `cv-review-in` frame, with a tint, of the created image. The markings' line (solid in,
+// double, dotted, invalid) stays in `MarkingRenderer`. All in screen px, at the inverse of the
+// zoom scale; colors and fonts only from the tokens.
 import Konva from 'konva/lib/Core';
 import { Line as KonvaLine } from 'konva/lib/shapes/Line';
 import { Path as KonvaPath } from 'konva/lib/shapes/Path';
 import { Rect as KonvaRect } from 'konva/lib/shapes/Rect';
 import { Text as KonvaText } from 'konva/lib/shapes/Text';
 import { imageCanvasRect, projectIndex, type Placement, type Rect } from '../../model';
+import { REVIEW_IN_STROKE } from './markings';
 import {
   CHANGED_PATHS,
   CLOSE_PATHS,
@@ -40,13 +43,12 @@ const GLYPH_GRID = 16;
 const GLYPH_STROKE = 1.75;
 /** Below this side on screen, only the important badges; below the badge size, none. */
 const SMALL_SIDE = 3 * REVIEW_KIND_BADGE;
-/** Hatching of the removed ones (screen px): light and dark band. */
-const HATCH_LIGHT = 2;
-const HATCH_DARK = 4;
+/** The dashed `cv-review-out` outline of what leaves (screen px): stroke, dash and gap. */
+const OUT_STROKE = 2;
+const OUT_DASH = [6, 4];
+/** Old rectangle of the quick-review ghost (dotted, faded) and of the rejected creation, a little tighter. */
 const GHOST_DASH = [1.5, 3];
-/** Ghost of the rejected creation: a little tighter than that of the moved one. */
 const REJECTED_GHOST_DASH = [1.5, 2.5];
-const CREATED_DASH = [6, 4];
 
 const GLYPHS: Readonly<Record<ReviewBadge, readonly string[]>> = {
   created: PLUS_PATHS,
@@ -58,6 +60,11 @@ const GLYPHS: Readonly<Record<ReviewBadge, readonly string[]>> = {
   invalid: WARNING_PATHS,
   rejected: CLOSE_PATHS,
 };
+
+/** `quick`: the quick-review ghost, which keeps its look (the old rectangle dotted and faded). */
+export type ReviewStyle = 'review' | 'quick';
+
+type Corner = 'top' | 'bottom';
 
 export type ReviewFrame = Pick<
   Frame,
@@ -73,7 +80,6 @@ interface BadgeNode {
 
 interface ShapeNode {
   readonly group: Konva.Group;
-  readonly hatch: Konva.Shape;
   readonly halo: KonvaRect;
   readonly line: KonvaRect;
   readonly name: KonvaText;
@@ -81,6 +87,16 @@ interface ShapeNode {
   readonly strikeHalo: KonvaLine;
   readonly strike: KonvaLine;
   readonly badges: readonly BadgeNode[];
+}
+
+/** The `−` of what leaves is at the bottom-end corner, the others at the top-end one (decision 5). */
+function cornerOf(kind: ReviewBadge): Corner {
+  return kind === 'removed' ? 'bottom' : 'top';
+}
+
+/** A badge node per place: two at the top-end corner (alert and kind) and one at the bottom-end. */
+function createBadges(): readonly BadgeNode[] {
+  return [createBadge(), createBadge(), createBadge()];
 }
 
 function createBadge(): BadgeNode {
@@ -153,6 +169,12 @@ export function visibleBadges(
   return shown.slice(0, 2);
 }
 
+/**
+ * Places the badges: the alert and the kind at the top-end corner, inside, and the `−` of a removed
+ * one at the bottom-end corner. The small-size rules apply to each corner (`visibleBadges`); a
+ * marking under two badges tall on screen can still put the two corners' badges on top of each other
+ * (the label and badge collision guarantee is the review labels' business, decision 6). `nodes` are the three of `createBadges`.
+ */
 function placeBadges(
   nodes: readonly BadgeNode[],
   badges: readonly ReviewBadge[],
@@ -160,70 +182,52 @@ function placeBadges(
   zoom: number,
   tokens: CanvasTokens,
 ): void {
-  const shown = visibleBadges(badges, rect, zoom);
   const step = (REVIEW_KIND_BADGE + BADGE_GAP) / zoom;
   const right = rect.x + rect.width - BADGE_INSET / zoom;
-  const top = rect.y + BADGE_INSET / zoom;
-  nodes.forEach((node, i) => {
-    const kind = shown[shown.length - 1 - i];
-    if (kind === undefined) {
-      node.group.visible(false);
-      return;
-    }
-    drawBadge(node, kind, right - (i + 1) * step + BADGE_GAP / zoom, top, zoom, tokens);
-  });
+  const corners: readonly [Corner, readonly BadgeNode[], number][] = [
+    ['top', nodes.slice(0, 2), rect.y + BADGE_INSET / zoom],
+    [
+      'bottom',
+      nodes.slice(2),
+      rect.y + rect.height - (BADGE_INSET + REVIEW_KIND_BADGE) / zoom,
+    ],
+  ];
+  for (const [corner, cornerNodes, y] of corners) {
+    const shown = visibleBadges(
+      badges.filter((b) => cornerOf(b) === corner),
+      rect,
+      zoom,
+    );
+    cornerNodes.forEach((node, i) => {
+      const kind = shown[shown.length - 1 - i];
+      if (kind === undefined) {
+        node.group.visible(false);
+        return;
+      }
+      drawBadge(node, kind, right - (i + 1) * step + BADGE_GAP / zoom, y, zoom, tokens);
+    });
+  }
 }
 
-/**
- * Hatching of the removed marking: diagonals of fixed period (\\x + y = c\\), only those crossing the
- * intersection of the rectangle with the visible area (`view`, canvas), and not those of the whole rectangle:
- * with high zoom and a huge marking there would be thousands of strokes per pan frame.
- */
-function hatchRemoved(
-  ctx: Konva.Context,
-  rect: Rect,
-  view: Rect,
-  zoom: number,
-  light: string,
-  dark: string,
-): void {
-  // The visible window in the shape's local coordinates (origin at its corner).
-  const x0 = Math.max(0, view.x - rect.x);
-  const y0 = Math.max(0, view.y - rect.y);
-  const x1 = Math.min(rect.width, view.x + view.width - rect.x);
-  const y1 = Math.min(rect.height, view.y + view.height - rect.y);
-  if (x1 <= x0 || y1 <= y0) return;
-  const period = (HATCH_LIGHT + HATCH_DARK) / zoom;
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(x0, y0, x1 - x0, y1 - y0);
-  ctx.clip();
-  for (const [color, width, shift] of [
-    [dark, HATCH_DARK / zoom, 0],
-    [light, HATCH_LIGHT / zoom, (HATCH_DARK + HATCH_LIGHT) / 2 / zoom],
-  ] as const) {
-    ctx.beginPath();
-    // Diagonals `x + y = c`, with `c = k·period + shift` (the same grid as always).
-    const first = Math.ceil((x0 + y0 - width - shift) / period);
-    for (let c = first * period + shift; c <= x1 + y1 + width; c += period) {
-      ctx.moveTo(c - y1, y1);
-      ctx.lineTo(c - y0, y0);
-    }
-    ctx.setAttr('strokeStyle', color);
-    ctx.setAttr('lineWidth', width);
-    ctx.stroke();
-  }
-  ctx.restore();
+/** The frame of a created image: the tint under the solid line. */
+interface FrameNode {
+  readonly group: Konva.Group;
+  readonly tint: KonvaRect;
+  readonly line: KonvaRect;
 }
 
 export class ReviewRenderer {
   private readonly layer: Konva.Container;
+  private readonly style: ReviewStyle;
   private readonly shapes = new Map<string, ShapeNode>();
   private readonly badges = new Map<string, readonly BadgeNode[]>();
-  private readonly frames = new Map<string, KonvaRect>();
+  private readonly frames = new Map<string, FrameNode>();
+  /** Removed shapes drawn in view in the last render, only in Both (where they are the faded ghosts). */
+  removedShown = 0;
 
-  constructor(layer: Konva.Container) {
+  constructor(layer: Konva.Container, style: ReviewStyle = 'review') {
     this.layer = layer;
+    this.style = style;
   }
 
   /** Draws the review marks; without a review, hides everything. */
@@ -234,19 +238,18 @@ export class ReviewRenderer {
     const seenShapes = new Set<string>();
     const seenBadges = new Set<string>();
     const seenFrames = new Set<string>();
+    this.removedShown = 0;
 
     if (review && project) {
       const index = projectIndex(project);
-      // Removed ones (hatching) underneath the ghosts.
-      for (const [shapes, removed] of [
-        [review.removed, true],
-        [review.ghosts, false],
-      ] as const) {
+      // The removed ones underneath the ghosts.
+      for (const shapes of [review.removed, review.ghosts]) {
         for (const shape of shapes) {
           const rect = markingCanvasRect(shape.placement, shape.rect);
           if (!intersectRects(rect, view)) continue;
           seenShapes.add(shape.key);
-          this.drawShape(shape, rect, removed, zoom, tokens, view);
+          if (shape.kind === 'removed' && review.view === 'both') this.removedShown++;
+          this.drawShape(shape, rect, zoom, tokens);
         }
       }
       for (const [id, mark] of review.markings) {
@@ -289,7 +292,7 @@ export class ReviewRenderer {
     }
     for (const [key, node] of this.frames) {
       if (seenFrames.has(key)) continue;
-      node.destroy();
+      node.group.destroy();
       this.frames.delete(key);
     }
   }
@@ -297,25 +300,34 @@ export class ReviewRenderer {
   private badgeNodes(key: string): readonly BadgeNode[] {
     const existing = this.badges.get(key);
     if (existing) return existing;
-    const nodes = [createBadge(), createBadge()];
+    const nodes = createBadges();
     for (const node of nodes) this.layer.add(node.group);
     this.badges.set(key, nodes);
     return nodes;
   }
 
-  /** Dashed frame of the image created by the proposal. */
+  /** Frame of the image created by the proposal: a solid `cv-review-in` line over a tint. */
   private drawFrame(id: string, rect: Rect, zoom: number, tokens: CanvasTokens): void {
     let node = this.frames.get(id);
     if (!node) {
-      node = new KonvaRect({ listening: false });
-      this.layer.add(node);
+      node = {
+        group: new Konva.Group({ listening: false }),
+        tint: new KonvaRect({ listening: false }),
+        line: new KonvaRect({ listening: false }),
+      };
+      node.group.add(node.tint, node.line);
+      this.layer.add(node.group);
       this.frames.set(id, node);
     }
-    node.setAttrs({
+    node.tint.setAttrs({
       ...rect,
-      stroke: tokens.line,
-      strokeWidth: 2 / zoom,
-      dash: CREATED_DASH.map((d) => d / zoom),
+      fill: tokens.reviewIn,
+      opacity: tokens.opacity.dimmed,
+    });
+    node.line.setAttrs({
+      ...rect,
+      stroke: tokens.reviewIn,
+      strokeWidth: REVIEW_IN_STROKE / zoom,
       shadowColor: tokens.halo,
       shadowBlur: 2 / zoom,
       shadowOpacity: 1,
@@ -325,89 +337,77 @@ export class ReviewRenderer {
   private drawShape(
     shape: ReviewShape,
     rect: Rect,
-    removed: boolean,
     zoom: number,
     tokens: CanvasTokens,
-    view: Rect,
   ): void {
     let node = this.shapes.get(shape.key);
     if (!node) {
       node = {
         group: new Konva.Group(),
-        hatch: new Konva.Shape(),
         halo: new KonvaRect(),
         line: new KonvaRect(),
         name: new KonvaText({ wrap: 'none' }),
         strikeHalo: new KonvaLine({ name: 'review-strike-halo', lineCap: 'butt' }),
         strike: new KonvaLine({ name: 'review-strike', lineCap: 'butt' }),
-        badges: [createBadge(), createBadge()],
+        badges: createBadges(),
       };
-      node.group.add(
-        node.hatch,
-        node.halo,
-        node.line,
-        node.name,
-        node.strikeHalo,
-        node.strike,
-      );
+      node.group.add(node.halo, node.line, node.name, node.strikeHalo, node.strike);
       for (const badge of node.badges) node.group.add(badge.group);
       this.layer.add(node.group);
       this.shapes.set(shape.key, node);
     }
-    const rejected = shape.badges.includes('rejected');
-    // Ghost (old or rejected position): dotted and faded.
-    node.group.opacity(removed ? 1 : tokens.opacity.ancestor);
-    const dash = removed
-      ? []
-      : (rejected ? REJECTED_GHOST_DASH : GHOST_DASH).map((d) => d / zoom);
+    const rejected = shape.kind === 'rejected';
+    // What leaves is a dashed `cv-review-out` outline at full opacity (the old rectangle of a moved
+    // one too); the rejected one and the quick-review ghost's old rectangle stay dotted and faded.
+    const out = this.style === 'review' && shape.kind !== 'rejected';
+    node.group.opacity(out ? 1 : tokens.opacity.ancestor);
+    const color = out ? tokens.reviewOut : tokens.line;
+    const width = out ? OUT_STROKE : 1;
+    const dash = (out ? OUT_DASH : rejected ? REJECTED_GHOST_DASH : GHOST_DASH).map(
+      (d) => d / zoom,
+    );
     node.halo.setAttrs({
       ...rect,
       stroke: tokens.halo,
-      strokeWidth: (1 + 2 * HALO_WIDTH) / zoom,
+      strokeWidth: (width + 2 * HALO_WIDTH) / zoom,
       dash,
     });
-    node.line.setAttrs({ ...rect, stroke: tokens.line, strokeWidth: 1 / zoom, dash });
-    if (removed) {
-      const light = tokens.line;
-      const dark = tokens.halo;
-      node.hatch.setAttrs({
-        visible: true,
-        x: rect.x,
-        y: rect.y,
-        width: rect.width,
-        height: rect.height,
-        opacity: tokens.opacity.ancestor,
-        sceneFunc: (ctx: Konva.Context) =>
-          hatchRemoved(ctx, rect, view, zoom, light, dark),
-      });
-    } else {
-      node.hatch.visible(false);
-    }
-    // Struck-through name (removed) or of the rejected item, above the box.
-    const name = removed || rejected ? shape.name : null;
-    if (name) {
-      const size = tokens.type.name.size / zoom;
-      node.name.setAttrs({
-        visible: true,
-        text: name,
-        x: rect.x,
-        y: rect.y - (tokens.type.name.line + 2) / zoom,
-        fontSize: size,
-        fontFamily: tokens.fontFamily,
-        fontStyle: fontStyle(tokens.type.name.weight),
-        fill: tokens.line,
-        stroke: tokens.halo,
-        strokeWidth: 3 / zoom,
-        fillAfterStrokeEnabled: true,
-        textDecoration: '',
-      });
-      this.drawStrike(node, removed, zoom, tokens);
-    } else {
+    node.line.setAttrs({ ...rect, stroke: color, strokeWidth: width / zoom, dash });
+    this.drawName(node, shape, rect, zoom, tokens);
+    placeBadges(node.badges, shape.badges, rect, zoom, tokens);
+  }
+
+  /** Struck-through name (removed) or of the rejected item, above the box. */
+  private drawName(
+    node: ShapeNode,
+    shape: ReviewShape,
+    rect: Rect,
+    zoom: number,
+    tokens: CanvasTokens,
+  ): void {
+    const removed = shape.kind === 'removed';
+    const name = removed || shape.kind === 'rejected' ? shape.name : null;
+    if (!name) {
       node.name.visible(false);
       node.strikeHalo.visible(false);
       node.strike.visible(false);
+      return;
     }
-    placeBadges(node.badges, shape.badges, rect, zoom, tokens);
+    node.name.setAttrs({
+      visible: true,
+      text: name,
+      x: rect.x,
+      y: rect.y - (tokens.type.name.line + 2) / zoom,
+      fontSize: tokens.type.name.size / zoom,
+      fontFamily: tokens.fontFamily,
+      fontStyle: fontStyle(tokens.type.name.weight),
+      fill: tokens.line,
+      stroke: tokens.halo,
+      strokeWidth: 3 / zoom,
+      fillAfterStrokeEnabled: true,
+      textDecoration: '',
+    });
+    this.drawStrike(node, removed, zoom, tokens);
   }
 
   /**

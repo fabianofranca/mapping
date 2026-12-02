@@ -26,6 +26,7 @@ import {
   type Project,
   type Proposal,
   markingTypeName,
+  removeContainer,
   removeMarking,
 } from '../../src/model';
 import { createEditorDerived } from '../../src/store/derived';
@@ -198,11 +199,21 @@ describe('CanvasController: Proposed view with components', () => {
       internals.stage
         .getLayers()[1]
         ?.find((n: Konva.Node) => n.getAttr('markingId') === id)[0];
+    /** The faded group of what leaves (Both), at the bottom of the components layer. */
+    const removedGroup = () =>
+      internals.stage.getLayers()[1]?.findOne<Konva.Group>('.review-removed');
+    /** `true` if the node sits inside the faded group of what leaves. */
+    const faded = (node: Konva.Node | undefined) => {
+      for (let n = node?.getParent(); n; n = n.getParent()) {
+        if (n === removedGroup()) return true;
+      }
+      return false;
+    };
     const texts = (id: string) =>
       ((drawing(id) as Konva.Container | undefined)?.find('Text') ?? []).map(
         (t: Konva.Node) => String(t.getAttr('text')),
       );
-    const show = (view: 'before' | 'both') => {
+    const show = (view: 'before' | 'both' | 'after') => {
       review.setView(view);
       flush();
     };
@@ -217,6 +228,8 @@ describe('CanvasController: Proposed view with components', () => {
       container,
       controller,
       drawing,
+      removedGroup,
+      faded,
       texts,
       show,
       marks,
@@ -356,6 +369,78 @@ describe('CanvasController: Proposed view with components', () => {
     flush();
     expect(strike()?.visible()).toBe(false);
     t.controller.destroy();
+  });
+
+  describe('what leaves, per view (stage #3206, RV2)', () => {
+    /** Base with the text T1 "Old" and a proposal that removes it. */
+    function removal() {
+      const { base, catalog } = baseProject();
+      return { base, catalog, proposal: propose(base, removeMarking(base, 'T1')) };
+    }
+
+    it('Both: the removed component is drawn faded from the committed project, under the components, with the count published', async () => {
+      const { base, catalog, proposal } = removal();
+      const t = await setup(base, catalog, proposal);
+      t.show('both');
+      const drawing = t.drawing('T1');
+      expect(drawing).toBeDefined();
+      expect(t.faded(drawing)).toBe(true);
+      expect(t.texts('T1')).toContain('Old');
+      // Faded (not at full opacity) and at the bottom of the layer: under what stays and what comes.
+      const group = t.removedGroup();
+      expect(group?.opacity()).toBeLessThan(1);
+      expect(group?.opacity()).toBeGreaterThan(0);
+      expect(group?.zIndex()).toBe(0);
+      expect(t.container.dataset.reviewRemoved).toBe('1');
+      // The outline is the review renderer's: the removed shape, dashed out, with no hatch.
+      expect(t.marks()?.removed.map((r) => r.key)).toEqual(['marking:T1']);
+      t.controller.destroy();
+    });
+
+    it('Before: the removed one is the normal drawing (not faded) and counts no ghost; After: it is not drawn', async () => {
+      const { base, catalog, proposal } = removal();
+      const t = await setup(base, catalog, proposal);
+      t.show('before');
+      expect(t.drawing('T1')).toBeDefined();
+      expect(t.faded(t.drawing('T1'))).toBe(false);
+      expect(t.container.dataset.reviewRemoved).toBe('0');
+      expect(t.marks()?.removed.map((r) => r.key)).toEqual(['marking:T1']);
+      t.show('after');
+      expect(t.drawing('T1')).toBeUndefined();
+      expect(t.container.dataset.reviewRemoved).toBe('0');
+      expect(t.marks()?.removed).toEqual([]);
+      t.controller.destroy();
+    });
+
+    it('rejecting the removal in Both takes the faded drawing away', async () => {
+      const { base, catalog, proposal } = removal();
+      const changeId = changeOf(proposal, 'marking', 'T1').id;
+      const t = await setup(base, catalog, proposal);
+      t.show('both');
+      expect(t.faded(t.drawing('T1'))).toBe(true);
+      await t.review.decide({ level: 'change', id: changeId }, 'rejected');
+      flush();
+      expect(t.drawing('T1')).toBeUndefined();
+      expect(t.container.dataset.reviewRemoved).toBe('0');
+      t.controller.destroy();
+    });
+
+    it('a removed container is drawn faded in Both (its markings are not) and outlined in Before', async () => {
+      const { base, catalog } = baseProject();
+      const proposal = propose(base, removeContainer(base, 'B1'));
+      const t = await setup(base, catalog, proposal);
+      t.show('both');
+      expect(t.marks()?.removed.map((r) => r.key)).toContain('image:B1');
+      expect(t.container.dataset.reviewRemoved).toBe(
+        String(t.marks()?.removed.length ?? -1),
+      );
+      // The container's background is drawn in the faded group; the marking T1 inside it has no drawing.
+      expect(t.removedGroup()?.find('Rect').length).toBeGreaterThan(0);
+      expect(t.drawing('T1')).toBeUndefined();
+      t.show('after');
+      expect(t.marks()?.removed).toEqual([]);
+      t.controller.destroy();
+    });
   });
 
   it('changed existing component: proposed value and double line in the Proposed view', async () => {
