@@ -11,8 +11,9 @@ import {
   type Placement,
   type Project,
   type ProjectContainer,
+  type Rect,
 } from '../model';
-import type { EditorDerived } from '../store/derived';
+import { reviewSide, type EditorDerived } from '../store/derived';
 import type { DisplayImages } from '../store/displayImages';
 import type { ProjectStore } from '../store/history';
 import { type PageState } from '../store/pages';
@@ -32,6 +33,7 @@ import {
   formatSelection,
 } from './hostAttributes';
 import { quickBoxCss, quickGhost } from './quickGhost';
+import { removedGhostOf } from './removedGhost';
 import { composingAnchor, selectedThreadId } from '../store/threadUi';
 import {
   editBlocked,
@@ -46,6 +48,7 @@ import {
   IMAGE_KEYS,
   OVERLAY_KEYS,
   QUICK_KEYS,
+  REMOVED_KEYS,
   cancelFrame,
   createInteractionState,
   FILTER_ALL,
@@ -58,6 +61,7 @@ import {
   type HoverLock,
   type InteractionState,
   type QuickFrame,
+  type RemovedGhost,
 } from './frame';
 import { arrowShape, visibleArrowShapes, type ArrowShape } from './arrowGeometry';
 import { EMPTY_DRAG, dragSetOf, mergeDrag, type DragSet } from './dragSet';
@@ -71,7 +75,7 @@ import type { PackageImages } from '../storage/packageImages';
 import { imageAt, imagesBounds } from './imageGeometry';
 import { watchSpaceKey } from './input/keyboard';
 import { PointerInput } from './input/pointer';
-import { hitChain } from './input/intents';
+import { hitChain, type RemovedHit } from './input/intents';
 import { canvasToImagePixel, markingCanvasRect } from './markingGeometry';
 import { ArrowRenderer, type ArrowChanges } from './renderers/arrows';
 import { ImageRenderer } from './renderers/images';
@@ -81,9 +85,17 @@ import { CommentPinRenderer } from './renderers/commentPins';
 import { ArrivalRenderer } from './renderers/arrivals';
 import { arrivalMarks } from './arrivals';
 import { QuickGhostRenderer } from './renderers/quickGhost';
+import { RemovedGhostRenderer } from './renderers/removedGhost';
 import { ReviewRenderer } from './renderers/review';
 import { pinHit, pinPlaces, pointCanvas, type PinPlace } from './commentPins';
-import { proposedDisplay, reviewMarks, type ReviewCanvas } from './reviewMarks';
+import {
+  partnerOutline,
+  proposedDisplay,
+  removedOnPage,
+  reviewMarks,
+  type ReviewCanvas,
+  type ReplacementSelection,
+} from './reviewMarks';
 import { readCanvasTokens, watchTheme, type CanvasTokens } from './theme';
 import { clampZoom, type Point, type Viewport } from './viewport';
 import { ViewportController } from './viewportController';
@@ -172,6 +184,7 @@ interface Overlays {
   readonly arrivals: Frame['arrivals'];
 }
 const NO_PINS: readonly PinPlace[] = [];
+const NO_HITS: readonly RemovedHit[] = [];
 
 /** What moves the markings' name label (the selected one's label shifts away from the parent's). */
 const LABEL_KEYS = ['visibility', 'incomplete', 'filter'] as const;
@@ -277,7 +290,11 @@ export class CanvasController {
   private readonly arrows: ArrowRenderer;
   private readonly overlay: OverlayRenderer;
   private readonly reviewLayer: ReviewRenderer;
+  /** `MarkingRenderer.headersRevision` the review labels were last placed against. */
+  private labelsRevision = -1;
   private readonly quickRenderer: QuickGhostRenderer;
+  /** What leaves, faded, in the review's Both view (stage #3206): a group at the bottom of the components layer. */
+  private readonly removedRenderer: RemovedGhostRenderer;
   private readonly pinLayer: CommentPinRenderer;
   private readonly arrivalLayer: ArrivalRenderer;
   /** The minimap changed size: the arrival stamp is redone in the next frame. */
@@ -360,6 +377,56 @@ export class CanvasController {
   });
 
   /**
+   * What leaves, faded, in the Both view (decision 4 of stage #3206): the removed containers and the
+   * drawings of the removed markings, read from the committed project. Only from the review and the
+   * committed project, so pan and zoom never recompute it.
+   */
+  private readonly removedGhost = computed((): RemovedGhost | null => {
+    // The marks without the partner outline: selecting the other side of a pair redraws nothing here.
+    const review = this.reviewBase.value;
+    const committed = this.store.committed.value;
+    if (!review || review.view !== 'both' || review.removed.length === 0) return null;
+    if (!committed) return null;
+    return removedGhostOf(review, committed, this.derived.drawingsOf(committed));
+  });
+
+  /**
+   * What leaves in Both that a click reaches (stage #3206, RV4, decision 7): the live removed
+   * markings and containers. The markings of a removed container are not drawn, so they are not
+   * reached. Only from the review marks, so pan and zoom never recompute it.
+   */
+  private readonly removedHits = computed((): readonly RemovedHit[] => {
+    const review = this.reviewBase.value;
+    if (!review || review.view !== 'both' || review.removed.length === 0) return NO_HITS;
+    const containers = new Set(
+      review.removed.filter((s) => s.entity === 'image').map((s) => s.id),
+    );
+    return review.removed.filter(
+      (s) => s.entity === 'image' || !containers.has(s.containerId ?? ''),
+    );
+  });
+
+  /**
+   * The canvas rectangle of the selected item when it is one that leaves (stage #3206, RV4): the
+   * drawn project does not have it, so the selection outline and the centering read it from here.
+   */
+  private readonly removedSelection = computed((): Rect | null => {
+    const selection = this.ui.selection.value;
+    if (!selection || (selection.kind !== 'marking' && selection.kind !== 'image')) {
+      return null;
+    }
+    const hits = this.removedHits.value;
+    if (hits.length === 0) return null;
+    if (resolveSelection(this.drawnProject.value, selection)) return null;
+    const hit = hits.find(
+      (h) =>
+        h.id === selection.id &&
+        h.entity === (selection.kind === 'image' ? 'image' : 'marking'),
+    );
+    return hit ? markingCanvasRect(hit.placement, hit.rect) : null;
+  });
+
+  /**
    * Markings whose drawing shows. In peek, the markings that exist only in the proposal are not in
    * the derived set (it reads the committed project): the created ones that have a drawing join it.
    */
@@ -374,11 +441,24 @@ export class CanvasController {
 
   /** The review is in the Proposed view and the proposal has a "how it would look" to draw. */
   private previewShown(review: ReviewState): boolean {
-    return review.view.value !== 'current' && review.derived.preview.value !== null;
+    return (
+      reviewSide(review.view.value) === 'proposed' &&
+      review.derived.preview.value !== null
+    );
+  }
+
+  /** The replacement pair of the selected marking, for the partner outline (stage #3206, RV7). */
+  private selectedPair(review: ReviewState): ReplacementSelection | null {
+    const selection = this.ui.selection.value;
+    if (selection?.kind !== 'marking') return null;
+    const pair = review.derived.replacements.value.of.get(selection.id);
+    return pair
+      ? { selected: selection.id, removed: pair.removed, created: pair.created }
+      : null;
   }
 
   /** Review marks (type, conflict, invalid, ghosts, removed); `null` outside it. */
-  private readonly reviewCanvas = computed((): ReviewCanvas | null => {
+  private readonly reviewBase = computed((): ReviewCanvas | null => {
     const review = this.review;
     if (!review || review.proposalId.value === null) return null;
     const d = review.derived;
@@ -387,7 +467,7 @@ export class CanvasController {
     const current = this.store.committed.value;
     const drawn = this.drawnProject.value;
     if (!proposal || !tree || !current || !drawn) return null;
-    return reviewMarks({
+    const marks = reviewMarks({
       proposal,
       tree,
       types: d.changeTypes.value,
@@ -397,6 +477,21 @@ export class CanvasController {
       current,
       drawn,
     });
+    // What leaves is cut to the open page, as the Tree does.
+    const removed = removedOnPage(marks.removed, current, this.page?.id.value);
+    return removed === marks.removed ? marks : { ...marks, removed };
+  });
+
+  /** The review marks plus the partner outline of the selected replacement side (a lookup; the marks do not recompute). */
+  private readonly reviewCanvas = computed((): ReviewCanvas | null => {
+    const base = this.reviewBase.value;
+    const review = this.review;
+    if (!base || !review) return base;
+    const pair = this.selectedPair(review);
+    const drawn = this.drawnProject.value;
+    if (!pair || !drawn) return base;
+    const partner = partnerOutline({ pair, view: base.view, drawn }, base.removed);
+    return partner ? { ...base, partner } : base;
   });
 
   /**
@@ -566,6 +661,8 @@ export class CanvasController {
       draftPin: over.draftPin,
       arrivals: over.arrivals,
       quickGhost: this.quickFrame.value,
+      removedGhost: this.removedGhost.value,
+      removedSelection: this.removedSelection.value,
     };
   });
   /** Last drawn frame: what has not changed since it is not redrawn. */
@@ -632,6 +729,11 @@ export class CanvasController {
       overlay: overlayLayer,
     };
     this.images = new ImageRenderer(imageLayer);
+    this.removedRenderer = new RemovedGhostRenderer(
+      imageLayer,
+      this.componentGroup,
+      (parent, onLoaded) => this.newComponentLayer(parent, onLoaded),
+    );
     this.componentPalette = this.tokens.peek().component;
     this.componentLayer = this.newComponentLayer(this.componentGroup);
     this.floatingDrawings = new Konva.Group({ listening: false });
@@ -702,6 +804,7 @@ export class CanvasController {
         return pinHit(pins, c, this.view.scale, tokens.pin);
       },
       containerTitles: () => this.images.titleRects(),
+      removedHits: () => this.removedHits.peek(),
       openPageId: () => this.page?.id.value,
     });
 
@@ -761,6 +864,7 @@ export class CanvasController {
         );
       }),
       this.watchPage(container),
+      this.watchReviewView(container),
       this.watchCursor(),
       () => {
         if (this.frameRequest !== null) cancelFrame(this.frameRequest);
@@ -769,6 +873,19 @@ export class CanvasController {
         this.cursorRequest = null;
       },
     );
+  }
+
+  /** Publishes the review's canvas view on the host (`data-review-view`; absent outside the review). */
+  private watchReviewView(host: HTMLElement): () => void {
+    const review = this.review;
+    if (review === null) return () => undefined;
+    return effect(() => {
+      setDataAttr(
+        host,
+        'reviewView',
+        review.proposalId.value === null ? null : review.view.value,
+      );
+    });
   }
 
   /**
@@ -828,7 +945,12 @@ export class CanvasController {
     this.view.measure(); // The canvas may have just reappeared (List → Canvas tab).
     const project = this.drawnProject.peek();
     const selected = resolveSelection(project, this.ui.selection.peek());
-    if (!project || !selected) return;
+    if (!selected) {
+      const gone = this.removedSelection.peek();
+      if (gone) this.view.centerOn(gone);
+      return;
+    }
+    if (!project) return;
     if (selected.kind === 'arrow') {
       // The arrow is fitted by its stroke box (the curve included).
       const shape = arrowShape(project, selected.arrow);
@@ -852,11 +974,16 @@ export class CanvasController {
       if (shape) this.view.reveal(shape.bounds);
       return;
     }
-    if (selected?.kind === 'image') {
+    if (!selected) {
+      const gone = this.removedSelection.peek();
+      if (gone) this.view.reveal(gone);
+      return;
+    }
+    if (selected.kind === 'image') {
       this.view.reveal(imageCanvasRect(selected.image, selected.image.placement));
       return;
     }
-    if (selected?.kind !== 'marking') return;
+    if (selected.kind !== 'marking') return;
     this.view.reveal(markingCanvasRect(selected.space.placement, selected.marking.rect));
   }
 
@@ -898,6 +1025,7 @@ export class CanvasController {
     this.componentLayer.destroy();
     this.floatingLayer.destroy();
     this.quickRenderer.destroy();
+    this.removedRenderer.destroy();
     this.viewState.quickReviewBox.value = null;
     this.arrivalLayer.destroy();
     this.arrows.destroy();
@@ -1117,6 +1245,7 @@ export class CanvasController {
     if (this.drag !== EMPTY_DRAG && this.dragRoot.zIndex() !== 1) this.dragRoot.zIndex(1);
     this.renderOverlayMarks(frame, last, moved || placementsChanged);
     this.renderQuickGhost(frame, last, placementsChanged, scaleChanged);
+    this.renderRemovedGhost(frame, last, placementsChanged || scaleChanged, moved);
     // The name label anchors to the visible part: follows pan and screen size;
     // and shifts away from the parent's label, which changes with the semantic zoom and the visible layers.
     const viewMoved =
@@ -1191,6 +1320,8 @@ export class CanvasController {
       ['pins', String(pins)],
       ['pinStates', pinStates],
       ['quickReview', quickReviewText(frame)],
+      // The removed ones drawn faded in view (Both); absent outside the review.
+      ['reviewRemoved', frame.review ? String(this.reviewLayer.removedShown) : null],
     ];
     for (const [key, text] of texts) {
       if (this.published.get(key) === text) continue;
@@ -1259,8 +1390,11 @@ export class CanvasController {
   private renderOverlayMarks(frame: Frame, last: Frame | null, stale: boolean): void {
     const redo = (keys: readonly (keyof Frame)[]) =>
       stale || !sameFrame(last, frame, keys);
-    if (redo(REVIEW_KEYS)) {
-      this.reviewLayer.render(frame, this.placements);
+    // The review labels sit around the name headers: they are placed again when a header moved.
+    const headers = this.markings.headersRevision;
+    if (redo(REVIEW_KEYS) || headers !== this.labelsRevision) {
+      this.labelsRevision = headers;
+      this.reviewLayer.render(frame, this.placements, this.markings);
       this.dirty.add(this.layers.overlay);
     }
     if (redo(PIN_KEYS)) {
@@ -1295,6 +1429,33 @@ export class CanvasController {
     }
   }
 
+  /**
+   * The faded layer of what leaves (Both): redone when its data, the theme, the images, the image
+   * positions or the zoom scale change; a pan only reveals the drawings that come on screen.
+   */
+  private renderRemovedGhost(
+    frame: Frame,
+    last: Frame | null,
+    placementsOrScaleChanged: boolean,
+    moved: boolean,
+  ): void {
+    const redo =
+      placementsOrScaleChanged ||
+      this.removedRenderer.isStale ||
+      !sameFrame(last, frame, REMOVED_KEYS);
+    if (redo) {
+      const touched = this.removedRenderer.render(frame, this.placements);
+      this.mark(this.layers.components, touched);
+      this.mark(this.layers.images, touched);
+    } else if (moved) {
+      const area = visibleArea(frame.size, frame.viewport);
+      this.mark(
+        this.layers.components,
+        this.removedRenderer.reveal(area, frame.viewport.scale),
+      );
+    }
+  }
+
   /** The ghost's box in CSS px for the bar; written only when it changes, `null` without a quick review. */
   private publishQuickBox(frame: Frame): void {
     const box = quickBoxCss(frame.quickGhost?.ghost.box ?? null, frame.viewport);
@@ -1317,6 +1478,7 @@ export class CanvasController {
     this.changedPackageKeys.clear();
     this.mark(this.layers.components, this.componentLayer.refreshPackageImages(keys));
     this.mark(this.layers.floating, this.floatingLayer.refreshPackageImages(keys));
+    this.mark(this.layers.components, this.removedRenderer.refreshPackageImages(keys));
     this.quickRenderer.refreshPackageImages(keys);
   }
 
@@ -1328,6 +1490,7 @@ export class CanvasController {
     this.changedImageUrls.clear();
     this.mark(this.layers.components, this.componentLayer.refreshImages(urls));
     this.mark(this.layers.floating, this.floatingLayer.refreshImages(urls));
+    this.mark(this.layers.components, this.removedRenderer.refreshImages(urls));
     this.quickRenderer.refreshImages(urls);
   }
 

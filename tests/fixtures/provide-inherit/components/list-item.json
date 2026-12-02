@@ -1,0 +1,42 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "list-item",
+  "name": "List item",
+  "description": "A 280 by 56 row: a Glyph, two Radios, a Toggle and the title. The root frame offers `state` once. The Radio `radio-a` and the Toggle inherit it; `radio-b` offers its own `enabled`, which wins. The title starts after the Toggle, so it moves 16 px left in `skeleton`, where the Toggle is 24 wide.",
+  "size": { "width": 280, "height": 56 },
+  "template": {
+    "type": "frame",
+    "name": "list-item",
+    "layout": { "type": "row", "padding": 16, "gap": 8, "align": "center" },
+    "fill": "#FFFFFF",
+    "provide": { "state": { "$field": "state" } },
+    "children": [
+      { "type": "component", "name": "glyph", "id": "glyph", "width": 24, "height": 24 },
+      {
+        "type": "component",
+        "name": "radio-a",
+        "id": "radio",
+        "width": 24,
+        "height": 24
+      },
+      {
+        "type": "component",
+        "name": "radio-b",
+        "id": "radio",
+        "width": 24,
+        "height": 24,
+        "provide": { "state": "enabled" }
+      },
+      { "type": "component", "name": "toggle", "id": "toggle" },
+      {
+        "type": "text",
+        "name": "title",
+        "text": { "$field": "title", "default": "Title" },
+        "font": { "size": 14, "lineHeight": 20 },
+        "color": "#111827"
+      }
+    ]
+  },
+  "preview": { "state": "enabled", "title": "Title" }
+}

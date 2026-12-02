@@ -68,7 +68,7 @@ const option = (name: string) =>
 describe('the picker in the review (decision 10)', () => {
   it('stays enabled, with no tags in the Current view', async () => {
     const h = await openReview();
-    act(() => h.review.setView('current'));
+    act(() => h.review.setView('before'));
     expect((trigger() as HTMLButtonElement).disabled).toBe(false);
     openList();
     expect(screen.getAllByRole('option').map((o) => o.getAttribute('data-name'))).toEqual(
@@ -79,7 +79,7 @@ describe('the picker in the review (decision 10)', () => {
 
   it('tags the created, changed and deleted perspectives in the Proposed view', async () => {
     const h = await openReview();
-    act(() => h.review.setView('proposed'));
+    act(() => h.review.setView('both'));
     openList();
     expect(screen.getAllByRole('option').map((o) => o.getAttribute('data-name'))).toEqual(
       ['Full', 'View renamed', 'Mobile', 'Only I2'],
@@ -94,7 +94,7 @@ describe('the picker in the review (decision 10)', () => {
 
   it('a deleted perspective is disabled in the Proposed view; a created one opens', async () => {
     const h = await openReview();
-    act(() => h.review.setView('proposed'));
+    act(() => h.review.setView('both'));
     openList();
     expect((option('Only I2') as HTMLButtonElement).disabled).toBe(true);
     expect((option('Mobile') as HTMLButtonElement).disabled).toBe(false);

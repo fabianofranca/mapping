@@ -115,6 +115,8 @@ test('review at 900 px: X, Y, W and H with 4 digits fit whole', async ({ page })
     .first()
     .click();
   await page.locator('.tree-row', { hasText: 'Strip' }).first().click();
+  // pt-BR kept: UI text in pt-BR (locale pinned above)
+  await page.getByRole('button', { name: /^Mostrar todos os campos/ }).click();
   await expect(page.locator('.props-pair-item .input').first()).toBeVisible();
   await expectFieldsFit(page, 4);
 });

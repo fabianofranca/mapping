@@ -60,6 +60,85 @@ describe('component.schema.json', () => {
     expect(checkSchema(schema, { ...clone(), id: 'Ruim' }).length).toBeGreaterThan(0);
   });
 
+  describe('provide on the frame (formatVersion 4)', () => {
+    const v4 = (template: Record<string, unknown>): Record<string, unknown> => ({
+      format: 'mapping-component',
+      formatVersion: 4,
+      id: 'list-item',
+      name: 'List item',
+      size: { width: 280, height: 56 },
+      template,
+    });
+    const provide = { state: { $field: 'state' }, size: 12, tint: '#ff0000' };
+
+    it('accepts it on the root, on a child frame and on a repeat template frame', () => {
+      const child = { type: 'frame', provide };
+      expect(checkSchema(schema, v4({ type: 'frame', provide }))).toEqual([]);
+      expect(checkSchema(schema, v4({ type: 'frame', children: [child] }))).toEqual([]);
+      expect(
+        checkSchema(
+          schema,
+          v4({
+            type: 'frame',
+            children: [{ type: 'repeat', field: 'rows', template: child }],
+          }),
+        ),
+      ).toEqual([]);
+    });
+
+    it('rejects a value that is not text, a number or an expression, and a non-object', () => {
+      expect(
+        checkSchema(schema, v4({ type: 'frame', provide: { state: true } })).length,
+      ).toBeGreaterThan(0);
+      expect(
+        checkSchema(schema, v4({ type: 'frame', provide: 'x' })).length,
+      ).toBeGreaterThan(0);
+    });
+
+    it('stays unknown on a rect, as in the parser', () => {
+      expect(
+        checkSchema(schema, v4({ type: 'frame', children: [{ type: 'rect', provide }] }))
+          .length,
+      ).toBeGreaterThan(0);
+    });
+  });
+
+  describe('inherit at the root (formatVersion 4)', () => {
+    const v4 = (extra: Record<string, unknown>): Record<string, unknown> => ({
+      format: 'mapping-component',
+      formatVersion: 4,
+      id: 'radio',
+      name: 'Radio',
+      size: { width: 24, height: 24 },
+      template: { type: 'frame' },
+      ...extra,
+    });
+
+    it('accepts a field key to a provided name', () => {
+      expect(checkSchema(schema, v4({ inherit: { state: 'state' } }))).toEqual([]);
+    });
+
+    it('rejects a non-object, an empty or non-text name', () => {
+      for (const inherit of [
+        'x',
+        3,
+        { state: '' },
+        { state: '   ' },
+        { ' ': 'state' },
+        { state: 3 },
+        { state: null },
+      ])
+        expect(checkSchema(schema, v4({ inherit })).length).toBeGreaterThan(0);
+    });
+
+    it('stays unknown inside the template, as in the parser', () => {
+      expect(
+        checkSchema(schema, v4({ template: { type: 'frame', inherit: { a: 'b' } } }))
+          .length,
+      ).toBeGreaterThan(0);
+    });
+  });
+
   describe('component node (formatVersion 4)', () => {
     const v4 = (node: Record<string, unknown>): Record<string, unknown> => ({
       format: 'mapping-component',

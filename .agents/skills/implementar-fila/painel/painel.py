@@ -264,6 +264,7 @@ import sys
 import tempfile
 import unicodedata
 
+REVIEW_STATES = ["", "pending", "closing", "done", "failed"]  # the row field `review` (decision 19 of #3404)
 STATUS = ["aguardando", "em andamento", "concluída", "falhou", "esperando dono", "recusada", "esperando entrega"]
 FINAL_STATUS = ("concluída", "falhou", "recusada")  # `ended` is written with them (decision 5 of #1791)
 OPEN_STATUS = ("aguardando", "em andamento", "esperando dono", "esperando entrega")  # `ended` is cleared with them
@@ -316,6 +317,10 @@ QUEUE_EMPTY = {
     "cedo": "",
     # Tool id pinned to this stage by `pin` (overrides routing filters, not capabilities/tiers/max_slots); empty: unpinned.
     "toolPin": "",
+    # Per-epic code review state, written by the coordinator: `pending` (queue the `code_review` job), `closing` (the closing
+    # reviewed the epic whole), `done`, `failed` (the job failed `max_attempts` times or its lease expired twice); empty: none
+    # (decision 19 of #3404). Only a `concluída` row with `pending` gets a job.
+    "review": "",
 }
 TIME_FIELDS = ["started", "ended", "childAt", "ciWaitAt"]
 LATE_MINUTES = 30
@@ -629,7 +634,7 @@ def validate_row_pairs(pairs, issue):
             raise Erro(f"campo desconhecido '{k}'; válidos: " + ", ".join(QUEUE_EMPTY))
     if "issue" in pairs and pairs["issue"] != issue:
         raise Erro("não é possível trocar o campo issue")
-    for k, allowed in (("status", STATUS), ("kind", KINDS), ("exclusive", ["", "sim"]), ("stage", STAGES)):
+    for k, allowed in (("status", STATUS), ("kind", KINDS), ("exclusive", ["", "sim"]), ("stage", STAGES), ("review", REVIEW_STATES)):
         if k in pairs:
             validate_choice(k, pairs[k], allowed)
     if pairs.get("cedo"):
@@ -2646,6 +2651,11 @@ STORE_DEFAULT_TOOLS_CONFIG = {
                 "max_ci_fix_commits": 2,
             },
             "tiers": ["lite", "fast", "standard"],
+            "runner": {
+                "environment": "runner-environment",
+                "source_repo": "owner/private-repo",
+                "script": "scripts/run-job.sh",
+            },
             "routing": {
                 "mode": "prefer",
                 "issue_kinds": ["bug", "etapa", "via-rapida"],
@@ -3797,6 +3807,12 @@ MODEL_TIERS = ("lite", "fast", "standard", "reasoning")
 TOOL_CAPABILITIES = ("code", "browser-xvfb", "claude-design", "spawn-children")
 ROUTING_MODES = ("only", "prefer")
 TOOL_ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
+CONTEXT_MODES = ("tokens", "budget")
+BUDGET_KEYS = ("max_jobs_per_session", "max_session_hours", "phase_soft_minutes", "max_local_gate_cycles", "max_ci_fix_commits", "tester_batch_steps")
+TOKEN_KEYS = ("coordinator_pct_limit", "phase_soft_tokens", "phase_hard_tokens", "tester_soft_tokens")
+RUNNER_REQUIRED = ("environment", "source_repo", "script")
+QUOTA_BUCKET_KEYS = ("q5h", "qweek")
+SOURCE_REPO_RE = re.compile(r"^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$")
 HIGH_OR_ABOVE_EFFORTS = ("high", "xhigh", "max")
 DS_NO_PENDING_RE = re.compile(
     r"^(?:\*\*)?(?:[A-Za-z][A-Za-z0-9_-]*\s*:\s*(?:\*\*\s*)?|\*\*\s*)?(?:nenhum[ao]?|none|nothing|n/a|sem\s+pend[e\u00ea]ncias?|sem\s+impacto)(?:[\s.,;:(].*)?$",
@@ -3870,6 +3886,60 @@ def validate_tool_routing(prefix, routing):
     return errors
 
 
+def validate_context_control(prefix, cc):
+    """`context_control` (decision 13 of #3404): `mode` is required; the other keys are integers >= 1 and depend on the mode."""
+    path = f"{prefix}.context_control"
+    if not isinstance(cc, dict):
+        return [(path, "must be a JSON object")]
+    mode = cc.get("mode")
+    if mode not in CONTEXT_MODES:
+        return [(f"{path}.mode", "must be 'tokens' or 'budget'")]
+    allowed = BUDGET_KEYS if mode == "budget" else TOKEN_KEYS
+    errors = []
+    for key, val in cc.items():
+        if key == "mode":
+            continue
+        if key not in allowed:
+            errors.append((f"{path}.{key}", f"unknown key for mode '{mode}'"))
+        elif not (is_plain_int(val) and val >= 1):
+            errors.append((f"{path}.{key}", "must be an integer >= 1"))
+    return errors
+
+
+def non_empty_string(value):
+    return isinstance(value, str) and bool(value.strip())
+
+
+def validate_runner(prefix, runner):
+    """`runner` (decision 17 of #3404): the environment, the source repository and the private script, plus optional quota bucket ids."""
+    path = f"{prefix}.runner"
+    if not isinstance(runner, dict):
+        return [(path, "must be a JSON object")]
+    errors = []
+    for key in RUNNER_REQUIRED:
+        if not non_empty_string(runner.get(key)):
+            errors.append((f"{path}.{key}", "must be a non-empty string"))
+    repo = runner.get("source_repo")
+    if non_empty_string(repo) and not SOURCE_REPO_RE.fullmatch(repo.strip()):
+        errors.append((f"{path}.source_repo", "must look like owner/repo"))
+    script = runner.get("script")
+    if non_empty_string(script):
+        parts = script.strip().replace("\\", "/").split("/")
+        if script.strip().startswith("/") or ".." in parts:
+            errors.append((f"{path}.script", "must be a relative path without '..'"))
+    if "quota_buckets" in runner:
+        buckets = runner["quota_buckets"]
+        if not isinstance(buckets, dict):
+            errors.append((f"{path}.quota_buckets", "must be a JSON object"))
+        else:
+            for key, val in buckets.items():
+                if key not in QUOTA_BUCKET_KEYS:
+                    errors.append((f"{path}.quota_buckets.{key}", "unknown bucket (only q5h and qweek)"))
+                elif not non_empty_string(val):
+                    errors.append((f"{path}.quota_buckets.{key}", "must be a non-empty string"))
+    return errors
+
+
 def validate_tools_config(cfg):
     errors = []
     if not isinstance(cfg, dict):
@@ -3927,6 +3997,14 @@ def validate_tools_config(cfg):
             errors.append((prefix, "must declare at least one valid tier in tiers or tier_map"))
         if "routing" in entry:
             errors.extend(validate_tool_routing(prefix, entry["routing"]))
+        if "context_control" in entry:
+            errors.extend(validate_context_control(prefix, entry["context_control"]))
+        if "lease_ttl_minutes" in entry:
+            ttl = entry["lease_ttl_minutes"]
+            if not (is_plain_int(ttl) and ttl >= 1):
+                errors.append((f"{prefix}.lease_ttl_minutes", "must be an integer >= 1"))
+        if "runner" in entry:
+            errors.extend(validate_runner(prefix, entry["runner"]))
     return errors
 
 
@@ -4386,6 +4464,8 @@ def derive_jobs(store_dir, mapping_dir=None, escalate_on_retry=True, job_overrid
         elif status == WAITS_DELIVERY and can_sync_row(r, q, merged):
             kind = "sync_main"
             code = next_sync_code(row_phases)
+        elif status == "concluída" and r.get("review") == "pending":
+            kind = "code_review"  # decision 19 of #3404: one per finished row the closing left for review
 
         if kind is None:
             continue
@@ -4521,9 +4601,23 @@ def read_lease_job_ids(store_dir):
     return leased
 
 
-def check_tool_job_eligibility(job, row, tool_id, tool_entry, live_leases, leased_job_ids=None):
+def effective_pin(job, row, tools_map=None):
+    """The tool the job is pinned to, or "" (decision 2 of #3404): a pin applies only to the job kinds that the pinned tool's
+    `routing.job_kinds` lists (with no list, to every kind), and never to `code_review`."""
+    pin = (row.get("toolPin") or "").strip() if row else ""
+    if not pin or (job or {}).get("kind") == "code_review":
+        return ""
+    pinned_entry = (tools_map or {}).get(pin)
+    routing = pinned_entry.get("routing") if isinstance(pinned_entry, dict) else None
+    if isinstance(routing, dict) and "job_kinds" in routing and (job or {}).get("kind") not in routing["job_kinds"]:
+        return ""
+    return pin
+
+
+def check_tool_job_eligibility(job, row, tool_id, tool_entry, live_leases, leased_job_ids=None, tools_map=None):
     """Checks whether `tool_id` can claim `job` (reused by `next` and `claim`).
 
+    `tools_map` (the config's `tools`) lets the pin scope read the pinned tool's `routing.job_kinds`.
     Returns (eligible: bool, preferred: bool, reason: str).
     """
     jid = job.get("id", "")
@@ -4534,7 +4628,9 @@ def check_tool_job_eligibility(job, row, tool_id, tool_entry, live_leases, lease
     live_count = tool_live_lease_count(live_leases, tool_id)
     if live_count >= max_slots:
         return False, False, f"max_slots reached ({live_count}/{max_slots})"
-    pin = (row.get("toolPin") or "").strip() if row else ""
+    if row and tools_map is None:
+        tools_map = {tool_id: tool_entry}
+    pin = effective_pin(job, row, tools_map)
     if pin and pin != tool_id:
         return False, False, f"pinned to {pin}"
     tool_caps = set(tool_entry.get("capabilities") or [])
@@ -4597,7 +4693,7 @@ def cmd_jobs(a):
         if j["id"] in unknown_design:
             line += " claude-design: unknown"
         row = rows_by_issue.get(j.get("issue"))
-        pin = (row.get("toolPin") or "").strip() if row else ""
+        pin = effective_pin(j, row, tools_map)
         if pin and pin in tools_map:
             tool_caps = set(tools_map[pin].get("capabilities") or [])
             missing = [c for c in j["requires"] if c not in tool_caps]
@@ -4644,7 +4740,7 @@ def cmd_next(a):
             continue
         row = rows_by_issue.get(j.get("issue"))
         eligible, preferred, _ = check_tool_job_eligibility(
-            j, row, tool_id, tool_entry, live_leases, leased_job_ids=leased_job_ids
+            j, row, tool_id, tool_entry, live_leases, leased_job_ids=leased_job_ids, tools_map=tools_map
         )
         if not eligible:
             continue
@@ -4662,6 +4758,97 @@ def cmd_next(a):
         f"next: {chosen['id']} kind={chosen['kind']} issue={chosen.get('issue', '')} "
         f"tier={chosen.get('tier', '')} effort={chosen.get('effort', '')} model={model}"
     )
+    return 0
+
+
+def brief_cli_effort(job_effort, map_effort):
+    """`cli_effort`: the tier_map's effort, or the job's when that is higher (or the map has none)."""
+    if map_effort not in EFFORTS:
+        return job_effort
+    if job_effort in EFFORTS and EFFORTS.index(job_effort) > EFFORTS.index(map_effort):
+        return job_effort
+    return map_effort
+
+
+def brief_mcp_rc(job, plan):
+    """`yes` only for the last ficha phase of a row whose `mcp=` does not opt out; a `fix` is never `yes`."""
+    if job.get("kind") != "phase":
+        return "no"
+    phases = parse_plan_phases(plan)
+    if not phases or phases[-1][0] != job.get("code"):
+        return "no"
+    mcp = (plan_field(plan, "mcp") or "").strip()
+    return "yes" if re.match(r"(?i)(major|minor|patch)\b", mcp) else "no"  # the ficha: an opt-out, or the bump and the version
+
+
+def brief_budget_lines(tool_entry):
+    cc = tool_entry.get("context_control")
+    if not isinstance(cc, dict):
+        return []
+    order = BUDGET_KEYS if cc.get("mode") == "budget" else TOKEN_KEYS
+    return [f"budget.{k}: {cc[k]}" for k in ("mode",) + order if k in cc]
+
+
+def brief_runner_quota(runner):
+    buckets = runner.get("quota_buckets")
+    pairs = [f"{k}={buckets[k]}" for k in QUOTA_BUCKET_KEYS if isinstance(buckets, dict) and k in buckets]
+    return ",".join(pairs) or "none"
+
+
+def cmd_brief(a):
+    """Decision 4 of #3404: the read-only hand-off block of a runner job, one `key: value` per line."""
+    job_id = validate_job_id(a.job)
+    queue_cfg, tools_cfg, errors = load_store_configs(a.dir)
+    if errors:
+        print("\n".join(errors))
+        return 1
+    job = read_single_json(os.path.join(a.dir, "jobs", f"{job_id}.json"))
+    if job is None:
+        print(f"brief: job '{job_id}' not found")
+        return 1
+    tool_entry = ((tools_cfg or {}).get("tools") or {}).get(a.tool)
+    if tool_entry is None:
+        print(f"brief: unknown tool '{a.tool}' (not in config/tools.json)")
+        return 1
+    runner = tool_entry.get("runner")
+    if not isinstance(runner, dict):
+        print(f"brief: tool '{a.tool}' has no runner object (config/tools.json)")
+        return 1
+    row = find_row(load(os.path.join(a.dir, "state"), "queue"), job.get("issue", "")) if job.get("issue") else None
+    tmap = tool_entry.get("tier_map")
+    spec = tmap.get(job.get("tier", "")) if isinstance(tmap, dict) else None
+    map_effort = spec.get("effort") if isinstance(spec, dict) else None
+    effort = job.get("effort", "")
+    if a.review:
+        review = f"/code-review {a.review}"
+    elif effort in HIGH_OR_ABOVE_EFFORTS:
+        review = f"/code-review {effort}"
+    else:
+        review = "none"
+    lines = [
+        f"job: {job_id}",
+        f"kind: {job.get('kind', '')}",
+        f"issue: {job.get('issue', '')}",
+        f"sub_issue: {(job.get('inputs') or {}).get('sub_issue', '')}",
+        f"epic: {job.get('epic', '')}",
+        f"branch: runner/{job_id}",
+        f"attempt: {job.get('attempt', 1)}",
+        f"tier: {job.get('tier', '')}",
+        f"effort: {effort}",
+        f"model: {tool_model_for_tier(tool_entry, job.get('tier', ''))}",
+        f"cli_effort: {brief_cli_effort(effort, map_effort)}",
+        f"lease_ttl_minutes: {lease_ttl_minutes(queue_cfg, job, tool_entry)}",
+    ]
+    lines += brief_budget_lines(tool_entry)
+    lines += [
+        f"review: {review}",
+        f"mcp_rc: {brief_mcp_rc(job, (row or {}).get('plan') or '')}",
+        f"runner_environment: {runner['environment']}",
+        f"runner_source: {runner['source_repo']}",
+        f"runner_script: {runner['script']}",
+        f"runner_quota: {brief_runner_quota(runner)}",
+    ]
+    print("\n".join(lines))
     return 0
 
 
@@ -4730,7 +4917,11 @@ def iso_plus_minutes(iso_str, minutes):
     return (dt + datetime.timedelta(minutes=minutes)).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def lease_ttl_minutes(queue_cfg, job):
+def lease_ttl_minutes(queue_cfg, job, tool_entry=None):
+    """The lease TTL: the tool's own `lease_ttl_minutes` (decision 14 of #3404), else the queue's tester or default one."""
+    own = (tool_entry or {}).get("lease_ttl_minutes")
+    if is_plain_int(own) and own >= 1:
+        return own
     kind = (job or {}).get("kind", "")
     if kind in ("tester", "retest"):
         return int((queue_cfg or {}).get("tester_lease_ttl_minutes", 90))
@@ -4821,13 +5012,13 @@ def cmd_claim(a):
     live_leases = read_live_leases(repo_dir, current_now)
     leased_job_ids = read_lease_job_ids(repo_dir)
     eligible, _, reason = check_tool_job_eligibility(
-        job, row, tool_id, tool_entry, live_leases, leased_job_ids=leased_job_ids
+        job, row, tool_id, tool_entry, live_leases, leased_job_ids=leased_job_ids, tools_map=tools_map
     )
     if not eligible:
         print(f"claim lost: {job_id} ({reason})")
         return 1
 
-    ttl = lease_ttl_minutes(queue_cfg, job)
+    ttl = lease_ttl_minutes(queue_cfg, job, tool_entry)
     expires_at = iso_plus_minutes(current_now, ttl)
     lease_rel = f"leases/{job_id}.json"
     lease_path = os.path.join(repo_dir, lease_rel)
@@ -4907,7 +5098,8 @@ def cmd_claim(a):
         live2 = {k: v for k, v in read_live_leases(repo_dir, current_now).items() if k != job_id}
         leased2 = read_lease_job_ids(repo_dir) - {job_id}
         elig2, _, reason2 = check_tool_job_eligibility(
-            job2, row2, tool_id, tool_entry2, live2, leased_job_ids=leased2
+            job2, row2, tool_id, tool_entry2, live2, leased_job_ids=leased2,
+            tools_map=(tools_cfg2 or {}).get("tools", {}),
         )
         if not elig2:
             reset_to_remote(repo_dir, remote, branch)
@@ -4954,7 +5146,7 @@ def cmd_heartbeat(a):
     ensure_clean_and_synced_checkout(repo_dir, remote, branch)
     git_pull_clean(repo_dir, remote, branch)
 
-    queue_cfg, _, errors = load_store_configs(repo_dir)
+    queue_cfg, tools_cfg, errors = load_store_configs(repo_dir)
     if errors:
         print("\n".join(errors))
         return 1
@@ -4968,7 +5160,8 @@ def cmd_heartbeat(a):
 
     current_now = now()
     job = read_single_json(os.path.join(repo_dir, "jobs", f"{job_id}.json"))
-    ttl = lease_ttl_minutes(queue_cfg, job)
+    tool_entry = ((tools_cfg or {}).get("tools") or {}).get(lease.get("tool"))
+    ttl = lease_ttl_minutes(queue_cfg, job, tool_entry)
     expires_at = iso_plus_minutes(current_now, ttl)
     lease["heartbeat_at"] = current_now
     lease["expires_at"] = expires_at
@@ -5064,6 +5257,44 @@ def parse_pr_arg(raw):
     return int(s)
 
 
+USAGE_INT_KEYS = ("in", "out", "cache", "wall", "runs", "bypass")
+USAGE_FRACTION_KEYS = ("q5h", "qweek")
+USAGE_KEYS = USAGE_INT_KEYS + USAGE_FRACTION_KEYS  # the order of the `log` suffix
+USAGE_FRACTION_RE = re.compile(r"^(\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)$")
+
+
+def usage_value_ok(key, val):
+    """One `usage` value (decision 5 of #3404): a non-negative integer, or `<before>-<after>` remaining fractions (0 to 1)."""
+    if key in USAGE_INT_KEYS:
+        return is_plain_int(val) and val >= 0
+    if key in USAGE_FRACTION_KEYS and isinstance(val, str):
+        m = USAGE_FRACTION_RE.fullmatch(val)
+        return bool(m) and float(m.group(1)) <= 1 and float(m.group(2)) <= 1
+    return False
+
+
+def parse_usage_arg(raw):
+    out = {}
+    for part in str(raw).split(","):
+        key, sep, val = part.strip().partition("=")
+        if not sep or key not in USAGE_KEYS or key in out:
+            raise Erro(f"invalid --usage '{raw}': expected <k>=<v>,... with k in {', '.join(USAGE_KEYS)}, each once")
+        if key in USAGE_INT_KEYS:
+            val = int(val) if re.fullmatch(r"\d+", val) else None
+        if not usage_value_ok(key, val):
+            raise Erro(f"invalid --usage '{raw}': bad value for '{key}' (integer >= 0, or <fraction>-<fraction> for q5h and qweek)")
+        out[key] = val
+    return out
+
+
+def valid_usage_obj(usage):
+    return isinstance(usage, dict) and bool(usage) and all(k in USAGE_KEYS and usage_value_ok(k, v) for k, v in usage.items())
+
+
+def format_usage(usage):
+    return ",".join(f"{k}={usage[k]}" for k in USAGE_KEYS if k in usage)
+
+
 def cmd_emit(a):
     repo_dir = a.dir
     job_id = validate_job_id(a.job)
@@ -5071,6 +5302,7 @@ def cmd_emit(a):
     outcome = a.outcome
     if outcome not in EMIT_OUTCOMES:
         raise Erro(f"invalid --outcome '{outcome}'")
+    usage = parse_usage_arg(a.usage) if a.usage is not None else None
     remote = validate_git_ref_arg("--remote", a.remote)
     branch = validate_git_ref_arg("--branch", a.branch)
     retries = a.retries
@@ -5176,6 +5408,8 @@ def cmd_emit(a):
         payload["retest"] = retest
     if a.note:
         payload["note"] = a.note
+    if usage is not None:
+        payload["usage"] = usage
     if is_stale:
         payload["late"] = True
 
@@ -5223,6 +5457,8 @@ def validate_inbox_event_base(ev):
     if ev.get("outcome") not in EMIT_OUTCOMES:
         return False
     if "note" in ev and ev["note"] is not None and not isinstance(ev["note"], str):
+        return False
+    if "usage" in ev and not valid_usage_obj(ev["usage"]):
         return False
     return True
 
@@ -5302,6 +5538,12 @@ def handle_failed_attempt(parser, state_dir, job, job_overrides, existing_jobs, 
         cur_attempt = 1
     if cur_attempt >= max_attempts:
         step_text = f"{job['kind']} failed {cur_attempt} times: {note or 'failed'}"
+        if job["kind"] == "code_review":
+            # the row is already finished (`concluída`): a failing review ends as `review=failed` (so the job is not
+            # derived again) and is logged, never a failed stage
+            run_batch_subcmd(parser, state_dir, ["row", job["issue"], "review=failed"])
+            run_batch_subcmd(parser, state_dir, ["log", "--", f"{job['issue']}: {step_text}"])
+            return
         run_batch_subcmd(parser, state_dir, ["row", job["issue"], "status=falhou", f"step={step_text}"])
     else:
         ov["attempt"] = cur_attempt + 1
@@ -5418,6 +5660,8 @@ def cmd_reconcile(a):
                 log_line += f" (PR #{pr})"
             if note:
                 log_line += f": {note}"
+            if ev.get("usage"):
+                log_line += f" usage {format_usage(ev['usage'])}"
             run_batch_subcmd(parser, state_dir, ["log", "--", log_line])
 
             if outcome == "done":
@@ -5468,6 +5712,8 @@ def cmd_reconcile(a):
                         else:
                             run_batch_subcmd(parser, state_dir, ["row", issue, "stage=Correção"])
                             run_batch_subcmd(parser, state_dir, ["phase", issue, f"CL{next_cl}=open"])
+                elif kind == "code_review":
+                    run_batch_subcmd(parser, state_dir, ["row", issue, "review=done"])
                 elif kind == "fix":
                     run_batch_subcmd(parser, state_dir, ["phase", issue, f"{code}=ok"])
                     if ev["retest"] == "no":
@@ -5555,9 +5801,12 @@ def cmd_reconcile(a):
                     ov["expiries"] = new_exp
                     if new_exp >= 2:
                         step_msg = f"{jid}: lease expired twice without a result"
-                        run_batch_subcmd(
-                            parser, state_dir, ["row", job["issue"], "status=esperando dono", f"step={step_msg}"]
-                        )
+                        # a finished row stays `concluída`: its review ends as `failed`, so the job is not derived again
+                        if job.get("kind") == "code_review":
+                            row_change = ["review=failed"]
+                        else:
+                            row_change = ["status=esperando dono", f"step={step_msg}"]
+                        run_batch_subcmd(parser, state_dir, ["row", job["issue"]] + row_change)
                         run_batch_subcmd(parser, state_dir, ["log", step_msg])
 
         if BATCH.dirty:
@@ -5628,7 +5877,7 @@ def cmd_reconcile(a):
 
 BATCH_REJECTED = ("show", "apply", "init", "published", "slug", "toca", "conflito", "costs", "roles", "requests", "import",
                   "uso", "outliers", "init-store", "pull", "push", "migrate-store", "render-md", "config-check", "jobs", "next",
-                  "claim", "heartbeat", "release", "emit", "reconcile", "phase-plan")
+                  "claim", "heartbeat", "release", "emit", "reconcile", "phase-plan", "brief")
 
 
 def batch_lines(src):
@@ -7220,6 +7469,12 @@ def build_parser():
     sp.add_argument("dir", metavar="store", help="path to the Git queue store repository")
     sp.add_argument("--tool", required=True, help="tool id from config/tools.json")
     sp.set_defaults(fn=cmd_next)
+    sp = sub.add_parser("brief", help="prints the hand-off block of a runner job (read-only)")
+    sp.add_argument("dir", metavar="store", help="path to the Git queue store repository")
+    sp.add_argument("job", metavar="job-id", help="job id, e.g. 301-phase-P1")
+    sp.add_argument("--tool", required=True, help="tool id from config/tools.json (its `runner` object is printed)")
+    sp.add_argument("--review", choices=EFFORTS, default=None, help="force the review line to /code-review <level>")
+    sp.set_defaults(fn=cmd_brief)
     sp = sub.add_parser("pin", help="pins or unpins a stage to a specific tool (writes toolPin and logs)")
     sp.add_argument("dir", metavar="state-dir", help="folder containing queue.json, meta.json, and log.json")
     sp.add_argument("issue", help="stage issue number, e.g. '#101'")
@@ -7262,6 +7517,7 @@ def build_parser():
     sp.add_argument("--findings", default=None, help="findings high=<k>,medium=<k>,low=<k> (tester/retest only)")
     sp.add_argument("--retest", default=None, choices=("yes", "no"), help="retest required? yes|no (fix only)")
     sp.add_argument("--note", default="", help="optional short note")
+    sp.add_argument("--usage", default=None, help="headless usage in=,out=,cache=,wall=,runs=,bypass= (integers >= 0) and q5h=,qweek= (<fraction>-<fraction>)")
     sp.add_argument("--remote", default="origin", help="git remote name (default: origin)")
     sp.add_argument("--branch", default="main", help="git branch name (default: main)")
     sp.add_argument("--retries", type=int, default=3, help="push attempts on non-fast-forward rejection (default: 3)")

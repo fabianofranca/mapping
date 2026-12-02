@@ -92,7 +92,9 @@ function reviewOf(
     types: new Map(p.changes.map((c) => [c.id, changeType(c)])),
     conflicts: conflictsOf(p, committed),
     invalid: NO_IDS,
-    view: 'proposed',
+    // 'both' (not 'after') only so that the quick review keeps its look (stage #3206): the old
+    // rectangle of a moved marking stays as a ghost entry. The result is still the After look.
+    view: 'both',
     current: committed,
     drawn: view.preview,
   });
@@ -100,7 +102,7 @@ function reviewOf(
   const ghosts = all.ghosts.filter((g: ReviewShape) =>
     ids.has(g.key.slice(g.key.indexOf(':') + 1)),
   );
-  return { view: 'proposed', markings, images: new Map(), ghosts, removed: [] };
+  return { view: 'after', markings, images: new Map(), ghosts, removed: [] };
 }
 
 interface Cached {

@@ -541,7 +541,7 @@
 
 /*
  * Narrow column in review (900×720 with Tree, Layers, Proposals and Details: 360 px): the
- * review controls (Current/Proposed) and the zoom stay whole and the path shrinks with
+ * review controls (Both/Before/After) and the zoom stay whole and the path shrinks with
  * ellipsis and hint (BS3: ~103 px are left, the selection with ~5 letters + "…"; only "› ›" was illegible);
  * these yield, by lower value: Threads, Fit all (Ctrl+0), View and Show on canvas
  * (view options, outside review), which closing the Details window gives back. The legend stays: it belongs to the review.
@@ -577,6 +577,19 @@
 
   .canvas-bar:has(.review-canvas-controls) .canvas-bar-end {
     gap: var(--space-0-5);
+  }
+
+  /* The Both / Before / After toggle has three segments: tighter padding so the path keeps its letters. */
+  .canvas-bar:has(.review-canvas-controls)
+    .review-canvas-controls
+    .segmented-item:not(.segmented-item-icon) {
+    padding: 0 var(--space-0-5);
+  }
+
+  .canvas-bar:has(.review-canvas-controls) .review-canvas-controls {
+    gap: var(--space-0-5);
+    padding-right: var(--space-1);
+    margin-right: 0;
   }
 
   .canvas-bar-more .icon-button {

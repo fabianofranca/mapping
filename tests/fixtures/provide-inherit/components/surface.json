@@ -1,0 +1,24 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "surface",
+  "name": "Surface",
+  "description": "A 400 by 160 gray surface whose slot offers `content-color` (red) and `state` (disabled) to the markings inside it. `content-color` reaches a Glyph's `$provided`; `state` reaches no `inherit`, because a slot's offer never does.",
+  "size": { "width": 400, "height": 160 },
+  "template": {
+    "type": "frame",
+    "name": "surface",
+    "layout": { "type": "none" },
+    "fill": "#F3F4F6",
+    "children": [
+      {
+        "type": "slot",
+        "id": "content",
+        "name": "content",
+        "anchors": { "left": 0, "right": 0, "top": 0, "bottom": 0 },
+        "layout": { "type": "column", "padding": 8, "gap": 8 },
+        "provide": { "content-color": "#DC2626", "state": "disabled" }
+      }
+    ]
+  }
+}

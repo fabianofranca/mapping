@@ -399,3 +399,5 @@ In `formatVersion` 5, additionally:
 ## In the app
 
 How the app stores and checks proposals (storage, `revision`, undoing the application, resuming the review) is in [`ARCHITECTURE.md`](ARCHITECTURE.md), under the item "Change proposals". A small proposal linked to a conversation can be accepted or rejected in place on the canvas (the quick review, also in that item): nothing new is written for it (Accept writes the usual `applied` and `status`, and Reject is not stored), so the format does not change.
+
+The app also reads a **replacement** out of a proposal (stage #3206, RV7): a live removal of a marking and a live creation of another that overlap in the same space (the intersection is at least half of the smaller area; one to one, the larger intersection first) are reviewed as one pair, with one decision for every change of both sides. The pairs are computed by the app from the geometry (`replacementPairs`, `src/model/proposalReplacements.ts`); the format has no field for them and does not change.
