@@ -202,3 +202,82 @@ describe('comparison of creations without source (finding 15)', () => {
     expect(result.get(changeOf(first, 'marking', 'X1').id)).toBe('missing');
   });
 });
+
+describe('the same source in several changes (#3396)', () => {
+  const SOURCE = { system: 'figma', id: '7:1', url: null };
+  const PROMO_A = { x: 100, y: 100, width: 300, height: 80 };
+  const PROMO_B = { x: 100, y: 300, width: 300, height: 80 };
+
+  function addPromo(
+    p: Project,
+    id: string,
+    name: string,
+    rect: { x: number; y: number; width: number; height: number },
+  ): Project {
+    const withMarking = createMarking(p, { id, containerId: 'I1', rect, name });
+    return setMarkingSource(withMarking, id, SOURCE);
+  }
+
+  it('one new for two old: pairs the first and leaves the second missing', () => {
+    const base = cadastroProject();
+    let prevProject = addPromo(base, 'X1', 'Promo A', PROMO_A);
+    prevProject = addPromo(prevProject, 'X2', 'Promo B', PROMO_B);
+    const previous = propose(base, prevProject, { id: 'P1' });
+
+    const nextProject = addPromo(base, 'Z1', 'Promo A', PROMO_A);
+    const next = propose(base, nextProject, { id: 'P2', supersedes: 'P1' });
+
+    const result = compareProposals(previous, next);
+    expect(result.get(changeOf(previous, 'marking', 'X1').id)).toBe('same');
+    expect(result.get(changeOf(previous, 'marking', 'X2').id)).toBe('missing');
+  });
+
+  it('two new for two old: pairs one by one, in order', () => {
+    const base = cadastroProject();
+    let prevProject = addPromo(base, 'X1', 'Promo A', PROMO_A);
+    prevProject = addPromo(prevProject, 'X2', 'Promo B', PROMO_B);
+    const previous = propose(base, prevProject, { id: 'P1' });
+
+    let nextProject = addPromo(base, 'Z1', 'Promo A', PROMO_A);
+    nextProject = addPromo(nextProject, 'Z2', 'Promo B', PROMO_B);
+    const next = propose(base, nextProject, { id: 'P2', supersedes: 'P1' });
+
+    const result = compareProposals(previous, next);
+    expect(result.get(changeOf(previous, 'marking', 'X1').id)).toBe('same');
+    expect(result.get(changeOf(previous, 'marking', 'X2').id)).toBe('same');
+  });
+
+  it('when the source twin is already taken, falls through to the readable path', () => {
+    const base = cadastroProject();
+    let prevProject = addPromo(base, 'X1', 'Promo A', PROMO_A);
+    prevProject = addPromo(prevProject, 'X2', 'Promo B', PROMO_B);
+    const previous = propose(base, prevProject, { id: 'P1' });
+
+    let nextProject = addPromo(base, 'Z1', 'Promo A', PROMO_A);
+    nextProject = createMarking(nextProject, {
+      id: 'Z2',
+      containerId: 'I1',
+      rect: PROMO_B,
+      name: 'Promo B',
+    });
+    const next = propose(base, nextProject, { id: 'P2', supersedes: 'P1' });
+
+    const result = compareProposals(previous, next);
+    expect(result.get(changeOf(previous, 'marking', 'X1').id)).toBe('same');
+    expect(result.get(changeOf(previous, 'marking', 'X2').id)).toBe('different');
+  });
+
+  it('entity-and-field lookup skips a change already paired by source', () => {
+    const base = cadastroProject();
+    let prevProject = addPromo(base, 'X1', 'Promo A', PROMO_A);
+    prevProject = addPromo(prevProject, 'Z1', 'Promo B', PROMO_B);
+    const previous = propose(base, prevProject, { id: 'P1' });
+
+    const nextProject = addPromo(base, 'Z1', 'Promo B', PROMO_B);
+    const next = propose(base, nextProject, { id: 'P2', supersedes: 'P1' });
+
+    const result = compareProposals(previous, next);
+    expect(result.get(changeOf(previous, 'marking', 'X1').id)).toBe('different');
+    expect(result.get(changeOf(previous, 'marking', 'Z1').id)).toBe('different');
+  });
+});
