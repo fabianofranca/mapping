@@ -1,4 +1,4 @@
-# Queue tests hold under the full suite — [Não lançado] (épico `epic/queue-test-timeouts`)
+# Queue tests hold under the full suite — 2026-12-02 (épico `epic/queue-test-timeouts`)
 
 ## Pendências
 
