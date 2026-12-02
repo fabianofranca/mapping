@@ -1,4 +1,4 @@
-# `painel.py pull` and `push` stay on the store branch — [Não lançado] (épico `epic/painel-store-branch`, MCP unchanged, schema v29 unchanged)
+# `painel.py pull` and `push` stay on the store branch — [Não lançado]
 
 ## Alterado
 
