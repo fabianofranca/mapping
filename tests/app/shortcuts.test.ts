@@ -200,7 +200,7 @@ describe('editor shortcuts', () => {
     expect(SHORTCUT_LABELS.fitAll).toBe('Shift+1');
   });
 
-  it('zoom, export, layers, help and settings', () => {
+  it('zoom, export, help and settings', () => {
     expect(shortcutFor(key('=', { ctrl: true }))).toMatchObject({ kind: 'zoom' });
     // Ctrl+Shift+= (Ctrl++ on the US keyboard) also zooms in (#971, item 5).
     expect(shortcutFor(key('+', { ctrl: true, shift: true }))).toMatchObject({
@@ -212,7 +212,8 @@ describe('editor shortcuts', () => {
     expect(shortcutFor(key('-', { ctrl: true }))).toMatchObject({ kind: 'zoom' });
     expect(shortcutFor(key('0', { ctrl: true }))).toEqual({ kind: 'zoom-reset' });
     expect(shortcutFor(key('e', { ctrl: true }))).toEqual({ kind: 'export' });
-    expect(shortcutFor(key('l', { ctrl: true }))).toEqual({ kind: 'layers' });
+    // Ctrl+L belonged to the removed Layers window: it does nothing.
+    expect(shortcutFor(key('l', { ctrl: true }))).toBeNull();
     expect(shortcutFor(key(',', { ctrl: true }))).toEqual({ kind: 'settings' });
     expect(shortcutFor(key('F1'))).toEqual({ kind: 'help' });
   });
