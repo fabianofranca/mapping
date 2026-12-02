@@ -297,6 +297,7 @@ export const NODE_TYPES = [
   'ellipse',
   'text',
   'path',
+  'polyline',
   'slot',
   'repeat',
   'image',
@@ -380,6 +381,7 @@ export const EXTRA_KEYS: Record<(typeof NODE_TYPES)[number], readonly string[]> 
   ellipse: ['startAngle', 'sweepAngle'],
   text: ['text', 'runs', 'font', 'color', 'baselinePadding'],
   path: ['d', 'viewBox', 'fillRule', 'mirror'],
+  polyline: ['field', 'x', 'y', 'xMin', 'xMax', 'yMin', 'yMax', 'curve', 'mirror'],
   slot: ['label', 'layout', 'provide', 'clip', 'id', 'fallback', 'childOverflow'],
   repeat: [
     'field',

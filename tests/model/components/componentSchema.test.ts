@@ -1036,3 +1036,57 @@ describe('component.schema.json — clipPath on a frame (stage #3436, CL1)', () 
     expect(parseComponent(component).ok).toBe(false);
   });
 });
+
+describe('component.schema.json — the polyline node (stage #3436, CL3)', () => {
+  const withNode = (node: Record<string, unknown>) => {
+    const component = clone();
+    component.formatVersion = 4;
+    const template = component.template as { children?: Record<string, unknown>[] };
+    template.children = [{ type: 'polyline', width: 40, height: 20, ...node }];
+    return component;
+  };
+
+  it('accepts field, y, x, the range, curve, mirror and expressions, and the parser agrees', () => {
+    for (const node of [
+      { field: 'series', y: { $field: 'v' } },
+      {
+        field: 'series',
+        x: { $field: 'k' },
+        y: { $field: 'v' },
+        xMin: 0,
+        xMax: 10,
+        yMin: { $field: 'lo' },
+        yMax: 100,
+        curve: 'linear',
+        mirror: true,
+        stroke: { color: '#000000', width: 1 },
+      },
+    ]) {
+      const component = withNode(node);
+      expect(checkSchema(schema, component), JSON.stringify(node)).toEqual([]);
+      expect(parseComponent(component).ok, JSON.stringify(node)).toBe(true);
+    }
+  });
+
+  it('rejects a missing field or y, a bad curve, an unknown key and a corner radius, as the parser does', () => {
+    for (const node of [
+      { y: { $field: 'v' } },
+      { field: 'series' },
+      { field: 'series', y: { $field: 'v' }, curve: 'smooth' },
+      { field: 'series', y: { $field: 'v' }, d: 'M0 0' },
+      { field: 'series', y: { $field: 'v' }, cornerRadius: 4 },
+    ]) {
+      const component = withNode(node);
+      expect(checkSchema(schema, component).length, JSON.stringify(node)).toBeGreaterThan(
+        0,
+      );
+      expect(parseComponent(component).ok, JSON.stringify(node)).toBe(false);
+    }
+  });
+
+  it('refuses a hug size, as the parser does', () => {
+    const component = withNode({ field: 'series', y: 1, width: 'hug' });
+    expect(checkSchema(schema, component).length).toBeGreaterThan(0);
+    expect(parseComponent(component).ok).toBe(false);
+  });
+});

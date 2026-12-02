@@ -72,6 +72,20 @@ const PENDING_AFTER_REMOVAL: string[] = [];
  * ('Out' decision of #486); the feature is covered by tests/model/specV10.test.ts and by script R18.
  */
 const MISSING_TODAY: string[] = [
+  // The `polyline` node (component formatVersion 4, stage #3436, CL3; decision 16): no example package adopts it in
+  // this stage (each one needs its `examples/README.md` section, held by #1905). Covered by
+  // tests/model/components/polyline*.test.ts, tests/model/polylineLibrary.test.ts and, from CL2, by
+  // tests/fixtures/clip-path-chart/ and script R76.
+  'component:node.polyline',
+  'component:node.polyline.curve',
+  'component:node.polyline.field',
+  'component:node.polyline.mirror',
+  'component:node.polyline.x',
+  'component:node.polyline.xMax',
+  'component:node.polyline.xMin',
+  'component:node.polyline.y',
+  'component:node.polyline.yMax',
+  'component:node.polyline.yMin',
   // `clipPath` on a frame (component formatVersion 4, stage #3436, CL1; decision 16): no example package adopts it in
   // this stage (each one needs its `examples/README.md` section, held by #1905). Covered by
   // tests/model/components/clipPath*.test.ts, tests/canvas/components/renderSceneClipPath.test.ts and, from CL2, by

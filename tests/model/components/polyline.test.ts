@@ -12,11 +12,7 @@ import {
 } from '../../../src/model/components/instantiate';
 import { parseComponent } from '../../../src/model/components/parseComponent';
 import { polylineGeometry } from '../../../src/model/components/polyline';
-import type {
-  FrameNode,
-  GroupNode,
-  PathNode,
-} from '../../../src/model/components/scene';
+import type { FrameNode, GroupNode, PathNode } from '../../../src/model/components/scene';
 import { resolveTokens } from '../../../src/model/components/tokens';
 
 type Raw = Record<string, unknown>;
@@ -98,7 +94,12 @@ describe('polylineGeometry: gaps and runs', () => {
   });
 
   it('still takes the range from an isolated valid point', () => {
-    const g = polylineGeometry([p(0, 0), p(1, 0), undefined, p(4, 8)], NO_BOUNDS, 100, 40);
+    const g = polylineGeometry(
+      [p(0, 0), p(1, 0), undefined, p(4, 8)],
+      NO_BOUNDS,
+      100,
+      40,
+    );
     expect(g.line).toBe('M0 40 L25 40');
   });
 
@@ -218,7 +219,13 @@ describe('polyline in the scene (decision 11)', () => {
     const { stroke } = run(
       root(
         line({
-          stroke: { color: '#00f', align: 'inside', cap: 'round', join: 'bevel', dash: [4, 2] },
+          stroke: {
+            color: '#00f',
+            align: 'inside',
+            cap: 'round',
+            join: 'bevel',
+            dash: [4, 2],
+          },
         }),
       ),
     );

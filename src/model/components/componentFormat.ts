@@ -815,7 +815,9 @@ export function isRunsKey(node: Record<string, unknown>, key: string): boolean {
  * item of `runs`. Its `field` is cited; the keys of `rowScopeKeys` read the row's columns.
  */
 export function isRowsNode(node: Record<string, unknown>, runsItem: boolean): boolean {
-  return node.type === 'repeat' || node.type === 'polyline' || (runsItem && isRunsTable(node));
+  return (
+    node.type === 'repeat' || node.type === 'polyline' || (runsItem && isRunsTable(node))
+  );
 }
 
 /** The keys of a rows node whose expressions are evaluated per row: the `template` (`repeat`, runs table) or the `x` and `y` of a `polyline`. */

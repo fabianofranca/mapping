@@ -4068,7 +4068,9 @@ function createEngine(
 
   /** A bound of the range (instance scope): a number, or none (the data's bound applies, with no warning). */
   const polylineBound = (expr: Expr<number> | undefined): number | undefined =>
-    expr === undefined ? undefined : toNumber(ev<unknown>(expr as Expr<unknown>, undefined));
+    expr === undefined
+      ? undefined
+      : toNumber(ev<unknown>(expr as Expr<unknown>, undefined));
 
   /** `curve`: `linear`; another value from an expression draws `linear` with a warning. */
   const polylineCurve = (node: PolylineTemplate): 'linear' => {
@@ -4120,7 +4122,8 @@ function createEngine(
     const geometry = polylineGeometry(polylinePoints(node), bounds, w, h, { mirror });
     const fills = fillsOf(node.fill, w, h);
     const edge = strokeOf(node.stroke, 'center', 1);
-    const line = edge && geometry.line !== '' ? { ...edge, align: 'center' as const } : undefined;
+    const line =
+      edge && geometry.line !== '' ? { ...edge, align: 'center' as const } : undefined;
     const shadows = effectsOf(node, 1);
     const children: PathNode[] = [];
     if (fills.length > 0 && geometry.area !== '')
@@ -4138,7 +4141,13 @@ function createEngine(
           stroke: line,
         }),
       );
-    return { ...common(node, id, x, y, w, h), fills: [], effects: [], type: 'group', children };
+    return {
+      ...common(node, id, x, y, w, h),
+      fills: [],
+      effects: [],
+      type: 'group',
+      children,
+    };
   };
 
   const icons = options.icons ?? original.resolvedIcons;

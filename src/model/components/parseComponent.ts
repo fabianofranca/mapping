@@ -792,24 +792,24 @@ const checkSize = tokenCheck('number', (value, path, out) => {
 
 /**
  * Like `checkSize`, but without `hug` or the intrinsic measure: the layout of the node does not
- * depend on `reason` (the downloaded image, the data of the rows).
+ * depend on what it draws. The two messages are literals, so the catalog test finds them.
  */
-function sizeWithoutHug(node: string, reason: string): Check {
+function sizeWithoutHug(noHug: string, noIntrinsic: string): Check {
   return tokenCheck('number', (v, p, out) => {
-    if (v === 'hug')
-      add(out, p, `the ${node} node does not accept hug: the layout does not depend on ${reason}`);
-    else if (isIntrinsicSize(v))
-      add(
-        out,
-        p,
-        `the ${node} node does not accept min-content or max-content: the layout does not depend on ${reason}`,
-      );
+    if (v === 'hug') add(out, p, noHug);
+    else if (isIntrinsicSize(v)) add(out, p, noIntrinsic);
     else checkSize(v, p, out);
   });
 }
 
-const checkSizeNoHug = sizeWithoutHug('image', 'the downloaded image');
-const checkPolylineSize = sizeWithoutHug('polyline', 'the data');
+const checkSizeNoHug = sizeWithoutHug(
+  'the image node does not accept hug: the layout does not depend on the downloaded image',
+  'the image node does not accept min-content or max-content: the layout does not depend on the downloaded image',
+);
+const checkPolylineSize = sizeWithoutHug(
+  'the polyline node does not accept hug: the layout does not depend on the data',
+  'the polyline node does not accept min-content or max-content: the layout does not depend on the data',
+);
 
 /** The nodes whose layout does not depend on what they draw: no `hug`, no intrinsic measure. */
 const SIZE_CHECKS: Readonly<Record<string, Check | undefined>> = {
