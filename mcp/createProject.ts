@@ -71,7 +71,7 @@ export interface CreateProjectArgs {
   readonly path: string;
   readonly name: string;
   readonly root?: string;
-  /** Ignored: a project is born without a free layer; the warning comes with the MCP phase. */
+  /** Ignored, with an `ignored-argument` warning: a project is born without a free layer. */
   readonly firstLayerName?: string;
   /**
    * Applies the bundled notes library (the `Notes` layer, `specs/notes/`). Default `true`; `false`
@@ -80,10 +80,30 @@ export interface CreateProjectArgs {
   readonly notes?: boolean;
 }
 
+/** A warning of `create_project` (nothing blocks it). */
+export interface CreateProjectWarning {
+  readonly code: 'ignored-argument';
+  readonly message: string;
+}
+
 export interface CreatedProject {
   readonly name: string;
   readonly path: string;
   readonly dir: string;
+  /** Present only when an argument was ignored. */
+  readonly warnings?: readonly CreateProjectWarning[];
+}
+
+/** Stage #3180, decision 24: `firstLayerName` stays in the schema, is ignored and answered with a warning. */
+function ignoredArgumentWarnings(args: CreateProjectArgs): CreateProjectWarning[] {
+  if (args.firstLayerName === undefined) return [];
+  return [
+    {
+      code: 'ignored-argument',
+      message:
+        'firstLayerName was ignored: a project is born without a free layer (a free layer is created with its first annotation)',
+    },
+  ];
 }
 
 /** Creates the project folder (`mapping.json` and `.gitignore`) inside a root. */
@@ -132,9 +152,11 @@ export async function createProjectFolder(
     await writeFileAtomic(target, text);
   }
   await writeMappingFile(dir, serialize(project), args.path);
+  const warnings = ignoredArgumentWarnings(args);
   return {
     name: basename(dir),
     path: relative(inside.realRoot, inside.real).split('\\').join('/') || '.',
     dir: inside.real,
+    ...(warnings.length > 0 ? { warnings } : {}),
   };
 }

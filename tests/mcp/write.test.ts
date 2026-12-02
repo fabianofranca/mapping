@@ -21,6 +21,7 @@ import { encodeJpegWithExif, encodePng, quadrants, webpSize } from './images';
 import {
   errorOf,
   hashOf,
+  ok,
   propose,
   readProject,
   readProposal,
@@ -754,8 +755,15 @@ describe('project with an old schema', () => {
     const dir = ws.projectDir('legado');
     const path = join(dir, 'mapping.json');
     const before = hashOf(path);
+    // A free layer lives only with an annotation (stage #3180): the batch creates both.
+    const marking = ok(
+      await mcp.call<{ markings: { ref: string }[] }>('list_markings', {
+        project: 'legado',
+      }),
+    ).markings[0]!.ref;
     const proposed = await propose(mcp, 'legado', [
-      { op: 'create_layer', name: 'Notas' },
+      { op: 'create_layer', as: '$notas', name: 'Notas' },
+      { op: 'create_annotation', marking, layer: '$notas', name: 'Nota' },
     ]);
     expect(proposed.proposed).toBe(true);
     // Neither the migration nor the backup is the agent's: they are left for the app's first write.

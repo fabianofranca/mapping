@@ -5,9 +5,16 @@ import { describe, expect, it } from 'vitest';
 import { createProjectFolder } from '../../mcp/createProject';
 import { Roots } from '../../mcp/paths';
 
+let warnings: string[] = [];
+
 async function create(extra: { notes?: boolean; firstLayerName?: string }) {
   const root = mkdtempSync(join(tmpdir(), 'mapping-layer-'));
-  await createProjectFolder(new Roots([root], root), { path: 'p', name: 'P', ...extra });
+  const created = await createProjectFolder(new Roots([root], root), {
+    path: 'p',
+    name: 'P',
+    ...extra,
+  });
+  warnings = created.warnings?.map((w) => w.code) ?? [];
   return JSON.parse(readFileSync(join(root, 'p', 'mapping.json'), 'utf8')) as {
     layers: { name: string; spec: string | null }[];
   };
@@ -28,5 +35,17 @@ describe('create_project: layers of a new project', () => {
   it('firstLayerName is ignored: a project is born without a free layer', async () => {
     const saved = await create({ firstLayerName: 'Screens' });
     expect(saved.layers.map((l) => l.name)).toEqual(['Notes']);
+    expect(warnings).toEqual(['ignored-argument']);
+  });
+
+  it('with notes: false and firstLayerName, the project has no layer, and only the warning says so', async () => {
+    const saved = await create({ notes: false, firstLayerName: 'X' });
+    expect(saved.layers).toEqual([]);
+    expect(warnings).toEqual(['ignored-argument']);
+  });
+
+  it('without firstLayerName there is no warning', async () => {
+    await create({});
+    expect(warnings).toEqual([]);
   });
 });
