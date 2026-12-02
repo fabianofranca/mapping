@@ -10,7 +10,7 @@ const SCRIPT = '.claude/skills/implementar-fila/painel/painel.py';
 const NOW = '2026-12-02T10:00:00Z';
 const OLD = '2026-12-02T09:00:00Z'; // 60 min before NOW
 const TIMEOUT = 30_000;
-const NA = 'não';
+const NA = 'n\u00e3o';
 const STARTED = 'em andamento';
 
 type Row = Record<string, unknown>;
