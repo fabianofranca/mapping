@@ -1,0 +1,76 @@
+{
+  "format": "mapping-spec",
+  "formatVersion": 28,
+  "id": "provide-inherit",
+  "name": "Provide and inherit",
+  "version": 1,
+  "description": "The test library of the provide-inherit stage (script R67). The Surface (`surface`) offers `content-color` and `state` through its slot, and nothing in it inherits `state`: only the Glyph (`glyph`) reads `content-color`. The List item (`list-item`) offers its `state` once, in the `provide` of its root frame, to its inner Glyph, two Radios (`radio`, the second with its own `provide`), the Toggle (`toggle`) and, through the Toggle, the Toggle's knob, which is a Radio too. The Radio and the Toggle map their `state` field with `inherit`.",
+  "layers": [
+    {
+      "id": "provide",
+      "name": "Provide",
+      "color": "#2563EB",
+      "annotationTypes": [
+        {
+          "id": "surface",
+          "name": "Surface",
+          "component": "components/surface.json",
+          "fields": [],
+          "slots": [
+            {
+              "id": "content",
+              "name": "Content",
+              "accepts": ["list-item", "radio"]
+            }
+          ]
+        },
+        {
+          "id": "list-item",
+          "name": "List item",
+          "component": "components/list-item.json",
+          "fields": [
+            {
+              "key": "state",
+              "type": "enum",
+              "options": ["enabled", "disabled", "skeleton"],
+              "default": "enabled"
+            },
+            { "key": "title", "type": "string", "default": "Title" }
+          ]
+        },
+        {
+          "id": "radio",
+          "name": "Radio",
+          "component": "components/radio.json",
+          "fields": [
+            {
+              "key": "state",
+              "type": "enum",
+              "options": ["enabled", "disabled", "skeleton"],
+              "default": "enabled"
+            }
+          ]
+        },
+        {
+          "id": "toggle",
+          "name": "Toggle",
+          "component": "components/toggle.json",
+          "fields": [
+            {
+              "key": "state",
+              "type": "enum",
+              "options": ["enabled", "disabled", "skeleton"],
+              "default": "enabled"
+            }
+          ]
+        },
+        {
+          "id": "glyph",
+          "name": "Glyph",
+          "component": "components/glyph.json",
+          "fields": []
+        }
+      ]
+    }
+  ]
+}

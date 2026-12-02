@@ -37,10 +37,20 @@ describe('provide on the slot (decision 8)', () => {
       ).toEqual([`template.children[0].provide: ${V4}`]);
   });
 
-  it('only the slot offers: on another node it is an unknown key', () => {
-    expect(
-      validateComponent(withChild({ type: 'frame', provide: { ink: '#fff' } })),
-    ).toEqual(['template.children[0].provide: unknown key: provide']);
+  it('only the slot, the component node and the frame offer: on another node it is an unknown key', () => {
+    const unknown = ['template.children[0].provide: unknown key: provide'];
+    for (const node of [
+      { type: 'rect' },
+      { type: 'ellipse' },
+      { type: 'text', text: 'x' },
+      { type: 'path', d: 'M0 0', viewBox: [10, 10] },
+      { type: 'image', src: 'a.png' },
+      { type: 'icon', name: 'a' },
+      { type: 'repeat', count: 1, template: { type: 'frame' } },
+    ])
+      expect(validateComponent(withChild({ ...node, provide: { ink: '#fff' } }))).toEqual(
+        unknown,
+      );
   });
 
   it('an empty name is an error; the value is checked at its own path', () => {
@@ -109,5 +119,65 @@ describe('$provided on the child (decision 8)', () => {
       );
       expect(issues).toContain(`template.children[0].color.$provided: ${V4}`);
     }
+  });
+});
+
+describe('provide on the frame (decision 7 of #3286)', () => {
+  const frame = (extra: Record<string, unknown> = {}) => ({ type: 'frame', ...extra });
+
+  it('applies to a child frame, in v4, with text, number or expression', () => {
+    const provide = {
+      state: { $field: 'state', default: 'enabled' },
+      size: 12,
+      tint: { $token: 'on-primary' },
+    };
+    expect(validateComponent(withChild(frame({ provide })))).toEqual([]);
+  });
+
+  it('applies to the template root', () => {
+    const component = {
+      format: COMPONENT_FORMAT,
+      formatVersion: 4,
+      id: 'c',
+      name: 'C',
+      size: { width: 100, height: 40 },
+      template: { type: 'frame', provide: { state: 'on' }, children: [] },
+    };
+    expect(validateComponent(component)).toEqual([]);
+    expect(
+      validateComponent({
+        ...component,
+        formatVersion: 3,
+        template: { ...component.template },
+      }),
+    ).toEqual([`template.provide: ${V4}`]);
+  });
+
+  it("applies to a repeat's template frame", () => {
+    const repeat = {
+      type: 'repeat',
+      field: 'rows',
+      template: { type: 'frame', provide: { state: { $field: 'state' } } },
+    };
+    expect(validateComponent(withChild(repeat))).toEqual([]);
+  });
+
+  it('in v1 to v3 it is only allowed with formatVersion 4, at the key path', () => {
+    for (const version of [1, 2, 3])
+      expect(
+        validateComponent(withChild(frame({ provide: { ink: '#fff' } }), version)),
+      ).toEqual([`template.children[0].provide: ${V4}`]);
+  });
+
+  it('an empty name, a bad value and a non-object are errors at their own paths', () => {
+    expect(validateComponent(withChild(frame({ provide: { '': '#fff' } })))).toEqual([
+      'template.children[0].provide: empty name',
+    ]);
+    expect(validateComponent(withChild(frame({ provide: { ink: true } })))).toEqual([
+      'template.children[0].provide.ink: expected text or a number',
+    ]);
+    expect(validateComponent(withChild(frame({ provide: 'ink' })))).toEqual([
+      'template.children[0].provide: expected an object',
+    ]);
   });
 });
