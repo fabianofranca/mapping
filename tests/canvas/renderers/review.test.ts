@@ -1,9 +1,12 @@
 import Konva from 'konva/lib/Core';
+import type { Text as KonvaText } from 'konva/lib/shapes/Text';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Frame } from '../../../src/canvas/frame';
 import { MarkingRenderer } from '../../../src/canvas/renderers/markings';
 import { ReviewRenderer } from '../../../src/canvas/renderers/review';
 import type { ReviewCanvas, ReviewShape } from '../../../src/canvas/reviewMarks';
+import type { ReviewLabelSource } from '../../../src/canvas/reviewLabels';
+import type { Rect } from '../../../src/model';
 import type { Placement } from '../../../src/model';
 import { editorFor, frameOf, installFakeCanvas, TOKENS } from '../harness';
 
@@ -460,5 +463,288 @@ describe('ReviewRenderer', () => {
       .find((r) => r.getAttr('x') === 10 && r.getAttr('stroke') === TOKENS.line);
     expect(ghost?.getAttr('dash')).toEqual([1.5, 3]);
     expect(ghost?.getParent()?.opacity()).toBe(TOKENS.opacity.ancestor);
+  });
+});
+
+// Labels that never collide (stage #3206, RV3, decision 6): the created markings' names outside
+// their top-start edge, the removed ones' struck names at the first free place.
+describe('review labels', () => {
+  const LINE = TOKENS.type.name.line;
+  const NAME_Y = (rect: Rect) => rect.y - (LINE + 2);
+  const BELOW_Y = (rect: Rect) => rect.y + rect.height + 2;
+
+  function created(frame: ReturnType<typeof setup>['frame']) {
+    const markings = new MarkingRenderer(new Konva.Layer());
+    const layer = new Konva.Layer();
+    const renderer = new ReviewRenderer(layer);
+    const run = (r: ReviewCanvas | null, extra: Partial<Frame> = {}) => {
+      const f = frame(r, extra);
+      markings.render(f, PLACEMENTS);
+      renderer.render(f, PLACEMENTS, markings);
+      return f;
+    };
+    return { markings, layer, renderer, run };
+  }
+
+  const CREATED = new Map([
+    ['M1', { line: 'created' as const, dim: false, badges: ['created' as const] }],
+  ]);
+  // M1 of the fixture: (100, 100) 600 × 500 on I1, named "Porta".
+  const M2: Rect = { x: 100, y: 100, width: 600, height: 500 };
+
+  const visibleTexts = (layer: Konva.Layer) =>
+    layer.find<KonvaText>('Text').filter((t) => t.visible());
+
+  it('a created marking has its name above the rectangle, in the review only', () => {
+    const { frame } = setup();
+    const { markings, layer, run } = created(frame);
+    run(review({ markings: CREATED }));
+    // The name left the inside of the marking and hangs above its top-start edge.
+    expect(markings.node('M1')?.text?.header.visible() ?? false).toBe(false);
+    expect(markings.createdNames.map((n) => n.id)).toEqual(['M1']);
+    const name = visibleTexts(layer).find((t) => t.getAttr('text') === 'Porta');
+    expect(name?.x()).toBe(M2.x);
+    expect(name?.y()).toBe(NAME_Y(M2));
+    expect(name?.fontSize()).toBe(TOKENS.type.name.size);
+    // Without a review (or in Before, where nothing is created) the name is inside, as always.
+    run(null);
+    expect(markings.createdNames).toEqual([]);
+    expect(markings.node('M1')?.text?.header.visible()).toBe(true);
+    expect(visibleTexts(layer).some((t) => t.getAttr('text') === 'Porta')).toBe(false);
+  });
+
+  it('a changed marking keeps its name inside the rectangle', () => {
+    const { frame } = setup();
+    const { markings, layer, run } = created(frame);
+    run(
+      review({
+        markings: new Map([
+          ['M1', { line: 'changed' as const, dim: false, badges: ['changed' as const] }],
+        ]),
+      }),
+    );
+    expect(markings.node('M1')?.text?.header.visible()).toBe(true);
+    expect(markings.createdNames).toEqual([]);
+    expect(visibleTexts(layer)).toHaveLength(0);
+  });
+
+  it('the label sits at the screen size whatever the zoom', () => {
+    const { frame } = setup();
+    const { layer, run } = created(frame);
+    run(review({ markings: CREATED }), { viewport: { x: 0, y: 0, scale: 2 } });
+    const name = visibleTexts(layer).find((t) => t.getAttr('text') === 'Porta');
+    expect(name?.fontSize()).toBe(TOKENS.type.name.size / 2);
+    expect(name?.y()).toBe(M2.y - (LINE + 2) / 2);
+  });
+
+  it('a removed one under a created one with the same top-left corner goes to bottom-start', () => {
+    const { frame } = setup();
+    const { layer, run } = created(frame);
+    const removed = shape({
+      key: 'marking:M9',
+      kind: 'removed',
+      name: 'Banner',
+      rect: { ...M2 },
+      badges: ['removed'],
+    });
+    run(review({ markings: CREATED, removed: [removed] }));
+    const banner = visibleTexts(layer).find((t) => t.getAttr('text') === 'Banner');
+    expect(banner?.x()).toBe(M2.x);
+    expect(banner?.y()).toBe(BELOW_Y(M2));
+    // The strike runs over the struck name where it was placed, not where it would have been.
+    const strike = layer.find('.review-strike').find((n) => n.visible());
+    const points = strike?.getAttr('points') as number[];
+    expect(points[0]).toBe(M2.x);
+    expect(points[1]).toBeGreaterThan(BELOW_Y(M2));
+    expect(points[1]).toBeLessThan(BELOW_Y(M2) + LINE);
+  });
+
+  it('with no created name in the way, the removed name keeps its top-start place', () => {
+    const { frame } = setup();
+    const layer = new Konva.Layer();
+    const renderer = new ReviewRenderer(layer);
+    const rect = { x: 300, y: 300, width: 200, height: 100 };
+    renderer.render(
+      frame(
+        review({
+          removed: [shape({ key: 'marking:M9', kind: 'removed', name: 'Banner', rect })],
+        }),
+      ),
+      PLACEMENTS,
+    );
+    const banner = visibleTexts(layer).find((t) => t.getAttr('text') === 'Banner');
+    expect(banner?.x()).toBe(300);
+    expect(banner?.y()).toBe(NAME_Y(rect));
+  });
+
+  it('in Before the removed name is struck in its normal place, even over a header', () => {
+    const { frame } = setup();
+    const layer = new Konva.Layer();
+    const renderer = new ReviewRenderer(layer);
+    const rect = { x: 300, y: 300, width: 200, height: 100 };
+    const labels: ReviewLabelSource = {
+      createdNames: [],
+      headerRects: () => [{ x: 300, y: NAME_Y(rect), width: 80, height: LINE }],
+    };
+    renderer.render(
+      frame(
+        review({
+          view: 'before',
+          removed: [shape({ key: 'marking:M9', kind: 'removed', name: 'Banner', rect })],
+        }),
+      ),
+      PLACEMENTS,
+      labels,
+    );
+    const banner = visibleTexts(layer).find((t) => t.getAttr('text') === 'Banner');
+    expect(banner?.x()).toBe(300);
+    expect(banner?.y()).toBe(NAME_Y(rect));
+  });
+
+  it('a name header on top-start moves the removed label to the next free place (Both)', () => {
+    const { frame } = setup();
+    const layer = new Konva.Layer();
+    const renderer = new ReviewRenderer(layer);
+    const rect = { x: 300, y: 300, width: 200, height: 100 };
+    const labels: ReviewLabelSource = {
+      createdNames: [],
+      headerRects: () => [{ x: 300, y: NAME_Y(rect), width: 80, height: LINE }],
+    };
+    renderer.render(
+      frame(
+        review({
+          removed: [shape({ key: 'marking:M9', kind: 'removed', name: 'Banner', rect })],
+        }),
+      ),
+      PLACEMENTS,
+      labels,
+    );
+    const banner = visibleTexts(layer).find((t) => t.getAttr('text') === 'Banner');
+    expect(banner?.y()).toBe(BELOW_Y(rect));
+  });
+
+  it('a review badge is an obstacle for the removed label', () => {
+    const { frame } = setup();
+    const layer = new Konva.Layer();
+    const renderer = new ReviewRenderer(layer);
+    // M1 (100, 100, 600 × 500) shows its `+` at the top-end corner, x 681..697, y 103..119. The
+    // removed one hangs from (500, 125) to x = 700: its top-end label (x 664..700, y 107..123)
+    // meets the badge, so with top-start and bottom-start taken by headers it goes to bottom-end.
+    const rect = { x: 500, y: 125, width: 200, height: 100 };
+    const labels: ReviewLabelSource = {
+      createdNames: [],
+      headerRects: () => [
+        { x: 500, y: NAME_Y(rect), width: 80, height: LINE },
+        { x: 500, y: BELOW_Y(rect), width: 80, height: LINE },
+      ],
+    };
+    renderer.render(
+      frame(
+        review({
+          markings: new Map([
+            [
+              'M1',
+              { line: 'created' as const, dim: false, badges: ['created' as const] },
+            ],
+          ]),
+          removed: [shape({ key: 'marking:M9', kind: 'removed', name: 'Banner', rect })],
+        }),
+      ),
+      PLACEMENTS,
+      labels,
+    );
+    const banner = visibleTexts(layer).find((t) => t.getAttr('text') === 'Banner');
+    expect(banner?.y()).toBe(BELOW_Y(rect));
+    expect(banner?.x()).toBe(700 - (banner?.width() ?? 0));
+  });
+
+  it('a label with every place taken is truncated with an ellipsis', () => {
+    const { frame } = setup();
+    const layer = new Konva.Layer();
+    const renderer = new ReviewRenderer(layer);
+    const rect = { x: 300, y: 300, width: 200, height: 100 };
+    // A header 20 px to the right of the top-start place and walls everywhere else.
+    const walls: Rect[] = [
+      { x: 320, y: NAME_Y(rect), width: 400, height: LINE },
+      { x: 0, y: rect.y + 1, width: 2000, height: 4000 },
+      { x: 0, y: -4000, width: 2000, height: 4000 + NAME_Y(rect) - 2 },
+    ];
+    const labels: ReviewLabelSource = { createdNames: [], headerRects: () => walls };
+    renderer.render(
+      frame(
+        review({
+          removed: [
+            shape({
+              key: 'marking:M9',
+              kind: 'removed',
+              name: 'A very long removed name',
+              rect,
+            }),
+          ],
+        }),
+      ),
+      PLACEMENTS,
+      labels,
+    );
+    const name = visibleTexts(layer).find((t) => t.visible());
+    expect(name?.getAttr('ellipsis')).toBe(true);
+    expect(name?.width()).toBeLessThan('A very long removed name'.length * 6);
+    expect((name?.x() ?? 0) + (name?.width() ?? 0)).toBeLessThanOrEqual(320);
+  });
+
+  it('a label truncated in an earlier frame is measured at its natural width again', () => {
+    const { frame } = setup();
+    const layer = new Konva.Layer();
+    const renderer = new ReviewRenderer(layer);
+    const rect = { x: 300, y: 300, width: 200, height: 100 };
+    const removed = [
+      shape({
+        key: 'marking:M9',
+        kind: 'removed',
+        name: 'A very long removed name',
+        rect,
+      }),
+    ];
+    const walls: Rect[] = [
+      { x: 320, y: NAME_Y(rect), width: 400, height: LINE },
+      { x: 0, y: rect.y + 1, width: 2000, height: 4000 },
+      { x: 0, y: -4000, width: 2000, height: 4000 + NAME_Y(rect) - 2 },
+    ];
+    renderer.render(frame(review({ removed })), PLACEMENTS, {
+      createdNames: [],
+      headerRects: () => walls,
+    });
+    expect(visibleTexts(layer)[0]?.getAttr('ellipsis')).toBe(true);
+    // Next frame a header covers only the end of the natural top-start label (144 px): it does
+    // not fit there, so the label goes below, in full.
+    renderer.render(frame(review({ removed })), PLACEMENTS, {
+      createdNames: [],
+      headerRects: () => [{ x: 332, y: NAME_Y(rect), width: 80, height: LINE }],
+    });
+    const name = visibleTexts(layer)[0];
+    expect(name?.y()).toBe(BELOW_Y(rect));
+    expect(name?.getAttr('ellipsis')).toBe(false);
+  });
+
+  it('the quick review keeps the name above the rectangle', () => {
+    const { frame } = setup();
+    const layer = new Konva.Layer();
+    const renderer = new ReviewRenderer(layer, 'quick');
+    const rect = { x: 300, y: 300, width: 200, height: 100 };
+    const labels: ReviewLabelSource = {
+      createdNames: [],
+      headerRects: () => [{ x: 300, y: NAME_Y(rect), width: 80, height: LINE }],
+    };
+    renderer.render(
+      frame(
+        review({
+          ghosts: [shape({ key: 'rejected:M7', kind: 'rejected', name: 'New', rect })],
+        }),
+      ),
+      PLACEMENTS,
+      labels,
+    );
+    const name = visibleTexts(layer).find((t) => t.getAttr('text') === 'New');
+    expect(name?.y()).toBe(NAME_Y(rect));
   });
 });

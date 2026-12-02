@@ -75,6 +75,8 @@ export interface ReviewShape {
   readonly rect: Rect;
   readonly name: string | null;
   readonly badges: readonly ReviewBadge[];
+  /** The container a marking lives in (`null`: the canvas, or an image); for the label margin (RV3). */
+  readonly containerId?: string | null;
 }
 
 export interface ImageReviewMark {
@@ -319,6 +321,7 @@ export function reviewMarks(input: ReviewMarksInput): ReviewCanvas {
             id,
             placement,
             rect,
+            containerId: typeof spaceId === 'string' ? spaceId : null,
             name:
               marking?.name ?? textOf(isRecord(remove.from) ? remove.from.name : null),
             badges: badgesOf('removed', conflict, isInvalid),

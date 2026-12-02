@@ -3,8 +3,10 @@
 // corner), the old rectangle of a moved one and the removed ones as a dashed `cv-review-out`
 // outline (the removed with a struck-through name; no hatch), the dotted ghosts of the rejected ones, and
 // the solid `cv-review-in` frame, with a tint, of the created image. The markings' line (solid in,
-// double, dotted, invalid) stays in `MarkingRenderer`. All in screen px, at the inverse of the
-// zoom scale; colors and fonts only from the tokens.
+// double, dotted, invalid) stays in `MarkingRenderer`. The names of the created markings (outside
+// their top-start edge) and the struck names of the removed ones are placed by `reviewLabels`, so
+// they never overlap a name header or a badge (stage #3206, RV3). All in screen px, at the inverse
+// of the zoom scale; colors and fonts only from the tokens.
 import Konva from 'konva/lib/Core';
 import { Line as KonvaLine } from 'konva/lib/shapes/Line';
 import { Path as KonvaPath } from 'konva/lib/shapes/Path';
@@ -24,6 +26,12 @@ import {
 import { visibleArea, type Frame } from '../frame';
 import { markingCanvasRect, placementOfSpace } from '../markingGeometry';
 import { importantBadge, type ReviewBadge, type ReviewShape } from '../reviewMarks';
+import {
+  LABEL_PLACES,
+  placeReviewLabels,
+  type LabelRequest,
+  type ReviewLabelSource,
+} from '../reviewLabels';
 import type { CanvasTokens } from '../theme';
 import {
   HALO_WIDTH,
@@ -169,11 +177,52 @@ export function visibleBadges(
   return shown.slice(0, 2);
 }
 
+/** Where a badge node goes: its kind and upper-left corner (canvas). */
+interface BadgeSlot {
+  readonly kind: ReviewBadge;
+  readonly x: number;
+  readonly y: number;
+}
+
 /**
- * Places the badges: the alert and the kind at the top-end corner, inside, and the `−` of a removed
- * one at the bottom-end corner. The small-size rules apply to each corner (`visibleBadges`); a
- * marking under two badges tall on screen can still put the two corners' badges on top of each other
- * (the label and badge collision guarantee is the review labels' business, decision 6). `nodes` are the three of `createBadges`.
+ * The place of each of the three badge nodes (`null`: hidden): the alert and the kind at the
+ * top-end corner, inside, and the `−` of a removed one at the bottom-end corner. The small-size
+ * rules apply to each corner (`visibleBadges`). One source for drawing and for the review labels'
+ * obstacles.
+ */
+function badgeSlots(
+  badges: readonly ReviewBadge[],
+  rect: Rect,
+  zoom: number,
+): (BadgeSlot | null)[] {
+  const step = (REVIEW_KIND_BADGE + BADGE_GAP) / zoom;
+  const right = rect.x + rect.width - BADGE_INSET / zoom;
+  const corners: readonly [Corner, number, number][] = [
+    ['top', 2, rect.y + BADGE_INSET / zoom],
+    ['bottom', 1, rect.y + rect.height - (BADGE_INSET + REVIEW_KIND_BADGE) / zoom],
+  ];
+  const slots: (BadgeSlot | null)[] = [];
+  for (const [corner, count, y] of corners) {
+    const shown = visibleBadges(
+      badges.filter((b) => cornerOf(b) === corner),
+      rect,
+      zoom,
+    );
+    for (let i = 0; i < count; i++) {
+      const kind = shown[shown.length - 1 - i];
+      slots.push(
+        kind === undefined
+          ? null
+          : { kind, x: right - (i + 1) * step + BADGE_GAP / zoom, y },
+      );
+    }
+  }
+  return slots;
+}
+
+/**
+ * Places the badges (`nodes` are the three of `createBadges`) and returns the rectangles they
+ * take on screen (screen px), the review labels' obstacles.
  */
 function placeBadges(
   nodes: readonly BadgeNode[],
@@ -181,32 +230,24 @@ function placeBadges(
   rect: Rect,
   zoom: number,
   tokens: CanvasTokens,
-): void {
-  const step = (REVIEW_KIND_BADGE + BADGE_GAP) / zoom;
-  const right = rect.x + rect.width - BADGE_INSET / zoom;
-  const corners: readonly [Corner, readonly BadgeNode[], number][] = [
-    ['top', nodes.slice(0, 2), rect.y + BADGE_INSET / zoom],
-    [
-      'bottom',
-      nodes.slice(2),
-      rect.y + rect.height - (BADGE_INSET + REVIEW_KIND_BADGE) / zoom,
-    ],
-  ];
-  for (const [corner, cornerNodes, y] of corners) {
-    const shown = visibleBadges(
-      badges.filter((b) => cornerOf(b) === corner),
-      rect,
-      zoom,
-    );
-    cornerNodes.forEach((node, i) => {
-      const kind = shown[shown.length - 1 - i];
-      if (kind === undefined) {
-        node.group.visible(false);
-        return;
-      }
-      drawBadge(node, kind, right - (i + 1) * step + BADGE_GAP / zoom, y, zoom, tokens);
+): Rect[] {
+  const taken: Rect[] = [];
+  badgeSlots(badges, rect, zoom).forEach((slot, i) => {
+    const node = nodes[i];
+    if (!node) return;
+    if (slot === null) {
+      node.group.visible(false);
+      return;
+    }
+    drawBadge(node, slot.kind, slot.x, slot.y, zoom, tokens);
+    taken.push({
+      x: slot.x * zoom,
+      y: slot.y * zoom,
+      width: REVIEW_KIND_BADGE,
+      height: REVIEW_KIND_BADGE,
     });
-  }
+  });
+  return taken;
 }
 
 /** The frame of a created image: the tint under the solid line. */
@@ -216,12 +257,149 @@ interface FrameNode {
   readonly line: KonvaRect;
 }
 
+/** `rect` (canvas) in screen px: scaled by the zoom, which is all the placement needs. */
+function scaled(rect: Rect, zoom: number): Rect {
+  return {
+    x: rect.x * zoom,
+    y: rect.y * zoom,
+    width: rect.width * zoom,
+    height: rect.height * zoom,
+  };
+}
+
+/** The review label's text style, at the screen size: the name's font, `cv-line` over a halo. */
+function styleName(
+  text: KonvaText,
+  name: string,
+  zoom: number,
+  tokens: CanvasTokens,
+): void {
+  text.setAttrs({
+    visible: true,
+    text: name,
+    fontSize: tokens.type.name.size / zoom,
+    fontFamily: tokens.fontFamily,
+    fontStyle: fontStyle(tokens.type.name.weight),
+    fill: tokens.line,
+    stroke: tokens.halo,
+    strokeWidth: 3 / zoom,
+    fillAfterStrokeEnabled: true,
+    textDecoration: '',
+    // Measured at the natural width: a label truncated in an earlier frame starts over.
+    width: undefined,
+    height: undefined,
+    ellipsis: false,
+  });
+}
+
+/**
+ * Styles the name of `shape` (removed or rejected) and returns `true`; a shape with no name
+ * hides its text and strike and returns `false`.
+ */
+function nameStyle(
+  node: ShapeNode,
+  shape: ReviewShape,
+  zoom: number,
+  tokens: CanvasTokens,
+): boolean {
+  const name = shape.kind === 'removed' || shape.kind === 'rejected' ? shape.name : null;
+  if (!name) {
+    node.name.visible(false);
+    node.strikeHalo.visible(false);
+    node.strike.visible(false);
+    return false;
+  }
+  styleName(node.name, name, zoom, tokens);
+  return true;
+}
+
+/** The removed marking's container on the canvas (for the label margin), if it is drawn. */
+function containerRect(
+  shape: ReviewShape,
+  index: ReturnType<typeof projectIndex> | null,
+  placements: ReadonlyMap<string, Placement>,
+): Rect | null {
+  if (shape.entity !== 'marking' || !shape.containerId || !index) return null;
+  const container = index.containers.get(shape.containerId);
+  const placement = placements.get(shape.containerId);
+  return container && placement ? imageCanvasRect(container, placement) : null;
+}
+
+/**
+ * Styles the names and splits them: `floating` are the ones `placeReviewLabels` positions (the
+ * removed ones, when `floats`), `fixed` the ones that stay above their box.
+ */
+function splitNames(
+  shown: readonly ShownShape[],
+  frame: ReviewFrame,
+  floats: boolean,
+): { fixed: ShownShape[]; floating: ShownShape[] } {
+  const fixed: ShownShape[] = [];
+  const floating: ShownShape[] = [];
+  const zoom = frame.viewport.scale;
+  for (const item of shown) {
+    if (!nameStyle(item.node, item.shape, zoom, frame.tokens)) continue;
+    (floats && item.shape.kind === 'removed' ? floating : fixed).push(item);
+  }
+  return { fixed, floating };
+}
+
+/** The labels of a frame that `placeReviewLabels` positions: their requests and their texts. */
+class LabelBatch {
+  private readonly texts = new Map<string, KonvaText>();
+  private readonly requests: LabelRequest[] = [];
+
+  constructor(
+    private readonly zoom: number,
+    private readonly line: number,
+  ) {}
+
+  add(
+    key: string,
+    text: KonvaText,
+    anchor: Rect,
+    places: LabelRequest['places'],
+    container: Rect | null,
+  ): void {
+    this.texts.set(key, text);
+    this.requests.push({
+      key,
+      anchor: scaled(anchor, this.zoom),
+      size: { width: text.getTextWidth() * this.zoom, height: this.line },
+      places,
+      container: container ? scaled(container, this.zoom) : null,
+    });
+  }
+
+  /** Places every label against `obstacles` and moves its text (truncated ones get an ellipsis). */
+  place(obstacles: readonly Rect[]): void {
+    for (const spot of placeReviewLabels(obstacles, this.requests)) {
+      this.texts.get(spot.key)?.setAttrs({
+        x: spot.x / this.zoom,
+        y: spot.y / this.zoom,
+        width: spot.truncated ? spot.width / this.zoom : undefined,
+        height: spot.truncated ? this.line / this.zoom : undefined,
+        ellipsis: spot.truncated,
+      });
+    }
+  }
+}
+
+/** A shape drawn in this frame, with its node and rectangle (canvas), waiting for its name. */
+interface ShownShape {
+  readonly shape: ReviewShape;
+  readonly rect: Rect;
+  readonly node: ShapeNode;
+}
+
 export class ReviewRenderer {
   private readonly layer: Konva.Container;
   private readonly style: ReviewStyle;
   private readonly shapes = new Map<string, ShapeNode>();
   private readonly badges = new Map<string, readonly BadgeNode[]>();
   private readonly frames = new Map<string, FrameNode>();
+  /** The created markings' names (outside their top-start edge), by marking id. */
+  private readonly createdNames = new Map<string, KonvaText>();
   /** Removed shapes drawn in view in the last render, only in Both (where they are the faded ghosts). */
   removedShown = 0;
 
@@ -230,18 +408,30 @@ export class ReviewRenderer {
     this.style = style;
   }
 
-  /** Draws the review marks; without a review, hides everything. */
-  render(frame: ReviewFrame, placements: ReadonlyMap<string, Placement>): void {
+  /**
+   * Draws the review marks; without a review, hides everything. `labels` (the markings'
+   * renderer, already drawn in this frame) gives the name headers and the created names, the
+   * review labels' obstacles and requests.
+   */
+  render(
+    frame: ReviewFrame,
+    placements: ReadonlyMap<string, Placement>,
+    labels?: ReviewLabelSource,
+  ): void {
     const { review, project, tokens } = frame;
     const zoom = frame.viewport.scale;
     const view = visibleArea(frame.size, frame.viewport);
     const seenShapes = new Set<string>();
     const seenBadges = new Set<string>();
     const seenFrames = new Set<string>();
+    const seenNames = new Set<string>();
     this.removedShown = 0;
 
     if (review && project) {
       const index = projectIndex(project);
+      // The review badges (screen px): obstacles of the labels.
+      const obstacles: Rect[] = [];
+      const shown: ShownShape[] = [];
       // The removed ones underneath the ghosts.
       for (const shapes of [review.removed, review.ghosts]) {
         for (const shape of shapes) {
@@ -249,7 +439,8 @@ export class ReviewRenderer {
           if (!intersectRects(rect, view)) continue;
           seenShapes.add(shape.key);
           if (shape.kind === 'removed' && review.view === 'both') this.removedShown++;
-          this.drawShape(shape, rect, zoom, tokens);
+          const node = this.drawShape(shape, rect, zoom, tokens, obstacles);
+          shown.push({ shape, rect, node });
         }
       }
       for (const [id, mark] of review.markings) {
@@ -262,7 +453,9 @@ export class ReviewRenderer {
         if (!intersectRects(rect, view)) continue;
         const key = `m:${id}`;
         seenBadges.add(key);
-        placeBadges(this.badgeNodes(key), mark.badges, rect, zoom, tokens);
+        obstacles.push(
+          ...placeBadges(this.badgeNodes(key), mark.badges, rect, zoom, tokens),
+        );
       }
       for (const [id, mark] of review.images) {
         const image = index.containers.get(id);
@@ -272,12 +465,15 @@ export class ReviewRenderer {
         if (!intersectRects(rect, view)) continue;
         const key = `i:${id}`;
         seenBadges.add(key);
-        placeBadges(this.badgeNodes(key), mark.badges, rect, zoom, tokens);
+        obstacles.push(
+          ...placeBadges(this.badgeNodes(key), mark.badges, rect, zoom, tokens),
+        );
         if (mark.line === 'created') {
           seenFrames.add(id);
           this.drawFrame(id, rect, zoom, tokens);
         }
       }
+      this.drawNames(shown, frame, placements, labels, obstacles, seenNames);
     }
 
     for (const [key, node] of this.shapes) {
@@ -294,6 +490,11 @@ export class ReviewRenderer {
       if (seenFrames.has(key)) continue;
       node.group.destroy();
       this.frames.delete(key);
+    }
+    for (const [key, node] of this.createdNames) {
+      if (seenNames.has(key)) continue;
+      node.destroy();
+      this.createdNames.delete(key);
     }
   }
 
@@ -334,12 +535,14 @@ export class ReviewRenderer {
     });
   }
 
+  /** Draws the outline and the badges of `shape`; its badges' rectangles go to `obstacles`. */
   private drawShape(
     shape: ReviewShape,
     rect: Rect,
     zoom: number,
     tokens: CanvasTokens,
-  ): void {
+    obstacles: Rect[],
+  ): ShapeNode {
     let node = this.shapes.get(shape.key);
     if (!node) {
       node = {
@@ -373,41 +576,99 @@ export class ReviewRenderer {
       dash,
     });
     node.line.setAttrs({ ...rect, stroke: color, strokeWidth: width / zoom, dash });
-    this.drawName(node, shape, rect, zoom, tokens);
-    placeBadges(node.badges, shape.badges, rect, zoom, tokens);
+    obstacles.push(...placeBadges(node.badges, shape.badges, rect, zoom, tokens));
+    return node;
   }
 
-  /** Struck-through name (removed) or of the rejected item, above the box. */
-  private drawName(
-    node: ShapeNode,
-    shape: ReviewShape,
-    rect: Rect,
+  /**
+   * The names of this frame (stage #3206, RV3). Fixed ones stay where they always were (above the
+   * box): the rejected one's and, in Before, the removed one's; the quick review keeps all of
+   * them. In the review, the created markings' names go outside their top-start edge and the
+   * removed ones' (Both) to the first free place; `placeReviewLabels` keeps them off the name
+   * headers, the badges and each other.
+   */
+  private drawNames(
+    shown: readonly ShownShape[],
+    frame: ReviewFrame,
+    placements: ReadonlyMap<string, Placement>,
+    labels: ReviewLabelSource | undefined,
+    obstacles: Rect[],
+    seenNames: Set<string>,
+  ): void {
+    const { review, tokens } = frame;
+    const zoom = frame.viewport.scale;
+    const placed = this.style === 'review' && review !== null;
+    const { fixed, floating } = splitNames(
+      shown,
+      frame,
+      placed && review.view === 'both',
+    );
+    for (const item of fixed) {
+      this.drawFixedName(item, zoom, tokens, placed ? obstacles : null);
+    }
+    const batch = new LabelBatch(zoom, tokens.type.name.line);
+    if (placed && labels) this.addCreated(batch, labels, frame, obstacles, seenNames);
+    const index = frame.project ? projectIndex(frame.project) : null;
+    for (const item of floating) {
+      const container = containerRect(item.shape, index, placements);
+      batch.add(item.shape.key, item.node.name, item.rect, LABEL_PLACES, container);
+    }
+    batch.place(obstacles);
+    for (const item of floating) this.drawStrike(item.node, true, zoom, tokens);
+  }
+
+  /** The created names go to the batch (top-start only); the headers become obstacles. */
+  private addCreated(
+    batch: LabelBatch,
+    labels: ReviewLabelSource,
+    frame: ReviewFrame,
+    obstacles: Rect[],
+    seenNames: Set<string>,
+  ): void {
+    const zoom = frame.viewport.scale;
+    for (const name of labels.createdNames) {
+      seenNames.add(name.id);
+      const text = this.createdName(name.id);
+      styleName(text, name.name, zoom, frame.tokens);
+      batch.add(`created:${name.id}`, text, name.rect, ['top-start'], null);
+    }
+    obstacles.push(...labels.headerRects().map((r) => scaled(r, zoom)));
+  }
+
+  /** A name that stays above its box; in the review it is also an obstacle (screen px). */
+  private drawFixedName(
+    item: ShownShape,
     zoom: number,
     tokens: CanvasTokens,
+    obstacles: Rect[] | null,
   ): void {
-    const removed = shape.kind === 'removed';
-    const name = removed || shape.kind === 'rejected' ? shape.name : null;
-    if (!name) {
-      node.name.visible(false);
-      node.strikeHalo.visible(false);
-      node.strike.visible(false);
-      return;
-    }
-    node.name.setAttrs({
-      visible: true,
-      text: name,
-      x: rect.x,
-      y: rect.y - (tokens.type.name.line + 2) / zoom,
-      fontSize: tokens.type.name.size / zoom,
-      fontFamily: tokens.fontFamily,
-      fontStyle: fontStyle(tokens.type.name.weight),
-      fill: tokens.line,
-      stroke: tokens.halo,
-      strokeWidth: 3 / zoom,
-      fillAfterStrokeEnabled: true,
-      textDecoration: '',
+    const line = tokens.type.name.line;
+    const text = item.node.name;
+    text.setAttrs({
+      x: item.rect.x,
+      y: item.rect.y - (line + 2) / zoom,
+      width: undefined,
+      height: undefined,
+      ellipsis: false,
     });
-    this.drawStrike(node, removed, zoom, tokens);
+    obstacles?.push(
+      scaled(
+        { x: text.x(), y: text.y(), width: text.getTextWidth(), height: line / zoom },
+        zoom,
+      ),
+    );
+    this.drawStrike(item.node, item.shape.kind === 'removed', zoom, tokens);
+  }
+
+  /** The node of the created marking's name (one text per marking, on the review layer). */
+  private createdName(id: string): KonvaText {
+    let node = this.createdNames.get(id);
+    if (!node) {
+      node = new KonvaText({ wrap: 'none', listening: false });
+      this.layer.add(node);
+      this.createdNames.set(id, node);
+    }
+    return node;
   }
 
   /**
