@@ -115,6 +115,33 @@ describe('marking line in the review', () => {
     expect(renderer.node('M1')?.tint?.visible() ?? false).toBe(false);
   });
 
+  it('a moved marking that is invalid or to review keeps its dashed cue; the invalid one stays in cv-invalid', () => {
+    const { frame } = setup();
+    const renderer = new MarkingRenderer(new Konva.Layer());
+    renderer.render(
+      frame(
+        review({
+          markings: new Map([
+            [
+              'M1',
+              {
+                line: 'invalid',
+                dim: false,
+                badges: ['invalid', 'moved'],
+                outlineIn: true,
+              },
+            ],
+          ]),
+        }),
+      ),
+      PLACEMENTS,
+    );
+    const invalid = renderer.node('M1');
+    expect(invalid?.border.stroke()).toBe(TOKENS.invalid);
+    expect(invalid?.border.dash()).toEqual([6, 4]);
+    expect(invalid?.border.strokeWidth()).toBe(2);
+  });
+
   it('a moved or resized marking: solid in, no tint; with fields changed the thread is in', () => {
     const { frame } = setup();
     const renderer = new MarkingRenderer(new Konva.Layer());

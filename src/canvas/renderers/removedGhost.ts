@@ -23,7 +23,8 @@ export class RemovedGhostRenderer {
   private readonly imagesGroup = new Konva.Group({ listening: false });
   private readonly images: ImageRenderer;
   private readonly drawingsGroup = new Konva.Group({ listening: false });
-  private drawings: ComponentLayerRenderer;
+  /** Born with the first ghost, so the palette it is built with is already the controller's. */
+  private drawings: ComponentLayerRenderer | null = null;
   private palette: CanvasTokens['component'] | null = null;
   private active = false;
   /** An embedded image of a faded drawing finished loading: the next frame redoes the layer. */
@@ -35,7 +36,10 @@ export class RemovedGhostRenderer {
   ) {
     this.root.add(this.imagesGroup, this.drawingsGroup);
     this.images = new ImageRenderer(this.imagesGroup);
-    this.drawings = makeDrawings(this.drawingsGroup, () => {
+  }
+
+  private newDrawings(): ComponentLayerRenderer {
+    return this.makeDrawings(this.drawingsGroup, () => {
       this.stale = true;
     });
   }
@@ -53,13 +57,12 @@ export class RemovedGhostRenderer {
     const ghost = frame.removedGhost ?? null;
     if (ghost === null) return this.clear(frame, placements);
     const { tokens } = frame;
-    if (this.palette !== null && tokens.component !== this.palette) {
+    if (this.drawings !== null && tokens.component !== this.palette) {
       // The placeholder colors are fixed when a drawing is mounted: a new theme, new drawings.
       this.drawings.destroy();
-      this.drawings = this.makeDrawings(this.drawingsGroup, () => {
-        this.stale = true;
-      });
+      this.drawings = null;
     }
+    const drawings = (this.drawings ??= this.newDrawings());
     this.palette = tokens.component;
     this.stale = false;
     this.active = true;
@@ -78,10 +81,11 @@ export class RemovedGhostRenderer {
       locale: frame.locale,
     });
     const scale = frame.viewport.scale;
-    this.drawings.render(
+    // A removed container brings its own position; otherwise the drawn project's are handed over as they are.
+    drawings.render(
       ghost.drawings,
       () => true,
-      new Map([...own, ...placements]),
+      own.size === 0 ? placements : new Map([...own, ...placements]),
       scale,
       visibleArea(frame.size, frame.viewport),
     );
@@ -90,22 +94,22 @@ export class RemovedGhostRenderer {
 
   /** Pan: the drawings are born on demand (only on screen). Returns `true` if any node changed. */
   reveal(area: Rect, scale: number): boolean {
-    return this.active && this.drawings.reveal(area, scale);
+    return this.active && (this.drawings?.reveal(area, scale) ?? false);
   }
 
   /** The drawings of the markings whose remote images changed (`null`: all of them). */
   refreshImages(urls: ReadonlySet<string> | null): boolean {
-    return this.drawings.refreshImages(urls);
+    return this.drawings?.refreshImages(urls) ?? false;
   }
 
   /** The drawings of the markings whose package images finished decoding. */
   refreshPackageImages(keys: ReadonlySet<string>): boolean {
-    return this.drawings.refreshPackageImages(keys);
+    return this.drawings?.refreshPackageImages(keys) ?? false;
   }
 
   /** Number of faded component drawings mounted. */
   get size(): number {
-    return this.drawings.size;
+    return this.drawings?.size ?? 0;
   }
 
   private clear(
@@ -125,12 +129,18 @@ export class RemovedGhostRenderer {
       filter: frame.filter,
       locale: frame.locale,
     });
-    this.drawings.render(NO_DRAWINGS, () => true, placements, frame.viewport.scale, null);
+    this.drawings?.render(
+      NO_DRAWINGS,
+      () => true,
+      placements,
+      frame.viewport.scale,
+      null,
+    );
     return true;
   }
 
   destroy(): void {
-    this.drawings.destroy();
+    this.drawings?.destroy();
     this.root.destroy();
   }
 }

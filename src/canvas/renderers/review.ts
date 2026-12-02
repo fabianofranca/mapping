@@ -171,8 +171,9 @@ export function visibleBadges(
 
 /**
  * Places the badges: the alert and the kind at the top-end corner, inside, and the `−` of a removed
- * one at the bottom-end corner. The small-size rules apply to each corner (`visibleBadges`), so the
- * two corners never share a badge. `nodes` are the three of `createBadges`.
+ * one at the bottom-end corner. The small-size rules apply to each corner (`visibleBadges`); a
+ * marking under two badges tall on screen can still put the two corners' badges on top of each other
+ * (the label and badge collision guarantee is the review labels' business, decision 6). `nodes` are the three of `createBadges`.
  */
 function placeBadges(
   nodes: readonly BadgeNode[],

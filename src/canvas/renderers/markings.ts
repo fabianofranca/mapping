@@ -510,7 +510,8 @@ function updateMarkingNode(
   // (solid in without it); the double line of a changed one keeps `cv-line` and only its middle
   // thread says "in". The invalid line stays dashed in `cv-invalid`.
   const created = line === 'created';
-  const comingIn = (created || review?.outlineIn === true) && line !== 'changed';
+  const comingIn =
+    (created || review?.outlineIn === true) && line !== 'changed' && line !== 'invalid';
   const base = selected
     ? MARKING_SELECTED_STROKE
     : line === 'changed'
@@ -526,10 +527,10 @@ function updateMarkingNode(
   const dash =
     line === 'rejected'
       ? [1.5 / zoom, 2.5 / zoom]
-      : comingIn
-        ? []
-        : marking.needsReview || line === 'invalid'
-          ? REVIEW_DASH.map((d) => d / zoom)
+      : marking.needsReview || line === 'invalid'
+        ? REVIEW_DASH.map((d) => d / zoom)
+        : comingIn
+          ? []
           : canvasMarking
             ? CANVAS_DASH.map((d) => d / zoom)
             : [];
