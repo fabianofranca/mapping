@@ -2,13 +2,14 @@
 //   runnerSteps.mjs --job-dir <dir> --run <n> --worktree <dir> --script <private script> --prompt <file>
 //     --allow <file> --touch "<the sub-issue's Toca em:>" --epic <name> --timeout <minutes>m
 //     [--model <m>] [--effort <e>] [--quota q5h=<id>,qweek=<id>]
-//   In order: the private script (output to `run-<n>/script.log`); the audit (`audit-<n>.txt`); only when the
-//   audit passed and the run exited 0, the scope check; then the gates (`gates-<n>.log`). It stops at the first
-//   failure and updates `<job-dir>/usage.json`. It prints one JSON line
+//   In order: the private script (output to `run-<n>/script.log`, its process group killed on timeout); the audit
+//   (`audit-<n>.txt`); only when the audit passed and the run exited 0, the scope check; then the gates
+//   (`gates-<n>.log`) and the scope check again. It stops at the first failure and updates `<job-dir>/usage.json`.
+//   An audit security finding is the `audit` step even when the run also failed. It prints one JSON line
 //     {"run", "step": "run|audit|scope|gates|done", "result": "ok|failed", "reason", "tail", "usage"}
 //   and exits 0 on `done`, 1 on a failed step and 2 on a usage error (message on stderr).
 // The private script is only an argument: nothing here names it (docs/WORKER-PROTOCOL.md, "The runner script").
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import {
   closeSync,
   existsSync,
@@ -22,6 +23,7 @@ import {
 } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
+import { clearTimeout, setTimeout } from 'node:timers';
 import { pathToFileURL } from 'node:url';
 import { audit, summaryLine } from './runnerAudit.mjs';
 
@@ -194,7 +196,51 @@ function runLogged(command, argv, options, logFile) {
   return { status, signal, error, output: added };
 }
 
-function runPrivateScript(args, runDir) {
+/**
+ * Runs one command in a process group of its own, with its output appended to `logFile`. On `timeoutMs` the whole
+ * group is killed (the command and every process it started, such as the headless CLI), and `error.code` is
+ * `ETIMEDOUT`. Resolves to the exit code, the signal and the error, like `spawnSync`.
+ */
+export function runGroup(command, argv, { timeoutMs }, logFile) {
+  const fd = openSync(logFile, 'a');
+  return new Promise((resolve) => {
+    let error;
+    let child;
+    try {
+      child = spawn(command, argv, { stdio: ['ignore', fd, fd], detached: true });
+    } catch (e) {
+      closeSync(fd);
+      resolve({ status: null, signal: null, error: e });
+      return;
+    }
+    const timer = setTimeout(() => {
+      error = Object.assign(new Error(`timed out after ${timeoutMs} ms`), {
+        code: 'ETIMEDOUT',
+      });
+      killGroup(child.pid);
+    }, timeoutMs);
+    let done = false;
+    const finish = (status, signal, e) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      closeSync(fd);
+      resolve({ status, signal, error: error ?? e });
+    };
+    child.once('error', (e) => finish(null, null, e));
+    child.once('exit', (status, signal) => finish(status, signal, undefined));
+  });
+}
+
+function killGroup(pid) {
+  try {
+    process.kill(-pid, 'SIGKILL');
+  } catch {
+    // the group is already gone
+  }
+}
+
+async function runPrivateScript(args, runDir) {
   const argv = [
     '--workdir',
     args.worktree,
@@ -211,10 +257,10 @@ function runPrivateScript(args, runDir) {
   if (args.effort) argv.push('--effort', args.effort);
   const graceMs = (Number.parseInt(args.timeout, 10) + 2) * 60_000;
   const started = Date.now();
-  const r = runLogged(
+  const r = await runGroup(
     path.resolve(args.script),
     argv,
-    { timeout: graceMs },
+    { timeoutMs: graceMs },
     path.join(runDir, 'script.log'),
   );
   return { ...r, wall: Math.round((Date.now() - started) / 1000) };
@@ -237,6 +283,11 @@ function describeRunFailure(run) {
   return `the private script exited ${run.status}`;
 }
 
+/** A remaining fraction as `painel.py emit --usage` accepts it: digits, an optional decimal part, 0 to 1. */
+function isFraction(text) {
+  return /^[0-9]+(?:\.[0-9]+)?$/.test(text) && Number(text) <= 1;
+}
+
 /** The quota reading of one `quota.txt`: `before` and `after` blocks of `  <id> <fraction>` lines. */
 export function readQuota(file) {
   const out = { before: {}, after: {} };
@@ -246,8 +297,8 @@ export function readQuota(file) {
     const head = /^\s*(before|after)\s*:?\s*$/i.exec(line);
     if (head) block = head[1].toLowerCase();
     else if (block) {
-      const m = /^\s+(\S+)\s+([0-9]*\.?[0-9]+)\s*$/.exec(line);
-      if (m) out[block][m[1]] = m[2];
+      const m = /^\s+(\S+)\s+(\S+)\s*$/.exec(line);
+      if (m && isFraction(m[2])) out[block][m[1]] = m[2];
     }
   }
   return out;
@@ -302,7 +353,43 @@ function runGates(args, logFile) {
   return null;
 }
 
-export function execute(args) {
+/** The scope step: null when every changed path is in scope, else the failed report's reason and tail. */
+function scopeStep(args) {
+  let outside;
+  try {
+    outside = scopeCheck(args);
+  } catch (e) {
+    const message = e instanceof Error ? e.message : String(e);
+    return {
+      reason: `scope check failed: ${message.split('\n')[0]}`,
+      tail: tailOf(message),
+    };
+  }
+  if (outside.length === 0) return null;
+  return {
+    reason: `${outside.length} changed path(s) outside the sub-issue's "Toca em:" were reverted`,
+    tail: outside.slice(-TAIL_LINES).join('\n'),
+  };
+}
+
+/**
+ * The failure of the run or of its audit, or null. A security finding of the audit is always the `audit` step,
+ * whatever the exit code (it is never retried); another audit failure of a failed run is the `run` step.
+ */
+function runOrAuditFailure(run, a, line, runDir) {
+  const runReason = run.status === 0 ? '' : describeRunFailure(run);
+  if (!a.ok && (a.security || runReason === ''))
+    return {
+      step: 'audit',
+      reason: runReason ? `${a.reason}; ${runReason}` : a.reason,
+      tail: line,
+    };
+  if (runReason === '') return null;
+  const reason = a.ok ? runReason : `${runReason}; ${line}`;
+  return { step: 'run', reason, tail: errorLogTail(runDir) };
+}
+
+export async function execute(args) {
   const n = Number.parseInt(args.run, 10);
   const jobDir = args['job-dir'];
   const runDir = path.join(jobDir, `run-${n}`);
@@ -316,53 +403,38 @@ export function execute(args) {
     usage,
   });
 
-  const run = runPrivateScript(args, runDir);
+  const run = await runPrivateScript(args, runDir);
   const a = audit(runDir, args.allow);
   const line = summaryLine(a);
   writeFileSync(path.join(jobDir, `audit-${n}.txt`), `${line}\n`);
   const usage = updateUsage(args, runDir, a, run.wall);
-  const failed = (step, reason, tail) => report(step, 'failed', reason, tail, usage);
+  const failed = (f) => report(f.step, 'failed', f.reason, f.tail, usage);
 
-  if (run.status !== 0) {
-    const reason = describeRunFailure(run);
-    return failed('run', a.ok ? reason : `${reason}; ${line}`, errorLogTail(runDir));
-  }
-  if (!a.ok) return failed('audit', a.reason, line);
-  let outside;
-  try {
-    outside = scopeCheck(args);
-  } catch (e) {
-    const message = e instanceof Error ? e.message : String(e);
-    return failed(
-      'scope',
-      `scope check failed: ${message.split('\n')[0]}`,
-      tailOf(message),
-    );
-  }
-  if (outside.length > 0)
-    return failed(
-      'scope',
-      `${outside.length} changed path(s) outside the sub-issue's "Toca em:" were reverted`,
-      outside.slice(-TAIL_LINES).join('\n'),
-    );
+  const first = runOrAuditFailure(run, a, line, runDir);
+  if (first) return failed(first);
+  const scope = scopeStep(args);
+  if (scope) return failed({ step: 'scope', ...scope });
   const gate = runGates(args, path.join(jobDir, `gates-${n}.log`));
   if (gate)
-    return failed(
-      'gates',
-      `${gate.gate} failed (exit ${gate.status ?? 'none'})`,
-      gate.tail,
-    );
+    return failed({
+      step: 'gates',
+      reason: `${gate.gate} failed (exit ${gate.status ?? 'none'})`,
+      tail: gate.tail,
+    });
+  // the gates (`npm run build`) can rewrite tracked files outside the scope: check again before the commit
+  const after = scopeStep(args);
+  if (after) return failed({ step: 'scope', ...after });
   return report('done', 'ok', '', '', usage);
 }
 
-export function main(argv) {
-  const r = execute(parseArgs(argv));
+export async function main(argv) {
+  const r = await execute(parseArgs(argv));
   return { code: r.step === 'done' ? 0 : 1, line: JSON.stringify(r) };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
-    const { code, line } = main(process.argv.slice(2));
+    const { code, line } = await main(process.argv.slice(2));
     process.stdout.write(`${line}\n`);
     process.exit(code);
   } catch (e) {

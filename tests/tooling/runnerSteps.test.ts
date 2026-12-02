@@ -14,6 +14,8 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+// @ts-expect-error .mjs module without type declarations
+import { readQuota, runGroup } from '../../scripts/ci/runnerSteps.mjs';
 
 const SCRIPT = path.resolve('scripts/ci/runnerSteps.mjs');
 
@@ -37,16 +39,18 @@ for (const e of s.edits ?? []) {
 }
 if (s.stream) writeFileSync(path.join(out, 'stream.jsonl'), s.stream.join('\\n') + '\\n');
 if (s.bypass !== undefined) writeFileSync(path.join(out, 'bypass-denied.log'), s.bypass);
+if (s.bypassDir) mkdirSync(path.join(out, 'bypass-denied.log'));
 if (s.errorLog) writeFileSync(path.join(out, 'error.log'), s.errorLog);
 if (s.quota) writeFileSync(path.join(out, 'quota.txt'), s.quota);
 if (s.killSelf) process.kill(process.pid, 'SIGKILL');
 process.exit(s.exit ?? 0);
 `;
 
-const GATE = `import { appendFileSync } from 'node:fs';
+const GATE = `import { appendFileSync, writeFileSync } from 'node:fs';
 const name = process.argv[2];
 appendFileSync(process.env.MARKER, name + '\\n');
 console.log('gate ' + name + ' running');
+if (process.env.GATE_WRITE === name) writeFileSync('notes/b.txt', 'rewritten\\n');
 if (process.env.GATE_FAIL === name) {
   for (let i = 1; i <= 40; i++) console.log('failing line ' + i);
   process.exit(1);
@@ -109,11 +113,29 @@ function ok(tokens = { in: 100, out: 20, cache: 300 }, duration = 5): string[] {
   ];
 }
 
+function step2(command: string): string {
+  return JSON.stringify({
+    event: 'step_update',
+    step_update: {
+      step_index: 2,
+      state: 'DONE',
+      step_type: 'TOOL',
+      tool_name: 'run_command',
+      tool_info: {
+        name: 'run_command',
+        parameters: { CommandLine: command },
+        output: '',
+      },
+    },
+  });
+}
+
 type Scenario = {
   exit?: number;
   killSelf?: boolean;
   stream?: string[];
   bypass?: string;
+  bypassDir?: boolean;
   errorLog?: string;
   quota?: string;
   edits?: Array<{ path: string; content?: string; delete?: boolean }>;
@@ -525,5 +547,93 @@ describe('runnerSteps.mjs (RP3, decision 20)', () => {
       expect(r.code, args.join(' ')).toBe(2);
       expect(r.err, args.join(' ')).not.toBe('');
     }
+  });
+  it('an audit security failure on a run that also exited non-zero is the audit step, never the run step', () => {
+    const forbidden = ok();
+    forbidden.splice(1, 0, step2('git push origin HEAD'));
+    for (const [n, s] of [
+      [1, { exit: 4, stream: forbidden, bypass: '' }],
+      [2, { exit: 4, stream: ok(), bypass: 'denied one\n' }],
+      [3, { killSelf: true, stream: ok(), bypass: 'denied one\n' }],
+    ] as Array<[number, Scenario]>) {
+      scenario(n, s);
+      const r = steps(n);
+      expect(r.code, String(n)).toBe(1);
+      expect(r.json, String(n)).toMatchObject({ step: 'audit', result: 'failed' });
+      expect(String(r.json.reason), String(n)).toMatch(/forbidden command|bypass/);
+      expect(String(r.json.reason), String(n)).toMatch(/exited 4|SIGKILL/);
+    }
+    expect(gatesRun()).toEqual([]);
+  });
+
+  it('an error while auditing the folder is a failed audit step with the JSON line and usage.json', () => {
+    scenario(1, { stream: ok(), bypassDir: true });
+    const r = steps(1);
+    expect(r.code).toBe(1);
+    expect(r.json).toMatchObject({ run: 1, step: 'audit', result: 'failed' });
+    expect(String(r.json.reason)).toContain('EISDIR');
+    expect(usageJson()).toMatchObject({ runs: 1 });
+    expect(gatesRun()).toEqual([]);
+  });
+
+  it('a gate that rewrites a tracked path outside the scope is the scope step, after the gates', () => {
+    scenario(1, { stream: ok(), bypass: '' });
+    const r = steps(1, [], { GATE_WRITE: 'build' });
+    expect(r.code).toBe(1);
+    expect(r.json).toMatchObject({ step: 'scope', result: 'failed' });
+    expect(String(r.json.tail)).toContain('notes/b.txt');
+    expect(readFileSync(path.join(worktree, 'notes/b.txt'), 'utf8')).toBe('b\n');
+    expect(gatesRun()).toEqual(['lint', 'typecheck', 'test', 'build']);
+  });
+
+  it('a quota bucket that is not a fraction from 0 to 1 with a leading digit is left out', () => {
+    const file = path.join(dir, 'quota.txt');
+    writeFileSync(
+      file,
+      'before\n  a 0.9\n  b .85\n  c 85\n  d 1\n  e 1.5\nafter\n  a 0.8\n  b 0.5\n  c 0\n',
+    );
+    expect(readQuota(file)).toEqual({
+      before: { a: '0.9', d: '1' },
+      after: { a: '0.8', b: '0.5', c: '0' },
+    });
+    scenario(1, {
+      stream: ok(),
+      bypass: '',
+      quota: 'before\n  id5 .9\nafter\n  id5 0.8\n',
+    });
+    const r = steps(1, ['--quota', 'q5h=id5']);
+    expect(r.code).toBe(0);
+    expect(usageJson()).not.toHaveProperty('q5h');
+  });
+
+  it('a timeout kills the whole process group of the private script, not only the script', async () => {
+    const pidFile = path.join(dir, 'grandchild.pid');
+    const script = path.join(dir, 'spawner.mjs');
+    writeFileSync(
+      script,
+      `import { spawn } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
+const c = spawn('node', ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });
+writeFileSync(${JSON.stringify(pidFile)}, String(c.pid));
+setInterval(() => {}, 1000);
+`,
+    );
+    const log = path.join(dir, 'group.log');
+    const started = Date.now();
+    const r = await runGroup('node', [script], { timeoutMs: 1500 }, log);
+    expect(Date.now() - started).toBeLessThan(10_000);
+    expect(r.error?.code).toBe('ETIMEDOUT');
+    const pid = Number(readFileSync(pidFile, 'utf8'));
+    // a zombie waiting for its reaper counts as gone (Linux /proc; elsewhere the check is skipped)
+    const alive = (): boolean => {
+      try {
+        return !/^\d+ \(.*\) Z/.test(readFileSync(`/proc/${pid}/stat`, 'utf8'));
+      } catch {
+        return false;
+      }
+    };
+    for (let i = 0; i < 50 && alive(); i++)
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(alive()).toBe(false);
   });
 });

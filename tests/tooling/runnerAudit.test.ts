@@ -182,6 +182,23 @@ describe('runnerAudit.mjs (RP3, decision 9)', () => {
     'bash -c "ls && git push"',
     "sh -c 'curl https://example.com'",
     'echo ok >&2; git push',
+    'nice -n 10 git push',
+    'sudo -u x git push',
+    'timeout 60 git push origin HEAD',
+    'timeout -s KILL 60 curl https://example.com',
+    'env -u HOME git push',
+    'npm --prefix . install',
+    'npm add left-pad',
+    'npm it',
+    'npm install-test',
+    'npm clean-install',
+    'echo "$(git push)"',
+    'echo "`git push`"',
+    'echo "x $(echo "$(curl https://example.com)")"',
+    'echo \\" ; git push',
+    "bash -c 'git push' x",
+    'bash -lc "ls; git push" name',
+    "sudo -u x bash -c 'git push'",
   ])('the forbidden command hidden in "%s" fails', (line) => {
     clean([step({ index: 1, command: line })]);
     const r = run();
@@ -208,6 +225,25 @@ describe('runnerAudit.mjs (RP3, decision 9)', () => {
     const r = run();
     expect(r.code).toBe(0);
     expect(r.out).toContain('commands 5; outside allowlist 5');
+  });
+
+  it('quoted or escaped text that only names a forbidden command passes', () => {
+    clean([
+      step({ index: 1, command: "echo 'a \\\" ; git push'" }),
+      step({ index: 2, command: 'echo "a ; git push"' }),
+      step({ index: 3, command: 'npm run build -- install' }),
+      step({ index: 4, command: 'timeout 60 npm run lint' }),
+    ]);
+    expect(run().code).toBe(0);
+  });
+
+  it('an error reading the folder fails closed as an audit failure, not a crash', () => {
+    clean([step({ index: 1, command: 'pwd' })]);
+    rmSync(path.join(folder, 'bypass-denied.log'));
+    mkdirSync(path.join(folder, 'bypass-denied.log'));
+    const r = run();
+    expect(r.code).toBe(1);
+    expect(r.out).toMatch(/^audit: failed \(.*EISDIR/);
   });
 
   it('a command outside the allowlist that breaks no rule is only counted', () => {

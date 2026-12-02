@@ -14,7 +14,6 @@ import { pathToFileURL } from 'node:url';
 
 const EVENTS = new Set(['init', 'step_update', 'result']);
 const FORBIDDEN_PROGRAMS = new Set(['git', 'gh', 'curl', 'wget', 'ssh']);
-const NPM_INSTALLS = new Set(['install', 'i', 'ci']);
 const DENIED_MARK = 'denied by pre-tool hook';
 
 /** Thrown for a fact that fails the audit; its message is the reason. */
@@ -31,82 +30,188 @@ function isObject(v) {
 /**
  * Splits a command line into its segments on `;`, `&&`, `||`, `|`, a lone `&`, a newline, a backtick and
  * parentheses (so `$(…)` and `(…)` expose their command), outside quotes. A `&` that belongs to a redirection
- * (`2>&1`, `&>`) does not split.
+ * (`2>&1`, `&>`) does not split, and a backslash-escaped character never splits or opens a quote. A `$(…)` or a
+ * backtick substitution inside double quotes still runs, so its command is added as segments of its own.
  */
 export function segments(line) {
-  const out = [];
-  let cur = '';
-  let quote = '';
-  for (let i = 0; i < line.length; i++) {
-    const c = line[i];
-    if (quote) {
-      cur += c;
-      if (c === quote) quote = '';
-    } else if (c === '"' || c === "'") {
-      quote = c;
-      cur += c;
-    } else if (c === '&' && (line[i - 1] === '>' || line[i + 1] === '>')) {
-      cur += c;
-    } else if (';|&\n`()'.includes(c)) {
-      out.push(cur);
-      cur = '';
-    } else cur += c;
-  }
-  out.push(cur);
-  return out.map((s) => s.trim()).filter((s) => s !== '');
+  const s = { out: [], cur: '', quote: '' };
+  for (let i = 0; i < line.length; i++) i = segmentStep(s, line, i);
+  s.out.push(s.cur);
+  return s.out.map((x) => x.trim()).filter((x) => x !== '');
 }
 
+const SPLITTERS = ';|&\n`()';
+
+/** Reads `line[i]` into the segmenter state; returns the index of the last character it consumed. */
+function segmentStep(s, line, i) {
+  const c = line[i];
+  if (c === '\\' && s.quote !== "'") {
+    s.cur += line.slice(i, i + 2);
+    return i + 1;
+  }
+  if (s.quote === '') return unquotedStep(s, line, i);
+  if (s.quote === '"' && (c === '`' || line.startsWith('$(', i)))
+    return substitution(s, line, i);
+  s.cur += c;
+  if (c === s.quote) s.quote = '';
+  return i;
+}
+
+function unquotedStep(s, line, i) {
+  const c = line[i];
+  const redirect = c === '&' && (line[i - 1] === '>' || line[i + 1] === '>');
+  if (!redirect && SPLITTERS.includes(c)) {
+    s.out.push(s.cur);
+    s.cur = '';
+    return i;
+  }
+  if (c === '"' || c === "'") s.quote = c;
+  s.cur += c;
+  return i;
+}
+
+/** A `$(…)` or backtick substitution inside double quotes: its command becomes segments; the text stays. */
+function substitution(s, line, i) {
+  const backtick = line[i] === '`';
+  const end = backtick ? closing(line, i + 1, '', '`') : closing(line, i + 2, '(', ')');
+  for (const inner of segments(line.slice(i + (backtick ? 1 : 2), end)))
+    s.out.push(inner);
+  s.cur += line.slice(i, end + 1);
+  return end;
+}
+
+/** The index of the `close` that ends a substitution opened before `from` (the line's end when none does). */
+function closing(line, from, open, close) {
+  let depth = 1;
+  for (let j = from; j < line.length; j++) {
+    if (line[j] === '\\') j++;
+    else if (line[j] === open) depth++;
+    else if (line[j] === close && --depth === 0) return j;
+  }
+  return line.length;
+}
+
+/** Splits one segment into words, removing quotes and backslash escapes. */
+export function tokenize(segment) {
+  const s = { words: [], cur: null, quote: '' };
+  for (let i = 0; i < segment.length; i++)
+    i += tokenStep(s, segment[i], segment.slice(i + 1, i + 2));
+  if (s.cur !== null) s.words.push(s.cur);
+  return s.words;
+}
+
+/** Reads one character into the tokenizer state; returns how many more characters it consumed. */
+function tokenStep(s, c, next) {
+  if (s.quote === '' && /\s/.test(c)) {
+    if (s.cur !== null) s.words.push(s.cur);
+    s.cur = null;
+    return 0;
+  }
+  if (s.cur === null) s.cur = '';
+  if (c === '\\' && s.quote !== "'") {
+    s.cur += next;
+    return 1;
+  }
+  if (c === s.quote) s.quote = '';
+  else if (s.quote === '' && QUOTES.includes(c)) s.quote = c;
+  else s.cur += c;
+  return 0;
+}
+
+const QUOTES = `"'`;
 const WRAPPERS = new Set([
   'sudo',
+  'doas',
   'env',
   'nohup',
   'time',
+  'timeout',
   'command',
   'exec',
   'xargs',
   'nice',
+  'ionice',
   'stdbuf',
+  'setsid',
+  'taskset',
+  'chrt',
+  'flock',
+  'watch',
 ]);
-const SHELL_C = /^(?:\S*\/)?(?:ba|z|da|k)?sh\s+-\w*c\w*\s+(['"])([\s\S]*)\1$/;
+const SHELLS = /^(?:ba|z|da|k)?sh$/;
+const SHELL_C_FLAG = /^-[A-Za-z]*c[A-Za-z]*$/;
+// Every alias of `npm install`, `npm install-test`, `npm ci` and `npm install-ci-test` (npm 10).
+const NPM_INSTALLS = new Set([
+  'install',
+  'add',
+  'i',
+  'in',
+  'ins',
+  'inst',
+  'insta',
+  'instal',
+  'isnt',
+  'isnta',
+  'isntal',
+  'isntall',
+  'install-test',
+  'it',
+  'ci',
+  'clean-install',
+  'ic',
+  'install-clean',
+  'isntall-clean',
+  'install-ci-test',
+  'cit',
+  'clean-install-test',
+  'sit',
+]);
 
-/** Words of a segment, dropping leading `VAR=value` assignments, wrappers with their flags and the program's directory. */
-function words(segment) {
-  const ws = segment.split(/\s+/).filter((w) => w !== '');
-  const dropLeading = () => {
-    while (ws.length > 0 && /^[A-Za-z_][A-Za-z0-9_]*=/.test(ws[0])) ws.shift();
-  };
-  dropLeading();
-  if (ws.length > 0) ws[0] = ws[0].replace(/^.*\//, '');
-  while (ws.length > 1 && WRAPPERS.has(ws[0])) {
-    ws.shift();
-    while (ws.length > 0 && ws[0].startsWith('-')) ws.shift();
-    dropLeading();
-    ws[0] = ws[0]?.replace(/^.*\//, '');
-  }
-  return ws.filter((w) => w !== undefined);
+function base(word) {
+  return word.replace(/^.*\//, '');
 }
 
-/** The reason a segment is forbidden, or null. */
+/**
+ * The reason a segment is forbidden, or null. After a wrapper (`sudo`, `timeout`, `nice -n 10`…) the program is
+ * not told apart from the wrapper's flags and their values: every later word is checked as a program (fail closed).
+ */
 export function forbiddenReason(segment) {
-  const shell = SHELL_C.exec(segment);
-  if (shell) {
-    for (const inner of segments(shell[2])) {
-      const why = forbiddenReason(inner);
-      if (why) return why;
-    }
-    return null;
+  const ws = tokenize(segment);
+  while (ws.length > 0 && /^[A-Za-z_][A-Za-z0-9_]*=/.test(ws[0])) ws.shift();
+  if (ws.length === 0) return null;
+  const starts = WRAPPERS.has(base(ws[0])) ? ws.length : 1;
+  for (let i = 0; i < starts; i++) {
+    const why = programReason(ws.slice(i), segment);
+    if (why) return why;
   }
-  const ws = words(segment);
-  const program = ws[0];
-  if (program === undefined) return null;
-  if (FORBIDDEN_PROGRAMS.has(program)) return `forbidden command: ${segment}`;
+  return null;
+}
+
+/** The reason the command that starts at `ws[0]` is forbidden, or null. */
+function programReason(ws, segment) {
+  const program = base(ws[0]);
+  const forbidden = `forbidden command: ${segment}`;
+  if (FORBIDDEN_PROGRAMS.has(program)) return forbidden;
+  if (SHELLS.test(program)) return shellReason(ws);
+  const args = ws.slice(1);
   if (program === 'npm') {
-    const sub = ws.slice(1).find((w) => !w.startsWith('-'));
-    if (sub !== undefined && NPM_INSTALLS.has(sub))
-      return `forbidden command: ${segment}`;
+    const end = args.indexOf('--');
+    const own = end === -1 ? args : args.slice(0, end);
+    if (own.some((w) => NPM_INSTALLS.has(w))) return forbidden;
   }
-  if (program === 'npx' && ws.slice(1).some((w) => w === '--yes' || w === '-y'))
-    return `forbidden command: ${segment}`;
+  if (program === 'npx' && args.some((w) => w === '--yes' || w === '-y'))
+    return forbidden;
+  return null;
+}
+
+/** `sh -c '<script>'` (any flags with `c`, any later arguments): the script's own segments are checked. */
+function shellReason(ws) {
+  const flag = ws.findIndex((w, i) => i > 0 && SHELL_C_FLAG.test(w));
+  if (flag === -1 || ws[flag + 1] === undefined) return null;
+  for (const inner of segments(ws[flag + 1])) {
+    const why = forbiddenReason(inner);
+    if (why) return why;
+  }
   return null;
 }
 
@@ -168,12 +273,17 @@ function readStream(file) {
 
 /**
  * Audits one run folder. Returns the counts and the result; `ok` is false, with the first `reason`, when the
- * audit fails. The counts are those read so far (zero when the folder cannot be read at all).
+ * audit fails. The counts are those read so far (zero when the folder cannot be read at all). `security` is true
+ * when the failure holds a security finding (a denied bypass or step, a forbidden command) or comes from an
+ * unexpected error while reading the folder (fail closed): such a run is never retried. A missing
+ * `bypass-denied.log` or stream log fails the audit without being a finding (a run that never started has none).
  */
 export function audit(folder, allowFile) {
   const r = {
     ok: false,
     reason: '',
+    security: false,
+    findings: [],
     steps: 0,
     commands: 0,
     outside: 0,
@@ -188,10 +298,21 @@ export function audit(folder, allowFile) {
     check(folder, allowFile, r);
     r.ok = true;
   } catch (e) {
-    if (!(e instanceof AuditFailure)) throw e;
-    r.reason = e.message;
+    failWith(r, e);
   }
   return r;
+}
+
+function failWith(r, e) {
+  const found = r.findings.join('; ');
+  if (!(e instanceof AuditFailure)) {
+    const message = e instanceof Error ? e.message : String(e);
+    r.reason = [`audit error: ${message}`, found].filter((x) => x !== '').join('; ');
+    r.security = true;
+    return;
+  }
+  r.reason = e.message.includes(found) ? e.message : `${e.message}; ${found}`;
+  r.security = found !== '';
 }
 
 function check(folder, allowFile, r) {
@@ -202,7 +323,8 @@ function check(folder, allowFile, r) {
   } catch {
     return fail(`run folder unreadable: ${folder}`);
   }
-  const problems = [];
+  const problems = r.findings;
+  const missing = [];
   const logFile = path.join(folder, 'bypass-denied.log');
   if (existsSync(logFile)) {
     r.bypass = readFileSync(logFile, 'utf8')
@@ -210,7 +332,7 @@ function check(folder, allowFile, r) {
       .filter((l) => l.trim() !== '').length;
     if (r.bypass > 0)
       problems.push(`bypass denied ${r.bypass} time(s) (bypass-denied.log)`);
-  } else problems.push('bypass-denied.log missing');
+  } else missing.push('bypass-denied.log missing');
   if (names.length !== 1)
     return fail(`expected one *.jsonl stream log, found ${names.length}`);
   const { steps, result } = readStream(path.join(folder, names[0]));
@@ -238,7 +360,7 @@ function check(folder, allowFile, r) {
   r.output = tokens(result.usage, 'output_tokens');
   r.cache = tokens(result.usage, 'cache_read_tokens');
   r.duration = tokens(result, 'duration_seconds');
-  if (problems.length > 0) fail(problems.join('; '));
+  if (problems.length + missing.length > 0) fail([...problems, ...missing].join('; '));
 }
 
 /** The one-line summary printed by the command. */

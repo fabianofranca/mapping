@@ -1004,11 +1004,11 @@ describe('RP2: the row field review and the code_review derivation (decision 19)
     });
   }
 
-  it('accepts review pending, closing, done or empty on `row`, and nothing else', () => {
+  it('accepts review pending, closing, done, failed or empty on `row`, and nothing else', () => {
     const store = initStore();
     const stateDir = path.join(store, 'state');
     writeState(store, [reviewRow()]);
-    for (const value of ['pending', 'closing', 'done', '']) {
+    for (const value of ['pending', 'closing', 'done', 'failed', '']) {
       const res = runPainel('row', stateDir, '#401', `review=${value}`);
       expect(res.status, `${value}: ${res.stderr}`).toBe(0);
       expect(readJson<JsonObj[]>(path.join(stateDir, 'queue.json'))[0]?.review).toBe(
@@ -1033,7 +1033,7 @@ describe('RP2: the row field review and the code_review derivation (decision 19)
     expect(job.requires).toEqual(['code']);
     expect(job.issue).toBe('#401');
 
-    for (const value of ['closing', 'done', '']) {
+    for (const value of ['closing', 'done', 'failed', '']) {
       writeState(store, [reviewRow({ review: value })]);
       const res = runPainel('jobs', store);
       expect(res.stdout, value).not.toContain('code_review');
@@ -1117,8 +1117,13 @@ describe('RP2: reconcile keeps a finished epic out of the failure paths of its c
       expect(runPainel('reconcile', store).status).toBe(0);
     }
     expect(rowOf(store).status).toBe(CONCLUDED);
-    expect(rowOf(store).review).toBe('pending');
+    // the last attempt ends the review: the job is not derived again forever (review finding)
+    expect(rowOf(store).review).toBe('failed');
+    expect(existsSync(path.join(store, 'jobs', '401-code_review.json'))).toBe(false);
+  });
 
+  it('a code_review lease that expires twice ends the review as failed, not derived again', () => {
+    const store = reviewStore();
     for (let i = 0; i < 2; i += 1) {
       writeJson(path.join(store, 'leases', '401-code_review.json'), {
         v: 1,
@@ -1133,5 +1138,7 @@ describe('RP2: reconcile keeps a finished epic out of the failure paths of its c
       expect(runPainel('reconcile', store).status).toBe(0);
     }
     expect(rowOf(store).status).toBe(CONCLUDED);
+    expect(rowOf(store).review).toBe('failed');
+    expect(existsSync(path.join(store, 'jobs', '401-code_review.json'))).toBe(false);
   });
 });

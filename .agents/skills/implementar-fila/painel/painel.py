@@ -256,7 +256,7 @@ import sys
 import tempfile
 import unicodedata
 
-REVIEW_STATES = ["", "pending", "closing", "done"]  # the row field `review` (decision 19 of #3404)
+REVIEW_STATES = ["", "pending", "closing", "done", "failed"]  # the row field `review` (decision 19 of #3404)
 STATUS = ["aguardando", "em andamento", "concluída", "falhou", "esperando dono", "recusada", "esperando entrega"]
 FINAL_STATUS = ("concluída", "falhou", "recusada")  # `ended` is written with them (decision 5 of #1791)
 OPEN_STATUS = ("aguardando", "em andamento", "esperando dono", "esperando entrega")  # `ended` is cleared with them
@@ -308,7 +308,8 @@ QUEUE_EMPTY = {
     # Tool id pinned to this stage by `pin` (overrides routing filters, not capabilities/tiers/max_slots); empty: unpinned.
     "toolPin": "",
     # Per-epic code review state, written by the coordinator: `pending` (queue the `code_review` job), `closing` (the closing
-    # reviewed the epic whole), `done`; empty: none (decision 19 of #3404). Only a `concluída` row with `pending` gets a job.
+    # reviewed the epic whole), `done`, `failed` (the job failed `max_attempts` times or its lease expired twice); empty: none
+    # (decision 19 of #3404). Only a `concluída` row with `pending` gets a job.
     "review": "",
 }
 TIME_FIELDS = ["started", "ended", "childAt", "ciWaitAt"]
@@ -5402,7 +5403,9 @@ def handle_failed_attempt(parser, state_dir, job, job_overrides, existing_jobs, 
     if cur_attempt >= max_attempts:
         step_text = f"{job['kind']} failed {cur_attempt} times: {note or 'failed'}"
         if job["kind"] == "code_review":
-            # the row is already finished (`concluída`): a failing review is only logged, never a failed stage
+            # the row is already finished (`concluída`): a failing review ends as `review=failed` (so the job is not
+            # derived again) and is logged, never a failed stage
+            run_batch_subcmd(parser, state_dir, ["row", job["issue"], "review=failed"])
             run_batch_subcmd(parser, state_dir, ["log", "--", f"{job['issue']}: {step_text}"])
             return
         run_batch_subcmd(parser, state_dir, ["row", job["issue"], "status=falhou", f"step={step_text}"])
@@ -5662,10 +5665,12 @@ def cmd_reconcile(a):
                     ov["expiries"] = new_exp
                     if new_exp >= 2:
                         step_msg = f"{jid}: lease expired twice without a result"
-                        if job.get("kind") != "code_review":  # a finished row stays `concluída`; the log line is enough
-                            run_batch_subcmd(
-                                parser, state_dir, ["row", job["issue"], "status=esperando dono", f"step={step_msg}"]
-                            )
+                        # a finished row stays `concluída`: its review ends as `failed`, so the job is not derived again
+                        if job.get("kind") == "code_review":
+                            row_change = ["review=failed"]
+                        else:
+                            row_change = ["status=esperando dono", f"step={step_msg}"]
+                        run_batch_subcmd(parser, state_dir, ["row", job["issue"]] + row_change)
                         run_batch_subcmd(parser, state_dir, ["log", step_msg])
 
         if BATCH.dirty:
