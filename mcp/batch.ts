@@ -625,12 +625,16 @@ class Batch {
     };
   }
 
-  /** Whether `ref` (an alias, id or reference) points to an existing observation marking; anything else, so a failing reference, is not. */
+  /** Whether `ref` (an alias, id or reference) points to an existing, unanchored observation marking; anything else, so a failing reference, is not. */
   private isObservationMarking(ref: string): boolean {
     try {
       const id = this.item(ref, 'm');
+      const marking = projectIndex(this.p).markings.get(id);
+      // An anchored marking is snapped again by the layout, so its rectangle may be pending too.
       return (
-        projectIndex(this.p).markings.has(id) && natureOf(this.p, id) === 'observation'
+        marking !== undefined &&
+        marking.anchor == null &&
+        natureOf(this.p, id) === 'observation'
       );
     } catch {
       return false;

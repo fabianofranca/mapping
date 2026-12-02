@@ -9,17 +9,19 @@ import type { Operation } from './operations';
 // Off the list by the parity suite: `create_marking` with `inside` a marking that draws a component (a slot). The step's
 // description cites the rectangle the child was placed at (`x`, `y`), which depends on the laid-out geometry of the
 // slot's siblings, so only the per-operation layout reproduces that text. A creation `inside` an observation marking
-// stays blind (its rectangle comes from the parent's own, which the layout never moves).
+// stays blind (its rectangle comes from the parent's own, which the layout moves only when the parent is anchored).
+//
+// Also off it by the review of the phase (the parity cases "loses its component annotation" and "created and deleted"):
+// `create_annotation`, `delete_annotation` and `delete_layer` can change which markings are materialized, and the
+// settle that follows decides parents by the geometry of the observation markings, so they find the pending trees
+// laid out first. `update_annotation` only changes values and stays blind.
 
 const BLIND_OPERATIONS: ReadonlySet<string> = new Set([
   'move_marking',
-  'create_annotation',
   'update_annotation',
-  'delete_annotation',
   'create_layer',
   'update_layer',
   'move_layer',
-  'delete_layer',
   'update_project',
   'set_platform_repo',
   'remove_platform_repo',

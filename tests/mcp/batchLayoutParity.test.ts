@@ -116,6 +116,7 @@ const box = (as: string, rect = { x: 20, y: 20, width: 20, height: 20 }): Operat
   op({
     op: 'create_marking',
     as,
+    annotationAs: `${as}Type`,
     container: '$screen',
     annotation: sized('box'),
     rect,
@@ -519,6 +520,63 @@ const CASES: Case[] = [
     library: 'materialized-size',
     errors: 1,
     operations: [...creation(), labelIn('$bad', '$nowhere', 'x')],
+  },
+  {
+    name: 'a growing box loses its component annotation while the layout is pending',
+    library: 'materialized-size',
+    operations: [
+      ...creation(),
+      op({ op: 'update_annotation', annotation: '$aText', values: { text: LONG } }),
+      op({ op: 'delete_annotation', annotation: '$boxType' }),
+      op({ op: 'update_annotation', annotation: '$aText', values: { text: 'Ok' } }),
+    ],
+  },
+  {
+    name: 'an annotation created and deleted on a marking with children while the layout is pending',
+    library: 'materialized-size',
+    operations: [
+      SCREEN,
+      op({
+        op: 'create_marking',
+        as: '$outer',
+        container: '$screen',
+        rect: { x: 20, y: 20, width: 400, height: 200 },
+      }),
+      op({
+        op: 'create_marking',
+        as: '$inner',
+        container: '$screen',
+        rect: { x: 60, y: 60, width: 40, height: 40 },
+      }),
+      op({
+        op: 'create_annotation',
+        as: '$outerType',
+        marking: '$outer',
+        type: 'materialized-size/box',
+      }),
+      op({ op: 'delete_annotation', annotation: '$outerType' }),
+    ],
+  },
+  {
+    name: 'an observation parent anchored to a box that grows while the layout is pending',
+    library: 'materialized-size',
+    operations: [
+      ...creation(),
+      op({
+        op: 'create_marking',
+        as: '$obs',
+        container: '$screen',
+        rect: { x: 600, y: 100, width: 200, height: 100 },
+      }),
+      op({ op: 'update_marking', marking: '$obs', anchor: { to: '$box' } }),
+      op({ op: 'update_annotation', annotation: '$aText', values: { text: LONG } }),
+      op({
+        op: 'create_marking',
+        as: '$c',
+        inside: '$obs',
+        annotation: sized('label', { text: 'Centered in the anchored parent' }),
+      }),
+    ],
   },
   {
     name: 'delete_annotation of the component type of a parent',
