@@ -28,7 +28,7 @@ Spacer(Modifier.weight(1f))        // weight = 1, inside a Row or Column
 
 `code` notes (what the tool hands to the agent):
 
-> `Spacer` only takes a `Modifier`: `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)`, `fill` becomes `fillMaxWidth()`/`fillMaxHeight()` and `weight` becomes `Modifier.weight(<weight>f)` (the common use, to push neighbors in a Row or Column). `wrap` takes no space; it has no children.
+> `Spacer` only takes a `Modifier`: `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)`, `fill` becomes `fillMaxWidth()`/`fillMaxHeight()` and `weight` becomes `Modifier.weight(<weight>f)` (the common use, to push neighbors in a Row or Column). `wrap` draws the type's 96 × 24 and emits `Spacer(Modifier)`, which takes no space; it has no children.
 
 ## Examples
 
