@@ -1,3 +1,4 @@
+import { useEffect } from 'preact/hooks';
 import { t } from '../../i18n';
 import { Button } from '../controls';
 import { Dialog } from '../Dialog';
@@ -12,6 +13,8 @@ import { applyAskOf } from './replacementUi';
 export function ReplacementApplyDialog() {
   const { review, store } = useEditor();
   const ask = applyAskOf(review).value;
+  // The bar leaves with the question open: it is answered "Back", never left hanging.
+  useEffect(() => () => applyAskOf(review).peek()?.resolve(false), [review]);
   if (!ask) return null;
   const current = store.committed.value;
   const preview = review.derived.fullPreview.value;

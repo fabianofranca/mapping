@@ -89,10 +89,11 @@ import { RemovedGhostRenderer } from './renderers/removedGhost';
 import { ReviewRenderer } from './renderers/review';
 import { pinHit, pinPlaces, pointCanvas, type PinPlace } from './commentPins';
 import {
+  partnerOutline,
   proposedDisplay,
   reviewMarks,
   type ReviewCanvas,
-  type ReviewMarksInput,
+  type ReplacementSelection,
 } from './reviewMarks';
 import { readCanvasTokens, watchTheme, type CanvasTokens } from './theme';
 import { clampZoom, type Point, type Viewport } from './viewport';
@@ -445,7 +446,7 @@ export class CanvasController {
   }
 
   /** The replacement pair of the selected marking, for the partner outline (stage #3206, RV7). */
-  private selectedPair(review: ReviewState): ReviewMarksInput['pair'] {
+  private selectedPair(review: ReviewState): ReplacementSelection | null {
     const selection = this.ui.selection.value;
     if (selection?.kind !== 'marking') return null;
     const pair = review.derived.replacements.value.of.get(selection.id);
@@ -455,7 +456,7 @@ export class CanvasController {
   }
 
   /** Review marks (type, conflict, invalid, ghosts, removed); `null` outside it. */
-  private readonly reviewCanvas = computed((): ReviewCanvas | null => {
+  private readonly reviewBase = computed((): ReviewCanvas | null => {
     const review = this.review;
     if (!review || review.proposalId.value === null) return null;
     const d = review.derived;
@@ -473,8 +474,19 @@ export class CanvasController {
       view: review.view.value,
       current,
       drawn,
-      pair: this.selectedPair(review),
     });
+  });
+
+  /** The review marks plus the partner outline of the selected replacement side (a lookup; the marks do not recompute). */
+  private readonly reviewCanvas = computed((): ReviewCanvas | null => {
+    const base = this.reviewBase.value;
+    const review = this.review;
+    if (!base || !review) return base;
+    const pair = this.selectedPair(review);
+    const drawn = this.drawnProject.value;
+    if (!pair || !drawn) return base;
+    const partner = partnerOutline({ pair, view: base.view, drawn }, base.removed);
+    return partner ? { ...base, partner } : base;
   });
 
   /**

@@ -438,6 +438,8 @@ export class ReviewRenderer {
       stroke: tokens.selectSecondary,
       strokeWidth: PARTNER_STROKE / zoom,
     });
+    // Above the ghosts and badges drawn after it was created.
+    this.partnerNode.moveToTop();
   }
 
   /**
@@ -458,7 +460,6 @@ export class ReviewRenderer {
     const seenFrames = new Set<string>();
     const seenNames = new Set<string>();
     this.removedShown = 0;
-    this.drawPartner(review?.partner ?? null, zoom, tokens);
 
     if (review && project) {
       const index = projectIndex(project);
@@ -529,6 +530,8 @@ export class ReviewRenderer {
       node.destroy();
       this.createdNames.delete(key);
     }
+    // Last, so the outline sits above every ghost, badge and name drawn in this frame.
+    this.drawPartner(review?.partner ?? null, zoom, tokens);
   }
 
   private badgeNodes(key: string): readonly BadgeNode[] {

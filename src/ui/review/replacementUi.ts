@@ -47,8 +47,14 @@ const asks = new WeakMap<ReviewState, Signal<ReplacementApplyAsk | null>>();
 export function applyAskOf(review: ReviewState): Signal<ReplacementApplyAsk | null> {
   let ask = asks.get(review);
   if (!ask) {
-    ask = signal<ReplacementApplyAsk | null>(null);
-    asks.set(review, ask);
+    const created = signal<ReplacementApplyAsk | null>(null);
+    ask = created;
+    asks.set(review, created);
+    // Closing or switching the proposal while the question is open answers it "Back".
+    effect(() => {
+      void review.proposalId.value;
+      created.peek()?.resolve(false);
+    });
   }
   return ask;
 }

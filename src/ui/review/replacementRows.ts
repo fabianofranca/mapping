@@ -92,7 +92,8 @@ function geometry(side: SideRead): { position: string; size: string } {
   const marking = side.project ? projectIndex(side.project).markings.get(side.id) : null;
   if (!marking) return { position: EMPTY, size: EMPTY };
   const { x, y, width, height } = marking.rect;
-  return { position: `${x}, ${y}`, size: `${width} × ${height}` };
+  const n = (v: number) => String(Number(v.toFixed(1)));
+  return { position: `${n(x)}, ${n(y)}`, size: `${n(width)} × ${n(height)}` };
 }
 
 /**

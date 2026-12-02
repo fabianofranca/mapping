@@ -92,6 +92,13 @@ export interface PartnerOutline {
   readonly rect: Rect;
 }
 
+/** The selected marking and the replacement pair it belongs to. */
+export interface ReplacementSelection {
+  readonly selected: string;
+  readonly removed: string;
+  readonly created: string;
+}
+
 export interface ReviewCanvas {
   readonly view: ReviewView;
   readonly markings: ReadonlyMap<string, MarkingReviewMark>;
@@ -116,12 +123,6 @@ export interface ReviewMarksInput {
   readonly current: Project;
   /** Drawn project (the current one or the "how it would look"). */
   readonly drawn: Project;
-  /** The selected marking and the replacement pair it belongs to, for the partner outline (RV7). */
-  readonly pair?: {
-    readonly selected: string;
-    readonly removed: string;
-    readonly created: string;
-  } | null;
 }
 
 const asRect = (value: JsonValue | undefined): Rect | null => {
@@ -400,15 +401,19 @@ export function reviewMarks(input: ReviewMarksInput): ReviewCanvas {
       }
     }
   }
-  return { view, markings, images, ghosts, removed, partner: partnerOf(input, removed) };
+  return { view, markings, images, ghosts, removed };
 }
 
 /**
  * The other side of the selected replacement pair: the removed marking (from the `removed` shapes,
  * drawn in Both and Before) or the created one (where the drawn project has it, Both and After).
  */
-function partnerOf(
-  input: ReviewMarksInput,
+export function partnerOutline(
+  input: {
+    readonly pair: ReplacementSelection | null;
+    readonly view: ReviewView;
+    readonly drawn: Project;
+  },
   removed: readonly ReviewShape[],
 ): PartnerOutline | null {
   const { pair, view, drawn } = input;

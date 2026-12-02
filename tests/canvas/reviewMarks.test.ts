@@ -17,6 +17,7 @@ import {
   type Proposal,
 } from '../../src/model';
 import {
+  partnerOutline,
   proposedDisplay,
   reviewMarks,
   type ReviewView,
@@ -583,7 +584,8 @@ describe('reviewMarks: the partner of a replacement pair (stage #3206, RV7)', ()
   const withPair = (selected: string, view: ReviewView) => {
     const { base, p } = pairScenario();
     const preview = previewProject(base, p).project;
-    return reviewMarks({
+    const drawn = view === 'before' ? base : proposedDisplay(preview, p);
+    const review = reviewMarks({
       proposal: p,
       tree: reviewTree(p, base),
       types: new Map(p.changes.map((c) => [c.id, changeType(c)])),
@@ -591,9 +593,14 @@ describe('reviewMarks: the partner of a replacement pair (stage #3206, RV7)', ()
       invalid: new Set(),
       view,
       current: base,
-      drawn: view === 'before' ? base : proposedDisplay(preview, p),
-      pair: { selected, removed: 'Hero', created: 'Promo' },
+      drawn,
     });
+    return {
+      partner: partnerOutline(
+        { pair: { selected, removed: 'Hero', created: 'Promo' }, view, drawn },
+        review.removed,
+      ),
+    };
   };
 
   it('the created side selected outlines the removed marking (Both and Before)', () => {
@@ -620,6 +627,8 @@ describe('reviewMarks: the partner of a replacement pair (stage #3206, RV7)', ()
 
   it('no pair, or another marking selected: no partner', () => {
     expect(withPair('Other', 'both').partner).toBeNull();
-    expect(marks(pairScenario().p, pairScenario().base, 'both').partner).toBeNull();
+    const { base, p } = pairScenario();
+    const drawn = proposedDisplay(previewProject(base, p).project, p);
+    expect(partnerOutline({ pair: null, view: 'both', drawn }, [])).toBeNull();
   });
 });

@@ -344,9 +344,7 @@ function ReviewItemPanel({
       <DetailsExtensionContext.Provider value={ext}>
         <OpenMarkContext.Provider value={openMark}>
           {away}
-          {hasNode && pair && !eachSide && (
-            <ReplacementCard itemId={itemId} pair={pair} />
-          )}
+          {hasNode && pair && !eachSide && <ReplacementCard pair={pair} />}
           {hasNode && pair && eachSide && (
             <Button
               size="sm"

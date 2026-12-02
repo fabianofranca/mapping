@@ -184,15 +184,27 @@ function candidates(
   return found;
 }
 
+/** The not applied changes of markings and annotations by marking id, with their place in the proposal (one pass). */
+function changesByMarking(p: Proposal): Map<string, { id: string; at: number }[]> {
+  const byMarking = new Map<string, { id: string; at: number }[]>();
+  p.changes.forEach((c, at) => {
+    if (!isLive(p, c) || (c.entity !== 'marking' && c.entity !== 'annotation')) return;
+    if (c.markingId == null) return;
+    const list = byMarking.get(c.markingId) ?? [];
+    list.push({ id: c.id, at });
+    byMarking.set(c.markingId, list);
+  });
+  return byMarking;
+}
+
 /** Every not applied change of the two markings (and of their annotations), in proposal order. */
-function changesOfBoth(p: Proposal, removed: string, created: string): string[] {
-  return p.changes
-    .filter(
-      (c) =>
-        isLive(p, c) &&
-        (c.entity === 'marking' || c.entity === 'annotation') &&
-        (c.markingId === removed || c.markingId === created),
-    )
+function changesOfBoth(
+  byMarking: ReadonlyMap<string, readonly { id: string; at: number }[]>,
+  removed: string,
+  created: string,
+): string[] {
+  return [...(byMarking.get(removed) ?? []), ...(byMarking.get(created) ?? [])]
+    .sort((a, b) => a.at - b.at)
     .map((c) => c.id);
 }
 
@@ -218,6 +230,7 @@ export function replacementPairs(
       a.removed.index - b.removed.index ||
       a.created.index - b.created.index,
   );
+  const byMarking = changesByMarking(p);
   const takenRemoved = new Set<string>();
   const takenCreated = new Set<string>();
   const pairs: ReplacementPair[] = [];
@@ -230,7 +243,7 @@ export function replacementPairs(
       created: created.id,
       removeChangeId: removed.changeId,
       createChangeId: created.changeId,
-      changeIds: changesOfBoth(p, removed.id, created.id),
+      changeIds: changesOfBoth(byMarking, removed.id, created.id),
     });
   }
   if (pairs.length === 0) return NO_PAIRS;

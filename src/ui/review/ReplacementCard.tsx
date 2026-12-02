@@ -30,8 +30,6 @@ const MARK: Record<ReplacementState, 'undecided' | 'accepted' | 'rejected' | 'pa
   };
 
 interface ReplacementCardProps {
-  /** The item the review selected: either side of the pair. */
-  readonly itemId: string;
   readonly pair: ReplacementPair;
 }
 
@@ -52,12 +50,13 @@ function SideLine({
   );
 }
 
-export function ReplacementCard({ itemId, pair }: ReplacementCardProps) {
+export function ReplacementCard({ pair }: ReplacementCardProps) {
   const { review, store } = useEditor();
   const decideMany = useDecideMany();
   const [noteShown, setNoteShown] = useState(false);
   const [noteFocus, setNoteFocus] = useState(0);
-  const target: ReviewTarget = { level: 'item', id: itemId };
+  // The pair's note lives on the created side, whichever side is selected.
+  const target: ReviewTarget = { level: 'item', id: pair.created };
   const hasNote = useHasNote(target);
   const d = review.derived;
   const proposal = d.proposal.value;
@@ -72,12 +71,7 @@ export function ReplacementCard({ itemId, pair }: ReplacementCardProps) {
       current ? pairPreviewPlan(current, preview, pair.removed, pair.created) : null,
     [current, preview, pair.removed, pair.created],
   );
-  const rows = useMemo(
-    () => replacementRows(before, after),
-    // The sides are rebuilt from the two projects every render.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [current, preview, pair.removed, pair.created],
-  );
+  const rows = replacementRows(before, after);
   if (!proposal) return null;
   const state = replacementState(proposal, pair);
   const open = proposal.status === 'open';
