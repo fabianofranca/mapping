@@ -304,7 +304,7 @@ describe('portable actions vocabulary and skill mappings (#3442, H3)', () => {
     },
   );
 
-  it('implementar-fila (H5 part 1) has compatibility (<= 500 chars, with A9 note), a valid Harness mapping, and no harness tool in part 1 sections', () => {
+  it('implementar-fila has compatibility (<= 500 chars, with A9 note), a valid Harness mapping, and no harness tool outside it', () => {
     const text = readFileSync('.agents/skills/implementar-fila/SKILL.md', 'utf8');
     const fm = parseFrontmatter(text);
     const compat = fm.compatibility ?? '';
@@ -325,18 +325,15 @@ describe('portable actions vocabulary and skill mappings (#3442, H3)', () => {
       );
     }
 
-    const part2Start = outsideMapping.indexOf('\n## Queue changes during the run');
-    expect(part2Start).toBeGreaterThan(0);
-    const part1Outside = outsideMapping.slice(0, part2Start);
     for (const action of vocab) {
-      if (part1Outside.includes(`\`${action}\``)) {
+      if (outsideMapping.includes(`\`${action}\``)) {
         expect(
           mapped.has(action),
-          `action "${action}" used in implementar-fila part 1 is missing from ### Harness mapping`,
+          `action "${action}" used in implementar-fila body is missing from ### Harness mapping`,
         ).toBe(true);
       }
     }
-    expect(findLeakedTools(part1Outside)).toEqual([]);
+    expect(findLeakedTools(outsideMapping)).toEqual([]);
 
     for (const tool of [
       '`AskUserQuestion`',

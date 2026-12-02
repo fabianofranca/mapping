@@ -136,7 +136,7 @@ describe('implementar-fila: each question has its notification, line, two comman
       text: () => hold,
       commands: ['`segurar #<n>`', '`seguir #<n>`'],
       mark: "pergunta '#n' segurar",
-      notify: '`PushNotification`',
+      notify: '`notify-owner`',
     },
     {
       name: 'CI stuck in the queue',
@@ -182,8 +182,8 @@ describe('implementar-fila: each question has its notification, line, two comman
     expect(hold).not.toContain('Seguir (Recomendado)');
   });
 
-  it('type B: asked through the picker (one question per request, at most 4 per call, no PushNotification), the mark stays, aprovar applies, negar records negado, relayed approval refused', () => {
-    expect(typeB).toContain('`AskUserQuestion`');
+  it('type B: asked through the picker (one question per request, at most 4 per call, no notify-owner), the mark stays, aprovar applies, negar records negado, relayed approval refused', () => {
+    expect(typeB).toContain('`ask-owner`');
     expect(typeB).toContain('`Aprovar SUP-<k>`');
     expect(typeB).toContain('`Negar SUP-<k>`');
     expect(typeB).toMatch(
@@ -191,7 +191,7 @@ describe('implementar-fila: each question has its notification, line, two comman
     );
     expect(typeB).toContain('SUP-<k> (tipo B): <pedido>.');
     expect(typeB).toMatch(/beyond 4[^.]*next call/);
-    expect(typeB).toMatch(/no `PushNotification`/);
+    expect(typeB).toMatch(/no `notify-owner`/);
     expect(typeB).toContain('estado=perguntado ao dono');
     expect(typeB).toMatch(/opens no phase, tester or merge/);
     expect(typeB).toMatch(/answer typed in "Other"/);
@@ -241,13 +241,13 @@ describe('implementar-fila: a declined question is not asked again (code review)
 });
 
 describe('implementar-fila: session switch and End', () => {
-  it('"In the new session" reposts the open questions and the pending merges with one PushNotification', () => {
+  it('"In the new session" reposts the open questions and the pending merges with one notify-owner', () => {
     expect(newSession).toContain('`perguntas ao dono:`');
     expect(newSession).toContain('`merge pedido ao dono:`');
     expect(newSession).toContain(
       'Fila: <k> perguntas abertas passaram para a sessão nova: <link>',
     );
-    expect(newSession).toMatch(/one `PushNotification`/);
+    expect(newSession).toMatch(/one `notify-owner`/);
     expect(newSession).toMatch(/nothing is asked again in the panel/);
     expect(newSession).toMatch(/type B ones are asked again through the picker/);
   });
