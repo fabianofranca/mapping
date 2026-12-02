@@ -37,7 +37,8 @@ function v28File(): Raw {
   });
   p = addAnnotation(p, { id: 'A1', markingId: 'M1', layerId: 'USED' });
   const raw = rawOf(p);
-  const specLayer = (p.layers.find((l) => l.spec !== null) as Project['layers'][number]).id;
+  const specLayer = (p.layers.find((l) => l.spec !== null) as Project['layers'][number])
+    .id;
   raw.perspectives = [
     { id: 'P1', name: 'One', hiddenLayers: ['USED', 'LM'], items: [] },
     { id: 'P2', name: 'Two', hiddenLayers: [specLayer], items: [] },
@@ -57,7 +58,8 @@ describe('schema v29', () => {
     if (!result.ok) throw new Error('migration missing');
     const data = result.data;
     expect(data.schemaVersion).toBe(29);
-    for (const x of arrayOf(data, 'perspectives')) expect('hiddenLayers' in x).toBe(false);
+    for (const x of arrayOf(data, 'perspectives'))
+      expect('hiddenLayers' in x).toBe(false);
     const ids = arrayOf(data, 'layers').map((l) => l.id);
     expect(ids).not.toContain('LM');
     expect(ids).toContain('USED');

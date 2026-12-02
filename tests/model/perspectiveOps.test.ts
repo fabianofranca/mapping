@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   ModelError,
   addBackgroundContainer,
-  addLayer,
   addPerspective,
   buildPerspective,
   createArrow,

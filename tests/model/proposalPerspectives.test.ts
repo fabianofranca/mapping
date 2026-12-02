@@ -38,7 +38,6 @@ import {
   setImageLocked,
   setMarkingLocked,
   setMarkingRect,
-  setPerspectiveHiddenLayers,
   usesPerspectives,
   validateAccepted,
   type Change,
@@ -155,10 +154,6 @@ describe('format version of a proposal with perspectives', () => {
     );
     expect(usesPerspectives(plain.changes)).toBe(false);
     expect(plain.formatVersion).toBe(PROPOSAL_FORMAT_VERSION);
-    // Only the hidden layers of a perspective changed: not a perspective change.
-    const hidden = propose(base, setPerspectiveHiddenLayers(base, 'PS1', ['L1']));
-    expect(hidden.changes).toEqual([]);
-    expect(hidden.formatVersion).toBe(PROPOSAL_FORMAT_VERSION);
   });
 
   it('a revision keeps 17, never goes down, and 17 includes the older features', () => {
@@ -320,11 +315,10 @@ describe('the reader of the perspective entity', () => {
 });
 
 describe('perspectiveValue', () => {
-  it('is { id, name, items } with the items sorted by root and no hiddenLayers', () => {
+  it('is { id, name, items } with the items sorted by root', () => {
     const value = perspectiveValue({
       id: 'X',
       name: 'N',
-      hiddenLayers: ['L1'],
       items: [
         { root: 'b', x: 1, y: 2 },
         { root: 'a', x: 3, y: 4 },
@@ -506,12 +500,6 @@ describe('the changes between two projects (decision 3)', () => {
     ]);
   });
 
-  it('only the hidden layers changed: no change at all', () => {
-    expect(
-      computeChanges(base, setPerspectiveHiddenLayers(base, 'PS1', ['L1', 'L2'])),
-    ).toEqual([]);
-  });
-
   it('the order: perspectives in the after order, name, items, roots that left; created, then removed last; between the arrows and the annotations', () => {
     let after = renamePerspective(base, 'PS2', 'Other');
     after = moveRootsInPerspective(after, 'PS1', [{ root: 'I1', dx: 100, dy: 0 }]);
@@ -566,7 +554,7 @@ describe('the changes between two projects (decision 3)', () => {
 describe('applying perspective changes (decision 4)', () => {
   const base = fixture();
 
-  it('a created perspective is appended with hiddenLayers [] and its roots come from the items changes', () => {
+  it('a created perspective is appended and its roots come from the items changes', () => {
     const after = withNew(base, ['I1', 'K']);
     const proposal = propose(base, after);
     const create = proposal.changes.find((c) => c.kind === 'create') as Change;
@@ -653,19 +641,16 @@ describe('applying perspective changes (decision 4)', () => {
     ]);
   });
 
-  it('the hidden layers and the perspectives the proposal does not name are untouched', () => {
-    const hidden = setPerspectiveHiddenLayers(base, 'PS1', ['L1']);
-    const changes = computeChanges(hidden, renamePerspective(hidden, 'PS2', 'Other'));
-    const result = patchProject(hidden, changes);
-    expect(perspectiveOf(result.project, 'PS1')).toBe(perspectiveOf(hidden, 'PS1'));
-    expect(perspectiveOf(result.project, 'PS1').hiddenLayers).toEqual(['L1']);
+  it('the perspectives the proposal does not name are untouched', () => {
+    const changes = computeChanges(base, renamePerspective(base, 'PS2', 'Other'));
+    const result = patchProject(base, changes);
+    expect(perspectiveOf(result.project, 'PS1')).toBe(perspectiveOf(base, 'PS1'));
   });
 
   it('an "Only me" perspective of the in-memory project survives untouched', () => {
     const only: Perspective = {
       id: 'ONLY',
       name: 'Tablet',
-      hiddenLayers: ['L2'],
       items: [{ root: 'I1', x: 5, y: 5 }],
     };
     const after = renamePerspective(withNew(base, ['I2']), 'PS1', 'Phone');
@@ -885,14 +870,10 @@ describe('conflicts, locks and dependencies (decisions 6 and 7)', () => {
     ).toBe(true);
   });
 
-  it('a remove conflicts when the roots changed or it is gone, not when only hiddenLayers changed', () => {
+  it('a remove conflicts when the roots changed or it is gone', () => {
     const proposal = propose(base, removePerspective(base, 'PS1'));
     const remove = proposal.changes[0] as Change;
     expect(changeStatus(proposal, remove, base).conflict).toBe(false);
-    expect(
-      changeStatus(proposal, remove, setPerspectiveHiddenLayers(base, 'PS1', ['L1']))
-        .conflict,
-    ).toBe(false);
     expect(
       changeStatus(
         proposal,

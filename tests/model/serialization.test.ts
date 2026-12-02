@@ -372,13 +372,7 @@ describe("serialization of the perspectives' own arrow layouts (v28)", () => {
     const written = (JSON.parse(text) as { perspectives: Record<string, unknown>[] })
       .perspectives;
     expect(written.map((x) => 'arrows' in x)).toEqual([false, true, false]);
-    expect(Object.keys(written[1] as object)).toEqual([
-      'id',
-      'name',
-      'hiddenLayers',
-      'items',
-      'arrows',
-    ]);
+    expect(Object.keys(written[1] as object)).toEqual(['id', 'name', 'items', 'arrows']);
     const again = ok(text).project;
     expect(again.perspectives[1]?.arrows).toEqual([entry]);
     expect(serialize(again)).toBe(text);

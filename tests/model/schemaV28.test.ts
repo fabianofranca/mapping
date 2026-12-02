@@ -51,8 +51,8 @@ const entry = {
 } as const;
 
 describe('schema v28', () => {
-  it('the current version is 28 and the registry has the v27 → v28 migration', () => {
-    expect(SCHEMA_VERSION).toBe(28);
+  it('the version is at least 28 and the registry has the v27 → v28 migration', () => {
+    expect(SCHEMA_VERSION).toBeGreaterThanOrEqual(28);
     expect(migrations.get(27)).toBe(migrateFrom27To28);
   });
 

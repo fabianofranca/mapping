@@ -4,8 +4,6 @@ import {
   addContainer,
   addLayer,
   addLayerWithAnnotation,
-  addPerspective,
-  buildPerspective,
   createArrow,
   createMarking,
   createProject,

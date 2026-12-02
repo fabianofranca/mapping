@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  addLayer,
   createMarking,
   moveContainer,
   moveItems,
@@ -13,7 +12,6 @@ import {
   reconcilePerspectivesFrom,
   setPerspectiveArrowLayout,
   removeContainer,
-  removeLayer,
   removeMarking,
   rootFootprint,
   setMarkingRect,
@@ -31,15 +29,10 @@ import { multiProject } from './multiSelectionFixtures';
 // (see tests/model/multiSelectionFixtures.ts): roots D and E (containers), G (canvas marking
 // that surrounds A, B and C; G2 inside it), H and N (floating).
 
-function persp(
-  items: [string, number, number][],
-  hiddenLayers: string[] = [],
-  id = 'P',
-): Perspective {
+function persp(items: [string, number, number][], id = 'P'): Perspective {
   return {
     id,
     name: `Vista ${id}`,
-    hiddenLayers,
     items: items.map(([root, x, y]) => ({ root, x, y })),
   };
 }
@@ -168,8 +161,8 @@ describe('reconciliation: item that becomes a root', () => {
   it('only enters the perspective that had the earlier root', () => {
     const p = withPerspectives(
       multiProject(),
-      persp([['G', 900, 400]], [], 'P'),
-      persp([['D', 7000, 0]], [], 'Q'),
+      persp([['G', 900, 400]], 'P'),
+      persp([['D', 7000, 0]], 'Q'),
     );
     const next = moveContainer(p, 'B', 2000, 3000);
     expect(itemsOf(next, 'Q')).toEqual([['D', 7000, 0]]);
@@ -209,19 +202,6 @@ describe('reconciliation: arrival mark', () => {
   });
 });
 
-describe('reconciliation: hidden layers', () => {
-  it('deleting the layer removes the id from hiddenLayers of every perspective', () => {
-    let p = addLayer(multiProject(), { id: 'L2', name: 'Two', color: '#1E88E5' });
-    p = withPerspectives(
-      p,
-      persp([['D', 7000, 0]], ['L1', 'L2'], 'P'),
-      persp([['E', 9000, 0]], ['L2'], 'Q'),
-    );
-    const next = removeLayer(p, 'L2');
-    expect(next.perspectives.map((x) => x.hiddenLayers)).toEqual([['L1'], []]);
-  });
-});
-
 describe('reconciliation: idempotence and cleanup', () => {
   it('with no perspective or arrival returns the same object', () => {
     const before = multiProject();
@@ -250,23 +230,19 @@ describe('reconciliation: idempotence and cleanup', () => {
     expect(itemsOf(settleHierarchy(preview, { before: p }))).toEqual([]);
   });
 
-  it('reconcilePerspective without a real before only cleans up: nonexistent root, repeated, invalid layer', () => {
+  it('reconcilePerspective without a real before only cleans up: nonexistent root, repeated', () => {
     const p = multiProject();
-    const dirty = persp(
-      [
-        ['D', 1, 2],
-        ['zzz', 0, 0],
-        ['D', 9, 9],
-        ['H', 400.4, 1300],
-      ],
-      ['L1', 'ghost'],
-    );
+    const dirty = persp([
+      ['D', 1, 2],
+      ['zzz', 0, 0],
+      ['D', 9, 9],
+      ['H', 400.4, 1300],
+    ]);
     const clean = reconcilePerspective(p, p, dirty);
     expect(clean.items.map((i) => [i.root, i.x, i.y])).toEqual([
       ['D', 1, 2],
       ['H', 400, 1300],
     ]);
-    expect(clean.hiddenLayers).toEqual(['L1']);
     expect(reconcilePerspective(p, p, clean)).toBe(clean);
   });
 
