@@ -236,6 +236,19 @@ describe('Segmented', () => {
     expect(onSelect).toHaveBeenCalledWith('a');
   });
 
+  it('a text option carries its full text as a title (2.3: it may be cut with an ellipsis)', () => {
+    render(
+      <Segmented
+        items={[{ id: 'c', label: 'CenterVertically' }]}
+        value={null}
+        onSelect={vi.fn()}
+      />,
+    );
+    expect(
+      screen.getByRole('button', { name: 'CenterVertically' }).getAttribute('title'),
+    ).toBe('CenterVertically');
+  });
+
   it('disabled item and disabled group do not respond', async () => {
     const onSelect = vi.fn();
     const { rerender } = render(

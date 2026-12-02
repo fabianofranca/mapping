@@ -11,6 +11,13 @@
 - The Details of a materialized marking open on the annotations: the Marking and Anchor sections come below and start collapsed. The Container and Belongs to rows leave the Marking section.
 - The test guide (`docs/TESTING.md`) follows the stage: the new script R73 (Layers in Details, 14 steps, in block 8 of the full round) and the steps of R1, R3, R5, R9, R11, R12, R17, R18, R19, R23, R29, R49 and R64, section 5 and appendix A that named the Layers window, layer visibility, "Markings without annotations" or the per-layer "+" were rewritten.
 
+## Corrigido
+
+- The "New layer…" popover opened from the **+** of Details stays inside the window: a popover is measured from the window edge and placed again when its content changes size, so **Create** and the color palette are always visible and clickable, with Details docked on the right and at 900 × 720.
+- The **Vertical alignment** control of a Row no longer gives Details a horizontal bar at 900 × 720: an option wider than the panel shrinks with an ellipsis and keeps its full text as a tooltip (the title).
+- The empty texts of the List, Incomplete and the arrow links no longer say "in the visible layers" (layer visibility left with this stage).
+- The title of the events step of the interactive guide is translated in pt-BR.
+
 ## Removido
 
 - A perspective no longer hides layers: `perspectives[].hiddenLayers` leaves the format (schema v29), the `perspective-layer-missing` validation and its repair leave, **New perspective** has no Layers list, and `get_project` and `get_perspective` no longer return `hiddenLayers`. Which layers show is the interface's, the same in every perspective.

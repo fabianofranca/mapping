@@ -99,6 +99,8 @@ export function place(
 ): void {
   panel.style.maxHeight = '';
   panel.style.overflowY = '';
+  // A fixed panel's width shrinks to the room right of its `left`: measure it from the edge.
+  panel.style.left = '0px';
   const anchor = host.getBoundingClientRect();
   const width = panel.offsetWidth;
   const height = panel.offsetHeight;
@@ -179,6 +181,24 @@ export function Popover({
     if (active && panel.current.contains(active))
       active.scrollIntoView({ block: 'nearest' });
     // `limit` is read at every positioning, it is not a dependency.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, align]);
+
+  // The content can change size while open (the "New layer…" form replaces the menu): place again.
+  useLayoutEffect(() => {
+    const el = panel.current;
+    if (!open || !el || typeof ResizeObserver !== 'function') return;
+    let last = `${el.offsetWidth}x${el.offsetHeight}`;
+    const observer = new ResizeObserver(() => {
+      const at = anchorEl();
+      const size = `${el.offsetWidth}x${el.offsetHeight}`;
+      if (!at || size === last) return;
+      place(at, el, align, limit?.());
+      last = `${el.offsetWidth}x${el.offsetHeight}`;
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+    // `limit` and `anchor` are read at every positioning, they are not dependencies.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, align]);
 
