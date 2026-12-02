@@ -18,6 +18,7 @@ import { connect, createWorkspace, type Connection, type Workspace } from './wor
 interface Plan {
   valid: boolean;
   errors?: { index: number; op: string; code: string; message: string }[];
+  summary: string[];
   changes: Record<string, { created: number; updated: number; deleted: number }>;
   created: { op: number; alias?: string; kind: string; ref?: string; id?: string }[];
   warnings?: { code: string; op?: number; message: string }[];
@@ -67,6 +68,11 @@ describe('create_layer at the end of the batch', () => {
     ).toContain('Solo');
     expect(result.changes.layers).toEqual({ created: 0, updated: 0, deleted: 0 });
     expect(result.created.filter((c) => c.kind === 'layer')).toEqual([]);
+    // The summary does not announce a layer that is not created, and the warning does not blame a missing call.
+    expect(result.summary.join('\n')).not.toContain('Solo');
+    expect(
+      result.warnings?.find((w) => w.code === 'layer-without-annotation')?.message,
+    ).toContain('left with no annotation');
   });
 
   it('the layer and its annotation, cited by alias, are both created', async () => {

@@ -471,7 +471,7 @@ class Batch {
   }[] = [];
   private readonly rolesCleared: RoleCleared[] = [];
   private readonly errors: OperationError[] = [];
-  private readonly steps: { index: number; description: string }[] = [];
+  private steps: { index: number; description: string }[] = [];
   private created: CreatedItem[] = [];
   /**
    * The batch's component catalog: it starts from what was read when loading the project and follows the
@@ -624,17 +624,20 @@ class Batch {
     if (after === this.p) return;
     const kept = new Set(after.layers.map((l) => l.id));
     const gone = new Set(this.p.layers.filter((l) => !kept.has(l.id)).map((l) => l.id));
+    const droppedCreations = new Set<number>();
     for (const item of this.created) {
       if (item.kind !== 'layer' || !gone.has(item.id)) continue;
+      droppedCreations.add(item.index);
       const name = this.p.layers.find((l) => l.id === item.id)?.name ?? '';
       this.deprecations.push({
         index: item.index,
         op: 'create_layer',
         code: 'layer-without-annotation',
-        message: `the free layer "${name}" has no annotation: it is not created (create its first annotation in the same batch)`,
+        message: `the free layer "${name}" was left with no annotation at the end of the batch: it is not created (a free layer lives only with an annotation; create its first one in the same batch)`,
       });
     }
     this.created = this.created.filter((c) => c.kind !== 'layer' || !gone.has(c.id));
+    this.steps = this.steps.filter((st) => !droppedCreations.has(st.index));
     for (const [name, target] of this.aliases) {
       if (target.kind === 'layer' && gone.has(target.id)) this.aliases.delete(name);
     }
