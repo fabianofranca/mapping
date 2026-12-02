@@ -684,7 +684,7 @@ def apply_wait_child(pairs, row):
     old = row or {}
     if "wait" in pairs and not pairs["wait"]:
         pairs["waitChild"] = ""
-    if "child" in pairs and "wait" not in pairs:
+    if "child" in pairs and "wait" not in pairs and "waitChild" not in pairs:
         keep = old.get("waitChild") and old["waitChild"] in pairs["child"].split()
         if not keep:
             # Child replaced (session recreated) or removed: the previous one's wait does not apply to the new one.

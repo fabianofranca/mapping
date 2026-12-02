@@ -340,6 +340,17 @@ describe('painel.py — waitChild (PP2, decision 9)', () => {
   );
 
   it(
+    '(h) a child write that also sets waitChild keeps both',
+    () => {
+      stage('#5', OLD_FICHA, 'child=s1', `childAt=${OLD}`, 'wait=question');
+      ok('row', dir, '#5', 'child=s1 s2', 'waitChild=s1');
+      expect(row('#5').wait).toBe('question');
+      expect(row('#5').waitChild).toBe('s1');
+    },
+    TIMEOUT,
+  );
+
+  it(
     '(h) a child write without waitChild clears wait, as before',
     () => {
       stage('#5', OLD_FICHA, ...LATE);
