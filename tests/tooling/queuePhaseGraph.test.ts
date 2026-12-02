@@ -51,7 +51,7 @@ function show(): string {
 }
 
 function ficha(fases: string): string {
-  return `dep=nenhuma | toca=a.ts | formato=não | fases=${fases}`;
+  return `dep=nenhuma | toca=a.ts | formato=n\u00e3o | fases=${fases}`;
 }
 
 beforeEach(() => {

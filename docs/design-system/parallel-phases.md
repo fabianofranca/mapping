@@ -1,4 +1,4 @@
-# Run independent phases of a stage in parallel (epic `epic/parallel-phases`)
+# Run independent phases of a stage in parallel — [Não lançado] (épico `epic/parallel-phases`)
 
 ## Pendências
 
