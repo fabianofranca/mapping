@@ -119,7 +119,15 @@ describe('component.schema.json', () => {
     });
 
     it('rejects a non-object, an empty or non-text name', () => {
-      for (const inherit of ['x', 3, { state: '' }, { state: 3 }, { state: null }])
+      for (const inherit of [
+        'x',
+        3,
+        { state: '' },
+        { state: '   ' },
+        { ' ': 'state' },
+        { state: 3 },
+        { state: null },
+      ])
         expect(checkSchema(schema, v4({ inherit })).length).toBeGreaterThan(0);
     });
 
