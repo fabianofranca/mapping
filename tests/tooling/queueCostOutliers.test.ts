@@ -5,10 +5,14 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const SCRIPT = '.claude/skills/implementar-fila/painel/painel.py';
 const AT = '2026-11-12T10:00:00Z';
+
+// Each test spawns `painel.py` several times: under the full suite's load the 5 s default is too short.
+const SUBPROCESS_TIMEOUT = 30_000;
+vi.setConfig({ testTimeout: SUBPROCESS_TIMEOUT, hookTimeout: SUBPROCESS_TIMEOUT });
 
 let dir = '';
 
