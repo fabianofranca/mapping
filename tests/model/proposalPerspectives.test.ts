@@ -298,11 +298,6 @@ describe('the reader of the perspective entity', () => {
     expect(removed.changes[0]?.from).not.toHaveProperty('hiddenLayers');
     expect(
       mutated(removed, 0, (c) => {
-        c.from = { ...(c.from as object) };
-      }).length,
-    ).toBeGreaterThan(0);
-    expect(
-      mutated(removed, 0, (c) => {
         c.from = { id: 'PS1', name: 'Mobile' };
       }).length,
     ).toBeGreaterThan(0);

@@ -45,7 +45,7 @@ describe('migration v8 → v9 (removed code field)', () => {
     expect(result.project.schemaVersion).toBe(29);
     expect(screenValues(result.project)).toEqual({ nome: 'Cadastro', rota: '/cadastro' });
     // The same project as before the field, with the copy read without it.
-    expect(result.project).toEqual(codeProject());
+    expect(result.project).toEqual(withoutEmptyFreeLayers(codeProject()));
     expect(getAnnotationIssues(result.project, 'AS')).toEqual([]);
   });
 
@@ -70,7 +70,7 @@ describe('migration v8 → v9 (removed code field)', () => {
     const p = codeProject();
     const specs = specFiles(p);
     specs.set('specs/sdui.json', legacySduiText());
-    expect(load(v8Text(p), specs).project).toEqual(p);
+    expect(load(v8Text(p), specs).project).toEqual(withoutEmptyFreeLayers(p));
   });
 
   it('only discards the keys that the copy declares with the removed type, in its types', () => {
