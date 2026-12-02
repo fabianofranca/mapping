@@ -1,0 +1,35 @@
+{
+  "format": "mapping-spec",
+  "formatVersion": 28,
+  "id": "clip-path-chart",
+  "name": "Clip path chart",
+  "version": 1,
+  "layers": [
+    {
+      "id": "clip",
+      "name": "Clip path",
+      "color": "#2563EB",
+      "annotationTypes": [
+        {
+          "id": "ticket",
+          "name": "Ticket",
+          "component": "components/ticket.json",
+          "fields": []
+        },
+        {
+          "id": "cutout",
+          "name": "Cutout",
+          "component": "components/cutout.json",
+          "fields": [],
+          "slots": [{ "id": "content", "name": "Content", "accepts": ["tile"], "max": 1 }]
+        },
+        {
+          "id": "tile",
+          "name": "Tile",
+          "component": "components/tile.json",
+          "fields": [{ "key": "color", "type": "string", "default": "#DB2777" }]
+        }
+      ]
+    }
+  ]
+}

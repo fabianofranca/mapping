@@ -1038,9 +1038,26 @@ class Painter {
           return;
         }
       }
-      for (const child of node.children) this.paint(child, matrix, alpha, childClip);
+      this.paintChildren(node, matrix, alpha, childClip);
       if (node.type === 'group') this.glyphInnerShadows(node, matrix, alpha, childClip);
     }
+  }
+
+  /**
+   * The children of a frame or group: through the mask of the frame's `clipPath`, when it has one (the frame's own
+   * shapes are already painted, whole), or straight.
+   */
+  private paintChildren(
+    node: FrameNode | GroupNode,
+    matrix: Matrix,
+    alpha: number,
+    clip: PixelRect,
+  ): void {
+    if (node.type === 'frame' && node.clipPath) {
+      this.paintClipped(node, node.clipPath, matrix, alpha, clip);
+      return;
+    }
+    for (const child of node.children) this.paint(child, matrix, alpha, clip);
   }
 
   /**
@@ -1065,12 +1082,13 @@ class Painter {
   }
 
   /**
-   * The children of an icon group with a `clipPath`: painted on a separate layer and composed by the
-   * coverage of the clip's flattened subpaths, under its fill rule (the path's matrix is the
-   * children's, `viewBox` to box, mirrored in `rtl`).
+   * The children of an icon group or of a frame with a `clipPath`: painted on a separate layer and composed by the
+   * coverage of the clip's flattened subpaths, under its fill rule (the path's matrix is `viewBox` to box, mirrored
+   * in `rtl`; a frame's, with the frame's own matrix, rotation and scale included). The `clip` passed in is the
+   * frame's box clip already, so the children see both.
    */
   private paintClipped(
-    node: GroupNode,
+    node: FrameNode | GroupNode,
     clipPath: ClipPath,
     matrix: Matrix,
     alpha: number,
@@ -1086,7 +1104,7 @@ class Painter {
       (inner, shift, area) => {
         const moved = multiply(shift, matrix);
         for (const child of node.children) inner.paint(child, moved, alpha, area);
-        inner.glyphInnerShadows(node, moved, alpha, area);
+        if (node.type === 'group') inner.glyphInnerShadows(node, moved, alpha, area);
       },
       clipPath.fillRule,
     );
@@ -1104,8 +1122,7 @@ class Painter {
     corners: Polygon,
   ): void {
     this.masked([corners], clip, (inner, shift, area) => {
-      const into = multiply(shift, matrix);
-      for (const child of node.children) inner.paint(child, into, alpha, area);
+      inner.paintChildren(node, multiply(shift, matrix), alpha, area);
     });
   }
 

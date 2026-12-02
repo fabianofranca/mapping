@@ -682,7 +682,7 @@ The **content** (shapes and text) is still clipped to the instance's rectangle. 
 - **Transforms and direction.** The path lives in the frame's local space, so the frame's `rotation` and `scale` turn and scale the clip with it; a child's own `rotation` does not move it. `mirror` (a boolean or an expression, default `false`) flips the path horizontally inside the box when the frame's effective direction is `rtl`, as on the `path` node; in `ltr` it changes nothing, and `direction` on the frame sets the direction its `mirror` reads. A child with `overlay` keeps the clip of its ancestors. A frame with `screen` draws its path clip the same way.
 - **Drawing only.** The frame's box, its layout, the measurement, `hug`, the anchors, the fit warnings and the hit area do not change.
 - **A slot's child marking is not cut by the path.** The path clips the component's own drawing; a child marking drawn in a `slot` inside the frame keeps the clip of its slot and of the rounded corners of its ancestor frames (see "Known limits"). The template content of the frame, the slot's `fallback` included, is clipped.
-- **Where it is drawn.** The app's canvas, the viewer and the Catalog draw it through the shared renderer (`renderScene`).
+- **Where it is drawn.** The app's canvas, the viewer and the Catalog draw it through the shared renderer (`renderScene`), and the MCP PNG (`render_marking`, `render_container`) through the coverage mask of the flattened path under its fill rule, inside the box clip when `clip` is true, rotated frames included. The frame's own fill, stroke and shadow, and a slot's child marking, are drawn whole in all of them.
 
 ## Units and density
 
