@@ -101,3 +101,15 @@ export function expectValid(p: Project): Project {
     throw new Error(`invariants violated: ${JSON.stringify(issues)}`);
   return p;
 }
+
+/**
+ * What the v28 → v29 migration leaves of a project: the free layers no annotation uses are gone (a
+ * specialization layer stays, empty or not).
+ */
+export function withoutEmptyFreeLayers(p: Project): Project {
+  const used = new Set(p.annotations.map((a) => a.layerId));
+  return {
+    ...p,
+    layers: p.layers.filter((l) => l.spec !== null || used.has(l.id)),
+  };
+}

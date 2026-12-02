@@ -63,9 +63,12 @@ describe('schema v28', () => {
 
   it('a v27 file migrates with only the number changed (no `arrows` key appears)', () => {
     const raw = { ...rawOf(withPerspective()), schemaVersion: 27 };
-    expect(migrate(raw, 27)).toEqual({ ok: true, data: { ...raw, schemaVersion: 28 } });
+    expect(migrate(raw, 27, migrations, 28)).toEqual({
+      ok: true,
+      data: { ...raw, schemaVersion: 28 },
+    });
     const migrated = opened(raw);
-    expect(migrated.schemaVersion).toBe(28);
+    expect(migrated.schemaVersion).toBe(SCHEMA_VERSION);
     expect(migrated.perspectives[0]?.arrows).toBeUndefined();
     for (const x of perspectivesOf(rawOf(migrated))) expect('arrows' in x).toBe(false);
   });

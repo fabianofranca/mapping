@@ -287,7 +287,7 @@ describe('the reader of the perspective entity', () => {
     });
     expect(extraItems.length).toBeGreaterThan(0);
     const extraHidden = mutated(created, 0, (c) => {
-      c.to = { id: 'PS4', name: 'New' };
+      c.to = { id: 'PS4', name: 'New', hiddenLayers: [] };
     });
     expect(extraHidden.length).toBeGreaterThan(0);
 
