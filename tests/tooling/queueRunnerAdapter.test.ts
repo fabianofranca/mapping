@@ -117,6 +117,26 @@ describe('RP5 (#3529): runner path of the implementar-fila skill', () => {
     expect(step).toMatch(/clean,? pushed store/);
   });
 
+  it('processes the outcome notice in order: push pending writes, emit, reconcile and push, sinal, then archive', () => {
+    const notice = step.slice(step.indexOf('On the outcome notice'));
+    expect(
+      inOrder(notice, [
+        'painel.py push',
+        'painel.py emit',
+        '`reconcile` and `push`',
+        '`sinal',
+        '`archive-session`',
+      ]),
+    ).toBe(true);
+    expect(notice).toMatch(/clean, pushed store checkout/);
+  });
+
+  it('archives a runner whose claim failed after the spawn', () => {
+    expect(step).toMatch(
+      /`claim` that fails after the spawn[^.]*archives that just-created runner/,
+    );
+  });
+
   it('handles the outcome notice: emit, sessions, sinal, cost and archive', () => {
     expect(step).toContain('Runner <job-id>:');
     expect(step).toContain('--outcome done|failed|handoff');
@@ -193,6 +213,7 @@ describe('RP5 (#3529): closing, hourly check and merge', () => {
     expect(merge).toContain('review=done');
     expect(merge).toMatch(/archive/);
     expect(merge).toContain('cr-epic');
+    expect(merge).toMatch(/code_review` job is never claimed or emitted/);
   });
 });
 
@@ -269,6 +290,9 @@ describe('RP5 (#3529): docs/FLOW.md and docs/PROCESS.md', () => {
     expect(flow).toMatch(/right after the merge/);
     expect(flow).toContain('cr-epic');
     expect(flow).toMatch(/nightly/);
+    expect(flow).toMatch(
+      /replaces the nightly coordinator's session id in `session_id` and in the `Coordinator:` line/,
+    );
   });
 
   it('FLOW: the reviewer block and the schedule prompt do not change (still the single copy)', () => {
