@@ -15,7 +15,7 @@ A folder with an `index.ts` is embedded; without it, the library is applied by t
 
 ## Kotlin
 
-The properties of each declaration (each row of **Properties**) are reference targets with the tags `data-field` and `kotlin-property`: a `ref` field of another layer or specialization that accepts one of them points to the property. The declarations link to each other through `ref` fields that accept `kotlin-type` (**Declared in**, **Supertypes › Mapped type**, **Properties › Mapped type**), which the agent reads in `refs` and `backlinks`. The details of each type are in `kotlin/docs/`.
+The properties of each declaration (each row of **Properties**) are reference targets with the tags `data-field` and `kotlin-property`: a `ref` field of another layer or specialization that accepts one of them points to the property. The declarations link to each other through `ref` fields that accept `kotlin-type` (**Declared in**, **Supertypes › Mapped type**, **Properties › Mapped type**), which the agent reads in `refs` and `backlinks`. The general rules are in the document [`kotlin/docs/conventions.md`](kotlin/docs/conventions.md) (the Catalog lists it under **Documents**); the details of each type are in `kotlin/docs/`.
 
 ## Material 3 (Compose)
 
@@ -55,15 +55,7 @@ Each type has a component, a document in `material3-compose/docs/` and one to th
 
 Without `minSize`, because there is no official minimum on both axes: the containers and layout (`scaffold`, `surface`, `box`, `row`, `column`, `lazy-*`, `flow-row`, `spacer`, `horizontal-pager`), `text`, `icon`, `image`, `card`, `carousel`, `pull-to-refresh`, `swipe-to-dismiss`, `bottom-sheet`, `date-picker`, `time-picker` and `progress-indicator` (fixed size by shape). With an official minimum on **one axis only** (the width of `alert-dialog` 280 and `navigation-drawer` 240, the height of `top-app-bar` 64, `navigation-bar` 80, `short-navigation-bar` 64, `list-item` 56 to 88, `snackbar` 48 and `chip` 32, among others): the format requires both axes, so they stay without `minSize`. `checkbox`, `radio-button`, `switch` and `slider` also stay without: the official minimum belongs to the control, and the library's drawing includes the label or a larger thumb.
 
-**Patterns.**
-
-- **Slots (lambdas) in `notes`.** `onClick`, `icon = { … }`, `title = { … }` and `content` are not fields: `params` passes only simple values (booleans, colors, numbers, enums) and `notes` says how to build each slot with the fields (`label = { Text(label) }`).
-- **Scaffold by the child's type.** `top-app-bar` goes in `topBar`, `navigation-bar` in `bottomBar`, `fab` and `extended-fab` in `floatingActionButton` and the rest in `content = { innerPadding -> … }`.
-- **Size.** `width` and `height` (`wrap`, `fill`, `fixed`) and `weight` do not go in `params`; they become `Modifier.fillMaxWidth()`, `Modifier.width(<marking width>.dp)` and `Modifier.weight(<weight>f)`. In the library's containers 1 px = 1 dp; in a screenshot, divide by the density (image width in px ÷ device width in dp).
-- **Alignment.** The options have the Compose name (`SpaceBetween`, `CenterVertically`, `TopStart`) and `values` translates them into the full expression (`Arrangement.SpaceBetween`).
-- **Icons.** `string` fields with `suggestions` (the icons of the set, in the Compose name: `Home`, `Search`, `Add`…), without restricting the value (a name outside the set draws the placeholder and warns); `notes` uses `Icons.Filled.<name>`. Version 1.4.0 stopped shipping the icons: the app adds `androidx.compose.material:material-icons-core` (or `-extended`) or uses a Material Symbol with `painterResource`; the ones that mirror (`ArrowBack`, `KeyboardArrowRight`, `List`) are in `Icons.AutoMirrored.Filled` and, in `rtl`, the drawing flips them (`mirror` in the set).
-- **Remote image.** `image.url`, `card.media` and `list-item.leadingImage` are URLs; the drawing uses the app's image loader, and the code (for example Coil `AsyncImage`) is outside androidx and the library.
-- **Opt-in.** The types that require `@OptIn(ExperimentalMaterial3Api::class)` (such as `bottom-sheet`) say so in `notes`.
+**Documents.** The general rules of the library are in two documents of the package, listed under **Documents** in the Catalog and read by `get_library_document`: [`material3-compose/docs/foundations.md`](material3-compose/docs/foundations.md) (the color roles, the type scale, the shape, the elevation and the state layers) and [`material3-compose/docs/conventions.md`](material3-compose/docs/conventions.md) (how the markings become Compose code: slots, Scaffold, size, alignment, icons, remote image and opt-in).
 
 **Out of this version.** The expressive API (`ButtonGroup`, `ToggleButton`, `FloatingActionButtonMenu` and relatives), which does not exist as a public composable at the pinned commit; the side sheet; and the Scrim, which `ModalBottomSheet` already draws.
 

@@ -17,6 +17,10 @@
       }
     }
   ],
+  "documents": [
+    { "id": "foundations", "name": "Foundations", "doc": "docs/foundations.md" },
+    { "id": "conventions", "name": "Conventions", "doc": "docs/conventions.md" }
+  ],
   "fieldModels": {
     "compose": {
       "boolean": {

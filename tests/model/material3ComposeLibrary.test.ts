@@ -272,6 +272,9 @@ function signatureFiles(): string[] {
   return paths;
 }
 
+/** The library documents of the root `documents` (stage #1905, LA3), in the order of the Catalog. */
+const LIBRARY_DOCUMENTS = ['foundations', 'conventions'];
+
 describe('Material 3 (Compose) library', () => {
   it('has the specialization, the fonts, a component and a document per type', () => {
     expect(files.map((f) => f.path)).toEqual(
@@ -287,13 +290,18 @@ describe('Material 3 (Compose) library', () => {
         'icons/material-icons.json',
         ...ALL_TYPES.map((id) => `components/${id}.json`),
         ...ALL_TYPES.map((id) => `docs/${id}.md`),
+        ...LIBRARY_DOCUMENTS.map((id) => `docs/${id}.md`),
         ...signatureFiles(),
       ].sort(),
     );
   });
 
   it('every document states Fidelity in component units (decision 11 of #1085)', () => {
-    const docs = files.filter((f) => f.path.startsWith('docs/'));
+    const docs = files.filter(
+      (f) =>
+        f.path.startsWith('docs/') &&
+        !LIBRARY_DOCUMENTS.some((id) => f.path === `docs/${id}.md`),
+    );
     expect(docs).toHaveLength(50);
     for (const doc of docs) {
       const body = text(doc.path);
@@ -321,7 +329,7 @@ describe('Material 3 (Compose) library', () => {
       level: 3,
       types: 50,
       components: 50,
-      docs: 50,
+      docs: 52,
     });
     // The package validates with no warnings: the fonts come in it and a `variants` case no longer inherits a base
     // parameter that its own sheet lacks.
@@ -840,6 +848,67 @@ describe('Material 3 (Compose) library — ready-made sizes and window size clas
     for (const t of types) expect(t.appliesIn, t.id).toBeUndefined();
     const keys = Object.keys(JSON.parse(readFileSync(join(ROOT, SPEC_FILE), 'utf8')));
     expect(keys.indexOf('containerClasses')).toBe(keys.indexOf('containers') + 1);
+  });
+});
+
+describe('Material 3 (Compose) library — documents (stage #1905, LA3)', () => {
+  const TOKEN_GROUPS = ['color', 'typography', 'shape', 'elevation', 'state'];
+
+  it('documents is exactly foundations and conventions, right after the platforms in the root order', () => {
+    expect(spec.documents).toEqual([
+      { id: 'foundations', name: 'Foundations', doc: 'docs/foundations.md' },
+      { id: 'conventions', name: 'Conventions', doc: 'docs/conventions.md' },
+    ]);
+    const keys = Object.keys(JSON.parse(readFileSync(join(ROOT, SPEC_FILE), 'utf8')));
+    // the order of the root: `documents` comes right after `docRepos`, and the library has no `docRepos`
+    expect(keys.indexOf('documents')).toBe(keys.indexOf('platforms') + 1);
+    expect(keys.indexOf('fieldModels')).toBe(keys.indexOf('documents') + 1);
+  });
+
+  it('both files exist, are not empty and are not reported as unreferenced', () => {
+    for (const id of LIBRARY_DOCUMENTS)
+      expect(text(`docs/${id}.md`).length, id).toBeGreaterThan(500);
+    const report = validateLibrary({ files, specPath: SPEC_FILE });
+    expect(
+      report.warnings.filter((w) => /unreferenced/i.test(JSON.stringify(w))),
+    ).toEqual([]);
+  });
+
+  it('foundations names in backticks every token of the color, typography, shape, elevation and state groups', () => {
+    const body = text('docs/foundations.md');
+    const names = Object.entries(tokenEntries)
+      .filter(([, e]) => TOKEN_GROUPS.includes((e as { $group?: string }).$group ?? ''))
+      .map(([name]) => name);
+    expect(names.length).toBeGreaterThan(80);
+    const missing = names.filter((name) => !body.includes('`' + name + '`'));
+    expect(missing).toEqual([]);
+  });
+
+  it('foundations has the five sections of decision 8 and cites its sources', () => {
+    const body = text('docs/foundations.md');
+    for (const h of ['Color roles', 'Type scale', 'Shape', 'Elevation', 'State layers'])
+      expect(body, h).toMatch(new RegExp(`^## ${h}$`, 'm'));
+    expect(body).toContain(COMMIT);
+    expect(body).toContain('material-components/material-web');
+    expect(body).toContain('elevation/internal/_elevation.scss');
+  });
+
+  it('conventions holds the patterns that left the README, and the README only points to the two documents', () => {
+    const body = text('docs/conventions.md');
+    for (const h of [
+      'Slots',
+      'Scaffold by the child',
+      'Size',
+      'Alignment',
+      'Icons',
+      'Remote image',
+      'Opt-in',
+    ])
+      expect(body, h).toMatch(new RegExp(`^## ${h}`, 'm'));
+    const readme = readFileSync(join(__dirname, '../../libraries/README.md'), 'utf8');
+    expect(readme).not.toContain('**Patterns.**');
+    expect(readme).toContain('material3-compose/docs/foundations.md');
+    expect(readme).toContain('material3-compose/docs/conventions.md');
   });
 });
 
