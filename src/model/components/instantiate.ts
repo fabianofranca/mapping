@@ -4630,17 +4630,8 @@ function createEngine(
   };
 
   /** What the slot offers to its children: each `provide` evaluated with this instance's values. */
-  const provides = (): ProvidedValues | undefined => {
-    const offered = providingSlot(component)?.provide;
-    if (offered === undefined) return undefined;
-    const out: Record<string, string | number> = {};
-    for (const [name, expr] of Object.entries(offered)) {
-      const value = ev<unknown>(expr as Expr<unknown>, undefined);
-      if (typeof value === 'number' && Number.isFinite(value)) out[name] = value;
-      else if (typeof value === 'string' && value.trim() !== '') out[name] = value;
-    }
-    return Object.keys(out).length === 0 ? undefined : out;
-  };
+  const provides = (): ProvidedValues | undefined =>
+    offeredBy(providingSlot(component)?.provide);
 
   const buildRoot = (box: Box): FrameNode =>
     filtered(
