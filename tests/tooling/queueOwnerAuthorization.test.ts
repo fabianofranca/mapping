@@ -291,8 +291,8 @@ describe('AF2 — implementar-fila skill: the coordinator does not relay authori
     expect(ownerParagraph()).toContain('dono no chat da fase');
     expect(ownerParagraph()).toContain('wait=');
     expect(ownerParagraph()).toContain('step=');
-    expect(ownerParagraph()).toMatch(/without `PushNotification`/);
-    expect(ownerParagraph()).toContain('`send_message`');
+    expect(ownerParagraph()).toMatch(/without `notify-owner`/);
+    expect(ownerParagraph()).toContain('`message-session`');
     expect(ownerParagraph()).toContain('priority: "now"');
     expect(ownerParagraph()).toMatch(/rule 1/);
   });
@@ -304,7 +304,7 @@ describe('AF2 — implementar-fila skill: the coordinator does not relay authori
     );
     expect(transition).toContain('priority: "now"');
     expect(transition).toContain('wait= childAt=now');
-    expect(transition).toMatch(/do not send `PushNotification`/);
+    expect(transition).toMatch(/do not send `notify-owner`/);
   });
 
   it('"Child that waits for the owner": O dono respondeu and the final notice go back to "em andamento"', () => {
@@ -321,18 +321,18 @@ describe('AF2 — implementar-fila skill: the coordinator does not relay authori
     expect(ownerParagraph()).toContain('link to the phase chat');
   });
 
-  it('"Fallback checks": an overdue one in blocked reads the pending AskUserQuestion', () => {
+  it('"Fallback checks": an overdue one in blocked reads the pending ask-owner question', () => {
     const blocked = fallback().indexOf('`blocked`');
     const failed = fallback().indexOf('failed, stopped asking for permission or died');
     expect(blocked).toBeGreaterThanOrEqual(0);
     expect(failed).toBeGreaterThan(blocked);
     const case_ = fallback().slice(blocked, failed);
-    expect(case_).toContain('`AskUserQuestion`');
-    expect(case_).toContain('`list_events`');
+    expect(case_).toContain('`ask-owner`');
+    expect(case_).toContain('`read-session`');
     expect(case_).toContain('kinds: ["assistant"]');
     expect(case_).toContain('"pedido de permissão"');
     expect(case_).toMatch(/rule 1/);
-    expect(case_).toContain('PushNotification');
+    expect(case_).toContain('notify-owner');
     expect(case_).not.toMatch(/a line with `wait` is not reread/);
   });
 
@@ -476,9 +476,9 @@ describe('CL1 — text of the check, the phase prompt and the delivery fallback 
   const skillFallback = between(skill, '**Fallback checks:**', '**Red CI');
   const authorization = ownerAuthorization();
 
-  it('finding 1: the hourly check rechecks the phase waiting for the owner through get_session and defines what to do', () => {
+  it('finding 1: the hourly check rechecks the phase waiting for the owner through read-session and defines what to do', () => {
     const case_ = between(skillFallback, 'esperando o dono há mais de 1 h', '\n  - ');
-    expect(case_).toContain('`get_session`');
+    expect(case_).toContain('`read-session`');
     expect(case_).toContain('`blocked`');
     expect(case_).toContain('create the session again');
     expect(case_).toContain('status="em andamento" wait= childAt=now');

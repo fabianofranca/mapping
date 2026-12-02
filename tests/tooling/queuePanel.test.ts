@@ -402,15 +402,15 @@ describe('Resilient CI: phase, check and dist ceiling (CR1)', () => {
 
   it('PR that waits for the coordinator: send_later, triggers, notice log and merge in the same turn (#1476, decisions 12 to 15)', () => {
     const waiting = between(skill, '**PR that waits for the coordinator:**', '\n\n');
-    expect(waiting).toMatch(/`send_later` 4 min after/);
+    expect(waiting).toMatch(/`schedule-wakeup` 4 min after/);
     expect(waiting).toMatch(/every 2 min up to 20 min/);
     expect(waiting).toMatch(/then every 8/);
     expect(waiting).toMatch(/push by the coordinator/);
     expect(waiting).toMatch(/left the merge/);
     expect(waiting).toMatch(/restarts the chain/);
     expect(waiting).toMatch(/Reading CI/);
-    expect(fallback).toMatch(/per-PR `send_later` that waits for the coordinator/);
-    expect(fallback).toMatch(/No `send_later` per child/);
+    expect(fallback).toMatch(/per-PR `schedule-wakeup` that waits for the coordinator/);
+    expect(fallback).toMatch(/No `schedule-wakeup` per child/);
     expect(fallback).toMatch(
       /Worst case of detection:[^\n]*PR that waits for the coordinator/,
     );
@@ -502,7 +502,7 @@ describe('Resilient CI: phase, check and dist ceiling (CR1)', () => {
         `${msg.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[\\s\\S]*create the session again`,
       ),
     );
-    expect(fallback).toMatch(/the check after the `send_message`/);
+    expect(fallback).toMatch(/the check after the `message-session`/);
   });
 
   it('"Per stage" › 2 and "Panel" say when the wait is written and cleared (RS1, decision 5)', () => {
@@ -518,8 +518,8 @@ describe('Resilient CI: phase, check and dist ceiling (CR1)', () => {
     expect(panel).toContain('wait="<reason>"');
   });
 
-  it('"Fallback checks": a pending send_later is a legitimate wait, and the worst case is written (RS1, decisions 6 and 7)', () => {
-    expect(fallback).toMatch(/`send_later` still to fire/);
+  it('"Fallback checks": a pending schedule-wakeup is a legitimate wait, and the worst case is written (RS1, decisions 6 and 7)', () => {
+    expect(fallback).toMatch(/`schedule-wakeup` still to fire/);
     expect(fallback).toMatch(/less than 5 min ago/);
     expect(fallback).toMatch(/`row '#n' childAt=now`, no message/);
     expect(fallback).toMatch(/~60 min/);
@@ -536,7 +536,7 @@ describe('Resilient CI: phase, check and dist ceiling (CR1)', () => {
     expect(redCi).toContain('ci-rerun.yml');
     expect(redCi).toContain('CI travado');
     expect(redCi).toContain('esperando dono');
-    expect(redCi).toContain('PushNotification');
+    expect(redCi).toContain('notify-owner');
   });
 
   it('"Red CI on the epic PR": ceiling rule, script and roadmap (decisions 6 to 9)', () => {
@@ -579,7 +579,7 @@ describe('Resilient CI: phase, check and dist ceiling (CR1)', () => {
     // the format of the `bug` stays in FLOW.md and is not copied into the skill
     expect(ceiling).not.toContain('severity: low');
     expect(ceiling).not.toContain('in:title');
-    expect(ceiling).toContain('without `PushNotification`');
+    expect(ceiling).toContain('without `notify-owner`');
     expect(ceiling).toContain('<code>: teto +<K> KiB acima dos limites, bug #<n>');
     expect(ceiling).toMatch(
       /#1493[^\n]*cites the ceiling `bug`|cites the ceiling `bug`[^\n]*#1493/,
@@ -733,11 +733,11 @@ describe('CI stuck in the queue (#1669)', () => {
     expect(paragraph).toContain('`reabrir #<etapa>`');
     expect(paragraph).toContain('`esperar #<etapa>`');
     expect(paragraph).not.toContain('Fechar e reabrir (Recomendado)');
-    expect(paragraph).toContain('update_pull_request');
+    expect(paragraph).toContain('state=closed');
     expect(paragraph).toContain('reaberto=true');
     expect(paragraph).toContain('instabilidade do GitHub');
     expect(paragraph).toContain('esperando dono');
-    expect(paragraph).toContain('PushNotification');
+    expect(paragraph).toContain('notify-owner');
     expect(paragraph).toContain('node scripts/ci/ciRerun.mjs queued');
     expect(paragraph).toMatch(/16 min/);
     expect(paragraph).toMatch(/[Oo]nly the owner's own message in the queue chat counts/);

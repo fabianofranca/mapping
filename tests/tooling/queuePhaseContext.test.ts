@@ -226,7 +226,7 @@ describe('CX1 — implementar-fila skill, "3. Per stage"', () => {
 
   it('the coordinator creates the successor with the same model, effort and source_revision', () => {
     expect(handover).toContain('whoever creates the successor is the coordinator');
-    expect(handover).toContain('`create_session`');
+    expect(handover).toContain('`spawn-session`');
     expect(handover).toMatch(/same `model`, `effort` and `source_revision`/);
     expect(handover).toContain(' · retomada <k>');
   });
@@ -257,7 +257,7 @@ describe('CX1 — implementar-fila skill, "3. Per stage"', () => {
     expect(handover).toContain("the cycle's subagent");
     expect(handover).toContain('`painel.py cost`');
     expect(handover).toContain('"Archive the sessions" › "Cost"');
-    expect(handover).toContain('`archive_session`');
+    expect(handover).toContain('`archive-session`');
   });
 
   it('PP2: at most 4 switches: the `5 de 5` session does not switch and the log records the case', () => {
@@ -271,9 +271,9 @@ describe('CX1 — implementar-fila skill, "3. Per stage"', () => {
       expect(handover).not.toContain(old);
   });
 
-  it('PP2: the 4th and 5th sessions send PushNotification to the owner and write the notice in the log, without waiting for an answer', () => {
+  it('PP2: the 4th and 5th sessions send notify-owner to the owner and write the notice in the log, without waiting for an answer', () => {
     expect(handover).toContain('`k` equal to 4 or 5');
-    expect(handover).toContain('`PushNotification`');
+    expect(handover).toContain('`notify-owner`');
     expect(handover).toContain('Fase <código> da #<n> na sessão <k> de 5 por contexto');
     expect(handover).toContain('<código>: sessão <k> de 5 (aviso ao dono)');
     expect(handover).toContain('without waiting for an answer (rule 1 of the queue)');
@@ -698,6 +698,6 @@ describe('CX2 — the phase hands over above 300 thousand with its PR open (deci
     const who = between(perStage, '- **Who checks:**', '\n');
     expect(who).not.toContain('with the CI still running');
     expect(who).toContain('`ci=none`');
-    expect(who).toContain('`actions_list`');
+    expect(who).toContain('Actions runs list');
   });
 });
