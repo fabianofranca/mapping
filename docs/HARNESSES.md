@@ -18,6 +18,8 @@ Repository instructions and skills live in tool-neutral locations from a single 
 
 No test may assume automatic discovery outside Claude Code.
 
+Queue runners and the headless CLI they drive follow [`docs/WORKER-PROTOCOL.md`](WORKER-PROTOCOL.md); they are told to read `AGENTS.md` and the skill files explicitly, with no reliance on discovery.
+
 ## Adding, renaming or removing a skill
 
 Every change to the skill folders updates `.agents/skills/<name>/` and its `.claude/skills/<name>` symlink in the same PR:
