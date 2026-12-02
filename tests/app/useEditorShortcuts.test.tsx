@@ -18,8 +18,6 @@ import * as imageCrop from '../../src/storage/imageCrop';
 import {
   RESIZE_STEP,
   hideToolWindow,
-  layersWindowHeight,
-  resizeLayersWindow,
   isToolWindowOpen,
   resetToolWindowSize,
   showToolWindow,
@@ -164,7 +162,7 @@ function pressOn(el: Element, key: string, mods: Mods = {}): KeyboardEvent {
 }
 
 beforeEach(() => {
-  for (const id of ['tree', 'layers', 'details', 'list'] as const) hideToolWindow(id);
+  for (const id of ['tree', 'details', 'list'] as const) hideToolWindow(id);
 });
 afterEach(() => {
   cleanup();
@@ -664,12 +662,6 @@ describe('useEditorShortcuts: zoom, help, settings and project', () => {
     s.press('e', { ctrl: true });
     expect(s.commands.exportProject).not.toHaveBeenCalled();
   });
-
-  it('Ctrl+L opens Layers', () => {
-    const s = setup();
-    s.press('l', { ctrl: true });
-    expect(isToolWindowOpen('layers')).toBe(true);
-  });
 });
 
 describe('useEditorShortcuts: windows', () => {
@@ -756,26 +748,6 @@ describe('useEditorShortcuts: windows', () => {
     expect(toolWindowSizes.value.right).toBe(before + RESIZE_STEP);
     s.press('ArrowRight', { ctrl: true, shift: true });
     expect(toolWindowSizes.value.right).toBe(before);
-  });
-
-  // Stage 8 (8.7), residue 5 (F4): the window and the column are found by the `data-*` that
-  // ToolWindow and EditorWindows expose, not by their CSS classes.
-  it('Ctrl+Shift+↑ on stacked Layers moves the divider, measured by the column', () => {
-    const s = setup();
-    showToolWindow('layers');
-    resizeLayersWindow(300, 800);
-    const column = document.createElement('div');
-    column.setAttribute('data-tool-column', '');
-    column.getBoundingClientRect = () => new DOMRect(0, 0, 280, 800);
-    const el = document.createElement('section');
-    el.className = 'tool-window-stacked';
-    el.setAttribute('data-window', 'layers');
-    el.tabIndex = 0;
-    column.append(el);
-    document.body.append(column);
-    el.focus();
-    s.press('ArrowUp', { ctrl: true, shift: true });
-    expect(layersWindowHeight.value).toBe(300 + RESIZE_STEP);
   });
 });
 

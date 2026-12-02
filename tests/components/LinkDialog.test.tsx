@@ -22,33 +22,25 @@ const rolesAndOneChild = (s: Json) => {
   oneChild(s);
 };
 
-/** Renders the card of `annotationId`; `visible` limits the visible layers. */
-function setup(
-  project: Project,
-  annotationId = 'A1',
-  visible?: readonly string[],
-): ReturnType<typeof extras> {
+/** Renders the card of `annotationId`. */
+function setup(project: Project, annotationId = 'A1'): ReturnType<typeof extras> {
   const harness = createHarness(project);
   const onGoToAnnotation = vi.fn();
-  const onShowLayer = vi.fn();
   renderLive(harness, (p) => (
     <AnnotationEditor
       project={p}
       annotation={annotationOf(p, annotationId)}
-      visibleLayerIds={new Set(visible ?? p.layers.map((l) => l.id))}
       onGoToAnnotation={onGoToAnnotation}
-      onShowLayer={onShowLayer}
       readOnly={false}
     />
   ));
-  return extras(harness, onGoToAnnotation, onShowLayer);
+  return extras(harness, onGoToAnnotation);
 }
 function extras(
   harness: ReturnType<typeof createHarness>,
   onGoToAnnotation: ReturnType<typeof vi.fn>,
-  onShowLayer: ReturnType<typeof vi.fn>,
 ) {
-  return { harness, onGoToAnnotation, onShowLayer, user: userEvent.setup() };
+  return { harness, onGoToAnnotation, user: userEvent.setup() };
 }
 
 const linkButtons = () => screen.getAllByRole('button', { name: '+ Link…' });
@@ -109,19 +101,6 @@ describe('Link — owner without roles', () => {
       harness.store.undo();
     });
     expect(harness.project().annotations).toHaveLength(before);
-  });
-
-  it('hidden layer: creates and warns, without going to the annotation', async () => {
-    const { harness, user, onGoToAnnotation } = setup(roleProject(oneChild), 'A1', [
-      'components-does-not-exist',
-    ]);
-    await user.click(linkButtons()[0] as HTMLElement);
-    await user.click(
-      within(openDialog()).getByRole('button', { name: /^onClick/, hidden: true }),
-    );
-    expect(harness.project().annotations.at(-1)?.parentAnnotationId).toBe('A1');
-    expect(onGoToAnnotation).not.toHaveBeenCalled();
-    expect(screen.getByRole('status').textContent).toContain('onClick created in the');
   });
 
   it('Cancel closes without creating and the focus returns to "+ Link…"', async () => {

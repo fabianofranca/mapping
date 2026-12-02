@@ -5,7 +5,6 @@ import {
   addPerspective,
   createMarking,
   createPage,
-  moveLayer,
   patchProject,
   removeMarking,
   renameLayer,
@@ -22,7 +21,7 @@ import {
   type Project,
 } from '../../src/model';
 import { deserialize, serialize } from '../../src/model';
-import { expectValid, sampleProject } from './fixtures';
+import { expectValid, moveLayerForTest, sampleProject } from './fixtures';
 
 // The three-way merge of two versions of a project (stage #3220, MG1): `mergeProjects(base, ours,
 // theirs)` merges by entity and field what does not conflict and turns the rest into the changes
@@ -309,8 +308,8 @@ describe('mergeProjects: fixes of the code review', () => {
 describe('mergeProjects: the order of the layers', () => {
   it('both reorder the same layers: a position conflict, ours order stays', () => {
     const b = withLayers();
-    const ours = moveLayer(b, 'L1', 1);
-    const theirs = moveLayer(b, 'L3', 0);
+    const ours = moveLayerForTest(b, 'L1', 1);
+    const theirs = moveLayerForTest(b, 'L3', 0);
     const r = merge(b, ours, theirs);
     expect(r.conflicts.every((c) => c.entity === 'layer' && c.field === 'position')).toBe(
       true,
@@ -322,7 +321,7 @@ describe('mergeProjects: the order of the layers', () => {
   it('only theirs reorders: theirs order, with ours rename kept', () => {
     const b = withLayers();
     const ours = renameLayer(b, 'L1', 'Renamed');
-    const theirs = moveLayer(b, 'L3', 0);
+    const theirs = moveLayerForTest(b, 'L3', 0);
     const r = merge(b, ours, theirs);
     expect(r.conflicts).toEqual([]);
     expect(r.project.layers.map((l) => l.id)).toEqual(theirs.layers.map((l) => l.id));

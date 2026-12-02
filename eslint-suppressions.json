@@ -284,11 +284,6 @@
       "count": 2
     }
   },
-  "src/model/display.ts": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "src/model/exif.ts": {
     "complexity": {
       "count": 1
@@ -481,7 +476,7 @@
   },
   "src/ui/AnnotationsPanel.tsx": {
     "complexity": {
-      "count": 2
+      "count": 1
     }
   },
   "src/ui/ArrowPanel.tsx": {

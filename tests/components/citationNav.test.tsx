@@ -41,13 +41,6 @@ describe('goToCitation', () => {
     expect(h.ui.selection.value).toEqual({ kind: 'arrow', id: 'R1' });
   });
 
-  it('marking on a hidden layer shows the layer', () => {
-    const h = withArrow();
-    h.ui.hiddenLayers.value = new Set(['L1']);
-    go(h, { kind: 'annotation', id: 'A1' });
-    expect(h.ui.hiddenLayers.value.has('L1')).toBe(false);
-  });
-
   it('annotation: selects the owner marking and focuses the annotation', () => {
     const h = withArrow();
     go(h, { kind: 'annotation', id: 'A3' });
@@ -77,23 +70,13 @@ describe('goToCitation', () => {
     expect(h.ui.focusField.value).toBeNull();
   });
 
-  it('layer: with the selection using it, shows the hidden layer and opens its card', () => {
+  it('layer: with the selection using it, opens its card', () => {
     const h = withArrow();
     h.ui.selection.value = { kind: 'marking', id: 'M1' };
-    h.ui.hiddenLayers.value = new Set(['L2']);
     h.ui.collapsed.value = new Set(['annotations', 'layer:L2']);
     go(h, { kind: 'layer', id: 'L2' });
-    expect(h.ui.hiddenLayers.value.has('L2')).toBe(false);
     expect(h.ui.collapsed.value.has('layer:L2')).toBe(false);
     expect(h.ui.collapsed.value.has('annotations')).toBe(false);
-  });
-
-  it('layer: with no card on the selection, does nothing', () => {
-    const h = withArrow();
-    h.ui.selection.value = { kind: 'marking', id: 'M2' };
-    h.ui.hiddenLayers.value = new Set(['L2']);
-    go(h, { kind: 'layer', id: 'L2' });
-    expect(h.ui.hiddenLayers.value.has('L2')).toBe(true);
   });
 
   it('layer already visible in the open perspective: does not write to the history', () => {

@@ -22,7 +22,6 @@ function goToLayer(editor: EditorContextValue, project: Project, id: string): vo
   const selected = ui.selection.peek();
   if (selected === null || selected.kind === 'image') return;
   if (annotationsOf(project, selected.id, id).length === 0) return;
-  editor.layers.show(id);
   expandSections(ui, [{ kind: 'annotations' }, { kind: 'layer', id }]);
 }
 
@@ -35,7 +34,7 @@ function goToPart(
   const annotation = projectIndex(project).annotations.get(target.annotationId);
   if (!annotation) return;
   const field = target.kind === 'entry' ? null : target.key;
-  goToAnnotation(editor.ui, annotation, field, project, editor.layers.show);
+  goToAnnotation(editor.ui, annotation, field, project);
 }
 
 function goToItem(
@@ -49,7 +48,7 @@ function goToItem(
   const { ui } = editor;
   if (target.kind === 'annotation') {
     const annotation = projectIndex(project).annotations.get(target.id);
-    if (annotation) goToAnnotation(ui, annotation, null, project, editor.layers.show);
+    if (annotation) goToAnnotation(ui, annotation, null, project);
     return;
   }
   ui.selection.value = {
@@ -78,7 +77,7 @@ function revealTargetOf(
 
 /**
  * Goes to the cited target: marking, container and arrow are selected; annotation, field, pair and
- * row take focus to the annotation (and the field); the layer is shown in the Layers window; the
+ * row take focus to the annotation (and the field); the
  * thread is picked and the proposal opens in review. A target that no longer exists does nothing.
  * An item on another page opens the page first (and the Completa, if the perspective hides it): the
  * project in view is read after that, so it already has the item.

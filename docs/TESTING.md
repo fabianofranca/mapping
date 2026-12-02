@@ -5450,10 +5450,9 @@ GTK_A11Y=atspi ACCESSIBILITY_ENABLED=1 nohup /opt/pw-browsers/chromium --no-sand
 
 ### Misleading selectors and names
 
-- **Windows:** each tool window is a `section` with `[data-window=tree|layers|details|list|incomplete|notices|diagnostics|proposals|catalog]` (use one value at a time: `[data-window="tree"]`). The left column's windows are exclusive: `Ctrl+Shift+1` and `Ctrl+Shift+9` swap the Tree and the Layers for the Catalog, which comes back on the **Components** tab.
+- **Windows:** each tool window is a `section` with `[data-window=tree|details|list|incomplete|notices|diagnostics|proposals|catalog]` (use one value at a time: `[data-window="tree"]`). The left column's windows are exclusive: `Ctrl+Shift+1` and `Ctrl+Shift+9` swap the Tree for the Catalog, which comes back on the **Components** tab.
 - **Repeated names and the locator that works** (checked in `src/ui/`; `cloud.mjs find <text>` lists the candidates):
   - **Review:** the "New proposal" notice's button is `Review` (`getByRole('button', { name: 'Review', exact: true })`); the one on the row in Proposals is `Review: <title>` (`locator('[data-window="proposals"]').getByRole('button', { name: /^Review: / })`).
-  - **Show all:** the eye icon of Layers (`locator('[data-window="layers"]').getByRole('button', { name: 'Show all' })`) and the hidden-layers notice's button in the List (`[data-window="list"]`, same `getByRole`).
   - **Conversations:** the bar button that turns the markers on (`getByRole('button', { name: 'Conversations', exact: true })`); the window is **Comments** (`openWindow(page, 'comments')`). `getByText('Conversations')` also matches the section titles.
   - **Tree without `treeitem`:** the row is `button.tree-item` in `ul.tree`; use `locator('.tree-item', { hasText: 'Name' })`.
   - **`contenteditable` composer:** `getByRole('textbox', { name: /^(Comment|Reply) as / })`, with `click()` and `keyboard.type(...)`, not `fill()`.

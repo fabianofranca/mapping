@@ -57,9 +57,7 @@ describe('Details: type "Definition" line (code.<platform>.path)', () => {
       <AnnotationEditor
         project={p}
         annotation={annotationOf(p, annotationId)}
-        visibleLayerIds={new Set(p.layers.map((l) => l.id))}
         onGoToAnnotation={() => undefined}
-        onShowLayer={() => undefined}
         readOnly={readOnly}
       />
     ));
@@ -104,9 +102,7 @@ describe('Details: type "Definition" line (code.<platform>.path)', () => {
       <AnnotationEditor
         project={p}
         annotation={annotationOf(p, 'AB')}
-        visibleLayerIds={new Set(p.layers.map((l) => l.id))}
         onGoToAnnotation={() => undefined}
-        onShowLayer={() => undefined}
         readOnly={false}
       />
     ));
@@ -123,9 +119,7 @@ describe('Details: type "Definition" line (code.<platform>.path)', () => {
       <AnnotationEditor
         project={p}
         annotation={annotationOf(p, 'AB')}
-        visibleLayerIds={new Set(p.layers.map((l) => l.id))}
         onGoToAnnotation={() => undefined}
-        onShowLayer={() => undefined}
         readOnly={false}
       />
     ));
@@ -271,9 +265,7 @@ describe('Details: the Definition through the variants case (formatVersion 9)', 
       <AnnotationEditor
         project={p}
         annotation={annotationOf(p, annotationId)}
-        visibleLayerIds={new Set(p.layers.map((l) => l.id))}
         onGoToAnnotation={() => undefined}
-        onShowLayer={() => undefined}
         readOnly={false}
       />
     ));

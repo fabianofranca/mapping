@@ -112,7 +112,7 @@ Each DS component and its origin in the code. A DS name can cover several files,
 | `MarkingPanel` | `src/ui/MarkingPanel.tsx` |  |
 | `MarkingPicker` | `src/ui/MarkingPicker.tsx` |  |
 | `MultiSelectionPanel` | `src/ui/MultiSelectionPanel.tsx` |  |
-| `LayerGroup` | `src/ui/AnnotationsPanel.tsx`, `src/ui/LayersPanel.tsx` | `LayerGroup` is an internal function of `AnnotationsPanel.tsx`; the guide also covers the layer list (`LayersPanel`, window in `LayersWindow.tsx`). |
+| `LayerGroup` | `src/ui/AnnotationsPanel.tsx` | `LayerGroup` is an internal function of `AnnotationsPanel.tsx`; the layers have no window of their own. |
 | `TreeRow` | `src/ui/MarkingTree.tsx` | Row of the Tree; window in `src/ui/TreeWindow.tsx`. |
 | `KeyValueGrid` | `src/ui/KeyValueGrid.tsx` |  |
 | `PropertyGrid` | `src/ui/PropertyGrid.tsx` |  |
@@ -147,7 +147,7 @@ Each DS component and its origin in the code. A DS name can cover several files,
 | `CodeDefinitions` | `src/ui/CodeDefinitions.tsx` | Resolves the variant by `typeCodeDefinitions` (`src/model/codeVariants.ts`). |
 | `SpecsDialog` | `src/ui/SpecsDialog.tsx` | Also `specPackageImport.ts`. |
 | `LibraryIssueList` | `src/ui/LibraryIssueList.tsx` |  |
-| `NoticesView` | `src/ui/NoticesView.tsx`, `src/ui/BottomTabs.tsx` | Notices window (`Ctrl+Shift+8`): only the Accessibility section with **Only visible layers**, and the tab with the count of annotations with an accessibility warning. |
+| `NoticesView` | `src/ui/NoticesView.tsx`, `src/ui/BottomTabs.tsx` | Notices window (`Ctrl+Shift+8`): only the Accessibility section (every layer), and the tab with the count of annotations with an accessibility warning. |
 | `Janela Comentários` | `src/ui/toolWindowMeta.ts`, `src/store/toolWindows.ts` | Tab of the bottom window, the last one (`WINDOW_NUMBER.comments = 0`, shortcut `Ctrl+Shift+0`, icon `chat`). |
 | `SettingsDialog` | `src/ui/SettingsDialog.tsx` | Also `SettingsBar.tsx`, `PlatformRepos.tsx` and `PrivacySettings.tsx`. |
 
@@ -218,7 +218,7 @@ Surveyed on 2026-11-02. These files appear on screen and no DS guide covers them
 - Review: `src/ui/review/ReviewLevels.tsx` (the progress bar; the collapsed filters and the open panel are in the `ReviewRow` guide and preview), `src/ui/review/ProposalList.tsx` (the search and the empty state), `src/ui/review/ReviewCanvasControls.tsx` (the Atual/Proposto toggle and the legend of the marks), `src/ui/review/RevisedBefore.tsx` (the "Before the revision" block).
 - Details and fields: `src/ui/FieldEditors.tsx`, `src/ui/CommitInput.tsx`, `src/ui/AnnotationEditor.tsx`, `src/ui/AnnotationSummary.tsx`, `src/ui/DetailsSection.tsx`, `src/ui/DetailsIdentity.tsx`, `src/ui/MarkingColorField.tsx`, `src/ui/OwnerRoleField.tsx`, `src/ui/LinkedAnnotations.tsx`, `src/ui/IdentitySettings.tsx`.
 - Settings: `src/ui/PrivacySettings.tsx`, `src/ui/PlatformRepos.tsx`.
-- Others: `src/ui/Popover.tsx`, `src/ui/LibraryPalette.tsx`, `src/ui/DiagnosticsView.tsx`, `src/ui/IncompleteView.tsx`, `src/ui/LayersWindow.tsx`, `src/ui/TreeWindow.tsx`, `src/ui/comments/CitePicker.tsx`, `src/ui/comments/ConversationWindow.tsx`, `src/ui/comments/CitedIn.tsx`.
+- Others: `src/ui/Popover.tsx`, `src/ui/LibraryPalette.tsx`, `src/ui/DiagnosticsView.tsx`, `src/ui/IncompleteView.tsx`, `src/ui/TreeWindow.tsx`, `src/ui/comments/CitePicker.tsx`, `src/ui/comments/ConversationWindow.tsx`, `src/ui/comments/CitedIn.tsx`.
 
 Compositions and logic with no shape of their own (they do not need a component): `src/ui/SelectionPanel.tsx`, `src/ui/review/ReviewPanel.tsx`, `ReviewDetails.tsx`, `ProposalsWindow.tsx`, `reviewExtension.tsx`, `changeText.ts`, `levelRows.ts`, `src/canvas/reviewMarks.ts`, `src/store/proposedCatalog.ts`, `src/canvas/frame.ts`, `containment.ts`, `gestureMachine.ts`, `input/`, `viewportController.ts`.
 

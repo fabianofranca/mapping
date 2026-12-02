@@ -54,11 +54,7 @@ interface AnnotationsPanelProps {
   readonly marking: Pick<Marking, 'id'>;
   /** Default: marking. The arrow offers the types that apply to it (`offeredTypes`). */
   readonly ownerKind?: AnnotationOwnerKind;
-  /** Visible layers (one section for each). */
-  readonly layers: readonly Layer[];
   readonly readOnly: boolean;
-  /** Makes the layer visible (to go to an annotation linked in a hidden layer). */
-  readonly onShowLayer: (layerId: string) => void;
   /** Goes to the annotation, on any marking (backlinks, target, linked). */
   readonly onGoToAnnotation: (annotation: AnnotationLocation) => void;
   /** Annotation to scroll to as soon as it is on screen (UI state). */
@@ -139,15 +135,13 @@ type CreateStep =
 
 /**
  * Annotations of the marking: pending items with links to the field and one LayerGroup per
- * visible layer (header in the layer's color, collapsible).
+ * layer with annotations (header in the layer's color, collapsible).
  */
 export function AnnotationsPanel({
   project,
   marking,
   ownerKind = 'marking',
-  layers: visible,
   readOnly,
-  onShowLayer,
   onGoToAnnotation,
   focusAnnotation,
   onFocusDone,
@@ -155,8 +149,7 @@ export function AnnotationsPanel({
   const editor = useEditor();
   const { actions, ui } = editor;
   const ext = useDetailsExtension();
-  // With the extension (review), it says which layers to show (e.g. a hidden one with changes).
-  const layers = ext ? ext.layers(visible) : visible;
+  const { layers } = project;
   const root = useRef<HTMLDivElement>(null);
   // The creation steps (type › owner) are a slot: the swap keeps whoever opened the first.
   const steps = useDialogSlot<CreateStep>();
@@ -165,7 +158,6 @@ export function AnnotationsPanel({
   // requested focus.
   const onFocusDoneRef = useRef(onFocusDone);
   onFocusDoneRef.current = onFocusDone;
-  const visibleLayerIds = new Set(layers.map((l) => l.id));
   const collapsed = ui.collapsed.value;
   // Only the layers this owner uses have a card; a review keeps the card of a layer whose annotation the
   // proposal removes (decisions 8 and 32 of #3180).
@@ -277,24 +269,7 @@ export function AnnotationsPanel({
           />
         }
       >
-        {ext?.annotationsNotice(marking.id)}
-        {layers.length === 0 && project.layers.length > 0 && (
-          <div class="annotations-all-hidden">
-            <span>{t('annotation.allLayersHidden')}</span>
-            <Button
-              size="sm"
-              onClick={() => {
-                // The button disappears when the layers return: focus stays on the section, not on
-                // body.
-                root.current?.focus();
-                editor.layers.showAll();
-              }}
-            >
-              {t('layer.showAll')}
-            </Button>
-          </div>
-        )}
-        {byLayer.length === 0 && !(layers.length === 0 && project.layers.length > 0) && (
+        {byLayer.length === 0 && (
           <div class="annotations-none">
             <p class="muted">{t('annotation.none')}</p>
             <AnnotationLayerMenu
@@ -315,9 +290,7 @@ export function AnnotationsPanel({
                 <AnnotationEditor
                   project={project}
                   annotation={annotation}
-                  visibleLayerIds={visibleLayerIds}
                   onGoToAnnotation={onGoToAnnotation}
-                  onShowLayer={onShowLayer}
                   readOnly={readOnly}
                 />
               ),
@@ -497,7 +470,6 @@ function LayerGroup({
           {specName}
         </span>
       )}
-      {ext?.layerTag(layer.id)}
       {meta.length > 0 && (
         <span class="layer-group-meta">{` · ${meta.join(' · ')}`}</span>
       )}
@@ -621,7 +593,7 @@ function FreeLayerMenu({
 }
 
 /**
- * Pending items of the marking (in the visible layers): each reason is a link that opens the
+ * Pending items of the marking : each reason is a link that opens the
  * layer and the annotation and takes focus to the field.
  */
 function IssuesNotice({
@@ -631,7 +603,7 @@ function IssuesNotice({
   readonly project: Project;
   readonly groups: readonly { layer: Layer; annotations: readonly Annotation[] }[];
 }) {
-  const { ui, layers } = useEditor();
+  const { ui } = useEditor();
   const issues = useIssues();
   const items = groups.flatMap(({ layer, annotations }) =>
     annotations.flatMap((annotation) =>
@@ -659,7 +631,7 @@ function IssuesNotice({
               type="button"
               class="issue-link"
               onClick={() =>
-                goToAnnotation(ui, annotation, issueFocusKey(issue), project, layers.show)
+                goToAnnotation(ui, annotation, issueFocusKey(issue), project)
               }
             >
               <span class="layer-dot" aria-hidden="true" />

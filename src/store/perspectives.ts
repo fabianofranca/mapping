@@ -197,7 +197,7 @@ interface ProposalDiff {
 const NO_DIFF: ProposalDiff = { created: NO_IDS, changed: NO_IDS, deleted: NO_IDS };
 
 /** What the preview does to the committed perspectives: the ones it creates, renames or moves, and deletes. */
-// `hiddenLayers` is not compared: a proposal never carries or changes it (stage #2802, "Out").
+// A perspective's layers are not compared: a proposal never carries or changes them (stage #2802, "Out").
 function diffOf(base: Project | null, view: Project | null): ProposalDiff {
   if (base === null || view === null) return NO_DIFF;
   const before = new Map(base.perspectives.map((x) => [x.id, x]));

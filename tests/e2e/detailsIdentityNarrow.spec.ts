@@ -13,7 +13,6 @@ test('the Details title does not break letter by letter with the three windows o
   await addImage(page);
   await drawMarking(page, await canvasPoint(page));
   await page.keyboard.press('Control+Shift+1');
-  await page.keyboard.press('Control+Shift+2');
   await page.keyboard.press('Control+Shift+3');
   const name = page.locator('.identity-name').first();
   await expect(name).toHaveText('Unnamed marking');

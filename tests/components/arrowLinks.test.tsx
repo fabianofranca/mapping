@@ -113,7 +113,7 @@ describe('Details — "Linked by arrow" section', () => {
     expect(harness.ui.selection.value).toEqual({ kind: 'arrow', id: 'R1' });
   });
 
-  it('shows the annotations of the other end grouped by layer; hiding the layer removes them', () => {
+  it('shows the annotations of the other end grouped by layer', () => {
     const harness = createHarness(linked());
     renderPanel(harness, 'M1');
     const [out] = rows() as [HTMLElement];
@@ -124,15 +124,6 @@ describe('Details — "Linked by arrow" section', () => {
     ).toEqual(['Lataria', 'Vidros']);
     expect(within(out).getByText('Event')).toBeTruthy();
     expect(within(out).getByText(/origin:/)).toBeTruthy();
-    act(() => {
-      harness.ui.hiddenLayers.value = new Set(['L1']);
-    });
-    expect(within(section()!).queryByText('Event')).toBeNull();
-    expect(
-      [...out.querySelectorAll(':scope > .arrow-link-layer .arrow-link-layer-name')].map(
-        (s) => s.textContent,
-      ),
-    ).toEqual(['Vidros']);
   });
 
   it('the annotation of the arrow itself stays under "On the arrow"', () => {
@@ -144,18 +135,6 @@ describe('Details — "Linked by arrow" section', () => {
     expect(within(out).getByText(/when:/)).toBeTruthy();
     // Arrow R2 has no annotation: no label.
     expect(within(incoming).queryByText(t('arrowLinks.onArrow'))).toBeNull();
-  });
-
-  it('no annotation in view: "No annotations in the visible layers."', () => {
-    const harness = createHarness(linked());
-    renderPanel(harness, 'M1');
-    act(() => {
-      harness.ui.hiddenLayers.value = new Set(['L1', 'L2']);
-    });
-    const [out, incoming] = rows() as [HTMLElement, HTMLElement];
-    expect(within(out).getByText(t('arrowLinks.empty'))).toBeTruthy();
-    expect(within(incoming).getByText(t('arrowLinks.empty'))).toBeTruthy();
-    expect(t('arrowLinks.empty')).toBe('No annotations in the visible layers.');
   });
 
   it('it is read-only: no "+" or field inside the section', () => {

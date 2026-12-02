@@ -8,7 +8,6 @@ import {
 } from '../../src/model';
 import { createEditorContextValue } from '../../src/ui/EditorContext';
 import { setCanvasFilter } from '../../src/store/canvasFilter';
-import { toggleLayerVisible } from '../../src/store/ui';
 import { canvasProject } from '../canvas/harness';
 import { propose } from '../model/proposalFixtures';
 import { openHarness } from './proposalHarness';
@@ -73,24 +72,6 @@ describe('the shown project', () => {
     editor.ui.selection.value = { kind: 'marking', id: 'M3' };
     setCanvasFilter(editor.ui, { arrows: false });
     expect(editor.review.derived.shownProject.value).toBe(first);
-    editor.review.dispose();
-  });
-});
-
-describe('visible layers', () => {
-  it('the hidden layers of the interface are the same on the Main one and in a perspective', async () => {
-    const { editor, perspective } = await setup();
-    const ids = () => editor.derived.visibleLayers.value.map((l) => l.id);
-    expect(ids()).toEqual(['L1', 'L2']);
-
-    toggleLayerVisible(editor.ui, 'L2'); // The Main one hides L2.
-    expect(ids()).toEqual(['L1']);
-
-    perspective.open('V'); // Opening a perspective does not change the hidden layers.
-    expect(ids()).toEqual(['L1']);
-
-    perspective.open(null);
-    expect(ids()).toEqual(['L1']);
     editor.review.dispose();
   });
 });

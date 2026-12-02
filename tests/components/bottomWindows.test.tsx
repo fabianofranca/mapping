@@ -78,15 +78,10 @@ describe('Table list (P7)', () => {
     expect(onSelect).toHaveBeenCalledWith({ kind: 'marking', id: 'M2' });
   });
 
-  it('keeps the filters: visible layers, no annotation and only incomplete', async () => {
+  it('keeps the filters: no annotation and only incomplete', async () => {
     const harness = createHarness(sampleProject());
     withContext(harness, <ListView onSelect={vi.fn()} />);
     const user = userEvent.setup();
-
-    // Hiding Vidros removes A2 and A4 (and image I2) from the table.
-    await user.click(screen.getByLabelText(t('layer.visible', { name: 'Vidros' })));
-    expect(screen.queryByText('trinca')).toBeNull();
-    expect(screen.getAllByRole('row').length).toBe(1 + 1 + 2);
 
     // Showing markings without an annotation includes the Fechadura (M3).
     await user.click(screen.getByLabelText(t('list.showEmpty')));
@@ -160,18 +155,6 @@ describe('Incomplete (B5)', () => {
       screen.getByRole('button', { name: t('incomplete.go', { name: 'Título' }) }),
     );
     expect(onGoTo).toHaveBeenCalledWith(expect.objectContaining({ id: 'AT' }));
-  });
-
-  it('"Visible layers only" hides the pending items of hidden layers', async () => {
-    const harness = createHarness(cadastroProject());
-    withContext(harness, <IncompleteView onGoToAnnotation={vi.fn()} />);
-    const annotation = harness.project().annotations.find((a) => a.id === 'AT');
-    if (!annotation) throw new Error('no AT');
-    const user = userEvent.setup();
-    harness.ui.hiddenLayers.value = new Set([annotation.layerId]);
-    await user.click(screen.getByLabelText(t('incomplete.visibleOnly')));
-    expect(screen.queryByRole('button', { name: /Título/ })).toBeNull();
-    expect(screen.getByText(t('incomplete.emptyVisible'))).toBeTruthy();
   });
 
   it('with no pending items it says so', () => {

@@ -598,9 +598,6 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
       store.apply((p) => model.renameLayer(p, layerId, name)),
     setLayerColor: (layerId: string, color: string) =>
       store.apply((p) => model.setLayerColor(p, layerId, color)),
-    moveLayer: (layerId: string, toIndex: number) =>
-      store.apply((p) => model.moveLayer(p, layerId, toIndex)),
-    removeLayer: (layerId: string) => store.apply((p) => model.removeLayer(p, layerId)),
 
     // Imagens
     addContainer: (

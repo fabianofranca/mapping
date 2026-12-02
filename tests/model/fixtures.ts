@@ -6,6 +6,7 @@ import {
   validateProject,
   type Project,
 } from '../../src/model';
+import { moveItem } from '../../src/model/project';
 import { projectWithLayer } from '../support/projectWithLayer';
 
 export const NOW = '2026-09-30T12:00:00.000Z';
@@ -112,4 +113,16 @@ export function withoutEmptyFreeLayers(p: Project): Project {
     ...p,
     layers: p.layers.filter((l) => l.spec !== null || used.has(l.id)),
   };
+}
+
+/**
+ * Moves a layer to `toIndex`, to build projects whose layers are in another order (a proposal's
+ * `position`, a merge). The app has no layer reordering since stage #3180 (the order is the creation order).
+ */
+export function moveLayerForTest(p: Project, layerId: string, toIndex: number): Project {
+  const from = p.layers.findIndex((l) => l.id === layerId);
+  if (from < 0 || toIndex < 0 || toIndex >= p.layers.length) {
+    throw new Error('invalid-index');
+  }
+  return { ...p, layers: moveItem(p.layers, from, toIndex) };
 }

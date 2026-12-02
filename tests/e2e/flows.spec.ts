@@ -177,66 +177,18 @@ test('desktop: tool windows open, resize and are remembered', async ({ page }) =
   expect(await width()).toBe(before + 16);
 });
 
-// R6: Tree and Layers as windows on the left (B3).
-test('desktop: Tree and Layers share the left column', async ({ page }) => {
+// Stage #3180 (L5): the Layers window is gone; the left column holds only the Tree.
+test('desktop: the left column holds only the Tree, with no Layers window', async ({
+  page,
+}) => {
   await openFreeLayerProject(page, 'Layers project');
   await addImage(page);
   await drawMarking(page, await canvasPoint(page));
 
-  const tree = page.getByRole('region', { name: 'Marking tree' });
-  const layers = page.getByRole('region', { name: 'Layers', exact: true });
-  await expect(tree).toBeVisible();
-  await expect(layers).toBeVisible();
-  const [t, l] = await Promise.all([tree.boundingBox(), layers.boundingBox()]);
-  if (!t || !l) throw new Error('windows have no size');
-  // Same width and Layers below the Tree.
-  expect(l.width).toBe(t.width);
-  expect(l.y).toBeGreaterThanOrEqual(t.y + t.height - 1);
-
-  // Stage #3180: there is no "New layer" button (a free layer is born with its first annotation);
-  // the prepared project has one free layer, renamed in the row itself.
-  await expect(layers.getByRole('button', { name: 'New layer' })).toHaveCount(0);
-  const names = layers.getByLabel('Layer name');
-  await expect(names).toHaveCount(1);
-  const free = names.nth(0);
-  await free.fill('Painting');
-  await free.press('Enter');
-  await expect(free).toHaveValue('Painting');
-
-  // The palette opens in a popover, changes the color and closes.
-  await layers.getByRole('button', { name: 'Color of layer Painting' }).click();
-  const palette = page.getByRole('group', { name: 'Color of layer Painting' });
-  await expect(palette).toBeVisible();
-  await palette.getByRole('button', { name: '#1E88E5' }).click();
-  await expect(palette).toBeHidden();
-
-  // There is no active layer: no "Make active" nor chip, and any layer can be hidden.
-  await expect(layers.getByRole('button', { name: /^Make active/ })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /^Layers \(active/ })).toHaveCount(0);
-  const paintingBox = layers.getByRole('checkbox', { name: 'Show layer Painting' });
-  await paintingBox.uncheck();
-  await expect(paintingBox).not.toBeChecked();
-  await paintingBox.check();
-
-  // Delete is in the row menu and asks for confirmation.
-  await layers.getByRole('button', { name: 'More actions for layer Painting' }).click();
-  await page.getByRole('menuitem', { name: 'Delete layer' }).click();
-  await page.getByRole('button', { name: 'Delete', exact: true }).click();
-  await expect(names).toHaveCount(0);
-
-  // The "without annotation" mode is in the window footer.
-  const mode = layers.getByLabel('Markings without annotations');
-  await mode.selectOption('hide');
-  await expect(mode).toHaveValue('hide');
-  await mode.selectOption('dim');
-
-  // Closing Layers leaves the Tree alone; Ctrl+Shift+2 reopens and focuses it.
-  await page.getByRole('button', { name: 'Close the Layers window' }).click();
-  await expect(layers).toBeHidden();
-  await expect(tree).toBeVisible();
-  await page.keyboard.press('Control+Shift+Digit2');
-  await expect(layers).toBeVisible();
-  await expect(layers).toBeFocused();
+  await expect(page.getByRole('region', { name: 'Marking tree' })).toBeVisible();
+  await expect(page.locator("[data-window='layers']")).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Layers', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Layers', exact: true })).toHaveCount(0);
 });
 
 test('desktop: the tree collapses nodes, collapses all and locates the selection', async ({
@@ -522,36 +474,6 @@ test('no horizontal bar: Settings, windows and the editor', async ({ page }) => 
     }
   });
   expect(await horizontalOverflow(page, '.editor')).toEqual([]);
-});
-
-// Stage 6 (6.4), finding 3: with the Layers window short, the badge stays inside the row (the
-// list scrolls instead of shrinking the rows). Finding 5: at the default width of Details, the
-// table columns do not overlap.
-test('specialization badge inside the row with the Layers window short', async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1280, height: 860 });
-  await createProject(page, 'Badges');
-  await addImage(page);
-  await drawMarking(page, await canvasPoint(page));
-  await applySpecialization(page, SDUI);
-  await applySpecialization(page, MODELO);
-
-  const layers = page.getByRole('region', { name: 'Layers', exact: true });
-  const rows = layers.locator('.layer-row');
-  // Stage #3180: the five of the two specializations plus Notes (no free "Layer 1" anymore).
-  await expect(rows).toHaveCount(6);
-  for (const row of await rows.all()) {
-    const badge = row.locator('.layer-badge');
-    if ((await badge.count()) === 0) continue;
-    const [r, b] = await Promise.all([row.boundingBox(), badge.boundingBox()]);
-    if (!r || !b) continue; // outside the visible area of the list (which scrolls)
-    expect(b.y + b.height).toBeLessThanOrEqual(r.y + r.height + 0.5);
-    // The specialization name shows in full (the hint only covers what does not fit in the panel).
-    expect(
-      await badge.evaluate((e) => e.scrollWidth - e.clientWidth),
-    ).toBeLessThanOrEqual(1);
-  }
 });
 
 test('`attributes` table without overlapping columns at the default width of Details', async ({

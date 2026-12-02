@@ -188,7 +188,6 @@ test('with 3 windows open the target label stays whole and the tooltip carries e
   await drawMarking(page, await canvasPoint(page, 1 / 4));
   await applySpecialization(page, file);
   await page.keyboard.press('Control+Shift+1');
-  await page.keyboard.press('Control+Shift+2');
   await page.keyboard.press('Control+Shift+3');
   await addAnnotationIn(page, 'Components');
   await page
@@ -302,7 +301,6 @@ for (const width of [1280, 900]) {
     await createProject(page, 'Outside the image');
     await addImage(page);
     await page.keyboard.press('Control+Shift+1');
-    await page.keyboard.press('Control+Shift+2');
     await page.keyboard.press('Control+Shift+3');
     await expect(page.getByRole('region', { name: 'Details' })).toBeVisible();
     await page.waitForTimeout(300); // the canvas readjusts its size after the windows open

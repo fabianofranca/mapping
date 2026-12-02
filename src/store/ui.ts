@@ -4,7 +4,6 @@ import {
   spaceOf,
   type Annotation,
   type Arrow,
-  type Layer,
   type Marking,
   type Project,
   type ProjectContainer,
@@ -63,22 +62,13 @@ export interface EditorUi {
   readonly canvasFilter: Signal<CanvasFilter>;
   /** The "Show on canvas" panel is open (opened only by the eye trigger). */
   readonly viewPanel: Signal<boolean>;
-  /**
-   * Hidden layers. Storing the hidden ones (and not the visible ones) makes new layers,
-   * or ones restored by undo, appear visible by default.
-   */
-  readonly hiddenLayers: Signal<ReadonlySet<string>>;
-  /** List view: also show markings with no annotation in the visible layers. */
+  /** List view: also show markings with no annotation. */
   readonly listShowEmpty: Signal<boolean>;
   /**
    * List view: only incomplete annotations (docs/ARCHITECTURE.md, "Specializations in the project
    * and typed annotations").
    */
   readonly listIncompleteOnly: Signal<boolean>;
-  /** Incomplete window: only the pending items of the visible layers (B5). */
-  readonly incompleteVisibleOnly: Signal<boolean>;
-  /** Notices window (accessibility warnings): only the annotations of the visible layers. */
-  readonly noticesVisibleOnly: Signal<boolean>;
   /** Annotation to scroll to (and focus) in the panel as soon as it appears. */
   readonly focusAnnotation: Signal<string | null>;
   /**
@@ -187,11 +177,8 @@ function buildEditorUi(): EditorUi {
     editing: signal<boolean>(false),
     canvasFilter: signal<CanvasFilter>(FILTER_START),
     viewPanel: signal<boolean>(false),
-    hiddenLayers: signal<ReadonlySet<string>>(new Set()),
     listShowEmpty: signal<boolean>(false),
     listIncompleteOnly: signal<boolean>(false),
-    incompleteVisibleOnly: signal<boolean>(false),
-    noticesVisibleOnly: signal<boolean>(false),
     focusAnnotation: signal<string | null>(null),
     refPreview: signal<RefPreviewTarget | null>(null),
     collapsedTree: signal<ReadonlySet<string>>(new Set()),
@@ -445,47 +432,20 @@ export function collapseSections(
   ui.collapsed.value = next;
 }
 
-/** Visible layers, in project order. Any of them can be hidden, even all. */
-export function visibleLayers(
-  project: Project | null,
-  hidden: ReadonlySet<string>,
-): Layer[] {
-  return (project?.layers ?? []).filter((l) => !hidden.has(l.id));
-}
-
-/** Turns a layer's visibility on/off. */
-export function toggleLayerVisible(ui: EditorUi, layerId: string): void {
-  const hidden = new Set(ui.hiddenLayers.peek());
-  if (!hidden.delete(layerId)) hidden.add(layerId);
-  ui.hiddenLayers.value = hidden;
-}
-
-/** Makes the layer visible. */
-export function showLayer(ui: EditorUi, layerId: string): void {
-  if (!ui.hiddenLayers.peek().has(layerId)) return;
-  const hidden = new Set(ui.hiddenLayers.peek());
-  hidden.delete(layerId);
-  ui.hiddenLayers.value = hidden;
-}
-
 /** Enough to go to an annotation. */
 export type AnnotationLocation = Pick<Annotation, 'id' | 'markingId' | 'layerId'>;
 
 /**
- * Goes to the annotation (backlinks, "Go to target", linked, pending items): shows its
- * layer, opens the collapsed sections that hide it, selects the marking (or the arrow, if the
- * owner is an arrow of the given `project`) and asks the panel to scroll to it (and focus `field`, if
- * any). `show`: how the layer is shown (with a perspective open, the editor's `layers.show`
- * writes to its hidden ones; the default is the Main one).
+ * Goes to the annotation (backlinks, "Go to target", linked, pending items): opens the collapsed
+ * sections that hide it, selects the marking (or the arrow, if the owner is an arrow of the given
+ * `project`) and asks the panel to scroll to it (and focus `field`, if any).
  */
 export function goToAnnotation(
   ui: EditorUi,
   annotation: AnnotationLocation,
   field: string | null = null,
   project: Project | null = null,
-  show: (layerId: string) => void = (layerId) => showLayer(ui, layerId),
 ): void {
-  show(annotation.layerId);
   expandSections(ui, [
     { kind: 'annotations' },
     { kind: 'layer', id: annotation.layerId },
@@ -539,10 +499,6 @@ export function followReference(
     opener,
   });
   return 'previewed';
-}
-
-export function showAllLayers(ui: EditorUi): void {
-  ui.hiddenLayers.value = new Set();
 }
 
 export type ResolvedSelection =

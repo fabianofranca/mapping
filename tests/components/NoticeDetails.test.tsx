@@ -21,9 +21,7 @@ function setup(annotationId: string, readOnly = false, emptyLegacy = false) {
     <AnnotationEditor
       project={p}
       annotation={annotationOf(p, annotationId)}
-      visibleLayerIds={new Set(p.layers.map((l) => l.id))}
       onGoToAnnotation={vi.fn()}
-      onShowLayer={vi.fn()}
       readOnly={harness.store.readOnly.value}
     />
   ));

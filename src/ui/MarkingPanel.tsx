@@ -79,7 +79,7 @@ export function MarkingPanel({
   const structural = readOnly || editOnly;
   const viewHint = editOnlyTitle(editOnly, readOnly);
   const editor = useEditor();
-  const { actions, ui, derived, layers } = editor;
+  const { actions, ui, derived } = editor;
   const ext = useDetailsExtension();
   // The Editor recreates the panel (via `key`) when the marking changes, which clears the error.
   const [error, setError] = useState<string | null>(null);
@@ -319,9 +319,7 @@ export function MarkingPanel({
     <AnnotationsPanel
       project={project}
       marking={marking}
-      layers={derived.visibleLayers.value}
       readOnly={readOnly}
-      onShowLayer={layers.show}
       onGoToAnnotation={onGoToAnnotation}
       focusAnnotation={ui.focusAnnotation.value}
       onFocusDone={() => (ui.focusAnnotation.value = null)}

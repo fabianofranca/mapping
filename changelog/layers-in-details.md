@@ -13,3 +13,6 @@
 ## Removido
 
 - A perspective no longer hides layers: `perspectives[].hiddenLayers` leaves the format (schema v29), the `perspective-layer-missing` validation and its repair leave, **New perspective** has no Layers list, and `get_project` and `get_perspective` no longer return `hiddenLayers`. Which layers show is the interface's, the same in every perspective.
+- The **Layers** window leaves: its strip button, `Ctrl+Shift+2`, `Ctrl+L` and the Help row go with it, and the left column holds only the Tree. Renaming, coloring and commenting a free layer are in the ⋮ of its Details card; the layer order can no longer be edited (it follows the creation order) and **Delete layer** leaves (a free layer goes away with its last annotation).
+- Layer visibility leaves: nothing hides a layer any more. The List has no layer checkboxes, Notices and Incomplete have no "Only visible layers", Details has no "All layers are hidden." notice, the annotation editors have no "Show layer" buttons, and the review has no "change(s) in a hidden layer" notice. Every count and list covers every layer.
+- **Markings without annotations** (show, dim, hide) leaves: the canvas draws every marking normally. The List's "Show markings without annotations" checkbox stays.

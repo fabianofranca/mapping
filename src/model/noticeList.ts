@@ -110,20 +110,15 @@ export interface AuditRow {
 
 /**
  * The rows of the Notices window's Accessibility section, in Incomplete order (containers, markings
- * depth-first, annotations). `onlyLayers` restricts them to the visible layers; the `kind` and "Only
+ * depth-first, annotations). The `kind` and "Only
  * notices in use" filters of the table do not apply.
  */
-export function buildAuditRows(
-  p: Project,
-  audit: AccessibilityAudit,
-  onlyLayers?: readonly Layer[],
-): AuditRow[] {
+export function buildAuditRows(p: Project, audit: AccessibilityAudit): AuditRow[] {
   const places = annotationPlaces(p);
-  const allowed = onlyLayers && new Set(onlyLayers.map((l) => l.id));
   const rows: { readonly order: number; readonly row: AuditRow }[] = [];
   for (const [id, entry] of audit) {
     const place = places.get(id);
-    if (!place || (allowed && !allowed.has(place.layer.id))) continue;
+    if (!place) continue;
     const { annotation, marking, path, layer, arrow } = place;
     for (const finding of entry.findings) {
       rows.push({
