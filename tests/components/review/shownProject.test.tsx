@@ -37,7 +37,7 @@ async function openProposed() {
   const { base, proposal } = firstImport();
   const h = await openReviewHarness({ project: base, proposals: [proposal] });
   expect(h.review.open('P1').ok).toBe(true);
-  expect(h.review.view.value).toBe('proposed');
+  expect(h.review.view.value).toBe('both');
   // The person picks in the Tree the marking that exists only in the proposal.
   act(() => {
     h.ui.selection.value = { kind: 'marking', id: 'M1' };

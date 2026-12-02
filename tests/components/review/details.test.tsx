@@ -178,7 +178,7 @@ describe('Details in the review: the normal panel with the markers', () => {
     ).toBeTruthy();
     expect(field('Name').value).toBe('Formulário');
     fireEvent.click(screen.getByRole('button', { name: 'See in Proposed' }));
-    expect(h.review.view.value).toBe('proposed');
+    expect(h.review.view.value).toBe('both');
   });
 
   it('creation rejected: the panel still shows what the proposal would create', async () => {
@@ -219,7 +219,7 @@ describe('Details in the review: the normal panel with the markers', () => {
       }),
     ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'See in the Current view' }));
-    expect(h.review.view.value).toBe('current');
+    expect(h.review.view.value).toBe('before');
     expect(
       screen.queryByText(
         "This item doesn't exist in the Proposed view. Showing the current project.",

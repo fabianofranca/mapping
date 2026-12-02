@@ -70,7 +70,7 @@ describe('review of a new import', () => {
     const { base, proposal } = firstImport();
     const h = await openReviewHarness({ project: base, proposals: [proposal] });
     expect(h.review.open('P1').ok).toBe(true);
-    expect(h.review.view.value).toBe('proposed');
+    expect(h.review.view.value).toBe('both');
     const onSelect = vi.fn();
     renderInEditor(h, <TreeWindow onSelect={onSelect} />);
     expect(screen.queryByText(TREE_EMPTY)).toBeNull();
