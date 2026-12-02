@@ -43,6 +43,7 @@ Button and menu names are the app's English texts. On the home screen: **Open fo
 - References between declarations: the `outer` field (**Declared in**) and the `typeRef` column (**Mapped type**) are `ref` fields that accept the `kotlin-type` tag. Each **Properties** row is a reference target with the tags `data-field` and `kotlin-property`, named by the `name` column (`rowLabel`).
 - Text suggestions: the **Type** column of **Properties** has `suggestions` (`String`, `Int`, `List`…), which do not restrict the value.
 - Mapped targets in the list: `linkedRef` links the **Type** column to the **Mapped type** column; choosing a declaration saves the text and the reference together, in one undo entry.
+- One library document (`documents`): **Conventions**, with how the declarations are mapped, the `ref` fields that accept `kotlin-type` and how an agent reads them (`refs` and `backlinks`), listed under **Documents** in the Catalog.
 - `enum` with a default value (visibility, modality) and components with `$switch`, `$if`, `$concat`, `$has` and `$field` with `default`, italic text and opacity.
 
 **Scripts.** R14.
@@ -67,6 +68,7 @@ Button and menu names are the app's English texts. On the home screen: **Open fo
 - Official minimum size (`minSize`) only where Compose defines it on both axes: Button 58 × 40, Text field 280 × 56, FAB 40 × 40 and others.
 - Text suggestions on the icon fields (`suggestions`: `Home`, `Search`, `Add`…).
 - Sizing with percentages (Slider, Short navigation bar), anchors (`anchors`, including `centerX`), gradient (Carousel), dashed stroke and `outside`, `$and`, `$or` and `$not` in conditions.
+- Two library documents (`documents`): **Foundations** (the color roles, the type scale, the shape, the elevation and the state layers, with the values of the tokens) and **Conventions** (slots, Scaffold, size, alignment, icons, remote image and opt-in), listed under **Documents** in the Catalog and read by `get_library_document`.
 - All 50 types have a component, a document and one to three examples.
 
 **Scripts.** R17.

@@ -667,7 +667,7 @@ Besides the validator, reread the file with these questions: is each type of the
 
 **Final review, before delivering:** is each `symbol` what is called to create the instance (and not the output node's name), and does each platform with `path` have `repo`?
 
-1. The JSON file at the agreed path, formatted with two spaces, keys in the order of the root of `libraries/material3-compose/` (`format`, `formatVersion`, `id`, `name`, `version`, `description`, `platforms`, `docRepos`, `fieldModels`, `containers`, `fonts`, `tokens`, `icons`, `origins`, `layers`, `migrations`, `accessibility`; leave out the keys the specialization does not use). The order does not change the validation: it is for reading and diffs. Library: the whole **folder** (specialization, `components/`, `docs/`, `examples/`, `fonts/`), with the files formatted with two spaces.
+1. The JSON file at the agreed path, formatted with two spaces, keys in the order of the root of `libraries/material3-compose/` (`format`, `formatVersion`, `id`, `name`, `version`, `description`, `platforms`, `docRepos`, `documents`, `fieldModels`, `containers`, `containerClasses`, `fonts`, `tokens`, `icons`, `origins`, `layers`, `migrations`, `accessibility`; leave out the keys the specialization does not use). The order does not change the validation: it is for reading and diffs. Library: the whole **folder** (specialization, `components/`, `docs/`, `examples/`, `fonts/`), with the files formatted with two spaces.
 2. A short summary, in this order:
    - a layer → types table, with the origin evidence for each type;
    - the modeling decisions that were not in the prompt (required field or not, what was left out, new tags);

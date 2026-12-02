@@ -1,0 +1,31 @@
+# Material 3 conventions
+
+How the library's markings become Jetpack Compose code and how its fields are read. They hold for every type; each type's own document says only what is specific to it. The values of the color, type, shape, elevation and state tokens are in the **Foundations** document.
+
+## Slots
+
+`onClick`, `icon = { … }`, `title = { … }` and `content` are lambdas, not fields: `params` passes only simple values (booleans, colors, numbers, enums). The `notes` of each type say how to build every slot from the fields (`label = { Text(label) }`) and from the children placed in the marking's named slots.
+
+## Scaffold by the child's type
+
+The children of a `scaffold` go to the parameter that fits their type: `top-app-bar` in `topBar`, `navigation-bar` in `bottomBar`, `fab` and `extended-fab` in `floatingActionButton` and everything else in `content = { innerPadding -> … }`.
+
+## Size
+
+`width` and `height` (`wrap`, `fill`, `fixed`) and `weight` do not go in `params`; they become modifiers: `Modifier.fillMaxWidth()` for `fill`, `Modifier.width(<marking width>.dp)` for `fixed` and `Modifier.weight(<weight>f)` for the weight. In the library's containers 1 px = 1 dp; in a screenshot, divide by the density (image width in px ÷ device width in dp).
+
+## Alignment
+
+The options of an alignment field have the Compose name (`SpaceBetween`, `CenterVertically`, `TopStart`) and `values` translates each one into the full expression (`Arrangement.SpaceBetween`, `Alignment.CenterVertically`).
+
+## Icons
+
+An icon field is a `string` with `suggestions`: the icons of the set, in the Compose name (`Home`, `Search`, `Add`…). The value is not restricted: a name outside the set draws the placeholder and warns. In code, `notes` uses `Icons.Filled.<name>`. Version 1.4.0 of `material3` stopped shipping the icons: the app adds `androidx.compose.material:material-icons-core` (or `-extended`), or uses a Material Symbol with `painterResource`. The icons that mirror (`ArrowBack`, `KeyboardArrowRight`, `List`) are in `Icons.AutoMirrored.Filled` and, in `rtl`, the drawing flips them (`mirror` in the set).
+
+## Remote image
+
+`image.url`, `card.media` and `list-item.leadingImage` are URLs. The drawing uses the app's image loader; the code that loads the image (for example Coil's `AsyncImage`) is outside androidx and outside the library, so write it with the project's own loader.
+
+## Opt-in
+
+The types that require `@OptIn(ExperimentalMaterial3Api::class)` (such as `bottom-sheet`) say so in `notes`; add the annotation to the function that calls them.
