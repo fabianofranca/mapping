@@ -24,11 +24,20 @@ interface NoteAreaProps {
   readonly readOnly: boolean;
   /** Each new value takes the focus to the field (the note button, rejection by mouse). */
   readonly focusSeq: number;
+  /** The level has a rejection: the placeholder is the suggestion to leave a note. */
+  readonly rejected: boolean;
   /** The field was saved and left: `empty` when it ended up without text. */
   readonly onSettled: (empty: boolean) => void;
 }
 
-function NoteArea({ target, note, readOnly, focusSeq, onSettled }: NoteAreaProps) {
+function NoteArea({
+  target,
+  note,
+  readOnly,
+  focusSeq,
+  rejected,
+  onSettled,
+}: NoteAreaProps) {
   const { review } = useEditor();
   const { report } = useReviewCommands();
   const [text, setText] = useState(note?.text ?? '');
@@ -69,7 +78,7 @@ function NoteArea({ target, note, readOnly, focusSeq, onSettled }: NoteAreaProps
   return (
     <TextArea
       aria-label={t('review.note.edit')}
-      placeholder={t('review.note.placeholder')}
+      placeholder={t(rejected ? 'review.note.suggested' : 'review.note.placeholder')}
       textAreaRef={area}
       rows={2}
       value={text}
@@ -94,12 +103,20 @@ interface NoteFieldProps {
   /** The field was opened by the note button (even without a note yet). */
   readonly show: boolean;
   readonly focusSeq: number;
+  /** The level has a rejection (default: no). */
+  readonly rejected?: boolean;
   /** A new field that stayed empty, or a deleted note: whoever opened it hides it. */
   readonly onHide: () => void;
 }
 
 /** The target's notes (and a new field, if `show`); nothing if there is nothing to show. */
-export function NoteField({ target, show, focusSeq, onHide }: NoteFieldProps) {
+export function NoteField({
+  target,
+  show,
+  focusSeq,
+  rejected = false,
+  onHide,
+}: NoteFieldProps) {
   const { review } = useEditor();
   const notes = review.derived.notes.value.get(reviewKey(target)) ?? [];
   const open = review.derived.proposal.value?.status === 'open';
@@ -117,6 +134,7 @@ export function NoteField({ target, show, focusSeq, onHide }: NoteFieldProps) {
             // Only the empty new field takes the focus: saving it swaps it for the saved
             // note (new key, remount), and that remount must not pull the focus back after Tab.
             focusSeq={i === 0 && !note ? focusSeq : 0}
+            rejected={rejected}
             onSettled={(empty) => {
               if (empty) onHide();
             }}

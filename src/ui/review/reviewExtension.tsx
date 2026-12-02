@@ -16,9 +16,13 @@ import {
   type Layer,
   type Project,
   type Proposal,
-  type ReviewTarget,
 } from '../../model';
-import type { EntityChanges, FieldChangeIndex, ReviewView } from '../../store/derived';
+import {
+  reviewSide,
+  type EntityChanges,
+  type FieldChangeIndex,
+  type ReviewView,
+} from '../../store/derived';
 import type { DetailsSection } from '../../store/ui';
 import { Button } from '../controls';
 import type {
@@ -30,9 +34,11 @@ import type {
 import { annotationDisplayName, annotationSummary } from '../typedText';
 import { ChangeBelow } from './ChangeBelow';
 import { ChangeMark } from './ChangeMark';
+import { useEditor } from '../EditorContext';
 import { Flag } from './Flag';
+import { removalFlag } from './removalState';
 import { OtherChangesSection } from './OtherChanges';
-import { IdentityFlags, ReviewHeader, WholeDecision } from './ReviewHeader';
+import { WholeDecision } from './ReviewHeader';
 
 // The review in the Details extension point (phase 9.5): builds, for the shown item, what the
 // normal panel asks field by field (markers, badges, ghosts, sections that open, hidden
@@ -44,8 +50,8 @@ import { IdentityFlags, ReviewHeader, WholeDecision } from './ReviewHeader';
 /** A layer with more annotations than this starts collapsed, with only the headers (E17). */
 export const BIG_LAYER = 8;
 /** Headers shown at first in a group, and how many "Show more" adds each time. */
-const PAGE_FIRST = 12;
-const PAGE_STEP = 20;
+export const PAGE_FIRST = 12;
+export const PAGE_STEP = 20;
 
 /** Annotation fields the panel shows (a creation or removal part gets a marker). */
 function isAnnotationPanelField(field: string): boolean {
@@ -61,7 +67,7 @@ function isAnnotationPanelField(field: string): boolean {
  * Fields that have a place in the normal panel; the entity's other changes (source, lock,
  * marking image swap, image position) stay outside the markers.
  */
-const PANEL_FIELDS: Readonly<Record<'marking' | 'image', ReadonlySet<string>>> = {
+export const PANEL_FIELDS: Readonly<Record<'marking' | 'image', ReadonlySet<string>>> = {
   marking: new Set(['name', 'rect', 'parentId']),
   image: new Set(['name', 'file', 'markingColor']),
 };
@@ -190,6 +196,12 @@ function RemovedAnnotationCard({
   readonly change: Change;
   readonly onShowCurrent: (() => void) | null;
 }) {
+  const { review } = useEditor();
+  const flag = removalFlag(
+    change,
+    review.derived.proposal.value,
+    review.derived.situation.value,
+  );
   const rejectedCreation = change.kind === 'create';
   const field = change.kind === 'update' ? 'markingId' : '';
   return (
@@ -199,8 +211,11 @@ function RemovedAnnotationCard({
         <del class="annotation-removed-name">
           {annotationDisplayName(project, annotation)}
         </del>
-        {change.kind === 'remove' && (
+        {flag === 'pending' && (
           <Flag icon="minus">{t('review.panel.willBeRemoved')}</Flag>
+        )}
+        {flag === 'removed' && (
+          <Flag icon="minus">{t('review.panel.removedByProposal')}</Flag>
         )}
         {rejectedCreation && (
           <Flag icon="close">{t('review.panel.creationRejected')}</Flag>
@@ -210,7 +225,7 @@ function RemovedAnnotationCard({
       <p class="annotation-summary">{annotationSummary(project, annotation)}</p>
       {onShowCurrent && (
         <Button size="sm" class="button-link" onClick={onShowCurrent}>
-          {t('review.panel.seeCurrent')}
+          {t('review.panel.seeBefore')}
         </Button>
       )}
     </div>
@@ -224,10 +239,6 @@ export function reviewExtension(args: ReviewExtensionArgs): DetailsExtension {
   const currentIndex = projectIndex(current);
   const byLayer = changesByLayer(args);
 
-  const itemTarget: ReviewTarget = {
-    level: args.kind === 'marking' ? 'item' : 'image',
-    id: args.id,
-  };
   // Struck through only while the removal holds: once rejected, the entity stays (a computed,
   // so the panel does not redo on every decision, only when this one flips).
   const wholeOf = index.entities.get(args.id)?.whole ?? null;
@@ -305,7 +316,7 @@ export function reviewExtension(args: ReviewExtensionArgs): DetailsExtension {
   // every decision.
   const rejectedCreations = computed(() => {
     const decisions = args.proposal.value?.decisions;
-    if (!decisions || args.view !== 'proposed') return '';
+    if (!decisions || reviewSide(args.view) !== 'proposed') return '';
     return (index.annotationsOf.get(args.id) ?? [])
       .filter((c) => c.kind === 'create' && decisions[c.id]?.state === 'rejected')
       .map((c) => c.id)
@@ -431,10 +442,8 @@ export function reviewExtension(args: ReviewExtensionArgs): DetailsExtension {
   return {
     mark,
     below,
-    header: (entityId) =>
-      entityId === args.id && args.hasNode ? (
-        <ReviewHeader target={itemTarget} whole={wholeOf} />
-      ) : null,
+    // The decision card and the flags live in the summary above the form (`ReviewSummary`).
+    header: () => null,
     decision: (entityId) => {
       const whole = index.entities.get(entityId)?.whole;
       return whole && whole.entity === 'annotation' ? (
@@ -449,7 +458,7 @@ export function reviewExtension(args: ReviewExtensionArgs): DetailsExtension {
     identity: (entityId) => {
       if (entityId !== args.id || !args.hasNode) return null;
       return {
-        flags: <IdentityFlags target={itemTarget} whole={wholeOf} />,
+        flags: null,
         struck: wholeOf?.kind === 'remove' && !removalRejected.value,
       };
     },

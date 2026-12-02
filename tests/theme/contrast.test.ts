@@ -107,6 +107,28 @@ describe.each(['light', 'dark'] as const)(
   },
 );
 
+// Review marks (stage #3206, RV2): `cv-review-in` (what comes) and `cv-review-out` (what leaves) are
+// drawn over a `cv-halo` halo, over a photo of any brightness. The light photo is the worst case
+// (the halo is translucent): each token passes 3:1 over the halo on white and on black, in both themes.
+describe.each(['light', 'dark'] as const)('review marks in the %s theme', (theme) => {
+  it.each(['cv-review-in', 'cv-review-out'])(
+    '%s is the same in both themes and ≥ 3 over cv-halo (white and black photos)',
+    (name) => {
+      const color = tokenValue(name, theme);
+      expect(color).toBe(tokenValue(name, 'light'));
+      const halo = tokenValue('cv-halo', theme);
+      expect(contrast(color, over(halo, '#ffffff'))).toBeGreaterThanOrEqual(3);
+      expect(contrast(color, over(halo, '#000000'))).toBeGreaterThanOrEqual(3);
+    },
+  );
+
+  it('in and out are two different colors', () => {
+    expect(tokenValue('cv-review-in', theme)).not.toBe(
+      tokenValue('cv-review-out', theme),
+    );
+  });
+});
+
 describe('canvas (same in both themes)', () => {
   const cv = (name: string) => tokenValue(name, 'light');
 

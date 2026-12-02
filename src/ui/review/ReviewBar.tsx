@@ -12,6 +12,7 @@ import { REVIEW_KEYS } from './DecisionControl';
 import { DecisionMark } from './DecisionMark';
 import { Flag } from './Flag';
 import { ProgressBar } from './ReviewLevels';
+import { ReplacementApplyDialog } from './ReplacementApplyDialog';
 import { reviewBarRef } from './reviewBarRef';
 import {
   useApplyAccepted,
@@ -165,88 +166,101 @@ export function ReviewBar({ onExit }: { readonly onExit: () => void }) {
   );
 
   return (
-    <section class="review-bar" ref={reviewBarRef} aria-label={t('review.region')}>
-      <div class="review-bar-id">
-        <span class="review-badge">
-          <Icon name="proposal" />
-          {t('review.mode')}
-        </span>
-        <span class="review-bar-title" title={p.title}>
-          {p.title}
-        </span>
-        {p.status === 'superseded' && (
-          <Flag tone="warn">{t('proposals.status.superseded')}</Flag>
-        )}
-        {p.status === 'applied' && <Flag tone="ok">{t('proposals.status.applied')}</Flag>}
-        {p.status === 'rejected' && (
-          <Flag tone="neutral">{t('proposals.status.rejected')}</Flag>
-        )}
-        {!compact && p.origin && (
-          <span class="review-bar-origin" title={p.origin}>
-            {p.origin}
+    <>
+      <section class="review-bar" ref={reviewBarRef} aria-label={t('review.region')}>
+        <div class="review-bar-id">
+          <span class="review-badge">
+            <Icon name="proposal" />
+            {t('review.mode')}
           </span>
-        )}
-      </div>
-      <div class="review-bar-stats">
-        <ProgressBar summary={counts} />
-        <Stat
-          label={t('review.count.undecided')}
-          value={counts.undecided}
-          compact={narrow}
-        >
-          <DecisionMark state="undecided" decorative />
-        </Stat>
-        <Stat label={t('review.count.accepted')} value={counts.accepted} compact={narrow}>
-          <DecisionMark state="accepted" decorative />
-        </Stat>
-        <Stat label={t('review.count.rejected')} value={counts.rejected} compact={narrow}>
-          <DecisionMark state="rejected" decorative />
-        </Stat>
-        {counts.conflicts > 0 && (
+          <span class="review-bar-title" title={p.title}>
+            {p.title}
+          </span>
+          {p.status === 'superseded' && (
+            <Flag tone="warn">{t('proposals.status.superseded')}</Flag>
+          )}
+          {p.status === 'applied' && (
+            <Flag tone="ok">{t('proposals.status.applied')}</Flag>
+          )}
+          {p.status === 'rejected' && (
+            <Flag tone="neutral">{t('proposals.status.rejected')}</Flag>
+          )}
+          {!compact && p.origin && (
+            <span class="review-bar-origin" title={p.origin}>
+              {p.origin}
+            </span>
+          )}
+        </div>
+        <div class="review-bar-stats">
+          <ProgressBar summary={counts} />
           <Stat
-            label={t('review.count.conflicts')}
-            value={counts.conflicts}
+            label={t('review.count.undecided')}
+            value={counts.undecided}
             compact={narrow}
-            warn
           >
-            <Icon name="warning" />
+            <DecisionMark state="undecided" decorative />
           </Stat>
-        )}
-      </div>
-      <div class="review-bar-actions">
-        {applyState.blocked && (
-          /* Exception to Button: clickable problem badge (docs/DESIGN-SYSTEM.md, "Loose buttons") */
-          <button
-            type="button"
-            class="flag flag-danger review-bar-problem"
-            title={t('review.problemTip')}
-            onClick={showProblem}
+          <Stat
+            label={t('review.count.accepted')}
+            value={counts.accepted}
+            compact={narrow}
           >
-            <Icon name="warning" />
-            {t('review.invalidSets', { count: applyState.issues })}
-          </button>
-        )}
-        {filtered && (
-          <span class="review-bar-note">
-            <Icon name="filter" />
-            {t('review.filtersOn')}
-          </span>
-        )}
-        {bulk}
-        <Button
-          variant="primary"
-          disabled={applyState.disabled}
-          title={`${applyState.tooltip}  ${REVIEW_KEYS.apply}`}
-          aria-keyshortcuts={ariaKeys(REVIEW_KEYS.apply)}
-          onClick={() => void (applyState.conclude ? conclude() : apply())}
-        >
-          <Icon name="check" />
-          {applyState.label}
-        </Button>
-        <Button variant="ghost" title={t('review.exitTip')} onClick={onExit}>
-          {t('review.exit')}
-        </Button>
-      </div>
-    </section>
+            <DecisionMark state="accepted" decorative />
+          </Stat>
+          <Stat
+            label={t('review.count.rejected')}
+            value={counts.rejected}
+            compact={narrow}
+          >
+            <DecisionMark state="rejected" decorative />
+          </Stat>
+          {counts.conflicts > 0 && (
+            <Stat
+              label={t('review.count.conflicts')}
+              value={counts.conflicts}
+              compact={narrow}
+              warn
+            >
+              <Icon name="warning" />
+            </Stat>
+          )}
+        </div>
+        <div class="review-bar-actions">
+          {applyState.blocked && (
+            /* Exception to Button: clickable problem badge (docs/DESIGN-SYSTEM.md, "Loose buttons") */
+            <button
+              type="button"
+              class="flag flag-danger review-bar-problem"
+              title={t('review.problemTip')}
+              onClick={showProblem}
+            >
+              <Icon name="warning" />
+              {t('review.invalidSets', { count: applyState.issues })}
+            </button>
+          )}
+          {filtered && (
+            <span class="review-bar-note">
+              <Icon name="filter" />
+              {t('review.filtersOn')}
+            </span>
+          )}
+          {bulk}
+          <Button
+            variant="primary"
+            disabled={applyState.disabled}
+            title={`${applyState.tooltip}  ${REVIEW_KEYS.apply}`}
+            aria-keyshortcuts={ariaKeys(REVIEW_KEYS.apply)}
+            onClick={() => void (applyState.conclude ? conclude() : apply())}
+          >
+            <Icon name="check" />
+            {applyState.label}
+          </Button>
+          <Button variant="ghost" title={t('review.exitTip')} onClick={onExit}>
+            {t('review.exit')}
+          </Button>
+        </div>
+      </section>
+      <ReplacementApplyDialog />
+    </>
   );
 }

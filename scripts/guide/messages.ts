@@ -133,11 +133,11 @@ const enUS: GuideMessages = {
   hint: 'Each outline is a marking, in the color of the layer of its annotation. The perspective narrows the tabs.',
   proposalHeading: 'The example proposal',
   proposalText:
-    'In the <b>{ui:proposals.title}</b> window (<kbd>Ctrl+Shift+7</kbd>) there is a ready-made proposal, written by an agent: <b>{n:proposalTitle}</b>. Click <b>{ui:proposals.action.review}</b>, compare <b>{ui:review.view.current}</b> × <b>{ui:review.view.proposed}</b> and accept or reject each change; at the end, <b>{ui:review.applyCount|count=N}</b>.',
-  diffCurrentLabel: '{ui:review.view.current}',
+    'In the <b>{ui:proposals.title}</b> window (<kbd>Ctrl+Shift+7</kbd>) there is a ready-made proposal, written by an agent: <b>{n:proposalTitle}</b>. Click <b>{ui:proposals.action.review}</b>, compare <b>{ui:review.view.before}</b> × <b>{ui:review.view.after}</b> and accept or reject each change; at the end, <b>{ui:review.applyCount|count=N}</b>.',
+  diffCurrentLabel: '{ui:review.view.before}',
   diffCurrent:
     'Sign up button: “{n:registerButton}”<br />Containers: {n:signup}, {n:login}, {n:settings}, {n:orderDetails}',
-  diffProposedLabel: '{ui:review.view.proposed}',
+  diffProposedLabel: '{ui:review.view.after}',
   diffProposed:
     'Button renamed: “{n:renamedButton}”<br />New container <i>{n:profile}</i> 360 × 800 with Top app bar, 2 List items and Button “{n:signOut}”',
   shortcutsHeading: 'Shortcuts',
@@ -262,11 +262,11 @@ const ptBR: GuideMessages = {
   hint: 'Cada contorno é uma marcação, na cor da camada da sua anotação. A perspectiva recorta as abas.',
   proposalHeading: 'A proposta de exemplo',
   proposalText:
-    'Na janela <b>{ui:proposals.title}</b> (<kbd>Ctrl+Shift+7</kbd>) há uma proposta pronta, escrita por um agente: <b>{n:proposalTitle}</b>. Clique em <b>{ui:proposals.action.review}</b>, compare <b>{ui:review.view.current}</b> × <b>{ui:review.view.proposed}</b> e aceite ou rejeite cada mudança; no fim, <b>{ui:review.applyCount|count=N}</b>.',
-  diffCurrentLabel: '{ui:review.view.current}',
+    'Na janela <b>{ui:proposals.title}</b> (<kbd>Ctrl+Shift+7</kbd>) há uma proposta pronta, escrita por um agente: <b>{n:proposalTitle}</b>. Clique em <b>{ui:proposals.action.review}</b>, compare <b>{ui:review.view.before}</b> × <b>{ui:review.view.after}</b> e aceite ou rejeite cada mudança; no fim, <b>{ui:review.applyCount|count=N}</b>.',
+  diffCurrentLabel: '{ui:review.view.before}',
   diffCurrent:
     'Botão do {n:signup}: “{n:registerButton}”<br />Containers: {n:signup}, {n:login}, {n:settings}, {n:orderDetails}',
-  diffProposedLabel: '{ui:review.view.proposed}',
+  diffProposedLabel: '{ui:review.view.after}',
   diffProposed:
     'Botão renomeado: “{n:renamedButton}”<br />Novo container <i>{n:profile}</i> 360 × 800 com Top app bar, 2 List items e Button “{n:signOut}”',
   shortcutsHeading: 'Atalhos',

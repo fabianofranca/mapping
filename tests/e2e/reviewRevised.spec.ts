@@ -127,6 +127,9 @@ test('agent revision in the app: badge, filter, before the revision and note of 
 
   // The "Before the revision" block in the details of the swapped change.
   await renamed.click();
+  // Details opens on What changes (RV5); the marker of the field, in the full form, carries it.
+  await page.getByRole('button', { name: /^Show all fields/ }).click();
+  await page.getByRole('button', { name: /^Name: changed/ }).click();
   const before = page.locator('.revised-before').first();
   await expect(before).toBeVisible();
   await expect(before).toContainText('Before the revision');
