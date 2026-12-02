@@ -198,13 +198,59 @@ describe('skill supervisionar-fila (decision 19)', () => {
     expect(s).toContain('up to 10 lines');
   });
 
+  it('the handoff lessons live in the skills (#3519)', () => {
+    const rules: Record<string, string[]> = {
+      '## Requests to the coordinator': [
+        'only after the owner says in this chat that it is ready',
+        'type B inclusion request',
+        '`ccr.id`',
+        'a new `SUP-<n>` that says which one it replaces',
+        'may not reach the owner',
+        'closed scope',
+      ],
+      '## Role and limits': [
+        'do not show on the panel',
+        '`parent_session_id`',
+        'completed sessions created by another session',
+        "read that session's chat through a Sonnet subagent",
+        '`git show`',
+        '`Owner decision` comment',
+        '`/detalhar-backlog #<n> sem-agrupar`',
+        '`reserve`',
+      ],
+      '## Diagnosing the queue': [
+        'marked without reading the question',
+        'refused hourly check',
+        'no-room-in-the-lineage',
+        '`arquivo X com #N`',
+        '`APPEND_ONLY`',
+      ],
+      '## Writing rules': ['above ~30 KB'],
+      '## Session switch': ['final `cost_usd`', '`cost … usd=<final>`'],
+      '## Reading the sources': [
+        'current directory at the root of the `fabianofranca/mapping` checkout',
+      ],
+      '## On-demand cost': ['born from a retest ❌'],
+    };
+    for (const [heading, texts] of Object.entries(rules)) {
+      const s = section(SKILL, heading);
+      for (const text of texts) expect(s, `${heading}: ${text}`).toContain(text);
+    }
+    const headings = SKILL.split('\n').filter((l) => l.startsWith('## '));
+    expect(headings.indexOf('## Diagnosing the queue')).toBe(
+      headings.indexOf('## Reading the sources') + 1,
+    );
+    expect(section(QUEUE, '## Panel')).toContain('`git switch main` right after cloning');
+    expect(section(QUEUE, '## Panel')).toContain('never push the session');
+  });
+
   it('## Watching a condition: describes the real observer, changed only by the owner on the screen (stage #1694)', () => {
     const s = section(SKILL, '## Watching a condition');
     for (const text of [
       'Mapping - Workflow Insights',
       'trig_01YXXNz6596nCkk9vsyrvPgp',
-      'CRON_TZ=America/Sao_Paulo 0 12 * * *',
-      '12:00 Brasilia time',
+      'CRON_TZ=America/Sao_Paulo 15 12 * * *',
+      '12:15 Brasilia time',
       'created_via: http_api',
       'https://claude.ai/code/routines/trig_01YXXNz6596nCkk9vsyrvPgp',
       'schedule-recurring',

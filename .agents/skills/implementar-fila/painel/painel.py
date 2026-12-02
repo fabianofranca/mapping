@@ -2916,11 +2916,38 @@ def is_non_fast_forward(err_text):
     )
 
 
+def ensure_on_store_branch(repo_dir, remote, branch, allowed_paths=()):
+    """Puts the checkout on <branch>, created from <remote>/<branch> when missing.
+
+    A cloud session clones the store on its own `ccr-*` branch; pulling or pushing there leaves
+    that branch ahead of the remote and the session ends up pushing a copy of `main`. Tracked
+    changes outside `allowed_paths` (the paths about to be pushed) stop the switch.
+    """
+    head = run_git(repo_dir, "symbolic-ref", "--short", "--quiet", "HEAD")
+    if head.stdout.strip() == branch:
+        return
+    st = run_git(repo_dir, "status", "--porcelain", "--untracked-files=no")
+    keep = [os.path.normpath(p) for p in allowed_paths]
+    changed = [line[3:].split(" -> ")[-1] for line in st.stdout.splitlines()]
+    stray = [c for c in changed if not any(c == k or c.startswith(k + "/") for k in keep)]
+    if stray:
+        raise Erro(f"checkout is not on '{branch}' and has uncommitted changes outside the paths to push ({', '.join(stray[:5])}); commit or stash them first")
+    fetched = run_git(repo_dir, "fetch", "--quiet", remote, f"+refs/heads/{branch}:refs/remotes/{remote}/{branch}")
+    if fetched.returncode != 0:
+        raise Erro(f"git fetch failed ({remote}/{branch}): {git_error_text(fetched)}")
+    local = run_git(repo_dir, "rev-parse", "--verify", "--quiet", f"refs/heads/{branch}")
+    target = ["switch", "--quiet", branch] if local.returncode == 0 else ["switch", "--quiet", "-c", branch, "--no-track", f"{remote}/{branch}"]
+    switched = run_git(repo_dir, *target)
+    if switched.returncode != 0:
+        raise Erro(f"git switch {branch} failed: {git_error_text(switched)}")
+
+
 def cmd_pull(a):
     repo_dir = a.dir
     remote = validate_git_ref_arg("--remote", a.remote)
     branch = validate_git_ref_arg("--branch", a.branch)
     ensure_git_repo(repo_dir)
+    ensure_on_store_branch(repo_dir, remote, branch)
     before = git_short_head(repo_dir)
     fetched = run_git(repo_dir, "fetch", "--quiet", remote, branch)
     if fetched.returncode != 0:
@@ -2951,6 +2978,7 @@ def cmd_push(a):
     if not raw_paths:
         raise Erro("--paths must specify at least one path")
     ensure_git_repo(repo_dir)
+    ensure_on_store_branch(repo_dir, remote, branch, raw_paths)
 
     stage_paths = []
     for rel in raw_paths:

@@ -465,6 +465,51 @@ describe('painel.py pull', () => {
   });
 });
 
+describe('painel.py on a session branch', () => {
+  it('pull and push work on the store branch, not on the ccr-* branch of the session', () => {
+    const { cloneA, cloneB } = createBareAndSimpleClones();
+    git(cloneA, 'switch', '-c', 'ccr-1');
+    git(cloneB, 'commit', '--allow-empty', '-m', 'B');
+    git(cloneB, 'push', 'origin', 'main');
+
+    expect(runPainel('pull', cloneA).status).toBe(0);
+    expect(git(cloneA, 'rev-parse', '--abbrev-ref', 'HEAD')).toBe('main');
+    expect(git(cloneA, 'rev-list', '--count', 'main..ccr-1')).toBe('0');
+
+    git(cloneA, 'switch', 'ccr-1');
+    writeFileSync(path.join(cloneA, 'state', 'queue.json'), '[{"issue":"#7"}]\n');
+    expect(runPainel('push', cloneA, '--message', 'chore: #7').status).toBe(0);
+    expect(git(cloneA, 'rev-parse', '--abbrev-ref', 'HEAD')).toBe('main');
+    expect(git(cloneA, 'rev-parse', 'origin/main')).toBe(
+      git(cloneA, 'rev-parse', 'main'),
+    );
+  });
+
+  it('creates the store branch from the remote in a clone that only fetches the session branch', () => {
+    const { cloneA } = createBareAndSimpleClones();
+    git(cloneA, 'switch', '-c', 'ccr-1');
+    git(cloneA, 'branch', '-D', 'main');
+    git(cloneA, 'update-ref', '-d', 'refs/remotes/origin/main');
+    git(
+      cloneA,
+      'config',
+      'remote.origin.fetch',
+      '+refs/heads/ccr-1:refs/remotes/origin/ccr-1',
+    );
+    expect(runPainel('pull', cloneA).status).toBe(0);
+    expect(git(cloneA, 'rev-parse', '--abbrev-ref', 'HEAD')).toBe('main');
+  });
+
+  it('refuses to leave the session branch with tracked changes outside the pushed paths', () => {
+    const { cloneA } = createBareAndSimpleClones();
+    git(cloneA, 'switch', '-c', 'ccr-1');
+    writeFileSync(path.join(cloneA, 'state', 'queue.json'), '[1]\n');
+    const res = runPainel('push', cloneA, '--message', 'x', '--paths', 'handoffs');
+    expect(res.status).toBe(2);
+    expect(res.stderr).toContain('uncommitted changes');
+  });
+});
+
 describe('painel.py push', () => {
   it('exits 0 with nothing to push when clean and pushes staged changes in 1 attempt', () => {
     const { cloneA, cloneB } = createBareAndSimpleClones();
