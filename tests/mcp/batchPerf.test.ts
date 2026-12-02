@@ -39,6 +39,10 @@ const BUDGET_TOOL_1000_MS = 2000;
 const BUDGET_TOOL_5000_MS = 5000;
 /** Stage #3560: the deferred layout against the per-operation one on 250 renames in one Box (measured in the cloud at ~15×; cap = a third). */
 const RENAME_SPEEDUP_FLOOR = 5;
+/** Stage #3560, decision 9 (BL2): 1,000 creations `inside` 40 boxes in a project of 10,000 markings (a hard ceiling of 5 s). */
+const BUDGET_1000_BOXES_MS = 5000;
+/** Stage #3560, decision 9 (BL2): `plan_changes` of 4,000 creations `inside` 80 boxes in a project of 2,500 markings (a hard ceiling of 15 s). */
+const BUDGET_TOOL_4000_BOXES_MS = 15000;
 
 /** The i-th new marking of `I0`: on a grid below the fixture groups. */
 const newRect = (i: number) => ({
@@ -176,6 +180,66 @@ async function renameBatchMs(
   return ms;
 }
 
+/** `count` empty Boxes of the `materialized-size` library, spread over the first containers (10 per container), laid out as the batch does. */
+async function withBoxes(
+  loaded: LoadedProject,
+  count: number,
+): Promise<{ readonly loaded: LoadedProject; readonly boxes: readonly string[] }> {
+  const built = await runBatch(
+    loaded,
+    Array.from({ length: count }, (_, i) => ({
+      op: 'create_marking',
+      as: `$box${i}`,
+      container: `mapping://grande/i/i${i % 10}`,
+      annotation: { type: 'materialized-size/box' },
+      rect: { x: 5, y: 2750 + Math.floor(i / 10) * 20, width: 120, height: 60 },
+    })) as never,
+    BATCH_IO as never,
+  );
+  expect(built.errors).toEqual([]);
+  const boxes = Array.from(
+    { length: count },
+    (_, i) => (built.aliases.get(`$box${i}`) as { id: string }).id,
+  );
+  return { loaded: { ...loaded, project: built.project }, boxes };
+}
+
+/** `count` labels created `inside` the boxes, round-robin: the materialized creation the stage's budgets guard. */
+const insideCreations = (boxes: readonly string[], count: number) =>
+  Array.from({ length: count }, (_, i) => ({
+    op: 'create_marking',
+    inside: boxes[i % boxes.length]!,
+    annotation: { type: 'materialized-size/label', values: { text: 'Ok' } },
+  }));
+
+async function insideBatchMs(
+  loaded: LoadedProject,
+  boxes: readonly string[],
+  count: number,
+): Promise<number> {
+  const start = performance.now();
+  const result = await runBatch(
+    loaded,
+    insideCreations(boxes, count) as never,
+    BATCH_IO as never,
+  );
+  const ms = performance.now() - start;
+  expect(result.errors).toEqual([]);
+  expect(result.created.filter((c) => c.kind === 'm')).toHaveLength(count);
+  return ms;
+}
+
+async function medianInsideBatchMs(
+  loaded: LoadedProject,
+  boxes: readonly string[],
+  count: number,
+): Promise<number> {
+  await insideBatchMs(loaded, boxes, count); // warm-up
+  const times: number[] = [];
+  for (let i = 0; i < 3; i++) times.push(await insideBatchMs(loaded, boxes, count));
+  return median(times);
+}
+
 describe('MCP batch at scale', () => {
   describe('materialized trees', () => {
     const roots: string[] = [];
@@ -210,6 +274,66 @@ describe('MCP batch at scale', () => {
         expect(speedup, `deferred ${d} ms, per operation ${e} ms`).toBeGreaterThan(
           RENAME_SPEEDUP_FLOOR,
         );
+      },
+    );
+
+    // Stage #3560, decisions 8 and 9: a creation `inside` a Box costs the same in a small or a large project, and the
+    // batch's cost grows with the number of creations, not with the project or with the square of the tree.
+    budgetIt(
+      'creations inside one Box in a project of 10,000 markings: 250 → 1,000, ratio < 6×',
+      OPTIONS,
+      async () => {
+        const root = mkdtempSync(join(tmpdir(), 'mapping-boxgrow-'));
+        roots.push(root);
+        const { loaded, boxes } = await withBoxes(
+          await loadMaterializedLarge(root, 400),
+          1,
+        );
+        const small = await medianInsideBatchMs(loaded, boxes, 250);
+        const large = await medianInsideBatchMs(loaded, boxes, 1000);
+        const ratio = large / small;
+        console.info(
+          `growth · creations inside one Box: 250 ${small.toFixed(0)} ms · 1000 ${large.toFixed(0)} ms · ratio ${ratio.toFixed(2)}× (cap ${GROWTH_LIMIT}×)`,
+        );
+        expect(ratio, 'ratio 1000/250').toBeLessThan(GROWTH_LIMIT);
+      },
+    );
+
+    budgetIt(
+      'creations inside 40 Boxes in a project of 10,000 markings: 250 → 1,000, ratio < 6×',
+      OPTIONS,
+      async () => {
+        const root = mkdtempSync(join(tmpdir(), 'mapping-boxgrow-'));
+        roots.push(root);
+        const { loaded, boxes } = await withBoxes(
+          await loadMaterializedLarge(root, 400),
+          40,
+        );
+        const small = await medianInsideBatchMs(loaded, boxes, 250);
+        const large = await medianInsideBatchMs(loaded, boxes, 1000);
+        const ratio = large / small;
+        console.info(
+          `growth · creations inside 40 Boxes: 250 ${small.toFixed(0)} ms · 1000 ${large.toFixed(0)} ms · ratio ${ratio.toFixed(2)}× (cap ${GROWTH_LIMIT}×)`,
+        );
+        expect(ratio, 'ratio 1000/250').toBeLessThan(GROWTH_LIMIT);
+      },
+    );
+
+    budgetIt(
+      '1,000 creations inside 40 Boxes in a project of 10,000 markings under budget',
+      OPTIONS,
+      async () => {
+        const root = mkdtempSync(join(tmpdir(), 'mapping-boxcap-'));
+        roots.push(root);
+        const { loaded, boxes } = await withBoxes(
+          await loadMaterializedLarge(root, 400),
+          40,
+        );
+        const ms = await medianInsideBatchMs(loaded, boxes, 1000);
+        console.info(
+          `budget · 1,000 creations inside 40 Boxes: ${ms.toFixed(0)} ms (cap ${BUDGET_1000_BOXES_MS} ms)`,
+        );
+        expect(ms).toBeLessThan(BUDGET_1000_BOXES_MS);
       },
     );
   });
@@ -289,6 +413,42 @@ describe('MCP batch at scale', () => {
           `budget · plan_changes of ${count} creations (2,500 markings): ${ms.toFixed(0)} ms (cap ${cap} ms)`,
         );
         expect(ms).toBeLessThan(cap);
+      },
+    );
+
+    budgetIt(
+      '4,000 creations inside 80 Boxes by operationsFile in a project of 2,500 markings under budget',
+      OPTIONS,
+      async () => {
+        const root = mkdtempSync(join(tmpdir(), 'mapping-boxtool-'));
+        roots.push(root);
+        const { loaded, boxes } = await withBoxes(
+          await loadMaterializedLarge(root, 100),
+          80,
+        );
+        writeFileSync(join(root, 'grande', 'mapping.json'), serialize(loaded.project));
+        const file = join(root, 'boxes-4000.json');
+        writeFileSync(file, JSON.stringify(insideCreations(boxes, 4000)));
+        const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+        await createServer({ roots: [root] }).connect(serverSide);
+        client = new Client({ name: 'batch', version: '0' });
+        await client.connect(clientSide);
+        const start = performance.now();
+        const result = await client.callTool({
+          name: 'plan_changes',
+          arguments: { project: 'grande', operationsFile: file },
+        });
+        const ms = performance.now() - start;
+        const text = (result.content as { text: string }[])[0]!.text;
+        expect(result.isError, text.slice(0, 300)).toBeFalsy();
+        expect(
+          JSON.parse(text).valid,
+          JSON.stringify(JSON.parse(text).errors?.slice(0, 2)),
+        ).toBe(true);
+        console.info(
+          `budget · plan_changes of 4,000 creations inside 80 Boxes (2,500 markings): ${ms.toFixed(0)} ms (cap ${BUDGET_TOOL_4000_BOXES_MS} ms)`,
+        );
+        expect(ms).toBeLessThan(BUDGET_TOOL_4000_BOXES_MS);
       },
     );
   });

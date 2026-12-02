@@ -1,3 +1,11 @@
+import {
+  deriveAnnotationGroup,
+  deriveMarkingGroup,
+  derivePageOf,
+  diffItems,
+  type AnnotationGroup,
+  type MarkingGroup,
+} from './indexDerive';
 import type { Spec, SpecLayer } from './spec';
 import type { ResolvedType } from './specLookup';
 import type {
@@ -281,29 +289,18 @@ function itemPages(
   return pageOf;
 }
 
-/** Page of each container, marking and arrow, and the roots of each page (v21). */
-function pageGroups(
+/** The roots on each page, in `roots` order; every page of the project has an entry (v21). */
+function rootsOnPages(
   p: Project,
-  containers: ReadonlyMap<string, ProjectContainer>,
-  markings: ReadonlyMap<string, Marking>,
   roots: readonly string[],
-): Pick<ProjectIndex, 'pageOf' | 'rootsByPage'> {
-  const pageOf = itemPages(p, containers, markings);
+  pageOf: ReadonlyMap<string, string>,
+): Map<string, string[]> {
   const rootsByPage = new Map<string, string[]>(p.pages.map((g) => [g.id, []]));
   for (const id of roots) {
     const page = pageOf.get(id);
     if (page !== undefined) push(rootsByPage, page, id);
   }
-  return { pageOf, rootsByPage };
-}
-
-function withPages<T extends Pick<ProjectIndex, 'roots'>>(
-  p: Project,
-  containers: ReadonlyMap<string, ProjectContainer>,
-  markings: ReadonlyMap<string, Marking>,
-  groups: T,
-): T & Pick<ProjectIndex, 'pageOf' | 'rootsByPage'> {
-  return { ...groups, ...pageGroups(p, containers, markings, groups.roots) };
+  return rootsByPage;
 }
 
 /** The other members of each variant group, by container id (a group of one has no entry). */
@@ -323,27 +320,13 @@ function variantGroups(p: Project): Map<string, readonly ProjectContainer[]> {
   return variantsOf;
 }
 
-function buildIndex(p: Project): ProjectIndex {
-  const entries = new Map<string, ReadonlyMap<string, Entry>>();
+type RootGroup = ReturnType<typeof rootGroups>;
+
+function buildMarkingGroup(p: Project): MarkingGroup {
   const children = new Map<string | null, Marking[]>();
-  const containersByParent = new Map<string | null, ProjectContainer[]>();
   const canvasRoots: Marking[] = [];
-  const arrowsByMarking = new Map<string, Arrow[]>();
-  const annotationsByMarking = new Map<string, Annotation[]>();
   const anchoredBy = new Map<string, Marking[]>();
   const anchorOf = new Map<string, string>();
-  const annotationsByOwner = new Map<string, Annotation[]>();
-  const types = new Map<string, ResolvedType>();
-  const specLayers = new Map<string, SpecLayer>();
-  const layersBySpecLayer = new Map<string, Layer>();
-  for (const l of p.layers) {
-    if (!l.spec) continue;
-    const key = typeKey(l.spec.specId, l.spec.layerId);
-    if (!layersBySpecLayer.has(key)) layersBySpecLayer.set(key, l);
-  }
-  const containersById = byId(p.containers);
-  const markingsById = byId(p.markings);
-
   for (const m of p.markings) {
     push(children, m.parentId, m);
     if (m.containerId === null && m.parentId === null) canvasRoots.push(m);
@@ -352,47 +335,275 @@ function buildIndex(p: Project): ProjectIndex {
       anchorOf.set(m.id, m.anchor.to);
     }
   }
-  for (const c of p.containers) push(containersByParent, c.parentId, c);
-  for (const a of p.arrows) {
+  return { markings: byId(p.markings), children, canvasRoots, anchoredBy, anchorOf };
+}
+
+function buildAnnotationGroup(p: Project): AnnotationGroup {
+  const annotationsByMarking = new Map<string, Annotation[]>();
+  for (const a of p.annotations) push(annotationsByMarking, a.markingId, a);
+  return { annotations: byId(p.annotations), annotationsByMarking };
+}
+
+function arrowsByEnd(arrows: readonly Arrow[]): Map<string, Arrow[]> {
+  const arrowsByMarking = new Map<string, Arrow[]>();
+  for (const a of arrows) {
     push(arrowsByMarking, a.from, a);
     if (a.to !== a.from) push(arrowsByMarking, a.to, a);
   }
-  for (const a of p.annotations) {
-    if (!entries.has(a.id)) entries.set(a.id, byId(a.entries));
-    push(annotationsByMarking, a.markingId, a);
-    if (a.parentAnnotationId !== null) push(annotationsByOwner, a.parentAnnotationId, a);
+  return arrowsByMarking;
+}
+
+function containersByParentOf(
+  containers: readonly ProjectContainer[],
+): Map<string | null, ProjectContainer[]> {
+  const byParent = new Map<string | null, ProjectContainer[]>();
+  for (const c of containers) push(byParent, c.parentId, c);
+  return byParent;
+}
+
+function layersBySpecLayerOf(layers: readonly Layer[]): Map<string, Layer> {
+  const bySpecLayer = new Map<string, Layer>();
+  for (const l of layers) {
+    if (!l.spec) continue;
+    const key = typeKey(l.spec.specId, l.spec.layerId);
+    if (!bySpecLayer.has(key)) bySpecLayer.set(key, l);
   }
-  for (const s of p.specializations) {
+  return bySpecLayer;
+}
+
+function specTablesOf(specializations: readonly ProjectSpecialization[]): SpecTables {
+  const types = new Map<string, ResolvedType>();
+  const specLayers = new Map<string, SpecLayer>();
+  for (const s of specializations) {
     // The applied specialization's id is the one layers and annotations use.
     if (s.spec) indexSpec(s.id, s.spec, types, specLayers);
   }
-  return {
-    layers: byId(p.layers),
-    containers: containersById,
-    markings: markingsById,
-    arrows: byId(p.arrows),
-    arrowsByMarking,
-    anchoredBy,
-    anchorOf,
-    annotations: byId(p.annotations),
-    entries,
-    children,
-    containersByParent,
-    canvasRoots,
-    ...withPages(
-      p,
-      containersById,
-      markingsById,
-      rootGroups(p, containersById, markingsById, canvasRoots),
-    ),
-    annotationsByMarking,
-    annotationsByOwner,
-    variantsOf: variantGroups(p),
-    specializations: byId(p.specializations),
-    types,
-    specLayers,
-    layersBySpecLayer,
-  };
+  return { types, specLayers };
+}
+
+interface SpecTables {
+  readonly types: ReadonlyMap<string, ResolvedType>;
+  readonly specLayers: ReadonlyMap<string, SpecLayer>;
+}
+
+/**
+ * The parts of an index that depend on one array of the project and that a recent version already holds: when the array
+ * is the same, so is the part (the map, not a copy of it).
+ */
+const SHARED_PARTS: readonly (readonly [string, (p: Project) => unknown])[] = [
+  ['layers', (p) => p.layers],
+  ['containers', (p) => p.containers],
+  ['arrows', (p) => p.arrows],
+  ['specializations', (p) => p.specializations],
+  ['containersByParent', (p) => p.containers],
+  ['arrowsByMarking', (p) => p.arrows],
+  ['variantsOf', (p) => p.containers],
+  ['specTables', (p) => p.specializations],
+  ['layersBySpecLayer', (p) => p.layers],
+];
+
+type Parts = Record<string, unknown>;
+
+/**
+ * The index of one project version. Every field is built the first time it is read (a pass over the project that reads
+ * a few fields does not pay for the others), and a version that follows a recent one by a few items starts with the
+ * parts of the recent index it can derive in O(change) (`indexDerive.ts`).
+ */
+class LazyIndex implements ProjectIndex {
+  constructor(
+    private readonly p: Project,
+    private readonly parts: Parts,
+  ) {}
+
+  /** The parts already built, for the next version to derive from. */
+  built(): Parts {
+    return this.parts;
+  }
+
+  get project(): Project {
+    return this.p;
+  }
+
+  private memo<T>(key: string, build: () => T): T {
+    if (key in this.parts) return this.parts[key] as T;
+    const value = build();
+    this.parts[key] = value;
+    return value;
+  }
+
+  private markingGroup(): MarkingGroup {
+    return this.memo('markingGroup', () => buildMarkingGroup(this.p));
+  }
+
+  private annotationGroup(): AnnotationGroup {
+    return this.memo('annotationGroup', () => buildAnnotationGroup(this.p));
+  }
+
+  private rootGroup(): RootGroup {
+    return this.memo('rootGroup', () =>
+      rootGroups(this.p, this.containers, this.markings, this.canvasRoots),
+    );
+  }
+
+  private specTables(): SpecTables {
+    return this.memo('specTables', () => specTablesOf(this.p.specializations));
+  }
+
+  get layers() {
+    return this.memo('layers', () => byId(this.p.layers));
+  }
+  get containers() {
+    return this.memo('containers', () => byId(this.p.containers));
+  }
+  get markings() {
+    return this.markingGroup().markings;
+  }
+  get arrows() {
+    return this.memo('arrows', () => byId(this.p.arrows));
+  }
+  get arrowsByMarking() {
+    return this.memo('arrowsByMarking', () => arrowsByEnd(this.p.arrows));
+  }
+  get anchoredBy() {
+    return this.markingGroup().anchoredBy;
+  }
+  get anchorOf() {
+    return this.markingGroup().anchorOf;
+  }
+  get annotations() {
+    return this.annotationGroup().annotations;
+  }
+  get entries() {
+    return this.memo('entries', () => {
+      const entries = new Map<string, ReadonlyMap<string, Entry>>();
+      for (const a of this.p.annotations) {
+        if (!entries.has(a.id)) entries.set(a.id, byId(a.entries));
+      }
+      return entries;
+    });
+  }
+  get children() {
+    return this.markingGroup().children;
+  }
+  get containersByParent() {
+    return this.memo('containersByParent', () => containersByParentOf(this.p.containers));
+  }
+  get canvasRoots() {
+    return this.markingGroup().canvasRoots;
+  }
+  get rootOf() {
+    return this.rootGroup().rootOf;
+  }
+  get containerRoots() {
+    return this.rootGroup().containerRoots;
+  }
+  get markingRoots() {
+    return this.rootGroup().markingRoots;
+  }
+  get annotationRoots() {
+    return this.rootGroup().annotationRoots;
+  }
+  get rootMembers() {
+    return this.rootGroup().rootMembers;
+  }
+  get roots() {
+    return this.rootGroup().roots;
+  }
+  get pageOf() {
+    return this.memo('pageOf', () => itemPages(this.p, this.containers, this.markings));
+  }
+  get rootsByPage() {
+    return this.memo('rootsByPage', () => rootsOnPages(this.p, this.roots, this.pageOf));
+  }
+  get variantsOf() {
+    return this.memo('variantsOf', () => variantGroups(this.p));
+  }
+  get perspectivesByRoot() {
+    return this.rootGroup().perspectivesByRoot;
+  }
+  get annotationsByMarking() {
+    return this.annotationGroup().annotationsByMarking;
+  }
+  get annotationsByOwner() {
+    return this.memo('annotationsByOwner', () => {
+      const byOwner = new Map<string, Annotation[]>();
+      for (const a of this.p.annotations) {
+        if (a.parentAnnotationId !== null) push(byOwner, a.parentAnnotationId, a);
+      }
+      return byOwner;
+    });
+  }
+  get specializations() {
+    return this.memo('specializations', () => byId(this.p.specializations));
+  }
+  get types() {
+    return this.specTables().types;
+  }
+  get specLayers() {
+    return this.specTables().specLayers;
+  }
+  get layersBySpecLayer() {
+    return this.memo('layersBySpecLayer', () => layersBySpecLayerOf(this.p.layers));
+  }
+}
+
+/** The versions indexed last, newest first: the candidates a new version derives its index from. */
+const RECENT_LIMIT = 4;
+let recent: WeakRef<Project>[] = [];
+const indexes = new WeakMap<Project, LazyIndex>();
+
+/** The parts of `prev` that `next` can reuse: shared by identity, or derived from the few items that differ. */
+function seedParts(prev: LazyIndex, next: Project): Parts {
+  const before = prev.project;
+  const have = prev.built();
+  const parts: Parts = {};
+  for (const [key, source] of SHARED_PARTS) {
+    if (key in have && source(before) === source(next)) parts[key] = have[key];
+  }
+  const markings =
+    'markingGroup' in have ? diffItems(before.markings, next.markings) : null;
+  const group =
+    markings && deriveMarkingGroup(have.markingGroup as MarkingGroup, markings);
+  if (group) parts.markingGroup = group;
+  const annotations =
+    'annotationGroup' in have ? diffItems(before.annotations, next.annotations) : null;
+  const annotationGroup =
+    annotations &&
+    deriveAnnotationGroup(have.annotationGroup as AnnotationGroup, annotations);
+  if (annotationGroup) parts.annotationGroup = annotationGroup;
+  if (markings && 'pageOf' in have && parts.containers && parts.arrowsByMarking) {
+    const arrowsByMarking = parts.arrowsByMarking as ReadonlyMap<
+      string,
+      readonly Arrow[]
+    >;
+    const pageOf = derivePageOf(
+      have.pageOf as ReadonlyMap<string, string>,
+      markings,
+      parts.containers as ReadonlyMap<string, ProjectContainer>,
+      (id) => arrowsByMarking.has(id),
+    );
+    if (pageOf) parts.pageOf = pageOf;
+  }
+  return parts;
+}
+
+function buildLazyIndex(p: Project): LazyIndex {
+  let parts: Parts = {};
+  for (const ref of recent) {
+    const candidate = ref.deref();
+    const prev = candidate && indexes.get(candidate);
+    if (!prev) continue;
+    // The newest version wins; an older one only fills what the newer ones could not give.
+    parts = { ...seedParts(prev, p), ...parts };
+    if ('markingGroup' in parts && 'annotationGroup' in parts) break;
+  }
+  const index = new LazyIndex(p, parts);
+  indexes.set(p, index);
+  recent = [new WeakRef(p), ...recent.filter((r) => r.deref() !== undefined)].slice(
+    0,
+    RECENT_LIMIT,
+  );
+  return index;
 }
 
 /**
@@ -409,8 +620,13 @@ export function memoByProject<T>(fn: (p: Project) => T): (p: Project) => T {
   };
 }
 
-/** Project index, built on the first query of each version. */
-export const projectIndex: (p: Project) => ProjectIndex = memoByProject(buildIndex);
+/**
+ * Project index, built on the first query of each version. A version that differs from a recent one by a few items
+ * shares its parts instead of building them again (`indexDerive.ts`).
+ */
+export function projectIndex(p: Project): ProjectIndex {
+  return indexes.get(p) ?? buildLazyIndex(p);
+}
 
 /**
  * The id already belongs to a marking, an arrow or a container (`projectIndex` treats them as a
