@@ -85,14 +85,18 @@ describe('#3534 — queue phases run targeted local tests; the full suite stays 
 
   it('item 5: the closing and the sync phases keep the full gates', () => {
     expect(item5).toContain('closing and the sync phases keep the full gates');
-    expect(item5).toContain('npm run lint && npm run typecheck && npm test && npm run build');
+    expect(item5).toContain(
+      'npm run lint && npm run typecheck && npm test && npm run build',
+    );
   });
 
   it('AGENTS.md: full gates outside the queue phases; phases and fixes point to item 5', () => {
     const line = read('AGENTS.md')
       .split('\n')
       .find((l) => l.startsWith('Before finishing any task'));
-    expect(line).toContain('npm run lint && npm run typecheck && npm test && npm run build');
+    expect(line).toContain(
+      'npm run lint && npm run typecheck && npm test && npm run build',
+    );
     expect(line).toContain('item 5 of "For the phase session"');
     expect(line).toContain('docs/FLOW.md');
   });
