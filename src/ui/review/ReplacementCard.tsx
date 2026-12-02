@@ -7,10 +7,12 @@ import {
   type ReviewTarget,
 } from '../../model';
 import { Button, IconButton } from '../controls';
+import { Notice } from '../Notice';
 import { useEditor } from '../EditorContext';
 import { DecisionMark } from './DecisionMark';
 import { NoteField, useHasNote } from './NoteField';
 import { pairPreviewPlan } from './previewPlan';
+import { IssueNotices } from './ReviewHeader';
 import { Thumb } from './ReviewPreview';
 import { replacementRows, sideName, sideType, type SideRead } from './replacementRows';
 import { setDecideEach } from './replacementUi';
@@ -75,6 +77,7 @@ export function ReplacementCard({ pair }: ReplacementCardProps) {
   if (!proposal) return null;
   const state = replacementState(proposal, pair);
   const open = proposal.status === 'open';
+  const locked = pair.changeIds.some((id) => d.situation.value.get(id)?.locked === true);
   const warning = warnings.find((w) => w.pair.removed === pair.removed);
   const oldName = sideName(before);
   const newName = sideName(after);
@@ -135,6 +138,12 @@ export function ReplacementCard({ pair }: ReplacementCardProps) {
           ))}
         </tbody>
       </table>
+      <IssueNotices target={target} ids={pair.changeIds} open={open} />
+      {locked && (
+        <Notice tone="warning" size="sm" icon="lock" title={t('review.locked.title')}>
+          <span>{t('review.locked.text')}</span>
+        </Notice>
+      )}
       {warning && (
         <p class="review-replacement-warning" role="status">
           {t('review.replacement.warning', { new: newName, old: oldName })}

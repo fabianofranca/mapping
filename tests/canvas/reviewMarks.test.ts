@@ -9,8 +9,12 @@ import {
   parseSpec,
   changeType,
   createMarking,
+  createPage,
   moveMarking,
+  moveRootsToPage,
+  pageOfItem,
   previewProject,
+  projectIndex,
   removeMarking,
   reviewTree,
   type Project,
@@ -19,6 +23,7 @@ import {
 import {
   partnerOutline,
   proposedDisplay,
+  removedOnPage,
   reviewMarks,
   type ReviewView,
 } from '../../src/canvas/reviewMarks';
@@ -478,6 +483,26 @@ describe('reviewMarks: what comes and what leaves per view (stage #3206, decisio
     const ids = p.changes.map((c) => c.id);
     const m = marks(p, base, 'both', { conflicts: ids });
     expect(m.removed[0]?.badges).toEqual(['conflict', 'removed']);
+  });
+});
+
+describe('removedOnPage: what leaves is cut to the open page (stage #3206 review)', () => {
+  it('keeps the removed ones of the open page only; a single page is not cut', () => {
+    const single = sampleProject();
+    const home = pageOfItem(single, 'M3');
+    expect(home).not.toBeNull();
+    const whole = marks(propose(single, removeMarking(single, 'M3')), single, 'both');
+    expect(removedOnPage(whole.removed, single, home ?? undefined)).toBe(whole.removed);
+
+    // Two pages: M3's container goes to the second page.
+    let base = createPage(single, { id: 'PG2', name: 'Second' });
+    const containerId = projectIndex(base).markings.get('M3')?.containerId ?? '';
+    base = moveRootsToPage(base, [containerId], 'PG2');
+    const m = marks(propose(base, removeMarking(base, 'M3')), base, 'both');
+    expect(m.removed.map((r) => r.id)).toEqual(['M3']);
+    expect(removedOnPage(m.removed, base, home ?? undefined)).toEqual([]);
+    expect(removedOnPage(m.removed, base, 'PG2')).toEqual(m.removed);
+    expect(removedOnPage(m.removed, base, undefined)).toBe(m.removed);
   });
 });
 

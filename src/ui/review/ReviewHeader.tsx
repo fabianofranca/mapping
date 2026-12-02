@@ -188,7 +188,7 @@ function exitLabel(
     : t(many, { count: ids.length });
 }
 
-function IssueNotices({
+export function IssueNotices({
   target,
   ids,
   open,

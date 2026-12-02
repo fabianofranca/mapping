@@ -1,4 +1,4 @@
-# Review: Both / Before / After — [Não lançado] (épico `epic/review-before-after`)
+# Review: Both / Before / After — 2026-12-02 (épico `epic/review-before-after`)
 
 ## Pendências
 
@@ -13,8 +13,20 @@
 
 ## Sincronização
 
-Nothing written yet to the **Mapping** artifact: the pending items above wait for the epic closing.
+Gravado no artefato **Mapping** on 2026-12-02: version 134 (content and index in one call, with `lastChange` filled in). Written:
+
+- **RV2:** `tokens.json` gained `cv-review-in` (`#4ade80`) and `cv-review-out` (`#ff8080`), the same in both themes, with a usage note and the contrast over `cv-halo` (4.63 and 3.32 over a white photo, 11.44 and 8.21 over a black one), and `size-review-thumb` (`132px`, RV6). `Canvas.md` (the token table and the review section: the three views, the in and out outlines, the badge corners, the RV3 labels and the legend), `Contraste.md` (a paragraph on the outlines and the rows of the new pairs) and the `CanvasMarking` and `Container` guides.
+- **RV1:** new guide `ReviewViewToggle`, plus `Segmented`, `ReviewBar`, `Atalhos.md` (`P` toggles Before and After) and `Revisao.md` (a new section on the canvas view Both / Before / After, in place of Current and Proposed).
+- **RV3:** the collision-free labels rule, in `Canvas.md` and the `CanvasMarking` guide.
+- **RV4:** the struck removed Tree row, in the `TreeRow` guide and `Revisao.md`.
+- **RV5:** new guides `ReviewSummary` and `WhatChanges`; `ReviewHeader`, `DecisionControl` and `Revisao.md` (the Details of an item now start with what changes).
+- **RV6:** new guide `ReviewPreview` (the Before and After thumbnails and the position sketch), plus `ImageCompare`.
+- **RV7:** new guide `ReplacementCard`, plus `ConfirmDialogs` (the `ReplacementApplyDialog`) and `Revisao.md`.
+- **RV8:** nothing to write to the artifact; the map in `docs/DESIGN-SYSTEM.md` already lists the five components.
+
+Contrast checked by computing the token values in the light and dark themes (the pairs are in `Contraste.md`); the new guides add no color or class.
 
 ## Ficou sem gravar
 
-The pending items above.
+- **Previews of the five new guides** (`ReviewViewToggle`, `ReviewSummary`, `WhatChanges`, `ReviewPreview`, `ReplacementCard`; RV1, RV5, RV6, RV7). Motivo: a preview is static HTML that needs the app classes (`.what-changes*`, `.review-thumb*`, `.rect-sketch*`, `.review-replacement*`, `.review-summary*`) and the artifact's `bundle.css` does not carry them; regenerating it is a `/design-sync` job (already listed under "Classes missing from `bundle.css`" in `docs/DESIGN-SYSTEM.md`), and a hand-copied preview would duplicate that CSS and could not be checked in a browser from this session. The five guides are written as "guide only, no preview".
+- **New states in the existing previews** of `TreeRow` (the struck removed row, RV4), `CanvasMarking` and `Container` (the `cv-review-in` and `cv-review-out` outlines of RV2; they still draw the hatch and the dotted ghost), `ReviewHeader` (the rejection hint beside the note button, RV5) and `ImageCompare`. Motivo: same as above (the preview CSS comes from the old bundle, which lacks the new rules) and these previews were not opened in a browser to size the cards; the guides of those components already describe the new states.

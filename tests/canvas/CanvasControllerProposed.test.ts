@@ -202,6 +202,9 @@ describe('CanvasController: Proposed view with components', () => {
     /** The faded group of what leaves (Both), at the bottom of the components layer. */
     const removedGroup = () =>
       internals.stage.getLayers()[1]?.findOne<Konva.Group>('.review-removed');
+    /** The faded images of what leaves (Both), at the bottom of the images layer. */
+    const removedImages = () =>
+      internals.stage.getLayers()[0]?.findOne<Konva.Group>('.review-removed-images');
     /** `true` if the node sits inside the faded group of what leaves. */
     const faded = (node: Konva.Node | undefined) => {
       for (let n = node?.getParent(); n; n = n.getParent()) {
@@ -229,6 +232,7 @@ describe('CanvasController: Proposed view with components', () => {
       controller,
       drawing,
       removedGroup,
+      removedImages,
       faded,
       texts,
       show,
@@ -487,8 +491,10 @@ describe('CanvasController: Proposed view with components', () => {
       expect(t.container.dataset.reviewRemoved).toBe(
         String(t.marks()?.removed.length ?? -1),
       );
-      // The container's background is drawn in the faded group; the marking T1 inside it has no drawing.
-      expect(t.removedGroup()?.find('Rect').length).toBeGreaterThan(0);
+      // The container's background is drawn in the faded images group, at the bottom of the images
+      // layer (under the container that takes its place); the marking T1 inside it has no drawing.
+      expect(t.removedImages()?.find('Rect').length).toBeGreaterThan(0);
+      expect(t.removedImages()?.zIndex()).toBe(0);
       expect(t.drawing('T1')).toBeUndefined();
       t.show('after');
       expect(t.marks()?.removed).toEqual([]);

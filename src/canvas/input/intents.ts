@@ -560,6 +560,8 @@ function insertRemovedMarkings(
     const space = r.containerId ?? null;
     const at = insertionPoint(chain, r, space === null ? canvasFirst : first, geometryOf);
     chain.splice(at, 0, { kind: 'marking', id: r.id });
+    // An insertion before the canvas space pushes it one place to the end.
+    if (space !== null && at <= canvasFirst) canvasFirst++;
     geometry.set(r.id, { containerId: space, rect: r.rect });
   }
 }

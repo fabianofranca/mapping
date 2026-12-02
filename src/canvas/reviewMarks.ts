@@ -9,6 +9,7 @@ import {
   dominantChangeType,
   findSpecType,
   isRecord,
+  pageOfItem,
   proposalImagePath,
   projectIndex,
   proposalIndex,
@@ -432,6 +433,18 @@ export function partnerOutline(
       ? IDENTITY_PLACEMENT
       : index.containers.get(marking.containerId)?.placement;
   return placement ? { id: marking.id, placement, rect: marking.rect } : null;
+}
+
+/** What leaves, cut to the open page (the Tree cuts it the same way); a single-page project is not cut. */
+export function removedOnPage(
+  removed: readonly ReviewShape[],
+  current: Project,
+  pageId: string | undefined,
+): readonly ReviewShape[] {
+  // A project with a single page is that page: nothing to cut.
+  if (pageId === undefined || current.pages.length <= 1) return removed;
+  const kept = removed.filter((shape) => pageOfItem(current, shape.id) === pageId);
+  return kept.length === removed.length ? removed : kept;
 }
 
 /** Badges that stay in view when the marking is small on screen (low zoom, many marks). */

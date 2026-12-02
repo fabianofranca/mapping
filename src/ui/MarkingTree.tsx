@@ -344,7 +344,7 @@ export function MarkingTree({
                   <span class={m.name === null ? 'tree-label muted' : 'tree-label'}>
                     {markingLabel(project, m)}
                   </span>
-                  <LayerDots dots={dots.get(m.id) ?? []} />
+                  {!gone && <LayerDots dots={dots.get(m.id) ?? []} />}
                 </button>,
                 gone
                   ? null

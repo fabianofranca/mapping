@@ -47,9 +47,9 @@ export const REVIEW_DOUBLE_STROKE = 3;
 export const REVIEW_DASH: readonly [number, number] = [6, 4];
 /** The solid line of what comes in review (`cv-review-in`: created, moved, resized; screen px). */
 export const REVIEW_IN_STROKE = 2;
-/** Stroke of the canvas marking's border (screen px): long dash and gap, unlike "to review". */
-/** Mask of the parts hung when the node is created: only the border (index 1 in `partsOf`). */
+/** Mask of the parts hung when the node is created: only the border (index 2 in `partsOf`). */
 const BORDER_ONLY = 0b000100;
+/** Stroke of the canvas marking's border (screen px): long dash and gap, unlike "to review". */
 const CANVAS_DASH: readonly [number, number] = [10, 6];
 
 /**

@@ -1131,6 +1131,22 @@ describe('the review chain: what leaves is selected where it is drawn (stage #32
     expect(ids(chain)).toEqual(['marking:N', 'image:I1', 'marking:Q']);
   });
 
+  it('a removed canvas marking stays after the container when a removed one inside the container is inserted first', () => {
+    const inner = removedMarking('M2', { x: 150, y: 150, width: 100, height: 100 });
+    const onCanvas: RemovedHit = {
+      entity: 'marking',
+      id: 'Q',
+      placement: IN_I1,
+      rect: { x: 0, y: 0, width: 900, height: 900 },
+      containerId: null,
+    };
+    const chain = reviewChain(preview, NONE, { x: 200, y: 200 }, undefined, undefined, [
+      onCanvas,
+      inner,
+    ]);
+    expect(ids(chain)).toEqual(['marking:M2', 'marking:N', 'image:I1', 'marking:Q']);
+  });
+
   it('a removed marking is not picked outside its rectangle or in another space', () => {
     expect(
       ids(reviewChain(preview, NONE, { x: 720, y: 500 }, undefined, undefined, [M1])),

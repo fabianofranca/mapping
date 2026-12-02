@@ -1,8 +1,10 @@
 // The faded layer of what leaves in the review's Both view (stage #3206, RV2): the image or
-// background of the removed containers and the component drawings of the removed markings, in ONE
-// group at the bottom of the components layer (under the drawings of what stays and what comes),
-// at `opacity.ancestor`. The outline, the struck name and the `−`
-// badge are the review renderer's. Konva details live here; the data comes from `removedGhost.ts`.
+// background of the removed containers and the component drawings of the removed markings, at
+// `opacity.ancestor`. The images go in a group at the bottom of the images layer (under the images
+// of what stays and what comes) and the drawings in a group at the bottom of the components layer
+// (under the drawings of what stays and what comes), so a removed container never covers the
+// container that takes its place. The outline, the struck name and the `−` badge are the review
+// renderer's. Konva details live here; the data comes from `removedGhost.ts`.
 import Konva from 'konva/lib/Core';
 import type { Placement, Rect } from '../../model';
 import type { ComponentLayerRenderer } from '../components/componentLayer';
@@ -19,10 +21,15 @@ export type RemovedFrame = Pick<
 const NO_DRAWINGS: Frame['drawings'] = new Map();
 
 export class RemovedGhostRenderer {
-  private readonly root = new Konva.Group({ listening: false, name: 'review-removed' });
-  private readonly imagesGroup = new Konva.Group({ listening: false });
+  private readonly imagesGroup = new Konva.Group({
+    listening: false,
+    name: 'review-removed-images',
+  });
   private readonly images: ImageRenderer;
-  private readonly drawingsGroup = new Konva.Group({ listening: false });
+  private readonly drawingsGroup = new Konva.Group({
+    listening: false,
+    name: 'review-removed',
+  });
   /** Born with the first ghost, so the palette it is built with is already the controller's. */
   private drawings: ComponentLayerRenderer | null = null;
   private palette: CanvasTokens['component'] | null = null;
@@ -31,10 +38,10 @@ export class RemovedGhostRenderer {
   private stale = false;
 
   constructor(
+    private readonly imageLayer: Konva.Layer,
     private readonly layer: Konva.Layer,
     private readonly makeDrawings: MakeDrawings,
   ) {
-    this.root.add(this.imagesGroup, this.drawingsGroup);
     this.images = new ImageRenderer(this.imagesGroup);
   }
 
@@ -51,7 +58,7 @@ export class RemovedGhostRenderer {
 
   /**
    * Updates the layer for `frame`. `placements` are the drawn project's (a removed container brings its
-   * own). Returns `true` if it touched any node (the layer needs a draw).
+   * own). Returns `true` if it touched any node (the image and component layers need a draw).
    */
   render(frame: RemovedFrame, placements: ReadonlyMap<string, Placement>): boolean {
     const ghost = frame.removedGhost ?? null;
@@ -67,10 +74,13 @@ export class RemovedGhostRenderer {
     this.stale = false;
     this.active = true;
     // Born on the first review that removes something, so nothing else changes the layer's children.
-    if (this.root.getParent() === null) this.layer.add(this.root);
-    this.root.moveToBottom();
-    this.root.visible(true);
-    this.root.opacity(tokens.opacity.ancestor);
+    if (this.imagesGroup.getParent() === null) this.imageLayer.add(this.imagesGroup);
+    if (this.drawingsGroup.getParent() === null) this.layer.add(this.drawingsGroup);
+    for (const group of [this.imagesGroup, this.drawingsGroup]) {
+      group.moveToBottom();
+      group.visible(true);
+      group.opacity(tokens.opacity.ancestor);
+    }
     const own = this.images.render({
       project: ghost.project,
       preview: null,
@@ -119,7 +129,8 @@ export class RemovedGhostRenderer {
     if (!this.active) return false;
     this.active = false;
     this.stale = false;
-    this.root.visible(false);
+    this.imagesGroup.visible(false);
+    this.drawingsGroup.visible(false);
     this.images.render({
       project: null,
       preview: null,
@@ -141,6 +152,7 @@ export class RemovedGhostRenderer {
 
   destroy(): void {
     this.drawings?.destroy();
-    this.root.destroy();
+    this.imagesGroup.destroy();
+    this.drawingsGroup.destroy();
   }
 }

@@ -91,6 +91,7 @@ import { pinHit, pinPlaces, pointCanvas, type PinPlace } from './commentPins';
 import {
   partnerOutline,
   proposedDisplay,
+  removedOnPage,
   reviewMarks,
   type ReviewCanvas,
   type ReplacementSelection,
@@ -381,7 +382,8 @@ export class CanvasController {
    * committed project, so pan and zoom never recompute it.
    */
   private readonly removedGhost = computed((): RemovedGhost | null => {
-    const review = this.reviewCanvas.value;
+    // The marks without the partner outline: selecting the other side of a pair redraws nothing here.
+    const review = this.reviewBase.value;
     const committed = this.store.committed.value;
     if (!review || review.view !== 'both' || review.removed.length === 0) return null;
     if (!committed) return null;
@@ -394,7 +396,7 @@ export class CanvasController {
    * reached. Only from the review marks, so pan and zoom never recompute it.
    */
   private readonly removedHits = computed((): readonly RemovedHit[] => {
-    const review = this.reviewCanvas.value;
+    const review = this.reviewBase.value;
     if (!review || review.view !== 'both' || review.removed.length === 0) return NO_HITS;
     const containers = new Set(
       review.removed.filter((s) => s.entity === 'image').map((s) => s.id),
@@ -465,7 +467,7 @@ export class CanvasController {
     const current = this.store.committed.value;
     const drawn = this.drawnProject.value;
     if (!proposal || !tree || !current || !drawn) return null;
-    return reviewMarks({
+    const marks = reviewMarks({
       proposal,
       tree,
       types: d.changeTypes.value,
@@ -475,6 +477,9 @@ export class CanvasController {
       current,
       drawn,
     });
+    // What leaves is cut to the open page, as the Tree does.
+    const removed = removedOnPage(marks.removed, current, this.page?.id.value);
+    return removed === marks.removed ? marks : { ...marks, removed };
   });
 
   /** The review marks plus the partner outline of the selected replacement side (a lookup; the marks do not recompute). */
@@ -725,6 +730,7 @@ export class CanvasController {
     };
     this.images = new ImageRenderer(imageLayer);
     this.removedRenderer = new RemovedGhostRenderer(
+      imageLayer,
       this.componentGroup,
       (parent, onLoaded) => this.newComponentLayer(parent, onLoaded),
     );
@@ -1438,10 +1444,9 @@ export class CanvasController {
       this.removedRenderer.isStale ||
       !sameFrame(last, frame, REMOVED_KEYS);
     if (redo) {
-      this.mark(
-        this.layers.components,
-        this.removedRenderer.render(frame, this.placements),
-      );
+      const touched = this.removedRenderer.render(frame, this.placements);
+      this.mark(this.layers.components, touched);
+      this.mark(this.layers.images, touched);
     } else if (moved) {
       const area = visibleArea(frame.size, frame.viewport);
       this.mark(

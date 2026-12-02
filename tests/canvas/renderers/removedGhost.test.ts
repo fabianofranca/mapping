@@ -37,7 +37,7 @@ describe('RemovedGhostRenderer', () => {
     const editor = editorFor();
     const parent = new Konva.Layer();
     const made = vi.fn(() => fakeDrawings().layer);
-    const renderer = new RemovedGhostRenderer(parent, made);
+    const renderer = new RemovedGhostRenderer(new Konva.Layer(), parent, made);
     // Nothing leaves: nothing is built and the layer's children are untouched.
     expect(made).not.toHaveBeenCalled();
     expect(renderer.render(frameOf(editor, { removedGhost: null }), new Map())).toBe(
@@ -49,6 +49,24 @@ describe('RemovedGhostRenderer', () => {
     expect(parent.findOne('.review-removed')?.opacity()).toBe(TOKENS.opacity.ancestor);
   });
 
+  it('the faded images sit at the bottom of the images layer, under the images that stay', () => {
+    const editor = editorFor();
+    const imageLayer = new Konva.Layer();
+    const stays = new Konva.Group({ name: 'stays' });
+    imageLayer.add(stays);
+    const renderer = new RemovedGhostRenderer(
+      imageLayer,
+      new Konva.Layer(),
+      () => fakeDrawings().layer,
+    );
+    renderer.render(frameOf(editor, { removedGhost: ghost() }), new Map());
+    const names = imageLayer.getChildren().map((c) => c.name());
+    expect(names).toEqual(['review-removed-images', 'stays']);
+    expect(imageLayer.findOne('.review-removed-images')?.opacity()).toBe(
+      TOKENS.opacity.ancestor,
+    );
+  });
+
   it('a new theme (another component palette) builds new drawings', () => {
     const editor = editorFor();
     const first = fakeDrawings();
@@ -57,7 +75,7 @@ describe('RemovedGhostRenderer', () => {
       .fn()
       .mockReturnValueOnce(first.layer)
       .mockReturnValueOnce(second.layer);
-    const renderer = new RemovedGhostRenderer(new Konva.Layer(), made);
+    const renderer = new RemovedGhostRenderer(new Konva.Layer(), new Konva.Layer(), made);
     renderer.render(frameOf(editor, { removedGhost: ghost() }), new Map());
     const dark = { ...TOKENS, component: { ...TOKENS.component } };
     renderer.render(frameOf(editor, { removedGhost: ghost(), tokens: dark }), new Map());
@@ -69,7 +87,11 @@ describe('RemovedGhostRenderer', () => {
   it('with no removed container, the drawn placements are handed over as they are (no copy)', () => {
     const editor = editorFor();
     const drawings = fakeDrawings();
-    const renderer = new RemovedGhostRenderer(new Konva.Layer(), () => drawings.layer);
+    const renderer = new RemovedGhostRenderer(
+      new Konva.Layer(),
+      new Konva.Layer(),
+      () => drawings.layer,
+    );
     const placements = new Map([['I1', { x: 0, y: 0, scale: 1 }]]);
     renderer.render(frameOf(editor, { removedGhost: ghost() }), placements);
     expect(drawings.render.mock.calls[0]?.[2]).toBe(placements);

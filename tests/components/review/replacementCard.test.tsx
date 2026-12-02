@@ -6,6 +6,7 @@ import {
   addAnnotation,
   createMarking,
   removeMarking,
+  setMarkingLocked,
   type Project,
 } from '../../../src/model';
 import { locale } from '../../../src/store/settings';
@@ -58,8 +59,13 @@ function heroProject(): { base: Project; after: Project } {
   return { base, after };
 }
 
-async function showCard(select: 'Hero' | 'Promo' = 'Hero'): Promise<ReviewHarness> {
-  const { base, after } = heroProject();
+async function showCard(
+  select: 'Hero' | 'Promo' = 'Hero',
+  lockHero = false,
+): Promise<ReviewHarness> {
+  const heroes = heroProject();
+  const { after } = heroes;
+  const base = lockHero ? setMarkingLocked(heroes.base, 'Hero', true) : heroes.base;
   const h = await openReviewHarness({ project: base, proposals: [propose(base, after)] });
   expect(h.review.open('P1').ok).toBe(true);
   act(() => h.review.select({ level: 'item', id: select }));
@@ -103,6 +109,11 @@ describe('the Replacement card', () => {
     cleanup();
     await showCard('Promo');
     expect(card()).toBeTruthy();
+  });
+
+  it('keeps the lock notice of the header on the card, so Accept replacement is not blind', async () => {
+    await showCard('Hero', true);
+    expect(within(card()).getByText(t('review.locked.title'))).toBeTruthy();
   });
 
   it('has the Before | After table: name, position and size first, then the annotation rows', async () => {
