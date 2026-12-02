@@ -89,6 +89,7 @@ import {
   markingDeletionImpact,
   nextLayerColor,
   pastedFileName,
+  natureOf,
   projectIndex,
   projectIssues,
   projectLayerFor,
@@ -165,6 +166,7 @@ import {
 import { MAX_BASE64_LENGTH, MIME, detectFormat } from './image/formats';
 import { builtinFontBook, measurerFor } from './image/textMeasurer';
 import { prepareImage } from './imagePrepare';
+import { isBlindOperation } from './batchLayoutFlush';
 import { Refs } from './items';
 import { containersNamed } from './markingList';
 import { describeModelError, modelErrorMessage } from './modelErrors';
@@ -209,6 +211,13 @@ export interface BatchIo {
    * from the whole proposed project): the arrows warning compares with it, not with what was already proposed.
    */
   readonly diskProject?: Project;
+  /**
+   * Test only (stage #3560, decision 7): lay the materialized trees out after every operation, as the batch did
+   * before the flushes. The default (`false`) defers the layout to the batch's flushes: before an operation that is
+   * not on the blind list (`mcp/batchLayoutFlush.ts`) and at the end. `tests/mcp/batchLayoutParity.test.ts` runs both
+   * modes and requires the same result.
+   */
+  readonly layoutEach?: boolean;
   now(): Date;
 }
 
@@ -444,6 +453,11 @@ function previousCopy(
 
 class Batch {
   private p: Project;
+  /**
+   * The last project the continuous layout ran over (stage #3560, decision 6): `p` is only ahead of it by the
+   * operations of the blind list, whose trees wait for the next flush (`layOutPending`).
+   */
+  private laidOut: Project;
   /** Aliases of the batch; an `import_format` step swaps in its own while its operations run. */
   private aliases = new Map<string, AliasTarget>();
   /** Index of the operation being applied (the paths of an `import_format` error). */
@@ -486,6 +500,7 @@ class Batch {
     private readonly io: BatchIo,
   ) {
     this.p = loaded.project;
+    this.laidOut = loaded.project;
     this.catalog = loaded.catalog ?? EMPTY_CATALOG;
     this.measurer = measurerFor(loaded.fonts ?? builtinFontBook());
   }
@@ -515,7 +530,9 @@ class Batch {
         if (alias !== undefined && alias === secondAlias) {
           throw new ToolError('duplicate-alias', `alias repeated in the batch: ${alias}`);
         }
-        const before = this.p;
+        // An operation that may read the geometry of a materialized tree finds the pending trees laid out.
+        if (!isBlindOperation(op, (ref) => this.isObservationMarking(ref)))
+          this.layOutPending();
         const step = await this.apply(op);
         this.checkRowAliases(step, [alias, secondAlias]);
         this.p = step.project;
@@ -564,14 +581,9 @@ class Batch {
         for (const [file, data] of step.imageFiles ?? []) this.imageFiles.set(file, data);
         this.takePackage(index, step);
         this.refreshCatalog(op, step);
-        // The continuous layout (stage #3136, decision 10): each operation leaves the trees it touched at their
-        // materialization, with the catalog the operation left (a library applied in this step included).
-        this.p = layoutAfterOperation(
-          before,
-          this.p,
-          this.catalog,
-          this.measurer,
-        ).project;
+        // The continuous layout (stage #3136, decision 10) at the batch's flushes (stage #3560): the trees this
+        // operation touched wait for the next flush, or are laid out now in the test-only `layoutEach` mode.
+        if (this.io.layoutEach === true) this.layOutPending();
         for (const [name, target] of step.rowAliases ?? [])
           this.aliases.set(name, target);
         for (const [n, item] of (step.created ?? []).entries()) {
@@ -590,6 +602,7 @@ class Batch {
         this.errors.push(this.describeError(index, op.op, error));
       }
     }
+    this.layOutPending();
     this.dropEmptiedLayers();
     const invariantIssues = validateProject(this.p).map(
       (issue) => `${issue.code}: ${issue.id}`,
@@ -610,6 +623,38 @@ class Batch {
       invariantIssues,
       catalog: this.catalog,
     };
+  }
+
+  /** Whether `ref` (an alias, id or reference) points to an existing, unanchored observation marking; anything else, so a failing reference, is not. */
+  private isObservationMarking(ref: string): boolean {
+    try {
+      const id = this.item(ref, 'm');
+      const marking = projectIndex(this.p).markings.get(id);
+      // An anchored marking is snapped again by the layout, so its rectangle may be pending too.
+      return (
+        marking !== undefined &&
+        marking.anchor == null &&
+        natureOf(this.p, id) === 'observation'
+      );
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * A flush of the continuous layout (stage #3560, decision 6): lays out the trees that changed since the last
+   * flush, with the batch's current catalog, through the same function as the per-operation layout (a delta of the
+   * two projects by identity). The same project when nothing is pending.
+   */
+  private layOutPending(): void {
+    if (this.p === this.laidOut) return;
+    this.p = layoutAfterOperation(
+      this.laidOut,
+      this.p,
+      this.catalog,
+      this.measurer,
+    ).project;
+    this.laidOut = this.p;
   }
 
   /**

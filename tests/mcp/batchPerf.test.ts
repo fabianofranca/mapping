@@ -1,12 +1,26 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { afterAll, describe, expect, it } from 'vitest';
 import { runBatch } from '../../mcp/batch';
+import { Roots } from '../../mcp/paths';
+import { findProject, loadProject, type LoadedProject } from '../../mcp/projects';
 import { createServer } from '../../mcp/server';
-import { serialize, type Project } from '../../src/model';
+import {
+  applySpecialization,
+  parseSpecText,
+  serialize,
+  type Project,
+} from '../../src/model';
 import { buildLargeProject } from '../model/largeProject';
 import { GROWTH_LIMIT, GROWTH_OPTIONS } from '../support/growth';
 import { NOW } from '../model/fixtures';
@@ -23,6 +37,8 @@ const BUDGET_1000_MS = 1000;
 const BUDGET_TOOL_1000_MS = 2000;
 /** `plan_changes` of 5,000 creations by `operationsFile` (AR3, decision 12): measured in the cloud at ~1.7 s, cap with ~3× headroom (as the 1,000 budget). */
 const BUDGET_TOOL_5000_MS = 5000;
+/** Stage #3560: the deferred layout against the per-operation one on 250 renames in one Box (measured in the cloud at ~15×; cap = a third). */
+const RENAME_SPEEDUP_FLOOR = 5;
 
 /** The i-th new marking of `I0`: on a grid below the fixture groups. */
 const newRect = (i: number) => ({
@@ -74,7 +90,130 @@ async function medianBatchMs(project: Project, count: number): Promise<number> {
   return median(times);
 }
 
+const MATERIALIZED_LIBRARY = resolve('tests/fixtures/materialized-size');
+
+/** The large project with the `materialized-size` library applied, loaded from a folder (project, catalog and fonts), as the server reads it. */
+async function loadMaterializedLarge(
+  root: string,
+  images: number,
+): Promise<LoadedProject> {
+  const parsed = parseSpecText(
+    readFileSync(join(MATERIALIZED_LIBRARY, 'materialized-size.spec.json'), 'utf8'),
+  );
+  if (!parsed.ok) throw new Error('invalid materialized-size');
+  const project = applySpecialization(buildLargeProject({ images }), parsed.spec, {
+    packageSpecName: 'materialized-size.spec.json',
+  });
+  const dir = join(root, 'grande');
+  mkdirSync(join(dir, 'specs'), { recursive: true });
+  cpSync(MATERIALIZED_LIBRARY, join(dir, 'specs', 'materialized-size'), {
+    recursive: true,
+  });
+  writeFileSync(join(dir, 'mapping.json'), serialize(project));
+  const roots = new Roots([root]);
+  return loadProject(roots, await findProject(roots, 'grande'));
+}
+
+const BATCH_IO = {
+  readSource: () => Promise.reject(new Error('no files')),
+  readSpecInput: () => Promise.reject(new Error('no files')),
+  takenImageFiles: new Set<string>(),
+  now: () => new Date(NOW),
+};
+
+/** One Box in `I0` with `count` labels `inside` it, laid out by the per-operation mode (the tree the renames below touch). */
+async function withBoxOf(loaded: LoadedProject, count: number): Promise<LoadedProject> {
+  const built = await runBatch(
+    loaded,
+    [
+      {
+        op: 'create_marking',
+        as: '$box',
+        container: 'mapping://grande/i/i0',
+        annotation: { type: 'materialized-size/box' },
+        rect: { x: 40, y: 2750, width: 120, height: 60 },
+      },
+      ...Array.from({ length: count }, () => ({
+        op: 'create_marking',
+        inside: '$box',
+        annotation: { type: 'materialized-size/label', values: { text: 'Ok' } },
+      })),
+    ] as never,
+    BATCH_IO as never,
+  );
+  expect(built.errors).toEqual([]);
+  boxId = (built.aliases.get('$box') as { id: string }).id;
+  return { ...loaded, project: built.project };
+}
+
+/** The Box `withBoxOf` built (the one batch at a time). */
+let boxId = '';
+
+/** `count` renames of the labels of the Box (a blind operation: it never reads the geometry of the tree it touches). */
+const renames = (project: Project, count: number) => {
+  const labels = project.markings.filter((m) => m.parentId === boxId);
+  return Array.from({ length: count }, (_, i) => ({
+    op: 'update_marking',
+    marking: labels[i % labels.length]!.id,
+    name: `Label ${i}`,
+  }));
+};
+
+async function renameBatchMs(
+  loaded: LoadedProject,
+  count: number,
+  layoutEach: boolean,
+): Promise<number> {
+  const start = performance.now();
+  const result = await runBatch(
+    loaded,
+    renames(loaded.project, count) as never,
+    { ...BATCH_IO, ...(layoutEach ? { layoutEach: true } : {}) } as never,
+  );
+  const ms = performance.now() - start;
+  expect(result.errors).toEqual([]);
+  expect(result.steps).toHaveLength(count);
+  return ms;
+}
+
 describe('MCP batch at scale', () => {
+  describe('materialized trees', () => {
+    const roots: string[] = [];
+    afterAll(() => {
+      for (const root of roots) rmSync(root, { recursive: true, force: true });
+    });
+
+    // Stage #3560, decisions 1 and 6: the layout is paid at the batch's flushes, not after every operation. A rename
+    // of a label re-lays out the whole Box (200 children) in the per-operation mode (`layoutEach`, test only: what the
+    // batch did before), so 250 renames cost 250 layouts of the tree; deferred, they cost the one at the end. The
+    // same batch in both modes, on the same project: the deferred one is several times faster (a machine-independent
+    // ratio; measured in the cloud at ~15×, the floor is a third of it).
+    budgetIt(
+      '250 renames of the labels of one Box: the deferred layout is at least 5× faster than the per-operation one',
+      OPTIONS,
+      async () => {
+        const root = mkdtempSync(join(tmpdir(), 'mapping-boxperf-'));
+        roots.push(root);
+        const loaded = await withBoxOf(await loadMaterializedLarge(root, 20), 200);
+        await renameBatchMs(loaded, 250, false); // warm-up
+        const deferred: number[] = [];
+        const each: number[] = [];
+        for (let i = 0; i < 3; i++) {
+          deferred.push(await renameBatchMs(loaded, 250, false));
+          each.push(await renameBatchMs(loaded, 250, true));
+        }
+        const [d, e] = [median(deferred), median(each)];
+        const speedup = e / d;
+        console.info(
+          `budget · 250 renames in one Box: deferred ${d.toFixed(0)} ms · per operation ${e.toFixed(0)} ms · ${speedup.toFixed(1)}× faster (floor ${RENAME_SPEEDUP_FLOOR}×)`,
+        );
+        expect(speedup, `deferred ${d} ms, per operation ${e} ms`).toBeGreaterThan(
+          RENAME_SPEEDUP_FLOOR,
+        );
+      },
+    );
+  });
+
   budgetIt(
     'creations in a container of a project of 10,000 markings: 250 → 1,000, ratio < 6×',
     OPTIONS,
