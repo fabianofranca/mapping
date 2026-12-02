@@ -137,7 +137,9 @@ test('1.4 Tree + Details: the cut has a hint and the summaries are not cut', asy
   // pt-BR kept: shared fixture data (proposalFixture.ts) asserted by other e2e specs
   await page.locator('.tree-row', { hasText: 'Header' }).first().click();
   await page.keyboard.press('Control+Shift+3');
-  await expect(page.locator('.annotations-none, .layer-group-head').first()).toBeVisible();
+  await expect(
+    page.locator('.annotations-none, .layer-group-head').first(),
+  ).toBeVisible();
   const report = await page.evaluate(() => {
     const cutNoTip: string[] = [];
     const sel = '.tool-window-title, .tree-label, .layer-name, .layer-group-name';

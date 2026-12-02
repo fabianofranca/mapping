@@ -10,7 +10,6 @@
   - the **"No annotation."** line with the **Add annotation…** button in place of the cards;
   - the **collapsed geometry of a materialized marking**: Annotations first, then the Marking and Anchor sections, collapsed from the start (their own state keys).
 
-
 Not written yet (the epic closing writes it).
 
 ## Ficou sem gravar

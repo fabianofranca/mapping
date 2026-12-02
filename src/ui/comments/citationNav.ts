@@ -1,4 +1,9 @@
-import { annotationsOf, projectIndex, type CitationTarget, type Project } from '../../model';
+import {
+  annotationsOf,
+  projectIndex,
+  type CitationTarget,
+  type Project,
+} from '../../model';
 import type { RevealTarget } from '../../store/reveal';
 import { selectThread } from '../../store/threadUi';
 import { expandSections, goToAnnotation } from '../../store/ui';

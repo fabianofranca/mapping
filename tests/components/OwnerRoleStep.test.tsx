@@ -1,7 +1,6 @@
-import { act, cleanup, screen, within } from '@testing-library/preact';
+import { act, cleanup, within } from '@testing-library/preact';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { t } from '../../src/i18n';
 import { locale } from '../../src/store/settings';
 import { goToAnnotation } from '../../src/store/ui';
 import { MarkingPanel } from '../../src/ui/MarkingPanel';

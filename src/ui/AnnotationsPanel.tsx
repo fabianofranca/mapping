@@ -245,7 +245,7 @@ export function AnnotationsPanel({
   const createLayer = (name: string, color: string) => {
     const result = actions.addLayerWithAnnotation(marking.id, name, color);
     if (!result.ok || !result.value) return;
-    const annotation = editor.store.project
+    const annotation = editor.review.derived.shownProject
       .peek()
       ?.annotations.find((a) => a.id === result.value);
     if (annotation) created(annotation.layerId, result);

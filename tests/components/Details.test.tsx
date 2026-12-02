@@ -456,6 +456,8 @@ describe('Details — a materialized marking (resizing by a field)', () => {
   };
 
   function renderPanel(harness: Harness, markingId: string) {
+    // A materialized marking's Marking section starts collapsed: these tests need it open.
+    harness.ui.collapsed.value = new Set();
     renderLive(harness, (p) => {
       const marking = p.markings.find((m) => m.id === markingId);
       const image = p.containers.find((i) => i.id === marking?.containerId);
