@@ -9,11 +9,15 @@
  *   `py = height − (y − yMin) / (yMax − yMin) × height` (larger values go up). A bound that is not
  *   given is the minimum or maximum of the valid points; when a min equals its max, every point sits
  *   in the middle of that axis; a min above its max flips the axis. Nothing is clamped.
+ * - `curve: "smooth"` joins the points of a run with the monotone cubic (`monotoneCurve.ts`), and the
+ *   area follows the same curve.
  * - A run with a single valid point draws nothing, and neither does a table with fewer than 2 valid
  *   points.
  * - The **area** closes each run down to the bottom edge of the box (`py = height`); the **line**
  *   keeps every run as a subpath.
  */
+
+import { monotonePath } from './monotoneCurve';
 
 export interface PolylinePoint {
   readonly x: number;
@@ -31,6 +35,8 @@ export interface PolylineBounds {
 export interface PolylineOptions {
   /** Flips the drawing horizontally inside the box (`mirror` in an `rtl` direction). */
   readonly mirror?: boolean;
+  /** `linear` (default): straight segments; `smooth`: the monotone curve of `monotoneCurve.ts`. */
+  readonly curve?: 'linear' | 'smooth';
 }
 
 /** The path data of the line and of the area; empty text when there is nothing to draw. */
@@ -95,18 +101,18 @@ function mapRun(
   range: Range,
   width: number,
   height: number,
-  mirror: boolean,
 ): PolylinePoint[] {
-  return run.map((point) => {
-    const across = fraction(point.x, range.xMin, range.xMax) * width;
-    return {
-      x: mirror ? width - across : across,
-      y: height - fraction(point.y, range.yMin, range.yMax) * height,
-    };
-  });
+  return run.map((point) => ({
+    x: fraction(point.x, range.xMin, range.xMax) * width,
+    y: height - fraction(point.y, range.yMin, range.yMax) * height,
+  }));
 }
 
-const at = (point: PolylinePoint): string => `${fmt(point.x)} ${fmt(point.y)}`;
+/** Where an x ends up: flipped inside the box when the drawing is mirrored. */
+type Flip = (x: number) => number;
+
+const at = (point: PolylinePoint, flip: Flip): string =>
+  `${fmt(flip(point.x))} ${fmt(point.y)}`;
 
 /** A mapped point that overflowed (a pinned range of 1e-320, a value of 1e308) is a gap: the run splits there. */
 function finiteRuns(run: readonly PolylinePoint[]): PolylinePoint[][] {
@@ -117,17 +123,27 @@ function finiteRuns(run: readonly PolylinePoint[]): PolylinePoint[][] {
   );
 }
 
-/** `M x y L x y …` through the mapped points. */
-function linePath(run: readonly PolylinePoint[]): string {
-  return run.map((point, i) => `${i === 0 ? 'M' : 'L'}${at(point)}`).join(' ');
+/** `M x y L x y …` through the mapped points, or the monotone curve through them. */
+function linePath(
+  run: readonly PolylinePoint[],
+  flip: Flip,
+  curve: 'linear' | 'smooth',
+): string {
+  if (curve === 'smooth') return monotonePath(run, flip);
+  return run.map((point, i) => `${i === 0 ? 'M' : 'L'}${at(point, flip)}`).join(' ');
 }
 
 /** The run closed down to the bottom edge of the box. */
-function areaPath(run: readonly PolylinePoint[], height: number): string {
+function areaPath(
+  run: readonly PolylinePoint[],
+  height: number,
+  flip: Flip,
+  curve: 'linear' | 'smooth',
+): string {
   const first = run[0] as PolylinePoint;
   const last = run[run.length - 1] as PolylinePoint;
-  const down = (point: PolylinePoint): string => at({ x: point.x, y: height });
-  return `${linePath(run)} L${down(last)} L${down(first)} Z`;
+  const down = (point: PolylinePoint): string => at({ x: point.x, y: height }, flip);
+  return `${linePath(run, flip, curve)} L${down(last)} L${down(first)} Z`;
 }
 
 /**
@@ -145,12 +161,12 @@ export function polylineGeometry(
   if (runs.length === 0) return { line: '', area: '' };
   const range = rangeOf(runs, bounds);
   const mapped = runs
-    .flatMap((run) =>
-      finiteRuns(mapRun(run, range, width, height, options.mirror === true)),
-    )
+    .flatMap((run) => finiteRuns(mapRun(run, range, width, height)))
     .filter((run) => run.length >= 2);
+  const flip: Flip = options.mirror === true ? (x) => width - x : (x) => x;
+  const curve = options.curve ?? 'linear';
   return {
-    line: mapped.map(linePath).join(' '),
-    area: mapped.map((run) => areaPath(run, height)).join(' '),
+    line: mapped.map((run) => linePath(run, flip, curve)).join(' '),
+    area: mapped.map((run) => areaPath(run, height, flip, curve)).join(' '),
   };
 }

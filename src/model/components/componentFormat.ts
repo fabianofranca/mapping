@@ -901,8 +901,8 @@ export interface PolylineTemplate extends TemplateNodeBase {
   readonly xMax?: Expr<number>;
   readonly yMin?: Expr<number>;
   readonly yMax?: Expr<number>;
-  /** `"linear"` (the default): straight segments. */
-  readonly curve?: Expr<'linear'>;
+  /** `"linear"` (the default): straight segments; `"smooth"`: the monotone cubic in x (decision 12 of #3436). */
+  readonly curve?: Expr<'linear' | 'smooth'>;
   /** Mirrors the drawing horizontally when the node's direction is `rtl` (default `false`). */
   readonly mirror?: BoolExpr;
 }

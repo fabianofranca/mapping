@@ -1,4 +1,5 @@
-// CL2 of #3436: Konva × MCP raster parity of a frame's `clipPath`, in a real Chromium. The Ticket (an evenodd path
+// CL2 and CL4 of #3436: Konva × MCP raster parity of a frame's `clipPath` and of the `polyline` node (the Line chart's two
+// linear series and the Sparkline's smooth curve with a gap), in a real Chromium. The Ticket (an evenodd path
 // with a hole, the frame's own gray fill whole outside it) and the Cutout (a speech bubble mirrored in `rtl`, with a
 // slot that crosses the path's edge) of `tests/fixtures/clip-path-chart/`, drawn by the app's canvas (Konva,
 // `renderScene`) and by the MCP raster (`paintScene`), over white, at 100% and 400%, and compared pixel by pixel with
@@ -122,6 +123,11 @@ const GRAY: Rgb = [0xd1, 0xd5, 0xdb];
 const BLUE: Rgb = [0x25, 0x63, 0xeb];
 const GREEN: Rgb = [0x16, 0xa3, 0x4a];
 const PINK: Rgb = [0xdb, 0x27, 0x77];
+const RED: Rgb = [0xdc, 0x26, 0x26];
+/** `#2563EB40` over white (the Line chart's revenue area) and `#7C3AED33` over white (the Sparkline's area). */
+const BLUE_AREA: Rgb = [200, 216, 250];
+const VIOLET: Rgb = [0x7c, 0x3a, 0xed];
+const VIOLET_AREA: Rgb = [229, 216, 251];
 
 async function draw(
   page: Page,
@@ -189,6 +195,19 @@ const TILE: Item = {
   rect: { x: 108, y: 12, width: 40, height: 40 },
 };
 
+/** The rows the component declares as its `preview`. */
+const preview = (name: string): Json => (component(name) as { preview: Json }).preview;
+const LINE_CHART: Item = {
+  component: component('line-chart'),
+  values: preview('line-chart'),
+  rect: { x: 0, y: 0, width: 320, height: 160 },
+};
+const SPARKLINE: Item = {
+  component: component('sparkline'),
+  values: preview('sparkline'),
+  rect: { x: 0, y: 0, width: 120, height: 32 },
+};
+
 for (const zoom of [1, 4]) {
   test.describe(`at ${zoom * 100}%`, () => {
     test('Ticket: the child is cut to the path with its hole, the gray fill stays whole', async ({
@@ -241,6 +260,51 @@ for (const zoom of [1, 4]) {
         probes,
       );
       expectParity(drawn, [PINK, PINK, PINK, GREEN]);
+    });
+
+    test('Line chart: the revenue line and area and the plain cost line, each on its own range', async ({
+      page,
+    }) => {
+      // The revenue vertex (192, 32) on its blue line, the cost vertex (128, 68) on its red line (above the revenue
+      // line there, so it is over white), the revenue area under its line at (100, 155), and the empty corner (40, 20).
+      const probes = [
+        { x: 192, y: 32 },
+        { x: 128, y: 68 },
+        { x: 100, y: 155 },
+        { x: 40, y: 20 },
+      ];
+      const drawn = await draw(
+        page,
+        [LINE_CHART],
+        { width: 320, height: 160 },
+        zoom,
+        probes,
+      );
+      expectParity(drawn, [BLUE, RED, BLUE_AREA, WHITE]);
+    });
+
+    test('Sparkline: a smooth curve on the pinned range, no overshoot, and a gap with nothing drawn', async ({
+      page,
+    }) => {
+      // The flat peak (34, 4) on the line and (34, 1) above it, white (a curve that overshot would paint it); the area
+      // under the first run at (20, 31); the gap between the runs at (68, 31) and (68, 10), white; and the area under
+      // the second run at (100, 31).
+      const probes = [
+        { x: 34, y: 4 },
+        { x: 34, y: 1 },
+        { x: 20, y: 31 },
+        { x: 68, y: 31 },
+        { x: 68, y: 10 },
+        { x: 100, y: 31 },
+      ];
+      const drawn = await draw(
+        page,
+        [SPARKLINE],
+        { width: 120, height: 32 },
+        zoom,
+        probes,
+      );
+      expectParity(drawn, [VIOLET, WHITE, VIOLET_AREA, WHITE, WHITE, VIOLET_AREA]);
     });
   });
 }

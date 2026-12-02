@@ -177,13 +177,17 @@ describe('polyline: what the parser refuses', () => {
     ]);
   });
 
-  it('accepts only `linear` as `curve` in this phase', () => {
-    expect(errorsOf(line({ curve: 'smooth' }))).toEqual([
-      `${AT}.curve: expected one of: linear`,
-    ]);
+  it('accepts `linear` and `smooth` as `curve`, and nothing else', () => {
+    expect(errorsOf(line({ curve: 'smooth' }))).toEqual([]);
+    expect(errorsOf(line({ curve: 'linear' }))).toEqual([]);
     expect(errorsOf(line({ curve: 'step' }))).toEqual([
-      `${AT}.curve: expected one of: linear`,
+      `${AT}.curve: expected one of: linear, smooth`,
     ]);
+    expect(
+      errorsOf(
+        line({ curve: { $if: { $field: 'on' }, then: 'smooth', else: 'linear' } }),
+      ),
+    ).toEqual([]);
   });
 
   it('is only allowed with formatVersion 4, at the node `type`', () => {

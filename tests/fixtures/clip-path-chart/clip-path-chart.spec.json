@@ -21,13 +21,75 @@
           "name": "Cutout",
           "component": "components/cutout.json",
           "fields": [],
-          "slots": [{ "id": "content", "name": "Content", "accepts": ["tile"], "max": 1 }]
+          "slots": [
+            {
+              "id": "content",
+              "name": "Content",
+              "accepts": ["tile"],
+              "max": 1
+            }
+          ]
         },
         {
           "id": "tile",
           "name": "Tile",
           "component": "components/tile.json",
-          "fields": [{ "key": "color", "type": "string", "default": "#DB2777" }]
+          "fields": [
+            {
+              "key": "color",
+              "type": "string",
+              "default": "#DB2777"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "chart",
+      "name": "Chart",
+      "color": "#7C3AED",
+      "annotationTypes": [
+        {
+          "id": "line-chart",
+          "name": "Line chart",
+          "component": "components/line-chart.json",
+          "fields": [
+            {
+              "key": "points",
+              "type": "table",
+              "columns": [
+                {
+                  "key": "day",
+                  "type": "number"
+                },
+                {
+                  "key": "revenue",
+                  "type": "number"
+                },
+                {
+                  "key": "cost",
+                  "type": "number"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "sparkline",
+          "name": "Sparkline",
+          "component": "components/sparkline.json",
+          "fields": [
+            {
+              "key": "series",
+              "type": "table",
+              "columns": [
+                {
+                  "key": "value",
+                  "type": "number"
+                }
+              ]
+            }
+          ]
         }
       ]
     }

@@ -1049,6 +1049,7 @@ describe('component.schema.json — the polyline node (stage #3436, CL3)', () =>
   it('accepts field, y, x, the range, curve, mirror and expressions, and the parser agrees', () => {
     for (const node of [
       { field: 'series', y: { $field: 'v' } },
+      { field: 'series', y: { $field: 'v' }, curve: 'smooth' },
       {
         field: 'series',
         x: { $field: 'k' },
@@ -1072,7 +1073,7 @@ describe('component.schema.json — the polyline node (stage #3436, CL3)', () =>
     for (const node of [
       { y: { $field: 'v' } },
       { field: 'series' },
-      { field: 'series', y: { $field: 'v' }, curve: 'smooth' },
+      { field: 'series', y: { $field: 'v' }, curve: 'step' },
       { field: 'series', y: { $field: 'v' }, d: 'M0 0' },
       { field: 'series', y: { $field: 'v' }, cornerRadius: 4 },
     ]) {

@@ -6,13 +6,19 @@ import type {
   FieldValues,
 } from '../../src/model/components/componentFormat';
 import { approximateMeasurer, instantiate } from '../../src/model/components/instantiate';
-import type { FrameNode, SceneNode } from '../../src/model/components/scene';
+import type {
+  FrameNode,
+  GroupNode,
+  PathNode,
+  SceneNode,
+} from '../../src/model/components/scene';
 import { validateLibrary, type LibraryFile } from '../../src/model/library';
 import { SPEC_FORMAT_VERSION } from '../../src/model/spec';
 
-// The `clip-path-chart` fixture library (stage #3436, CL2): the Ticket, the Cutout and the Tile show a frame's
-// `clipPath` (an evenodd hole, a mirrored speech bubble and a slot that crosses the path's edge). The numbers
-// pinned here are the probe points `tests/mcp/sceneRasterClipPath.test.ts` and the parity spec read.
+// The `clip-path-chart` fixture library (stage #3436, CL2 and CL4): the Ticket, the Cutout and the Tile show a frame's
+// `clipPath` (an evenodd hole, a mirrored speech bubble and a slot that crosses the path's edge); the Line chart and the
+// Sparkline show the `polyline` node (two linear series, and a smooth pinned one with a gap). The numbers pinned here are
+// the probe points `tests/mcp/sceneRasterClipPath.test.ts` and the parity spec read.
 
 const DIR = 'tests/fixtures/clip-path-chart';
 const read = (path: string): string => readFileSync(join(DIR, path), 'utf8');
@@ -48,14 +54,31 @@ function scene(name: string, values: FieldValues = {}): FrameNode {
   return root;
 }
 
+/** The rows the component declares as its `preview` (what the parity spec draws). */
+const preview = (name: string): FieldValues =>
+  (component(name) as { preview: FieldValues }).preview;
+
+/** The `path` children (`area`, `line`) of each polyline group of a chart component, by group name. */
+function polylines(name: string): Record<string, Record<string, string>> {
+  const root = scene(name, preview(name));
+  return Object.fromEntries(
+    (root.children as GroupNode[]).map((group) => [
+      group.name,
+      Object.fromEntries(
+        (group.children as PathNode[]).map((path) => [path.name, path.d]),
+      ),
+    ]),
+  );
+}
+
 describe('the clip-path-chart fixture', () => {
   const report = validateLibrary({ files: pkg() });
 
-  it('validates with zero errors and zero warnings, three types', () => {
+  it('validates with zero errors and zero warnings, five types', () => {
     expect(report.errors).toEqual([]);
     expect(report.warnings).toEqual([]);
     expect(report.ok).toBe(true);
-    expect(report.summary.types).toBe(3);
+    expect(report.summary.types).toBe(5);
   });
 
   it('is at the current specialization formatVersion', () => {
@@ -117,5 +140,83 @@ describe('the clip-path-chart fixture', () => {
       { type: 'solid', color: '#112233' },
     ]);
     expect(component('tile').size).toEqual({ width: 40, height: 40 });
+  });
+
+  it('Line chart: 320 × 160, a Points table with day, revenue and cost, two linear series on the range of their data', () => {
+    const file = component('line-chart');
+    expect(file.size).toEqual({ width: 320, height: 160 });
+    const spec = JSON.parse(read('clip-path-chart.spec.json')) as {
+      layers: {
+        annotationTypes: {
+          id: string;
+          fields: { key: string; columns?: { key: string }[] }[];
+        }[];
+      }[];
+    };
+    const type = spec.layers
+      .flatMap((l) => l.annotationTypes)
+      .find((t) => t.id === 'line-chart');
+    expect(type?.fields[0]?.key).toBe('points');
+    expect(type?.fields[0]?.columns?.map((c) => c.key)).toEqual([
+      'day',
+      'revenue',
+      'cost',
+    ]);
+    const root = scene('line-chart', preview('line-chart'));
+    const [revenue, cost] = root.children as GroupNode[];
+    expect([revenue?.name, cost?.name]).toEqual(['revenue', 'cost']);
+    const [area, line] = revenue?.children as PathNode[];
+    expect(area?.fills).toEqual([{ type: 'solid', color: '#2563EB40' }]);
+    expect(line?.stroke).toMatchObject({
+      paints: [{ type: 'solid', color: '#2563EB' }],
+      width: 2,
+    });
+    // The cost has no fill: only its line.
+    expect((cost?.children as PathNode[]).map((p) => p.name)).toEqual(['line']);
+    expect((cost?.children[0] as PathNode).stroke).toMatchObject({
+      paints: [{ type: 'solid', color: '#DC2626' }],
+      width: 2,
+    });
+  });
+
+  it('Line chart: pins the points the probes of the parity spec were chosen on', () => {
+    // Revenue (20, 45, 30, 80, 65, 95) and cost (15, 25, 35, 30, 50, 45) on days 1 to 6, each on its own range, in the
+    // 320 × 160 box. Probes: the revenue vertex (192, 32), the cost vertex (128, 68.57), the area under the revenue
+    // line at (100, 155) and the empty corner (40, 20); editing a number means moving the probes in
+    // `tests/e2e/clipPathChartParity.spec.ts`.
+    const { revenue, cost } = polylines('line-chart');
+    expect(revenue?.line).toBe(
+      'M0 160 L64 106.6667 L128 138.6667 L192 32 L256 64 L320 0',
+    );
+    expect(revenue?.area).toBe(`${revenue?.line} L320 160 L0 160 Z`);
+    expect(cost?.line).toBe(
+      'M0 160 L64 114.2857 L128 68.5714 L192 91.4286 L256 0 L320 22.8571',
+    );
+    expect(cost?.area).toBeUndefined();
+  });
+
+  it('Sparkline: 120 × 32, smooth on a pinned 0 to 100 range, a gap at the fifth row', () => {
+    const file = component('sparkline');
+    expect(file.size).toEqual({ width: 120, height: 32 });
+    const node = (file.template as unknown as { children: Record<string, unknown>[] })
+      .children[0];
+    expect(node).toMatchObject({ type: 'polyline', curve: 'smooth', yMin: 0, yMax: 100 });
+    const rows = preview('sparkline').series as { value: number | null }[];
+    expect(rows).toHaveLength(8);
+    expect(rows.filter((r) => r.value === null)).toHaveLength(1);
+    expect(rows[4]?.value).toBeNull();
+  });
+
+  it('Sparkline: pins the two smooth runs the probes of the parity spec were chosen on', () => {
+    // Rows 0 to 3 and 5 to 7 (x is the row index, 0 to 7 across 120): the first run peaks at (34.2857, 4.8) (value 85
+    // on the 0 to 100 range), then it ends at (51.4286, 14.4) and the second starts at (85.7143, 22.4); the gap between
+    // them is empty. The peak is flat (no overshoot above it).
+    const { trend } = polylines('sparkline');
+    expect(trend?.line).toBe(
+      'M0 28.8 C5.7143 26 11.4286 23.2 17.1429 19.2 C22.8571 15.2 28.5714 4.8 34.2857 4.8 C40 4.8 45.7143 9.6 51.4286 14.4 ' +
+        'M85.7143 22.4 C91.4286 16 97.1429 9.6 102.8571 9.6 C108.5714 9.6 114.2857 17.6 120 25.6',
+    );
+    expect(trend?.area).toContain('L51.4286 32 L0 32 Z M85.7143 22.4');
+    expect(trend?.area?.endsWith('L120 32 L85.7143 32 Z')).toBe(true);
   });
 });
