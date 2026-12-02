@@ -135,4 +135,4 @@ Para mapear, revisar propostas e escrever especializações, abra o agente nesta
 
 ## Referência
 
-Servidor e tools: `docs/MCP.md` e `docs/AGENT-GUIDE.md` do Mapping. Formato da especialização: `docs/SPEC-FORMAT.md`. Skill: `.claude/skills/spec-author/SKILL.md` no repositório do Mapping (a fonte do `SKILL.md` que cada release publica e o `setup.sh` traz).
+Servidor e tools: `docs/MCP.md` e `docs/AGENT-GUIDE.md` do Mapping. Formato da especialização: `docs/SPEC-FORMAT.md`. Skill: `.agents/skills/spec-author/SKILL.md` no repositório do Mapping (a fonte do `SKILL.md` que cada release publica e o `setup.sh` traz).

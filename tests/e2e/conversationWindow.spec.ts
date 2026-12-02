@@ -1,14 +1,15 @@
 import { expect, test, type Page } from '@playwright/test';
 import JSZip from 'jszip';
-import { addContainer, createMarking, createProject, serialize } from '../../src/model';
+import { addContainer, createMarking, serialize } from '../../src/model';
 import { blocksPng } from './png';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 // Stage #1881, phase CV1: the Conversation window stacked under Details in the right column.
 
 const NOW = '2026-11-18T12:00:00.000Z';
 
 async function zip(): Promise<Buffer> {
-  let p = createProject({
+  let p = projectWithLayer({
     name: 'Conversation',
     now: NOW,
     firstLayer: { id: 'L1', name: 'Components', color: '#1e88e5' },

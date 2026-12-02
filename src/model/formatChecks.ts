@@ -106,7 +106,6 @@ function memoryOf(
   const empty = createProject({
     name: spec.id,
     now: new Date(0).toISOString(),
-    firstLayer: { id: crypto.randomUUID(), name: 'Layer 1', color: '#D32F2F' },
   });
   const applied = applySpecialization(empty, spec, { packageSpecName: pkg.specPath });
   const file = `specs/${spec.id}/${pkg.specPath}`;

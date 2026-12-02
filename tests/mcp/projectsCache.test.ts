@@ -11,13 +11,9 @@ import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { describe, expect, it, vi } from 'vitest';
-import {
-  applySpecialization,
-  createProject,
-  parseSpecText,
-  serialize,
-} from '../../src/model';
+import { applySpecialization, parseSpecText, serialize } from '../../src/model';
 import { NOW } from '../model/fixtures';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 // `loadProject` (decision 7 of the stage): the `mapping.json` is parsed once; the catalog and the
 // sources are cached by path, size and `mtime`; `list_projects` does not parse sources.
@@ -99,7 +95,7 @@ function workspace() {
   const parsed = parseSpecText(JSON.stringify(spec));
   if (!parsed.ok) throw new Error(`invalid spec: ${JSON.stringify(parsed)}`);
   const project = applySpecialization(
-    createProject({
+    projectWithLayer({
       name: 'Screens',
       now: NOW,
       firstLayer: { id: LAYER, name: 'Layer 1', color: '#D32F2F' },

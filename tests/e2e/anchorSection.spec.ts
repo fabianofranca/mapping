@@ -4,11 +4,11 @@ import JSZip from 'jszip';
 import {
   addContainer,
   createMarking,
-  createProject,
   serialize,
   setMarkingAnchor,
 } from '../../src/model';
 import { blocksPng } from './png';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 // Anchor in the app (R4, stage #1096): the Anchor section of Details and Snap, in a narrow panel
 // (900 px): the Offset fields fit, Side and Alignment save and Snap moves the marking
@@ -20,7 +20,7 @@ const NOW = '2026-11-13T12:00:00.000Z';
 
 /** A container with the `Target` and the `Anchored` (already anchored to it, far away, no component). */
 async function anchoredZip(): Promise<Buffer> {
-  let p = createProject({
+  let p = projectWithLayer({
     name: 'Anchor',
     now: NOW,
     firstLayer: { id: 'L1', name: 'Componentes', color: '#1e88e5' },

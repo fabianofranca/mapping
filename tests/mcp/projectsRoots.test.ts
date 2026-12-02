@@ -2,10 +2,11 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { createProject, serialize } from '../../src/model';
+import { serialize } from '../../src/model';
 import { Roots } from '../../mcp/paths';
 import { findProject } from '../../mcp/projects';
 import { NOW } from '../model/fixtures';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 describe('findProject with several roots', () => {
   it('finds the project that only exists in the second root, even if the folder exists (without a project) in the first', async () => {
@@ -16,7 +17,7 @@ describe('findProject with several roots', () => {
     writeFileSync(
       join(second, 'apps', 'cadastro', 'mapping.json'),
       serialize(
-        createProject({
+        projectWithLayer({
           name: 'Cadastro',
           now: NOW,
           firstLayer: { id: 'L1', name: 'Layer 1', color: '#D32F2F' },

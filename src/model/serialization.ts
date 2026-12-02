@@ -146,7 +146,6 @@ export function serialize(p: Project): string {
     perspectives: p.perspectives.map((x) => ({
       id: x.id,
       name: x.name,
-      hiddenLayers: [...x.hiddenLayers],
       items: x.items.map((item) => ({ root: item.root, x: item.x, y: item.y })),
       // Written only when the perspective has layouts of its own (v28).
       ...(x.arrows && x.arrows.length > 0

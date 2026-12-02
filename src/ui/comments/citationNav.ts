@@ -1,22 +1,28 @@
-import { projectIndex, type CitationTarget, type Project } from '../../model';
+import {
+  annotationsOf,
+  projectIndex,
+  type CitationTarget,
+  type Project,
+} from '../../model';
 import type { RevealTarget } from '../../store/reveal';
 import { selectThread } from '../../store/threadUi';
 import { expandSections, goToAnnotation } from '../../store/ui';
 import type { EditorContextValue } from '../EditorContext';
 import { openReviewIn } from '../review/useReviewCommands';
 import { navigateTo } from '../pageNavigation';
-import { openToolWindow } from '../toolWindowLayout';
 
 // Click on a citation chip (Comments stage, CM5): leads to the target reusing what the
 // rest of the app already does (selection, go to the annotation, pick the thread, open the review).
 
 type PartTarget = Extract<CitationTarget, { kind: 'field' | 'entry' | 'row' }>;
 
-function goToLayer(editor: EditorContextValue, id: string): void {
+/** A layer's chip opens its card in Details when the selected item has one; otherwise it does nothing. */
+function goToLayer(editor: EditorContextValue, project: Project, id: string): void {
   const { ui } = editor;
-  editor.layers.show(id);
+  const selected = ui.selection.peek();
+  if (selected === null || selected.kind === 'image') return;
+  if (annotationsOf(project, selected.id, id).length === 0) return;
   expandSections(ui, [{ kind: 'annotations' }, { kind: 'layer', id }]);
-  openToolWindow('layers');
 }
 
 /** Field and row focus the annotation's field; the pair only the annotation. */
@@ -28,7 +34,7 @@ function goToPart(
   const annotation = projectIndex(project).annotations.get(target.annotationId);
   if (!annotation) return;
   const field = target.kind === 'entry' ? null : target.key;
-  goToAnnotation(editor.ui, annotation, field, project, editor.layers.show);
+  goToAnnotation(editor.ui, annotation, field, project);
 }
 
 function goToItem(
@@ -42,7 +48,7 @@ function goToItem(
   const { ui } = editor;
   if (target.kind === 'annotation') {
     const annotation = projectIndex(project).annotations.get(target.id);
-    if (annotation) goToAnnotation(ui, annotation, null, project, editor.layers.show);
+    if (annotation) goToAnnotation(ui, annotation, null, project);
     return;
   }
   ui.selection.value = {
@@ -71,7 +77,7 @@ function revealTargetOf(
 
 /**
  * Goes to the cited target: marking, container and arrow are selected; annotation, field, pair and
- * row take focus to the annotation (and the field); the layer is shown in the Layers window; the
+ * row take focus to the annotation (and the field); the
  * thread is picked and the proposal opens in review. A target that no longer exists does nothing.
  * An item on another page opens the page first (and the Completa, if the perspective hides it): the
  * project in view is read after that, so it already has the item.
@@ -94,7 +100,7 @@ function goTo(
 ): void {
   switch (target.kind) {
     case 'layer':
-      return goToLayer(editor, target.id);
+      return goToLayer(editor, project, target.id);
     case 'thread':
       return goToThread(editor, project, target.id);
     case 'field':

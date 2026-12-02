@@ -12,7 +12,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   addContainer,
   applySpecialization,
-  createProject,
   parseSpecText,
   serialize,
 } from '../../src/model';
@@ -22,6 +21,7 @@ import type { Operation } from '../../mcp/operations';
 import { Roots } from '../../mcp/paths';
 import { findProject, loadProject, type LoadedProject } from '../../mcp/projects';
 import { NOW } from '../model/fixtures';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 // CL1, finding 1.2 (#1890): an anchored `dropdown-menu` created without `rect` is born at the size of the drawing
 // with the rows the batch itself provides (the `items` table), not that of the empty menu (112 × 16).
@@ -42,7 +42,7 @@ beforeAll(async () => {
     readFileSync(join(LIBRARY, 'material3-compose.spec.json'), 'utf8'),
   );
   if (!parsed.ok) throw new Error('material3-compose is invalid');
-  let p = createProject({
+  let p = projectWithLayer({
     name: 'Screens',
     now: NOW,
     firstLayer: { id: LAYER, name: 'Layer 1', color: '#D32F2F' },

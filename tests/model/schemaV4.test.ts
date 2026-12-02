@@ -106,7 +106,7 @@ describe('migration v3 → v4', () => {
     if (!result.ok) throw new Error(JSON.stringify(result.error));
     expect(result.migratedFrom).toBe(3);
     const p = result.project;
-    expect(p.schemaVersion).toBe(28);
+    expect(p.schemaVersion).toBe(29);
     expect(p.specializations).toEqual([]);
     expect(p.layers.every((l) => l.spec === null)).toBe(true);
     expect(p.annotations.every((a) => a.type === null && a.values === null)).toBe(true);
@@ -125,7 +125,7 @@ describe('migration v3 → v4', () => {
     const first = deserialize(v3Text());
     if (!first.ok) throw new Error('failed');
     const saved = serialize(first.project);
-    expect(JSON.parse(saved).schemaVersion).toBe(28);
+    expect(JSON.parse(saved).schemaVersion).toBe(29);
     const again = deserialize(saved);
     if (!again.ok) throw new Error('failed');
     expect(serialize(again.project)).toBe(saved);
@@ -572,11 +572,11 @@ describe('removing a specialization', () => {
     expect(issueCodes(after, 'AIE')).toEqual(['broken-ref:dado']);
   });
 
-  it('deleting data cannot leave the project without layers', () => {
+  it('deleting the last specialization can leave the project without layers', () => {
     let p = specProject();
-    p = removeLayer(removeLayer(p, 'L1'), 'LM');
+    p = p.layers.filter((l) => !l.spec).reduce((acc, l) => removeLayer(acc, l.id), p);
     p = removeSpecialization(p, 'data-model', 'delete');
-    expect(codeOf(() => removeSpecialization(p, 'sdui', 'delete'))).toBe('last-layer');
+    expect(removeSpecialization(p, 'sdui', 'delete').layers).toEqual([]);
     expect(removeSpecialization(p, 'sdui', 'convert').layers.every((l) => !l.spec)).toBe(
       true,
     );

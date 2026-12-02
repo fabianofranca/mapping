@@ -9,7 +9,7 @@ import {
   specFiles,
   type Project,
 } from '../../src/model';
-import { sampleProject } from './fixtures';
+import { sampleProject, withoutEmptyFreeLayers } from './fixtures';
 import { legacyJson } from './legacyShape';
 import {
   LEGACY_CODE_VALUE,
@@ -42,17 +42,17 @@ describe('migration v8 → v9 (removed code field)', () => {
     expect(result.migratedFrom).toBe(8);
     expect(result.readOnly).toBe(false);
     expect(result.specWarnings).toEqual([]);
-    expect(result.project.schemaVersion).toBe(28);
+    expect(result.project.schemaVersion).toBe(29);
     expect(screenValues(result.project)).toEqual({ nome: 'Cadastro', rota: '/cadastro' });
     // The same project as before the field, with the copy read without it.
-    expect(result.project).toEqual(codeProject());
+    expect(result.project).toEqual(withoutEmptyFreeLayers(codeProject()));
     expect(getAnnotationIssues(result.project, 'AS')).toEqual([]);
   });
 
   it('writes the current version without the values, and re-reading is stable (with the old copy in specs/)', () => {
     const { text, specs } = legacyCodeFiles();
     const saved = serialize(load(text, specs).project);
-    expect(JSON.parse(saved).schemaVersion).toBe(28);
+    expect(JSON.parse(saved).schemaVersion).toBe(29);
     expect(saved).not.toContain('implementacao');
     expect(saved).not.toContain('CadastroScreen');
     const again = load(saved, specs);
@@ -64,13 +64,13 @@ describe('migration v8 → v9 (removed code field)', () => {
     for (const p of [sampleProject(), codeProject()]) {
       const result = load(v8Text(p), specFiles(p));
       expect(result.migratedFrom).toBe(8);
-      expect(result.project).toEqual(p);
+      expect(result.project).toEqual(withoutEmptyFreeLayers(p));
     }
     // The copy with the field declared, but without a value stored on the annotation: nothing to discard.
     const p = codeProject();
     const specs = specFiles(p);
     specs.set('specs/sdui.json', legacySduiText());
-    expect(load(v8Text(p), specs).project).toEqual(p);
+    expect(load(v8Text(p), specs).project).toEqual(withoutEmptyFreeLayers(p));
   });
 
   it('only discards the keys that the copy declares with the removed type, in its types', () => {

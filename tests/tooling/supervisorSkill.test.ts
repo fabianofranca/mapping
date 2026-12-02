@@ -30,7 +30,9 @@ function typeAItems(text: string): string[] {
 
 describe('skill supervisionar-fila (decision 19)', () => {
   it('has the frontmatter with name and description', () => {
-    const m = SKILL.match(/^---\nname: supervisionar-fila\ndescription: (.+)\n---\n/);
+    const m = SKILL.match(
+      /^---\nname: supervisionar-fila\ndescription: (.+)\n[\s\S]*?---\n/,
+    );
     expect(m).not.toBeNull();
     expect(m![1]!.length).toBeGreaterThan(40);
   });
@@ -69,7 +71,7 @@ describe('skill supervisionar-fila (decision 19)', () => {
 
   it('the description says what the resume with no arguments does, in up to ~500 characters', () => {
     const d = SKILL.match(
-      /^---\nname: supervisionar-fila\ndescription: (.+)\n---\n/,
+      /^---\nname: supervisionar-fila\ndescription: (.+)\n[\s\S]*?---\n/,
     )![1]!;
     expect(d.length).toBeLessThanOrEqual(500);
     expect(d).toContain('with no arguments');
@@ -113,9 +115,9 @@ describe('skill supervisionar-fila (decision 19)', () => {
   it('## Requests to the coordinator: the reading of each turn is that of decision 13', () => {
     const s = section(SKILL, '## Requests to the coordinator');
     const reading = s.split('\n').find((l) => l.startsWith('- **Reading:**'))!;
-    expect(reading).toContain('ArtifactData');
+    expect(reading).toContain('publish-page');
     expect(reading).toContain('datasets');
-    expect(reading).toContain('out_dir');
+    expect(reading).toContain('local file');
     expect(reading).toContain('requests --desde');
     expect(reading).toContain('roles --sessao');
   });
@@ -127,7 +129,7 @@ describe('skill supervisionar-fila (decision 19)', () => {
     expect(s).toContain('Mapping Fila');
     expect(s).toContain('Fila de desenvolvimento');
     expect(s).toContain('limit: 50');
-    expect(s).toContain("predecessor's `get_session`");
+    expect(s).toContain("predecessor's `read-session`");
   });
 
   it('## Session switch: size, baseline, reminder, switch on return and the five states (decisions 3 and 6 to 8)', () => {
@@ -150,8 +152,8 @@ describe('skill supervisionar-fila (decision 19)', () => {
     expect(s).toContain(
       "/supervisionar-fila retomar anterior=<this session's id> painel=<url>",
     );
-    expect(s).toContain('archive_session');
-    expect(s).toContain('delete_trigger');
+    expect(s).toContain('archive-session');
+    expect(s).toContain('cancel-wakeup');
     expect(s).toContain('Supervisão acima de 50% e sem vaga na linhagem');
     expect(s).toContain('kind=supervisor');
   });
@@ -162,7 +164,7 @@ describe('skill supervisionar-fila (decision 19)', () => {
     for (const tipo of ['decisao', 'issue', 'agendamento', 'licao']) {
       expect(s).toContain(`\`${tipo}\``);
     }
-    expect(s).toContain('ArtifactData');
+    expect(s).toContain('publish-page');
     expect(s).toContain('if_version');
     expect(s).toContain('artifact-design');
     expect(s).toContain('migra');
@@ -177,13 +179,13 @@ describe('skill supervisionar-fila (decision 19)', () => {
   it('review: migration on the first resume, watch schedules, new session and full read', () => {
     const switching = section(SKILL, '## Session switch');
     const handoff = section(SKILL, '## Handoff');
-    // the first resume migrates active rules from the legacy Artifact database into handoffs/supervisor.md
+    // the first resume migrates active rules from the legacy database into handoffs/supervisor.md
     expect(switching).toContain('handoffs/supervisor.md');
-    expect(switching).toContain('Artifact database');
+    expect(switching).toContain('publish-page');
     // only the schedules tied to the predecessor's session are recreated; the watch ones stay
     expect(switching).toContain('persistent_session_id');
     expect(switching).toContain('create_new_session_on_fire');
-    // primary handoff lives in handoffs/supervisor.md; legacy Artifact fallback still follows next_cursor
+    // primary handoff lives in handoffs/supervisor.md; legacy fallback still follows next_cursor
     expect(handoff).toContain('handoffs/supervisor.md');
     expect(handoff).toContain('before registration');
     expect(handoff).toContain('next_cursor');
@@ -205,7 +207,7 @@ describe('skill supervisionar-fila (decision 19)', () => {
       '12:00 Brasilia time',
       'created_via: http_api',
       'https://claude.ai/code/routines/trig_01YXXNz6596nCkk9vsyrvPgp',
-      'get_trigger',
+      'schedule-recurring',
       '#1644',
       'observador-da-fila',
       'create_new_session_on_fire',

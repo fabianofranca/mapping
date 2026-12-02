@@ -12,7 +12,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   addContainer,
   applySpecialization,
-  createProject,
   parseSpecText,
   serialize,
 } from '../../src/model';
@@ -27,6 +26,7 @@ import { findProject, loadProject, type LoadedProject } from '../../mcp/projects
 import { renderMarking } from '../../mcp/renderImage';
 import { NOW } from '../model/fixtures';
 import { PNG_1X1 } from './workspace';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 // Stage #2126 (W2, decision 9): the Material 3 package, whose Roboto is `.woff2`, against a copy whose `fonts` cite the
 // `.woff` of the same Fontsource release (tests/fixtures/fonts). Through the real batch and render code, the two give the
@@ -61,7 +61,7 @@ async function workspace(name: string, useWoff: boolean): Promise<LoadedProject>
   }
   const parsed = parseSpecText(text);
   if (!parsed.ok) throw new Error('material3-compose is invalid');
-  let p = createProject({
+  let p = projectWithLayer({
     name: 'Screens',
     now: NOW,
     firstLayer: { id: LAYER, name: 'Layer 1', color: '#D32F2F' },
@@ -230,7 +230,7 @@ async function workspaceWithoutFonts(): Promise<LoadedProject> {
   writeFileSync(specFile, JSON.stringify(json));
   const parsed = parseSpecText(JSON.stringify(json));
   if (!parsed.ok) throw new Error('material3-compose is invalid');
-  let p = createProject({
+  let p = projectWithLayer({
     name: 'Screens',
     now: NOW,
     firstLayer: { id: LAYER, name: 'Layer 1', color: '#D32F2F' },

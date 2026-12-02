@@ -228,7 +228,6 @@ describe('Send to perspective', () => {
         id: 'V',
         name: 'View A',
         startFrom: 'empty',
-        hiddenLayers: [],
       }),
     );
     const harness = createHarness(project, true);

@@ -59,8 +59,7 @@ describe('model growth (n = 1,250, 4n = 5,000 markings)', () => {
           projectIndex(p);
           projectIssues(p);
           layerDotsByMarking(p, p.layers);
-          const active = layerDotsByMarking(p, p.layers.slice(0, 1));
-          return markingVisibility(p, active, 'hide', null);
+          return markingVisibility(p);
         },
         runs: 41,
       });

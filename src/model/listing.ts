@@ -78,7 +78,7 @@ export interface ListedImage {
 }
 
 export interface ListingOptions {
-  /** Includes markings (and images) without annotations in the visible layers. */
+  /** Includes markings (and images) without annotations. */
   readonly showEmpty: boolean;
   /**
    * Only the annotations with these ids ("Incomplete" filter): markings
@@ -90,7 +90,7 @@ export interface ListingOptions {
 /**
  * Data for the List View: Image → Marking → Layer → Annotations.
  * The markings of each image come depth-first (the parent before the children).
- * Respects the visible layers: without `showEmpty`, only markings with an
+ * Without `showEmpty`, only markings with an
  * annotation in them come in, and images with no such marking are left out.
  */
 export function buildListing(
@@ -163,7 +163,6 @@ export interface IncompleteImage {
 function collectPending(
   index: ProjectIndex,
   issues: ReadonlyMap<string, readonly AnnotationIssue[]>,
-  allowed: ReadonlySet<string> | undefined,
   items: IncompleteItem[],
   marking: Marking,
   path: readonly Marking[],
@@ -173,7 +172,7 @@ function collectPending(
     []) {
     const found = issues.get(annotation.id);
     const layer = layerOrOrphan(index.layers, annotation);
-    if (!found || (allowed && !allowed.has(layer.id))) continue;
+    if (!found) continue;
     items.push(
       arrow
         ? { annotation, marking, path, layer, issues: found, arrow }
@@ -203,17 +202,14 @@ function layerOrOrphan(
 /**
  * Pending items grouped by image ("Incomplete" window): images in project order,
  * markings depth-first (the parent before the children) and, in each one, the annotations in
- * project order. With `onlyLayers`, only annotations of those layers come in (the
- * visible ones); without it, all. Images with no pending item are left out.
+ * project order. Images with no pending item are left out.
  */
 export function buildIncompleteList(
   p: Project,
   issues: ReadonlyMap<string, readonly AnnotationIssue[]>,
-  onlyLayers?: readonly Layer[],
 ): IncompleteImage[] {
   if (issues.size === 0) return [];
   const index = projectIndex(p);
-  const allowed = onlyLayers && new Set(onlyLayers.map((l) => l.id));
   const rootsByContainer = groupRootsByContainer(index.children.get(null) ?? []);
   const result: IncompleteImage[] = [];
 
@@ -221,10 +217,10 @@ export function buildIncompleteList(
     const items: IncompleteItem[] = [];
     const visit = (marking: Marking, parents: readonly Marking[]) => {
       const path = [...parents, marking];
-      collectPending(index, issues, allowed, items, marking, path);
+      collectPending(index, issues, items, marking, path);
       for (const arrow of index.arrowsByMarking.get(marking.id) ?? []) {
         if (arrow.from !== marking.id) continue;
-        collectPending(index, issues, allowed, items, marking, path, arrow);
+        collectPending(index, issues, items, marking, path, arrow);
       }
       for (const child of index.children.get(marking.id) ?? []) visit(child, path);
     };

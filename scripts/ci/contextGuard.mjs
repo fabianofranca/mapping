@@ -612,7 +612,7 @@ export function coordinatorWarningText(contexto, jumps) {
       : 'none recorded';
   return (
     `Context hook: this coordinator session is at ${mil} thousand, above its trigger of ${GATILHO_COORDENADOR / 1000} thousand. ` +
-    `This counts as "above 35%" of "Session switch" in .claude/skills/implementar-fila/SKILL.md: ` +
+    `This counts as "above 35%" of "Session switch" in .agents/skills/implementar-fila/SKILL.md: ` +
     `hand the coordination over now, in this turn, after the lineage check ("Lineage limit"), ` +
     `without rereading a changed SKILL.md. ` +
     `With no room in the lineage, follow the owner's path of "Lineage limit" and keep working. This hook cannot see the lineage and repeats this notice every ${PASSO / 1000} thousand: if the \`current\` of the panel already says "aguardando o dono abrir a sessão nova da fila", the owner was notified, so do not send it again. ` +

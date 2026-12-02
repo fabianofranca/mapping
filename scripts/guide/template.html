@@ -284,9 +284,7 @@
         margin-top: var(--space-3);
       }
       .chip {
-        all: unset;
         box-sizing: border-box;
-        cursor: pointer;
         display: inline-flex;
         align-items: center;
         gap: var(--space-1-5);
@@ -300,10 +298,6 @@
         height: var(--space-2);
         border-radius: var(--radius-full);
         display: inline-block;
-      }
-      .chip[aria-pressed='false'] {
-        opacity: var(--opacity-disabled);
-        text-decoration: line-through;
       }
       .hint {
         color: var(--color-text-muted);
@@ -551,7 +545,6 @@
       const state = {
         img: D.images[0].id,
         sel: null,
-        hidden: new Set(),
         step: 0,
         persp: null,
       };
@@ -607,22 +600,18 @@
       function inPersp(img) {
         return state.persp === null || P[state.persp].containers.includes(img.id);
       }
-      /* Picks the perspective: filters the tabs and switches the chips of the hidden layers. */
+      /* Picks the perspective: filters the tabs. */
       function setPersp(index) {
         state.persp = index;
-        state.hidden = new Set(index === null ? [] : P[index].hiddenLayers);
         $('persp').value = index === null ? '' : String(index);
         if (!inPersp(IM[state.img])) {
           state.img = D.images.find(inPersp).id;
           state.sel = null;
         }
       }
-      function visible(m) {
-        const as = anns(m.id);
-        return !as.length || as.some((a) => !state.hidden.has(a.layerId));
-      }
+      /* The outline takes the color of the layer of the marking's first annotation. */
       function colorOf(m) {
-        const as = anns(m.id).filter((a) => !state.hidden.has(a.layerId));
+        const as = anns(m.id);
         return as.length ? L[as[0].layerId].color : null;
       }
 
@@ -854,7 +843,7 @@
             .forEach((m) => m3(m).forEach((n) => svg.appendChild(n)));
         }
         const ms = D.markings
-          .filter((m) => m.containerId === img.id && visible(m))
+          .filter((m) => m.containerId === img.id)
           .sort((a, b) => depth(a) - depth(b));
         ms.forEach((m) => {
           const c = colorOf(m),
@@ -928,19 +917,12 @@
           ...D.layers
             .filter((l) => used.has(l.id))
             .map((l) => {
-              const b = document.createElement('button');
+              // A legend entry: name, color and origin, with no click.
+              const b = document.createElement('span');
               b.className = 'chip';
-              b.setAttribute('aria-pressed', !state.hidden.has(l.id));
               const dot = document.createElement('i');
               dot.style.background = l.color;
               b.append(dot, l.name + (l.spec ? ' · ' + l.spec.specId : ' · ' + T.free));
-              b.onclick = () => {
-                state.hidden.has(l.id)
-                  ? state.hidden.delete(l.id)
-                  : state.hidden.add(l.id);
-                render();
-                inspect();
-              };
               return b;
             }),
         );

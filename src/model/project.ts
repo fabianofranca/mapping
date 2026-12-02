@@ -1,12 +1,6 @@
 import { fail } from './errors';
 import { DEFAULT_PAGE_NAME } from './migrations';
-import {
-  APP_ID,
-  COORDINATE_SYSTEM,
-  SCHEMA_VERSION,
-  type Layer,
-  type Project,
-} from './types';
+import { APP_ID, COORDINATE_SYSTEM, SCHEMA_VERSION, type Project } from './types';
 
 export interface NewProjectArgs {
   /** Project identity (UUID). Default: a new one; a deterministic generator passes a fixed one. */
@@ -14,8 +8,6 @@ export interface NewProjectArgs {
   readonly name: string;
   /** ISO 8601 date used in `createdAt` and `updatedAt`. */
   readonly now: string;
-  /** Initial layer ("Camada 1" / "Layer 1", depending on the language). Always free. */
-  readonly firstLayer: Omit<Layer, 'spec'>;
   /**
    * The first page (v21). Absent: a new UUID and `DEFAULT_PAGE_NAME`; the app passes the name in
    * its language.
@@ -27,7 +19,6 @@ export function createProject({
   id = crypto.randomUUID(),
   name,
   now,
-  firstLayer,
   firstPage,
 }: NewProjectArgs): Project {
   const trimmed = name.trim();
@@ -47,7 +38,7 @@ export function createProject({
         name: firstPage?.name?.trim() || DEFAULT_PAGE_NAME,
       },
     ],
-    layers: [{ ...firstLayer, spec: null }],
+    layers: [],
     containers: [],
     markings: [],
     arrows: [],

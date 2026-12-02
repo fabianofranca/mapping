@@ -13,7 +13,6 @@ import {
   ModelError,
   addContainer,
   applySpecialization,
-  createProject,
   formatRef,
   parseSpecText,
   serialize,
@@ -26,6 +25,7 @@ import type { Operation } from '../../mcp/operations';
 import { Roots } from '../../mcp/paths';
 import { findProject, loadProject, type LoadedProject } from '../../mcp/projects';
 import { NOW } from '../model/fixtures';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 // `plan_changes` errors with the model's facts (`ModelError.data`): `rect-too-small` says the
 // received size and the minimum; `image-overlap` says which container it overlaps, by
@@ -43,7 +43,7 @@ beforeAll(async () => {
     readFileSync(join(LIBRARY, 'material3.spec.json'), 'utf8'),
   );
   if (!parsed.ok) throw new Error('invalid material3');
-  let p = createProject({
+  let p = projectWithLayer({
     name: 'Telas',
     now: NOW,
     firstLayer: { id: LAYER, name: 'Layer 1', color: '#D32F2F' },

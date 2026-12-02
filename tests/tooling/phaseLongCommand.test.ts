@@ -39,7 +39,7 @@ describe('#1922 — the handover exemption holds only for the phase last PR', ()
     expect(checks).toContain('above 300 thousand');
     expect(checks).not.toContain('without its last PR open');
     expect(checks).toContain("even with the phase's last PR open");
-    expect(checks).toContain('`send_message`');
+    expect(checks).toContain('`message-session`');
     expect(checks).toContain('The `5 de 5` session does not receive it');
   });
 });

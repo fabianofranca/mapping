@@ -384,7 +384,7 @@ describe('painel.py — sections in Parallel (FM2, decision 14)', () => {
       expect(reason('docs/FLOW.md', 'docs/FLOW.md')).toBe(
         '#2 ficha incompleta (toca: docs/FLOW.md)',
       );
-      const skill = '.claude/skills/implementar-fila/SKILL.md';
+      const skill = '.agents/skills/implementar-fila/SKILL.md';
       expect(reason(`${skill}#parallel`, `${skill}#panel`)).toBe('#2 começa');
       expect(reason(`${skill}#parallel`, `${skill}#parallel`)).toBe(
         `#2 arquivo ${skill}#parallel com #1`,
@@ -392,7 +392,7 @@ describe('painel.py — sections in Parallel (FM2, decision 14)', () => {
       expect(reason(`${skill}#parallel`, skill)).toBe(
         `#2 ficha incompleta (toca: ${skill})`,
       );
-      const other = '.claude/skills/detalhar-backlog/SKILL.md';
+      const other = '.agents/skills/detalhar-backlog/SKILL.md';
       expect(reason(`${skill}#parallel`, `${other}#arguments`)).toBe('#2 começa');
       expect(reason('docs/PROCESS.md#stages', 'docs/PROCESS.md#workflow')).toBe(
         '#2 começa',
@@ -448,20 +448,20 @@ describe('painel.py — every .md of docs/ and of the root by section (TS1, deci
       '#2 começa',
     );
     expect(reason('CLAUDE.md#stack', 'CLAUDE.md#stack')).toBe(
-      '#2 arquivo CLAUDE.md#stack com #1',
+      '#2 arquivo AGENTS.md#stack com #1',
     );
     expect(reason('CLAUDE.md', 'CLAUDE.md#project')).toBe(
-      '#2 arquivo CLAUDE.md#project com #1',
+      '#2 arquivo AGENTS.md#project com #1',
     );
     expect(reason('CLAUDE.md#project', 'CLAUDE.md')).toBe(
-      '#2 ficha incompleta (toca: CLAUDE.md)',
+      '#2 ficha incompleta (toca: AGENTS.md)',
     );
     expect(reason('README.md#how-to-test', 'README.md#documentation')).toBe('#2 começa');
     expect(reason('README.md', 'README.md#documentation')).toBe(
       '#2 arquivo README.md#documentation com #1',
     );
     expect(reason('./CLAUDE.md#stack', 'CLAUDE.md#code')).toBe('#2 começa');
-    expect(reason('AGENTS.md#a', 'AGENTS.md#b')).toBe('#2 começa');
+    expect(reason('NEW.md#a', 'NEW.md#b')).toBe('#2 começa');
   });
 
   it('docs/TESTING-NUVEM.md by section; #blocos (ignored literal) and docs/design-system/ are only ignored citations (a `?`)', () => {
@@ -491,7 +491,7 @@ describe('painel.py — every .md of docs/ and of the root by section (TS1, deci
     expect(reason('docs/*.md', 'docs/FLOW.md#fix-phase')).toBe(
       '#2 arquivo docs/FLOW.md#fix-phase com #1',
     );
-    expect(reason('*.md', 'CLAUDE.md#stack')).toBe('#2 arquivo CLAUDE.md#stack com #1');
+    expect(reason('*.md', 'CLAUDE.md#stack')).toBe('#2 arquivo AGENTS.md#stack com #1');
     const glob = 'tests/storage/folder*.test.ts';
     expect(reason(`${glob}#a`, `${glob}#b`)).toBe(`#2 arquivo ${glob}#b com #1`);
     expect(reason('*.md#a', '*.md#b')).toBe('#2 ficha incompleta (toca: *.md#b)');
@@ -520,13 +520,13 @@ describe('painel.py — every .md of docs/ and of the root by section (TS1, deci
     const skill = reading(SKILL);
     const parallel = section(skill, '## Parallel');
     expect(parallel).toContain('docs/ARCHITECTURE.md#performance');
-    expect(parallel).toContain('CLAUDE.md#');
+    expect(parallel).toContain('AGENTS.md#');
     expect(parallel).not.toContain('the `docs/ARCHITECTURE.md` count as a whole file');
     expect(parallel).not.toContain('The `CLAUDE.md` and the other files count whole');
 
     const ficha = section(skill, '### Stage ficha');
     expect(ficha).toContain('docs/*.md');
-    expect(ficha).toContain('CLAUDE.md#');
+    expect(ficha).toContain('AGENTS.md#');
     expect(ficha).not.toContain('The `CLAUDE.md` and the other files stay whole');
 
     const steps = between(
@@ -535,19 +535,19 @@ describe('painel.py — every .md of docs/ and of the root by section (TS1, deci
       '5. Product decision',
     );
     expect(steps).toContain('docs/ARCHITECTURE.md#');
-    expect(steps).toContain('CLAUDE.md#');
+    expect(steps).toContain('AGENTS.md#');
     expect(steps).not.toContain('including the `CLAUDE.md`, without an anchor');
 
     const detailing = between(reading('docs/PROCESS.md'), '**Detailing a stage:**', '\n');
     expect(detailing).toContain('docs/ARCHITECTURE.md#');
-    expect(detailing).toContain('CLAUDE.md#');
+    expect(detailing).toContain('AGENTS.md#');
 
     const owner = section(
       reading('docs/FLOW.md'),
       '## For the owner, in the three chats',
     );
     expect(owner).toContain('docs/*.md');
-    expect(owner).toContain('CLAUDE.md');
+    expect(owner).toContain('AGENTS.md');
   });
 });
 

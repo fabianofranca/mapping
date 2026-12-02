@@ -7,7 +7,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   addContainer,
   applySpecialization,
-  createProject,
   parseSpecText,
   serialize,
 } from '../../src/model';
@@ -16,6 +15,7 @@ import { Roots } from '../../mcp/paths';
 import { findProject, loadProject } from '../../mcp/projects';
 import { createServer } from '../../mcp/server';
 import { NOW } from '../model/fixtures';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 // CL2 finding 5: the follower's drawing reads the target through `$anchor.*`; when only the TARGET changes in the batch,
 // the follower enters the drawing proof (before it was left out and the `component-overflow` disappeared).
@@ -79,7 +79,7 @@ beforeAll(async () => {
   writeFileSync(join(dir, 'images', 'foto.png'), Buffer.from([0]));
   const parsed = parseSpecText(JSON.stringify(spec));
   if (!parsed.ok) throw new Error(`invalid spec: ${JSON.stringify(parsed)}`);
-  let p = createProject({
+  let p = projectWithLayer({
     name: 'Telas',
     now: NOW,
     firstLayer: { id: LAYER, name: 'Layer 1', color: '#D32F2F' },

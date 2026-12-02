@@ -15,12 +15,9 @@ import {
   fitSideWidths,
   hideToolWindow,
   isToolWindowOpen,
-  layersWindowHeight,
   openWindowOf,
   openWindowsOf,
-  resetLayersWindowHeight,
   resetToolWindowSize,
-  resizeLayersWindow,
   resizeToolWindow,
   REVIEW_BOTTOM_DEFAULT,
   setReviewLayout,
@@ -29,6 +26,7 @@ import {
   toggleToolWindow,
   toolWindowByNumber,
   toolWindowSizes,
+  TOOL_WINDOWS,
 } from '../../src/store/toolWindows';
 
 // State of the tool windows (R4, B1 and B2). The signals are module-level (as in
@@ -38,9 +36,7 @@ const SPACE = { width: 1400, height: 800, otherWidth: 0 };
 
 function reset(): void {
   showToolWindow('tree');
-  showToolWindow('layers');
   showToolWindow('details');
-  resetLayersWindowHeight(800);
   hideToolWindow('list');
   resetToolWindowSize('left', SPACE);
   resetToolWindowSize('right', SPACE);
@@ -50,15 +46,18 @@ function reset(): void {
 beforeEach(reset);
 
 describe('opening and closing windows', () => {
-  it('the left stacks Tree and Layers; the other sides show just one', () => {
-    expect(openWindowsOf('left')).toEqual(['tree', 'layers']);
+  it('the left column shows the Tree; hiding it collapses the column', () => {
+    expect(openWindowsOf('left')).toEqual(['tree']);
     hideToolWindow('tree');
-    expect(openWindowsOf('left')).toEqual(['layers']);
-    expect(openWindowOf('left')).toBe('layers');
-    // Hiding one does not hide the other, and coming back keeps the order.
+    expect(openWindowsOf('left')).toEqual([]);
+    expect(openWindowOf('left')).toBeNull();
     showToolWindow('tree');
-    expect(openWindowsOf('left')).toEqual(['tree', 'layers']);
-    expect(isToolWindowOpen('layers')).toBe(true);
+    expect(openWindowsOf('left')).toEqual(['tree']);
+  });
+
+  it('there is no Layers window', () => {
+    expect((TOOL_WINDOWS as readonly string[]).includes('layers')).toBe(false);
+    expect(toolWindowByNumber(2)).toBeNull();
   });
 
   it('each side shows the open window', () => {
@@ -87,7 +86,7 @@ describe('opening and closing windows', () => {
     expect(toolWindowByNumber(1)).toBe('tree');
     expect(toolWindowByNumber(3)).toBe('details');
     expect(toolWindowByNumber(4)).toBe('list');
-    expect(toolWindowByNumber(2)).toBe('layers');
+    expect(toolWindowByNumber(2)).toBeNull();
     expect(toolWindowByNumber(5)).toBe('incomplete');
     expect(toolWindowByNumber(6)).toBe('diagnostics');
     // The 8 became vacant when the B3 palette became a tab of the Catalog (B5); stage #486 gave it to the
@@ -99,16 +98,13 @@ describe('opening and closing windows', () => {
 
   it('the Catalog stays alone in the left column', () => {
     showToolWindow('tree');
-    showToolWindow('layers');
     showToolWindow('catalog');
     expect(isToolWindowOpen('catalog')).toBe(true);
     expect(isToolWindowOpen('tree')).toBe(false);
-    expect(isToolWindowOpen('layers')).toBe(false);
     // Opening the Tree gives the column back; the Library leaves.
     showToolWindow('tree');
     expect(isToolWindowOpen('catalog')).toBe(false);
-    showToolWindow('layers');
-    expect(isToolWindowOpen('tree') && isToolWindowOpen('layers')).toBe(true);
+    expect(isToolWindowOpen('tree')).toBe(true);
   });
 
   it('the bottom window shows one tab at a time', () => {
@@ -158,23 +154,13 @@ describe('tamanhos', () => {
   });
 });
 
-describe('divider between Tree and Layers', () => {
+describe('divider between stacked windows', () => {
   it('neither window goes below the minimum', () => {
     expect(clampStackedHeight(10, 800, 96)).toBe(96);
     expect(clampStackedHeight(900, 800, 96)).toBe(704);
     expect(clampStackedHeight(300, 800, 96)).toBe(300);
     // Column smaller than the two minimum heights: the minimum applies.
     expect(clampStackedHeight(300, 150, 96)).toBe(96);
-  });
-
-  it('resizes, clamps and goes back to the default', () => {
-    const initial = layersWindowHeight.value;
-    resizeLayersWindow(initial + RESIZE_STEP, 800);
-    expect(layersWindowHeight.value).toBe(initial + RESIZE_STEP);
-    resizeLayersWindow(10_000, 800);
-    expect(layersWindowHeight.value).toBe(704);
-    resetLayersWindowHeight(800);
-    expect(layersWindowHeight.value).toBe(initial);
   });
 });
 
@@ -329,7 +315,6 @@ describe('malformed stored layout (#943)', () => {
       try {
         const fresh = await import('../../src/store/toolWindows');
         expect(fresh.isToolWindowOpen('tree')).toBe(true);
-        expect(fresh.isToolWindowOpen('layers')).toBe(true);
         expect(fresh.isToolWindowOpen('details')).toBe(true);
         expect(fresh.isToolWindowOpen('list')).toBe(false);
       } finally {
@@ -338,6 +323,34 @@ describe('malformed stored layout (#943)', () => {
       }
     },
   );
+
+  it('a stored layout that names the removed layers window opens without it', async () => {
+    localStorage.setItem(
+      'mapping.toolWindows',
+      JSON.stringify({ open: ['tree', 'layers', 'details'], layersHeight: 300 }),
+    );
+    vi.resetModules();
+    try {
+      const fresh = await import('../../src/store/toolWindows');
+      expect(fresh.openWindowsOf('left')).toEqual(['tree']);
+      expect(fresh.isToolWindowOpen('details')).toBe(true);
+      expect([...fresh.openToolWindows.value].sort()).toEqual(['details', 'tree']);
+    } finally {
+      localStorage.removeItem('mapping.toolWindows');
+      vi.resetModules();
+    }
+  });
+
+  it('the default open windows are Tree and Details', async () => {
+    localStorage.removeItem('mapping.toolWindows');
+    vi.resetModules();
+    try {
+      const fresh = await import('../../src/store/toolWindows');
+      expect([...fresh.openToolWindows.value].sort()).toEqual(['details', 'tree']);
+    } finally {
+      vi.resetModules();
+    }
+  });
 
   it('open with items that are not text ignores only those items', async () => {
     localStorage.setItem(

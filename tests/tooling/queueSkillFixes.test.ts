@@ -68,8 +68,9 @@ describe('implementar-fila: merge asked by text (decision 3, finding 4 of #1789)
 
   it('"Default" does not use the question picker', () => {
     expect(dflt).not.toContain('AskUserQuestion');
+    expect(dflt).not.toContain('ask-owner');
     expect(dflt).not.toContain('Mesclar (Recomendado)');
-    expect(dflt).toContain('PushNotification');
+    expect(dflt).toContain('notify-owner');
   });
 
   it('"Default" writes the chat line with `mesclar #<n>` and `ainda não #<n>`', () => {
@@ -88,7 +89,7 @@ describe('implementar-fila: merge asked by text (decision 3, finding 4 of #1789)
   it('"mesclar #<n>" runs the pre-merge check and merges; "ainda não #<n>" only logs', () => {
     expect(merge).toContain('`pode mesclar #<n>`');
     expect(merge).toMatch(/`ainda não #<n>`[^\n]*`log`/);
-    expect(merge).toContain('merge_pull_request');
+    expect(merge).toContain('merge_method=merge');
   });
 
   it('the late merge after the End is served by the registered coordinator', () => {
@@ -174,10 +175,10 @@ describe('implementar-fila: a `painel/` change reaches a running coordinator (#2
 
   it('the check covers the whole skill folder, not only `SKILL.md`', () => {
     expect(newSkill).toContain(
-      'git diff --quiet HEAD origin/main -- .claude/skills/implementar-fila/`',
+      'git diff --quiet HEAD origin/main -- .agents/skills/implementar-fila/`',
     );
     expect(newSkill).not.toContain(
-      'origin/main -- .claude/skills/implementar-fila/SKILL.md',
+      'origin/main -- .agents/skills/implementar-fila/SKILL.md',
     );
   });
 
@@ -200,7 +201,7 @@ describe('implementar-fila: a `painel/` change reaches a running coordinator (#2
 
   it('the supervisor runs `painel.py` from `main`, not from its own checkout', () => {
     expect(sources).toContain(
-      'git show origin/main:.claude/skills/implementar-fila/painel/painel.py',
+      'git show origin/main:.agents/skills/implementar-fila/painel/painel.py',
     );
   });
 });

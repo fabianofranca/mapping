@@ -16,7 +16,7 @@ const DETALHAR = read('.claude/skills/detalhar-backlog/SKILL.md');
 
 describe('skill via-rapida', () => {
   it('has the frontmatter with name and the usage triggers in the description', () => {
-    const m = SKILL.match(/^---\nname: via-rapida\ndescription: (.+)\n---\n/);
+    const m = SKILL.match(/^---\nname: via-rapida\ndescription: (.+)\n[\s\S]*?---\n/);
     expect(m).not.toBeNull();
     for (const trigger of ['fast track', 'small process tweak', '/via-rapida']) {
       expect(m![1], trigger).toContain(trigger);
@@ -53,11 +53,11 @@ describe('skill via-rapida', () => {
   it('decision 3: merge with the "Mesclar" of the owner, and `mesclar=auto` only written by them', () => {
     const s = section(SKILL, '## Merge');
     for (const t of [
-      'PushNotification',
-      'AskUserQuestion',
+      'notify-owner',
+      'ask-owner',
       'Mesclar (Recomendado)',
       'Ainda não',
-      'merge_method: merge',
+      'merge_method=merge',
       '`mesclar=auto`',
       'is never added on its own',
     ]) {
@@ -68,16 +68,18 @@ describe('skill via-rapida', () => {
   it('decision 4: what fits (spec-author and the panel index.html out, 80 lines) and the refusal', () => {
     const s = section(SKILL, '## What fits');
     for (const t of [
-      '`.claude/skills/**`',
+      '`.agents/skills/**`',
+      '`.claude/skills/<name>`',
       '`docs/PROCESS.md`',
       '`docs/FLOW.md`',
       '`docs/TESTING-NUVEM.md`',
+      '`AGENTS.md`',
       '`CLAUDE.md`',
       '`.github/**`',
       '`scripts/ci/**`',
       '`tests/tooling/**`',
-      '`.claude/skills/spec-author/`',
-      '`.claude/skills/implementar-fila/painel/index.html`',
+      '`.agents/skills/spec-author/`',
+      '`.agents/skills/implementar-fila/painel/index.html`',
       '`isReleaseInput`',
       '`git diff --numstat origin/main...HEAD`',
       '80 lines',
@@ -144,8 +146,8 @@ describe('skill via-rapida', () => {
     for (const t of [
       '.github/workflows/',
       'item 8',
-      'PushNotification',
-      'AskUserQuestion',
+      'notify-owner',
+      'ask-owner',
       'relayed',
     ]) {
       expect(s, t).toContain(t);
@@ -178,7 +180,8 @@ describe('fast-track rules in the flow documents (decisions 11 to 14)', () => {
       'Ainda não',
       '`mesclar=auto`',
       'supervision',
-      '.claude/skills/via-rapida/SKILL.md',
+      '`AGENTS.md`',
+      '.agents/skills/via-rapida/SKILL.md',
     ]) {
       expect(s, t).toContain(t);
     }
@@ -187,7 +190,7 @@ describe('fast-track rules in the flow documents (decisions 11 to 14)', () => {
   it('CLAUDE.md: the exception in the workflow summary, and the file stays at up to 15000 characters', () => {
     const s = section(CLAUDE, '## Workflow (summary)');
     expect(s).toContain('except the fast track');
-    expect(s).toContain('.claude/skills/via-rapida/SKILL.md');
+    expect(s).toContain('.agents/skills/via-rapida/SKILL.md');
     expect(CLAUDE.length).toBeLessThanOrEqual(15000);
   });
 
@@ -203,7 +206,7 @@ describe('fast-track rules in the flow documents (decisions 11 to 14)', () => {
     const fast = lines.findIndex((l) => l.startsWith('- **Fast track'));
     expect(epic).toBeGreaterThanOrEqual(0);
     expect(fast).toBe(epic + 1);
-    expect(lines[fast]).toContain('.claude/skills/via-rapida/SKILL.md');
+    expect(lines[fast]).toContain('.agents/skills/via-rapida/SKILL.md');
     expect(Buffer.byteLength(PROCESS)).toBeLessThanOrEqual(26000);
   });
 

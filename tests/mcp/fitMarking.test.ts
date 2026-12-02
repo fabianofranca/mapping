@@ -8,7 +8,6 @@ import {
   applySpecialization,
   approximateMeasurer,
   createMarking,
-  createProject,
   serialize,
   setFieldValue,
   setMarkingLocked,
@@ -38,6 +37,7 @@ import {
   reviewDecide,
 } from './proposalSupport';
 import { connect, type Connection } from './workspace';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 // MC3 (decisions 14 to 18 of #898): `fit_marking` in the MCP. The server never writes the project, so "direct"
 // is the preview (`plan_changes`) and the batch (`runBatch`); the proposal takes the fit to the review as the
@@ -65,7 +65,7 @@ let mcp: Connection;
 
 /** A short button (fits in the `minSize`), one with a long label that is locked, and one without an adjustable axis. */
 function project(): Project {
-  let p = createProject({
+  let p = projectWithLayer({
     name: 'Screens',
     now: NOW,
     firstLayer: { id: LAYER, name: 'Layer 1', color: '#D32F2F' },
