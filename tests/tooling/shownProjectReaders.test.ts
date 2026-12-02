@@ -109,6 +109,8 @@ const ALLOWLIST = [
   'src/ui/comments/citationContext.ts',
   // `CompareDialog`: the "before" image is the committed one by definition.
   'src/ui/review/ReviewCanvasControls.tsx',
+  // The preview of a replaced image compares the committed file (the "before") with the proposed one.
+  'src/ui/review/ReviewPreview.tsx',
   // `useReviewNames`: needs the current one and the preview (before/after names).
   'src/ui/review/useReview.ts',
   // `useAddComponent`: the slot of the new child comes from the drawings of the project that gets written; the shown
