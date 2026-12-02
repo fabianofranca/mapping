@@ -2,7 +2,7 @@ import { useId, useRef, useState } from 'preact/hooks';
 import { t } from '../i18n';
 import {
   ancestorsOf,
-  projectIndex,
+  natureOf,
   canDeleteMarking,
   canEditMarkingGeometry,
   placedByLayout,
@@ -150,11 +150,6 @@ export function MarkingPanel({
     );
   };
 
-  // Belonging is resolved by geometry (read-only): the settled parent, if any.
-  const parent =
-    marking.parentId === null
-      ? null
-      : (projectIndex(project).markings.get(marking.parentId) ?? null);
   const containerName = image ? imageLabel(image) : t('canvas.name');
   const identity = ext?.identity(marking.id) ?? null;
   const order = siblingPosition(project, marking.id);
@@ -179,10 +174,159 @@ export function MarkingPanel({
       {rectField('height', t('marking.heightShort'), t('marking.height'))}
     </div>
   );
+  const materialized = natureOf(project, marking.id) === 'materialized';
   const where = [
     containerName,
     ...[...ancestors].reverse().map((m) => markingLabel(project, m)),
   ].join(t('marking.pathSeparator'));
+
+  const markingSection = (
+    <Section
+      section={{ kind: materialized ? 'materializedMarking' : 'marking' }}
+      title={t('marking.section')}
+      summary={rectSummary(marking.rect)}
+    >
+      <PropertyGrid>
+        <Property
+          label={t('marking.name')}
+          for={nameId}
+          mark={ext?.mark(marking.id, 'name')}
+          below={ext?.below(marking.id, 'name')}
+        >
+          <TextField
+            id={nameId}
+            size="sm"
+            value={marking.name ?? ''}
+            placeholder={t('marking.namePlaceholder')}
+            disabled={readOnly}
+            onCommit={(text) => {
+              // Surrounding spaces do not count as a change.
+              if ((text.trim() || null) === marking.name) return false;
+              return report(actions.renameMarking(marking.id, text));
+            }}
+          />
+        </Property>
+        {/* Any marking can become floating: leaves the container, moves to the canvas (decision 10). */}
+        <Property
+          label={t('marking.floating')}
+          hint={
+            marking.decorative
+              ? t('marking.floatingDisabledHint')
+              : t('marking.floatingHint')
+          }
+          mark={ext?.mark(marking.id, 'floating')}
+          below={ext?.below(marking.id, 'floating')}
+        >
+          <Choice
+            checked={marking.floating}
+            label={t('marking.floating')}
+            disabled={structural || marking.decorative}
+            onChange={(e) =>
+              report(actions.setMarkingFloating(marking.id, e.currentTarget.checked))
+            }
+          />
+        </Property>
+        {/* A decorative marking is a child like any other and never a parent (stage #2826). */}
+        <Property
+          label={t('marking.decorative')}
+          hint={
+            marking.floating
+              ? t('marking.decorativeDisabledHint')
+              : t('marking.decorativeHint')
+          }
+          mark={ext?.mark(marking.id, 'decorative')}
+          below={ext?.below(marking.id, 'decorative')}
+        >
+          <Choice
+            checked={marking.decorative}
+            label={t('marking.decorative')}
+            disabled={structural || marking.floating}
+            onChange={(e) =>
+              report(actions.setMarkingDecorative(marking.id, e.currentTarget.checked))
+            }
+          />
+        </Property>
+        <Property label={t('marking.order')} hint={t('marking.orderHint')}>
+          <div class="order-field">
+            <span class="props-text order-field-value">
+              {t('marking.orderValue', { index: order.index + 1, count: order.count })}
+            </span>
+            <IconButton
+              icon="arrowDown"
+              size="sm"
+              label={t('marking.orderBack')}
+              disabled={structural || order.index <= 0}
+              onClick={() => {
+                keepFocusAfterAction();
+                report(actions.reorderMarking(marking.id, order.index - 1));
+              }}
+            />
+            <IconButton
+              icon="arrowUp"
+              size="sm"
+              label={t('marking.orderFront')}
+              disabled={structural || order.index >= order.count - 1}
+              onClick={() => {
+                keepFocusAfterAction();
+                report(actions.reorderMarking(marking.id, order.index + 1));
+              }}
+            />
+          </div>
+        </Property>
+        {rectMark ? (
+          <Property
+            label={
+              <span class="props-label-rect">
+                <span>{t('marking.position')}</span>
+                <span>{t('marking.size')}</span>
+              </span>
+            }
+            hint={spaceHint}
+            hintName={`${t('marking.position')} / ${t('marking.size')}`}
+            mark={<span class="props-rect-bracket">{rectMark}</span>}
+            below={rectBelow}
+          >
+            {position}
+            {size}
+          </Property>
+        ) : (
+          <>
+            <Property label={t('marking.position')} hint={spaceHint}>
+              {position}
+            </Property>
+            <Property label={t('marking.size')} hint={spaceHint}>
+              {size}
+            </Property>
+          </>
+        )}
+      </PropertyGrid>
+    </Section>
+  );
+  const errorNotice = error && (
+    <p class="field-error" role="alert">
+      {error}
+    </p>
+  );
+  const anchorSection = (
+    <MarkingAnchorSection
+      project={project}
+      marking={marking}
+      readOnly={structural}
+      sectionKind={materialized ? 'materializedAnchor' : 'anchor'}
+    />
+  );
+  const annotationsPanel = (
+    <AnnotationsPanel
+      project={project}
+      marking={marking}
+      layers={derived.visibleLayers.value}
+      readOnly={readOnly}
+      onShowLayer={layers.show}
+      onGoToAnnotation={onGoToAnnotation}
+      focusAnnotation={ui.focusAnnotation.value}
+      onFocusDone={() => (ui.focusAnnotation.value = null)}
+    />
+  );
 
   return (
     <div class="panel-details">
@@ -237,153 +381,22 @@ export function MarkingPanel({
         </div>
       )}
 
-      <Section
-        section={{ kind: 'marking' }}
-        title={t('marking.section')}
-        summary={rectSummary(marking.rect)}
-      >
-        <PropertyGrid>
-          <Property
-            label={t('marking.name')}
-            for={nameId}
-            mark={ext?.mark(marking.id, 'name')}
-            below={ext?.below(marking.id, 'name')}
-          >
-            <TextField
-              id={nameId}
-              size="sm"
-              value={marking.name ?? ''}
-              placeholder={t('marking.namePlaceholder')}
-              disabled={readOnly}
-              onCommit={(text) => {
-                // Surrounding spaces do not count as a change.
-                if ((text.trim() || null) === marking.name) return false;
-                return report(actions.renameMarking(marking.id, text));
-              }}
-            />
-          </Property>
-          <Property label={t('marking.container')}>
-            <span class="props-text">{containerName}</span>
-          </Property>
-          <Property label={t('marking.parent')}>
-            <span class="props-text">
-              {parent ? markingLabel(project, parent) : t('marking.noParent')}
-            </span>
-          </Property>
-          {/* Any marking can become floating: leaves the container, moves to the canvas (decision 10). */}
-          <Property
-            label={t('marking.floating')}
-            hint={
-              marking.decorative
-                ? t('marking.floatingDisabledHint')
-                : t('marking.floatingHint')
-            }
-            mark={ext?.mark(marking.id, 'floating')}
-            below={ext?.below(marking.id, 'floating')}
-          >
-            <Choice
-              checked={marking.floating}
-              label={t('marking.floating')}
-              disabled={structural || marking.decorative}
-              onChange={(e) =>
-                report(actions.setMarkingFloating(marking.id, e.currentTarget.checked))
-              }
-            />
-          </Property>
-          {/* A decorative marking is a child like any other and never a parent (stage #2826). */}
-          <Property
-            label={t('marking.decorative')}
-            hint={
-              marking.floating
-                ? t('marking.decorativeDisabledHint')
-                : t('marking.decorativeHint')
-            }
-            mark={ext?.mark(marking.id, 'decorative')}
-            below={ext?.below(marking.id, 'decorative')}
-          >
-            <Choice
-              checked={marking.decorative}
-              label={t('marking.decorative')}
-              disabled={structural || marking.floating}
-              onChange={(e) =>
-                report(actions.setMarkingDecorative(marking.id, e.currentTarget.checked))
-              }
-            />
-          </Property>
-          <Property label={t('marking.order')} hint={t('marking.orderHint')}>
-            <div class="order-field">
-              <span class="props-text order-field-value">
-                {t('marking.orderValue', { index: order.index + 1, count: order.count })}
-              </span>
-              <IconButton
-                icon="arrowDown"
-                size="sm"
-                label={t('marking.orderBack')}
-                disabled={structural || order.index <= 0}
-                onClick={() => {
-                  keepFocusAfterAction();
-                  report(actions.reorderMarking(marking.id, order.index - 1));
-                }}
-              />
-              <IconButton
-                icon="arrowUp"
-                size="sm"
-                label={t('marking.orderFront')}
-                disabled={structural || order.index >= order.count - 1}
-                onClick={() => {
-                  keepFocusAfterAction();
-                  report(actions.reorderMarking(marking.id, order.index + 1));
-                }}
-              />
-            </div>
-          </Property>
-          {rectMark ? (
-            <Property
-              label={
-                <span class="props-label-rect">
-                  <span>{t('marking.position')}</span>
-                  <span>{t('marking.size')}</span>
-                </span>
-              }
-              hint={spaceHint}
-              hintName={`${t('marking.position')} / ${t('marking.size')}`}
-              mark={<span class="props-rect-bracket">{rectMark}</span>}
-              below={rectBelow}
-            >
-              {position}
-              {size}
-            </Property>
-          ) : (
-            <>
-              <Property label={t('marking.position')} hint={spaceHint}>
-                {position}
-              </Property>
-              <Property label={t('marking.size')} hint={spaceHint}>
-                {size}
-              </Property>
-            </>
-          )}
-        </PropertyGrid>
-      </Section>
+      {!materialized && markingSection}
 
-      {error && (
-        <p class="field-error" role="alert">
-          {error}
-        </p>
+      {materialized ? (
+        <>
+          {annotationsPanel}
+          {markingSection}
+          {errorNotice}
+          {anchorSection}
+        </>
+      ) : (
+        <>
+          {errorNotice}
+          {anchorSection}
+          {annotationsPanel}
+        </>
       )}
-
-      <MarkingAnchorSection project={project} marking={marking} readOnly={structural} />
-
-      <AnnotationsPanel
-        project={project}
-        marking={marking}
-        layers={derived.visibleLayers.value}
-        readOnly={readOnly}
-        onShowLayer={layers.show}
-        onGoToAnnotation={onGoToAnnotation}
-        focusAnnotation={ui.focusAnnotation.value}
-        onFocusDone={() => (ui.focusAnnotation.value = null)}
-      />
 
       <ThreadsSection
         itemId={marking.id}

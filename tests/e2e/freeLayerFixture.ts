@@ -1,7 +1,7 @@
 import JSZip from 'jszip';
 import { serialize } from '../../src/model';
 import { projectWithLayer } from '../support/projectWithLayer';
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { enterEdit } from './helpers';
 
 // Stage #3180: a project created in the UI has no free layer (only the Notes one) and the app
@@ -42,4 +42,24 @@ export async function openFreeLayerProject(
     });
   await expect(page.getByRole('main', { name: 'Project canvas' })).toBeVisible();
   await enterEdit(page);
+}
+
+/**
+ * Adds an annotation through the Annotations "+" menu (stage #3180, L4): `layer` picks the entry by name,
+ * and without it the first one (a free layer, the "Free" group comes first).
+ */
+export async function addAnnotationIn(
+  scope: Page | Locator,
+  layer?: string,
+): Promise<void> {
+  await scope
+    .getByRole('button', { name: 'Add annotation', exact: true })
+    .first()
+    .click();
+  const items = scope.getByRole('menuitem');
+  await (
+    layer === undefined
+      ? items.first()
+      : items.filter({ hasText: new RegExp(`^${layer}`) }).first()
+  ).click();
 }

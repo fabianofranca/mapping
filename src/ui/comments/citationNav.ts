@@ -1,22 +1,24 @@
-import { projectIndex, type CitationTarget, type Project } from '../../model';
+import { annotationsOf, projectIndex, type CitationTarget, type Project } from '../../model';
 import type { RevealTarget } from '../../store/reveal';
 import { selectThread } from '../../store/threadUi';
 import { expandSections, goToAnnotation } from '../../store/ui';
 import type { EditorContextValue } from '../EditorContext';
 import { openReviewIn } from '../review/useReviewCommands';
 import { navigateTo } from '../pageNavigation';
-import { openToolWindow } from '../toolWindowLayout';
 
 // Click on a citation chip (Comments stage, CM5): leads to the target reusing what the
 // rest of the app already does (selection, go to the annotation, pick the thread, open the review).
 
 type PartTarget = Extract<CitationTarget, { kind: 'field' | 'entry' | 'row' }>;
 
-function goToLayer(editor: EditorContextValue, id: string): void {
+/** A layer's chip opens its card in Details when the selected item has one; otherwise it does nothing. */
+function goToLayer(editor: EditorContextValue, project: Project, id: string): void {
   const { ui } = editor;
+  const selected = ui.selection.peek();
+  if (selected === null || selected.kind === 'image') return;
+  if (annotationsOf(project, selected.id, id).length === 0) return;
   editor.layers.show(id);
   expandSections(ui, [{ kind: 'annotations' }, { kind: 'layer', id }]);
-  openToolWindow('layers');
 }
 
 /** Field and row focus the annotation's field; the pair only the annotation. */
@@ -94,7 +96,7 @@ function goTo(
 ): void {
   switch (target.kind) {
     case 'layer':
-      return goToLayer(editor, target.id);
+      return goToLayer(editor, project, target.id);
     case 'thread':
       return goToThread(editor, project, target.id);
     case 'field':

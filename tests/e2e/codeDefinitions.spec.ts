@@ -1,3 +1,4 @@
+import { addAnnotationIn } from './freeLayerFixture';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -174,13 +175,13 @@ async function createAnnotations(page: Page, withLocalPath = false): Promise<voi
     await configureLocalPath(page);
     await closeDialog(page);
   }
-  await page.getByRole('button', { name: 'Add annotation to layer Screens' }).click();
+  await addAnnotationIn(page, 'Screens');
   await page.getByRole('button', { name: /^Screen/ }).click();
   await page.getByLabel('name', { exact: true }).fill('Signup');
   await page.getByLabel('name', { exact: true }).press('Enter');
   await page.getByLabel('route', { exact: true }).fill('/signup');
   await page.getByLabel('route', { exact: true }).press('Enter');
-  await page.getByRole('button', { name: 'Add annotation to layer Components' }).click();
+  await addAnnotationIn(page, 'Components');
   await page.getByRole('button', { name: /^Button/ }).click();
   await page.getByLabel('id', { exact: true }).fill('btn_signup');
   await page.getByLabel('id', { exact: true }).press('Enter');
@@ -213,7 +214,7 @@ test('step 1: updating the SDUI to v2 shows the Screens layer and the platforms'
 
   // The Screens layer came with the update (the Layers panel lists all of them).
   await expect(
-    page.getByRole('button', { name: 'Add annotation to layer Screens' }),
+    page.getByRole('button', { name: 'Add annotation', exact: true }),
   ).toBeVisible();
   const { mapping } = await exportMapping(page);
   expect(mapping.layers.map((l) => l.name)).toContain('Screens');
@@ -339,7 +340,7 @@ test('step 4: an old specialization with a codeRef field is applied without it, 
   await closeDialog(page);
 
   // The Screen is born only with the fields of the current format.
-  await page.getByRole('button', { name: 'Add annotation to layer Screens' }).click();
+  await addAnnotationIn(page, 'Screens');
   await page.getByRole('button', { name: /^Screen/ }).click();
   await expect(page.getByLabel('name', { exact: true })).toBeVisible();
   await expect(page.getByText('implementation')).toHaveCount(0);

@@ -11,7 +11,7 @@ import {
   openExport,
   selectedRect,
 } from './helpers';
-import { openFreeLayerProject } from './freeLayerFixture';
+import { openFreeLayerProject, addAnnotationIn } from './freeLayerFixture';
 
 const SDUI = join(process.cwd(), 'examples', 'specs', 'sdui.json');
 const MODELO = join(process.cwd(), 'examples', 'specs', 'data-model.json');
@@ -23,10 +23,7 @@ test('new project → image → marking → annotation → zip with the mapping.
   await openFreeLayerProject(page, 'E2E project');
   await addImage(page);
   await drawMarking(page, await canvasPoint(page));
-  await page
-    .getByRole('button', { name: 'Add annotation to layer Layer 1' })
-    .first()
-    .click();
+  await addAnnotationIn(page);
   await page.getByLabel('Annotation name').fill('Sign in button');
   await page.getByLabel('Annotation name').press('Enter');
   await page.getByRole('button', { name: '+ Pair' }).click();
@@ -73,10 +70,7 @@ test('SDUI example → Input with `data` pointing to a free tuple', async ({ pag
   await applySpecialization(page, SDUI);
 
   // Free annotation with the `name: string` tuple (free layer).
-  await page
-    .getByRole('button', { name: 'Add annotation to layer Layer 1' })
-    .first()
-    .click();
+  await addAnnotationIn(page);
   await page.getByLabel('Annotation name').fill('User');
   await page.getByLabel('Annotation name').press('Enter');
   await page.getByRole('button', { name: '+ Pair' }).click();
@@ -86,11 +80,7 @@ test('SDUI example → Input with `data` pointing to a free tuple', async ({ pag
   await page.getByLabel('Value').press('Enter');
 
   // Input in the components layer.
-  await page
-    .getByRole('button', {
-      name: 'Add annotation to layer Components',
-    })
-    .click();
+  await addAnnotationIn(page, 'Components');
   await page.getByRole('button', { name: /^Input/ }).click();
   await page.getByLabel('id', { exact: true }).fill('input_name');
   await page.getByLabel('id', { exact: true }).press('Enter');
@@ -281,7 +271,7 @@ test('desktop: the tree collapses nodes, collapses all and locates the selection
 test('desktop: Details with shortcuts, pair dragging and collapsible sections', async ({
   page,
 }) => {
-  // Stage #3180: needs a free layer for "Add annotation to layer", which a new project lacks.
+  // Stage #3180: needs a free layer for a free annotation, which a new project lacks.
   await openFreeLayerProject(page, 'Details project');
   await addImage(page);
   await drawMarking(page, await canvasPoint(page));
@@ -290,10 +280,7 @@ test('desktop: Details with shortcuts, pair dragging and collapsible sections', 
   // The layer's + creates the annotation, with focus on the name (Alt+N does nothing).
   await page.keyboard.press('Alt+KeyN');
   await expect(details.getByLabel('Annotation name')).toHaveCount(0);
-  await details
-    .getByRole('button', { name: /Add annotation to layer/ })
-    .first()
-    .click();
+  await addAnnotationIn(details);
   const name = details.getByLabel('Annotation name');
   await expect(name).toBeFocused();
   await name.fill('Button');
@@ -518,15 +505,12 @@ test('no horizontal bar: Settings, windows and the editor', async ({ page }) => 
   expect(await horizontalOverflow(page, 'dialog[open]')).toEqual([]);
   await page.getByRole('dialog').getByRole('button', { name: 'Close dialog' }).click();
 
-  // Stage #3180: needs a free layer for "Add annotation to layer", which a new project lacks.
+  // Stage #3180: needs a free layer for a free annotation, which a new project lacks.
   await openFreeLayerProject(page, 'No scrolling');
   await addImage(page);
   await drawMarking(page, await canvasPoint(page));
   await applySpecialization(page, SDUI);
-  await page
-    .getByRole('button', { name: /Add annotation to layer/ })
-    .first()
-    .click();
+  await addAnnotationIn(page);
   await page.getByLabel('Annotation name').fill('Button');
   await page.getByLabel('Annotation name').press('Enter');
   expect(await horizontalOverflow(page, '.editor')).toEqual([]);
@@ -577,11 +561,7 @@ test('`attributes` table without overlapping columns at the default width of Det
   await addImage(page);
   await drawMarking(page, await canvasPoint(page));
   await applySpecialization(page, MODELO);
-  await page
-    .getByRole('button', {
-      name: 'Add annotation to layer Classes',
-    })
-    .click();
+  await addAnnotationIn(page, 'Classes');
   await page
     .getByRole('dialog')
     .getByRole('button', { name: /^Class/ })

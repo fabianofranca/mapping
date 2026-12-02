@@ -196,7 +196,10 @@ function buildEditorUi(): EditorUi {
     refPreview: signal<RefPreviewTarget | null>(null),
     collapsedTree: signal<ReadonlySet<string>>(new Set()),
     focusField: signal<string | null>(null),
-    collapsed: signal<ReadonlySet<string>>(new Set()),
+    // The Marking and Anchor sections of a materialized marking start collapsed (decision 35 of #3180).
+    collapsed: signal<ReadonlySet<string>>(
+      new Set(['materializedMarking', 'materializedAnchor']),
+    ),
     toast: signal<string | null>(null),
     canvasMenu: signal<CanvasMenu | null>(null),
     reviewLegend: signal<boolean>(false),
@@ -386,6 +389,8 @@ export type DetailsSection =
       readonly kind:
         | 'marking'
         | 'anchor'
+        | 'materializedMarking'
+        | 'materializedAnchor'
         | 'image'
         | 'arrow'
         | 'arrowLinks'
