@@ -174,11 +174,13 @@ describe('Details in the review: the normal panel with the markers', () => {
     // In the Current view the item does not exist yet: the panel shows how it would look, with the notice.
     act(() => h.review.setView('before'));
     expect(
-      screen.getByText('Not in the current project yet. Showing how it would look.'),
+      screen.getByText(
+        'Not in Before. The proposal creates this item: showing how it would look.',
+      ),
     ).toBeTruthy();
     expect(field('Name').value).toBe('Formulário');
-    fireEvent.click(screen.getByRole('button', { name: 'See in Proposed' }));
-    expect(h.review.view.value).toBe('both');
+    fireEvent.click(screen.getByRole('button', { name: 'See After' }));
+    expect(h.review.view.value).toBe('after');
   });
 
   it('creation rejected: the panel still shows what the proposal would create', async () => {
@@ -205,9 +207,12 @@ describe('Details in the review: the normal panel with the markers', () => {
       { project: base, proposals: [proposal] },
       { level: 'item', id: 'M3' },
     );
+    // In Both the removed item is drawn: no notice (stage #3206, decision 7).
+    expect(screen.queryByText(/^Not in After/)).toBeNull();
+    act(() => h.review.setView('after'));
     expect(
       screen.getByText(
-        "This item doesn't exist in the Proposed view. Showing the current project.",
+        "Not in After. This item doesn't exist once the proposal is applied: showing the project as it is.",
       ),
     ).toBeTruthy();
     expect(screen.getAllByText('Will be removed').length).toBeGreaterThan(0);
@@ -218,11 +223,11 @@ describe('Details in the review: the normal panel with the markers', () => {
         name: 'Name: removed with Fechadura. Current: Fechadura',
       }),
     ).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'See in the Current view' }));
+    fireEvent.click(screen.getByRole('button', { name: 'See Before' }));
     expect(h.review.view.value).toBe('before');
     expect(
       screen.queryByText(
-        "This item doesn't exist in the Proposed view. Showing the current project.",
+        "Not in After. This item doesn't exist once the proposal is applied: showing the project as it is.",
       ),
     ).toBeNull();
   });

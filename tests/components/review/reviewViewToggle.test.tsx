@@ -34,8 +34,8 @@ describe('review view toggle', () => {
   it('opens on Both and has three segments', async () => {
     const h = await mount();
     expect(h.review.view.value).toBe('both');
-    const group = screen.getByRole('radiogroup', { name: t('review.view.label') });
-    const labels = [...group.querySelectorAll('[role="radio"]')].map((el) =>
+    const group = screen.getByRole('group', { name: t('review.view.label') });
+    const labels = [...group.querySelectorAll('button')].map((el) =>
       el.textContent?.trim(),
     );
     expect(labels).toEqual(['Both', 'Before', 'After']);
@@ -43,9 +43,9 @@ describe('review view toggle', () => {
 
   it('clicking a segment sets the view', async () => {
     const h = await mount();
-    fireEvent.click(screen.getByRole('radio', { name: /Before/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Before', exact: true }));
     expect(h.review.view.value).toBe('before');
-    fireEvent.click(screen.getByRole('radio', { name: /After/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'After', exact: true }));
     expect(h.review.view.value).toBe('after');
   });
 
