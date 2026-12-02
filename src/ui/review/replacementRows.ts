@@ -1,5 +1,11 @@
 import { t } from '../../i18n';
-import { findSpecType, projectIndex, typeName, type Annotation, type Project } from '../../model';
+import {
+  findSpecType,
+  projectIndex,
+  typeName,
+  type Annotation,
+  type Project,
+} from '../../model';
 import { markingLabel } from '../labels';
 import { displayLines } from '../typedText';
 
@@ -23,7 +29,7 @@ export function sideName(side: SideRead): string {
 export function sideType(side: SideRead): string {
   const { project } = side;
   if (!project) return t('review.replacement.markingType');
-  for (const a of projectIndex(project).annotationsOf.get(side.id) ?? []) {
+  for (const a of projectIndex(project).annotationsByMarking.get(side.id) ?? []) {
     const type = a.type ? findSpecType(project, a.type) : null;
     if (type?.type.component !== undefined) return type.type.name;
   }
@@ -67,7 +73,7 @@ function annotationValues(side: SideRead): Map<string, { label: string; text: st
   const { project } = side;
   if (!project) return found;
   const seen = new Map<string, number>();
-  for (const a of projectIndex(project).annotationsOf.get(side.id) ?? []) {
+  for (const a of projectIndex(project).annotationsByMarking.get(side.id) ?? []) {
     const read = lines(project, a);
     for (const line of read.lines) {
       const base = `${read.type}\u0000${line.label}`;

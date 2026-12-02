@@ -37,6 +37,10 @@ function heroProject(): { base: Project; after: Project } {
     markingId: 'Hero',
     layerId: 'L1',
     name: 'Card',
+    entries: [
+      { id: 'EH1', key: 'tone', value: 'dark' },
+      { id: 'EH2', key: 'size', value: 'big' },
+    ],
   });
   let after = createMarking(removeMarking(base, 'Hero'), {
     id: 'Promo',
@@ -49,6 +53,7 @@ function heroProject(): { base: Project; after: Project } {
     markingId: 'Promo',
     layerId: 'L1',
     name: 'Banner',
+    entries: [{ id: 'EP1', key: 'tone', value: 'light' }],
   });
   return { base, after };
 }
@@ -78,8 +83,12 @@ describe('the Replacement card', () => {
   it('shows one card for the removed side and for the created side', async () => {
     const removed = await showCard('Hero');
     expect(card()).toBeTruthy();
-    expect(within(card()).getByText(t('review.preview.before'))).toBeTruthy();
-    expect(within(card()).getByText(t('review.preview.after'))).toBeTruthy();
+    expect(
+      within(card()).getAllByText(t('review.preview.before')).length,
+    ).toBeGreaterThan(0);
+    expect(within(card()).getAllByText(t('review.preview.after')).length).toBeGreaterThan(
+      0,
+    );
     expect(
       within(card()).getByRole('button', { name: t('review.replacement.accept') }),
     ).toBeTruthy();
@@ -106,10 +115,14 @@ describe('the Replacement card', () => {
     expect(rows[1]?.slice(1)).toEqual(['100, 100', '150, 150']);
     expect(rows[2]?.[0]).toBe(t('review.replacement.row.size'));
     expect(rows[2]?.slice(1)).toEqual(['400 × 300', '100 × 80']);
-    // A name only one side has shows "—" on the other.
-    expect(rows.slice(3).flat().join(' ')).toContain('Card');
-    expect(rows.slice(3).flat().join(' ')).toContain('Banner');
-    expect(rows.slice(3).flat()).toContain('—');
+    const free = t('review.replacement.freeType');
+    const field = (name: string) =>
+      t('review.replacement.row.field', { type: free, field: name });
+    expect(rows.slice(3)).toEqual([
+      [field('tone'), 'dark', 'light'],
+      // A field only one side has shows "—" on the other.
+      [field('size'), 'big', '—'],
+    ]);
   });
 
   it('Accept replacement decides every change of both sides in one Undo', async () => {

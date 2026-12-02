@@ -113,3 +113,33 @@ export function markingPreviewPlan(
   const after = side(preview, id, newRect, 'in');
   return before || after ? { kind: 'thumbs', frame, before, after } : NONE;
 }
+
+/** What the Replacement card shows: Before (the removed marking) and After (the created one), one shared frame. */
+export interface PairPreviewPlan {
+  readonly frame: Rect;
+  readonly before: PreviewSide | null;
+  readonly after: PreviewSide | null;
+  /** The side's marking id, for the thumbnail's `itemId`. */
+  readonly removed: string;
+  readonly created: string;
+}
+
+/**
+ * The plan of a replacement pair (decision 12 of stage #3206, RV7): the removed marking in the
+ * committed project outlined `out`, the created one in "how it would look" outlined `in`, both
+ * thumbnails at the scale of one `frame` that holds the two rectangles.
+ */
+export function pairPreviewPlan(
+  current: Project,
+  preview: Project | null,
+  removed: string,
+  created: string,
+): PairPreviewPlan | null {
+  const oldRect = previewItemRect(current, removed);
+  const newRect = preview ? previewItemRect(preview, created) : null;
+  const frame = previewFrameRect([oldRect, newRect].filter((r): r is Rect => r !== null));
+  if (!frame) return null;
+  const before = side(current, removed, oldRect, 'out');
+  const after = side(preview, created, newRect, 'in');
+  return before || after ? { frame, before, after, removed, created } : null;
+}
