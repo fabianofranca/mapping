@@ -3,18 +3,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { t } from '../../../src/i18n';
 import { useExternalChanges } from '../../../src/app/useExternalChanges';
 import { useReviewSync } from '../../../src/app/useReviewSync';
-import {
-  addContainer,
-  createMarking,
-  createProject,
-  removeMarking,
-} from '../../../src/model';
+import { addContainer, createMarking, removeMarking } from '../../../src/model';
 import { locale } from '../../../src/store/settings';
 import { Breadcrumbs } from '../../../src/ui/Breadcrumbs';
 import { ReviewPanel } from '../../../src/ui/review/ReviewPanel';
 import { StatusBar } from '../../../src/ui/StatusBar';
 import { AT, propose } from '../../model/proposalFixtures';
 import { openReviewHarness, renderInEditor } from './reviewHarness';
+import { projectWithLayer } from '../../support/projectWithLayer';
 
 // Stage #3206, RV4 (decision 7): a live removed marking is selectable in the Both view (the canvas
 // and the Tree select it). The "how it would look" no longer has it, so the selection resolves by the
@@ -30,7 +26,7 @@ afterEach(cleanup);
 
 /** A screen with "Hero card" and a "Footer"; the proposal removes "Hero card". */
 async function openRemoval() {
-  let base = createProject({
+  let base = projectWithLayer({
     name: 'Home',
     now: AT,
     firstLayer: { id: 'L1', name: 'Layer 1', color: '#D32F2F' },

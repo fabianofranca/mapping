@@ -13,7 +13,6 @@ import { EditorScreen } from '../../../src/app/Editor';
 import {
   addContainer,
   createMarking,
-  createProject,
   removeContainer,
   removeMarking,
 } from '../../../src/model';
@@ -118,7 +117,7 @@ describe('review of a new import', () => {
 
 /** A screen with a "Hero card" that has a "Badge" inside, and a second screen; the proposal removes them. */
 function removals() {
-  let base = createProject({
+  let base = projectWithLayer({
     name: 'Removals',
     now: AT,
     firstLayer: { id: 'L1', name: 'Layer 1', color: '#D32F2F' },

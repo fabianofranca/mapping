@@ -4,7 +4,6 @@ import {
   addContainer,
   buildProposal,
   createMarking,
-  createProject,
   proposalFilePath,
   removeMarking,
   renameContainer,
@@ -13,6 +12,7 @@ import {
   type Project,
 } from '../../src/model';
 import { FIXTURE_IMAGES } from './proposalFixture';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 // Stage #3206, RV4 (item 1 and decision 7): in the review, a marking the proposal removes is selected
 // where it is drawn. The steps to reproduce: a screen (390 × 844) with "Hero card" at (16, 88, 358, 300);
@@ -24,7 +24,7 @@ const NOW = '2026-11-28T12:00:00.000Z';
 const WIDTH = 390;
 
 function baseProject(): Project {
-  let p = createProject({
+  let p = projectWithLayer({
     id: '00000000-0000-4000-8000-0000000e2e32',
     name: 'Store',
     now: NOW,
