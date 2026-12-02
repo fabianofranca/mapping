@@ -573,6 +573,10 @@ def cmd_start(a):
         if a.paralelo < 1:
             raise Erro("--paralelo precisa ser um inteiro a partir de 1")
         m["paralelo"] = a.paralelo
+    if a.phase_slots is not None:
+        if a.phase_slots < 1:
+            raise Erro("--phase-slots must be an integer from 1")
+        m["phaseSlots"] = a.phase_slots
     s.touch("meta")
     s.commit()
 
@@ -3923,6 +3927,39 @@ def parse_plan_phases(plan):
     return out
 
 
+def plan_phase_after(plan):
+    """{code: [After codes]} of the ficha's `fases=`, in order (decision 3 of #3536): the fourth part of an item is its After codes joined with
+    `+` (`-` for none); an item without it is after the previous code (the first: after none). The codes are returned as written, not checked
+    (`phase_graph_ok` checks them); empty without a valid `fases=`."""
+    raw = plan_field(plan or "", "fases")
+    out = {}
+    if raw is None or raw.strip() in ("", "?"):
+        return out
+    prev = None
+    for item in raw.split(","):
+        parts = [p.strip() for p in item.strip().split(":")]
+        code = parts[0]
+        if not PHASE_CODE.fullmatch(code) or code in out:
+            continue
+        if len(parts) >= 4:
+            out[code] = [] if parts[3] == "-" else parts[3].split("+")
+        else:
+            out[code] = [prev] if prev else []
+        prev = code
+    return out
+
+
+def phase_graph_ok(plan):
+    """Do the After codes of the ficha name only earlier codes of its `fases=` (decision 3 of #3536)? An unknown code, the phase itself,
+    a later code or an empty part is not."""
+    earlier = []
+    for code, after in plan_phase_after(plan).items():
+        if any(c not in earlier for c in after):
+            return False
+        earlier.append(code)
+    return True
+
+
 def parse_row_phases(phases_str):
     """Returns [(code, state)] from row['phases'] preserving order."""
     out = []
@@ -5492,7 +5529,7 @@ def cmd_reconcile(a):
 
 BATCH_REJECTED = ("show", "apply", "init", "published", "slug", "toca", "conflito", "costs", "roles", "requests", "import",
                   "uso", "outliers", "init-store", "pull", "push", "migrate-store", "render-md", "config-check", "jobs", "next",
-                  "claim", "heartbeat", "release", "emit", "reconcile")
+                  "claim", "heartbeat", "release", "emit", "reconcile", "phase-plan")
 
 
 def batch_lines(src):
@@ -5565,6 +5602,18 @@ APPEND_ONLY = (
     "src/i18n/en-US.ts",
     "src/i18n/pt-BR.ts",
 )
+# Generated files (decision 4 of #3536): two phases of one stage that share only these may run together, because a conflict in one of them is
+# resolved by its generator (decision 13), never by hand. It only applies between the phases of a stage (`phase-plan`); the comparison between
+# stages (`first_conflict` with no `skip`) still counts them. A phase still cites them in its "Toca em:".
+REGENERATED = (
+    "public/guide/index.html",
+    "examples/full-example.zip",
+    "examples/proposal-components.zip",
+    "examples/proposal-example.zip",
+    "examples/suggestions-kotlin.zip",
+    "examples/material3-compose.zip",
+)
+DEFAULT_PHASE_SLOTS = 2  # phases of one stage open at once when `meta.phaseSlots` is absent (decision 6 of #3536)
 SECTION_GLOB = ".agents/skills/*/SKILL.md"  # besides every `.md` of docs/ and of the root: compared by anchor (`##` section)
 TESTING_DOC = "docs/TESTING.md"  # its anchors are also scripts (`R<n>`, `RP`, `RF`, `RA`, `RB`)
 STARTED_STATUS = ("em andamento", "esperando dono", "falhou", "esperando entrega")
@@ -5874,12 +5923,22 @@ def is_append_only(cite):
     return False
 
 
-def first_conflict(mine, other):
-    """The citation of `mine` (or `?`) that touches the same place as one of `other`; the append-only ones of both sides do not count."""
+def is_regenerated(cite):
+    """Is the citation (as `norm_toca` leaves it) a file of REGENERATED, whole or with an anchor?"""
+    return cite.partition("#")[0] in REGENERATED
+
+
+def first_conflict(mine, other, between_phases=False):
+    """The citation of `mine` (or `?`) that touches the same place as one of `other`; the append-only ones of both sides do not count,
+    and between the phases of one stage (`between_phases`) neither do the REGENERATED ones."""
     if "?" in mine or "?" in other:  # before the filter: an empty list (only notes or append-only citations) does not escape a started `?`
         return "?"
-    for x in (c for c in mine if not is_append_only(c)):
-        for y in (c for c in other if not is_append_only(c)):
+
+    def counts(c):
+        return not is_append_only(c) and not (between_phases and is_regenerated(c))
+
+    for x in (c for c in mine if counts(c)):
+        for y in (c for c in other if counts(c)):
             if same_target(x, y):
                 return x
     return None
@@ -5919,7 +5978,7 @@ def incomplete_fields(plan, exclusive=False):
         if bad:
             out.append(f"toca: {bad}")
     fases = plan_field(plan, "fases")
-    if fases is not None and fases.strip() in ("", "?"):
+    if fases is not None and (fases.strip() in ("", "?") or not phase_graph_ok(plan)):
         out.append("fases")
     return out
 
@@ -6598,6 +6657,124 @@ def cmd_toca(a):
     return 0
 
 
+PHASE_PLAN_KEYS = ("sub", "effort", "after", "toca")
+
+
+def parse_phase_plan(lines):
+    """[(code, {sub, effort, after, toca})] from the lines of `phase-plan`: `<code> | sub=#<n> | effort=<effort> | after=<codes or none> | toca=<toca>`;
+    a line that does not have this shape is an Erro (usage error, nothing printed)."""
+    rows = []
+    for n, raw in enumerate(lines, 1):
+        if not raw.strip() or raw.lstrip().startswith("#"):
+            continue
+        fields = [f.strip() for f in raw.split("|", 4)]
+        if len(fields) != 5 or not fields[0]:
+            raise Erro(f"line {n}: expected `<code> | sub=#<n> | effort=<effort> | after=<codes or none> | toca=<toca>`")
+        values = {}
+        for key, field in zip(PHASE_PLAN_KEYS, fields[1:]):
+            k, sep, v = field.partition("=")
+            if not sep or k.strip() != key:
+                raise Erro(f"line {n}: expected `{key}=…` in field {PHASE_PLAN_KEYS.index(key) + 2}")
+            values[key] = v.strip()
+        rows.append((fields[0], values))
+    if not rows:
+        raise Erro("no phase line (expected one line per phase, in plan order)")
+    return rows
+
+
+def phase_after_list(text):
+    """The After codes of an `after=` value (`none` or empty: none), without repeats."""
+    out = []
+    for c in (text.split(",") if text.strip().lower() not in ("", "none") else []):
+        c = c.strip()
+        if c and c not in out:
+            out.append(c)
+    return out
+
+
+def phase_graph_problems(rows):
+    """(problems, ancestors): the `invalid:` lines of the After graph (codes, efforts, earlier codes only, the join rule) and, by code, every
+    phase it is after, directly or not (empty when the graph is not valid)."""
+    problems, codes, afters = [], [r[0] for r in rows], {}
+    for i, (code, v) in enumerate(rows):
+        if not PHASE_CODE.fullmatch(code):
+            problems.append(f"invalid: malformed code '{code}'")
+        elif code in codes[:i]:
+            problems.append(f"invalid: {code} is repeated")
+        if not re.fullmatch(r"#\d+", v["sub"]):
+            problems.append(f"invalid: {code} has a malformed sub-issue '{v['sub']}'")
+        if v["effort"] not in EFFORTS:
+            problems.append(f"invalid: {code} has an unknown effort '{v['effort']}'")
+        afters[code] = phase_after_list(v["after"])
+        for a in afters[code]:
+            if a == code:
+                problems.append(f"invalid: {code} is after itself")
+            elif a not in codes:
+                problems.append(f"invalid: {code} is after {a}, an unknown phase")
+            elif codes.index(a) > i:
+                problems.append(f"invalid: {code} is after {a}, a later phase")
+    if problems:
+        return problems, {}
+    ancestors = {}
+    for code in codes:  # plan order: every After code was already visited
+        ancestors[code] = set(afters[code]).union(*(ancestors[a] for a in afters[code]))
+    last = codes[-1]
+    problems = [f"invalid: {last} (last) is not after {c}" for c in codes[:-1] if c not in ancestors[last]]
+    return problems, ancestors
+
+
+def phase_toca_problems(code, toca):
+    """(problems, citations) of a phase's `toca` (the `toca` check, and not only ignored citations)."""
+    if only_ignored(toca):
+        return [f"invalid: {code} toca: {ONLY_IGNORED_REASON}"], None
+    cites = norm_toca(toca)
+    if not cites:
+        return [f"invalid: {code} toca: no citation"], None
+    bad = [f"invalid: {code} toca: {line[len('inválida: '):]}" for line in invalid_lines(cites)]
+    return bad, (None if bad else cites)
+
+
+def phase_plan_problems(rows):
+    """Every `invalid:` line of a plan (decision 5 of #3536), in a stable order; `[]` when it is valid."""
+    problems, ancestors = phase_graph_problems(rows)
+    cites = {}
+    for code, v in rows:
+        bad, found = phase_toca_problems(code, v["toca"])
+        problems += bad
+        cites[code] = found
+    codes = [r[0] for r in rows]
+    for i, a in enumerate(codes):
+        for b in codes[i + 1:]:
+            if not ancestors or a in ancestors[b] or b in ancestors[a] or cites[a] is None or cites[b] is None:
+                continue
+            shared = first_conflict(cites[a], cites[b], between_phases=True)
+            if shared:
+                problems.append(f"invalid: {a} and {b} share {shared}: put one in the other's After")
+    return problems
+
+
+def phase_plan_fases(rows):
+    """The `fases=` value of the ficha, every item with its fourth part (the After codes in plan order joined with `+`, `-` for none)."""
+    codes = [r[0] for r in rows]
+    items = []
+    for code, v in rows:
+        after = [c for c in codes if c in phase_after_list(v["after"])]
+        items.append(f"{code}:{v['sub']}:{v['effort']}:{'+'.join(after) or '-'}")
+    return "fases=" + ",".join(items)
+
+
+def cmd_phase_plan(a):
+    """Checks the phase graph of a stage before it is written (decision 5 of #3536): `ok` and its `fases=` line (0), or `invalid: …` lines (1)."""
+    rows = parse_phase_plan(batch_lines(a.file))  # a malformed line is an Erro before anything is printed
+    problems = phase_plan_problems(rows)
+    if problems:
+        print("\n".join(problems))
+        return 1
+    print("ok")
+    print(phase_plan_fases(rows))
+    return 0
+
+
 def conflict_others(d):
     """[(#N, status, citations)] of the folder that a new `toca` must respect, as `slots_plan` reads them: the started ones
     (`is_started`) and the ones it makes start now. Read-only."""
@@ -6738,6 +6915,7 @@ def build_parser():
     sp.add_argument("--force", action="store_true")
     sp = add("start", cmd_start, "marks the start of the run (and the slots with --paralelo N)")
     sp.add_argument("--paralelo", type=int, help="number of slots (default 2)")
+    sp.add_argument("--phase-slots", type=int, help=f"phases of one stage open at once (default {DEFAULT_PHASE_SLOTS})")
     add("end", cmd_end, "marks the end of the run (meta.runEnd = now; `start` clears it)")
     sp = add("row", cmd_row, "inserts or updates a queue row")
     sp.add_argument("issue")
@@ -6819,6 +6997,14 @@ def build_parser():
     sp = sub.add_parser("toca", help="checks citations of the toca= (files and sections): ok, or `inválida: … — <reason>` and code 1")
     sp.add_argument("cites", metavar="citations", help="separated by commas, as in the ficha's toca=")
     sp.set_defaults(fn=cmd_toca)
+    sp = sub.add_parser(
+        "phase-plan", help="checks the phase graph of a stage (read-only): ok and its fases= line (0), or `invalid: …` lines (1)",
+        description="One line per phase, in plan order: <code> | sub=#<n> | effort=<effort> | after=<codes, comma-separated, or none> | toca=<Toca em>",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="Two phases with no After path may share these generated files (each is resolved by its generator):\n"
+               + "\n".join("  " + f for f in REGENERATED))
+    sp.add_argument("file", metavar="file", help="file with the lines, or - for stdin")
+    sp.set_defaults(fn=cmd_phase_plan)
     sp = sub.add_parser("conflito", help="checks a toca against the queue (read-only): livre (0), `conflito: … com #N (…)` (1) or `inválida: …` (2)")
     sp.add_argument("toca", metavar="toca", help="citations separated by commas, as in the ficha's toca=")
     sp.add_argument("--pasta", help="panel folder: the started and not merged ones and those of `começar agora:` count")
