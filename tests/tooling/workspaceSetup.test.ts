@@ -85,10 +85,10 @@ interface Options {
 function setup(options: Options = {}): Env {
   const root = tmp('root');
   mkdirSync(join(root, 'examples/workspace'), { recursive: true });
-  mkdirSync(join(root, '.claude/skills/spec-author'), { recursive: true });
+  mkdirSync(join(root, '.agents/skills/spec-author'), { recursive: true });
   writeFileSync(join(root, 'examples/workspace/setup.sh'), COUNTED);
   writeFileSync(join(root, 'examples/workspace/AGENTS.md'), REAL_AGENTS);
-  writeFileSync(join(root, '.claude/skills/spec-author/SKILL.md'), RELEASE_SKILL);
+  writeFileSync(join(root, '.agents/skills/spec-author/SKILL.md'), RELEASE_SKILL);
   writeFileSync(join(root, 'examples/workspace/watch-comments.mjs'), RELEASE_WATCHER);
   mkdirSync(join(root, 'examples/workspace', WATCH_DIR), { recursive: true });
   writeFileSync(

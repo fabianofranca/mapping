@@ -52,7 +52,7 @@ describe('QS4 (#3410): Git queue store skill and flow contracts', () => {
     expect(reading).toContain('fabianofranca/mapping-queue');
     expect(reading).toContain('painel.py pull');
     expect(reading).toContain(
-      'git show origin/main:.claude/skills/implementar-fila/painel/painel.py',
+      'git show origin/main:.agents/skills/implementar-fila/painel/painel.py',
     );
 
     expect(requests).toContain('painel.py pull');

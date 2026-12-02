@@ -63,7 +63,7 @@ const INVALID = [
   'docs/TESTING.md',
   'docs/ARCHITECTURE.md',
   'AGENTS.md',
-  '.claude/skills/implementar-fila/SKILL.md',
+  '.agents/skills/implementar-fila/SKILL.md',
   'docs/TESTING.md#R9.12',
   'docs/FLOW.md#Parallel',
 ];

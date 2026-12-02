@@ -384,7 +384,7 @@ describe('painel.py — sections in Parallel (FM2, decision 14)', () => {
       expect(reason('docs/FLOW.md', 'docs/FLOW.md')).toBe(
         '#2 ficha incompleta (toca: docs/FLOW.md)',
       );
-      const skill = '.claude/skills/implementar-fila/SKILL.md';
+      const skill = '.agents/skills/implementar-fila/SKILL.md';
       expect(reason(`${skill}#parallel`, `${skill}#panel`)).toBe('#2 começa');
       expect(reason(`${skill}#parallel`, `${skill}#parallel`)).toBe(
         `#2 arquivo ${skill}#parallel com #1`,
@@ -392,7 +392,7 @@ describe('painel.py — sections in Parallel (FM2, decision 14)', () => {
       expect(reason(`${skill}#parallel`, skill)).toBe(
         `#2 ficha incompleta (toca: ${skill})`,
       );
-      const other = '.claude/skills/detalhar-backlog/SKILL.md';
+      const other = '.agents/skills/detalhar-backlog/SKILL.md';
       expect(reason(`${skill}#parallel`, `${other}#arguments`)).toBe('#2 começa');
       expect(reason('docs/PROCESS.md#stages', 'docs/PROCESS.md#workflow')).toBe(
         '#2 começa',
