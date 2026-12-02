@@ -243,7 +243,9 @@ describe('item header', () => {
       await act(async () => {
         await h.review.apply();
       });
-      await waitFor(() => expect(h.review.derived.proposal.value?.status).toBe('applied'));
+      await waitFor(() =>
+        expect(h.review.derived.proposal.value?.status).toBe('applied'),
+      );
       act(() => h.review.select({ level: 'item', id: 'M1' }));
       expect(screen.queryByText('Will be removed')).toBeNull();
       expect(screen.queryByText('Removed')).toBeNull();
@@ -262,7 +264,9 @@ describe('item header', () => {
       await act(async () => {
         await h.review.apply();
       });
-      await waitFor(() => expect(h.review.derived.proposal.value?.status).toBe('applied'));
+      await waitFor(() =>
+        expect(h.review.derived.proposal.value?.status).toBe('applied'),
+      );
       act(() => h.review.select({ level: 'item', id: 'M1' }));
       expect(screen.queryByText('Will be removed')).toBeNull();
       expect(screen.getAllByText('Removed').length).toBeGreaterThan(0);
@@ -370,7 +374,9 @@ describe('rejection hint (bug #3205)', () => {
       await h.review.decide({ level: 'change', id: ids.name }, 'rejected');
     });
     expect(
-      screen.getByText('Deixe uma nota sobre o que mudar: o agente lê na próxima rodada.'),
+      screen.getByText(
+        'Deixe uma nota sobre o que mudar: o agente lê na próxima rodada.',
+      ),
     ).toBeTruthy();
   });
 });

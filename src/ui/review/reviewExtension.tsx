@@ -51,8 +51,8 @@ import { IdentityFlags, ReviewHeader, WholeDecision } from './ReviewHeader';
 /** A layer with more annotations than this starts collapsed, with only the headers (E17). */
 export const BIG_LAYER = 8;
 /** Headers shown at first in a group, and how many "Show more" adds each time. */
-const PAGE_FIRST = 12;
-const PAGE_STEP = 20;
+export const PAGE_FIRST = 12;
+export const PAGE_STEP = 20;
 
 /** Annotation fields the panel shows (a creation or removal part gets a marker). */
 function isAnnotationPanelField(field: string): boolean {
@@ -68,7 +68,7 @@ function isAnnotationPanelField(field: string): boolean {
  * Fields that have a place in the normal panel; the entity's other changes (source, lock,
  * marking image swap, image position) stay outside the markers.
  */
-const PANEL_FIELDS: Readonly<Record<'marking' | 'image', ReadonlySet<string>>> = {
+export const PANEL_FIELDS: Readonly<Record<'marking' | 'image', ReadonlySet<string>>> = {
   marking: new Set(['name', 'rect', 'parentId']),
   image: new Set(['name', 'file', 'markingColor']),
 };
@@ -212,7 +212,9 @@ function RemovedAnnotationCard({
         <del class="annotation-removed-name">
           {annotationDisplayName(project, annotation)}
         </del>
-        {flag === 'pending' && <Flag icon="minus">{t('review.panel.willBeRemoved')}</Flag>}
+        {flag === 'pending' && (
+          <Flag icon="minus">{t('review.panel.willBeRemoved')}</Flag>
+        )}
         {flag === 'removed' && (
           <Flag icon="minus">{t('review.panel.removedByProposal')}</Flag>
         )}
@@ -445,10 +447,8 @@ export function reviewExtension(args: ReviewExtensionArgs): DetailsExtension {
   return {
     mark,
     below,
-    header: (entityId) =>
-      entityId === args.id && args.hasNode ? (
-        <ReviewHeader target={itemTarget} whole={wholeOf} />
-      ) : null,
+    // The decision card and the flags live in the summary above the form (`ReviewSummary`).
+    header: () => null,
     decision: (entityId) => {
       const whole = index.entities.get(entityId)?.whole;
       return whole && whole.entity === 'annotation' ? (
@@ -463,7 +463,7 @@ export function reviewExtension(args: ReviewExtensionArgs): DetailsExtension {
     identity: (entityId) => {
       if (entityId !== args.id || !args.hasNode) return null;
       return {
-        flags: <IdentityFlags target={itemTarget} whole={wholeOf} />,
+        flags: null,
         struck: wholeOf?.kind === 'remove' && !removalRejected.value,
       };
     },

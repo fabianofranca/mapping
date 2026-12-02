@@ -493,8 +493,12 @@ export function IdentityFlags({
       {whole?.kind === 'create' && (
         <Flag icon="plus">{t('review.panel.createdByProposal')}</Flag>
       )}
-      {removal === 'pending' && <Flag icon="minus">{t('review.panel.willBeRemoved')}</Flag>}
-      {removal === 'removed' && <Flag icon="minus">{t('review.panel.removedByProposal')}</Flag>}
+      {removal === 'pending' && (
+        <Flag icon="minus">{t('review.panel.willBeRemoved')}</Flag>
+      )}
+      {removal === 'removed' && (
+        <Flag icon="minus">{t('review.panel.removedByProposal')}</Flag>
+      )}
       {locked && (
         <Flag icon="lock" title={t('review.lockedItem')}>
           {t('review.flag.locked')}
@@ -627,7 +631,9 @@ export function ReviewHeader({ target, whole = null }: ReviewHeaderProps) {
             }}
           />
         )}
-        {rejected && <span class="review-note-hint muted">{t('review.note.suggested')}</span>}
+        {rejected && (
+          <span class="review-note-hint muted">{t('review.note.suggested')}</span>
+        )}
       </div>
       {disabled && (
         <p class="review-hint muted" id={reasonId}>

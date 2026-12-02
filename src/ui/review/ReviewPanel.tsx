@@ -1,5 +1,5 @@
 import { signal, type Signal } from '@preact/signals';
-import { useLayoutEffect, useMemo, useRef } from 'preact/hooks';
+import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { t } from '../../i18n';
 import { projectIndex, proposalIndex, type Project } from '../../model';
 import { reviewSide, type ReviewView } from '../../store/derived';
@@ -11,6 +11,7 @@ import {
   type Selection,
 } from '../../store/ui';
 import { Button } from '../controls';
+import { Icon } from '../icons';
 import { DetailsExtensionContext } from '../DetailsExtension';
 import { useEditor } from '../EditorContext';
 import { ArrowPanel } from '../ArrowPanel';
@@ -21,6 +22,8 @@ import { createOpenMark, OpenMarkContext } from './ChangeMark';
 import { canvasSelectionOf } from './canvasSelection';
 import { ReviewDetails } from './ReviewDetails';
 import { reviewExtension, sectionsFor, sectionsForChange } from './reviewExtension';
+import { ReviewSummary } from './ReviewSummary';
+import { formFieldCount } from './whatChangesRows';
 
 // Details in review (phases 9.5 and 9.6, HANDOFF-REVIEW-DETAILS 5.1): an image and an item show
 // the normal panel (`MarkingPanel`/`SelectionPanel` with the annotations), read-only, over
@@ -241,6 +244,8 @@ function ReviewItemPanel({
   const { kind, id, project } = item;
   const level = kind === 'marking' ? 'item' : 'image';
   const hasNode = tree?.nodes.has(`${level}:${id}`) === true;
+  // The full form stays closed every time an item is reached (the panel is keyed by the item).
+  const [formOpen, setFormOpen] = useState(false);
 
   const ext = useMemo(
     () =>
@@ -323,6 +328,8 @@ function ReviewItemPanel({
     ) : null;
 
   const image = resolved?.kind === 'image' ? resolved.image : null;
+  const itemId = item.id;
+  const fieldCount = formFieldCount(project, kind, itemId, item.arrow);
   const sameFile =
     image !== null && projectIndex(current).containers.get(image.id)?.file === image.file;
 
@@ -331,40 +338,56 @@ function ReviewItemPanel({
       <DetailsExtensionContext.Provider value={ext}>
         <OpenMarkContext.Provider value={openMark}>
           {away}
-          <div class="review-panel">
-            {resolved?.kind === 'arrow' ? (
-              <ArrowPanel
-                project={project}
-                arrow={resolved.arrow}
-                readOnly
-                onDelete={noop}
-                onGoToAnnotation={onGoToAnnotation}
-              />
-            ) : resolved?.kind === 'marking' ? (
-              <MarkingPanel
-                project={project}
-                marking={resolved.marking}
-                image={resolved.image}
-                readOnly
-                onDelete={noop}
-                onGoToAnnotation={onGoToAnnotation}
-              />
-            ) : (
-              <SelectionPanel
-                image={image}
-                project={project}
-                display={
-                  image?.file && sameFile
-                    ? display.images.value.get(image.file)
-                    : undefined
-                }
-                readOnly
-                busy={false}
-                onReplace={noop}
-                onDelete={noop}
-              />
-            )}
-          </div>
+          {hasNode && <ReviewSummary kind={kind} id={itemId} formOpen={formOpen} />}
+          {hasNode && (
+            <Button
+              size="sm"
+              class="review-show-fields"
+              aria-expanded={formOpen}
+              onClick={() => setFormOpen(!formOpen)}
+            >
+              <Icon name={formOpen ? 'chevronDown' : 'chevronRight'} />
+              {formOpen
+                ? t('review.hideAllFields')
+                : t('review.showAllFields', { count: fieldCount })}
+            </Button>
+          )}
+          {(formOpen || !hasNode) && (
+            <div class="review-panel">
+              {resolved?.kind === 'arrow' ? (
+                <ArrowPanel
+                  project={project}
+                  arrow={resolved.arrow}
+                  readOnly
+                  onDelete={noop}
+                  onGoToAnnotation={onGoToAnnotation}
+                />
+              ) : resolved?.kind === 'marking' ? (
+                <MarkingPanel
+                  project={project}
+                  marking={resolved.marking}
+                  image={resolved.image}
+                  readOnly
+                  onDelete={noop}
+                  onGoToAnnotation={onGoToAnnotation}
+                />
+              ) : (
+                <SelectionPanel
+                  image={image}
+                  project={project}
+                  display={
+                    image?.file && sameFile
+                      ? display.images.value.get(image.file)
+                      : undefined
+                  }
+                  readOnly
+                  busy={false}
+                  onReplace={noop}
+                  onDelete={noop}
+                />
+              )}
+            </div>
+          )}
           <FollowTarget item={item} reveal={reveal} />
         </OpenMarkContext.Provider>
       </DetailsExtensionContext.Provider>

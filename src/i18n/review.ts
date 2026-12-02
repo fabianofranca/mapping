@@ -484,6 +484,11 @@ export const reviewEnUS = {
   'review.locked.title': 'Locked item',
   'review.locked.text':
     'Accepting position or removal changes is allowed in review. The lock stays on after applying.',
+  'review.whatChanges.title': 'What changes ({count})',
+  'review.whatChanges.showMore': 'Show {count} more',
+  'review.showAllFields': 'Show all fields ({count})',
+  'review.hideAllFields': 'Hide all fields',
+  'review.summary.oldName': 'Name before the proposal',
   'review.note.suggested':
     'Leave a note on what to change: the agent reads it in the next round.',
   'review.note.edit': 'Note for the agent',
@@ -1062,6 +1067,11 @@ export const reviewPtBR: Record<keyof typeof reviewEnUS, string> = {
   'review.locked.title': 'Item trancado',
   'review.locked.text':
     'Aceitar mudanças de posição ou remoção é permitido na revisão. A trava continua ligada depois de aplicar.',
+  'review.whatChanges.title': 'O que muda ({count})',
+  'review.whatChanges.showMore': 'Mostrar mais {count}',
+  'review.showAllFields': 'Mostrar todos os campos ({count})',
+  'review.hideAllFields': 'Ocultar todos os campos',
+  'review.summary.oldName': 'Nome antes da proposta',
   'review.note.suggested':
     'Deixe uma nota sobre o que mudar: o agente lê na próxima rodada.',
   'review.note.edit': 'Nota para o agente',
