@@ -81,3 +81,148 @@ describe('multi-harness layout and Agent Skills frontmatter (#3442, H2)', () => 
     }
   });
 });
+
+/** Claude Code & GitHub MCP tool identifiers that must not appear outside `### Harness mapping`. */
+const HARNESS_TOOL_PATTERNS: ReadonlyArray<{ name: string; re: RegExp }> = [
+  { name: 'AskUserQuestion', re: /\bAskUserQuestion\b/ },
+  { name: 'PushNotification', re: /\bPushNotification\b/ },
+  { name: 'ToolSearch', re: /\bToolSearch\b/ },
+  { name: 'SendMessage', re: /\bSendMessage\b/ },
+  { name: '`Agent`', re: /`Agent`/ },
+  { name: 'create_session', re: /\bcreate_session\b/ },
+  { name: 'send_message', re: /\bsend_message\b/ },
+  { name: 'get_session', re: /\bget_session\b/ },
+  { name: 'list_sessions', re: /\blist_sessions\b/ },
+  { name: 'list_events', re: /\blist_events\b/ },
+  { name: 'list_environments', re: /\blist_environments\b/ },
+  { name: 'set_session_title', re: /\bset_session_title\b/ },
+  { name: 'archive_session', re: /\barchive_session\b/ },
+  { name: 'send_later', re: /\bsend_later\b/ },
+  { name: 'create_trigger', re: /\bcreate_trigger\b/ },
+  { name: 'delete_trigger', re: /\bdelete_trigger\b/ },
+  { name: 'get_trigger', re: /\bget_trigger\b/ },
+  { name: 'list_triggers', re: /\blist_triggers\b/ },
+  { name: 'update_trigger', re: /\bupdate_trigger\b/ },
+  { name: 'ArtifactData', re: /\bArtifactData\b/ },
+  { name: '`Artifact`', re: /`Artifact`/ },
+  { name: 'list_issues', re: /\blist_issues\b/ },
+  { name: 'issue_read', re: /\bissue_read\b/ },
+  { name: 'issue_write', re: /\bissue_write\b/ },
+  { name: 'sub_issue_write', re: /\bsub_issue_write\b/ },
+  { name: 'add_issue_comment', re: /\badd_issue_comment\b/ },
+  { name: 'create_pull_request', re: /\bcreate_pull_request\b/ },
+  { name: 'update_pull_request', re: /\bupdate_pull_request\b/ },
+  { name: 'merge_pull_request', re: /\bmerge_pull_request\b/ },
+  { name: 'pull_request_read', re: /\bpull_request_read\b/ },
+  { name: 'actions_list', re: /\bactions_list\b/ },
+  { name: 'actions_run_trigger', re: /\bactions_run_trigger\b/ },
+  { name: 'get_release_by_tag', re: /\bget_release_by_tag\b/ },
+  { name: 'mcp__github__', re: /\bmcp__github__/ },
+  { name: 'mcp__claude-code-remote__', re: /\bmcp__claude-code-remote__/ },
+];
+
+function extractPortableVocabulary(): Set<string> {
+  const doc = readFileSync('docs/HARNESSES.md', 'utf8');
+  const start = doc.indexOf('## Portable actions');
+  if (start < 0) return new Set();
+  const rest = doc.slice(start + '## Portable actions'.length);
+  const next = rest.indexOf('\n## ');
+  const sec = next < 0 ? rest : rest.slice(0, next);
+  const actions = new Set<string>();
+  for (const line of sec.split('\n')) {
+    const m = line.match(/^\|\s*`([a-z][a-z0-9-]+)`\s*\|/);
+    if (m?.[1]) actions.add(m[1]);
+  }
+  return actions;
+}
+
+function splitMapping(skillText: string): {
+  mapping: string;
+  outsideMapping: string;
+  actions: string[];
+} {
+  const firstH2 = skillText.indexOf('\n## ');
+  const inicio = firstH2 < 0 ? skillText : skillText.slice(0, firstH2);
+  const mapStart = inicio.indexOf('### Harness mapping');
+  if (mapStart < 0) {
+    return { mapping: '', outsideMapping: skillText, actions: [] };
+  }
+  const mapEnd = firstH2 < 0 ? skillText.length : firstH2;
+  const mapping = skillText.slice(mapStart, mapEnd);
+  const outsideMapping = skillText.slice(0, mapStart) + skillText.slice(mapEnd);
+  const actions: string[] = [];
+  for (const line of mapping.split('\n')) {
+    const m = line.match(/^\|\s*`([a-z][a-z0-9-]+)`\s*\|/);
+    if (m?.[1]) actions.push(m[1]);
+  }
+  return { mapping, outsideMapping, actions };
+}
+
+function findLeakedTools(text: string): string[] {
+  return HARNESS_TOOL_PATTERNS.filter((p) => p.re.test(text)).map((p) => p.name);
+}
+
+describe('portable actions vocabulary and skill mappings (#3442, H3)', () => {
+  it('docs/HARNESSES.md defines the portable actions vocabulary', () => {
+    const vocab = extractPortableVocabulary();
+    for (const action of [
+      'ask-owner',
+      'notify-owner',
+      'spawn-subagent',
+      'message-subagent',
+      'spawn-session',
+      'message-session',
+      'read-session',
+      'name-session',
+      'stop-session',
+      'archive-session',
+      'schedule-wakeup',
+      'cancel-wakeup',
+      'schedule-recurring',
+      'publish-page',
+      'load-tool',
+    ]) {
+      expect(vocab.has(action), `missing action "${action}" in docs/HARNESSES.md`).toBe(
+        true,
+      );
+    }
+  });
+
+  it('spec-author names no harness tool at all', () => {
+    const text = readFileSync('.agents/skills/spec-author/SKILL.md', 'utf8');
+    expect(findLeakedTools(text)).toEqual([]);
+  });
+
+  it('detalhar-backlog has compatibility (<= 500 chars), a valid Harness mapping, and no harness tool outside it', () => {
+    const text = readFileSync('.agents/skills/detalhar-backlog/SKILL.md', 'utf8');
+    const fm = parseFrontmatter(text);
+    const compat = fm.compatibility ?? '';
+    expect(compat.length).toBeGreaterThan(0);
+    expect(compat.length).toBeLessThanOrEqual(500);
+
+    const vocab = extractPortableVocabulary();
+    const { mapping, outsideMapping, actions } = splitMapping(text);
+    expect(mapping).toContain('### Harness mapping');
+    expect(actions.length).toBeGreaterThan(0);
+    for (const action of actions) {
+      expect(vocab.has(action), `unknown action "${action}" in detalhar-backlog`).toBe(
+        true,
+      );
+    }
+    expect(findLeakedTools(outsideMapping)).toEqual([]);
+
+    // Exact Claude Code parameters preserved in the mapping
+    expect(mapping).toContain('`Agent`');
+    expect(mapping).toContain('subagent_type: general-purpose');
+    expect(mapping).toContain('model: opus');
+    expect(mapping).toContain('run_in_background: true');
+    expect(mapping).toContain('effort');
+    expect(mapping).toContain('`AskUserQuestion`');
+    expect(mapping).toContain('`ToolSearch`');
+    expect(mapping).toContain('`SendMessage`');
+    expect(mapping).toContain('`PushNotification`');
+    expect(mapping).toContain('`send_later`');
+    expect(mapping).toContain('`delete_trigger`');
+    expect(mapping).toContain('`archive_session`');
+  });
+});

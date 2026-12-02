@@ -263,7 +263,7 @@ describe('implementar-fila: coordinator fine-tuning (FC2)', () => {
   });
 
   it('detalhar-backlog archives each detailing or grouping subagent (decision 9)', () => {
-    expect(detalhar).toContain('archive_session');
+    expect(detalhar).toContain('archive-session');
     expect(detalhar).toMatch(/archiv/i);
     expect(detalhar).toMatch(/final summary/);
   });
