@@ -1,4 +1,4 @@
-# Review: Both / Before / After — [Não lançado] (épico `epic/review-before-after`, PR #0, MCP 0.87.1 provisional, schema v26 unchanged)
+# Review: Both / Before / After — [Não lançado] (épico `epic/review-before-after`, PR #3507, MCP 0.87.1 provisional, schema v26 unchanged)
 
 MCP patch, schema v26 unchanged.
 
