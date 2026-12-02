@@ -161,7 +161,11 @@ export function imageName(names: ReviewNames, id: string): string {
 }
 
 function layerName(names: ReviewNames, id: string): string {
-  return lookup(names, (p) => projectIndex(p).layers.get(id))?.name ?? id;
+  const found = lookup(names, (p) => projectIndex(p).layers.get(id));
+  if (found) return found.name;
+  // A rejected creation is in neither project: the name comes from the creation itself.
+  const created = wholeChange(names, 'layer', id);
+  return (created && text(entityRecord(created)?.name)) || id;
 }
 
 function annotationName(names: ReviewNames, id: string): string {
