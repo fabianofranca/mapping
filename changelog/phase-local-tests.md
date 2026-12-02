@@ -1,4 +1,4 @@
-# Targeted local tests in queue phases — [Não lançado] (épico `epic/phase-local-tests`, MCP unchanged, schema v29 unchanged)
+# Targeted local tests in queue phases — [Não lançado]
 
 ## Alterado
 
