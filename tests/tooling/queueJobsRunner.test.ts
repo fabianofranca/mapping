@@ -21,9 +21,10 @@ const SCRIPT = '.claude/skills/implementar-fila/painel/painel.py';
 const NOW = '2026-12-01T12:00:00Z';
 const LATER_20 = '2026-12-01T12:20:00Z';
 const SUBPROCESS_TIMEOUT = 30_000;
-const NO_WORD = 'n' + 'ã' + 'o';
-const CONCLUDED = 'conclu' + 'í' + 'da';
-const CORRECTION = 'Corre' + 'ç' + 'ã' + 'o';
+const ch = (code: number) => String.fromCharCode(code);
+const NO_WORD = 'n' + ch(0xe3) + 'o';
+const CONCLUDED = 'conclu' + ch(0xed) + 'da';
+const CORRECTION = 'Corre' + ch(0xe7) + ch(0xe3) + 'o';
 const RUNNER_SESSION = 'session_01RunnerAbc';
 
 type JsonObj = Record<string, unknown>;

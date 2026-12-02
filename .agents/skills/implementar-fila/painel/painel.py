@@ -4640,8 +4640,8 @@ def brief_mcp_rc(job, plan):
     phases = parse_plan_phases(plan)
     if not phases or phases[-1][0] != job.get("code"):
         return "no"
-    mcp = (plan_field(plan, "mcp") or "").strip().lower()
-    return "no" if mcp in ("", "?", "não", "nao") else "yes"
+    mcp = (plan_field(plan, "mcp") or "").strip()
+    return "yes" if re.match(r"(?i)(major|minor|patch)\b", mcp) else "no"  # the ficha: an opt-out, or the bump and the version
 
 
 def brief_budget_lines(tool_entry):

@@ -1,4 +1,4 @@
-# Runner protocol for stages pinned to another harness — [Não lançado] (épico `epic/runner-protocol`, PR #3545, MCP unchanged, schema unchanged)
+# Runner protocol for stages pinned to another harness — [Não lançado] (épico `epic/runner-protocol`, PR #3545, MCP unchanged, schema v29 unchanged)
 
 MCP unchanged, schema unchanged.
 
