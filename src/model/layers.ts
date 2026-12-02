@@ -1,8 +1,7 @@
 import { fail } from './errors';
 import { HEX_COLOR_RE } from './hexColor';
 import { annotationWithLinked } from './links';
-import { pruneHiddenLayers } from './perspectiveReconcile';
-import { findById, moveItem, updateById } from './project';
+import { findById, updateById } from './project';
 import { countBrokenRefs } from './refs';
 import { applyNatureChanges } from './structure';
 import type { Layer, Project } from './types';
@@ -83,12 +82,6 @@ export function setLayerColor(p: Project, layerId: string, color: string): Proje
   };
 }
 
-/** Moves the layer to position `toIndex`. */
-export function moveLayer(p: Project, layerId: string, toIndex: number): Project {
-  const from = p.layers.indexOf(findById(p.layers, layerId));
-  return { ...p, layers: moveItem(p.layers, from, toIndex) };
-}
-
 /** Annotations of the layer plus the ones linked to them (recursively), even in other layers. */
 function doomedByLayer(p: Project, layerId: string): Set<string> {
   const doomed = new Set<string>();
@@ -129,16 +122,9 @@ export function layerDeletionImpact(
   return { annotations: doomed.size, byLayer, brokenRefs: countBrokenRefs(p, after) };
 }
 
-/**
- * Deletes the layer, its annotations and the ones linked to them in other layers.
- * The project must keep at least one layer.
- */
+/** Deletes the layer, its annotations and the ones linked to them in other layers. */
 export function removeLayer(p: Project, layerId: string): Project {
   checkFreeLayer(p, layerId);
-  if (p.layers.length === 1) fail('last-layer');
   const without = withoutAnnotations(p, doomedByLayer(p, layerId));
-  return pruneHiddenLayers({
-    ...without,
-    layers: p.layers.filter((l) => l.id !== layerId),
-  });
+  return { ...without, layers: p.layers.filter((l) => l.id !== layerId) };
 }

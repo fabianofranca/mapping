@@ -63,7 +63,6 @@ export type InvariantCode =
   | 'perspective-root-missing'
   | 'perspective-root-not-root'
   | 'perspective-root-duplicate'
-  | 'perspective-layer-missing'
   | 'perspective-arrow-missing'
   | 'perspective-arrow-duplicate'
   | 'perspective-duplicate-name'
@@ -301,16 +300,12 @@ function validatePerspectiveArrows(
   }
 }
 
-/** Hidden layers and items (an existing root, that is a root and without repeats) of a perspective. */
+/** Items (an existing root, that is a root and without repeats) of a perspective. */
 function validatePerspectiveContent(
   x: Perspective,
-  layerIds: ReadonlySet<string>,
   ids: ReturnType<typeof rootIds>,
   report: Report,
 ): void {
-  for (const layerId of x.hiddenLayers) {
-    if (!layerIds.has(layerId)) report('perspective-layer-missing', x, layerId);
-  }
   const seen = new Set<string>();
   for (const { root } of x.items) {
     const problem = rootProblem(root, ids);
@@ -338,12 +333,11 @@ function validateArrivals(
 
 /**
  * Invariants of the perspectives and arrivals (v16). The item with the problem is the
- * perspective (its id and name) with the root or layer in `otherId`; the arrival is identified
+ * perspective (its id and name) with the root in `otherId`; the arrival is identified
  * by the root (`id`). Maps and sets: no lookups inside loops.
  */
 function validatePerspectives(p: Project, perspective: Report, arrival: Report): void {
   const ids = rootIds(p);
-  const layerIds = new Set(p.layers.map((l) => l.id));
   const arrowIds = new Set(p.arrows.map((a) => a.id));
   const perspectiveIds = new Set<string>();
   const names = new Map<string, string>();
@@ -354,7 +348,7 @@ function validatePerspectives(p: Project, perspective: Report, arrival: Report):
     const first = names.get(key);
     if (first !== undefined) perspective('perspective-duplicate-name', x, first);
     else names.set(key, x.id);
-    validatePerspectiveContent(x, layerIds, ids, perspective);
+    validatePerspectiveContent(x, ids, perspective);
     validatePerspectiveArrows(x, arrowIds, perspective);
   }
   validateArrivals(p, ids, arrival);

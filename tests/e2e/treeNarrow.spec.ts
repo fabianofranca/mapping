@@ -11,7 +11,7 @@ async function openExample(page: Page): Promise<void> {
   await page.addInitScript(() => {
     localStorage.setItem(
       'mapping.toolWindows',
-      JSON.stringify({ open: ['tree', 'layers', 'details'], left: 180, right: 300 }),
+      JSON.stringify({ open: ['tree', 'details'], left: 180, right: 300 }),
     );
   });
   await page.goto('/');

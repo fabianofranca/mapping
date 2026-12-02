@@ -23,6 +23,7 @@ import { TreeWindow } from '../../../src/ui/TreeWindow';
 import { installFakeCanvas } from '../../canvas/harness';
 import { AT, propose } from '../../model/proposalFixtures';
 import { openReviewHarness, renderInEditor } from './reviewHarness';
+import { projectWithLayer } from '../../support/projectWithLayer';
 
 // Finding 12 of the 2026-10-11 report: in the review of a new import (project without
 // images with a proposal that creates images and markings), the Tree said "No images
@@ -47,7 +48,7 @@ afterAll(() => {
 
 /** Freshly created project (no images) and the proposal that creates the first image with one item. */
 function firstImport() {
-  const base = createProject({
+  const base = projectWithLayer({
     name: 'Import',
     now: AT,
     firstLayer: { id: 'L1', name: 'Layer 1', color: '#D32F2F' },

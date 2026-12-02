@@ -60,7 +60,7 @@ describe('example project zip', () => {
 
   it('opens like "Open zip": mapping.json valid in the current schema, no migration', async () => {
     const { project } = await readExample();
-    expect(project.schemaVersion).toBe(28);
+    expect(project.schemaVersion).toBe(29);
     expect(project.revision).toBe(1);
     const read = await readProjectZip(new Blob([readFileSync(EXAMPLE_ZIP)]));
     const parsed = read.ok
@@ -80,7 +80,6 @@ describe('example project zip', () => {
 
   it('has the Data and Material 3 perspectives (For everyone) and the arrival of the "Sign up" note', async () => {
     const { project } = await readExample();
-    const layerId = (name: string) => project.layers.find((l) => l.name === name)?.id;
     const container = (name: string) =>
       project.containers.find((c) => c.name === name)?.id;
     const note = project.markings.find((m) => m.floating);
@@ -90,13 +89,9 @@ describe('example project zip', () => {
     expect(data?.items.map((i) => i.root).sort()).toEqual(
       [container('Sign up'), container('Login'), note?.id].sort(),
     );
-    expect([...(data?.hiddenLayers ?? [])].sort()).toEqual(
-      ['Components', 'Events', 'Questions'].map((n) => layerId(n)).sort(),
-    );
     expect(material?.items.map((i) => i.root).sort()).toEqual(
       [container('Settings'), container('Order details')].sort(),
     );
-    expect(material?.hiddenLayers).toEqual([]);
     expect(project.arrivals).toEqual([
       { root: note?.id, from: data?.id, fromName: 'Data' },
     ]);

@@ -26,6 +26,7 @@ export {
   type NewProjectArgs,
 } from './project';
 export * from './layers';
+export * from './layerLifecycle';
 export * from './containers';
 export * from './containerVariants';
 export * from './freePlacement';

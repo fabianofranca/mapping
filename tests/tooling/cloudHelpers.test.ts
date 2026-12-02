@@ -1316,10 +1316,10 @@ describe('settle, openWindow, drag, setViewport and find (stage #1148, TR2)', ()
 
     it('closeWindow only clicks when the window is open and waits for it to disappear', async () => {
       const mod = await load();
-      const a = fakeWindowPage({ layers: 'true' });
-      await mod.closeWindow(a.page, 'layers');
-      await mod.closeWindow(a.page, 'layers');
-      expect(a.clicks).toEqual(['layers']);
+      const a = fakeWindowPage({ details: 'true' });
+      await mod.closeWindow(a.page, 'details');
+      await mod.closeWindow(a.page, 'details');
+      expect(a.clicks).toEqual(['details']);
       expect(a.waits[0]).toContain('hidden');
     });
 
@@ -1327,7 +1327,7 @@ describe('settle, openWindow, drag, setViewport and find (stage #1148, TR2)', ()
       const mod = await load();
       const a = fakeWindowPage({});
       await expect(mod.openWindow(a.page, 'unknown')).rejects.toThrow(
-        /unknown.*tree.*layers.*details.*list.*incomplete.*diagnostics.*proposals.*notices.*comments.*catalog/s,
+        /unknown.*tree.*details.*list.*incomplete.*diagnostics.*proposals.*notices.*comments.*catalog/s,
       );
       expect(a.clicks).toEqual([]);
     });

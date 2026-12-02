@@ -35,10 +35,19 @@ describe('Segmented in the Details (1.3)', () => {
     expect(cell).toMatch(/flex:\s*1\s+1\s+auto/);
   });
 
-  it('the option text is not cut', () => {
+  it('the option text stays on one line and is cut with an ellipsis only when it alone exceeds the panel (2.3)', () => {
     const text = rule(details, '.props-value > .segmented .segmented-text');
-    expect(text).not.toMatch(/text-overflow/);
     expect(text).toMatch(/white-space:\s*nowrap/);
+    expect(text).toMatch(/text-overflow:\s*ellipsis/);
+    // The cell may shrink below its content: "CenterVertically" no longer pushes Details sideways.
+    const cell = rule(details, '.props-value > .segmented .segmented-cell');
+    expect(cell).toMatch(/min-width:\s*0/);
+    expect(cell).toMatch(/max-width:\s*100%/);
+    const item = rule(
+      details,
+      '.props-value > .segmented .segmented-item:not(.segmented-item-icon)',
+    );
+    expect(item).toMatch(/min-width:\s*0/);
   });
 });
 

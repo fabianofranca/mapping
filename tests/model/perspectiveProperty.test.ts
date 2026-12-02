@@ -28,7 +28,6 @@ import {
   setContainerPlacement,
   setMarkingFloating,
   setMarkingRect,
-  setPerspectiveHiddenLayers,
   settleHierarchy,
   validateProject,
   wrapItems,
@@ -105,7 +104,6 @@ function initial(): Project {
     id: 'P2',
     name: 'Few',
     startFrom: 'empty',
-    hiddenLayers: ['L2'],
   });
   p = addPerspective(p, few);
   return sendRootsToPerspective(p, 'P2', ['C2', 'F1', 'K2'], null);
@@ -207,12 +205,6 @@ const OPS: readonly Op[] = [
   },
   (r, p, id) => arrival(r, p, id),
   (r, p) => (p.arrivals.length > 0 ? dismissArrival(p, pick(r, p.arrivals).root) : p),
-  (r, p) => {
-    const target = pickPerspective(r, p);
-    return target
-      ? setPerspectiveHiddenLayers(p, target.id, int(r, 2) === 0 ? ['L2'] : [])
-      : p;
-  },
   (r, p, id) =>
     int(r, 3) === 0 && p.perspectives.length < 5
       ? addPerspective(
@@ -274,9 +266,6 @@ function problems(p: Project): string[] {
       ) {
         out.push(`${x.id}: ${item.root} is a marking with a fractional position`);
       }
-    }
-    for (const layer of x.hiddenLayers) {
-      if (!index.layers.has(layer)) out.push(`${x.id}: layer ${layer} does not exist`);
     }
     out.push(...arrowEntryProblems(p, x));
     out.push(...viewProblems(p, x));

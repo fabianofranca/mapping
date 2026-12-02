@@ -17,13 +17,11 @@ interface ExampleData {
   readonly perspectives: readonly {
     name: string;
     items: readonly { root: string }[];
-    hiddenLayers: readonly string[];
   }[];
 }
 const example = JSON.parse(
   readFileSync(join(EXAMPLE_DIR, 'mapping.json'), 'utf8'),
 ) as ExampleData;
-const layerName = (id: string) => example.layers.find((l) => l.id === id)?.name ?? '';
 const containerLabel = (c: ExampleData['containers'][number], noPhoto: string) =>
   `${c.name ?? c.file ?? c.id}${c.file ? '' : ` (${noPhoto})`}`;
 const perspectiveTabs = (index: number, noPhoto: string) =>
@@ -152,12 +150,11 @@ test.describe('interactive guide', () => {
     await expect(page.locator('#insp .ann').first()).toBeVisible();
   });
 
-  test('step 14 opens in the first perspective and the picker switches the tabs and chips', async ({
+  test('step 14 opens in the first perspective and the picker switches the tabs; the layer chips are a legend', async ({
     page,
   }) => {
     await page.goto('/guide/');
     const tabs = page.locator('#tabs button');
-    const chips = page.locator('#layers button');
     const picker = page.getByLabel('Perspective', { exact: true });
     const [first, second] = example.perspectives;
     const noPhoto = 'container with no photo';
@@ -170,21 +167,18 @@ test.describe('interactive guide', () => {
     await expect(page.locator('#lesson h3')).toHaveText('Perspectives');
     await expect(picker.locator('option:checked')).toHaveText(first?.name ?? '');
     await expect(tabs).toHaveText(perspectiveTabs(0, noPhoto));
-    for (const id of first?.hiddenLayers ?? []) {
-      await expect(chips.filter({ hasText: layerName(id) })).toHaveAttribute(
-        'aria-pressed',
-        'false',
-      );
-    }
+    await expect(page.locator('#layers .chip').first()).toBeVisible();
+    await expect(page.locator('#layers button')).toHaveCount(0);
+    await expect(page.locator('#layers [aria-pressed]')).toHaveCount(0);
 
     await picker.selectOption({ label: second?.name ?? '' });
     await expect(tabs).toHaveText(perspectiveTabs(1, noPhoto));
-    await expect(page.locator('#layers button[aria-pressed=false]')).toHaveCount(0);
+    await expect(page.locator('#layers button')).toHaveCount(0);
 
     await picker.selectOption({ label: 'Full' });
     await expect(tabs).toHaveCount(example.containers.length);
     await tabs.first().click();
-    await expect(page.locator('#layers button[aria-pressed=false]')).toHaveCount(0);
+    await expect(page.locator('#layers button')).toHaveCount(0);
   });
 
   test('follows the theme chosen in the app (mapping.theme)', async ({ page }) => {

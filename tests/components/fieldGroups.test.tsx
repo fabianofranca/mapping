@@ -152,9 +152,7 @@ function setup(
     <AnnotationEditor
       project={p}
       annotation={annotationOf(p, id)}
-      visibleLayerIds={new Set(p.layers.map((l) => l.id))}
       onGoToAnnotation={() => undefined}
-      onShowLayer={() => undefined}
       readOnly={false}
     />
   );

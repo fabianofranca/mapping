@@ -5,7 +5,6 @@ import {
   addLayer,
   buildProposal,
   createMarking,
-  createProject,
   proposalFilePath,
   proposalImagePath,
   removeMarking,
@@ -21,6 +20,7 @@ import {
   type Proposal,
 } from '../../src/model';
 import { blocksPng, type PngBlock } from './png';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 // Sample project with a change proposal (stage 4): used by the review e2e
 // (review and partially apply) and by the zip `examples/proposal-example.zip`, which serves
@@ -76,7 +76,7 @@ export const FIXTURE_IMAGES = {
 
 /** The project as it is: two screens, markings (the Pay button locked) and annotations. */
 export function fixtureProject(): Project {
-  let p = createProject({
+  let p = projectWithLayer({
     id: '00000000-0000-4000-8000-000000000e2e',
     name: 'Store',
     now: NOW,

@@ -12,7 +12,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   addContainer,
   applySpecialization,
-  createProject,
   parseSpecText,
   serialize,
 } from '../../src/model';
@@ -21,6 +20,7 @@ import type { Operation } from '../../mcp/operations';
 import { Roots } from '../../mcp/paths';
 import { findProject, loadProject, type LoadedProject } from '../../mcp/projects';
 import { NOW } from '../model/fixtures';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 // Decision 24: a marking with an annotation of a type WITH a component has a minimum of 1 px (the component
 // `minSize`, if any, still rules); the plain marking keeps 8 px.
@@ -37,7 +37,7 @@ beforeAll(async () => {
     readFileSync(join(LIBRARY, 'material3.spec.json'), 'utf8'),
   );
   if (!parsed.ok) throw new Error('invalid material3');
-  let p = createProject({
+  let p = projectWithLayer({
     name: 'Screens',
     now: NOW,
     firstLayer: { id: LAYER, name: 'Layer 1', color: '#D32F2F' },

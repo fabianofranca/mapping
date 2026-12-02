@@ -355,7 +355,6 @@ describe('moveRootsToPage', () => {
         {
           id: 'P1',
           name: 'View',
-          hiddenLayers: [],
           items: [
             { root: 'I1', x: 0, y: 0 },
             { root: 'I3', x: 5000, y: 0 },

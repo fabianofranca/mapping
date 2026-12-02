@@ -73,7 +73,6 @@ async function projectZip(): Promise<Buffer> {
     newProject({
       name: PROJECT,
       now: '2026-01-01T00:00:00.000Z',
-      firstLayer: { id: 'layer-1', name: 'Layer 1', color: '#D32F2F' },
     }),
     parsed.spec,
     { packageSpecName: 'format-library.spec.json' },

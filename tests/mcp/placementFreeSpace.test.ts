@@ -13,7 +13,6 @@ import {
   addContainer,
   applyBundledLibrary,
   applySpecialization,
-  createProject,
   parseSpecText,
   serialize,
   type Project,
@@ -26,6 +25,7 @@ import type { Operation } from '../../mcp/operations';
 import { Roots } from '../../mcp/paths';
 import { findProject, loadProject, type LoadedProject } from '../../mcp/projects';
 import { NOW } from '../model/fixtures';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 // Stage #1087 (EL1): `create_marking` without `rect` is born in free space (the same placement as the app),
 // in the batch and through both doors (`plan_changes` and `propose_changes`, which use the same prepared batch).
@@ -46,7 +46,7 @@ function project(): Project {
   );
   if (!parsed.ok) throw new Error('material3 is invalid');
   const spec = parsed.spec;
-  let p = createProject({
+  let p = projectWithLayer({
     name: 'Screens',
     now: NOW,
     firstLayer: { id: LAYER, name: 'Layer 1', color: '#D32F2F' },
@@ -70,7 +70,7 @@ beforeAll(async () => {
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, text);
   }
-  const bare = createProject({
+  const bare = projectWithLayer({
     name: 'Notes',
     now: NOW,
     firstLayer: { id: LAYER, name: 'Layer 1', color: '#D32F2F' },

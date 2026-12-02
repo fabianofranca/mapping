@@ -311,7 +311,6 @@ describe("the open page with the review's proposed pages", () => {
     preview = addPerspective(preview, {
       id: 'N',
       name: 'New one',
-      hiddenLayers: [],
       items: [{ root: 'ID', x: 0, y: 0 }],
     });
     session.page.setProposed(preview);

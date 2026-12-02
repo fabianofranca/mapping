@@ -5,7 +5,6 @@ import {
   computeChanges,
   deserialize,
   mergeProjects,
-  moveLayer,
   patchProject,
   removeAnnotation,
   removeMarking,
@@ -22,7 +21,7 @@ import {
   type Project,
 } from '../../src/model';
 import { currentValue, jsonEqual, toJson } from '../../src/model/proposalValues';
-import { emptyProject } from './fixtures';
+import { emptyProject, moveLayerForTest } from './fixtures';
 import {
   CONTAINER,
   create,
@@ -92,7 +91,7 @@ function randomOp(p: Project, r: Rand, tag: string, next: () => string): Project
     case 6:
       return tryOp(p, () => renameLayer(p, pick(r, ['L1', 'L2', 'L3']), word));
     case 7:
-      return tryOp(p, () => moveLayer(p, pick(r, ['L1', 'L2', 'L3']), int(r, 3)));
+      return tryOp(p, () => moveLayerForTest(p, pick(r, ['L1', 'L2', 'L3']), int(r, 3)));
     default: {
       const a = p.annotations.find((x) => x.markingId === m.id);
       if (!a) return p;

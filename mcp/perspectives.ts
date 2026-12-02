@@ -22,11 +22,6 @@ function rootRef(refs: Refs, root: string): string {
   return refs.ref(isContainer ? 'i' : 'm', root);
 }
 
-function hiddenLayersView(p: Project, perspective: Perspective): Json[] {
-  const names = new Map(p.layers.map((l) => [l.id, l.name]));
-  return perspective.hiddenLayers.map((id) => ({ id, name: names.get(id) ?? null }));
-}
-
 function countRoots(p: Project, perspective: Perspective): number {
   const index = projectIndex(p);
   let count = 0;
@@ -36,14 +31,13 @@ function countRoots(p: Project, perspective: Perspective): number {
   return count;
 }
 
-/** `perspectives` of `get_project`: id, name, how many roots and the hidden layers. */
+/** `perspectives` of `get_project`: id, name and how many roots. */
 export function perspectiveSummaries(refs: Refs): Json[] {
   const p = refs.project;
   return p.perspectives.map((perspective) => ({
     id: perspective.id,
     name: perspective.name,
     roots: countRoots(p, perspective),
-    hiddenLayers: hiddenLayersView(p, perspective),
   }));
 }
 
@@ -114,7 +108,7 @@ function rootView(refs: Refs, item: Perspective['items'][number]): Json {
   };
 }
 
-/** `get_perspective`: the roots with their position and page (those of `pageQuery` only, when given) and the hidden layers. */
+/** `get_perspective`: the roots with their position and page (those of `pageQuery` only, when given). */
 export function perspectiveDetail(
   refs: Refs,
   perspective: Perspective,
@@ -135,7 +129,6 @@ export function perspectiveDetail(
     id: perspective.id,
     name: perspective.name,
     ...(page === null ? {} : { page: pageView(page) }),
-    hiddenLayers: hiddenLayersView(p, perspective),
     roots,
     ...(missing.length > 0 ? { missing } : {}),
   };

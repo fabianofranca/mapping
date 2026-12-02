@@ -52,7 +52,7 @@ export function ArrowPanel({
   onGoToAnnotation,
   onOpenSettings,
 }: ArrowPanelProps) {
-  const { actions, ui, derived, layers, session } = useEditor();
+  const { actions, ui, session } = useEditor();
   const ext = useDetailsExtension();
   // The Editor recreates the panel (via `key`) when switching arrows, which clears the error.
   const [error, setError] = useState<string | null>(null);
@@ -191,9 +191,7 @@ export function ArrowPanel({
         project={project}
         marking={arrow}
         ownerKind="arrow"
-        layers={derived.visibleLayers.value}
         readOnly={readOnly}
-        onShowLayer={layers.show}
         onGoToAnnotation={onGoToAnnotation}
         focusAnnotation={ui.focusAnnotation.value}
         onFocusDone={() => (ui.focusAnnotation.value = null)}

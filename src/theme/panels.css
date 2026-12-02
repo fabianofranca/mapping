@@ -280,56 +280,6 @@ button.tree-toggle:hover {
   border-radius: 50%;
 }
 
-/* Layers window and the dialog's layer list */
-.layers-panel {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-}
-
-.layer-list {
-  flex: 1 1 auto;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-0-5);
-  margin: 0;
-  padding: 0;
-  overflow: auto;
-  list-style: none;
-}
-
-/* The row does not shrink below its content (the badge stays inside): the list scrolls. */
-.layer-row {
-  flex: none;
-  display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr) auto auto;
-  align-items: center;
-  column-gap: var(--space-1);
-  min-height: var(--row-height);
-  padding: 0 var(--space-1);
-  border-left: 3px solid var(--layer-color);
-  border-radius: var(--radius-md);
-}
-
-.layer-row:hover {
-  background: var(--color-hover);
-}
-
-.layer-visible {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--control-height-sm);
-  height: var(--control-height-sm);
-}
-
-.layer-visible input {
-  width: var(--control-check);
-  height: var(--control-check);
-  margin: 0;
-}
-
 .layer-swatch {
   display: flex;
   align-items: center;
@@ -354,32 +304,6 @@ button.tree-toggle:hover {
 .layer-swatch .layer-dot {
   width: var(--control-check);
   height: var(--control-check);
-}
-
-.layer-name {
-  min-width: 0;
-  background: transparent;
-  border-color: transparent;
-}
-
-.layer-name:hover:not(:disabled),
-.layer-name:focus-visible {
-  background: var(--color-surface);
-  border-color: var(--color-border-control);
-}
-
-.layer-row > .tooltip-anchor:has(> .layer-badge) {
-  grid-column: 3 / -1;
-  justify-self: start;
-  min-width: 0;
-  max-width: 100%;
-  margin: 0 0 var(--space-1);
-}
-
-.layers-footer {
-  flex: none;
-  padding: var(--space-2) var(--space-1) var(--space-1);
-  border-top: 1px solid var(--color-border);
 }
 
 .palette {
@@ -441,14 +365,6 @@ button.tree-toggle:hover {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-}
-
-.annotations-all-hidden {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  color: var(--color-text-muted);
 }
 
 .annotation {
@@ -526,12 +442,6 @@ button.tree-toggle:hover {
   gap: var(--space-1) var(--space-4);
   padding: var(--space-1) var(--space-3);
   border-bottom: 1px solid var(--color-border);
-}
-
-.list-layers {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-4);
 }
 
 /* Table: fixed header, one row per annotation, groups by image */
@@ -846,19 +756,6 @@ button.tree-toggle:hover {
 
 .list-linked {
   font: var(--t-text-small);
-}
-
-.layer-badge {
-  display: block;
-  max-width: 100%;
-  overflow: hidden;
-  padding: var(--space-0-5) var(--space-2);
-  color: var(--color-text-muted);
-  font: var(--t-text-small);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  border: 1px solid var(--color-border-control);
-  border-radius: var(--radius-full);
 }
 
 .issue-badge {

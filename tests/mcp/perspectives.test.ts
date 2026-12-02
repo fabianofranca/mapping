@@ -8,7 +8,6 @@ import {
   buildPerspective,
   createArrow,
   createMarking,
-  createProject,
   serialize,
   type Project,
 } from '../../src/model';
@@ -16,6 +15,7 @@ import { NOW } from '../model/fixtures';
 import { hashOf, ok, errorOf } from './proposalSupport';
 import { applyPerspectiveOp } from '../../mcp/perspectiveOps';
 import { codeOf, connect, PNG_1X1, uuidFor, type Connection } from './workspace';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 // Perspectives through the MCP (stage #659, PE4): the reads (the writes are in `perspectivesWrite.test.ts`). `get_project` brings the summary and the
 // arrival marks, `get_perspective` the roots with their position, `get_marking` and `get_container`
@@ -27,7 +27,6 @@ interface PerspectiveSummary {
   id: string;
   name: string;
   roots: number;
-  hiddenLayers: { id: string; name: string }[];
 }
 interface Arrival {
   root: string;
@@ -45,7 +44,6 @@ interface ProjectData {
 interface PerspectiveData {
   id: string;
   name: string;
-  hiddenLayers: { id: string; name: string }[];
   roots: {
     ref: string;
     kind: 'container' | 'marking';
@@ -68,7 +66,7 @@ let mappingPath: string;
 
 /** Two containers and a floating marking; "Analytics" shows a screen and the floating one, hides "Data". */
 function sample(): Project {
-  let p = createProject({
+  let p = projectWithLayer({
     name: 'Perspectives',
     now: NOW,
     firstLayer: { id: id('L1'), name: 'Layer 1', color: '#D32F2F' },
@@ -93,7 +91,6 @@ function sample(): Project {
     id: id('P1'),
     name: 'Analytics',
     startFrom: null,
-    hiddenLayers: [id('L2')],
   });
   return {
     ...p,
@@ -181,15 +178,9 @@ afterAll(async () => {
 describe('get_project', () => {
   it('summarizes the perspectives and brings the arrival marks', async () => {
     const data = ok(await mcp.call<ProjectData>('get_project', { project: 'persp' }));
-    expect(data.schemaVersion).toBe(28);
-    expect(data.perspectives).toEqual([
-      {
-        id: id('P1'),
-        name: 'Analytics',
-        roots: 2,
-        hiddenLayers: [{ id: id('L2'), name: 'Data' }],
-      },
-    ]);
+    expect(data.schemaVersion).toBe(29);
+    expect(data.perspectives).toEqual([{ id: id('P1'), name: 'Analytics', roots: 2 }]);
+    expect(data.perspectives[0]).not.toHaveProperty('hiddenLayers');
     expect(data.arrivals).toEqual([
       {
         root: `mapping://persp/m/${codeOf(id('F1'))}`,
@@ -205,7 +196,7 @@ describe('get_project', () => {
     const path = join(base, 'v15', 'mapping.json');
     const before = hashOf(path);
     const data = ok(await mcp.call<ProjectData>('get_project', { project: 'v15' }));
-    expect(data).toMatchObject({ schemaVersion: 28, migratedFrom: 15 });
+    expect(data).toMatchObject({ schemaVersion: 29, migratedFrom: 15 });
     expect(data.perspectives).toEqual([]);
     expect(data.arrivals).toEqual([]);
     expect(hashOf(path)).toBe(before);
@@ -214,7 +205,7 @@ describe('get_project', () => {
 });
 
 describe('get_perspective', () => {
-  it('brings the roots with their position and the hidden layers', async () => {
+  it('brings the roots with their position and no hidden layers', async () => {
     const data = ok(
       await mcp.call<PerspectiveData>('get_perspective', {
         project: 'persp',
@@ -224,8 +215,8 @@ describe('get_perspective', () => {
     expect(data).toMatchObject({
       id: id('P1'),
       name: 'Analytics',
-      hiddenLayers: [{ id: id('L2'), name: 'Data' }],
     });
+    expect(data).not.toHaveProperty('hiddenLayers');
     expect(data.roots).toEqual([
       {
         ref: `mapping://persp/i/${codeOf(id('C1'))}`,
@@ -346,14 +337,14 @@ describe('arrow layout per perspective (stage #2798, decisions 13 and 14)', () =
     ]);
   });
 
-  it('get_perspective does not change: the roots and the hidden layers only', async () => {
+  it('get_perspective does not change: the roots only', async () => {
     const data = ok(
       await mcp.call<PerspectiveData>('get_perspective', {
         project: 'arrows',
         id: id('P1'),
       }),
     );
-    expect(Object.keys(data).sort()).toEqual(['hiddenLayers', 'id', 'name', 'roots']);
+    expect(Object.keys(data).sort()).toEqual(['id', 'name', 'roots']);
   });
 
   it('a marking that is not an arrow keeps the position-only items', async () => {

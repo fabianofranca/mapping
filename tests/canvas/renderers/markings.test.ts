@@ -107,18 +107,11 @@ describe('MarkingRenderer', () => {
     expect(renderer.node('M3')).toBeUndefined();
   });
 
-  it('dimmed and context outline (without indicators)', () => {
+  it('a marking without annotations is drawn like any other: full opacity', () => {
     const { renderer, render } = setup();
-    render({
-      visibility: new Map([
-        ['M1', 'outline' as const],
-        ['M2', 'dim' as const],
-      ]),
-    });
-    expect(node(renderer, 'M1').group.opacity()).toBe(TOKENS.opacity.ancestor);
-    expect(node(renderer, 'M1').alertClip?.visible() ?? false).toBe(false);
-    expect(node(renderer, 'M1').text?.group.visible() ?? false).toBe(false);
-    expect(node(renderer, 'M2').group.opacity()).toBe(TOKENS.opacity.dimmed);
+    render();
+    expect(node(renderer, 'M1').group.opacity()).toBe(1);
+    expect(node(renderer, 'M2').group.opacity()).toBe(1);
   });
 
   it('with annotated layers in the frame, the node has no Circle nor "+N" text', () => {

@@ -42,7 +42,6 @@ async function openReview() {
   after = addPerspective(after, {
     id: 'N',
     name: 'Mobile',
-    hiddenLayers: [],
     items: [{ root: 'I1', x: 50, y: 60 }],
   });
   const h = await openReviewHarness({ project: base, proposals: [propose(base, after)] });

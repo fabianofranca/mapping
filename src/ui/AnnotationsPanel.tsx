@@ -21,12 +21,17 @@ import {
   type AnnotationLocation,
 } from '../store/ui';
 import { AnnotationEditor } from './AnnotationEditor';
+import { AnnotationLayerMenu } from './AnnotationLayerMenu';
 import { useDetailsExtension, type DetailsExtension } from './DetailsExtension';
 import { Dialog } from './Dialog';
 import { DialogSlotContext, useDialogSlot } from './focus';
 import { Section } from './DetailsSection';
 import { useEditor } from './EditorContext';
 import { Icon } from './icons';
+import { LayerPalette } from './LayerPalette';
+import { Popover } from './Popover';
+import { CommitInput } from './CommitInput';
+import { startComposing } from '../store/threadUi';
 import { TypePicker } from './TypePicker';
 import {
   annotationDisplayName,
@@ -49,11 +54,7 @@ interface AnnotationsPanelProps {
   readonly marking: Pick<Marking, 'id'>;
   /** Default: marking. The arrow offers the types that apply to it (`offeredTypes`). */
   readonly ownerKind?: AnnotationOwnerKind;
-  /** Visible layers (one section for each). */
-  readonly layers: readonly Layer[];
   readonly readOnly: boolean;
-  /** Makes the layer visible (to go to an annotation linked in a hidden layer). */
-  readonly onShowLayer: (layerId: string) => void;
   /** Goes to the annotation, on any marking (backlinks, target, linked). */
   readonly onGoToAnnotation: (annotation: AnnotationLocation) => void;
   /** Annotation to scroll to as soon as it is on screen (UI state). */
@@ -133,16 +134,28 @@ type CreateStep =
     };
 
 /**
+ * The cards of an owner: only the layers it uses. A review keeps the card of a layer whose annotation the
+ * proposal removes, even when the layer leaves with it (decisions 8 and 32 of #3180).
+ */
+function cardsOf(project: Project, markingId: string, ext: DetailsExtension | null) {
+  return [...project.layers, ...(ext?.removedLayers(markingId) ?? [])]
+    .map((layer) => ({
+      layer,
+      annotations: annotationsOf(project, markingId, layer.id),
+      removed: ext?.removedAnnotations(markingId, layer.id) ?? [],
+    }))
+    .filter((g) => g.annotations.length > 0 || g.removed.length > 0);
+}
+
+/**
  * Annotations of the marking: pending items with links to the field and one LayerGroup per
- * visible layer (header in the layer's color, collapsible).
+ * layer with annotations (header in the layer's color, collapsible).
  */
 export function AnnotationsPanel({
   project,
   marking,
   ownerKind = 'marking',
-  layers: visible,
   readOnly,
-  onShowLayer,
   onGoToAnnotation,
   focusAnnotation,
   onFocusDone,
@@ -150,8 +163,7 @@ export function AnnotationsPanel({
   const editor = useEditor();
   const { actions, ui } = editor;
   const ext = useDetailsExtension();
-  // With the extension (review), it says which layers to show (e.g. a hidden one with changes).
-  const layers = ext ? ext.layers(visible) : visible;
+  const { layers } = project;
   const root = useRef<HTMLDivElement>(null);
   // The creation steps (type › owner) are a slot: the swap keeps whoever opened the first.
   const steps = useDialogSlot<CreateStep>();
@@ -160,13 +172,10 @@ export function AnnotationsPanel({
   // requested focus.
   const onFocusDoneRef = useRef(onFocusDone);
   onFocusDoneRef.current = onFocusDone;
-  const visibleLayerIds = new Set(layers.map((l) => l.id));
   const collapsed = ui.collapsed.value;
-  const byLayer = layers.map((layer) => ({
-    layer,
-    annotations: annotationsOf(project, marking.id, layer.id),
-    removed: ext?.removedAnnotations(marking.id, layer.id) ?? [],
-  }));
+  // Only the layers this owner uses have a card; a review keeps the card of a layer whose annotation the
+  // proposal removes (decisions 8 and 32 of #3180).
+  const byLayer = cardsOf(project, marking.id, ext);
   const count = byLayer.reduce((n, g) => n + g.annotations.length, 0);
 
   // "Go to the annotation" (backlinks, pending items, creation, "pick and go" in the picker): the
@@ -233,6 +242,15 @@ export function AnnotationsPanel({
     }
   };
 
+  const createLayer = (name: string, color: string) => {
+    const result = actions.addLayerWithAnnotation(marking.id, name, color);
+    if (!result.ok || !result.value) return;
+    const annotation = editor.review.derived.shownProject
+      .peek()
+      ?.annotations.find((a) => a.id === result.value);
+    if (annotation) created(annotation.layerId, result);
+  };
+
   const add = (layer: Layer) => {
     if (layer.spec) {
       steps.show({ kind: 'type', layer });
@@ -248,22 +266,28 @@ export function AnnotationsPanel({
         section={{ kind: 'annotations' }}
         title={t('annotation.heading')}
         count={count}
+        actions={
+          <AnnotationLayerMenu
+            project={project}
+            ownerId={marking.id}
+            readOnly={readOnly}
+            variant="plus"
+            onChoose={add}
+            onCreate={createLayer}
+          />
+        }
       >
-        {ext?.annotationsNotice(marking.id)}
-        {layers.length === 0 && project.layers.length > 0 && (
-          <div class="annotations-all-hidden">
-            <span>{t('annotation.allLayersHidden')}</span>
-            <Button
-              size="sm"
-              onClick={() => {
-                // The button disappears when the layers return: focus stays on the section, not on
-                // body.
-                root.current?.focus();
-                editor.layers.showAll();
-              }}
-            >
-              {t('layer.showAll')}
-            </Button>
+        {byLayer.length === 0 && (
+          <div class="annotations-none">
+            <p class="muted">{t('annotation.none')}</p>
+            <AnnotationLayerMenu
+              project={project}
+              ownerId={marking.id}
+              readOnly={readOnly}
+              variant="button"
+              onChoose={add}
+              onCreate={createLayer}
+            />
           </div>
         )}
         {byLayer.map(({ layer, annotations, removed }) => {
@@ -274,9 +298,7 @@ export function AnnotationsPanel({
                 <AnnotationEditor
                   project={project}
                   annotation={annotation}
-                  visibleLayerIds={visibleLayerIds}
                   onGoToAnnotation={onGoToAnnotation}
-                  onShowLayer={onShowLayer}
                   readOnly={readOnly}
                 />
               ),
@@ -293,7 +315,6 @@ export function AnnotationsPanel({
               layer={layer}
               annotations={annotations}
               readOnly={readOnly}
-              onAdd={() => add(layer)}
             >
               <PagedList items={items} page={ext?.annotationPage ?? null} />
             </LayerGroup>
@@ -360,7 +381,6 @@ interface LayerGroupProps {
   readonly layer: Layer;
   readonly annotations: readonly Annotation[];
   readonly readOnly: boolean;
-  readonly onAdd: () => void;
   /** There is content (own or inherited annotations) to show on open. */
   readonly hasBody: boolean;
   readonly children: ComponentChildren;
@@ -409,11 +429,12 @@ function LayerGroup({
   layer,
   annotations,
   readOnly,
-  onAdd,
   hasBody,
   children,
 }: LayerGroupProps) {
-  const { ui } = useEditor();
+  const { ui, actions, store } = useEditor();
+  const [renaming, setRenaming] = useState(false);
+  const [coloring, setColoring] = useState(false);
   const issues = useIssues();
   const ext = useDetailsExtension();
   const section = { kind: 'layer', id: layer.id } as const;
@@ -436,15 +457,27 @@ function LayerGroup({
   const heading = (
     <>
       <span class="layer-dot" aria-hidden="true" />
-      <strong class="layer-group-name" title={layer.name}>
-        {layer.name}
-      </strong>
+      {renaming ? (
+        <CommitInput
+          class="input input-sm layer-group-rename"
+          aria-label={t('layer.name')}
+          value={layer.name}
+          onCommit={(text) => {
+            setRenaming(false);
+            return actions.renameLayer(layer.id, text).ok;
+          }}
+          onBlur={() => setRenaming(false)}
+        />
+      ) : (
+        <strong class="layer-group-name" title={layer.name}>
+          {layer.name}
+        </strong>
+      )}
       {spec && (
         <span class="tag" title={specName}>
           {specName}
         </span>
       )}
-      {ext?.layerTag(layer.id)}
       {meta.length > 0 && (
         <span class="layer-group-meta">{` · ${meta.join(' · ')}`}</span>
       )}
@@ -488,21 +521,87 @@ function LayerGroup({
             {heading}
           </button>
         )}
-        <IconButton
-          icon="plus"
-          label={t('annotation.addIn', { layer: layer.name })}
-          disabled={readOnly}
-          onClick={onAdd}
-        />
+        {layer.spec === null && (
+          <FreeLayerMenu
+            layer={layer}
+            readOnly={readOnly}
+            canComment={!readOnly && !store.reviewing.value}
+            onRename={() => setRenaming(true)}
+            onColor={() => setColoring(true)}
+            onComment={() => startComposing(ui, project, { kind: 'layer', id: layer.id })}
+          />
+        )}
       </div>
-      {empty && <p class="layer-group-empty">{t('annotation.emptySection')}</p>}
+      {coloring && (
+        <LayerPalette
+          color={layer.color}
+          label={t('layer.color', { name: layer.name })}
+          onPick={(color) => actions.setLayerColor(layer.id, color)}
+          onDone={() => setColoring(false)}
+        />
+      )}
       {hasBody && !collapsed && <div class="layer-group-body">{children}</div>}
     </div>
   );
 }
 
+/** The ⋮ of a free layer's card: Rename, Color… and Comment (a specialization layer's card has none). */
+function FreeLayerMenu({
+  layer,
+  readOnly,
+  canComment,
+  onRename,
+  onColor,
+  onComment,
+}: {
+  readonly layer: Layer;
+  readonly readOnly: boolean;
+  readonly canComment: boolean;
+  readonly onRename: () => void;
+  readonly onColor: () => void;
+  readonly onComment: () => void;
+}) {
+  const item = (label: string, disabled: boolean, run: () => void, close: () => void) => (
+    <Button
+      role="menuitem"
+      disabled={disabled}
+      onClick={() => {
+        close();
+        run();
+      }}
+    >
+      {label}
+    </Button>
+  );
+  return (
+    <Popover
+      class="layer-more"
+      role="menu"
+      align="end"
+      label={t('layer.more', { name: layer.name })}
+      trigger={({ open, toggle }) => (
+        <IconButton
+          icon="moreVertical"
+          label={t('layer.more', { name: layer.name })}
+          aria-haspopup="menu"
+          aria-expanded={open}
+          onClick={toggle}
+        />
+      )}
+    >
+      {(close) => (
+        <div class="menu-items">
+          {item(t('layer.rename'), readOnly, onRename, close)}
+          {item(t('layer.colorMenu'), readOnly, onColor, close)}
+          {item(t('comments.layer'), !canComment, onComment, close)}
+        </div>
+      )}
+    </Popover>
+  );
+}
+
 /**
- * Pending items of the marking (in the visible layers): each reason is a link that opens the
+ * Pending items of the marking : each reason is a link that opens the
  * layer and the annotation and takes focus to the field.
  */
 function IssuesNotice({
@@ -512,7 +611,7 @@ function IssuesNotice({
   readonly project: Project;
   readonly groups: readonly { layer: Layer; annotations: readonly Annotation[] }[];
 }) {
-  const { ui, layers } = useEditor();
+  const { ui } = useEditor();
   const issues = useIssues();
   const items = groups.flatMap(({ layer, annotations }) =>
     annotations.flatMap((annotation) =>
@@ -540,7 +639,7 @@ function IssuesNotice({
               type="button"
               class="issue-link"
               onClick={() =>
-                goToAnnotation(ui, annotation, issueFocusKey(issue), project, layers.show)
+                goToAnnotation(ui, annotation, issueFocusKey(issue), project)
               }
             >
               <span class="layer-dot" aria-hidden="true" />

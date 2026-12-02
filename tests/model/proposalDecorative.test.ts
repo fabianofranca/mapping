@@ -8,7 +8,6 @@ import {
   applyAccepted,
   buildProposal,
   createMarking,
-  createProject,
   decide,
   parseProposal,
   proposalFormatVersionFor,
@@ -20,6 +19,7 @@ import {
   type Project,
   type Proposal,
 } from '../../src/model';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 // `decorative` in a proposal (schema v25, decision 7 of stage #2826): a marking field compared like
 // `floating`, carried by the whole marking of a creation or removal (absent reads as `false`), and
@@ -38,7 +38,7 @@ const SAMPLES = [
 const withSamples = SAMPLES.reduce(
   (p, rect, i) => createMarking(p, { id: `S${i + 1}`, containerId: 'c1', rect }),
   addBackgroundContainer(
-    createProject({
+    projectWithLayer({
       name: 'Test',
       now: AT,
       firstLayer: { id: 'l1', name: 'Layer 1', color: '#FF0000' },

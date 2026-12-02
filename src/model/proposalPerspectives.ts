@@ -8,8 +8,8 @@ import type { PatchProblem, PatchProblemCode } from './proposalApply';
 import type { JsonValue, Perspective, PerspectiveItem, Project } from './types';
 
 // Perspectives in a proposal (stage #2802, formatVersion 17): the `perspective` change entity. Only
-// `id`, `name` and `items` belong to the proposal; `hiddenLayers` (and anything else a stored
-// perspective may have) is never compared, written or carried. This module owns the value, the
+// `id`, `name` and `items` belong to the proposal; anything else a stored
+// perspective may have is never compared, written or carried. This module owns the value, the
 // `items.<rootId>` field, the reader's schemas and header check, the diff against what
 // reconciliation already explains, the apply step, the issue mapping and the lock check. The other
 // proposal modules call it, and it only imports types from them (no runtime cycle).
@@ -236,7 +236,7 @@ function changesOfCreated(after: Project, next: Perspective): Draft[] {
  * The perspective changes between `base` and `after`: only what reconciliation does not explain
  * (a root the batch deletes or wraps gives none). Created perspectives in the order of `after`
  * (a creation, then one send per root), the ones that exist on both sides with their `name` and
- * `items.<rootId>` changes, and the removed ones at the end. `hiddenLayers` is never compared.
+ * `items.<rootId>` changes, and the removed ones at the end.
  */
 export function perspectiveChanges(base: Project, after: Project): Draft[] {
   if (base.perspectives.length === 0 && after.perspectives.length === 0) return [];
@@ -287,7 +287,6 @@ function created(list: readonly Perspective[], c: Change): Step {
   const next: Perspective = {
     id: c.entityId,
     name,
-    hiddenLayers: [],
     items: [],
   };
   return { list: [...list, next] };
@@ -331,7 +330,7 @@ function step(list: readonly Perspective[], c: Change): Step {
 
 /**
  * Applies the perspective changes, in the order given, to the project's "For everyone"
- * perspectives (after the reconciliation): creation appends `{ id, name, hiddenLayers: [], items: [] }`,
+ * perspectives (after the reconciliation): creation appends `{ id, name, items: [] }`,
  * removal deletes (an absent one does nothing), `name` renames, `items.<rootId>` replaces, appends
  * or removes that root's entry. The perspectives no change names are untouched.
  */

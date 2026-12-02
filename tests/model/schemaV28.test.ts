@@ -36,7 +36,6 @@ function withPerspective(arrows?: Perspective['arrows']): Project {
   const perspective: Perspective = {
     id: 'P',
     name: 'View',
-    hiddenLayers: [],
     items: [{ root: 'G', x: -100, y: -100 }],
     ...(arrows ? { arrows } : {}),
   };
@@ -52,8 +51,8 @@ const entry = {
 } as const;
 
 describe('schema v28', () => {
-  it('the current version is 28 and the registry has the v27 → v28 migration', () => {
-    expect(SCHEMA_VERSION).toBe(28);
+  it('the version is at least 28 and the registry has the v27 → v28 migration', () => {
+    expect(SCHEMA_VERSION).toBeGreaterThanOrEqual(28);
     expect(migrations.get(27)).toBe(migrateFrom27To28);
   });
 
@@ -64,9 +63,12 @@ describe('schema v28', () => {
 
   it('a v27 file migrates with only the number changed (no `arrows` key appears)', () => {
     const raw = { ...rawOf(withPerspective()), schemaVersion: 27 };
-    expect(migrate(raw, 27)).toEqual({ ok: true, data: { ...raw, schemaVersion: 28 } });
+    expect(migrate(raw, 27, migrations, 28)).toEqual({
+      ok: true,
+      data: { ...raw, schemaVersion: 28 },
+    });
     const migrated = opened(raw);
-    expect(migrated.schemaVersion).toBe(28);
+    expect(migrated.schemaVersion).toBe(SCHEMA_VERSION);
     expect(migrated.perspectives[0]?.arrows).toBeUndefined();
     for (const x of perspectivesOf(rawOf(migrated))) expect('arrows' in x).toBe(false);
   });

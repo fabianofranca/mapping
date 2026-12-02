@@ -1,4 +1,4 @@
-# Format of `mapping.json` (schema v28)
+# Format of `mapping.json` (schema v29)
 
 The project is a folder (or a zip with the same content) with `mapping.json`, `images/` (the containers' image files) and,
 if any specializations are applied, `specs/` (and, if there are change proposals, `proposals/`). All the markings' coordinates are
@@ -140,8 +140,8 @@ computed by the app since v13, stored for a materialized marking since v27); `sl
 (`top`, `right`, `bottom`, `left` or `null`); `points` (waypoints of the route); `style` (`straight`, `curve` or `elbow`);
 `name` (`string` or `null`); `locked` (boolean). See "Fields of v13 (arrows)".
 
-**`perspectives[]`** (v16): `id`; `name`; `hiddenLayers` (layer ids); `items` (`{ root, x, y }`); `arrows` (v28, optional: `{ arrow, fromSide, toSide, points, style }`, the perspective's own layout of an arrow). **`arrivals[]`** (v16): `{ root, from, fromName }`.
-See "Fields of v16 (perspectives)" and "Fields of v28 (arrow layout per perspective)".
+**`perspectives[]`** (v16): `id`; `name`; `items` (`{ root, x, y }`); `arrows` (v28, optional: `{ arrow, fromSide, toSide, points, style }`, the perspective's own layout of an arrow). **`arrivals[]`** (v16): `{ root, from, fromName }`.
+See "Fields of v16 (perspectives)", "Fields of v28 (arrow layout per perspective)" and "Fields of v29 (perspectives without layers)".
 
 **`annotations[]`**: `id`; `markingId` (the id of a marking **or of an arrow**, v13); `layerId`; `name` (`string` or `null`);
 `parentAnnotationId`; `parentRole` (v14: the role in the owner, `string` or `null`; see "Fields of v14"); `type`, `values` and `entries` (see v4). Free: `type` and `values` are `null`.
@@ -213,7 +213,7 @@ dialog offers **Repair and open**:
 | `slot` on an observation marking, on a loose one, or on one whose parent is an observation marking (v27)                                                                       | The `slot` is removed (the repair reports `slot-cleared`).                                  |
 | Marking that is both decorative and floating (v25)                                                                                                                             | `decorative` is turned off (the repair reports `decorative-cleared`).                       |
 | Overlapping images                                                                                                                                                             | The one with the higher index goes to the right of the earlier ones' box.                   |
-| Perspective with a root item that is nonexistent, not a root or repeated; nonexistent hidden layer (v16)                                                                       | The item (the second, if repeated) or the layer leaves the perspective.                     |
+| Perspective with a root item that is nonexistent, not a root or repeated (v16)                                                                                                 | The item (the second, if repeated) leaves the perspective.                                  |
 | Perspective with a repeated `id` (v16)                                                                                                                                         | The first keeps the id; the others get a new id.                                            |
 | Perspective with a repeated name (v16)                                                                                                                                         | The first keeps the name; the others get " (2)", " (3)"…                                    |
 | Arrival of a root that is nonexistent, not a root or repeated (v16)                                                                                                            | Removed (the second, if repeated).                                                          |
@@ -954,8 +954,8 @@ Only `schemaVersion` changes to 15; no data is altered. As in every migration, t
 
 ## Fields of v16 (perspectives)
 
-A **perspective** is a slice of the project: which roots appear, where they sit on the canvas and which layers stay
-hidden. The content is the project's; **only the position of the roots** changes from one perspective to another. The
+A **perspective** is a slice of the project: which roots appear and where they sit on the canvas (until v28 it also hid
+layers; see "Fields of v29"). The content is the project's; **only the position of the roots** changes from one perspective to another. The
 **Full** one is implicit (it shows everything, in the usual position) and is not in the file. `mapping.json` only stores the
 **"For everyone"** perspectives; the "Only me" ones stay in the browser of whoever created them, in the same format.
 
@@ -965,7 +965,6 @@ hidden. The content is the project's; **only the position of the roots** changes
   {
     "id": "P1",
     "name": "Analytics",
-    "hiddenLayers": ["L3"],
     "items": [{ "root": "C2", "x": 1200, "y": 40 }]
   }
 ],
@@ -979,8 +978,8 @@ hidden. The content is the project's; **only the position of the roots** changes
   null) and the **floating marking**. They are the only items that a perspective positions; what is inside a
   root follows the root.
 - **`perspectives[]`**: `id` (unique among perspectives); `name` (unique among perspectives, case-insensitive
-  and ignoring leading and trailing spaces); `hiddenLayers` (ids of existing layers hidden in this perspective;
-  a new layer is born visible in all of them); `items` (one entry per root, without repeats).
+  and ignoring leading and trailing spaces); `items` (one entry per root, without repeats). Up to v28 there was also
+  `hiddenLayers`; the v28 → v29 migration drops it.
 - **`items[].x` and `items[].y`**: finite numbers, the **top-left corner of the root** in canvas units.
   It is the same as the container's `placement.x`/`placement.y` and the canvas or floating marking's `rect.x`/`rect.y`
   in Main. A root that is not in `items` does not appear in the perspective.
@@ -997,7 +996,6 @@ Each code below rejects opening (and has a mechanical repair, see "Inconsistent 
 | `perspective-root-missing`    | `items[].root` is neither a container nor an existing marking.                         |
 | `perspective-root-not-root`   | `items[].root` exists, but is not a root (it has a parent, or is a container marking). |
 | `perspective-root-duplicate`  | The same root appears twice in the same perspective.                                   |
-| `perspective-layer-missing`   | `hiddenLayers` cites a layer that does not exist.                                      |
 | `perspective-duplicate-name`  | Two perspectives with the same name (case-insensitive, with `trim`).                   |
 | `duplicate-id`                | Two perspectives with the same `id`.                                                   |
 | `arrival-root-missing`        | `arrivals[].root` does not exist.                                                      |
@@ -1019,7 +1017,7 @@ are worth `[]`.
 - A reader that does not draw the canvas may **ignore** `perspectives` and `arrivals`. Whoever writes the file by hand does not
   need to declare them.
 - Key order: `project.id` first inside `project`; `perspectives` and `arrivals` right after `arrows`
-  (before `annotations`); in each item, the keys in the order above (`id`, `name`, `hiddenLayers`, `items`;
+  (before `annotations`); in each item, the keys in the order above (`id`, `name`, `items`;
   `root`, `x`, `y`; `root`, `from`, `fromName`).
 
 ### Migration v15 → v16
@@ -1328,7 +1326,6 @@ v28 lets a **perspective** keep its own **layout** of an arrow: the anchor sides
   {
     "id": "P1",
     "name": "Analytics",
-    "hiddenLayers": [],
     "items": [{ "root": "C2", "x": 1200, "y": 40 }],
     "arrows": [
       { "arrow": "5d1c…", "fromSide": "right", "toSide": null, "points": [{ "x": 1180, "y": 90 }], "style": "elbow" }
@@ -1354,6 +1351,19 @@ v28 lets a **perspective** keep its own **layout** of an arrow: the anchor sides
 
 Only `schemaVersion` changes to 28; no data is altered (no `arrows` key appears in any perspective) and nothing is settled. As in every migration, the original goes to `backups/` before the first write and the migration banner appears at the top.
 
+## Fields of v29 (perspectives without layers)
+
+v29 takes layers out of the perspective: a perspective is only a **cut of containers** (which roots appear and where they sit). The same layers show in every perspective, so there is no per-perspective visibility to store.
+
+- **`perspectives[].hiddenLayers` leaves the format.** A reader that finds it in a v29 file ignores it, and the app never writes it. The `perspective-layer-missing` validity rule and its repair leave with it.
+- **A free layer exists only while it has annotations** (`spec: null` and no annotation with its `layerId`). The migration removes the ones that have none; a specialization layer stays, empty or not. The app and the MCP keep the rule from then on (a free layer is born together with its first annotation and goes away with its last one).
+- **Why the version changes:** an earlier app would read `hiddenLayers` as required (an old file without it is refused) and would keep empty free layers; with the new version it opens the file read-only instead.
+- **"Only me" perspectives** (the ones that stay in the browser) use the same format; an entry stored with `hiddenLayers` still loads (the key is ignored) and is never written back with it.
+
+### Migration v28 → v29
+
+Each perspective loses `hiddenLayers`, and every layer with `spec: null` that no annotation cites by `layerId` is removed (the other layers keep their order). Nothing else changes: `comments/` is not read, so a conversation anchored on a removed layer becomes an orphan (it stays listed and nothing is deleted). As in every migration, the original goes to `backups/` before the first write and the migration banner appears at the top.
+
 ## Migration
 
 v1 files are migrated on opening: every image gets `name: null` and every annotation gets
@@ -1364,7 +1374,7 @@ image and each marking. v5 files get `revision: 0`. v6 files get `platformRepos:
 v7 files get `source: null` on each image and each marking. v8 files lose the values of the
 `codeRef` fields, by the type declared in the specialization copy (see "Fields of v9"). v9 files
 get `background: null` on each image (see "Fields of v10"). v10 files lose the `urlTemplate` of
-each `platformRepos` entry, and an entry that only had it goes away (see "Fields of v11"). v11 files swap `images` for `containers` and `imageId` for `containerId` (see "Fields of v12"). v12 files lose `inherit` from each annotation and gain `floating: false` on each marking, `parentId: null` on each container and `arrows: []` at the root (see "Fields of v13"). v13 files gain `parentRole: null` on each annotation and `docRepos: {}` at the root (see "Fields of v14"). v14 files only get the number bumped (see "Fields of v15"). v15 files gain `project.id` (a new UUID), `perspectives: []` and `arrivals: []` (see "Fields of v16"). v16 files only get the number bumped (see "Fields of v17"). v17 files only get the number bumped (see "Fields of v18"). v18 files only get the number bumped (see "Fields of v19"). v19 files only get the number bumped (see "Fields of v20"). v20 files gain `pages` (one page) and the `pageId` of each container and canvas marking (see "Fields of v21"). v21 files only get the number bumped (see "Fields of v22"). v22 files only get the number bumped (see "Fields of v23"). v23 files turn the string `drawingMode` of the project and of each container into the map `{ "mode": <string> }` (see "Fields of v24"). v24 files only get the number bumped (see "Fields of v25"). v25 files only get the number bumped (see "Fields of v26"). v26 files only get the number bumped (see "Fields of v27"). v27 files only get the number bumped (see "Fields of v28"). On save, the
-file becomes v28 (and, in folder mode, the original goes first to `backups/`, as in any
+each `platformRepos` entry, and an entry that only had it goes away (see "Fields of v11"). v11 files swap `images` for `containers` and `imageId` for `containerId` (see "Fields of v12"). v12 files lose `inherit` from each annotation and gain `floating: false` on each marking, `parentId: null` on each container and `arrows: []` at the root (see "Fields of v13"). v13 files gain `parentRole: null` on each annotation and `docRepos: {}` at the root (see "Fields of v14"). v14 files only get the number bumped (see "Fields of v15"). v15 files gain `project.id` (a new UUID), `perspectives: []` and `arrivals: []` (see "Fields of v16"). v16 files only get the number bumped (see "Fields of v17"). v17 files only get the number bumped (see "Fields of v18"). v18 files only get the number bumped (see "Fields of v19"). v19 files only get the number bumped (see "Fields of v20"). v20 files gain `pages` (one page) and the `pageId` of each container and canvas marking (see "Fields of v21"). v21 files only get the number bumped (see "Fields of v22"). v22 files only get the number bumped (see "Fields of v23"). v23 files turn the string `drawingMode` of the project and of each container into the map `{ "mode": <string> }` (see "Fields of v24"). v24 files only get the number bumped (see "Fields of v25"). v25 files only get the number bumped (see "Fields of v26"). v26 files only get the number bumped (see "Fields of v27"). v27 files only get the number bumped (see "Fields of v28"). v28 files lose `hiddenLayers` from each perspective and the free layers no annotation uses (see "Fields of v29"). On save, the
+file becomes v29 (and, in folder mode, the original goes first to `backups/`, as in any
 migration).
 Files of a newer version open read-only.

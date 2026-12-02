@@ -31,7 +31,7 @@ const delivery = between(
 
 describe('bug #2704 — child notices follow the coordinator through every switch', () => {
   it('the old session writes the pointer in its own title right after registering the successor', () => {
-    expect(oldSession).toContain('`set_session_title`');
+    expect(oldSession).toContain('`name-session`');
     expect(oldSession).toContain('replaced by <new id>');
     const register = oldSession.indexOf('painel.py role <folder> coordenador <new id>');
     const pointer = oldSession.indexOf('replaced by <new id>');

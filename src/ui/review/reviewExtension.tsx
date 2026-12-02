@@ -13,6 +13,7 @@ import {
   type Annotation,
   type Change,
   type JsonValue,
+  type Layer,
   type Project,
   type Proposal,
   type ReviewTarget,
@@ -23,7 +24,7 @@ import {
   type FieldChangeIndex,
   type ReviewView,
 } from '../../store/derived';
-import { visibleLayers, type DetailsSection } from '../../store/ui';
+import type { DetailsSection } from '../../store/ui';
 import { Button } from '../controls';
 import type {
   DetailsExtension,
@@ -31,8 +32,6 @@ import type {
   RemovedEntry,
   TableRowsExtra,
 } from '../DetailsExtension';
-import { Icon } from '../icons';
-import { Notice } from '../Notice';
 import { annotationDisplayName, annotationSummary } from '../typedText';
 import { ChangeBelow } from './ChangeBelow';
 import { ChangeMark } from './ChangeMark';
@@ -109,17 +108,6 @@ export function sectionsForChange(
   return [{ kind: 'others' }];
 }
 
-/** Is the layer of the annotation change hidden in the editor (only "Show here" brings it)? */
-export function isChangeLayerHidden(
-  c: Change,
-  args: Pick<ReviewExtensionArgs, 'project' | 'current' | 'hiddenLayers'>,
-): boolean {
-  if (c.entity !== 'annotation') return false;
-  const layer = changeLayerId(c, args.project) ?? changeLayerId(c, args.current);
-  if (layer === null) return false;
-  return !visibleLayers(args.project, args.hiddenLayers).some((l) => l.id === layer);
-}
-
 /** How many changes the entity has (a creation or removal counts as one). */
 function entityCount(e: EntityChanges | undefined): number {
   return e ? e.fields.size + (e.whole ? 1 : 0) : 0;
@@ -134,10 +122,6 @@ export interface ReviewExtensionArgs {
   readonly current: Project;
   readonly index: FieldChangeIndex;
   readonly view: ReviewView;
-  readonly hiddenLayers: ReadonlySet<string>;
-  /** "Show here" of the hidden layers with changes (UI state, until the item changes). */
-  readonly revealed: boolean;
-  readonly onReveal: (revealed: boolean) => void;
   readonly onShowCurrent: () => void;
   /** The open proposal (the name is struck through only while the removal is not rejected). */
   readonly proposal: ReadonlySignal<Proposal | null>;
@@ -244,12 +228,6 @@ export function reviewExtension(args: ReviewExtensionArgs): DetailsExtension {
   const shownIndex = projectIndex(project);
   const currentIndex = projectIndex(current);
   const byLayer = changesByLayer(args);
-  const baseLayers = new Set(visibleLayers(project, args.hiddenLayers).map((l) => l.id));
-  // Layers hidden (by the person) with changes on this marking.
-  const hiddenWithChanges = project.layers.filter(
-    (l) => !baseLayers.has(l.id) && (byLayer.get(l.id)?.length ?? 0) > 0,
-  );
-  const hiddenIds = new Set(hiddenWithChanges.map((l) => l.id));
 
   const itemTarget: ReviewTarget = {
     level: args.kind === 'marking' ? 'item' : 'image',
@@ -396,6 +374,13 @@ export function reviewExtension(args: ReviewExtensionArgs): DetailsExtension {
     return result.sort((a, b) => a.index - b.index);
   };
 
+  const removedLayers = (markingId: string): Layer[] =>
+    current.layers.filter(
+      (layer) =>
+        !shownIndex.layers.has(layer.id) &&
+        removedAnnotations(markingId, layer.id).length > 0,
+    );
+
   const removedEntries = (annotationId: string): RemovedEntry[] => {
     const e = index.entities.get(annotationId);
     if (!e) return [];
@@ -474,42 +459,8 @@ export function reviewExtension(args: ReviewExtensionArgs): DetailsExtension {
       };
     },
     sectionSummary,
-    layers: () =>
-      project.layers.filter(
-        (l) => baseLayers.has(l.id) || (args.revealed && hiddenIds.has(l.id)),
-      ),
-    layerTag: (layerId) =>
-      args.revealed && hiddenIds.has(layerId) ? (
-        <Flag icon="eyeOff">{t('review.panel.hiddenTag')}</Flag>
-      ) : null,
-    annotationsNotice: () => {
-      if (hiddenWithChanges.length === 0) return null;
-      const count = hiddenWithChanges.reduce(
-        (n, l) => n + (byLayer.get(l.id)?.length ?? 0),
-        0,
-      );
-      return (
-        <Notice
-          tone="info"
-          size="sm"
-          icon="eyeOff"
-          actions={
-            <Button size="sm" onClick={() => args.onReveal(!args.revealed)}>
-              <Icon name={args.revealed ? 'eyeOff' : 'eye'} />
-              {args.revealed ? t('review.panel.hideAgain') : t('review.panel.showHere')}
-            </Button>
-          }
-        >
-          <span>
-            {t('review.panel.hiddenLayers', {
-              count,
-              layers: hiddenWithChanges.map((l) => l.name).join(', '),
-            })}
-          </span>
-        </Notice>
-      );
-    },
     removedAnnotations,
+    removedLayers,
     removedEntries,
     tableRows,
     annotationPage: {

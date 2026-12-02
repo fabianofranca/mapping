@@ -640,7 +640,9 @@ export function createProposalActions(deps: ProposalActionsDeps): ProposalAction
                 await rollback();
                 return result.error === 'read-only' ? 'read-only' : 'failed';
               }
-              applied = store.project.peek();
+              // An apply that made no entry (the rule dropped the whole creation) has nothing to undo.
+              const after = store.project.peek();
+              if (after !== base) applied = after;
             }
             // 3. `mapping.json` first: the proposal only says "applied" if it was written. Otherwise,
             // undo the entry (no "redo"), return the copies and do not write the proposal.

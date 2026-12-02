@@ -41,13 +41,6 @@ describe('goToCitation', () => {
     expect(h.ui.selection.value).toEqual({ kind: 'arrow', id: 'R1' });
   });
 
-  it('marking on a hidden layer shows the layer', () => {
-    const h = withArrow();
-    h.ui.hiddenLayers.value = new Set(['L1']);
-    go(h, { kind: 'annotation', id: 'A1' });
-    expect(h.ui.hiddenLayers.value.has('L1')).toBe(false);
-  });
-
   it('annotation: selects the owner marking and focuses the annotation', () => {
     const h = withArrow();
     go(h, { kind: 'annotation', id: 'A3' });
@@ -77,33 +70,13 @@ describe('goToCitation', () => {
     expect(h.ui.focusField.value).toBeNull();
   });
 
-  it('layer: shows the hidden layer and opens the Layers window', () => {
+  it('layer: with the selection using it, opens its card', () => {
     const h = withArrow();
-    h.ui.hiddenLayers.value = new Set(['L2']);
-    hideToolWindow('layers');
+    h.ui.selection.value = { kind: 'marking', id: 'M1' };
+    h.ui.collapsed.value = new Set(['annotations', 'layer:L2']);
     go(h, { kind: 'layer', id: 'L2' });
-    expect(h.ui.hiddenLayers.value.has('L2')).toBe(false);
-    expect(isToolWindowOpen('layers')).toBe(true);
-  });
-
-  it('layer hidden by the open perspective: leaves its hidden ones, with undo', () => {
-    const h = withArrow();
-    const { session } = h.context;
-    const created = session.perspectiveActions.createPerspective({
-      name: 'Flow A',
-      startFrom: null,
-      local: false,
-    });
-    if (!created.ok) throw new Error('perspective not created');
-    session.perspectiveActions.setPerspectiveHiddenLayers(created.value, ['L2']);
-    session.perspective.open(created.value);
-    const hiddenOf = () =>
-      h.project().perspectives.find((x) => x.id === created.value)?.hiddenLayers;
-    go(h, { kind: 'layer', id: 'L2' });
-    expect(hiddenOf()).toEqual([]);
-    expect(h.ui.hiddenLayers.value.size).toBe(0);
-    h.store.undo();
-    expect(hiddenOf()).toEqual(['L2']);
+    expect(h.ui.collapsed.value.has('layer:L2')).toBe(false);
+    expect(h.ui.collapsed.value.has('annotations')).toBe(false);
   });
 
   it('layer already visible in the open perspective: does not write to the history', () => {

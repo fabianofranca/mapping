@@ -36,7 +36,7 @@ export function nextPollDelay(durationMs: number, minMs = EXTERNAL_POLL_MS): num
  * reloading. Calls
  * to `session.sync` join the session queue and concurrent ones are merged (a `focus`
  * during the cycle does not lose the image check), so this hook does not control
- * concurrency. Selection, visible layers and viewport stay as they are (they are UI state); the
+ * concurrency. Selection and viewport stay as they are (they are UI state); the
  * selection is only cleared if the item no longer exists.
  */
 export function useExternalChanges(interval = EXTERNAL_POLL_MS): void {

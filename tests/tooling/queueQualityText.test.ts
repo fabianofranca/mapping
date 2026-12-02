@@ -129,7 +129,7 @@ describe('QM2 — implementar-fila, "3. Per stage": the coordinator records the 
     const action = between(
       perStage,
       '    - **Action:** if it is a cycle',
-      '  - `review_ready` or `idle` with the last turn ended on a `send_later`',
+      '  - `review_ready` or `idle` with the last turn ended on a `schedule-wakeup`',
     );
     expect(action).toMatch(/sinal <id> ciclo=\+1/);
   });
@@ -138,7 +138,7 @@ describe('QM2 — implementar-fila, "3. Per stage": the coordinator records the 
     const escaped = between(
       perStage,
       '- **Escaped defects, once a day',
-      '- For each overdue one, read `get_session`',
+      '- For each overdue one, read `read-session`',
     );
     expect(escaped).toContain('`escapados: … — conferir`');
     expect(escaped).toContain('`escapadosAt`');

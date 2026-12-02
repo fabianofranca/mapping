@@ -321,6 +321,8 @@ interface MarkingAnchorSectionProps {
   readonly project: Project;
   readonly marking: Marking;
   readonly readOnly: boolean;
+  /** Its state key: a materialized marking uses its own, collapsed from the start. */
+  readonly sectionKind?: 'anchor' | 'materializedAnchor';
 }
 
 /**
@@ -331,6 +333,7 @@ export function MarkingAnchorSection({
   project,
   marking,
   readOnly,
+  sectionKind = 'anchor',
 }: MarkingAnchorSectionProps) {
   const { derived } = useEditor();
   const form = useAnchorForm(project, marking);
@@ -341,7 +344,7 @@ export function MarkingAnchorSection({
     form.anchor === null ? undefined : projectIndex(project).markings.get(form.anchor.to);
   return (
     <Section
-      section={{ kind: 'anchor' }}
+      section={{ kind: sectionKind }}
       title={t('anchor.section')}
       summary={target ? optionLabel(project, target) : t('anchor.none')}
     >

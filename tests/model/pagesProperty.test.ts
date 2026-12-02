@@ -5,7 +5,6 @@ import {
   createArrow,
   createMarking,
   createPage,
-  createProject,
   deletePage,
   moveContainer,
   moveMarking,
@@ -16,6 +15,7 @@ import {
   type Project,
 } from '../../src/model';
 import { NOW } from './fixtures';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 // Property (decision 20 of #883): after every geometry operation, with several pages, no parent
 // and no arrow crosses a page. Deterministic generator (mulberry32), like `settleEquivalence`.
@@ -55,7 +55,7 @@ const GUARDED: readonly InvariantCode[] = [
 ];
 
 function start(rng: Rng): Project {
-  let p = createProject({
+  let p = projectWithLayer({
     name: 'Property',
     now: NOW,
     firstLayer: { id: 'L1', name: 'Layer', color: '#D32F2F' },

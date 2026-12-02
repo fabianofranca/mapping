@@ -6,17 +6,12 @@ import type { EditorDialogs } from '../../../src/app/useEditorDialogs';
 import type { ProjectCommands } from '../../../src/app/useProjectCommands';
 import { useEditorShortcuts } from '../../../src/app/useEditorShortcuts';
 import { ReviewPanel } from '../../../src/ui/review/ReviewPanel';
-import {
-  addAnnotation,
-  addContainer,
-  addLayer,
-  createMarking,
-  createProject,
-} from '../../../src/model';
+import { addAnnotation, addContainer, addLayer, createMarking } from '../../../src/model';
 import { createDisplayImages } from '../../../src/store/displayImages';
 import { EditorContext, createEditorContextValue } from '../../../src/ui/EditorContext';
 import { AT, propose } from '../../model/proposalFixtures';
 import { openHarness, type HarnessOptions } from '../../store/proposalHarness';
+import { projectWithLayer } from '../../support/projectWithLayer';
 
 /**
  * Real session over an in-memory folder with proposals (the same as
@@ -46,7 +41,7 @@ export type ReviewHarness = Awaited<ReturnType<typeof openReviewHarness>>;
  */
 export function firstImport() {
   // pt-BR kept: shared fixture data asserted by tests/components and tests/canvas
-  const base = createProject({
+  const base = projectWithLayer({
     name: 'Importação',
     now: AT,
     firstLayer: { id: 'L1', name: 'Layer 1', color: '#D32F2F' },

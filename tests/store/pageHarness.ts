@@ -43,7 +43,6 @@ export function pagesProject(): Project {
   p = addPerspective(p, {
     id: 'V',
     name: 'View',
-    hiddenLayers: [],
     items: [
       { root: 'I1', x: 0, y: 0 },
       { root: 'I3', x: 0, y: 0 },
@@ -52,7 +51,6 @@ export function pagesProject(): Project {
   p = addPerspective(p, {
     id: 'W',
     name: 'Only I2',
-    hiddenLayers: [],
     items: [{ root: 'I2', x: 10, y: 10 }],
   });
   return p;

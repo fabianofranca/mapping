@@ -14,7 +14,6 @@ import {
   addContainer,
   createMarking,
   applySpecialization,
-  createProject,
   loadSpecComponents,
   measureComponentSize,
   parseSpec,
@@ -35,6 +34,7 @@ import {
 } from '../model/fitFixtures';
 import { errorOf, ok } from './proposalSupport';
 import { connect, type Connection } from './workspace';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 // FM3 (decisions 7 to 10 of #2089): `measure_component` measures a component for given values, in units
 // and pixels, with no marking and no batch; it gives what `fit_marking` gives with room.
@@ -144,7 +144,7 @@ function writeProject(name: string, extra: Record<string, unknown>): void {
       },
     }),
   );
-  let p = createProject({
+  let p = projectWithLayer({
     name: 'Screens',
     now: NOW,
     firstLayer: { id: LAYER, name: 'Layer 1', color: '#D32F2F' },
@@ -450,7 +450,7 @@ type Json = Record<string, unknown>;
 function pfProject(name: string, pkg: string | null, edit?: (s: Json) => void): void {
   const dir = join(base, name);
   mkdirSync(dir, { recursive: true });
-  let p = createProject({
+  let p = projectWithLayer({
     name,
     now: NOW,
     firstLayer: { id: LAYER, name: 'Layer 1', color: '#D32F2F' },

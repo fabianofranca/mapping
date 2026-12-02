@@ -204,7 +204,7 @@ describe('QuickReviewState.current: where it shows (decision 3)', () => {
   it('is off in a perspective other than Main', async () => {
     const h = await open();
     h.session.store.apply((p) =>
-      addPerspective(p, { id: 'PE1', name: 'Mine', hiddenLayers: [], items: [] }),
+      addPerspective(p, { id: 'PE1', name: 'Mine', items: [] }),
     );
     expect(h.session.perspective.open('PE1')).toBe(true);
     expect(h.quick.current.value).toBeNull();

@@ -13,7 +13,6 @@ import { readSetting, writeSetting } from '../utils/safeStorage';
  */
 export const TOOL_WINDOWS = [
   'tree',
-  'layers',
   'details',
   'conversation',
   'list',
@@ -32,7 +31,6 @@ export type ToolWindowSide = 'left' | 'right' | 'bottom';
 /** Side of each window: left and right are columns; the bottom one has tabs. */
 export const WINDOW_SIDE: Readonly<Record<ToolWindowId, ToolWindowSide>> = {
   tree: 'left',
-  layers: 'left',
   details: 'right',
   conversation: 'right',
   list: 'bottom',
@@ -46,7 +44,7 @@ export const WINDOW_SIDE: Readonly<Record<ToolWindowId, ToolWindowSide>> = {
 
 /**
  * Shortcut number of each window (Ctrl+Shift+N, and Alt+N where the browser allows it).
- * The numbering is that of the DS 2.0 Shortcuts section: Tree 1, Layers 2, Details 3, and in the
+ * The numbering is that of the DS 2.0 Shortcuts section: Tree 1, Details 3 (the 2 was the Layers window, removed in stage #3180), and in the
  * bottom window List 4, Incomplete 5, Diagnostics 6 and Proposals 7; the Catalog
  * (Library stage, B5, which keeps B3's palette as a tab) is 9. The 8, vacant since B3,
  * is the Warnings window (stage #486), which sits in the tab between Incomplete and Diagnostics.
@@ -55,7 +53,6 @@ export const WINDOW_SIDE: Readonly<Record<ToolWindowId, ToolWindowSide>> = {
  */
 export const WINDOW_NUMBER: Readonly<Record<ToolWindowId, number | null>> = {
   tree: 1,
-  layers: 2,
   details: 3,
   // The Conversation window has no number: 0 to 9 are all taken (stage #1881, decision 3).
   conversation: null,
@@ -98,9 +95,6 @@ export const WINDOW_LIMITS: Readonly<
 const BOTTOM_MAX_FRACTION = 0.6;
 
 const clamp = (v: number, min: number, max: number) => Math.min(Math.max(v, min), max);
-
-/** Minimum height of each window of the left column when Tree and Layers share it. */
-const SPLIT_MIN = 96;
 
 /** Minimum height of each window of the right column (Details and Conversation). */
 const RIGHT_SPLIT_MIN = 160;
@@ -156,7 +150,6 @@ interface StoredLayout {
   readonly bottom?: number;
   /** Height of the bottom window in review mode (kept apart from the normal one). */
   readonly bottomReview?: number;
-  readonly layersHeight?: number;
   readonly conversationHeight?: number;
 }
 
@@ -187,8 +180,8 @@ function storedSize(value: unknown, side: ToolWindowSide): number {
     : WINDOW_LIMITS[side].default;
 }
 
-/** Open by default: Tree, Layers and Details (the List opens from the strip). */
-const DEFAULT_OPEN: readonly ToolWindowId[] = ['tree', 'layers', 'details'];
+/** Open by default: Tree and Details (the List opens from the strip). */
+const DEFAULT_OPEN: readonly ToolWindowId[] = ['tree', 'details'];
 
 const stored = readStored();
 
@@ -234,15 +227,6 @@ const sizes = signal<Readonly<Record<ToolWindowSide, number>>>({
   bottom: bottomHeights.normal,
 });
 
-/** Height of the Layers window when it shares the left column with the Tree. */
-const layersSplit = signal<number>(
-  typeof stored.layersHeight === 'number' &&
-    Number.isFinite(stored.layersHeight) &&
-    stored.layersHeight > 0
-    ? stored.layersHeight
-    : px('size-tw-layers'),
-);
-
 /** Height of the Conversation window when it shares the right column with Details. */
 const conversationSplit = signal<number>(
   typeof stored.conversationHeight === 'number' &&
@@ -263,12 +247,11 @@ export const openToolWindows: ReadonlySignal<ReadonlySet<ToolWindowId>> = openId
 export const toolWindowSizes: ReadonlySignal<Readonly<Record<ToolWindowSide, number>>> =
   sizes;
 export const bottomToolWindow: ReadonlySignal<ToolWindowId> = bottomTab;
-export const layersWindowHeight: ReadonlySignal<number> = layersSplit;
 export const conversationWindowHeight: ReadonlySignal<number> = conversationSplit;
 
 /**
- * Visible windows of a side, in the order of the windows. The left stacks Tree and
- * Layers; the right has just one; the bottom shows the active tab.
+ * Visible windows of a side, in the order of the windows. The left has just the Tree (or the
+ * Catalog); the right stacks Details and Conversation; the bottom shows the active tab.
  */
 export function openWindowsOf(side: ToolWindowSide): readonly ToolWindowId[] {
   const open = openToolWindows.value;
@@ -346,7 +329,6 @@ function persist(): void {
       right: sizes.value.right,
       bottom: bottomHeights.normal,
       bottomReview: bottomHeights.review,
-      layersHeight: layersSplit.value,
       conversationHeight: conversationSplit.value,
     } satisfies StoredLayout),
   );
@@ -370,7 +352,7 @@ export function showToolWindow(id: ToolWindowId): void {
   const side = WINDOW_SIDE[id];
   if (side === 'bottom') bottomTab.value = id;
   const next = new Set(openIds.value);
-  // The left stacks Tree and Layers and the right Details and Conversation; the bottom shows
+  // The right stacks Details and Conversation; the bottom shows
   // one tab at a time. The Catalog's left column is its own: opening it hides the two and
   // vice versa.
   if (side === 'bottom') {
@@ -409,19 +391,6 @@ export function resizeToolWindow(
   if (next === sizes.value[side]) return;
   sizes.value = { ...sizes.value, [side]: next };
   persist();
-}
-
-/** Writes the Layers window height, limited to the left column's space. */
-export function resizeLayersWindow(size: number, columnHeight: number): void {
-  const next = clampStackedHeight(size, columnHeight, SPLIT_MIN);
-  if (next === layersSplit.value) return;
-  layersSplit.value = next;
-  persist();
-}
-
-/** Double click on the divider between Tree and Layers: goes back to the default height. */
-export function resetLayersWindowHeight(columnHeight: number): void {
-  resizeLayersWindow(px('size-tw-layers'), columnHeight);
 }
 
 /** Double click on the divider: goes back to the side's default size (the review one's, in it). */

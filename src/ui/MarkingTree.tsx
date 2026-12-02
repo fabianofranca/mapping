@@ -60,7 +60,7 @@ export function afterPaint(callback: () => void): void {
   else setTimeout(callback, 0);
 }
 
-/** Dots of the visible layers that have an annotation on the marking. */
+/** Dots of the layers that have an annotation on the marking. */
 export function LayerDots({ dots }: { readonly dots: readonly LayerDot[] }) {
   return (
     <span class="tree-dots" aria-hidden="true">

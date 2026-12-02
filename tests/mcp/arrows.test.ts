@@ -2,7 +2,14 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { acceptAllAndApply, errorOf, ok, propose, readProject } from './proposalSupport';
+import {
+  acceptAllAndApply,
+  errorOf,
+  ok,
+  propose,
+  readProject,
+  seedFreeLayer,
+} from './proposalSupport';
 import { connect, type Connection } from './workspace';
 
 // Arrows and `near` in the MCP (ME4): `create_arrow`, `update_arrow`, `delete_arrow` in the batch and in the
@@ -50,6 +57,7 @@ beforeAll(async () => {
   mcp = await connect([root]);
   ok(await mcp.call('create_project', { path: `projetos/${project}`, name: project }));
   dir = join(root, 'projetos', project);
+  seedFreeLayer(dir);
 });
 
 afterAll(async () => {
