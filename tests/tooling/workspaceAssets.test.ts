@@ -29,12 +29,12 @@ const tmp = (): string => {
 function fakeRoot(agents: string): string {
   const root = tmp();
   mkdirSync(join(root, 'examples/workspace'), { recursive: true });
-  mkdirSync(join(root, '.claude/skills/spec-author'), { recursive: true });
+  mkdirSync(join(root, '.agents/skills/spec-author'), { recursive: true });
   writeFileSync(
     join(root, 'examples/workspace/setup.sh'),
     '#!/usr/bin/env bash\necho hi\n',
   );
-  writeFileSync(join(root, '.claude/skills/spec-author/SKILL.md'), '# skill\n');
+  writeFileSync(join(root, '.agents/skills/spec-author/SKILL.md'), '# skill\n');
   writeFileSync(join(root, 'examples/workspace/watch-comments.mjs'), '// watcher\n');
   mkdirSync(join(root, WATCH_SKILL_DIR), { recursive: true });
   writeFileSync(join(root, WATCH_SKILL), '# watch skill\n');
@@ -126,7 +126,7 @@ describe('scripts/release/workspaceAssets.mjs', () => {
     const out = tmp();
     expect(run(out).status).toBe(0);
     expect(read(join(out, 'setup.sh'))).toBe(read('examples/workspace/setup.sh'));
-    expect(read(join(out, 'SKILL.md'))).toBe(read('.claude/skills/spec-author/SKILL.md'));
+    expect(read(join(out, 'SKILL.md'))).toBe(read('.agents/skills/spec-author/SKILL.md'));
     expect(read(join(out, 'watch-comments.mjs'))).toBe(
       read('examples/workspace/watch-comments.mjs'),
     );
@@ -173,7 +173,7 @@ describe('scripts/release/workspaceAssets.mjs', () => {
   it('publishes the watch-conversations skill under its own name, and SKILL.md stays the spec-author skill', () => {
     const out = tmp();
     expect(run(out).status).toBe(0);
-    expect(read(join(out, 'SKILL.md'))).toBe(read('.claude/skills/spec-author/SKILL.md'));
+    expect(read(join(out, 'SKILL.md'))).toBe(read('.agents/skills/spec-author/SKILL.md'));
     expect(read(join(out, 'watch-conversations.SKILL.md'))).toBe(read(WATCH_SKILL));
     expect(read(join(out, 'watch-conversations.SKILL.md.sha256'))).toMatch(
       /^[0-9a-f]{64} {2}watch-conversations\.SKILL\.md\n$/,
@@ -190,7 +190,7 @@ describe('scripts/release/workspaceAssets.mjs', () => {
 
   it('fails if a source file is missing', () => {
     const root = fakeRoot(`${BEGIN}\nx\n${END}\n`);
-    rmSync(join(root, '.claude/skills/spec-author/SKILL.md'));
+    rmSync(join(root, '.agents/skills/spec-author/SKILL.md'));
     const result = run(tmp(), root);
     expect(result.status).not.toBe(0);
     expect(result.stderr).toContain('SKILL.md');

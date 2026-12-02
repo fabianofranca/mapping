@@ -68,7 +68,8 @@ describe('skill via-rapida', () => {
   it('decision 4: what fits (spec-author and the panel index.html out, 80 lines) and the refusal', () => {
     const s = section(SKILL, '## What fits');
     for (const t of [
-      '`.claude/skills/**`',
+      '`.agents/skills/**`',
+      '`.claude/skills/<name>`',
       '`docs/PROCESS.md`',
       '`docs/FLOW.md`',
       '`docs/TESTING-NUVEM.md`',
@@ -77,8 +78,8 @@ describe('skill via-rapida', () => {
       '`.github/**`',
       '`scripts/ci/**`',
       '`tests/tooling/**`',
-      '`.claude/skills/spec-author/`',
-      '`.claude/skills/implementar-fila/painel/index.html`',
+      '`.agents/skills/spec-author/`',
+      '`.agents/skills/implementar-fila/painel/index.html`',
       '`isReleaseInput`',
       '`git diff --numstat origin/main...HEAD`',
       '80 lines',
@@ -180,7 +181,7 @@ describe('fast-track rules in the flow documents (decisions 11 to 14)', () => {
       '`mesclar=auto`',
       'supervision',
       '`AGENTS.md`',
-      '.claude/skills/via-rapida/SKILL.md',
+      '.agents/skills/via-rapida/SKILL.md',
     ]) {
       expect(s, t).toContain(t);
     }
@@ -189,7 +190,7 @@ describe('fast-track rules in the flow documents (decisions 11 to 14)', () => {
   it('CLAUDE.md: the exception in the workflow summary, and the file stays at up to 15000 characters', () => {
     const s = section(CLAUDE, '## Workflow (summary)');
     expect(s).toContain('except the fast track');
-    expect(s).toContain('.claude/skills/via-rapida/SKILL.md');
+    expect(s).toContain('.agents/skills/via-rapida/SKILL.md');
     expect(CLAUDE.length).toBeLessThanOrEqual(15000);
   });
 
@@ -205,7 +206,7 @@ describe('fast-track rules in the flow documents (decisions 11 to 14)', () => {
     const fast = lines.findIndex((l) => l.startsWith('- **Fast track'));
     expect(epic).toBeGreaterThanOrEqual(0);
     expect(fast).toBe(epic + 1);
-    expect(lines[fast]).toContain('.claude/skills/via-rapida/SKILL.md');
+    expect(lines[fast]).toContain('.agents/skills/via-rapida/SKILL.md');
     expect(Buffer.byteLength(PROCESS)).toBeLessThanOrEqual(26000);
   });
 

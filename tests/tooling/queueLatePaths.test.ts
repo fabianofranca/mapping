@@ -124,7 +124,7 @@ describe('the `retomar fila` command and the records (GW4)', () => {
   it('`retomar fila` is a frozen protocol term of the skill (owner chat)', () => {
     const term = PROTOCOL_TERMS.find((t) => t.term === 'retomar fila');
     expect(term).toBeDefined();
-    expect(term!.source).toBe('.claude/skills/implementar-fila/SKILL.md');
+    expect(term!.source).toBe('.agents/skills/implementar-fila/SKILL.md');
     expect(term!.group).toBe('owner-chat');
     expect(QUEUE).toContain('`retomar fila`');
   });
