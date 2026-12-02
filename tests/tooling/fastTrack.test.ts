@@ -72,6 +72,7 @@ describe('skill via-rapida', () => {
       '`docs/PROCESS.md`',
       '`docs/FLOW.md`',
       '`docs/TESTING-NUVEM.md`',
+      '`AGENTS.md`',
       '`CLAUDE.md`',
       '`.github/**`',
       '`scripts/ci/**`',
@@ -178,6 +179,7 @@ describe('fast-track rules in the flow documents (decisions 11 to 14)', () => {
       'Ainda não',
       '`mesclar=auto`',
       'supervision',
+      '`AGENTS.md`',
       '.claude/skills/via-rapida/SKILL.md',
     ]) {
       expect(s, t).toContain(t);

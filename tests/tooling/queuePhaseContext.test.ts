@@ -111,7 +111,7 @@ describe('CX1 — "For the phase session" of docs/FLOW.md, sub-item of item 3', 
 
   it('#1996: item 1 reads the stage issue through one subagent, never whole in the main thread', () => {
     const item1 = between(phase, '\n1. Read', '\n2. Branch');
-    expect(item1).toContain('`CLAUDE.md`, `docs/PROCESS.md`');
+    expect(item1).toContain('`AGENTS.md`, `docs/PROCESS.md`');
     expect(item1).toMatch(/sub-issue #<phase> with its comments/);
     expect(item1).toMatch(/issue #<stage> \*\*through one subagent\*\*/);
     expect(item1).toContain('the sections and numbered decisions the sub-issue cites');

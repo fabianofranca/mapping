@@ -14,7 +14,7 @@ Incomplete ficha (decision 11 of #1532): `dep`, `toca` or `fases` set to `?` (or
 `ficha incompleta (<fields>)` and goes into `fichas a refazer:` of `show`; a stage started with `toca=?` keeps conflicting
 with every candidate (`arquivo ? com #N`). The `toca=` lists files and sections (#1812): a file, a file pattern
 (`*` only in the last segment, which does not start with `*`, and never in `docs/`, in `.claude/` or in a root `.md`), a section of a
-document with sections (`docs/TESTING.md#R9`, `CLAUDE.md#regras-de-arquitetura`) or a document with sections that does not
+document with sections (`docs/TESTING.md#R9`, `AGENTS.md#architecture-rules`) or a document with sections that does not
 exist yet, cited whole. A folder (ends in `/` or `/**`, or exists at the repository root), `**`, a pattern outside that form,
 an existing document with sections but no anchor, and an anchor outside the form (in `docs/TESTING.md`, `R<n>`, `RP`, `RF`, `RA`, `RB`, a
 slug or `inicio`; in the others, a slug or `inicio`) give `ficha incompleta (toca: <first invalid citation>)` and go into
@@ -39,9 +39,9 @@ ficha, merged dependencies and that does not start in this calculation, if it is
 (`segurada para a exclusiva #N`, after `exclusiva #N <status>` and before `exclusiva (espera a fila esvaziar)`) until the
 last started one is merged; an ordinary one at the front that waits for a file, schema or slot is the first and there is no draining. `show`
 says `drenando para a exclusiva: #N` (or `nenhuma`) after `começar agora:`; nothing is written (recalculated on every write).
-Every `.md` under `docs/`, the root `.md` files (`CLAUDE.md`, `README.md`) and the `.claude/skills/*/SKILL.md` are the documents
+Every `.md` under `docs/`, the root `.md` files (`AGENTS.md`, `README.md`) and the `.claude/skills/*/SKILL.md` are the documents
 with sections, and are compared
-by section (`docs/ARCHITECTURE.md#desempenho`, `CLAUDE.md#regras-de-arquitetura`; `docs/TESTING.md` by script, `#R12`); the other
+by section (`docs/ARCHITECTURE.md#performance`, `AGENTS.md#architecture-rules`; `docs/TESTING.md` by script, `#R12`); the other
 files, including the `.md` files of other folders, count whole; `slug "<title>"` prints the slug of a `##`.
 `ciWait` (the PR whose CI the coordinator is waiting for, e.g. `PR #7`) and `ciWaitAt` (since when; `ciWait=` clears
 both) go into the `CI esperando o coordenador:` line of `show`; changing or clearing `child` does not touch them.
@@ -180,7 +180,7 @@ or a missing folder or file is code 2. It reads another folder, so it stays out 
 `canario DIR usar <fase|correção|reteste|testador> '#n' modelo=<m> esforco=<e>` only reads (outside `apply`) and prints `canario=<id> modelo=<m> esforco=<e>` when the
 requested configuration is the `de` of an `ativo` canary of the role that has not counted `n` and, with `filtro=processo`, the ficha of `#n`
 passes (decision 14: `testador=nenhum` and every citation of `toca=` is `.claude/`, `.github/`, `scripts/ci/`, `tests/tooling/`, `changelog/`,
-`docs/design-system/`, `docs/PROCESS.md`, `docs/FLOW.md`, `docs/TESTING-NUVEM.md` or `CLAUDE.md`, with or without `#section`); otherwise `atual`.
+`docs/design-system/`, `docs/PROCESS.md`, `docs/FLOW.md`, `docs/TESTING-NUVEM.md` or `AGENTS.md`, with or without `#section`); otherwise `atual`.
 `session DIR '#n' <id> kind=<role> [label=] canario=<id>` adds the session to the canary (code 2 for an unknown canary, another role or a
 canary that is not `ativo`; a phase also takes its successor by context, the same stage and label, while the canary is `em avaliação`).
 The canary counts `n` in sessions, and in `fase` and `correção` in distinct phases (stage + label). States: `ativo`, `em avaliação` (counted `n`),
@@ -343,7 +343,7 @@ CANARY_BUSY = ("ativo", "em avaliação")  # the canary still running: its role 
 CANARY_FULL = ("em avaliação", "encerrado")  # reached n: a later session runs outside it
 CANARY_FINAL = ("revertido", "terminado pelo dono")  # the states that never change again
 PROCESS_PREFIXES = (".claude/", ".github/", "scripts/ci/", "tests/tooling/", "changelog/", "docs/design-system/")
-PROCESS_FILES = ("docs/PROCESS.md", "docs/FLOW.md", "docs/TESTING-NUVEM.md", "CLAUDE.md")  # with or without `#section`
+PROCESS_FILES = ("docs/PROCESS.md", "docs/FLOW.md", "docs/TESTING-NUVEM.md", "AGENTS.md", "CLAUDE.md")  # with or without `#section`
 
 NOW_OVERRIDE = None
 BATCH = None  # the shared Sessao of an `apply` in progress (None outside it)
@@ -5561,6 +5561,8 @@ def norm_path(x):
     x = x.replace("`", "").replace(" ", "")
     while x.startswith("./"):
         x = x[2:]
+    if x == "CLAUDE.md" or x.startswith("CLAUDE.md#"):
+        return "AGENTS.md" + x[len("CLAUDE.md"):]
     return x
 
 

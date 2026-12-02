@@ -121,7 +121,7 @@ With no project open, the version is in **Settings → About**, which also has *
 - [`docs/DESIGN-SYSTEM.md`](docs/DESIGN-SYSTEM.md): design system (Claude Design artifact): component → code origin map, triggers, pending items and sync history.
 - [`viewer/README.md`](viewer/README.md): embeddable viewer (package `mapping-viewer`): structure, commands and the React demo.
 - **Planning in GitHub issues** ([github.com/fabianofranca/mapping/issues](https://github.com/fabianofranca/mapping/issues)): future items are issues with the `roadmap` label (each with an impact label, `impact: high`, `medium` or `low`, which stays when it becomes a stage), and defects with `bug` (a type that follows the issue until it closes, with a severity label `severity: high`, `medium` or `low`; before opening one, an equal issue or one that groups it is looked for; screenshots live in the `evidencias` branch); the detailed stage, ready to develop, is an issue with the `ready` label, with one sub-issue (label `step`) per phase; when the epic starts, it becomes `in-progress`; the finished ones stay in the closed issues with that label. What came before them is in the git history.
-- [`CLAUDE.md`](CLAUDE.md): working rules for Claude Code.
+- [`AGENTS.md`](AGENTS.md): working rules for coding agents (`CLAUDE.md` is a symlink to it).
 - [`docs/PROCESS.md`](docs/PROCESS.md): delivery process (issues, epics, phases, tester, code review, model use).
 
 ## Stack
