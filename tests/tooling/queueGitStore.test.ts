@@ -485,6 +485,21 @@ describe('painel.py on a session branch', () => {
     );
   });
 
+  it('creates the store branch from the remote in a clone that only fetches the session branch', () => {
+    const { cloneA } = createBareAndSimpleClones();
+    git(cloneA, 'switch', '-c', 'ccr-1');
+    git(cloneA, 'branch', '-D', 'main');
+    git(cloneA, 'update-ref', '-d', 'refs/remotes/origin/main');
+    git(
+      cloneA,
+      'config',
+      'remote.origin.fetch',
+      '+refs/heads/ccr-1:refs/remotes/origin/ccr-1',
+    );
+    expect(runPainel('pull', cloneA).status).toBe(0);
+    expect(git(cloneA, 'rev-parse', '--abbrev-ref', 'HEAD')).toBe('main');
+  });
+
   it('refuses to leave the session branch with tracked changes outside the pushed paths', () => {
     const { cloneA } = createBareAndSimpleClones();
     git(cloneA, 'switch', '-c', 'ccr-1');
