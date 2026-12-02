@@ -37,7 +37,7 @@ async function openProposed() {
   const { base, proposal } = firstImport();
   const h = await openReviewHarness({ project: base, proposals: [proposal] });
   expect(h.review.open('P1').ok).toBe(true);
-  expect(h.review.view.value).toBe('proposed');
+  expect(h.review.view.value).toBe('both');
   // The person picks in the Tree the marking that exists only in the proposal.
   act(() => {
     h.ui.selection.value = { kind: 'marking', id: 'M1' };
@@ -62,7 +62,7 @@ describe('shown project in the review (shownProject contract)', () => {
     crumbs[0]?.click();
     expect(onSelect).toHaveBeenCalledWith({ kind: 'image', id: 'I1' });
 
-    act(() => h.review.setView('current'));
+    act(() => h.review.setView('before'));
     expect(crumbButtons()).toHaveLength(0);
     expect(screen.getByText(nothing())).toBeTruthy();
   });
@@ -72,7 +72,7 @@ describe('shown project in the review (shownProject contract)', () => {
     renderInEditor(h, <StatusBar />);
     const bar = screen.getByRole('contentinfo');
     expect(within(bar).getByTitle(t('status.selectionLabel', { name: 'Formulário' })));
-    act(() => h.review.setView('current'));
+    act(() => h.review.setView('before'));
     expect(within(bar).getByTitle(t('status.selectionLabel', { name: nothing() })));
   });
 
@@ -84,7 +84,7 @@ describe('shown project in the review (shownProject contract)', () => {
         .getAllByLabelText(t('layer.name'))
         .map((el) => (el as HTMLInputElement).value),
     ).toEqual(['Layer 1', 'Eventos']);
-    act(() => h.review.setView('current'));
+    act(() => h.review.setView('before'));
     expect(
       screen
         .getAllByLabelText(t('layer.name'))
@@ -98,7 +98,7 @@ describe('shown project in the review (shownProject contract)', () => {
     const images = () => container.querySelectorAll('.minimap-image').length;
     expect(screen.getByRole('button', { name: t('minimap.label') })).toBeTruthy();
     expect(images()).toBe(1);
-    act(() => h.review.setView('current'));
+    act(() => h.review.setView('before'));
     expect(images()).toBe(0);
   });
 
@@ -147,7 +147,7 @@ describe('shown project in the review (shownProject contract)', () => {
     });
     expect(h.ui.selection.value).toEqual({ kind: 'marking', id: 'M1' });
     // In the Current view the creation does not exist: "Nothing selected", as before.
-    act(() => h.review.setView('current'));
+    act(() => h.review.setView('before'));
     expect(screen.getAllByText(nothing())).toHaveLength(2);
   });
 

@@ -17,7 +17,12 @@ import {
   type Proposal,
   type ReviewTarget,
 } from '../../model';
-import type { EntityChanges, FieldChangeIndex, ReviewView } from '../../store/derived';
+import {
+  reviewSide,
+  type EntityChanges,
+  type FieldChangeIndex,
+  type ReviewView,
+} from '../../store/derived';
 import { visibleLayers, type DetailsSection } from '../../store/ui';
 import { Button } from '../controls';
 import type {
@@ -226,7 +231,7 @@ function RemovedAnnotationCard({
       <p class="annotation-summary">{annotationSummary(project, annotation)}</p>
       {onShowCurrent && (
         <Button size="sm" class="button-link" onClick={onShowCurrent}>
-          {t('review.panel.seeCurrent')}
+          {t('review.panel.seeBefore')}
         </Button>
       )}
     </div>
@@ -327,7 +332,7 @@ export function reviewExtension(args: ReviewExtensionArgs): DetailsExtension {
   // every decision.
   const rejectedCreations = computed(() => {
     const decisions = args.proposal.value?.decisions;
-    if (!decisions || args.view !== 'proposed') return '';
+    if (!decisions || reviewSide(args.view) !== 'proposed') return '';
     return (index.annotationsOf.get(args.id) ?? [])
       .filter((c) => c.kind === 'create' && decisions[c.id]?.state === 'rejected')
       .map((c) => c.id)

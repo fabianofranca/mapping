@@ -70,7 +70,7 @@ describe('review of a new import', () => {
     const { base, proposal } = firstImport();
     const h = await openReviewHarness({ project: base, proposals: [proposal] });
     expect(h.review.open('P1').ok).toBe(true);
-    expect(h.review.view.value).toBe('proposed');
+    expect(h.review.view.value).toBe('both');
     const onSelect = vi.fn();
     renderInEditor(h, <TreeWindow onSelect={onSelect} />);
     expect(screen.queryByText(TREE_EMPTY)).toBeNull();
@@ -80,7 +80,7 @@ describe('review of a new import', () => {
     expect(onSelect).toHaveBeenCalledWith({ kind: 'marking', id: 'M1' });
 
     // In the Current view, the project as it is: still without images.
-    act(() => h.review.setView('current'));
+    act(() => h.review.setView('before'));
     expect(screen.getByText(TREE_EMPTY)).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Form/ })).toBeNull();
 
@@ -97,7 +97,7 @@ describe('review of a new import', () => {
     expect(screen.queryByText(CANVAS_EMPTY)).toBeNull();
     expect(container.querySelector('.canvas-empty')).toBeNull();
 
-    act(() => h.review.setView('current'));
+    act(() => h.review.setView('before'));
     expect(screen.getByText(CANVAS_EMPTY)).toBeTruthy();
 
     act(() => h.review.close());

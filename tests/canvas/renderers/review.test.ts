@@ -21,7 +21,7 @@ const SIZE = { width: 1800, height: 900 };
 
 function review(partial: Partial<ReviewCanvas>): ReviewCanvas {
   return {
-    view: 'proposed',
+    view: 'both',
     markings: new Map(),
     images: new Map(),
     ghosts: [],
@@ -65,7 +65,7 @@ describe('marking line in the review', () => {
     renderer.render(
       frame(
         review({
-          view: 'current',
+          view: 'before',
           markings: new Map([
             ['M1', { line: 'rejected', dim: true, badges: ['rejected'] }],
           ]),
@@ -248,7 +248,7 @@ describe('ReviewRenderer', () => {
     renderer.render(
       frame(
         review({
-          view: 'proposed',
+          view: 'both',
           ghosts: [
             {
               key: 'rejected:M7',

@@ -109,7 +109,7 @@ function setup(h: Harness) {
 }
 
 /** Opens the review and waits for the packages (and the library) to load. */
-async function open(h: Harness, view: 'current' | 'proposed') {
+async function open(h: Harness, view: 'before' | 'both') {
   expect(h.review.open('P1').ok).toBe(true);
   h.review.setView(view);
   await h.session.components.whenIdle();
@@ -146,7 +146,7 @@ describe('catalog of the Proposed view: specialization created by the proposal',
       files: packageFiles('extra', 'proposals/P1/'),
     });
     const { derived, components } = setup(h);
-    await open(h, 'proposed');
+    await open(h, 'both');
 
     expect([...components.catalog.value.keys()]).toEqual(['extra']);
     expect([...(components.catalog.value.get('extra')?.byType.keys() ?? [])]).toContain(
@@ -155,7 +155,7 @@ describe('catalog of the Proposed view: specialization created by the proposal',
     expect(derived.componentScenes.value.has('E1')).toBe(true);
     expect(derived.componentScenes.value.get('E1')?.annotationId).toBe('A_E1');
 
-    h.review.setView('current');
+    h.review.setView('before');
     expect(components.catalog.value).toBe(h.session.components.catalog.value);
     expect(derived.componentScenes.value.size).toBe(0);
 
@@ -175,7 +175,7 @@ describe('catalog of the Proposed view: specialization created by the proposal',
     });
     const { derived } = setup(h);
     expect(h.review.open('P1').ok).toBe(true);
-    h.review.setView('proposed');
+    h.review.setView('both');
     expect(derived.componentScenes.value.size).toBe(0);
     await h.review.components.whenIdle();
     expect(derived.componentScenes.value.has('E1')).toBe(true);
@@ -187,13 +187,13 @@ describe('catalog of the Proposed view: specialization created by the proposal',
     const h = await openHarness({ project: base, proposals: [proposal] });
     const { derived, components } = setup(h);
     const reads = countReads(h);
-    await open(h, 'proposed');
+    await open(h, 'both');
     const problems = components.catalog.value.get('extra')?.problems ?? [];
     expect(problems.length).toBeGreaterThan(0);
     expect(derived.componentScenes.value.size).toBe(0);
     const n = reads.length;
-    h.review.setView('current');
-    h.review.setView('proposed');
+    h.review.setView('before');
+    h.review.setView('both');
     await h.review.components.whenIdle();
     expect(reads.length).toBe(n);
   });
@@ -231,14 +231,14 @@ describe('catalog of the Proposed view: specialization updated by the proposal',
   it('Proposed uses the components of the proposed version; Current, those of the applied one', async () => {
     const { h } = await updating();
     const { derived, components } = setup(h);
-    await open(h, 'current');
+    await open(h, 'before');
     const applied = h.session.components.catalog.value.get(SPEC_ID);
     expect(applied?.version).toBe(1);
     expect(components.catalog.value).toBe(h.session.components.catalog.value);
     const sceneV1 = derived.componentScenes.value.get('T1');
     expect(sceneV1).toBeDefined();
 
-    h.review.setView('proposed');
+    h.review.setView('both');
     const proposed = components.catalog.value.get(SPEC_ID);
     expect(proposed?.version).toBe(2);
     expect(proposed?.byType.get('text')?.name).toBe('Text v2');
@@ -246,7 +246,7 @@ describe('catalog of the Proposed view: specialization updated by the proposal',
     expect(derived.componentScenes.value.get('T1')).toBeDefined();
     expect(derived.componentScenes.value.get('T1')).not.toBe(sceneV1);
 
-    h.review.setView('current');
+    h.review.setView('before');
     expect(components.catalog.value.get(SPEC_ID)).toBe(applied);
   });
 });
@@ -274,7 +274,7 @@ describe('catalog of the Proposed view: identity and reads', () => {
   it('what the proposal does not change is the same object as the base', async () => {
     const { h } = await withExtra();
     const { components } = setup(h);
-    await open(h, 'proposed');
+    await open(h, 'both');
     const catalog = components.catalog.value;
     expect([...catalog.keys()].sort()).toEqual(['extra', SPEC_ID]);
     expect(catalog.get(SPEC_ID)).toBe(h.session.components.catalog.value.get(SPEC_ID));
@@ -293,9 +293,9 @@ describe('catalog of the Proposed view: identity and reads', () => {
       },
     });
     const { components } = setup(h);
-    await open(h, 'proposed');
+    await open(h, 'both');
     expect(components.catalog.value).toBe(h.session.components.catalog.value);
-    h.review.setView('current');
+    h.review.setView('before');
     expect(components.catalog.value).toBe(h.session.components.catalog.value);
   });
 
@@ -303,7 +303,7 @@ describe('catalog of the Proposed view: identity and reads', () => {
     const { h, proposal } = await withExtra();
     const { derived, components } = setup(h);
     const reads = countReads(h);
-    await open(h, 'proposed');
+    await open(h, 'both');
     const n = reads.length;
     expect(n).toBeGreaterThan(0);
     const catalog = components.catalog.value;
@@ -311,9 +311,9 @@ describe('catalog of the Proposed view: identity and reads', () => {
     expect(t1).toBeDefined();
     expect(derived.componentScenes.value.has('E1')).toBe(true);
 
-    h.review.setView('current');
+    h.review.setView('before');
     expect(derived.componentScenes.value.get('T1')).toBe(t1);
-    h.review.setView('proposed');
+    h.review.setView('both');
     expect(components.catalog.value).toBe(catalog);
     expect(derived.componentScenes.value.get('T1')).toBe(t1);
     // E1 only exists in Proposed: the cache dropped it in Current, and the current one holds until deciding.
@@ -349,7 +349,7 @@ describe('catalog of the Proposed view: identity and reads', () => {
     });
     const { components } = setup(h);
     const reads = countReads(h);
-    await open(h, 'proposed');
+    await open(h, 'both');
     expect(components.catalog.value.get('extra')?.byType.get('text')?.name).not.toBe(
       'Revised text',
     );
@@ -391,7 +391,7 @@ describe('catalog of the Proposed view: identity and reads', () => {
     const h = (await withExtra({ proposal: rejected })).h;
     const { derived, components } = setup(h);
     const reads = countReads(h);
-    await open(h, 'proposed');
+    await open(h, 'both');
     // The package loads the same way: the decision does not prevent the read.
     expect(reads.length).toBeGreaterThan(0);
     const shown = h.review.derived.shownProject.value;
@@ -446,8 +446,8 @@ describe('catalog of the Proposed view: fonts', () => {
     expect(registered[0]?.bytes?.byteLength).toBe('FONTBYTES'.length);
     const epoch = own.fontsEpoch.value;
 
-    h.review.setView('proposed');
-    h.review.setView('current');
+    h.review.setView('both');
+    h.review.setView('before');
     await h.review.decide({ level: 'proposal', id: null }, 'rejected');
     await own.whenIdle();
     expect(own.fontsEpoch.value).toBe(epoch);
@@ -541,11 +541,11 @@ describe('remote images in the Proposed view (RI3)', () => {
       }),
     });
     const { derived } = setup(h);
-    await open(h, 'proposed');
+    await open(h, 'both');
     expect(derived.pendingImageOrigins.value.map((o) => o.origin)).toEqual([
       'https://cdn.proposal.example',
     ]);
-    h.review.setView('current');
+    h.review.setView('before');
     expect(derived.pendingImageOrigins.value).toEqual([]);
   });
 });

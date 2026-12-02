@@ -151,7 +151,7 @@ export class QuickGhostRenderer {
     this.body.render(
       {
         review: {
-          view: 'proposed',
+          view: 'after',
           markings: new Map(),
           images: new Map(),
           ghosts: [],

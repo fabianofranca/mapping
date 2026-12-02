@@ -184,7 +184,7 @@ describe('a proposal keeps a component in units through the review', () => {
     const h = await reviewOfMovedContainer();
     const store = h.session.store;
     expect(h.review.open('P1').ok).toBe(true);
-    h.review.setView('proposed');
+    h.review.setView('both');
     await h.review.components.whenIdle();
     const proposed = marking(h.review.derived.shownProject.value as Project, 'T');
     expect(proposed.containerId).toBe('I1');

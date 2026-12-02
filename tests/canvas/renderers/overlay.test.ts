@@ -218,7 +218,7 @@ describe('OverlayRenderer', () => {
           selection: SELECTED,
           viewport: at(100, scale),
           review: {
-            view: 'current',
+            view: 'before',
             markings: new Map(),
             images: new Map(),
             ghosts: [],
@@ -254,7 +254,7 @@ describe('OverlayRenderer', () => {
           markings: base.markings.map((m) => (m.id === 'M2' ? { ...m, name: long } : m)),
         },
         review: {
-          view: 'current',
+          view: 'before',
           markings: new Map(),
           images: new Map(),
           ghosts: [],

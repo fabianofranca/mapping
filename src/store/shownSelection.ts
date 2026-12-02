@@ -1,5 +1,6 @@
 import type { Project } from '../model';
 import type { ReviewState } from './review';
+import { reviewSide } from './derived';
 import { resolveSelection, type ResolvedSelection, type Selection } from './ui';
 
 // The selection resolved against the project in view (`review.derived.shownProject`): in
@@ -24,7 +25,7 @@ export function selectionProject(
   if (resolveSelection(shown, selection)) return shown;
   const reviewing = peek ? review.proposalId.peek() : review.proposalId.value;
   const view = peek ? review.view.peek() : review.view.value;
-  if (reviewing === null || view !== 'proposed') return null;
+  if (reviewing === null || reviewSide(view) !== 'proposed') return null;
   const full = peek ? d.fullPreview.peek() : d.fullPreview.value;
   return resolveSelection(full, selection) ? full : null;
 }

@@ -250,7 +250,7 @@ describe('the Proposed view and the apply of a proposal', () => {
   function reviewed(
     base: Project,
     withComponents = true,
-    view: ReviewView = 'proposed',
+    view: ReviewView = 'both',
     catalog: ComponentCatalog = sizeCatalog,
     layoutCatalog?: ComponentCatalog,
   ) {
@@ -296,7 +296,7 @@ describe('the Proposed view and the apply of a proposal', () => {
 
   it('lays the full preview out with the proposal catalog even when the view shows the Current one', () => {
     const base = laidProject();
-    const derived = reviewed(base, true, 'current', new Map(), sizeCatalog);
+    const derived = reviewed(base, true, 'before', new Map(), sizeCatalog);
     const full = derived.fullPreview.value as Project;
     expect(rectOf(full, 'L1').width).toBeGreaterThan(rectOf(base, 'L1').width);
     expect(rectOf(full, 'B').width).toBeGreaterThan(rectOf(base, 'B').width);

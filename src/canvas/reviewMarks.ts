@@ -22,7 +22,8 @@ import {
   type ReviewTree,
 } from '../model';
 
-export type ReviewView = 'current' | 'proposed';
+/** The review's canvas view (stage #3206): this phase draws Both and After as the Proposed look, Before as the Current one. */
+export type ReviewView = 'both' | 'before' | 'after';
 
 /** Badge at the top-right corner (at most two per marking). */
 export type ReviewBadge = ChangeType | 'conflict' | 'invalid' | 'rejected';
@@ -218,7 +219,7 @@ export function reviewMarks(input: ReviewMarksInput): ReviewCanvas {
         continue;
       }
       if (create && !rejected(create)) {
-        if (view === 'proposed') {
+        if (view !== 'before') {
           images.set(id, {
             line: 'created',
             badges: badgesOf('created', conflict, isInvalid),
@@ -247,7 +248,7 @@ export function reviewMarks(input: ReviewMarksInput): ReviewCanvas {
 
     if (create) {
       if (!rejected(create)) {
-        if (view === 'proposed') {
+        if (view !== 'before') {
           markings.set(id, {
             line: isInvalid ? 'invalid' : 'created',
             dim: false,
@@ -288,14 +289,14 @@ export function reviewMarks(input: ReviewMarksInput): ReviewCanvas {
         }
         continue;
       }
-      if (view === 'current')
+      if (view === 'before')
         markings.set(id, { line: 'rejected', dim: true, badges: ['rejected'] });
       continue;
     }
 
     if (live.length === 0) {
       // Everything rejected: only shows in the Current view (ghost and ✕), never in the Proposed.
-      if (view === 'current') {
+      if (view === 'before') {
         markings.set(id, { line: 'rejected', dim: true, badges: ['rejected'] });
         const ghost = rectChange ? sideOf(rectChange, rectChange.to, placement) : null;
         if (ghost) {
@@ -324,7 +325,7 @@ export function reviewMarks(input: ReviewMarksInput): ReviewCanvas {
     if (rectChange && !rejected(rectChange)) {
       const ghost = sideOf(
         rectChange,
-        view === 'proposed' ? rectChange.from : rectChange.to,
+        view !== 'before' ? rectChange.from : rectChange.to,
         placement,
       );
       if (ghost) {
