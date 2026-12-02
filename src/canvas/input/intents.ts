@@ -558,15 +558,27 @@ function insertRemovedMarkings(
     if (inChain.has(r.id)) continue;
     inChain.add(r.id);
     const space = r.containerId ?? null;
-    let at = space === null ? Math.max(first, canvasFirst) : first;
-    while (at < chain.length) {
-      const g = geometryOf(chain[at]);
-      if (!g || g.containerId !== space || !containsRect(r.rect, g.rect)) break;
-      at++;
-    }
+    const at = insertionPoint(chain, r, space === null ? canvasFirst : first, geometryOf);
     chain.splice(at, 0, { kind: 'marking', id: r.id });
     geometry.set(r.id, { containerId: space, rect: r.rect });
   }
+}
+
+/** Where a removed marking goes: from `start`, past the markings of its space that lie inside its rectangle. */
+function insertionPoint(
+  chain: readonly HitItem[],
+  r: RemovedHit,
+  start: number,
+  geometryOf: (item: HitItem | undefined) => ChainGeometry | null,
+): number {
+  const space = r.containerId ?? null;
+  let at = start;
+  while (at < chain.length) {
+    const g = geometryOf(chain[at]);
+    if (!g || g.containerId !== space || !containsRect(r.rect, g.rect)) break;
+    at++;
+  }
+  return at;
 }
 
 function staysFirst(
