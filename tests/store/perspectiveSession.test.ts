@@ -416,7 +416,6 @@ describe('writing mapping.json', () => {
     expect((await diskProject(root)).revision).toBe(1);
 
     s.perspectiveActions.renamePerspective(local, 'Rascunho novo');
-    s.perspectiveActions.setPerspectiveHiddenLayers(local, ['L1']);
     await s.flush();
     expect((await diskProject(root)).revision).toBe(1);
     expect(s.saveStatus.value).toBe('saved');
@@ -541,7 +540,7 @@ describe('external reload', () => {
 });
 
 describe('perspective actions', () => {
-  it('rename, duplicate, delete and choose hidden layers enter the undo', async () => {
+  it('rename, duplicate and delete enter the undo', async () => {
     const s = await open(folder());
     const id = created(
       s.perspectiveActions.createPerspective({
@@ -551,14 +550,10 @@ describe('perspective actions', () => {
       }),
     );
     expect(s.perspectiveActions.renamePerspective(id, 'Phone').ok).toBe(true);
-    const copy = created(s.perspectiveActions.duplicatePerspective(id, 'Phone 2'));
-    expect(s.perspectiveActions.setPerspectiveHiddenLayers(copy, ['L2']).ok).toBe(true);
+    created(s.perspectiveActions.duplicatePerspective(id, 'Phone 2'));
     const names = () => s.store.project.value?.perspectives.map((x) => x.name);
     expect(names()).toEqual(['Phone', 'Phone 2']);
-    expect(s.store.project.value?.perspectives[1]?.hiddenLayers).toEqual(['L2']);
 
-    s.store.undo();
-    expect(s.store.project.value?.perspectives[1]?.hiddenLayers).toEqual([]);
     s.store.undo();
     expect(names()).toEqual(['Phone']);
     s.store.undo();

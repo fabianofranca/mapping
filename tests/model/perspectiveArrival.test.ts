@@ -74,7 +74,6 @@ function perspective(
   return {
     id,
     name,
-    hiddenLayers: [],
     items: items.map(([root, x, y]) => ({ root, x, y })),
   };
 }

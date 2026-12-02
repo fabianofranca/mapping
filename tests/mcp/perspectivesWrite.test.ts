@@ -115,7 +115,6 @@ function sample(): Project {
     perspectives: [
       {
         ...mobile,
-        hiddenLayers: [id('L2')],
         items: [
           { root: HOME, x: 100, y: 100 },
           { root: NOTE, x: 5000, y: 0 },
@@ -205,7 +204,7 @@ describe('add_perspective', () => {
     );
   });
 
-  it('a perspective `start` copies the roots and positions, never the hidden layers', async () => {
+  it('a perspective `start` copies the roots and positions', async () => {
     const operations = [
       { op: 'add_perspective', as: '$copy', name: 'Mobile copy', start: 'Mobile' },
     ];
@@ -217,13 +216,13 @@ describe('add_perspective', () => {
       [ref('m', LOCKED_NOTE), 5200, 0],
     ]);
     const found = ok(
-      await mcp.call<{ hiddenLayers: unknown[] }>('get_perspective', {
+      await mcp.call<Record<string, unknown>>('get_perspective', {
         project: shared,
         id: '$copy',
         operations,
       }),
     );
-    expect(found.hiddenLayers).toEqual([]);
+    expect(found).not.toHaveProperty('hiddenLayers');
   });
 
   it('`start` accepts the id and the alias of another perspective', async () => {

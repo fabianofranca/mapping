@@ -338,7 +338,6 @@ describe('mergeProjects: what the proposal does not compare', () => {
       addPerspective(base(), {
         id: 'P1',
         name: 'Original',
-        hiddenLayers: [],
         items: root(base()),
       }),
     );
@@ -367,7 +366,6 @@ describe('mergeProjects: what the proposal does not compare', () => {
     const theirs = addPerspective(b, {
       id: 'P2',
       name: 'New',
-      hiddenLayers: [],
       items: root(b),
     });
     const r = merge(b, renameMarking(b, 'M4', 'Ours'), theirs);

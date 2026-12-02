@@ -72,7 +72,6 @@ function baseProject(): Project {
     addPerspective(base, {
       id: 'P1',
       name: 'Original',
-      hiddenLayers: [],
       items: base.containers.map((c, i) => ({ root: c.id, x: i * 6000, y: 0 })),
     }),
   );

@@ -306,13 +306,11 @@ test('review: the Proposed view tags the perspective the proposal creates', asyn
   const base = addPerspective(fixtureProject(), {
     id: 'V',
     name: 'Flow',
-    hiddenLayers: [],
     items: [{ root: 'I1', x: 0, y: 0 }],
   });
   const after = addPerspective(base, {
     id: 'N',
     name: 'Mobile',
-    hiddenLayers: [],
     items: [{ root: 'I1', x: 50, y: 60 }],
   });
   const proposal = buildProposal(base, after, {

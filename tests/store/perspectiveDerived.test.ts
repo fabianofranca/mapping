@@ -16,12 +16,12 @@ import { viewOf } from './perspectiveHarness';
 import type { OpenProject } from '../../src/app/controller';
 
 // Perspectives in the derived state (stage #659, PE2, front C): the shown project follows the open
-// perspective, the hidden layers are its own and the review opens the Main one.
+// perspective, the hidden layers are the interface's and the review opens the Main one.
 
-/** `canvasProject` (I1 at 0,0 with M1/M2; I2 at 1100,0 with M3) + L2 + the perspective V (only I2, at 0,2000, without L1). */
+/** `canvasProject` (I1 at 0,0 with M1/M2; I2 at 1100,0 with M3) + L2 + the perspective V (only I2, at 0,2000). */
 function projectWithView(): Project {
   let p = addLayer(canvasProject(), { id: 'L2', name: 'Painting', color: '#00AA00' });
-  p = addPerspective(p, viewOf(p, { root: 'I2', at: { x: 0, y: 2000 }, hide: ['L1'] }));
+  p = addPerspective(p, viewOf(p, { root: 'I2', at: { x: 0, y: 2000 } }));
   return p;
 }
 
@@ -78,7 +78,7 @@ describe('the shown project', () => {
 });
 
 describe('visible layers', () => {
-  it('the open perspective hides its own; the Main one keeps the interface ones', async () => {
+  it('the hidden layers of the interface are the same on the Main one and in a perspective', async () => {
     const { editor, perspective } = await setup();
     const ids = () => editor.derived.visibleLayers.value.map((l) => l.id);
     expect(ids()).toEqual(['L1', 'L2']);
@@ -86,8 +86,8 @@ describe('visible layers', () => {
     toggleLayerVisible(editor.ui, 'L2'); // The Main one hides L2.
     expect(ids()).toEqual(['L1']);
 
-    perspective.open('V'); // V hides L1 and shows L2.
-    expect(ids()).toEqual(['L2']);
+    perspective.open('V'); // Opening a perspective does not change the hidden layers.
+    expect(ids()).toEqual(['L1']);
 
     perspective.open(null);
     expect(ids()).toEqual(['L1']);

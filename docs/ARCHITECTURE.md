@@ -208,13 +208,12 @@ is reused by the reconciliation when the settle changed neither the markings nor
 **Reconciliation of the perspectives.** At the end of the settle (`settleHierarchy`, unless `settle: false`), `reconcilePerspectives(before, after)`
 (`src/model/perspectiveReconcile.ts`) keeps `perspectives[].items` and `arrivals[]` consistent with the new geometry, without moving anything on
 screen: a deleted root goes away; one that stopped being a root (entered another marking) gives way to the new root, placed so that the item stays
-where it was; an item that became a root enters where it was, by the position in `before`; no repeated root (the first holds); `hiddenLayers` only
-with layers that exist; whole-marking position. The "Came from…" mark goes away when the root disappears, stops being a root or changes place in
+where it was; an item that became a root enters where it was, by the position in `before`; no repeated root (the first holds); whole-marking position. The "Came from…" mark goes away when the root disappears, stops being a root or changes place in
 Full. With nothing to change it returns the same object. The `before` comes from `SettleOptions.before` (`src/model/hierarchySettle.ts`): the
 actions fill it with `settleOptions(base)` (`src/store/project.ts`), the project from the **start of the operation**; at the end of a gesture, the
 project from the **start of the gesture** (the preview already touched `items`, and comparing with it would lose the root change). An explicit `before` takes
 precedence over the settle's own, which without it uses the incoming project (a model operation called by another, or the "Only me" reconciled on
-open, where before and after are the same and it only cleans up). `pruneHiddenLayers` removes from the perspectives the layers the project lost.
+open, where before and after are the same and it only cleans up). A perspective stores no layers (schema v29): which layers show is the interface's, the same in every perspective.
 
 **The gesture.** When dragging or resizing, the canvas calls `beginGesture`, and each pointer move becomes a preview with
 `settle: false`: containment stays **frozen** while the pointer moves and the canvas draws the result without recomputing the
