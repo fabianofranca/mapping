@@ -1,4 +1,4 @@
-# Runner follows the coordinator's pointer — [Não lançado]
+# Runner follows the coordinator's pointer — 2026-12-02 (épico `epic/runner-follows-coordinator-pointer`, PR #3654, MCP unchanged, schema v29 unchanged)
 
 MCP unchanged, schema unchanged.
 
