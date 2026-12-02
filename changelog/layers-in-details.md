@@ -6,6 +6,7 @@
 - A new project has no free layer: the app's new project and `create_project` are born with only the Notes layer (with `notes: false`, with no layer at all). A project may have no layer, so removing the only specialization with "Delete data" is no longer blocked.
 - Opening a project from before schema v29 migrates it: the free layers no annotation uses are removed (a specialization layer stays, empty or not), and the original goes to `backups/` as in every migration. A conversation anchored on a removed layer stays listed as an orphan.
 - The example project and the interactive guide are at schema v29: in the guide, a perspective only filters the container tabs and the layer chips are a legend (name, color and origin, no click).
+- MCP: a free layer created by a batch needs an annotation in the same batch, or it is not created (warning `layer-without-annotation`); one whose last annotation the batch deletes is removed with it and the proposal shows the removal. `move_layer` is accepted and changes nothing (the order follows the creation order), and `create_project.firstLayerName` is accepted and ignored with an `ignored-argument` warning.
 
 ## Removido
 

@@ -302,7 +302,7 @@ export function registerTools(
           .string()
           .optional()
           .describe(
-            'Ignored: a project is born without a free layer (a free layer is created with its first annotation).',
+            'Accepted and ignored, with an `ignored-argument` warning in `warnings`: a project is born without a free layer (a free layer is created in the same batch as its first annotation).',
           ),
         notes: z
           .boolean()
@@ -317,7 +317,11 @@ export function registerTools(
       respond(async () => {
         const created = await createProjectFolder(roots, args);
         const loaded = await loadProject(roots, await findProject(roots, created.dir));
-        return { created: true, ...projectSummary(loaded) };
+        return {
+          created: true,
+          ...projectSummary(loaded),
+          ...(created.warnings === undefined ? {} : { warnings: created.warnings }),
+        };
       }),
   );
 
@@ -940,7 +944,7 @@ export function registerTools(
     {
       description:
         'Preview of a batch of changes: validates against the Mapping rules and returns whether it is valid, the errors per operation, a readable summary, the counts, the new pending items (`issues`), the new specialization notices (`notices.new`: one entry per notice that the created or changed annotations come to have, `{ type, kind, message, key?, column?, annotations }`, with `annotations` the number of annotations of the batch it affects; a notice blocks nothing), the references of the items that will be created and how many changes the user would have to review. It does NOT write anything (not even a proposal). ' +
-        'The operations are applied in order; a created item can be cited in the following ones by its `as` alias (e.g. "$door"). Locked items cannot be moved, resized or deleted. The size of a materialized marking (an instance of a type with a component) is always the one its materialization gives, laid out after every operation, so there is nothing to fit or arrange after a value, a child or a parent changes: the `rect` of `create_marking` and `update_marking` gives only the position (the warning `ignored-argument` names the size it ignored), and to resize an axis write the number field its `sizing` reads (`get_marking.sizeFields` says which). `fit_marking` only corrects a marking whose size differs from its materialization (the pending item `size-differs`; a project that came from outside), `arrange_marking` is accepted and does nothing (it warns). A marking with `anchor` (`create_marking`/`update_marking`) is only linked to the target: to snap it against the target (after anchoring it or changing its size) include `snap_to_anchor`; moving the target already carries the anchored ones along. `op` (in `created` and `warnings`), `index` (in `errors`) and the numbers of `summary` are the 0-based position of the operation in the batch. Each created marking or container comes in `created` with its final place (`parent`, and `container` for a marking), and `membership` is always present (`[]` when nothing that existed changes place). The "For everyone" perspectives are changed in the same batch (`add_perspective`, `rename_perspective`, `delete_perspective`, `send_to_perspective`, `remove_from_perspective`, `move_in_perspective`); a root the batch creates enters no perspective unless it is sent, and `changes.perspectives` counts the perspectives created, changed and deleted. To send the change to the user, use propose_changes (the agent never writes the project directly).',
+        'The operations are applied in order; a created item can be cited in the following ones by its `as` alias (e.g. "$door"). Locked items cannot be moved, resized or deleted. The size of a materialized marking (an instance of a type with a component) is always the one its materialization gives, laid out after every operation, so there is nothing to fit or arrange after a value, a child or a parent changes: the `rect` of `create_marking` and `update_marking` gives only the position (the warning `ignored-argument` names the size it ignored), and to resize an axis write the number field its `sizing` reads (`get_marking.sizeFields` says which). `fit_marking` only corrects a marking whose size differs from its materialization (the pending item `size-differs`; a project that came from outside), `arrange_marking` is accepted and does nothing (it warns). A marking with `anchor` (`create_marking`/`update_marking`) is only linked to the target: to snap it against the target (after anchoring it or changing its size) include `snap_to_anchor`; moving the target already carries the anchored ones along. `op` (in `created` and `warnings`), `index` (in `errors`) and the numbers of `summary` are the 0-based position of the operation in the batch. Each created marking or container comes in `created` with its final place (`parent`, and `container` for a marking), and `membership` is always present (`[]` when nothing that existed changes place). The "For everyone" perspectives are changed in the same batch (`add_perspective`, `rename_perspective`, `delete_perspective`, `send_to_perspective`, `remove_from_perspective`, `move_in_perspective`); a root the batch creates enters no perspective unless it is sent, and `changes.perspectives` counts the perspectives created, changed and deleted. A free layer lives only while it has annotations: the batch checks it once, at its end, so `create_layer` goes with its first `create_annotation` in the same batch (a layer created and left with no annotation is not created, with the warning `layer-without-annotation`; one whose last annotation the batch deletes is removed with it), and `move_layer` is accepted and changes nothing (the order follows the creation order). To send the change to the user, use propose_changes (the agent never writes the project directly).',
       inputSchema: {
         project: projectArg,
         ...batchOperationsArgs,
