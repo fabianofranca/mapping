@@ -48,11 +48,12 @@ const MSG_17 = 'only allowed with formatVersion 17';
 const MSG_18 = 'only allowed with formatVersion 18';
 const MSG_21 = 'only allowed with formatVersion 21';
 const MSG_23 = 'only allowed with formatVersion 23';
+const MSG_26 = 'only allowed with formatVersion 26';
 
 /**
  * With the specialization lowered to 14, there are only version errors: those of 15 (`tokens`, `icons`, `structural`), those of 16
  * (`fieldModels` and `signature`, `ignore`, `calls` and `formats` of `code.compose`, in each type and case) and, with the package
- * at 17, those of 17 (the `slots` of the types) with the package at 18, those of 18 (the `accessibility` of the root and of the types) and, from LA2 of #1905, those of 21 (`documents` from LA3, `containerClasses`, the chip's `accessibility.variants`) and 23 (the `background` of the four ready-made sizes).
+ * at 17, those of 17 (the `slots` of the types) with the package at 18, those of 18 (the `accessibility` of the root and of the types) and, from LA2 of #1905, those of 21 (`documents` from LA3, `containerClasses`, the chip's `accessibility.variants`) and 23 (the `background` of the four ready-made sizes) and 26 (the `visibleWhen` of the fixed size fields, LA4).
  */
 function onlyVersionErrors(
   errors: readonly { message: string; path: string }[],
@@ -67,6 +68,8 @@ function onlyVersionErrors(
           e.path === 'documents' ||
           e.path.endsWith('accessibility.variants'))) ||
       (e.message === MSG_23 && /^containers\[\d+\]\.background$/.test(e.path)) ||
+      // LA4 (#3177): the `fixedWidth` and `fixedHeight` fields show only while the option is `fixed`.
+      (e.message === MSG_26 && e.path.endsWith('.visibleWhen')) ||
       (e.message === MSG_16 &&
         (e.path === 'fieldModels' || e.path.includes('.code.compose.'))),
   );
