@@ -355,6 +355,54 @@ describe('portable actions vocabulary and skill mappings (#3442, H3)', () => {
     },
   );
 
+  it('queue-runner has compatibility (<= 500 chars), a Harness mapping of only the runner actions, and no harness tool outside it', () => {
+    const text = readFileSync(
+      join(AGENTS_SKILLS_DIR, 'queue-runner', 'SKILL.md'),
+      'utf8',
+    );
+    const fm = parseFrontmatter(text);
+    expect(fm.name).toBe('queue-runner');
+    const compat = fm.compatibility ?? '';
+    expect(compat.length).toBeGreaterThan(0);
+    expect(compat.length).toBeLessThanOrEqual(500);
+    for (const need of ['git', 'gh', 'Node', 'private script']) {
+      expect(compat, `compatibility names ${need}`).toContain(need);
+    }
+
+    const vocab = extractPortableVocabulary();
+    const { mapping, outsideMapping, actions } = splitMapping(text);
+    expect(mapping).toContain('### Harness mapping');
+    expect([...actions].sort()).toEqual(
+      ['message-session', 'schedule-wakeup', 'spawn-subagent'].sort(),
+    );
+    for (const action of actions) {
+      expect(vocab.has(action), `unknown action "${action}" in queue-runner`).toBe(true);
+    }
+    for (const action of vocab) {
+      if (outsideMapping.includes(`\`${action}\``)) {
+        expect(
+          actions.includes(action),
+          `action "${action}" used in queue-runner body is missing from ### Harness mapping`,
+        ).toBe(true);
+      }
+    }
+    expect(findLeakedTools(outsideMapping)).toEqual([]);
+    for (const tool of ['`Agent`', '`send_message`', '`send_later`']) {
+      expect(mapping, `queue-runner mapping missing ${tool}`).toContain(tool);
+    }
+    expect(text).toContain('docs/WORKER-PROTOCOL.md');
+    for (const re of [
+      /gemini/i,
+      /antigravity/i,
+      /openai/i,
+      /codex/i,
+      /gpt-?\d/i,
+      /\bgrok\b/i,
+    ]) {
+      expect(text).not.toMatch(re);
+    }
+  });
+
   it('implementar-fila has compatibility (<= 500 chars, with A9 note), a valid Harness mapping, and no harness tool outside it', () => {
     const text = readFileSync('.agents/skills/implementar-fila/SKILL.md', 'utf8');
     const fm = parseFrontmatter(text);
