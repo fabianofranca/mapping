@@ -1,7 +1,6 @@
 import { useState } from 'preact/hooks';
 import { t, type TranslationKey } from '../i18n';
 import {
-  LAYER_PALETTE,
   MARKING_DISPLAY_MODES,
   layerDeletionImpact,
   projectIndex,
@@ -17,6 +16,7 @@ import { CiteItem, CopyReferenceItem } from './CiteMenuItems';
 import { CommitInput } from './CommitInput';
 import { Dialog } from './Dialog';
 import { useEditor } from './EditorContext';
+import { LayerPalette } from './LayerPalette';
 import { Popover } from './Popover';
 import { openToolWindow } from './toolWindowLayout';
 import { startComposing } from '../store/threadUi';
@@ -67,43 +67,6 @@ export function LayerActions({ readOnly }: LayersProps) {
 function specName(project: Project, layer: Layer): string {
   const id = layer.spec?.specId ?? '';
   return projectIndex(project).specializations.get(id)?.spec?.name ?? id;
-}
-
-/** Default palette plus a free color, inside the color button's popover. */
-function Palette({
-  layer,
-  close,
-}: {
-  readonly layer: Layer;
-  readonly close: () => void;
-}) {
-  const { actions } = useEditor();
-  return (
-    <div class="palette" role="group" aria-label={t('layer.color', { name: layer.name })}>
-      {LAYER_PALETTE.map((color) => (
-        <button
-          key={color}
-          type="button"
-          class="palette-color"
-          style={{ background: color }}
-          aria-label={color}
-          aria-pressed={layer.color.toUpperCase() === color}
-          onClick={() => {
-            actions.setLayerColor(layer.id, color);
-            close();
-          }}
-        />
-      ))}
-      <label class="palette-custom">
-        <span>{t('layer.customColor')}</span>
-        <input
-          type="color"
-          value={layer.color.toLowerCase()}
-          onChange={(e) => actions.setLayerColor(layer.id, e.currentTarget.value)}
-        />
-      </label>
-    </div>
-  );
 }
 
 interface LayerRowProps extends LayersProps {
@@ -159,7 +122,14 @@ function LayerRow({
           </button>
         )}
       >
-        {(close) => <Palette layer={layer} close={close} />}
+        {(close) => (
+          <LayerPalette
+            color={layer.color}
+            label={t('layer.color', { name: layer.name })}
+            onPick={(color) => actions.setLayerColor(layer.id, color)}
+            onDone={close}
+          />
+        )}
       </Popover>
 
       <CommitInput

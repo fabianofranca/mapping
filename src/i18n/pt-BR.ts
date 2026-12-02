@@ -129,7 +129,6 @@ export const ptBR: Dictionary = {
   'marking.height': 'Altura',
   'marking.parent': 'Pertence a',
   'marking.noParent': 'Nenhuma',
-  'marking.container': 'Container',
   'marking.floating': 'Flutuante',
   'marking.floatingHint': 'Fica acima de tudo e não pertence a ninguém',
   'marking.floatingDisabledHint':
@@ -232,10 +231,17 @@ export const ptBR: Dictionary = {
   'layer.displayHint':
     'Vale pelas camadas visíveis: conta as anotações delas. A marcação selecionada sempre aparece.',
 
+  'annotation.addMenu': 'Adicionar anotação',
+  'annotation.addNone': 'Adicionar anotação…',
+  'annotation.none': 'Nenhuma anotação.',
+  'annotation.groupFree': 'Livres',
+  'annotation.layerHas': 'tem {count}',
+  'layer.newInMenu': 'Nova camada…',
+  'layer.newColor': 'Cor da nova camada',
+  'layer.rename': 'Renomear',
+  'layer.colorMenu': 'Cor…',
   'annotation.heading': 'Anotações',
   'annotation.allLayersHidden': 'Todas as camadas estão escondidas.',
-  'annotation.addIn': 'Adicionar anotação na camada {layer}',
-  'annotation.emptySection': 'Nenhuma anotação nesta camada.',
   'annotation.name': 'Nome da anotação',
   'annotation.unnamed': 'Anotação sem nome',
   'annotation.delete': 'Excluir anotação',

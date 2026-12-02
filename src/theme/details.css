@@ -537,15 +537,42 @@ button.layer-group-label:hover {
   white-space: nowrap;
 }
 
-/* Layer without annotations (CL1, 1.4): "No annotations in this layer." sits in a note below the
-   header, which wraps onto lines instead of turning into "No an…" and takes no room from the
-   name or the badge. */
-.layer-group-empty {
+/* An owner with no annotation (#3180): the line and the "Add annotation…" button that opens the layer menu. */
+.annotations-none {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.annotations-none p {
   margin: 0;
-  padding: 0 var(--space-2) var(--space-1)
-    calc(var(--space-2) + var(--control-icon) + var(--space-1-5));
-  font: var(--t-text-small);
-  color: var(--color-text-muted);
+}
+
+/* The inline rename of a free layer's card takes the room of its name. */
+.layer-group-rename {
+  flex: 1;
+  min-width: 0;
+}
+
+/* "New layer…" in the + menu: the color dot, the name and Create in one row; the palette opens below. */
+.new-layer-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-1);
+}
+
+.new-layer-row {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.new-layer-row .input {
+  flex: 1;
+  min-width: 0;
 }
 
 .layer-group-head .issue-badge {

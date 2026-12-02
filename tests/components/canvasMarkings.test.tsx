@@ -208,12 +208,10 @@ describe('Details', () => {
     return { harness, user: userEvent.setup() };
   }
 
-  it('canvas marking: Container: Canvas, "Belongs to" read-only and Floating switch', async () => {
+  it('canvas marking: no Container or Belongs to rows, and the Floating switch', async () => {
     const { harness, user } = renderPanel('C1');
-    expect(screen.getAllByText(t('marking.container')).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(t('canvas.name')).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(t('marking.parent')).length).toBeGreaterThan(0);
-    // "Belongs to" is no longer an editable field.
+    expect(screen.queryByText('Container')).toBeNull();
+    expect(screen.queryByText(t('marking.parent'))).toBeNull();
     const section = screen.getByRole('region', { name: t('marking.section') });
     expect(within(section).queryByRole('combobox')).toBeNull();
     const floating = screen.getByRole<HTMLInputElement>('checkbox', {
@@ -247,9 +245,9 @@ describe('Details', () => {
     expect(t('marking.pixelsHint')).toBe('In container pixels');
   });
 
-  it('container marking: shows the settled parent and also has the switch', () => {
+  it('container marking: has the switch and no Belongs to row', () => {
     renderPanel('M2');
-    expect(screen.getByText('Porta', { selector: '.props-text' })).toBeTruthy();
+    expect(screen.queryByText(t('marking.parent'))).toBeNull();
     // Any marking can become floating (decision 10).
     expect(screen.getByRole('checkbox', { name: t('marking.floating') })).toBeTruthy();
     // x/y/w/h stay editable.

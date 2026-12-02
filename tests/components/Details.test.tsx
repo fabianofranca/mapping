@@ -10,6 +10,7 @@ import { goToAnnotation } from '../../src/store/ui';
 import { AnnotationEditor } from '../../src/ui/AnnotationEditor';
 import { MarkingPanel } from '../../src/ui/MarkingPanel';
 import { cadastroProject } from '../model/specFixtures';
+import { openAnnotationMenu } from './annotationMenu';
 import { annotationOf, createHarness, renderLive, type Harness } from './harness';
 import { layerOf } from '../model/specFixtures';
 
@@ -337,10 +338,8 @@ describe('Details — new typed annotation with owner (F3)', () => {
     // The + of the Events layer (the only way to add an annotation: there is no button at the top).
     const eventos = layerOf(harness.project(), 'sdui', 'eventos');
     const layerName = harness.project().layers.find((l) => l.id === eventos)?.name ?? '';
-    const add = await screen.findByRole('button', {
-      name: t('annotation.addIn', { layer: layerName }),
-    });
-    await user.click(add);
+    const add = await openAnnotationMenu(user);
+    await user.click(screen.getByRole('menuitem', { name: new RegExp(`^${layerName}`) }));
     const types = await vi.waitFor(() => {
       const el = document.querySelector('dialog');
       if (!el) throw new Error('no type step');
@@ -457,6 +456,8 @@ describe('Details — a materialized marking (resizing by a field)', () => {
   };
 
   function renderPanel(harness: Harness, markingId: string) {
+    // A materialized marking's Marking section starts collapsed: these tests need it open.
+    harness.ui.collapsed.value = new Set();
     renderLive(harness, (p) => {
       const marking = p.markings.find((m) => m.id === markingId);
       const image = p.containers.find((i) => i.id === marking?.containerId);
