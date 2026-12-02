@@ -29,7 +29,7 @@ const closingRules: [string, RegExp][] = [
   ['before the renames and records, on a clean tree', /before the renames and records below/],
   ['version choice and gates redone afterwards', /redo the version choice below and the gates/],
   ['unknown is read again; only dirty brings main in', /`unknown` is read again; only `dirty` brings `main` in/],
-  ['the coordinator tells the owner, not itself', /coordinator itself.*`esperando dono`.*`PushNotification`/],
+  ['the coordinator tells the owner, not itself', /coordinator itself.*`esperando dono`.*`notify-owner`/],
   ['a closing session notifies the coordinator, never silently', /still ends with no CI run notifies the coordinator[^;]*never silently/],
 ];
 // prettier-ignore

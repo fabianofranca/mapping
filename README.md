@@ -115,13 +115,13 @@ With no project open, the version is in **Settings → About**, which also has *
 - [`docs/COMMENT-FORMAT.md`](docs/COMMENT-FORMAT.md): format of the anchored thread (`mapping-thread`), the grammar of references and citations and the model API.
 - [`docs/MCP.md`](docs/MCP.md): MCP server (installation, `.mcp.json`, roots, tools, references and troubleshooting); [`docs/AGENT-GUIDE.md`](docs/AGENT-GUIDE.md) is the agent's guide.
 - [`docs/SPEC-FORMAT.md`](docs/SPEC-FORMAT.md): format of the specialization file (and [`docs/spec.schema.json`](docs/spec.schema.json)); examples in [`examples/specs/`](examples/specs/).
-- [`.claude/skills/spec-author/SKILL.md`](.claude/skills/spec-author/SKILL.md): Claude Code skill that writes and validates a specialization from a codebase or design system (copy the folder to the mapped repository or to `~/.claude/skills/`).
+- [`.agents/skills/spec-author/SKILL.md`](.agents/skills/spec-author/SKILL.md): skill that writes and validates a specialization from a codebase or design system (copy the folder to the mapped repository's skills folder or your user skills folder).
 - [`examples/workspace/`](examples/workspace/): skeleton of a folder that centralizes Mapping projects, ready for any MCP agent (server, roots, skill and `AGENTS.md` by relative path; `setup.sh` downloads the release).
 - [`docs/COMPONENT-FORMAT.md`](docs/COMPONENT-FORMAT.md): format of the component file (`mapping-component`): nodes, sizing, expressions and engine warnings; [`docs/component.schema.json`](docs/component.schema.json) is the JSON Schema (documentation; the code is the source of truth).
 - [`docs/DESIGN-SYSTEM.md`](docs/DESIGN-SYSTEM.md): design system (Claude Design artifact): component → code origin map, triggers, pending items and sync history.
 - [`viewer/README.md`](viewer/README.md): embeddable viewer (package `mapping-viewer`): structure, commands and the React demo.
 - **Planning in GitHub issues** ([github.com/fabianofranca/mapping/issues](https://github.com/fabianofranca/mapping/issues)): future items are issues with the `roadmap` label (each with an impact label, `impact: high`, `medium` or `low`, which stays when it becomes a stage), and defects with `bug` (a type that follows the issue until it closes, with a severity label `severity: high`, `medium` or `low`; before opening one, an equal issue or one that groups it is looked for; screenshots live in the `evidencias` branch); the detailed stage, ready to develop, is an issue with the `ready` label, with one sub-issue (label `step`) per phase; when the epic starts, it becomes `in-progress`; the finished ones stay in the closed issues with that label. What came before them is in the git history.
-- [`CLAUDE.md`](CLAUDE.md): working rules for Claude Code.
+- [`AGENTS.md`](AGENTS.md): working rules for coding agents (`CLAUDE.md` is a symlink to it).
 - [`docs/PROCESS.md`](docs/PROCESS.md): delivery process (issues, epics, phases, tester, code review, model use).
 
 ## Stack

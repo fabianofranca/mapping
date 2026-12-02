@@ -62,8 +62,8 @@ const INVALID = [
   'README*.md',
   'docs/TESTING.md',
   'docs/ARCHITECTURE.md',
-  'CLAUDE.md',
-  '.claude/skills/implementar-fila/SKILL.md',
+  'AGENTS.md',
+  '.agents/skills/implementar-fila/SKILL.md',
   'docs/TESTING.md#R9.12',
   'docs/FLOW.md#Parallel',
 ];
@@ -233,7 +233,7 @@ describe('painel.py toca "<citations>" (TA1, decision 7)', () => {
       });
       expect(r.stdout.split('\n').filter(Boolean)).toEqual([
         'inválida: src/model — pasta',
-        'inválida: CLAUDE.md — documento inteiro',
+        'inválida: AGENTS.md — documento inteiro',
       ]);
       expect(r.status).toBe(1);
     } finally {
@@ -355,7 +355,7 @@ print(once, n["c"])
       });
       expect(inRepo.stdout.split('\n').filter(Boolean)).toEqual([
         'inválida: src/model — pasta',
-        'inválida: CLAUDE.md — documento inteiro',
+        'inválida: AGENTS.md — documento inteiro',
       ]);
       const outside = spawnSync('python3', [copy, 'toca', 'src/model'], {
         cwd: base,
@@ -611,5 +611,81 @@ describe('the texts of the toca rule (TA2, #1812, decision 12)', () => {
     expect(section(flow, '## For the owner, in the three chats')).toContain(
       'never a folder',
     );
+  });
+});
+
+describe('painel.py — AGENTS.md root alias (H1, #3442)', () => {
+  beforeEach(() => {
+    dir = mkdtempSync(path.join(tmpdir(), 'toca-h1-'));
+    run('init', dir);
+    run('start', dir, '--paralelo', '9');
+  });
+
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('painel.py toca accepts AGENTS.md#project', () => {
+    const r = runRaw('toca', 'AGENTS.md#project');
+    expect(r.status).toBe(0);
+    expect(r.stdout).toBe('ok\n');
+  });
+
+  it('CLAUDE.md#project and AGENTS.md#project touch the same place, while AGENTS.md#code and CLAUDE.md#project do not', () => {
+    stage('#1', ficha('nenhuma', 'CLAUDE.md#project'), 'status=em andamento');
+    stage('#2', ficha('nenhuma', 'AGENTS.md#project'));
+    stage('#3', ficha('nenhuma', 'AGENTS.md#code'));
+    expect(reasons().slice(0, 2)).toEqual([
+      '#2 arquivo AGENTS.md#project com #1',
+      '#3 começa',
+    ]);
+  });
+
+  it('a stage that touches only AGENTS.md#… is classified as a process stage', () => {
+    const py = `
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("painel", sys.argv[1])
+m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+print(m.is_process_stage({"plan": "testador=nenhum | toca=AGENTS.md#project"}))
+`;
+    const r = spawnSync('python3', ['-c', py, SCRIPT], { encoding: 'utf8' });
+    expect(r.stderr).toBe('');
+    expect(r.stdout.trim()).toBe('True');
+  });
+});
+
+describe('painel.py — .agents/skills/ alias (H2, #3442)', () => {
+  beforeEach(() => {
+    dir = mkdtempSync(path.join(tmpdir(), 'toca-h2-'));
+    run('init', dir);
+    run('start', dir, '--paralelo', '9');
+  });
+
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('toca accepts both .claude/skills/ and .agents/skills/ section citations', () => {
+    for (const cite of [
+      '.claude/skills/implementar-fila/SKILL.md#parallel',
+      '.agents/skills/implementar-fila/SKILL.md#parallel',
+    ]) {
+      const r = runRaw('toca', cite);
+      expect([r.status, r.stdout], cite).toEqual([0, 'ok\n']);
+    }
+  });
+
+  it('.claude/skills/x/SKILL.md#y and .agents/skills/x/SKILL.md#y touch the same place, while different sections under .agents/skills/ do not', () => {
+    stage(
+      '#1',
+      ficha('nenhuma', '.claude/skills/implementar-fila/SKILL.md#parallel'),
+      'status=em andamento',
+    );
+    stage('#2', ficha('nenhuma', '.agents/skills/implementar-fila/SKILL.md#parallel'));
+    stage('#3', ficha('nenhuma', '.agents/skills/implementar-fila/SKILL.md#panel'));
+    expect(reasons().slice(0, 2)).toEqual([
+      '#2 arquivo .agents/skills/implementar-fila/SKILL.md#parallel com #1',
+      '#3 começa',
+    ]);
   });
 });

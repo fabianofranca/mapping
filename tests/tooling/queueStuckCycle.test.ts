@@ -10,7 +10,7 @@ const perStage = section(skill, '## 3. Per stage');
 const working = between(
   perStage,
   '  - working:',
-  '  - `review_ready` or `idle` with the last turn ended on a `send_later`',
+  '  - `review_ready` or `idle` with the last turn ended on a `schedule-wakeup`',
 );
 
 describe('#1884 — overdue phase that is working in a red CI cycle', () => {
@@ -19,7 +19,7 @@ describe('#1884 — overdue phase that is working in a red CI cycle', () => {
     expect(working).toMatch(/With no suspicion, only the `childAt=now`/);
   });
 
-  it('the trigger reads the open PR through the GitHub MCP, in a Sonnet subagent, by the Reading CI', () => {
+  it('the trigger reads the open PR through gh api REST, in a Sonnet subagent, by the Reading CI', () => {
     expect(working).toMatch(/With the phase PR open/);
     expect(working).toMatch(/the cycle's subagent, Sonnet/);
     expect(working).toContain('**Reading CI**');
@@ -51,8 +51,8 @@ describe('#1884 — overdue phase that is working in a red CI cycle', () => {
     expect(working).toContain('<code>: diagnóstico de ciclo');
   });
 
-  it('if it is a cycle: send_message with priority now, childAt=now and the log of the direction sent', () => {
-    expect(working).toContain('`send_message`');
+  it('if it is a cycle: message-session with priority now, childAt=now and the log of the direction sent', () => {
+    expect(working).toContain('`message-session`');
     expect(working).toContain('`priority: "now"`');
     expect(working).toContain(
       '<code>: ciclo de CI (<n> commits vermelhos) → direção enviada',
@@ -61,7 +61,7 @@ describe('#1884 — overdue phase that is working in a red CI cycle', () => {
 
   it('a direction outside the "Toca em:" is not sent: asks the owner by text (ampliar/manter)', () => {
     expect(working).toMatch(/outside the sub-issue's "Toca em:", do not send it/);
-    expect(working).not.toContain('`AskUserQuestion`');
+    expect(working).not.toContain('`ask-owner`');
     expect(working).toContain('`ampliar #<n>`');
   });
 

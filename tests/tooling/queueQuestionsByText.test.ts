@@ -53,16 +53,19 @@ const hold = between(
 const newSession = between(switching, '**In the new session**', '2. Do not reread');
 
 describe('implementar-fila: in-run questions by text (decisions 1 and 13)', () => {
-  it('cites AskUserQuestion only in the tool loading, step 6 of "2. Queue", the blocked case of the hourly check and the supervisor type B requests', () => {
+  it('cites ask-owner / AskUserQuestion only in the mapping, tool loading, step 6 of "2. Queue", the blocked case of the hourly check, panel selection and supervisor type B requests', () => {
     const lines = skill
       .split('\n')
       .map((text, i) => ({ text, n: i + 1 }))
-      .filter((l) => l.text.includes('AskUserQuestion'));
+      .filter(
+        (l) => l.text.includes('AskUserQuestion') || l.text.includes('`ask-owner`'),
+      );
     const where = lines.map((l) => {
-      if (l.text.startsWith('   - `AskUserQuestion`, `PushNotification`'))
-        return 'loading';
-      if (l.text.includes('ask through `AskUserQuestion`')) return 'step6';
-      if (l.text.includes('the text of the pending `AskUserQuestion`')) return 'blocked';
+      if (l.text.startsWith('| `ask-owner`')) return 'mapping';
+      if (l.text.includes('Load deferred harness tools')) return 'loading';
+      if (l.text.includes('never `ask-owner`')) return 'item10';
+      if (l.text.includes('ask through `ask-owner`')) return 'step6';
+      if (l.text.includes('the text of the pending `ask-owner`')) return 'blocked';
       if (l.text.startsWith('**Type B**')) return 'typeB';
       if (l.text.includes('Find or create') || l.text.includes('Usar um painel novo'))
         return 'panel';
@@ -74,7 +77,15 @@ describe('implementar-fila: in-run questions by text (decisions 1 and 13)', () =
       return `unexpected line ${l.n}: ${l.text.slice(0, 80)}`;
     });
     for (const w of where)
-      expect(['loading', 'step6', 'blocked', 'panel', 'typeB']).toContain(w);
+      expect([
+        'mapping',
+        'loading',
+        'item10',
+        'step6',
+        'blocked',
+        'panel',
+        'typeB',
+      ]).toContain(w);
     expect(where).toContain('typeB');
     expect(where).toContain('loading');
     expect(where).toContain('step6');
@@ -93,7 +104,7 @@ describe('implementar-fila: in-run questions by text (decisions 1 and 13)', () =
     expect(item).toMatch(
       /the picker only before the run[^)]*and for the supervisor's type B requests/,
     );
-    expect(item).toContain('never `AskUserQuestion`');
+    expect(item).toContain('never `ask-owner`');
     expect(item).toMatch(/except the supervisor's type B requests/);
     expect(item).not.toContain('`estado=perguntado ao dono` for type B');
   });
@@ -118,42 +129,48 @@ describe('implementar-fila: each question has its notification, line, two comman
     text: () => string;
     commands: string[];
     mark: string;
+    notify: string;
   }> = [
     {
       name: 'hold a stage',
       text: () => hold,
       commands: ['`segurar #<n>`', '`seguir #<n>`'],
       mark: "pergunta '#n' segurar",
+      notify: '`notify-owner`',
     },
     {
       name: 'CI stuck in the queue',
       text: () => stuck,
       commands: ['`reabrir #<etapa>`', '`esperar #<etapa>`'],
       mark: "pergunta '#n' reabrir",
+      notify: '`notify-owner`',
     },
     {
       name: 'incomplete ficha',
       text: () => ficha,
       commands: ['`refazer #<n>`', '`tirar #<n>`'],
       mark: "pergunta '#n' refazer",
+      notify: '`notify-owner`',
     },
     {
       name: 'direction outside the "Toca em:"',
       text: () => direction,
       commands: ['`ampliar #<n>`', '`manter #<n>`'],
       mark: "pergunta '#n' ampliar",
+      notify: '`notify-owner`',
     },
   ];
 
   for (const c of cases) {
-    it(`${c.name}: PushNotification, chat line with both commands, mark, no waiting`, () => {
+    it(`${c.name}: notification, chat line with both commands, mark, no waiting`, () => {
       const t = c.text();
-      expect(t).toContain('`PushNotification`');
+      expect(t).toContain(c.notify);
       expect(t).toMatch(/[Rr]esponda/);
       for (const command of c.commands) expect(t).toContain(command);
       expect(t).toContain(c.mark);
       expect(t).toMatch(/the turn (does not wait|ends)/);
       expect(t).not.toContain('`AskUserQuestion`');
+      expect(t).not.toContain('`ask-owner`');
     });
   }
 
@@ -165,8 +182,8 @@ describe('implementar-fila: each question has its notification, line, two comman
     expect(hold).not.toContain('Seguir (Recomendado)');
   });
 
-  it('type B: asked through the picker (one question per request, at most 4 per call, no PushNotification), the mark stays, aprovar applies, negar records negado, relayed approval refused', () => {
-    expect(typeB).toContain('`AskUserQuestion`');
+  it('type B: asked through the picker (one question per request, at most 4 per call, no notify-owner), the mark stays, aprovar applies, negar records negado, relayed approval refused', () => {
+    expect(typeB).toContain('`ask-owner`');
     expect(typeB).toContain('`Aprovar SUP-<k>`');
     expect(typeB).toContain('`Negar SUP-<k>`');
     expect(typeB).toMatch(
@@ -174,7 +191,7 @@ describe('implementar-fila: each question has its notification, line, two comman
     );
     expect(typeB).toContain('SUP-<k> (tipo B): <pedido>.');
     expect(typeB).toMatch(/beyond 4[^.]*next call/);
-    expect(typeB).toMatch(/no `PushNotification`/);
+    expect(typeB).toMatch(/no `notify-owner`/);
     expect(typeB).toContain('estado=perguntado ao dono');
     expect(typeB).toMatch(/opens no phase, tester or merge/);
     expect(typeB).toMatch(/answer typed in "Other"/);
@@ -224,13 +241,13 @@ describe('implementar-fila: a declined question is not asked again (code review)
 });
 
 describe('implementar-fila: session switch and End', () => {
-  it('"In the new session" reposts the open questions and the pending merges with one PushNotification', () => {
+  it('"In the new session" reposts the open questions and the pending merges with one notify-owner', () => {
     expect(newSession).toContain('`perguntas ao dono:`');
     expect(newSession).toContain('`merge pedido ao dono:`');
     expect(newSession).toContain(
       'Fila: <k> perguntas abertas passaram para a sessão nova: <link>',
     );
-    expect(newSession).toMatch(/one `PushNotification`/);
+    expect(newSession).toMatch(/one `notify-owner`/);
     expect(newSession).toMatch(/nothing is asked again in the panel/);
     expect(newSession).toMatch(/type B ones are asked again through the picker/);
   });
@@ -280,7 +297,7 @@ describe('docs and supervisionar-fila cite the commands (decision 14)', () => {
     const b = s.slice(s.indexOf('- **Type B**'), s.indexOf('- **Reading:**'));
     expect(b).toMatch(/through the picker in the queue chat/);
     expect(b).toContain('`Aprovar SUP-<k>`');
-    expect(b).not.toContain('PushNotification');
+    expect(b).not.toContain('notify-owner');
     expect(b).toMatch(/Supervision never relays an owner's "yes"/);
   });
 });

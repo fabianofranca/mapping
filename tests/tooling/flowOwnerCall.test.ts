@@ -200,7 +200,7 @@ describe('DN1 — "## 1. Candidates" of detalhar-backlog (decision 6)', () => {
 
   it('steps 1 to 3 remain (queuePanel reads step 2 between "2. " and "\\n3. ")', () => {
     const p = steps();
-    expect(p[0]).toMatch(/^1\. `list_issues`/);
+    expect(p[0]).toMatch(/^1\. List open issues via `gh api` REST/);
     expect(p[1]).toMatch(/^2\. Keep only those that have \*\*neither\*\* `ready`/);
     expect(p[2]).toMatch(/^3\. Order: /);
   });
