@@ -595,10 +595,11 @@
   .canvas-bar:has(.review-canvas-controls)
     .review-canvas-controls
     .segmented-item:not(.segmented-item-icon) {
-    padding: 0 var(--space-1);
+    padding: 0 var(--space-0-5);
   }
 
   .canvas-bar:has(.review-canvas-controls) .review-canvas-controls {
+    gap: var(--space-0-5);
     padding-right: var(--space-1);
     margin-right: 0;
   }
