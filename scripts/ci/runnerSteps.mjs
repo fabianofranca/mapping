@@ -5,6 +5,7 @@
 //   In order: the private script (output to `run-<n>/script.log`, its process group killed on timeout); the audit
 //   (`audit-<n>.txt`); only when the audit passed and the run exited 0, the scope check; then the gates
 //   (`gates-<n>.log`) and the scope check again. It stops at the first failure and updates `<job-dir>/usage.json`.
+//   `npm test` failing only on test timeouts runs once more; if it passes, the `done` line has `"flaky": "<files>"`.
 //   An audit security finding is the `audit` step even when the run also failed. It prints one JSON line
 //     {"run", "step": "run|audit|scope|gates|done", "result": "ok|failed", "reason", "tail", "usage"}
 //   and exits 0 on `done`, 1 on a failed step and 2 on a usage error (message on stderr).
@@ -342,11 +343,35 @@ function updateUsage(args, runDir, auditResult, wall) {
   return usageString(ordered);
 }
 
-function runGates(args, logFile) {
+/** The test files of a failed `npm test` whose every failure is a timeout, or null (any other failure, or none found). */
+export function timeoutOnlyFiles(output) {
+  const titles = [...output.matchAll(/^\u23af+ (.+?) \u23af+$/gm)].map((m) => m[1]);
+  if (titles.length === 0 || titles.some((t) => !t.startsWith('Failed Tests')))
+    return null;
+  const fails = [
+    ...output.matchAll(/^ *FAIL +(?:\|[^|]*\| +)?(\S+)[^\n]*\n\s*([^\n]*)/gm),
+  ];
+  const timedOut = /^(?:\w*Error: )?(?:Test|Hook) timed out in \d+ms/;
+  if (fails.length === 0 || fails.some((m) => !timedOut.test(m[2]))) return null;
+  return [...new Set(fails.map((m) => m[1]))].sort();
+}
+
+/** Stops at the first failed gate; a timeout-only `npm test` failure that passes on its one re-run adds its files to `flaky`. */
+function runGates(args, logFile, flaky) {
   for (const [command, ...argv] of GATES) {
     const label = [command, ...argv].join(' ');
-    writeFileSync(logFile, `$ ${label}\n`, { flag: 'a' });
-    const r = runLogged(command, argv, { cwd: args.worktree }, logFile);
+    const run = () => {
+      writeFileSync(logFile, `$ ${label}\n`, { flag: 'a' });
+      return runLogged(command, argv, { cwd: args.worktree }, logFile);
+    };
+    let r = run();
+    const files =
+      r.status !== 0 && label === 'npm test' ? timeoutOnlyFiles(r.output) : null;
+    if (files) {
+      writeFileSync(logFile, `flaky: ${files.join(', ')}\n`, { flag: 'a' });
+      r = run();
+      if (r.status === 0) flaky.push(...files);
+    }
     if (r.status !== 0)
       return { gate: label, status: r.status, tail: tailOf(r.output), error: r.error };
   }
@@ -414,7 +439,8 @@ export async function execute(args) {
   if (first) return failed(first);
   const scope = scopeStep(args);
   if (scope) return failed({ step: 'scope', ...scope });
-  const gate = runGates(args, path.join(jobDir, `gates-${n}.log`));
+  const flaky = [];
+  const gate = runGates(args, path.join(jobDir, `gates-${n}.log`), flaky);
   if (gate)
     return failed({
       step: 'gates',
@@ -424,7 +450,8 @@ export async function execute(args) {
   // the gates (`npm run build`) can rewrite tracked files outside the scope: check again before the commit
   const after = scopeStep(args);
   if (after) return failed({ step: 'scope', ...after });
-  return report('done', 'ok', '', '', usage);
+  const done = report('done', 'ok', '', '', usage);
+  return flaky.length > 0 ? { ...done, flaky: flaky.join(', ') } : done;
 }
 
 export async function main(argv) {
