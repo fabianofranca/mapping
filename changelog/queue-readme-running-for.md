@@ -1,4 +1,4 @@
-# Queue README: running time per stage — [Não lançado] (épico `epic/queue-readme-running-for`, MCP unchanged, schema v29 unchanged)
+# Queue README: running time per stage — [Não lançado] (épico `epic/queue-readme-running-for`, PR #3708, MCP unchanged, schema v29 unchanged)
 
 MCP unchanged, schema unchanged.
 
