@@ -327,6 +327,68 @@ describe('serializeSpec: completion (formatVersion 28)', () => {
   });
 });
 
+describe('serializeSpec: design and topics (formatVersion 29)', () => {
+  const written = {
+    format: 'mapping-spec',
+    formatVersion: 29,
+    id: 's',
+    name: 'S',
+    version: 1,
+    tokens: {
+      values: {
+        'space-4': { $value: 4, $group: 'space' },
+        'space-8': { $value: 8, $group: 'space' },
+        'type-body': { $value: { size: 14 }, $group: 'type' },
+      },
+    },
+    documents: [
+      { id: 'guide', name: 'Guide', doc: 'guide.md', topics: ['spacing', 'layout'] },
+    ],
+    design: {
+      spacing: { scale: { $tokens: 'space' }, screenMargin: { $token: 'space-8' } },
+      typography: { roles: { $tokens: 'type' } },
+      actions: { primary: [{ type: 't' }] },
+      rules: [
+        { id: 'lib.gap', topic: 'spacing', text: 'Cards are 8 apart.' },
+        {
+          overrides: 'typography.max-sizes',
+          params: { max: 5 },
+          reason: 'A display size.',
+        },
+        {
+          overrides: 'alignment.center-short-only',
+          off: true,
+          reason: 'Empty states center.',
+        },
+      ],
+    },
+    layers: [
+      {
+        id: 'l',
+        name: 'L',
+        color: '#112233',
+        annotationTypes: [{ id: 't', name: 'T', fields: [] }],
+      },
+    ],
+  };
+
+  it('writes design and topics back as written, the references unresolved', () => {
+    const parsed = parseSpec(structuredClone(written));
+    if (!parsed.ok) throw new Error(parsed.errors.join('\n'));
+    expect(parsed.spec.design).toEqual(written.design);
+    expect(JSON.parse(serializeSpec(parsed.spec))).toEqual(written);
+  });
+
+  it('a second parse of the written text gives the same text', () => {
+    const parsed = parseSpec(structuredClone(written));
+    if (!parsed.ok) throw new Error(parsed.errors.join('\n'));
+    const text = serializeSpec(parsed.spec);
+    const again = parseSpec(JSON.parse(text));
+    if (!again.ok) throw new Error(again.errors.join('\n'));
+    expect(serializeSpec(again.spec)).toBe(text);
+  });
+});
+
 describe("serialization of the perspectives' own arrow layouts (v28)", () => {
   it('writes the entries whole, only when not empty, and a round trip is stable', () => {
     const base = sampleProject();
