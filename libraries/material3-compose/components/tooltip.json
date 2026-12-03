@@ -107,18 +107,7 @@
             },
             "maxWidth": 184,
             "font": {
-              "size": {
-                "$token": "body-small-size"
-              },
-              "weight": {
-                "$token": "body-small-weight"
-              },
-              "lineHeight": {
-                "$token": "body-small-line-height"
-              },
-              "letterSpacing": {
-                "$token": "body-small-tracking"
-              },
+              "$token": "body-small",
               "verticalAlign": "cap-middle"
             },
             "color": {
@@ -147,32 +136,10 @@
         },
         "shadow": [
           {
-            "color": {
-              "$token": "elevation-point-shadow"
-            },
-            "y": {
-              "$token": "elevation-2-point-y"
-            },
-            "blur": {
-              "$token": "elevation-2-point-blur"
-            },
-            "spread": {
-              "$token": "elevation-2-point-spread"
-            }
+            "$token": "elevation-2-point"
           },
           {
-            "color": {
-              "$token": "elevation-ambient-shadow"
-            },
-            "y": {
-              "$token": "elevation-2-ambient-y"
-            },
-            "blur": {
-              "$token": "elevation-2-ambient-blur"
-            },
-            "spread": {
-              "$token": "elevation-2-ambient-spread"
-            }
+            "$token": "elevation-2-ambient"
           }
         ],
         "visible": {
@@ -203,18 +170,7 @@
               "$field": "title"
             },
             "font": {
-              "size": {
-                "$token": "title-small-size"
-              },
-              "weight": {
-                "$token": "title-small-weight"
-              },
-              "lineHeight": {
-                "$token": "title-small-line-height"
-              },
-              "letterSpacing": {
-                "$token": "title-small-tracking"
-              }
+              "$token": "title-small"
             },
             "color": {
               "$token": "on-surface-variant"
@@ -245,18 +201,7 @@
                   "default": "Tooltip"
                 },
                 "font": {
-                  "size": {
-                    "$token": "body-medium-size"
-                  },
-                  "weight": {
-                    "$token": "body-medium-weight"
-                  },
-                  "lineHeight": {
-                    "$token": "body-medium-line-height"
-                  },
-                  "letterSpacing": {
-                    "$token": "body-medium-tracking"
-                  }
+                  "$token": "body-medium"
                 },
                 "color": {
                   "$token": "on-surface-variant"
@@ -325,18 +270,7 @@
                       "$field": "action"
                     },
                     "font": {
-                      "size": {
-                        "$token": "label-large-size"
-                      },
-                      "weight": {
-                        "$token": "label-large-weight"
-                      },
-                      "lineHeight": {
-                        "$token": "label-large-line-height"
-                      },
-                      "letterSpacing": {
-                        "$token": "label-large-tracking"
-                      },
+                      "$token": "label-large",
                       "verticalAlign": "cap-middle"
                     },
                     "color": {

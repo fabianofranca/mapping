@@ -37,6 +37,22 @@ function loadSpec(): Spec {
   return parsed.spec;
 }
 export const spec = loadSpec();
+/**
+ * `tokens.values` unwrapped: each token's `$value` (a scalar, the per-mode object or a composite), plus each composite field
+ * as `name.field` (`body-large.size`), like the table `resolveTokens` returns.
+ */
+export const plainTokens: Record<string, unknown> = (() => {
+  const out: Record<string, unknown> = {};
+  for (const [name, entry] of Object.entries(spec.tokens?.values ?? {})) {
+    const value = (entry as { $value?: unknown }).$value ?? entry;
+    out[name] = value;
+    const perMode = value !== null && typeof value === 'object' && 'light' in value;
+    if (value !== null && typeof value === 'object' && !perMode) {
+      for (const [field, v] of Object.entries(value)) out[`${name}.${field}`] = v;
+    }
+  }
+  return out;
+})();
 export const types: SpecAnnotationType[] = spec.layers.flatMap((l) => l.annotationTypes);
 export const typeOf = (id: string): SpecAnnotationType => {
   const t = types.find((x) => x.id === id);
@@ -719,6 +735,9 @@ export function v1WithEstados(
     .filter(
       (f) =>
         f.key !== 'interaction' &&
+        // LA4 (#3177): the Fixed width (dp) and Fixed height (dp) fields that the width/height options use.
+        f.key !== 'fixedWidth' &&
+        f.key !== 'fixedHeight' &&
         !EX4_FIELDS[id]?.includes(f.key as string) &&
         !MF5_FIELDS[id]?.includes(f.key as string) &&
         !IMPORTED_FIELDS[id]?.includes(f.key as string) &&

@@ -60,7 +60,7 @@ Reference: Compose `material3` 1.4.0, commit `5113b82a4ed6416d6344efa50e41db8cb6
 **How the drawing follows Compose**
 
 - Ring of 20 by 20 with a 2 stroke on the inside (`drawCircle` with radius `IconSize / 2 - stroke / 2` and a `Stroke` of 2). The selected dot is filled and has a diameter of **10**: Compose draws it with radius `RadioButtonDotSize / 2 - stroke / 2` = 5, and not the 12 of the constant's name. The ring and the dot use the same color.
-- The area is 24 (padding of 2 around the 20), the drawing of `RadioButton(onClick = null)` in a selectable `Row`, which is this type's call; the label (`body-large-*`, `on-surface`) comes right after.
+- The area is 24 (padding of 2 around the 20), the drawing of `RadioButton(onClick = null)` in a selectable `Row`, which is this type's call; the label (`body-large`, `on-surface`) comes right after.
 - Colors: selected `primary`; unselected `on-surface-variant`; disabled `on-surface` with `state-disabled-content` (0.38), selected or not, in light and dark.
 
 **Interaction state (the `interaction` field)**

@@ -147,6 +147,7 @@
     },
     "shadow": [
       {
+        "$token": "elevation-3-point",
         "color": {
           "$if": {
             "$not": {
@@ -157,18 +158,10 @@
             "$token": "elevation-point-shadow"
           },
           "else": "none"
-        },
-        "y": {
-          "$token": "elevation-3-point-y"
-        },
-        "blur": {
-          "$token": "elevation-3-point-blur"
-        },
-        "spread": {
-          "$token": "elevation-3-point-spread"
         }
       },
       {
+        "$token": "elevation-3-ambient",
         "color": {
           "$if": {
             "$not": {
@@ -179,15 +172,6 @@
             "$token": "elevation-ambient-shadow"
           },
           "else": "none"
-        },
-        "y": {
-          "$token": "elevation-3-ambient-y"
-        },
-        "blur": {
-          "$token": "elevation-3-ambient-blur"
-        },
-        "spread": {
-          "$token": "elevation-3-ambient-spread"
         }
       }
     ],
@@ -336,32 +320,10 @@
         },
         "shadow": [
           {
-            "color": {
-              "$token": "elevation-point-shadow"
-            },
-            "y": {
-              "$token": "elevation-4-point-y"
-            },
-            "blur": {
-              "$token": "elevation-4-point-blur"
-            },
-            "spread": {
-              "$token": "elevation-4-point-spread"
-            }
+            "$token": "elevation-4-point"
           },
           {
-            "color": {
-              "$token": "elevation-ambient-shadow"
-            },
-            "y": {
-              "$token": "elevation-4-ambient-y"
-            },
-            "blur": {
-              "$token": "elevation-4-ambient-blur"
-            },
-            "spread": {
-              "$token": "elevation-4-ambient-spread"
-            }
+            "$token": "elevation-4-ambient"
           }
         ]
       },
@@ -705,18 +667,7 @@
               "default": "Label"
             },
             "font": {
-              "size": {
-                "$token": "label-large-size"
-              },
-              "weight": {
-                "$token": "label-large-weight"
-              },
-              "lineHeight": {
-                "$token": "label-large-line-height"
-              },
-              "letterSpacing": {
-                "$token": "label-large-tracking"
-              },
+              "$token": "label-large",
               "verticalAlign": "cap-middle"
             },
             "color": {

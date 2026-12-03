@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { buildCatalog, findEntry } from '../../src/model/catalog';
 import { absoluteBoxes, walk } from '../../src/model/components/scene';
 import type { SceneNode } from '../../src/model/components/scene';
-import { drawIn, files, spec } from '../support/material3Library';
+import { drawIn, files, plainTokens } from '../support/material3Library';
 
 const catalog = buildCatalog(files);
 const entry = findEntry(catalog, 'carousel')!;
@@ -21,7 +21,7 @@ const MODES: Mode[] = ['light', 'dark'];
 const PLACEHOLDERS = ['#CCC8CE', '#48474C', '#C2BFC4', '#6A696C'] as const;
 const MIN_CONTRAST = 4.5;
 
-const tokens = spec.tokens!.values as Record<string, string | Record<Mode, string>>;
+const tokens = plainTokens as Record<string, string | Record<Mode, string>>;
 const tok = (name: string, mode: Mode): string => {
   const value = tokens[name]!;
   return typeof value === 'string' ? value : value[mode];

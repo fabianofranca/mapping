@@ -4,13 +4,13 @@
 import { describe, expect, it } from 'vitest';
 import { buildCatalog, findEntry } from '../../src/model/catalog';
 import type { SceneNode } from '../../src/model/components/scene';
-import { drawIn, files, spec, typeOf } from '../support/material3Library';
+import { drawIn, files, typeOf, plainTokens } from '../support/material3Library';
 
 const catalog = buildCatalog(files);
 type Values = Record<string, unknown>;
 type Mode = 'light' | 'dark';
 const MODES: Mode[] = ['light', 'dark'];
-const tokenValues = (spec.tokens?.values ?? {}) as Record<
+const tokenValues = plainTokens as Record<
   string,
   { light: string; dark: string } | number
 >;

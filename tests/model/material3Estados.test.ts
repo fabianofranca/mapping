@@ -13,11 +13,12 @@ import {
   files,
   spec,
   typeOf,
+  plainTokens,
 } from '../support/material3Library';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const tokenValues = (spec.tokens?.values ?? {}) as Record<string, unknown>;
+const tokenValues = plainTokens;
 
 /** The `interaction` options per type that already received it (decision 2 of #869); grows with each phase. */
 const INTERACTION_OPTIONS: Record<string, string[]> = {

@@ -1,9 +1,9 @@
 {
   "format": "mapping-spec",
-  "formatVersion": 18,
+  "formatVersion": 26,
   "id": "material3-compose",
   "name": "Material 3 (Compose)",
-  "version": 20,
+  "version": 21,
   "description": "Material Design 3 (baseline, light and dark theme) for Jetpack Compose, with each type's composable in `code`. The symbols and parameters come from the androidx code at compose.material3 version 1.4.0 (commit 5113b82a4ed6416d6344efa50e41db8cb65928ff). Conventions: the slots (lambdas) of each composable are described in `notes`; size comes from width, height and weight; icons are Icons.Filled suggestions (the ones androidx puts in Icons.AutoMirrored flip in rtl); the reading direction and the anchor draw the tooltip (with its arrow), the badge and the menu anchored; the remote image uses the app's image loader; the Scaffold places each child in the right slot by its type.",
   "platforms": [
     {
@@ -16,6 +16,10 @@
         "ref": "5113b82a4ed6416d6344efa50e41db8cb65928ff"
       }
     }
+  ],
+  "documents": [
+    { "id": "foundations", "name": "Foundations", "doc": "docs/foundations.md" },
+    { "id": "conventions", "name": "Conventions", "doc": "docs/conventions.md" }
   ],
   "fieldModels": {
     "compose": {
@@ -83,25 +87,41 @@
       "id": "phone",
       "name": "Phone",
       "width": 360,
-      "height": 800
+      "height": 800,
+      "background": { "$token": "background" }
     },
     {
       "id": "phone-large",
       "name": "Large phone",
       "width": 412,
-      "height": 915
+      "height": 915,
+      "background": { "$token": "background" }
     },
     {
       "id": "tablet",
       "name": "Tablet",
       "width": 800,
-      "height": 1280
+      "height": 1280,
+      "background": { "$token": "background" }
     },
     {
       "id": "desktop",
       "name": "Desktop",
       "width": 1440,
-      "height": 900
+      "height": 900,
+      "background": { "$token": "background" }
+    }
+  ],
+  "containerClasses": [
+    {
+      "id": "window",
+      "name": "Window",
+      "by": "width",
+      "classes": [
+        { "id": "compact", "name": "Compact", "below": 600 },
+        { "id": "medium", "name": "Medium", "below": 840 },
+        { "id": "expanded", "name": "Expanded" }
+      ]
     }
   ],
   "fonts": [
@@ -120,331 +140,742 @@
     "modes": ["light", "dark"],
     "values": {
       "background": {
-        "light": "#FEF7FF",
-        "dark": "#141218"
+        "$value": {
+          "light": "#FEF7FF",
+          "dark": "#141218"
+        },
+        "$description": "The background color that appears behind scrollable content.",
+        "$group": "color"
       },
       "error": {
-        "light": "#B3261E",
-        "dark": "#F2B8B5"
+        "$value": {
+          "light": "#B3261E",
+          "dark": "#F2B8B5"
+        },
+        "$description": "The error color is used to indicate errors in components, such as invalid text in a text field.",
+        "$group": "color"
       },
       "error-container": {
-        "light": "#F9DEDC",
-        "dark": "#8C1D18"
+        "$value": {
+          "light": "#F9DEDC",
+          "dark": "#8C1D18"
+        },
+        "$description": "The preferred tonal color of error containers.",
+        "$group": "color"
       },
       "inverse-on-surface": {
-        "light": "#F5EFF7",
-        "dark": "#322F35"
+        "$value": {
+          "light": "#F5EFF7",
+          "dark": "#322F35"
+        },
+        "$description": "A color that contrasts well with inverseSurface. Useful for content that sits on top of containers that are inverseSurface.",
+        "$group": "color"
       },
       "inverse-primary": {
-        "light": "#D0BCFF",
-        "dark": "#6750A4"
+        "$value": {
+          "light": "#D0BCFF",
+          "dark": "#6750A4"
+        },
+        "$description": "Color to be used as a \"primary\" color in places where the inverse color scheme is needed, such as the button on a SnackBar.",
+        "$group": "color"
       },
       "inverse-surface": {
-        "light": "#322F35",
-        "dark": "#E6E0E9"
+        "$value": {
+          "light": "#322F35",
+          "dark": "#E6E0E9"
+        },
+        "$description": "A color that contrasts sharply with surface. Useful for surfaces that sit on top of other surfaces with surface color.",
+        "$group": "color"
       },
       "on-background": {
-        "light": "#1D1B20",
-        "dark": "#E6E0E9"
+        "$value": {
+          "light": "#1D1B20",
+          "dark": "#E6E0E9"
+        },
+        "$description": "Color used for text and icons displayed on top of the background color.",
+        "$group": "color"
       },
       "on-error": {
-        "light": "#FFFFFF",
-        "dark": "#601410"
+        "$value": {
+          "light": "#FFFFFF",
+          "dark": "#601410"
+        },
+        "$description": "Color used for text and icons displayed on top of the error color.",
+        "$group": "color"
       },
       "on-error-container": {
-        "light": "#410E0B",
-        "dark": "#F9DEDC"
+        "$value": {
+          "light": "#410E0B",
+          "dark": "#F9DEDC"
+        },
+        "$description": "The color (and state variants) that should be used for content on top of errorContainer.",
+        "$group": "color"
       },
       "on-primary": {
-        "light": "#FFFFFF",
-        "dark": "#381E72"
+        "$value": {
+          "light": "#FFFFFF",
+          "dark": "#381E72"
+        },
+        "$description": "Color used for text and icons displayed on top of the primary color.",
+        "$group": "color"
       },
       "on-primary-container": {
-        "light": "#21005D",
-        "dark": "#EADDFF"
+        "$value": {
+          "light": "#21005D",
+          "dark": "#EADDFF"
+        },
+        "$description": "The color (and state variants) that should be used for content on top of primaryContainer.",
+        "$group": "color"
       },
       "on-primary-fixed": {
-        "light": "#21005D",
-        "dark": "#21005D"
+        "$value": {
+          "light": "#21005D",
+          "dark": "#21005D"
+        },
+        "$description": "Color used for text and icons displayed on top of primaryFixed or primaryFixedDim. Maintains the same tone in light and dark themes.",
+        "$group": "color"
       },
       "on-primary-fixed-variant": {
-        "light": "#4F378B",
-        "dark": "#4F378B"
+        "$value": {
+          "light": "#4F378B",
+          "dark": "#4F378B"
+        },
+        "$description": "An onPrimaryFixed variant which provides less emphasis. Useful when a strong contrast is not required.",
+        "$group": "color"
       },
       "on-secondary": {
-        "light": "#FFFFFF",
-        "dark": "#332D41"
+        "$value": {
+          "light": "#FFFFFF",
+          "dark": "#332D41"
+        },
+        "$description": "Color used for text and icons displayed on top of the secondary color.",
+        "$group": "color"
       },
       "on-secondary-container": {
-        "light": "#1D192B",
-        "dark": "#E8DEF8"
+        "$value": {
+          "light": "#1D192B",
+          "dark": "#E8DEF8"
+        },
+        "$description": "The color (and state variants) that should be used for content on top of secondaryContainer.",
+        "$group": "color"
       },
       "on-secondary-fixed": {
-        "light": "#1D192B",
-        "dark": "#1D192B"
+        "$value": {
+          "light": "#1D192B",
+          "dark": "#1D192B"
+        },
+        "$description": "Color used for text and icons displayed on top of secondaryFixed or secondaryFixedDim. Maintains the same tone in light and dark themes.",
+        "$group": "color"
       },
       "on-secondary-fixed-variant": {
-        "light": "#4A4458",
-        "dark": "#4A4458"
+        "$value": {
+          "light": "#4A4458",
+          "dark": "#4A4458"
+        },
+        "$description": "An onSecondaryFixed variant which provides less emphasis. Useful when a strong contrast is not required.",
+        "$group": "color"
       },
       "on-surface": {
-        "light": "#1D1B20",
-        "dark": "#E6E0E9"
+        "$value": {
+          "light": "#1D1B20",
+          "dark": "#E6E0E9"
+        },
+        "$description": "Color used for text and icons displayed on top of the surface color.",
+        "$group": "color"
       },
       "on-surface-variant": {
-        "light": "#49454F",
-        "dark": "#CAC4D0"
+        "$value": {
+          "light": "#49454F",
+          "dark": "#CAC4D0"
+        },
+        "$description": "The color (and state variants) that can be used for content on top of surface.",
+        "$group": "color"
       },
       "on-tertiary": {
-        "light": "#FFFFFF",
-        "dark": "#492532"
+        "$value": {
+          "light": "#FFFFFF",
+          "dark": "#492532"
+        },
+        "$description": "Color used for text and icons displayed on top of the tertiary color.",
+        "$group": "color"
       },
       "on-tertiary-container": {
-        "light": "#31111D",
-        "dark": "#FFD8E4"
+        "$value": {
+          "light": "#31111D",
+          "dark": "#FFD8E4"
+        },
+        "$description": "The color (and state variants) that should be used for content on top of tertiaryContainer.",
+        "$group": "color"
       },
       "on-tertiary-fixed": {
-        "light": "#31111D",
-        "dark": "#31111D"
+        "$value": {
+          "light": "#31111D",
+          "dark": "#31111D"
+        },
+        "$description": "Color used for text and icons displayed on top of tertiaryFixed or tertiaryFixedDim. Maintains the same tone in light and dark themes.",
+        "$group": "color"
       },
       "on-tertiary-fixed-variant": {
-        "light": "#633B48",
-        "dark": "#633B48"
+        "$value": {
+          "light": "#633B48",
+          "dark": "#633B48"
+        },
+        "$description": "An onTertiaryFixed variant which provides less emphasis. Useful when a strong contrast is not required.",
+        "$group": "color"
       },
       "outline": {
-        "light": "#79747E",
-        "dark": "#938F99"
+        "$value": {
+          "light": "#79747E",
+          "dark": "#938F99"
+        },
+        "$description": "Subtle color used for boundaries. Outline color role adds contrast for accessibility purposes.",
+        "$group": "color"
       },
       "outline-variant": {
-        "light": "#CAC4D0",
-        "dark": "#49454F"
+        "$value": {
+          "light": "#CAC4D0",
+          "dark": "#49454F"
+        },
+        "$description": "Utility color used for boundaries for decorative elements when strong contrast is not required.",
+        "$group": "color"
       },
       "primary": {
-        "light": "#6750A4",
-        "dark": "#D0BCFF"
+        "$value": {
+          "light": "#6750A4",
+          "dark": "#D0BCFF"
+        },
+        "$description": "The primary color is the color displayed most frequently across your app’s screens and components.",
+        "$group": "color"
       },
       "primary-container": {
-        "light": "#EADDFF",
-        "dark": "#4F378B"
+        "$value": {
+          "light": "#EADDFF",
+          "dark": "#4F378B"
+        },
+        "$description": "The preferred tonal color of containers.",
+        "$group": "color"
       },
       "primary-fixed": {
-        "light": "#EADDFF",
-        "dark": "#EADDFF"
+        "$value": {
+          "light": "#EADDFF",
+          "dark": "#EADDFF"
+        },
+        "$description": "A primary variant that maintains the same tone in light and dark themes. The fixed color role may be used instead of the equivalent container role in situations where such fixed behavior is desired.",
+        "$group": "color"
       },
       "primary-fixed-dim": {
-        "light": "#D0BCFF",
-        "dark": "#D0BCFF"
+        "$value": {
+          "light": "#D0BCFF",
+          "dark": "#D0BCFF"
+        },
+        "$description": "A primary variant that maintains the same tone in light and dark themes. Dim roles provide a stronger, more emphasized tone relative to the equivalent fixed color.",
+        "$group": "color"
       },
       "scrim": {
-        "light": "#000000",
-        "dark": "#000000"
+        "$value": {
+          "light": "#000000",
+          "dark": "#000000"
+        },
+        "$description": "Color of a scrim that obscures content.",
+        "$group": "color"
       },
       "secondary": {
-        "light": "#625B71",
-        "dark": "#CCC2DC"
+        "$value": {
+          "light": "#625B71",
+          "dark": "#CCC2DC"
+        },
+        "$description": "The secondary color provides more ways to accent and distinguish your product. Secondary colors are best for: - Floating action buttons - Selection controls, like checkboxes and radio buttons - Highlighting selected text - Links and headlines",
+        "$group": "color"
       },
       "secondary-container": {
-        "light": "#E8DEF8",
-        "dark": "#4A4458"
+        "$value": {
+          "light": "#E8DEF8",
+          "dark": "#4A4458"
+        },
+        "$description": "A tonal color to be used in containers.",
+        "$group": "color"
       },
       "secondary-fixed": {
-        "light": "#E8DEF8",
-        "dark": "#E8DEF8"
+        "$value": {
+          "light": "#E8DEF8",
+          "dark": "#E8DEF8"
+        },
+        "$description": "A secondary variant that maintains the same tone in light and dark themes. The fixed color role may be used instead of the equivalent container role in situations where such fixed behavior is desired.",
+        "$group": "color"
       },
       "secondary-fixed-dim": {
-        "light": "#CCC2DC",
-        "dark": "#CCC2DC"
+        "$value": {
+          "light": "#CCC2DC",
+          "dark": "#CCC2DC"
+        },
+        "$description": "A secondary variant that maintains the same tone in light and dark themes. Dim roles provide a stronger, more emphasized tone relative to the equivalent fixed color.",
+        "$group": "color"
       },
       "surface": {
-        "light": "#FEF7FF",
-        "dark": "#141218"
+        "$value": {
+          "light": "#FEF7FF",
+          "dark": "#141218"
+        },
+        "$description": "The surface color that affect surfaces of components, such as cards, sheets, and menus.",
+        "$group": "color"
       },
       "surface-bright": {
-        "light": "#FEF7FF",
-        "dark": "#3B383E"
+        "$value": {
+          "light": "#FEF7FF",
+          "dark": "#3B383E"
+        },
+        "$description": "A surface variant that is always brighter than surface, whether in light or dark mode.",
+        "$group": "color"
       },
       "surface-container": {
-        "light": "#F3EDF7",
-        "dark": "#211F26"
+        "$value": {
+          "light": "#F3EDF7",
+          "dark": "#211F26"
+        },
+        "$description": "A surface variant that affects containers of components, such as cards, sheets, and menus.",
+        "$group": "color"
       },
       "surface-container-high": {
-        "light": "#ECE6F0",
-        "dark": "#2B2930"
+        "$value": {
+          "light": "#ECE6F0",
+          "dark": "#2B2930"
+        },
+        "$description": "A surface variant for containers with higher emphasis than surfaceContainer. Use this role for content which requires more emphasis than surfaceContainer.",
+        "$group": "color"
       },
       "surface-container-highest": {
-        "light": "#E6E0E9",
-        "dark": "#36343B"
+        "$value": {
+          "light": "#E6E0E9",
+          "dark": "#36343B"
+        },
+        "$description": "A surface variant for containers with higher emphasis than surfaceContainerHigh. Use this role for content which requires more emphasis than surfaceContainerHigh.",
+        "$group": "color"
       },
       "surface-container-low": {
-        "light": "#F7F2FA",
-        "dark": "#1D1B20"
+        "$value": {
+          "light": "#F7F2FA",
+          "dark": "#1D1B20"
+        },
+        "$description": "A surface variant for containers with lower emphasis than surfaceContainer. Use this role for content which requires less emphasis than surfaceContainer.",
+        "$group": "color"
       },
       "surface-container-lowest": {
-        "light": "#FFFFFF",
-        "dark": "#0F0D13"
+        "$value": {
+          "light": "#FFFFFF",
+          "dark": "#0F0D13"
+        },
+        "$description": "A surface variant for containers with lower emphasis than surfaceContainerLow. Use this role for content which requires less emphasis than surfaceContainerLow.",
+        "$group": "color"
       },
       "surface-dim": {
-        "light": "#DED8E1",
-        "dark": "#141218"
+        "$value": {
+          "light": "#DED8E1",
+          "dark": "#141218"
+        },
+        "$description": "A surface variant that is always dimmer than surface, whether in light or dark mode.",
+        "$group": "color"
       },
       "surface-tint": {
-        "light": "#6750A4",
-        "dark": "#D0BCFF"
+        "$value": {
+          "light": "#6750A4",
+          "dark": "#D0BCFF"
+        },
+        "$description": "This color will be used by components that apply tonal elevation and is applied on top of surface. The higher the elevation the more this color is used.",
+        "$group": "color"
       },
       "surface-variant": {
-        "light": "#E7E0EC",
-        "dark": "#49454F"
+        "$value": {
+          "light": "#E7E0EC",
+          "dark": "#49454F"
+        },
+        "$description": "Another option for a color with similar uses of surface.",
+        "$group": "color"
       },
       "tertiary": {
-        "light": "#7D5260",
-        "dark": "#EFB8C8"
+        "$value": {
+          "light": "#7D5260",
+          "dark": "#EFB8C8"
+        },
+        "$description": "The tertiary color that can be used to balance primary and secondary colors, or bring heightened attention to an element such as an input field.",
+        "$group": "color"
       },
       "tertiary-container": {
-        "light": "#FFD8E4",
-        "dark": "#633B48"
+        "$value": {
+          "light": "#FFD8E4",
+          "dark": "#633B48"
+        },
+        "$description": "A tonal color to be used in containers.",
+        "$group": "color"
       },
       "tertiary-fixed": {
-        "light": "#FFD8E4",
-        "dark": "#FFD8E4"
+        "$value": {
+          "light": "#FFD8E4",
+          "dark": "#FFD8E4"
+        },
+        "$description": "A tertiary variant that maintains the same tone in light and dark themes. The fixed color role may be used instead of the equivalent container role in situations where such fixed behavior is desired.",
+        "$group": "color"
       },
       "tertiary-fixed-dim": {
-        "light": "#EFB8C8",
-        "dark": "#EFB8C8"
+        "$value": {
+          "light": "#EFB8C8",
+          "dark": "#EFB8C8"
+        },
+        "$description": "A tertiary variant that maintains the same tone in light and dark themes. Dim roles provide a stronger, more emphasized tone relative to the equivalent fixed color.",
+        "$group": "color"
       },
       "shadow": {
-        "light": "#000000",
-        "dark": "#000000"
+        "$value": {
+          "light": "#000000",
+          "dark": "#000000"
+        },
+        "$group": "color"
       },
-      "display-large-size": 57,
-      "display-large-line-height": 64,
-      "display-large-weight": 400,
-      "display-large-tracking": -0.2,
-      "display-medium-size": 45,
-      "display-medium-line-height": 52,
-      "display-medium-weight": 400,
-      "display-medium-tracking": 0,
-      "display-small-size": 36,
-      "display-small-line-height": 44,
-      "display-small-weight": 400,
-      "display-small-tracking": 0,
-      "headline-large-size": 32,
-      "headline-large-line-height": 40,
-      "headline-large-weight": 400,
-      "headline-large-tracking": 0,
-      "headline-medium-size": 28,
-      "headline-medium-line-height": 36,
-      "headline-medium-weight": 400,
-      "headline-medium-tracking": 0,
-      "headline-small-size": 24,
-      "headline-small-line-height": 32,
-      "headline-small-weight": 400,
-      "headline-small-tracking": 0,
-      "title-large-size": 22,
-      "title-large-line-height": 28,
-      "title-large-weight": 400,
-      "title-large-tracking": 0,
-      "title-medium-size": 16,
-      "title-medium-line-height": 24,
-      "title-medium-weight": 500,
-      "title-medium-tracking": 0.2,
-      "title-small-size": 14,
-      "title-small-line-height": 20,
-      "title-small-weight": 500,
-      "title-small-tracking": 0.1,
-      "body-large-size": 16,
-      "body-large-line-height": 24,
-      "body-large-weight": 400,
-      "body-large-tracking": 0.5,
-      "body-medium-size": 14,
-      "body-medium-line-height": 20,
-      "body-medium-weight": 400,
-      "body-medium-tracking": 0.2,
-      "body-small-size": 12,
-      "body-small-line-height": 16,
-      "body-small-weight": 400,
-      "body-small-tracking": 0.4,
-      "label-large-size": 14,
-      "label-large-line-height": 20,
-      "label-large-weight": 500,
-      "label-large-tracking": 0.1,
-      "label-medium-size": 12,
-      "label-medium-line-height": 16,
-      "label-medium-weight": 500,
-      "label-medium-tracking": 0.5,
-      "label-small-size": 11,
-      "label-small-line-height": 16,
-      "label-small-weight": 500,
-      "label-small-tracking": 0.5,
-      "corner-none": 0,
-      "corner-extra-small": 4,
-      "corner-small": 8,
-      "corner-medium": 12,
-      "corner-large": 16,
-      "corner-extra-large": 28,
-      "corner-full": 9999,
-      "elevation-1-blur": 2,
-      "elevation-1-y": 1,
-      "elevation-2-blur": 6,
-      "elevation-2-y": 2,
-      "elevation-3-blur": 12,
-      "elevation-3-y": 3,
-      "elevation-4-blur": 16,
-      "elevation-4-y": 4,
-      "elevation-5-blur": 24,
-      "elevation-5-y": 6,
-      "elevation-shadow": {
-        "light": "rgba(0, 0, 0, 0.3)",
-        "dark": "rgba(0, 0, 0, 0.3)"
+      "display-large": {
+        "$value": {
+          "size": 57,
+          "lineHeight": 64,
+          "weight": 400,
+          "letterSpacing": -0.2
+        },
+        "$description": "displayLarge is the largest display text.",
+        "$group": "typography"
+      },
+      "display-medium": {
+        "$value": {
+          "size": 45,
+          "lineHeight": 52,
+          "weight": 400,
+          "letterSpacing": 0
+        },
+        "$description": "displayMedium is the second largest display text.",
+        "$group": "typography"
+      },
+      "display-small": {
+        "$value": {
+          "size": 36,
+          "lineHeight": 44,
+          "weight": 400,
+          "letterSpacing": 0
+        },
+        "$description": "displaySmall is the smallest display text.",
+        "$group": "typography"
+      },
+      "headline-large": {
+        "$value": {
+          "size": 32,
+          "lineHeight": 40,
+          "weight": 400,
+          "letterSpacing": 0
+        },
+        "$description": "headlineLarge is the largest headline, reserved for short, important text or numerals. For headlines, you can choose an expressive font, such as a display, handwritten, or script style. These unconventional font designs have details and intricacy that help attract the eye.",
+        "$group": "typography"
+      },
+      "headline-medium": {
+        "$value": {
+          "size": 28,
+          "lineHeight": 36,
+          "weight": 400,
+          "letterSpacing": 0
+        },
+        "$description": "headlineMedium is the second largest headline, reserved for short, important text or numerals. For headlines, you can choose an expressive font, such as a display, handwritten, or script style. These unconventional font designs have details and intricacy that help attract the eye.",
+        "$group": "typography"
+      },
+      "headline-small": {
+        "$value": {
+          "size": 24,
+          "lineHeight": 32,
+          "weight": 400,
+          "letterSpacing": 0
+        },
+        "$description": "headlineSmall is the smallest headline, reserved for short, important text or numerals. For headlines, you can choose an expressive font, such as a display, handwritten, or script style. These unconventional font designs have details and intricacy that help attract the eye.",
+        "$group": "typography"
+      },
+      "title-large": {
+        "$value": {
+          "size": 22,
+          "lineHeight": 28,
+          "weight": 400,
+          "letterSpacing": 0
+        },
+        "$description": "titleLarge is the largest title, and is typically reserved for medium-emphasis text that is shorter in length. Serif or sans serif typefaces work well for subtitles.",
+        "$group": "typography"
+      },
+      "title-medium": {
+        "$value": {
+          "size": 16,
+          "lineHeight": 24,
+          "weight": 500,
+          "letterSpacing": 0.2
+        },
+        "$description": "titleMedium is the second largest title, and is typically reserved for medium-emphasis text that is shorter in length. Serif or sans serif typefaces work well for subtitles.",
+        "$group": "typography"
+      },
+      "title-small": {
+        "$value": {
+          "size": 14,
+          "lineHeight": 20,
+          "weight": 500,
+          "letterSpacing": 0.1
+        },
+        "$description": "titleSmall is the smallest title, and is typically reserved for medium-emphasis text that is shorter in length. Serif or sans serif typefaces work well for subtitles.",
+        "$group": "typography"
+      },
+      "body-large": {
+        "$value": {
+          "size": 16,
+          "lineHeight": 24,
+          "weight": 400,
+          "letterSpacing": 0.5
+        },
+        "$description": "bodyLarge is the largest body, and is typically used for long-form writing as it works well for small text sizes. For longer sections of text, a serif or sans serif typeface is recommended.",
+        "$group": "typography"
+      },
+      "body-medium": {
+        "$value": {
+          "size": 14,
+          "lineHeight": 20,
+          "weight": 400,
+          "letterSpacing": 0.2
+        },
+        "$description": "bodyMedium is the second largest body, and is typically used for long-form writing as it works well for small text sizes. For longer sections of text, a serif or sans serif typeface is recommended.",
+        "$group": "typography"
+      },
+      "body-small": {
+        "$value": {
+          "size": 12,
+          "lineHeight": 16,
+          "weight": 400,
+          "letterSpacing": 0.4
+        },
+        "$description": "bodySmall is the smallest body, and is typically used for long-form writing as it works well for small text sizes. For longer sections of text, a serif or sans serif typeface is recommended.",
+        "$group": "typography"
+      },
+      "label-large": {
+        "$value": {
+          "size": 14,
+          "lineHeight": 20,
+          "weight": 500,
+          "letterSpacing": 0.1
+        },
+        "$description": "labelLarge text is a call to action used in different types of buttons (such as text, outlined and contained buttons) and in tabs, dialogs, and cards. Button text is typically sans serif, using all caps text.",
+        "$group": "typography"
+      },
+      "label-medium": {
+        "$value": {
+          "size": 12,
+          "lineHeight": 16,
+          "weight": 500,
+          "letterSpacing": 0.5
+        },
+        "$description": "labelMedium is one of the smallest font sizes. It is used sparingly to annotate imagery or to introduce a headline.",
+        "$group": "typography"
+      },
+      "label-small": {
+        "$value": {
+          "size": 11,
+          "lineHeight": 16,
+          "weight": 500,
+          "letterSpacing": 0.5
+        },
+        "$description": "labelSmall is one of the smallest font sizes. It is used sparingly to annotate imagery or to introduce a headline.",
+        "$group": "typography"
+      },
+      "corner-none": {
+        "$value": 0,
+        "$group": "shape"
+      },
+      "corner-extra-small": {
+        "$value": 4,
+        "$group": "shape"
+      },
+      "corner-small": {
+        "$value": 8,
+        "$group": "shape"
+      },
+      "corner-medium": {
+        "$value": 12,
+        "$group": "shape"
+      },
+      "corner-large": {
+        "$value": 16,
+        "$group": "shape"
+      },
+      "corner-extra-large": {
+        "$value": 28,
+        "$group": "shape"
+      },
+      "corner-full": {
+        "$value": 9999,
+        "$group": "shape"
       },
       "elevation-point-shadow": {
-        "light": "rgba(0, 0, 0, 0.3)",
-        "dark": "rgba(0, 0, 0, 0.3)"
+        "$value": {
+          "light": "rgba(0, 0, 0, 0.3)",
+          "dark": "rgba(0, 0, 0, 0.3)"
+        },
+        "$group": "elevation"
       },
       "elevation-ambient-shadow": {
-        "light": "rgba(0, 0, 0, 0.15)",
-        "dark": "rgba(0, 0, 0, 0.15)"
+        "$value": {
+          "light": "rgba(0, 0, 0, 0.15)",
+          "dark": "rgba(0, 0, 0, 0.15)"
+        },
+        "$group": "elevation"
       },
-      "elevation-1-point-y": 1,
-      "elevation-1-point-blur": 2,
-      "elevation-1-point-spread": 0,
-      "elevation-1-ambient-y": 1,
-      "elevation-1-ambient-blur": 3,
-      "elevation-1-ambient-spread": 1,
-      "elevation-2-point-y": 1,
-      "elevation-2-point-blur": 2,
-      "elevation-2-point-spread": 0,
-      "elevation-2-ambient-y": 2,
-      "elevation-2-ambient-blur": 6,
-      "elevation-2-ambient-spread": 2,
-      "elevation-3-point-y": 1,
-      "elevation-3-point-blur": 3,
-      "elevation-3-point-spread": 0,
-      "elevation-3-ambient-y": 4,
-      "elevation-3-ambient-blur": 8,
-      "elevation-3-ambient-spread": 3,
-      "elevation-4-point-y": 2,
-      "elevation-4-point-blur": 3,
-      "elevation-4-point-spread": 0,
-      "elevation-4-ambient-y": 6,
-      "elevation-4-ambient-blur": 10,
-      "elevation-4-ambient-spread": 4,
-      "elevation-5-point-y": 4,
-      "elevation-5-point-blur": 4,
-      "elevation-5-point-spread": 0,
-      "elevation-5-ambient-y": 8,
-      "elevation-5-ambient-blur": 12,
-      "elevation-5-ambient-spread": 6,
-      "state-disabled-content": 0.38,
-      "state-disabled-container": 0.12,
-      "state-disabled-container-filled": 0.1,
-      "state-hover": 0.08,
-      "state-focus": 0.1,
-      "state-pressed": 0.1,
-      "state-dragged": 0.16,
-      "corner-checkbox": 2,
-      "corner-track-inside": 2,
-      "corner-track-outer": 8,
-      "font-sans": "Roboto, sans-serif"
+      "elevation-1-point": {
+        "$value": {
+          "color": {
+            "$token": "elevation-point-shadow"
+          },
+          "y": 1,
+          "blur": 2,
+          "spread": 0
+        },
+        "$group": "elevation"
+      },
+      "elevation-1-ambient": {
+        "$value": {
+          "color": {
+            "$token": "elevation-ambient-shadow"
+          },
+          "y": 1,
+          "blur": 3,
+          "spread": 1
+        },
+        "$group": "elevation"
+      },
+      "elevation-2-point": {
+        "$value": {
+          "color": {
+            "$token": "elevation-point-shadow"
+          },
+          "y": 1,
+          "blur": 2,
+          "spread": 0
+        },
+        "$group": "elevation"
+      },
+      "elevation-2-ambient": {
+        "$value": {
+          "color": {
+            "$token": "elevation-ambient-shadow"
+          },
+          "y": 2,
+          "blur": 6,
+          "spread": 2
+        },
+        "$group": "elevation"
+      },
+      "elevation-3-point": {
+        "$value": {
+          "color": {
+            "$token": "elevation-point-shadow"
+          },
+          "y": 1,
+          "blur": 3,
+          "spread": 0
+        },
+        "$group": "elevation"
+      },
+      "elevation-3-ambient": {
+        "$value": {
+          "color": {
+            "$token": "elevation-ambient-shadow"
+          },
+          "y": 4,
+          "blur": 8,
+          "spread": 3
+        },
+        "$group": "elevation"
+      },
+      "elevation-4-point": {
+        "$value": {
+          "color": {
+            "$token": "elevation-point-shadow"
+          },
+          "y": 2,
+          "blur": 3,
+          "spread": 0
+        },
+        "$group": "elevation"
+      },
+      "elevation-4-ambient": {
+        "$value": {
+          "color": {
+            "$token": "elevation-ambient-shadow"
+          },
+          "y": 6,
+          "blur": 10,
+          "spread": 4
+        },
+        "$group": "elevation"
+      },
+      "elevation-5-point": {
+        "$value": {
+          "color": {
+            "$token": "elevation-point-shadow"
+          },
+          "y": 4,
+          "blur": 4,
+          "spread": 0
+        },
+        "$group": "elevation"
+      },
+      "elevation-5-ambient": {
+        "$value": {
+          "color": {
+            "$token": "elevation-ambient-shadow"
+          },
+          "y": 8,
+          "blur": 12,
+          "spread": 6
+        },
+        "$group": "elevation"
+      },
+      "state-disabled-content": {
+        "$value": 0.38,
+        "$group": "state"
+      },
+      "state-disabled-container": {
+        "$value": 0.12,
+        "$group": "state"
+      },
+      "state-disabled-container-filled": {
+        "$value": 0.1,
+        "$group": "state"
+      },
+      "state-hover": {
+        "$value": 0.08,
+        "$group": "state"
+      },
+      "state-focus": {
+        "$value": 0.1,
+        "$group": "state"
+      },
+      "state-pressed": {
+        "$value": 0.1,
+        "$group": "state"
+      },
+      "state-dragged": {
+        "$value": 0.16,
+        "$group": "state"
+      },
+      "corner-checkbox": {
+        "$value": 2,
+        "$group": "shape"
+      },
+      "corner-track-inside": {
+        "$value": 2,
+        "$group": "shape"
+      },
+      "corner-track-outer": {
+        "$value": 8,
+        "$group": "shape"
+      },
+      "font-sans": {
+        "$value": "Roboto, sans-serif",
+        "$group": "font"
+      }
     }
   },
   "icons": "icons/material-icons.json",
@@ -520,7 +951,14 @@
               "type": "enum",
               "default": "fill",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available width and fixed uses the marking's width (dp)."
+              "description": "wrap fits the content, fill takes all the available width and fixed uses Fixed width (dp)."
+            },
+            {
+              "key": "fixedWidth",
+              "label": "Fixed width (dp)",
+              "type": "number",
+              "visibleWhen": { "width": "fixed" },
+              "description": "Width in dp when Width is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "height",
@@ -528,7 +966,14 @@
               "type": "enum",
               "default": "fill",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available height and fixed uses the marking's height (dp)."
+              "description": "wrap fits the content, fill takes all the available height and fixed uses Fixed height (dp)."
+            },
+            {
+              "key": "fixedHeight",
+              "label": "Fixed height (dp)",
+              "type": "number",
+              "visibleWhen": { "height": "fixed" },
+              "description": "Height in dp when Height is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "contentColor",
@@ -828,7 +1273,14 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available width and fixed uses the marking's width (dp)."
+              "description": "wrap fits the content, fill takes all the available width and fixed uses Fixed width (dp)."
+            },
+            {
+              "key": "fixedWidth",
+              "label": "Fixed width (dp)",
+              "type": "number",
+              "visibleWhen": { "width": "fixed" },
+              "description": "Width in dp when Width is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "height",
@@ -836,20 +1288,20 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available height and fixed uses the marking's height (dp)."
+              "description": "wrap fits the content, fill takes all the available height and fixed uses Fixed height (dp)."
+            },
+            {
+              "key": "fixedHeight",
+              "label": "Fixed height (dp)",
+              "type": "number",
+              "visibleWhen": { "height": "fixed" },
+              "description": "Height in dp when Height is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "weight",
               "label": "Weight",
               "type": "number",
-              "description": "Share of the leftover space in a Row or Column (Modifier.weight). Empty = no weight.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: the drawing does not apply the `weight`; mark the real width (or height) of the marking",
-                  "ref": "docs/surface.md"
-                }
-              ]
+              "description": "Share of the leftover space in a Row or Column (Modifier.weight); the layout applies it to the main axis. Empty = no weight."
             },
             {
               "key": "contentColor",
@@ -1090,7 +1542,7 @@
                   "surfaceContainerHighest": "MaterialTheme.colorScheme.surfaceContainerHighest"
                 }
               },
-              "notes": "The children go in `content`, which accepts a single root node (use Row, Column or Box for several). `tonalElevation` is emitted as `tonalElevation = <tonalElevation>.dp` only when filled. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<marking width>.dp)`/`height(<marking height>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
+              "notes": "The children go in `content`, which accepts a single root node (use Row, Column or Box for several). `tonalElevation` is emitted as `tonalElevation = <tonalElevation>.dp` only when filled. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
               "ignore": ["modifier", "content"],
               "signature": "signatures/surface.compose.json",
               "formats": {
@@ -1221,7 +1673,14 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available width and fixed uses the marking's width (dp)."
+              "description": "wrap fits the content, fill takes all the available width and fixed uses Fixed width (dp)."
+            },
+            {
+              "key": "fixedWidth",
+              "label": "Fixed width (dp)",
+              "type": "number",
+              "visibleWhen": { "width": "fixed" },
+              "description": "Width in dp when Width is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "height",
@@ -1229,20 +1688,20 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available height and fixed uses the marking's height (dp)."
+              "description": "wrap fits the content, fill takes all the available height and fixed uses Fixed height (dp)."
+            },
+            {
+              "key": "fixedHeight",
+              "label": "Fixed height (dp)",
+              "type": "number",
+              "visibleWhen": { "height": "fixed" },
+              "description": "Height in dp when Height is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "weight",
               "label": "Weight",
               "type": "number",
-              "description": "Share of the leftover space in a Row or Column (Modifier.weight). Empty = no weight.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: the drawing does not apply the `weight`; mark the real width (or height) of the marking",
-                  "ref": "docs/box.md"
-                }
-              ]
+              "description": "Share of the leftover space in a Row or Column (Modifier.weight); the layout applies it to the main axis. Empty = no weight."
             },
             {
               "key": "propagateMinConstraints",
@@ -1319,7 +1778,7 @@
                   "surfaceContainerHighest": "MaterialTheme.colorScheme.surfaceContainerHighest"
                 }
               },
-              "notes": "The children go in `content`, stacked in order; each can have `Modifier.align(...)`. `background` becomes `Modifier.background(<color>)` (omit it with `none`) and `padding` becomes `Modifier.padding(<padding>.dp)`, in that order after the size. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<marking width>.dp)`/`height(<marking height>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
+              "notes": "The children go in `content`, stacked in order; each can have `Modifier.align(...)`. `background` becomes `Modifier.background(<color>)` (omit it with `none`) and `padding` becomes `Modifier.padding(<padding>.dp)`, in that order after the size. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
               "ignore": ["modifier"],
               "signature": "signatures/box.compose.json"
             }
@@ -1453,7 +1912,14 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available width and fixed uses the marking's width (dp)."
+              "description": "wrap fits the content, fill takes all the available width and fixed uses Fixed width (dp)."
+            },
+            {
+              "key": "fixedWidth",
+              "label": "Fixed width (dp)",
+              "type": "number",
+              "visibleWhen": { "width": "fixed" },
+              "description": "Width in dp when Width is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "height",
@@ -1461,20 +1927,20 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available height and fixed uses the marking's height (dp)."
+              "description": "wrap fits the content, fill takes all the available height and fixed uses Fixed height (dp)."
+            },
+            {
+              "key": "fixedHeight",
+              "label": "Fixed height (dp)",
+              "type": "number",
+              "visibleWhen": { "height": "fixed" },
+              "description": "Height in dp when Height is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "weight",
               "label": "Weight",
               "type": "number",
-              "description": "Share of the leftover space in a Row or Column (Modifier.weight). Empty = no weight.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: the drawing does not apply the `weight`; mark the real width (or height) of the marking",
-                  "ref": "docs/row.md"
-                }
-              ]
+              "description": "Share of the leftover space in a Row or Column (Modifier.weight); the layout applies it to the main axis. Empty = no weight."
             }
           ],
           "code": {
@@ -1538,7 +2004,7 @@
                   "surfaceContainerHighest": "MaterialTheme.colorScheme.surfaceContainerHighest"
                 }
               },
-              "notes": "The children go in `content`. With `spacing`, pass `Arrangement.spacedBy(<spacing>.dp)` in place of `horizontalArrangement` (to keep Center or End use `Arrangement.spacedBy(<spacing>.dp, Alignment.CenterHorizontally)` or `Alignment.End`). Build the `modifier` in the order size, `background`, `padding` and, with `scroll = true`, `Modifier.horizontalScroll(rememberScrollState())`. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<marking width>.dp)`/`height(<marking height>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
+              "notes": "The children go in `content`. With `spacing`, pass `Arrangement.spacedBy(<spacing>.dp)` in place of `horizontalArrangement` (to keep Center or End use `Arrangement.spacedBy(<spacing>.dp, Alignment.CenterHorizontally)` or `Alignment.End`). Build the `modifier` in the order size, `background`, `padding` and, with `scroll = true`, `Modifier.horizontalScroll(rememberScrollState())`. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
               "ignore": ["modifier"],
               "signature": "signatures/row.compose.json"
             }
@@ -1680,7 +2146,14 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available width and fixed uses the marking's width (dp)."
+              "description": "wrap fits the content, fill takes all the available width and fixed uses Fixed width (dp)."
+            },
+            {
+              "key": "fixedWidth",
+              "label": "Fixed width (dp)",
+              "type": "number",
+              "visibleWhen": { "width": "fixed" },
+              "description": "Width in dp when Width is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "height",
@@ -1688,20 +2161,20 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available height and fixed uses the marking's height (dp)."
+              "description": "wrap fits the content, fill takes all the available height and fixed uses Fixed height (dp)."
+            },
+            {
+              "key": "fixedHeight",
+              "label": "Fixed height (dp)",
+              "type": "number",
+              "visibleWhen": { "height": "fixed" },
+              "description": "Height in dp when Height is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "weight",
               "label": "Weight",
               "type": "number",
-              "description": "Share of the leftover space in a Row or Column (Modifier.weight). Empty = no weight.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: the drawing does not apply the `weight`; mark the real width (or height) of the marking",
-                  "ref": "docs/column.md"
-                }
-              ]
+              "description": "Share of the leftover space in a Row or Column (Modifier.weight); the layout applies it to the main axis. Empty = no weight."
             }
           ],
           "code": {
@@ -1765,7 +2238,7 @@
                   "surfaceContainerHighest": "MaterialTheme.colorScheme.surfaceContainerHighest"
                 }
               },
-              "notes": "The children go in `content`. With `spacing`, pass `Arrangement.spacedBy(<spacing>.dp)` in place of `verticalArrangement` (to keep Center or Bottom use `Arrangement.spacedBy(<spacing>.dp, Alignment.CenterVertically)` or `Alignment.Bottom`). Build the `modifier` in the order size, `background`, `padding` and, with `scroll = true`, `Modifier.verticalScroll(rememberScrollState())`. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<marking width>.dp)`/`height(<marking height>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
+              "notes": "The children go in `content`. With `spacing`, pass `Arrangement.spacedBy(<spacing>.dp)` in place of `verticalArrangement` (to keep Center or Bottom use `Arrangement.spacedBy(<spacing>.dp, Alignment.CenterVertically)` or `Alignment.Bottom`). Build the `modifier` in the order size, `background`, `padding` and, with `scroll = true`, `Modifier.verticalScroll(rememberScrollState())`. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
               "ignore": ["modifier"],
               "signature": "signatures/column.compose.json"
             }
@@ -1863,7 +2336,14 @@
               "type": "enum",
               "default": "fill",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available width and fixed uses the marking's width (dp)."
+              "description": "wrap fits the content, fill takes all the available width and fixed uses Fixed width (dp)."
+            },
+            {
+              "key": "fixedWidth",
+              "label": "Fixed width (dp)",
+              "type": "number",
+              "visibleWhen": { "width": "fixed" },
+              "description": "Width in dp when Width is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "height",
@@ -1871,20 +2351,20 @@
               "type": "enum",
               "default": "fill",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available height and fixed uses the marking's height (dp)."
+              "description": "wrap fits the content, fill takes all the available height and fixed uses Fixed height (dp)."
+            },
+            {
+              "key": "fixedHeight",
+              "label": "Fixed height (dp)",
+              "type": "number",
+              "visibleWhen": { "height": "fixed" },
+              "description": "Height in dp when Height is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "weight",
               "label": "Weight",
               "type": "number",
-              "description": "Share of the leftover space in a Row or Column (Modifier.weight). Empty = no weight.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: the drawing does not apply the `weight`; mark the real width (or height) of the marking",
-                  "ref": "docs/lazy-column.md"
-                }
-              ]
+              "description": "Share of the leftover space in a Row or Column (Modifier.weight); the layout applies it to the main axis. Empty = no weight."
             },
             {
               "key": "horizontal",
@@ -1934,7 +2414,7 @@
                   "End": "Alignment.End"
                 }
               },
-              "notes": "Each child marking becomes an `item { … }` in `content` (equal, repeated children become `items(list) { … }`). `contentPadding` becomes `PaddingValues(<contentPadding>.dp)` and `spacing` becomes `Arrangement.spacedBy(<spacing>.dp)` in place of `verticalArrangement`. The list needs a bounded height (`fill`, `fixed` or `weight`). Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<marking width>.dp)`/`height(<marking height>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
+              "notes": "Each child marking becomes an `item { … }` in `content` (equal, repeated children become `items(list) { … }`). `contentPadding` becomes `PaddingValues(<contentPadding>.dp)` and `spacing` becomes `Arrangement.spacedBy(<spacing>.dp)` in place of `verticalArrangement`. The list needs a bounded height (`fill`, `fixed` or `weight`). Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
               "ignore": ["modifier", "flingBehavior", "overscrollEffect"],
               "signature": "signatures/lazy-column.compose.json",
               "calls": {
@@ -2028,7 +2508,14 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available width and fixed uses the marking's width (dp)."
+              "description": "wrap fits the content, fill takes all the available width and fixed uses Fixed width (dp)."
+            },
+            {
+              "key": "fixedWidth",
+              "label": "Fixed width (dp)",
+              "type": "number",
+              "visibleWhen": { "width": "fixed" },
+              "description": "Width in dp when Width is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "height",
@@ -2036,20 +2523,20 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available height and fixed uses the marking's height (dp)."
+              "description": "wrap fits the content, fill takes all the available height and fixed uses Fixed height (dp)."
+            },
+            {
+              "key": "fixedHeight",
+              "label": "Fixed height (dp)",
+              "type": "number",
+              "visibleWhen": { "height": "fixed" },
+              "description": "Height in dp when Height is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "weight",
               "label": "Weight",
               "type": "number",
-              "description": "Share of the leftover space in a Row or Column (Modifier.weight). Empty = no weight.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: the drawing does not apply the `weight`; mark the real width (or height) of the marking",
-                  "ref": "docs/lazy-row.md"
-                }
-              ]
+              "description": "Share of the leftover space in a Row or Column (Modifier.weight); the layout applies it to the main axis. Empty = no weight."
             },
             {
               "key": "horizontal",
@@ -2099,7 +2586,7 @@
                   "Bottom": "Alignment.Bottom"
                 }
               },
-              "notes": "Each child marking becomes an `item { … }` in `content` (equal, repeated children become `items(list) { … }`). `contentPadding` becomes `PaddingValues(<contentPadding>.dp)` and `spacing` becomes `Arrangement.spacedBy(<spacing>.dp)` in place of `horizontalArrangement`. The list needs a bounded width (`fill` or `fixed`). Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<marking width>.dp)`/`height(<marking height>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
+              "notes": "Each child marking becomes an `item { … }` in `content` (equal, repeated children become `items(list) { … }`). `contentPadding` becomes `PaddingValues(<contentPadding>.dp)` and `spacing` becomes `Arrangement.spacedBy(<spacing>.dp)` in place of `horizontalArrangement`. The list needs a bounded width (`fill` or `fixed`). Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
               "ignore": ["modifier", "flingBehavior", "overscrollEffect"],
               "signature": "signatures/lazy-row.compose.json",
               "calls": {
@@ -2176,7 +2663,14 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available width and fixed uses the marking's width (dp)."
+              "description": "wrap fits the content, fill takes all the available width and fixed uses Fixed width (dp)."
+            },
+            {
+              "key": "fixedWidth",
+              "label": "Fixed width (dp)",
+              "type": "number",
+              "visibleWhen": { "width": "fixed" },
+              "description": "Width in dp when Width is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "height",
@@ -2184,20 +2678,20 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available height and fixed uses the marking's height (dp)."
+              "description": "wrap fits the content, fill takes all the available height and fixed uses Fixed height (dp)."
+            },
+            {
+              "key": "fixedHeight",
+              "label": "Fixed height (dp)",
+              "type": "number",
+              "visibleWhen": { "height": "fixed" },
+              "description": "Height in dp when Height is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "weight",
               "label": "Weight",
               "type": "number",
-              "description": "Share of the leftover space in a Row or Column (Modifier.weight). Empty = no weight.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: the drawing does not apply the `weight`; mark the real width (or height) of the marking",
-                  "ref": "docs/lazy-vertical-grid.md"
-                }
-              ]
+              "description": "Share of the leftover space in a Row or Column (Modifier.weight); the layout applies it to the main axis. Empty = no weight."
             },
             {
               "key": "horizontal",
@@ -2239,7 +2733,7 @@
             "compose": {
               "symbol": "androidx.compose.foundation.lazy.grid.LazyVerticalGrid",
               "path": "compose/foundation/foundation/src/commonMain/kotlin/androidx/compose/foundation/lazy/grid/LazyGridDsl.kt",
-              "notes": "Pass `columns = GridCells.Fixed(<columns>)`; with `minColumnWidth` filled use `GridCells.Adaptive(<minColumnWidth>.dp)` instead. Each child marking becomes an `item { … }` (equal, repeated children become `items(list) { … }`). `verticalSpacing` and `horizontalSpacing` become `Arrangement.spacedBy(<n>.dp)` in `verticalArrangement` and `horizontalArrangement`, and `contentPadding` becomes `PaddingValues(<contentPadding>.dp)`; the grid needs a bounded height. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<marking width>.dp)`/`height(<marking height>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
+              "notes": "Pass `columns = GridCells.Fixed(<columns>)`; with `minColumnWidth` filled use `GridCells.Adaptive(<minColumnWidth>.dp)` instead. Each child marking becomes an `item { … }` (equal, repeated children become `items(list) { … }`). `verticalSpacing` and `horizontalSpacing` become `Arrangement.spacedBy(<n>.dp)` in `verticalArrangement` and `horizontalArrangement`, and `contentPadding` becomes `PaddingValues(<contentPadding>.dp)`; the grid needs a bounded height. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
               "ignore": ["modifier", "flingBehavior", "overscrollEffect"],
               "signature": "signatures/lazy-vertical-grid.compose.json",
               "params": {
@@ -2389,7 +2883,14 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available width and fixed uses the marking's width (dp)."
+              "description": "wrap fits the content, fill takes all the available width and fixed uses Fixed width (dp)."
+            },
+            {
+              "key": "fixedWidth",
+              "label": "Fixed width (dp)",
+              "type": "number",
+              "visibleWhen": { "width": "fixed" },
+              "description": "Width in dp when Width is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "height",
@@ -2397,20 +2898,20 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available height and fixed uses the marking's height (dp)."
+              "description": "wrap fits the content, fill takes all the available height and fixed uses Fixed height (dp)."
+            },
+            {
+              "key": "fixedHeight",
+              "label": "Fixed height (dp)",
+              "type": "number",
+              "visibleWhen": { "height": "fixed" },
+              "description": "Height in dp when Height is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "weight",
               "label": "Weight",
               "type": "number",
-              "description": "Share of the leftover space in a Row or Column (Modifier.weight). Empty = no weight.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: the drawing does not apply the `weight`; mark the real width (or height) of the marking",
-                  "ref": "docs/flow-row.md"
-                }
-              ]
+              "description": "Share of the leftover space in a Row or Column (Modifier.weight); the layout applies it to the main axis. Empty = no weight."
             }
           ],
           "code": {
@@ -2447,7 +2948,7 @@
                   "Bottom": "Alignment.Bottom"
                 }
               },
-              "notes": "The children go in `content`. `spacing` and `verticalSpacing` become `Arrangement.spacedBy(<n>.dp)` in `horizontalArrangement` and `verticalArrangement`; `maxItemsInEachRow` and `maxLines` are emitted only when filled, and `padding` becomes `Modifier.padding(<padding>.dp)`. Use the overload without the `overflow` parameter, which is the stable one. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<marking width>.dp)`/`height(<marking height>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
+              "notes": "The children go in `content`. `spacing` and `verticalSpacing` become `Arrangement.spacedBy(<n>.dp)` in `horizontalArrangement` and `verticalArrangement`; `maxItemsInEachRow` and `maxLines` are emitted only when filled, and `padding` becomes `Modifier.padding(<padding>.dp)`. Use the overload without the `overflow` parameter, which is the stable one. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
               "ignore": ["modifier"],
               "signature": "signatures/flow-row.compose.json"
             }
@@ -2501,7 +3002,14 @@
               "type": "enum",
               "default": "fixed",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available width and fixed uses the marking's width (dp)."
+              "description": "wrap fits the content, fill takes all the available width and fixed uses Fixed width (dp)."
+            },
+            {
+              "key": "fixedWidth",
+              "label": "Fixed width (dp)",
+              "type": "number",
+              "visibleWhen": { "width": "fixed" },
+              "description": "Width in dp when Width is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "height",
@@ -2509,27 +3017,27 @@
               "type": "enum",
               "default": "fixed",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available height and fixed uses the marking's height (dp)."
+              "description": "wrap fits the content, fill takes all the available height and fixed uses Fixed height (dp)."
+            },
+            {
+              "key": "fixedHeight",
+              "label": "Fixed height (dp)",
+              "type": "number",
+              "visibleWhen": { "height": "fixed" },
+              "description": "Height in dp when Height is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "weight",
               "label": "Weight",
               "type": "number",
-              "description": "Share of the leftover space in a Row or Column (Modifier.weight). Empty = no weight.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: the drawing does not apply the `weight`; mark the real width (or height) of the marking",
-                  "ref": "docs/spacer.md"
-                }
-              ]
+              "description": "Share of the leftover space in a Row or Column (Modifier.weight); the layout applies it to the main axis. Empty = no weight."
             }
           ],
           "code": {
             "compose": {
               "symbol": "androidx.compose.foundation.layout.Spacer",
               "path": "compose/foundation/foundation-layout/src/commonMain/kotlin/androidx/compose/foundation/layout/Spacer.kt",
-              "notes": "`Spacer` only takes a `Modifier`: `fixed` becomes `Modifier.width(<marking width>.dp)`/`height(<marking height>.dp)`, `fill` becomes `fillMaxWidth()`/`fillMaxHeight()` and `weight` becomes `Modifier.weight(<weight>f)` (the common use, to push neighbors in a Row or Column). `wrap` takes no space; it has no children.",
+              "notes": "`Spacer` only takes a `Modifier`: `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)`, `fill` becomes `fillMaxWidth()`/`fillMaxHeight()` and `weight` becomes `Modifier.weight(<weight>f)` (the common use, to push neighbors in a Row or Column). `wrap` draws the type's 96 × 24 and emits `Spacer(Modifier)`, which takes no space; it has no children.",
               "ignore": ["modifier"],
               "signature": "signatures/spacer.compose.json"
             }
@@ -2599,7 +3107,14 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available width and fixed uses the marking's width (dp)."
+              "description": "wrap fits the content, fill takes all the available width and fixed uses Fixed width (dp)."
+            },
+            {
+              "key": "fixedWidth",
+              "label": "Fixed width (dp)",
+              "type": "number",
+              "visibleWhen": { "width": "fixed" },
+              "description": "Width in dp when Width is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "height",
@@ -2607,20 +3122,20 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available height and fixed uses the marking's height (dp)."
+              "description": "wrap fits the content, fill takes all the available height and fixed uses Fixed height (dp)."
+            },
+            {
+              "key": "fixedHeight",
+              "label": "Fixed height (dp)",
+              "type": "number",
+              "visibleWhen": { "height": "fixed" },
+              "description": "Height in dp when Height is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "weight",
               "label": "Weight",
               "type": "number",
-              "description": "Share of the leftover space in a Row or Column (Modifier.weight). Empty = no weight.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: the drawing does not apply the `weight`; mark the real width (or height) of the marking",
-                  "ref": "docs/horizontal-pager.md"
-                }
-              ]
+              "description": "Share of the leftover space in a Row or Column (Modifier.weight); the layout applies it to the main axis. Empty = no weight."
             },
             {
               "key": "horizontal",
@@ -2661,7 +3176,7 @@
                   "Bottom": "Alignment.Bottom"
                 }
               },
-              "notes": "Each child marking is a page: create `val pagerState = rememberPagerState(pageCount = { <number of children> })`, pass `state = pagerState` and pick the child by index in `pageContent = { page -> … }`. `contentPadding` becomes `PaddingValues(<contentPadding>.dp)` and `pageSpacing` becomes `pageSpacing = <pageSpacing>.dp`. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<marking width>.dp)`/`height(<marking height>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
+              "notes": "Each child marking is a page: create `val pagerState = rememberPagerState(pageCount = { <number of children> })`, pass `state = pagerState` and pick the child by index in `pageContent = { page -> … }`. `contentPadding` becomes `PaddingValues(<contentPadding>.dp)` and `pageSpacing` becomes `pageSpacing = <pageSpacing>.dp`. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
               "ignore": [
                 "modifier",
                 "flingBehavior",
@@ -2825,7 +3340,14 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available width and fixed uses the marking's width (dp)."
+              "description": "wrap fits the content, fill takes all the available width and fixed uses Fixed width (dp)."
+            },
+            {
+              "key": "fixedWidth",
+              "label": "Fixed width (dp)",
+              "type": "number",
+              "visibleWhen": { "width": "fixed" },
+              "description": "Width in dp when Width is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "height",
@@ -2833,20 +3355,20 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available height and fixed uses the marking's height (dp)."
+              "description": "wrap fits the content, fill takes all the available height and fixed uses Fixed height (dp)."
+            },
+            {
+              "key": "fixedHeight",
+              "label": "Fixed height (dp)",
+              "type": "number",
+              "visibleWhen": { "height": "fixed" },
+              "description": "Height in dp when Height is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "weight",
               "label": "Weight",
               "type": "number",
-              "description": "Share of the leftover space in a Row or Column (Modifier.weight). Empty = no weight.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: the drawing does not apply the `weight`; mark the real width (or height) of the marking",
-                  "ref": "docs/text.md"
-                }
-              ]
+              "description": "Share of the leftover space in a Row or Column (Modifier.weight); the layout applies it to the main axis. Empty = no weight."
             },
             {
               "key": "fontSize",
@@ -2961,7 +3483,7 @@
                   "Justify": "TextAlign.Justify"
                 }
               },
-              "notes": "`color` and `textAlign` are emitted only when filled; with `maxLines`, consider `overflow = TextOverflow.Ellipsis`. If the app uses string resources, `text` becomes `stringResource(R.string.x)`. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<marking width>.dp)`/`height(<marking height>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
+              "notes": "`color` and `textAlign` are emitted only when filled; with `maxLines`, consider `overflow = TextOverflow.Ellipsis`. If the app uses string resources, `text` becomes `stringResource(R.string.x)`. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
               "ignore": ["modifier"],
               "signature": "signatures/text.compose.json",
               "formats": {
@@ -3413,7 +3935,14 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available width and fixed uses the marking's width (dp)."
+              "description": "wrap fits the content, fill takes all the available width and fixed uses Fixed width (dp)."
+            },
+            {
+              "key": "fixedWidth",
+              "label": "Fixed width (dp)",
+              "type": "number",
+              "visibleWhen": { "width": "fixed" },
+              "description": "Width in dp when Width is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "height",
@@ -3421,20 +3950,20 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available height and fixed uses the marking's height (dp)."
+              "description": "wrap fits the content, fill takes all the available height and fixed uses Fixed height (dp)."
+            },
+            {
+              "key": "fixedHeight",
+              "label": "Fixed height (dp)",
+              "type": "number",
+              "visibleWhen": { "height": "fixed" },
+              "description": "Height in dp when Height is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "weight",
               "label": "Weight",
               "type": "number",
-              "description": "Share of the leftover space in a Row or Column (Modifier.weight). Empty = no weight.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: the drawing does not apply the `weight`; mark the real width (or height) of the marking",
-                  "ref": "docs/image.md"
-                }
-              ]
+              "description": "Share of the leftover space in a Row or Column (Modifier.weight); the layout applies it to the main axis. Empty = no weight."
             },
             {
               "key": "alpha",
@@ -3470,7 +3999,7 @@
                   "None": "ContentScale.None"
                 }
               },
-              "notes": "`Image` takes a `Painter`: a local image is `Image(painter = painterResource(R.drawable.x), contentDescription, contentScale)`; the remote `url` uses the app's image loader (for example Coil `AsyncImage(model = <url>, contentDescription, contentScale)`), which lives outside androidx and this library. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<marking width>.dp)`/`height(<marking height>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
+              "notes": "`Image` takes a `Painter`: a local image is `Image(painter = painterResource(R.drawable.x), contentDescription, contentScale)`; the remote `url` uses the app's image loader (for example Coil `AsyncImage(model = <url>, contentDescription, contentScale)`), which lives outside androidx and this library. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
               "ignore": ["modifier"],
               "signature": "signatures/image.compose.json"
             }
@@ -5013,7 +5542,14 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available width and fixed uses the marking's width (dp)."
+              "description": "wrap fits the content, fill takes all the available width and fixed uses Fixed width (dp)."
+            },
+            {
+              "key": "fixedWidth",
+              "label": "Fixed width (dp)",
+              "type": "number",
+              "visibleWhen": { "width": "fixed" },
+              "description": "Width in dp when Width is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "height",
@@ -5021,20 +5557,20 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available height and fixed uses the marking's height (dp)."
+              "description": "wrap fits the content, fill takes all the available height and fixed uses Fixed height (dp)."
+            },
+            {
+              "key": "fixedHeight",
+              "label": "Fixed height (dp)",
+              "type": "number",
+              "visibleWhen": { "height": "fixed" },
+              "description": "Height in dp when Height is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "weight",
               "label": "Weight",
               "type": "number",
-              "description": "Share of the leftover space in a Row or Column (Modifier.weight). Empty = no weight.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: the drawing does not apply the `weight`; mark the real width (or height) of the marking",
-                  "ref": "docs/button.md"
-                }
-              ]
+              "description": "Share of the leftover space in a Row or Column (Modifier.weight); the layout applies it to the main axis. Empty = no weight."
             },
             {
               "key": "shape",
@@ -5334,7 +5870,7 @@
                 "horizontal": "contentPadding.horizontal",
                 "vertical": "contentPadding.vertical"
               },
-              "notes": "`onClick` connects to the screen's logic and the text goes in `content = { Text(<label>) }`. With `icon` filled, put `Icon(Icons.Filled.<icon>, contentDescription = null, Modifier.size(ButtonDefaults.IconSize))` and `Spacer(Modifier.size(ButtonDefaults.IconSpacing))` before the text. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<marking width>.dp)`/`height(<marking height>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
+              "notes": "`onClick` connects to the screen's logic and the text goes in `content = { Text(<label>) }`. With `icon` filled, put `Icon(Icons.Filled.<icon>, contentDescription = null, Modifier.size(ButtonDefaults.IconSize))` and `Spacer(Modifier.size(ButtonDefaults.IconSpacing))` before the text. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
               "variants": {
                 "field": "style",
                 "cases": {
@@ -7156,7 +7692,14 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available width and fixed uses the marking's width (dp)."
+              "description": "wrap fits the content, fill takes all the available width and fixed uses Fixed width (dp)."
+            },
+            {
+              "key": "fixedWidth",
+              "label": "Fixed width (dp)",
+              "type": "number",
+              "visibleWhen": { "width": "fixed" },
+              "description": "Width in dp when Width is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "height",
@@ -7164,20 +7707,20 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available height and fixed uses the marking's height (dp)."
+              "description": "wrap fits the content, fill takes all the available height and fixed uses Fixed height (dp)."
+            },
+            {
+              "key": "fixedHeight",
+              "label": "Fixed height (dp)",
+              "type": "number",
+              "visibleWhen": { "height": "fixed" },
+              "description": "Height in dp when Height is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "weight",
               "label": "Weight",
               "type": "number",
-              "description": "Share of the leftover space in a Row or Column (Modifier.weight). Empty = no weight.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: the drawing does not apply the `weight`; mark the real width (or height) of the marking",
-                  "ref": "docs/text-field.md"
-                }
-              ]
+              "description": "Share of the leftover space in a Row or Column (Modifier.weight); the layout applies it to the main axis. Empty = no weight."
             },
             {
               "key": "readOnly",
@@ -7233,7 +7776,7 @@
                 "suffix": "suffix",
                 "supportingText": "supportingText"
               },
-              "notes": "`value` and `onValueChange` connect to a screen state. Filled `label`, `placeholder` and `supportingText` become `{ Text(<field>) }`; `leadingIcon` and `trailingIcon` become `{ Icon(Icons.Filled.<name>, contentDescription = <leadingIconDescription or trailingIconDescription>) }` (`null` when the description is empty). `maxLines` is emitted only when filled; filled and outlined do not require an opt-in. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<marking width>.dp)`/`height(<marking height>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow). The trailing icon is the action (clear, show the password): its description is required by the accessibility audit; the leading one is decorative when it has no description.",
+              "notes": "`value` and `onValueChange` connect to a screen state. Filled `label`, `placeholder` and `supportingText` become `{ Text(<field>) }`; `leadingIcon` and `trailingIcon` become `{ Icon(Icons.Filled.<name>, contentDescription = <leadingIconDescription or trailingIconDescription>) }` (`null` when the description is empty). `maxLines` is emitted only when filled; filled and outlined do not require an opt-in. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow). The trailing icon is the action (clear, show the password): its description is required by the accessibility audit; the leading one is decorative when it has no description.",
               "variants": {
                 "field": "style",
                 "cases": {
@@ -11996,6 +12539,14 @@
             "label": {
               "fields": ["label"]
             },
+            "variants": {
+              "field": "style",
+              "cases": {
+                "filter": { "role": "checkbox" },
+                "filter-elevated": { "role": "checkbox" },
+                "input": { "role": "checkbox" }
+              }
+            },
             "parts": [
               {
                 "id": "leadingIcon",
@@ -12082,7 +12633,14 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available width and fixed uses the marking's width (dp)."
+              "description": "wrap fits the content, fill takes all the available width and fixed uses Fixed width (dp)."
+            },
+            {
+              "key": "fixedWidth",
+              "label": "Fixed width (dp)",
+              "type": "number",
+              "visibleWhen": { "width": "fixed" },
+              "description": "Width in dp when Width is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "height",
@@ -12090,20 +12648,20 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available height and fixed uses the marking's height (dp)."
+              "description": "wrap fits the content, fill takes all the available height and fixed uses Fixed height (dp)."
+            },
+            {
+              "key": "fixedHeight",
+              "label": "Fixed height (dp)",
+              "type": "number",
+              "visibleWhen": { "height": "fixed" },
+              "description": "Height in dp when Height is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "weight",
               "label": "Weight",
               "type": "number",
-              "description": "Share of the leftover space in a Row or Column (Modifier.weight). Empty = no weight.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: the drawing does not apply the `weight`; mark the real width (or height) of the marking",
-                  "ref": "docs/card.md"
-                }
-              ]
+              "description": "Share of the leftover space in a Row or Column (Modifier.weight); the layout applies it to the main axis. Empty = no weight."
             },
             {
               "key": "shape",
@@ -12379,7 +12937,7 @@
             "compose": {
               "symbol": "androidx.compose.material3.Card",
               "path": "compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Card.kt",
-              "notes": "The content goes in `content` (a Column): `media` at the top, then `title`, `subtitle` and `supportingText` in `Text`. A remote `media` uses the app's image loader (for example Coil `AsyncImage(model = <media>, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth())`), outside androidx. A clickable card uses the overload with `onClick`. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<marking width>.dp)`/`height(<marking height>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
+              "notes": "The content goes in `content` (a Column): `media` at the top, then `title`, `subtitle` and `supportingText` in `Text`. A remote `media` uses the app's image loader (for example Coil `AsyncImage(model = <media>, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth())`), outside androidx. A clickable card uses the overload with `onClick`. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
               "variants": {
                 "field": "style",
                 "cases": {
@@ -17247,20 +17805,20 @@
               "type": "enum",
               "default": "fill",
               "options": ["wrap", "fill", "fixed"],
-              "description": "fill takes all the available width, wrap uses the Compose minimum width and fixed uses the marking's width (dp)."
+              "description": "fill takes all the available width, wrap uses the Compose minimum width and fixed uses Fixed width (dp)."
+            },
+            {
+              "key": "fixedWidth",
+              "label": "Fixed width (dp)",
+              "type": "number",
+              "visibleWhen": { "width": "fixed" },
+              "description": "Width in dp when Width is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "weight",
               "label": "Weight",
               "type": "number",
-              "description": "Share of the leftover space in a Row or Column (Modifier.weight). Empty = no weight.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: the drawing does not apply the `weight`; mark the real width (or height) of the marking",
-                  "ref": "docs/slider.md"
-                }
-              ]
+              "description": "Share of the leftover space in a Row or Column (Modifier.weight); the layout applies it to the main axis. Empty = no weight."
             },
             {
               "key": "thumbColor",
@@ -17722,13 +18280,13 @@
                 "disabledInactiveTrackColor": "colors.disabledInactiveTrackColor",
                 "disabledInactiveTickColor": "colors.disabledInactiveTickColor"
               },
-              "notes": "`Slider(value = <value>f, onValueChange = { … })`: `value` and `onValueChange` connect to a screen state, `valueRange` stays at the default `0f..1f` and `steps` is emitted only when filled and greater than 0; `onValueChangeFinished` is optional. Use the stable overload `(value, onValueChange, modifier, enabled, valueRange, steps, onValueChangeFinished, colors, interactionSource)`: the ones that take `SliderState` or the `thumb` and `track` slots require `@OptIn(ExperimentalMaterial3Api::class)` and are not the ones indicated here. Size: `fill` becomes `Modifier.fillMaxWidth()`, `fixed` becomes `Modifier.width(<marking width>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
+              "notes": "`Slider(value = <value>f, onValueChange = { … })`: `value` and `onValueChange` connect to a screen state, `valueRange` stays at the default `0f..1f` and `steps` is emitted only when filled and greater than 0; `onValueChangeFinished` is optional. Use the stable overload `(value, onValueChange, modifier, enabled, valueRange, steps, onValueChangeFinished, colors, interactionSource)`: the ones that take `SliderState` or the `thumb` and `track` slots require `@OptIn(ExperimentalMaterial3Api::class)` and are not the ones indicated here. Size: `fill` becomes `Modifier.fillMaxWidth()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
               "variants": {
                 "field": "type",
                 "cases": {
                   "range": {
                     "symbol": "androidx.compose.material3.RangeSlider",
-                    "notes": "`RangeSlider(value = <valueStart>f..<valueEnd>f, onValueChange = { range -> … })`: the value is a `ClosedFloatingPointRange<Float>` (`range.start`, `range.endInclusive`) connected to a screen state, with `valueRange = 0f..1f`. Use the stable overload `(value, onValueChange, …, steps, onValueChangeFinished, colors)`; the one that takes `RangeSliderState` requires `@OptIn(ExperimentalMaterial3Api::class)` and is not the one indicated here. Size: `fill` becomes `Modifier.fillMaxWidth()`, `fixed` becomes `Modifier.width(<marking width>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
+                    "notes": "`RangeSlider(value = <valueStart>f..<valueEnd>f, onValueChange = { range -> … })`: the value is a `ClosedFloatingPointRange<Float>` (`range.start`, `range.endInclusive`) connected to a screen state, with `valueRange = 0f..1f`. Use the stable overload `(value, onValueChange, …, steps, onValueChangeFinished, colors)`; the one that takes `RangeSliderState` requires `@OptIn(ExperimentalMaterial3Api::class)` and is not the one indicated here. Size: `fill` becomes `Modifier.fillMaxWidth()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
                     "ignore": ["modifier"],
                     "signature": "signatures/slider.range.compose.json"
                   }
@@ -18601,7 +19159,14 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available width and fixed uses the marking's width (dp)."
+              "description": "wrap fits the content, fill takes all the available width and fixed uses Fixed width (dp)."
+            },
+            {
+              "key": "fixedWidth",
+              "label": "Fixed width (dp)",
+              "type": "number",
+              "visibleWhen": { "width": "fixed" },
+              "description": "Width in dp when Width is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "height",
@@ -18609,20 +19174,20 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available height and fixed uses the marking's height (dp)."
+              "description": "wrap fits the content, fill takes all the available height and fixed uses Fixed height (dp)."
+            },
+            {
+              "key": "fixedHeight",
+              "label": "Fixed height (dp)",
+              "type": "number",
+              "visibleWhen": { "height": "fixed" },
+              "description": "Height in dp when Height is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "weight",
               "label": "Weight",
               "type": "number",
-              "description": "Share of the leftover space in a Row or Column (Modifier.weight). Empty = no weight.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: the drawing does not apply the `weight`; mark the real width (or height) of the marking",
-                  "ref": "docs/search-bar.md"
-                }
-              ]
+              "description": "Share of the leftover space in a Row or Column (Modifier.weight); the layout applies it to the main axis. Empty = no weight."
             },
             {
               "key": "interaction",
@@ -18752,7 +19317,7 @@
                 "tonalElevation": "tonalElevation",
                 "shadowElevation": "shadowElevation"
               },
-              "notes": "Requires @OptIn(ExperimentalMaterial3Api::class): the whole SearchBar family is experimental at the pinned commit. Use the `SearchBar(inputField, expanded, onExpandedChange, …, content)` overload; the overloads with `query` and `active` are `@Deprecated`. The field goes in `inputField = { SearchBarDefaults.InputField(query = <query>, onQueryChange = …, onSearch = …, expanded = <expanded>, onExpandedChange = …, placeholder = { Text(<placeholder>) }, leadingIcon = { Icon(Icons.Filled.<leadingIcon>, contentDescription = <leadingIconDescription>) }, trailingIcon = { Icon(Icons.Filled.<trailingIcon>, contentDescription = <trailingIconDescription>) }) }`, with `query` and `expanded` connected to screen states; `placeholder`, `leadingIcon` and `trailingIcon` are emitted only when filled. The child markings (results and suggestions) go in `content = { … }` (a Column), which only appears with `expanded = true`. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<marking width>.dp)`/`height(<marking height>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow). An empty description is `contentDescription = null`; the trailing icon is the action (clear the query) and its description is required by the accessibility audit.",
+              "notes": "Requires @OptIn(ExperimentalMaterial3Api::class): the whole SearchBar family is experimental at the pinned commit. Use the `SearchBar(inputField, expanded, onExpandedChange, …, content)` overload; the overloads with `query` and `active` are `@Deprecated`. The field goes in `inputField = { SearchBarDefaults.InputField(query = <query>, onQueryChange = …, onSearch = …, expanded = <expanded>, onExpandedChange = …, placeholder = { Text(<placeholder>) }, leadingIcon = { Icon(Icons.Filled.<leadingIcon>, contentDescription = <leadingIconDescription>) }, trailingIcon = { Icon(Icons.Filled.<trailingIcon>, contentDescription = <trailingIconDescription>) }) }`, with `query` and `expanded` connected to screen states; `placeholder`, `leadingIcon` and `trailingIcon` are emitted only when filled. The child markings (results and suggestions) go in `content = { … }` (a Column), which only appears with `expanded = true`. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow). An empty description is `contentDescription = null`; the trailing icon is the action (clear the query) and its description is required by the accessibility audit.",
               "variants": {
                 "field": "style",
                 "cases": {
@@ -24667,7 +25232,14 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available width and fixed uses the marking's width (dp)."
+              "description": "wrap fits the content, fill takes all the available width and fixed uses Fixed width (dp)."
+            },
+            {
+              "key": "fixedWidth",
+              "label": "Fixed width (dp)",
+              "type": "number",
+              "visibleWhen": { "width": "fixed" },
+              "description": "Width in dp when Width is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "height",
@@ -24675,20 +25247,20 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available height and fixed uses the marking's height (dp)."
+              "description": "wrap fits the content, fill takes all the available height and fixed uses Fixed height (dp)."
+            },
+            {
+              "key": "fixedHeight",
+              "label": "Fixed height (dp)",
+              "type": "number",
+              "visibleWhen": { "height": "fixed" },
+              "description": "Height in dp when Height is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "weight",
               "label": "Weight",
               "type": "number",
-              "description": "Share of the leftover space in a Row or Column (Modifier.weight). Empty = no weight.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: the drawing does not apply the `weight`; mark the real width (or height) of the marking",
-                  "ref": "docs/secure-text-field.md"
-                }
-              ]
+              "description": "Share of the leftover space in a Row or Column (Modifier.weight); the layout applies it to the main axis. Empty = no weight."
             },
             {
               "key": "shape",
@@ -24737,7 +25309,7 @@
                 "suffix": "suffix",
                 "supportingText": "supportingText"
               },
-              "notes": "Stable, no opt-in. Instead of `value`/`onValueChange`, the field takes `state = rememberTextFieldState()` (`androidx.compose.foundation.text.input.TextFieldState`), which holds the text; `hasText` only affects the drawing and is not a parameter. Filled `label`, `placeholder` and `supportingText` become `{ Text(<field>) }`; `leadingIcon` and `trailingIcon` become `{ Icon(Icons.Filled.<name>, contentDescription = <leadingIconDescription or trailingIconDescription>) }` (`null` when the description is empty) (to show and hide the password, connect the icon to a `textObfuscationMode` that toggles `TextObfuscationMode.Visible` and `TextObfuscationMode.RevealLastTyped`). Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<marking width>.dp)`/`height(<marking height>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow). The trailing icon is the action (clear, show the password): its description is required by the accessibility audit; the leading one is decorative when it has no description.",
+              "notes": "Stable, no opt-in. Instead of `value`/`onValueChange`, the field takes `state = rememberTextFieldState()` (`androidx.compose.foundation.text.input.TextFieldState`), which holds the text; `hasText` only affects the drawing and is not a parameter. Filled `label`, `placeholder` and `supportingText` become `{ Text(<field>) }`; `leadingIcon` and `trailingIcon` become `{ Icon(Icons.Filled.<name>, contentDescription = <leadingIconDescription or trailingIconDescription>) }` (`null` when the description is empty) (to show and hide the password, connect the icon to a `textObfuscationMode` that toggles `TextObfuscationMode.Visible` and `TextObfuscationMode.RevealLastTyped`). Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow). The trailing icon is the action (clear, show the password): its description is required by the accessibility audit; the leading one is decorative when it has no description.",
               "variants": {
                 "field": "style",
                 "cases": {
@@ -31087,7 +31659,14 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available width and fixed uses the marking's width (dp)."
+              "description": "wrap fits the content, fill takes all the available width and fixed uses Fixed width (dp)."
+            },
+            {
+              "key": "fixedWidth",
+              "label": "Fixed width (dp)",
+              "type": "number",
+              "visibleWhen": { "width": "fixed" },
+              "description": "Width in dp when Width is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "height",
@@ -31095,20 +31674,20 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available height and fixed uses the marking's height (dp)."
+              "description": "wrap fits the content, fill takes all the available height and fixed uses Fixed height (dp)."
+            },
+            {
+              "key": "fixedHeight",
+              "label": "Fixed height (dp)",
+              "type": "number",
+              "visibleWhen": { "height": "fixed" },
+              "description": "Height in dp when Height is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "weight",
               "label": "Weight",
               "type": "number",
-              "description": "Share of the leftover space in a Row or Column (Modifier.weight). Empty = no weight.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: the drawing does not apply the `weight`; mark the real width (or height) of the marking",
-                  "ref": "docs/carousel.md"
-                }
-              ]
+              "description": "Share of the leftover space in a Row or Column (Modifier.weight); the layout applies it to the main axis. Empty = no weight."
             },
             {
               "key": "userScrollEnabled",
@@ -31162,7 +31741,7 @@
                 "horizontal": "contentPadding.horizontal",
                 "vertical": "contentPadding.vertical"
               },
-              "notes": "Requires @OptIn(ExperimentalMaterial3Api::class) (the three carousels, the `CarouselState` and the `CarouselItemScope` are experimental at the pinned commit). `state = rememberCarouselState { <number of rows of items> }` (the `itemCount` is the trailing lambda) and `content = { index -> … }` draws the item `items[index]`, inside the `CarouselItemScope`: a remote image with the app's loader (for example Coil `AsyncImage(model = <image>, contentDescription = <label>, contentScale = ContentScale.Crop, modifier = Modifier.height(205.dp).maskClip(MaterialTheme.shapes.extraLarge))`, outside androidx); `maskClip` belongs to the item's scope and gives the clip that follows the scroll; a filled `label` becomes a `Text(<label>)` over the image, in a `Box`. The item width is a required parameter depending on the style: `preferredItemWidth = <preferredItemWidth>.dp` in multi-browse and `itemWidth = <itemWidth>.dp` in uncontained; centered-hero takes no width (the optional `maxItemWidth` is not mapped). `itemSpacing` becomes `<itemSpacing>.dp`. The height comes from the item (`Modifier.height(…)`), not from the carousel. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<marking width>.dp)`/`height(<marking height>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
+              "notes": "Requires @OptIn(ExperimentalMaterial3Api::class) (the three carousels, the `CarouselState` and the `CarouselItemScope` are experimental at the pinned commit). `state = rememberCarouselState { <number of rows of items> }` (the `itemCount` is the trailing lambda) and `content = { index -> … }` draws the item `items[index]`, inside the `CarouselItemScope`: a remote image with the app's loader (for example Coil `AsyncImage(model = <image>, contentDescription = <label>, contentScale = ContentScale.Crop, modifier = Modifier.height(205.dp).maskClip(MaterialTheme.shapes.extraLarge))`, outside androidx); `maskClip` belongs to the item's scope and gives the clip that follows the scroll; a filled `label` becomes a `Text(<label>)` over the image, in a `Box`. The item width is a required parameter depending on the style: `preferredItemWidth = <preferredItemWidth>.dp` in multi-browse and `itemWidth = <itemWidth>.dp` in uncontained; centered-hero takes no width (the optional `maxItemWidth` is not mapped). `itemSpacing` becomes `<itemSpacing>.dp`. The height comes from the item (`Modifier.height(…)`), not from the carousel. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
               "variants": {
                 "field": "style",
                 "cases": {
@@ -31337,7 +31916,14 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available width and fixed uses the marking's width (dp)."
+              "description": "wrap fits the content, fill takes all the available width and fixed uses Fixed width (dp)."
+            },
+            {
+              "key": "fixedWidth",
+              "label": "Fixed width (dp)",
+              "type": "number",
+              "visibleWhen": { "width": "fixed" },
+              "description": "Width in dp when Width is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "height",
@@ -31345,20 +31931,20 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available height and fixed uses the marking's height (dp)."
+              "description": "wrap fits the content, fill takes all the available height and fixed uses Fixed height (dp)."
+            },
+            {
+              "key": "fixedHeight",
+              "label": "Fixed height (dp)",
+              "type": "number",
+              "visibleWhen": { "height": "fixed" },
+              "description": "Height in dp when Height is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "weight",
               "label": "Weight",
               "type": "number",
-              "description": "Share of the leftover space in a Row or Column (Modifier.weight). Empty = no weight.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: the drawing does not apply the `weight`; mark the real width (or height) of the marking",
-                  "ref": "docs/pull-to-refresh.md"
-                }
-              ]
+              "description": "Share of the leftover space in a Row or Column (Modifier.weight); the layout applies it to the main axis. Empty = no weight."
             }
           ],
           "code": {
@@ -31382,7 +31968,7 @@
                   "BottomEnd": "Alignment.BottomEnd"
                 }
               },
-              "notes": "Stable, no opt-in. `isRefreshing` connects to a screen state (`var isRefreshing by remember { mutableStateOf(false) }`) and `onRefresh = { /* starts the refresh and sets isRefreshing to true; when done, back to false */ }`. The child markings form the `content` (a `BoxScope`) and must scroll (`LazyColumn` or `Modifier.verticalScroll`), because the gesture comes from nested scrolling. The `indicator` and the `state` (`rememberPullToRefreshState()`) stay at their defaults: the 40 dp circular indicator at the top. `contentAlignment` is the Box's own. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<marking width>.dp)`/`height(<marking height>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
+              "notes": "Stable, no opt-in. `isRefreshing` connects to a screen state (`var isRefreshing by remember { mutableStateOf(false) }`) and `onRefresh = { /* starts the refresh and sets isRefreshing to true; when done, back to false */ }`. The child markings form the `content` (a `BoxScope`) and must scroll (`LazyColumn` or `Modifier.verticalScroll`), because the gesture comes from nested scrolling. The `indicator` and the `state` (`rememberPullToRefreshState()`) stay at their defaults: the 40 dp circular indicator at the top. `contentAlignment` is the Box's own. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow).",
               "ignore": ["modifier"],
               "signature": "signatures/pull-to-refresh.compose.json"
             }
@@ -31642,7 +32228,14 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available width and fixed uses the marking's width (dp)."
+              "description": "wrap fits the content, fill takes all the available width and fixed uses Fixed width (dp)."
+            },
+            {
+              "key": "fixedWidth",
+              "label": "Fixed width (dp)",
+              "type": "number",
+              "visibleWhen": { "width": "fixed" },
+              "description": "Width in dp when Width is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "height",
@@ -31650,20 +32243,20 @@
               "type": "enum",
               "default": "wrap",
               "options": ["wrap", "fill", "fixed"],
-              "description": "wrap fits the content, fill takes all the available height and fixed uses the marking's height (dp)."
+              "description": "wrap fits the content, fill takes all the available height and fixed uses Fixed height (dp)."
+            },
+            {
+              "key": "fixedHeight",
+              "label": "Fixed height (dp)",
+              "type": "number",
+              "visibleWhen": { "height": "fixed" },
+              "description": "Height in dp when Height is fixed. Dragging the marking's edge writes it."
             },
             {
               "key": "weight",
               "label": "Weight",
               "type": "number",
-              "description": "Share of the leftover space in a Row or Column (Modifier.weight). Empty = no weight.",
-              "notices": [
-                {
-                  "kind": "diverges",
-                  "message": "compose: the drawing does not apply the `weight`; mark the real width (or height) of the marking",
-                  "ref": "docs/swipe-to-dismiss.md"
-                }
-              ]
+              "description": "Share of the leftover space in a Row or Column (Modifier.weight); the layout applies it to the main axis. Empty = no weight."
             },
             {
               "key": "gesturesEnabled",
@@ -31691,7 +32284,7 @@
                   "EndToStart": "SwipeToDismissBoxValue.EndToStart"
                 }
               },
-              "notes": "Stable, no opt-in. Use the overload with `onDismiss` (the one that only takes `content` and `backgroundContent` and reads `state.currentValue` is `@Deprecated`). `state = rememberSwipeToDismissBoxState(initialValue = <direction>)`: the `direction` field is the state's `initialValue` (it is not a parameter of `SwipeToDismissBox`) and, in general, stays at `Settled`; the two `enableDismiss…` are parameters of the box. `onDismiss = { value -> … }` removes the item (the app handles `StartToEnd` and `EndToStart`). `backgroundContent` (a `RowScope`) is the revealed background: a `Box(Modifier.fillMaxSize().background(<color>).padding(horizontal = 24.dp), contentAlignment = if (state.dismissDirection == SwipeToDismissBoxValue.StartToEnd) Alignment.CenterStart else Alignment.CenterEnd) { Icon(Icons.Filled.<icon>, contentDescription = <iconDescription>) }`; the background colors belong to the app. The `content` (a `RowScope`) is the item, usually a `ListItem` or `Card` (the child marking, or whatever the app already has). Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<marking width>.dp)`/`height(<marking height>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow). `iconDescription` is empty (`null`) when the icon is decorative.",
+              "notes": "Stable, no opt-in. Use the overload with `onDismiss` (the one that only takes `content` and `backgroundContent` and reads `state.currentValue` is `@Deprecated`). `state = rememberSwipeToDismissBoxState(initialValue = <direction>)`: the `direction` field is the state's `initialValue` (it is not a parameter of `SwipeToDismissBox`) and, in general, stays at `Settled`; the two `enableDismiss…` are parameters of the box. `onDismiss = { value -> … }` removes the item (the app handles `StartToEnd` and `EndToStart`). `backgroundContent` (a `RowScope`) is the revealed background: a `Box(Modifier.fillMaxSize().background(<color>).padding(horizontal = 24.dp), contentAlignment = if (state.dismissDirection == SwipeToDismissBoxValue.StartToEnd) Alignment.CenterStart else Alignment.CenterEnd) { Icon(Icons.Filled.<icon>, contentDescription = <iconDescription>) }`; the background colors belong to the app. The `content` (a `RowScope`) is the item, usually a `ListItem` or `Card` (the child marking, or whatever the app already has). Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside Row, Column or FlowRow). `iconDescription` is empty (`null`) when the icon is decorative.",
               "ignore": ["modifier"],
               "signature": "signatures/swipe-to-dismiss.compose.json",
               "calls": {
@@ -31777,7 +32370,7 @@
   "migrations": [
     {
       "from": 1,
-      "to": 20,
+      "to": 21,
       "steps": [
         {
           "op": "fill-field",
@@ -31801,7 +32394,7 @@
     },
     {
       "from": 2,
-      "to": 20,
+      "to": 21,
       "steps": [
         {
           "op": "fill-field",
@@ -31825,7 +32418,7 @@
     },
     {
       "from": 3,
-      "to": 20,
+      "to": 21,
       "steps": [
         {
           "op": "fill-field",
@@ -31849,7 +32442,7 @@
     },
     {
       "from": 4,
-      "to": 20,
+      "to": 21,
       "steps": [
         {
           "op": "fill-field",
@@ -31873,7 +32466,7 @@
     },
     {
       "from": 5,
-      "to": 20,
+      "to": 21,
       "steps": [
         {
           "op": "fill-field",

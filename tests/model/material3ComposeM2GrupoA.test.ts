@@ -4,13 +4,11 @@ import { describe, expect, it } from 'vitest';
 import { buildCatalog, findEntry } from '../../src/model/catalog';
 import { findSlot, resolveSlotLayout } from '../../src/model/components/arrange';
 import { defaultValues } from '../../src/model/libraryDrawing';
-import { SPEC_FILE, drawIn, files, solid, text } from '../support/material3Library';
+import { drawIn, files, solid, plainTokens } from '../support/material3Library';
 
 type Mode = 'light' | 'dark';
-const rawSpec = JSON.parse(text(SPEC_FILE)) as {
-  tokens: { values: Record<string, Record<Mode, string>> };
-};
-const token = (name: string, mode: Mode): string => rawSpec.tokens.values[name]![mode];
+const token = (name: string, mode: Mode): string =>
+  (plainTokens[name] as Record<Mode, string>)[mode];
 
 const catalog = buildCatalog(files);
 const entryOf = (id: string) => findEntry(catalog, id)!;

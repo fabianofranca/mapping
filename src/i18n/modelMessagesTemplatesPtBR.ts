@@ -266,6 +266,7 @@ export const templatePtBR: {
   'model.spec.exampleBothModes':
     'use "values" ou "system" com "file", não os dois modos juntos',
   'model.spec.exampleNoMode': 'precisa de "values" ou de "system" com "file"',
+  'model.spec.exampleNeedsValues': 'precisa de "values"',
   'model.spec.requiredWithFile': 'obrigatório com "file"',
   'model.spec.requiredWithSystem': 'obrigatório com "system"',
   'model.spec.exampleRefNoValue': 'campo "ref" não aceita valor em exemplo',

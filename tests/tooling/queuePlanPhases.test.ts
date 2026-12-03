@@ -173,13 +173,13 @@ describe('painel.py — the phases of the plan come in as todo (PF1)', () => {
     '(e) a context alone also completes the row and counts as not published',
     () => {
       oldQueue([{ issue: '#10', status: 'aguardando', plan: FICHA_3 }]);
-      const out = run('context', dir, '20');
+      const out = run('context', dir, '20000', '--threshold', '367000');
       expect(changed(out)).toContain('queue.json');
       expect(queueRow(dir, '#10').phases).toBe('D1:todo|D2:todo|D3:todo');
       const meta = json(dir, 'meta')[0] as { unpublished?: { files: string[] } };
       expect(meta.unpublished?.files).toContain('queue.json');
       // Already complete: the next context is quiet again and does not rewrite the queue.
-      const again = run('context', dir, '21');
+      const again = run('context', dir, '21000', '--threshold', '367000');
       expect(changed(again)).not.toContain('queue.json');
     },
     TIMEOUT,
