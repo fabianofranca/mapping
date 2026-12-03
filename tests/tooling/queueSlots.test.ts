@@ -623,7 +623,10 @@ describe('painel.py — append-only citations in the toca comparison (AO1, #2314
         '#2 arquivo src/a.ts com #1',
       );
     }
-    // another section of the same document still counts
+    // another section of the same document still counts: only the listed one leaves the comparison
+    expect(reason('docs/MCP.md#roots', 'docs/MCP.md#roots')).toBe(
+      '#2 arquivo docs/MCP.md#roots com #1',
+    );
     expect(reason('docs/MCP.md#installation', 'docs/MCP.md#roots')).toBe('#2 começa');
   }, 120_000);
 
