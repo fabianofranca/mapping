@@ -12,6 +12,7 @@ import {
   toSideRefs,
 } from './proposalValues';
 import { natureOf } from './nature';
+import { changeImageFile } from './proposalView';
 import { projectIndex } from './projectIndex';
 import type { Arrival, Arrow, JsonValue, Perspective, Project } from './types';
 
@@ -120,17 +121,17 @@ function indexOurs(changes: readonly Change[], base: Project, ours: Project): Ou
 // ---------------------------------------------------------------------------
 // Classifying theirs' changes (decisions 2 and 5)
 
-/** What the driver and the proposal cannot carry: a specialization's content, a repository, a container's image. */
-function unreviewable(c: Change): boolean {
-  if (
-    c.entity === 'specialization' ||
-    c.entity === 'platformRepo' ||
-    c.entity === 'docRepo'
-  ) {
-    return true;
-  }
+/**
+ * A change whose files the proposal does not carry unless the driver copies theirs': a specialization's
+ * content, a container's image. A repository (`platformRepo`, `docRepo`) carries only `{ localPath }`: no file.
+ */
+function needsFiles(c: Change): boolean {
+  if (c.entity === 'specialization') return true;
   return c.entity === 'image' && (c.field === 'file' || c.field === 'size');
 }
+
+/** What the proposal cannot carry in this merge: what needs files when `files` is off. */
+const unreviewable = (c: Change, files: boolean): boolean => !files && needsFiles(c);
 
 function removalVerdict(t: Change, own: readonly Change[], ours: OursIndex): Verdict {
   if (own.some((c) => c.kind === 'remove')) return 'already';
@@ -187,14 +188,14 @@ function dependencyVerdict(t: Change, ours: OursIndex, theirs: Project): Verdict
   return cited.some((r) => r.key.startsWith('specialization:')) ? 'kept' : 'conflict';
 }
 
-function classify(t: Change, ours: OursIndex, theirs: Project): Verdict {
+function classify(t: Change, ours: OursIndex, theirs: Project, files: boolean): Verdict {
   const own = ours.byEntity.get(ownKey(t)) ?? [];
   let verdict: Verdict;
   if (t.kind === 'remove') verdict = removalVerdict(t, own, ours);
   else if (t.kind === 'create') verdict = creationVerdict(t, own);
   else verdict = updateVerdict(t, own, ours, theirs);
   if (verdict === 'merge') verdict = dependencyVerdict(t, ours, theirs);
-  return verdict === 'conflict' && unreviewable(t) ? 'kept' : verdict;
+  return verdict === 'conflict' && unreviewable(t, files) ? 'kept' : verdict;
 }
 
 /**
@@ -240,9 +241,10 @@ function planChanges(
   theirsChanges: readonly Change[],
   ours: OursIndex,
   theirs: Project,
+  files: boolean,
 ): Plan {
   const verdicts = new Map(
-    theirsChanges.map((t) => [t.id, classify(t, ours, theirs)] as const),
+    theirsChanges.map((t) => [t.id, classify(t, ours, theirs, files)] as const),
   );
   propagate(theirsChanges, verdicts);
   const plan: Plan = { merging: [], conflicting: [], kept: [], already: 0 };
@@ -399,6 +401,39 @@ function withResurrection(
     (c) => !(c.kind === 'update' && back.replaced.has(ownKey(c))),
   );
   return numbered(back.creations, rest);
+}
+
+/**
+ * Without the driver's files, what the proposal would need a file for (a container creation the
+ * resurrection brings back with its image, a library) is kept as ours, with what depends on it:
+ * accepting a creation without its image would fail (`image-missing`).
+ */
+function withoutFileChanges(
+  conflicts: readonly Change[],
+  files: boolean,
+): { conflicts: Change[]; kept: MergeKept[] } {
+  const needing = files
+    ? []
+    : conflicts.filter(
+        (c) =>
+          changeImageFile(c) !== null ||
+          (c.entity === 'specialization' && c.kind !== 'remove'),
+      );
+  if (needing.length === 0) return { conflicts: [...conflicts], kept: [] };
+  const out = new Set([
+    ...needing.map((c) => c.id),
+    ...dependentChanges(
+      { changes: conflicts },
+      needing.map((c) => c.id),
+    ),
+  ]);
+  return {
+    conflicts: numbered(
+      [],
+      conflicts.filter((c) => !out.has(c.id)),
+    ),
+    kept: conflicts.filter((c) => out.has(c.id)).map(keptOf),
+  };
 }
 
 const CREATION_ORDER: readonly ChangeEntity[] = [
@@ -638,17 +673,28 @@ function fallbackResult(
   plan: Plan,
   whole: Whole,
   index: OursIndex,
+  files: boolean,
 ): MergeResult {
   const pending = theirsChanges.filter((c) => !oursHas(ours, c));
-  const reviewable = pending.filter((c) => !unreviewable(c));
-  const blocked = pending.filter(unreviewable).map(keptOf);
+  const reviewable = pending.filter((c) => !unreviewable(c, files));
+  const blocked = pending.filter((c) => unreviewable(c, files)).map(keptOf);
   const already = theirsChanges.length - pending.length;
   const keptKeys = new Set(plan.kept.map(keptKey));
   const conflicts = reviewable.filter((c) => !keptKeys.has(keptKey(keptOf(c))));
+  const settled = withoutFileChanges(
+    withResurrection(conflicts, index, ours, theirs, theirsChanges),
+    files,
+  );
   return {
     project: stamped(ours, ours, theirs),
-    conflicts: withResurrection(conflicts, index, ours, theirs, theirsChanges),
-    kept: uniqueKept([...plan.kept, ...blocked, ...whole.kept, ...whole.taken]),
+    conflicts: settled.conflicts,
+    kept: uniqueKept([
+      ...plan.kept,
+      ...blocked,
+      ...settled.kept,
+      ...whole.kept,
+      ...whole.taken,
+    ]),
     merged: already,
     fallback: true,
   };
@@ -669,29 +715,40 @@ function mergedChanges(base: Project, side: Project): Change[] {
  * Merges `ours` and `theirs`, two versions of the project that left `base`. All three must be the
  * same project (`project.id`); otherwise it is refused. See the file's header and decisions 1 to 9
  * of stage #3220.
+ *
+ * `options.files` (default `false`, stage #3231 decision 9): the caller can bring theirs' files
+ * (the images and library files the proposal would need) into the proposal's folder. With it, a
+ * conflicting container image and a library change are changes of the proposal; without it they,
+ * and what depends on them, stay in `kept`.
  */
 export function mergeProjects(
   base: Project,
   ours: Project,
   theirs: Project,
+  options: { readonly files?: boolean } = {},
 ): MergeResult | MergeRefused {
+  const files = options.files === true;
   if (base.project.id !== ours.project.id || ours.project.id !== theirs.project.id) {
     return { refused: 'different-projects' };
   }
   const oursChanges = mergedChanges(base, ours);
   const theirsChanges = mergedChanges(base, theirs);
   const index = indexOurs(oursChanges, base, ours);
-  const plan = planChanges(theirsChanges, index, theirs);
+  const plan = planChanges(theirsChanges, index, theirs, files);
   const patched = patchProject(ours, plan.merging);
   const whole = mergeWhole(patched.project, base, ours, theirs);
   const candidate = stamped(whole.project, ours, theirs);
   if (patched.problems.length > 0 || breaksInvariants(candidate, ours)) {
-    return fallbackResult(ours, theirs, theirsChanges, plan, whole, index);
+    return fallbackResult(ours, theirs, theirsChanges, plan, whole, index, files);
   }
+  const settled = withoutFileChanges(
+    withResurrection(plan.conflicting, index, ours, theirs, theirsChanges),
+    files,
+  );
   return {
     project: candidate,
-    conflicts: withResurrection(plan.conflicting, index, ours, theirs, theirsChanges),
-    kept: uniqueKept([...plan.kept, ...whole.kept]),
+    conflicts: settled.conflicts,
+    kept: uniqueKept([...plan.kept, ...settled.kept, ...whole.kept]),
     // What `mergeWhole` took from theirs (a rename of the project, a perspective, an arrow field) counts too.
     merged: plan.merging.length + plan.already + whole.taken.length,
     fallback: false,

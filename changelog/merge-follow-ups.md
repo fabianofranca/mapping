@@ -4,6 +4,10 @@
 
 - Records opened with the epic; each phase adds its own item.
 
+## Adicionado
+
+- A git merge where both branches replaced a screen image or updated a library puts it in the merge proposal, with theirs' files waiting in `proposals/<id>/`: you decide it in the app.
+
 ## Corrigido
 
 - A merge no longer lets a component created under a component the other side removed slip through: it now asks, and brings the removed parent back with it.
