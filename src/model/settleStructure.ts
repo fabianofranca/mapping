@@ -77,34 +77,77 @@ function cycleMembers(edges: ReadonlyMap<string, string>): Set<string> {
  * Reads the stored parents of the materialized markings of `list`: the valid ones (a parent that exists, is
  * another marking of the same container or page, is not floating or decorative, and is not in a cycle)
  * and the positions of the invalid ones. A floating marking never has a parent and is left to the settle.
+ * `byId`, when the caller has the markings by id and the ids are unique, spares the pass over the whole list: only
+ * the materialized markings are read (stage #3560, phase BL2).
  */
 export function storedStructure(
   list: readonly Marking[],
   materialized: ReadonlySet<string>,
+  byId: ReadonlyMap<string, Marking> | null = null,
 ): Structure {
   if (materialized.size === 0) return NO_STRUCTURE;
-  const byId = new Map<string, Marking>();
-  for (const m of list) if (!byId.has(m.id)) byId.set(m.id, m);
-  const edges = new Map<string, string>();
-  const withParent: number[] = [];
-  list.forEach((m, i) => {
-    if (m.parentId === null || m.floating || !materialized.has(m.id)) return;
-    withParent.push(i);
-    if (validEdge(m, byId.get(m.parentId))) edges.set(m.id, m.parentId);
-  });
+  const withParent = parentedMembers(list, materialized, byId);
   if (withParent.length === 0) return NO_STRUCTURE;
+  const edges = validEdges(
+    withParent.map((w) => w.m),
+    byId ?? firstById(list),
+  );
   // A cycle runs only through materialized markings: an observation parent has none above it.
   const among = new Map([...edges].filter(([, parent]) => edges.has(parent)));
   const cyclic = cycleMembers(among);
   const followers = new Map<string, string>();
   const invalid: number[] = [];
-  for (const i of withParent) {
-    const m = list[i] as Marking;
+  for (const { m, at } of withParent) {
     const parent = edges.get(m.id);
-    if (parent === undefined || cyclic.has(m.id)) invalid.push(i);
+    if (parent === undefined || cyclic.has(m.id))
+      invalid.push(at >= 0 ? at : list.indexOf(m));
     else followers.set(m.id, parent);
   }
-  return { followers, invalid };
+  return { followers, invalid: invalid.sort((a, b) => a - b) };
+}
+
+/** Child → parent of the markings whose stored parent is a valid one. */
+function validEdges(
+  members: readonly Marking[],
+  parentOf: ReadonlyMap<string, Marking>,
+): Map<string, string> {
+  const edges = new Map<string, string>();
+  for (const m of members) {
+    const parentId = m.parentId as string;
+    if (validEdge(m, parentOf.get(parentId))) edges.set(m.id, parentId);
+  }
+  return edges;
+}
+
+/** The materialized markings that have a stored parent, with their position in `list` (-1 when read by id). */
+function parentedMembers(
+  list: readonly Marking[],
+  materialized: ReadonlySet<string>,
+  byId: ReadonlyMap<string, Marking> | null,
+): { m: Marking; at: number }[] {
+  const out: { m: Marking; at: number }[] = [];
+  const consider = (m: Marking, at: number) => {
+    if (m.parentId !== null && !m.floating && materialized.has(m.id)) out.push({ m, at });
+  };
+  if (byId === null) list.forEach(consider);
+  else for (const m of materializedIn(byId, materialized)) consider(m, -1);
+  return out;
+}
+
+function firstById(list: readonly Marking[]): ReadonlyMap<string, Marking> {
+  const byId = new Map<string, Marking>();
+  for (const m of list) if (!byId.has(m.id)) byId.set(m.id, m);
+  return byId;
+}
+
+function* materializedIn(
+  byId: ReadonlyMap<string, Marking>,
+  materialized: ReadonlySet<string>,
+): Generator<Marking> {
+  for (const id of materialized) {
+    const m = byId.get(id);
+    if (m !== undefined) yield m;
+  }
 }
 
 /** The marking that decides the space of `id`: up the stored parents, the first one that is not a follower. */

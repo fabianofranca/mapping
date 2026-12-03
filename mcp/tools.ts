@@ -1,3 +1,4 @@
+import { isCancelled } from './cancel';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import {
@@ -79,6 +80,8 @@ async function respondTo(produce: () => Promise<Json>): Promise<ToolResult> {
   try {
     return { content: [{ type: 'text', text: JSON.stringify(await produce()) }] };
   } catch (error) {
+    // A cancelled request has nobody to answer: the SDK sends no response for an aborted one.
+    if (isCancelled(error)) throw error;
     return failure(error);
   }
 }
@@ -98,6 +101,7 @@ async function respondImageTo(produce: () => Promise<ImageResult>): Promise<Tool
       ],
     };
   } catch (error) {
+    if (isCancelled(error)) throw error;
     return failure(error);
   }
 }
@@ -842,9 +846,10 @@ export function registerTools(
       },
       annotations: READ_ONLY,
     },
-    ({ ref, project, proposal, operations, operationsFile, ...options }) =>
+    ({ ref, project, proposal, operations, operationsFile, ...rest }, extra) =>
       respondWithImage(async () => {
         const preview = { ref, project, proposal, operations, operationsFile };
+        const options = { ...rest, signal: extra.signal };
         if (hasPreview(preview)) {
           return previewMarking(roots, Date.now, preview, options, images);
         }
@@ -898,9 +903,10 @@ export function registerTools(
       },
       annotations: READ_ONLY,
     },
-    ({ ref, project, proposal, operations, operationsFile, compare, ...options }) =>
+    ({ ref, project, proposal, operations, operationsFile, compare, ...rest }, extra) =>
       respondWithImage(async () => {
         const preview = { ref, project, proposal, operations, operationsFile };
+        const options = { ...rest, signal: extra.signal };
         if (compare !== undefined) {
           const today = async (itemRef: string, name: string | undefined) => {
             const { item, container } = await containerOf(itemRef, name);
@@ -951,13 +957,14 @@ export function registerTools(
       },
       annotations: READ_ONLY,
     },
-    ({ project, ...args }) =>
+    ({ project, ...args }, extra) =>
       respond(async () =>
         planChanges(
           roots,
           await findProject(roots, project),
           await resolveOperations(roots, args),
           Date.now,
+          extra.signal,
         ),
       ),
   );
@@ -1015,16 +1022,19 @@ export function registerTools(
       },
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
     },
-    ({ operations: inline, operationsFile, ...args }) =>
+    ({ operations: inline, operationsFile, ...args }, extra) =>
       respond(async () =>
-        proposals.propose({
-          ...args,
-          operations: await resolveOperations(
-            roots,
-            { operations: inline, operationsFile },
-            MAX_WRITE_OPERATIONS,
-          ),
-        }),
+        proposals.propose(
+          {
+            ...args,
+            operations: await resolveOperations(
+              roots,
+              { operations: inline, operationsFile },
+              MAX_WRITE_OPERATIONS,
+            ),
+          },
+          extra.signal,
+        ),
       ),
   );
 
@@ -1057,16 +1067,21 @@ export function registerTools(
       },
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
     },
-    ({ ref, project, operations, operationsFile, ...args }) =>
+    ({ ref, project, operations, operationsFile, ...args }, extra) =>
       respond(async () =>
-        proposals.revise(ref, project, {
-          ...args,
-          operations: await resolveOptionalOperations(
-            roots,
-            { operations, operationsFile },
-            MAX_WRITE_OPERATIONS,
-          ),
-        }),
+        proposals.revise(
+          ref,
+          project,
+          {
+            ...args,
+            operations: await resolveOptionalOperations(
+              roots,
+              { operations, operationsFile },
+              MAX_WRITE_OPERATIONS,
+            ),
+          },
+          extra.signal,
+        ),
       ),
   );
 
@@ -1227,7 +1242,10 @@ export function registerTools(
       },
       annotations: READ_ONLY,
     },
-    (args) => respond(() => validateLibraryTool(roots, args, specSummary, pluginIssues)),
+    (args, extra) =>
+      respond(() =>
+        validateLibraryTool(roots, args, specSummary, pluginIssues, extra.signal),
+      ),
   );
 
   server.registerTool(
@@ -1465,6 +1483,6 @@ export function registerTools(
       },
       annotations: READ_ONLY,
     },
-    (args) => respond(() => measureComponent(roots, args)),
+    (args, extra) => respond(() => measureComponent(roots, args, extra.signal)),
   );
 }
