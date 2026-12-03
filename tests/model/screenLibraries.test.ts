@@ -69,10 +69,14 @@ describe.each(SCREEN_LIBRARIES)('the shared library $id', (lib: ScreenLibrary) =
     expect(report.warnings.map((e) => `${e.path}: ${e.message}`)).toEqual([]);
   });
 
-  it('is at formatVersion 28 and version 1, with the id of its folder', () => {
+  // `ui` is the reference of the format that stage #3585 added (`design` and `topics`: `formatVersion` 29, `version` 2);
+  // `blocks` stays at 28 and 1, because a library of an older version must keep working.
+  const PINNED = lib.id === 'ui' ? { formatVersion: 29, version: 2 } : { formatVersion: 28, version: 1 };
+
+  it(`is at formatVersion ${PINNED.formatVersion} and version ${PINNED.version}, with the id of its folder`, () => {
     expect(spec.format).toBe('mapping-spec');
-    expect(spec.formatVersion).toBe(28);
-    expect(spec.version).toBe(1);
+    expect(spec.formatVersion).toBe(PINNED.formatVersion);
+    expect(spec.version).toBe(PINNED.version);
     expect(spec.id).toBe(lib.id);
   });
 
@@ -556,6 +560,44 @@ describe('blocks: the types, fields, options and slots of decision 12', () => {
   });
 });
 
+describe('ui declares the design section and the document topics (stage #3585, decision 22)', () => {
+  const ui = readSpecJson(UI) as Json & {
+    design: {
+      spacing: { scale: unknown; screenMargin: { by: string } };
+      typography: { roles: unknown };
+      actions: { primary: { type: string; where?: Json }[] };
+      rules: Json[];
+    };
+    documents: { id: string; topics?: string[] }[];
+  };
+
+  it('has the four keys of design, in the forms the reference shows', () => {
+    expect(ui.design.spacing.scale).toEqual({ $tokens: 'space' });
+    expect(ui.design.spacing.screenMargin.by).toBe('window');
+    expect(ui.design.typography.roles).toEqual({ $tokens: 'type' });
+    expect(ui.design.actions.primary).toEqual([
+      { type: 'button', where: { variant: 'primary' } },
+      { type: 'floating-action' },
+    ]);
+  });
+
+  it('has one own rule in the topic spacing, one change with params and one with off', () => {
+    const own = ui.design.rules.filter((r) => 'id' in r);
+    const changes = ui.design.rules.filter((r) => 'overrides' in r);
+    expect(own).toHaveLength(1);
+    expect(own[0]).toMatchObject({ topic: 'spacing' });
+    expect(changes.filter((r) => 'params' in r)).toHaveLength(1);
+    expect(changes.filter((r) => r.off === true)).toHaveLength(1);
+  });
+
+  it('gives topics to its two documents', () => {
+    expect(Object.fromEntries(ui.documents.map((d) => [d.id, d.topics]))).toEqual({
+      conventions: ['spacing', 'layout', 'components'],
+      content: ['content'],
+    });
+  });
+});
+
 describe('blocks: the deny list of decision 12', () => {
   const DENY = [
     'description',
@@ -569,8 +611,9 @@ describe('blocks: the deny list of decision 12', () => {
     'appliesIn',
     'icons',
     'fonts',
-    // The roadmap's future keys: a later stage that names its key differently adds it here.
+    // The roadmap's keys: a later stage that names its key differently adds it here.
     'design',
+    'topics',
     'usage',
     'patterns',
   ];

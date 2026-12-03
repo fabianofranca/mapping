@@ -384,6 +384,41 @@ export const templatePtBR: {
   'model.spec.containerClassSetsShape':
     'deve ser uma lista de conjuntos de classes de contêiner',
   'model.spec.containerClassListShape': 'deve ser uma lista de classes',
+  // O `design` e os `topics` de um documento (`formatVersion` 29)
+  'model.spec.designKeyUnknown': 'chave desconhecida: {key}',
+  'model.spec.designShape': 'valor inválido; use {expected}',
+  'model.spec.designListMin': 'precisa de pelo menos {min} itens',
+  'model.spec.designGroupEmpty': 'o grupo de tokens "{group}" não tem nenhum token',
+  'model.spec.designGroupNotNumber':
+    'o token "{name}" do grupo "{group}" não é um número',
+  'model.spec.designGroupNotRole':
+    'o token "{name}" do grupo "{group}" não é um papel de tipografia (um composto com tamanho numérico, ou um número)',
+  'model.spec.tokenColorNotNumber':
+    'o token "{name}" é uma cor, mas aqui se espera um número',
+  'model.spec.tokenFamilyNotNumber':
+    'o token "{name}" é uma família de fonte, mas aqui se espera um número',
+  'model.spec.tokenCompositeNotNumber':
+    'o token "{name}" é um composto, mas aqui se espera um número',
+  'model.spec.designNotRole':
+    'o token "{name}" não é um papel de tipografia (um composto com tamanho numérico, ou um número)',
+  'model.spec.designMustBePositive': 'deve ser um número maior que 0',
+  'model.spec.designMustBeNonNegative': 'deve ser um número de 0 ou mais',
+  'model.spec.designClassSetUndeclared':
+    'o conjunto de classes de contêiner "{set}" não está declarado',
+  'model.spec.designClassUndeclared': 'o conjunto "{set}" não tem a classe "{class}"',
+  'model.spec.designTypeMissing': 'o tipo "{type}" não existe',
+  'model.spec.designFieldNotEnum': 'o tipo "{type}" não tem um campo enum "{key}"',
+  'model.spec.designOptionMissing': 'o campo "{key}" não tem a opção "{option}"',
+  'model.spec.designRuleIdInvalid': 'id de regra inválido; use lib.[a-z0-9][a-z0-9-]*',
+  'model.spec.designTopicUnknown': 'tópico desconhecido "{topic}"',
+  'model.spec.designTopicRepeated': 'tópico "{topic}" repetido',
+  'model.spec.designRuleChanged': 'a regra "{id}" já é alterada por outra entrada',
+  'model.spec.designChangeNeeds': 'uma alteração precisa de off, params ou check',
+  'model.spec.designOffExcludes': 'off exclui params e check',
+  'model.spec.designMustBeTrue': 'deve ser true',
+  'model.spec.designMustBeFalse': 'deve ser false',
+  'model.spec.designTextMax': 'no máximo {max} caracteres',
+  'model.spec.designSeverity': 'deve ser "must" ou "should"',
   'model.spec.containerClassKeyUnknown': 'chave desconhecida: {key}',
   'model.spec.containerClassIdInvalid': 'id inválido; use [a-z0-9-]+',
   'model.spec.containerClassIdReserved':
@@ -536,6 +571,8 @@ export const templatePtBR: {
     'a plataforma "{id}" é declarada, mas nenhum tipo a usa em `code`',
   'model.versions.pathWithoutRepo':
     'a plataforma "{id}" tem tipos com `path` ({count}), mas não declara `repo`: o agente não sabe em que repositório estão esses arquivos; declare `repo` (formatVersion 5)',
+  'model.versions.designUnknownRule': 'o guia de design não tem a regra "{id}"',
+  'model.versions.designUnknownParam': 'a regra "{id}" não tem o parâmetro "{name}"',
   'model.versions.fieldNew': 'o campo "{key}" do tipo "{typeId}" é novo',
   'model.versions.columnNew':
     'a coluna "{key}" do campo "{table}" do tipo "{typeId}" é nova',

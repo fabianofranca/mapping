@@ -45,6 +45,7 @@ import {
   type SpecContainerChoice,
   type SpecContainerClassSet,
 } from './containerClasses';
+import { checkDesign, checkDocumentTopics, type SpecDesign } from './specDesign';
 import type { ModelMessageTemplateCode } from './messages';
 import {
   addSpecIssue,
@@ -157,7 +158,10 @@ const PLAIN_SOURCES_VERSION = 22;
 // #1998: the opt-in of the WCAG 2.5.8 spacing audit; `true` needs mode `visual` and a square
 // minimum; see `specAccessibility.ts`), outside the version contract too; version 28 is 27 plus
 // `completion` on a `string` field and column (stage #3166: rules that give the suggestions from the text
-// before the cursor, with a linear-time pattern; see `specCompletion.ts`), outside the version contract too.
+// before the cursor, with a linear-time pattern; see `specCompletion.ts`), outside the version contract too;
+// version 29 is 28 plus `design` at the root (stage #3585: the library's design rules, its spacing scale,
+// screen margins, type roles, primary actions and changes to the generic rules) and `topics` on a library
+// document, kept as written and outside the version contract too (see `specDesign.ts`).
 // The zod here is the source of truth; `docs/spec.schema.json` mirrors it for those who do not
 // use TypeScript. No browser APIs: reusable by the MCP server.
 //
@@ -170,11 +174,11 @@ export const SPEC_FORMAT = 'mapping-spec';
 /** Value used before the product rename: import still accepts it. */
 export const LEGACY_SPEC_FORMAT = 'mapeador-spec';
 /** Current format version (the one that the documentation and new examples use). */
-export const SPEC_FORMAT_VERSION = 28;
+export const SPEC_FORMAT_VERSION = 29;
 /** Versions accepted on import. */
 export const SPEC_FORMAT_VERSIONS = [
   1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24,
-  25, 26, 27, 28,
+  25, 26, 27, 28, 29,
 ] as const;
 export type SpecFormatVersion = (typeof SPEC_FORMAT_VERSIONS)[number];
 
@@ -526,6 +530,8 @@ export interface SpecDocument {
   name: string;
   /** A package `.md` or `{ repo, path }` of a `docRepos` repository, like the type's `doc`. */
   doc: string | SpecDocRef;
+  /** The design topics the document speaks about (`formatVersion` 29 only), distinct, from the twelve. */
+  topics?: string[];
 }
 
 /**
@@ -693,6 +699,8 @@ export interface Spec {
   containerClasses?: SpecContainerClassSet[];
   /** General documents of the library: conventions, glossary (`formatVersion` 21 only). */
   documents?: SpecDocument[];
+  /** The library's design rules, as written (`formatVersion` 29 only; checked by `checkDesign`). */
+  design?: SpecDesign;
 }
 
 const KEY_RE = /^[A-Za-z0-9_]+$/;
@@ -1551,6 +1559,8 @@ const documentShape = z
     id: requiredText.regex(TAG_RE, 'invalid document id; use [a-z0-9-]+'),
     name: requiredText,
     doc: docShape,
+    // `formatVersion` 29 only: checked by `checkDocumentTopics` (the version, the ids and the repeats).
+    topics: z.array(requiredText).min(1, 'cannot be empty').optional(),
   })
   .strict();
 
@@ -3028,6 +3038,8 @@ export const specSchema = z
     containerClasses: z.unknown().optional(),
     // `formatVersion` 21 only (`checkDocuments`, which also checks the ids and the repositories).
     documents: z.array(documentShape).min(1, 'cannot be empty').optional(),
+    // Validated by `checkDesign` (the version, the shapes and the cross checks), in superRefine.
+    design: z.unknown().optional(),
   })
   .strict()
   .superRefine((spec, ctx) => {
@@ -3202,6 +3214,7 @@ export const specSchema = z
     checkContainerClasses(spec, ctx);
     checkContainerBackgrounds(spec, ctx);
     checkDocuments(spec, ctx);
+    checkDocumentTopics(spec, ctx);
     if (spec.formatVersion >= 11) {
       checkLayerGroups(spec.layers, ctx);
       checkDocRepos(spec, ctx);
@@ -3235,6 +3248,7 @@ export const specSchema = z
     checkTokens(spec, ctx, checkTokenNotices);
     checkTokenSuggestions(spec, ctx);
     checkCompletion(spec, ctx);
+    checkDesign(spec, ctx);
     checkIcons(spec, ctx);
     checkSignatureKeys(spec, ctx);
   });

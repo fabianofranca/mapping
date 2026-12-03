@@ -7,6 +7,8 @@ import {
   type SpecCode,
 } from './spec';
 import { isAudited } from './accessibility';
+import { designRule } from './design/rules';
+import { designChangeEntries, ruleHasParam } from './specDesign';
 import { templateMessage, type ModelMessageTemplateCode } from './messages';
 
 // Warnings of a valid specialization (stage 4): things that do not prevent the import, but
@@ -35,7 +37,11 @@ export type SpecWarningCode =
   /** Repository of `docRepos` that no `doc` uses. */
   | 'unused-doc-repo'
   /** `accessibility.label` on a type with no role or with `none`: the audit does not read it. */
-  | 'label-without-role';
+  | 'label-without-role'
+  /** `design.rules[].overrides` names a rule the design guide does not have (a newer catalog). */
+  | 'design-unknown-rule'
+  /** `design.rules[].params` names a parameter the rule does not have (a newer catalog). */
+  | 'design-unknown-param';
 
 export interface SpecWarning {
   readonly code: SpecWarningCode;
@@ -115,6 +121,35 @@ function unusedGroupWarnings(spec: Spec): SpecWarning[] {
       );
     });
   });
+  return warnings;
+}
+
+/**
+ * `design-unknown-rule` and `design-unknown-param`: what depends on the catalog of rules, which grows with the MCP
+ * version, so an older app or server still opens a file written for a newer one. The entry is ignored by the guidance.
+ */
+function designWarnings(spec: Spec): SpecWarning[] {
+  const warnings: SpecWarning[] = [];
+  for (const entry of designChangeEntries(spec.design)) {
+    const at = `design.rules[${entry.index}]`;
+    if (designRule(entry.overrides) === undefined) {
+      warnings.push(
+        warning('design-unknown-rule', `${at}.overrides`, 'versions.designUnknownRule', {
+          id: entry.overrides,
+        }),
+      );
+      continue;
+    }
+    for (const name of entry.params) {
+      if (ruleHasParam(entry.overrides, name)) continue;
+      warnings.push(
+        warning('design-unknown-param', `${at}.params.${name}`, 'versions.designUnknownParam', {
+          id: entry.overrides,
+          name,
+        }),
+      );
+    }
+  }
   return warnings;
 }
 
@@ -268,6 +303,7 @@ export function specWarnings(
     ...manyChildIdsWarnings(spec),
     ...unusedGroupWarnings(spec),
     ...unusedDocRepoWarnings(spec),
+    ...designWarnings(spec),
     ...labelWithoutRoleWarnings(spec),
   );
   return warnings;
