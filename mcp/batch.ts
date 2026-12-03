@@ -32,6 +32,7 @@ import {
   type RowAliasTarget,
   type RowAliases,
   createBatchMarking,
+  laidOutRect,
   externalSourceLabel as sourceLabel,
   quotedLabel as quoted,
   toExternalSource as toSource,
@@ -2199,7 +2200,10 @@ class Batch {
       createBatchMarking(this.markingContext(rowAliases), p, op),
     );
     const { project, marking: created, typeRef, notes } = made;
-    const { rect } = created;
+    // The summary quotes the size the layout gives, like the ignored-size note (a fixed-height leaf is not born at it).
+    const rect =
+      laidOutRect(this.markingContext(rowAliases), project, made.markingId) ??
+      created.rect;
     const label = this.createdMarkingLabel(p, project, created, made.componentName);
     return {
       project,

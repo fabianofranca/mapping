@@ -14,7 +14,7 @@ import type {
   Shadow,
   TextNode,
 } from '../../src/model/components/scene';
-import { drawIn, files, solid, spec, text } from '../support/material3Library';
+import { drawIn, files, solid, text, plainTokens } from '../support/material3Library';
 
 const NAMES = {
   title: 'title',
@@ -64,7 +64,7 @@ function drawBox(
   );
 }
 
-const tokens = spec.tokens!.values as Record<string, unknown>;
+const tokens = plainTokens;
 /** Value of the specialization token in the mode (color). */
 const tok = (name: string, mode: Mode): string => {
   const value = tokens[name] as string | Record<Mode, string>;
@@ -82,11 +82,11 @@ const expectElevation = (
   for (const [i, kind] of (['point', 'ambient'] as const).entries()) {
     const shadow = effects[i];
     expect(shadow?.offset.y, `${where} ${kind}`).toBe(
-      num(`elevation-${level}-${kind}-y`),
+      num(`elevation-${level}-${kind}.y`),
     );
-    expect(shadow?.blur, `${where} ${kind}`).toBe(num(`elevation-${level}-${kind}-blur`));
+    expect(shadow?.blur, `${where} ${kind}`).toBe(num(`elevation-${level}-${kind}.blur`));
     expect(shadow?.spread ?? 0, `${where} ${kind}`).toBe(
-      num(`elevation-${level}-${kind}-spread`),
+      num(`elevation-${level}-${kind}.spread`),
     );
     expect(shadow?.color, `${where} ${kind}`).toBe(tok(`elevation-${kind}-shadow`, mode));
   }
@@ -124,10 +124,10 @@ const fontOf = (node: TextNode | undefined) =>
         node.style.letterSpacing,
       ];
 const scale = (name: string): number[] => [
-  num(`${name}-size`),
-  num(`${name}-line-height`),
-  num(`${name}-weight`),
-  num(`${name}-tracking`),
+  num(`${name}.size`),
+  num(`${name}.lineHeight`),
+  num(`${name}.weight`),
+  num(`${name}.letterSpacing`),
 ];
 const numbers = (d: string): number[] =>
   [...d.matchAll(/-?\d+(?:\.\d+)?/g)].map((m) => Number(m[0]));

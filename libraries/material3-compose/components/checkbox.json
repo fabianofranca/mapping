@@ -245,18 +245,7 @@
           "$field": "label"
         },
         "font": {
-          "size": {
-            "$token": "body-large-size"
-          },
-          "weight": {
-            "$token": "body-large-weight"
-          },
-          "lineHeight": {
-            "$token": "body-large-line-height"
-          },
-          "letterSpacing": {
-            "$token": "body-large-tracking"
-          }
+          "$token": "body-large"
         },
         "color": {
           "$token": "on-surface"

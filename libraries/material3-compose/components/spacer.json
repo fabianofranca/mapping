@@ -9,9 +9,34 @@
     "height": 24
   },
   "sizing": {
-    "width": 96,
-    "height": 24
+    "width": {
+      "$switch": "width",
+      "cases": {
+        "wrap": 96,
+        "fill": "fill",
+        "fixed": {
+          "$field": "fixedWidth"
+        }
+      },
+      "default": {
+        "$field": "fixedWidth"
+      }
+    },
+    "height": {
+      "$switch": "height",
+      "cases": {
+        "wrap": 24,
+        "fill": "fill",
+        "fixed": {
+          "$field": "fixedHeight"
+        }
+      },
+      "default": {
+        "$field": "fixedHeight"
+      }
+    }
   },
+  "weight": { "$field": "weight" },
   "preview": {
     "width": "fixed",
     "height": "fixed",
@@ -76,18 +101,7 @@
           "$token": "outline"
         },
         "font": {
-          "size": {
-            "$token": "label-small-size"
-          },
-          "weight": {
-            "$token": "label-small-weight"
-          },
-          "lineHeight": {
-            "$token": "label-small-line-height"
-          },
-          "letterSpacing": {
-            "$token": "label-small-tracking"
-          },
+          "$token": "label-small",
           "wrap": "none",
           "ellipsis": true
         }

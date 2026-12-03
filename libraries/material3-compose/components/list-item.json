@@ -356,18 +356,7 @@
                   "$field": "overlineContent"
                 },
                 "font": {
-                  "size": {
-                    "$token": "label-small-size"
-                  },
-                  "weight": {
-                    "$token": "label-small-weight"
-                  },
-                  "lineHeight": {
-                    "$token": "label-small-line-height"
-                  },
-                  "letterSpacing": {
-                    "$token": "label-small-tracking"
-                  },
+                  "$token": "label-small",
                   "maxLines": 1,
                   "ellipsis": true
                 },
@@ -387,18 +376,7 @@
                   "default": "Headline"
                 },
                 "font": {
-                  "size": {
-                    "$token": "body-large-size"
-                  },
-                  "weight": {
-                    "$token": "body-large-weight"
-                  },
-                  "lineHeight": {
-                    "$token": "body-large-line-height"
-                  },
-                  "letterSpacing": {
-                    "$token": "body-large-tracking"
-                  },
+                  "$token": "body-large",
                   "maxLines": 1,
                   "ellipsis": true,
                   "verticalAlign": "cap-middle"
@@ -415,18 +393,7 @@
                   "$field": "supportingContent"
                 },
                 "font": {
-                  "size": {
-                    "$token": "body-medium-size"
-                  },
-                  "weight": {
-                    "$token": "body-medium-weight"
-                  },
-                  "lineHeight": {
-                    "$token": "body-medium-line-height"
-                  },
-                  "letterSpacing": {
-                    "$token": "body-medium-tracking"
-                  },
+                  "$token": "body-medium",
                   "maxLines": {
                     "$if": {
                       "$has": "overlineContent"
@@ -453,18 +420,7 @@
               "$field": "trailingContent"
             },
             "font": {
-              "size": {
-                "$token": "label-small-size"
-              },
-              "weight": {
-                "$token": "label-small-weight"
-              },
-              "lineHeight": {
-                "$token": "label-small-line-height"
-              },
-              "letterSpacing": {
-                "$token": "label-small-tracking"
-              },
+              "$token": "label-small",
               "verticalAlign": "cap-middle"
             },
             "color": {
@@ -711,6 +667,7 @@
     },
     "shadow": [
       {
+        "$token": "elevation-4-point",
         "color": {
           "$if": {
             "$eq": ["interaction", "dragged"]
@@ -719,18 +676,10 @@
             "$token": "elevation-point-shadow"
           },
           "else": "none"
-        },
-        "y": {
-          "$token": "elevation-4-point-y"
-        },
-        "blur": {
-          "$token": "elevation-4-point-blur"
-        },
-        "spread": {
-          "$token": "elevation-4-point-spread"
         }
       },
       {
+        "$token": "elevation-4-ambient",
         "color": {
           "$if": {
             "$eq": ["interaction", "dragged"]
@@ -739,15 +688,6 @@
             "$token": "elevation-ambient-shadow"
           },
           "else": "none"
-        },
-        "y": {
-          "$token": "elevation-4-ambient-y"
-        },
-        "blur": {
-          "$token": "elevation-4-ambient-blur"
-        },
-        "spread": {
-          "$token": "elevation-4-ambient-spread"
         }
       }
     ]

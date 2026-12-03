@@ -66,7 +66,7 @@ Reference: Compose `material3` 1.4.0, commit `5113b82a4ed6416d6344efa50e41db8cb6
 
 **How the drawing follows Compose**
 
-- The box is **20** by 20 with radius 2 (`CheckboxSize` and `RadiusSize` of `Checkbox.kt`, which drive the `Canvas`; the token `ContainerHeight` of 18 is not what the code draws) and sits at the center of the 48 minimum touch target area (`minimumInteractiveComponentSize`), with the label right after, as in a `Row` with `onCheckedChange`. The label uses `body-large-*` and `on-surface`.
+- The box is **20** by 20 with radius 2 (`CheckboxSize` and `RadiusSize` of `Checkbox.kt`, which drive the `Canvas`; the token `ContainerHeight` of 18 is not what the code draws) and sits at the center of the 48 minimum touch target area (`minimumInteractiveComponentSize`), with the label right after, as in a `Row` with `onCheckedChange`. The label uses `body-large` and `on-surface`.
 - Checked and indeterminate: the box is filled in `primary` (`drawBox` draws a single shape when the box and the border have the same color) and the mark is `on-primary`. The check is the three-point path of `drawCheck` (20% and 50%, 40% and 70%, 80% and 30% of the box) with a stroke of 2 and a square cap; the indeterminate dash is the same line with the cross at the center (50% and 50%), horizontal, from 4 to 16.
 - Unchecked: no fill and a 2 outline on the inside in `on-surface-variant`.
 - Disabled: the box (filled or the outline) goes to `on-surface` with `state-disabled-content` (0.38), in light and dark. The mark stays `on-primary` and undiluted, because `defaultCheckboxColors` uses `SelectedIconColor` also when disabled (the token `SelectedDisabledIconColor`, `Surface`, does not enter the code).

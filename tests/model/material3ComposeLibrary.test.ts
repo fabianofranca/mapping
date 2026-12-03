@@ -1,18 +1,23 @@
 // Material 3 (Compose) library (`libraries/material3-compose/`, ready to use and applied by the person):
-// the specialization (`formatVersion` 18, with the named slots of SL7 of #1080 and the accessibility of A4 of #1081: light and dark tokens and an icon set) with the layout and content structures and the
+// the specialization (`formatVersion` 26, with the named slots of SL7 of #1080 and the accessibility of A4 of #1081: light and dark tokens and an icon set) with the layout and content structures and the
 // Jetpack Compose Material 3 components, 50 types in three layers, each with `code.compose` (symbol and file in
 // androidx, at the pinned commit), a component that draws, a document and examples. The variants that swap the
 // symbol (`variants`) and the icons by `suggestions` follow the library's pattern.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { validateLibrary } from '../../src/model/library';
 import type { Spec, SpecField } from '../../src/model/spec';
 import { resolveCode } from '../../src/model/codeVariants';
 import { buildCatalog, findEntry } from '../../src/model/catalog';
+import { computedClassOf } from '../../src/model/containerClasses';
+import { resolveSizing } from '../../src/model/components/sizing';
 import { resolveTokens } from '../../src/model/components/tokens';
 import { missingMigrations } from '../../src/model/specVersions';
 import reference from '../fixtures/material3-tokens-reference.json';
 import {
   MIGRATED,
+  ROOT,
   SPEC_FILE,
   drawIn,
   files,
@@ -42,9 +47,6 @@ import { defaultValues } from '../../src/model/libraryDrawing';
 
 const COMMIT = '5113b82a4ed6416d6344efa50e41db8cb65928ff';
 
-/** The notice of the `weight` field (decision 3 of #1134): the drawing does not apply the weight of a child marking. */
-const WEIGHT_NOTICE =
-  'compose: the drawing does not apply the `weight`; mark the real width (or height) of the marking';
 /** The exact notice of the `list-item` (decision 9 of #1134); no `roadmap` of the lambda types exists, so it is `diverges` with no issue. */
 const LIST_ITEM_NOTICE =
   'compose: leadingContent and trailingContent accept any composable; the type draws only icon, avatar and text through the fields';
@@ -268,6 +270,9 @@ function signatureFiles(): string[] {
   return paths;
 }
 
+/** The library documents of the root `documents` (stage #1905, LA3), in the order of the Catalog. */
+const LIBRARY_DOCUMENTS = ['foundations', 'conventions'];
+
 describe('Material 3 (Compose) library', () => {
   it('has the specialization, the fonts, a component and a document per type', () => {
     expect(files.map((f) => f.path)).toEqual(
@@ -283,13 +288,18 @@ describe('Material 3 (Compose) library', () => {
         'icons/material-icons.json',
         ...ALL_TYPES.map((id) => `components/${id}.json`),
         ...ALL_TYPES.map((id) => `docs/${id}.md`),
+        ...LIBRARY_DOCUMENTS.map((id) => `docs/${id}.md`),
         ...signatureFiles(),
       ].sort(),
     );
   });
 
   it('every document states Fidelity in component units (decision 11 of #1085)', () => {
-    const docs = files.filter((f) => f.path.startsWith('docs/'));
+    const docs = files.filter(
+      (f) =>
+        f.path.startsWith('docs/') &&
+        !LIBRARY_DOCUMENTS.some((id) => f.path === `docs/${id}.md`),
+    );
     expect(docs).toHaveLength(50);
     for (const doc of docs) {
       const body = text(doc.path);
@@ -317,18 +327,18 @@ describe('Material 3 (Compose) library', () => {
       level: 3,
       types: 50,
       components: 50,
-      docs: 50,
+      docs: 52,
     });
     // The package validates with no warnings: the fonts come in it and a `variants` case no longer inherits a base
     // parameter that its own sheet lacks.
     expect(report.warnings).toEqual([]);
   }, 30_000);
 
-  it('is formatVersion 18, at least version 18, with tokens in light and dark modes and the compose platform in androidx pinned at the commit', () => {
+  it('is formatVersion 26, version 21, with tokens in light and dark modes and the compose platform in androidx pinned at the commit', () => {
     expect(spec).toMatchObject({
-      formatVersion: 18,
+      formatVersion: 26,
       id: 'material3-compose',
-      version: expect.any(Number),
+      version: 21,
       icons: 'icons/material-icons.json',
     });
     expect(spec.tokens?.modes).toEqual(['light', 'dark']);
@@ -536,7 +546,14 @@ describe('Material 3 (Compose) library', () => {
 
 type Rec = Record<string, unknown>;
 const specRaw = JSON.parse(text(SPEC_FILE)) as Rec;
-const tokenValues = (specRaw.tokens as { values: Rec } | undefined)?.values ?? {};
+const tokenEntries = (specRaw.tokens as { values: Rec } | undefined)?.values ?? {};
+/** Every token is a wrapper (`$value`, `$group`, `$description`); this is the `$value` of each name. */
+const tokenValues: Rec = Object.fromEntries(
+  Object.entries(tokenEntries).map(([name, entry]) => [
+    name,
+    (entry as { $value?: unknown }).$value,
+  ]),
+);
 const snake = (name: string): string =>
   name.replace(/(?<!^)([A-Z])/g, '_$1').toLowerCase();
 const iconSet = JSON.parse(text('icons/material-icons.json') || '{"icons":{}}') as {
@@ -560,16 +577,34 @@ describe('Material 3 (Compose) library v2 tokens', () => {
     expect(tokenValues.shadow).toEqual({ light: '#000000', dark: '#000000' });
   });
 
-  it('has the 15 typography scales with size, line-height, weight and tracking, and the Roboto font-sans', () => {
+  it('has the 15 typography scales as composites with size, lineHeight, weight and letterSpacing, and the Roboto font-sans', () => {
     const scales = Object.keys(reference.typography);
     expect(scales).toHaveLength(15);
+    const fields = {
+      size: 'size',
+      lineHeight: 'line-height',
+      weight: 'weight',
+      letterSpacing: 'tracking',
+    } as const;
     for (const scale of scales) {
       const expected = reference.typography[scale as keyof typeof reference.typography];
-      for (const prop of ['size', 'line-height', 'weight', 'tracking'] as const) {
-        expect(tokenValues[`${scale}-${prop}`], `${scale}-${prop}`).toBe(expected[prop]);
+      const composite = tokenValues[scale] as Record<string, unknown>;
+      expect(Object.keys(composite).sort(), scale).toEqual([
+        'letterSpacing',
+        'lineHeight',
+        'size',
+        'weight',
+      ]);
+      for (const [field, prop] of Object.entries(fields)) {
+        expect(composite[field], `${scale}.${field}`).toBe(expected[prop]);
       }
     }
-    expect(tokenValues['body-large-size']).toBe(16);
+    expect(tokenValues['body-large']).toEqual({
+      size: 16,
+      lineHeight: 24,
+      weight: 400,
+      letterSpacing: 0.5,
+    });
     expect(String(tokenValues['font-sans'])).toMatch(/^Roboto\b/);
   });
 
@@ -579,14 +614,34 @@ describe('Material 3 (Compose) library v2 tokens', () => {
     }
     expect(tokenValues['corner-full']).toBeGreaterThanOrEqual(1000);
     for (let n = 1; n <= 5; n++) {
-      expect(typeof tokenValues[`elevation-${n}-blur`], `elevation-${n}-blur`).toBe(
-        'number',
-      );
-      expect(typeof tokenValues[`elevation-${n}-y`], `elevation-${n}-y`).toBe('number');
+      for (const kind of ['point', 'ambient'] as const) {
+        const composite = tokenValues[`elevation-${n}-${kind}`] as Record<
+          string,
+          unknown
+        >;
+        expect(Object.keys(composite).sort(), `elevation-${n}-${kind}`).toEqual([
+          'blur',
+          'color',
+          'spread',
+          'y',
+        ]);
+        expect(composite.color).toEqual({ $token: `elevation-${kind}-shadow` });
+        for (const field of ['y', 'blur', 'spread']) {
+          expect(typeof composite[field], `elevation-${n}-${kind}.${field}`).toBe(
+            'number',
+          );
+        }
+      }
     }
-    expect(tokenValues['elevation-1-blur']).toBeLessThan(
-      Number(tokenValues['elevation-5-blur']),
+    expect((tokenValues['elevation-1-ambient'] as { blur: number }).blur).toBeLessThan(
+      (tokenValues['elevation-5-ambient'] as { blur: number }).blur,
     );
+    expect(tokenValues['elevation-1-point']).toMatchObject({ y: 1, blur: 2, spread: 0 });
+    expect(tokenValues['elevation-1-ambient']).toMatchObject({
+      y: 1,
+      blur: 3,
+      spread: 1,
+    });
     expect(tokenValues['state-disabled-content']).toBe(0.38);
     expect(tokenValues['state-disabled-container']).toBe(0.12);
   });
@@ -597,6 +652,261 @@ describe('Material 3 (Compose) library v2 tokens', () => {
     expect(light.primary).toBe('#6750A4');
     expect(dark.primary).toBe('#D0BCFF');
     expect(light.primary).not.toBe(dark.primary);
+  });
+});
+
+describe('Material 3 (Compose) library — named values of the tokens (stage #1905, LA1)', () => {
+  const REMOVED =
+    /^(?:(?:display|headline|title|body|label)-(?:large|medium|small)-(?:size|line-height|weight|tracking)|elevation-[1-5]-(?:point|ambient)-(?:y|blur|spread)|elevation-[1-5]-(?:y|blur)|elevation-shadow)$/;
+  const removedNames = (): string[] => {
+    const names: string[] = [];
+    for (const scale of ['display', 'headline', 'title', 'body', 'label']) {
+      for (const size of ['large', 'medium', 'small']) {
+        for (const prop of ['size', 'line-height', 'weight', 'tracking']) {
+          names.push(`${scale}-${size}-${prop}`);
+        }
+      }
+    }
+    for (let n = 1; n <= 5; n++) {
+      for (const kind of ['point', 'ambient']) {
+        for (const field of ['y', 'blur', 'spread'])
+          names.push(`elevation-${n}-${kind}-${field}`);
+      }
+      names.push(`elevation-${n}-y`, `elevation-${n}-blur`);
+    }
+    names.push('elevation-shadow');
+    return names;
+  };
+
+  it('has 94 tokens and none of the 101 removed names', () => {
+    expect(removedNames()).toHaveLength(101);
+    expect(new Set(removedNames()).size).toBe(101);
+    expect(Object.keys(tokenEntries)).toHaveLength(94);
+    for (const name of removedNames()) expect(tokenEntries[name], name).toBeUndefined();
+    expect(Object.keys(tokenEntries).filter((n) => REMOVED.test(n))).toEqual([]);
+  });
+
+  it('no component or package doc names a removed token', () => {
+    const names = removedNames();
+    for (const file of files) {
+      if (file.text === undefined || file.path === SPEC_FILE) continue;
+      if (!file.path.startsWith('components/') && !file.path.startsWith('docs/'))
+        continue;
+      for (const name of names) {
+        expect(
+          new RegExp(`(?<![a-z0-9-])${name}(?![a-z0-9-])`).test(file.text),
+          `${file.path} names ${name}`,
+        ).toBe(false);
+      }
+    }
+    // The README of the libraries folder, too ("Tokens and icons").
+    const readme = readFileSync(join(ROOT, '../README.md'), 'utf8');
+    for (const name of names) {
+      expect(new RegExp(`(?<![a-z0-9-])${name}(?![a-z0-9-])`).test(readme), name).toBe(
+        false,
+      );
+    }
+    // A wildcard such as `label-large-*` or `elevation-2-*` names the removed family, too.
+    const wildcard = new RegExp(
+      `(?<![a-z0-9-])(?:${[...Object.keys(reference.typography), 'elevation-\\d'].join('|')})-\\*`,
+    );
+    for (const file of files) {
+      if (file.text === undefined || !file.path.startsWith('docs/')) continue;
+      expect(wildcard.test(file.text), `${file.path} names a removed family`).toBe(false);
+    }
+    expect(wildcard.test(readme), 'README').toBe(false);
+  });
+
+  it('every token is a wrapper with the $group of its family', () => {
+    const groupOf = (name: string): string => {
+      if (name === 'font-sans') return 'font';
+      if (name.startsWith('corner-')) return 'shape';
+      if (name.startsWith('state-')) return 'state';
+      if (name.startsWith('elevation-')) return 'elevation';
+      if (Object.keys(reference.typography).includes(name)) return 'typography';
+      return 'color';
+    };
+    const groups = new Map<string, number>();
+    for (const [name, entry] of Object.entries(tokenEntries)) {
+      const wrapper = entry as { $value?: unknown; $group?: string };
+      expect(wrapper.$value, name).toBeDefined();
+      expect(wrapper.$group, name).toBe(groupOf(name));
+      groups.set(groupOf(name), (groups.get(groupOf(name)) ?? 0) + 1);
+    }
+    expect(Object.fromEntries(groups)).toEqual({
+      color: 49,
+      typography: 15,
+      shape: 10,
+      elevation: 12,
+      state: 7,
+      font: 1,
+    });
+  });
+
+  it('has a $description on the 48 color roles and the 15 scales, and none on the rest', () => {
+    const described = Object.entries(tokenEntries)
+      .filter(
+        ([, e]) => typeof (e as { $description?: unknown }).$description === 'string',
+      )
+      .map(([n]) => n)
+      .sort();
+    expect(described).toEqual(
+      [...Object.keys(reference.colors), ...Object.keys(reference.typography)].sort(),
+    );
+    expect(described).toHaveLength(63);
+    for (const name of described) {
+      const d = (tokenEntries[name] as { $description: string }).$description;
+      expect(d.trim(), name).toBe(d);
+      expect(d, name).not.toMatch(/\s{2,}|\[[A-Za-z]+\]/);
+    }
+  });
+
+  it('the drawing reads the composites: no component has a loose font object or shadow built from tokens', () => {
+    for (const file of files) {
+      if (file.text === undefined || !file.path.startsWith('components/')) continue;
+      const component = JSON.parse(file.text) as unknown;
+      const visit = (node: unknown, path: string): void => {
+        if (Array.isArray(node)) return node.forEach((v, i) => visit(v, `${path}[${i}]`));
+        if (node === null || typeof node !== 'object') return;
+        for (const [key, value] of Object.entries(node)) {
+          if (key === 'font' && value !== null && typeof value === 'object') {
+            const font = value as Record<string, unknown>;
+            // The whole composite, or (the conditional ones) each field a literal, an `$if`/`$switch`, or one field `<scale>.<field>`.
+            const fieldOk = (f: string): boolean => {
+              const field = font[f] as Record<string, unknown> | number | undefined;
+              if (field === undefined || typeof field === 'number') return true;
+              return (
+                '$if' in field ||
+                '$switch' in field ||
+                (typeof field.$token === 'string' && field.$token.includes('.'))
+              );
+            };
+            const fields = ['size', 'weight', 'lineHeight', 'letterSpacing'];
+            expect(
+              '$token' in font || fields.every(fieldOk),
+              `${file.path} ${path}.font`,
+            ).toBe(true);
+          }
+          if (key === 'shadow') {
+            for (const item of Array.isArray(value) ? value : [value]) {
+              expect(
+                Object.keys(item as object),
+                `${file.path} ${path}.shadow`,
+              ).toContain('$token');
+            }
+          }
+          visit(value, `${path}.${key}`);
+        }
+      };
+      visit(component, '');
+    }
+  });
+});
+
+describe('Material 3 (Compose) library — ready-made sizes and window size classes (stage #1905, LA2)', () => {
+  it('the four sizes fill the background with the background token', () => {
+    expect(spec.containers?.map((c) => c.id)).toEqual([
+      'phone',
+      'phone-large',
+      'tablet',
+      'desktop',
+    ]);
+    for (const c of spec.containers ?? [])
+      expect(c.background, c.id).toEqual({ $token: 'background' });
+  });
+
+  it('containerClasses is exactly the computed window set, and no size carries classes', () => {
+    expect(spec.containerClasses).toEqual([
+      {
+        id: 'window',
+        name: 'Window',
+        by: 'width',
+        classes: [
+          { id: 'compact', name: 'Compact', below: 600 },
+          { id: 'medium', name: 'Medium', below: 840 },
+          { id: 'expanded', name: 'Expanded' },
+        ],
+      },
+    ]);
+    for (const c of spec.containers ?? []) expect(c.classes, c.id).toBeUndefined();
+  });
+
+  it('the window class of each size: compact for 360 and 412, medium for 800, expanded for 1440', () => {
+    const set = spec.containerClasses?.[0];
+    expect(set).toBeDefined();
+    const byId = (id: string) => spec.containers?.find((c) => c.id === id);
+    const classOf = (id: string) => computedClassOf(set!, byId(id)!.width)?.id;
+    expect(classOf('phone')).toBe('compact');
+    expect(classOf('phone-large')).toBe('compact');
+    expect(classOf('tablet')).toBe('medium');
+    expect(classOf('desktop')).toBe('expanded');
+  });
+
+  it('no type has appliesIn and containerClasses comes right after containers in the root order', () => {
+    for (const t of types) expect(t.appliesIn, t.id).toBeUndefined();
+    const keys = Object.keys(JSON.parse(readFileSync(join(ROOT, SPEC_FILE), 'utf8')));
+    expect(keys.indexOf('containerClasses')).toBe(keys.indexOf('containers') + 1);
+  });
+});
+
+describe('Material 3 (Compose) library — documents (stage #1905, LA3)', () => {
+  const TOKEN_GROUPS = ['color', 'typography', 'shape', 'elevation', 'state'];
+
+  it('documents is exactly foundations and conventions, right after the platforms in the root order', () => {
+    expect(spec.documents).toEqual([
+      { id: 'foundations', name: 'Foundations', doc: 'docs/foundations.md' },
+      { id: 'conventions', name: 'Conventions', doc: 'docs/conventions.md' },
+    ]);
+    const keys = Object.keys(JSON.parse(readFileSync(join(ROOT, SPEC_FILE), 'utf8')));
+    // the order of the root: `documents` comes right after `docRepos`, and the library has no `docRepos`
+    expect(keys.indexOf('documents')).toBe(keys.indexOf('platforms') + 1);
+    expect(keys.indexOf('fieldModels')).toBe(keys.indexOf('documents') + 1);
+  });
+
+  it('both files exist, are not empty and are not reported as unreferenced', () => {
+    for (const id of LIBRARY_DOCUMENTS)
+      expect(text(`docs/${id}.md`).length, id).toBeGreaterThan(500);
+    const report = validateLibrary({ files, specPath: SPEC_FILE });
+    expect(
+      report.warnings.filter((w) => /unreferenced/i.test(JSON.stringify(w))),
+    ).toEqual([]);
+  });
+
+  it('foundations names in backticks every token of the color, typography, shape, elevation and state groups', () => {
+    const body = text('docs/foundations.md');
+    const names = Object.entries(tokenEntries)
+      .filter(([, e]) => TOKEN_GROUPS.includes((e as { $group?: string }).$group ?? ''))
+      .map(([name]) => name);
+    expect(names.length).toBeGreaterThan(80);
+    const missing = names.filter((name) => !body.includes('`' + name + '`'));
+    expect(missing).toEqual([]);
+  });
+
+  it('foundations has the five sections of decision 8 and cites its sources', () => {
+    const body = text('docs/foundations.md');
+    for (const h of ['Color roles', 'Type scale', 'Shape', 'Elevation', 'State layers'])
+      expect(body, h).toMatch(new RegExp(`^## ${h}$`, 'm'));
+    expect(body).toContain(COMMIT);
+    expect(body).toContain('material-components/material-web');
+    expect(body).toContain('elevation/internal/_elevation.scss');
+  });
+
+  it('conventions holds the patterns that left the README, and the README only points to the two documents', () => {
+    const body = text('docs/conventions.md');
+    for (const h of [
+      'Slots',
+      'Scaffold by the child',
+      'Size',
+      'Alignment',
+      'Icons',
+      'Remote image',
+      'Opt-in',
+    ])
+      expect(body, h).toMatch(new RegExp(`^## ${h}`, 'm'));
+    const readme = readFileSync(join(__dirname, '../../libraries/README.md'), 'utf8');
+    expect(readme).not.toContain('**Patterns.**');
+    expect(readme).toContain('material3-compose/docs/foundations.md');
+    expect(readme).toContain('material3-compose/docs/conventions.md');
   });
 });
 
@@ -804,15 +1114,14 @@ describe('Material 3 (Compose) fidelity notices (C1 of #1134)', () => {
     expect(typeOf('list-item').notices ?? []).toContainEqual(notice);
   });
 
-  it('the weight field of every type that has it carries the diverges notice, and no mother type carries it', () => {
+  it('the weight field of every type that has it carries no diverges notice, and the component declares the root key (LA5)', () => {
     const withWeight = types.filter((t) => t.fields.some((f) => f.key === 'weight'));
     expect(withWeight.length).toBeGreaterThanOrEqual(21);
     for (const t of withWeight) {
       const f = t.fields.find((x) => x.key === 'weight')!;
-      expect(
-        (f.notices ?? []).filter((n) => n.ref === t.doc && n.kind === 'diverges'),
-        `${t.id}.weight`,
-      ).toEqual([{ kind: 'diverges', message: WEIGHT_NOTICE, ref: t.doc }]);
+      expect(f.notices ?? [], `${t.id}.weight`).toEqual([]);
+      const body = JSON.parse(text(`components/${t.id}.json`)) as { weight?: unknown };
+      expect(body.weight, `${t.id} root weight`).toEqual({ $field: 'weight' });
     }
     for (const t of types)
       expect(
@@ -1507,7 +1816,8 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
         expect(extent.height).toBe(308);
         expect(extent.height).toBeGreaterThan(slot.box.height);
       }
-      expect(entry.component!.sizing).toMatchObject({ height: 'hug' });
+      // LA4: `wrap` (the default) is the `hug` content size; `fill` and `fixed` follow the option.
+      expect(resolveSizing(entry.component!, { height: 'wrap' }).height.spec).toBe('hug');
     });
 
     it('lazy-vertical-grid: a child keeps its own size at the start of its cell', () => {
@@ -1960,7 +2270,8 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
       for (const mode of MODES) {
         const { box, drawing } = drawFitted(
           'secure-text-field',
-          { label: 'Password', supportingText: long },
+          // LA4: the width is `fill` (the 280 of the size), where the long text wraps; `wrap` would hug it on one line.
+          { label: 'Password', supportingText: long, width: 'fill' },
           mode,
         );
         expect(box.height).toBe(76);
@@ -2078,10 +2389,10 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
           { width: 360, height: 72 },
         );
         const colorOf = (token: string) => {
-          const value = (spec.tokens?.values as Record<string, Record<string, string>>)[
-            token
-          ];
-          return value?.[mode];
+          const entry = (
+            spec.tokens?.values as Record<string, { $value: Record<string, string> }>
+          )[token];
+          return entry?.$value[mode];
         };
         const fills = [...walk(d.root)]
           .filter((n): n is TextNode => n.type === 'text' && n.visible)
@@ -2155,6 +2466,67 @@ describe('Material 3 (Compose) hand-written notices reviewed in CP4 (#3305)', ()
           mode,
         );
         expect(findText(d.root)?.text).toBe('Team meeting');
+      }
+    });
+  });
+});
+
+// LA4 (#3177, decision 11 of #1905): the 22 types with the Width/Height option carry the `fixedWidth`/`fixedHeight`
+// number fields right after their option, and the option text names the field.
+describe('LA4: Fixed width (dp) and Fixed height (dp) fields', () => {
+  const WITH_OPTION = types.filter((t) =>
+    t.fields.some(
+      (f) => f.key === 'width' && f.type === 'enum' && f.options?.includes('fixed'),
+    ),
+  );
+
+  it('are 22 types and 43 axes', () => {
+    expect(WITH_OPTION).toHaveLength(22);
+    const axes = WITH_OPTION.flatMap((t) =>
+      t.fields.filter(
+        (f) =>
+          (f.key === 'width' || f.key === 'height') &&
+          f.type === 'enum' &&
+          f.options?.includes('fixed'),
+      ),
+    );
+    expect(axes).toHaveLength(43);
+  });
+
+  describe.each(['width', 'height'] as const)('%s', (axis) => {
+    const fixedKey = axis === 'width' ? 'fixedWidth' : 'fixedHeight';
+    const label = axis === 'width' ? 'Fixed width (dp)' : 'Fixed height (dp)';
+    const owners = WITH_OPTION.filter((t) =>
+      t.fields.some((f) => f.key === axis && f.type === 'enum'),
+    );
+
+    it.each(owners.map((t) => [t.id]))(
+      '%s: the field follows its option with the visibleWhen of the option',
+      (id) => {
+        const fields = typeOf(id).fields;
+        const at = fields.findIndex((f) => f.key === axis);
+        const field = fields[at + 1];
+        expect(field?.key).toBe(fixedKey);
+        expect(field?.label).toBe(label);
+        expect(field?.type).toBe('number');
+        expect(field).not.toHaveProperty('default');
+        expect(field?.visibleWhen).toEqual({ [axis]: 'fixed' });
+        expect(field?.description).toBe(
+          `${axis === 'width' ? 'Width' : 'Height'} in dp when ${axis === 'width' ? 'Width' : 'Height'} is fixed. Dragging the marking's edge writes it.`,
+        );
+        expect(fields.filter((f) => f.key === fixedKey)).toHaveLength(1);
+        // Like the option, the field stays out of `params`.
+        expect(JSON.stringify(typeOf(id).code?.compose?.params ?? {})).not.toContain(
+          fixedKey,
+        );
+      },
+    );
+
+    it('no option description says "the marking\'s ' + axis + '"', () => {
+      for (const t of owners) {
+        const option = t.fields.find((f) => f.key === axis)!;
+        expect(option.description, t.id).not.toContain(`the marking's ${axis}`);
+        expect(option.description, t.id).toContain(`fixed uses ${label}`);
       }
     });
   });

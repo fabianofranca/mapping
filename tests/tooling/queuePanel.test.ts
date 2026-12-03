@@ -172,9 +172,10 @@ describe('implementar-fila: new skill on main and session switch (FT1, FC2)', ()
     expect(switching).not.toContain('skill updated on main');
   });
 
-  it('the switch is by context above 35% or by a large skill (decision 6; decision 11 of #1322)', () => {
+  it('the switch is by context above the limit or by a large skill (decision 6; decision 11 of #1322)', () => {
     expect(switching).toMatch(/Session switch for context or for a large skill/);
-    expect(switching).toMatch(/Above 35%/);
+    expect(switching).toMatch(/Above the limit/);
+    expect(switching).not.toContain('35%');
   });
 
   it('before creating the successor it checks lineage.depth + 2 > limit (decision 7)', () => {
@@ -430,7 +431,7 @@ describe('Resilient CI: phase, check and dist ceiling (CR1)', () => {
     expect(owner).toContain('docs/TESTING-NUVEM.md#full-round-in-blocks');
     expect(owner).toMatch(/`paralelo=N`[^\n]*`Vagas k\/N`/);
     expect(owner).not.toMatch(/disjoint files/);
-    expect(owner).toMatch(/hourly check[^\n]*context[^\n]*35%/);
+    expect(owner).toMatch(/hourly check[^\n]*context[^\n]*absolute limit/);
   });
 
   it('"For the phase session": margin and dist ceiling for the phase (decisions 3, 6, 7 and 8)', () => {

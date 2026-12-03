@@ -102,7 +102,8 @@ describe('lazy-vertical-grid: Arrange puts the children in a grid', () => {
     const p = withButtons(
       'lazy-vertical-grid',
       { x: 20, y: 20, width: 360, height: 400 },
-      values,
+      // LA4: the default width is `wrap` (the grid hugs its cells); these tests lay out a 360 px grid.
+      { width: 'fill', ...values },
       n,
       // A `fill` grid takes the room to the image edge: the image ends where the 360 px grid does.
       380,

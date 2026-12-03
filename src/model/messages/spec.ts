@@ -113,6 +113,7 @@ export const specMessages = {
   'spec.exampleBothModes':
     'use "values" or "system" with "file", not both modes together',
   'spec.exampleNoMode': 'needs "values" or "system" with "file"',
+  'spec.exampleNeedsValues': 'needs "values"',
   'spec.requiredWithFile': 'required with "file"',
   'spec.requiredWithSystem': 'required with "system"',
   'spec.exampleRefNoValue': 'a "ref" field takes no value in an example',

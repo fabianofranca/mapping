@@ -154,7 +154,7 @@ Runner sessions use the `budget` mode of their tool's `context_control` (private
 5. `max_ci_fix_commits: 2`;
 6. `tester_batch_steps`: validated but unused, because no tester job is pinned.
 
-`painel.py config-check` validates `context_control` when present: `mode` is `tokens` or `budget`; in `budget` mode the keys above are integers ≥ 1; in `tokens` mode `coordinator_pct_limit`, `phase_soft_tokens`, `phase_hard_tokens` and `tester_soft_tokens` are integers ≥ 1; no key is required besides `mode`; any other key is an `invalid:` line. The coordinator keeps the `tokens` mode (35%) as today, and the runner reads no other budget.
+`painel.py config-check` validates `context_control` when present: `mode` is `tokens` or `budget`; in `budget` mode the keys above are integers ≥ 1; in `tokens` mode `coordinator_pct_limit`, `phase_soft_tokens`, `phase_hard_tokens` and `tester_soft_tokens` are integers ≥ 1; no key is required besides `mode`; any other key is an `invalid:` line. The coordinator keeps the `tokens` mode with the absolute limit of "Session switch" in `implementar-fila` (350 thousand tokens, or the session's autocompact threshold minus 80 thousand when that is lower); `coordinator_pct_limit` is validated but read by nothing, and the runner reads no other budget.
 
 ## Logs
 

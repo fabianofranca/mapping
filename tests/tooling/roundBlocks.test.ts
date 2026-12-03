@@ -21,7 +21,8 @@ import { describe, expect, it } from 'vitest';
 // SM1 of #3220 raised it by 2,000 (238,000 -> 240,000): after merging main (the R12.31b/c and guide edits from main) block 7 with R65 measures 239,433.
 // MZ9 of #3136 raised it by 10,000 (235,000 -> 245,000): R58 (22.5 thousand) did not fit any of the 7 blocks of 235,000 (block 7, the roomiest, with R58 measures 244.5 thousand).
 // SM1 of #3220 (merge of main into the epic of #3136): both ceilings were raised; the table is checked again below.
-const MAX_BLOCK_GUIDE_CHARS = 245_000;
+// SM2 of #3436 (merge of main into the epic of #3436) raised it by 3,000 (245,000 -> 248,000): R74 (about 12 thousand, from main) and R76 (from the epic) did not fit together in block 8, and with R74 the roomiest block, 1, measures 247,294.
+const MAX_BLOCK_GUIDE_CHARS = 248_000;
 
 /**
  * Stage #1533 (TE1, decisions 3 and 5): the limit above measures what the tester reads, the block's guide without the
@@ -140,6 +141,7 @@ describe('split of the full round into blocks (stages #424, #841, #2024 and #262
     expect(headings).toHaveLength(1);
     expect(steps.filter((s) => s.startsWith('R60.'))).toHaveLength(9);
     expect(steps.filter((s) => s.startsWith('R59.'))).toHaveLength(13);
+    expect(steps.filter((s) => s.startsWith('R74.'))).toHaveLength(12);
   });
 
   it('every step from R0 to R76 is in exactly one block, and R0 in all of them', () => {
