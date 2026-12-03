@@ -87,8 +87,8 @@ const OWN_ID = /^lib\.[a-z0-9][a-z0-9-]*$/;
 interface Env {
   readonly add: Add;
   readonly tokens: unknown;
-  /** Name → kind of each token (empty when the tokens are malformed: `checkTokens` reports them). */
-  readonly kinds: ReadonlyMap<string, NamedTokenKind>;
+  /** Name → kind of each token (`undefined` when the tokens are malformed: `checkTokens` reports them). */
+  readonly kinds: ReadonlyMap<string, NamedTokenKind> | undefined;
   /** Class set id → the ids of its classes. */
   readonly sets: ReadonlyMap<string, ReadonlySet<string>>;
   /** Type id → enum field key → options (the top-level fields only). */
@@ -116,11 +116,11 @@ export interface DesignHost {
 const onlyCurrent = (): SpecMsg =>
   specMsg('spec.onlyFormat', { version: String(DESIGN_VERSION) });
 
-function tokenKinds(tokens: unknown): ReadonlyMap<string, NamedTokenKind> {
+function tokenKinds(tokens: unknown): ReadonlyMap<string, NamedTokenKind> | undefined {
   try {
     return knownTokenKinds(tokens as SpecTokens | undefined);
   } catch {
-    return new Map();
+    return undefined;
   }
 }
 
@@ -191,12 +191,14 @@ function checkText(value: unknown, path: Path, env: Env): void {
 
 /** A number token by name (a role is a number token or a composite with a number `size`). */
 function tokenProblem(name: string, env: Env, role: boolean): SpecMsg | undefined {
-  const kind = env.kinds.get(name);
+  const { kinds } = env;
+  if (kinds === undefined) return undefined;
+  const kind = kinds.get(name);
   if (kind === undefined) return specMsg('spec.tokenMissing', { name });
   if (role) {
     const isRole =
       kind === 'number' ||
-      (kind === 'composite' && env.kinds.get(`${name}.size`) === 'number');
+      (kind === 'composite' && kinds.get(`${name}.size`) === 'number');
     return isRole ? undefined : specMsg('spec.designNotRole', { name });
   }
   if (kind === 'number') return undefined;
@@ -216,6 +218,7 @@ function checkGroup(ref: Obj, path: Path, env: Env, role: boolean): void {
   checkKeys(ref, new Set(['$tokens']), path, env);
   const group = ref.$tokens;
   if (typeof group !== 'string') return shape(env.add, path, '{ "$tokens": "<group>" }');
+  if (env.kinds === undefined) return;
   const members = groupMembers(group, env.tokens);
   if (members.length === 0) {
     env.add(path, specMsg('spec.designGroupEmpty', { group }));
@@ -461,10 +464,13 @@ function checkChange(change: Obj, path: Path, changed: Set<string>, env: Env): v
   checkKeys(change, CHANGE_KEYS, path, env);
   const id = change.overrides;
   if (typeof id !== 'string' || id === '') {
-    env.add(
-      [...path, 'overrides'],
-      specMsg(id === undefined ? 'spec.required' : 'spec.mustBeText'),
-    );
+    const code =
+      id === undefined
+        ? 'spec.required'
+        : id === ''
+          ? 'spec.notEmpty'
+          : 'spec.mustBeText';
+    env.add([...path, 'overrides'], specMsg(code));
   } else if (changed.has(id)) {
     env.add([...path, 'overrides'], specMsg('spec.designRuleChanged', { id }));
   } else {

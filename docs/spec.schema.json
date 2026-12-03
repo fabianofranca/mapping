@@ -2917,7 +2917,7 @@
       "properties": {
         "$token": {
           "type": "string",
-          "pattern": "^[a-z0-9][a-z0-9-]*$",
+          "pattern": "^[a-z0-9][a-z0-9-]*(\\.[a-z][a-zA-Z0-9]*)?$",
           "description": "The name of a number token."
         }
       }
@@ -3120,7 +3120,7 @@
                   "minItems": 1,
                   "items": {
                     "type": "string",
-                    "pattern": "^[a-z0-9][a-z0-9-]*$"
+                    "pattern": "^[a-z0-9][a-z0-9-]*(\\.[a-z][a-zA-Z0-9]*)?$"
                   }
                 }
               ]

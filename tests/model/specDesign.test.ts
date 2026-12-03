@@ -265,6 +265,22 @@ describe('the token checks', () => {
     ]);
   });
 
+  it('a dotted field of a composite is a number token', () => {
+    expect(
+      problems(design((d) => (d.spacing.scale = [4, { $token: 'type-title.size' }]))),
+    ).toEqual([]);
+  });
+
+  it('malformed tokens add no follow-on token errors', () => {
+    const out = problems((spec) => {
+      spec.tokens = { values: null };
+      spec.design.spacing.scale = { $tokens: 'space' };
+      spec.design.spacing.screenMargin = { $token: 'x' };
+      spec.design.typography.roles = ['y'];
+    });
+    expect(out.filter((p) => p.startsWith('design.'))).toEqual([]);
+  });
+
   it.each([
     ['ink', 'color'],
     ['family', 'font family'],
@@ -430,6 +446,12 @@ describe('rules', () => {
   it('an unknown topic', () => {
     expect(problems(rules({ ...own, topic: 'nope' }))).toEqual([
       'design.rules[0].topic: unknown topic "nope"',
+    ]);
+  });
+
+  it('an empty overrides is "cannot be empty", not "must be text"', () => {
+    expect(problems(rules({ ...change, overrides: '' }))).toEqual([
+      expect.stringMatching(/^design\.rules\[0\]\.overrides: .*empty/),
     ]);
   });
 
