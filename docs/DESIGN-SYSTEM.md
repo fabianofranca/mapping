@@ -155,6 +155,9 @@ Each DS component and its origin in the code. A DS name can cover several files,
 | `NoticesView` | `src/ui/NoticesView.tsx`, `src/ui/BottomTabs.tsx` | Notices window (`Ctrl+Shift+8`): only the Accessibility section (every layer), and the tab with the count of annotations with an accessibility warning. |
 | `Janela Comentários` | `src/ui/toolWindowMeta.ts`, `src/store/toolWindows.ts` | Tab of the bottom window, the last one (`WINDOW_NUMBER.comments = 0`, shortcut `Ctrl+Shift+0`, icon `chat`). |
 | `SettingsDialog` | `src/ui/SettingsDialog.tsx` | Also `SettingsBar.tsx`, `PlatformRepos.tsx` and `PrivacySettings.tsx`. |
+| `HistoryWindow` | `src/ui/history/HistoryWindow.tsx`, `src/ui/history/CommitRow.tsx` | The History window (bottom tab): commit rows (`CommitRow`, with the row menu) and Load more; `commitSummary.ts` builds the summary text. |
+| `ConnectRepository` | `src/ui/history/ConnectRepository.tsx` | The notices of the History window: connecting, no repository, **Connect repository…**, **Allow reading the repository** and the unsupported layouts. |
+| `HistoryBar` | `src/ui/history/HistoryBar.tsx` | The bar over a past version or a comparison: "Viewing…" or "Comparing…", the Git LFS notice and **Back to the project**. |
 
 ### Components: conversations and comments
 
