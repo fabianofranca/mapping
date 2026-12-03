@@ -19,6 +19,7 @@ import {
   type OpenHistoryResult,
 } from '../../src/store/historySession';
 import { createReviewState } from '../../src/store/review';
+import { selectFirstChangedItem } from '../../src/store/historyFirstItem';
 import { sampleProject } from '../model/fixtures';
 import { GitFixture } from '../support/gitFixture';
 import { openHarness } from './proposalHarness';
@@ -300,6 +301,19 @@ describe('the review of a pair', () => {
     expect(review.open(id).ok).toBe(true);
     expect(review.view.value).toBe('both');
     expect(review.selected.value).toEqual({ level: 'proposal', id: null });
+    await compare.session.close();
+  });
+
+  it('selects the first changed item of the comparison, on request (Changes in this commit)', async () => {
+    const s = await seed();
+    const compare = await openCompare(s);
+    const review = createReviewState(compare.session);
+    review.open(proposalOf(compare));
+    expect(review.selected.value).toEqual({ level: 'proposal', id: null });
+    expect(selectFirstChangedItem(review)).toBe(true);
+    const target = review.selected.value;
+    expect(target?.level).toBe('item');
+    expect(review.derived.tree.peek()?.nodes.has(`item:${target?.id}`)).toBe(true);
     await compare.session.close();
   });
 

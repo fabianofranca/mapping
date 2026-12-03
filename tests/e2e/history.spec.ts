@@ -116,3 +116,45 @@ test('Changes in this commit and Uncommitted changes open a comparison', async (
   await page.getByRole('button', { name: 'Back to the project' }).click();
   await expect(page.locator('[data-history-view]')).toHaveCount(0);
 });
+
+// Findings 7 and 8 (CL1): the History window's row and the comparison's breadcrumb never lose
+// the text the person needs (author, date, hash; the selected item's name), light and dark, at
+// 1280x720 and 900x720.
+for (const theme of ['light', 'dark'] as const) {
+  for (const size of [
+    { width: 1280, height: 720 },
+    { width: 900, height: 720 },
+  ]) {
+    test(`${theme} ${size.width}x${size.height}: the row's meta and the breadcrumb name are readable`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme: theme });
+      await page.setViewportSize(size);
+      await openHistory(page);
+      const first = row(page, 'Add banner');
+      await first.getByRole('button', { name: /^Actions for/ }).click();
+      await page.getByRole('menuitem', { name: 'Changes in this commit' }).click();
+      await expect(view(page)).toHaveAttribute('data-history-view', 'compare');
+      // The meta and the summary wrap: their text is never wider than the box.
+      const cut = await page
+        .locator('.history-row-meta:visible, .history-row-summary:visible')
+        .evaluateAll((els) =>
+          els.filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.className),
+        );
+      expect(cut).toEqual([]);
+      // "Changes in this commit" selects the first changed item; its name keeps readable width.
+      await expect(page.locator('.canvas-host[data-review-view]')).toHaveAttribute(
+        'data-selection',
+        /marking /,
+      );
+      const name = page.locator('.crumbs:visible .crumb-item:last-child .crumb-name');
+      await expect(name).toBeVisible();
+      const widths = await name.evaluate((el) => ({
+        client: el.clientWidth,
+        scroll: el.scrollWidth,
+      }));
+      // The whole name is readable (a sub-pixel rounding aside), not the 1-15 px of the report.
+      expect(widths.scroll - widths.client).toBeLessThanOrEqual(1);
+    });
+  }
+}

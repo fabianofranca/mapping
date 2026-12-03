@@ -543,7 +543,12 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
       const entry = entryOf(current.key);
       return entry === undefined
         ? null
-        : { kind: 'compare', before: parentSource(entry), after: sourceOfEntry(entry) };
+        : {
+            kind: 'compare',
+            before: parentSource(entry),
+            after: sourceOfEntry(entry),
+            selectFirst: true,
+          };
     }
     const [first, second] = current.keys;
     if (first === undefined) return null;

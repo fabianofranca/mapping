@@ -9,8 +9,8 @@ import { commitSummary } from './commitSummary';
 // The History window (stage #3219, GH4, decisions 4, 10, 11 and 14): the commits that changed the
 // project folder, Uncommitted changes on top, "Load more", the shallow notice and the connection
 // notices. It reads a `GitHistory` and selects in it; what the selection opens is the controller's
-// (`src/app/historyView.ts`). It publishes `data-history-commits` (the commits listed) for the tests
-// and the tester.
+// (`src/app/historyView.ts`). It publishes `data-history-commits` (the commits listed, without the
+// Uncommitted changes row) for the tests and the tester.
 
 const WORKING = 'working';
 

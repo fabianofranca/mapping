@@ -41,6 +41,8 @@ export type HistoryTarget =
       readonly kind: 'compare';
       readonly before: HistorySource | 'empty';
       readonly after: HistorySource;
+      /** "Changes in this commit": the view opens with the first changed item selected. */
+      readonly selectFirst?: true;
     };
 
 export interface OpenHistoryDeps {

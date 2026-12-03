@@ -19,6 +19,7 @@ export function CanvasNotices({ notices }: { readonly notices: EditorNotices }) 
   const backupSaved = session.backupSaved.value;
   // Project repaired on open: the repair notice already mentions the backup (it is not a migration).
   const repairs = open.repaired?.length ?? 0;
+  // A History view is read-only by design: its bar says so (the "newer version" notice would be wrong).
   const readOnly = store.readOnly.value;
   const { message, progress } = notices;
   const toast = ui.toast.value;
@@ -29,7 +30,9 @@ export function CanvasNotices({ notices }: { readonly notices: EditorNotices }) 
     <>
       <ProposalNotices />
       <div class="canvas-overlay">
-        {readOnly && <p class="notice">{t('editor.readOnlyNotice')}</p>}
+        {readOnly && open.history === undefined && (
+          <p class="notice">{t('editor.readOnlyNotice')}</p>
+        )}
         {repairs > 0 && !backupDismissed && (
           <p class="notice notice-info" role="status">
             {t('editor.repairNotice', { count: repairs })}{' '}

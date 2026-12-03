@@ -8,6 +8,7 @@ import { createCanvasViewState, type CanvasViewState } from '../canvas/viewState
 import { createEditorDerived, type EditorDerived } from '../store/derived';
 import type { DisplayImages } from '../store/displayImages';
 import type { ProjectStore } from '../store/history';
+import { selectFirstChangedItem } from '../store/historyFirstItem';
 import type { ProjectActions } from '../store/project';
 import { identity } from '../store/identity';
 import { createOpenPerspective } from '../store/perspectiveShown';
@@ -64,7 +65,13 @@ export function createEditorContextValue(
   // so List, Incomplete and the canvas follow the Current/Proposed view (phase 8.2).
   const review = createReviewState(session);
   // A History view of two commits opens on its synthetic proposal at Both (stage #3219, decision 7).
-  if (open.history?.proposalId) review.open(open.history.proposalId);
+  if (open.history?.proposalId) {
+    review.open(open.history.proposalId);
+    // "Changes in this commit" opens on the first item it changed (stage #3219, CL1).
+    if (open.history.target.kind === 'compare' && open.history.target.selectFirst) {
+      selectFirstChangedItem(review);
+    }
+  }
   // The open perspective: the shown project already comes cropped by it.
   const perspective = createOpenPerspective(store, session.perspective.id);
   return {

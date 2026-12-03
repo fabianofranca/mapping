@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/preact';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { t } from '../../../src/i18n';
@@ -50,6 +51,27 @@ describe('rows', () => {
     );
     expect(first.textContent).toContain('1 created');
     expect(rowButton(HASHES[1]).textContent).toContain('1 changed, 1 removed');
+  });
+
+  // Finding 7 (CL1): the author, the date and the hash and the summary are never lost to an
+  // ellipsis (the real measurement is the visual check at 1280x720 and 900x720).
+  it('the meta and the summary give their full text in a tooltip and wrap instead of cutting', () => {
+    render(<HistoryWindow history={readyHistory()} />);
+    const button = rowButton(HASHES[1]);
+    const meta = button.querySelector<HTMLElement>('.history-row-meta');
+    const summary = button.querySelector<HTMLElement>('.history-row-summary');
+    expect(meta?.title).toBe(meta?.textContent);
+    expect(meta?.title).toContain(HASHES[1].slice(0, 7));
+    expect(summary?.title).toBe('1 changed, 1 removed');
+    expect(button.querySelector<HTMLElement>('.history-row-subject')?.title).toBe(
+      'Rename and delete',
+    );
+    const css = readFileSync('src/theme/panels.css', 'utf8');
+    const rule =
+      /\.history-row-meta,\s*\.history-row-summary\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
+    expect(rule).not.toBe('');
+    expect(rule).not.toMatch(/white-space:\s*nowrap/);
+    expect(rule).not.toMatch(/text-overflow:\s*ellipsis/);
   });
 
   it('publishes the number of listed commits in data-history-commits', () => {
