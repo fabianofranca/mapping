@@ -462,6 +462,13 @@ Applies to every image that enters through the app (file, camera, paste, drag an
 ## Performance
 
 - **Continuous layout** (`layoutChanged`): the store hook, the batch (once per flush, not after every operation: 250 renames of the labels of one Box are laid out once, 16× faster than the per-operation layout; a creation `inside` a component still lays out the whole tree per operation: bug #3596) and the previews lay out only the trees whose inputs changed (a delta by identity of markings, annotations, specializations and containers), so a drag frame or an edit that touches no materialized marking pays one comparison; a project with no materialized marking, or an empty catalog, skips the layout. A drag's preview runs the hook on each `updateGesture`; the budgets are in `tests/canvas/renderPerformance.test.ts`, `tests/mcp/batchPerf.test.ts` (250 renames in one Box, deferred against per-operation layout, at least 5× faster) and `tests/scale/app/sessionGrowth.scale.ts`.
+- **A render draws only its container** (stage #3560, BL3): `createDrawingCache` takes an optional container id (6th argument). Its
+  traversal and its entries are limited to that container's markings, the project stays whole (a value that cites an item
+  elsewhere still resolves), and the memo key includes the container. A container is its own space, so these drawings equal
+  the ones of the whole-project call. The app canvas and the viewer do not pass it; `mcp/image/containerDrawing.ts`
+  (`selectDrawings`: `render_container`, `render_marking`, `get_marking_image`, `compare`) does. `render_container` of the
+  same container in a project with 1 and with 8 equal sibling containers (about 200 materialized markings each) went from
+  ~2.1× to ~1.2× (budget `tests/mcp/batchPerf.test.ts`, at most 1.5×); what is left is reading the larger project.
 - **Cost of a creation inside a component** (stage #3560, BL2): a creation `inside` a Box in a project of 10,000 markings
   cost ~175 ms on BL1's code (project-size bound: ~73% was `buildIndex` run for each of the ~7 intermediate versions of a
   creation) and costs ~8–13 ms now, independent of the project's size. What changed: `projectIndex(p)` is lazy (each

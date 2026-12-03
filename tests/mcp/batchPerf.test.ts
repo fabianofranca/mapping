@@ -24,6 +24,7 @@ import {
 import { buildLargeProject } from '../model/largeProject';
 import { GROWTH_LIMIT, GROWTH_OPTIONS } from '../support/growth';
 import { NOW } from '../model/fixtures';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 // MCP batch at scale (#882, phase 3): N `create_marking` in a container of a large project.
 // Runs in `npm run test:perf`, alone and without coverage, like the other budgets. The cause that the
@@ -60,6 +61,12 @@ const BUDGET_TOOL_4000_BOXES_MS = 225_000;
  */
 const PENDING_GROWTH_40_BOXES = 20;
 const PENDING_GROWTH_ONE_BOX = 40;
+/**
+ * Stage #3560, decision 10 (BL3): `render_container` of the same container with 1 and with 8 equal sibling containers (about
+ * 200 materialized markings each). The render builds only the drawings of its container, so its time does not grow with the
+ * siblings. Before the change it grew with them (see the PR for the measured ratio); the ceiling is the stage's.
+ */
+const RENDER_SIBLINGS_RATIO = 1.5;
 
 /** The i-th new marking of `I0`: on a grid below the fixture groups. */
 const newRect = (i: number) => ({
@@ -255,6 +262,86 @@ async function medianInsideBatchMs(
   const times: number[] = [];
   for (let i = 0; i < 3; i++) times.push(await insideBatchMs(loaded, boxes, count));
   return median(times);
+}
+
+/** A folder project of `count` equal containers (a background, no file), each with `BOXES_PER_CONTAINER` Boxes of `LABELS_PER_BOX` labels. */
+const BOXES_PER_CONTAINER = 20;
+const LABELS_PER_BOX = 9;
+
+async function writeSiblingsProject(root: string, count: number): Promise<string[]> {
+  const parsed = parseSpecText(
+    readFileSync(join(MATERIALIZED_LIBRARY, 'materialized-size.spec.json'), 'utf8'),
+  );
+  if (!parsed.ok) throw new Error('invalid materialized-size');
+  const base = applySpecialization(
+    projectWithLayer({
+      name: 'Siblings',
+      now: NOW,
+      firstLayer: {
+        id: 'cccccccc-0000-4000-8000-000000000001',
+        name: 'L',
+        color: '#D32F2F',
+      },
+    }),
+    parsed.spec,
+    { packageSpecName: 'materialized-size.spec.json' },
+  );
+  const dir = join(root, 'siblings');
+  mkdirSync(join(dir, 'specs'), { recursive: true });
+  cpSync(MATERIALIZED_LIBRARY, join(dir, 'specs', 'materialized-size'), {
+    recursive: true,
+  });
+  writeFileSync(join(dir, 'mapping.json'), serialize(base));
+  const roots = new Roots([root]);
+  const loaded = await loadProject(roots, await findProject(roots, 'siblings'));
+  const operations = Array.from({ length: count }, (_, c) => [
+    {
+      op: 'add_container',
+      as: `$c${c}`,
+      width: 1200,
+      height: 900,
+      background: '#FFFFFF',
+    },
+    ...Array.from({ length: BOXES_PER_CONTAINER }, (_, b) => [
+      {
+        op: 'create_marking',
+        as: `$b${c}_${b}`,
+        container: `$c${c}`,
+        annotation: { type: 'materialized-size/box' },
+        rect: {
+          x: 10 + (b % 5) * 220,
+          y: 10 + Math.floor(b / 5) * 120,
+          width: 200,
+          height: 100,
+        },
+      },
+      ...Array.from({ length: LABELS_PER_BOX }, () => ({
+        op: 'create_marking',
+        inside: `$b${c}_${b}`,
+        annotation: { type: 'materialized-size/label', values: { text: 'Ok' } },
+      })),
+    ]).flat(),
+  ]).flat();
+  const built = await runBatch(loaded, operations as never, BATCH_IO as never);
+  expect(built.errors).toEqual([]);
+  writeFileSync(join(dir, 'mapping.json'), serialize(built.project));
+  return Array.from(
+    { length: count },
+    (_, c) =>
+      `mapping://siblings/i/${(built.aliases.get(`$c${c}`) as { id: string }).id}`,
+  );
+}
+
+async function renderContainerMs(client: Client, ref: string): Promise<number> {
+  const start = performance.now();
+  const result = await client.callTool({
+    name: 'render_container',
+    arguments: { project: 'siblings', ref },
+  });
+  const ms = performance.now() - start;
+  const text = (result.content as { text?: string }[])[0]?.text ?? '';
+  expect(result.isError, text.slice(0, 300)).toBeFalsy();
+  return ms;
 }
 
 describe('MCP batch at scale', () => {
@@ -466,6 +553,51 @@ describe('MCP batch at scale', () => {
           `budget · plan_changes of 4,000 creations inside 80 Boxes (2,500 markings): ${ms.toFixed(0)} ms (cap ${BUDGET_TOOL_4000_BOXES_MS} ms)`,
         );
         expect(ms).toBeLessThan(BUDGET_TOOL_4000_BOXES_MS);
+      },
+    );
+  });
+  describe('render_container', () => {
+    const roots: string[] = [];
+    const clients: Client[] = [];
+    afterAll(async () => {
+      for (const c of clients) await c.close();
+      for (const root of roots) rmSync(root, { recursive: true, force: true });
+    });
+
+    async function openProject(containers: number) {
+      const root = mkdtempSync(join(tmpdir(), 'mapping-siblings-'));
+      roots.push(root);
+      const refs = await writeSiblingsProject(root, containers);
+      const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+      await createServer({ roots: [root] }).connect(serverSide);
+      const client = new Client({ name: 'render', version: '0' });
+      await client.connect(clientSide);
+      clients.push(client);
+      return { client, ref: refs[0]! };
+    }
+
+    // Stage #3560, decision 10: the render builds the drawings of its own container only; before, it built those of every
+    // container of the project and then filtered, so the time grew with the siblings.
+    budgetIt(
+      'the render of one container with 7 more equal containers takes at most 1.5× the render of the same container alone',
+      OPTIONS,
+      async () => {
+        const alone = await openProject(1);
+        const crowded = await openProject(8);
+        // Interleaved rounds, so both see the same heap and cache state.
+        await renderContainerMs(alone.client, alone.ref);
+        await renderContainerMs(crowded.client, crowded.ref);
+        const one: number[] = [];
+        const eight: number[] = [];
+        for (let i = 0; i < 9; i++) {
+          one.push(await renderContainerMs(alone.client, alone.ref));
+          eight.push(await renderContainerMs(crowded.client, crowded.ref));
+        }
+        const ratio = median(eight) / median(one);
+        console.info(
+          `growth · render_container: 1 container ${median(one).toFixed(0)} ms · 8 containers ${median(eight).toFixed(0)} ms · ratio ${ratio.toFixed(2)}× (cap ${RENDER_SIBLINGS_RATIO}×)`,
+        );
+        expect(ratio, 'ratio 8 containers / 1').toBeLessThan(RENDER_SIBLINGS_RATIO);
       },
     );
   });
