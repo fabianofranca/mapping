@@ -187,7 +187,7 @@ describe('scripts/testing/slots.mjs propose', () => {
     });
     expect(offset('Bottom sheet text', 'Bottom sheet full')).toEqual({
       x: 16,
-      y: 80,
+      y: 40,
       width: 200,
       height: 24,
     });
@@ -212,11 +212,15 @@ describe('scripts/testing/slots.mjs propose', () => {
     }
   });
 
-  it('leaves the values empty, except the swipe-to-dismiss ones, which fill the width (LA4)', () => {
+  it('leaves the values empty, except the swipe-to-dismiss ones (fill the width) and the scaffold ones (fixed 360 × 240)', () => {
     for (const o of ops.filter((x) => x.op === 'create_annotation')) {
-      expect(o.values).toEqual(
-        o.type === 'material3-compose/swipe-to-dismiss' ? { width: 'fill' } : {},
-      );
+      const expected =
+        o.type === 'material3-compose/swipe-to-dismiss'
+          ? { width: 'fill' }
+          : o.type === 'material3-compose/scaffold'
+            ? { width: 'fixed', fixedWidth: 360, height: 'fixed', fixedHeight: 240 }
+            : {};
+      expect(o.values).toEqual(expected);
       expect(o.type).toMatch(/^material3-compose\//);
     }
   });
