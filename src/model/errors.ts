@@ -93,7 +93,11 @@ export type ModelErrorCode =
   | 'page-not-empty'
   // Variants of a screen (v26): a container linked to itself or to one of its own group
   | 'variant-self'
-  | 'variant-already-linked';
+  | 'variant-already-linked'
+  // Copy and paste (#3249): the copy cannot be pasted as asked (a kind not pasted yet), or uses a specialization
+  // type the project no longer applies
+  | 'invalid-arguments'
+  | 'spec-missing';
 
 /**
  * Structured facts that some errors carry (a plain, serializable object). The model keeps
