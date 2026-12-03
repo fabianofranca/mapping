@@ -2,9 +2,9 @@ import { t } from '../../i18n';
 import { Icon } from '../icons';
 import type { ValuePart } from './changeText';
 
-// Current value, before and after of a field (HANDOFF-PROPOSALS 2.1, DiffValue): mono font,
-// no red or green. What changes stands out by weight and background, and the row's label says
-// which is which. For the position, only the number that changes goes in bold.
+// Current value, before and after of a field (HANDOFF-PROPOSALS 2.1, DiffValue): mono font.
+// The old value is struck in `--color-danger` and the new one is in `--color-success` (decision 8
+// of stage #3206); the row's label also says which is which. For the position, only the number that changes goes in bold.
 
 export type DiffRowKind = 'current' | 'before' | 'after' | 'same';
 

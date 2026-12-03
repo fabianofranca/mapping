@@ -105,6 +105,14 @@ const COLORS: Readonly<Record<string, TokenValue>> = {
   'cv-invalid': '#ff6b6b',
   'cv-warning': '#ffc247',
   /**
+   * Review marks (stage #3206, RV2), canvas tokens that are the same in both themes (like
+   * `cv-invalid`), each at least 3:1 over `cv-halo` on a light or a dark photo: `cv-review-in` is what
+   * comes (a solid outline, tinted when created) and `cv-review-out` what leaves (a dashed outline).
+   * Color is never the only cue: in is solid with `+` or the kind badge, out is dashed with `−`.
+   */
+  'cv-review-in': '#4ade80',
+  'cv-review-out': '#ff8080',
+  /**
    * Dashed border of the canvas marking (v13). It sits over the canvas background and over
    * photos: a violet that passes 3:1 over `color-canvas-bg` in both themes.
    */
@@ -304,6 +312,8 @@ const SCALES: Readonly<Record<string, TokenValue>> = {
   'size-review-col-name-min': '194px',
   'size-review-col-summary': '232px',
   'size-proposal-col-counts': '236px',
+  /** Height of a Before/After thumbnail of the review Details and width of the position sketch (decision 10 of #3206). */
+  'size-review-thumb': '132px',
   /** Minimum width of the app (desktop only): below it, the "Open in a larger window" notice. */
   'size-app-min': `${BREAKPOINTS.appMin}px`,
   /** Minimum height of the app (desktop only): below it the notice applies too. */

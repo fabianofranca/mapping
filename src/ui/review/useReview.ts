@@ -5,6 +5,7 @@ import { showToast } from '../../store/ui';
 import { useEditor } from '../EditorContext';
 import type { ReviewNames } from './changeText';
 import type { DecisionValue } from './DecisionControl';
+import { askReplacementApply } from './replacementUi';
 import { useReviewCommands } from './useReviewCommands';
 import { openToolWindow } from '../toolWindowLayout';
 
@@ -113,6 +114,10 @@ export function useApplyAccepted(): () => Promise<boolean> {
         showProblem();
       }
       return false;
+    }
+    // A pair decided separately that leaves a new marking inside a kept one: ask first (never blocks).
+    if (review.derived.replacementWarnings.peek().length > 0) {
+      if (!(await askReplacementApply(review))) return false;
     }
     const result = await review.apply();
     if (!result) return false;

@@ -50,4 +50,16 @@ describe('render_marking of a child with an inherited color', () => {
     expect(dominant(raster, 0)).toBe(0);
     expect(dominant(raster, 2)).toBe(0);
   });
+
+  it('the inner component of a `component` node uses the ancestor color too (decision 10 of #3286)', () => {
+    let p = add(baseProject(), 'P', 'panel', {
+      rect: { x: 100, y: 100, width: 300, height: 100 },
+    });
+    p = add(p, 'W', 'wrap', { parentId: 'P' });
+    expect(dominant(paint(p, 'W'), 2)).toBeGreaterThan(0);
+    expect(dominant(paint(p, 'W'), 0)).toBe(0);
+    p = setFieldValue(p, 'A_P', 'ink', '#ff0000');
+    expect(dominant(paint(p, 'W'), 0)).toBeGreaterThan(0);
+    expect(dominant(paint(p, 'W'), 2)).toBe(0);
+  });
 });

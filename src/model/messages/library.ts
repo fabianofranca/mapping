@@ -49,6 +49,9 @@ export const libraryMessages = {
   'library.previewNoField': 'the type "{typeId}" has no field "{key}"',
   'library.previewNotTable':
     '"{key}" is not a table of the type "{typeId}"; its preview must be a simple value',
+  'library.inheritNoField': 'the type "{typeId}" has no field "{key}"',
+  'library.inheritFieldKind':
+    'the field "{key}" is a table or ref field and cannot inherit',
   'library.previewTableNotList':
     '"{key}" is a table of the type "{typeId}"; its preview must be a list of rows',
   'library.previewColumnUnknown':

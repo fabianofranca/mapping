@@ -1,5 +1,6 @@
 // Small library of the inherited color (MF3): `panel` provides `ink`, `grand` provides a fixed `ink`, `shell`
-// provides nothing, `label` reads `ink` with a gray default, `bare` reads without a default and `dot` does not read.
+// provides nothing, `label` reads `ink` with a gray default, `bare` reads without a default, `wrap` draws a `label` through a
+// `component` node and `dot` does not read.
 import {
   addComponentMarking,
   addContainer,
@@ -60,6 +61,12 @@ const COMPONENTS: Record<string, unknown> = {
   bare: component(
     'bare',
     [{ type: 'text', name: 'lbl', text: 'x', color: { $provided: 'ink' } }],
+    { width: 100, height: 40 },
+  ),
+  // Draws a `label` through a `component` node: the inner text reads `ink` from the ancestor markings.
+  wrap: component(
+    'wrap',
+    [{ type: 'component', name: 'inner', id: 'label', width: 100, height: 40 }],
     { width: 100, height: 40 },
   ),
   // Reads nothing.
