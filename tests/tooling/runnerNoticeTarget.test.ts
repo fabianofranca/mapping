@@ -57,3 +57,49 @@ describe('bug #3579 — the runner follows the coordinator pointer before every 
     expect(protocolNotices).toMatch(/archived/);
   });
 });
+
+// Stage #3737, item 4(a): a notice denied (a permission or classifier denial) or undelivered is retried
+// once, after the target is read again, because the first send may have gone to a coordinator replaced
+// a moment before. One rule in "The milestone notices"; the steps point to it.
+describe('stage #3737 item 4(a) — a denied or undelivered notice reads the target again and is sent once more', () => {
+  it('the milestone notices say a denied or undelivered send reads the target again and sends once more', () => {
+    expect(notices).toMatch(/denied/);
+    expect(notices).toMatch(/does not return `status: delivered`/);
+    expect(notices).toMatch(/read the target again/);
+    expect(notices).toContain('`replaced by <id>`');
+    expect(notices).toMatch(/send \*\*once\*\* more/);
+  });
+
+  it('a second denial or failure goes through "Aviso não entregue:", never a third send', () => {
+    expect(notices).toMatch(
+      /second denial or failure goes through the "Aviso não entregue: <the notice line>"/,
+    );
+    expect(notices).toMatch(/Never a third send/);
+  });
+
+  it('the rule covers every notice and the job goes on after an undelivered started, pr or ci green', () => {
+    for (const notice of ['`started`', '`pr <n>`', '`ci green`', 'the outcome']) {
+      expect(notices, notice).toContain(notice);
+    }
+    expect(notices).toMatch(/job goes on/);
+  });
+
+  it('steps 3, 9, 10 and 12 point to the rule instead of their own "repeat once"', () => {
+    for (const [name, body] of [
+      ['step 3', started],
+      ['steps 9 and 10', prAndCi],
+      ['step 12', outcome],
+    ] as const) {
+      expect(body, name).toContain('retry rule of "The milestone notices"');
+      expect(body, name).not.toMatch(/repeat once/);
+    }
+  });
+
+  it('the worker protocol notices paragraph says the same', () => {
+    expect(protocolNotices).toMatch(/denied/);
+    expect(protocolNotices).toMatch(/once more/);
+    expect(protocolNotices).toMatch(/second denial or failure/);
+    expect(protocolNotices).toContain('Aviso não entregue:');
+    expect(protocolNotices).toMatch(/never a third send/);
+  });
+});
