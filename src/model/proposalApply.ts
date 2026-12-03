@@ -800,7 +800,11 @@ export function patchProject(
     const interim = { ...p, containers, markings, arrows };
     arrows = [...clearArrowRoutes(interim, markingsThatMoved(p, interim)).arrows];
   }
-  placeAmongSiblings(markings, markingPositions);
+  // A copy: the array is shared with the projects built above, whose indexes derive from each other by identity.
+  if (markingPositions.length > 0) {
+    markings = [...markings];
+    placeAmongSiblings(markings, markingPositions);
+  }
 
   const projectEntity = maps.project.get('project') as ProjectModeEntity | undefined;
   const assembled: Project = {

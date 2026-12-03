@@ -56,6 +56,10 @@ export const componentMessages = {
     'the image node does not accept hug: the layout does not depend on the downloaded image',
   'component.imageNoIntrinsic':
     'the image node does not accept min-content or max-content: the layout does not depend on the downloaded image',
+  'component.polylineNoHug':
+    'the polyline node does not accept hug: the layout does not depend on the data',
+  'component.polylineNoIntrinsic':
+    'the polyline node does not accept min-content or max-content: the layout does not depend on the data',
   'component.notGreaterThan': 'cannot be greater than {max}',
   'component.expectedSides': 'expected a list of sides',
   'component.expectedOneSide': 'expected at least one side',
@@ -151,6 +155,8 @@ export const componentMessages = {
   'component.v4Only': 'only allowed with formatVersion 4',
   'component.anchorFieldUnknown': 'field does not exist: {name}',
   'component.indexOnlyInRepeat': '$index is only valid inside a repeat',
+  'component.joinNested': '$join cannot be nested',
+  'component.joinInPolyline': '$join is not allowed inside a polyline',
   'component.repeatOnlyV2': 'the repeat node only exists in formatVersion 2',
   'component.imageOnlyV3': 'the image node only exists in formatVersion 3',
   // Variables (`let` and `$var`, stage #1504)

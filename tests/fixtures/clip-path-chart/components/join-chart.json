@@ -1,0 +1,65 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "join-chart",
+  "name": "Join chart",
+  "description": "A 320 × 160 line chart built with $join: the rows of the Points table become the data of one path (an M for the first row, an L for the others), scaled by hand from the Max day and Max value fields, which start at 0.",
+  "size": { "width": 320, "height": 160 },
+  "preview": {
+    "points": [
+      { "day": 1, "revenue": 20, "cost": 15 },
+      { "day": 2, "revenue": 45, "cost": 25 },
+      { "day": 3, "revenue": 30, "cost": 35 },
+      { "day": 4, "revenue": 80, "cost": 30 },
+      { "day": 5, "revenue": 65, "cost": 50 },
+      { "day": 6, "revenue": 95, "cost": 45 }
+    ],
+    "maxDay": 6,
+    "maxValue": 100
+  },
+  "template": {
+    "type": "frame",
+    "layout": { "type": "none" },
+    "fill": "#FFFFFF",
+    "children": [
+      {
+        "type": "path",
+        "name": "revenue",
+        "viewBox": [320, 160],
+        "width": 320,
+        "height": 160,
+        "stroke": { "color": "#7C3AED", "width": 2 },
+        "d": {
+          "$join": {
+            "field": "points",
+            "separator": " ",
+            "template": {
+              "$concat": [
+                {
+                  "$if": { "$lt": [{ "$field": "$index" }, 1] },
+                  "then": "M",
+                  "else": "L"
+                },
+                {
+                  "$mul": [{ "$div": [{ "$field": "day" }, { "$field": "maxDay" }] }, 320]
+                },
+                " ",
+                {
+                  "$mul": [
+                    {
+                      "$sub": [
+                        1,
+                        { "$div": [{ "$field": "revenue" }, { "$field": "maxValue" }] }
+                      ]
+                    },
+                    160
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      }
+    ]
+  }
+}

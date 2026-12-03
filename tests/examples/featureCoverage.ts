@@ -297,6 +297,7 @@ export const NODE_TYPES = [
   'ellipse',
   'text',
   'path',
+  'polyline',
   'slot',
   'repeat',
   'image',
@@ -308,6 +309,7 @@ export const EXPR_OPS = [
   '$if',
   '$switch',
   '$concat',
+  '$join',
   '$token',
   '$tokenNamed',
   '$rows',
@@ -376,11 +378,12 @@ export const BASE_KEYS = [
 ] as const;
 /** Keys of each node type, besides the common ones. */
 export const EXTRA_KEYS: Record<(typeof NODE_TYPES)[number], readonly string[]> = {
-  frame: ['clip', 'layout', 'children', 'backdropBlur', 'provide'],
+  frame: ['clip', 'clipPath', 'layout', 'children', 'backdropBlur', 'provide'],
   rect: ['backdropBlur'],
   ellipse: ['startAngle', 'sweepAngle'],
   text: ['text', 'runs', 'font', 'color', 'baselinePadding'],
   path: ['d', 'viewBox', 'fillRule', 'mirror'],
+  polyline: ['field', 'x', 'y', 'xMin', 'xMax', 'yMin', 'yMax', 'curve', 'mirror'],
   slot: ['label', 'layout', 'provide', 'clip', 'id', 'fallback', 'childOverflow'],
   repeat: [
     'field',
@@ -616,6 +619,11 @@ function exprFeatures(value: unknown, out: Set<string>, inCondition = false): vo
   if ('$concat' in value) {
     out.add('expr.$concat');
     exprFeatures(value.$concat, out);
+    return;
+  }
+  if ('$join' in value) {
+    out.add('expr.$join');
+    if (isRec(value.$join)) exprFeatures(value.$join.template, out);
     return;
   }
   for (const op of TEXT_OP_KEYS) {

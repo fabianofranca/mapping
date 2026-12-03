@@ -1,4 +1,4 @@
-# Visual project history from git — [Não lançado] (épico `epic/git-history`)
+# Visual project history from git — 2026-12-03 (épico `epic/git-history`)
 
 ## Pendências
 

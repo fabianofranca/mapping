@@ -1,0 +1,44 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "line-chart",
+  "name": "Line chart",
+  "description": "A 320 × 160 line chart: two series (revenue with a translucent area, cost as a plain line) drawn from the rows of the Points table, each on the range of its own data.",
+  "size": { "width": 320, "height": 160 },
+  "preview": {
+    "points": [
+      { "day": 1, "revenue": 20, "cost": 15 },
+      { "day": 2, "revenue": 45, "cost": 25 },
+      { "day": 3, "revenue": 30, "cost": 35 },
+      { "day": 4, "revenue": 80, "cost": 30 },
+      { "day": 5, "revenue": 65, "cost": 50 },
+      { "day": 6, "revenue": 95, "cost": 45 }
+    ]
+  },
+  "template": {
+    "type": "frame",
+    "layout": { "type": "none" },
+    "fill": "#FFFFFF",
+    "children": [
+      {
+        "type": "polyline",
+        "name": "revenue",
+        "field": "points",
+        "x": { "$field": "day" },
+        "y": { "$field": "revenue" },
+        "curve": "linear",
+        "fill": "#2563EB40",
+        "stroke": { "color": "#2563EB", "width": 2 }
+      },
+      {
+        "type": "polyline",
+        "name": "cost",
+        "field": "points",
+        "x": { "$field": "day" },
+        "y": { "$field": "cost" },
+        "curve": "linear",
+        "stroke": { "color": "#DC2626", "width": 2 }
+      }
+    ]
+  }
+}

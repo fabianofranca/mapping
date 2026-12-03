@@ -146,6 +146,74 @@ rl.on('line', (line) => {
     expect(r.stderr).not.toMatch(/\n\s+at /);
   });
 
+  describe('`timeoutMs` cancels a call and each call prints its time (BL5)', () => {
+    // `slow` never answers; `fast` answers at once. The server reports the notification it receives.
+    const cancelServer = () =>
+      fakeServer(
+        'cancel.cjs',
+        `if (m.method === 'notifications/cancelled') process.stderr.write('got-cancel ' + m.params.requestId + ' ' + m.params.reason + '\\n');
+      if (m.method === 'tools/call' && m.params.name === 'fast') {
+        process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: m.id, result: { content: [{ type: 'text', text: 'done' }] } }) + '\\n');
+      }`,
+      );
+
+    it('a call past its "timeoutMs" sends notifications/cancelled, prints {"cancelled": true, "afterMs": n} and goes on', () => {
+      writeFileSync(
+        calls,
+        JSON.stringify([
+          { name: 'slow', args: {}, timeoutMs: 150 },
+          { name: 'fast', args: {} },
+        ]),
+      );
+      const r = run([client, calls, '--', cancelServer()]);
+      expect(r.status).toBe(0);
+      expect(r.stdout).toMatch(/=== slow\n\{\s*"cancelled": true,\s*"afterMs": \d+\s*\}/);
+      const after = Number(/"afterMs": (\d+)/.exec(r.stdout)?.[1]);
+      expect(after).toBeGreaterThanOrEqual(150);
+      expect(after).toBeLessThan(5000);
+      expect(r.stdout).toMatch(/=== fast\n\[\s*"done"\s*\]/);
+      // The request id of the first call is 2 (the initialize is 1).
+      expect(r.stderr).toMatch(/got-cancel 2 /);
+    });
+
+    it('each call writes `time <tool> <ms> ms` on stderr and stdout keeps its format', () => {
+      writeFileSync(
+        calls,
+        JSON.stringify([
+          { name: 'fast', args: {} },
+          { name: 'fast', args: {} },
+        ]),
+      );
+      const r = run([client, calls, '--', cancelServer()]);
+      expect(r.stderr).toMatch(/^time fast \d+ ms$/m);
+      expect(r.stdout).not.toMatch(/^time /m);
+      expect(r.stdout).toMatch(/^=== fast$/m);
+    });
+
+    it('a cancelled call also prints its time, and a call without "timeoutMs" waits as before', () => {
+      writeFileSync(
+        calls,
+        JSON.stringify([
+          { name: 'slow', args: {}, timeoutMs: 100 },
+          { name: 'fast', args: {} },
+        ]),
+      );
+      const r = run([client, calls, '--', cancelServer()]);
+      expect(r.stderr).toMatch(/^time slow \d+ ms$/m);
+      expect(r.stderr).toMatch(/^time fast \d+ ms$/m);
+    });
+
+    it.each([0, -5, 'x', 1.5, null])(
+      'a "timeoutMs" of %j is refused before any call (exit 1)',
+      (timeoutMs) => {
+        writeFileSync(calls, JSON.stringify([{ name: 'fast', args: {}, timeoutMs }]));
+        const r = run([client, calls, '--', cancelServer()]);
+        expect(r.status).toBe(1);
+        expect(r.stderr).toMatch(/timeoutMs/);
+      },
+    );
+  });
+
   describe('`save` names the image file (RH4)', () => {
     const PNG = Buffer.from('fake-png').toString('base64');
     const imageServer = (images: number) =>

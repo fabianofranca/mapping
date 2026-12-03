@@ -26,14 +26,27 @@ export interface LayoutResult {
   readonly warnings: readonly ModelMessage[];
 }
 
-/** Lays out the trees with these roots (default: every tree), one after the other. */
-export function layoutTrees(
+/** What a layout generator yields after each tree: the project so far (the warnings come with the final result). */
+export interface LayoutStep {
+  readonly project: Project;
+}
+
+/** A layout one tree at a time: a step per tree, and the whole result as the return value. */
+export type LayoutSteps = Generator<LayoutStep, LayoutResult, void>;
+
+/**
+ * Lays out the trees with these roots, one after the other, and yields the layout so far after each tree (stage #3560,
+ * decision 11): a caller that must give the event loop back or stop between two trees (the MCP batch) drives this one.
+ * The generator returns the whole result, which is what `layoutTrees` gives. A synchronous generator with no browser or
+ * Node API.
+ */
+export function* layoutTreeSteps(
   p: Project,
   catalog: ComponentCatalog,
   measure: TextMeasurer,
   roots: readonly string[] = treeRoots(p),
   options?: SettleOptions & { readonly noneOffsets?: NoneOffsets },
-): LayoutResult {
+): LayoutSteps {
   let project = p;
   const warnings = new Map<string, ModelMessage>();
   for (const root of roots) {
@@ -42,8 +55,48 @@ export function layoutTrees(
     const laid = arrangeMarking(project, catalog, root, measure, options);
     project = laid.project;
     for (const warning of laid.warnings) warnings.set(warning.text, warning);
+    yield { project };
   }
   return { project, warnings: [...warnings.values()] };
+}
+
+/** Runs a layout generator to its end: the result its steps lead to. */
+function drain(steps: LayoutSteps): LayoutResult {
+  let next = steps.next();
+  while (next.done !== true) next = steps.next();
+  return next.value;
+}
+
+/** Lays out the trees with these roots (default: every tree), one after the other. */
+export function layoutTrees(
+  p: Project,
+  catalog: ComponentCatalog,
+  measure: TextMeasurer,
+  roots: readonly string[] = treeRoots(p),
+  options?: SettleOptions & { readonly noneOffsets?: NoneOffsets },
+): LayoutResult {
+  return drain(layoutTreeSteps(p, catalog, measure, roots, options));
+}
+
+/**
+ * The steps of `layoutChanged` (stage #3560, decision 11): it yields after each tree it lays out, so the MCP batch can
+ * check for a cancellation between two trees, and returns the result `layoutChanged` gives. Nothing is yielded when no
+ * tree changed.
+ */
+export function* layoutChangedSteps(
+  before: Project,
+  after: Project,
+  catalog: ComponentCatalog,
+  measure: TextMeasurer,
+  options?: SettleOptions,
+): LayoutSteps {
+  const roots = [...layoutDelta(before, after)];
+  if (roots.length === 0) return { project: after, warnings: [] };
+  const noneOffsets = plainNoneOffsets(before, after, catalog, measure, roots);
+  return yield* layoutTreeSteps(after, catalog, measure, roots, {
+    ...options,
+    noneOffsets,
+  });
 }
 
 /**
@@ -58,10 +111,38 @@ export function layoutChanged(
   measure: TextMeasurer,
   options?: SettleOptions,
 ): LayoutResult {
-  const roots = [...layoutDelta(before, after)];
-  if (roots.length === 0) return { project: after, warnings: [] };
-  const noneOffsets = plainNoneOffsets(before, after, catalog, measure, roots);
-  return layoutTrees(after, catalog, measure, roots, { ...options, noneOffsets });
+  return drain(layoutChangedSteps(before, after, catalog, measure, options));
+}
+
+/** The settle options of the layout that follows an operation (see `layoutAfterOperation`). */
+function operationOptions(
+  before: Project,
+  after: Project,
+  catalog: ComponentCatalog,
+  settle: boolean,
+): SettleOptions {
+  return { settle, before, minSizeOf: (id) => componentMinSize(after, catalog, id) };
+}
+
+/**
+ * The steps of `layoutAfterOperation` (stage #3560, decision 11): one per tree it lays out, the result as the return
+ * value. The MCP batch's flush drives it to check for a cancellation between two trees.
+ */
+export function* layoutAfterOperationSteps(
+  before: Project,
+  after: Project,
+  catalog: ComponentCatalog,
+  measure: TextMeasurer,
+  settle = true,
+): LayoutSteps {
+  if (catalog.size === 0) return { project: after, warnings: [] };
+  return yield* layoutChangedSteps(
+    before,
+    after,
+    catalog,
+    measure,
+    operationOptions(before, after, catalog, settle),
+  );
 }
 
 /**
@@ -77,12 +158,7 @@ export function layoutAfterOperation(
   measure: TextMeasurer,
   settle = true,
 ): LayoutResult {
-  if (catalog.size === 0) return { project: after, warnings: [] };
-  return layoutChanged(before, after, catalog, measure, {
-    settle,
-    before,
-    minSizeOf: (id) => componentMinSize(after, catalog, id),
-  });
+  return drain(layoutAfterOperationSteps(before, after, catalog, measure, settle));
 }
 
 /**

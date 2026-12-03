@@ -1,4 +1,4 @@
-# Visual project history from git — [Não lançado] (épico `epic/git-history`, stage #3219, PR #3703, MCP unchanged, schema v29 unchanged)
+# Visual project history from git — 2026-12-03 (épico `epic/git-history`, stage #3219, PR #3703, MCP unchanged, schema v29 unchanged)
 
 ## Adicionado
 
@@ -8,6 +8,6 @@
 
 ## Alterado
 
-- **Test script R84 (GH5):** "Project history from git" (14 steps with its own visual pass) joins the manual guide and the cloud round, in block 8; nothing in the app changes.
+- **Test script R84 (GH5):** "Project history from git" (14 steps with its own visual pass) joins the manual guide and the cloud round, in block 5; nothing in the app changes.
 
 - **`dist/index.html` ceiling (GH4):** the ceiling rose 64 KiB, from 3014656 to 3080192, by the budget rule; above the limits, `bug` #3730 for the owner to review.

@@ -653,7 +653,7 @@ describe('docs/TESTING-NUVEM.md (modes, scripts and report flow)', () => {
     });
 
     it('the full-round order enumeration ends at R71, like the heading', () => {
-      expect(prompt).toContain('R5, R8 and R9 to R74.');
+      expect(prompt).toContain('R5, R8 and R9 to R84.');
       expect(prompt).not.toContain('R9 to R27');
     });
   });
@@ -1426,9 +1426,9 @@ describe('lean docs/TESTING-NUVEM.md and TESTING-NUVEM-CONSULTA.md (#1533, TE1)'
   const cloud = read('docs/TESTING-NUVEM.md');
   const consulta = read('docs/TESTING-NUVEM-CONSULTA.md');
 
-  // The ceiling went from 32,000 to 32,500 in stage #1712 (restoring the wording from before PR #1709), to 33,200 in #2261 (the cause rule of "Check and record"), to 33,550 in #2474 (the hook notice of "Context up to 300 thousand") and to 33,850 in #2450 (the `await check` rule, on top of the hook notice), to 34,000 in AF7 of #2035 to 34,300 in CX3 of #2783 (the tester gate of "How to act") and to 34,400 in TA5 of #2144 (R55 in block 1 widens the blocks table) and to 35,350 in #3360 (the `gh api` rule, the notice that never waits and the `AGENTS.md` restore).
-  it('TESTING-NUVEM.md has up to 35,350 characters', () => {
-    expect(cloud.length).toBeLessThanOrEqual(35_350);
+  // The ceiling went from 32,000 to 32,500 in stage #1712 (restoring the wording from before PR #1709), to 33,200 in #2261 (the cause rule of "Check and record"), to 33,550 in #2474 (the hook notice of "Context up to 300 thousand") and to 33,850 in #2450 (the `await check` rule, on top of the hook notice), to 34,000 in AF7 of #2035 to 34,300 in CX3 of #2783 (the tester gate of "How to act") and to 34,400 in TA5 of #2144 (R55 in block 1 widens the blocks table) and to 35,350 in #3360 (the `gh api` rule, the notice that never waits and the `AGENTS.md` restore) and to 35,400 in SM2 of #3436 (R74 in block 1 widens the blocks table again).
+  it('TESTING-NUVEM.md has up to 35,400 characters', () => {
+    expect(cloud.length).toBeLessThanOrEqual(35_400);
   });
 
   it('the CONSULTA brings the keys and TESTING-NUVEM.md points to the secao of each one', () => {

@@ -64,6 +64,7 @@ import type {
   ComponentNodeTemplate,
   Direction,
   Expr,
+  FieldRow,
   FieldValue,
   FieldValues,
   FillSpec,
@@ -82,6 +83,7 @@ import type {
   IntrinsicSize,
   EllipseTemplate,
   PathTemplate,
+  PolylineTemplate,
   ResolvedComponent,
   ResolvedComponentField,
   ShadowSpec,
@@ -113,6 +115,7 @@ import {
   evaluateBoolean,
   evaluateText,
   DIRECTION_FIELD,
+  fillRowScope,
   linesCitations,
   linesKey,
   linesNodeName,
@@ -146,7 +149,8 @@ import { ownDirection, resolveDirections } from './direction';
 import { createMessageSet, textsOf, type Params } from '../messages/collector';
 import type { ModelMessageTemplateCode } from '../messages';
 import type { ModelMessage } from '../modelMessage';
-import { expandRepeats } from './repeat';
+import { polylineGeometry, type PolylinePoint } from './polyline';
+import { columnsOf, expandRepeats, rowsOf } from './repeat';
 import { flowExtent } from './flexShare';
 import { applyGaps } from './strokeGaps';
 import { approximateExtents, lineBaseline, type CapMetrics } from './baseline';
@@ -1485,6 +1489,17 @@ function createEngine(
     return isIntrinsicSize(parsed) && original.formatVersion < 4 ? undefined : parsed;
   };
 
+  /**
+   * The size an expression gave, or `undefined` when it is invalid. A polyline's size never comes from
+   * its data: `hug` and the intrinsic sizes (only reachable through an expression, the parser refuses
+   * the literal) are an invalid value there.
+   */
+  const sizeOfNode = (node: TemplateNode, value: unknown): SizeSpec | undefined => {
+    const parsed = parseVersionedSize(value);
+    const fromData = parsed === 'hug' || isIntrinsicSize(parsed);
+    return node.type === 'polyline' && fromData ? undefined : parsed;
+  };
+
   const resolveSpec = (node: TemplateNode, axis: Axis): SizeSpec => {
     // The fallback is asked only when the axis needs it (the `component` node reads the inner `sizing`).
     const fallback = (): SizeSpec =>
@@ -1497,7 +1512,7 @@ function createEngine(
     const value =
       expr === undefined ? undefined : ev<unknown>(expr as Expr<unknown>, undefined);
     if (value === undefined || value === null) return fallback();
-    const spec = parseVersionedSize(value);
+    const spec = sizeOfNode(node, value);
     if (spec === undefined) invalidValue(axis === 'w' ? 'width' : 'height', value);
     return spec ?? fallback();
   };
@@ -4005,6 +4020,25 @@ function createEngine(
     effects: effectsOf(node, 1),
   });
 
+  /**
+   * The frame's `clipPath` as the scene's: `d` in `viewBox` units with the matrix that scales each axis to the
+   * frame's box (a different proportion stretches it, with no warning), mirrored inside the box in `rtl` with `mirror`.
+   */
+  const frameClipPath = (
+    frame: FrameTemplate,
+    w: number,
+    h: number,
+  ): ClipPath | undefined => {
+    const clip = frame.clipPath;
+    if (clip === undefined) return undefined;
+    const [vbW, vbH] = clip.viewBox;
+    const sx = vbW > 0 ? w / vbW : 1;
+    const sy = vbH > 0 ? h / vbH : 1;
+    const mirror = dirOf(frame) === 'rtl' && bool(clip.mirror, false);
+    const transform: Matrix = mirror ? [-sx, 0, 0, sy, w, 0] : [sx, 0, 0, sy, 0, 0];
+    return { d: str(clip.d, ''), fillRule: clip.fillRule ?? 'nonzero', transform };
+  };
+
   const buildFrame = (
     frame: FrameTemplate,
     path: string,
@@ -4035,7 +4069,12 @@ function createEngine(
       children,
     };
     const clipBox = base.clip ? clipBoxOf(base) : undefined;
-    return clipBox ? { ...base, clipBox } : base;
+    const clipPath = frameClipPath(frame, w, h);
+    return {
+      ...base,
+      ...(clipBox ? { clipBox } : {}),
+      ...(clipPath ? { clipPath } : {}),
+    };
   };
 
   const buildPath = (
@@ -4065,6 +4104,121 @@ function createEngine(
       type: 'path',
       d: str(node.d, ''),
       fillRule: node.fillRule ?? 'nonzero',
+    };
+  };
+
+  /** The columns of a `polyline`'s table: the keys of its rows, and the names `x` and `y` cite that are no type field. */
+  const polylineColumns = (
+    node: PolylineTemplate,
+    rows: readonly FieldRow[],
+  ): string[] => {
+    const columns = new Set(columnsOf(rows));
+    if (rows.length > 0)
+      for (const key of referencedFields([node.x, node.y]))
+        if (!(key in values)) columns.add(key);
+    return [...columns];
+  };
+
+  /** The points of a `polyline`, one per row; a row with no number in `x` or `y` is a gap (`undefined`). */
+  const polylinePoints = (node: PolylineTemplate): (PolylinePoint | undefined)[] => {
+    const rows = rowsOf(values[node.field]);
+    const columns = polylineColumns(node, rows);
+    const read = (expr: Expr<number>, scope: FieldValues): number | undefined =>
+      toNumber(evaluate<unknown>(expr as Expr<unknown>, scope, undefined, colorContext));
+    const base: Record<string, FieldValue> = { ...values };
+    return rows.map((row, i) => {
+      const scope = fillRowScope(base, row, i, columns);
+      const x = node.x === undefined ? i : read(node.x, scope);
+      const y = read(node.y, scope);
+      return x === undefined || y === undefined ? undefined : { x, y };
+    });
+  };
+
+  /** A bound of the range (instance scope): a number, or none (the data's bound applies, with no warning). */
+  const polylineBound = (expr: Expr<number> | undefined): number | undefined =>
+    expr === undefined
+      ? undefined
+      : toNumber(ev<unknown>(expr as Expr<unknown>, undefined));
+
+  /** `curve`: `linear` or `smooth`; another value from an expression draws `linear` with a warning. */
+  const polylineCurve = (node: PolylineTemplate): 'linear' | 'smooth' => {
+    const value = ev<unknown>(node.curve as Expr<unknown> | undefined, undefined);
+    if (value === 'smooth') return 'smooth';
+    if (value !== undefined && value !== null && value !== 'linear')
+      invalidValue('curve', value);
+    return 'linear';
+  };
+
+  /** One path of the polyline's group, in the node's local box. */
+  const polylinePath = (
+    id: string,
+    name: string,
+    w: number,
+    h: number,
+    d: string,
+    paint: Pick<PathNode, 'fills' | 'effects'> & { stroke?: Stroke },
+  ): PathNode => ({
+    ...baseNode({ id, name }),
+    width: w,
+    height: h,
+    ...paint,
+    type: 'path',
+    d,
+    fillRule: 'nonzero',
+  });
+
+  /**
+   * `polyline`: a scene `group` with the area (`fill`, closed down to the bottom edge of the box) and
+   * the line (`stroke`, always centered) as paths in the node's local space. The shadow goes on the
+   * line or, with no line, on the area. Nothing is drawn with fewer than 2 valid points.
+   */
+  const buildPolyline = (
+    node: PolylineTemplate,
+    id: string,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+  ): SceneNode => {
+    const curve = polylineCurve(node);
+    const mirror = dirOf(node) === 'rtl' && bool(node.mirror, false);
+    const bounds = {
+      xMin: polylineBound(node.xMin),
+      xMax: polylineBound(node.xMax),
+      yMin: polylineBound(node.yMin),
+      yMax: polylineBound(node.yMax),
+    };
+    const geometry = polylineGeometry(polylinePoints(node), bounds, w, h, {
+      mirror,
+      curve,
+    });
+    const fills = fillsOf(node.fill, w, h);
+    const edge = strokeOf(node.stroke, 'center', 1);
+    const line =
+      edge && geometry.line !== '' ? { ...edge, align: 'center' as const } : undefined;
+    const shadows = effectsOf(node, 1);
+    const children: PathNode[] = [];
+    if (fills.length > 0 && geometry.area !== '')
+      children.push(
+        polylinePath(`${id}/area`, 'area', w, h, geometry.area, {
+          fills,
+          effects: line ? [] : shadows,
+        }),
+      );
+    if (line)
+      children.push(
+        polylinePath(`${id}/line`, 'line', w, h, geometry.line, {
+          fills: [],
+          effects: shadows,
+          stroke: line,
+        }),
+      );
+    return {
+      ...common(node, id, x, y, w, h),
+      fills: [],
+      effects: [],
+      type: 'group',
+      children,
     };
   };
 
@@ -4613,6 +4767,8 @@ function createEngine(
         return buildFrame(node, path, x, y, w, h, false);
       case 'path':
         return buildPath(node, id, x, y, w, h);
+      case 'polyline':
+        return buildPolyline(node, id, x, y, w, h);
       case 'icon':
         return buildIcon(node, id, x, y, w, h);
       case 'text':
