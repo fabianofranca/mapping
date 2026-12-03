@@ -9,6 +9,7 @@
 ## Adicionado
 
 - A git merge where both branches replaced a screen image or updated a library puts it in the merge proposal, with theirs' files waiting in `proposals/<id>/`: you decide it in the app.
+- A merge proposal shows a Merge tag in the list, what stayed as ours, how many markings a library change affects, and, at the end, the `git add` that finishes the merge.
 
 ## Corrigido
 
