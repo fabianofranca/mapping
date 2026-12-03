@@ -11,4 +11,4 @@ MCP minor, schema unchanged, specialization `formatVersion` 29 (new), component 
 
 ## Alterado
 
-- Teto do `dist/index.html` subiu 48 KiB, de 3096576 para 3145728, pela regra do orçamento; acima dos limites, `bug` para o dono revisar
+- The `dist/index.html` ceiling went up 48 KiB, from 3096576 to 3145728 bytes, by the budget rule (DG2: 31455 bytes over; the `design` checks, their messages and the Help text of `formatVersion` 29 ship in the app); above the limits, `bug` #3800 for the owner to review.
