@@ -516,7 +516,12 @@ function settleGeometry(
     table,
     touched: [],
     materialized,
-    structure: storedStructure(p.markings, materialized, markingsById(p)),
+    // Only a materialized marking has a stored parent to resolve by id: a plain project never builds the index here.
+    structure: storedStructure(
+      p.markings,
+      materialized,
+      materialized.size === 0 ? null : markingsById(p),
+    ),
     wasMaterialized: delta?.wasMaterialized ?? materialized,
   };
   dropInvalidParents(w);

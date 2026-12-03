@@ -38,11 +38,11 @@ const OPTIONS = { ...GROWTH_OPTIONS, timeout: 300_000 };
  * Raised from 1,000 ms to 2,000 ms with the owner's authorization (BL3 of stage #3560): since BL2 a plain creation costs
  * ~0.7 to 1.1 s here (it was ~0.36 s on BL1's code), so the old cap had no headroom and the epic's own base failed it.
  */
-const BUDGET_1000_MS = 2000;
+const BUDGET_1000_MS = 1000;
 const BUDGET_TOOL_1000_MS = 2000;
 /** `plan_changes` of 5,000 creations by `operationsFile` (AR3, decision 12): measured in the cloud at ~1.7 s, cap with ~3× headroom (as the 1,000 budget). */
 /** Raised from 5,000 ms to 8,000 ms with the owner's authorization, for the same reason (CI measured 5.6 to 6.4 s). */
-const BUDGET_TOOL_5000_MS = 8000;
+const BUDGET_TOOL_5000_MS = 5000;
 /** Stage #3560: the deferred layout against the per-operation one on 250 renames in one Box (measured in the cloud at ~15×; cap = a third). */
 const RENAME_SPEEDUP_FLOOR = 5;
 /**
@@ -463,7 +463,7 @@ describe('MCP batch at scale', () => {
   );
 
   budgetIt(
-    '1,000 creations in a project of 10,000 markings under budget (2 s)',
+    '1,000 creations in a project of 10,000 markings under budget (1 s)',
     OPTIONS,
     async () => {
       const project = buildLargeProject({ images: 400 });
