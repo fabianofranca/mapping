@@ -1,4 +1,4 @@
-# Runner gates re-run npm test once on timeouts — [Não lançado] (épico `epic/runner-flaky-rerun`, MCP unchanged, schema v29)
+# Runner gates re-run npm test once on timeouts — [Não lançado] (épico `epic/runner-flaky-rerun`, PR #3753, MCP unchanged, schema v29)
 
 Fast track #3746. For those who run the delivery workflow (the owner and the agents).
 
