@@ -2,23 +2,23 @@ import { describe, expect, it } from 'vitest';
 import {
   addAnnotation,
   addLayer,
+  addPerspective,
   applyAccepted,
   buildMergeProposal,
-  decide,
-  removeSpecialization,
-  renameProject,
-  reviewTree,
-  addPerspective,
   createMarking,
   createPage,
+  decide,
   patchProject,
   removeMarking,
+  removeSpecialization,
   renameLayer,
   renameMarking,
   renamePage,
   renamePerspective,
+  renameProject,
   replaceContainer,
   requiredChanges,
+  reviewTree,
   setMarkingRect,
   validateProject,
   mergeProjects,
@@ -705,13 +705,7 @@ describe('mergeProjects: the gaps of the closing review (stage #3231, MR1)', () 
       ]),
       'A',
     );
-    const ours = plainTyped(
-      {
-        ...b,
-        annotations: b.annotations,
-      },
-      'B',
-    );
+    const ours = plainTyped(b, 'B');
     const theirs = removeSpecialization(b, 'test', 'convert');
     const r = merge(b, ours, theirs);
     expect(r.fallback).toBe(false);
