@@ -56,7 +56,7 @@ Later: a component search and a sheet of candidates will replace choosing by rea
 - `create_marking` for every other part with `inside` (and `slot` when the parent has several), in reading order, with no `rect`: the layout gives every rectangle. Do not compute positions or sizes.
 - Real content in every `values`, never placeholder text.
 
-Example, the Team screen in `ui/…` (a title bar, a search field, a list of members, one main action):
+Example, the start of the Team screen in `ui/…` (an excerpt: the container, the root, the title bar and the search field; the list of members and the one main action follow the same way):
 
 ```json
 [
