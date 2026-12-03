@@ -86,16 +86,16 @@ describe('parseCommit', () => {
   it('reads a root commit (no parents) and UTF-8 text', () => {
     const text = [
       `tree ${TREE}`,
-      'author José Ação <j@example.com> 1 +0000',
-      'committer José Ação <j@example.com> 1 +0000',
+      'author Zoë Müller <j@example.com> 1 +0000',
+      'committer Zoë Müller <j@example.com> 1 +0000',
       '',
-      'Cabeçalho — título',
+      'Überschrift — Straße',
       '',
     ].join('\n');
     const commit = parseCommit(enc.encode(text));
     expect(commit.parents).toEqual([]);
-    expect(commit.author.name).toBe('José Ação');
-    expect(commit.message).toBe('Cabeçalho — título\n');
+    expect(commit.author.name).toBe('Zoë Müller');
+    expect(commit.message).toBe('Überschrift — Straße\n');
   });
 
   it('skips multi-line headers (gpgsig, mergetag) without mixing them into the message', () => {
@@ -159,9 +159,9 @@ describe('parseTree', () => {
 
   it('keeps names with spaces and UTF-8, and bytes that look like separators in the hash', () => {
     const hash = '00200a00'.repeat(5);
-    const tree = concat(entry('100644', 'my image ação.png', hash));
+    const tree = concat(entry('100644', 'my image ünï.png', hash));
     expect(parseTree(tree)).toEqual([
-      { mode: '100644', name: 'my image ação.png', hash, type: 'blob' },
+      { mode: '100644', name: 'my image ünï.png', hash, type: 'blob' },
     ]);
   });
 
