@@ -85,6 +85,7 @@ Mapping is a web app to mark rectangular areas on images, organize them into lay
 | 73 | R75 — Large batches, one container's render and cancellation in the MCP | the shell, `jq`, ImageMagick, the `materialized-size` fixture and the MCP over stdio (section 6); no app | 25 min |
 | 74 | R79 — Building a screen: the playbook by hand on the two shared libraries | the `tests/fixtures/screen-libraries/` libraries and the commit's `setup.sh` (the shell copies and builds them), `jq`, the MCP over stdio; no section 6, no app | 25 min |
 | 75 | R84 — Project history from git | the shell with `git`, `unzip` and `jq` (it builds the repositories `historia-git` and `historia-raso`), `REPO/tests/fixtures/mapping-v1.json` and `REPO/examples/full-example.zip`, Playwright over CDP and the app; no MCP and no section 6; with its own visual pass | 35 min |
+| 76 | R85 — Review of a large proposal with components | the shell, `jq`, the `materialized-size` fixture, the MCP over stdio (section 6), Playwright over CDP and the app; times read in the page; no visual pass | 20 min |
 | on demand | RP — Installed app (PWA), in the **on-demand scripts (manual)** | main version or preview (`https:`) and the installable app; only when the owner asks | 15 min |
 | on demand | RF — `index.html` over `file://` (formerly R0.5), in the **on-demand scripts (manual)** | shell with access to GitHub Pages and the computer's Chrome; only when the owner asks | 10 min |
 | on demand | RA — Close the tab in the middle of a save (formerly R6.2), in the **on-demand scripts (manual)** | the `principal` folder and a `tela2.png`; only when the owner asks | 10 min |
@@ -92,7 +93,7 @@ Mapping is a web app to mark rectangular areas on images, organize them into lay
 | on demand | RT — Folder on an Android tablet, in the **on-demand scripts (manual)** | an Android tablet with Chrome and a real project folder; only when the owner asks | 15 min |
 | on demand | RQ — Concept question in a clean Claude Code session (formerly R3.6a), in the **on-demand scripts (manual)** | section 6, the `principal` from R1 moved into the test repository and a new Claude Code session; only when the owner asks | 5 min |
 
-The times are approximate (by number of steps); record the real time in the report. Without the MCP, do only step 2 of section 6 from row 4 (the test repository and the folders, without the `mapping-mcp.js`), run R3.1 to R3.5 and skip R3.6, R3.21, R3.23 and R5, marking them "not executed (no MCP)". The main scripts (R0 to R84) are made for the cloud agent to run **alone**. The **on-demand scripts (manual)**, today RP, RF, RA, RB, RT and RQ, are not part of the full round or the directed one: they run apart, in an on-demand session, only when the owner asks (end of section 8). The dependencies between the scripts are at the start of section 8. Section 9 (advanced manual testing) is a script of its own, after a full round without high or medium findings.
+The times are approximate (by number of steps); record the real time in the report. Without the MCP, do only step 2 of section 6 from row 4 (the test repository and the folders, without the `mapping-mcp.js`), run R3.1 to R3.5 and skip R3.6, R3.21, R3.23 and R5, marking them "not executed (no MCP)". The main scripts (R0 to R85) are made for the cloud agent to run **alone**. The **on-demand scripts (manual)**, today RP, RF, RA, RB, RT and RQ, are not part of the full round or the directed one: they run apart, in an on-demand session, only when the owner asks (end of section 8). The dependencies between the scripts are at the start of section 8. Section 9 (advanced manual testing) is a script of its own, after a full round without high or medium findings.
 
 What this guide **does not** test: whether a panel is easy to find or whether a text is clear to someone who has not read the documentation. That is left to people, in real use.
 
@@ -298,7 +299,7 @@ Also counted as a finding: noticeable slowness (more than a second to respond), 
 - **[person]** marks the steps the cloud agent does not do alone (appendix A); whoever tests by hand can ignore the mark. The "or `action`" names the recipe that replaces the person in native dialogs (`select_folder`, `save_file`, `open_file`, `accept_permission_prompt`, `cancel_dialog`; each name is a recipe in appendix A, "Native dialogs in the cloud (Xvfb)") and the MCP client over stdio in the requests to Claude Code. In the main scripts no step is left without a substitute (a test checks).
 - **Who changes the guide: marked passages.** `round-guide.mjs` generates the guide with only the requested scripts (also by step range, `R6.3-R6.7`). A passage of this introduction or of appendix A that only certain scripts use goes between `<!-- roteiros: R12 R22 -->` and `<!-- /roteiros -->`, on their own lines; it only enters the guide if one of them is requested. Without a mark, it goes in all of them (when in doubt, do not mark).
 - **A project opens in View.** Before the first step that draws, moves, resizes, deletes or adds images, containers or components, choose **Edit** in the main bar (`edit(page)`, appendix A); reopening the project or reloading the page goes back to View. A step that fails only because **Edit** was forgotten is a script defect (cause `roteiro`). R62 tests the two modes.
-- **Rule for whoever changes the scripts (agents and people).** The main scripts (R0 to R84) are made for the cloud agent to run **alone**: every new or changed step needs a way for the cloud agent to do it (cloud recipe from appendix A, Playwright over CDP, shell or MCP client over stdio) and must say so in the Action.
+- **Rule for whoever changes the scripts (agents and people).** The main scripts (R0 to R85) are made for the cloud agent to run **alone**: every new or changed step needs a way for the cloud agent to do it (cloud recipe from appendix A, Playwright over CDP, shell or MCP client over stdio) and must say so in the Action.
 - **A test that needs the owner.** If a test needs interaction from the owner (no cloud recipe does it) and **is not very relevant**, it goes to the **on-demand scripts (manual)** (end of this section), which the owner does by hand.
 - **A test that needs the owner and is very relevant.** If it needs interaction from the owner and **is very relevant** (risk of data loss, integrity of the `mapping.json`, security), the agent **does not decide alone**: it warns the owner, in the conversation and in the PR description, so they decide together; until they decide, the step stays where it is, marked as **pending decision**.
 
@@ -657,6 +658,11 @@ Also counted as a finding: noticeable slowness (more than a second to respond), 
 <!-- roteiros: R84 -->
 
 - R84 uses folders of its own (`historia-git`, the repository with the project in `projeto`, and `historia-raso`, its shallow clone) under a work folder `W84`, the shell with `git`, `unzip` and `jq`, Playwright over CDP and the app; no MCP and no section 6; the steps follow in sequence (R84.1 builds the repository, R84.2 the two commits and the uncommitted change the rest read) and depend on no other script.
+
+<!-- /roteiros -->
+<!-- roteiros: R85 -->
+
+- R85 uses its own project `revisao` in `ROOT`, a copy of `REPO/tests/fixtures/materialized-size/` (the same copy as R75's, when R75 made it), batches that the shell writes in `S/scratch/` and a work folder `W85`; the shell, `jq`, the MCP client over stdio, Playwright over CDP and the app. Its steps follow in sequence (R85.1 applies the base the rest read) and depend on no other script. Without the MCP, mark the whole script "not executed (no MCP)".
 
 <!-- /roteiros -->
 <!-- roteiros: R62 -->
@@ -5516,9 +5522,45 @@ disk() { git -C "$G" status --short; jq -c '{revision}' "$G/projeto/mapping.json
 
 R84 leaves `historia-git` and `historia-raso` in `W84`; no other script uses them.
 
+### R85 — Review of a large proposal with components
+
+**What it covers:** the stage "Review speed" (#3750, RS1 to RS4; the MCP batch's layout, the review preview and the apply of the review): opening the review of a proposal with about 2,000 changes, answering a ✓ or a ✕ on one change right away (the review preview is keyed on its inputs, not rebuilt for the whole proposal), the rejection laying the tree out once, **Apply accepted** running without freezing the page, **Exit review** staying disabled while the apply runs, and the "Exit the review?" dialog during its own apply. **Rule to check at the end:** the components stay drawn and no click opens a dialog that the apply should have blocked.
+
+**Setup.** The shell, `jq`, the stdio MCP client (`scripts/testing/mcp-stdio-client.mjs`, appendix A), Playwright over CDP and the app (`select_folder` and `accept_permission_prompt` for the pickers and the permission prompt, as in R58), in **English (US)** at 1280×720. Section 6 done **before the script starts** (test repository, `mapping-mcp.js` and `.mcp.json` with the roots and `--scratch scratch`). `ROOT` is the server's projects root (`design/mapeamentos`), `REPO` the Mapping clone, `S` the workspace (with its `scratch/` folder, read by `operationsFile`) and `W85` the script's work folder. The library `REPO/tests/fixtures/materialized-size/` is copied to `ROOT/materialized-size` (skip the copy if R75 already made it). Without the MCP, mark the whole script "not executed (no MCP)". **The block runs only once, at the start;** to redo R85, close the project and delete `ROOT/revisao` first. The times are read **in the page**, with `performance.now()` around the click and the wait for what the step names (`page.evaluate`), never by eye.
+
+```bash
+export W85=<work folder>/r85 && mkdir -p "$W85/img" "$S/scratch"
+[ -d "$ROOT/materialized-size" ] || cp -r "$REPO/tests/fixtures/materialized-size" "$ROOT/materialized-size"
+mcp() { mkdir -p "$1"; WS="$S" IMGDIR="$1" node "$REPO/scripts/testing/mcp-stdio-client.mjs" "$2" -- "$REPO/dist-mcp/mapping-mcp.js" --root design/mapeamentos --scratch scratch; }
+echo '[{"name":"create_project","args":{"path":"revisao","name":"Revisao","root":"design/mapeamentos"}}]' > "$W85/c0.json" && mcp "$W85/img" "$W85/c0.json"
+cd "$S/scratch"
+# $1 = first operation (JSON array), $2 = prefix, $3 = number of containers: each container is 1200 x 900 with 10 Boxes (5 x 2 grid) and 40 labels inside them (4 per Box).
+tree() { jq -nc --argjson first "$1" --arg p "$2" --argjson n "$3" '$first
+ + [range(0;$n) as $c | ({"op":"add_container","name":"\($p)\($c)","width":1200,"height":900,"background":"#FFFFFF","as":"$\($p)\($c)"}),
+    (range(0;10) as $b | {"op":"create_marking","container":"$\($p)\($c)","rect":{"x":(10+($b%5)*230),"y":(10+(($b/5)|floor)*200),"width":200,"height":80},"annotation":{"type":"materialized-size/box"},"as":"$b\($p)\($c)_\($b)"}),
+    (range(0;40) as $l | {"op":"create_marking","inside":"$b\($p)\($c)_\($l%10)","annotation":{"type":"materialized-size/label","values":{"text":"\($p)\($c).\($l)"}}})]'; }
+# base85.json: 511 operations (100 trees, 500 markings); large85.json: 20 containers N0..N19 (200 trees, 1,000 markings, about 2,020 changes); more85.json: 2 containers M0, M1 (20 trees).
+tree '[{"op":"apply_specialization","file":"materialized-size"}]' B 10 > base85.json
+tree '[]' N 20 > large85.json
+tree '[]' M 2 > more85.json
+```
+
+The caps in the steps are the ceilings of the detailing (1 s for the median of the single accepts, 3 s each for opening, rejecting and applying). The times in the review list count from the click to the **mark** (the row's decision mark), not to the next frame of the canvas.
+
+| Step | Action | Expected |
+| --- | --- | --- |
+| R85.1 | **The base, applied.** **Client:** `propose_changes` with `project` `revisao`, titled "Base" and `operationsFile` `base85.json`. **App:** `select_folder` `revisao` (**Open folder**), open **Proposals**, **Review** on "Base", click **Accept all changes**, **Apply accepted**, then **Exit review**. **Shell:** `jq '.markings\|length' "$ROOT/revisao/mapping.json"`. | **Response:** `valid` `true` and 500 created markings. **Screen:** the applied toast, then 10 containers in the Tree. **Disk:** `500`. |
+| R85.2 | **Opening a large proposal.** **Client:** `propose_changes` with titled "Large" and `operationsFile` `large85.json`. **App:** in **Proposals**, time the click on **Review** of "Large" until the review bar shows its counts. | **Response:** `valid` `true`, 1,000 created markings and 20 containers. **Time:** under **3 s**. The bar counts about 2,020 undecided, and the Tree on **Both** lists 30 containers. |
+| R85.3 | **Accepting one change answers right away.** In the review list (Proposals window), click the ✓ of five pending leaf rows of labels (accessible name `Accept <title>`), one at a time, and time each click until the row's decision mark reads accepted. | **Time:** the median is under **1 s**. **Screen:** the bar's accepted count goes 1 to 5. **Canvas:** the components stay drawn, with no flash between the clicks. |
+| R85.4 | **Rejecting lays out once.** Click the ✕ of a sixth label's row and time it until its mark reads rejected; then click its ✓ and time it until it reads accepted. | **Time:** each under **3 s**. **Screen:** on **Both**, the rejected label shows as the rejected ghost and comes back drawn once accepted. |
+| R85.5 | **Applying, and Exit review while it runs.** Click **Accept all changes**, then **Apply accepted · N**. In the same `page.evaluate`, after one `requestAnimationFrame`, read the **Exit review** button's `disabled` state and its tooltip text, and click it. Then wait for the applied toast and time the apply from the click on **Apply accepted** to the toast. Then click **Exit review**. | **Screen, during the apply:** **Exit review** disabled with the tooltip "Applying the accepted changes…", and the click opens no "Exit the review?" dialog. **Screen, after:** the toast; **Exit review** enabled; the click leaves with no dialog. **Time:** the apply under **3 s**. **Disk:** `jq '.markings\|length' "$ROOT/revisao/mapping.json"` is `1500`, and `jq -r .status "$ROOT"/revisao/proposals/*/proposal.json` lists `applied` for "Base" and "Large". |
+| R85.6 | **The exit dialog during its own apply.** **Client:** `propose_changes` with titled "More" and `operationsFile` `more85.json`. **App:** **Review** "More", **Accept all changes**, **Exit review**. In the "Exit the review?" dialog, click **Apply now · N**, and after one `requestAnimationFrame` read the dialog's buttons and text. | **Screen, during the apply:** **Exit anyway** disabled with the tooltip "Applying the accepted changes…", and the muted line reads "Applying the accepted changes…", not "Apply is blocked…". **Keep reviewing** is enabled. **Screen, after:** the review closes by itself, with the applied toast. **Disk:** the "More" `proposal.json` has `status` `applied`. |
+
+R85 leaves `revisao` and `materialized-size` in `ROOT`, and its files in `W85` and `$S/scratch`; no other script uses them.
+
 ### On-demand scripts (manual)
 
-**Entry criterion.** The main test scripts (R0 to R84) are made for the cloud agent to run on its own. A test goes here when it needs the owner's interaction and is **not very relevant** (the rule is in the conventions at the start of this section). These test scripts **only run when the owner asks**, in an on-demand session: they never enter the full round or the directed one, and outside the requested session they do not even appear in the report. The codes and the content do not change. R0.5, R6.2 and R3.6a have already moved here (RF, RA and RQ), by the owner's decision, after not working on their own in a round without interaction.
+**Entry criterion.** The main test scripts (R0 to R85) are made for the cloud agent to run on its own. A test goes here when it needs the owner's interaction and is **not very relevant** (the rule is in the conventions at the start of this section). These test scripts **only run when the owner asks**, in an on-demand session: they never enter the full round or the directed one, and outside the requested session they do not even appear in the report. The codes and the content do not change. R0.5, R6.2 and R3.6a have already moved here (RF, RA and RQ), by the owner's decision, after not working on their own in a round without interaction.
 
 #### RP — Installed app (PWA)
 
