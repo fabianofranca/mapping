@@ -92,7 +92,9 @@ describe('review of a new import', () => {
     expect(screen.queryByRole('button', { name: /^Form/ })).toBeNull();
 
     // Outside the review, the current project.
-    act(() => h.review.close());
+    act(() => {
+      h.review.close();
+    });
     expect(screen.getByText(TREE_EMPTY)).toBeTruthy();
   });
 
@@ -107,7 +109,9 @@ describe('review of a new import', () => {
     act(() => h.review.setView('before'));
     expect(screen.getByText(CANVAS_EMPTY)).toBeTruthy();
 
-    act(() => h.review.close());
+    act(() => {
+      h.review.close();
+    });
     expect(screen.getByText(CANVAS_EMPTY)).toBeTruthy();
     expect(container.querySelector('.canvas-empty')).toBeTruthy();
   });
