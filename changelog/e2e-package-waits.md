@@ -1,4 +1,4 @@
-# Flaky e2e in CI: catalogDiagnosticsCount and herdadaApp — [Não lançado] (épico `epic/e2e-package-waits`, PR #0, MCP unchanged, schema v29 unchanged)
+# Flaky e2e in CI: catalogDiagnosticsCount and herdadaApp — [Não lançado] (épico `epic/e2e-package-waits`, PR #3823, MCP unchanged, schema v29 unchanged)
 
 ## Alterado
 
