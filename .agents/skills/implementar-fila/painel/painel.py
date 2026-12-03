@@ -3561,6 +3561,29 @@ def render_attention_section(q_rows, meta, repo):
     return ["## Needs Owner Attention", "", *bullets, ""]
 
 
+def md_time(iso):
+    try:
+        return datetime.datetime.strptime(iso, "%Y-%m-%dT%H:%M:%SZ")
+    except (TypeError, ValueError):
+        return None
+
+
+def md_age(iso, ref):
+    """`40m`, `5h 12m` or `1d 3h` since `iso` (zero when negative); None when `iso` is not a time."""
+    t = md_time(iso)
+    m = max(0, int((ref - t).total_seconds() // 60)) if t else None
+    if m is None or m < 60:
+        return None if m is None else f"{m}m"
+    return f"{m // 1440}d {m % 1440 // 60}h" if m >= 1440 else f"{m // 60}h {m % 60}m"
+
+
+def format_running_md(r, ref):
+    """`Running for` cell: since `started`, plus the current step's age from `childAt` when there is a child."""
+    age = md_age(r.get("started"), ref)
+    step = md_age(r.get("childAt"), ref) if r.get("child") else None
+    return "—" if not age else f"{age} (step {step})" if step else age
+
+
 def render_active_section(q_rows, meta, repo):
     active = [
         (idx, r) for idx, r in enumerate(q_rows)
@@ -3584,9 +3607,10 @@ def render_active_section(q_rows, meta, repo):
 
     active.sort(key=active_sort_key)
     grafo_by_issue, vagas_by_issue = build_blocker_maps(meta)
+    ref = md_time(meta.get("updatedAt")) or md_time(now())  # the README header's `Updated:` moment
     lines.extend([
-        "| Issue | Title | Status | Phases | PR | Blocker / Reason |",
-        "| :--- | :--- | :--- | :--- | :--- | :--- |",
+        "| Issue | Title | Status | Running for | Phases | PR | Blocker / Reason |",
+        "| :--- | :--- | :--- | :--- | :--- | :--- | :--- |",
     ])
     for _, r in active:
         issue_cell = format_issue_link(r.get("issue"), repo)
@@ -3598,7 +3622,7 @@ def render_active_section(q_rows, meta, repo):
         pr_cell = format_pr_link(r.get("pr"), repo)
         blocker_cell = format_row_blocker_md(r, grafo_by_issue, vagas_by_issue)
         lines.append(
-            f"| {issue_cell} | {title_cell} | {status_cell} | {phases_cell} | {pr_cell} | {blocker_cell} |"
+            f"| {issue_cell} | {title_cell} | {status_cell} | {format_running_md(r, ref)} | {phases_cell} | {pr_cell} | {blocker_cell} |"
         )
     lines.append("")
     return lines
