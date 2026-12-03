@@ -5917,11 +5917,13 @@ sleep 1; openbox >/dev/null 2>&1 &
 export DBUS_SESSION_BUS_ADDRESS=$(dbus-daemon --session --fork --print-address=1)
 /usr/libexec/at-spi-bus-launcher --launch-immediately >/dev/null 2>&1 &
 echo "export DISPLAY=:99 DBUS_SESSION_BUS_ADDRESS=$DBUS_SESSION_BUS_ADDRESS" > "$S/env.sh"
-GTK_A11Y=atspi ACCESSIBILITY_ENABLED=1 nohup /opt/pw-browsers/chromium --no-sandbox \
+LANGUAGE=pt_BR:pt GTK_A11Y=atspi ACCESSIBILITY_ENABLED=1 nohup "$CHROME_BIN" --no-sandbox \
   --user-data-dir="$S/profile" --remote-debugging-port=9222 --force-renderer-accessibility \
   --no-first-run --no-default-browser-check --hide-crash-restore-bubble \
   --window-position=0,0 --window-size=1600,1200 http://localhost:8080/ >"$S/chrome.log" 2>&1 &
 ```
+
+`CHROME_BIN` is what `cloud-up.sh` resolves (and prints as `cloud-up.sh: Chrome <path>`): `CLOUD_UP_CHROME`, else `/opt/pw-browsers/chromium`, else `/usr/bin/google-chrome`.
 
 - **Recipe 3 (cloud), restart Chrome without duplicating tabs.** Never `pkill -f chrome`: the pattern matches the shell's own command line and kills it, and the SIGTERM counts as "Crashed" and restores tabs. Close through CDP (`const s = await browser.newBrowserCDPSession(); await s.send('Browser.close')`), wait for `pgrep -x chrome` to be empty, delete `"$S/profile/Default/Sessions"` (without it Chrome came back with 3 tabs) and bring it up again with the command of recipe 2. Restarting loses the folder permissions (the prompt comes back on reopening) and the undo history.
 - **Recipe 3 (cloud), continuation.** The helper does this: `cloud-up.sh <folder> --restart-chrome`.
@@ -6059,7 +6061,7 @@ WS=<working folder> MAPPING_MCP_ARGS='["<clone>/dist-mcp/mapping-mcp.js","--root
 
 <!-- /roteiros -->
 
-- **Working folder without accents:** `xdotool type` with accents was not tested; use paths without accents. With `LANGUAGE=pt_BR:pt` the app opens in pt-BR (the GTK picker stays in English).
+- **Working folder without accents:** `xdotool type` with accents was not tested; use paths without accents. `cloud-up.sh` starts Chrome with `LANGUAGE=pt_BR:pt` itself, so the app opens in pt-BR (the GTK picker stays in English).
 
 **What the guide assumes of you.** You control Chrome through Playwright over CDP and have a **shell on the same computer** (the session's container). With the shell, you do the file operations outside the browser (create, copy, move, rename and unzip, read and rewrite `mapping.json`, change permissions in R6.8b, run the MCP) and all the **Disk** checks; that is why these steps are not [person].
 
