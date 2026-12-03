@@ -1,0 +1,145 @@
+[
+  {
+    "op": "add_container",
+    "as": "$ref",
+    "name": "Product details",
+    "width": 360,
+    "height": 800,
+    "background": {
+      "$token": "surface"
+    }
+  },
+  {
+    "op": "create_marking",
+    "as": "$m1",
+    "annotation": {
+      "type": "ui/screen"
+    },
+    "container": "$ref"
+  },
+  {
+    "op": "create_marking",
+    "as": "$m2",
+    "annotation": {
+      "type": "ui/app-bar",
+      "values": {
+        "title": "Details"
+      }
+    },
+    "inside": "$m1",
+    "slot": "top"
+  },
+  {
+    "op": "create_marking",
+    "as": "$m3",
+    "annotation": {
+      "type": "ui/image",
+      "values": {
+        "label": "Product photo",
+        "ratio": "wide"
+      }
+    },
+    "inside": "$m1",
+    "slot": "content"
+  },
+  {
+    "op": "create_marking",
+    "as": "$m4",
+    "annotation": {
+      "type": "ui/text",
+      "values": {
+        "text": "Trail backpack 24 L",
+        "role": "title"
+      }
+    },
+    "inside": "$m1",
+    "slot": "content"
+  },
+  {
+    "op": "create_marking",
+    "as": "$m5",
+    "annotation": {
+      "type": "ui/text",
+      "values": {
+        "text": "$89.00",
+        "role": "display"
+      }
+    },
+    "inside": "$m1",
+    "slot": "content"
+  },
+  {
+    "op": "create_marking",
+    "as": "$m6",
+    "annotation": {
+      "type": "ui/text",
+      "values": {
+        "text": "Light, water resistant and sized for a day on the trail.",
+        "role": "body"
+      }
+    },
+    "inside": "$m1",
+    "slot": "content"
+  },
+  {
+    "op": "create_marking",
+    "as": "$m7",
+    "annotation": {
+      "type": "ui/row",
+      "values": {
+        "gap": "small"
+      }
+    },
+    "inside": "$m1",
+    "slot": "content"
+  },
+  {
+    "op": "create_marking",
+    "as": "$m8",
+    "annotation": {
+      "type": "ui/chip",
+      "values": {
+        "label": "Small",
+        "selected": "off"
+      }
+    },
+    "inside": "$m7"
+  },
+  {
+    "op": "create_marking",
+    "as": "$m9",
+    "annotation": {
+      "type": "ui/chip",
+      "values": {
+        "label": "Medium",
+        "selected": "on"
+      }
+    },
+    "inside": "$m7"
+  },
+  {
+    "op": "create_marking",
+    "as": "$m10",
+    "annotation": {
+      "type": "ui/chip",
+      "values": {
+        "label": "Large",
+        "selected": "off"
+      }
+    },
+    "inside": "$m7"
+  },
+  {
+    "op": "create_marking",
+    "as": "$m11",
+    "annotation": {
+      "type": "ui/button",
+      "values": {
+        "label": "Add to cart",
+        "variant": "primary"
+      }
+    },
+    "inside": "$m1",
+    "slot": "content"
+  }
+]

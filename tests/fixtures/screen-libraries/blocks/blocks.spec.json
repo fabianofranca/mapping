@@ -1,0 +1,236 @@
+{
+  "format": "mapping-spec",
+  "formatVersion": 28,
+  "id": "blocks",
+  "name": "Blocks",
+  "version": 1,
+  "layers": [
+    {
+      "id": "parts",
+      "name": "Parts",
+      "color": "#3D7A5F",
+      "annotationTypes": [
+        {
+          "id": "pane",
+          "name": "Pane",
+          "component": "components/blocks-pane.json",
+          "fields": [],
+          "slots": [
+            {
+              "id": "body",
+              "name": "Body"
+            }
+          ]
+        },
+        {
+          "id": "stack",
+          "name": "Stack",
+          "component": "components/blocks-stack.json",
+          "fields": [],
+          "slots": [
+            {
+              "id": "parts",
+              "name": "Parts"
+            }
+          ]
+        },
+        {
+          "id": "strip",
+          "name": "Strip",
+          "component": "components/blocks-strip.json",
+          "fields": [],
+          "slots": [
+            {
+              "id": "parts",
+              "name": "Parts"
+            }
+          ]
+        },
+        {
+          "id": "tile",
+          "name": "Tile",
+          "component": "components/blocks-tile.json",
+          "fields": [],
+          "slots": [
+            {
+              "id": "body",
+              "name": "Body"
+            }
+          ]
+        },
+        {
+          "id": "header",
+          "name": "Header",
+          "labelField": "heading",
+          "component": "components/blocks-header.json",
+          "fields": [
+            {
+              "key": "heading",
+              "label": "Heading",
+              "type": "string",
+              "default": "Heading"
+            }
+          ]
+        },
+        {
+          "id": "copy",
+          "name": "Copy",
+          "labelField": "words",
+          "component": "components/blocks-copy.json",
+          "fields": [
+            {
+              "key": "words",
+              "label": "Words",
+              "type": "string",
+              "default": "Copy"
+            },
+            {
+              "key": "scale",
+              "label": "Scale",
+              "type": "enum",
+              "options": ["big", "normal", "small"],
+              "default": "normal"
+            }
+          ]
+        },
+        {
+          "id": "action",
+          "name": "Action",
+          "labelField": "caption",
+          "component": "components/blocks-action.json",
+          "fields": [
+            {
+              "key": "caption",
+              "label": "Caption",
+              "type": "string",
+              "default": "Action"
+            },
+            {
+              "key": "tone",
+              "label": "Tone",
+              "type": "enum",
+              "options": ["solid", "outline", "plain"],
+              "default": "solid"
+            }
+          ]
+        },
+        {
+          "id": "input",
+          "name": "Input",
+          "labelField": "caption",
+          "component": "components/blocks-input.json",
+          "fields": [
+            {
+              "key": "caption",
+              "label": "Caption",
+              "type": "string",
+              "default": "Input"
+            },
+            {
+              "key": "content",
+              "label": "Content",
+              "type": "string"
+            },
+            {
+              "key": "hint",
+              "label": "Hint",
+              "type": "string"
+            },
+            {
+              "key": "problem",
+              "label": "Problem",
+              "type": "string"
+            }
+          ]
+        },
+        {
+          "id": "toggle",
+          "name": "Toggle",
+          "labelField": "caption",
+          "component": "components/blocks-toggle.json",
+          "fields": [
+            {
+              "key": "caption",
+              "label": "Caption",
+              "type": "string",
+              "default": "Toggle"
+            },
+            {
+              "key": "on",
+              "label": "On",
+              "type": "enum",
+              "options": ["no", "yes"],
+              "default": "no"
+            }
+          ]
+        },
+        {
+          "id": "entry",
+          "name": "Entry",
+          "labelField": "main",
+          "component": "components/blocks-entry.json",
+          "fields": [
+            {
+              "key": "main",
+              "label": "Main",
+              "type": "string",
+              "default": "Entry"
+            },
+            {
+              "key": "detail",
+              "label": "Detail",
+              "type": "string"
+            }
+          ]
+        },
+        {
+          "id": "rule",
+          "name": "Rule",
+          "component": "components/blocks-rule.json",
+          "fields": []
+        },
+        {
+          "id": "tag",
+          "name": "Tag",
+          "labelField": "caption",
+          "component": "components/blocks-tag.json",
+          "fields": [
+            {
+              "key": "caption",
+              "label": "Caption",
+              "type": "string",
+              "default": "Tag"
+            }
+          ]
+        },
+        {
+          "id": "alert",
+          "name": "Alert",
+          "labelField": "words",
+          "component": "components/blocks-alert.json",
+          "fields": [
+            {
+              "key": "words",
+              "label": "Words",
+              "type": "string",
+              "default": "Alert"
+            },
+            {
+              "key": "kind",
+              "label": "Kind",
+              "type": "enum",
+              "options": ["note", "problem"],
+              "default": "note"
+            }
+          ]
+        },
+        {
+          "id": "loader",
+          "name": "Loader",
+          "component": "components/blocks-loader.json",
+          "fields": []
+        }
+      ]
+    }
+  ]
+}

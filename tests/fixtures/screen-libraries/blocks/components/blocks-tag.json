@@ -1,0 +1,51 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "tag",
+  "name": "Tag",
+  "size": {
+    "width": 48,
+    "height": 18
+  },
+  "minSize": {
+    "width": 24,
+    "height": 18
+  },
+  "sizing": {
+    "width": "hug",
+    "height": 18
+  },
+  "preview": {
+    "caption": "Tag"
+  },
+  "template": {
+    "type": "frame",
+    "name": "tag",
+    "layout": {
+      "type": "row",
+      "align": "center",
+      "justify": "center",
+      "padding": [0, 6]
+    },
+    "minWidth": 24,
+    "fill": "#E3E6EB",
+    "cornerRadius": 9,
+    "children": [
+      {
+        "type": "text",
+        "name": "caption",
+        "text": {
+          "$field": "caption",
+          "default": "Tag"
+        },
+        "color": "#20242B",
+        "font": {
+          "size": 10,
+          "weight": 600,
+          "lineHeight": 1.25
+        },
+        "width": "hug"
+      }
+    ]
+  }
+}

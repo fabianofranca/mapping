@@ -1,0 +1,93 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "chip",
+  "name": "Chip",
+  "description": "A rounded control 36 high that hugs its label: filled with the primary color when selected, outlined when not.",
+  "size": {
+    "width": 72,
+    "height": 36
+  },
+  "minSize": {
+    "width": 40,
+    "height": 36
+  },
+  "sizing": {
+    "width": "hug",
+    "height": 36
+  },
+  "preview": {
+    "label": "Chip",
+    "selected": "off"
+  },
+  "template": {
+    "type": "frame",
+    "name": "chip",
+    "layout": {
+      "type": "row",
+      "align": "center",
+      "justify": "center",
+      "padding": [
+        0,
+        {
+          "$token": "space-12"
+        }
+      ]
+    },
+    "fill": {
+      "$if": {
+        "$eq": ["selected", "on"]
+      },
+      "then": {
+        "$token": "primary"
+      },
+      "else": "none"
+    },
+    "stroke": {
+      "color": {
+        "$if": {
+          "$eq": ["selected", "on"]
+        },
+        "then": {
+          "$token": "primary"
+        },
+        "else": {
+          "$token": "outline"
+        }
+      },
+      "width": 1
+    },
+    "cornerRadius": {
+      "$token": "radius-sm"
+    },
+    "children": [
+      {
+        "type": "text",
+        "name": "label",
+        "text": {
+          "$field": "label",
+          "default": "Chip"
+        },
+        "color": {
+          "$if": {
+            "$eq": ["selected", "on"]
+          },
+          "then": {
+            "$token": "on-primary"
+          },
+          "else": {
+            "$token": "on-surface"
+          }
+        },
+        "font": {
+          "size": {
+            "$token": "type-label"
+          },
+          "weight": 500,
+          "lineHeight": 1.35
+        },
+        "width": "hug"
+      }
+    ]
+  }
+}

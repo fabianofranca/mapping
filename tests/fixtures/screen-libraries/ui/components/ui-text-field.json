@@ -1,0 +1,172 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "text-field",
+  "name": "Text field",
+  "description": "A label above a box 48 high with the value (or the placeholder in the secondary color) and a line of helper or error text below.",
+  "size": {
+    "width": 320,
+    "height": 92
+  },
+  "minSize": {
+    "width": 120,
+    "height": 72
+  },
+  "sizing": {
+    "width": "fill",
+    "height": "hug"
+  },
+  "preview": {
+    "label": "Label",
+    "value": "",
+    "placeholder": "",
+    "helper": "",
+    "error": ""
+  },
+  "template": {
+    "type": "frame",
+    "name": "text field",
+    "layout": {
+      "type": "column",
+      "gap": {
+        "$token": "space-4"
+      }
+    },
+    "children": [
+      {
+        "type": "text",
+        "name": "label",
+        "text": {
+          "$field": "label",
+          "default": "Label"
+        },
+        "color": {
+          "$token": "on-surface-variant"
+        },
+        "font": {
+          "size": {
+            "$token": "type-label"
+          },
+          "weight": 500,
+          "lineHeight": 1.35
+        },
+        "width": "fill"
+      },
+      {
+        "type": "frame",
+        "name": "box",
+        "width": "fill",
+        "height": 48,
+        "layout": {
+          "type": "row",
+          "align": "center",
+          "padding": [
+            0,
+            {
+              "$token": "space-12"
+            }
+          ]
+        },
+        "stroke": {
+          "color": {
+            "$if": {
+              "$has": "error"
+            },
+            "then": {
+              "$token": "error"
+            },
+            "else": {
+              "$token": "outline"
+            }
+          },
+          "width": 1
+        },
+        "cornerRadius": {
+          "$token": "radius-sm"
+        },
+        "children": [
+          {
+            "type": "text",
+            "name": "value",
+            "text": {
+              "$if": {
+                "$has": "value"
+              },
+              "then": {
+                "$field": "value"
+              },
+              "else": {
+                "$field": "placeholder"
+              }
+            },
+            "color": {
+              "$if": {
+                "$has": "value"
+              },
+              "then": {
+                "$token": "on-surface"
+              },
+              "else": {
+                "$token": "on-surface-variant"
+              }
+            },
+            "font": {
+              "size": {
+                "$token": "type-body"
+              },
+              "weight": 400,
+              "lineHeight": 1.35,
+              "maxLines": 1,
+              "ellipsis": true
+            },
+            "width": "fill"
+          }
+        ]
+      },
+      {
+        "type": "text",
+        "name": "helper",
+        "text": {
+          "$if": {
+            "$has": "error"
+          },
+          "then": {
+            "$field": "error"
+          },
+          "else": {
+            "$field": "helper"
+          }
+        },
+        "color": {
+          "$if": {
+            "$has": "error"
+          },
+          "then": {
+            "$token": "error"
+          },
+          "else": {
+            "$token": "on-surface-variant"
+          }
+        },
+        "font": {
+          "size": {
+            "$token": "type-caption"
+          },
+          "weight": 400,
+          "lineHeight": 1.35
+        },
+        "width": "fill",
+        "visible": {
+          "$or": [
+            {
+              "$has": "error"
+            },
+            {
+              "$has": "helper"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

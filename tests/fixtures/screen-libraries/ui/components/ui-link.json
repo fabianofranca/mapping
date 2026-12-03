@@ -1,0 +1,52 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "link",
+  "name": "Link",
+  "description": "Underlined text in the primary color, 20 high on purpose: smaller than the touch minimum, so two links with no gap are flagged by the audit.",
+  "size": {
+    "width": 96,
+    "height": 20
+  },
+  "minSize": {
+    "width": 24,
+    "height": 20
+  },
+  "sizing": {
+    "width": "hug",
+    "height": 20
+  },
+  "preview": {
+    "label": "Link"
+  },
+  "template": {
+    "type": "frame",
+    "name": "link",
+    "layout": {
+      "type": "row",
+      "align": "center"
+    },
+    "children": [
+      {
+        "type": "text",
+        "name": "label",
+        "text": {
+          "$field": "label",
+          "default": "Link"
+        },
+        "color": {
+          "$token": "primary"
+        },
+        "font": {
+          "size": {
+            "$token": "type-label"
+          },
+          "weight": 500,
+          "lineHeight": 20,
+          "decoration": "underline"
+        },
+        "width": "hug"
+      }
+    ]
+  }
+}

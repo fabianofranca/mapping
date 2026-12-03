@@ -1,0 +1,110 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "button",
+  "name": "Button",
+  "description": "A fully round button 44 high that hugs its label: filled for primary, outlined for secondary, text only for ghost; dimmed when disabled.",
+  "size": {
+    "width": 140,
+    "height": 44
+  },
+  "minSize": {
+    "width": 64,
+    "height": 44
+  },
+  "sizing": {
+    "width": "hug",
+    "height": 44
+  },
+  "preview": {
+    "label": "Button",
+    "variant": "primary",
+    "state": "enabled"
+  },
+  "template": {
+    "type": "frame",
+    "name": "button",
+    "layout": {
+      "type": "row",
+      "align": "center",
+      "justify": "center",
+      "padding": [
+        0,
+        {
+          "$token": "space-24"
+        }
+      ]
+    },
+    "minWidth": 64,
+    "fill": {
+      "$switch": "variant",
+      "cases": {
+        "primary": {
+          "$token": "primary"
+        },
+        "secondary": "none",
+        "ghost": "none"
+      },
+      "default": {
+        "$token": "primary"
+      }
+    },
+    "stroke": {
+      "color": {
+        "$switch": "variant",
+        "cases": {
+          "secondary": {
+            "$token": "outline"
+          }
+        },
+        "default": "none"
+      },
+      "width": 1
+    },
+    "cornerRadius": {
+      "$token": "radius-full"
+    },
+    "opacity": {
+      "$if": {
+        "$eq": ["state", "disabled"]
+      },
+      "then": 0.38,
+      "else": 1
+    },
+    "children": [
+      {
+        "type": "text",
+        "name": "label",
+        "text": {
+          "$field": "label",
+          "default": "Button"
+        },
+        "color": {
+          "$switch": "variant",
+          "cases": {
+            "primary": {
+              "$token": "on-primary"
+            },
+            "secondary": {
+              "$token": "on-surface"
+            },
+            "ghost": {
+              "$token": "primary"
+            }
+          },
+          "default": {
+            "$token": "on-primary"
+          }
+        },
+        "font": {
+          "size": {
+            "$token": "type-label"
+          },
+          "weight": 600,
+          "lineHeight": 1.35
+        },
+        "width": "hug"
+      }
+    ]
+  }
+}

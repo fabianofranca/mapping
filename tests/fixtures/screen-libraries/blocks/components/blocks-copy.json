@@ -1,0 +1,62 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "copy",
+  "name": "Copy",
+  "size": {
+    "width": 320,
+    "height": 18
+  },
+  "minSize": {
+    "width": 20,
+    "height": 14
+  },
+  "sizing": {
+    "width": "fill",
+    "height": "hug"
+  },
+  "preview": {
+    "words": "Copy",
+    "scale": "normal"
+  },
+  "template": {
+    "type": "frame",
+    "name": "copy",
+    "children": [
+      {
+        "type": "text",
+        "name": "words",
+        "text": {
+          "$field": "words",
+          "default": "Copy"
+        },
+        "color": {
+          "$switch": "scale",
+          "cases": {
+            "small": "#6B7280"
+          },
+          "default": "#20242B"
+        },
+        "font": {
+          "size": {
+            "$switch": "scale",
+            "cases": {
+              "big": 16,
+              "small": 10
+            },
+            "default": 12
+          },
+          "weight": {
+            "$switch": "scale",
+            "cases": {
+              "big": 600
+            },
+            "default": 400
+          },
+          "lineHeight": 1.25
+        },
+        "width": "fill"
+      }
+    ]
+  }
+}

@@ -1,0 +1,73 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "alert",
+  "name": "Alert",
+  "size": {
+    "width": 320,
+    "height": 28
+  },
+  "minSize": {
+    "width": 60,
+    "height": 28
+  },
+  "sizing": {
+    "width": "fill",
+    "height": "hug"
+  },
+  "preview": {
+    "words": "Alert",
+    "kind": "note"
+  },
+  "template": {
+    "type": "frame",
+    "name": "alert",
+    "layout": {
+      "type": "row",
+      "align": "center",
+      "padding": [6, 8]
+    },
+    "minHeight": 28,
+    "fill": {
+      "$switch": "kind",
+      "cases": {
+        "problem": "#FDE8E6"
+      },
+      "default": "#E6EEFC"
+    },
+    "stroke": {
+      "color": {
+        "$switch": "kind",
+        "cases": {
+          "problem": "#C0392B"
+        },
+        "default": "#2D6CDF"
+      },
+      "width": 1
+    },
+    "cornerRadius": 3,
+    "children": [
+      {
+        "type": "text",
+        "name": "words",
+        "text": {
+          "$field": "words",
+          "default": "Alert"
+        },
+        "color": {
+          "$switch": "kind",
+          "cases": {
+            "problem": "#C0392B"
+          },
+          "default": "#20242B"
+        },
+        "font": {
+          "size": 12,
+          "weight": 400,
+          "lineHeight": 1.25
+        },
+        "width": "fill"
+      }
+    ]
+  }
+}

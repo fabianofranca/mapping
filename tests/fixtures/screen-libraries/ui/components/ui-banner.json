@@ -1,0 +1,120 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "banner",
+  "name": "Banner",
+  "description": "An icon and a message on a rounded raised area; an error banner uses the error color with its own text color.",
+  "size": {
+    "width": 320,
+    "height": 56
+  },
+  "minSize": {
+    "width": 120,
+    "height": 48
+  },
+  "sizing": {
+    "width": "fill",
+    "height": "hug"
+  },
+  "preview": {
+    "message": "Message",
+    "tone": "info"
+  },
+  "template": {
+    "type": "frame",
+    "name": "banner",
+    "layout": {
+      "type": "row",
+      "align": "center",
+      "gap": {
+        "$token": "space-12"
+      },
+      "padding": {
+        "$token": "space-12"
+      }
+    },
+    "fill": {
+      "$if": {
+        "$eq": ["tone", "error"]
+      },
+      "then": {
+        "$token": "error"
+      },
+      "else": {
+        "$token": "surface-variant"
+      }
+    },
+    "cornerRadius": {
+      "$token": "radius-sm"
+    },
+    "children": [
+      {
+        "type": "icon",
+        "name": {
+          "$switch": "tone",
+          "cases": {
+            "info": "info",
+            "success": "check",
+            "warning": "warning",
+            "error": "warning"
+          },
+          "default": "info"
+        },
+        "color": {
+          "$if": {
+            "$eq": ["tone", "error"]
+          },
+          "then": {
+            "$token": "on-error"
+          },
+          "else": {
+            "$switch": "tone",
+            "cases": {
+              "info": {
+                "$token": "primary"
+              },
+              "success": {
+                "$token": "success"
+              },
+              "warning": {
+                "$token": "warning"
+              }
+            },
+            "default": {
+              "$token": "primary"
+            }
+          }
+        },
+        "width": 24,
+        "height": 24
+      },
+      {
+        "type": "text",
+        "name": "message",
+        "text": {
+          "$field": "message",
+          "default": "Message"
+        },
+        "color": {
+          "$if": {
+            "$eq": ["tone", "error"]
+          },
+          "then": {
+            "$token": "on-error"
+          },
+          "else": {
+            "$token": "on-surface"
+          }
+        },
+        "font": {
+          "size": {
+            "$token": "type-body"
+          },
+          "weight": 400,
+          "lineHeight": 1.35
+        },
+        "width": "fill"
+      }
+    ]
+  }
+}

@@ -21,7 +21,7 @@ Mapping marks **rectangular areas** on images (or on background-only containers)
 - **The "floating that points" pattern.** An analytics table (or any structured note) is a floating marking linked to the element by an arrow; the data is in **its** annotation, not in the button's. To find it: `get_marking` of the button, read `arrows.outgoing` and `arrows.incoming` (each carries the other end in `to`/`from`), follow the end that is floating (`floating: true`) and read its annotations. To create it: `create_marking` with the floating type and `near` the button, and `create_arrow` from the button to it (or the other way around), all in the same batch, with `$name` aliases. Types with `appliesTo: ["arrow"]` annotate the arrow itself; `appliesTo: ["marking"]` only markings.
 - **Perspectives.** A perspective is a cut of the project by audience (mobile dev, backend, analytics): which **roots** appear (a container with no parent, a canvas marking or a floating one), **where** they sit on the canvas. A perspective hides no layer: every layer is shown in all of them. The content is the same in all of them, and containment (who contains whom) is decided only by the project, the **Main** perspective. `get_project` brings `perspectives` (summary) and `arrivals` ("Came from…" marks), `get_perspective` brings the roots with their position, and `get_marking` and `get_container` say in which perspectives the item's root appears (`root` and `perspectives`). **You may create, rename, delete and fill the "For everyone" perspectives**, in a batch and always as a proposal for the person to review (see "Perspectives in a batch"): `add_perspective`, `rename_perspective`, `delete_perspective`, `send_to_perspective`, `remove_from_perspective` and `move_in_perspective`. A marking or container you create **enters no perspective** unless the batch sends it (`send_to_perspective`): nothing changes in a perspective that you did not ask for. A canvas position in `create_marking` or `add_container` is still the Main one's, and a perspective never changes who contains whom. "Only me" perspectives stay in the browser: you do not see them, and a proposal never creates or changes one; a root outside `perspectives` appears only in the Main one. **An arrow can have its own layout per perspective** (anchor sides, route and style, edited in the app with the perspective open): in `get_marking` of an arrow, each item of `perspectives` says the `style` shown there and `ownLayout`. The arrows you create start with Full's layout, a perspective's own layout is the person's, and a proposal never changes it.
 - **Pages.** The project is a set of pages, each one a canvas of its own (see "Pages"): read `pages` in `get_project`, ask for one page at a time with `page`, create roots with `page` and never draw an arrow between pages.
-- **Variants of a screen.** Containers that are the same screen in another size (compact and expanded, phone and tablet) are linked with `variantOf` and can be on the same page or on another one. The link is symmetric (no main container); `get_container` lists the `variants` and the `missingTypes` (see "Linking variants").
+- **Variants of a screen.** Containers that are the same screen in another size (compact and expanded, phone and tablet) or in another state (empty, loading, error) are linked with `variantOf` and can be on the same page or on another one. The link is symmetric (no main container); `get_container` lists the `variants` and the `missingTypes` (see "Linking variants").
 - **Layers.** Each annotation belongs to a layer. **Free-form** layers hold free-form annotations; **specialization** layers (with `spec`) hold the typed annotations of that domain. **A free layer lives only while it has annotations**: a new project has only the Notes layer (or none with `notes: false`), and a free layer is created in the **same batch** as its first annotation (`create_layer` with `as`, then `create_annotation` with that `layer`), or it is dropped at the end of the batch (warning `layer-without-annotation`). A batch that deletes a free layer's last annotation also removes the layer, and the proposal shows it. The order of the layers is the creation order and cannot be changed (`move_layer` does nothing). A specialization layer is never dropped.
 - **Annotation scope.** An annotation is valid only for its own marking; the context comes from the `path` and the parent that `get_marking` returns.
 - **Links.** An annotation can have an **owner** (`owner`), always on the same marking (e.g. an Action linked to the `Button` in the Click role). A free-form annotation only has an owner from **another layer**; a typed one can have an owner from the **same layer** when the owner's type accepts it (the type's `allowedChildren`, from `formatVersion` 13), and there is never a cycle. `linked` lists the linked ones and `linkTree` shows the tree.
@@ -524,10 +524,10 @@ To see the result before proposing, `get_perspective` takes the same preview arg
 
 ### Linking variants
 
-- **When to link.** Link containers that are the **same screen in another size** (a compact and an expanded layout, a phone and a tablet capture), whether they are on the same page or on different ones. Do not link screens that merely look alike.
+- **When to link.** Link containers that are the **same screen in another size or in another state** (empty, loading, error): a compact and an expanded layout, a phone and a tablet capture, the screen with data and the one with no data yet. They can be on the same page or on different ones. Do not link screens that merely look alike.
 - **How.** `variantOf` in `add_container` (the new container joins the one it names) or in `update_container` (a container reference, or `$name` of the batch; never the raw id). The link is symmetric, with no main container: linking two containers that already have groups merges the groups. `variantOf: null` in `update_container` leaves the group. The same container, or one already in the group, is `invalid-arguments` with `variantError` (`variant-self` or `variant-already-linked`); an unknown reference is `not-found`.
 - **What you read.** `get_container` returns `variants` (`ref`, `name`, `page`, `effectiveClasses`) and `missingTypes` (`type`, `name`, `variants`: the annotation types that other variants map and this container does not). `get_project` lists `variants` only on the containers that have them.
-- **`missingTypes` is a hint, not a pending item.** A variant can lack a type on purpose (a compact layout without the side panel); it never counts as incomplete. Look at it, and map the type only when the screen really has the element.
+- **`missingTypes` is a hint, not a pending item.** A variant can lack a type on purpose (a compact layout without the side panel; the empty state of a screen has no list); it never counts as incomplete. Look at it, and map the type only when the screen really has the element.
 - **Proposals.** A proposal that links or unlinks containers is written in `formatVersion` 14, and one that stores the structure of a materialized marking (a `parent` change, or a created child with a stored parent or slot) in `formatVersion` 15; update the MCP and the app first.
 
 ### Assembling a container with components
@@ -584,6 +584,167 @@ Rules:
 - **Do not write anything about the drawing.** The component's colors, shapes and texts come from the library package and from the `values`; the project stores only the marking, the `rect` and the typed annotation.
 - **A type without a component** (or a library not applied in the app) is an ordinary marking: `rect` is required and nothing is drawn.
 - A library applied by proposal (`apply_specialization` with the package's **folder**) brings the components like one applied by the app; a v1 to v3 specialization applied by file has no components.
+
+### Building a screen
+
+To build a screen from a written request or a reference image, use the library the project already has and check your own work before proposing. The workspace skill `screen-builder` has the full version of this section; the steps below are the short form.
+
+1. **Understand the input.** Classify it: a written request, a reference in the same library, a reference in another design system, or a change to an existing screen (`get_container`, `get_marking`). Ask at most three questions, only for what is missing and changes the screen (the container class or size, the main task, the real content); with nobody to answer, assume and state the assumptions in the rationale.
+2. **Read the library.** `get_specialization` (tokens, ready-made `containers`, `containerClasses`), `list_components` and `get_library_document`. A library that is not applied yet is read by `path` (absolute, or relative to a root of the server: `list_projects` lists the roots) with `list_components`, `get_component` and `get_library_document`, and `apply_specialization` goes first in the batch. With several libraries, pick the one meant for screens and ask only when two fit.
+3. **Plan in words before building.** The sections in reading order, the one primary action, the text hierarchy (at most three levels) and the states the screen needs; check the plan against the checklist.
+4. **Choose the components.** `list_components` and `get_component` (the description, the document, the fields, the `values` examples, `appliesIn`). Prefer the type whose document says it is meant for the job, and never style a generic type to look like another; `measure_component` only to choose between two.
+5. **Build without geometry.** `add_container` with a ready-made size and a token background, `create_marking` for the root component that covers the container, then `create_marking` for each part with `inside` (and `slot`), in reading order, with no `rect`. Real content, never placeholder text.
+6. **Check and fix, at most three rounds.** `plan_changes` until there is no error and `issues.new` is empty (`component-overflow`, `slot-not-accepted`, `slot-full`, `accessible-label-missing`); read the `warnings` (`touch-target-small`, `touch-target-overlap`); `render_container` with the same batch, in each drawing mode the library declares (the axes of its `tokens`), and look at the image; go through the checklist. After the third round, propose with what is still open, listed in the rationale.
+7. **States.** When the screen shows data, build its empty, loading and error states, each a container named `<Screen> — <state>` created with `variantOf` (see "Linking variants"), or say in the rationale why the screen needs none.
+8. **Propose with a rationale.** `propose_changes` with a `title` and, in `description`, the structure chosen and why, the assumptions, the choices that were not obvious, what the checks found and what was kept and why, what was not converted from the reference and what the library lacked; `thread` when the request came from a conversation. Then wait for the review (`get_proposal`, `get_proposal_review`) and fix the same proposal with `revise_proposal`.
+
+**Design checklist (version 1).**
+
+- Spacing only from the library's tokens; related items closer than unrelated ones; the same screen margin on every edge; one start edge per column.
+- One primary action per view; at most three text levels, and only the library's type roles.
+- Text contrast of at least 4.5:1 (3:1 for large text); touch targets (the audit warns); a label on every field and on every icon-only button.
+- Every state of the data covered; verbs on buttons and sentence case.
+
+**From a reference image.** This is a list of resources, not a method: it prescribes no step, no order and no default strategy, and the agent decides the strategy with the user (a faithful copy, a conversion to the project's library or only an inspiration each ask for another path).
+
+- **The reference inside the project:** `add_container` with `file` stores the image as a container, where it can be marked, cropped and compared; `density` says how many image pixels one unit has in a real capture at 2x or 3x; `beside` makes a new container be born next to another one, at the same scale.
+- **Looking at it:** `get_container_file` returns the whole image; `get_marking_image` returns the crop of one marking (with `padding`), the container with the marking outlined (`mode: "context"`) or the marking with its direct children outlined and a legend (`outlineChildren`).
+- **Marking an area:** a plain marking (`create_marking` with `container`, `rect` and a `name`) marks an area of the image; a free annotation (`create_layer`, then `create_annotation` with `layer` and `entries`) keeps notes on it as pairs of key and value.
+- **Pointing from one marking to another:** `create_arrow` links two markings, also of two containers of the same page; `get_marking` lists the arrows that leave and reach a marking.
+- **Seeing where two drawings differ:** `render_container` with `compare` draws two sides and returns the regions whose pixels differ (`compare.ref` takes another container of the same project); it is an exact pixel difference at the call's `zoom`, not a verdict on the structure.
+- **Tips:** build a component screen with `inside`, not with rectangles traced over the pixels; when the reference comes from another design system, the role of each part usually says more than its look; the rationale is a good place to say what had no equivalent and what was left out.
+
+**When the library lacks something**, say what was assumed, from where, and what the library could declare. The order is: what the library declares, its tokens, the components themselves (their `gap`, `padding` and sizes, read in `get_component`), then the neutral default: spacing in multiples of 4 (8 between related items, 16 as the screen margin, 24 between sections), a 360 × 800 container for a phone request and 1280 × 800 otherwise with a `#FFFFFF` background, and the three text levels by the sizes the library's text type offers. For a job with no component, assemble it from what the library has; when that is not possible, use a plain marking with a free annotation that says what it stands for, and a conversation (`open_thread`) on it.
+
+**Findings inform, they never block.** A finding (a design rule, an audit warning) never stops a proposal: fix what can be fixed, put what is kept in the rationale with the reason, and `open_thread` on the item when the request conflicts with a rule and the developer must decide (two primary actions, for example). Never refuse to build, and never drop a finding in silence.
+
+**Example: the Team screen in `ui/…`**, its main state and its empty state (an excerpt of a batch that also builds the loading and error states, each linked with `variantOf`):
+
+```json
+[
+  {
+    "op": "add_container",
+    "as": "$team",
+    "name": "Team",
+    "width": 360,
+    "height": 800,
+    "background": {
+      "$token": "surface"
+    }
+  },
+  {
+    "op": "create_marking",
+    "as": "$t_screen",
+    "container": "$team",
+    "annotation": {
+      "type": "ui/screen"
+    }
+  },
+  {
+    "op": "create_marking",
+    "as": "$t_bar",
+    "annotation": {
+      "type": "ui/app-bar",
+      "values": {
+        "title": "Team"
+      }
+    },
+    "inside": "$t_screen",
+    "slot": "top"
+  },
+  {
+    "op": "create_marking",
+    "as": "$t_search",
+    "annotation": {
+      "type": "ui/search-field",
+      "values": {
+        "placeholder": "Search members"
+      }
+    },
+    "inside": "$t_screen",
+    "slot": "content"
+  },
+  {
+    "op": "create_marking",
+    "as": "$t_list",
+    "annotation": {
+      "type": "ui/list"
+    },
+    "inside": "$t_screen",
+    "slot": "content"
+  },
+  {
+    "op": "create_marking",
+    "as": "$t_row0",
+    "annotation": {
+      "type": "ui/list-item",
+      "values": {
+        "title": "Amara Okafor",
+        "subtitle": "Owner",
+        "trailing": "chevron"
+      }
+    },
+    "inside": "$t_list"
+  },
+  {
+    "op": "create_marking",
+    "as": "$t_invite",
+    "annotation": {
+      "type": "ui/button",
+      "values": {
+        "label": "Invite member",
+        "variant": "primary"
+      }
+    },
+    "inside": "$t_screen",
+    "slot": "content"
+  },
+  {
+    "op": "add_container",
+    "as": "$empty",
+    "name": "Team \u2014 empty",
+    "width": 360,
+    "height": 800,
+    "background": {
+      "$token": "surface"
+    },
+    "variantOf": "$team"
+  },
+  {
+    "op": "create_marking",
+    "as": "$e_screen",
+    "container": "$empty",
+    "annotation": {
+      "type": "ui/screen"
+    }
+  },
+  {
+    "op": "create_marking",
+    "as": "$e_bar",
+    "annotation": {
+      "type": "ui/app-bar",
+      "values": {
+        "title": "Team"
+      }
+    },
+    "inside": "$e_screen",
+    "slot": "top"
+  },
+  {
+    "op": "create_marking",
+    "as": "$e_empty",
+    "annotation": {
+      "type": "ui/empty-state",
+      "values": {
+        "title": "No members yet",
+        "message": "Invite people to start working together."
+      }
+    },
+    "inside": "$e_screen",
+    "slot": "content"
+  }
+]
+```
 
 ### Importing a measured layout (`import_measured`)
 
