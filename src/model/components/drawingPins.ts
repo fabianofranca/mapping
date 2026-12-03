@@ -50,14 +50,24 @@ function visit(
   for (const value of Object.values(tree)) visit(value, effective, out);
 }
 
+const byTemplate = new WeakMap<object, FramePins>();
+
 /**
  * The pins of a template (after the `repeat` expansion): empty when no frame pins anything, so a drawing without
- * `drawingMode` pays one walk and keeps the same engine paths.
+ * `drawingMode` keeps the same engine paths. Cached per template object, so an instance of a component with no
+ * `repeat` walks it once.
  */
 export function collectFramePins(template: unknown): FramePins {
+  const cached =
+    typeof template === 'object' && template !== null
+      ? byTemplate.get(template)
+      : undefined;
+  if (cached !== undefined) return cached;
   const out = new Map<object, TokenSelection>();
   visit(template, undefined, out);
-  return out.size === 0 ? NONE : out;
+  const pins = out.size === 0 ? NONE : out;
+  if (typeof template === 'object' && template !== null) byTemplate.set(template, pins);
+  return pins;
 }
 
 /** The pin of a node or expression: the enclosing frames', on top of the `base` the instance already carries. */
