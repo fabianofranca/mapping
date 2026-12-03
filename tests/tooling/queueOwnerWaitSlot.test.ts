@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 const SCRIPT = '.claude/skills/implementar-fila/painel/painel.py';
 const NOW = '2026-12-03T10:00:00Z';
 const TIMEOUT = 30_000;
-const NA = 'não';
+const NA = 'n\u00e3o';
 const RUNNING = 'em andamento';
 const WAITS_OWNER = 'esperando dono';
 const FAILED = 'falhou';
@@ -203,12 +203,12 @@ interface Spec {
   open: number;
 }
 
-/** Deterministic table: row `i` of scenario `s` takes status `(s + i) mod 4` and `(s * 3 + i) mod 3` open items (capped at the phase slots). */
+/** Deterministic table: row `i` of scenario `s` takes status `(s + i) mod 4` and `(s + 2 * i) mod 3` open items (capped at the phase slots). */
 function scenario(s: number, rows: number, slots: number): Spec[] {
   return Array.from({ length: rows }, (_, i) => {
     const status = STATUSES[(s + i) % STATUSES.length] ?? RUNNING;
     // `esperando entrega` waits for the plan phases: `row` refuses it with a phase open.
-    const open = status === WAITS_DELIVERY ? 0 : Math.min((s * 3 + i) % 3, slots);
+    const open = status === WAITS_DELIVERY ? 0 : Math.min((s + 2 * i) % 3, slots);
     return { status, open };
   });
 }
@@ -228,11 +228,12 @@ function build(specs: Spec[], candidates: number) {
 
 describe('painel.py — the queue budget invariant (CT2, decision 7)', () => {
   for (const paralelo of [1, 2, 3]) {
-    it(
-      `paralelo ${paralelo}: stage slots and phase sessions never exceed the budget, over the table of states`,
-      () => {
-        for (const slots of [1, 2, 3]) {
-          for (const s of [0, 1, 2]) {
+    for (const slots of [1, 2, 3]) {
+      it(
+        `paralelo ${paralelo}, phase-slots ${slots}: stage slots and phase sessions never exceed the budget, over the table of states`,
+        () => {
+          let ran = 0;
+          for (const s of [0, 1, 2, 3]) {
             const specs = scenario(s, Math.min(paralelo + 1, 3), slots);
             const existing = specs.reduce((sum, x) => sum + x.open, 0);
             const expectedTaken = specs.filter(
@@ -240,6 +241,7 @@ describe('painel.py — the queue budget invariant (CT2, decision 7)', () => {
             ).length;
             // A state past the stage or the phase budget is not reachable (the queue never starts that many): skip it.
             if (existing > paralelo * slots || expectedTaken > paralelo) continue;
+            ran += 1;
             ok('init', dir, '--force');
             ok(
               'start',
@@ -251,20 +253,21 @@ describe('painel.py — the queue budget invariant (CT2, decision 7)', () => {
             );
             build(specs, 2);
             const out = show();
-            const label = `paralelo ${paralelo}, phase-slots ${slots}, scenario ${s}: ${JSON.stringify(specs)}`;
+            const label = `scenario ${s}: ${JSON.stringify(specs)}`;
             // (a) open phase items of the started rows plus the items of `phases to start:`.
             expect(existing + phasesToStart(out), label).toBeLessThanOrEqual(
               paralelo * slots,
             );
-            // (b) rows that take a slot plus `come\u00e7ar agora:`.
+            // (b) rows that take a slot plus `começar agora:`.
             expect(taken(out), label).toBe(expectedTaken);
             expect(taken(out) + startNow(out).length, label).toBeLessThanOrEqual(
               paralelo,
             );
           }
-        }
-      },
-      TIMEOUT,
-    );
+          expect(ran).toBeGreaterThanOrEqual(2);
+        },
+        TIMEOUT,
+      );
+    }
   }
 });
