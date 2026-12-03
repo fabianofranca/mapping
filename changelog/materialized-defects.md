@@ -3,3 +3,7 @@
 ## Alterado
 
 - Records opened with the epic; each phase adds its own item.
+
+## Corrigido
+
+- Dragging a stored child a few pixels by the part outside its slot, or while its parent's layer is hidden, keeps its parent and slot; it becomes loose only when dropped completely off its parent.

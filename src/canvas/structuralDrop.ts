@@ -8,6 +8,7 @@ import {
   materializedIds,
   markingCanvasRectOf,
   projectIndex,
+  rectsOverlap,
   slotFlows,
   type ComponentCatalog,
   type ComponentDrawing,
@@ -71,7 +72,28 @@ export type StructuralTarget =
       readonly line: DropLine | null;
     }
   | { readonly kind: 'observation'; readonly parentId: string; readonly rect: Rect }
+  /**
+   * The marking's own parent cannot take a drop (hidden, no drop slots, hidden slot) and nothing else applies: the
+   * release keeps the stored parent and slot. It lights nothing.
+   */
+  | { readonly kind: 'keep' }
   | null;
+
+/**
+ * The dragged marking's own stored parent, read when the drag starts (#3248, decision 7): it is the target before
+ * the geometry, so a nudge does not drop the structure.
+ */
+export interface DropOwnParent {
+  readonly id: string;
+  /** The stored slot (the empty key for the only slot that has none); `null` for an observation parent. */
+  readonly slot: string | null;
+  /** The parent's rectangle, in canvas units. */
+  readonly rect: Rect;
+  /** The dragged marking's current index among the slot's other children (0 for an observation parent). */
+  readonly index: number;
+  /** Is the parent among the drop owners (and its stored slot among the drop slots)? */
+  readonly takesDrop: boolean;
+}
 
 export interface StructuralDropInput {
   readonly slots: readonly DropSlot[];
@@ -85,6 +107,8 @@ export interface StructuralDropInput {
   readonly dropped: Rect;
   /** `ABSORB_TOLERANCE` in canvas units. */
   readonly tolerance: number;
+  /** The dragged marking's own stored parent; absent for a loose marking and for the Palette's drop. */
+  readonly own?: DropOwnParent | null;
 }
 
 const areaOf = (r: Rect): number => r.width * r.height;
@@ -246,28 +270,61 @@ function insertionLine(
   return alongX ? line : { x1: line.y1, y1: line.x1, x2: line.y2, y2: line.x2 };
 }
 
+function slotTarget(
+  input: StructuralDropInput,
+  slot: DropSlot,
+  insertAt: number,
+): StructuralTarget {
+  return {
+    kind: 'slot',
+    parentId: slot.parentId,
+    slot: slot.slot,
+    insertAt,
+    box: slot.box,
+    line: insertionLine(slot, input.draggedId, insertAt),
+  };
+}
+
 /**
- * The target of the dragged marking (decision 12): the innermost slot under the pointer, with the index
- * nearest the pointer along its main axis; else the innermost observation marking that holds the dropped
- * rectangle within the tolerance; else none (the marking is released loose).
+ * The target on the marking's own parent (decision 5), when the dropped rectangle overlaps it with a positive area:
+ * its own slot at the current index, or the observation parent. `null` when it does not apply.
+ */
+function ownParentTarget(input: StructuralDropInput): StructuralTarget {
+  const { own } = input;
+  if (!own || !own.takesDrop || !rectsOverlap(input.dropped, own.rect)) return null;
+  if (own.slot === null) return { kind: 'observation', parentId: own.id, rect: own.rect };
+  const slot = input.slots.find((s) => s.parentId === own.id && s.slot === own.slot);
+  return slot === undefined ? null : slotTarget(input, slot, own.index);
+}
+
+/**
+ * The target of the dragged marking (decision 4 of #3248), the first that applies:
+ * 1. the innermost slot under the pointer, with the index nearest the pointer along its main axis;
+ * 2. the marking's own stored parent, when the dropped rectangle overlaps it (its own slot, at its current index);
+ * 3. the innermost observation marking that holds the dropped rectangle within the tolerance;
+ * 4. `keep`, when the own parent cannot take a drop;
+ * 5. none (the marking is released loose).
  */
 export function structuralDropTarget(input: StructuralDropInput): StructuralTarget {
   const slot = innermostSlot(input);
-  if (slot !== null) {
-    const insertAt = insertIndex(slot, input.point, input.draggedId);
-    return {
-      kind: 'slot',
-      parentId: slot.parentId,
-      slot: slot.slot,
-      insertAt,
-      box: slot.box,
-      line: insertionLine(slot, input.draggedId, insertAt),
-    };
-  }
+  if (slot !== null)
+    return slotTarget(input, slot, insertIndex(slot, input.point, input.draggedId));
+  const own = ownParentTarget(input);
+  if (own !== null) return own;
   const observation = innermostObservation(input);
-  return observation === null
-    ? null
-    : { kind: 'observation', parentId: observation.id, rect: observation.rect };
+  if (observation !== null) {
+    return { kind: 'observation', parentId: observation.id, rect: observation.rect };
+  }
+  return keepsParent(input) ? { kind: 'keep' } : null;
+}
+
+/** Does the marking keep its stored parent because that parent cannot take a drop (or lost its slot)? */
+function keepsParent({ own, slots }: StructuralDropInput): boolean {
+  if (!own) return false;
+  if (!own.takesDrop) return true;
+  return (
+    own.slot !== null && !slots.some((s) => s.parentId === own.id && s.slot === own.slot)
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -398,6 +455,54 @@ export interface StructuralContext {
   readonly observations: readonly DropObservation[];
   /** The dragged marking and its descendants: never a target. */
   readonly excluded: ReadonlySet<string>;
+  /** The dragged marking's own stored parent; `null` for a loose marking. */
+  readonly own: DropOwnParent | null;
+}
+
+/** The own slot of `marking` in a materialized `parent`: where it stays, and whether that slot can take a drop. */
+function ownSlotOf(
+  marking: Marking,
+  parent: Marking,
+  rect: Rect,
+  drawings: ReadonlyMap<string, ComponentDrawing>,
+  slots: readonly DropSlot[],
+): DropOwnParent {
+  // The slot the drawing puts it in: a child stored with no slot sits in the component's only slot.
+  const drawn = drawings
+    .get(parent.id)
+    ?.slots.find((s) => s.children.includes(marking.id));
+  const key = drawn?.id ?? marking.slot ?? '';
+  const slot = slots.find((s) => s.parentId === parent.id && s.slot === key);
+  const at = slot?.children.findIndex((c) => c.id === marking.id) ?? -1;
+  const others = slot?.children.filter((c) => c.id !== marking.id).length ?? 0;
+  return {
+    id: parent.id,
+    slot: key,
+    rect,
+    index: at < 0 ? others : at,
+    takesDrop: slot !== undefined,
+  };
+}
+
+/** The own parent of `marking` as the drop sees it: where it stays, and whether it can take a drop. */
+function ownParentOf(
+  project: Project,
+  marking: Marking,
+  materialized: ReadonlySet<string>,
+  drawings: ReadonlyMap<string, ComponentDrawing>,
+  targets: Pick<StructuralContext, 'slots' | 'observations'>,
+): DropOwnParent | null {
+  const parent =
+    marking.parentId === null
+      ? undefined
+      : projectIndex(project).markings.get(marking.parentId);
+  if (parent === undefined) return null;
+  const rect = markingCanvasRectOf(project, parent);
+  if (materialized.has(parent.id)) {
+    return ownSlotOf(marking, parent, rect, drawings, targets.slots);
+  }
+  const takesDrop = targets.observations.some((o) => o.id === parent.id);
+  return { id: parent.id, slot: null, rect, index: 0, takesDrop };
 }
 
 /**
@@ -416,18 +521,25 @@ export function structuralContext(
   const materialized = materializedIds(project);
   if (marking === undefined || marking.floating || !materialized.has(markingId))
     return null;
+  const slots = dropSlotsOf(project, catalog, drawings, { visibility });
+  const observations = dropObservationsOf(project, materialized, visibility);
   return {
-    slots: dropSlotsOf(project, catalog, drawings, { visibility }),
-    observations: dropObservationsOf(project, materialized, visibility),
+    slots,
+    observations,
     excluded: new Set([markingId, ...descendantIds(project, markingId)]),
+    own: ownParentOf(project, marking, materialized, drawings, { slots, observations }),
   };
 }
 
-/** The target as `setMarkingParent` takes it; `null` for none (the marking is released loose). */
+/**
+ * The target as `setMarkingParent` takes it: `null` for none (the marking is released loose) and `undefined` for
+ * `keep` (the plain move, which keeps the stored parent and slot).
+ */
 export function parentTargetOf(
   target: StructuralTarget,
-): { parentId: string; slot?: string; index?: number } | null {
+): { parentId: string; slot?: string; index?: number } | null | undefined {
   if (target === null) return null;
+  if (target.kind === 'keep') return undefined;
   if (target.kind === 'observation') return { parentId: target.parentId };
   return { parentId: target.parentId, slot: target.slot, index: target.insertAt };
 }
@@ -435,6 +547,7 @@ export function parentTargetOf(
 /** Do two targets light up the same thing (so the signal is not written again)? */
 export function sameTarget(a: StructuralTarget, b: StructuralTarget): boolean {
   if (a === null || b === null) return a === b;
+  if (a.kind === 'keep' || b.kind === 'keep') return a.kind === b.kind;
   if (a.kind !== b.kind || a.parentId !== b.parentId) return false;
   if (a.kind === 'observation' || b.kind === 'observation') return true;
   return a.slot === b.slot && a.insertAt === b.insertAt;

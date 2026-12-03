@@ -2,8 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
   dropObservationsOf,
   dropSlotsOf,
+  parentTargetOf,
+  sameTarget,
+  structuralContext,
   structuralDropTarget,
   type DropObservation,
+  type DropOwnParent,
   type DropSlot,
   type StructuralDropInput,
 } from '../../src/canvas/structuralDrop';
@@ -354,5 +358,268 @@ describe('the drop candidates of a project', () => {
     const p = addObservation(structureBase, 'O', { x: 0, y: 0, width: 50, height: 50 });
     expect(dropObservationsOf(p, new Set()).map((o) => o.id)).toEqual(['O']);
     expect(dropObservationsOf(p, new Set(), new Map([['O', 'hidden']]))).toEqual([]);
+  });
+});
+
+// Decision 4 of #3248: the marking's own stored parent comes before the geometry; a parent that cannot take a drop
+// keeps the structure (`keep`) unless something else applies; loose only when dropped completely off its parent.
+describe('structuralDropTarget: the own parent (#3248)', () => {
+  /** The strip of `strip()` as the own slot of `b`, the middle child: it sits at index 1 among the other two. */
+  const own = (over: Partial<DropOwnParent> = {}): DropOwnParent => ({
+    id: 'P',
+    slot: 'left',
+    rect: r(0, 0, 100, 40),
+    index: 1,
+    takesDrop: true,
+    ...over,
+  });
+  /** A rectangle that overlaps the parent, with the pointer past its slot (outside every box). */
+  const nudge = { point: { x: 130, y: 20 }, dropped: r(90, 10, 20, 20) };
+
+  it('with no slot under the pointer and the rectangle over the own parent: the own slot at the current index, with its line', () => {
+    const target = structuralDropTarget(
+      input({ slots: [strip(ROW)], own: own(), draggedId: 'b', ...nudge }),
+    );
+    expect(target).toMatchObject({
+      kind: 'slot',
+      parentId: 'P',
+      slot: 'left',
+      insertAt: 1,
+      box: r(0, 0, 100, 40),
+    });
+    expect(target).toMatchObject({ line: { x1: 40, x2: 40 } });
+  });
+
+  it('a column slot lights the own slot too, and a `none` slot only lights (no line)', () => {
+    const column = structuralDropTarget(
+      input({
+        slots: [stack(COLUMN)],
+        own: own({ rect: r(0, 0, 40, 100) }),
+        draggedId: 'b',
+        point: { x: 70, y: 40 },
+        dropped: r(30, 30, 20, 20),
+      }),
+    );
+    expect(column).toMatchObject({ kind: 'slot', slot: 'left', insertAt: 1 });
+    const plain = structuralDropTarget(
+      input({
+        slots: [strip(NONE)],
+        own: own({ index: 2 }),
+        draggedId: 'b',
+        ...nudge,
+      }),
+    );
+    expect(plain).toMatchObject({ kind: 'slot', insertAt: 2, line: null });
+  });
+
+  it('a slot under the pointer still wins over the own parent', () => {
+    const other = strip(ROW, { parentId: 'Q', slot: 'right', box: r(110, 0, 100, 40) });
+    const target = structuralDropTarget(
+      input({
+        slots: [strip(ROW), other],
+        own: own(),
+        draggedId: 'b',
+        point: { x: 150, y: 20 },
+        dropped: r(90, 10, 20, 20),
+      }),
+    );
+    expect(target).toMatchObject({ kind: 'slot', parentId: 'Q' });
+  });
+
+  it('the own parent wins over an observation marking that holds the dropped rectangle (step 2 before 3)', () => {
+    const hold: DropObservation = { id: 'O', rect: r(-50, -50, 400, 300) };
+    const target = structuralDropTarget(
+      input({
+        slots: [strip(ROW)],
+        observations: [hold],
+        own: own(),
+        draggedId: 'b',
+        ...nudge,
+      }),
+    );
+    expect(target).toMatchObject({ kind: 'slot', parentId: 'P', slot: 'left' });
+  });
+
+  it('an own observation parent that is overlapped: the observation target of that parent', () => {
+    const parent: DropObservation = { id: 'O', rect: r(0, 0, 200, 100) };
+    const bigger: DropObservation = { id: 'BIG', rect: r(-50, -50, 600, 400) };
+    const target = structuralDropTarget(
+      input({
+        observations: [parent, bigger],
+        own: own({ id: 'O', slot: null, rect: parent.rect }),
+        draggedId: 'b',
+        point: { x: 190, y: 90 },
+        dropped: r(150, 60, 80, 60),
+      }),
+    );
+    expect(target).toEqual({ kind: 'observation', parentId: 'O', rect: parent.rect });
+  });
+
+  it('completely off the own parent over empty space: none (loose), as before', () => {
+    expect(
+      structuralDropTarget(
+        input({
+          slots: [strip(ROW)],
+          own: own(),
+          draggedId: 'b',
+          point: { x: 500, y: 500 },
+          dropped: r(480, 480, 20, 20),
+        }),
+      ),
+    ).toBeNull();
+  });
+
+  it('a rectangle that only touches the own parent does not overlap it: none', () => {
+    expect(
+      structuralDropTarget(
+        input({
+          slots: [strip(ROW)],
+          own: own(),
+          draggedId: 'b',
+          point: { x: 130, y: 20 },
+          dropped: r(100, 10, 20, 20),
+        }),
+      ),
+    ).toBeNull();
+  });
+
+  it('a parent that cannot take a drop: keep when nothing else applies', () => {
+    const target = structuralDropTarget(
+      input({
+        slots: [],
+        own: own({ takesDrop: false }),
+        draggedId: 'b',
+        point: { x: 500, y: 500 },
+        dropped: r(480, 480, 20, 20),
+      }),
+    );
+    expect(target).toEqual({ kind: 'keep' });
+  });
+
+  it('another slot under the pointer, or an observation marking that holds the rectangle, wins over keep', () => {
+    const cannot = own({ takesDrop: false });
+    const slot = structuralDropTarget(
+      input({
+        slots: [strip(ROW, { parentId: 'Q' })],
+        own: cannot,
+        draggedId: 'b',
+        point: { x: 40, y: 20 },
+      }),
+    );
+    expect(slot).toMatchObject({ kind: 'slot', parentId: 'Q' });
+    const observation = structuralDropTarget(
+      input({
+        observations: [{ id: 'O', rect: r(-50, -50, 400, 300) }],
+        own: cannot,
+        draggedId: 'b',
+        ...nudge,
+      }),
+    );
+    expect(observation).toMatchObject({ kind: 'observation', parentId: 'O' });
+  });
+
+  it('an own parent whose slot is not among the slots takes no drop: keep', () => {
+    const target = structuralDropTarget(
+      input({ slots: [], own: own(), draggedId: 'b', ...nudge }),
+    );
+    expect(target).toEqual({ kind: 'keep' });
+  });
+
+  it("a loose marking and the Palette input (no own parent): today's results", () => {
+    const loose = input({
+      slots: [strip(ROW)],
+      point: { x: 500, y: 500 },
+      dropped: r(480, 480, 20, 20),
+    });
+    expect(structuralDropTarget(loose)).toBeNull();
+    expect(structuralDropTarget({ ...loose, own: null })).toBeNull();
+    expect(
+      structuralDropTarget(input({ slots: [strip(ROW)], point: { x: 40, y: 20 } })),
+    ).toMatchObject({ kind: 'slot', parentId: 'P' });
+  });
+
+  it('`parentTargetOf(keep)` is `undefined` (the plain move); none stays `null`', () => {
+    expect(parentTargetOf({ kind: 'keep' })).toBeUndefined();
+    expect(parentTargetOf(null)).toBeNull();
+    expect(
+      parentTargetOf({ kind: 'observation', parentId: 'O', rect: r(0, 0, 1, 1) }),
+    ).toEqual({ parentId: 'O' });
+  });
+
+  it('`sameTarget` tells keep from none and from another kind', () => {
+    expect(sameTarget({ kind: 'keep' }, { kind: 'keep' })).toBe(true);
+    expect(sameTarget({ kind: 'keep' }, null)).toBe(false);
+    expect(
+      sameTarget(
+        { kind: 'keep' },
+        { kind: 'observation', parentId: 'O', rect: r(0, 0, 1, 1) },
+      ),
+    ).toBe(false);
+  });
+});
+
+describe('structuralContext: the own parent of the dragged marking (#3248)', () => {
+  const scene = (): Project => {
+    let p = addStructured(structureBase, 'P', 'panel', { rect: r(100, 100, 300, 100) });
+    p = addStructured(p, 'L1', 'tile', {
+      parentId: 'P',
+      slot: 'left',
+      rect: r(110, 110, 40, 40),
+    });
+    p = addStructured(p, 'L2', 'tile', {
+      parentId: 'P',
+      slot: 'left',
+      rect: r(110, 160, 40, 30),
+    });
+    p = addObservation(p, 'Area', r(500, 100, 400, 300));
+    p = addStructured(p, 'Q', 'tile', { parentId: 'Area', rect: r(520, 120, 40, 40) });
+    return addStructured(p, 'T', 'tile', { rect: r(100, 500, 80, 40) });
+  };
+  const contextOf = (
+    p: Project,
+    id: string,
+    visibility?: Map<string, MarkingVisibility>,
+  ) =>
+    structuralContext(
+      p,
+      structureCatalog,
+      createDrawingCache()(p, structureCatalog, approximateMeasurer, 0),
+      id,
+      visibility,
+    );
+
+  it('reads the stored slot, the current index and the rectangle of a materialized parent', () => {
+    const own = contextOf(scene(), 'L2')?.own;
+    expect(own).toMatchObject({ id: 'P', slot: 'left', takesDrop: true });
+    expect(own?.rect).toEqual(r(100, 100, 300, 100));
+    expect(own?.index).toBe(1);
+    expect(contextOf(scene(), 'L1')?.own?.index).toBe(0);
+  });
+
+  it('reads an observation parent with no slot', () => {
+    expect(contextOf(scene(), 'Q')?.own).toMatchObject({
+      id: 'Area',
+      slot: null,
+      takesDrop: true,
+    });
+  });
+
+  it('reads none for a loose marking', () => {
+    expect(contextOf(scene(), 'T')?.own).toBeNull();
+  });
+
+  it('a parent hidden by its layer cannot take a drop', () => {
+    const hidden = new Map<string, MarkingVisibility>([
+      ['P', 'hidden'],
+      ['Area', 'hidden'],
+    ]);
+    expect(contextOf(scene(), 'L1', hidden)?.own).toMatchObject({
+      id: 'P',
+      takesDrop: false,
+    });
+    expect(contextOf(scene(), 'Q', hidden)?.own).toMatchObject({
+      id: 'Area',
+      takesDrop: false,
+    });
   });
 });
