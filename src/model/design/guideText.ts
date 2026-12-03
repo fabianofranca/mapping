@@ -1,5 +1,5 @@
 import { DESIGN_GUIDE, type RuleGuide } from './guide';
-import { rulesOfTopic, type DesignRule } from './rules';
+import { designRule, rulesOfTopic, type DesignRule } from './rules';
 import { DESIGN_TOPICS } from './topics';
 
 /**
@@ -41,11 +41,10 @@ function codes(list: readonly string[]): string {
 }
 
 function renderRule(rule: DesignRule, text: RuleGuide | undefined): string {
+  if (!text) throw new Error(`the design guide has no text for the rule "${rule.id}"`);
   const lines = [`### \`${rule.id}\` — ${rule.severity}`, '', rule.text, ''];
-  if (text) {
-    lines.push(`**Why.** ${text.why}`, '', `**How to check.** ${text.check}`, '');
-    lines.push('**Good**', '', fence(text.good), '', '**Bad**', '', fence(text.bad), '');
-  }
+  lines.push(`**Why.** ${text.why}`, '', `**How to check.** ${text.check}`, '');
+  lines.push('**Good**', '', fence(text.good), '', '**Bad**', '', fence(text.bad), '');
   lines.push(`**Parameters:** ${paramsLine(rule)}`);
   if (rule.inputs.length > 0)
     lines.push('', `**Library values it reads:** ${codes(rule.inputs)}.`);
@@ -56,6 +55,13 @@ function renderRule(rule: DesignRule, text: RuleGuide | undefined): string {
 
 function renderTopic(id: (typeof DESIGN_TOPICS)[number]['id'], name: string): string {
   const topic = DESIGN_GUIDE[id];
+  for (const key of Object.keys(topic.rules)) {
+    if (designRule(key)?.topic !== id) {
+      throw new Error(
+        `the design guide text of "${id}" has the key "${key}", which is not its rule`,
+      );
+    }
+  }
   const rules = rulesOfTopic(id).map((rule) => renderRule(rule, topic.rules[rule.id]));
   return [`## ${name}`, '', topic.summary, '', rules.join('\n\n')].join('\n');
 }

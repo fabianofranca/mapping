@@ -37,7 +37,7 @@ export const TYPOGRAPHY_GUIDE: TopicGuide = {
         '  ui/column (gap medium)',
         '    ui/text "Members" (role title)',
         '    ui/text "Amara Okafor" (role body)',
-        '    ui/text "Owner" (role caption)',
+        '    ui/text "Owner" (role body)',
         '    ui/button "Invite member" (role label)',
       ),
       bad: lines(

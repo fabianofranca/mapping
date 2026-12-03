@@ -15,6 +15,7 @@ function sourceFiles(dir: string): string[] {
   const out: string[] = [];
   for (const name of readdirSync(dir)) {
     const path = join(dir, name);
+    if (name === 'node_modules') continue;
     if (statSync(path).isDirectory()) out.push(...sourceFiles(path));
     else if (/\.(ts|tsx)$/.test(name)) out.push(path);
   }
@@ -100,7 +101,19 @@ describe('design guide text: out of the app bundle', () => {
     expect(offenders).toEqual([]);
   });
 
-  it('the app does not import it through the mcp or the tests path either', () => {
+  it('the embeddable viewer, which bundles src/model, does not import it either', () => {
+    const offenders: string[] = [];
+    for (const file of sourceFiles(resolve('viewer'))) {
+      for (const spec of specifiers(readFileSync(file, 'utf8'))) {
+        if (/design\/guide(Text)?(\/|$)/.test(spec)) {
+          offenders.push(`${relative(process.cwd(), file)} → ${spec}`);
+        }
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+
+  it('only mcp/ reads it, by path', () => {
     // `mcp/` imports `guideText` by path; that is the allowed reader.
     const docs = readFileSync(resolve('mcp', 'docs.ts'), 'utf8');
     expect(specifiers(docs)).toContain('../src/model/design/guideText');

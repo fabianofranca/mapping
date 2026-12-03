@@ -29,9 +29,9 @@ export const LAYOUT_GUIDE: TopicGuide = {
         'In a container of the widest class of the library (`expanded` in `ui`), measure the width of each text block in its rect. A width of 720 units or less passes. A text block wider than 720 fails: set a maximum width and center or align the block, leaving the rest as margin or a side area. 720 is a ceiling: if `typography.line-length` applies, a narrower width may be needed.',
       good: lines(
         'ui/screen (Desktop 1280 x 800)',
-        '  ui/column (gap medium; centered; width 720)',
+        '  ui/column (gap medium; centered; width 560)',
         '    ui/text "About the team" (role title)',
-        '    ui/text (role body; width 720)',
+        '    ui/text (role body; width 560)',
       ),
       bad: lines(
         'ui/screen (Desktop 1280 x 800)',
@@ -65,7 +65,7 @@ export const LAYOUT_GUIDE: TopicGuide = {
         '  ui/app-bar (slot top; title "Team")',
         '  ui/list (slot content; scrolls)',
         '    ui/list-item "Amara Okafor"',
-        '  ui/floating-action (slot content; stays in place; icon add, label "Invite member")',
+        '  ui/floating-action (floats over the content and stays in place; icon add, label "Invite member")',
         '  ui/nav-bar (slot bottom; items Home, Team, Settings; active Team)',
       ),
       bad: lines(
