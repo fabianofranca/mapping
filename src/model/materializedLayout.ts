@@ -100,8 +100,15 @@ export function* layoutChangedSteps(
   catalog: ComponentCatalog,
   measure: TextMeasurer,
   options?: SettleOptions,
+  beforeCatalog?: ComponentCatalog,
 ): LayoutSteps {
-  const roots = [...layoutDelta(before, after)];
+  const roots = [
+    ...layoutDelta(
+      before,
+      after,
+      beforeCatalog === undefined ? undefined : { before: beforeCatalog, after: catalog },
+    ),
+  ];
   if (roots.length === 0) return { project: after, warnings: [] };
   const noneOffsets = plainNoneOffsets(before, after, catalog, measure, roots);
   return yield* layoutTreeSteps(after, catalog, measure, roots, {
@@ -112,7 +119,9 @@ export function* layoutChangedSteps(
 
 /**
  * Lays out only the trees whose inputs changed between `before` (laid out) and `after`, in full: the result
- * equals `layoutTrees(after)` of those trees. A child of a plain `none` slot keeps its offset from the slot box
+ * equals `layoutTrees(after)` of those trees. With `beforeCatalog` (the catalog `before` was laid out with), a library
+ * whose specialization changed lays out only the trees of the types its new version changes (stage #3883); without it,
+ * every tree of that library. A child of a plain `none` slot keeps its offset from the slot box
  * (decision 16), read from `before`. The same `Project` when no tree changed.
  */
 export function layoutChanged(
@@ -121,8 +130,11 @@ export function layoutChanged(
   catalog: ComponentCatalog,
   measure: TextMeasurer,
   options?: SettleOptions,
+  beforeCatalog?: ComponentCatalog,
 ): LayoutResult {
-  return drain(layoutChangedSteps(before, after, catalog, measure, options));
+  return drain(
+    layoutChangedSteps(before, after, catalog, measure, options, beforeCatalog),
+  );
 }
 
 /** The settle options of the layout that follows an operation (see `layoutAfterOperation`). */
@@ -145,6 +157,7 @@ export function* layoutAfterOperationSteps(
   catalog: ComponentCatalog,
   measure: TextMeasurer,
   settle = true,
+  beforeCatalog?: ComponentCatalog,
 ): LayoutSteps {
   if (catalog.size === 0) return { project: after, warnings: [] };
   return yield* layoutChangedSteps(
@@ -153,6 +166,7 @@ export function* layoutAfterOperationSteps(
     catalog,
     measure,
     operationOptions(before, after, catalog, settle),
+    beforeCatalog,
   );
 }
 
@@ -168,8 +182,11 @@ export function layoutAfterOperation(
   catalog: ComponentCatalog,
   measure: TextMeasurer,
   settle = true,
+  beforeCatalog?: ComponentCatalog,
 ): LayoutResult {
-  return drain(layoutAfterOperationSteps(before, after, catalog, measure, settle));
+  return drain(
+    layoutAfterOperationSteps(before, after, catalog, measure, settle, beforeCatalog),
+  );
 }
 
 /**
