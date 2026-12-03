@@ -65,6 +65,9 @@ describe('implementar-fila: parallel and order (decisions 2 and 3)', () => {
       'the `esperando dono` stage frees the slot unless a phase of the stage is still open',
     );
     expect(parallel).toMatch(/stopped/);
+    expect(readFileSync('.agents/skills/implementar-fila/SKILL.md', 'utf8')).toContain(
+      'the `esperando dono` stage keeps its slot while a phase of it is still `open`',
+    );
   });
 
   it('the "Order" no longer talks about the order of the versions', () => {
