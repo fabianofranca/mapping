@@ -121,6 +121,15 @@
         "$description": "The warning tone of a banner icon.",
         "$group": "color"
       },
+      "shadow": {
+        "$value": {
+          "$axis": "theme",
+          "light": "#00000040",
+          "dark": "#000000B3"
+        },
+        "$description": "The shadow of a floating control.",
+        "$group": "color"
+      },
       "space-4": {
         "$value": 4,
         "$description": "The smallest gap: inside a control.",
@@ -593,7 +602,7 @@
               "key": "ratio",
               "label": "Ratio",
               "type": "enum",
-              "description": "The shape: square (200 × 200) or wide (the full width, 140 high).",
+              "description": "The shape: square (200 \u00d7 200) or wide (the full width, 140 high).",
               "options": ["square", "wide"],
               "default": "wide"
             }

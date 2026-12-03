@@ -3,7 +3,7 @@
   "formatVersion": 4,
   "id": "floating-action",
   "name": "Floating action",
-  "description": "A 56 × 56 circle on the primary color with a 24 × 24 icon and a soft shadow.",
+  "description": "A 56 \u00d7 56 circle on the primary color with a 24 \u00d7 24 icon and a soft shadow.",
   "size": {
     "width": 56,
     "height": 56
@@ -34,7 +34,9 @@
       "$token": "radius-full"
     },
     "shadow": {
-      "color": "#00000040",
+      "color": {
+        "$token": "shadow"
+      },
       "y": 2,
       "blur": 6
     },
