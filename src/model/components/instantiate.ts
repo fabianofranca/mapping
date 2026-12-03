@@ -1062,7 +1062,11 @@ function createEngine(
     const lh = num(font.lineHeight, 1.2);
     return {
       ...textWrapping(font),
-      family: str(font.family, defaultFontFamily(tokens), familyContext),
+      family: str(
+        font.family,
+        defaultFontFamily(tablesFor(pinHere(node))),
+        familyContext,
+      ),
       size,
       weight: num(font.weight, 400),
       italic: bool(font.italic, false),

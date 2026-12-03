@@ -1,4 +1,4 @@
-# Component format: drawingMode on a frame and on a component node — 2026-12-03 (épico `epic/pinned-drawing-mode`, PR #3738, MCP 0.92.0, schema v29)
+# Component format: drawingMode on a frame and on a component node — 2026-12-03 (épico `epic/pinned-drawing-mode`, PR #3733, MCP 0.92.0, schema v29)
 
 MCP minor, schema unchanged, component `formatVersion` 4 unchanged, specialization `formatVersion` unchanged. Stage #3438.
 

@@ -34,7 +34,7 @@ export type FramePins = ReadonlyMap<object, TokenSelection>;
 const NONE: FramePins = new Map();
 
 /** The node types a pin is read at (the engine looks them up by identity); a `values` object with a `type` key is not one. */
-const PINNED_TYPES: ReadonlySet<unknown> = new Set(['frame', 'slot', 'component']);
+const PINNED_TYPES: ReadonlySet<unknown> = new Set(['frame', 'slot', 'component', 'text']);
 
 const isTemplateNode = (tree: Record<string, unknown>): boolean =>
   PINNED_TYPES.has(tree.type);

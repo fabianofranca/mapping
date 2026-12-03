@@ -471,7 +471,7 @@ describe('get_specialization: the written form of `$tokens` suggestions', () => 
 });
 
 // PM2 (decision 13 of #3438): the raster of `render_marking` on the pinned-mode fixture, with and without the
-// `drawingMode` parameter. The probes are the ones script R75 reads (marking-local pixels at zoom 1).
+// `drawingMode` parameter. The probes are the ones script R86 reads (marking-local pixels at zoom 1).
 describe('render_marking of the pinned-mode fixture', () => {
   const FIXTURE = 'tests/fixtures/pinned-mode';
   let base: string;

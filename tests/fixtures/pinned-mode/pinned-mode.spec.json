@@ -4,7 +4,7 @@
   "id": "pinned-mode",
   "name": "Pinned drawing mode",
   "version": 1,
-  "description": "The test library of the pinned-drawing-mode stage (script R75). Two axes, `theme` and `contrast`. The Carousel pins its Page indicator's `theme` with a field (`indicatorMode`) and its Badge to `dark`; the Panel pins a dark zone whose slot offers `content-color` to the Label.",
+  "description": "The test library of the pinned-drawing-mode stage (script R86). Two axes, `theme` and `contrast`. The Carousel pins its Page indicator's `theme` with a field (`indicatorMode`) and its Badge to `dark`; the Panel pins a dark zone whose slot offers `content-color` to the Label.",
   "tokens": {
     "axes": {
       "theme": ["light", "dark"],

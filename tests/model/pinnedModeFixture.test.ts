@@ -22,8 +22,8 @@ import { validateLibrary, type LibraryFile } from '../../src/model/library';
 import { SPEC_FORMAT_VERSION } from '../../src/model/spec';
 import { emptyProject } from './fixtures';
 
-// The `pinned-mode` fixture library (stage #3438, PM2; script R75 of PM3): the table of decision 18, drawn from
-// the model (the drawing cache, as the app draws), with the probe positions R75 will read.
+// The `pinned-mode` fixture library (stage #3438, PM2; script R86 of PM3): the table of decision 18, drawn from
+// the model (the drawing cache, as the app draws), with the probe positions R86 will read.
 
 const DIR = 'tests/fixtures/pinned-mode';
 const SPEC = 'pinned-mode.spec.json';
@@ -40,7 +40,7 @@ const r = (x: number, y: number, width: number, height: number): Rect => ({
   height,
 });
 
-/** The probe layout of R75: a 440 × 320 container with the Carousel `C`, the Panel `P` and the Label `L` in `P`. */
+/** The probe layout of R86: a 440 × 320 container with the Carousel `C`, the Panel `P` and the Label `L` in `P`. */
 const RECTS = {
   C: r(20, 10, 240, 120),
   P: r(20, 150, 320, 160),
@@ -206,7 +206,7 @@ describe('the pinned-mode fixture: the table of decision 18', () => {
   });
 });
 
-describe('the pinned-mode fixture: the probe positions of R75 (container pixels)', () => {
+describe('the pinned-mode fixture: the probe positions of R86 (container pixels)', () => {
   const p = build();
 
   it('the markings sit where the layout puts them, the Label in the slot of the dark zone', () => {

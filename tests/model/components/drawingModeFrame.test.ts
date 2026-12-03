@@ -447,3 +447,48 @@ describe('drawingMode on a frame: component nodes, $tokenNamed, $provided and sl
     expect(fills(scene, 'tint')).toEqual(['#F9FAFB']);
   });
 });
+
+describe('drawingMode on a frame: the default font family', () => {
+  const fontTables = createTokenTables(
+    {
+      axes: { theme: ['light', 'dark'] },
+      values: { 'font-sans': { $axis: 'theme', light: 'Light Sans', dark: 'Dark Sans' } },
+    },
+    {},
+  );
+  const families = (pin: unknown): string[] => {
+    const seen: string[] = [];
+    const text = { type: 'text', name: 'label', value: 'Hi' };
+    const frame = {
+      type: 'frame',
+      name: 'zone',
+      layout: { type: 'none' },
+      width: 100,
+      height: 60,
+      ...(pin === undefined ? {} : { drawingMode: pin }),
+      children: [text],
+    };
+    const component = {
+      ...file('f', root([frame])),
+      tokenTables: fontTables,
+      resolvedTokens: fontTables.get(undefined),
+    } as ComponentFile;
+    instantiate(component, {}, box, {
+      ...base,
+      tokens: fontTables.get(undefined),
+      measure: (value, font, maxWidth) => {
+        seen.push(font.family);
+        return approximateMeasurer(value, font, maxWidth);
+      },
+    });
+    return seen;
+  };
+
+  it('a text with no font.family under a pinned frame takes the pinned font-sans', () => {
+    expect(new Set(families({ theme: 'dark' }))).toEqual(new Set(['Dark Sans']));
+  });
+
+  it('without a pin it keeps the space font-sans', () => {
+    expect(new Set(families(undefined))).toEqual(new Set(['Light Sans']));
+  });
+});
