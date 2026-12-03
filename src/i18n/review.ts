@@ -216,7 +216,7 @@ export const reviewEnUS = {
   'review.merge.usedBy': 'Used by {count} markings',
   'review.merge.usedByOne': 'Used by 1 marking',
   'review.merge.endNotice':
-    'To finish the git merge, run `git add .` in the project folder, then `git commit`.',
+    'To finish the git merge, run git add . in the project folder, then git commit.',
   'review.view.toggle': 'Before / After',
   'review.lockedItem': 'Locked item: accepting is allowed and the lock stays on',
   'review.hasConflict': 'Contains a conflict',
@@ -886,7 +886,7 @@ export const reviewPtBR: Record<keyof typeof reviewEnUS, string> = {
   'review.merge.usedBy': 'Usada por {count} marcações',
   'review.merge.usedByOne': 'Usada por 1 marcação',
   'review.merge.endNotice':
-    'Para terminar a mesclagem do git, rode `git add .` na pasta do projeto e depois `git commit`.',
+    'Para terminar a mesclagem do git, rode git add . na pasta do projeto e depois git commit.',
   'review.view.toggle': 'Antes / Depois',
   'review.lockedItem': 'Item trancado: aceitar é permitido e a trava continua',
   'review.hasConflict': 'Contém conflito',

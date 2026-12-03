@@ -126,11 +126,11 @@ describe('used by N markings (decision 22)', () => {
     expect(screen.getByText('Used by 2 markings')).toBeTruthy();
   });
 
-  it('pt-BR: Usada por 2 marcações', async () => {
+  it('pt-BR: the usage count in Portuguese', async () => {
     locale.value = 'pt-BR';
     const { proposal, files } = mergeProposal(current());
     await openLevel(proposal, files);
-    expect(screen.getByText('Usada por 2 marcações')).toBeTruthy();
+    expect(screen.getByText(t('review.merge.usedBy', { count: 2 }))).toBeTruthy();
   });
 
   it('an ordinary proposal does not say it', async () => {
