@@ -131,12 +131,28 @@ function readSide(
   if (!read.ok) {
     return { reason: unreadable(side, read.error) };
   }
-  if (read.readOnly) {
-    return {
-      reason: `${side} has a newer schemaVersion than this driver reads (update mapping-mcp.js)`,
-    };
-  }
+  if (read.readOnly) return { reason: newerSchema(side) };
   return { project: read.project };
+}
+
+const newerSchema = (side: Side): string =>
+  `${side} has a newer schemaVersion than this driver reads (update mapping-mcp.js)`;
+
+/**
+ * The first side that cannot be read whatever its libraries hold (not JSON, not a project, a
+ * schema this driver does not read), as its own line; `null` when none. Only asked when a
+ * library is missing, so the common path parses each side once.
+ */
+function structuralReason(texts: Texts): string | null {
+  for (const side of ['base', 'ours', 'theirs'] as const) {
+    const read = deserialize(texts[side]);
+    if (read.ok ? read.readOnly : read.repair?.readOnly === true)
+      return newerSchema(side);
+    if (!read.ok && read.error.code !== 'invariant-violation') {
+      return unreadable(side, read.error);
+    }
+  }
+  return null;
 }
 
 function unreadable(
@@ -205,7 +221,9 @@ async function readSides(
   const read = await readTexts(args);
   if ('reason' in read) return read;
   const libraries = await readSpecs(args, read.texts, git);
-  if ('reason' in libraries) return libraries;
+  // A side that is not a project at all is the cause to report, not the library it cites.
+  if ('reason' in libraries)
+    return { reason: structuralReason(read.texts) ?? libraries.reason };
   const sides = {} as Record<'base' | 'ours' | 'theirs', Project>;
   for (const side of ['base', 'ours', 'theirs'] as const) {
     const one = readSide(side, read.texts[side], libraries.specs[side]);

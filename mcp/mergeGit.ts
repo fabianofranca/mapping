@@ -148,8 +148,7 @@ async function baseCandidates(
   const found: string[] = [];
   for (const commit of theirs) {
     found.push(...(await gitLines(git, ['merge-base', '--all', 'HEAD', commit])));
-    const parent = await commitOf(git, `${commit}^`);
-    if (parent !== null) found.push(parent);
+    found.push(...(await gitLines(git, ['rev-parse', '-q', '--verify', `${commit}^`])));
   }
   return found.filter((sha) => SHA_RE.test(sha));
 }

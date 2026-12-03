@@ -88,7 +88,8 @@ class Repo {
   readonly fixture = new GitFixture();
   private readonly captureDir = mkdtempSync(join(tmpdir(), 'mapping-capture-'));
 
-  constructor() {
+  /** With `skipFirst`, the driver's first run merges nothing and exits 0 (ours stays), and only the next one is captured. */
+  constructor(skipFirst = false) {
     folders.push(this.fixture.dir, this.captureDir);
     const script = join(this.captureDir, 'driver.sh');
     const out = join(this.captureDir, 'out');
@@ -97,6 +98,7 @@ class Repo {
       [
         '#!/bin/sh',
         `mkdir -p "${out}"`,
+        ...(skipFirst ? [`[ -e "${out}/seen" ] || { : > "${out}/seen"; exit 0; }`] : []),
         `cp "$1" "${out}/base"`,
         `cp "$2" "${out}/ours"`,
         `cp "$3" "${out}/theirs"`,
@@ -317,6 +319,58 @@ describe('the merge driver reads the sides from git', () => {
       `mapping-merge: ${PROJECT}: cannot read the library structure (version 2) of theirs`,
     );
     expect(outcome.code).toBe(1);
+  });
+
+  it("git rebase stopped on a later commit: the base is the replayed commit's parent", async () => {
+    const repo = new Repo(true);
+    const base = baseProject();
+    const baseSha = repo.commit('base', base);
+    repo.fixture.git('checkout', '-q', '-b', 'work');
+    const first = movePanel(base);
+    const firstSha = repo.commit('work 1', first);
+    const secondSha = repo.commit(
+      'work 2',
+      setMarkingRect(first, 'P2', { ...PANEL_2, y: 450 }),
+    );
+    repo.fixture.git('checkout', '-q', '-b', 'theirs', baseSha);
+    const tipSha = repo.commit('tip', addTile(base));
+    repo.fixture.git('checkout', '-q', 'work');
+    repo.conflict('rebase', 'theirs');
+    const cap = repo.capture();
+
+    const commits = await findSideCommits({ cwd: repo.dir, env: cap.env }, cap.path, {
+      base: Buffer.from(side(cap, 'base')),
+      ours: Buffer.from(side(cap, 'ours')),
+      theirs: Buffer.from(side(cap, 'theirs')),
+    });
+
+    // The merge base of `HEAD` and the second commit is the original base; its parent holds `%O`.
+    expect(commits).toEqual({ base: firstSha, ours: tipSha, theirs: secondSha });
+    expect(firstSha).not.toBe(baseSha);
+  });
+
+  it('a side that is not a valid project keeps its own message when a library is missing too', async () => {
+    const repo = new Repo();
+    branches(repo, movePanel, addTile);
+    repo.conflict('merge', '--no-edit', 'theirs');
+    const cap = repo.capture();
+    const newer = { ...JSON.parse(side(cap, 'theirs')), schemaVersion: 9999 };
+    writeFileSync(join(cap.dir, 'theirs'), JSON.stringify(newer, null, 2));
+
+    // No git to read the libraries with: the library is missing, but the newer file is the cause to report.
+    const outcome = await runMergeDriver(
+      {
+        base: join(cap.dir, 'base'),
+        ours: join(cap.dir, 'ours'),
+        theirs: join(cap.dir, 'theirs'),
+        path: cap.path,
+      },
+      NOW,
+      { cwd: repo.dir, env: { PATH: join(repo.dir, 'nowhere') } },
+    );
+
+    expect(outcome.code).toBe(1);
+    expect(outcome.message).toMatch(/theirs has a newer schemaVersion/);
   });
 
   it('a git that cannot run gives no commit, never a throw', async () => {
