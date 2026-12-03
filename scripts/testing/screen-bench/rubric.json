@@ -13,7 +13,12 @@
         "0": "three or more, or plain markings where a type exists"
       },
       "computed": false,
-      "rules": []
+      "rules": [
+        "components.right-type",
+        "components.destructive-apart",
+        "components.one-icon-set",
+        "components.max-actions-in-bar"
+      ]
     },
     {
       "id": "hierarchy",
@@ -24,7 +29,15 @@
         "0": "no hierarchy to speak of"
       },
       "computed": false,
-      "rules": []
+      "rules": [
+        "hierarchy.one-primary-action",
+        "hierarchy.emphasis-order",
+        "hierarchy.text-levels",
+        "hierarchy.size-or-weight",
+        "hierarchy.main-content-first",
+        "typography.roles-only",
+        "typography.max-sizes"
+      ]
     },
     {
       "id": "spacing",
@@ -35,7 +48,15 @@
         "0": "crowded or scattered"
       },
       "computed": false,
-      "rules": []
+      "rules": [
+        "spacing.scale",
+        "spacing.proximity",
+        "spacing.consistent",
+        "spacing.screen-margin",
+        "spacing.padding-contains",
+        "spacing.edge-clearance",
+        "spacing.vertical-rhythm"
+      ]
     },
     {
       "id": "alignment",
@@ -46,7 +67,12 @@
         "0": "several"
       },
       "computed": false,
-      "rules": []
+      "rules": [
+        "alignment.one-start-edge",
+        "alignment.near-miss",
+        "alignment.center-short-only",
+        "alignment.baseline"
+      ]
     },
     {
       "id": "contrast",
@@ -57,7 +83,7 @@
         "0": "more than one"
       },
       "computed": false,
-      "rules": []
+      "rules": ["color.text-contrast", "color.non-text-contrast", "color.not-only-signal"]
     },
     {
       "id": "states",
@@ -68,7 +94,7 @@
         "0": "none (not scored when the case expects none)"
       },
       "computed": false,
-      "rules": []
+      "rules": ["states.covered", "states.next-step", "states.disabled-vs-hidden"]
     },
     {
       "id": "content",
@@ -79,7 +105,12 @@
         "0": "several"
       },
       "computed": false,
-      "rules": []
+      "rules": [
+        "content.verbs-on-actions",
+        "content.sentence-case",
+        "content.same-term",
+        "content.formatted-values"
+      ]
     },
     {
       "id": "overflow",

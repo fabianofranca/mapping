@@ -510,3 +510,94 @@ describe('accessibility (formatVersion 18)', () => {
     );
   });
 });
+
+describe('design (formatVersion 29)', () => {
+  const UI = join('tests', 'fixtures', 'screen-libraries', 'ui');
+  const uiSpec = (): Json =>
+    JSON.parse(readFileSync(join(UI, 'ui.spec.json'), 'utf8')) as Json;
+  const withUnknown = (): Json => {
+    const spec = uiSpec();
+    spec.design.rules.push(
+      {
+        overrides: 'spacing.future-rule',
+        off: true,
+        reason: 'Written for a newer catalog.',
+      },
+      {
+        overrides: 'spacing.proximity',
+        params: { future: 1 },
+        reason: 'A newer parameter.',
+      },
+    );
+    return spec;
+  };
+
+  it('the reference library is valid, with the design section kept in the spec', async () => {
+    const result = ok(
+      await mcp.call<Validated>('validate_specialization', {
+        text: text(uiSpec()),
+      }),
+    );
+    expect(result.valid).toBe(true);
+    expect(result.errors).toEqual([]);
+    expect(result.warnings ?? []).toEqual([]);
+  });
+
+  it('below 29 the section is only allowed with formatVersion 29, at design', async () => {
+    const spec = uiSpec();
+    spec.formatVersion = 28;
+    for (const document of spec.documents) delete document.topics;
+    const result = ok(
+      await mcp.call<Validated>('validate_specialization', { text: text(spec) }),
+    );
+    expect(result.valid).toBe(false);
+    expect(result.issues).toContainEqual({
+      path: 'design',
+      message: 'only allowed with formatVersion 29',
+    });
+  });
+
+  it('validate_specialization gives the two warnings with no code of their own, and the file stays valid', async () => {
+    const result = ok(
+      await mcp.call<Validated>('validate_specialization', {
+        text: text(withUnknown()),
+      }),
+    );
+    expect(result.errors).toEqual([]);
+    expect(result.valid).toBe(true);
+    const at = result.warnings?.filter((w) => w.code.startsWith('design-')) ?? [];
+    expect(at.map((w) => [w.code, w.path, w.message])).toEqual([
+      [
+        'design-unknown-rule',
+        'design.rules[3].overrides',
+        'the design guide has no rule "spacing.future-rule"',
+      ],
+      [
+        'design-unknown-param',
+        'design.rules[4].params.future',
+        'the rule "spacing.proximity" has no parameter "future"',
+      ],
+    ]);
+  });
+
+  it('validate_library shows the same warnings', async () => {
+    const copy = join(root, 'ui-warns');
+    cpSync(UI, copy, { recursive: true });
+    writeFileSync(join(copy, 'ui.spec.json'), text(withUnknown()));
+    const result = ok(
+      await mcp.call<{
+        valid: boolean;
+        errors: unknown[];
+        warnings: { path: string; message: string }[];
+      }>('validate_library', { path: 'ui-warns' }),
+    );
+    expect(result.valid).toBe(true);
+    expect(result.errors).toEqual([]);
+    expect(result.warnings.map((w) => w.message)).toEqual(
+      expect.arrayContaining([
+        'the design guide has no rule "spacing.future-rule"',
+        'the rule "spacing.proximity" has no parameter "future"',
+      ]),
+    );
+  });
+});

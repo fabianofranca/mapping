@@ -196,6 +196,32 @@ function completionCase(make: () => unknown, raw = false) {
 }
 const completionRule = (rule: Raw) => completionCase(() => rule);
 
+/** The design section (formatVersion 29): tokens, a class set and an enum field for it to point at. */
+const dz = (s: Raw, design: unknown): void => {
+  s.formatVersion = 29;
+  s.tokens = {
+    values: {
+      sp: { $value: 4, $group: 'space' },
+      ink: { $value: '#112233', $group: 'colors' },
+      fam: 'Sans',
+      comp: { $value: { size: 12 }, $group: 'comps' },
+      note: { $value: { weight: 400 }, $group: 'notes' },
+    },
+  };
+  s.containerClasses = [pSet];
+  type(s).fields = [
+    { key: 'k', type: 'string' },
+    { key: 'e', type: 'enum', options: ['one', 'two'] },
+  ];
+  s.design = design;
+};
+const rulesOf =
+  (...rules: Raw[]) =>
+  (s: Raw) =>
+    dz(s, { rules });
+const own = { id: 'lib.x', topic: 'spacing', text: 'T.' };
+const change = { overrides: 'spacing.scale', reason: 'R.' };
+
 const CASES: readonly (readonly [string, (s: Raw) => void])[] = [
   ['spec.notEmpty', (s) => (layer(s).id = '')],
   ['spec.colorInvalid', (s) => (layer(s).color = 'red')],
@@ -1261,6 +1287,68 @@ const CASES: readonly (readonly [string, (s: Raw) => void])[] = [
     (s) =>
       (type(s).code = { android: { symbol: 'S', variants: { field: 'k', cases: 3 } } }),
   ],
+  // The design section and the document topics (formatVersion 29)
+  ['spec.designKeyUnknown', (s) => dz(s, { zz: 1 })],
+  ['spec.designShape', (s) => dz(s, { spacing: { scale: 'x' } })],
+  ['spec.designListMin', (s) => dz(s, { spacing: { scale: [4] } })],
+  ['spec.designGroupEmpty', (s) => dz(s, { spacing: { scale: { $tokens: 'none' } } })],
+  [
+    'spec.designGroupNotNumber',
+    (s) => dz(s, { spacing: { scale: { $tokens: 'colors' } } }),
+  ],
+  [
+    'spec.designGroupNotRole',
+    (s) => dz(s, { typography: { roles: { $tokens: 'notes' } } }),
+  ],
+  [
+    'spec.tokenColorNotNumber',
+    (s) => dz(s, { spacing: { scale: [4, { $token: 'ink' }] } }),
+  ],
+  [
+    'spec.tokenFamilyNotNumber',
+    (s) => dz(s, { spacing: { scale: [4, { $token: 'fam' }] } }),
+  ],
+  [
+    'spec.tokenCompositeNotNumber',
+    (s) => dz(s, { spacing: { scale: [4, { $token: 'comp' }] } }),
+  ],
+  ['spec.designNotRole', (s) => dz(s, { typography: { roles: ['ink'] } })],
+  ['spec.designMustBeNonNegative', (s) => dz(s, { spacing: { screenMargin: -1 } })],
+  [
+    'spec.designClassSetUndeclared',
+    (s) => dz(s, { spacing: { screenMargin: { by: 'zz', values: { x: 1 } } } }),
+  ],
+  [
+    'spec.designClassUndeclared',
+    (s) => dz(s, { spacing: { screenMargin: { by: 'p', values: { zz: 1 } } } }),
+  ],
+  ['spec.designTypeMissing', (s) => dz(s, { actions: { primary: [{ type: 'zz' }] } })],
+  [
+    'spec.designFieldNotEnum',
+    (s) => dz(s, { actions: { primary: [{ type: 't', where: { k: 'x' } }] } }),
+  ],
+  [
+    'spec.designOptionMissing',
+    (s) => dz(s, { actions: { primary: [{ type: 't', where: { e: 'zz' } }] } }),
+  ],
+  ['spec.designRuleIdInvalid', rulesOf({ ...own, id: 'x.y' })],
+  ['spec.designTopicUnknown', rulesOf({ ...own, topic: 'zz' })],
+  [
+    'spec.designTopicRepeated',
+    (s) => {
+      s.formatVersion = 29;
+      s.documents = [{ id: 'd', name: 'D', doc: 'd.md', topics: ['forms', 'forms'] }];
+    },
+  ],
+  [
+    'spec.designRuleChanged',
+    rulesOf({ ...change, off: true }, { ...change, check: false }),
+  ],
+  ['spec.designChangeNeeds', rulesOf(change)],
+  ['spec.designOffExcludes', rulesOf({ ...change, off: true, check: false })],
+  ['spec.designMustBeFalse', rulesOf({ ...change, check: true })],
+  ['spec.designTextMax', rulesOf({ ...own, text: 'x'.repeat(501) })],
+  ['spec.designSeverity', rulesOf({ ...own, severity: 'never' })],
 ];
 
 const ZOD_CODES = [
