@@ -37,8 +37,18 @@ import { guideExcerpt, guidePreparo, guideSection, listSecoes } from './round-gu
 
 const execFileAsync = promisify(execFile);
 
-/** Fixed path of the headless Chrome for Testing used by `makeCadastroPng` (environment docs). */
-const HEADLESS_CHROMIUM = '/opt/pw-browsers/chromium';
+/** Chrome binaries, in order of preference; `cloud-up.sh` keeps the same list (a test checks it). */
+export const CHROME_CANDIDATES = ['/opt/pw-browsers/chromium', '/usr/bin/google-chrome'];
+
+/**
+ * The Chrome binary: `CLOUD_UP_CHROME` as is (even if missing), else the first of
+ * `CHROME_CANDIDATES` that exists, else the first candidate (so an error names the expected path).
+ * Pure: `env` and `exists` are injectable for the test.
+ */
+export function resolveChromeBin(env = process.env, exists = fs.existsSync) {
+  if (env.CLOUD_UP_CHROME) return env.CLOUD_UP_CHROME;
+  return CHROME_CANDIDATES.find((candidate) => exists(candidate)) ?? CHROME_CANDIDATES[0];
+}
 
 /**
  * Reads the format that `cloud-up.sh` writes to `apoio/env.sh` (`export A=1 B=2`, one or more
@@ -381,15 +391,16 @@ const AUTOCOMPLETE_MAX_HEIGHT = 400;
 
 /**
  * Among `windows` (`{ id, name }`), finds the GTK autocomplete window open over the picker:
- * a window named "chromium" (Chrome's main window and the picker have their own title)
- * and short, whose height grows with the number of suggestions (sibling folders with the same
+ * a window named "chromium" or "chrome" (Chromium and Google Chrome name it differently; the main
+ * window's title also has "Chrome", but it is ~1000 px tall and the height filter keeps it out,
+ * and the picker is skipped by its id) and short, whose height grows with the number of suggestions (sibling folders with the same
  * start, like `migracao` and `migracao10`, give ~94 px; the old 70 px limit did not see them).
  * Returns `{ window, geometry }` or null. Pure: `geometryOf(id)` is injectable for the test.
  */
 export function pickAutocompletePopup(windows, geometryOf, dialogWindowId) {
   for (const window of windows) {
     if (window.id === dialogWindowId) continue;
-    if (!/chromium/i.test(window.name)) continue;
+    if (!/chromium|chrome/i.test(window.name)) continue;
     const geometry = geometryOf(window.id);
     if (geometry.HEIGHT > 0 && geometry.HEIGHT <= AUTOCOMPLETE_MAX_HEIGHT) {
       return { window, geometry };
@@ -680,13 +691,13 @@ const CADASTRO_HTML = `<!doctype html>
 /**
  * Generates `cadastro.png` (docs/TESTING.md, R0, section "Prepare the sign-up screen screenshot"):
  * the HTML is embedded here (the same as the guide's, there is no ready-made `cadastro.html` in
- * the repository), opened in a separate headless Chromium (always `/opt/pw-browsers/chromium`,
- * the only path `chromium.launch()` finds in this environment) and captured with
+ * the repository), opened in a separate headless Chrome (`resolveChromeBin()`) and captured with
  * `page.screenshot({ fullPage: true })`.
  */
 export async function makeCadastroPng(dest) {
   const browser = await chromium.launch({
-    executablePath: HEADLESS_CHROMIUM,
+    executablePath: resolveChromeBin(),
+    args: ['--no-sandbox'],
     headless: true,
   });
   try {
@@ -2553,6 +2564,8 @@ function exportsOf() {
     edit,
     OPEN_DIALOG_TITLES,
     pickAutocompletePopup,
+    CHROME_CANDIDATES,
+    resolveChromeBin,
     openButtonPoints,
     pickAppPage,
     parseEnvFile,
@@ -2626,6 +2639,14 @@ export const HELP = {
   pickAutocompletePopup: {
     sig: 'pickAutocompletePopup(windows, geometryOf, dialogWindowId)',
     desc: 'finds the GTK autocomplete list',
+  },
+  CHROME_CANDIDATES: {
+    sig: 'CHROME_CANDIDATES',
+    desc: 'Chrome binaries in order of preference (same list as cloud-up.sh)',
+  },
+  resolveChromeBin: {
+    sig: 'resolveChromeBin(env?, exists?)',
+    desc: 'the Chrome binary: CLOUD_UP_CHROME, else the first existing candidate, else the first',
   },
   openButtonPoints: {
     sig: 'openButtonPoints(geometry)',

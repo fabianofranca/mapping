@@ -12,12 +12,14 @@ export function useExitReview(dialogs: EditorDialogs): () => void {
   return () => {
     // In the History view "Back to the project" is the only way out (stage #3219, decision 9).
     if (open.history) return;
+    // The review cannot be left while its apply runs (stage #3750, decision 9).
+    if (review.derived.applying.peek()) return;
     const p = review.derived.proposal.peek();
     if (needsExitReminder(p?.status, review.derived.counts.peek().acceptedPending)) {
       dialogs.show({ kind: 'exitReview' });
     } else {
       const id = review.proposalId.peek();
-      review.close();
+      if (!review.close()) return;
       ui.reviewReturn.value = id;
       focusReviewExitTarget(id);
     }

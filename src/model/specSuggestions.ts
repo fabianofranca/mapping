@@ -71,6 +71,13 @@ function fixedText(
 const valuesOf = (tokens: unknown): Obj =>
   isObject(tokens) && isObject(tokens.values) ? tokens.values : {};
 
+/** The names of the tokens of a group, in file order, without the `deprecated` and `removed` ones. */
+export function groupMembers(group: string, tokens: unknown): string[] {
+  return Object.entries(valuesOf(tokens))
+    .filter(([, entry]) => groupOf(entry) === group && !isLeftOut(entry))
+    .map(([name]) => name);
+}
+
 /** The texts of a group (in file order) and the problems that stop it from being a list of texts. */
 function expandGroup(group: string, tokens: unknown) {
   const values = valuesOf(tokens);

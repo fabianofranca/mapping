@@ -84,8 +84,10 @@ Mapping is a web app to mark rectangular areas on images, organize them into lay
 | 72 | R74 — Real libraries adopt the format features | the `libraries/material3-compose/` and `libraries/kotlin/` packages and a copy of the Material 3 package at version 19 from git history (the shell copies and writes them), the shell, ImageMagick, `jq`, the MCP over stdio (section 6), Playwright over CDP and the app; with its own visual pass | 50 min |
 | 73 | R75 — Large batches, one container's render and cancellation in the MCP | the shell, `jq`, ImageMagick, the `materialized-size` fixture and the MCP over stdio (section 6); no app | 25 min |
 | 74 | R79 — Building a screen: the playbook by hand on the two shared libraries | the `tests/fixtures/screen-libraries/` libraries and the commit's `setup.sh` (the shell copies and builds them), `jq`, the MCP over stdio; no section 6, no app | 25 min |
-| 75 | R84 — Project history from git | the shell with `git`, `unzip` and `jq` (it builds the repositories `historia-git` and `historia-raso`), `REPO/tests/fixtures/mapping-v1.json` and `REPO/examples/full-example.zip`, Playwright over CDP and the app; no MCP and no section 6; with its own visual pass | 35 min |
-| 76 | R86 — Pinned drawing mode | `REPO/tests/fixtures/pinned-mode/` (the shell copies it and makes five edited copies with `jq`), the shell, ImageMagick, the MCP over stdio (section 6), Playwright over CDP and the app; no visual pass | 25 min |
+| 75 | R78 — Design guidance | the `tests/fixtures/screen-libraries/` libraries (the shell copies them and makes edited copies), the shell, `jq`, the MCP over stdio, Playwright over CDP and the app for the last step; no section 6 | 30 min |
+| 76 | R84 — Project history from git | the shell with `git`, `unzip` and `jq` (it builds the repositories `historia-git` and `historia-raso`), `REPO/tests/fixtures/mapping-v1.json` and `REPO/examples/full-example.zip`, Playwright over CDP and the app; no MCP and no section 6; with its own visual pass | 35 min |
+| 77 | R85 — Review of a large proposal with components | the shell, `jq`, the `materialized-size` fixture, the MCP over stdio (section 6), Playwright over CDP and the app; times read in the page; no visual pass | 20 min |
+| 78 | R86 — Pinned drawing mode | `REPO/tests/fixtures/pinned-mode/` (the shell copies it and makes five edited copies with `jq`), the shell, ImageMagick, the MCP over stdio (section 6), Playwright over CDP and the app; no visual pass | 25 min |
 | on demand | RP — Installed app (PWA), in the **on-demand scripts (manual)** | main version or preview (`https:`) and the installable app; only when the owner asks | 15 min |
 | on demand | RF — `index.html` over `file://` (formerly R0.5), in the **on-demand scripts (manual)** | shell with access to GitHub Pages and the computer's Chrome; only when the owner asks | 10 min |
 | on demand | RA — Close the tab in the middle of a save (formerly R6.2), in the **on-demand scripts (manual)** | the `principal` folder and a `tela2.png`; only when the owner asks | 10 min |
@@ -631,7 +633,7 @@ Also counted as a finding: noticeable slowness (more than a second to respond), 
 <!-- /roteiros -->
 <!-- roteiros: R67 -->
 
-- R67 uses folders of its own (`provide-inherit`, its copies `pi-*` and the project `provide`, built from `REPO/tests/fixtures/provide-inherit/`) and a work folder `W67`, the shell, ImageMagick, `jq`, the MCP client over stdio, Playwright over CDP and the app; the steps follow in sequence (R67.3 builds the project the rest use) and depend on no other script. Without the MCP, mark R67.1 to R67.3 and R67.8 "not executed (no MCP)"; the other steps need the project that R67.3 builds, so they are also "not executed (no MCP)".
+- R67 uses folders of its own (`provide-inherit`, its copies `pi-*` and the project `inherit-demo`, built from `REPO/tests/fixtures/provide-inherit/`) and a work folder `W67`, the shell, ImageMagick, `jq`, the MCP client over stdio, Playwright over CDP and the app; the steps follow in sequence (R67.3 builds the project the rest use) and depend on no other script. Without the MCP, mark R67.1 to R67.3 and R67.8 "not executed (no MCP)"; the other steps need the project that R67.3 builds, so they are also "not executed (no MCP)".
 
 <!-- /roteiros -->
 <!-- roteiros: R76 -->
@@ -655,9 +657,19 @@ Also counted as a finding: noticeable slowness (more than a second to respond), 
 
 <!-- /roteiros -->
 
+<!-- roteiros: R78 -->
+
+- R78 uses a workspace of its own (`ws` in `W78`), the `tests/fixtures/screen-libraries/` libraries (the shell copies them), the shell, `jq` and the MCP client over stdio; R78.12 also uses Playwright over CDP and the app. The steps follow in sequence; no section 6. Without the MCP, mark all but R78.12 "not executed (no MCP)".
+
+<!-- /roteiros -->
 <!-- roteiros: R84 -->
 
 - R84 uses folders of its own (`historia-git`, the repository with the project in `projeto`, and `historia-raso`, its shallow clone) under a work folder `W84`, the shell with `git`, `unzip` and `jq`, Playwright over CDP and the app; no MCP and no section 6; the steps follow in sequence (R84.1 builds the repository, R84.2 the two commits and the uncommitted change the rest read) and depend on no other script.
+
+<!-- /roteiros -->
+<!-- roteiros: R85 -->
+
+- R85 uses its own project `revisao` in `ROOT`, a copy of `REPO/tests/fixtures/materialized-size/` (the same copy as R75's, when R75 made it), batches that the shell writes in `S/scratch/` and a work folder `W85`; the shell, `jq`, the MCP client over stdio, Playwright over CDP and the app. Its steps follow in sequence (R85.1 applies the base the rest read) and depend on no other script. Without the MCP, mark the whole script "not executed (no MCP)".
 
 <!-- /roteiros -->
 <!-- roteiros: R86 -->
@@ -4332,7 +4344,7 @@ In the app, **Details** is the right panel; a group's subheading is a button wit
 
 | Step | Action | Expected |
 | --- | --- | --- |
-| R52.1 | **The fixture validates.** In the shell, `cp -r REPO/tests/fixtures/field-display ROOT/field-display`. In the stdio client, `validate_library` with `path` `field-display`. | **Response:** `valid` `true`, `errors` and `warnings` empty; `summary` 4 types. **Disk:** `ROOT/field-display/field-display.spec.json` with `"formatVersion": 28`, `slots` on `scroll` and `fieldGroups` on `decorated-text`. |
+| R52.1 | **The fixture validates.** In the shell, `cp -r REPO/tests/fixtures/field-display ROOT/field-display`. In the stdio client, `validate_library` with `path` `field-display`. | **Response:** `valid` `true`, `errors` and `warnings` empty; `summary` 4 types. **Disk:** `ROOT/field-display/field-display.spec.json` with `"formatVersion": 29`, `slots` on `scroll` and `fieldGroups` on `decorated-text`. |
 | R52.2 | **Below version 26 the keys are refused.** In the shell, `cp -r ROOT/field-display ROOT/fd-v25` and `edit ROOT/fd-v25 "s['formatVersion']=25"`. In the client, `validate_library` with `path` `fd-v25`. | **Response:** `valid` `false`; each error has the text `only allowed with formatVersion 26`, at least at `layers[0].annotationTypes[0].slots[0].accepts[0].except`, `layers[0].annotationTypes[3].fieldGroups`, `layers[0].annotationTypes[3].fields[2].group` and `layers[0].annotationTypes[3].fields[4].visibleWhen`. |
 | R52.3 | **The errors of the new keys.** In the shell, `cp -r ROOT/field-display ROOT/fd-bad` and `edit ROOT/fd-bad "t[0]['slots'][0]['accepts'][0]['except']=['missing']; t[3]['fields'][2]['required']=True; t[3]['fields'][3]['group']='part9'; t[3]['fields'][4]['visibleWhen']={'nope':'x'}"`. In the client, `validate_library` with `path` `fd-bad`. | **Response:** `valid` `false` with these errors (path: text): `layers[0].annotationTypes[0].slots[0].accepts[0].except[0]`: `the type "missing" is not covered by this clause`; `layers[0].annotationTypes[3].fields[2].required`: `a required field cannot be hidden: remove required or visibleWhen`; `layers[0].annotationTypes[3].fields[3].group`: `the field group "part9" is not declared in fieldGroups`; `layers[0].annotationTypes[3].fields[4].visibleWhen.nope`: `the field "nope" does not exist in the type`. |
 | R52.4 | **Project, library and the slot read.** In the shell, `mkdir -p ROOT/fd-demo` and **Open folder** `ROOT/fd-demo` **[person]** (or `select_folder`); **Specializations** › **Apply folder…** with `ROOT/field-display` **[person]** (or `select_folder`); **Apply**; close the window. **New container** › **Custom**, name `Screen`, **Width** `500`, **Height** `400`, **Background color** `#FFFFFF`. Wait for **Saved**. In the client, `get_project` with `path` `fd-demo` (the container's `ref`), then `propose_changes` (title "R52 base") creating, in `Screen`: **Scroll** (`rect` `{"x":20,"y":20,"width":300,"height":300}`, annotation `field-display/scroll`, `as` `$s`). In the app, **Proposals** (`Ctrl+Shift+7`) › **Review**, **Accept all changes**, **Apply accepted**, **Exit review**; wait for **Saved**. In the client, `list_markings` (the `ref`) and `get_marking` of **Scroll**. | **Screen:** the package window with no error and no warning (4 types). **Response:** `slots` with one item `content` and `accepts` listing exactly `column`, `decorated-text` and `text` (no `scroll`). |
@@ -4817,7 +4829,7 @@ PY
 
 | Step | Action | Expected |
 | --- | --- | --- |
-| R64.1 | **The fixture validates.** In the shell, `cp -r REPO/tests/fixtures/completion ROOT/completion`. In the stdio client, `validate_library` with `path` `completion`. In the shell, `jq '.formatVersion, (.layers[0].annotationTypes[0].fields \| map(.key))' ROOT/completion/completion.spec.json`. | **Response:** `valid` `true`, `errors` and `warnings` empty; `summary` 1 type. **Disk:** `28` and `["markup","snippets","size"]`. |
+| R64.1 | **The fixture validates.** In the shell, `cp -r REPO/tests/fixtures/completion ROOT/completion`. In the stdio client, `validate_library` with `path` `completion`. In the shell, `jq '.formatVersion, (.layers[0].annotationTypes[0].fields \| map(.key))' ROOT/completion/completion.spec.json`. | **Response:** `valid` `true`, `errors` and `warnings` empty; `summary` 1 type. **Disk:** `29` and `["markup","snippets","size"]`. |
 | R64.2 | **Below version 28 the key is refused.** In the shell, `cp -r ROOT/completion ROOT/cm-old` and `edit ROOT/cm-old "s['formatVersion']=27"`. In the client, `validate_library` with `path` `cm-old`. | **Response:** `valid` `false`; the errors are `only allowed with formatVersion 28` at `layers[0].annotationTypes[0].fields[0].completion` and at `layers[0].annotationTypes[0].fields[1].columns[0].completion`. |
 | R64.3 | **The refusals of the edited copy.** In the shell, `cp -r ROOT/completion ROOT/cm-bad` and `edit ROOT/cm-bad 'r=f[0]["completion"]["rules"]; r[0]["after"]="(a)\\1(\\w*)"; r[1]["itemsBy"]="nope"; r[2]["after"]="<(\\w*)(?=x)"; r[3]["after"]="a+#"; r.append({"after":"x(\\w*)","items":["a"],"insert":"$x"}); r.append({"after":"y(\\w*)","items":["a"],"insert":"$0$0"}); r.append({"after":"z(\\w*)","items":["a"],"insert":"a\nb"}); r += [{"after":"q(\\w*)","items":["a"]}] * 26; f[2]["completion"]={"rules":[{"after":"(\\w*)","items":["a"]}]}'`. In the client, `validate_library` with `path` `cm-bad`. | **Response:** `valid` `false` with these errors (path under `layers[0].annotationTypes[0].fields`: text): `[0].completion.rules`: `at most 32 rules`; `[0].completion.rules[0].after`: `not supported in a completion pattern: backreference`; `[0].completion.rules[1].itemsBy`: `"nope" is not a named group of after`; `[0].completion.rules[2].after`: `not supported in a completion pattern: lookahead`; `[0].completion.rules[3].after`: `a rule needs a capture group for the typed text`; `[0].completion.rules[4].insert`: `unknown placeholder: $x`; `[0].completion.rules[5].insert`: `$0 more than once`; `[0].completion.rules[6].insert`: `insert cannot have a line break`; `[2].completion`: `only allowed in a string field or column`. |
 | R64.4 | **The project and the marking.** In the shell, `mkdir -p ROOT/cm-demo`. **Open folder** `ROOT/cm-demo` **[person]** (or `select_folder`); **Specializations** › **Apply folder…** with `ROOT/completion` **[person]** (or `select_folder`); **Apply**; close the window. **New container** › **Custom**, name `Screen`, **Width** `480`, **Height** `360`, **Background color** `#FFFFFF`. **Html block** has no component, so the Palette does not list it (it lists only types with a component) and there is no **+**: draw a rectangle in `Screen`, name it `Block` (Details, Enter) and select it; in **Details** › **Annotations**, click **+** (**Add annotation**) › **Interface** and pick **Html block**; wait for **Saved**. | **Screen:** the container `Screen` (480 × 360, white) with the marking `Block`; **Details** shows the fields `markup` (empty, a single-line field with the combobox role; the fixture has no `label`, so the label is the key), `snippets` (a table, no rows) and `size`. |
@@ -4860,7 +4872,7 @@ R68.6 leaves the PIN at code `1234`, **Cells** `4` and **Hidden** at its default
 
 ### R69 — Catalog preview
 
-**What it covers:** the stage "Library catalog preview" (#3300, CP1 to CP7; MCP minor): the library catalog page does not scroll the page; the badge shows only the type's own notices; the Properties table gives the description room; the importer judges a state holder's parameter like `validate_library` and writes no false "required in the code" or `pending`; each Catalog image covers the whole drawn area, fits its frame and opens at 100 %; the preview draws in a mode of the library on that mode's surface; and an empty layout container shows three sample blocks.
+**What it covers:** the stage "Library catalog preview" (#3300, CP1 to CP7; MCP minor): the library catalog page does not scroll the page; the badge shows only the type's own notices; the Properties table gives the description room; the importer judges a state holder's parameter like `validate_library` and writes no false "required in the code" or `pending`; each Catalog image covers the whole drawn area, fits its frame and opens at 100 %; the preview draws in a mode of the library on that mode's surface; an empty layout container shows three sample blocks; and the **View at 100%** button is a chip (its own surface and control border) that reads over a light and a dark frame.
 
 **Setup.** Section 6 done **before the script starts**; `ROOT` is the server's projects root (`design/mapeamentos` in section 6), `REPO` the clone of the Mapping repository and `W69` a work folder of its own (the crops and PNGs). The app runs over Playwright/CDP at 1280×800 with `prefers-color-scheme: dark`; the MCP requests go through the stdio client (appendix A). The library `REPO/libraries/material3-compose/` has `mode` token entries **Light** and **Dark**; `REPO/tests/fixtures/catalog-preview/` has no modes.
 
@@ -4878,6 +4890,7 @@ R68.6 leaves the PIN at code `1234`, **Cells** `4` and **Hidden** at its default
 | R69.10 | **Structure preview.** On **Row**, look at the Gallery's first image; open **Column**. In **Row**'s Playground, change **Spacing (dp)** from `8` to `24` (Enter). | **Row:** three dashed blocks in a row; **Column:** three in a column. With **Spacing** `24` the blocks are 24 units apart (8 before). |
 | R69.11 | **Importer (MCP).** In the shell: `cp -r REPO/libraries/material3-compose ROOT/m3-imp`. In the client, `plan_signature_import` with `path` `m3-imp` and `signatureFile` each type's own sheet (`signatures/<type>.compose.json`) for `swipe-to-dismiss`, `time-picker`, `switch` and `box`. | **`swipe-to-dismiss`:** no `removed`; `code.params` keeps `direction` → `state.initialValue`, and `links` has no `removed`/`pending` for it. **`time-picker`:** `code.params` keeps `hour` → `state.initialHour`, with the same `links`. **`switch`:** no "required in the code" notice. **`box`:** no `pending` for `contentAlignment`. For each: `changes` empty and `versionBump` `false`. |
 | R69.12 | **Code hints.** In the client, `create_project` `cat-m3` and apply Material 3 (**Specializations** › **Apply folder…** with `REPO/libraries/material3-compose` **[person]** or `select_folder`). Through `propose_changes`, add a `swipe-to-dismiss` with `direction` `StartToEnd`, then apply it in the app (**Proposals** › **Review** › **Accept all changes** › **Apply accepted**). Call `get_code_hints` for it. In the shell: `git -C REPO status --short libraries/material3-compose`. | **Hints:** the `state` argument has the call `androidx.compose.material3.rememberSwipeToDismissBoxState` and `initialValue` `SwipeToDismissBoxValue.StartToEnd`; `unmapped` has no `windowInsets`. **Disk:** the `git status` output is empty (nothing in the package changed). |
+| R69.13 | **View at 100% contrast.** In the app, **Back to the home screen** and **Open library** `REPO/libraries/material3-compose/` again; open **Top app bar** (the mode is **Light**). Press `Tab` until **View at 100%** of the first Gallery image has the focus; read its computed `background-color` and `border-top-color` and save a crop of the frame's top-end corner (`W69/expand-dark-app.png`). Switch the page to the light scheme (`page.emulateMedia({ colorScheme: 'light' })`), choose **Mode** › **Dark**, focus the button again, read the same colors and save `W69/expand-light-app.png`. | **Dark app, Light frame:** the button shows on focus with background `rgb(28, 32, 39)` and border `rgb(107, 116, 128)`; the icon is light on that background. **Light app, Dark frame (`#141218`):** background `rgb(255, 255, 255)` and border `rgb(125, 133, 144)`; the icon is dark on it. **Visual pass:** in both crops the button is a distinct chip whose icon and edge are clearly visible over the frame. |
 
 ### R70 — Proposals over perspectives
 
@@ -5209,16 +5222,16 @@ export W67=<work folder>/r67 && mkdir -p "$W67"
 | --- | --- | --- |
 | R67.1 | **Validate the package.** `cp -r REPO/tests/fixtures/provide-inherit ROOT/provide-inherit`; in the client, `validate_library` with `path` `provide-inherit`. | **Response:** `valid` `true`, `errors` and `warnings` empty; `summary` 5 types and 5 components (`level` 3). |
 | R67.2 | **Four broken copies, each with its error.** In the shell, with `node -e`, make four copies of `ROOT/provide-inherit` and, in the client, `validate_library` of each: **`pi-prov`**: in `components/glyph.json`, `template.children[0].provide` = `{"x":"y"}` (a `rect` with `provide`). **`pi-v3`**: in `components/radio.json`, `formatVersion` = `3`. **`pi-zzz`**: in `components/radio.json`, `inherit` = `{"zzz":"state"}`. **`pi-empty`**: in `components/radio.json`, `inherit` = `{"state":""}`. | **Responses** (all `valid` `false`): `pi-prov` → `components/glyph.json`, `template.children[0].provide`, `unknown key: provide`. `pi-v3` → `components/radio.json`, `inherit`, `only allowed with formatVersion 4`. `pi-zzz` → `components/radio.json`, `inherit.zzz`, `the type "radio" has no field "zzz"`. `pi-empty` → `components/radio.json`, `inherit.state`, `expected the name of a provided value (non-empty text)`. |
-| R67.3 | **Build the project and open it (app).** In the shell, write `calls-3.json` with `python3`: `create_project` `provide` (`root` `design/mapeamentos`), then `plan_changes` and `propose_changes` of one batch: `apply_specialization` of `provide-inherit/provide-inherit.spec.json`, `add_container` `Screen` 440 × 300 with `background` `#FFFFFF`, the **Surface** `S` at (0, 0) (`rect` of 10 × 10), the **List item** `A` and the **Radio** `R` `inside` `S` (no `rect`) and the **List item** `B` at (0, 180) (`rect` of 10 × 10). Run it in the client. In the app **Open folder** `ROOT/provide` **[person]** (or `select_folder`; confirm **Create** if it asks), choose **Edit**, propose and apply, and wait for **Saved**. Read the markings (`jq -r '.markings[] \| "\(.name) \(.rect.x) \(.rect.y) \(.rect.width) \(.rect.height)"' ROOT/provide/mapping.json`). | **Client:** `plan_changes` and `propose_changes` with no `issues`. **Disk:** `schemaVersion` 29; 1 container (440 × 300); `S` 400 × 160 at (0, 0); `A` 280 × 56 at (8, 8) and `R` 24 × 24 at (8, 72), both children of `S`; `B` 280 × 56 at (0, 180), with no parent. **Screen:** no pending item on `A`, `R` or `B`. |
+| R67.3 | **Build the project and open it (app).** In the shell, write `calls-3.json` with `python3`: `create_project` `inherit-demo` (`root` `design/mapeamentos`), then `plan_changes` and `propose_changes` of one batch: `apply_specialization` of `provide-inherit/provide-inherit.spec.json`, `add_container` `Screen` 440 × 300 with `background` `#FFFFFF`, the **Surface** `S` at (0, 0) (`rect` of 10 × 10), the **List item** `A` and the **Radio** `R` `inside` `S` (no `rect`) and the **List item** `B` at (0, 180) (`rect` of 10 × 10). Run it in the client. In the app **Open folder** `ROOT/inherit-demo` **[person]** (or `select_folder`; the project already exists, so the app asks no **Create**), choose **Edit**, propose and apply, and wait for **Saved**. Read the markings (`jq -r '.markings[] \| "\(.name) \(.rect.x) \(.rect.y) \(.rect.width) \(.rect.height)"' ROOT/inherit-demo/mapping.json`). | **Client:** `plan_changes` and `propose_changes` with no `issues`. **Disk:** `schemaVersion` 29; 1 container (440 × 300); `S` 400 × 160 at (0, 0); `A` 280 × 56 at (8, 8) and `R` 24 × 24 at (8, 72), both children of `S`; `B` 280 × 56 at (0, 180), with no parent. **Screen:** no pending item on `A`, `R` or `B`. |
 | R67.4 | **`enabled`: the offered `state` reaches every inner control, and the Surface's does not.** Select `A` (Tree) and take the crop `a-enabled.png` (Setup); read `sel`. In the shell: `hex a-enabled.png $(pto "$sel" 280 28 28)`, `hex a-enabled.png $(pto "$sel" 280 60 28)`, `hex a-enabled.png $(pto "$sel" 280 92 28)`, `hex a-enabled.png $(pto "$sel" 280 124 18)`, `hex a-enabled.png $(pto "$sel" 280 124 28)` and `titleu a-enabled.png "$sel" 154`. | **Probes** (±3): (28, 28) `DC2626` (the Glyph reads the `content-color` that the Surface's slot offers, through the **List item** and its `component` node); (60, 28) `2563EB` (`radio-a`); (92, 28) `2563EB` (`radio-b`); (124, 18) `16A34A` (the Toggle); (124, 28) `2563EB` (the knob, which inherits through the Toggle). Nothing is gray: the Surface's `state` `disabled` does not reach `A`, whose own **State** is `enabled`. `titleu` prints `V0` (about 160 to 165): note it. |
 | R67.5 | **`disabled`: the nearest provider wins.** Select `A`; in **Details** set **State** to `disabled` (Enter). Wait for **Saved**. Take `a-disabled.png` (Setup). In the shell: `hex a-disabled.png $(pto "$sel" 280 60 28)`, `hex a-disabled.png $(pto "$sel" 280 92 28)`, `hex a-disabled.png $(pto "$sel" 280 124 18)`, `hex a-disabled.png $(pto "$sel" 280 124 28)` and `titleu a-disabled.png "$sel" 154`. | **Probes** (±3): (60, 28) `9CA3AF` (`radio-a` inherits `disabled`); (92, 28) `2563EB` (`radio-b` has its own `provide` `enabled`, which wins); (124, 18) `9CA3AF` (the Toggle); (124, 28) `9CA3AF` (the knob). `titleu` prints `V0` (±2): the title does not move. **Disk:** `A`'s `state` is `disabled`. |
 | R67.6 | **`skeleton`: the shapes change and so does the width.** Set **State** to `skeleton` (Enter). Wait for **Saved**. Take `a-skeleton.png` (Setup). In the shell: `hex a-skeleton.png $(pto "$sel" 280 60 28)`, `hex a-skeleton.png $(pto "$sel" 280 92 28)`, `hex a-skeleton.png $(pto "$sel" 280 124 18)`, `hex a-skeleton.png $(pto "$sel" 280 124 28)` and `titleu a-skeleton.png "$sel" 138`; read the markings. | **Probes** (±3): (60, 28) `E5E7EB`; (92, 28) `2563EB` (`radio-b` stays); (124, 18) `E5E7EB`; (124, 28) `E5E7EB`. `titleu` prints `V1` and `V1 − V0` is `−16` (±2): the Toggle is 24 wide, so the title starts 16 units earlier. **Disk:** `A` is still 280 × 56 (the marking's size does not change). |
 | R67.7 | **Nothing reaches a child marking, and with no ancestor the default applies.** Select `R` (Tree) and take the crop `r.png` (Setup, read `sel`); select `B` (Tree) and take `b.png`. In the shell: `hex r.png $(pto "$sel" 24 12 12)` (with `R`'s `sel`) and, with `B`'s `sel`, `hex b.png $(pto "$sel" 280 28 28)`, `hex b.png $(pto "$sel" 280 60 28)` and `hex b.png $(pto "$sel" 280 124 28)`. | **Probes** (±3): `r.png` (12, 12) `2563EB`: the Surface's `state` `disabled` does not reach a marking. `b.png` (28, 28) `111827` (no ancestor offers `content-color`: the Glyph's `default`); (60, 28) `2563EB` and (124, 28) `2563EB` (`B`'s own **State** is `enabled`). |
-| R67.8 | **The MCP draws the same.** In the client: `list_markings` of `provide` (the references); `render_marking` of `A` (`mcp-a.png`) and of `B` (`mcp-b.png`) with `zoom` `1`, `padding` `0` and `background` `none`; `plan_changes` with an `update_annotation` of `A` setting `state` `disabled` and `render_marking` of `A` with that batch (`mcp-a-dis.png`). In the shell: `identify -format '%wx%h\n' mcp-a.png`, `hex mcp-a.png 28 28`, `hex mcp-a.png 60 28`, `hex mcp-a.png 92 28`, `hex mcp-a.png 124 28`, `edge mcp-a.png 142x20+138+18`, `hex mcp-b.png 28 28`, `hex mcp-b.png 124 28` and `hex mcp-a-dis.png 60 28`. | **Size:** `280x56`. **Probes** (±3): `mcp-a.png` (28, 28) `DC2626` (a child alone uses the ancestor's value), (60, 28) `E5E7EB`, (92, 28) `2563EB`, (124, 28) `E5E7EB`, the same as the app's `a-skeleton.png`; `138 + ` the `edge` output is `V1` (±2): the title starts where it does in the app. `mcp-b.png` (28, 28) `111827` and (124, 28) `2563EB`. `mcp-a-dis.png` (60, 28) `9CA3AF`: the batch is drawn before it is applied. `plan_changes` has no `issues`. **Disk:** `mapping.json` unchanged by this step (`A` is still `skeleton`). |
+| R67.8 | **The MCP draws the same.** In the client: `list_markings` of `inherit-demo` (the references); `render_marking` of `A` (`mcp-a.png`) and of `B` (`mcp-b.png`) with `zoom` `1`, `padding` `0` and `background` `none`; `plan_changes` with an `update_annotation` of `A` setting `state` `disabled` and `render_marking` of `A` with that batch (`mcp-a-dis.png`). In the shell: `identify -format '%wx%h\n' mcp-a.png`, `hex mcp-a.png 28 28`, `hex mcp-a.png 60 28`, `hex mcp-a.png 92 28`, `hex mcp-a.png 124 28`, `edge mcp-a.png 142x20+138+18`, `hex mcp-b.png 28 28`, `hex mcp-b.png 124 28` and `hex mcp-a-dis.png 60 28`. | **Size:** `280x56`. **Probes** (±3): `mcp-a.png` (28, 28) `DC2626` (a child alone uses the ancestor's value), (60, 28) `E5E7EB`, (92, 28) `2563EB`, (124, 28) `E5E7EB`, the same as the app's `a-skeleton.png`; `138 + ` the `edge` output is `V1` (±2): the title starts where it does in the app. `mcp-b.png` (28, 28) `111827` and (124, 28) `2563EB`. `mcp-a-dis.png` (60, 28) `9CA3AF`: the batch is drawn before it is applied. `plan_changes` has no `issues`. **Disk:** `mapping.json` unchanged by this step (`A` is still `skeleton`). |
 | R67.9 | **The Catalog Playground.** **Open library** with `ROOT/provide-inherit` in the **Catalog** (`Ctrl+Shift+9`) **[person]** (or `select_folder`), **List item** › **Playground**. Take a PNG crop (`clip`) of the drawing with **State** `enabled` (`pg-enabled.png`), then `disabled` (`pg-disabled.png`) and then `skeleton` (`pg-skeleton.png`) (each crop is the drawing's box: `sel` is `0 0 <w> <h>`). Then open **Radio** › **Playground** and take `pg-radio.png` with **State** `enabled` and `pg-radio-dis.png` with `disabled` (`sel` is `0 0 <w> <h>`). In the shell: `hex pg-enabled.png $(pto "$sel" 280 28 28)` (with the List item's `sel`), then at (60, 28), (92, 28) and (124, 28) on each of the three List item PNGs, and `hex pg-radio.png $(pto "$sel" 24 12 12)` and `hex pg-radio-dis.png $(pto "$sel" 24 12 12)` (with the Radio's `sel`). | **Screen:** each change of **State** redraws the inner controls right away. **Probes** (±3): `pg-enabled.png` (28, 28) `111827` (no ancestor), (60, 28) `2563EB`, (92, 28) `2563EB`, (124, 28) `2563EB`; `pg-disabled.png` (60, 28) `9CA3AF`, (92, 28) `2563EB`, (124, 28) `9CA3AF`; `pg-skeleton.png` (60, 28) `E5E7EB`, (92, 28) `2563EB`, (124, 28) `E5E7EB`. The Radio alone draws its own field: `pg-radio.png` (12, 12) `2563EB` and `pg-radio-dis.png` (12, 12) `9CA3AF` (`inherit` is ignored outside a `component` node). |
-| R67.10 | **What the disk keeps.** In the shell: `A=$(jq -r '.markings[] \| select(.name == "A") \| .id' ROOT/provide/mapping.json)` and `jq -c --arg a "$A" '[.annotations[] \| select(.markingId == $a) \| .values \| keys]' ROOT/provide/mapping.json`; `grep -c -e '"inherit"' -e '"provide"' ROOT/provide/mapping.json`; `grep -c 'DC2626' ROOT/provide/mapping.json`. | **Disk:** `A`'s annotation has `values` with only the keys of its type's fields (`state` and, at most, the Title field's key): nothing of the drawing is saved. The first `grep -c` prints `0` and the second prints `0`: neither `inherit` nor `provide` nor any drawn color is stored in `mapping.json`; they live only in the library's files. |
+| R67.10 | **What the disk keeps.** In the shell: `A=$(jq -r '.markings[] \| select(.name == "A") \| .id' ROOT/inherit-demo/mapping.json)` and `jq -c --arg a "$A" '[.annotations[] \| select(.markingId == $a) \| .values \| keys]' ROOT/inherit-demo/mapping.json`; `grep -c -e '"inherit":' -e '"provide":' ROOT/inherit-demo/mapping.json`; `grep -c 'DC2626' ROOT/inherit-demo/mapping.json`. | **Disk:** `A`'s annotation has `values` with only the keys of its type's fields (`state` and, at most, the Title field's key): nothing of the drawing is saved. The first `grep -c` prints `0` and the second prints `0`: neither `inherit` nor `provide` nor any drawn color is stored in `mapping.json`; they live only in the library's files. |
 
-R67 leaves `provide-inherit`, `pi-prov`, `pi-v3`, `pi-zzz`, `pi-empty` and the project `provide` in `ROOT` and the files in `W67`; no other script uses them.
+R67 leaves `provide-inherit`, `pi-prov`, `pi-v3`, `pi-zzz`, `pi-empty` and the project `inherit-demo` in `ROOT` and the files in `W67`; no other script uses them.
 
 ### R76 — Clip path on a frame, polyline charts and `$join`
 
@@ -5491,6 +5504,185 @@ grep -n '^### Building a screen' "$REPO/docs/AGENT-GUIDE.md"
 
 R79 leaves `ws` (with the projects `team-ui`, `finding-ui` and `team-blocks`), `img/` and the files in `W79`; no other script uses them.
 
+### R78 — Design guidance
+
+**What it covers:** the design guidance stage (#3585, DG1 to DG6; MCP minor): the generic design guide (the resource `mapping-docs://DESIGN-GUIDE.md`, twelve topics and 52 rules), the `get_design_guidance` tool (the topic list, one topic, one rule, a question in words, the values a library declares or that are inferred from it, and the draft of a `design` section), the `design` section and the `topics` of a library's documents (specialization `formatVersion` 29) with their validation, and the stdio client's `{ "resource": "<uri>" }` call. Steps 1 to 4 need no library; 5 to 11 use the two shared libraries (`ui`, which declares `design`, and `blocks`, which declares nothing) and edited copies of them; step 12 applies `ui` through the app.
+
+**Setup.** The shell, `jq`, the MCP client over stdio (appendix A) and, for R78.12 only, Playwright over CDP and the app. Section 6 is not needed. `REPO` is the Mapping clone (recipe 1 of appendix A); `W78` is the working folder and its `ws` folder is the server's workspace, with the roots `projects` and `specializations`. The expected values are the ones `tests/model/design/resolveFixtures.test.ts`, `tests/model/design/search.test.ts` and `tests/mcp/designGuidance.test.ts` pin. A `path` of a library is the name of its folder inside the `specializations` root (`ui`, not `specializations/ui`).
+
+```bash
+export W78=<working folder>/r78 && mkdir -p "$W78/ws/projects" "$W78/ws/specializations" && cd "$W78"
+npm --prefix "$REPO" run build:mcp
+export FX="$REPO/tests/fixtures/screen-libraries" S="$W78/ws/specializations"
+export MAPPING_MCP_ARGS="[\"$REPO/dist-mcp/mapping-mcp.js\",\"--root\",\"projects\",\"--root\",\"specializations\"]"
+# Runs a calls file in the workspace; the responses go to the file given as the second argument.
+mcp() { WS="$W78/ws" IMGDIR="$W78" node "$REPO/scripts/testing/mcp-stdio-client.mjs" "$1" > "$2" 2> "${2%.txt}.err"; }
+# pick <out file> <n> '<expression over o>': the n-th response (from 0) as `o` (parsed JSON, or the text), the result as JSON.
+cat > pick.mjs <<'JS'
+import fs from 'node:fs';
+const [file, n, expr] = process.argv.slice(2);
+const part = fs.readFileSync(file, 'utf8').split(/^=== /m).slice(2)[Number(n)];
+const items = JSON.parse(part.slice(part.indexOf('\n') + 1));
+let o = items[0];
+try { o = JSON.parse(o); } catch { /* the text of a resource stays a string */ }
+console.log(JSON.stringify(new Function('o', `return (${expr})`)(o)));
+JS
+```
+
+R78.1 reads the guide as a resource, and R78.2 lists the topics:
+
+```bash
+cd "$W78" && cat > c1.json <<'EOF'
+[{"resource":"mapping-docs://DESIGN-GUIDE.md"},
+ {"name":"get_design_guidance","args":{}}]
+EOF
+mcp c1.json out1.txt
+node pick.mjs out1.txt 0 'o.split("\n").filter((l) => /^## /.test(l)).length'
+node pick.mjs out1.txt 0 'o.split("\n").filter((l) => /^### /.test(l)).length'
+node pick.mjs out1.txt 0 'o.split("\n").filter((l) => /^### .* — must$/.test(l)).length'
+node pick.mjs out1.txt 0 'o.includes("A `must` rule is one that WCAG 2.2 level A or AA asks for, and it carries the success criterion it comes from.")'
+grep -c '^=== resources/read mapping-docs://DESIGN-GUIDE.md$' out1.txt
+node pick.mjs out1.txt 1 'o.topics.map((t) => `${t.id}:${t.rules}:${t.must}`).join(" ")'
+node pick.mjs out1.txt 1 '[o.libraries, o.guide]'
+```
+
+R78.3 reads one topic, one rule and a rule that does not exist, and R78.4 asks two questions:
+
+```bash
+cd "$W78" && cat > c3.json <<'EOF'
+[{"name":"get_design_guidance","args":{"topic":"spacing"}},
+ {"name":"get_design_guidance","args":{"ruleId":"color.text-contrast"}},
+ {"name":"get_design_guidance","args":{"ruleId":"spacing.nope"}},
+ {"name":"get_design_guidance","args":{"query":"how much space between cards"}},
+ {"name":"get_design_guidance","args":{"query":"can I have two main buttons"}}]
+EOF
+mcp c3.json out3.txt
+node pick.mjs out3.txt 0 'o.rules.map((r) => r.id).join(" ")'
+node pick.mjs out3.txt 1 '[o.rule.severity, o.rule.params.min, o.rule.reference, ["why","check","good","bad"].every((k) => typeof o.rule[k] === "string")]'
+node pick.mjs out3.txt 2 '[o.error.code, o.error.available.join(" ")]'
+node pick.mjs out3.txt 3 'o.matches[0].id'
+node pick.mjs out3.txt 4 'o.matches[0].id'
+```
+
+R78.5 and R78.6 read the two libraries from their folders, without applying them:
+
+```bash
+cd "$W78" && cp -r "$FX/ui" "$S/ui" && cp -r "$FX/blocks" "$S/blocks"
+cat > c5.json <<'EOF'
+[{"name":"validate_library","args":{"path":"ui"}},
+ {"name":"get_design_guidance","args":{"path":"ui"}},
+ {"name":"get_design_guidance","args":{"path":"blocks"}}]
+EOF
+mcp c5.json out5.txt
+node pick.mjs out5.txt 0 '[o.valid, o.errors.length, o.warnings.length]'
+node pick.mjs out5.txt 1 'o.libraries.map((l) => [l.spec, l.declared, l.spacing.scale.source, l.spacing.scale.values.join(","), l.spacing.screenMargin.source, l.typography.source, l.typography.sizes.join(","), l.actions.source, l.missing ?? null])'
+node pick.mjs out5.txt 1 'o.libraries[0].actions.primary'
+node pick.mjs out5.txt 2 'o.libraries.map((l) => [l.spec, l.declared, l.spacing.scale.source, l.spacing.scale.values.join(","), l.spacing.screenMargin.source, l.typography.source, l.actions.source, l.missing.join(" ")])'
+```
+
+R78.7 and R78.8 make `ui-bare`, a copy of `ui` without `design`, read it, ask for its draft and paste the draft in:
+
+```bash
+cd "$W78" && cp -r "$S/ui" "$S/ui-bare"
+node -e 'const fs=require("fs");const f=process.argv[1];const s=JSON.parse(fs.readFileSync(f));delete s.design;s.id="ui-bare";fs.writeFileSync(f,JSON.stringify(s,null,2))' "$S/ui-bare/ui.spec.json"
+cat > c7.json <<'EOF'
+[{"name":"get_design_guidance","args":{"path":"ui-bare"}},
+ {"name":"get_design_guidance","args":{"path":"ui-bare","draft":true}}]
+EOF
+mcp c7.json out7.txt
+node pick.mjs out7.txt 0 'o.libraries.map((l) => [l.spec, l.declared, l.spacing.scale.source, l.spacing.scale.tokens.join(","), l.typography.source, l.typography.roles.map((r) => r.token).join(","), l.actions.source, l.missing.join(" ")])'
+node pick.mjs out7.txt 1 '[o.sources, o.missing]'
+node pick.mjs out7.txt 1 'o.design' > design.json
+node -e 'const fs=require("fs");const f=process.argv[1];const s=JSON.parse(fs.readFileSync(f));s.design=JSON.parse(fs.readFileSync("design.json"));fs.writeFileSync(f,JSON.stringify(s,null,2))' "$S/ui-bare/ui.spec.json"
+cat > c8.json <<'EOF'
+[{"name":"validate_specialization","args":{"path":"ui-bare/ui.spec.json"}},
+ {"name":"get_design_guidance","args":{"path":"ui-bare"}}]
+EOF
+mcp c8.json out8.txt
+node pick.mjs out8.txt 0 '[o.valid, o.errors, o.warnings]'
+node pick.mjs out8.txt 1 'o.libraries.map((l) => [l.declared, l.spacing.scale.source, l.spacing.screenMargin.source, l.typography.source, l.actions.source, l.missing.join(" ")])'
+```
+
+R78.9 makes seven edited copies of `ui` and validates each, and R78.10 makes `ui-over`, which turns a `must` rule off:
+
+```bash
+cd "$W78" && node - <<'JS'
+const fs = require('node:fs');
+const S = process.env.S;
+const copy = (name, edit) => {
+  fs.cpSync(`${S}/ui`, `${S}/${name}`, { recursive: true });
+  const f = `${S}/${name}/ui.spec.json`;
+  const spec = JSON.parse(fs.readFileSync(f, 'utf8'));
+  spec.id = name;
+  edit(spec);
+  fs.writeFileSync(f, JSON.stringify(spec, null, 2));
+};
+copy('ui-v28', (s) => { s.formatVersion = 28; });
+copy('ui-token', (s) => { s.design.spacing.scale = [4, { $token: 'nope' }]; });
+copy('ui-type', (s) => { s.design.actions.primary = [{ type: 'nope' }]; });
+copy('ui-option', (s) => { s.design.actions.primary = [{ type: 'button', where: { variant: 'huge' } }]; });
+copy('ui-reason', (s) => { s.design.rules = [{ overrides: 'typography.max-sizes', params: { max: 5 } }]; });
+copy('ui-off', (s) => { s.design.rules = [{ overrides: 'typography.max-sizes', off: true, params: { max: 5 }, reason: 'Why.' }]; });
+copy('ui-unknown', (s) => { s.design.rules = [{ overrides: 'spacing.nope', off: true, reason: 'A newer guide.' }]; });
+copy('ui-over', (s) => { s.design.rules.push({ overrides: 'color.text-contrast', off: true, reason: 'The palette is checked by the design team.' }); });
+JS
+node -e 'console.log(JSON.stringify(["ui-v28","ui-token","ui-type","ui-option","ui-reason","ui-off","ui-unknown","ui-over"].map((n) => ({name:"validate_specialization",args:{path:n+"/ui.spec.json"}}))))' > c9.json
+mcp c9.json out9.txt
+for i in 0 1 2 3 4 5; do node pick.mjs out9.txt $i '[o.valid, o.errors.filter((e) => !e.startsWith("documents"))]'; done
+node pick.mjs out9.txt 6 '[o.valid, o.errors, o.warnings]'
+node pick.mjs out9.txt 7 '[o.valid, o.errors, o.warnings]'
+```
+
+R78.10 and R78.11 read the rule that `ui-over` turned off, and a topic with the library's own rule and its document:
+
+```bash
+cd "$W78" && cat > c10.json <<'EOF'
+[{"name":"get_design_guidance","args":{"path":"ui-over","ruleId":"color.text-contrast"}},
+ {"name":"get_design_guidance","args":{"path":"ui","topic":"spacing"}},
+ {"name":"get_library_document","args":{"path":"ui","document":"conventions"}}]
+EOF
+mcp c10.json out10.txt
+node pick.mjs out10.txt 0 '[o.rule.id, o.rule.severity, o.rule.changes]'
+node pick.mjs out10.txt 1 '[o.rules[0].id, o.rules[0].spec, o.rules[1].id, o.libraries[0].documents]'
+node pick.mjs out10.txt 2 '[o.id, o.name, o.doc.split("\n")[0]]'
+```
+
+R78.12 applies `ui` through the app, then reads the project with the MCP and from the disk:
+
+```bash
+cd "$W78" && mkdir -p ws/projects/appui
+# after the app steps (Saved):
+cat > c12.json <<'EOF'
+[{"name":"get_design_guidance","args":{"project":"appui"}}]
+EOF
+mcp c12.json out12.txt
+node pick.mjs out12.txt 0 'o.libraries.map((l) => [l.spec, l.declared])'
+P=ws/projects/appui
+ls $P/specs/ui
+jq -c '[.design, [.documents[].topics]]' $P/specs/ui/ui.spec.json > applied.json
+jq -c '[.design, [.documents[].topics]]' "$FX/ui/ui.spec.json" > source.json
+cmp applied.json source.json; echo "cmp=$?"
+grep -c -e '"design"' -e '"topics"' $P/mapping.json
+jq -c '[.specializations[].file]' $P/mapping.json
+```
+
+| Step | Action | Expected |
+| --- | --- | --- |
+| R78.1 | **The guide as a resource.** Run the R78.1 shell (a calls file whose first call is `{"resource":"mapping-docs://DESIGN-GUIDE.md"}`), and count in the text the `## ` headings, the `### ` rule headings and those that end in ` — must`. | **Response:** the client prints `=== resources/read mapping-docs://DESIGN-GUIDE.md` (the `grep -c` prints `1`) and then the guide; the three counts are `12`, `52` and `8`; the text holds the sentence "A `must` rule is one that WCAG 2.2 level A or AA asks for, and it carries the success criterion it comes from." (the check prints `true`). |
+| R78.2 | **The topics, with no argument.** `get_design_guidance` with `args` `{}` (second call of the same file). | **Response:** twelve topics, as `id:rules:must`: `spacing:7:0 alignment:4:0 hierarchy:5:0 typography:5:0 color:5:3 layout:4:1 components:4:0 forms:6:2 states:3:0 navigation:3:0 content:4:0 accessibility:2:2`; `libraries` is `[]` and `guide` is `mapping-docs://DESIGN-GUIDE.md`. |
+| R78.3 | **One topic, one rule, a rule that does not exist.** Run the R78.3 shell (`topic` `spacing`; `ruleId` `color.text-contrast`; `ruleId` `spacing.nope`). | **Response:** the topic lists the seven rules in this order: `spacing.scale spacing.proximity spacing.consistent spacing.screen-margin spacing.padding-contains spacing.edge-clearance spacing.vertical-rhythm`. The rule gives `must`, `params.min` `4.5`, `reference` "WCAG 2.2 — 1.4.3 Contrast (Minimum), AA" and the four texts `why`, `check`, `good` and `bad` (the check prints `["must",4.5,"WCAG 2.2 — 1.4.3 Contrast (Minimum), AA",true]`). The third call gives `error.code` `not-found` and `available` with the same seven spacing ids. |
+| R78.4 | **A question in words.** The last two calls of the R78.3 file (`query` "how much space between cards" and "can I have two main buttons"). | **Response:** the first match of the first question is `spacing.padding-contains` and that of the second is `hierarchy.one-primary-action`; each match carries `topic`, `severity`, `text`, `why` and `score`, and no response has more than 5 matches. |
+| R78.5 | **A library that declares `design`.** Run the R78.5 shell (it copies `ui` and `blocks` into `specializations/`; `validate_library` of `ui`; `get_design_guidance` with `path` `ui`). | **Response:** `validate_library`: `valid` `true`, no error and no warning (`[true,0,0]`). `get_design_guidance`: one library, `ui`, `declared` `true`; the scale `4,8,12,16,24,32`, the screen margin, the type sizes `12,14,16,20,28` and the actions all with source `declared` (`["ui",true,"declared","4,8,12,16,24,32","declared","declared","12,14,16,20,28","declared",null]`: no `missing`); `actions.primary` is the `button` with `variant` `primary` and the `floating-action`. |
+| R78.6 | **A library that declares nothing.** The last call of the R78.5 file (`path` `blocks`). | **Response:** one library, `blocks`, `declared` `false`; no source is `declared` or `tokens`: the scale `2,6,8` and the type sizes come from `components`, the actions from `types` and the screen margin is the `default`; `missing` is `spacing.scale spacing.screenMargin typography.roles actions.primary` (four values), and the `hint` says the library can declare them in `design` and that `draft` writes a first version. |
+| R78.7 | **Values from tokens.** Run the R78.7 shell up to the first `pick` (`ui-bare`, a copy of `ui` without `design`, and `get_design_guidance` of it). | **Response:** `declared` `false`; the scale is `space-4,space-8,space-12,space-16,space-24,space-32` and the roles `type-display,type-title,type-body,type-label,type-caption`, both with source `tokens` (the token names); `actions` comes from `types`; `missing` is the same four values. |
+| R78.8 | **The draft, pasted into the file.** Run the rest of the R78.7 shell (`draft` `true` on `ui-bare`; the `design` it returns goes into `ui-bare/ui.spec.json`; `validate_specialization` of the file; `get_design_guidance` of `ui-bare` again). | **Response:** the draft gives `sources` `{"spacing.scale":"tokens","spacing.screenMargin":"default","typography.roles":"tokens","actions.primary":"types"}` and `missing` `["spacing.screenMargin"]`. After the paste, `validate_specialization`: `[true,[],[]]`; `get_design_guidance`: `declared` `true`, with the scale, the roles and the actions as `declared`, the screen margin still the `default` and `missing` `spacing.screenMargin` (`[[true,"declared","default","declared","declared","spacing.screenMargin"]]`). |
+| R78.9 | **Seven edited copies, each with its text.** Run the R78.9 shell (the previous `formatVersion`; a scale token that does not exist; a `type` that does not exist; a `where` option outside the field; a change without `reason`; `off` with `params`; `overrides` `spacing.nope`). | **Responses** (the first six `valid` `false`, the `documents` errors left out): `ui-v28` → `design: only allowed with formatVersion 29`. `ui-token` → `design.spacing.scale[1]: the token "nope" does not exist in the specialization tokens`. `ui-type` → `design.actions.primary[0].type: the type "nope" does not exist`. `ui-option` → `design.actions.primary[0].where.variant: the field "variant" has no option "huge"`. `ui-reason` → `design.rules[0].reason: required`. `ui-off` → `design.rules[0]: off excludes params and check`. The seventh, `ui-unknown`, is `valid` `true`, with no error and one warning, `design-unknown-rule`, at `design.rules[0].overrides`: `the design guide has no rule "spacing.nope"`. |
+| R78.10 | **A `must` rule turned off with a reason.** The last call of the R78.9 file (`validate_specialization` of `ui-over`, which turns `color.text-contrast` off) and the first call of the R78.10 file (`get_design_guidance` with `path` `ui-over` and `ruleId` `color.text-contrast`). | **Response:** `validate_specialization`: `[true,[],[]]` (a `must` rule is changed like any other, with no error and no warning). `get_design_guidance`: the rule is still there, `id` `color.text-contrast`, `severity` `must`, and `changes` is `[{"spec":"ui-over","reason":"The palette is checked by the design team.","off":true}]`. |
+| R78.11 | **The library's rule and its document.** The other two calls of the R78.10 file (`topic` `spacing` with `path` `ui`; `get_library_document` of `conventions`). | **Response:** the topic's first rule is `lib.list-gap` with `spec` `ui` and the second is `spacing.scale`; the library's `documents` is `[{"id":"conventions","name":"Conventions","topics":["spacing","layout","components"]}]` (the document that has the topic, and not `content`); `get_library_document` returns `id` `conventions`, `name` `Conventions` and a `doc` whose first line is `# Conventions`. |
+| R78.12 | **In the app.** In the shell, `mkdir -p "$W78/ws/projects/appui"`. In the app, **Open folder** `ws/projects/appui` (`select_folder`; confirm **Create** if it asks) and choose **Edit** (`edit(page)`). **Specializations** › **Apply folder…** and `select_folder` `REPO/tests/fixtures/screen-libraries/ui`; read the **Package** window, then **Apply**; wait for **Saved**. **New container** › **Preset size** **Phone · 360 × 800**, Name `Home`, **Create container**; wait for **Saved**. Read the console errors. Run the R78.12 shell (`get_design_guidance` with `project` `appui`; `jq` over the applied copy and over the fixture; the `grep` over `mapping.json`). | **Screen:** the **Package** window says "0 error(s) and 0 warning(s)." and no list of problems; after **Apply**, the library is applied with no error; the container `Home` is created and **Saved** shows; the console has no error. **Response:** `[["notes",false],["ui",true]]`: the project carries the Notes library it was born with (not `declared`) and `ui` (`declared`). **Disk:** `ls` lists `ui.spec.json` among the files of `specs/ui/`, `cmp=0` (the applied copy keeps `design` and each document's `topics` as written in the fixture) and the `grep -c` prints `0`: `mapping.json` stores nothing of them; the last `jq` lists `["specs/notes/notes.spec.json","specs/ui/ui.spec.json"]` (Notes, which every new project carries, and `ui`). |
+
+R78 leaves the folders `ui`, `blocks`, `ui-bare`, `ui-v28`, `ui-token`, `ui-type`, `ui-option`, `ui-reason`, `ui-off`, `ui-unknown` and `ui-over` in `W78/ws/specializations`, the project `appui` in `W78/ws/projects` and the response files in `W78`; no other script uses them.
+
 ### R84 — Project history from git
 
 **What it covers:** the stage "Project history from git" (#3219, GH1 to GH5; MCP unchanged, schema v26 unchanged): the **History** window lists the commits that changed the project folder (with **Uncommitted changes** on top), a commit opens the project as it was, read-only and migrated, two commits open the review of #3206 at **Both** with no decision control, the **History bar** brings the way back, and the app only reads the repository (loose objects, packs with deltas, a shallow clone, Git LFS pointers). **Rule to check at the end:** nothing is written to the project folder or to `.git` while the History view is open, and **Back to the project** returns the open project with its unsaved change, its perspective and its page.
@@ -5524,6 +5716,42 @@ disk() { git -C "$G" status --short; jq -c '{revision}' "$G/projeto/mapping.json
 **Visual pass (part of R84, not a numbered step).** In **Settings**, in the light and then the dark theme, at `1280×720` and at `900×720` (`page.setViewportSize`), capture (1) the **History** window with **Uncommitted changes** on top and the summaries (R84.3) and the shallow notice (R84.12); (2) the **History bar** in a snapshot (R84.4) and in a comparison (R84.6); (3) **Details** of a comparison, with **What changes** and no decision control (R84.6). Check, in the four combinations, that nothing is cut, overlaps or leaves the window, that the rows' text and the summaries are legible, that the History bar fits on one line or wraps without cutting its button, and that the focus outline shows on the rows and on **Back to the project**.
 
 R84 leaves `historia-git` and `historia-raso` in `W84`; no other script uses them.
+
+### R85 — Review of a large proposal with components
+
+**What it covers:** the stage "Review speed" (#3750, RS1 to RS4; the MCP batch's layout, the review preview and the apply of the review): opening the review of a proposal with about 2,000 changes, answering a ✓ or a ✕ on one change right away (the review preview is keyed on its inputs, not rebuilt for the whole proposal), the rejection laying the tree out once, **Apply accepted** running without freezing the page, **Exit review** staying disabled while the apply runs, and the "Exit the review?" dialog during its own apply. **Rule to check at the end:** the components stay drawn and no click opens a dialog that the apply should have blocked.
+
+**Setup.** The shell, `jq`, the stdio MCP client (`scripts/testing/mcp-stdio-client.mjs`, appendix A), Playwright over CDP and the app (`select_folder` and `accept_permission_prompt` for the pickers and the permission prompt, as in R58), in **English (US)** at 1280×720. Section 6 done **before the script starts** (test repository, `mapping-mcp.js` and `.mcp.json` with the roots and `--scratch scratch`). `ROOT` is the server's projects root (`design/mapeamentos`), `REPO` the Mapping clone, `S` the workspace (with its `scratch/` folder, read by `operationsFile`) and `W85` the script's work folder. The library `REPO/tests/fixtures/materialized-size/` is copied to `ROOT/materialized-size` (skip the copy if R75 already made it). Without the MCP, mark the whole script "not executed (no MCP)". **The block runs only once, at the start;** to redo R85, close the project and delete `ROOT/revisao` first. The times are read **in the page**, with `performance.now()` around the click and the wait for what the step names (`page.evaluate`), never by eye.
+
+```bash
+export W85=<work folder>/r85 && mkdir -p "$W85/img" "$S/scratch"
+[ -d "$ROOT/materialized-size" ] || cp -r "$REPO/tests/fixtures/materialized-size" "$ROOT/materialized-size"
+mcp() { mkdir -p "$1"; WS="$S" IMGDIR="$1" node "$REPO/scripts/testing/mcp-stdio-client.mjs" "$2" -- "$REPO/dist-mcp/mapping-mcp.js" --root design/mapeamentos --scratch scratch; }
+echo '[{"name":"create_project","args":{"path":"revisao","name":"Revisao","root":"design/mapeamentos"}}]' > "$W85/c0.json" && mcp "$W85/img" "$W85/c0.json"
+cd "$S/scratch"
+# $1 = first operation (JSON array), $2 = prefix, $3 = number of containers: each container is 1200 x 900 with 10 Boxes (5 x 2 grid) and 40 labels inside them (4 per Box).
+tree() { jq -nc --argjson first "$1" --arg p "$2" --argjson n "$3" '$first
+ + [range(0;$n) as $c | ({"op":"add_container","name":"\($p)\($c)","width":1200,"height":900,"background":"#FFFFFF","as":"$\($p)\($c)"}),
+    (range(0;10) as $b | {"op":"create_marking","container":"$\($p)\($c)","rect":{"x":(10+($b%5)*230),"y":(10+(($b/5)|floor)*200),"width":200,"height":80},"annotation":{"type":"materialized-size/box"},"as":"$b\($p)\($c)_\($b)"}),
+    (range(0;40) as $l | {"op":"create_marking","inside":"$b\($p)\($c)_\($l%10)","annotation":{"type":"materialized-size/label","values":{"text":"\($p)\($c).\($l)"}}})]'; }
+# base85.json: 511 operations (100 trees, 500 markings); large85.json: 19 containers N0..N18 (190 trees, 950 markings, 969 operations, about 1,919 changes; `propose_changes` takes at most 1,000 operations from a file); more85.json: 2 containers M0, M1 (20 trees).
+tree '[{"op":"apply_specialization","file":"materialized-size"}]' B 10 > base85.json
+tree '[]' N 19 > large85.json
+tree '[]' M 2 > more85.json
+```
+
+The caps in the steps are the ceilings of the detailing (1 s for the median of the single accepts, 3 s each for opening, rejecting and applying). The times in the review list count from the click to the **mark** (the row's decision mark), not to the next frame of the canvas.
+
+| Step | Action | Expected |
+| --- | --- | --- |
+| R85.1 | **The base, applied.** **Client:** `propose_changes` with `project` `revisao`, titled "Base" and `operationsFile` `base85.json`. **App:** `select_folder` `revisao` (**Open folder**), open **Proposals**, **Review** on "Base", click **Accept all changes**, **Apply accepted**, then **Exit review**. **Shell:** `jq '.markings\|length' "$ROOT/revisao/mapping.json"`. | **Response:** `valid` `true` and 500 created markings. **Screen:** the applied toast, then 10 containers in the Tree. **Disk:** `500`. |
+| R85.2 | **Opening a large proposal.** **Client:** `propose_changes` with titled "Large" and `operationsFile` `large85.json`. **App:** in **Proposals**, time the click on **Review** of "Large" until the review bar shows its counts. | **Response:** `valid` `true`, 950 created markings and 19 containers. **Time:** under **3 s**. The bar counts about 1,919 undecided, and the Tree on **Both** lists 29 containers. |
+| R85.3 | **Accepting one change answers right away.** In the review list (Proposals window), click the ✓ of five pending leaf rows of labels (accessible name `Accept <title>`), one at a time, and time each click until the row's decision mark reads accepted. | **Time:** the median is under **1 s**. **Screen:** the bar's accepted count goes 1 to 5. **Canvas:** the components stay drawn, with no flash between the clicks. |
+| R85.4 | **Rejecting lays out once.** Click the ✕ of a sixth label's row and time it until its mark reads rejected; then click its ✓ and time it until it reads accepted. | **Time:** each under **3 s**. **Screen:** on **Both**, the rejected label shows as the rejected ghost and comes back drawn once accepted. |
+| R85.5 | **Applying, and Exit review while it runs.** Click **Accept all changes**, then **Apply accepted · N**. In the same `page.evaluate`, after one `requestAnimationFrame`, read the **Exit review** button's `disabled` state and its tooltip text, and click it. Then wait for the applied toast and time the apply from the click on **Apply accepted** to the toast. Then click **Exit review**. | **Screen, during the apply:** **Exit review** disabled with the tooltip "Applying the accepted changes…", and the click opens no "Exit the review?" dialog. **Screen, after:** the toast; **Exit review** enabled; the click leaves with no dialog. **Time:** the apply under **3 s**. **Disk:** `jq '.markings\|length' "$ROOT/revisao/mapping.json"` is `1450`, and `jq -r .status "$ROOT"/revisao/proposals/*/proposal.json` lists `applied` for "Base" and "Large". |
+| R85.6 | **The exit dialog during its own apply.** **Client:** `propose_changes` with titled "More" and `operationsFile` `more85.json`. **App:** **Review** "More", **Accept all changes**, **Exit review**. In the "Exit the review?" dialog, click **Apply now · N**, and after one `requestAnimationFrame` read the dialog's buttons and text. | **Screen, during the apply:** **Exit anyway** disabled with the tooltip "Applying the accepted changes…", and the muted line reads "Applying the accepted changes…", not "Apply is blocked…". **Keep reviewing** is enabled. **Screen, after:** the review closes by itself, with the applied toast. **Disk:** the "More" `proposal.json` has `status` `applied`. |
+
+R85 leaves `revisao` and `materialized-size` in `ROOT`, and its files in `W85` and `$S/scratch`; no other script uses them.
 
 ### R86 — Pinned drawing mode
 
@@ -5920,7 +6148,7 @@ sleep 1; openbox >/dev/null 2>&1 &
 export DBUS_SESSION_BUS_ADDRESS=$(dbus-daemon --session --fork --print-address=1)
 /usr/libexec/at-spi-bus-launcher --launch-immediately >/dev/null 2>&1 &
 echo "export DISPLAY=:99 DBUS_SESSION_BUS_ADDRESS=$DBUS_SESSION_BUS_ADDRESS" > "$S/env.sh"
-GTK_A11Y=atspi ACCESSIBILITY_ENABLED=1 nohup /opt/pw-browsers/chromium --no-sandbox \
+LANGUAGE=pt_BR:pt GTK_A11Y=atspi ACCESSIBILITY_ENABLED=1 nohup "$CHROME_BIN" --no-sandbox \
   --user-data-dir="$S/profile" --remote-debugging-port=9222 --force-renderer-accessibility \
   --no-first-run --no-default-browser-check --hide-crash-restore-bubble \
   --window-position=0,0 --window-size=1600,1200 http://localhost:8080/ >"$S/chrome.log" 2>&1 &
@@ -6062,7 +6290,7 @@ WS=<working folder> MAPPING_MCP_ARGS='["<clone>/dist-mcp/mapping-mcp.js","--root
 
 <!-- /roteiros -->
 
-- **Working folder without accents:** `xdotool type` with accents was not tested; use paths without accents. With `LANGUAGE=pt_BR:pt` the app opens in pt-BR (the GTK picker stays in English).
+- **Working folder without accents:** `xdotool type` with accents was not tested; use paths without accents. `cloud-up.sh` sets `LANGUAGE=pt_BR:pt` and `CHROME_BIN` (its `Chrome <path>` line): the app opens in pt-BR (the GTK picker stays in English).
 
 **What the guide assumes of you.** You control Chrome through Playwright over CDP and have a **shell on the same computer** (the session's container). With the shell, you do the file operations outside the browser (create, copy, move, rename and unzip, read and rewrite `mapping.json`, change permissions in R6.8b, run the MCP) and all the **Disk** checks; that is why these steps are not [person].
 
@@ -6120,6 +6348,7 @@ WS=<working folder> MAPPING_MCP_ARGS='["<clone>/dist-mcp/mapping-mcp.js","--root
 - **The MCP requests** are made by you, with the repository's minimal MCP client over stdio, [`scripts/testing/mcp-stdio-client.mjs`](../scripts/testing/mcp-stdio-client.mjs), against the commit's `dist-mcp/mapping-mcp.js` (cloud recipe 9). R3.6, R5.2 to R5.7, R9.13, R9.15, R9.19, R9.20, R9.24 to R9.28 and R12.20 become direct calls to the tools the step cites; R5.1 too: copy the reference through the app (`Ctrl+C`) and pass the text to `resolve`, which the copied reference has to resolve. **In the report, record that the requests were made over stdio.**
 - **Roots of the stdio client:** with no arguments after `--` and no `MAPPING_MCP_ARGS`, the client reads the `.mcp.json` of the `WS` folder (`mcpServers.mapping.args`); without that file, or with it invalid, it uses the roots of `examples/workspace/`. The stderr says which source it used.
 - **How to use the client:** `WS=<workspace> node scripts/testing/mcp-stdio-client.mjs calls.json`, with `calls.json` = `[{"list":true}]` (lists the tools and the schemas) or `[{"name":"<tool>","args":{...}}, ...]`. The server's arguments are those of the workspace's `.mcp.json`: the default is that of `examples/workspace/` (`tools/mapping-mcp.js --root projects --root specializations`); for others, pass them after `--` or in the `MAPPING_MCP_ARGS` variable (JSON). Assemble each tool's arguments from the schema.
+- **Resources:** `{"resource": "<uri>"}` prints the text (R78.1).
 - **Cancel and time:** `"timeoutMs": <ms>` on a call cancels it past that time (`notifications/cancelled`) and prints `{"cancelled": true, "afterMs": <n>}`; the next call goes on (R75.5). Each call's time goes to stderr as `time <tool> <ms> ms`.
 - **The client's images:** tools that return an image (`get_marking_image`, `get_container_file`) save the file to `IMGDIR` (default: the current folder) with the extension by type and print `{ saved, mimeType }`; each response also carries `url`, which the client checks against the live server (valid only while it runs): the call's last item is the `urlCheck` (`head`, `get` and `sameAsImage`, the bytes of the `GET` against the image's). Look at the saved file and check the drawing.
 - **`save` in the calls file:** a call may carry `"save": "<name>.png"` **at the call level**, next to `name` and `args` (`{"name":"render_container","args":{"project":"p","ref":"…"},"save":"a.png"}`); inside `args` it is silently ignored and the file gets the default name. The image is written as `IMGDIR/<name>.png` (a second image of the response as `<name>-2.png`), so a step that says "(save `x.png`)" needs no rename; without `save` the file is `<tool>-<n>.<ext>`; a `save` with `/` or `..` is refused (exit 1).

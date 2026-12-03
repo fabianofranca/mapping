@@ -8,7 +8,7 @@ import {
 import type { TextMeasurer } from './components/instantiate';
 import { TEXT_SIZE_SHARE } from './components/textTolerance';
 import { fail } from './errors';
-import type { SettleOptions } from './hierarchySettle';
+import { settleFrom, type SettleOptions } from './hierarchySettle';
 import { layoutDelta } from './layoutDelta';
 import { treeMembers, treeRootOf, treeRoots } from './materializedTrees';
 import type { ModelMessage } from './modelMessage';
@@ -28,7 +28,10 @@ export interface LayoutResult {
   readonly warnings: readonly ModelMessage[];
 }
 
-/** What a layout generator yields after each tree: the project so far (the warnings come with the final result). */
+/**
+ * What a layout generator yields after each tree: the project so far (the warnings come with the final result). It is
+ * **not settled**: the pass settles once, at its end, so only the generator's return value is a settled project.
+ */
 export interface LayoutStep {
   readonly project: Project;
 }
@@ -41,6 +44,12 @@ export type LayoutSteps = Generator<LayoutStep, LayoutResult, void>;
  * decision 11): a caller that must give the event loop back or stop between two trees (the MCP batch) drives this one.
  * The generator returns the whole result, which is what `layoutTrees` gives. A synchronous generator with no browser or
  * Node API.
+ *
+ * The pass settles once, at its end (stage #3750, decision 2): each tree is laid out with `settle: false` and the
+ * settle runs from `p`, the project the pass started from, so what the steps yield is not settled and the result is.
+ * A settle after every tree reconciled the perspectives against a delta that grew with each tree (O(trees × project)).
+ * Nothing settles when the pass changed nothing or `options.settle` is `false`. `arrangeMarking` on its own still
+ * settles at its end.
  */
 export function* layoutTreeSteps(
   p: Project,
@@ -51,14 +60,16 @@ export function* layoutTreeSteps(
 ): LayoutSteps {
   let project = p;
   const warnings = new Map<string, ModelMessage>();
+  const arrangeOptions = { ...options, settle: false };
   for (const root of roots) {
     // An earlier tree's layout (a followed anchor) may have changed what the root is: read it again.
     if (treeRootOf(project, root) !== root) continue;
-    const laid = arrangeMarking(project, catalog, root, measure, options);
+    const laid = arrangeMarking(project, catalog, root, measure, arrangeOptions);
     project = laid.project;
     for (const warning of laid.warnings) warnings.set(warning.text, warning);
     yield { project };
   }
+  if (project !== p) project = settleFrom(p, project, options);
   return { project, warnings: [...warnings.values()] };
 }
 
