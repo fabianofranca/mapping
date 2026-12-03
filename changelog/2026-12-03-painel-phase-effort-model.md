@@ -1,4 +1,4 @@
-# painel.py reads the phase effort of "<Model> <effort>" — [Não lançado] (épico `epic/painel-phase-effort-model`, PR #0, MCP unchanged, schema v29)
+# painel.py reads the phase effort of "<Model> <effort>" — 2026-12-03 (épico `epic/painel-phase-effort-model`, PR #3755, MCP unchanged, schema v29)
 
 Fast track #3752.
 
