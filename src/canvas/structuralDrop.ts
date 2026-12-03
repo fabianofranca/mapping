@@ -292,7 +292,13 @@ function slotTarget(
 function ownParentTarget(input: StructuralDropInput): StructuralTarget {
   const { own } = input;
   if (!own || !own.takesDrop || !rectsOverlap(input.dropped, own.rect)) return null;
-  if (own.slot === null) return { kind: 'observation', parentId: own.id, rect: own.rect };
+  if (own.slot === null) {
+    // A smaller observation marking nested in the own parent that holds the rectangle wins (today's rule), or the
+    // child could never reach it.
+    const holder = innermostObservation(input);
+    if (holder !== null && areaOf(holder.rect) < areaOf(own.rect)) return null;
+    return { kind: 'observation', parentId: own.id, rect: own.rect };
+  }
   const slot = input.slots.find((s) => s.parentId === own.id && s.slot === own.slot);
   return slot === undefined ? null : slotTarget(input, slot, own.index);
 }
@@ -473,15 +479,9 @@ function ownSlotOf(
     ?.slots.find((s) => s.children.includes(marking.id));
   const key = drawn?.id ?? marking.slot ?? '';
   const slot = slots.find((s) => s.parentId === parent.id && s.slot === key);
+  // A slot that does not list the marking is not its slot (the layout would put it elsewhere): keep, never reorder.
   const at = slot?.children.findIndex((c) => c.id === marking.id) ?? -1;
-  const others = slot?.children.filter((c) => c.id !== marking.id).length ?? 0;
-  return {
-    id: parent.id,
-    slot: key,
-    rect,
-    index: at < 0 ? others : at,
-    takesDrop: slot !== undefined,
-  };
+  return { id: parent.id, slot: key, rect, index: Math.max(at, 0), takesDrop: at >= 0 };
 }
 
 /** The own parent of `marking` as the drop sees it: where it stays, and whether it can take a drop. */

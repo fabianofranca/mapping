@@ -455,6 +455,33 @@ describe('structuralDropTarget: the own parent (#3248)', () => {
     expect(target).toEqual({ kind: 'observation', parentId: 'O', rect: parent.rect });
   });
 
+  it('an own observation parent yields to a smaller observation marking nested in it that holds the rectangle', () => {
+    const outer: DropObservation = { id: 'OUT', rect: r(0, 0, 400, 300) };
+    const inner: DropObservation = { id: 'IN', rect: r(100, 100, 100, 100) };
+    const target = structuralDropTarget(
+      input({
+        observations: [outer, inner],
+        own: own({ id: 'OUT', slot: null, rect: outer.rect }),
+        draggedId: 'b',
+        point: { x: 150, y: 150 },
+        dropped: r(120, 120, 40, 40),
+      }),
+    );
+    expect(target).toMatchObject({ kind: 'observation', parentId: 'IN' });
+    // Not held by the inner one: it stays with its own parent.
+    expect(
+      structuralDropTarget(
+        input({
+          observations: [outer, inner],
+          own: own({ id: 'OUT', slot: null, rect: outer.rect }),
+          draggedId: 'b',
+          point: { x: 250, y: 250 },
+          dropped: r(90, 90, 40, 40),
+        }),
+      ),
+    ).toMatchObject({ kind: 'observation', parentId: 'OUT' });
+  });
+
   it('completely off the own parent over empty space: none (loose), as before', () => {
     expect(
       structuralDropTarget(
@@ -602,6 +629,23 @@ describe('structuralContext: the own parent of the dragged marking (#3248)', () 
       slot: null,
       takesDrop: true,
     });
+  });
+
+  it('a child the drawing does not list in the stored slot takes no drop (never reordered to the end)', () => {
+    const p = scene();
+    const drawings = createDrawingCache()(p, structureCatalog, approximateMeasurer, 0);
+    const unlisted = new Map(drawings);
+    const panel = drawings.get('P')!;
+    unlisted.set('P', {
+      ...panel,
+      slots: panel.slots.map((slot) => ({
+        ...slot,
+        children: slot.children.filter((id) => id !== 'L2'),
+      })),
+    });
+    expect(structuralContext(p, structureCatalog, unlisted, 'L2')?.own?.takesDrop).toBe(
+      false,
+    );
   });
 
   it('reads none for a loose marking', () => {
