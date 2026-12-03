@@ -1,4 +1,4 @@
-# Canary for runner jobs — [Não lançado] (épico `epic/runner-canary`, MCP unchanged, schema v29 unchanged)
+# Canary for runner jobs — [Não lançado] (épico `epic/runner-canary`, PR #3700, MCP unchanged, schema v29 unchanged)
 
 ## Adicionado
 
