@@ -92,7 +92,7 @@ export type OpenReviewResult =
     }
   | {
       readonly ok: false;
-      readonly error: 'unknown-proposal' | 'withdrawn' | 'no-project';
+      readonly error: 'unknown-proposal' | 'withdrawn' | 'no-project' | 'applying';
     };
 
 export interface ReviewState {
@@ -149,8 +149,12 @@ export interface ReviewState {
 
   /** Opens the review (read-only project) and returns to where it stopped. */
   open(proposalId: string): OpenReviewResult;
-  /** Leaves the review, keeping where it stopped. The decisions stay in the proposal. */
-  close(): void;
+  /**
+   * Leaves the review, keeping where it stopped. The decisions stay in the proposal. Does nothing
+   * and returns `false` while the open proposal applies (the read-only lock holds until the
+   * apply ends); `true` otherwise.
+   */
+  close(): boolean;
   select(target: ReviewTarget | null): void;
   /** Asks Details to move focus to the change's marker and open its popover. */
   requestMark(changeId: string): void;
@@ -667,7 +671,11 @@ export function createReviewState(session: ProjectSession): ReviewState {
       if (!p) return { ok: false, error: 'unknown-proposal' };
       if (p.status === 'withdrawn') return { ok: false, error: 'withdrawn' };
       if (!store.committed.peek()) return { ok: false, error: 'no-project' };
-      if (proposalId.peek() !== null && proposalId.peek() !== id) closeReview();
+      if (proposalId.peek() !== null && proposalId.peek() !== id) {
+        // Switching leaves the open proposal: not while its apply runs (stage #3750, decision 10).
+        if (derived.applying.peek()) return { ok: false, error: 'applying' };
+        closeReview();
+      }
       // Reread now: another tab may have written after this one opened.
       const blob = currentBlob();
       const entry = blob.resume[keyOf(scope, id)];
@@ -731,7 +739,11 @@ export function createReviewState(session: ProjectSession): ReviewState {
       };
     },
 
-    close: closeReview,
+    close() {
+      if (derived.applying.peek()) return false;
+      closeReview();
+      return true;
+    },
 
     select(target) {
       // A focus request applies to the change it names; going to another discards it.
