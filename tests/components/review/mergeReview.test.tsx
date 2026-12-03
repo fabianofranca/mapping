@@ -10,6 +10,7 @@ import {
   type Project,
   type Proposal,
 } from '../../../src/model';
+import { t } from '../../../src/i18n';
 import { locale } from '../../../src/store/settings';
 import { EditorContext } from '../../../src/ui/EditorContext';
 import { ImageCompare } from '../../../src/ui/review/ImageCompare';
@@ -97,7 +98,7 @@ describe('the views', () => {
     locale.value = 'pt-BR';
     const { project, proposal } = mergeScenario();
     await mountToggle(proposal, project);
-    const group = screen.getByRole('group', { name: 'Visão do canvas' });
+    const group = screen.getByRole('group', { name: t('review.view.label') });
     expect(labelsOf(group)).toEqual(['Ambos', 'Nosso', 'Deles']);
   });
 
