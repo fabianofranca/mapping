@@ -645,12 +645,18 @@ class Batch {
    */
   private layOutPending(): void {
     if (this.p === this.laidOut) return;
-    this.p = layoutAfterOperation(
-      this.laidOut,
-      this.p,
-      this.catalog,
-      this.measurer,
-    ).project;
+    try {
+      this.p = layoutAfterOperation(
+        this.laidOut,
+        this.p,
+        this.catalog,
+        this.measurer,
+      ).project;
+    } catch (error) {
+      // A layout that throws is reported once, as an error of the batch, and the pending trees stay as they are:
+      // the operations and steps already done are kept, and the next flush does not repeat the same failure.
+      this.errors.push(this.describeError(this.current, 'layout', error));
+    }
     this.laidOut = this.p;
   }
 
