@@ -102,7 +102,10 @@ function selectDrawings(
       : withDrawingMode(source.project, options.drawingMode);
   const project =
     options.direction === undefined ? moded : withDirection(moded, options.direction);
-  const selected = [...cache(project, source.catalog, measure, 0).values()].filter(
+  // Only this container's drawings are built (stage #3560, decision 10): a render does not pay for its siblings.
+  const selected = [
+    ...cache(project, source.catalog, measure, 0, undefined, containerId).values(),
+  ].filter(
     (d) =>
       d.containerId === containerId &&
       // What sits in a slot hidden by `visible`, or under one, is not drawn (as in the app).

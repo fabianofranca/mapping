@@ -240,6 +240,13 @@ export type DrawingCache = (
   epoch: number,
   /** Label of an unnamed free annotation in `ref` values; the default is the MCP's. */
   untitled?: string,
+  /**
+   * Only the drawings of this container's markings (stage #3560, decision 10): the traversal and the entries stop at the
+   * container, and the project stays whole, so a value that cites an item elsewhere still resolves. A container is its own
+   * space (containment, anchors and what an ancestor provides never cross it), so these drawings equal the ones of the
+   * whole-project call. Absent = every container (the app canvas and the viewer).
+   */
+  containerId?: string,
 ) => ComponentDrawings;
 
 interface Entry {
@@ -1212,6 +1219,19 @@ function sameReceived(a: Received, b: Received): boolean {
   return a.hidden === b.hidden && a.clip === b.clip && a.shapes === b.shapes;
 }
 
+/** `next` plus the entries of `entries` that sit in another container and whose marking is still in the project. */
+function keepOutOfScope(
+  entries: ReadonlyMap<string, Entry>,
+  next: Map<string, Entry>,
+  markings: ReadonlyMap<string, Marking>,
+  containerId: string,
+): Map<string, Entry> {
+  for (const [id, entry] of entries) {
+    if (entry.containerId !== containerId && markings.has(id)) next.set(id, entry);
+  }
+  return next;
+}
+
 /**
  * Cache of a project's drawings. On each call it returns, in drawing order, one drawing per
  * marking with a component. A marking is only re-instantiated when something its drawing
@@ -1229,23 +1249,32 @@ export function createDrawingCache(): DrawingCache {
     measure: TextMeasurer;
     epoch: number;
     untitled: string;
+    containerId: string | undefined;
     result: ComponentDrawings;
   } | null = null;
 
-  return (p, catalog, measure, epoch, untitled = DEFAULT_LABEL_TEXTS.untitled) => {
+  return (
+    p,
+    catalog,
+    measure,
+    epoch,
+    untitled = DEFAULT_LABEL_TEXTS.untitled,
+    containerId,
+  ) => {
     if (
       last !== null &&
       last.p === p &&
       last.catalog === catalog &&
       last.measure === measure &&
       last.epoch === epoch &&
-      last.untitled === untitled
+      last.untitled === untitled &&
+      last.containerId === containerId
     ) {
       return last.result;
     }
     if (p === null) {
       entries = new Map();
-      last = { p, catalog, measure, epoch, untitled, result: NO_DRAWINGS };
+      last = { p, catalog, measure, epoch, untitled, containerId, result: NO_DRAWINGS };
       return NO_DRAWINGS;
     }
 
@@ -1270,7 +1299,11 @@ export function createDrawingCache(): DrawingCache {
     const passed = new Map<string, Received>();
     const scopeOf = (parentId: string | null): ProvidedValues =>
       parentId === null ? NO_PROVIDED : (scopes.get(parentId) ?? NO_PROVIDED);
-    for (const marking of topDown(p.markings)) {
+    const inScope =
+      containerId === undefined
+        ? p.markings
+        : p.markings.filter((m) => m.containerId === containerId);
+    for (const marking of topDown(inScope)) {
       const inherited = scopeOf(marking.parentId);
       const mc = componentOf(marking.id);
       if (mc === null) {
@@ -1418,7 +1451,12 @@ export function createDrawingCache(): DrawingCache {
       });
       drawings.set(marking.id, drawing);
     }
-    entries = next;
+    // A filtered call keeps what it did not visit (another container's entries, while those markings still exist): they
+    // are compared on every use, so a stale one is never taken for a current drawing.
+    entries =
+      containerId === undefined
+        ? next
+        : keepOutOfScope(entries, next, markingsById, containerId);
 
     // Nothing changed in the drawings (same objects, same order): keeps the same map.
     const previous = last?.result;
@@ -1430,7 +1468,7 @@ export function createDrawingCache(): DrawingCache {
       );
       if (same) result = previous;
     }
-    last = { p, catalog, measure, epoch, untitled, result };
+    last = { p, catalog, measure, epoch, untitled, containerId, result };
     return result;
   };
 }
