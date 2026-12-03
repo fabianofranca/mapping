@@ -72,11 +72,11 @@ function typeNotice(notice: unknown): Json {
 }
 
 describe('formatVersion 10: notices', () => {
-  it('the current version is 28 and v1 to v9 are still accepted', () => {
-    expect(SPEC_FORMAT_VERSION).toBe(28);
+  it('the current version is 29 and v1 to v9 are still accepted', () => {
+    expect(SPEC_FORMAT_VERSION).toBe(29);
     expect(SPEC_FORMAT_VERSIONS).toEqual([
       1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23,
-      24, 25, 26, 27, 28,
+      24, 25, 26, 27, 28, 29,
     ]);
     for (const v of SPEC_FORMAT_VERSIONS) {
       expect(parseSpec(spec(v)).ok, `v${v}`).toBe(true);

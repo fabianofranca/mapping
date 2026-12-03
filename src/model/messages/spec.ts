@@ -349,6 +349,38 @@ export const specMessages = {
   'spec.zod.too_big': 'Too big: the maximum is {maximum}',
   'spec.zod.invalid_value': 'Invalid value: expected one of {values}',
   'spec.zod.invalid_format': 'Invalid text format',
+  // The design section and the topics of a library document (`formatVersion` 29)
+  'spec.designKeyUnknown': 'unknown key: {key}',
+  'spec.designShape': 'invalid value; use {expected}',
+  'spec.designListMin': 'needs at least {min} items',
+  'spec.designGroupEmpty': 'the token group "{group}" has no token',
+  'spec.designGroupNotNumber':
+    'the token "{name}" of the group "{group}" is not a number',
+  'spec.designGroupNotRole':
+    'the token "{name}" of the group "{group}" is not a type role (a composite with a number size, or a number)',
+  'spec.tokenColorNotNumber':
+    'the token "{name}" is a color, but a number is expected here',
+  'spec.tokenFamilyNotNumber':
+    'the token "{name}" is a font family, but a number is expected here',
+  'spec.tokenCompositeNotNumber':
+    'the token "{name}" is a composite, but a number is expected here',
+  'spec.designNotRole':
+    'the token "{name}" is not a type role (a composite with a number size, or a number)',
+  'spec.designMustBeNonNegative': 'must be a number of 0 or more',
+  'spec.designClassSetUndeclared': 'the container class set "{set}" is not declared',
+  'spec.designClassUndeclared': 'the set "{set}" has no class "{class}"',
+  'spec.designTypeMissing': 'the type "{type}" does not exist',
+  'spec.designFieldNotEnum': 'the type "{type}" has no enum field "{key}"',
+  'spec.designOptionMissing': 'the field "{key}" has no option "{option}"',
+  'spec.designRuleIdInvalid': 'invalid rule id; use lib.[a-z0-9][a-z0-9-]*',
+  'spec.designTopicUnknown': 'unknown topic "{topic}"',
+  'spec.designTopicRepeated': 'topic "{topic}" repeated',
+  'spec.designRuleChanged': 'the rule "{id}" is already changed by another entry',
+  'spec.designChangeNeeds': 'a change needs off, params or check',
+  'spec.designOffExcludes': 'off excludes params and check',
+  'spec.designMustBeFalse': 'must be false',
+  'spec.designTextMax': 'at most {max} characters',
+  'spec.designSeverity': 'must be "must" or "should"',
   'spec.zod.invalid_union': 'Invalid input: matches none of the accepted shapes',
   'spec.zod.invalid_key': 'Invalid key',
   'spec.zod.invalid_element': 'Invalid item',
