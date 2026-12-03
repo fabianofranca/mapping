@@ -88,7 +88,12 @@ export function toolCalls(entries) {
       };
       calls.push(call);
       if (msg.id !== undefined) open.set(msg.id, call);
-    } else if (entry.dir === 's2c' && msg.id !== undefined && open.has(msg.id)) {
+    } else if (
+      entry.dir === 's2c' &&
+      msg.method === undefined &&
+      msg.id !== undefined &&
+      open.has(msg.id)
+    ) {
       const call = open.get(msg.id);
       open.delete(msg.id);
       call.answered = true;
@@ -111,25 +116,44 @@ function planIssues(data) {
   return out;
 }
 
+/** The warnings a propose/revise result carries: `warnings` and the new notices. */
+function planWarnings(data) {
+  return [
+    ...(Array.isArray(data?.warnings) ? data.warnings : []),
+    ...(Array.isArray(data?.notices?.new) ? data.notices.new : []),
+  ];
+}
+
 /**
  * The last successful `propose_changes`: the title, the description, the operations (inline, or the
  * `operationsFile` path that the caller reads), the proposal reference and its own plan (`issues` and
- * `warnings`). `null` without one.
+ * `warnings`). `null` without one. A successful `revise_proposal` that came after it (not a dry run) corrects the
+ * same proposal: its operations are appended (`revisions` counts them; `drop` is not replayed) and its plan, when it
+ * carries one, replaces the first one, because the drawings show the revised proposal.
  */
 export function lastProposal(calls) {
   for (let i = calls.length - 1; i >= 0; i--) {
     const call = calls[i];
     if (call.name !== 'propose_changes' || !call.answered || call.isError) continue;
     const data = call.data ?? {};
-    const warnings = [
-      ...(Array.isArray(data.warnings) ? data.warnings : []),
-      ...(Array.isArray(data.notices?.new) ? data.notices.new : []),
-    ];
+    const revisions = calls
+      .slice(i + 1)
+      .filter(
+        (c) => c.name === 'revise_proposal' && c.answered && !c.isError && !c.args.dryRun,
+      );
+    const revised = revisions.at(-1)?.data ?? null;
+    const planned = revised?.issues ? revised : data;
+    const revisedOperations = revisions.flatMap((c) =>
+      Array.isArray(c.args.operations) ? c.args.operations : [],
+    );
+    const operations = Array.isArray(call.args.operations)
+      ? [...call.args.operations, ...revisedOperations]
+      : null;
     return {
       callIndex: call.index,
       title: call.args.title ?? null,
       description: call.args.description ?? null,
-      operations: Array.isArray(call.args.operations) ? call.args.operations : null,
+      operations,
       operationsFile:
         typeof call.args.operationsFile === 'string' ? call.args.operationsFile : null,
       ref: data.proposal?.ref ?? null,
@@ -137,8 +161,9 @@ export function lastProposal(calls) {
       containers: (Array.isArray(data.created) ? data.created : [])
         .filter((c) => c?.kind === 'container' && typeof c.ref === 'string')
         .map((c) => ({ alias: c.alias ?? null, ref: c.ref })),
-      issues: planIssues(data),
-      warnings,
+      issues: planIssues(planned),
+      warnings: planWarnings(planned),
+      revisions: revisions.length,
     };
   }
   return null;

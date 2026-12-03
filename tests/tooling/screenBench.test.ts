@@ -777,3 +777,73 @@ describe('bench.mjs --dry-run (the whole pipeline, no model and no built server)
 function readdirNames(dir: string): string[] {
   return readdirSync(dir).sort();
 }
+
+describe('revised proposals and server-initiated requests', () => {
+  const entry = (dir: string, msg: unknown, second: number) => ({
+    t: new Date(Date.UTC(2026, 0, 1, 0, 0, second)).toISOString(),
+    dir,
+    msg,
+  });
+  const reply = (id: number, data: unknown) => ({
+    jsonrpc: '2.0',
+    id,
+    result: { content: [{ type: 'text', text: JSON.stringify(data) }] },
+  });
+  const call = (id: number, name: string, args: unknown) => ({
+    jsonrpc: '2.0',
+    id,
+    method: 'tools/call',
+    params: { name, arguments: args },
+  });
+
+  it('a revise_proposal after the proposal appends its operations and takes its plan', async () => {
+    const m = await metricsPromise;
+    const first = [{ op: 'add_container', as: '$a', name: 'A' }];
+    const fix = [{ op: 'create_marking', as: '$b' }];
+    const log = [
+      entry(
+        'c2s',
+        call(1, 'propose_changes', { title: 'T', description: 'D', operations: first }),
+        0,
+      ),
+      entry(
+        's2c',
+        reply(1, {
+          proposal: { ref: 'mapping://p/p/1' },
+          issues: {
+            new: [{ annotation: 'a', issues: [{ code: 'component-overflow' }] }],
+          },
+        }),
+        1,
+      ),
+      entry('c2s', call(2, 'revise_proposal', { operations: fix }), 2),
+      entry('s2c', reply(2, { issues: { new: [] } }), 3),
+      entry(
+        'c2s',
+        call(3, 'revise_proposal', { operations: [{ op: 'ignored' }], dryRun: true }),
+        4,
+      ),
+      entry('s2c', reply(3, { issues: { new: [] } }), 5),
+    ]
+      .map((e) => JSON.stringify(e))
+      .join('\n');
+    const proposal = m.lastProposal(m.toolCalls(m.parseLog(log)))!;
+    expect(proposal.operations).toEqual([...first, ...fix]);
+    expect(proposal.revisions).toBe(1);
+    expect(m.overflowCount(proposal)).toBe(0);
+  });
+
+  it('a request the server sends with the same id is not the answer of a tool call', async () => {
+    const m = await metricsPromise;
+    const log = [
+      entry('c2s', call(3, 'propose_changes', { title: 'T', operations: [] }), 0),
+      entry('s2c', { jsonrpc: '2.0', id: 3, method: 'roots/list' }, 1),
+      entry('s2c', reply(3, { proposal: { ref: 'mapping://p/p/1' } }), 2),
+    ]
+      .map((e) => JSON.stringify(e))
+      .join('\n');
+    const calls = m.toolCalls(m.parseLog(log));
+    expect(calls[0]?.answered).toBe(true);
+    expect(m.lastProposal(calls)?.ref).toBe('mapping://p/p/1');
+  });
+});

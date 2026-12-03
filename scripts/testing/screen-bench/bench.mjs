@@ -48,14 +48,16 @@ const COMMANDS = ['prepare', 'run', 'collect', 'review', 'report', 'compare'];
 const DEFAULT_TIMEOUT_MINUTES = 20;
 
 // The builder and reviewer command templates (owner's decision 4: Sonnet at medium builds, Opus at high reviews).
-// `{mcpConfig}` is the pair's MCP configuration file. The prompt always arrives on stdin.
+// `{mcpConfig}` is the pair's MCP configuration file. The prompt always arrives on stdin. File access stays inside
+// the folder the agent starts in (the workspace, or the pair's review folder): with no path rule, `acceptEdits` and
+// `dontAsk` let the file tools work in the working folder only.
 const BUILDER_TEMPLATE =
   'claude -p --model sonnet --effort medium --output-format json --mcp-config {mcpConfig} --strict-mcp-config ' +
-  '--setting-sources project --tools Read,Write,Edit,Glob,Grep --allowedTools mcp__mapping,Read,Write,Edit,Glob,Grep ' +
-  '--permission-mode dontAsk --no-session-persistence';
+  '--setting-sources project --tools Read,Write,Edit,Glob,Grep --allowedTools mcp__mapping ' +
+  '--permission-mode acceptEdits --no-session-persistence';
 const REVIEWER_TEMPLATE =
   'claude -p --model opus --effort high --output-format json --setting-sources project --tools Read ' +
-  '--allowedTools Read --permission-mode dontAsk --no-session-persistence';
+  '--permission-mode dontAsk --no-session-persistence';
 const DRY_BUILDER_TEMPLATE = `node ${path.join(HERE, 'dry-run.mjs')} builder --mcp-config {mcpConfig}`;
 const DRY_REVIEWER_TEMPLATE = `node ${path.join(HERE, 'dry-run.mjs')} reviewer`;
 
@@ -196,12 +198,24 @@ function clientReply(stdout) {
   return tryParse(lines[lines.length - 1] ?? '');
 }
 
+/** Runs `task` over the items, `size` at a time; a failing item does not stop the others, and the failures throw at the end. */
 async function pool(items, size, task) {
   const queue = [...items];
+  const failures = [];
   const workers = Array.from({ length: Math.min(size, queue.length) }, async () => {
-    while (queue.length > 0) await task(queue.shift());
+    while (queue.length > 0) {
+      const item = queue.shift();
+      try {
+        await task(item);
+      } catch (error) {
+        failures.push(error.message);
+        console.error(`[bench] ${error.message}`);
+      }
+    }
   });
   await Promise.all(workers);
+  if (failures.length > 0)
+    throw new Error(`${failures.length} item(s) failed:\n  ${failures.join('\n  ')}`);
 }
 
 /** The server command in the workspace: the real one, or the stand-in of `--dry-run`. */
@@ -263,13 +277,19 @@ const state = (ctx) => readJson(path.join(ctx.work, 'state.json'));
 
 function must(result, what) {
   if (result.status !== 0)
-    throw new Error(`${what} failed:\n${result.stderr || result.stdout}`);
+    throw new Error(
+      `${what} failed${result.error ? ` (${result.error.message})` : ''}:\n${result.stderr || result.stdout}`,
+    );
 }
 
 function buildWorkspace(ctx) {
   const release = path.join(ctx.work, 'release');
   must(
-    spawnSync('npm', ['run', 'build:mcp'], { cwd: REPO, encoding: 'utf8' }),
+    spawnSync('npm', ['run', 'build:mcp'], {
+      cwd: REPO,
+      encoding: 'utf8',
+      maxBuffer: 1 << 28,
+    }),
     'npm run build:mcp',
   );
   mkdirSync(release, { recursive: true });
@@ -323,6 +343,7 @@ function writeMcpConfig(ctx, file, log) {
 /** Draws each reference with the commit's server, into `scratch/refs/<case>.png` of the workspace. */
 async function drawReferences(ctx, cases) {
   const refsRoot = path.join(ctx.work, 'refs-root');
+  rmSync(refsRoot, { recursive: true, force: true });
   mkdirSync(refsRoot, { recursive: true });
   const refs = path.join(ctx.workspace, 'scratch', 'refs');
   mkdirSync(refs, { recursive: true });
@@ -363,7 +384,9 @@ async function drawReferences(ctx, cases) {
 
 async function prepare(ctx) {
   const { cases } = loadData();
+  // A new measurement starts clean: the pairs of an earlier one are not reused.
   rmSync(ctx.workspace, { recursive: true, force: true });
+  rmSync(ctx.runs, { recursive: true, force: true });
   mkdirSync(ctx.work, { recursive: true });
   if (ctx.dry) bareWorkspace(ctx);
   else buildWorkspace(ctx);
@@ -413,6 +436,11 @@ async function runPair(ctx, pair) {
   if (existsSync(runFile)) return console.log(`skip ${pair.name} (done)`);
   rmSync(pair.dir, { recursive: true, force: true });
   mkdirSync(pair.dir, { recursive: true });
+  // an interrupted pair may have left its project behind
+  rmSync(path.join(ctx.workspace, 'projects', pair.project), {
+    recursive: true,
+    force: true,
+  });
   const log = path.join(pair.dir, 'session.jsonl');
   const config = path.join(pair.dir, 'mcp.json');
   writeMcpConfig(ctx, config, log);
