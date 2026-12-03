@@ -177,26 +177,25 @@ export function shortCodeAfterAppend(
   project: Project,
   id: string,
 ): string {
+  const set = appendedCodeSet(before, project, id);
+  if (set === null) return shortCode(project, 'm', id);
   const slot = cache.get(project) ?? {};
+  slot.m = set;
+  cache.set(project, slot);
+  recent.m = [project, ...recent.m].slice(0, RECENT_CODES);
+  return set.codes.get(id) as string;
+}
+
+/** The marking codes of `project` derived from `before`'s, or `null` when the pair is not the append of `id` or `id` has no code of its own. */
+function appendedCodeSet(before: Project, project: Project, id: string): CodeSet | null {
   const base = cache.get(before)?.m;
   const n = before.markings.length;
-  if (
-    slot.m === undefined &&
-    base !== undefined &&
+  const appended =
     project.arrows === before.arrows &&
     project.markings.length === n + 1 &&
-    project.markings[n]?.id === id
-  ) {
-    const set = withAdded(base, [id]);
-    const code = set?.codes.get(id);
-    if (set !== null && code !== undefined) {
-      slot.m = set;
-      cache.set(project, slot);
-      recent.m = [project, ...recent.m].slice(0, RECENT_CODES);
-      return code;
-    }
-  }
-  return shortCode(project, 'm', id);
+    project.markings[n]?.id === id;
+  if (!appended || base === undefined || cache.get(project)?.m !== undefined) return null;
+  return withAdded(base, [id]);
 }
 
 /**
