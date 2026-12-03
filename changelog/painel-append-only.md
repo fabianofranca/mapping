@@ -1,4 +1,4 @@
-# Queue panel: registries and MCP version mentions are append-only — [Não lançado] (épico `epic/painel-append-only`, MCP unchanged, schema v29 unchanged)
+# Queue panel: registries and MCP version mentions are append-only — [Não lançado] (épico `epic/painel-append-only`, PR #3779, MCP unchanged, schema v29 unchanged)
 
 ## Corrigido
 
