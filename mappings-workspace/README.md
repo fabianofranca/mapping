@@ -1,6 +1,6 @@
 # Pasta de mapeamentos (exemplo)
 
-Esqueleto de uma pasta que centraliza projetos Mapping e já vem pronta para qualquer agente de IA que fale MCP: o servidor, as raízes, a skill `spec-author` e a explicação para o agente (`AGENTS.md`) moram dentro da pasta, por caminho relativo. Cada ferramenta só ganha um arquivinho de configuração apontando para o mesmo comando.
+Esqueleto de uma pasta que centraliza projetos Mapping e já vem pronta para qualquer agente de IA que fale MCP: o servidor, as raízes, as skills `spec-author` e `screen-builder` e a explicação para o agente (`AGENTS.md`) moram dentro da pasta, por caminho relativo. Cada ferramenta só ganha um arquivinho de configuração apontando para o mesmo comando.
 
 ## Como usar
 
@@ -18,6 +18,7 @@ Rode `./setup.sh` de novo (ou `./setup.sh <tag>`). Cada execução, nesta ordem:
 2. **Atualiza a si mesmo.** Se o `setup.sh` da release difere do local, troca o arquivo de uma vez, avisa "setup.sh atualizado" e roda de novo, uma vez só. `./setup.sh --no-self-update` (ou `./setup.sh <tag> --no-self-update`) desliga isso e segue com o script que você tem. Release sem `setup.sh` (uma tag antiga): segue com o atual e avisa.
 3. Troca o servidor em `tools/`.
 4. Traz a skill `spec-author` **da mesma release do servidor** para `.agents/skills/spec-author/SKILL.md` (se a release não a tiver, usa a da `main` e avisa). Em `.claude/skills/spec-author`: se já é link, nada; se é uma pasta (cópia), copia de novo; se não existe, cria o link (e uma cópia onde link não existe).
+   O `setup.sh` instala também a skill `screen-builder` (arquivo `screen-builder.SKILL.md` da release, em `.agents/skills/screen-builder/`, com o mesmo link em `.claude/skills/`; linha `Screen skill:` no resumo): ela monta uma tela a partir de um pedido escrito ou de uma imagem de referência, converte uma tela para a biblioteca do projeto ou altera uma tela existente.
 5. Atualiza o bloco de regras do `AGENTS.md`, descrito abaixo.
 6. Imprime um resumo: a versão do servidor, de onde veio a skill e o que aconteceu com o `AGENTS.md`. Rodar duas vezes seguidas não muda nada na segunda (nem cria backup).
 

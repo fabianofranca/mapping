@@ -357,3 +357,60 @@ describe('variants are also states', () => {
     expect(text).not.toContain('the same screen in another size)');
   });
 });
+
+describe('the docs cite the skill', () => {
+  const BEGIN =
+    '<!-- mapping:begin (gerenciado pelo setup.sh; não edite entre estas linhas) -->';
+  const END = '<!-- mapping:end -->';
+  const blockOf = (path: string): string => {
+    const text = read(path);
+    return text.slice(text.indexOf(BEGIN), text.indexOf(END) + END.length);
+  };
+
+  it('the workspace README and the skills README name the third skill and the summary line', () => {
+    const readme = read('examples/workspace/README.md');
+    expect(readme).toContain('screen-builder');
+    expect(readme).toContain('screen-builder.SKILL.md');
+    expect(readme).toContain('.agents/skills/screen-builder');
+    expect(readme).toContain('`Screen skill:`');
+    const skills = read('examples/workspace/.agents/skills/README.md');
+    expect(skills).toContain('`screen-builder`');
+    expect(skills).toContain('`Screen skill:`');
+  });
+
+  it('the Portuguese workspace README mentions the skill', () => {
+    expect(read('mappings-workspace/README.md')).toContain('screen-builder');
+  });
+
+  it.each(['examples/workspace/AGENTS.md', 'mappings-workspace/AGENTS.md'])(
+    'the managed block of %s has the section, the flow item and the structure row',
+    (path) => {
+      const block = blockOf(path);
+      const spec = block.indexOf('## Skill `spec-author`');
+      const screen = block.indexOf('## Skill `screen-builder`');
+      expect(spec).toBeGreaterThan(-1);
+      expect(screen).toBeGreaterThan(spec);
+      expect(screen).toBeLessThan(block.indexOf('## Typical flow'));
+      const section = block.slice(screen, block.indexOf('## Typical flow'));
+      expect(section).toContain('.agents/skills/screen-builder/SKILL.md');
+      const flow = block.slice(block.indexOf('## Typical flow'));
+      expect(flow).toContain('`screen-builder`');
+      const row = block.split('\n').find((l) => l.startsWith('| `.agents/skills/`'))!;
+      for (const name of ['spec-author', 'watch-conversations', 'screen-builder']) {
+        expect(row).toContain(name);
+      }
+    },
+  );
+
+  it('the two managed blocks are the same', () => {
+    expect(blockOf('mappings-workspace/AGENTS.md')).toBe(
+      blockOf('examples/workspace/AGENTS.md'),
+    );
+  });
+
+  it('docs/MCP.md cites the skill in the installation and in the release assets', () => {
+    const mcp = read('docs/MCP.md');
+    expect(mcp.split('screen-builder.SKILL.md').length - 1).toBeGreaterThanOrEqual(2);
+    expect(mcp).toContain('.agents/skills/screen-builder');
+  });
+});
