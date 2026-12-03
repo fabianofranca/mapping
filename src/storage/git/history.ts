@@ -24,7 +24,10 @@ export interface HistoryEntry {
 
 export interface HistoryPage {
   readonly entries: readonly HistoryEntry[];
-  /** No commit is left to walk: a next page would be empty. */
+  /**
+   * No commit is left in the walk. Commits still waiting may touch nothing, so a next page after
+   * `done: false` can be empty.
+   */
   readonly done: boolean;
   /** The walk reached a commit of `.git/shallow`: the history is cut there. */
   readonly shallow: boolean;
@@ -136,6 +139,8 @@ class Walk implements HistoryWalk {
   private readonly commits = new Map<string, GitCommit | null>();
   private readonly trees = new Map<string, Promise<string | null>>();
   private started = false;
+  /** Rows found by a call that failed afterwards: the next page gives them first. */
+  private carry: HistoryEntry[] = [];
   private found = 0;
   private sawShallow = false;
   private incomplete = false;
@@ -154,12 +159,20 @@ class Walk implements HistoryWalk {
 
   private async collect(pageSize: number): Promise<HistoryPage> {
     await this.start();
-    const entries: HistoryEntry[] = [];
+    const entries: HistoryEntry[] = this.carry;
+    this.carry = [];
     while (entries.length < pageSize) {
       const next = this.queue.pop();
       if (!next) break;
-      const entry = await this.visit(next);
-      if (entry) entries.push(entry);
+      try {
+        const entry = await this.visit(next);
+        if (entry) entries.push(entry);
+      } catch (error) {
+        // A transient failure (a revoked permission, a locked file) must not leave a hole.
+        this.queue.push(next);
+        this.carry = entries;
+        throw error;
+      }
     }
     return {
       entries,
@@ -171,13 +184,16 @@ class Walk implements HistoryWalk {
 
   private async start(): Promise<void> {
     if (this.started) return;
-    this.started = true;
     const { hash } = await this.repo.readHead();
-    if (!hash) return;
-    const commit = await this.load(hash);
-    if (!commit) return;
-    this.seen.add(hash);
-    this.queue.push({ hash, commit, order: this.found++ });
+    if (hash) {
+      const commit = await this.load(hash);
+      if (commit) {
+        this.seen.add(hash);
+        this.queue.push({ hash, commit, order: this.found++ });
+      }
+    }
+    // Only after it worked: a failed first read is tried again, not taken for an empty history.
+    this.started = true;
   }
 
   private async load(hash: string): Promise<GitCommit | null> {
@@ -239,7 +255,14 @@ class Walk implements HistoryWalk {
       parentTrees.push(await this.projectTreeOf(parent.hash, parent.commit));
     }
     if (parentTrees.some((parentTree) => parentTree === projectTree)) return null;
-    return { hash, commit, projectTree, parentProjectTree: parentTrees[0] ?? null };
+    // The first parent only: when it could not be read, the second one is not its stand-in.
+    const firstParentRead = parents[0]?.hash === commit.parents[0];
+    return {
+      hash,
+      commit,
+      projectTree,
+      parentProjectTree: firstParentRead ? (parentTrees[0] ?? null) : null,
+    };
   }
 }
 

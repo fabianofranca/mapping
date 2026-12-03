@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import { inflateSync } from 'node:zlib';
 import {
   createHistoryWalk,
@@ -318,5 +318,62 @@ describe('resolveProjectTree', () => {
     expect(await resolveProjectTree(reader, commit!.tree, ['apps', 'none'])).toBeNull();
     expect(await resolveProjectTree(reader, commit!.tree, ['x'])).toBeNull();
     expect(await resolveProjectTree(reader, commit!.tree, [])).toBe(commit!.tree);
+  });
+});
+
+describe('a failed read does not leave a hole in the history', () => {
+  it('a read error in the middle of a page loses no commit on the retry', async () => {
+    const repo = newRepo();
+    repo.bulkCommits(10, (i) => ({ 'projeto/mapping.json': String(i) }));
+    const reader = await open(await repo.toMemory());
+    const original = reader.readTree.bind(reader);
+    let calls = 0;
+    vi.spyOn(reader, 'readTree').mockImplementation(async (hash) => {
+      if (++calls === 6) throw new Error('transient');
+      return original(hash);
+    });
+    const walk = createHistoryWalk(reader, PROJECT);
+    await expect(walk.nextPage(20)).rejects.toThrow('transient');
+    const retry = await walk.nextPage(20);
+    expect(retry.entries.map((e) => commitSubject(e.commit.message))).toEqual(
+      Array.from({ length: 10 }, (_, i) => `bulk ${9 - i}`),
+    );
+    expect(retry.done).toBe(true);
+  });
+
+  it('a failed first read (HEAD) is tried again, not remembered as an empty history', async () => {
+    const repo = newRepo();
+    repo.commit('one', { 'projeto/mapping.json': '1' });
+    const reader = await open(await repo.toMemory());
+    const original = reader.readHead.bind(reader);
+    let calls = 0;
+    vi.spyOn(reader, 'readHead').mockImplementation(async () => {
+      if (++calls === 1) throw new Error('permission');
+      return original();
+    });
+    const walk = createHistoryWalk(reader, PROJECT);
+    await expect(walk.nextPage()).rejects.toThrow('permission');
+    expect((await walk.nextPage()).entries).toHaveLength(1);
+  });
+});
+
+describe('a partial clone (a parent that is not in the repository)', () => {
+  it('a missing first parent is incomplete and is not diffed against the second one', async () => {
+    const repo = newRepo();
+    repo.commit('base', { 'projeto/mapping.json': '0' });
+    repo.git('switch', '-q', '-c', 'side');
+    repo.commit('side', { 'projeto/s.txt': 's' });
+    repo.git('switch', '-q', 'main');
+    const first = repo.commit('main', { 'projeto/m.txt': 'm' });
+    repo.merge('side', 'Merge');
+    const memory = await repo.toMemory();
+    const objects = memory.dirs.get('.git')!.dirs.get('objects')!;
+    objects.dirs.get(first.slice(0, 2))!.files.delete(first.slice(2));
+    const reader = await open(memory);
+    const page = await createHistoryWalk(reader, PROJECT).nextPage();
+    const merge = page.entries[0]!;
+    expect(commitSubject(merge.commit.message)).toBe('Merge');
+    expect(page.incomplete).toBe(true);
+    expect(merge.parentProjectTree).toBeNull();
   });
 });

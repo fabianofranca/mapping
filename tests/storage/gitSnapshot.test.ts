@@ -215,6 +215,17 @@ describe('a pair (A, B)', () => {
     ).toBe('# A\n');
   });
 
+  it('every listed proposal file can be read, proposal.json included', async () => {
+    const { snapshot } = await pair();
+    const id = 'history-aaaaaaa-bbbbbbb';
+    for (const path of await snapshot.listProposalFiles(id)) {
+      expect(await snapshot.readImage(path), path).not.toBeNull();
+    }
+    expect(await text(await snapshot.readImage(`proposals/${id}/proposal.json`))).toBe(
+      '{"synthetic":true}',
+    );
+  });
+
   it('copyId is history:<a>:<b>', async () => {
     const { snapshot } = await pair();
     expect(snapshot.copyId).toBe('history:aaaaaaa:bbbbbbb');

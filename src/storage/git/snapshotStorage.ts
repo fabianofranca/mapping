@@ -157,6 +157,9 @@ export function createSnapshotStorage(options: SnapshotOptions): SnapshotStorage
   };
 
   const read = async (path: string): Promise<Blob | null> => {
+    if (synthetic && path === `${prefix(synthetic.id)}${PROPOSAL_FILE}`) {
+      return new Blob([synthetic.text]);
+    }
     const target = route(path);
     // A stored proposal's own files never show: only the synthetic one has any.
     if (!target || (target.files === a.files && path.startsWith(`${PROPOSALS_DIR}/`)))
