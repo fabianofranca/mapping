@@ -1,4 +1,4 @@
-# Runner gates re-run npm test once on timeouts — [Não lançado] (épico `epic/runner-flaky-rerun`)
+# Runner gates re-run npm test once on timeouts — 2026-12-03 (épico `epic/runner-flaky-rerun`)
 
 ## Pendências
 
