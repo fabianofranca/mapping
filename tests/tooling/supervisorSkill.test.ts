@@ -41,8 +41,8 @@ describe('skill supervisionar-fila (decision 19)', () => {
     'claude-opus-5-5',
     'effort: high',
     'effort_level',
-    '~50%',
-    '~500k',
+    'above its context limit',
+    '--teto 500000 --threshold',
     'used_tokens',
     '2× a base',
     '--sessao',
@@ -76,7 +76,8 @@ describe('skill supervisionar-fila (decision 19)', () => {
     expect(d.length).toBeLessThanOrEqual(500);
     expect(d).toContain('with no arguments');
     expect(d).toContain('switch');
-    expect(d).toContain('~50%');
+    expect(d).toContain('above its context limit');
+    expect(d).not.toContain('~50%');
     expect(d).toContain('Supervisão da fila');
     expect(d).toContain('database');
   });
@@ -147,14 +148,18 @@ describe('skill supervisionar-fila (decision 19)', () => {
     expect(s).toContain('Contexto: <n> mil, mais de 2× a base (<b> mil).');
     expect(s).toContain('more than 1 h');
     expect(s).toContain('claude-opus-5-5');
-    expect(s).toContain('above ~50%');
+    expect(s).toContain('prints `acima=true`');
+    expect(s).toContain('`autocompact_state.threshold`');
+    expect(s).not.toContain('~50%');
+    expect(s).not.toContain('784k');
     expect(s).toContain('The switch has no handoff turn');
     expect(s).toContain(
       "/supervisionar-fila retomar anterior=<this session's id> painel=<url>",
     );
     expect(s).toContain('archive-session');
     expect(s).toContain('cancel-wakeup');
-    expect(s).toContain('Supervisão acima de 50% e sem vaga na linhagem');
+    expect(s).toContain('Supervisão acima do limite de contexto e sem vaga na linhagem');
+    expect(s).not.toContain('Supervisão acima de 50%');
     expect(s).toContain('kind=supervisor');
   });
 
@@ -291,17 +296,42 @@ describe('skill supervisionar-fila (decision 19)', () => {
   });
 });
 
+describe('skill supervisionar-fila: the context limit instead of a percentage (CL3, #3653)', () => {
+  it('"Diagnosing the queue" reads the coordinator above the limit, with no percentage', () => {
+    const s = section(SKILL, '## Diagnosing the queue');
+    expect(s).toContain('reports the coordinator above the limit');
+    expect(s).not.toContain('35%');
+  });
+
+  it('the `read-session` row of the harness mapping names the threshold', () => {
+    const row = SKILL.split('\n').find((l) => l.startsWith('| `read-session`')) ?? '';
+    expect(row).toContain('`autocompact_state.threshold`');
+    expect(row).toContain('`max_tokens`');
+  });
+
+  it('"Session switch" has no percentage left and the old-session step 1 carries the new owner notice', () => {
+    const s = section(SKILL, '## Session switch');
+    expect(s).not.toMatch(/\d\s?%/);
+    expect(s).toContain(
+      'notify-owner` "Supervisão acima do limite de contexto e sem vaga na linhagem: abra uma sessão nova e mande `/supervisionar-fila`"',
+    );
+  });
+});
+
 describe('docs/FLOW.md: ## Queue supervision', () => {
   it('has the section and cites /supervisionar-fila', () => {
     const s = section(FLOW, '## Queue supervision');
     expect(s).toContain('/supervisionar-fila');
   });
 
-  it('opens and resumes with no arguments, switches on return after more than 1 h and only switches by itself above ~50% (decisions 6 and 7)', () => {
+  it('opens and resumes with no arguments, switches on return after more than 1 h and only switches by itself above its context limit (decisions 6 and 7)', () => {
     const s = section(FLOW, '## Queue supervision');
     expect(s).toContain('/supervisionar-fila` with no arguments');
     expect(s).toContain('more than 1 h');
-    expect(s).toContain('~50%');
+    expect(s).toContain('above its context limit');
+    expect(s).toContain('500 thousand tokens');
+    expect(s).toContain('minus 80 thousand');
+    expect(s).not.toContain('~50%');
     expect(s).toContain('Supervisão da fila');
     expect(s).toContain('database');
     expect(s).not.toContain('~25%');

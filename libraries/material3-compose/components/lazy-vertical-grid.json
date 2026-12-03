@@ -9,9 +9,30 @@
     "height": 400
   },
   "sizing": {
-    "width": "fill",
-    "height": "hug"
+    "width": {
+      "$switch": "width",
+      "cases": {
+        "wrap": "hug",
+        "fill": "fill",
+        "fixed": {
+          "$field": "fixedWidth"
+        }
+      },
+      "default": "hug"
+    },
+    "height": {
+      "$switch": "height",
+      "cases": {
+        "wrap": "hug",
+        "fill": "fill",
+        "fixed": {
+          "$field": "fixedHeight"
+        }
+      },
+      "default": "hug"
+    }
   },
+  "weight": { "$field": "weight" },
   "preview": {
     "columns": 2,
     "minColumnWidth": null,
@@ -33,6 +54,7 @@
       {
         "type": "slot",
         "name": "content",
+        "childOverflow": "intended",
         "label": {
           "$concat": [
             "LazyVerticalGrid",

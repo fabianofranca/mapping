@@ -533,18 +533,7 @@
                   "default": "Title"
                 },
                 "font": {
-                  "size": {
-                    "$token": "title-large-size"
-                  },
-                  "weight": {
-                    "$token": "title-large-weight"
-                  },
-                  "lineHeight": {
-                    "$token": "title-large-line-height"
-                  },
-                  "letterSpacing": {
-                    "$token": "title-large-tracking"
-                  },
+                  "$token": "title-large",
                   "wrap": "none",
                   "ellipsis": true,
                   "maxLines": 1,
@@ -682,18 +671,7 @@
                   "$field": "subtitle"
                 },
                 "font": {
-                  "size": {
-                    "$token": "label-medium-size"
-                  },
-                  "weight": {
-                    "$token": "label-medium-weight"
-                  },
-                  "lineHeight": {
-                    "$token": "label-medium-line-height"
-                  },
-                  "letterSpacing": {
-                    "$token": "label-medium-tracking"
-                  },
+                  "$token": "label-medium",
                   "wrap": "none",
                   "ellipsis": true,
                   "maxLines": 1,
@@ -1549,18 +1527,7 @@
               "default": "Title"
             },
             "font": {
-              "size": {
-                "$token": "title-large-size"
-              },
-              "weight": {
-                "$token": "title-large-weight"
-              },
-              "lineHeight": {
-                "$token": "title-large-line-height"
-              },
-              "letterSpacing": {
-                "$token": "title-large-tracking"
-              },
+              "$token": "title-large",
               "align": "center",
               "wrap": "none",
               "ellipsis": true,
@@ -1696,18 +1663,7 @@
           "default": "Title"
         },
         "font": {
-          "size": {
-            "$token": "headline-small-size"
-          },
-          "weight": {
-            "$token": "headline-small-weight"
-          },
-          "lineHeight": {
-            "$token": "headline-small-line-height"
-          },
-          "letterSpacing": {
-            "$token": "headline-small-tracking"
-          },
+          "$token": "headline-small",
           "wrap": "none",
           "ellipsis": true,
           "maxLines": 1
@@ -1849,18 +1805,7 @@
           "default": "Title"
         },
         "font": {
-          "size": {
-            "$token": "headline-medium-size"
-          },
-          "weight": {
-            "$token": "headline-medium-weight"
-          },
-          "lineHeight": {
-            "$token": "headline-medium-line-height"
-          },
-          "letterSpacing": {
-            "$token": "headline-medium-tracking"
-          },
+          "$token": "headline-medium",
           "wrap": "none",
           "ellipsis": true,
           "maxLines": 1

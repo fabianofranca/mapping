@@ -14,14 +14,41 @@
   },
   "sizing": {
     "width": {
-      "$switch": "style",
+      "$switch": "width",
       "cases": {
-        "docked": 360
+        "wrap": {
+          "$switch": "style",
+          "cases": {
+            "docked": 360
+          },
+          "default": "hug"
+        },
+        "fill": "fill",
+        "fixed": {
+          "$field": "fixedWidth"
+        }
       },
-      "default": "fill"
+      "default": {
+        "$switch": "style",
+        "cases": {
+          "docked": 360
+        },
+        "default": "hug"
+      }
     },
-    "height": 56
+    "height": {
+      "$switch": "height",
+      "cases": {
+        "wrap": 56,
+        "fill": "fill",
+        "fixed": {
+          "$field": "fixedHeight"
+        }
+      },
+      "default": 56
+    }
   },
+  "weight": { "$field": "weight" },
   "preview": {
     "query": "",
     "placeholder": "Pesquisar",
@@ -419,18 +446,7 @@
                       "$field": "query"
                     },
                     "font": {
-                      "size": {
-                        "$token": "body-large-size"
-                      },
-                      "weight": {
-                        "$token": "body-large-weight"
-                      },
-                      "lineHeight": {
-                        "$token": "body-large-line-height"
-                      },
-                      "letterSpacing": {
-                        "$token": "body-large-tracking"
-                      },
+                      "$token": "body-large",
                       "wrap": "none",
                       "maxLines": 1,
                       "verticalAlign": "cap-middle"
@@ -449,18 +465,7 @@
                   "$field": "placeholder"
                 },
                 "font": {
-                  "size": {
-                    "$token": "body-large-size"
-                  },
-                  "weight": {
-                    "$token": "body-large-weight"
-                  },
-                  "lineHeight": {
-                    "$token": "body-large-line-height"
-                  },
-                  "letterSpacing": {
-                    "$token": "body-large-tracking"
-                  },
+                  "$token": "body-large",
                   "verticalAlign": "cap-middle"
                 },
                 "color": {

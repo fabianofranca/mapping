@@ -12,7 +12,7 @@ import { absoluteBoxes, hasChildren } from '../../src/model/components/scene';
 import type { SceneNode } from '../../src/model/components/scene';
 import { defaultValues } from '../../src/model/libraryDrawing';
 import { compositeOver, isComposite } from '../support/material3Composite';
-import { solid, spec, text, typeOf } from '../support/material3Library';
+import { solid, text, typeOf, plainTokens } from '../support/material3Library';
 import { catalog, draw, missingNodes, oldScenes } from '../support/material3Ex6Fixture';
 import type {
   Drawing,
@@ -303,7 +303,7 @@ interface Mark {
   readonly kind: Kind;
 }
 
-const tokens = spec.tokens!.values as Record<string, unknown>;
+const tokens = plainTokens;
 const tok = (name: string, mode: Mode): string => {
   const value = tokens[name] as string | Record<Mode, string>;
   return typeof value === 'string' ? value : value[mode];
@@ -819,7 +819,11 @@ describe('EX6 slider — without enumerated tables', () => {
   });
 
   it('the slider has no $switch of tenths and the value fields are number', () => {
-    expect(text('components/slider.json')).not.toContain('$switch');
+    // The only `$switch` left is the one of `sizing` (LA4, #3177), over the width option; none is over the value.
+    const switches = [
+      ...text('components/slider.json').matchAll(/"\$switch":\s*"([^"]+)"/g),
+    ].map((m) => m[1]);
+    expect(switches).toEqual(['width']);
     const fields = typeOf('slider').fields;
     for (const key of ['value', 'valueStart', 'valueEnd'])
       expect(fields.find((f) => f.key === key)?.type, key).toBe('number');
