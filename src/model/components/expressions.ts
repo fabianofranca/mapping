@@ -7,6 +7,7 @@ import type {
   BoolExpr,
   Condition,
   Expr,
+  FieldRow,
   FieldValue,
   FieldValues,
 } from './componentFormat';
@@ -169,6 +170,41 @@ export function isReservedFieldName(name: string): boolean {
   return name === INDEX_FIELD || isAnchorFieldName(name) || isContainerFieldName(name);
 }
 
+/** The rows of the `table` field as the engine receives them (non-object items are left out). */
+export function rowsOf(value: FieldValue): readonly FieldRow[] {
+  if (!Array.isArray(value)) return [];
+  return (value as readonly unknown[]).filter(
+    (row): row is FieldRow =>
+      typeof row === 'object' && row !== null && !Array.isArray(row),
+  );
+}
+
+/** Columns seen in the rows (the union of the keys, without `_id`), in the order they appear. */
+export function columnsOf(rows: readonly FieldRow[]): string[] {
+  const columns = new Set<string>();
+  for (const row of rows) {
+    for (const key of Object.keys(row)) if (key !== '_id') columns.add(key);
+  }
+  return [...columns];
+}
+
+/**
+ * Fills `scope` (a copy of the instance's values, made once per table) with what one row reads (decision 8 of #3436):
+ * the row's columns (which shadow a type field of the same name; a column the row lacks is empty) and `$index`, the
+ * row's position from 0. Every row sets every column, so the same object serves all rows; nothing keeps it after the
+ * evaluation.
+ */
+export function fillRowScope(
+  scope: Record<string, FieldValue>,
+  row: FieldRow,
+  index: number,
+  columns: readonly string[],
+): FieldValues {
+  for (const column of columns) scope[column] = row[column] ?? null;
+  scope[INDEX_FIELD] = index;
+  return scope;
+}
+
 /** The rows of a `table` field (a value that is not a list counts 0). */
 function rowCount(value: FieldValue): number {
   return Array.isArray(value) ? value.length : 0;
@@ -284,6 +320,7 @@ const EXPR_KEYS = [
   '$if',
   '$switch',
   '$concat',
+  '$join',
   '$rows',
   '$size',
   '$lines',
@@ -410,10 +447,35 @@ function evaluateComputed<T>(expr: object, values: FieldValues, fallback: T): T 
     );
     return (n === undefined ? fallback : n) as T;
   }
+  if ('$join' in expr) {
+    const joined = evaluateJoin((expr as { $join: JoinSpec }).$join, values);
+    return (joined === undefined ? fallback : joined) as T;
+  }
   const parts = (expr as { $concat: Expr<string | number>[] }).$concat;
   return parts
     .map((part) => partText(evaluate<string | number>(part, values, '')))
     .join('') as T;
+}
+
+/** The body of a `$join` (`componentFormat.ts`). */
+type JoinSpec = Extract<Expr<string>, { $join: unknown }>['$join'];
+
+/**
+ * `$join` (v4): the `template` of each row of the `table` field, read as a `$concat` part with the row scope
+ * (`fillRowScope`), joined by `separator` in the table's order. An empty table or an empty result is no value.
+ */
+function evaluateJoin(spec: JoinSpec, values: FieldValues): string | undefined {
+  const rows = rowsOf(values[spec.field]);
+  if (rows.length === 0) return undefined;
+  const columns = new Set(columnsOf(rows));
+  for (const key of referencedFields(spec.template))
+    if (!(key in values)) columns.add(key);
+  const scope: Record<string, FieldValue> = { ...values };
+  const names = [...columns];
+  const joined = rows
+    .map((row, i) => textOperand(spec.template, fillRowScope(scope, row, i, names)))
+    .join(spec.separator ?? '');
+  return joined === '' ? undefined : joined;
 }
 
 /**

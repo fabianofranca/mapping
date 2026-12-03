@@ -309,6 +309,7 @@ export const EXPR_OPS = [
   '$if',
   '$switch',
   '$concat',
+  '$join',
   '$token',
   '$tokenNamed',
   '$rows',
@@ -617,6 +618,11 @@ function exprFeatures(value: unknown, out: Set<string>, inCondition = false): vo
   if ('$concat' in value) {
     out.add('expr.$concat');
     exprFeatures(value.$concat, out);
+    return;
+  }
+  if ('$join' in value) {
+    out.add('expr.$join');
+    if (isRec(value.$join)) exprFeatures(value.$join.template, out);
     return;
   }
   for (const op of TEXT_OP_KEYS) {

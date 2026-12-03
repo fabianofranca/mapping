@@ -1112,9 +1112,18 @@ function previewRows(
   });
 }
 
+/** The error code of a rows node whose field is not a table: the `polyline`, a `$join` (its body is at `….$join`) or a `repeat`. */
+function notTableCode(
+  node: Record<string, unknown>,
+  at: string,
+): 'library.polylineNotTable' | 'library.joinNotTable' | 'library.repeatNotTable' {
+  if (node.type === 'polyline') return 'library.polylineNotTable';
+  return at.endsWith('.$join') ? 'library.joinNotTable' : 'library.repeatNotTable';
+}
+
 /**
- * The drawing's `repeat`s and `polyline`s: the cited field is a `table` of the type (error if it exists
- * and is not) and the row's expressions (the `template` of a `repeat`, the `x` and `y` of a `polyline`)
+ * The drawing's `repeat`s, `polyline`s and `$join`s: the cited field is a `table` of the type (error if it exists
+ * and is not) and the row's expressions (the `template` of a `repeat` or a `$join`, the `x` and `y` of a `polyline`)
  * only read columns of that table or fields of the type (error on the others). Returns the type's
  * field keys (that are not columns) read in them, for the unused-field warning.
  */
@@ -1131,9 +1140,7 @@ function repeatChecks(
     const table = key === undefined ? undefined : fields.get(key);
     // A nonexistent field was already pointed out ("the drawing uses the field ..., which the type does not declare").
     if (table !== undefined && table.type !== 'table') {
-      const code =
-        node.type === 'polyline' ? 'library.polylineNotTable' : 'library.repeatNotTable';
-      out.error(path, `${at}.field`, code, {
+      out.error(path, `${at}.field`, notTableCode(node, at), {
         key: key ?? '',
         fieldType: table.type,
         typeId: type.id,

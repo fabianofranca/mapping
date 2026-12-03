@@ -6510,7 +6510,7 @@
       ]
     },
     "textOps": {
-      "description": "Text operations (formatVersion 4), valid wherever $concat is: $charAt ([text, index]), $slice ([text, start, end?]), $upper, $lower and $trim (one operand, not a list). A character is a grapheme cluster; a negative index counts from the end. An empty result is no value, so the default of the place applies. ($length is a number: see numericOps.)",
+      "description": "Text operations (formatVersion 4), valid wherever $concat is: $charAt ([text, index]), $slice ([text, start, end?]), $upper, $lower and $trim (one operand, not a list), and $join (the rows of a table). A character is a grapheme cluster; a negative index counts from the end. An empty result is no value, so the default of the place applies. ($length is a number: see numericOps.)",
       "anyOf": [
         {
           "type": "object",
@@ -6584,6 +6584,32 @@
           "properties": {
             "$trim": {
               "$ref": "#/$defs/expr_textOrNumber"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["$join"],
+          "properties": {
+            "$join": {
+              "description": "formatVersion 4. The rows of a table field joined into one text: the template is evaluated per row (the row's columns, which shadow a type field of the same name, and $index) and read as a $concat part; the parts are joined by separator (default none). An empty table or an empty result is no value. Not valid inside another $join, inside a repeat, or in an image src (parseComponent checks the place and the version; the schema does not).",
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["field", "template"],
+              "properties": {
+                "field": {
+                  "description": "The table field whose rows are joined (literal text).",
+                  "type": "string"
+                },
+                "template": {
+                  "$ref": "#/$defs/expr_textOrNumber"
+                },
+                "separator": {
+                  "description": "Literal text put between the parts (default: none).",
+                  "type": "string"
+                }
+              }
             }
           }
         }

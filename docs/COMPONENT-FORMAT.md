@@ -1387,6 +1387,7 @@ Almost every attribute accepts, in place of a literal, an **expression** over th
 | `{ "$rows": "items" }`, `{ "$size": "width" }`                                       | `formatVersion` 4. The number of rows of a `table` field and the width or height of the instance (see "Math and comparisons").                                                                                                                               |
 | `{ "$length": <text> }`                                                              | `formatVersion` 4. The number of characters of a text (empty text, 0); a number, so it applies wherever `$rows` does (see "Text operations").                                                                                                                |
 | `{ "$charAt": [<text>, <index>] }`, `{ "$slice": […] }`, `$upper`, `$lower`, `$trim` | `formatVersion` 4. Text operations: one character, a substring, upper case, lower case and trimmed text; valid wherever `$concat` is (see "Text operations").                                                                                                |
+| `{ "$join": { "field": "points", "template": …, "separator": " " } }`                | `formatVersion` 4. Text only: the rows of a `table` field joined into one text, the `template` evaluated per row with the row's columns and `$index`; valid wherever `$concat` is, not inside a `repeat` (see "Joining the rows of a table: `$join`").       |
 | `{ "$lines": "msg" }`                                                                | `formatVersion` 4. The number of **measured** lines of the `text` node named `msg` (see "Math and comparisons" and "Height from content").                                                                                                                   |
 | `{ "$token": "primary" }`                                                            | `formatVersion` 4. The value of the specialization's token in the drawing's mode (see "Design tokens (`$token`)"). Only where a color, number or font family is expected.                                                                                    |
 | `{ "$provided": "content-color", "default": { "$token": "on-surface" } }`            | `formatVersion` 4. The value that an ancestor offers through its slot's `provide` (only in a color position); with no ancestor offering it, the `default` applies (an expression), and without a `default`, the attribute's default (see "Inherited color"). |
@@ -1522,6 +1523,86 @@ A character counter, red when over the limit:
 ```
 
 An app or MCP from before this stage refuses `{ "$length": … }` with `unknown key: $length` (the same for the other five keys): update it first.
+
+### Joining the rows of a table: `$join` (`formatVersion` 4)
+
+A `table` field can build **one text** from its rows: `{ "$join": { "field": "<table>", "template": <text expression>, "separator": "<literal text>" } }`. It is how the data of a `path` (a bar chart, a line with its own scale, a grid of dots) comes from the rows instead of a number of exported curves. For a line with an automatic range, the `polyline` node is simpler (see "`polyline`").
+
+- **Shape.** `field` and `template` are required; `separator` is optional literal text between the parts (default: none). `field` and `separator` are literal text, never an expression (`expected text`); another key is `unknown key: <key>`.
+- **The row scope.** The `template` is evaluated once per row, in the table's order, with the same scope as a `repeat`'s `template` and a `polyline`'s `x` and `y`: the row's columns, which **shadow** a type field of the same name (a column the row lacks is empty), and `{ "$field": "$index" }`, the row's position from 0. Any other `$field` reads the type's fields, so a `maxValue` field of the instance scales every row.
+- **The parts.** The `template` is read like a `$concat` part: a number becomes its text (`12.5` is `"12.5"`), and an expression with no value is empty text. The parts are joined by `separator`; none follows the last one.
+- **No value.** An empty table, a field that is not a table and a result that is empty text are **no value**, so the default of the position applies, like an empty `$field` without `default` (a `path` with no data draws nothing). In a `$concat` the part is empty text.
+- **Where it is valid.** Wherever `$concat` is: a `path`'s `d`, a `clipPath`'s `d`, a `text`, a `$concat` part and the operand of a text operation. The image `src` refuses it as it refuses `$concat` (`src only accepts literal text or { "$field": "<field>" }`).
+- **What it cannot do.** A `$join` inside another `$join`'s `template` is `$join cannot be nested`; inside a `repeat`'s `template` (or a runs table's) it is `$join is not allowed inside a repeat`; in a `polyline`'s `x` or `y` it is `$join is not allowed inside a polyline`. The error is at the path of the `$join` key. Before `formatVersion` 4 it is `only allowed with formatVersion 4`, at the same path.
+- **Cited fields.** The `field` of the `$join` is cited, so the drawing redraws when a row changes, like a `repeat`. The names read in the `template` are columns, not type fields: they are not reported as undeclared, a missing column is not `field not provided`, and a type field read there counts as used.
+
+A bar chart: one bar per row, 40 wide with a 4 gap, as tall as the row's `value` over the instance's `max` (the `path` is 320 × 160 with the same `viewBox`, so the data is in pixels):
+
+```json
+{
+  "type": "path",
+  "viewBox": [320, 160],
+  "width": 320,
+  "height": 160,
+  "fill": "#2563EB",
+  "d": {
+    "$join": {
+      "field": "bars",
+      "separator": " ",
+      "template": {
+        "$concat": [
+          "M",
+          { "$add": [{ "$mul": [{ "$field": "$index" }, 40] }, 4] },
+          " ",
+          {
+            "$mul": [
+              { "$sub": [1, { "$div": [{ "$field": "value" }, { "$field": "max" }] }] },
+              160
+            ]
+          },
+          " h32 V160 h-32 Z"
+        ]
+      }
+    }
+  }
+}
+```
+
+A line with a scale of its own: an `M` for the first row (`$index` below 1) and an `L` for the others, `x` scaled by the instance's `maxDay` and `y` by `maxValue` (both from 0, with larger values going up):
+
+```json
+{
+  "type": "path",
+  "viewBox": [320, 160],
+  "width": 320,
+  "height": 160,
+  "stroke": { "color": "#7C3AED", "width": 2 },
+  "d": {
+    "$join": {
+      "field": "points",
+      "separator": " ",
+      "template": {
+        "$concat": [
+          { "$if": { "$lt": [{ "$field": "$index" }, 1] }, "then": "M", "else": "L" },
+          { "$mul": [{ "$div": [{ "$field": "day" }, { "$field": "maxDay" }] }, 320] },
+          " ",
+          {
+            "$mul": [
+              {
+                "$sub": [
+                  1,
+                  { "$div": [{ "$field": "revenue" }, { "$field": "maxValue" }] }
+                ]
+              },
+              160
+            ]
+          }
+        ]
+      }
+    }
+  }
+}
+```
 
 ### Design tokens (`$token`, `formatVersion` 4)
 
@@ -2106,12 +2187,15 @@ Whoever reads a warning ending in **`(approximate)`** (the library validator's d
 - **Text operations (`$length`, `$charAt`, `$slice`, `$upper`, `$lower`, `$trim`, `formatVersion` 4):** in a version lower than 4 each key is `only allowed with formatVersion 4`, at its path (`template.text.$length: only allowed with formatVersion 4`). `$length`, `$upper`, `$lower` and `$trim` take **one** operand, not a list: a list is `needs 1 operand`. `$charAt` takes a list of exactly 2 (`expected a list of operands` when it is not a list, `needs 2 operands` for another count); `$slice` takes a list of 2 or 3 (`expected a list of operands`, `needs 2 or 3 operands`). A text operand literal that is not text or a number is `expected text or a number` (`template.text.$upper: expected text or a number`), and an index literal that is not a number is `must be a number` (`template.text.$charAt[1]: must be a number`). `$length` outside a place that expects a number is `template.fill: $length is only valid where a number is expected`; the image `src` refuses the other five as it refuses `$concat` (`src only accepts literal text or { "$field": "<field>" }`).
 - **Clip path on a frame (`clipPath`, `formatVersion` 4):** `d` and `viewBox` are required (`template.children[0].clipPath.d: required field`, the same for `viewBox`); a `viewBox` that is not two positive numbers is `expected [width, height] with positive numbers`; a `fillRule` outside the set is `expected one of: nonzero, evenodd`; a `mirror` or `d` of the wrong kind has the `path` node's errors; any other key inside is `unknown key: <key>` and a `clipPath` that is not an object is `expected an object`. In a version lower than 4 it is `only allowed with formatVersion 4`, at the `clipPath` path, and on a node that is not a `frame` (a `repeat` included) it is `unknown key: clipPath`.
 - **Polyline (`polyline`, `formatVersion` 4):** `field` and `y` are required (`template.children[0].field: required field`); `field` must be text (`expected text`); `x`, `y` and the four bounds are numbers or number expressions (`expected a number`); `curve` accepts only `linear` or `smooth` as a literal (`expected one of: linear, smooth`); `mirror` is a boolean or a boolean expression; any other key is `unknown key: <key>` (`cornerRadius` and the `path` keys `d`, `viewBox` and `fillRule` included). `hug` in `width` or `height` is `the polyline node does not accept hug: the layout does not depend on the data`, and `min-content` or `max-content` is `the polyline node does not accept min-content or max-content: the layout does not depend on the data`; a `polyline` inside the `template` of a `repeat` is `polyline is not allowed inside a repeat`, at its `type` path. In a version lower than 4 it is `only allowed with formatVersion 4`, at the `type` path. Level 2 (`validate_library`): `library.polylineNotTable` when `field` is not a `table` of the type, `library.repeatRowUnknownColumn` for an `x` or `y` that reads a name that is neither a column nor a field of the type; `$index` is valid there.
+- **Join (`$join`, `formatVersion` 4):** `field` and `template` are required (`template.children[0].d.$join.field: required field`); `field` and `separator` must be text (`expected text`); the value must be an object (`expected an object`); any other key is `unknown key: <key>`; the `template` is a text or number expression (`expected text or a number`). A `$join` inside another is `$join cannot be nested`, inside a `repeat` (or a runs table) `$join is not allowed inside a repeat`, and in a `polyline`'s `x` or `y` `$join is not allowed inside a polyline`, all at the `$join` key's path; in an image `src` it is `src only accepts literal text or { "$field": "<field>" }`. In a version lower than 4 it is `only allowed with formatVersion 4`, at the `$join` key's path. `$index` is valid in the `template`. Level 2 (`validate_library`): `library.joinNotTable` when `field` is not a `table` of the type, `library.repeatRowUnknownColumn` for a `template` name that is neither a column nor a field of the type.
 - `parseComponentText(text)` reads the JSON text (invalid JSON becomes a problem with an empty path) and `validateComponent(json)` returns only the `string[]` list.
 - `docs/component.schema.json` mirrors the structure (for editors and generators); it does **not** replace the parser, and the code is the source of truth.
 - The **library validator** (`src/model/library.ts`, see [`SPEC-FORMAT.md`](SPEC-FORMAT.md), "Library validation") runs `parseComponent` on each component of the package and checks what depends on more than one file (the field cited by the drawing exists in the type, the declared `slot` exists in the template; in a `repeat`, the `field` is a `table` of the type and each key cited in the `template` is a column of it or a field of the type; the `preview` of a `table` is a list of rows with columns that exist).
 
 ## Known limits
 
+- **`$join` in an old app or MCP.** The expression enters `formatVersion` 4 without bumping the version. An app or MCP from before it refuses a component that uses it with `unknown key: $join`, at the expression's path, and never draws it wrongly; update the MCP before opening a library that uses it.
+- **`$join` builds text, not a drawing of its own.** It has no automatic range (the scale comes from fields of the instance, so the `polyline` node is the tool for a line that fits its data), no curve and no gap for a row with no value (the row's part is empty text, so a `separator` stays between its neighbors). It is not valid inside a `repeat` or another `$join`, and its result is as long as its rows: a table of many thousands of rows makes a path of that size.
 - **`polyline` in an old app or MCP.** The node enters `formatVersion` 4 without bumping the version. An app or MCP from before it refuses a component that uses it with `unknown node type: "polyline"`, at the node's `type` path, and never draws it wrongly; update the MCP before opening a library that uses it.
 - **`polyline` has two curves only.** `curve` is `linear` or `smooth` (monotone in x); a step, a Catmull-Rom or a basis spline needs a `path` node. A line of more than a few thousand rows is drawn as it is, with no simplification.
 - **`clipPath` in an old app or MCP.** The key enters `formatVersion` 4 without bumping the version. An app or MCP from before it refuses a frame that uses it with `unknown key: clipPath`, at its path, and never draws it wrongly; update the MCP before opening a library that uses it.

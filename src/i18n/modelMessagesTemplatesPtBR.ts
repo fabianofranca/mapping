@@ -57,6 +57,8 @@ export const templatePtBR: {
     'o repeat repete as linhas de "{key}", que é um campo {fieldType} do tipo "{typeId}", não uma table',
   'model.library.polylineNotTable':
     'o polyline desenha as linhas de "{key}", que é um campo {fieldType} do tipo "{typeId}", não uma table',
+  'model.library.joinNotTable':
+    'o $join junta as linhas de "{key}", que é um campo {fieldType} do tipo "{typeId}", não uma table',
   'model.library.repeatRowUnknownColumn':
     'o desenho da linha usa "{name}", que não é coluna da table "{key}" nem campo do tipo "{typeId}"',
   'model.library.repeatRowUnknown':
@@ -723,6 +725,8 @@ export const templatePtBR: {
   'model.component.v4Only': 'só é permitido com formatVersion 4',
   'model.component.anchorFieldUnknown': 'campo não existe: {name}',
   'model.component.indexOnlyInRepeat': '$index só vale dentro de um repeat',
+  'model.component.joinNested': '$join não pode ser aninhado',
+  'model.component.joinInPolyline': '$join não é permitido dentro de um polyline',
   'model.component.repeatOnlyV2': 'o nó repeat só existe na formatVersion 2',
   'model.component.imageOnlyV3': 'o nó image só existe na formatVersion 3',
   'model.component.expectedVariableName': 'esperava nome de variável ([a-z][a-zA-Z0-9]*)',

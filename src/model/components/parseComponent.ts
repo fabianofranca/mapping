@@ -148,6 +148,7 @@ const EXPR_OPS: readonly string[] = [
   '$if',
   '$switch',
   '$concat',
+  '$join',
   '$token',
   '$rows',
   '$size',
@@ -574,6 +575,24 @@ function checkTextExpr(
   checkExpr(operand, at, checkTextOrNumber, out);
 }
 
+/**
+ * `$join` (v4): `{ field, template, separator? }`. `field` and `separator` are literal text; the `template` is a text
+ * expression read per row (what it may cite is the library validator's). Where it may stand (not nested, not inside a
+ * `repeat`) is `joinScopeIssues`; the image `src` refuses it by its own rule.
+ */
+function checkJoinExpr(value: Rec, path: string, out: Ctx): void {
+  checkKeys(value, ['$join'], path, out);
+  const at = join(path, '$join');
+  const body = value.$join;
+  if (!isRecord(body)) return add(out, at, 'expected an object');
+  checkKeys(body, ['field', 'template', 'separator'], at, out);
+  if (!('field' in body)) add(out, join(at, 'field'), 'required field');
+  else checkFieldKey(body.field, join(at, 'field'), out);
+  if (!('template' in body)) add(out, join(at, 'template'), 'required field');
+  else checkExpr(body.template, join(at, 'template'), checkTextOrNumber, out);
+  if ('separator' in body) checkString(body.separator, join(at, 'separator'), out);
+}
+
 function checkFieldKey(value: unknown, path: string, out: Ctx): void {
   if (typeof value !== 'string' || value === '')
     add(out, path, 'expected a field key (non-empty text)');
@@ -758,6 +777,8 @@ function checkExpr(value: unknown, path: string, check: Check, out: Ctx): void {
       return;
     case '$tokenNamed':
       return checkTokenNamedExpr(value, path, check, out);
+    case '$join':
+      return checkJoinExpr(value, path, out);
     case '$concat':
       checkKeys(value, ['$concat'], path, out);
       if (!Array.isArray(value.$concat)) return add(out, at, 'expected a list of parts');
@@ -2472,6 +2493,7 @@ function isV4OnlyOp(key: string): boolean {
     key === '$lines' ||
     key === '$provided' ||
     key === '$tokenNamed' ||
+    key === '$join' ||
     isTextOp(key) ||
     key === '$direction' ||
     (COMPARISON_OPS as readonly string[]).includes(key)
@@ -2616,6 +2638,53 @@ function indexIssues(version: unknown, template: unknown): ComponentIssue[] {
     }
   };
   walk(template, 'template', false);
+  return out;
+}
+
+/** Where a `$join` cannot stand: inside another `$join`'s `template`, a `repeat`'s `template` (or a runs table's) or a `polyline`'s `x`/`y`. */
+type JoinScope = 'none' | 'join' | 'repeat' | 'polyline';
+
+const JOIN_REFUSAL: Readonly<Record<Exclude<JoinScope, 'none'>, string>> = {
+  join: '$join cannot be nested',
+  repeat: '$join is not allowed inside a repeat',
+  polyline: '$join is not allowed inside a polyline',
+};
+
+/** The scope the value under `key` of `node` is in: a row's `template` or a polyline's `x`/`y` opens one. */
+function joinChildScope(
+  node: Record<string, unknown>,
+  key: string,
+  scope: JoinScope,
+  runsItem: boolean,
+): JoinScope {
+  if (!isRowsNode(node, runsItem) || !rowScopeKeys(node).includes(key)) return scope;
+  return node.type === 'polyline' ? 'polyline' : 'repeat';
+}
+
+/**
+ * Where a `$join` stands (decision 13 of #3436): not inside another `$join`'s `template` (`$join cannot be nested`),
+ * not inside a `repeat`'s `template` or a runs table's (`$join is not allowed inside a repeat`), nor in a `polyline`'s
+ * `x`/`y` (a number position that reads one row). The path is that of the `$join` key.
+ */
+function joinScopeIssues(template: unknown): ComponentIssue[] {
+  const out: ComponentIssue[] = [];
+  const walk = (node: unknown, at: string, scope: JoinScope, runsItem = false): void => {
+    if (Array.isArray(node))
+      return node.forEach((n, i) => walk(n, `${at}[${i}]`, scope, runsItem));
+    if (!isRecord(node)) return;
+    for (const [key, value] of Object.entries(node)) {
+      const here = join(at, key);
+      if (key === '$join' && isRecord(value)) {
+        if (scope !== 'none') addIssue(out, here, JOIN_REFUSAL[scope]);
+        for (const [inner, expr] of Object.entries(value))
+          walk(expr, join(here, inner), inner === 'template' ? 'join' : scope);
+      } else {
+        const child = joinChildScope(node, key, scope, runsItem);
+        walk(value, here, child, isRunsKey(node, key));
+      }
+    }
+  };
+  walk(template, 'template', 'none');
   return out;
 }
 
@@ -3105,6 +3174,7 @@ function collectIssues(
     issues.push(...numericVersionIssues(version, template));
     issues.push(...linesIssues(template));
     issues.push(...indexIssues(version, template));
+    issues.push(...joinScopeIssues(template));
     issues.push(...anchorFieldIssues(version, template));
     issues.push(...containerFieldIssues(version, template, 'template'));
     if (version === 1 || version === 2) {

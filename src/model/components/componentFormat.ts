@@ -111,6 +111,20 @@ export type Expr<T> =
   /** Text only: concatenates the parts (numbers become text). */
   | { readonly $concat: readonly Expr<string | number>[] }
   /**
+   * Text only (v4): the rows of a `table` field joined into one text. `template` is evaluated per row with the row scope
+   * (the row's columns, which shadow a type field of the same name, and `$index`), read as a `$concat` part; the parts
+   * are joined by `separator` (literal text, default none) in the table's order. An empty table or an empty result is
+   * no value, so the position's default applies. Valid wherever `$concat` is, except in an `image` `src`; not inside
+   * another `$join` nor inside a `repeat`.
+   */
+  | {
+      readonly $join: {
+        readonly field: string;
+        readonly template: Expr<string | number>;
+        readonly separator?: string;
+      };
+    }
+  /**
    * Number only (v4): arithmetic and trigonometric operations (`$sin`/`$cos` in degrees). An
    * operand without a value (empty, non-numeric text, division by zero) makes the operation
    * produce no value.
@@ -805,14 +819,17 @@ function branchResults(template: Record<string, unknown>): RunsTableBranch[] {
 /** An item of `runs`: a run or a runs table (`field` + `template`). */
 export type TextRunItem = TextRunTemplate | RunsTableTemplate;
 
-/** Is the key `runs` of this node the list of a text node's runs (where the runs tables live)? */
+/**
+ * Does the value under this key hold rows items: the list of a text node's `runs` (where the runs tables live) or
+ * the body of a `$join` (`{ field, template, separator? }`, the same shape as a runs table)?
+ */
 export function isRunsKey(node: Record<string, unknown>, key: string): boolean {
-  return node.type === 'text' && key === 'runs';
+  return (node.type === 'text' && key === 'runs') || key === '$join';
 }
 
 /**
- * A node that reads the rows of a `table` field: a `repeat`, a `polyline` or a runs table as an
- * item of `runs`. Its `field` is cited; the keys of `rowScopeKeys` read the row's columns.
+ * A node that reads the rows of a `table` field: a `repeat`, a `polyline`, a runs table as an
+ * item of `runs` or the body of a `$join`. Its `field` is cited; the keys of `rowScopeKeys` read the row's columns.
  */
 export function isRowsNode(node: Record<string, unknown>, runsItem: boolean): boolean {
   return (
