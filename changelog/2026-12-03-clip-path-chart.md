@@ -1,4 +1,4 @@
-# Component format: clipPath, polyline and $join — [Não lançado] (épico `epic/clip-path-chart`, PR #3595, MCP 0.90.0, schema v29)
+# Component format: clipPath, polyline and $join — 2026-12-03 (épico `epic/clip-path-chart`, PR #3595, MCP 0.90.0, schema v29)
 
 MCP minor, viewer minor, project schema unchanged, component `formatVersion` 4 unchanged. Stage #3436.
 

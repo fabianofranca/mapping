@@ -1,4 +1,4 @@
-# Component format: clipPath, polyline and $join — [Não lançado] (épico `epic/clip-path-chart`)
+# Component format: clipPath, polyline and $join — 2026-12-03 (épico `epic/clip-path-chart`)
 
 ## Pendências
 
