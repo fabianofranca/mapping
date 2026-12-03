@@ -4,7 +4,8 @@ import { readMergeSide } from './proposalStore';
 
 // What the git merge driver reads from git (stage #3231, MR2; decisions 6 and 7): the commit each
 // side of the merge comes from, and the library files of each side at that commit. Read-only: the
-// runner never runs a command that writes, only `rev-parse`, `merge-base` and `cat-file`.
+// runner never runs a command that writes, only `rev-parse`, `merge-base`, `cat-file` and `ls-tree`
+// (MR3 also reads theirs' images and package files from its commit for the merge proposal).
 //
 // Every failure is "nothing found" (`null`): outside a work tree, with no `git`, on a timeout. The
 // driver then treats the side as having no commit and borrows its library from another side.
@@ -81,13 +82,42 @@ function safePath(path: string): string | null {
 }
 
 /** The bytes of `<path>` at `<commit>`, or `null` when it is not there. */
-async function blobAt(
+export async function blobAt(
   git: GitContext,
   commit: string,
   path: string,
 ): Promise<Buffer | null> {
   const clean = safePath(path);
   return clean === null ? null : runGit(git, ['cat-file', 'blob', `${commit}:${clean}`]);
+}
+
+/**
+ * The files under the folder `dir` at `commit`, as paths from the repository's top level (`ls-tree -r`);
+ * `null` when git cannot list it or `dir` is not a safe path. A folder with no file lists as `[]`.
+ */
+export async function filesUnder(
+  git: GitContext,
+  commit: string,
+  dir: string,
+): Promise<string[] | null> {
+  const clean = safePath(dir);
+  if (clean === null || !SHA_RE.test(commit)) return null;
+  const out = await runGit(git, [
+    'ls-tree',
+    '-r',
+    '-z',
+    '--name-only',
+    '--full-tree',
+    commit,
+    '--',
+    clean,
+  ]);
+  if (out === null) return null;
+  const prefix = `${clean}/`;
+  return out
+    .toString('utf8')
+    .split('\0')
+    .filter((file) => file.startsWith(prefix) && safePath(file) !== null);
 }
 
 /** The commit whose file at `path` is exactly `bytes`; the first of `candidates` that is. */

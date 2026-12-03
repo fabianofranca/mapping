@@ -4,12 +4,23 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
+  applyAccepted,
+  decide,
   deserialize,
+  isTextPackageFile,
+  parseProposalText,
+  replaceContainer,
+  reviewTree,
   serialize,
+  serializeSpec,
+  toLibraryFiles,
   setMarkingRect,
+  type Change,
   type Project,
+  type Proposal,
   type Rect,
 } from '../../src/model';
+import { validateLibrary } from '../../src/model/library';
 import { runMergeDriver } from '../../mcp/mergeDriver';
 import { findSideCommits, type GitContext } from '../../mcp/mergeGit';
 import { GitFixture } from '../support/gitFixture';
@@ -117,11 +128,18 @@ class Repo {
     return this.fixture.dir;
   }
 
-  commit(message: string, project: Project, libraryVersion = 1): string {
+  /** `extra`: more files of the commit (screen images), by path from the repository's top level. */
+  commit(
+    message: string,
+    project: Project,
+    libraryVersion = 1,
+    extra: Record<string, string | Uint8Array> = {},
+  ): string {
     return this.fixture.commit(message, {
       '.gitattributes': 'mapping.json merge=mapping\n',
       [PROJECT]: serialize(project),
       ...libraryFiles(libraryVersion),
+      ...extra,
     });
   }
 
@@ -167,12 +185,12 @@ class Repo {
 const side = (cap: Capture, name: 'base' | 'ours' | 'theirs'): string =>
   readFileSync(join(cap.dir, name), 'utf8');
 
-/** The merged `%A`, read with the library of the repository. */
-function readMerged(cap: Capture): Project {
+/** The merged `%A`, read with the library of the repository (`version`: the one `%A`'s project cites). */
+function readMerged(cap: Capture, version = 1): Project {
   const specs = new Map([
     [
       'specs/structure/structure.spec.json',
-      libraryFiles()[`${SPEC_DIR}/structure.spec.json`]!,
+      libraryFiles(version)[`${SPEC_DIR}/structure.spec.json`]!,
     ],
   ]);
   const read = deserialize(side(cap, 'ours'), undefined, specs);
@@ -407,5 +425,264 @@ describe('the merge driver reads the sides from git', () => {
     expect(outcome.message).toBe(
       `mapping-merge: ${PROJECT}: cannot read the library structure (version 1) of ours`,
     );
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Images and libraries in the merge proposal (stage #3231, MR3)
+
+const IMAGES = 'projects/demo/images';
+
+/** Bytes that look like an image file and differ per `tag`. */
+const imageBytes = (tag: string): Buffer =>
+  Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0xff]),
+    Buffer.from(tag),
+  ]);
+
+/** The container `I1` pointing to another image (same size, so no marking moves). */
+const withImage = (p: Project, file: string): Project =>
+  replaceContainer(p, 'I1', { file, width: 1000, height: 800 });
+
+const readProposal = (repo: Repo, id: string): Proposal => {
+  const parsed = parseProposalText(
+    readFileSync(join(repo.dir, PROPOSALS, id, 'proposal.json'), 'utf8'),
+  );
+  if (!parsed.ok) throw new Error('unreadable proposal');
+  return parsed.proposal;
+};
+
+/** Every file under `dir`, by path from `dir`. */
+function filesIn(dir: string, prefix = ''): string[] {
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
+    entry.isDirectory()
+      ? filesIn(join(dir, entry.name), `${prefix}${entry.name}/`)
+      : [`${prefix}${entry.name}`],
+  );
+}
+
+/** Both branches replace the container's image under different paths. */
+function imageBranches(repo: Repo): { oursSha: string; theirsSha: string } {
+  const base = baseProject();
+  repo.commit('base', base, 1, { [`${IMAGES}/screen.png`]: imageBytes('base') });
+  repo.fixture.git('checkout', '-q', '-b', 'theirs');
+  const theirsSha = repo.commit('theirs', withImage(base, 'images/theirs.png'), 1, {
+    [`${IMAGES}/theirs.png`]: imageBytes('theirs'),
+  });
+  repo.fixture.git('checkout', '-q', 'main');
+  const oursSha = repo.commit('ours', withImage(base, 'images/ours.png'), 1, {
+    [`${IMAGES}/ours.png`]: imageBytes('ours'),
+  });
+  return { oursSha, theirsSha };
+}
+
+/** Accepts the changes `pick` chooses and applies them over the merged project. */
+function acceptChanges(
+  proposal: Proposal,
+  project: Project,
+  pick: (c: Change) => boolean = () => true,
+) {
+  const at = '2026-12-03T12:00:00.000Z';
+  let next = proposal;
+  for (const c of next.changes.filter(pick)) {
+    const decided = decide(
+      next,
+      reviewTree(next, project),
+      { level: 'change', id: c.id },
+      'accepted',
+      at,
+    );
+    if (!decided.ok) throw new Error(decided.reason);
+    next = { ...next, decisions: decided.decisions };
+  }
+  return applyAccepted(project, next, at);
+}
+
+describe('images and libraries both branches changed (theirs has a commit)', () => {
+  it('git merge, both replace a container image: a reviewable change with theirs copy in the proposal', async () => {
+    const repo = new Repo();
+    imageBranches(repo);
+    repo.conflict('merge', '--no-edit', 'theirs');
+    const cap = repo.capture();
+
+    const outcome = await repo.runDriver(cap);
+
+    expect(outcome.code).toBe(1);
+    const [id] = proposalsOf(repo);
+    expect(proposalsOf(repo)).toHaveLength(1);
+    const proposal = readProposal(repo, id!);
+    expect(proposal.merge?.kept).toEqual([]);
+    const change = proposal.changes.find(
+      (c) => c.entity === 'image' && c.field === 'file',
+    );
+    expect(change).toMatchObject({ entityId: 'I1', kind: 'update' });
+    expect(change?.to).toMatchObject({ file: 'images/theirs-I1.png' });
+    expect(outcome.message).toContain(
+      `1 conflicts in ${PROPOSALS}/${id}/ (review them in the app, then git add projects/demo)`,
+    );
+    // Theirs' blob, byte for byte, waits in the proposal folder; nothing else is copied.
+    expect(
+      readFileSync(join(repo.dir, PROPOSALS, id!, 'images', 'theirs-I1.png')),
+    ).toEqual(imageBytes('theirs'));
+    expect(filesIn(join(repo.dir, PROPOSALS, id!)).sort()).toEqual([
+      'images/theirs-I1.png',
+      'proposal.json',
+    ]);
+    // `%A` keeps ours' image.
+    expect(readMerged(cap).containers.find((c) => c.id === 'I1')?.file).toBe(
+      'images/ours.png',
+    );
+  });
+
+  it('accepting it through applyAccepted moves the copy to a free name (no image-exists)', async () => {
+    const repo = new Repo();
+    imageBranches(repo);
+    repo.conflict('merge', '--no-edit', 'theirs');
+    const cap = repo.capture();
+    await repo.runDriver(cap);
+    const [id] = proposalsOf(repo);
+    const proposal = readProposal(repo, id!);
+
+    const accepted = acceptChanges(proposal, readMerged(cap));
+
+    expect(accepted.ok).toBe(true);
+    if (!accepted.ok) return;
+    expect(accepted.project.containers.find((c) => c.id === 'I1')?.file).toBe(
+      'images/theirs-I1.png',
+    );
+    expect(accepted.files).toEqual([
+      {
+        from: `proposals/${id}/images/theirs-I1.png`,
+        to: 'images/theirs-I1.png',
+      },
+    ]);
+    // The target name is free in the work tree (git brought `theirs.png`, not `theirs-I1.png`).
+    expect(existsSync(join(repo.dir, 'projects/demo/images/theirs-I1.png'))).toBe(false);
+  });
+
+  it('git merge, both update the structure library: one specialization change, theirs package files in the proposal', async () => {
+    const repo = new Repo();
+    const base = baseProject();
+    repo.commit('base', base, 1);
+    repo.fixture.git('checkout', '-q', '-b', 'theirs');
+    repo.commit('theirs', withVersion(base, 3), 3);
+    repo.fixture.git('checkout', '-q', 'main');
+    repo.commit('ours', withVersion(base, 2), 2);
+    repo.conflict('merge', '--no-edit', 'theirs');
+    const cap = repo.capture();
+
+    const outcome = await repo.runDriver(cap);
+
+    expect(outcome.code).toBe(1);
+    const [id] = proposalsOf(repo);
+    const proposal = readProposal(repo, id!);
+    expect(proposal.merge?.kept).toEqual([]);
+    const changes = proposal.changes.filter((c) => c.entity === 'specialization');
+    expect(changes).toHaveLength(1);
+    expect(changes[0]).toMatchObject({ entityId: 'structure' });
+    // Theirs' package files (version 3) are under proposals/<id>/specs/structure/…
+    const folder = join(repo.dir, PROPOSALS, id!, 'specs', 'structure');
+    expect(filesIn(folder).sort()).toEqual([
+      'components/panel.json',
+      'components/strip.json',
+      'components/tile.json',
+      'structure.spec.json',
+    ]);
+    const theirsLibrary = libraryFiles(3);
+    for (const file of filesIn(folder)) {
+      expect(readFileSync(join(folder, file), 'utf8')).toBe(
+        theirsLibrary[`${SPEC_DIR}/${file}`],
+      );
+    }
+    // The app's package check passes on them, the way applying the change reads the package.
+    const files = new Map<string, string>(
+      filesIn(folder)
+        .filter(isTextPackageFile)
+        .map((file) => [file, readFileSync(join(folder, file), 'utf8')] as const),
+    );
+    const to = changes[0]!.to as unknown as { spec: Parameters<typeof serializeSpec>[0] };
+    files.set('structure.spec.json', serializeSpec(to.spec));
+    const previous = readMerged(cap, 2).specializations[0]?.spec ?? undefined;
+    const entries = [...files].map(([path, text]) => ({ path: `pkg/${path}`, text }));
+    const report = validateLibrary({
+      files: toLibraryFiles('pkg', entries),
+      ...(previous ? { previous } : {}),
+      level: 3,
+    });
+    expect(report.ok).toBe(true);
+    // `%A` keeps ours' version.
+    expect(readMerged(cap, 2).specializations[0]?.version).toBe(2);
+  });
+
+  it('a git rebase brings theirs commit too: the image is copied from it', async () => {
+    const repo = new Repo();
+    imageBranches(repo);
+    repo.fixture.git('checkout', '-q', '-b', 'work', 'main');
+    repo.conflict('rebase', 'theirs');
+    const cap = repo.capture();
+
+    const outcome = await repo.runDriver(cap);
+
+    expect(outcome.code).toBe(1);
+    const [id] = proposalsOf(repo);
+    // In a rebase "ours" is the branch being rebased onto (`theirs`) and "theirs" is the replayed commit (`main`'s).
+    expect(readFileSync(join(repo.dir, PROPOSALS, id!, 'images', 'ours-I1.png'))).toEqual(
+      imageBytes('ours'),
+    );
+  });
+});
+
+describe('images both branches changed, no theirs commit', () => {
+  it('git cherry-pick: the image change stays kept and nothing is copied', async () => {
+    const repo = new Repo();
+    const sha = imageBranches(repo);
+    repo.conflict('cherry-pick', sha.theirsSha);
+    const cap = repo.capture();
+
+    const outcome = await repo.runDriver(cap);
+
+    expect(outcome.code).toBe(1);
+    expect(outcome.message).toBe(
+      `mapping-merge: ${PROJECT}: 1 kept from ours: image I1 (file) (review the kept items, then git add projects/demo)`,
+    );
+    expect(proposalsOf(repo)).toEqual([]);
+    expect(existsSync(join(repo.dir, PROPOSALS))).toBe(false);
+  });
+
+  it('git merge-tree --write-tree: the same, kept and nothing copied', async () => {
+    const repo = new Repo();
+    imageBranches(repo);
+    repo.conflict('merge-tree', '--write-tree', 'main', 'theirs');
+    const cap = repo.capture();
+    expect(Object.keys(cap.env).some((k) => k.startsWith('GITHEAD_'))).toBe(false);
+
+    const outcome = await repo.runDriver(cap);
+
+    expect(outcome.code).toBe(1);
+    expect(outcome.message).toContain('1 kept from ours: image I1 (file)');
+    expect(outcome.message).not.toContain('conflicts in');
+    expect(proposalsOf(repo)).toEqual([]);
+  });
+
+  it('a theirs image git cannot give (not in its commit) stays kept: nothing is half copied', async () => {
+    const repo = new Repo();
+    const base = baseProject();
+    repo.commit('base', base, 1, { [`${IMAGES}/screen.png`]: imageBytes('base') });
+    repo.fixture.git('checkout', '-q', '-b', 'theirs');
+    // Theirs cites `images/theirs.png` but never committed it.
+    repo.commit('theirs', withImage(base, 'images/theirs.png'), 1);
+    repo.fixture.git('checkout', '-q', 'main');
+    repo.commit('ours', withImage(base, 'images/ours.png'), 1, {
+      [`${IMAGES}/ours.png`]: imageBytes('ours'),
+    });
+    repo.conflict('merge', '--no-edit', 'theirs');
+    const cap = repo.capture();
+
+    const outcome = await repo.runDriver(cap);
+
+    expect(outcome.code).toBe(1);
+    expect(outcome.message).toContain('1 kept from ours: image I1 (file)');
+    expect(proposalsOf(repo)).toEqual([]);
   });
 });

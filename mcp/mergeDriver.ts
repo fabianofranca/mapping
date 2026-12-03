@@ -3,9 +3,14 @@ import { dirname, posix, resolve } from 'node:path';
 import {
   PROPOSALS_DIR,
   buildMergeProposal,
+  changeImageFile,
   deserialize,
   mergeProjects,
+  packageDirOf,
+  packageWithinLimits,
   serialize,
+  type Change,
+  type JsonValue,
   type MergeKept,
   type MergeResult,
   type Project,
@@ -13,11 +18,14 @@ import {
 import type { MergeDriverArgs } from './args';
 import {
   SIDES,
+  blobAt,
+  filesUnder,
   findSideCommits,
   libraryRefsOf,
   readLibraries,
   type GitContext,
   type Side,
+  type SideCommits,
   type SideLibraries,
 } from './mergeGit';
 import {
@@ -25,6 +33,7 @@ import {
   removeMergeProposal,
   writeMergeProposal,
   writeMergeResult,
+  type MergeProposalFiles,
 } from './proposalStore';
 
 // The git merge driver (stage #3220, MG3): `mapping-mcp.js --merge-driver %O %A %B %P`, registered
@@ -46,6 +55,12 @@ import {
 // commit borrows the content of another side with the same library `id` and `version`. A project
 // that cites no library needs no git. When a library content is still missing, the driver stops:
 // `%A` untouched, no proposal, one line (#3231, decisions 6 and 7).
+//
+// When both branches replaced a container's image or updated a library, and theirs has a commit,
+// those changes are reviewable (`mergeProjects` with `files: true`): the driver copies theirs'
+// image and package files from that commit into the new `proposals/<id>/` folder, and the
+// change's `file` points to the copy's final name (decisions 9 to 13). With no theirs commit, or a
+// file git cannot give, they stay in `kept` as before.
 
 export interface DriverOutcome {
   /** The process exit code: 0 merged with nothing left to review, 1 otherwise. */
@@ -97,18 +112,14 @@ async function readSpecs(
   args: MergeDriverArgs,
   texts: Texts,
   git: GitContext,
+  commitsOf: () => Promise<SideCommits>,
 ): Promise<{ specs: Record<Side, Map<string, string>> } | { reason: string }> {
   const none = { base: new Map(), ours: new Map(), theirs: new Map() };
   const refs = libraryRefs(texts);
   if (refs === null || SIDES.every((side) => refs[side].length === 0)) {
     return { specs: none };
   }
-  const bytes = {
-    base: Buffer.from(texts.base),
-    ours: Buffer.from(texts.ours),
-    theirs: Buffer.from(texts.theirs),
-  };
-  const commits = await findSideCommits(git, args.path, bytes);
+  const commits = await commitsOf();
   const read = await readLibraries(git, args.path, {
     base: { refs: refs.base, commit: commits.base },
     ours: { refs: refs.ours, commit: commits.ours },
@@ -182,7 +193,7 @@ export function mergeProposalId(now: Date): string {
 const keptText = (k: MergeKept): string =>
   `${k.entity} ${k.id}${k.field === null ? '' : ` (${k.field})`}`;
 
-/** The summary line of decision 12; the parts with zero are left out. */
+/** The summary line of decisions 12 and 13; the parts with zero are left out. */
 function summary(
   path: string,
   result: MergeResult,
@@ -196,41 +207,172 @@ function summary(
   } else if (result.merged > 0) {
     parts.push(`merged ${result.merged} changes from theirs`);
   }
+  // One `git add` of the project folder covers the merged file, the proposal, the copied files and any binary conflict.
+  const project = dirname(path);
   if (proposal !== null) {
-    // The folder is next to the project, so the path git needs is the project's folder plus `proposals/<id>`.
-    const folder = posix.join(dirname(path), PROPOSALS_DIR, proposal);
+    const folder = posix.join(project, PROPOSALS_DIR, proposal);
     parts.push(
-      `${result.conflicts.length} conflicts in ${folder}/ (review them in the app, then git add ${path} ${folder})`,
+      `${result.conflicts.length} conflicts in ${folder}/ (review them in the app, then git add ${project})`,
     );
   }
   if (result.kept.length > 0) {
     const list = result.kept.map(keptText).join(', ');
     // With no proposal there is nothing to apply: the person only checks the kept items.
     const hint =
-      proposal === null ? ` (review the kept items, then git add ${path})` : '';
+      proposal === null ? ` (review the kept items, then git add ${project})` : '';
     parts.push(`${result.kept.length} kept from ours: ${list}${hint}`);
   }
   return parts.length === 0 ? null : line(path, parts.join('; '));
 }
 
+/** The commit of each side, looked up once and only when something asks (a library, or a file to copy). */
+function lazyCommits(
+  args: MergeDriverArgs,
+  texts: Texts,
+  git: GitContext,
+): () => Promise<SideCommits> {
+  let found: Promise<SideCommits> | null = null;
+  return () => {
+    found ??= findSideCommits(git, args.path, {
+      base: Buffer.from(texts.base),
+      ours: Buffer.from(texts.ours),
+      theirs: Buffer.from(texts.theirs),
+    });
+    return found;
+  };
+}
+
+type Sides = Record<'base' | 'ours' | 'theirs', Project>;
+
 /** Reads the three sides with their libraries; or the line that says why the driver stops. */
 async function readSides(
   args: MergeDriverArgs,
   git: GitContext,
-): Promise<{ sides: Record<'base' | 'ours' | 'theirs', Project> } | { reason: string }> {
-  const read = await readTexts(args);
-  if ('reason' in read) return read;
-  const libraries = await readSpecs(args, read.texts, git);
+  texts: Texts,
+  commitsOf: () => Promise<SideCommits>,
+): Promise<{ sides: Sides } | { reason: string }> {
+  const libraries = await readSpecs(args, texts, git, commitsOf);
   // A side that is not a project at all is the cause to report, not the library it cites.
   if ('reason' in libraries)
-    return { reason: structuralReason(read.texts) ?? libraries.reason };
-  const sides = {} as Record<'base' | 'ours' | 'theirs', Project>;
+    return { reason: structuralReason(texts) ?? libraries.reason };
+  const sides = {} as Sides;
   for (const side of ['base', 'ours', 'theirs'] as const) {
-    const one = readSide(side, read.texts[side], libraries.specs[side]);
+    const one = readSide(side, texts[side], libraries.specs[side]);
     if ('reason' in one) return one;
     sides[side] = one.project;
   }
   return { sides };
+}
+
+// ---------------------------------------------------------------------------
+// Theirs' files for the merge proposal (decisions 9 to 11)
+
+const NO_FILES: MergeProposalFiles = { images: new Map(), packages: new Map() };
+
+/** `images/<stem>-<id>.<ext>`: the name theirs' image has inside the proposal (and, once accepted, in the project). */
+function copiedImageName(file: string, containerId: string): string {
+  const ext = posix.extname(file);
+  return `images/${posix.basename(file, ext)}-${containerId}${ext}`;
+}
+
+/** The package folders (`specs/<folder>`) of the library changes that carry files. */
+function packageFoldersOf(conflicts: readonly Change[]): string[] {
+  const folders = new Set<string>();
+  for (const c of conflicts) {
+    if (c.entity !== 'specialization' || c.kind === 'remove') continue;
+    const file = (c.to as { file?: unknown } | null)?.file;
+    const folder = typeof file === 'string' ? packageDirOf(file) : null;
+    if (folder !== null) folders.add(folder);
+  }
+  return [...folders];
+}
+
+/** Theirs' files of one package folder, by path from the project folder; `null` when git cannot give them whole. */
+async function copyPackage(
+  git: GitContext,
+  commit: string,
+  projectFolder: string,
+  folder: string,
+): Promise<Map<string, Uint8Array> | null> {
+  const listed = await filesUnder(git, commit, posix.join(projectFolder, folder));
+  if (listed === null || listed.length === 0) return null;
+  const prefix = projectFolder === '.' ? '' : `${projectFolder}/`;
+  const files = new Map<string, Uint8Array>();
+  let bytes = 0;
+  for (const file of listed) {
+    const blob = await blobAt(git, commit, file);
+    if (blob === null) return null;
+    bytes += blob.length;
+    files.set(file.slice(prefix.length), blob);
+  }
+  return packageWithinLimits(files.size, bytes) ? files : null;
+}
+
+/**
+ * Theirs' files the changes need, read from its commit, and the changes with each image's `file`
+ * pointing to the copy's name; `null` when one file cannot be read (the changes then stay kept).
+ */
+async function copyTheirsFiles(
+  git: GitContext,
+  commit: string,
+  path: string,
+  conflicts: readonly Change[],
+): Promise<{ conflicts: Change[]; files: MergeProposalFiles } | null> {
+  const project = dirname(path);
+  const images = new Map<string, Uint8Array>();
+  const rewritten: Change[] = [];
+  for (const c of conflicts) {
+    const file = changeImageFile(c);
+    if (file === null) {
+      rewritten.push(c);
+      continue;
+    }
+    const blob = await blobAt(git, commit, posix.join(project, file));
+    if (blob === null) return null;
+    const name = copiedImageName(file, c.entityId);
+    images.set(name, blob);
+    rewritten.push({ ...c, to: { ...(c.to as Record<string, JsonValue>), file: name } });
+  }
+  const packages = new Map<string, Uint8Array>();
+  for (const folder of packageFoldersOf(conflicts)) {
+    const copied = await copyPackage(git, commit, project, folder);
+    if (copied === null) return null;
+    for (const [file, data] of copied) packages.set(file, data);
+  }
+  return { conflicts: rewritten, files: { images, packages } };
+}
+
+/** Does the merge keep something a proposal could carry if theirs' files came with it? */
+const wantsFiles = (result: MergeResult): boolean =>
+  result.kept.some((k) => k.entity === 'specialization' || k.entity === 'image');
+
+interface Planned {
+  readonly result: MergeResult;
+  readonly files: MergeProposalFiles;
+}
+
+/**
+ * The merge of the three sides; `null` when they are different projects. When it keeps an image or a
+ * library and theirs has a commit, it merges again with `files: true` and copies theirs' files; with no
+ * commit, or a file git cannot give, the first result stands (decision 10).
+ */
+async function planMerge(
+  sides: Sides,
+  git: GitContext,
+  path: string,
+  commitsOf: () => Promise<SideCommits>,
+): Promise<Planned | null> {
+  const result = mergeProjects(sides.base, sides.ours, sides.theirs);
+  if ('refused' in result) return null;
+  const plain: Planned = { result, files: NO_FILES };
+  if (!wantsFiles(result)) return plain;
+  const theirs = (await commitsOf()).theirs;
+  if (theirs === null) return plain;
+  const again = mergeProjects(sides.base, sides.ours, sides.theirs, { files: true });
+  if ('refused' in again) return plain;
+  const copied = await copyTheirsFiles(git, theirs, path, again.conflicts);
+  if (copied === null) return plain;
+  return { result: { ...again, conflicts: copied.conflicts }, files: copied.files };
 }
 
 /** Merges what the three files hold; see the file's header. */
@@ -240,10 +382,13 @@ async function merge(
   git: GitContext,
 ): Promise<DriverOutcome> {
   const { path } = args;
-  const read = await readSides(args, git);
+  const read = await readTexts(args);
   if ('reason' in read) return { code: 1, message: line(path, read.reason) };
-  const result = mergeProjects(read.sides.base, read.sides.ours, read.sides.theirs);
-  if ('refused' in result) {
+  const commitsOf = lazyCommits(args, read.texts, git);
+  const sides = await readSides(args, git, read.texts, commitsOf);
+  if ('reason' in sides) return { code: 1, message: line(path, sides.reason) };
+  const planned = await planMerge(sides.sides, git, path, commitsOf);
+  if (planned === null) {
     return {
       code: 1,
       message: line(
@@ -252,6 +397,7 @@ async function merge(
       ),
     };
   }
+  const { result, files } = planned;
   // The proposal first: with zero conflicts there is none (a merge proposal with no changes is
   // not written), and a failure here leaves `%A` untouched.
   const projectDir = resolve(git.cwd, dirname(path));
@@ -262,6 +408,7 @@ async function merge(
           () => mergeProposalId(now),
           (proposalId) =>
             buildMergeProposal(result, { id: proposalId, createdAt: now.toISOString() }),
+          files,
         )
       : null;
   try {

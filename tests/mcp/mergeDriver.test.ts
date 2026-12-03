@@ -222,8 +222,8 @@ describe('the merge driver under git (real bundle, real git)', () => {
     const lines = run.stderr.split('\n').filter((l) => l.startsWith('mapping-merge:'));
     expect(lines).toEqual([
       `mapping-merge: ${PROJECT}: merged 1 changes from theirs; 1 conflicts in ` +
-        `${PROPOSALS}/${id}/ (review them in the app, then git add ${PROJECT} ` +
-        `${PROPOSALS}/${id}); 1 kept from ours: perspective P1`,
+        `${PROPOSALS}/${id}/ (review them in the app, then git add projects/demo); ` +
+        '1 kept from ours: perspective P1',
     ]);
     expect(run.stdout).not.toContain('mapping-merge');
   });
@@ -286,9 +286,57 @@ describe('the merge driver under git (real bundle, real git)', () => {
     expect(mergeProposals(dir)).toEqual([]);
     expect(readMerged(dir).perspectives[0]?.name).toBe('Ours view');
     expect(run.stderr).toContain(
-      `1 kept from ours: perspective P1 (review the kept items, then git add ${PROJECT})`,
+      '1 kept from ours: perspective P1 (review the kept items, then git add projects/demo)',
     );
     expect(run.stderr).not.toContain('conflicts in');
+  });
+});
+
+describe('the merge driver summary line names the project folder (stage #3231, MR3)', () => {
+  const NOW = new Date('2026-12-03T12:00:00.000Z');
+
+  async function run(ours: Project, theirs: Project) {
+    const dir = mkdtempSync(join(tmpdir(), 'mapping-merge-driver-'));
+    folders.push(dir);
+    const base = baseProject();
+    writeFileSync(join(dir, 'base'), serialize(base));
+    writeFileSync(join(dir, 'ours'), serialize(ours));
+    writeFileSync(join(dir, 'theirs'), serialize(theirs));
+    return runMergeDriver(
+      {
+        base: join(dir, 'base'),
+        ours: join(dir, 'ours'),
+        theirs: join(dir, 'theirs'),
+        path: 'a/b/mapping.json',
+      },
+      NOW,
+      { cwd: dir, env: { PATH: join(dir, 'nowhere') } },
+    );
+  }
+
+  it('with a proposal: one git add of the project folder, not of the file and the proposal', async () => {
+    const base = baseProject();
+    const outcome = await run(
+      renameMarking(base, 'M1', 'Ours door'),
+      renameMarking(base, 'M1', 'Theirs door'),
+    );
+    expect(outcome.code).toBe(1);
+    expect(outcome.message).toMatch(
+      /^mapping-merge: a\/b\/mapping\.json: 1 conflicts in a\/b\/proposals\/merge-[0-9]{8}-[0-9]{6}-[0-9a-f]{4}\/ \(review them in the app, then git add a\/b\)$/,
+    );
+  });
+
+  it('only kept items: the hint names the project folder', async () => {
+    const base = baseProject();
+    const outcome = await run(
+      renamePerspective(base, 'P1', 'Ours view'),
+      renamePerspective(base, 'P1', 'Theirs view'),
+    );
+    expect(outcome).toEqual({
+      code: 1,
+      message:
+        'mapping-merge: a/b/mapping.json: 1 kept from ours: perspective P1 (review the kept items, then git add a/b)',
+    });
   });
 });
 
