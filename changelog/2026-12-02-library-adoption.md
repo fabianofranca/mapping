@@ -1,4 +1,4 @@
-# Library adoption — [Não lançado] (épico `epic/library-adoption`, stage #1905, PR #3687, MCP 0.89.1, schema v26 unchanged; MCP patch, component formatVersion 4 unchanged)
+# Library adoption — 2026-12-02 (épico `epic/library-adoption`, stage #1905, PR #3687, MCP 0.89.1, schema v26 unchanged; MCP patch, component formatVersion 4 unchanged)
 
 ## Alterado
 
