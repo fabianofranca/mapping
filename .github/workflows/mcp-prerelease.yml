@@ -125,7 +125,7 @@ jobs:
       # expected files (each with its `.sha256`).
       - name: Check the downloaded files
         run: |
-          expected="AGENTS.mapping.md AGENTS.mapping.md.sha256 SKILL.md SKILL.md.sha256 mapping-mcp.js mapping-mcp.js.sha256 mapping-signature.mjs mapping-signature.mjs.sha256 setup.sh setup.sh.sha256 watch-comments.mjs watch-comments.mjs.sha256 watch-conversations.SKILL.md watch-conversations.SKILL.md.sha256 screen-builder.SKILL.md screen-builder.SKILL.md.sha256"
+          expected="AGENTS.mapping.md AGENTS.mapping.md.sha256 SKILL.md SKILL.md.sha256 mapping-mcp.js mapping-mcp.js.sha256 mapping-signature.mjs mapping-signature.mjs.sha256 screen-builder.SKILL.md screen-builder.SKILL.md.sha256 setup.sh setup.sh.sha256 watch-comments.mjs watch-comments.mjs.sha256 watch-conversations.SKILL.md watch-conversations.SKILL.md.sha256"
           expected="$(printf '%s\n' $expected | LC_ALL=C sort | tr '\n' ' ')"
           found="$(ls -1 release-assets | LC_ALL=C sort | tr '\n' ' ')"
           if [ "$found" != "$expected" ]; then
@@ -301,7 +301,7 @@ jobs:
       # expected files (each with its `.sha256`).
       - name: Check the downloaded files
         run: |
-          expected="AGENTS.mapping.md AGENTS.mapping.md.sha256 SKILL.md SKILL.md.sha256 mapping-mcp.js mapping-mcp.js.sha256 mapping-signature.mjs mapping-signature.mjs.sha256 setup.sh setup.sh.sha256 watch-comments.mjs watch-comments.mjs.sha256 watch-conversations.SKILL.md watch-conversations.SKILL.md.sha256 screen-builder.SKILL.md screen-builder.SKILL.md.sha256"
+          expected="AGENTS.mapping.md AGENTS.mapping.md.sha256 SKILL.md SKILL.md.sha256 mapping-mcp.js mapping-mcp.js.sha256 mapping-signature.mjs mapping-signature.mjs.sha256 screen-builder.SKILL.md screen-builder.SKILL.md.sha256 setup.sh setup.sh.sha256 watch-comments.mjs watch-comments.mjs.sha256 watch-conversations.SKILL.md watch-conversations.SKILL.md.sha256"
           expected="$(printf '%s\n' $expected | LC_ALL=C sort | tr '\n' ' ')"
           found="$(ls -1 release-assets | LC_ALL=C sort | tr '\n' ' ')"
           if [ "$found" != "$expected" ]; then
