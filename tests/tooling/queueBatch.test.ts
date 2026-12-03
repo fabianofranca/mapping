@@ -249,10 +249,17 @@ describe('meta.unpublished, published and touch (FM1, decision 3)', () => {
   });
 
   it('context alone marks nothing as unpublished, and together with another command the other one counts', () => {
-    runAt('2026-11-09T10:05:00Z', 'context', dir, '40');
+    runAt('2026-11-09T10:05:00Z', 'context', dir, '40000', '--threshold', '367000');
     expect(unpublished()).toBeUndefined();
     expect(run('show', dir)).toMatch(/^não publicado: nenhum$/m);
-    tryRun('context 41\nlog x\n', '--now', '2026-11-09T10:06:00Z', 'apply', dir, '-');
+    tryRun(
+      'context 41000 --threshold 367000\nlog x\n',
+      '--now',
+      '2026-11-09T10:06:00Z',
+      'apply',
+      dir,
+      '-',
+    );
     expect(unpublished()?.files).toEqual(['meta.json', 'log.json']);
   });
 

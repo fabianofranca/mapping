@@ -1749,32 +1749,12 @@ export const PROTOCOL_TERMS: readonly ProtocolTerm[] = [
     group: 'error-messages',
   },
   {
-    term: '--max só vale com --medir',
-    source: '.agents/skills/implementar-fila/painel/painel.py',
-    group: 'error-messages',
-  },
-  {
     term: "--fonte só aceita get_session, veio '{a.fonte}'",
     source: '.agents/skills/implementar-fila/painel/painel.py',
     group: 'error-messages',
   },
   {
     term: '--fonte não vale com --medir (a fonte vem do script)',
-    source: '.agents/skills/implementar-fila/painel/painel.py',
-    group: 'error-messages',
-  },
-  {
-    term: '--medir precisa de --max <max_tokens> (o do get_session sem session_id)',
-    source: '.agents/skills/implementar-fila/painel/painel.py',
-    group: 'error-messages',
-  },
-  {
-    term: "--max precisa ser um inteiro positivo, veio '{a.max}'",
-    source: '.agents/skills/implementar-fila/painel/painel.py',
-    group: 'error-messages',
-  },
-  {
-    term: "pct precisa ser inteiro de 0 a 100, veio '{raw}'",
     source: '.agents/skills/implementar-fila/painel/painel.py',
     group: 'error-messages',
   },

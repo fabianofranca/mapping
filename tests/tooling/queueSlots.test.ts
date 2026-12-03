@@ -1,6 +1,6 @@
 // @vitest-environment node
 // Phases VG1 and VG2 (stage #1440). VG1: the panel computes the "Vagas k/N" note with the reason for each `ready`
-// that has not started, says which ones start now and keeps the coordinator's context (alert above 35%).
+// that has not started, says which ones start now and keeps the coordinator's context (alert above its limit).
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -257,26 +257,28 @@ describe('painel.py — vagas (VG1, #1440)', () => {
     expect(run('show', dir)).toContain('começar agora: #2');
   });
 
-  it('context writes meta.context and contextAt; an integer from 0 to 100, otherwise a usage error (code 2)', () => {
-    run('context', dir, '55');
-    expect(json('meta')[0]?.context).toBe(55);
+  it('context writes contextTokens, contextLimit and contextAt; an integer from 0 up, with a threshold, otherwise a usage error (code 2)', () => {
+    run('context', dir, '55000', '--threshold', '367000');
+    expect(json('meta')[0]?.contextTokens).toBe(55_000);
+    expect(json('meta')[0]?.contextLimit).toBe(287_000);
     expect(json('meta')[0]?.contextAt).toBe(NOW);
-    for (const bad of ['101', '-1', 'x', '5.5', '']) {
-      expect(runRaw('context', dir, bad).status).toBe(2);
+    for (const bad of ['-1', 'x', '5.5', '55%', '']) {
+      expect(runRaw('context', dir, bad, '--threshold', '367000').status).toBe(2);
     }
+    expect(runRaw('context', dir, '55000').status).toBe(2);
   });
 
-  it('show: contexto — no record, 35% without an alert, 36% with the switch alert', () => {
+  it('show: contexto — no record, the limit without an alert, one token above it with the switch alert', () => {
     expect(run('show', dir)).toContain('contexto: —');
-    run('context', dir, '35');
+    run('context', dir, '350000', '--max', '1000000');
     const ok = run('show', dir);
     expect(ok).toContain(
-      `contexto: 35% (${NOW}, manual) — medido à mão: meça com context --medir`,
+      `contexto: 350000 of 350000 tokens (${NOW}, manual) — medido à mão: meça com context --medir`,
     );
     expect(ok).not.toContain('troque de sessão');
-    run('context', dir, '36');
+    run('context', dir, '350001', '--max', '1000000');
     expect(run('show', dir)).toContain(
-      `contexto: 36% (${NOW}, manual) — acima de 35%: troque de sessão agora ("Troca de sessão") — medido à mão: meça com context --medir`,
+      `contexto: 350001 of 350000 tokens (${NOW}, manual) — above the limit: troque de sessão agora ("Troca de sessão") — medido à mão: meça com context --medir`,
     );
   });
 

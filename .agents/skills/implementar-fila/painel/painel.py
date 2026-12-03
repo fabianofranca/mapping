@@ -6,10 +6,12 @@ Each command prints, at the end, `alterados: <files written>`; `apply`, a lone `
 `começar agora:` line of `show` (stage #2480, computed on the state just written), only when it is not `nenhuma`.
 The note "Vagas k/N" (meta.vagas) is recalculated on every write, from the fichas (`plan`),
 from `meta.paralelo` (`start --paralelo N`) and from `meta.merged` (`merged`); `context` keeps the coordinator's
-context: `context --medir --max <n>` measures it with `scripts/ci/contextUsage.mjs` and writes the `pct` with the source
-(`sessao`/`recente`); `context <pct> [--fonte get_session]` is the number given by hand (source `manual`, or `get_session`).
-`show` prints `vagas:`, `começar agora:`, `contexto: <pct>% (<when>, <source>)`, with the alert above
-CONTEXT_LIMIT and the notices for a hand-given measure and for a stale measure (older than CONTEXT_STALE_MINUTES).
+context in tokens (#3635): `context --medir --threshold <n>` measures it with `scripts/ci/contextUsage.mjs` and writes the tokens and
+the limit `min(COORDINATOR_CEILING, n - AUTOCOMPACT_MARGIN)` with the source (`sessao`/`recente`); `<n>` is the autocompact threshold
+of `read-session`, or its `max_tokens` when it has none (`--max <n>` is the same value, kept for old calls);
+`context <tokens> (--threshold <n> | --max <n>) [--fonte get_session]` is the number given by hand (source `manual`, or `get_session`).
+`show` prints `vagas:`, `começar agora:`, `contexto: <tokens> of <limit> tokens (<when>, <source>)`, with the alert above the
+limit and the notices for a hand-given measure and for a stale measure (older than CONTEXT_STALE_MINUTES).
 Incomplete ficha (decision 11 of #1532): `dep`, `toca` or `fases` set to `?` (or `dep` and `toca` without the field) gives the reason
 `ficha incompleta (<fields>)` and goes into `fichas a refazer:` of `show`; a stage started with `toca=?` keeps conflicting
 with every candidate (`arquivo ? com #N`). The `toca=` lists files and sections (#1812): a file, a file pattern
@@ -264,7 +266,8 @@ KINDS = ["etapa", "bug", "patch", "via-rapida"]
 STAGES = ["", "Fases", "Testador", "Correção", "Fechamento", "Mesclada"]
 FILES = ["queue", "meta", "log"]
 SESSION_KINDS = ["fase", "correção", "testador", "reteste", "fechamento", "coordenador", "supervisor", "via-rapida", "sincronização"]
-CONTEXT_LIMIT = 35
+COORDINATOR_CEILING = 350000  # the coordinator's switch ceiling in tokens (decision 6 of #3635)
+AUTOCOMPACT_MARGIN = 80000  # tokens kept below the autocompact threshold; equals the one of scripts/ci/contextUsage.mjs
 CONTEXT_STALE_MINUTES = 70  # a context measure older than this is flagged by `show` (decision 5 of #1874)
 CONTEXT_MEASURE_TIMEOUT = 30  # seconds for `contextUsage.mjs` to answer
 MEASURE_HINT = "meça com context --medir"
@@ -2004,67 +2007,80 @@ def parse_key_values(text):
     return values
 
 
-def measure_context(max_tokens):
-    """Runs `scripts/ci/contextUsage.mjs --max <n>` and returns the keys of the output (`pct`, `contexto`, `fonte`);
-    fails with `Erro`, writing nothing, with no measure or with the script broken (decision 2 of #1874)."""
+def measure_context(threshold):
+    """Runs `scripts/ci/contextUsage.mjs --teto <ceiling> --threshold <n>` and returns the keys of the output (`contexto`, `limit`,
+    `fonte`); fails with `Erro`, writing nothing, with no measure or with the script broken (decision 2 of #1874, decision 6 of #3635)."""
     root = repo_root()
     script = os.path.join(root, "scripts", "ci", "contextUsage.mjs") if root else None
     if not script or not os.path.isfile(script):
         raise Erro(f"não achei scripts/ci/contextUsage.mjs (procurei em {script or 'nenhuma raiz de repositório'})")
     try:
-        out = subprocess.run(["node", script, "--max", str(max_tokens)], capture_output=True, text=True,
-                             timeout=CONTEXT_MEASURE_TIMEOUT)
+        out = subprocess.run(["node", script, "--teto", str(COORDINATOR_CEILING), "--threshold", str(threshold)],
+                             capture_output=True, text=True, timeout=CONTEXT_MEASURE_TIMEOUT)
     except (OSError, subprocess.SubprocessError) as e:
         raise Erro(f"não consegui rodar {script}: {e}")
     values = parse_key_values(out.stdout)
     if out.returncode == 1:
         raise Erro(f"sem medida ({values.get('motivo', 'sem motivo')}): "
-                   "grave o used_tokens do get_session com context <pasta> <pct> --fonte get_session")
-    if out.returncode != 0 or not re.fullmatch("[0-9]+", values.get("pct", "")):
+                   "grave o used_tokens do get_session com context <pasta> <tokens> --fonte get_session --threshold <n>")
+    if out.returncode != 0 or not all(re.fullmatch("[0-9]+", values.get(k, "")) for k in ("contexto", "limit")):
         raise Erro(f"a medida falhou (código {out.returncode}): {(out.stderr or out.stdout).strip()}")
     return values
 
 
+def check_threshold(raw, flag):
+    """The window of the limit: an integer above AUTOCOMPACT_MARGIN (the `autocompact_state.threshold` of `read-session`, or its
+    `max_tokens`)."""
+    if not re.fullmatch("[0-9]+", raw) or int(raw) <= AUTOCOMPACT_MARGIN:
+        raise Erro(f"{flag} needs an integer above {AUTOCOMPACT_MARGIN}, but got '{raw}'")
+    return int(raw)
+
+
+def context_threshold(a):
+    """The `--threshold <n>` or `--max <n>` of `context` (the same value; both together is a usage error)."""
+    if a.threshold is not None and a.max is not None:
+        raise Erro("--threshold and --max are the same value: use only one")
+    if a.threshold is None and a.max is None:
+        raise Erro("use --threshold <n> (the autocompact_state.threshold of get_session without session_id, or its max_tokens without it)")
+    return check_threshold(*((a.threshold, "--threshold") if a.threshold is not None else (a.max, "--max")))
+
+
 def context_request(a):
-    """What `context` writes: `(pct, fonte, medida)`, with the measure only on `--medir` (decisions 1 to 3 of #1874)."""
-    if a.medir == (a.pct is not None):
-        raise Erro("use context <pasta> <pct> [--fonte get_session] ou context <pasta> --medir --max <n>")
-    if not a.medir:
-        if a.max is not None:
-            raise Erro("--max só vale com --medir")
-        if a.fonte not in (None, "get_session"):
-            raise Erro(f"--fonte só aceita get_session, veio '{a.fonte}'")
-        return check_pct(a.pct), a.fonte or "manual", None
-    if a.fonte is not None:
+    """What `context` writes: `(tokens, limit, fonte, medida)`, with the measure only on `--medir` (decisions 1 to 3 of #1874,
+    decision 6 of #3635)."""
+    if a.medir == (a.tokens is not None):
+        raise Erro("use context <folder> <tokens> (--threshold <n> | --max <n>) [--fonte get_session] "
+                   "or context <folder> --medir --threshold <n>")
+    if a.medir and a.fonte is not None:
         raise Erro("--fonte não vale com --medir (a fonte vem do script)")
-    if a.max is None:
-        raise Erro("--medir precisa de --max <max_tokens> (o do get_session sem session_id)")
-    if not re.fullmatch("[0-9]+", a.max) or int(a.max) < 1:
-        raise Erro(f"--max precisa ser um inteiro positivo, veio '{a.max}'")
-    values = measure_context(int(a.max))
-    return min(int(values["pct"]), 100), values.get("fonte", "sessao"), values
+    if not a.medir and a.fonte not in (None, "get_session"):
+        raise Erro(f"--fonte só aceita get_session, veio '{a.fonte}'")
+    tokens = None if a.medir else check_tokens(a.tokens)  # the tokens first: a bad number is the first error to show
+    threshold = context_threshold(a)
+    if a.medir:
+        values = measure_context(threshold)
+        return int(values["contexto"]), int(values["limit"]), values.get("fonte", "sessao"), values
+    return tokens, min(COORDINATOR_CEILING, threshold - AUTOCOMPACT_MARGIN), a.fonte or "manual", None
 
 
-def check_pct(raw):
-    try:
-        pct = int(raw)
-    except ValueError:
-        raise Erro(f"pct precisa ser inteiro de 0 a 100, veio '{raw}'")
-    if not 0 <= pct <= 100:
-        raise Erro(f"pct precisa ser inteiro de 0 a 100, veio '{raw}'")
-    return pct
+def check_tokens(raw):
+    if not re.fullmatch("[0-9]+", raw):
+        raise Erro(f"tokens needs an integer from 0 (the used_tokens of get_session), but got '{raw}'")
+    return int(raw)
 
 
 def cmd_context(a):
     s = open_session(a.dir)
-    pct, fonte, measured = context_request(a)
+    tokens, limit, fonte, measured = context_request(a)
     m = s.get("meta")[0]
-    m["context"] = pct
+    m.pop("context", None)  # the legacy percentage (before #3635)
+    m["contextTokens"] = tokens
+    m["contextLimit"] = limit
     m["contextAt"] = now()
     m["contextFonte"] = fonte
     s.touch("meta")
     if measured:
-        print(f"medido: pct={pct} contexto={measured.get('contexto', '?')} fonte={fonte}")
+        print(f"medido: contexto={tokens} limit={limit} fonte={fonte}")
     s.commit(quiet=True)  # the context alone does not make the hourly check publish
 
 
@@ -6683,10 +6699,10 @@ def minutes_since(iso):
 
 def context_notes(meta):
     """The notices of the `contexto:` line of `show`, in this order: the switch alert (the action), the hand-given measure and the
-    stale measure (decision 5 of #1874). Only if the `meta` has `context`."""
+    stale measure (decision 5 of #1874, decision 7 of #3635). Only if the `meta` has `contextTokens`."""
     notes = []
-    if meta["context"] > CONTEXT_LIMIT:
-        notes.append(f"acima de {CONTEXT_LIMIT}%: troque de sessão agora (\"Troca de sessão\")")
+    if meta["contextTokens"] > meta.get("contextLimit", COORDINATOR_CEILING):
+        notes.append("above the limit: troque de sessão agora (\"Troca de sessão\")")
     if meta.get("contextFonte") in (None, "manual"):
         notes.append(f"medido à mão: {MEASURE_HINT}")
     at = meta.get("contextAt")
@@ -6934,12 +6950,12 @@ def cmd_show(a):
     print_questions(meta)
     print(f"dependem de recusada: {refused_dependents_text(q, meta)}")
     print_rules(meta)
-    ctx = meta.get("context")
-    if ctx is None:
+    ctx = meta.get("contextTokens")
+    if ctx is None:  # no record, or only the legacy percentage (before #3635): the next measure fills it in
         print("contexto: —")
     else:
-        print(f"contexto: {ctx}% ({meta.get('contextAt', '—')}, {meta.get('contextFonte') or '—'})"
-              f"{context_notes(meta)}")
+        print(f"contexto: {ctx} of {meta.get('contextLimit', COORDINATOR_CEILING)} tokens "
+              f"({meta.get('contextAt', '—')}, {meta.get('contextFonte') or '—'}){context_notes(meta)}")
     for r in q:
         if r["status"] == "em andamento":
             early = f" · cedo: {', '.join(r['cedo'].split())}" if r.get("cedo") else ""
@@ -7030,11 +7046,12 @@ def build_parser():
     sp.add_argument("--nenhuma", action="store_true", help="base: there is no baseline (the verdict stays `sem base` without asking again)")
     sp = add("merged", cmd_merged, "records a stage merged into main (without repeating)")
     sp.add_argument("issue")
-    sp = add("context", cmd_context, "records the coordinator's context: <pct> [--fonte get_session] (by hand, source manual) or --medir --max <max_tokens> (measures with scripts/ci/contextUsage.mjs and writes the source)")
-    sp.add_argument("pct", nargs="?")
+    sp = add("context", cmd_context, "records the coordinator's context in tokens with its limit: --medir --threshold <n> (measures with scripts/ci/contextUsage.mjs and writes the source) or <tokens> --threshold <n> [--fonte get_session] (by hand, source manual)")
+    sp.add_argument("tokens", nargs="?", help="the used_tokens of get_session without session_id (by hand, without --medir)")
     sp.add_argument("--medir", action="store_true", help="measures the session's own context with contextUsage.mjs")
-    sp.add_argument("--max", help="max_tokens of get_session without session_id (only with --medir)")
-    sp.add_argument("--fonte", help="get_session: the pct comes from the used_tokens of get_session (only with <pct>)")
+    sp.add_argument("--threshold", help="autocompact_state.threshold of get_session without session_id, or its max_tokens when it has none; the limit is min(350000, n - 80000)")
+    sp.add_argument("--max", help="the same value as --threshold (kept for old calls)")
+    sp.add_argument("--fonte", help="get_session: the tokens come from the used_tokens of get_session (only with <tokens>)")
     sp = add("role", cmd_role, "records the current session of a role (coordenador|supervisor) [link=<url>]; n adds 1; an id already registered changes nothing")
     sp.add_argument("role")
     sp.add_argument("session")
