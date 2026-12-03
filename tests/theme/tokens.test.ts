@@ -17,6 +17,8 @@ const FAMILIES: Record<string, readonly string[]> = {
     'cv-select-secondary',
     'cv-invalid',
     'cv-warning',
+    'cv-review-in',
+    'cv-review-out',
     'cv-name-tag',
   ],
   layers: ['layer-01', 'layer-10'],
@@ -92,6 +94,12 @@ describe('tokens', () => {
     expect(tokenValue('size-app-min-height', 'light')).toBe('720px');
     // No density switch by width: the tokens CSS has no width media query.
     expect(css).not.toMatch(/@media \((?:min|max)-width/);
+  });
+
+  it('size-review-thumb is the size of the Before/After thumbnails and the sketch (stage #3206, RV6)', () => {
+    expect(tokenValue('size-review-thumb', 'light')).toBe('132px');
+    expect(tokenValue('size-review-thumb', 'dark')).toBe('132px');
+    expect(css).toContain('--size-review-thumb: 132px');
   });
 
   it('token names are valid as a CSS variable', () => {

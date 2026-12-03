@@ -7,7 +7,7 @@ import { buildCatalog, findEntry } from '../../src/model/catalog';
 import { absoluteBoxes, walk } from '../../src/model/components/scene';
 import type { PathNode, SceneNode, TextNode } from '../../src/model/components/scene';
 import { compositeOver, expectComposite } from '../support/material3Composite';
-import { drawIn, files, solid, spec } from '../support/material3Library';
+import { drawIn, files, solid, plainTokens } from '../support/material3Library';
 
 const catalog = buildCatalog(files);
 const entryOf = (id: string) => findEntry(catalog, id)!;
@@ -21,7 +21,7 @@ const both = (id: string, values: Values) => ({
   dark: draw(id, values, 'dark'),
 });
 
-const tokens = spec.tokens!.values as Record<string, unknown>;
+const tokens = plainTokens;
 /** Value of the specialization token in the mode (color or number). */
 const tok = (name: string, mode: Mode): string => {
   const value = tokens[name] as string | number | Record<Mode, string>;

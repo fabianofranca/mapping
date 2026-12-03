@@ -52,6 +52,7 @@ const FILES = [
             ['panel', [{ key: 'ink', type: 'string' }]],
             ['shell', []],
             ['label', []],
+            ['wrap', []],
             ['dot', []],
           ].map(([id, fields]) => ({
             id,
@@ -87,6 +88,21 @@ const FILES = [
             color: { $provided: 'ink', default: '#999999' },
           },
         ],
+      },
+    }),
+  },
+  {
+    // Draws a `label` through a `component` node: the inner text reads `ink` from the ancestor markings.
+    path: 'components/wrap.json',
+    text: JSON.stringify({
+      ...header,
+      id: 'wrap',
+      name: 'wrap',
+      size: { width: 100, height: 40 },
+      template: {
+        type: 'frame',
+        layout: { type: 'none' },
+        children: [{ type: 'component', id: 'label', width: 100, height: 40 }],
       },
     }),
   },
@@ -127,6 +143,8 @@ const SCREEN: Screen = {
     { id: 'L', typeId: 'label', box: box(0), values: {}, parentId: 'S' },
     { id: 'D', typeId: 'dot', box: box(0), values: {}, parentId: 'P' },
     { id: 'Q', typeId: 'label', box: box(400), values: {} },
+    { id: 'W', typeId: 'wrap', box: box(100), values: {}, parentId: 'S' },
+    { id: 'X', typeId: 'wrap', box: box(500), values: {} },
   ],
 };
 
@@ -178,5 +196,27 @@ describe('ScreenRenderer: inherited color', () => {
     expect(renderer.nodeOf('L')?.children[0]).not.toBe(before.get('L'));
     for (const id of ['S', 'D', 'Q'])
       expect(renderer.nodeOf(id)?.children[0]).toBe(before.get(id));
+  });
+});
+
+describe('ScreenRenderer: inherited color through a component node (decision 10 of #3286)', () => {
+  it('the inner component of a node gets the ancestor color (crossing the parent that offers nothing)', () => {
+    const { renderer, textColor } = setup();
+    renderer.update(library, SCREEN);
+    expect(textColor('W')).toBe('#0000ff');
+    // Without an ancestor that provides it (screen level): the default.
+    expect(textColor('X')).toBe('#999999');
+  });
+
+  it("changing the parent's field redraws the marking whose inner component reads it", () => {
+    const { renderer, textColor } = setup();
+    renderer.update(library, SCREEN);
+    const before = renderer.nodeOf('W')?.children[0];
+    const sibling = renderer.nodeOf('D')?.children[0];
+    renderer.update(library, withInk(SCREEN, '#ff0000'));
+    expect(textColor('W')).toBe('#ff0000');
+    expect(textColor('X')).toBe('#999999');
+    expect(renderer.nodeOf('W')?.children[0]).not.toBe(before);
+    expect(renderer.nodeOf('D')?.children[0]).toBe(sibling);
   });
 });

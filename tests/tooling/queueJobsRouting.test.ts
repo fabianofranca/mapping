@@ -322,7 +322,7 @@ describe('JL2: next --tool, capabilities, tiers, max_slots and routing (decision
 });
 
 describe('JL2: pin, pin --clear, apply integration and missing capability warning (decision 11)', () => {
-  it('pins and unpins rows, logs changes, rejects unknown tools, overrides routing filters, respects capabilities/tiers, works in apply, and warns in jobs', () => {
+  it('pins and unpins rows, logs changes, rejects unknown tools, overrides routing filters, respects capabilities/tiers and the pin scope, and works in apply', () => {
     const store = initBoardOnStore({
       'tool-a': {
         max_slots: 2,
@@ -330,7 +330,10 @@ describe('JL2: pin, pin --clear, apply integration and missing capability warnin
         tiers: ['standard'],
         routing: {
           mode: 'only',
-          job_kinds: ['fix'],
+          // RP2 (decision 2 of #3404): a pin applies only to the kinds listed here, so `phase` is listed and
+          // `issue_kinds` is what the pin overrides.
+          job_kinds: ['phase', 'fix'],
+          issue_kinds: ['bug'],
         },
       },
       'tool-b': {
@@ -374,7 +377,7 @@ describe('JL2: pin, pin --clear, apply integration and missing capability warnin
       log.some((entry) => entry.text.includes('#301') && entry.text.includes('tool-a')),
     ).toBe(true);
 
-    // Pin overrides tool-a's routing.mode=only (job_kinds=['fix']) -> tool-a gets 301-phase-P1
+    // Pin overrides tool-a's routing.mode=only (issue_kinds=['bug']) -> tool-a gets 301-phase-P1
     const rA = runPainel('next', store, '--tool', 'tool-a');
     expect(rA.status, rA.stderr).toBe(0);
     expect(rA.stdout.trim()).toContain('next: 301-phase-P1');
@@ -384,12 +387,13 @@ describe('JL2: pin, pin --clear, apply integration and missing capability warnin
     expect(rB.status, rB.stderr).toBe(0);
     expect(rB.stdout.trim()).toContain('next: 302-tester');
 
-    // Pin #302 (tester, requires browser-xvfb) to tool-a (lacks browser-xvfb):
-    // jobs prints `pinned to tool-a: missing browser-xvfb` and next refuses to offer it to tool-a
+    // Pin #302 (tester, requires browser-xvfb) to tool-a (lacks browser-xvfb): the tester is not in tool-a's
+    // job_kinds, so the pin does not apply to it (decision 2 of #3404): `jobs` prints no `pinned to` warning for it
+    // (the warning for a listed kind is in queueJobsRunner.test.ts)
     expect(runPainel('pin', stateDir, '#302', 'tool-a').status).toBe(0);
     const jobsOut = runPainel('jobs', store);
     expect(jobsOut.status, jobsOut.stderr).toBe(0);
-    expect(jobsOut.stdout).toContain('pinned to tool-a: missing browser-xvfb');
+    expect(jobsOut.stdout).not.toContain('pinned to tool-a');
 
     // Clear pin on #301 -> tool-a no longer matches #301 (routing.mode=only) nor #302 (missing cap)
     const clearRes = runPainel('pin', stateDir, '#301', '--clear');

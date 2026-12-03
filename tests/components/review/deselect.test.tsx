@@ -5,7 +5,7 @@ import { t } from '../../../src/i18n';
 import { locale } from '../../../src/store/settings';
 import { ReviewPanel } from '../../../src/ui/review/ReviewPanel';
 import { richScenario } from '../../store/proposalHarness';
-import { openReviewHarness, renderInEditor } from './reviewHarness';
+import { openAllFields, openReviewHarness, renderInEditor } from './reviewHarness';
 
 // The review Details follow the selection: clearing the selection (clicking the canvas or
 // Tree background) takes the review to the proposal level, instead of leaving the last item
@@ -32,6 +32,7 @@ describe('review Details without selection', () => {
       h.ui.selection.value = { kind: 'marking', id: 'M1' };
     });
     expect(h.review.selected.value).toEqual({ level: 'item', id: 'M1' });
+    openAllFields();
     expect(screen.getByRole('textbox', { name: 'Name' })).toBeTruthy();
     act(() => {
       h.ui.selection.value = null;

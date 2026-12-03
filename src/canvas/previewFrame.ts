@@ -63,3 +63,51 @@ export function previewViewport(project: Project, itemId: string, size: Size): V
     scale,
   };
 }
+
+/** Screen pixels left around a given `frame` rectangle in the viewport (the margin is in the frame). */
+export const PREVIEW_FRAME_PADDING = 4;
+
+/** Smallest margin, in canvas units, that `previewFrameRect` adds around the rectangles. */
+export const PREVIEW_FRAME_MIN_MARGIN = 16;
+
+/**
+ * The frame of a Before/After preview (stage #3206, RV6, decision 10): the union of the rectangles
+ * (the old and the new one of an item) plus a margin of half the larger side (at least
+ * `PREVIEW_FRAME_MIN_MARGIN`), so the surroundings stay recognizable. Both thumbnails take the same
+ * frame, hence the same scale. `null` with no rectangle.
+ */
+export function previewFrameRect(rects: readonly Rect[]): Rect | null {
+  const first = rects[0];
+  if (!first) return null;
+  let left = first.x;
+  let top = first.y;
+  let right = first.x + first.width;
+  let bottom = first.y + first.height;
+  for (const r of rects) {
+    left = Math.min(left, r.x);
+    top = Math.min(top, r.y);
+    right = Math.max(right, r.x + r.width);
+    bottom = Math.max(bottom, r.y + r.height);
+  }
+  const margin = Math.max(
+    PREVIEW_FRAME_MIN_MARGIN,
+    Math.max(right - left, bottom - top) / 2,
+  );
+  return {
+    x: left - margin,
+    y: top - margin,
+    width: right - left + 2 * margin,
+    height: bottom - top + 2 * margin,
+  };
+}
+
+/** The viewport that fits `frame` whole in `size`, centered, never above 1. */
+export function frameViewport(frame: Rect, size: Size): Viewport {
+  const fit = fitRect(frame, size, PREVIEW_FRAME_PADDING);
+  const scale = clampZoom(Math.min(fit.scale, 1));
+  return {
+    x: size.width / 2 - (frame.x + frame.width / 2) * scale,
+    y: size.height / 2 - (frame.y + frame.height / 2) * scale,
+    scale,
+  };
+}

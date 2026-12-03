@@ -147,14 +147,20 @@ describe('navigation to the selected change', () => {
       await user.keyboard('{ArrowDown}');
     }
     expect(h.review.selected.value).toEqual({ level: 'change', id: name.id });
-    const nameMark = await screen.findByRole('button', { name: /^Name: changed/ });
-    expect(nameMark.getAttribute('aria-current')).toBe('true');
+    // The form is closed: the change's What changes row is highlighted, focus stays in the list.
+    const row = await waitFor(() => {
+      const found = document.querySelector<HTMLElement>(
+        `.what-changes-row[data-change="${name.id}"]`,
+      );
+      expect(found).not.toBeNull();
+      return found as HTMLElement;
+    });
+    expect(row.classList.contains('is-target')).toBe(true);
     expect(document.activeElement).toBe(tree);
     expect(screen.queryByRole('dialog')).toBeNull();
-    // Enter on the selected change moves focus to the marker and opens the popover.
+    // Enter on the selected change moves focus to the row.
     await user.keyboard('{Enter}');
-    await waitFor(() => expect(document.activeElement).toBe(nameMark));
-    expect(screen.getByRole('dialog', { name: 'Name · changed' })).toBeTruthy();
+    await waitFor(() => expect(document.activeElement).toBe(row));
   });
 
   it('large item: opens the collapsed layer and what goes past "Show more"', async () => {

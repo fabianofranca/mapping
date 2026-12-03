@@ -18,12 +18,13 @@ interface TreeWindowProps {
 export function TreeWindow({ onSelect }: TreeWindowProps) {
   const { review, ui } = useEditor();
   const body = useRef<HTMLDivElement>(null);
-  const shown = review.derived.shownProject;
-  const project = shown.value;
+  // In the Both view the Tree also lists what the proposal removes, struck, in its place.
+  const shown = review.derived.shownTree;
+  const tree = shown.value;
   const selection = ui.selection.value;
 
   const locate = () => {
-    revealInTree(ui, shown.peek(), ui.selection.peek());
+    revealInTree(ui, shown.peek()?.project ?? null, ui.selection.peek());
     afterPaint(() => scrollToSelected(body.current, true));
   };
 
@@ -41,14 +42,19 @@ export function TreeWindow({ onSelect }: TreeWindowProps) {
           <IconButton
             icon="collapseAll"
             label={t('tree.collapseAll')}
-            onClick={() => collapseTree(ui, shown.peek())}
+            onClick={() => collapseTree(ui, shown.peek()?.project ?? null)}
           />
         </>
       }
     >
       <div ref={body}>
-        {project && (
-          <MarkingTree project={project} selection={selection} onSelect={onSelect} />
+        {tree && (
+          <MarkingTree
+            project={tree.project}
+            selection={selection}
+            onSelect={onSelect}
+            removed={tree.removed}
+          />
         )}
       </div>
     </ToolWindow>

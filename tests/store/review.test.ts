@@ -67,7 +67,7 @@ describe('opening the review', () => {
       level: 'change',
       id: proposal.changes[0]?.id,
     });
-    expect(review.view.value).toBe('proposed');
+    expect(review.view.value).toBe('both');
     expect(session.store.reviewing.value).toBe(true);
     // Every project edit is refused, including gestures and undo.
     expect(session.actions.renameProject('Other')).toEqual({
@@ -658,7 +658,7 @@ describe('resume per copy and v2 blob', () => {
   const blob = () => JSON.parse(localStorage.getItem(RESUME_KEY) ?? 'null');
   const v1Entry = {
     selected: { level: 'item', id: 'M4' },
-    view: 'current',
+    view: 'before',
     filters: {
       types: [],
       imageId: null,
@@ -721,6 +721,32 @@ describe('resume per copy and v2 blob', () => {
     expect(again.review.filters.value.decision).toBe('undecided');
   });
 
+  it.each([
+    ['current', 'before'],
+    ['proposed', 'both'],
+    ['both', 'both'],
+    ['before', 'before'],
+    ['after', 'after'],
+  ])(
+    'a resume blob with view `%s` reopens on %s (stage #3206)',
+    async (stored, expected) => {
+      const { proposal } = richScenario();
+      localStorage.setItem(
+        RESUME_KEY,
+        JSON.stringify({
+          v: 2,
+          seen: ['copy-v|P1'],
+          resume: { 'copy-v|P1': { ...v1Entry, view: stored } },
+        }),
+      );
+      const { review } = await openHarness({ proposals: [proposal], copyId: 'copy-v' });
+      review.open('P1');
+      expect(review.view.value).toBe(expected);
+      review.close();
+      expect(blob().resume['copy-v|P1'].view).toBe(expected);
+    },
+  );
+
   it('the key is `copyId|proposalId` and the blob has `v: 2`, `seen` and `resume`', async () => {
     const { proposal } = richScenario();
     const { review } = await openHarness({ proposals: [proposal], copyId: 'copy-x' });
@@ -736,7 +762,7 @@ describe('resume per copy and v2 blob', () => {
     }
     expect(stored.resume['copy-x|P1']).toMatchObject({
       selected: { level: 'item', id: 'M4' },
-      view: 'proposed',
+      view: 'both',
       knownConflicts: [],
     });
   });
@@ -852,7 +878,7 @@ describe('resume per copy and v2 blob', () => {
     expect(review.derived.freshIds.value).toEqual(['P1']);
     // The first opening in this copy does not mark a new conflict (there is nothing to compare with).
     expect(review.open('P1')).toEqual({ ok: true, resumed: 'none', newConflicts: 0 });
-    expect(review.view.value).toBe('proposed');
+    expect(review.view.value).toBe('both');
     expect(review.selected.value).toEqual({
       level: 'change',
       id: proposal.changes[0]?.id,
@@ -958,7 +984,7 @@ describe('resume per copy and v2 blob', () => {
     const seen = review.seen.value;
     const rows = review.derived.rows.value;
     review.select({ level: 'item', id: 'M4' });
-    review.setView('current');
+    review.setView('before');
     review.step('pending', 1);
     review.setFilters({ decision: 'undecided' });
     expect(review.seen.value).toBe(seen);
@@ -972,10 +998,10 @@ describe('resume per copy and v2 blob', () => {
     const { review } = await openHarness({ proposals: [proposal], copyId: 'c' });
     review.open('P1');
     review.setFilters({ layerId: 'L3' });
-    review.setView('current');
+    review.setView('before');
     review.close();
     expect(review.open('P1')).toMatchObject({ resumed: 'full' });
-    expect(review.view.value).toBe('current');
+    expect(review.view.value).toBe('before');
     expect(review.filters.value.layerId).toBe('L3');
     review.close();
     // A layer that exists neither in the current nor in the preview leaves the filter.
@@ -1009,7 +1035,7 @@ describe('resume the review', () => {
     const first = await openHarness({ proposals: [proposal], copyId: 'c' });
     first.review.open('P1');
     first.review.select({ level: 'item', id: 'M5' });
-    first.review.setView('current');
+    first.review.setView('before');
     first.review.setFilters({
       types: ['created', 'moved'],
       decision: 'undecided',
@@ -1026,7 +1052,7 @@ describe('resume the review', () => {
     const reopened = second.review.open('P1');
     expect(reopened).toMatchObject({ ok: true, resumed: 'full' });
     expect(second.review.selected.value).toEqual({ level: 'item', id: 'M5' });
-    expect(second.review.view.value).toBe('current');
+    expect(second.review.view.value).toBe('before');
     expect(second.review.filters.value).toMatchObject({
       types: ['created', 'moved'],
       decision: 'undecided',

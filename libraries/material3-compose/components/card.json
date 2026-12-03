@@ -9,9 +9,30 @@
     "height": 244
   },
   "sizing": {
-    "width": "fill",
-    "height": "hug"
+    "width": {
+      "$switch": "width",
+      "cases": {
+        "wrap": "hug",
+        "fill": "fill",
+        "fixed": {
+          "$field": "fixedWidth"
+        }
+      },
+      "default": "hug"
+    },
+    "height": {
+      "$switch": "height",
+      "cases": {
+        "wrap": "hug",
+        "fill": "fill",
+        "fixed": {
+          "$field": "fixedHeight"
+        }
+      },
+      "default": "hug"
+    }
   },
+  "weight": { "$field": "weight" },
   "preview": {
     "title": "Praia do Rosa",
     "subtitle": "Santa Catarina",
@@ -62,6 +83,7 @@
     },
     "shadow": [
       {
+        "$token": "elevation-1-point",
         "color": {
           "$if": {
             "$or": [
@@ -107,18 +129,10 @@
             "$token": "elevation-point-shadow"
           },
           "else": "none"
-        },
-        "y": {
-          "$token": "elevation-1-point-y"
-        },
-        "blur": {
-          "$token": "elevation-1-point-blur"
-        },
-        "spread": {
-          "$token": "elevation-1-point-spread"
         }
       },
       {
+        "$token": "elevation-1-ambient",
         "color": {
           "$if": {
             "$or": [
@@ -164,15 +178,6 @@
             "$token": "elevation-ambient-shadow"
           },
           "else": "none"
-        },
-        "y": {
-          "$token": "elevation-1-ambient-y"
-        },
-        "blur": {
-          "$token": "elevation-1-ambient-blur"
-        },
-        "spread": {
-          "$token": "elevation-1-ambient-spread"
         }
       }
     ],
@@ -212,32 +217,10 @@
         },
         "shadow": [
           {
-            "color": {
-              "$token": "elevation-point-shadow"
-            },
-            "y": {
-              "$token": "elevation-2-point-y"
-            },
-            "blur": {
-              "$token": "elevation-2-point-blur"
-            },
-            "spread": {
-              "$token": "elevation-2-point-spread"
-            }
+            "$token": "elevation-2-point"
           },
           {
-            "color": {
-              "$token": "elevation-ambient-shadow"
-            },
-            "y": {
-              "$token": "elevation-2-ambient-y"
-            },
-            "blur": {
-              "$token": "elevation-2-ambient-blur"
-            },
-            "spread": {
-              "$token": "elevation-2-ambient-spread"
-            }
+            "$token": "elevation-2-ambient"
           }
         ]
       },
@@ -280,32 +263,10 @@
         },
         "shadow": [
           {
-            "color": {
-              "$token": "elevation-point-shadow"
-            },
-            "y": {
-              "$token": "elevation-3-point-y"
-            },
-            "blur": {
-              "$token": "elevation-3-point-blur"
-            },
-            "spread": {
-              "$token": "elevation-3-point-spread"
-            }
+            "$token": "elevation-3-point"
           },
           {
-            "color": {
-              "$token": "elevation-ambient-shadow"
-            },
-            "y": {
-              "$token": "elevation-3-ambient-y"
-            },
-            "blur": {
-              "$token": "elevation-3-ambient-blur"
-            },
-            "spread": {
-              "$token": "elevation-3-ambient-spread"
-            }
+            "$token": "elevation-3-ambient"
           }
         ],
         "stroke": {
@@ -354,32 +315,10 @@
         },
         "shadow": [
           {
-            "color": {
-              "$token": "elevation-point-shadow"
-            },
-            "y": {
-              "$token": "elevation-4-point-y"
-            },
-            "blur": {
-              "$token": "elevation-4-point-blur"
-            },
-            "spread": {
-              "$token": "elevation-4-point-spread"
-            }
+            "$token": "elevation-4-point"
           },
           {
-            "color": {
-              "$token": "elevation-ambient-shadow"
-            },
-            "y": {
-              "$token": "elevation-4-ambient-y"
-            },
-            "blur": {
-              "$token": "elevation-4-ambient-blur"
-            },
-            "spread": {
-              "$token": "elevation-4-ambient-spread"
-            }
+            "$token": "elevation-4-ambient"
           }
         ]
       },
@@ -440,18 +379,7 @@
                       "default": "Title"
                     },
                     "font": {
-                      "size": {
-                        "$token": "title-medium-size"
-                      },
-                      "weight": {
-                        "$token": "title-medium-weight"
-                      },
-                      "lineHeight": {
-                        "$token": "title-medium-line-height"
-                      },
-                      "letterSpacing": {
-                        "$token": "title-medium-tracking"
-                      }
+                      "$token": "title-medium"
                     },
                     "color": {
                       "$token": "on-surface"
@@ -465,18 +393,7 @@
                       "$field": "subtitle"
                     },
                     "font": {
-                      "size": {
-                        "$token": "body-medium-size"
-                      },
-                      "weight": {
-                        "$token": "body-medium-weight"
-                      },
-                      "lineHeight": {
-                        "$token": "body-medium-line-height"
-                      },
-                      "letterSpacing": {
-                        "$token": "body-medium-tracking"
-                      }
+                      "$token": "body-medium"
                     },
                     "color": {
                       "$token": "on-surface-variant"
@@ -493,18 +410,7 @@
                       "$field": "supportingText"
                     },
                     "font": {
-                      "size": {
-                        "$token": "body-medium-size"
-                      },
-                      "weight": {
-                        "$token": "body-medium-weight"
-                      },
-                      "lineHeight": {
-                        "$token": "body-medium-line-height"
-                      },
-                      "letterSpacing": {
-                        "$token": "body-medium-tracking"
-                      }
+                      "$token": "body-medium"
                     },
                     "color": {
                       "$token": "on-surface-variant"

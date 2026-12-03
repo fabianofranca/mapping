@@ -140,7 +140,7 @@ describe('review: items on other pages', () => {
     });
     expect(h.review.open('P1').ok).toBe(true);
     renderInEditor(h, <Wired />);
-    act(() => h.review.setView('current'));
+    act(() => h.review.setView('before'));
     expect(h.session.perspective.open('W')).toBe(true);
     act(() => h.review.select({ level: 'item', id: 'I9' }));
     expect(h.session.perspective.id.value).toBe('W');
@@ -207,7 +207,7 @@ describe('review: a page the proposal creates', () => {
 
   it('the row of the creation opens the new page and the status bar names it', async () => {
     const h = await openCreating();
-    act(() => h.review.setView('proposed'));
+    act(() => h.review.setView('both'));
     act(() => h.review.select({ level: 'item', id: 'ID' }));
     expect(h.session.page.id.value).toBe('PGD');
     expect(await screen.findByText('Page Drafts')).toBeTruthy();
@@ -215,9 +215,9 @@ describe('review: a page the proposal creates', () => {
 
   it('the Current view goes back to the page before, with no "no longer exists" notice', async () => {
     const h = await openCreating();
-    act(() => h.review.setView('proposed'));
+    act(() => h.review.setView('both'));
     act(() => h.review.select({ level: 'item', id: 'ID' }));
-    act(() => h.review.setView('current'));
+    act(() => h.review.setView('before'));
     expect(h.session.page.id.value).toBe('PG1');
     expect(h.session.page.notice.value).toBeNull();
     expect(await screen.findByText('Page Page 1')).toBeTruthy();

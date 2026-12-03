@@ -1,6 +1,6 @@
 // @vitest-environment node
 // Stage #1532, phase FM4 (decisions 7 and 8): the panel records the current session of each role
-// (coordinator and supervisor), the coordinator switch happens at 35% and only registered ids are
+// (coordinator and supervisor), the coordinator switch happens above an absolute context limit and only registered ids are
 // archived.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -125,13 +125,16 @@ describe('painel.py role / roles (decision 7)', () => {
     run('role', dir, 'coordenador', 'session_b');
     const before = (meta().roles as Record<string, unknown>).coordenador;
     const batch = path.join(dir, 'batch.txt');
-    writeFileSync(batch, 'role coordenador session_b\ncontext 40\n');
+    writeFileSync(
+      batch,
+      'role coordenador session_b\ncontext 40000 --threshold 367000\n',
+    );
     const r = runRaw('apply', dir, batch);
     expect(r.status).toBe(0);
     expect(r.stdout).toContain('já é o registrado');
     expect(r.stdout).toContain('alterados: meta.json');
     expect(meta().roles).toEqual({ coordenador: before });
-    expect(meta().context).toBe(40);
+    expect(meta().contextTokens).toBe(40_000);
   });
 
   it('role with an id different from the registered one adds 1 and keeps the previous (#1628)', () => {
@@ -143,11 +146,11 @@ describe('painel.py role / roles (decision 7)', () => {
     ).toMatchObject({ id: 'session_c', n: 3, previous: 'session_b' });
   });
 
-  it('show: context 35 does not warn; 36 warns "acima de 35%"', () => {
-    run('context', dir, '35');
+  it('show: the limit does not warn; one token above it warns "above the limit"', () => {
+    run('context', dir, '287000', '--threshold', '367000');
     expect(run('show', dir)).not.toContain('troque de sessão');
-    run('context', dir, '36');
-    expect(run('show', dir)).toContain('acima de 35%: troque de sessão agora');
+    run('context', dir, '287001', '--threshold', '367000');
+    expect(run('show', dir)).toContain('above the limit: troque de sessão agora');
   });
 });
 
@@ -297,7 +300,7 @@ describe('implementar-fila: "Find or create", step 1, finds the panel by the pin
   });
 });
 
-describe('implementar-fila: switch at 35% and one active session per role (decisions 7 and 8)', () => {
+describe('implementar-fila: switch above the context limit and one active session per role (decisions 7 and 8)', () => {
   const skill = readFileSync('.claude/skills/implementar-fila/SKILL.md', 'utf8');
   const flow = readFileSync('docs/FLOW.md', 'utf8');
 
@@ -320,9 +323,10 @@ describe('implementar-fila: switch at 35% and one active session per role (decis
     expect(step4).toContain('only if `roles` does not list this session');
   });
 
-  it('"Session switch": 35%, successor title, role, archive-session and the check via read-session', () => {
+  it('"Session switch": the limit, successor title, role, archive-session and the check via read-session', () => {
     const switching = section(skill, '## Session switch');
-    expect(switching).toContain('Above 35%');
+    expect(switching).toContain('**Above the limit**');
+    expect(switching).not.toContain('35%');
     expect(switching).not.toContain('60%');
     expect(switching).toContain('"Fila — coordenador <n> · linhagem <d>/<limit>"');
     expect(switching).toMatch(/<d>[^\n]*`lineage\.depth`[^\n]*plus 1/);
@@ -394,15 +398,19 @@ describe('implementar-fila: switch at 35% and one active session per role (decis
     expect(owner).toMatch(/neither carries over to a successor/);
   });
 
-  it('"Fallback checks" uses 35%', () => {
+  it('"Fallback checks" switches above the limit', () => {
     const checks = skill.slice(skill.indexOf('**Fallback checks:**'));
-    expect(checks.slice(0, checks.indexOf('## '))).toContain('acima de 35%');
+    const text = checks.slice(0, checks.indexOf('## '));
+    expect(text).toContain('above the limit: troque de sessão agora');
+    expect(text).not.toContain('35%');
   });
 
-  it('"For the owner, in the three chats" says 35% and the archiving', () => {
+  it('"For the owner, in the three chats" says the absolute limit and the archiving', () => {
     const owner = section(flow, '## For the owner, in the three chats');
-    expect(owner).toMatch(/hourly check[^\n]*context[^\n]*35%/);
-    expect(owner).toMatch(/above 35%/);
+    expect(owner).toMatch(/hourly check[^\n]*context[^\n]*absolute limit/);
+    expect(owner).toContain('350 thousand tokens');
+    expect(owner).toContain('minus 80 thousand');
+    expect(owner).not.toContain('35%');
     expect(owner).not.toContain('60%');
     expect(owner).toMatch(/archives the previous/);
   });

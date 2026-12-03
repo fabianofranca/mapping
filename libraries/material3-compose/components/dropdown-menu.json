@@ -178,10 +178,10 @@
                           "$has": "value"
                         },
                         "then": {
-                          "$token": "body-small-size"
+                          "$token": "body-small.size"
                         },
                         "else": {
-                          "$token": "body-large-size"
+                          "$token": "body-large.size"
                         }
                       },
                       "weight": {
@@ -189,10 +189,10 @@
                           "$has": "value"
                         },
                         "then": {
-                          "$token": "body-small-weight"
+                          "$token": "body-small.weight"
                         },
                         "else": {
-                          "$token": "body-large-weight"
+                          "$token": "body-large.weight"
                         }
                       },
                       "lineHeight": {
@@ -200,10 +200,10 @@
                           "$has": "value"
                         },
                         "then": {
-                          "$token": "body-small-line-height"
+                          "$token": "body-small.lineHeight"
                         },
                         "else": {
-                          "$token": "body-large-line-height"
+                          "$token": "body-large.lineHeight"
                         }
                       },
                       "letterSpacing": {
@@ -211,10 +211,10 @@
                           "$has": "value"
                         },
                         "then": {
-                          "$token": "body-small-tracking"
+                          "$token": "body-small.letterSpacing"
                         },
                         "else": {
-                          "$token": "body-large-tracking"
+                          "$token": "body-large.letterSpacing"
                         }
                       },
                       "verticalAlign": "cap-middle"
@@ -255,18 +255,7 @@
                         },
                         "width": "hug",
                         "font": {
-                          "size": {
-                            "$token": "body-large-size"
-                          },
-                          "weight": {
-                            "$token": "body-large-weight"
-                          },
-                          "lineHeight": {
-                            "$token": "body-large-line-height"
-                          },
-                          "letterSpacing": {
-                            "$token": "body-large-tracking"
-                          },
+                          "$token": "body-large",
                           "wrap": "none",
                           "maxLines": 1,
                           "verticalAlign": "cap-middle"
@@ -327,32 +316,10 @@
         },
         "shadow": [
           {
-            "color": {
-              "$token": "elevation-point-shadow"
-            },
-            "y": {
-              "$token": "elevation-2-point-y"
-            },
-            "blur": {
-              "$token": "elevation-2-point-blur"
-            },
-            "spread": {
-              "$token": "elevation-2-point-spread"
-            }
+            "$token": "elevation-2-point"
           },
           {
-            "color": {
-              "$token": "elevation-ambient-shadow"
-            },
-            "y": {
-              "$token": "elevation-2-ambient-y"
-            },
-            "blur": {
-              "$token": "elevation-2-ambient-blur"
-            },
-            "spread": {
-              "$token": "elevation-2-ambient-spread"
-            }
+            "$token": "elevation-2-ambient"
           }
         ],
         "visible": {
@@ -635,18 +602,7 @@
                       },
                       "width": "fill",
                       "font": {
-                        "size": {
-                          "$token": "label-large-size"
-                        },
-                        "weight": {
-                          "$token": "label-large-weight"
-                        },
-                        "lineHeight": {
-                          "$token": "label-large-line-height"
-                        },
-                        "letterSpacing": {
-                          "$token": "label-large-tracking"
-                        },
+                        "$token": "label-large",
                         "verticalAlign": "cap-middle"
                       },
                       "color": {

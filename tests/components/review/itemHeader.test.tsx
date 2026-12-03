@@ -205,6 +205,85 @@ describe('item header', () => {
     expect(document.querySelector('strong.identity-name')?.textContent).toBe('Porta');
   });
 
+  describe('removal flags and list follow the decision state (bug #3204)', () => {
+    const removalWithOther = () => {
+      const base = sampleProject();
+      const proposal = propose(
+        base,
+        renameLayer(removeMarking(base, 'M1'), 'L2', 'Windows'),
+      );
+      return { base, proposal };
+    };
+
+    it('open proposal, removal rejected: no "Will be removed" flag, the list stays (accepting is still possible)', async () => {
+      const { base, proposal } = removalWithOther();
+      const h = await showReviewPanel(
+        { project: base, proposals: [proposal] },
+        { level: 'item', id: 'M1' },
+      );
+      expect(screen.getAllByText('Will be removed').length).toBeGreaterThan(0);
+      await act(async () => {
+        await h.review.decide({ level: 'item', id: 'M1' }, 'rejected');
+      });
+      expect(screen.queryByText('Will be removed')).toBeNull();
+      expect(screen.queryByText('Removed')).toBeNull();
+      expect(within(header()).getByText('Accepting also removes:')).toBeTruthy();
+    });
+
+    it('applied with the removal rejected: neither the flag nor the list', async () => {
+      const { base, proposal } = removalWithOther();
+      const h = await showReviewPanel(
+        { project: base, proposals: [proposal] },
+        { level: 'item', id: 'M1' },
+      );
+      await act(async () => {
+        await h.review.decide({ level: 'item', id: 'M1' }, 'rejected');
+        await h.review.decide({ level: 'project', id: null }, 'accepted');
+      });
+      await act(async () => {
+        await h.review.apply();
+      });
+      await waitFor(() =>
+        expect(h.review.derived.proposal.value?.status).toBe('applied'),
+      );
+      act(() => h.review.select({ level: 'item', id: 'M1' }));
+      expect(screen.queryByText('Will be removed')).toBeNull();
+      expect(screen.queryByText('Removed')).toBeNull();
+      expect(screen.queryByText('Accepting also removes:')).toBeNull();
+    });
+
+    it('applied with the removal accepted: the flag reads "Removed" and the list is gone', async () => {
+      const { base, proposal } = removalWithOther();
+      const h = await showReviewPanel(
+        { project: base, proposals: [proposal] },
+        { level: 'item', id: 'M1' },
+      );
+      await act(async () => {
+        await h.review.decide({ level: 'proposal', id: null }, 'accepted');
+      });
+      await act(async () => {
+        await h.review.apply();
+      });
+      await waitFor(() =>
+        expect(h.review.derived.proposal.value?.status).toBe('applied'),
+      );
+      act(() => h.review.select({ level: 'item', id: 'M1' }));
+      expect(screen.queryByText('Will be removed')).toBeNull();
+      expect(screen.getAllByText('Removed').length).toBeGreaterThan(0);
+      expect(screen.queryByText('Accepting also removes:')).toBeNull();
+    });
+
+    it('closed (rejected) proposal: no list', async () => {
+      const { base, proposal } = removalWithOther();
+      const h = await showReviewPanel(
+        { project: base, proposals: [{ ...proposal, status: 'rejected' }] },
+        { level: 'item', id: 'M1' },
+      );
+      expect(h.review.derived.proposal.value?.status).toBe('rejected');
+      expect(screen.queryByText('Accepting also removes:')).toBeNull();
+    });
+  });
+
   it('locked item: the seal, the notice and accepting is still allowed', async () => {
     const base = setMarkingLocked(sampleProject(), 'M4', true);
     const { proposal } = richScenario();
@@ -261,5 +340,59 @@ describe('item header', () => {
       name: /involved in the invalid set/,
     });
     expect(mark.classList.contains('is-invalid')).toBe(true);
+  });
+});
+
+describe('rejection hint (bug #3205)', () => {
+  it('is a full sentence next to the note button, in both locales', async () => {
+    const { proposal, ids } = richScenario();
+    const h = await showReviewPanel(
+      { proposals: [proposal] },
+      { level: 'item', id: 'M1' },
+    );
+    expect(screen.queryByText(/Leave a note on what to change/)).toBeNull();
+    await act(async () => {
+      await h.review.decide({ level: 'change', id: ids.name }, 'rejected');
+    });
+    const hint = screen.getByText(
+      'Leave a note on what to change: the agent reads it in the next round.',
+    );
+    const actions = within(header()).getByRole('button', {
+      name: 'Add note',
+    }).parentElement as HTMLElement;
+    expect(actions.contains(hint) || actions.nextElementSibling === hint).toBe(true);
+  });
+
+  it('is not shown once the proposal is closed: there is no note button to use it with', async () => {
+    const { proposal, ids } = richScenario();
+    const rejected = {
+      ...proposal,
+      decisions: {
+        [ids.name]: { state: 'rejected' as const, at: '2026-01-01T00:00:00.000Z' },
+      },
+    };
+    const h = await showReviewPanel(
+      { proposals: [{ ...rejected, status: 'rejected' }] },
+      { level: 'item', id: 'M1' },
+    );
+    expect(h.review.derived.proposal.value?.status).toBe('rejected');
+    expect(screen.queryByText(/Leave a note on what to change/)).toBeNull();
+  });
+
+  it('is in Portuguese in pt-BR', async () => {
+    locale.value = 'pt-BR';
+    const { proposal, ids } = richScenario();
+    const h = await showReviewPanel(
+      { proposals: [proposal] },
+      { level: 'item', id: 'M1' },
+    );
+    await act(async () => {
+      await h.review.decide({ level: 'change', id: ids.name }, 'rejected');
+    });
+    expect(
+      screen.getByText(
+        'Deixe uma nota sobre o que mudar: o agente lê na próxima rodada.',
+      ),
+    ).toBeTruthy();
   });
 });

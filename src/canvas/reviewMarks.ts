@@ -9,6 +9,7 @@ import {
   dominantChangeType,
   findSpecType,
   isRecord,
+  pageOfItem,
   proposalImagePath,
   projectIndex,
   proposalIndex,
@@ -22,33 +23,61 @@ import {
   type ReviewTree,
 } from '../model';
 
-export type ReviewView = 'current' | 'proposed';
+/**
+ * The review's canvas view (stage #3206): Both and After draw the "how it would look" project, Before
+ * the current one. Both adds what leaves (faded, outlined out); Before outlines what leaves and
+ * draws nothing that comes; After outlines what comes and draws nothing that leaves.
+ */
+export type ReviewView = 'both' | 'before' | 'after';
 
-/** Badge at the top-right corner (at most two per marking). */
+/**
+ * Badge: the `removed` one sits at the bottom-end corner, inside the rectangle; every other at the
+ * top-end corner (at most two per marking; decision 5).
+ */
 export type ReviewBadge = ChangeType | 'conflict' | 'invalid' | 'rejected';
 
 /**
- * The marking's line: created dashed, changed double, invalid dashed in `cv-invalid`,
- * rejected dotted (the existing one, only in the Current view; a rejected creation becomes just
- * the ghost, in both).
+ * The marking's line: created solid in `cv-review-in` with a tint (Both and After), changed double
+ * in `cv-line`, invalid dashed in `cv-invalid`, rejected dotted (the existing one, only in the
+ * Before view; a rejected creation becomes just the ghost, in all).
  */
 export type ReviewLine = 'created' | 'changed' | 'invalid' | 'rejected';
 
 export interface MarkingReviewMark {
   readonly line: ReviewLine | null;
-  /** Faded (rejected, in the Current view). */
+  /** Faded (rejected, in the Before view). */
   readonly dim: boolean;
   readonly badges: readonly ReviewBadge[];
+  /**
+   * The marking's new rectangle (`rect` or `space` moved or resized, live) is outlined solid in
+   * `cv-review-in`, with no tint. Absent when it is not; a created marking is solid in through `line`.
+   */
+  readonly outlineIn?: true;
 }
 
-/** Rectangle drawn separately: ghost of the other position, removed or rejected item. */
+/** What a separately drawn rectangle is (decision 4). */
+export type ReviewShapeKind =
+  /** A live removed marking or container: dashed `cv-review-out`; in Both with its faded drawing. */
+  | 'removed'
+  /** The old rectangle of a moved or resized marking: dashed `cv-review-out`, with no drawing. */
+  | 'moved'
+  /** A rejected item or creation: dotted and faded, as before. */
+  | 'rejected';
+
+/** Rectangle drawn separately: the old rectangle of a moved one, a removed item or a rejected one. */
 export interface ReviewShape {
   readonly key: string;
+  readonly kind: ReviewShapeKind;
+  /** What the shape is about: a marking or a container, and its id. */
+  readonly entity: 'marking' | 'image';
+  readonly id: string;
   readonly placement: Placement;
   /** In image pixels. */
   readonly rect: Rect;
   readonly name: string | null;
   readonly badges: readonly ReviewBadge[];
+  /** The container a marking lives in (`null`: the canvas, or an image); for the label margin (RV3). */
+  readonly containerId?: string | null;
 }
 
 export interface ImageReviewMark {
@@ -56,14 +85,31 @@ export interface ImageReviewMark {
   readonly badges: readonly ReviewBadge[];
 }
 
+/** The other side of the selected replacement pair, outlined with the secondary selection (RV7). */
+export interface PartnerOutline {
+  readonly id: string;
+  readonly placement: Placement;
+  /** In image pixels. */
+  readonly rect: Rect;
+}
+
+/** The selected marking and the replacement pair it belongs to. */
+export interface ReplacementSelection {
+  readonly selected: string;
+  readonly removed: string;
+  readonly created: string;
+}
+
 export interface ReviewCanvas {
   readonly view: ReviewView;
   readonly markings: ReadonlyMap<string, MarkingReviewMark>;
   readonly images: ReadonlyMap<string, ImageReviewMark>;
-  /** Dotted ghosts: the old position (Proposed) or the new one (Current), and the rejected ones. */
+  /** The old rectangle of the moved ones (Both and Before, dashed out) and the rejected ones (dotted). */
   readonly ghosts: readonly ReviewShape[];
-  /** Removed (hatching and struck-through name): whole markings and images. */
+  /** Removed (dashed out and struck-through name; none in After): whole markings and images. */
   readonly removed: readonly ReviewShape[];
+  /** The partner of the selected side of a replacement pair (stage #3206, RV7); the selection stays single. */
+  readonly partner?: PartnerOutline | null;
 }
 
 export interface ReviewMarksInput {
@@ -208,17 +254,23 @@ export function reviewMarks(input: ReviewMarksInput): ReviewCanvas {
     if (node.level === 'image') {
       const image = currentIndex.containers.get(id);
       if (remove && !rejected(remove) && image) {
-        removed.push({
-          key: `image:${id}`,
-          placement: image.placement,
-          rect: { x: 0, y: 0, width: image.width, height: image.height },
-          name: image.name ?? image.file,
-          badges: badgesOf('removed', conflict, isInvalid),
-        });
+        // What leaves is not drawn in After.
+        if (view !== 'after') {
+          removed.push({
+            key: `image:${id}`,
+            kind: 'removed',
+            entity: 'image',
+            id,
+            placement: image.placement,
+            rect: { x: 0, y: 0, width: image.width, height: image.height },
+            name: image.name ?? image.file,
+            badges: badgesOf('removed', conflict, isInvalid),
+          });
+        }
         continue;
       }
       if (create && !rejected(create)) {
-        if (view === 'proposed') {
+        if (view !== 'before') {
           images.set(id, {
             line: 'created',
             badges: badgesOf('created', conflict, isInvalid),
@@ -247,7 +299,7 @@ export function reviewMarks(input: ReviewMarksInput): ReviewCanvas {
 
     if (create) {
       if (!rejected(create)) {
-        if (view === 'proposed') {
+        if (view !== 'before') {
           markings.set(id, {
             line: isInvalid ? 'invalid' : 'created',
             dim: false,
@@ -262,6 +314,9 @@ export function reviewMarks(input: ReviewMarksInput): ReviewCanvas {
         if (rect) {
           ghosts.push({
             key: `rejected:${id}`,
+            kind: 'rejected',
+            entity: 'marking',
+            id,
             placement,
             rect,
             name: textOf(record?.name) ?? createdTypeName(id),
@@ -276,11 +331,15 @@ export function reviewMarks(input: ReviewMarksInput): ReviewCanvas {
       const rect =
         asRect(isRecord(remove.from) ? remove.from.rect : undefined) ?? marking?.rect;
       if (!rejected(remove)) {
-        if (rect && placement) {
+        if (rect && placement && view !== 'after') {
           removed.push({
             key: `marking:${id}`,
+            kind: 'removed',
+            entity: 'marking',
+            id,
             placement,
             rect,
+            containerId: typeof spaceId === 'string' ? spaceId : null,
             name:
               marking?.name ?? textOf(isRecord(remove.from) ? remove.from.name : null),
             badges: badgesOf('removed', conflict, isInvalid),
@@ -288,19 +347,22 @@ export function reviewMarks(input: ReviewMarksInput): ReviewCanvas {
         }
         continue;
       }
-      if (view === 'current')
+      if (view === 'before')
         markings.set(id, { line: 'rejected', dim: true, badges: ['rejected'] });
       continue;
     }
 
     if (live.length === 0) {
       // Everything rejected: only shows in the Current view (ghost and ✕), never in the Proposed.
-      if (view === 'current') {
+      if (view === 'before') {
         markings.set(id, { line: 'rejected', dim: true, badges: ['rejected'] });
         const ghost = rectChange ? sideOf(rectChange, rectChange.to, placement) : null;
         if (ghost) {
           ghosts.push({
             key: `rejected:${id}`,
+            kind: 'rejected',
+            entity: 'marking',
+            id,
             ...ghost,
             name: null,
             badges: ['rejected'],
@@ -315,24 +377,74 @@ export function reviewMarks(input: ReviewMarksInput): ReviewCanvas {
       : liveType === 'changed' || liveType === 'replaced'
         ? 'changed'
         : null;
+    const moved = rectChange !== undefined && !rejected(rectChange);
     markings.set(id, {
       line,
       dim: false,
       badges: badgesOf(liveType, conflict, isInvalid),
+      // The new rectangle is drawn solid in only where the "how it would look" is drawn.
+      ...(moved && view !== 'before' ? { outlineIn: true as const } : {}),
     });
-    // Moved: ghost at the old position (Proposed) or at the new one (Current), in its space.
-    if (rectChange && !rejected(rectChange)) {
-      const ghost = sideOf(
-        rectChange,
-        view === 'proposed' ? rectChange.from : rectChange.to,
-        placement,
-      );
+    // Moved or resized: the old rectangle, dashed out, in its space (Both: over the new look;
+    // Before: where the marking is). After draws no ghost.
+    if (moved && view !== 'after') {
+      const ghost = sideOf(rectChange, rectChange.from, placement);
       if (ghost) {
-        ghosts.push({ key: `moved:${id}`, ...ghost, name: null, badges: [] });
+        ghosts.push({
+          key: `moved:${id}`,
+          kind: 'moved',
+          entity: 'marking',
+          id,
+          ...ghost,
+          name: null,
+          badges: [],
+        });
       }
     }
   }
   return { view, markings, images, ghosts, removed };
+}
+
+/**
+ * The other side of the selected replacement pair: the removed marking (from the `removed` shapes,
+ * drawn in Both and Before) or the created one (where the drawn project has it, Both and After).
+ */
+export function partnerOutline(
+  input: {
+    readonly pair: ReplacementSelection | null;
+    readonly view: ReviewView;
+    readonly drawn: Project;
+  },
+  removed: readonly ReviewShape[],
+): PartnerOutline | null {
+  const { pair, view, drawn } = input;
+  if (!pair) return null;
+  if (pair.selected === pair.created) {
+    if (view === 'after') return null;
+    const shape = removed.find((r) => r.entity === 'marking' && r.id === pair.removed);
+    return shape ? { id: shape.id, placement: shape.placement, rect: shape.rect } : null;
+  }
+  if (pair.selected !== pair.removed) return null;
+  const index = projectIndex(drawn);
+  const marking = index.markings.get(pair.created);
+  if (!marking) return null;
+  const placement =
+    marking.containerId === null
+      ? IDENTITY_PLACEMENT
+      : index.containers.get(marking.containerId)?.placement;
+  return placement ? { id: marking.id, placement, rect: marking.rect } : null;
+}
+
+/** What leaves, cut to the open page (the Tree cuts it the same way); a single-page project is not cut. */
+export function removedOnPage(
+  removed: readonly ReviewShape[],
+  current: Project,
+  pageId: string | undefined,
+): readonly ReviewShape[] {
+  // A project with a single page is that page: nothing to cut.
+  if (pageId === undefined || current.pages.length <= 1) return removed;
+  const kept = removed.filter((shape) => pageOfItem(current, shape.id) === pageId);
+  return kept.length === removed.length ? removed : kept;
 }
 
 /** Badges that stay in view when the marking is small on screen (low zoom, many marks). */

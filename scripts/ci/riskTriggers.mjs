@@ -44,14 +44,26 @@ const PATH_TRIGGERS = [
       '.claude/skills/via-rapida',
     ],
   },
+  {
+    id: 'queue-runner',
+    paths: [
+      '.agents/skills/queue-runner/',
+      '.claude/skills/queue-runner/',
+      '.claude/skills/queue-runner',
+    ],
+  },
   // Any change counts (decision 2): the script does not tell a rule from text.
   { id: 'docs/FLOW.md', path: 'docs/FLOW.md' },
   { id: 'docs/PROCESS.md', path: 'docs/PROCESS.md' },
+  { id: 'docs/WORKER-PROTOCOL.md', path: 'docs/WORKER-PROTOCOL.md' },
   { id: '.github/workflows/', path: '.github/workflows/' },
   { id: 'scripts/release/', path: 'scripts/release/' },
   // `scripts/ci/dist-budget.json` is left out: the raise through `raise --write` does not trigger the review (#1614, decision 7).
   { id: 'scripts/ci/distBudget.mjs', path: 'scripts/ci/distBudget.mjs' },
   { id: 'mcp/version.ts', path: 'mcp/version.ts' },
+  // The runner's security checks (stage #3404, decision 20): the sandbox audit and the runner steps.
+  { id: 'scripts/ci/runnerAudit.mjs', path: 'scripts/ci/runnerAudit.mjs' },
+  { id: 'scripts/ci/runnerSteps.mjs', path: 'scripts/ci/runnerSteps.mjs' },
   { id: 'src/store/session.ts', path: 'src/store/session.ts' },
   { id: 'pwa/csp.ts', path: 'pwa/csp.ts' },
 ];

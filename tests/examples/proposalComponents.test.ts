@@ -125,7 +125,7 @@ describe('example zip with new components in the proposal', () => {
       h.review.components,
     );
     expect(h.review.open(SHOWCASE_PROPOSAL_ID).ok).toBe(true);
-    h.review.setView('proposed');
+    h.review.setView('both');
     await h.session.components.whenIdle();
     await h.review.components.whenIdle();
 
@@ -192,7 +192,7 @@ describe('example zip with new components in the proposal', () => {
     expect(existing?.values?.label).toBe('New value');
 
     // Current: no component created; nothing written to specs/ before applying.
-    h.review.setView('current');
+    h.review.setView('before');
     expect(derived.componentScenes.value.size).toBe(1);
     expect(await h.root.read('specs/m3new/m3new.spec.json')).toBeNull();
   });

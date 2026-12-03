@@ -9,7 +9,14 @@ import { approximateMeasurer, instantiate } from '../../src/model/components/ins
 import { resolveTokens } from '../../src/model/components/tokens';
 import { defaultValues } from '../../src/model/libraryDrawing';
 import type { SceneNode, TextNode } from '../../src/model/components/scene';
-import { SPEC_FILE, drawIn, files, spec, text } from '../support/material3Library';
+import {
+  SPEC_FILE,
+  drawIn,
+  files,
+  plainTokens,
+  spec,
+  text,
+} from '../support/material3Library';
 
 const catalog = buildCatalog(files);
 type Mode = 'light' | 'dark';
@@ -106,7 +113,7 @@ describe('MF4: version and additive update', () => {
     (previous as { version: number }).version = 6;
     const values = previous.tokens?.values as Record<string, unknown>;
     for (const key of Object.keys(values))
-      if (/^elevation-\d-(point|ambient)-|^elevation-(point|ambient)-shadow$/.test(key))
+      if (/^elevation-\d-(point|ambient)$|^elevation-(point|ambient)-shadow$/.test(key))
         delete values[key];
     const changes = diffSpecs(previous, spec);
     expect(changes.filter((c) => c.kind === 'breaking')).toEqual([]);
@@ -225,22 +232,22 @@ function shadows(): { file: string; path: string; value: unknown }[] {
 
 describe('MF4: two shadows per level (decision 15)', () => {
   it('the tokens carry the point and ambient shadow of the five levels, with y, blur, spread and color', () => {
-    const values = spec.tokens?.values as Record<string, unknown>;
+    const values = plainTokens;
     for (let n = 1; n <= 5; n++)
       for (const kind of ['point', 'ambient'])
         for (const key of ['y', 'blur', 'spread'])
           expect(
-            typeof values[`elevation-${n}-${kind}-${key}`],
-            `elevation-${n}-${kind}-${key}`,
+            typeof values[`elevation-${n}-${kind}.${key}`],
+            `elevation-${n}-${kind}.${key}`,
           ).toBe('number');
     // Material 3 elevation values for the web (Material Design 3, elevation shadows 1 to 5).
-    expect([1, 2, 3, 4, 5].map((n) => values[`elevation-${n}-point-y`])).toEqual([
+    expect([1, 2, 3, 4, 5].map((n) => values[`elevation-${n}-point.y`])).toEqual([
       1, 1, 1, 2, 4,
     ]);
-    expect([1, 2, 3, 4, 5].map((n) => values[`elevation-${n}-ambient-blur`])).toEqual([
+    expect([1, 2, 3, 4, 5].map((n) => values[`elevation-${n}-ambient.blur`])).toEqual([
       3, 6, 8, 10, 12,
     ]);
-    expect([1, 2, 3, 4, 5].map((n) => values[`elevation-${n}-ambient-spread`])).toEqual([
+    expect([1, 2, 3, 4, 5].map((n) => values[`elevation-${n}-ambient.spread`])).toEqual([
       1, 2, 3, 4, 6,
     ]);
   });
@@ -250,19 +257,27 @@ describe('MF4: two shadows per level (decision 15)', () => {
     expect(all.length).toBeGreaterThanOrEqual(20);
     for (const { file, path, value } of all) {
       expect(Array.isArray(value), `${file}${path}`).toBe(true);
-      const list = value as { y: { $token: string }; spread?: unknown }[];
+      const list = value as { $token?: string; color?: unknown }[];
       expect(list, `${file}${path}`).toHaveLength(2);
-      const used = JSON.stringify(list);
-      const levels = new Set(
-        [...used.matchAll(/elevation-(\d)-(point|ambient)-/g)].map((m) => `${m[1]}`),
+      const named = list.map((item) =>
+        /^elevation-(\d)-(point|ambient)$/.exec(item.$token ?? ''),
       );
+      expect(
+        named.every((m) => m !== null),
+        `${file}${path} names the composites`,
+      ).toBe(true);
+      const levels = new Set(named.map((m) => m![1]));
       expect(levels.size, `${file}${path} mixes levels`).toBe(1);
-      expect(used, `${file}${path}`).toContain('elevation-point-shadow');
-      expect(used, `${file}${path}`).toContain('elevation-ambient-shadow');
-      expect(used, `${file}${path} without the old token`).not.toMatch(
-        /elevation-\d-(y|blur)"/,
-      );
-      expect(used).toContain('spread');
+      expect(named.map((m) => m![2]).sort(), `${file}${path}`).toEqual([
+        'ambient',
+        'point',
+      ]);
+      // The composite carries the color: an explicit `color` is only where it differs from the shadow color token.
+      for (const item of list) {
+        expect(item.color, `${file}${path} repeats the composite color`).not.toEqual({
+          $token: `elevation-${item.$token!.endsWith('point') ? 'point' : 'ambient'}-shadow`,
+        });
+      }
     }
   });
 
@@ -271,11 +286,11 @@ describe('MF4: two shadows per level (decision 15)', () => {
     expect(elevated.effects).toHaveLength(2);
     const t = tokens('light');
     const [point, ambient] = elevated.effects;
-    expect(point).toMatchObject({ offset: { x: 0, y: t['elevation-1-point-y'] } });
+    expect(point).toMatchObject({ offset: { x: 0, y: t['elevation-1-point.y'] } });
     expect(ambient).toMatchObject({
-      offset: { x: 0, y: t['elevation-1-ambient-y'] },
-      blur: t['elevation-1-ambient-blur'],
-      spread: t['elevation-1-ambient-spread'],
+      offset: { x: 0, y: t['elevation-1-ambient.y'] },
+      blur: t['elevation-1-ambient.blur'],
+      spread: t['elevation-1-ambient.spread'],
     });
     expect(point?.color).not.toBe(ambient?.color);
   });
