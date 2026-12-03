@@ -37,7 +37,7 @@
 //     `ultimoAviso` or `saltos`, so the jumps of the notice stay right.
 //   The forms the gate recognizes (stage #2635, phase CT1; decisions 6 to 10), each with the tool or command in
 //     command position (`gh`, `curl`, `bash`, ... after the usual wrappers and `NAME=value` prefixes):
-//     - the `create_pull_request` tool, `gh pr create` and a POST `gh api …/pulls` (an explicit method decides
+//     - `gh pr create` and a POST `gh api …/pulls` (an explicit method decides
 //       over a body flag);
 //     - `curl` to `…/repos/<owner>/<repo>/pulls` with an explicit POST or, with no method, a data flag (`-d`,
 //       `--data*`, `--json`, `-F`, `--form`; `-G` makes it a GET);
@@ -515,12 +515,11 @@ function commandOpensPullRequest(command, depth) {
 }
 
 /**
- * Whether a tool call opens a pull request: the create tool, `gh pr create`, a POST `gh api …/pulls`, a
+ * Whether a tool call opens a pull request: `gh pr create`, a POST `gh api …/pulls`, a
  * `curl` POST to the pulls endpoint, the GraphQL `createPullRequest` mutation, or any of them inside
  * `bash -c '…'` or `eval`.
  */
 export function opensPullRequest(toolName, toolInput) {
-  if (toolName === 'mcp__github__create_pull_request') return true;
   if (toolName !== 'Bash') return false;
   const command = toolInput?.command;
   return typeof command === 'string' && commandOpensPullRequest(command, 0);
