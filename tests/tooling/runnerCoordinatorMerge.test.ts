@@ -259,7 +259,7 @@ describe('stage #3737 QR2 — the hourly check (decision 7)', () => {
     );
     expect(fallback).toContain('**Reading CI**');
     expect(fallback).toContain('`mergeable_state`');
-    expect(fallback).toMatch(/merges it as in/);
+    expect(fallback).toMatch(/merges it as (in|there)/);
     expect(fallback).toContain('Aviso não entregue:');
   });
 
@@ -293,5 +293,33 @@ describe('stage #3737 QR2 — docs/PROCESS.md names who merges a runner PR', () 
 
   it('still says Claude keeps coordination, GitHub writes and review', () => {
     expect(pinned).toMatch(/Claude keeps coordination, GitHub writes and review/);
+  });
+});
+
+describe('stage #3737 QR2 — review findings: edge cases of the coordinator merge', () => {
+  it('the transition names the epic that delivers #3737, not "this stage"', () => {
+    expect(notices).toContain('`epic/runner-review-merge`');
+    expect(notices).not.toMatch(/this stage's epic/);
+  });
+
+  it('a rejected merge call (405 or 409) logs nothing and leaves the PR to the runner', () => {
+    expect(notices).toMatch(/405 or 409/);
+    expect(notices).toMatch(/only when the call returns merged/);
+  });
+
+  it('merge not done on a PR that is already merged ticks, closes and emits done', () => {
+    expect(failedBullet).toMatch(/already merged/);
+  });
+
+  it('the hourly check closes the job of a dead runner after the merge and needs the merge wait and the guard', () => {
+    expect(fallback).toMatch(/reached the merge wait/);
+    expect(fallback).toMatch(/transition/i);
+    expect(fallback).toMatch(/ended without an outcome notice/);
+    expect(fallback).toContain('--outcome done --pr <n>');
+  });
+
+  it('the runner re-reads an unknown state with a 1 min schedule-wakeup that does not restart the clocks', () => {
+    expect(step11).toMatch(/1 min `schedule-wakeup`/);
+    expect(step11).toMatch(/without restarting the 30 and 90 min counts/);
   });
 });
