@@ -1,0 +1,106 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "progress",
+  "name": "Progress",
+  "description": "A bar 4 high that takes the width, or a 32 × 32 spinner (an arc on the primary color).",
+  "size": {
+    "width": 320,
+    "height": 4
+  },
+  "minSize": {
+    "width": 4,
+    "height": 4
+  },
+  "sizing": {
+    "width": {
+      "$switch": "kind",
+      "cases": {
+        "spinner": 32
+      },
+      "default": "fill"
+    },
+    "height": {
+      "$switch": "kind",
+      "cases": {
+        "spinner": 32
+      },
+      "default": 4
+    }
+  },
+  "preview": {
+    "kind": "bar"
+  },
+  "template": {
+    "type": "frame",
+    "name": "progress",
+    "layout": {
+      "type": "none"
+    },
+    "children": [
+      {
+        "type": "frame",
+        "name": "track",
+        "anchors": {
+          "left": 0,
+          "right": 0,
+          "top": 0,
+          "bottom": 0
+        },
+        "fill": {
+          "$token": "surface-variant"
+        },
+        "cornerRadius": {
+          "$token": "radius-full"
+        },
+        "visible": {
+          "$eq": ["kind", "bar"]
+        },
+        "layout": {
+          "type": "none"
+        },
+        "children": [
+          {
+            "type": "rect",
+            "name": "fill",
+            "anchors": {
+              "left": 0,
+              "top": 0,
+              "bottom": 0
+            },
+            "width": "40%",
+            "fill": {
+              "$token": "primary"
+            },
+            "cornerRadius": {
+              "$token": "radius-full"
+            }
+          }
+        ]
+      },
+      {
+        "type": "ellipse",
+        "name": "spinner",
+        "anchors": {
+          "left": 2,
+          "right": 2,
+          "top": 2,
+          "bottom": 2
+        },
+        "startAngle": -90,
+        "sweepAngle": 270,
+        "stroke": {
+          "color": {
+            "$token": "primary"
+          },
+          "width": 3,
+          "align": "inside",
+          "cap": "round"
+        },
+        "visible": {
+          "$eq": ["kind", "spinner"]
+        }
+      }
+    ]
+  }
+}

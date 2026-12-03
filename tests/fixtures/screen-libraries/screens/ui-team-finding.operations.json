@@ -1,0 +1,66 @@
+[
+  {
+    "op": "add_container",
+    "as": "$finding",
+    "name": "Team — links",
+    "width": 360,
+    "height": 800,
+    "background": {
+      "$token": "surface"
+    }
+  },
+  {
+    "op": "create_marking",
+    "as": "$f_screen",
+    "container": "$finding",
+    "annotation": {
+      "type": "ui/screen"
+    }
+  },
+  {
+    "op": "create_marking",
+    "as": "$f_bar",
+    "annotation": {
+      "type": "ui/app-bar",
+      "values": {
+        "title": "Team"
+      }
+    },
+    "inside": "$f_screen",
+    "slot": "top"
+  },
+  {
+    "op": "create_marking",
+    "as": "$f_col",
+    "annotation": {
+      "type": "ui/column",
+      "values": {
+        "gap": "none"
+      }
+    },
+    "inside": "$f_screen",
+    "slot": "content"
+  },
+  {
+    "op": "create_marking",
+    "as": "$f_terms",
+    "annotation": {
+      "type": "ui/link",
+      "values": {
+        "label": "Read the terms"
+      }
+    },
+    "inside": "$f_col"
+  },
+  {
+    "op": "create_marking",
+    "as": "$f_help",
+    "annotation": {
+      "type": "ui/link",
+      "values": {
+        "label": "Get help"
+      }
+    },
+    "inside": "$f_col"
+  }
+]

@@ -1,0 +1,109 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "list-item",
+  "name": "List item",
+  "description": "A row at least 56 high: the title and the subtitle in a column that takes the width, then the chevron when asked.",
+  "size": {
+    "width": 320,
+    "height": 56
+  },
+  "minSize": {
+    "width": 120,
+    "height": 56
+  },
+  "sizing": {
+    "width": "fill",
+    "height": "hug"
+  },
+  "preview": {
+    "title": "Title",
+    "subtitle": "Subtitle",
+    "trailing": "none"
+  },
+  "template": {
+    "type": "frame",
+    "name": "list item",
+    "layout": {
+      "type": "row",
+      "align": "center",
+      "gap": {
+        "$token": "space-12"
+      },
+      "padding": [
+        {
+          "$token": "space-12"
+        },
+        {
+          "$token": "space-16"
+        }
+      ]
+    },
+    "minHeight": 56,
+    "children": [
+      {
+        "type": "frame",
+        "name": "body",
+        "width": "fill",
+        "height": "hug",
+        "layout": {
+          "type": "column"
+        },
+        "children": [
+          {
+            "type": "text",
+            "name": "title",
+            "text": {
+              "$field": "title",
+              "default": "Title"
+            },
+            "color": {
+              "$token": "on-surface"
+            },
+            "font": {
+              "size": {
+                "$token": "type-body"
+              },
+              "weight": 400,
+              "lineHeight": 1.35
+            },
+            "width": "fill"
+          },
+          {
+            "type": "text",
+            "name": "subtitle",
+            "text": {
+              "$field": "subtitle"
+            },
+            "color": {
+              "$token": "on-surface-variant"
+            },
+            "font": {
+              "size": {
+                "$token": "type-caption"
+              },
+              "weight": 400,
+              "lineHeight": 1.35
+            },
+            "width": "fill",
+            "visible": {
+              "$has": "subtitle"
+            }
+          }
+        ]
+      },
+      {
+        "type": "icon",
+        "name": "chevron-right",
+        "color": {
+          "$token": "on-surface-variant"
+        },
+        "width": 24,
+        "height": 24,
+        "visible": {
+          "$eq": ["trailing", "chevron"]
+        }
+      }
+    ]
+  }
+}

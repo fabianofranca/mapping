@@ -1,0 +1,62 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "section",
+  "name": "Section",
+  "description": "A heading in the label role above a column of content, 8 apart.",
+  "size": {
+    "width": 320,
+    "height": 96
+  },
+  "sizing": {
+    "width": "fill",
+    "height": "hug"
+  },
+  "preview": {
+    "title": "Section"
+  },
+  "template": {
+    "type": "frame",
+    "name": "section",
+    "layout": {
+      "type": "column",
+      "gap": {
+        "$token": "space-8"
+      }
+    },
+    "children": [
+      {
+        "type": "text",
+        "name": "title",
+        "text": {
+          "$field": "title",
+          "default": "Section"
+        },
+        "color": {
+          "$token": "on-surface-variant"
+        },
+        "font": {
+          "size": {
+            "$token": "type-label"
+          },
+          "weight": 500,
+          "lineHeight": 1.35
+        },
+        "width": "fill"
+      },
+      {
+        "type": "slot",
+        "id": "content",
+        "name": "content",
+        "width": "fill",
+        "height": "hug",
+        "layout": {
+          "type": "column",
+          "gap": {
+            "$token": "space-8"
+          }
+        }
+      }
+    ]
+  }
+}
