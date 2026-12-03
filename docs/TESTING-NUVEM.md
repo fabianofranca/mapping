@@ -125,16 +125,16 @@ In the three cases, **do not ask for confirmation**: build the list and put it a
 
 The full round (R0 to R86) runs in **simultaneous sessions, one per block of the table**. Each sets up the environment, runs the whole R0 and its block's scripts and delivers its own report; a coordinator (the stage's orchestrator or the owner's standalone chat, see [`docs/FLOW.md`](FLOW.md)) creates them and summarizes.
 
-| Block | Scripts, in the order of the guide                                                              | Steps |
-| ----- | ----------------------------------------------------------------------------------------------- | ----- |
-| 1     | R0, R1, section 6, R2, R3, R6.3 to R6.7, R6.12 to R6.14, R7, R5, R8, R14, R26, R27, R56 and R74 | 198   |
-| 2     | R0, section 6, R25, R52 and R68                                                                 | 167   |
-| 3     | R0, section 6, R12, R15, R31, R40, R44, R45, R55 and R79                                        | 184   |
-| 4     | R0, section 6, R4, R6.8a to R6.11, R9, R10, R13, R16, R22, R24, R43, R49 and the visual pass    | 185   |
-| 5     | R0, section 6, R17, R21, R23, R29, R46, R51, R53 and R75                                        | 162   |
-| 6     | R0, section 6, R11, R18, R32, R37, R38, R39, R42, R48, R50, R57, R60 and R84                    | 193   |
-| 7     | R0, section 6, R19, R20, R28, R30, R41, R47, R54, R65 and R85                                   | 180   |
-| 8     | R0, section 6, R58, R66, R64, R69, R70, R71, R72, R62, R59, R73, R63, R67, R76 and R86          | 180   |
+| Block | Scripts, in the order of the guide                                                                | Steps |
+| ----- | ------------------------------------------------------------------------------------------------- | ----- |
+| 1     | R0, R1, section 6, R2, R3, R6.3 to R6.7, R6.12 to R6.14, R7, R5, R8, R14, R26, R27, R56 and R74   | 198   |
+| 2     | R0, section 6, R25, R52 and R68                                                                   | 167   |
+| 3     | R0, section 6, R12, R15, R31, R40, R44, R45, R55 and R79                                          | 184   |
+| 4     | R0, section 6, R4, R6.8a to R6.11, R9, R10, R13, R16, R22, R24, R43, R49, R85 and the visual pass | 191   |
+| 5     | R0, section 6, R17, R21, R23, R29, R46, R51, R53 and R75                                          | 162   |
+| 6     | R0, section 6, R11, R18, R32, R37, R38, R39, R42, R48, R50, R57, R60 and R84                      | 193   |
+| 7     | R0, section 6, R19, R20, R28, R30, R41, R47, R54 and R65                                          | 179   |
+| 8     | R0, section 6, R58, R66, R64, R69, R70, R71, R72, R62, R59, R73, R63, R67, R76 and R86            | 180   |
 
 There are 8 blocks. The visual pass stays in block 4. The limit (`MAX_BLOCK_GUIDE_CHARS`), sizes, dependencies and baselines: `cloud.mjs secao consulta.historico`.
 
