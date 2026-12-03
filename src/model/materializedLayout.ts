@@ -2,9 +2,11 @@ import { arrangeMarking, plainNoneOffsets, type NoneOffsets } from './componentA
 import {
   componentMinSize,
   markingComponent,
+  markingHugAxes,
   type ComponentCatalog,
 } from './componentCatalog';
 import type { TextMeasurer } from './components/instantiate';
+import { TEXT_SIZE_SHARE } from './components/textTolerance';
 import { fail } from './errors';
 import type { SettleOptions } from './hierarchySettle';
 import { layoutDelta } from './layoutDelta';
@@ -190,6 +192,12 @@ export function fitToMaterialization(
 export const SIZE_TOLERANCE = 1;
 
 /**
+ * The share of the layout's size that a `hug` axis tolerates besides `SIZE_TOLERANCE` (decision 12 of #3248): the text
+ * that sizes it measures a little differently on another machine. The text overflow checks of the drawing engine share it.
+ */
+export { TEXT_SIZE_SHARE };
+
+/**
  * Memo of `sizeDifferences` per tree (decision 20), keyed by the tree's inputs by identity (the markings, annotations,
  * specializations and containers it reads), like the drawing cache: an edit lays out only the trees it changed.
  * It starts over when the catalog or the measurer is another.
@@ -239,15 +247,32 @@ function sameInputs(a: readonly unknown[], b: readonly unknown[]): boolean {
   return a.length === b.length && a.every((x, i) => x === b[i]);
 }
 
-/** The two rectangles differ in width or height by more than `SIZE_TOLERANCE` (the position is not compared). */
-function sizeGap(stored: Rect, wanted: Rect): boolean {
+/** The tolerance (px) of one axis: `max(SIZE_TOLERANCE, TEXT_SIZE_SHARE × the layout's size)` on a `hug` axis. */
+function axisTolerance(hug: boolean, wanted: number): number {
+  return hug ? Math.max(SIZE_TOLERANCE, TEXT_SIZE_SHARE * wanted) : SIZE_TOLERANCE;
+}
+
+/**
+ * The two rectangles differ in width or height by more than the axis tolerance (the position is not compared): 1 px,
+ * and on a `hug` axis (`hug`) up to 5% of the layout's size (`wanted`), which absorbs the text measurers' gap.
+ */
+function sizeGap(
+  stored: Rect,
+  wanted: Rect,
+  hug: { readonly width: boolean; readonly height: boolean } | null,
+): boolean {
   return (
-    Math.abs(stored.width - wanted.width) > SIZE_TOLERANCE ||
-    Math.abs(stored.height - wanted.height) > SIZE_TOLERANCE
+    Math.abs(stored.width - wanted.width) >
+      axisTolerance(hug?.width === true, wanted.width) ||
+    Math.abs(stored.height - wanted.height) >
+      axisTolerance(hug?.height === true, wanted.height)
   );
 }
 
-/** The members of the tree whose stored size is not the layout's (more than `SIZE_TOLERANCE` px on an axis). */
+/**
+ * The members of the tree whose stored size is not the layout's (more than 1 px on an axis, or more than 5% on a `hug`
+ * one).
+ */
 function differingMembers(
   p: Project,
   catalog: ComponentCatalog,
@@ -261,7 +286,7 @@ function differingMembers(
   for (const id of treeMembers(p, root)) {
     const [stored, target] = [was.get(id), wanted.get(id)];
     if (stored === undefined || target === undefined) continue;
-    if (!sizeGap(stored.rect, target.rect)) continue;
+    if (!sizeGap(stored.rect, target.rect, markingHugAxes(p, catalog, id))) continue;
     const annotation = markingComponent(p, catalog, id)?.annotation.id;
     if (annotation !== undefined) found.set(id, annotation);
   }

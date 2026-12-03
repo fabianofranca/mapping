@@ -157,6 +157,7 @@ import { applyGaps } from './strokeGaps';
 import { approximateExtents, lineBaseline, type CapMetrics } from './baseline';
 import { withMeasureMemo } from './measureCache';
 import { WRAP_SLACK } from './textWrap';
+import { textTolerance } from './textTolerance';
 import {
   applyTokens,
   defaultFontFamily,
@@ -702,8 +703,6 @@ function whole(size: number): AxisSpace {
 }
 
 const EPS = 0.001;
-/** Tolerance (px) of the overflow that comes from text: the DOM and the canvas differ by fractions of a pixel. */
-const TEXT_TOLERANCE = 1;
 const FLEX_EPS = 1e-9;
 const NO_SIZE_LIMIT: SizeLimit = { min: 0, max: Infinity };
 const NO_LIMITS: Limits = { w: null, h: null };
@@ -2823,6 +2822,13 @@ function createEngine(
       ? noneExtent(kids, axis, numbers, layout.dir)
       : Math.max(...numbers);
 
+  /**
+   * The excess a frame's children tolerate against its content on an axis: a text among them tolerates
+   * `max(1, 5%)` of the content (decision 13 of #3248), the rest only `EPS`.
+   */
+  const kidsTolerance = (kids: readonly Kid[], content: number | null): number =>
+    kids.some((kid) => kid.node.type === 'text') ? textTolerance(content ?? 0) : EPS;
+
   /** Children's sizes on an axis; null `space.content` = the parent is being measured (hug). */
   const resolveAxis = (
     frame: FrameTemplate,
@@ -2839,7 +2845,7 @@ function createEngine(
       const size = kidSize(kid, axis, kidSpace, others?.[i], layout);
       return size === 'fill' ? size : clampTo(limits[i] ?? NO_SIZE_LIMIT, size);
     });
-    const tolerance = kids.some((kid) => kid.node.type === 'text') ? TEXT_TOLERANCE : EPS;
+    const tolerance = kidsTolerance(kids, space.content);
     if (layout.main === axis && space.content === null)
       return measureMain(layout, kids, axis, space, others, sizes, limits);
     if (layout.main === axis) {
@@ -3215,7 +3221,7 @@ function createEngine(
         count: broken.dropped,
         name: nodeName(frame),
       });
-    const tolerance = kids.some((kid) => kid.node.type === 'text') ? TEXT_TOLERANCE : EPS;
+    const tolerance = kidsTolerance(kids, space.mainContent);
     // `ignorePadding`: the ends of each line lose their padding on the main axis.
     const lineLayouts = broken.lines.map((indices) =>
       withMainBleed(
@@ -3424,14 +3430,12 @@ function createEngine(
     return clampSize(kid.node, axis, size === 'fill' ? 0 : size);
   };
 
-  const gridTolerance = (space: GridSpace): number =>
-    space.kids.some((kid) => kid.node.type === 'text') ? TEXT_TOLERANCE : EPS;
-
   /** The cells' check: a child larger than its cell, without the flagged children for the usual warning. */
   const warnGridExcess = (
     space: GridSpace,
     sizes: readonly number[],
     extents: readonly number[],
+    content: number,
   ): void => {
     const excess = (skip: boolean): number =>
       maxOf(
@@ -3439,7 +3443,12 @@ function createEngine(
           skip && isIntended(space.kids[i] as Kid) ? 0 : size - (extents[i] ?? 0),
         ),
       );
-    warnFit(nodeName(space.frame), excess(false), excess(true), gridTolerance(space));
+    warnFit(
+      nodeName(space.frame),
+      excess(false),
+      excess(true),
+      kidsTolerance(space.kids, content),
+    );
   };
 
   /**
@@ -3467,7 +3476,7 @@ function createEngine(
     const sizes = kids.map((_, i) =>
       gridKidSize(space, i, axis, extents[i] ?? 0, others),
     );
-    if (known !== null) warnGridExcess(space, sizes, extents);
+    if (known !== null) warnGridExcess(space, sizes, extents, known);
     const start = axis === 'w' ? layout.pad.left : layout.pad.top;
     const align = gridAlign(space, axis);
     return {
@@ -3510,7 +3519,7 @@ function createEngine(
     const sizes = kids.map((_, i) =>
       gridKidSize(space, i, axis, extents[i] ?? 0, others),
     );
-    if (known !== null) warnGridExcess(space, sizes, extents);
+    if (known !== null) warnGridExcess(space, sizes, extents, known);
     const start = axis === 'w' ? layout.pad.left : layout.pad.top;
     const align = gridAlign(space, axis);
     return {
@@ -3564,7 +3573,7 @@ function createEngine(
         nodeName(space.frame),
         stacked.total - content,
         kept - content,
-        gridTolerance(space),
+        kidsTolerance(kids, content),
       );
     }
     const extentOf = (i: number): number => extents[cells[i]?.line ?? 0] ?? 0;
@@ -4530,7 +4539,7 @@ function createEngine(
   ): void => {
     if (!checksOverflow(font, w)) return;
     const measured = typeof height === 'number' ? height : height();
-    if (measured > h + TEXT_TOLERANCE)
+    if (measured > h + textTolerance(h))
       warnShort('engine.textTooBig', nodeName(node), measured - h);
   };
 
@@ -4569,7 +4578,7 @@ function createEngine(
   ): void => {
     if (!checksOverflow(font, w)) return;
     const measured = typeof widest === 'number' ? widest : widest();
-    if (measured > w + TEXT_TOLERANCE)
+    if (measured > w + textTolerance(w))
       warnShort('engine.textTooBig', nodeName(node), measured - w);
   };
 
