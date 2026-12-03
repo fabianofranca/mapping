@@ -1,0 +1,166 @@
+[
+  {
+    "op": "add_container",
+    "as": "$ref",
+    "name": "Inbox",
+    "width": 1280,
+    "height": 800,
+    "background": "#F2F3F5"
+  },
+  {
+    "op": "create_marking",
+    "as": "$m1",
+    "annotation": {
+      "type": "blocks/pane"
+    },
+    "container": "$ref"
+  },
+  {
+    "op": "create_marking",
+    "as": "$m2",
+    "annotation": {
+      "type": "blocks/header",
+      "values": {
+        "heading": "Inbox"
+      }
+    },
+    "inside": "$m1",
+    "slot": "body"
+  },
+  {
+    "op": "create_marking",
+    "as": "$m3",
+    "annotation": {
+      "type": "blocks/input",
+      "values": {
+        "caption": "Search",
+        "hint": "Search messages"
+      }
+    },
+    "inside": "$m1",
+    "slot": "body"
+  },
+  {
+    "op": "create_marking",
+    "as": "$m4",
+    "annotation": {
+      "type": "blocks/strip"
+    },
+    "inside": "$m1",
+    "slot": "body"
+  },
+  {
+    "op": "create_marking",
+    "as": "$m5",
+    "annotation": {
+      "type": "blocks/tag",
+      "values": {
+        "caption": "All"
+      }
+    },
+    "inside": "$m4"
+  },
+  {
+    "op": "create_marking",
+    "as": "$m6",
+    "annotation": {
+      "type": "blocks/tag",
+      "values": {
+        "caption": "Unread"
+      }
+    },
+    "inside": "$m4"
+  },
+  {
+    "op": "create_marking",
+    "as": "$m7",
+    "annotation": {
+      "type": "blocks/tag",
+      "values": {
+        "caption": "Starred"
+      }
+    },
+    "inside": "$m4"
+  },
+  {
+    "op": "create_marking",
+    "as": "$m8",
+    "annotation": {
+      "type": "blocks/stack"
+    },
+    "inside": "$m1",
+    "slot": "body"
+  },
+  {
+    "op": "create_marking",
+    "as": "$m9",
+    "annotation": {
+      "type": "blocks/entry",
+      "values": {
+        "main": "Quarterly report",
+        "detail": "Priya Nair"
+      }
+    },
+    "inside": "$m8"
+  },
+  {
+    "op": "create_marking",
+    "as": "$m10",
+    "annotation": {
+      "type": "blocks/rule"
+    },
+    "inside": "$m8"
+  },
+  {
+    "op": "create_marking",
+    "as": "$m11",
+    "annotation": {
+      "type": "blocks/entry",
+      "values": {
+        "main": "Lunch on Friday?",
+        "detail": "Tomas Weber"
+      }
+    },
+    "inside": "$m8"
+  },
+  {
+    "op": "create_marking",
+    "as": "$m12",
+    "annotation": {
+      "type": "blocks/rule"
+    },
+    "inside": "$m8"
+  },
+  {
+    "op": "create_marking",
+    "as": "$m13",
+    "annotation": {
+      "type": "blocks/entry",
+      "values": {
+        "main": "Invoice 2041",
+        "detail": "Accounts"
+      }
+    },
+    "inside": "$m8"
+  },
+  {
+    "op": "create_marking",
+    "as": "$m14",
+    "annotation": {
+      "type": "blocks/rule"
+    },
+    "inside": "$m8"
+  },
+  {
+    "op": "create_marking",
+    "as": "$m15",
+    "annotation": {
+      "type": "blocks/entry",
+      "values": {
+        "main": "Welcome aboard",
+        "detail": "Hanna Lind"
+      }
+    },
+    "inside": "$m8"
+  }
+]

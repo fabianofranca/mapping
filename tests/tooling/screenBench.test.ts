@@ -1,0 +1,472 @@
+// @vitest-environment node
+// Stage #3584, phase SB3: the screen-quality benchmark (`scripts/testing/screen-bench/`). The recorder, the
+// pure metrics, the two data files and the whole pipeline in `--dry-run` (no model, no built server).
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterAll, describe, expect, it } from 'vitest';
+
+const tmp = mkdtempSync(path.join(tmpdir(), 'screen-bench-'));
+afterAll(() => rmSync(tmp, { recursive: true, force: true }));
+
+const BENCH = path.resolve('scripts/testing/screen-bench');
+const RECORDER = path.join(BENCH, 'recorder.mjs');
+
+function run(args: string[], input?: Buffer | string) {
+  return spawnSync(process.execPath, args, { input, timeout: 20000 });
+}
+
+function readLog(file: string): Array<{ t: string; dir: string; msg?: unknown; raw?: string }> {
+  return readFileSync(file, 'utf8')
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => JSON.parse(line));
+}
+
+describe('recorder.mjs', () => {
+  // An echo server: answers every line with a result that carries the line's multibyte text back.
+  const echo = path.join(tmp, 'echo.cjs');
+  writeFileSync(
+    echo,
+    `
+const rl = require('node:readline').createInterface({ input: process.stdin });
+let queue = Promise.resolve();
+rl.on('line', (line) => {
+  const m = JSON.parse(line);
+  const text = 'ação ✓ ' + (m.params?.text ?? '');
+  const buf = Buffer.from(JSON.stringify({ jsonrpc: '2.0', id: m.id, result: { text } }) + '\\n');
+  // splits the answer in the middle of a multibyte character; answers go one at a time
+  const cut = buf.indexOf(Buffer.from('ç')) + 1;
+  queue = queue.then(() => new Promise((resolve) => {
+    process.stdout.write(buf.subarray(0, cut));
+    setTimeout(() => { process.stdout.write(buf.subarray(cut)); resolve(); }, 30);
+  }));
+});
+`,
+  );
+
+  it('passes stdin and stdout through unchanged, multibyte across chunks included', () => {
+    const log = path.join(tmp, 'echo.log');
+    const request = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping', params: { text: 'é ✓' } });
+    const r = run([RECORDER, log, '--', process.execPath, echo], request + '\n');
+    expect(r.status).toBe(0);
+    const expected =
+      JSON.stringify({ jsonrpc: '2.0', id: 1, result: { text: 'ação ✓ é ✓' } }) + '\n';
+    expect(r.stdout.toString('utf8')).toBe(expected);
+  });
+
+  it('writes one line per message with the direction and the time', () => {
+    const log = path.join(tmp, 'echo2.log');
+    const lines = [
+      JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'a', params: { text: 'x' } }),
+      JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'b', params: { text: 'y' } }),
+    ];
+    run([RECORDER, log, '--', process.execPath, echo], lines.join('\n') + '\n');
+    const entries = readLog(log);
+    const c2s = entries.filter((e) => e.dir === 'c2s');
+    const s2c = entries.filter((e) => e.dir === 's2c');
+    expect(entries).toHaveLength(4);
+    expect(c2s).toHaveLength(2);
+    expect(s2c).toHaveLength(2);
+    expect(entries.every((e) => !Number.isNaN(Date.parse(e.t)))).toBe(true);
+    expect(c2s[0]?.msg).toMatchObject({ id: 1, method: 'a' });
+    expect(s2c[0]?.msg).toMatchObject({ id: 1, result: { text: 'ação ✓ x' } });
+  });
+
+  it('keeps a line that is not JSON as raw text', () => {
+    const log = path.join(tmp, 'raw.log');
+    const cat = path.join(tmp, 'cat.cjs');
+    writeFileSync(cat, `process.stdin.pipe(process.stdout);`);
+    run([RECORDER, log, '--', process.execPath, cat], 'not json\n');
+    const entries = readLog(log);
+    expect(entries[0]).toMatchObject({ dir: 'c2s', raw: 'not json' });
+  });
+
+  it('exits with the server code', () => {
+    const log = path.join(tmp, 'exit.log');
+    const bye = path.join(tmp, 'bye.cjs');
+    writeFileSync(bye, `process.exit(7);`);
+    expect(run([RECORDER, log, '--', process.execPath, bye]).status).toBe(7);
+  });
+
+  it('a server that does not exist is a short error, not a stack', () => {
+    const log = path.join(tmp, 'missing.log');
+    const r = run([RECORDER, log, '--', path.join(tmp, 'no-such-binary')]);
+    expect(r.status).not.toBe(0);
+    expect(r.stderr.toString()).not.toMatch(/\n\s+at /);
+  });
+
+  it('usage error without the log or the server command', () => {
+    const r = run([RECORDER]);
+    expect(r.status).toBe(2);
+    expect(r.stderr.toString()).toMatch(/Usage: node recorder\.mjs <log> -- <server command>/);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------
+// The pure metrics (decisions 22 to 24) over the recorded logs of tests/fixtures/screen-bench/.
+
+type Metrics = typeof import('../../scripts/testing/screen-bench/metrics.mjs');
+const metricsPromise = import('../../scripts/testing/screen-bench/metrics.mjs') as Promise<Metrics>;
+const rubric = JSON.parse(readFileSync(path.join(BENCH, 'rubric.json'), 'utf8'));
+const fixture = (name: string) =>
+  readFileSync(path.resolve('tests/fixtures/screen-bench', name), 'utf8');
+
+describe('metrics.mjs over the recorded logs', () => {
+  it('reads the proposed session: outcome, last proposal and its plan', async () => {
+    const m = await metricsPromise;
+    const calls = m.toolCalls(m.parseLog(fixture('session-proposed.jsonl')));
+    expect(calls.map((c) => c.name)).toEqual([
+      'create_project',
+      'list_components',
+      'plan_changes',
+      'plan_changes',
+      'render_container',
+      'propose_changes',
+    ]);
+    expect(m.outcome(calls)).toBe('proposed');
+    const proposal = m.lastProposal(calls)!;
+    expect(proposal.title).toBe('Team');
+    expect(proposal.description).toBe('A team screen with one invite button.');
+    expect(proposal.operations).toHaveLength(5);
+    expect(proposal.ref).toMatch(/^mapping:\/\/bench-fx\/p\/[0-9a-f]{8}$/);
+    expect(proposal.issues.map((i: { code: string }) => i.code)).toEqual(['component-overflow']);
+    expect(m.overflowCount(proposal)).toBe(1);
+    expect(m.overflowScore(proposal)).toBe(1);
+    // the containers the proposal creates, with their final reference: what `collect` draws
+    expect(proposal.containers).toEqual([
+      { alias: '$team', ref: expect.stringMatching(/^mapping:\/\/bench-fx\/i\/[0-9a-f]{8}$/) },
+    ]);
+  });
+
+  it('process metrics: planned and drew before proposing, rounds, reads and errors', async () => {
+    const m = await metricsPromise;
+    const calls = m.toolCalls(m.parseLog(fixture('session-proposed.jsonl')));
+    const p = m.processMetrics(calls, { costUsd: 0.12 });
+    expect(p).toMatchObject({
+      toolCalls: 6,
+      plannedBeforeProposing: true,
+      drewBeforeProposing: true,
+      rounds: 2,
+      libraryReads: 1,
+      toolErrors: 2, // the list_components error and the invalid plan
+      proposals: 1,
+      proposed: true,
+      costUsd: 0.12,
+    });
+    expect(p.durationMs).toBeGreaterThanOrEqual(0);
+  });
+
+  it('reads the session without a proposal: no-proposal, overflow 0, nothing drawn', async () => {
+    const m = await metricsPromise;
+    const calls = m.toolCalls(m.parseLog(fixture('session-none.jsonl')));
+    expect(m.outcome(calls)).toBe('no-proposal');
+    expect(m.outcome(calls, { timedOut: true })).toBe('timeout');
+    expect(m.outcome(calls, { builderError: true })).toBe('builder-error');
+    expect(m.lastProposal(calls)).toBeNull();
+    expect(m.overflowScore(null)).toBe(0);
+    const p = m.processMetrics(calls);
+    expect(p).toMatchObject({
+      plannedBeforeProposing: true,
+      drewBeforeProposing: false,
+      rounds: 1,
+      proposals: 0,
+      proposed: false,
+    });
+  });
+
+  it('a proposal wins over a timeout that came later', async () => {
+    const m = await metricsPromise;
+    const calls = m.toolCalls(m.parseLog(fixture('session-proposed.jsonl')));
+    expect(m.outcome(calls, { timedOut: true })).toBe('proposed');
+  });
+
+  it('a log with several server sessions does not mix the ids', async () => {
+    const m = await metricsPromise;
+    const both = fixture('session-none.jsonl') + fixture('session-proposed.jsonl');
+    const calls = m.toolCalls(m.parseLog(both));
+    expect(calls.filter((c) => c.name === 'plan_changes' && c.answered)).toHaveLength(3);
+    expect(calls.every((c) => c.answered)).toBe(true);
+  });
+
+  it('a half-written last line is skipped', async () => {
+    const m = await metricsPromise;
+    const entries = m.parseLog(fixture('session-none.jsonl') + '{"t":"2026-12-03T03:2');
+    expect(entries.length).toBe(9);
+  });
+
+  it('overflow score: 2 for none, 1 for exactly one, 0 for more', async () => {
+    const m = await metricsPromise;
+    const base = { warnings: [], operations: [], ref: 'x', title: null, description: null };
+    const issue = { code: 'component-overflow' };
+    expect(m.overflowScore({ ...base, issues: [] })).toBe(2);
+    expect(m.overflowScore({ ...base, issues: [issue] })).toBe(1);
+    expect(m.overflowScore({ ...base, issues: [issue, issue] })).toBe(0);
+    expect(m.overflowScore({ ...base, issues: [{ code: 'touch-target-small' }] })).toBe(2);
+  });
+});
+
+describe('wrong-component share', () => {
+  const ops = (types: string[]) => [
+    { op: 'create_marking', annotation: { type: 'ui/screen' } },
+    ...types.map((type) => ({ op: 'create_marking', annotation: { type }, inside: '$s' })),
+  ];
+
+  it('typesOf leaves the root out and counts the markings that sit inside one', async () => {
+    const m = await metricsPromise;
+    expect(m.typesOf(ops(['ui/button', 'ui/button', 'ui/text-field']))).toEqual([
+      'ui/button',
+      'ui/button',
+      'ui/text-field',
+    ]);
+    expect(m.typesOf(ops(['ui/button']), { roots: true })).toHaveLength(2);
+  });
+
+  it('counts the regions of the key without a matching type', async () => {
+    const m = await metricsPromise;
+    const key = m.typesOf(ops(['ui/button', 'ui/button', 'ui/text-field', 'ui/list']));
+    const built = m.typesOf(ops(['ui/button', 'ui/text-field', 'ui/card']));
+    expect(m.wrongComponents(built, key)).toEqual({ regions: 4, wrong: 2, share: 0.5 });
+    expect(m.wrongComponents([], [])).toEqual({ regions: 0, wrong: 0, share: null });
+  });
+
+  it('is summed per library and flagged above 20%', async () => {
+    const m = await metricsPromise;
+    const share = m.wrongComponentShare([
+      { library: 'ui', built: ['a', 'b', 'c', 'd'], key: ['a', 'b', 'c', 'd'] },
+      { library: 'ui', built: ['a', 'x', 'x', 'x'], key: ['a', 'b', 'c', 'd'] },
+      { library: 'blocks', built: ['a', 'b', 'c', 'd', 'e'], key: ['a', 'b', 'c', 'd', 'e'] },
+    ]);
+    expect(share.ui).toMatchObject({ regions: 8, wrong: 3, flagged: true });
+    expect(share.ui?.share).toBeCloseTo(0.375);
+    expect(share.blocks).toMatchObject({ regions: 5, wrong: 0, share: 0, flagged: false });
+  });
+});
+
+describe('reviewer answers', () => {
+  const full = (extra: Record<string, unknown> = {}) => ({
+    scores: Object.fromEntries(
+      ['component', 'hierarchy', 'spacing', 'alignment', 'contrast', 'states', 'content', 'rationale'].map(
+        (id) => [id, { score: 2, reason: `${id} is fine` }],
+      ),
+    ),
+    ...extra,
+  });
+
+  it('reviewedCriteria leaves overflow out, and states when the case expects none', async () => {
+    const m = await metricsPromise;
+    expect(m.reviewedCriteria(rubric, ['empty'])).toHaveLength(8);
+    expect(m.reviewedCriteria(rubric, [])).toEqual([
+      'component',
+      'hierarchy',
+      'spacing',
+      'alignment',
+      'contrast',
+      'content',
+      'rationale',
+    ]);
+  });
+
+  it('accepts JSON alone, in a code fence or after a sentence', async () => {
+    const m = await metricsPromise;
+    const body = JSON.stringify(full());
+    for (const text of [body, '```json\n' + body + '\n```', 'Here is my review:\n' + body]) {
+      const r = m.parseReview(text, rubric, ['empty']);
+      expect(r.errors).toEqual([]);
+      expect(r.ok).toBe(true);
+      expect(r.scores.component).toBe(2);
+      expect(r.reasons.states).toBe('states is fine');
+    }
+  });
+
+  it('rejects a missing criterion, a score out of range and an empty reason', async () => {
+    const m = await metricsPromise;
+    const bad = full();
+    delete (bad.scores as Record<string, unknown>).alignment;
+    (bad.scores as Record<string, unknown>).spacing = { score: 3, reason: 'too many points' };
+    (bad.scores as Record<string, unknown>).contrast = { score: 1, reason: '  ' };
+    const r = m.parseReview(JSON.stringify(bad), rubric, ['empty']);
+    expect(r.ok).toBe(false);
+    expect(r.errors).toHaveLength(3);
+    expect(r.scores.component).toBe(2);
+    expect(m.parseReview('no json here', rubric, []).ok).toBe(false);
+  });
+
+  it('a state the case does not expect is not asked for', async () => {
+    const m = await metricsPromise;
+    const noStates = full();
+    delete (noStates.scores as Record<string, unknown>).states;
+    expect(m.parseReview(JSON.stringify(noStates), rubric, []).ok).toBe(true);
+  });
+});
+
+describe('scores, totals and compare', () => {
+  const review = {
+    component: 2,
+    hierarchy: 1,
+    spacing: 2,
+    alignment: 2,
+    contrast: 2,
+    states: 1,
+    content: 2,
+    rationale: 0,
+  };
+  const proposal = { issues: [], warnings: [], operations: [], ref: 'x', title: null, description: null };
+
+  it('pairScores: the reviewer plus the log; no proposal scores 0 in every criterion', async () => {
+    const m = await metricsPromise;
+    const ok = m.pairScores({ review, proposal, expectedStates: ['error'], rubric });
+    expect(ok).toMatchObject({ component: 2, states: 1, overflow: 2, rationale: 0 });
+    const none = m.pairScores({ review: null, proposal: null, expectedStates: ['error'], rubric });
+    expect(Object.values(none).every((v) => v === 0)).toBe(true);
+    const noState = m.pairScores({ review, proposal, expectedStates: [], rubric });
+    expect(noState.states).toBeNull();
+  });
+
+  it('totals leave a states of a case that expects none out of the score and the maximum', async () => {
+    const m = await metricsPromise;
+    const pairs = [
+      { case: 'w1', library: 'ui', scores: m.pairScores({ review, proposal, expectedStates: ['empty'], rubric }) },
+      { case: 'w4', library: 'ui', scores: m.pairScores({ review, proposal, expectedStates: [], rubric }) },
+    ];
+    const t = m.totals(pairs, rubric);
+    expect(t.ui?.criteria.states).toEqual({ score: 1, max: 2 });
+    expect(t.ui?.criteria.component).toEqual({ score: 4, max: 4 });
+    expect(t.ui?.total.max).toBe(9 * 2 + 8 * 2);
+  });
+
+  const result = (ui: number, blocks: number, extra = {}) => ({
+    libraries: {
+      ui: { criteria: { component: { score: ui, max: 20 }, spacing: { score: 10, max: 20 }, ...extra }, total: { score: ui + 10, max: 40 } },
+      blocks: { criteria: { component: { score: blocks, max: 20 }, spacing: { score: 10, max: 20 } }, total: { score: blocks + 10, max: 40 } },
+    },
+  });
+
+  it('compare flags moved (3 or more), uneven and dropped', async () => {
+    const m = await metricsPromise;
+    const c = m.compare(result(10, 10), result(14, 11));
+    const component = c.rows.filter((r: { criterion: string }) => r.criterion === 'component');
+    expect(component.find((r: { library: string }) => r.library === 'ui')).toMatchObject({ diff: 4, moved: true, uneven: true });
+    expect(component.find((r: { library: string }) => r.library === 'blocks')).toMatchObject({ diff: 1, moved: false, uneven: false });
+    expect(c.moved).toHaveLength(1);
+    expect(c.uneven).toHaveLength(1);
+    expect(c.dropped).toHaveLength(0);
+    const even = m.compare(result(10, 10), result(13, 14));
+    expect(even.moved).toHaveLength(2);
+    expect(even.uneven).toHaveLength(0);
+    const drop = m.compare(result(10, 10), result(9, 10));
+    expect(drop.dropped.map((r: { library: string; criterion: string }) => `${r.library}/${r.criterion}`)).toEqual(['ui/component']);
+    expect(drop.moved).toHaveLength(0);
+  });
+
+  it('renders the table and the comparison as Markdown', async () => {
+    const m = await metricsPromise;
+    const table = m.renderTable(result(10, 12), rubric);
+    expect(table).toContain('| Criterion | ui | blocks |');
+    expect(table).toContain('| Right component | 10/20 | 12/20 |');
+    expect(table).toContain('| **Total** | **20/40** | **22/40** |');
+    const text = m.renderComparison(m.compare(result(10, 10), result(14, 11)));
+    expect(text).toContain('Moved (+3 or more): ui/component');
+    expect(text).toContain('Uneven (moved on one library, not on the other): ui/component');
+    expect(text).toContain('Dropped: none');
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------
+// The data files: the shapes the runner and the metrics rely on.
+
+const cases = JSON.parse(readFileSync(path.join(BENCH, 'cases.json'), 'utf8')) as Array<{
+  id: string;
+  kind: string;
+  request?: string;
+  reference?: { name: string; drawnWith: string; operations: string };
+  expectedStates: string[];
+}>;
+
+describe('cases.json and rubric.json', () => {
+  it('has the ten cases of decision 21, in order, with the requests as written', () => {
+    expect(cases.map((c) => c.id)).toEqual(['w1', 'w2', 'w3', 'w4', 'w5', 'r1', 'r2', 'r3', 'r4', 'r5']);
+    const byId = Object.fromEntries(cases.map((c) => [c.id, c]));
+    expect(byId.w1).toMatchObject({
+      kind: 'request',
+      request: 'an order list with search and a filter',
+      expectedStates: ['empty', 'loading', 'error'],
+    });
+    expect(byId.w2).toMatchObject({ request: 'sign in with email and password', expectedStates: ['error'] });
+    expect(byId.w3).toMatchObject({ request: 'profile settings with sections', expectedStates: ['loading', 'error'] });
+    expect(byId.w4).toMatchObject({ request: 'an empty cart', expectedStates: [] });
+    expect(byId.w5).toMatchObject({ request: 'a form with a validation error', expectedStates: [] });
+  });
+
+  it('the references: names, the library each is drawn with, no state expected', () => {
+    const refs = cases.filter((c) => c.kind === 'reference');
+    expect(refs.map((c) => [c.id, c.reference?.name, c.reference?.drawnWith])).toEqual([
+      ['r1', 'Notification settings', 'ui'],
+      ['r2', 'Product details', 'ui'],
+      ['r3', 'Inbox', 'blocks'],
+      ['r4', 'New contact', 'blocks'],
+      ['r5', 'Dashboard', 'notes'],
+    ]);
+    for (const c of refs) {
+      expect(c.expectedStates).toEqual([]);
+      expect(c.request).toBeUndefined();
+      expect(existsSync(path.join(BENCH, c.reference!.operations))).toBe(true);
+    }
+  });
+
+  it('has the nine criteria of decision 22 with the anchors for 2, 1 and 0 and an empty rules list', () => {
+    expect(rubric.scale).toEqual({ min: 0, max: 2 });
+    expect(rubric.criteria.map((c: { id: string }) => c.id)).toEqual([
+      'component',
+      'hierarchy',
+      'spacing',
+      'alignment',
+      'contrast',
+      'states',
+      'content',
+      'overflow',
+      'rationale',
+    ]);
+    for (const c of rubric.criteria) {
+      expect(Object.keys(c.anchors).sort()).toEqual(['0', '1', '2']);
+      expect(Object.values(c.anchors).every((a) => typeof a === 'string' && a.length > 0)).toBe(true);
+      expect(c.rules).toEqual([]);
+    }
+    expect(rubric.criteria.filter((c: { computed: boolean }) => c.computed).map((c: { id: string }) => c.id)).toEqual(['overflow']);
+  });
+
+  it('the references use only the type prefix of their library', () => {
+    for (const c of cases.filter((x) => x.kind === 'reference')) {
+      const text = readFileSync(path.join(BENCH, c.reference!.operations), 'utf8');
+      const prefixes = new Set([...text.matchAll(/"type": "([a-z-]+)\//g)].map((m) => m[1]));
+      expect([...prefixes]).toEqual([c.reference!.drawnWith]);
+    }
+  });
+});
+
+describe('the prompts are generic', () => {
+  const read = (name: string) => readFileSync(path.join(BENCH, name), 'utf8');
+
+  it('the builder prompt says nothing about method, skills, checks or the measurement', () => {
+    const text = read('prompt-builder.md');
+    expect(text).toContain('{{project}}');
+    expect(text).toContain('{{library}}');
+    expect(text).toContain('{{subject}}');
+    expect(text).not.toMatch(/skill|guide|checklist|rubric|benchmark|baseline|measure|plan_changes|render|check|review it/i);
+  });
+
+  it('neither prompt names a library or a case', () => {
+    for (const name of ['prompt-builder.md', 'prompt-reviewer.md']) {
+      const text = read(name);
+      expect(text, name).not.toMatch(/\b(ui|blocks|notes)\b/);
+      for (const c of cases) expect(text, name).not.toContain(c.request ?? '<none>');
+    }
+  });
+
+  it('the reviewer prompt asks for JSON only and never names the measurement', () => {
+    const text = read('prompt-reviewer.md');
+    expect(text).toMatch(/JSON only/);
+    expect(text).not.toMatch(/benchmark|baseline|measurement|measure|label|before the skill|run-\d/i);
+  });
+});
