@@ -16,4 +16,4 @@ MCP minor, schema unchanged, specialization `formatVersion` 29 (new), component 
 
 ## Alterado
 
-- The `dist/index.html` ceiling went up 48 KiB, from 3096576 to 3145728 bytes, by the budget rule (DG2: 31455 bytes over; the `design` checks, their messages and the Help text of `formatVersion` 29 ship in the app); above the limits, `bug` #3800 for the owner to review.
+- The `dist/index.html` ceiling went up 32 KiB over `main`, from 3112960 to 3145728 bytes, by the budget rule (at the closing, after bringing `main` in: 23199 bytes over; the `design` checks, their messages and the Help text of `formatVersion` 29 ship in the app); above the limits, `bug` #3800 for the owner to review.
