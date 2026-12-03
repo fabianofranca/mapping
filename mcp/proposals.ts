@@ -1,3 +1,4 @@
+import { checkpoint } from './cancel';
 import {
   buildProposal,
   formatCitation,
@@ -88,7 +89,7 @@ export class Proposals {
   // -------------------------------------------------------------------------
   // propose_changes
 
-  async propose(args: ProposeArgs): Promise<Json> {
+  async propose(args: ProposeArgs, signal?: AbortSignal): Promise<Json> {
     const title = args.title.trim();
     if (title === '') {
       throw new ToolError('invalid-title', 'the proposal needs a title');
@@ -108,6 +109,7 @@ export class Proposals {
     // The open previous one counts as `superseded` (the state it will have): see `newProposalReserve`.
     const prepared = await prepareBatch(this.roots, location, args.operations, {
       now: this.now,
+      signal,
       ...newProposalReserve(all.proposals, previous?.id ?? null),
     });
     const report = batchReport(prepared);
@@ -174,6 +176,8 @@ export class Proposals {
       const dir = packageDirOf(file);
       if (dir !== null && packaged.has(dir)) packageFiles.set(file, data);
     }
+    // The last point where a cancelled call can stop: once the write starts it ends, so no proposal is half written.
+    await checkpoint(signal);
     const { written, writtenPackage } = await writeNewProposal(
       this.roots,
       location,
@@ -557,9 +561,14 @@ export class Proposals {
   // -------------------------------------------------------------------------
   // revise_proposal (stage #644): see `proposalRevise.ts`
 
-  async revise(refText: string, projectArg: string | undefined, args: ReviseArgs) {
+  async revise(
+    refText: string,
+    projectArg: string | undefined,
+    args: ReviseArgs,
+    signal?: AbortSignal,
+  ) {
     const resolved = await resolveProposal(this.roots, refText, projectArg);
-    return reviseOnDisk(this.roots, this.now, resolved, args);
+    return reviseOnDisk(this.roots, this.now, resolved, args, signal);
   }
 
   // -------------------------------------------------------------------------

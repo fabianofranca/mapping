@@ -67,7 +67,7 @@ import {
   componentMinSize,
   EMPTY_CATALOG,
   fitToMaterialization,
-  layoutAfterOperation,
+  layoutAfterOperationSteps,
   snapToAnchor,
   markingAnchorDefaults,
   componentTypes,
@@ -143,6 +143,7 @@ import {
   type ItemRef,
 } from '../src/model';
 import type { LibraryIssue } from '../src/model/library';
+import { checkpoint, isCancelled } from './cancel';
 import { applyClassChoices } from './containerClassOps';
 import { applyVariantLink, applyVariantUnlink } from './containerVariantOps';
 import { backgroundText, checkBackgroundInput } from './backgroundInput';
@@ -218,6 +219,11 @@ export interface BatchIo {
    * modes and requires the same result.
    */
   readonly layoutEach?: boolean;
+  /**
+   * The request's signal (stage #3560, decision 11): the batch checks it before each operation and between the trees of
+   * a flush, and throws `Cancelled` when it is aborted. Absent = the batch cannot be cancelled.
+   */
+  readonly signal?: AbortSignal | undefined;
   now(): Date;
 }
 
@@ -509,6 +515,7 @@ class Batch {
 
   async run(operations: readonly Operation[]): Promise<BatchResult> {
     for (const [index, op] of operations.entries()) {
+      await checkpoint(this.io.signal);
       this.current = index;
       const alias = 'as' in op ? op.as : undefined;
       // Alias of the operation's second creation (the annotation of create_marking).
@@ -530,7 +537,7 @@ class Batch {
         }
         // An operation that may read the geometry of a materialized tree finds the pending trees laid out.
         if (!isBlindOperation(op, (ref) => this.isObservationMarking(ref)))
-          this.layOutPending();
+          await this.layOutPending();
         const step = await this.apply(op);
         this.checkRowAliases(step, [alias, secondAlias]);
         this.p = step.project;
@@ -581,7 +588,7 @@ class Batch {
         this.refreshCatalog(op, step);
         // The continuous layout (stage #3136, decision 10) at the batch's flushes (stage #3560): the trees this
         // operation touched wait for the next flush, or are laid out now in the test-only `layoutEach` mode.
-        if (this.io.layoutEach === true) this.layOutPending();
+        if (this.io.layoutEach === true) await this.layOutPending();
         for (const [name, target] of step.rowAliases ?? [])
           this.aliases.set(name, target);
         for (const [n, item] of (step.created ?? []).entries()) {
@@ -592,6 +599,8 @@ class Batch {
           this.created.push({ index, ...item, ...(named ? { alias: named } : {}) });
         }
       } catch (error) {
+        // A cancelled request is not an error of the operation: it ends the batch and nobody reads its result.
+        if (isCancelled(error)) throw error;
         for (const name of [alias, secondAlias]) {
           if (name !== undefined && !this.aliases.has(name)) {
             this.failedAliases.set(name, index);
@@ -600,7 +609,7 @@ class Batch {
         this.errors.push(this.describeError(index, op.op, error));
       }
     }
-    this.layOutPending();
+    await this.layOutPending();
     this.dropEmptiedLayers();
     const invariantIssues = validateProject(this.p).map(
       (issue) => `${issue.code}: ${issue.id}`,
@@ -644,16 +653,24 @@ class Batch {
    * flush, with the batch's current catalog, through the same function as the per-operation layout (a delta of the
    * two projects by identity). The same project when nothing is pending.
    */
-  private layOutPending(): void {
+  private async layOutPending(): Promise<void> {
     if (this.p === this.laidOut) return;
     try {
-      this.p = layoutAfterOperation(
+      // One tree at a time: between two of them the batch gives the event loop back and checks for a cancellation.
+      const steps = layoutAfterOperationSteps(
         this.laidOut,
         this.p,
         this.catalog,
         this.measurer,
-      ).project;
+      );
+      let next = steps.next();
+      while (next.done !== true) {
+        await checkpoint(this.io.signal);
+        next = steps.next();
+      }
+      this.p = next.value.project;
     } catch (error) {
+      if (isCancelled(error)) throw error;
       // A layout that throws is reported once, as an error of the batch, and the pending trees stay as they are:
       // the operations and steps already done are kept, and the next flush does not repeat the same failure.
       this.errors.push(this.describeError(this.current, 'layout', error));

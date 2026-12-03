@@ -5,6 +5,7 @@ import {
   createMarking,
   fitToMaterialization,
   layoutChanged,
+  layoutChangedSteps,
   layoutTrees,
   removeAnnotation,
   setFieldValue,
@@ -497,5 +498,44 @@ describe('types helper', () => {
   it('keeps the library types in the order of the fixture', () => {
     const order: SizeType[] = ['label', 'box', 'bar', 'sized'];
     expect(order).toHaveLength(4);
+  });
+});
+
+describe('layoutChangedSteps: the layout one tree at a time (stage #3560, decision 11)', () => {
+  /** Two separate boxes, each with a label: two trees whose text changes together. */
+  function twoTrees(): { before: Project; after: Project } {
+    let p = addSized(std, std.base, 'B1', 'box', r(20, 20, 10, 10));
+    p = addSized(std, p, 'L1', 'label', r(28, 28, 5, 5), { parentId: 'B1' });
+    p = addSized(std, p, 'B2', 'box', r(20, 200, 10, 10));
+    p = addSized(std, p, 'L2', 'label', r(28, 208, 5, 5), { parentId: 'B2' });
+    const before = layout(std, p);
+    const after = setText(setText(before, 'A_L1', LONG), 'A_L2', LONG);
+    return { before, after };
+  }
+
+  it('yields one step per tree and its last project equals layoutChanged', () => {
+    const { before, after } = twoTrees();
+    const steps = layoutChangedSteps(before, after, std.catalog, approximateMeasurer);
+    const seen: Project[] = [];
+    let next = steps.next();
+    while (!next.done) {
+      seen.push(next.value.project);
+      next = steps.next();
+    }
+    const whole = changed(std, before, after);
+    expect(seen).toHaveLength(2);
+    // The first step has laid out only the first tree; the last is the whole result.
+    expect(seen[0]).not.toBe(seen[1]);
+    expect(rectOf(seen[0]!, 'L2')).toEqual(rectOf(after, 'L2'));
+    expect(seen.at(-1)).toEqual(whole.project);
+    expect(next.value).toEqual(whole);
+  });
+
+  it('yields nothing and returns the project as it is when no tree changed', () => {
+    const { before } = twoTrees();
+    const steps = layoutChangedSteps(before, before, std.catalog, approximateMeasurer);
+    const first = steps.next();
+    expect(first.done).toBe(true);
+    expect(first.value).toEqual({ project: before, warnings: [] });
   });
 });

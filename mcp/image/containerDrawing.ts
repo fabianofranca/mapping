@@ -7,6 +7,7 @@ import {
   type ReadingDirection,
 } from '../../src/model';
 import { splitOverlay } from '../../src/model/components/overlay';
+import { checkpoint } from '../cancel';
 import { imageRefsOf, type ImageResolver } from './packageImages';
 import type { Raster } from './raster';
 import { paintScene, type SceneView } from './sceneRaster';
@@ -31,6 +32,8 @@ export interface PaintOptions {
   readonly drawingMode?: DrawingModeMap;
   /** Pins the reading direction across the whole container; absent = each one's effective direction. */
   readonly direction?: ReadingDirection;
+  /** The request's signal (stage #3560, decision 11): the paint stops, between its stages, when it is aborted. */
+  readonly signal?: AbortSignal | undefined;
 }
 
 const caches = new WeakMap<FontBook, ReturnType<typeof createDrawingCache>>();
@@ -159,6 +162,7 @@ export async function paintContainerDrawingsWithImages(
     containerId,
     options,
   );
+  await checkpoint(options.signal);
   const refs = source.images === undefined ? [] : imageRefsOf(drawings);
   const images =
     source.images !== undefined && refs.length > 0

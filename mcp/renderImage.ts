@@ -8,6 +8,7 @@ import {
 } from '../src/model';
 import type { TokenSelection } from '../src/model/components/tokens';
 import { ToolError } from './errors';
+import { checkpoint } from './cancel';
 import { encodeImage } from './image/codecs';
 import { hexToRgb } from './image/compose';
 import { paintContainerDrawingsWithImages } from './image/containerDrawing';
@@ -47,6 +48,8 @@ export interface RenderOptions {
   /** A window of the container, in container pixels (`render_container` only; clipped to the container). */
   readonly region?: PixelRect;
   readonly format?: ImageFormat;
+  /** The request's signal (stage #3560, decision 11): the render stops at its next stage when it is aborted. */
+  readonly signal?: AbortSignal | undefined;
 }
 
 /** The ids of the marking and of all its descendants. */
@@ -163,6 +166,7 @@ async function drawRegion(
     source,
     pinned,
   );
+  await checkpoint(options.signal);
   const scaleX = width / region.width;
   const scaleY = height / region.height;
   const drawn = await paintContainerDrawingsWithImages(
@@ -185,8 +189,10 @@ async function drawRegion(
       ...(markingIds === undefined ? {} : { markingIds }),
       ...(pinned === undefined ? {} : { drawingMode: pinned }),
       ...(options.direction === undefined ? {} : { direction: options.direction }),
+      signal: options.signal,
     },
   );
+  await checkpoint(options.signal);
   const warnings = [warning, ...drawn.notes].filter((w) => w !== undefined);
   return {
     raster,
@@ -227,6 +233,7 @@ async function renderRegion(
     markingIds,
     source,
   );
+  await checkpoint(options.signal);
   const bytes = await encodeImage(drawn.raster, drawn.format);
   return {
     json: { ...drawn.json, ...(await urlFields(images, bytes, drawn.format, 'drawing')) },
@@ -362,6 +369,7 @@ export async function renderContainer(
   source?: ImageSource,
 ): Promise<ImageResult> {
   const drawn = await drawContainer(roots, refs, container, options, source);
+  await checkpoint(options.signal);
   const bytes = await encodeImage(drawn.raster, drawn.format);
   const json: Record<string, unknown> = {
     ref: refs.ref('i', container.id),
