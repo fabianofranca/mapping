@@ -1,0 +1,37 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "page-indicator",
+  "name": "Page indicator",
+  "description": "A 56 by 16 row of three 8 by 8 dots on a `surface` background. `dot-a` is `accent`, `dot-b` is `on-surface` and `dot-c` reads `content-color` from whoever offers it, else `on-surface`. It draws in the selection it receives: the Carousel pins it.",
+  "size": { "width": 56, "height": 16 },
+  "template": {
+    "type": "frame",
+    "name": "page-indicator",
+    "layout": { "type": "row", "padding": 4, "gap": 8 },
+    "fill": { "$token": "surface" },
+    "children": [
+      {
+        "type": "ellipse",
+        "name": "dot-a",
+        "width": 8,
+        "height": 8,
+        "fill": { "$token": "accent" }
+      },
+      {
+        "type": "ellipse",
+        "name": "dot-b",
+        "width": 8,
+        "height": 8,
+        "fill": { "$token": "on-surface" }
+      },
+      {
+        "type": "ellipse",
+        "name": "dot-c",
+        "width": 8,
+        "height": 8,
+        "fill": { "$provided": "dot-color", "default": { "$token": "on-surface" } }
+      }
+    ]
+  }
+}

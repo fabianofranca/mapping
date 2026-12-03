@@ -35,6 +35,24 @@ export function componentNodes(
   return out;
 }
 
+/** A `frame` that pins a drawing mode, with its path (`template`, `template.children[0]`, `…template`, `…fallback`). */
+export interface PinnedFrameRef {
+  readonly path: string;
+  readonly drawingMode: Readonly<Record<string, unknown>>;
+}
+
+/** Every `frame` of the tree with a `drawingMode` (the root, a child, a `repeat`'s `template`, a slot's `fallback`). */
+export function pinnedFrames(
+  node: TemplateNode,
+  path = 'template',
+  out: PinnedFrameRef[] = [],
+): PinnedFrameRef[] {
+  if (node.type === 'frame' && node.drawingMode !== undefined)
+    out.push({ path, drawingMode: node.drawingMode });
+  for (const [child, at] of nestedNodes(node, path, [])) pinnedFrames(child, at, out);
+  return out;
+}
+
 /** The nodes a node holds, with their paths and the tables of the `repeat`s around them. */
 function nestedNodes(
   node: TemplateNode,
@@ -150,8 +168,21 @@ export function componentNodeIds(
   fields: readonly ResolvedComponentField[] = [],
   tables: readonly string[] = [],
 ): ComponentNodeIds {
+  return exprCandidates(node.id, fields, tables);
+}
+
+/**
+ * The literal results an expression can give (the shared collector of the `id` and of a `drawingMode` entry,
+ * decision 2 of #3438): a literal, the options of the `enum` a `$field` cites (and its `default`), the results
+ * of a `$switch` and of a `$if`. `open` when the expression is not one of those closed forms.
+ */
+export function exprCandidates(
+  expr: unknown,
+  fields: readonly ResolvedComponentField[] = [],
+  tables: readonly string[] = [],
+): ComponentNodeIds {
   const out: string[] = [];
-  const closed = collectIds(node.id, { fields, tables, out });
+  const closed = collectIds(expr, { fields, tables, out });
   return { ids: [...new Set(out)], open: !closed };
 }
 

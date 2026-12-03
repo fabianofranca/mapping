@@ -2,7 +2,12 @@
  * Component engine (Library stage): evaluation of the template expressions against the values of the
  * annotation's fields (`componentFormat.ts`). Pure functions, no DOM.
  */
-import { literalOfKind, type NamedPositionKind, type NamedTokenLookup } from './tokens';
+import {
+  literalOfKind,
+  type NamedPositionKind,
+  type NamedTokenLookup,
+  type TokenSelection,
+} from './tokens';
 import type {
   BoolExpr,
   Condition,
@@ -395,6 +400,11 @@ export interface EvalContext {
   readonly kind?: NamedPositionKind;
   /** The tokens `$tokenNamed` reads; without it only a literal of the kind or the `default` applies. */
   readonly tokenNamed?: NamedTokenLookup;
+  /**
+   * The drawing mode a frame pins around a `$tokenNamed` expression (stage #3438), by the expression itself:
+   * it goes on top of the selection each library is read in. Absent = nothing pinned there.
+   */
+  readonly pinOf?: (expr: object) => TokenSelection | undefined;
 }
 
 /**
@@ -411,17 +421,22 @@ function evaluateTokenNamed<T>(
   const found = namedTokenValue(
     evaluate<unknown>(e.$tokenNamed as Expr<unknown>, values, ''),
     ctx,
+    ctx?.pinOf?.(expr),
   );
   if (found !== undefined) return found as unknown as T;
   return e.default === undefined ? fallback : evaluate(e.default, values, fallback, ctx);
 }
 
 /** The token a name points to, else the name itself when it is a literal of the position's kind; none otherwise. */
-function namedTokenValue(raw: unknown, ctx: EvalContext | undefined): string | undefined {
+function namedTokenValue(
+  raw: unknown,
+  ctx: EvalContext | undefined,
+  pin: TokenSelection | undefined,
+): string | undefined {
   const name = raw === null || raw === undefined ? '' : String(raw).trim();
   if (name === '') return undefined;
   const kind = ctx?.kind ?? 'color';
-  return ctx?.tokenNamed?.(name, kind) ?? literalOfKind(name, kind);
+  return ctx?.tokenNamed?.(name, kind, pin) ?? literalOfKind(name, kind);
 }
 
 /** `$rows`, `$size`, `$lines`, the numeric and text operations and `$concat`: what needs no context. */
