@@ -1,4 +1,4 @@
-# Catalog: contrast of the View at 100% button in the dark theme — [Não lançado] (épico `epic/catalog-expand-contrast`, PR #0, MCP unchanged, schema v29 unchanged)
+# Catalog: contrast of the View at 100% button in the dark theme — [Não lançado] (épico `epic/catalog-expand-contrast`, PR #3824, MCP unchanged, schema v29 unchanged)
 
 ## Alterado
 
