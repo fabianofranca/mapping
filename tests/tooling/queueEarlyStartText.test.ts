@@ -281,7 +281,7 @@ describe('early start text (EA2, #2373): the terms come from the real output of 
   it('`docs/FLOW.md` "For the owner" says a stage held only by stages in their tester starts early and waits as `esperando entrega`', () => {
     const owner = section(FLOW, 'For the owner, in the three chats');
     expect(owner).toContain(
-      'Only the stage `em andamento` takes a `paralelo` slot: one that waits for the owner or for another stage frees the slot. A stage held only by stages already in their tester',
+      'Only the stage `em andamento` takes a `paralelo` slot, and one `esperando dono` while a phase of it is still open: one that waits for the owner with no phase open, or for another stage, frees the slot. A stage held only by stages already in their tester',
     );
     for (const term of [
       'starts early',

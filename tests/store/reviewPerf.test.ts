@@ -1,9 +1,14 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { effect, signal } from '@preact/signals';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   addAnnotation,
+  addBackgroundContainer,
   addContainer,
   createMarking,
+  layoutTrees,
+  approximateMeasurer,
   projectIndex,
   renameMarking,
   type Project,
@@ -14,8 +19,10 @@ import { projectInPerspective } from '../../src/store/perspectiveShown';
 import { createEditorUi } from '../../src/store/ui';
 import { propose } from '../model/proposalFixtures';
 import { buildLargeProject } from '../model/largeProject';
-import { openHarness } from './proposalHarness';
+import { openHarness, type Harness } from './proposalHarness';
 import { projectWithLayer } from '../support/projectWithLayer';
+import { buildLayoutProject, layoutCatalog } from '../model/layoutProject';
+import { addSized, libraryWith } from '../support/materializedSizeLibrary';
 
 beforeEach(() => localStorage.clear());
 
@@ -214,6 +221,192 @@ describe('derived state of the open page', () => {
       );
       expect(page.derive).toBeLessThan(whole.derive / 3);
       expect(page.cut + page.derive).toBeLessThan(whole.derive);
+    },
+  );
+});
+
+// Materialized components (stage #3750, RS3, decision 8): the synthetic scenario above has observation markings only,
+// so its preview layout does nothing and it could not catch the cost of laying out every tree the proposal creates
+// (the real project: 1,915 changes, about 200 trees). The session harness over a folder with the `materialized-size`
+// library in `specs/`, about 100 Boxes of 4 labels in the project, and a proposal of 200 new Boxes of 4 labels in
+// 10 new containers (2,010 changes). Accepting leaves the previewed project as it was, so the preview is the same
+// object; only a reject changes it and lays out again.
+describe('review of a large proposal with materialized components', () => {
+  const LIBRARY = 'tests/fixtures/materialized-size';
+  const LABELS = 4;
+  const NEW_CONTAINERS = 10;
+  const BOXES_PER_CONTAINER = 20;
+  /**
+   * Each cap is 3× the cloud measurement (median of three runs, 2,010 changes): open 200 ms, a single accept
+   * 23 ms (median of 5), accept all 36 ms, one reject 166 ms, apply 150 ms (the click to the end, the proposal
+   * written). Before the preview was keyed on its inputs, an accept laid every tree out again.
+   */
+  const CAPS = { open: 600, accept: 70, acceptAll: 110, reject: 500, apply: 450 };
+
+  /** The library's files as the folder holds them (`specs/materialized-size/…`). */
+  function libraryFiles(): Record<string, string> {
+    const files: Record<string, string> = {};
+    const names = [
+      'materialized-size.spec.json',
+      ...['label', 'box', 'bar', 'sized'].map((id) => `components/${id}.json`),
+    ];
+    for (const name of names)
+      files[`specs/materialized-size/${name}`] = readFileSync(
+        join(LIBRARY, name),
+        'utf8',
+      );
+    return files;
+  }
+
+  /** About 100 Boxes of 4 labels (500 markings) and the proposal that adds 200 Boxes of 4 labels in new containers. */
+  function scenario() {
+    const base = buildLayoutProject(100, LABELS).project;
+    const lib = libraryWith({}, { container: { width: 60000, height: 60000 } });
+    let after = base;
+    for (let c = 0; c < NEW_CONTAINERS; c++)
+      after = addBackgroundContainer(after, {
+        id: `N${c}`,
+        background: '#FFFFFF',
+        width: 8000,
+        height: 1000,
+      });
+    for (let c = 0; c < NEW_CONTAINERS; c++) {
+      for (let b = 0; b < BOXES_PER_CONTAINER; b++) {
+        const id = `NB${c}_${b}`;
+        const at = { containerId: `N${c}` };
+        // The cell of the box in its container (1,400 × 200, as `buildLayoutProject` lays them).
+        const x = 20 + (b % 5) * 1400;
+        const y = 20 + Math.floor(b / 5) * 200;
+        after = addSized(lib, after, id, 'box', { x, y, width: 20, height: 20 }, at);
+        for (let l = 0; l < LABELS; l++)
+          after = addSized(
+            lib,
+            after,
+            `${id}_L${l}`,
+            'label',
+            { x: x + 4 + l, y: y + 4, width: 10, height: 10 },
+            { ...at, parentId: id },
+          );
+      }
+    }
+    after = layoutTrees(after, layoutCatalog, approximateMeasurer).project;
+    return { base, proposal: propose(base, after, { id: 'P1' }) };
+  }
+
+  /** Holds the next write of `proposal.json` until `release()`. */
+  function holdWrite(h: Harness) {
+    const original = h.storage.writeProposal.bind(h.storage);
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let reachedNow: () => void = () => undefined;
+    const reached = new Promise<void>((resolve) => {
+      reachedNow = resolve;
+    });
+    vi.spyOn(h.storage, 'writeProposal').mockImplementationOnce(async (id, text) => {
+      reachedNow();
+      await held;
+      return original(id, text);
+    });
+    return { reached, release };
+  }
+
+  budgetIt(
+    'opens, decides and applies a proposal of 200 new Boxes without rebuilding the preview on an accept',
+    { ...BUDGET_OPTIONS, timeout: 60_000 },
+    async () => {
+      const { base, proposal } = scenario();
+      expect(proposal.changes.length).toBeGreaterThanOrEqual(2000);
+      const h = await openHarness({
+        project: base,
+        proposals: [proposal],
+        files: libraryFiles(),
+      });
+      await h.session.components.whenIdle();
+      expect(h.session.components.catalog.value.size).toBeGreaterThan(0);
+      const { review, session } = h;
+      const d = review.derived;
+      /** What the canvas, the panel and the list read after a decision. */
+      const read = () =>
+        void [
+          d.preview.value,
+          d.proposedBase.value,
+          d.proposedProject.value,
+          d.fullPreview.value,
+          d.replacements.value,
+          d.validation.value,
+          d.counts.value,
+        ];
+      const time = async (run: () => unknown): Promise<number> => {
+        const start = performance.now();
+        await run();
+        read();
+        return performance.now() - start;
+      };
+
+      const open = await time(() => review.open('P1'));
+      expect(d.counts.value.total).toBe(proposal.changes.length);
+      const preview = d.preview.value;
+      expect(preview?.project.markings).toHaveLength(base.markings.length + 1000);
+      // Nothing rejected: the full preview is the preview's own result.
+      expect(d.fullPreview.value).toBe(preview?.project);
+
+      const accepts: number[] = [];
+      for (let b = 0; b < 5; b++) {
+        accepts.push(
+          await time(() => review.decide({ level: 'item', id: `NB0_${b}` }, 'accepted')),
+        );
+        expect(d.counts.value.accepted).toBeGreaterThan(0);
+        expect(d.preview.value).toBe(preview);
+      }
+
+      const acceptAll = await time(() =>
+        review.decide({ level: 'proposal', id: null }, 'accepted'),
+      );
+      expect(d.counts.value.accepted).toBe(proposal.changes.length);
+      expect(d.preview.value).toBe(preview);
+      expect(d.canApply.value).toBe(true);
+
+      // A label (a leaf: no tree hangs from it) is rejected: the previewed project changes and is laid out again.
+      const reject = await time(() =>
+        review.decide({ level: 'item', id: 'NB0_0_L0' }, 'rejected'),
+      );
+      expect(d.counts.value.rejected).toBeGreaterThan(0);
+      expect(d.preview.value).not.toBe(preview);
+      expect(d.canApply.value).toBe(true);
+      const rejectedPreview = d.preview.value;
+      expect(d.fullPreview.value).toBe(preview?.project);
+
+      const hold = holdWrite(h);
+      const start = performance.now();
+      const applying = review.apply();
+      await hold.reached;
+      read();
+      const applyClick = performance.now() - start;
+      expect(d.applying.value).toBe(true);
+      // The project already has the accepted changes and the proposal does not give them as applied yet.
+      expect(d.preview.value).toBe(rejectedPreview);
+      hold.release();
+      expect(await applying).toMatchObject({ ok: true });
+      await session.proposals.settled();
+      read();
+      const apply = performance.now() - start;
+      expect(d.applying.value).toBe(false);
+      // Nothing is left to preview (the rejected one stays out): the preview is the committed project.
+      expect(d.preview.value?.project).toBe(session.store.committed.value);
+
+      const acceptMedian = [...accepts].sort((a, b) => a - b)[2] as number;
+      console.info(
+        `[perf] review with components (${proposal.changes.length} changes): open ${open.toFixed(0)} ms; ` +
+          `accept ${acceptMedian.toFixed(0)} ms (median of 5); accept all ${acceptAll.toFixed(0)} ms; ` +
+          `reject ${reject.toFixed(0)} ms; apply ${apply.toFixed(0)} ms (until the write is held ${applyClick.toFixed(0)} ms)`,
+      );
+      expect(open).toBeLessThan(CAPS.open);
+      expect(acceptMedian).toBeLessThan(CAPS.accept);
+      expect(acceptAll).toBeLessThan(CAPS.acceptAll);
+      expect(reject).toBeLessThan(CAPS.reject);
+      expect(apply).toBeLessThan(CAPS.apply);
     },
   );
 });

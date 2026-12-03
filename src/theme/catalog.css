@@ -252,8 +252,15 @@
   border-bottom: 0;
 }
 
-/* Properties table (CP1, #3302): the short columns take their content width, Options 20 % and
-   Description 45 % (the Label and Default wrap between words). */
+/* Properties table (CP1, #3302; CL1, #3851): the short columns take their content width, Options
+   as narrow as its header and Description 50 %; the Label and Default wrap between words and
+   Options anywhere (its option lists are long). With the wide Key column the auto layout only
+   reaches the 45 % floor of R69.4 (#3851) with the tighter inline padding below. */
+.catalog-props th,
+.catalog-props td {
+  padding-inline: var(--space-1);
+}
+
 .catalog-props th:nth-child(1),
 .catalog-props td:nth-child(3),
 .catalog-props td:nth-child(4) {
@@ -268,11 +275,12 @@
 }
 
 .catalog-props td:nth-child(5) {
-  width: 20%;
+  width: 5%;
+  overflow-wrap: anywhere;
 }
 
 .catalog-props td:nth-child(7) {
-  width: 45%;
+  width: 50%;
 }
 
 .catalog-prop-key {
@@ -422,6 +430,13 @@
   .catalog-image-expand {
     opacity: 1;
   }
+}
+
+/* A chip with its own surface and control border: the frame can be white or a library's dark
+   surface, and the icon reads on both. Hover and pressed stay the IconButton base's. */
+.catalog-image-expand .icon-button {
+  background: var(--color-surface);
+  border-color: var(--color-border-control);
 }
 
 .catalog-warnings {
