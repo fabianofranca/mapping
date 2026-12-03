@@ -70,6 +70,11 @@ export interface GitRepo {
   readCommit(hash: string): Promise<GitCommit | null>;
   readTree(hash: string): Promise<GitTreeEntry[] | null>;
   readBlob(hash: string): Promise<Uint8Array | null>;
+  /**
+   * A file under `.git` by its path segments (`lfs`, `objects`, `aa`, `bb`, `<oid>`); `null` if it
+   * is not there or the path has an empty, `.` or `..` segment. Nothing in `.git` is ever written.
+   */
+  readGitFile(path: readonly string[]): Promise<Blob | null>;
   readonly stats: GitRepoStats;
 }
 
@@ -326,6 +331,13 @@ class Repo implements GitRepo {
 
   async readBlob(hash: string): Promise<Uint8Array | null> {
     return (await this.readExpected(hash, 'blob'))?.content ?? null;
+  }
+
+  async readGitFile(path: readonly string[]): Promise<Blob | null> {
+    if (path.length === 0 || path.some((part) => ['', '.', '..'].includes(part))) {
+      return null;
+    }
+    return tryFile(this.git, ...path);
   }
 
   private async readExpected(

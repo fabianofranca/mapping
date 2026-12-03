@@ -1,0 +1,272 @@
+import { PROPOSALS_DIR, PROPOSAL_FILE } from '../../model';
+import {
+  imageMimeType,
+  proposalIdOfPath,
+  type ProjectStorage,
+  IMAGES_DIR,
+  MAPPING_FILE,
+} from '../types';
+import { createLfsTracker, type LfsReport, type LfsTracker } from './lfs';
+import type { GitTreeEntry } from './objects';
+import type { GitRepo } from './repo';
+
+// A read-only `ProjectStorage` over git (decision 5 of stage #3219): one commit's project folder,
+// or a pair (A, B) where the review's synthetic proposal finds its files under
+// `proposals/<id>/…`, served from B. `loadProject` reads it unchanged, so an old `schemaVersion`
+// migrates as it does from a folder. It has no `stat*` method (nothing polls), no conversations
+// and no stored proposals. Every write throws `HistoryReadOnlyError`.
+
+/** A write was asked of a past version. */
+export class HistoryReadOnlyError extends Error {
+  constructor(readonly operation: string) {
+    super(`A past version is read-only: ${operation}`);
+    this.name = 'HistoryReadOnlyError';
+  }
+}
+
+/** The files of one version of the project folder: what a snapshot reads from. */
+export interface SnapshotFiles {
+  /** A file by its path from the project root; `null` if it is not there or the path is invalid. */
+  readFile(path: string): Promise<Blob | null>;
+  /** The files under `dir`, recursive, as paths from the project root, in alphabetical order. */
+  listFiles(dir: string): Promise<string[]>;
+}
+
+export interface SnapshotSide {
+  /** What `copyId` and the labels use: a short hash, or `working`. */
+  readonly id: string;
+  readonly files: SnapshotFiles;
+}
+
+/** The synthetic proposal of a pair, already built from the two projects. */
+export interface SnapshotProposal {
+  readonly id: string;
+  /** The text of its `proposal.json`. */
+  readonly text: string;
+}
+
+export interface SnapshotStorage extends ProjectStorage {
+  readonly copyId: string;
+  /**
+   * Counts the images the snapshot keeps in Git LFS and the ones this clone does not have. It reads
+   * every file under `images/` of each side (the canvas reads them anyway, and the cache keeps them).
+   */
+  lfsReport(): Promise<LfsReport>;
+}
+
+export interface SnapshotOptions {
+  readonly a: SnapshotSide;
+  /** With `proposal`: the side the synthetic proposal's files come from. */
+  readonly b?: SnapshotSide;
+  readonly proposal?: SnapshotProposal;
+  readonly lfs: LfsTracker;
+  readonly folderName?: string;
+}
+
+function segmentsOf(path: string): string[] | null {
+  const parts = path.split('/');
+  return parts.some((p) => p === '' || p === '.' || p === '..' || p.includes('\\'))
+    ? null
+    : parts;
+}
+
+function sortedPaths(paths: string[]): string[] {
+  return paths.sort();
+}
+
+/** The files of a tree of the repository (`null`: the folder does not exist in that commit). */
+export function gitTreeFiles(
+  repo: GitRepo,
+  tree: string | null,
+  lfs: LfsTracker,
+): SnapshotFiles {
+  const folderAt = async (parts: readonly string[]): Promise<string | null> => {
+    let current = tree;
+    for (const name of parts) {
+      if (current === null) return null;
+      const entry = (await repo.readTree(current))?.find(
+        (e) => e.name === name && e.type === 'tree',
+      );
+      current = entry?.hash ?? null;
+    }
+    return current;
+  };
+
+  const fileEntry = (entries: GitTreeEntry[] | null, name: string): GitTreeEntry | null =>
+    entries?.find((e) => e.name === name && e.type === 'blob' && e.mode !== '120000') ??
+    null;
+
+  const walk = async (hash: string, prefix: string, out: string[]): Promise<void> => {
+    for (const entry of (await repo.readTree(hash)) ?? []) {
+      if (entry.type === 'tree') await walk(entry.hash, `${prefix}${entry.name}/`, out);
+      else if (entry.type === 'blob' && entry.mode !== '120000')
+        out.push(`${prefix}${entry.name}`);
+    }
+  };
+
+  return {
+    async readFile(path) {
+      const parts = segmentsOf(path);
+      if (!parts || tree === null) return null;
+      const name = parts[parts.length - 1] as string;
+      const folder = await folderAt(parts.slice(0, -1));
+      if (folder === null) return null;
+      const entry = fileEntry(await repo.readTree(folder), name);
+      const bytes = entry ? await repo.readBlob(entry.hash) : null;
+      const content = bytes ? await lfs.resolve(bytes) : null;
+      return content
+        ? new Blob([content as Uint8Array<ArrayBuffer>], { type: imageMimeType(name) })
+        : null;
+    },
+    async listFiles(dir) {
+      const parts = segmentsOf(dir);
+      if (!parts) return [];
+      const folder = await folderAt(parts);
+      if (folder === null) return [];
+      const out: string[] = [];
+      await walk(folder, `${parts.join('/')}/`, out);
+      return sortedPaths(out);
+    },
+  };
+}
+
+function refuse(operation: string): Promise<never> {
+  return Promise.reject(new HistoryReadOnlyError(operation));
+}
+
+/** The files a synthetic proposal serves: `proposals/<id>/…` is B's project folder. */
+function proposalFiles(
+  options: SnapshotOptions,
+): { id: string; text: string; files: SnapshotFiles } | null {
+  const { b, proposal } = options;
+  return b && proposal ? { id: proposal.id, text: proposal.text, files: b.files } : null;
+}
+
+/** A read-only storage over one version of the project, or a pair for the review of a diff. */
+export function createSnapshotStorage(options: SnapshotOptions): SnapshotStorage {
+  const { a, b, lfs } = options;
+  const synthetic = proposalFiles(options);
+  const prefix = (id: string) => `${PROPOSALS_DIR}/${id}/`;
+
+  /** The version and the path inside it that a project path stands for. */
+  const route = (path: string): { files: SnapshotFiles; path: string } | null => {
+    const id = proposalIdOfPath(path);
+    if (id === null) return { files: a.files, path };
+    if (!synthetic || id !== synthetic.id) return null;
+    return { files: synthetic.files, path: path.slice(prefix(id).length) };
+  };
+
+  const read = async (path: string): Promise<Blob | null> => {
+    if (synthetic && path === `${prefix(synthetic.id)}${PROPOSAL_FILE}`) {
+      return new Blob([synthetic.text]);
+    }
+    const target = route(path);
+    // A stored proposal's own files never show: only the synthetic one has any.
+    if (!target || (target.files === a.files && path.startsWith(`${PROPOSALS_DIR}/`)))
+      return null;
+    return target.files.readFile(target.path);
+  };
+
+  const text = async (path: string): Promise<string | null> =>
+    (await read(path))?.text() ?? null;
+
+  const readonly: Pick<
+    ProjectStorage,
+    | 'saveMapping'
+    | 'writeImage'
+    | 'removeImage'
+    | 'writeSpec'
+    | 'removeSpec'
+    | 'writeSpecFile'
+    | 'removeSpecFile'
+    | 'removeSpecDir'
+    | 'writeProposal'
+    | 'removeProposal'
+    | 'writeThread'
+    | 'removeThread'
+    | 'writeBackup'
+  > = {
+    saveMapping: () => refuse('saveMapping'),
+    writeImage: () => refuse('writeImage'),
+    removeImage: () => refuse('removeImage'),
+    writeSpec: () => refuse('writeSpec'),
+    removeSpec: () => refuse('removeSpec'),
+    writeSpecFile: () => refuse('writeSpecFile'),
+    removeSpecFile: () => refuse('removeSpecFile'),
+    removeSpecDir: () => refuse('removeSpecDir'),
+    writeProposal: () => refuse('writeProposal'),
+    removeProposal: () => refuse('removeProposal'),
+    writeThread: () => refuse('writeThread'),
+    removeThread: () => refuse('removeThread'),
+    writeBackup: () => refuse('writeBackup'),
+  };
+
+  return {
+    ...readonly,
+    kind: 'folder',
+    ...(options.folderName === undefined ? {} : { folderName: options.folderName }),
+    copyId: b ? `history:${a.id}:${b.id}` : `history:${a.id}`,
+    loadMapping: () => text(MAPPING_FILE),
+    readImage: read,
+    listImages: () => a.files.listFiles(IMAGES_DIR),
+    readSpec: text,
+    listSpecDir: (dir) => a.files.listFiles(dir),
+    readSpecFile: read,
+    listProposals: async () => (synthetic ? [synthetic.id] : []),
+    readProposal: async (id) =>
+      synthetic && id === synthetic.id ? synthetic.text : null,
+    async listProposalFiles(id) {
+      if (!synthetic || id !== synthetic.id) return [];
+      const files = [`${prefix(id)}${PROPOSAL_FILE}`];
+      for (const dir of [IMAGES_DIR, 'specs']) {
+        for (const file of await synthetic.files.listFiles(dir)) {
+          files.push(`${prefix(id)}${file}`);
+        }
+      }
+      return sortedPaths(files);
+    },
+    listThreads: async () => [],
+    readThread: async () => null,
+    async lfsReport() {
+      for (const side of [a, b]) {
+        if (!side) continue;
+        for (const file of await side.files.listFiles(IMAGES_DIR)) {
+          await side.files.readFile(file);
+        }
+      }
+      return lfs.report();
+    },
+  };
+}
+
+export interface GitSnapshotSource {
+  readonly id: string;
+  /** The project folder's tree in that commit (`HistoryEntry.projectTree`). */
+  readonly tree: string | null;
+}
+
+export interface GitSnapshotOptions {
+  readonly a: GitSnapshotSource;
+  readonly b?: GitSnapshotSource;
+  readonly proposal?: SnapshotProposal;
+  readonly folderName?: string;
+}
+
+/** A snapshot of one commit, or of a pair, read from the repository's objects. */
+export function createGitSnapshot(
+  repo: GitRepo,
+  options: GitSnapshotOptions,
+): SnapshotStorage {
+  const lfs = createLfsTracker((path) => repo.readGitFile(path));
+  const side = (source: GitSnapshotSource): SnapshotSide => ({
+    id: source.id,
+    files: gitTreeFiles(repo, source.tree, lfs),
+  });
+  return createSnapshotStorage({
+    a: side(options.a),
+    ...(options.b ? { b: side(options.b) } : {}),
+    ...(options.proposal ? { proposal: options.proposal } : {}),
+    lfs,
+    ...(options.folderName === undefined ? {} : { folderName: options.folderName }),
+  });
+}

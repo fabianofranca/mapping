@@ -601,3 +601,20 @@ describe('the reader stays inside the CSP', () => {
     }
   });
 });
+
+describe('readGitFile', () => {
+  it('reads a file under .git and gives null for a missing or unsafe path', async () => {
+    const repo = newRepo();
+    repo.commit('one', { 'a.txt': 'a\n' });
+    const memory = await repo.toMemory();
+    memory.put('.git/lfs/objects/aa/bb/object', 'bytes');
+    const reader = await open(memory);
+    const file = await reader.readGitFile(['lfs', 'objects', 'aa', 'bb', 'object']);
+    expect(await file?.text()).toBe('bytes');
+    expect(await reader.readGitFile(['lfs', 'objects', 'aa', 'bb', 'none'])).toBeNull();
+    expect(await reader.readGitFile(['lfs', 'nodir', 'x'])).toBeNull();
+    expect(await reader.readGitFile(['..', 'a.txt'])).toBeNull();
+    expect(await reader.readGitFile(['lfs', '', 'x'])).toBeNull();
+    expect(await reader.readGitFile([])).toBeNull();
+  });
+});

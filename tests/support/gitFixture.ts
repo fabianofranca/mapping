@@ -52,10 +52,11 @@ export class GitFixture {
     return this.run(args);
   }
 
-  private run(args: string[], cwd: string = this.dir): Buffer {
+  private run(args: string[], cwd: string = this.dir, input?: string): Buffer {
     const date = `${BASE_TIME + this.commits * 3600} +0000`;
     return execFileSync('git', args, {
       cwd,
+      ...(input === undefined ? {} : { input }),
       maxBuffer: 256 * 1024 * 1024,
       env: {
         PATH: process.env.PATH,
@@ -69,15 +70,89 @@ export class GitFixture {
         GIT_AUTHOR_DATE: date,
         GIT_COMMITTER_DATE: date,
       },
-      stdio: ['ignore', 'pipe', 'pipe'],
+      stdio: [input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'],
     });
   }
 
-  /** Writes the files (`null` removes one), stages everything and commits; returns the commit hash. */
-  commit(message: string, files: Record<string, FileContent> = {}): string {
+  /**
+   * Writes the files (`null` removes one), stages everything and commits; returns the commit hash.
+   * With `sameDate`, the clock does not advance afterwards: the next commit gets the same date.
+   */
+  commit(
+    message: string,
+    files: Record<string, FileContent> = {},
+    options: { sameDate?: boolean } = {},
+  ): string {
     for (const [path, content] of Object.entries(files)) this.write(path, content);
     this.git('add', '-A');
     this.git('commit', '-q', '--allow-empty', '-m', message);
+    if (!options.sameDate) this.commits++;
+    return this.git('rev-parse', 'HEAD').trim();
+  }
+
+  /**
+   * `count` commits in one `git fast-import` run (a 2,000-commit history in a moment). `files(i)`
+   * gives the files of commit `i` (`null` removes one; text only); the dates keep the fixture's
+   * hourly step. Returns the new commit hashes, oldest first. The working tree is reset to match.
+   */
+  bulkCommits(
+    count: number,
+    files: (index: number) => Record<string, string | null>,
+    message: (index: number) => string = (i) => `bulk ${i}`,
+  ): string[] {
+    const lines: string[] = [];
+    const hasHead = this.hasHead();
+    for (let i = 0; i < count; i++) {
+      const when = `${BASE_TIME + (this.commits + i) * 3600} +0000`;
+      const subject = message(i);
+      const who = `${FIXED_AUTHOR.name} <${FIXED_AUTHOR.email}> ${when}`;
+      lines.push('commit refs/heads/main', `author ${who}`, `committer ${who}`);
+      lines.push(`data ${Buffer.byteLength(subject)}`, subject);
+      if (i === 0 && hasHead) lines.push('from refs/heads/main^0');
+      for (const [path, content] of Object.entries(files(i))) {
+        if (content === null) {
+          lines.push(`D ${path}`);
+          continue;
+        }
+        lines.push(
+          `M 100644 inline ${path}`,
+          `data ${Buffer.byteLength(content)}`,
+          content,
+        );
+      }
+      lines.push('');
+    }
+    this.run(['fast-import', '--quiet'], this.dir, lines.join('\n') + '\n');
+    this.commits += count;
+    this.git('reset', '-q', '--hard', 'HEAD');
+    return this.git('rev-list', '--reverse', `-n${count}`, 'HEAD')
+      .split('\n')
+      .filter(Boolean);
+  }
+
+  private hasHead(): boolean {
+    try {
+      this.git('rev-parse', '--verify', '-q', 'HEAD');
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Merges `branch` with a merge commit; on a conflict, `resolution` is written and committed. */
+  merge(
+    branch: string,
+    message: string,
+    resolution: Record<string, FileContent> = {},
+    strategy: string[] = [],
+  ): string {
+    try {
+      this.git('merge', '-q', '--no-ff', ...strategy, '-m', message, branch);
+    } catch {
+      for (const [path, content] of Object.entries(resolution)) this.write(path, content);
+      this.git('add', '-A');
+      this.git('commit', '-q', '-m', message);
+    }
     this.commits++;
     return this.git('rev-parse', 'HEAD').trim();
   }
