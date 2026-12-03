@@ -1,5 +1,5 @@
 import type { ComponentFile } from './components/componentFormat';
-import { isRowsNode, isRunsKey } from './components/componentFormat';
+import { isRowsNode, isRunsKey, rowScopeKeys } from './components/componentFormat';
 import { componentSlots, slotKey } from './components/slots';
 import { resolvePath, type TextFile } from './components/library';
 import {
@@ -211,10 +211,11 @@ function fieldReferences(
   }
   if (!isRecord(node)) return out;
   const isRepeat = isRowsNode(node, runsItem);
+  const rowKeys = isRepeat ? rowScopeKeys(node) : [];
   for (const [key, value] of Object.entries(node)) {
     const at = `${path}.${key}`;
-    // `repeat`: the `template` reads columns of the row (see `repeatChecks`), not fields of the type.
-    if (isRepeat && key === 'template') continue;
+    // `repeat` and `polyline`: the `template` (or the `x` and `y`) reads columns of the row (see `repeatChecks`), not fields of the type.
+    if (rowKeys.includes(key)) continue;
     if (isRepeat && key === 'field' && typeof value === 'string') {
       if (!out.has(value)) out.set(value, at);
     } else if (
@@ -1134,11 +1135,20 @@ function previewRows(
   });
 }
 
+/** The error code of a rows node whose field is not a table: the `polyline`, a `$join` (its body is at `….$join`) or a `repeat`. */
+function notTableCode(
+  node: Record<string, unknown>,
+  at: string,
+): 'library.polylineNotTable' | 'library.joinNotTable' | 'library.repeatNotTable' {
+  if (node.type === 'polyline') return 'library.polylineNotTable';
+  return at.endsWith('.$join') ? 'library.joinNotTable' : 'library.repeatNotTable';
+}
+
 /**
- * The drawing's `repeat`s: the cited field is a `table` of the type (error if it exists and is
- * not) and the row's `template` only reads columns of that table or fields of the type (error on
- * the others). Returns the type's field keys (that are not columns) read inside the `template`s,
- * for the unused-field warning.
+ * The drawing's `repeat`s, `polyline`s and `$join`s: the cited field is a `table` of the type (error if it exists
+ * and is not) and the row's expressions (the `template` of a `repeat` or a `$join`, the `x` and `y` of a `polyline`)
+ * only read columns of that table or fields of the type (error on the others). Returns the type's
+ * field keys (that are not columns) read in them, for the unused-field warning.
  */
 function repeatChecks(
   type: SpecAnnotationType,
@@ -1153,7 +1163,7 @@ function repeatChecks(
     const table = key === undefined ? undefined : fields.get(key);
     // A nonexistent field was already pointed out ("the drawing uses the field ..., which the type does not declare").
     if (table !== undefined && table.type !== 'table') {
-      out.error(path, `${at}.field`, 'library.repeatNotTable', {
+      out.error(path, `${at}.field`, notTableCode(node, at), {
         key: key ?? '',
         fieldType: table.type,
         typeId: type.id,
@@ -1162,7 +1172,9 @@ function repeatChecks(
     const columns = new Set(
       table?.type === 'table' ? table.columns.map((c) => c.key) : [],
     );
-    const inner = fieldReferences(node.template, `${at}.template`);
+    const inner = new Map<string, string>();
+    for (const rowKey of rowScopeKeys(node))
+      fieldReferences(node[rowKey], `${at}.${rowKey}`, inner);
     for (const [name, where] of inner) {
       if (columns.has(name)) continue;
       const own = fields.get(name);

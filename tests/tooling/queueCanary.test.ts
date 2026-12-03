@@ -339,6 +339,23 @@ describe('canario usar (decisions 12 and 14)', () => {
     expect(usar('fase', '#10', 'Sonnet', 'medium')).toBe('atual');
   });
 
+  it('D: a runner tool id is the `de` model (#3670); only that tool at that effort gets it', () => {
+    const args = [
+      'papel=fase',
+      'de=runner-tool high',
+      'esforco=medium',
+      'n=4',
+      'volta=1',
+    ];
+    runAt(START, 'canario', dir, 'add', 'D', ...args);
+    expect(usar('fase', '#10', 'runner-tool', 'high')).toBe(
+      'canario=D modelo=runner-tool esforco=medium',
+    );
+    expect(usar('fase', '#10', 'other-tool', 'high')).toBe('atual');
+    const typo = ['papel=reteste', 'de=Sonnet medium', 'modelo=hauku', 'n=4', 'volta=1'];
+    expect(tryRunAt(START, 'canario', dir, 'add', 'X', ...typo).code).toBe(2);
+  });
+
   it('refuses a role or an effort that does not exist, instead of answering `atual` for a typo', () => {
     addA();
     for (const args of [

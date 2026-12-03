@@ -3114,6 +3114,34 @@
         }
       ]
     },
+    "clip_path": {
+      "description": "formatVersion 4: clips the frame's children to a vector shape, as well as clip (the intersection). d is SVG path data in viewBox units (or a text expression), scaled on each axis to the frame's box like the path node (a different proportion stretches it, with no warning); empty data clips everything. The frame's own fill, stroke and shadow stay whole, and a child marking in a slot is not cut. Drawing only: layout and measurement do not change. Only on a frame (the template root included), never on a repeat. An old app or MCP refuses it (unknown key: clipPath); in a lower formatVersion, parseComponent refuses.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["d", "viewBox"],
+      "properties": {
+        "d": {
+          "$ref": "#/$defs/expr_string"
+        },
+        "viewBox": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          }
+        },
+        "fillRule": {
+          "description": "A literal (default nonzero).",
+          "enum": ["nonzero", "evenodd"]
+        },
+        "mirror": {
+          "description": "In rtl the path is mirrored horizontally inside the frame's box (default false), with the direction the frame fixes. In ltr nothing changes.",
+          "$ref": "#/$defs/expr_boolean"
+        }
+      }
+    },
     "node_frame": {
       "type": "object",
       "additionalProperties": false,
@@ -3234,6 +3262,9 @@
         "clip": {
           "description": "Boolean in all versions; expression from formatVersion 4 (the schema does not check the version: that is parseComponent's job).",
           "$ref": "#/$defs/expr_boolean"
+        },
+        "clipPath": {
+          "$ref": "#/$defs/clip_path"
         },
         "layout": {
           "$ref": "#/$defs/layout"
@@ -3738,6 +3769,143 @@
         }
       }
     },
+    "node_polyline": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "field", "y"],
+      "properties": {
+        "type": {
+          "const": "polyline"
+        },
+        "name": {
+          "type": "string"
+        },
+        "visible": {
+          "$ref": "#/$defs/expr_boolean"
+        },
+        "opacity": {
+          "$ref": "#/$defs/expr_unit"
+        },
+        "rotation": {
+          "$ref": "#/$defs/expr_number"
+        },
+        "blendMode": {
+          "description": "formatVersion 4: mixes the node's shapes with what the component drawings of the same space painted under them, like CSS mix-blend-mode (one of 16 values, literal or expression; normal is the default). Each shape of the subtree blends on its own: the nearest node, self or ancestor, whose mode is not normal decides. It never mixes with the container's image or background color. Drawing only. Valid on the root. In a lower formatVersion, parseComponent refuses.",
+          "$ref": "#/$defs/expr_blendMode"
+        },
+        "overlay": {
+          "type": "boolean"
+        },
+        "position": {
+          "description": "formatVersion 4: \"absolute\" takes the node out of the flow of a row, column or grid parent (CSS position: absolute): no place on the main axis, no gap, fill share, justify spacing, grid cell or flow line, and the parent's hug, min-content, max-content and baselines ignore it. It is sized and placed by its anchors like a child of a none frame of the parent's whole box (the padding does not apply). Draw order stays the template order. In a none parent it changes nothing. Not valid on the root or on a repeat's template. In a lower formatVersion, parseComponent refuses.",
+          "const": "absolute"
+        },
+        "ignorePadding": {
+          "description": "formatVersion 4: a literal, non-empty list of distinct sides of the parent's padding that the node does not respect when a row or column parent lays it out (start and end follow the node's effective direction). No expression. No effect in a none or grid parent or on an absolute child. Not valid on the template root; valid on the root of a repeat's template (each row ignores the repeat layout's padding). In a lower formatVersion, parseComponent refuses.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": ["start", "end", "top", "bottom"]
+          }
+        },
+        "scale": {
+          "$ref": "#/$defs/expr_nonNegative"
+        },
+        "filter": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "grayscale": {
+              "$ref": "#/$defs/expr_number"
+            }
+          }
+        },
+        "direction": {
+          "description": "formatVersion 4: fixes the reading direction of the subtree (literal ltr or rtl, never an expression). The node is placed by the parent in the parent's direction; what is inside follows the one it fixes. In the repeat the direction key is a different one (the stacking of the rows). In a lower formatVersion, parseComponent refuses.",
+          "enum": ["ltr", "rtl"]
+        },
+        "overflow": {
+          "description": "formatVersion 4: \"intended\" says that the node may go past its parent's box on purpose (a touch target bigger than its bar). The parent's fit checks are repeated without the flagged children, so only validate_library reports it (overflow intended: <frame>). Layout, measurement, hug, clip and the drawing do not change. Not valid on the root. In a lower formatVersion, parseComponent refuses.",
+          "const": "intended"
+        },
+        "width": {
+          "$ref": "#/$defs/expr_sizeNoHug"
+        },
+        "height": {
+          "$ref": "#/$defs/expr_sizeNoHug"
+        },
+        "minWidth": {
+          "$ref": "#/$defs/expr_nonNegative"
+        },
+        "maxWidth": {
+          "$ref": "#/$defs/expr_nonNegative"
+        },
+        "minHeight": {
+          "$ref": "#/$defs/expr_nonNegative"
+        },
+        "maxHeight": {
+          "$ref": "#/$defs/expr_nonNegative"
+        },
+        "span": {
+          "description": "formatVersion 4: how many tracks the child occupies in a grid (integer greater than or equal to 1, default 1); the literal is valid only on a child of a grid layout, which the schema does not check: that is parseComponent's job.",
+          "$ref": "#/$defs/expr_positiveInteger"
+        },
+        "weight": {
+          "description": "formatVersion 4: weight of the fill child on the main axis of row or column (number greater than 0, default 1); what is left over is divided in proportion to the weights. The literal is valid only on a fill child on the main axis, which the schema does not check: that is parseComponent's job.",
+          "$ref": "#/$defs/expr_positiveNumber"
+        },
+        "anchors": {
+          "$ref": "#/$defs/anchors"
+        },
+        "fill": {
+          "$ref": "#/$defs/expr_fill"
+        },
+        "stroke": {
+          "$ref": "#/$defs/stroke"
+        },
+        "shadow": {
+          "$ref": "#/$defs/shadow"
+        },
+        "mirror": {
+          "description": "formatVersion 4: in rtl the line is mirrored horizontally inside the node's box (default false). In ltr nothing changes.",
+          "$ref": "#/$defs/expr_boolean"
+        },
+        "field": {
+          "description": "A literal: the name of a table field of the type whose rows are the points.",
+          "type": "string"
+        },
+        "x": {
+          "description": "The column of each row read as the x value (a number, an expression of the row, $index valid). Omitted: the row index.",
+          "$ref": "#/$defs/expr_number"
+        },
+        "y": {
+          "description": "The column of each row read as the y value (a number or an expression of the row; $index valid). A row whose value is not a number leaves a gap.",
+          "$ref": "#/$defs/expr_number"
+        },
+        "xMin": {
+          "description": "A bound of the range mapped to the node's box (a number or an expression); omitted: the extreme of the data.",
+          "$ref": "#/$defs/expr_number"
+        },
+        "xMax": {
+          "description": "A bound of the range mapped to the node's box (a number or an expression); omitted: the extreme of the data.",
+          "$ref": "#/$defs/expr_number"
+        },
+        "yMin": {
+          "description": "A bound of the range mapped to the node's box (a number or an expression); omitted: the extreme of the data.",
+          "$ref": "#/$defs/expr_number"
+        },
+        "yMax": {
+          "description": "A bound of the range mapped to the node's box (a number or an expression); omitted: the extreme of the data.",
+          "$ref": "#/$defs/expr_number"
+        },
+        "curve": {
+          "description": "The line between points (literal or expression): linear (default, straight segments) or smooth (the monotone cubic in x, no overshoot). An expression that gives another value draws linear with a warning.",
+          "$ref": "#/$defs/expr_curve"
+        }
+      },
+      "description": "formatVersion 4: a line (an open polyline) drawn from the rows of a table field of the type: field names the table, y (and optionally x) are columns of its rows, like a chart series. The points are laid out by the range (xMin/xMax/yMin/yMax, otherwise the data extremes) in the node's box; a row with no number in x or y leaves a gap in the line. fill closes the line against the baseline (an area), stroke draws it. No hug or intrinsic size (the data does not size the node). Not valid on a repeat's template. In a lower formatVersion, parseComponent refuses; an old app or MCP says unknown node type."
+    },
     "node_slot": {
       "type": "object",
       "additionalProperties": false,
@@ -3884,6 +4052,9 @@
         },
         {
           "$ref": "#/$defs/node_path"
+        },
+        {
+          "$ref": "#/$defs/node_polyline"
         },
         {
           "$ref": "#/$defs/node_slot"
@@ -5258,6 +5429,99 @@
         }
       ]
     },
+    "lit_curve": {
+      "enum": ["linear", "smooth"]
+    },
+    "expr_curve": {
+      "description": "Literal or expression ($field, $if, $switch, $concat).",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/lit_curve"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["$field"],
+          "properties": {
+            "$field": {
+              "$ref": "#/$defs/fieldKey"
+            },
+            "default": {
+              "$ref": "#/$defs/lit_curve"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["$if", "then"],
+          "properties": {
+            "$if": {
+              "$ref": "#/$defs/condition"
+            },
+            "then": {
+              "$ref": "#/$defs/expr_curve"
+            },
+            "else": {
+              "$ref": "#/$defs/expr_curve"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["$switch", "cases"],
+          "properties": {
+            "$switch": {
+              "$ref": "#/$defs/fieldKey"
+            },
+            "cases": {
+              "type": "object",
+              "additionalProperties": {
+                "$ref": "#/$defs/expr_curve"
+              }
+            },
+            "default": {
+              "$ref": "#/$defs/expr_curve"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["$concat"],
+          "properties": {
+            "$concat": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expr_textOrNumber"
+              }
+            }
+          }
+        },
+        {
+          "$ref": "#/$defs/textOps"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["$provided"],
+          "properties": {
+            "$provided": {
+              "description": "Name of a color or value offered by an ancestor (formatVersion 4): the nearest ancestor that offers the name wins; with no ancestor, the default applies.",
+              "type": "string",
+              "minLength": 1
+            },
+            "default": {
+              "$ref": "#/$defs/expr_curve"
+            }
+          }
+        },
+        {
+          "$ref": "#/$defs/varRef"
+        }
+      ]
+    },
     "expr_imageFit": {
       "description": "Literal or expression ($field, $if, $switch, $concat).",
       "anyOf": [
@@ -6259,7 +6523,7 @@
       ]
     },
     "textOps": {
-      "description": "Text operations (formatVersion 4), valid wherever $concat is: $charAt ([text, index]), $slice ([text, start, end?]), $upper, $lower and $trim (one operand, not a list). A character is a grapheme cluster; a negative index counts from the end. An empty result is no value, so the default of the place applies. ($length is a number: see numericOps.)",
+      "description": "Text operations (formatVersion 4), valid wherever $concat is: $charAt ([text, index]), $slice ([text, start, end?]), $upper, $lower and $trim (one operand, not a list), and $join (the rows of a table). A character is a grapheme cluster; a negative index counts from the end. An empty result is no value, so the default of the place applies. ($length is a number: see numericOps.)",
       "anyOf": [
         {
           "type": "object",
@@ -6333,6 +6597,32 @@
           "properties": {
             "$trim": {
               "$ref": "#/$defs/expr_textOrNumber"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["$join"],
+          "properties": {
+            "$join": {
+              "description": "formatVersion 4. The rows of a table field joined into one text: the template is evaluated per row (the row's columns, which shadow a type field of the same name, and $index) and read as a $concat part; the parts are joined by separator (default none). An empty table or an empty result is no value. Not valid inside another $join, inside a repeat, or in an image src (parseComponent checks the place and the version; the schema does not).",
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["field", "template"],
+              "properties": {
+                "field": {
+                  "description": "The table field whose rows are joined (literal text).",
+                  "type": "string"
+                },
+                "template": {
+                  "$ref": "#/$defs/expr_textOrNumber"
+                },
+                "separator": {
+                  "description": "Literal text put between the parts (default: none).",
+                  "type": "string"
+                }
+              }
             }
           }
         }

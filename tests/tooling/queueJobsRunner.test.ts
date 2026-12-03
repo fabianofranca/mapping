@@ -459,6 +459,17 @@ describe('RP2: brief prints the job hand-off block (decision 4)', () => {
     expect(res.stdout).toContain('cli_effort: high\n');
   });
 
+  it('--effort only lowers cli_effort and leaves effort and review alone (canary D, #3670)', () => {
+    const store = briefStore();
+    const brief = (e: string) =>
+      runPainel('brief', store, '301-phase-P2', '--tool', 'runner-tool', '--effort', e);
+    const low = brief('medium').stdout;
+    expect(low).toContain('effort: high\n');
+    expect(low).toContain('cli_effort: medium\n');
+    expect(low).toContain('review: /code-review high\n');
+    for (const bad of ['xhigh', 'bogus']) expect(brief(bad).status, bad).toBe(2);
+  });
+
   it('derives review (none, the effort at high and above, --review) and mcp_rc (last phase only, never on fix)', () => {
     const store = briefStore({ phases: 'P1:todo|P2:todo' });
     const first = runPainel('brief', store, '301-phase-P1', '--tool', 'runner-tool');

@@ -1477,10 +1477,14 @@ def find_canary(meta, cid):
     return None
 
 
+def tool_model(name):  # a Claude family or a runner tool id (canary D)
+    return name in MODEL_LADDER or bool(TOOL_ID_RE.fullmatch(name))
+
+
 def parse_de(text):
     """`(model family, effort)` of a `de="<model> <effort>"`; code 2 for anything else."""
     words = (text or "").split()
-    if len(words) != 2 or model_family(words[0]) not in MODEL_LADDER or words[1] not in EFFORTS:
+    if len(words) != 2 or not tool_model(model_family(words[0])) or words[1] not in EFFORTS:
         raise Erro(f"invalid de '{text}' (use de=\"<model> <effort>\", like \"Sonnet medium\")")
     return model_family(words[0]), words[1]
 
@@ -1507,7 +1511,9 @@ def canary_config(pairs):
         raise Erro("falta modelo= or esforco=: a canary changes at least one of them")
     de_model, de_effort = parse_de(pairs["de"])
     modelo = model_family(pairs["modelo"]) if "modelo" in pairs else de_model
-    validate_choice("modelo", modelo, MODEL_LADDER)
+    for m in (de_model, modelo):  # a runner tool id is only for canary D's role
+        if pairs["papel"] != "fase" or not tool_model(m):
+            validate_choice("modelo", m, MODEL_LADDER)
     esforco = pairs.get("esforco", de_effort)
     validate_choice("esforco", esforco, EFFORTS)
     if (modelo, esforco) == (de_model, de_effort):
@@ -1816,7 +1822,8 @@ def canary_use(a):
             raise Erro(f"unknown field '{k}'; valid: modelo, esforco")
     want = (model_family(pairs["modelo"]), pairs["esforco"])
     validate_choice("papel", papel, RULER_KINDS)
-    validate_choice("modelo", want[0], MODEL_LADDER)
+    if papel != "fase" or not tool_model(want[0]):
+        validate_choice("modelo", want[0], MODEL_LADDER)
     validate_choice("esforco", want[1], EFFORTS)
     q, m = load(a.dir, "queue"), load(a.dir, "meta")
     meta = m[0] if m else {}
@@ -3554,6 +3561,29 @@ def render_attention_section(q_rows, meta, repo):
     return ["## Needs Owner Attention", "", *bullets, ""]
 
 
+def md_time(iso):
+    try:
+        return datetime.datetime.strptime(iso, "%Y-%m-%dT%H:%M:%SZ")
+    except (TypeError, ValueError):
+        return None
+
+
+def md_age(iso, ref):
+    """`40m`, `5h 12m` or `1d 3h` since `iso` (zero when negative); None when `iso` is not a time."""
+    t = md_time(iso)
+    m = max(0, int((ref - t).total_seconds() // 60)) if t else None
+    if m is None or m < 60:
+        return None if m is None else f"{m}m"
+    return f"{m // 1440}d {m % 1440 // 60}h" if m >= 1440 else f"{m // 60}h {m % 60}m"
+
+
+def format_running_md(r, ref):
+    """`Running for` cell: since `started`, plus the current step's age from `childAt` when there is a child."""
+    age = md_age(r.get("started"), ref)
+    step = md_age(r.get("childAt"), ref) if r.get("child") else None
+    return "—" if not age else f"{age} (step {step})" if step else age
+
+
 def render_active_section(q_rows, meta, repo):
     active = [
         (idx, r) for idx, r in enumerate(q_rows)
@@ -3577,9 +3607,10 @@ def render_active_section(q_rows, meta, repo):
 
     active.sort(key=active_sort_key)
     grafo_by_issue, vagas_by_issue = build_blocker_maps(meta)
+    ref = md_time(meta.get("updatedAt")) or md_time(now())  # the README header's `Updated:` moment
     lines.extend([
-        "| Issue | Title | Status | Phases | PR | Blocker / Reason |",
-        "| :--- | :--- | :--- | :--- | :--- | :--- |",
+        "| Issue | Title | Status | Running for | Phases | PR | Blocker / Reason |",
+        "| :--- | :--- | :--- | :--- | :--- | :--- | :--- |",
     ])
     for _, r in active:
         issue_cell = format_issue_link(r.get("issue"), repo)
@@ -3591,7 +3622,7 @@ def render_active_section(q_rows, meta, repo):
         pr_cell = format_pr_link(r.get("pr"), repo)
         blocker_cell = format_row_blocker_md(r, grafo_by_issue, vagas_by_issue)
         lines.append(
-            f"| {issue_cell} | {title_cell} | {status_cell} | {phases_cell} | {pr_cell} | {blocker_cell} |"
+            f"| {issue_cell} | {title_cell} | {status_cell} | {format_running_md(r, ref)} | {phases_cell} | {pr_cell} | {blocker_cell} |"
         )
     lines.append("")
     return lines
@@ -4787,6 +4818,13 @@ def brief_cli_effort(job_effort, map_effort):
     return map_effort
 
 
+def brief_lower_effort(cli_effort, wanted):
+    """`--effort` (runner canary D) only lowers `cli_effort`; a higher value is a usage error."""
+    if wanted and (cli_effort not in EFFORTS or EFFORTS.index(wanted) > EFFORTS.index(cli_effort)):
+        raise Erro(f"--effort {wanted} is above cli_effort {cli_effort}: it may only lower it")
+    return wanted or cli_effort
+
+
 def brief_mcp_rc(job, plan):
     """`yes` only for the last ficha phase of a row whose `mcp=` does not opt out; a `fix` is never `yes`."""
     if job.get("kind") != "phase":
@@ -4853,7 +4891,7 @@ def cmd_brief(a):
         f"tier: {job.get('tier', '')}",
         f"effort: {effort}",
         f"model: {tool_model_for_tier(tool_entry, job.get('tier', ''))}",
-        f"cli_effort: {brief_cli_effort(effort, map_effort)}",
+        f"cli_effort: {brief_lower_effort(brief_cli_effort(effort, map_effort), a.effort)}",
         f"lease_ttl_minutes: {lease_ttl_minutes(queue_cfg, job, tool_entry)}",
     ]
     lines += brief_budget_lines(tool_entry)
@@ -7492,6 +7530,7 @@ def build_parser():
     sp.add_argument("job", metavar="job-id", help="job id, e.g. 301-phase-P1")
     sp.add_argument("--tool", required=True, help="tool id from config/tools.json (its `runner` object is printed)")
     sp.add_argument("--review", choices=EFFORTS, default=None, help="force the review line to /code-review <level>")
+    sp.add_argument("--effort", choices=EFFORTS, default=None, help="runner canary: lowers cli_effort to this level (never raises)")
     sp.set_defaults(fn=cmd_brief)
     sp = sub.add_parser("pin", help="pins or unpins a stage to a specific tool (writes toolPin and logs)")
     sp.add_argument("dir", metavar="state-dir", help="folder containing queue.json, meta.json, and log.json")
