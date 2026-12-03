@@ -43,11 +43,11 @@ describe('CX1 — "For the phase session" of docs/FLOW.md, sub-item of item 3', 
     expect(phase).toContain('\n9. A defect found along the way');
   });
 
-  it('the ceiling is 300 thousand, measured by scripts/ci/contextUsage.mjs (not by the used_tokens of get_session)', () => {
+  it('the ceiling is 300 thousand, measured by scripts/ci/contextUsage.mjs (not by the used_tokens of read-session)', () => {
     expect(ceiling).toContain('300 thousand');
     expect(ceiling).toContain('300,000');
     expect(ceiling).toContain('`acima=true`');
-    expect(ceiling).toContain('`get_session` without `session_id`');
+    expect(ceiling).toContain('`read-session` without `session_id`');
     // Finding CL1.5: the script as an instruction and `used_tokens` only as a prohibition.
     expect(scriptMeasureProblems(ceiling)).toEqual([]);
     expect(ceiling).toMatch(/only changes at the end of a turn/);
@@ -164,9 +164,9 @@ describe('CX1 — "For the phase session" of docs/FLOW.md, sub-item of item 3', 
     expect(step2).toContain('the squash of item 6 takes the WIP out of the epic history');
   });
 
-  it('it also holds for the fix phase and does not cite send_later, ci-rerun.yml or distBudget.mjs', () => {
+  it('it also holds for the fix phase and does not cite schedule-wakeup, ci-rerun.yml or distBudget.mjs', () => {
     expect(ceiling).toContain('fix phase');
-    expect(ceiling).not.toContain('send_later');
+    expect(ceiling).not.toContain('schedule-wakeup');
     expect(ceiling).not.toContain('ci-rerun.yml');
     expect(ceiling).not.toContain('distBudget.mjs');
   });
@@ -176,8 +176,10 @@ describe('PP2 — item 6 of "For the phase session": squash of the PR with a WIP
   it('the phase or fix PR with the WIP commit is merged with merge_method squash; the others with merge', () => {
     expect(item6).toContain('`WIP <código>: passagem por contexto`');
     expect(item6).toContain('`git log --format=%s origin/epic/<name>..HEAD`');
-    expect(item6).toContain('`merge_pull_request` `merge_method: squash`');
-    expect(item6).toMatch(/The other PRs stay with `merge`/);
+    expect(item6).toContain(
+      '`gh api -X PUT repos/fabianofranca/mapping/pulls/<n>/merge -f merge_method=squash`',
+    );
+    expect(item6).toMatch(/The other PRs stay with `-f merge_method=merge`/);
     expect(item6).toMatch(/the red commit does not enter the epic history/);
     expect(item6).toMatch(/fix/);
     // The merge-into-the-epic sentence stays.
@@ -209,7 +211,7 @@ describe('CX1 — "Orchestrator — step by step" of docs/FLOW.md, "Limits" para
   it('PP2: at most 4 switches, the fifth session does not switch and the owner notice goes on the 4th and 5th', () => {
     expect(limits).toContain('at most 4 switches per phase');
     expect(limits).toContain('the fifth session does not switch');
-    expect(limits).toMatch(/(4th|fourth)[^.]*(5th|fifth)[^.]*`PushNotification`/);
+    expect(limits).toMatch(/(4th|fourth)[^.]*(5th|fifth)[^.]*`notify-owner`/);
     expect(limits).toContain('Fase <código> da #<n> na sessão <k> de 5 por contexto');
     for (const old of ['2 switches', 'third session', '<k> de 3'])
       expect(limits).not.toContain(old);
@@ -621,7 +623,7 @@ describe('CX2 — the phase hands over above 270 thousand with its PR open (deci
   });
 
   it('decision 5: the squash rule for a WIP commit holds for the open PR', () => {
-    expect(item6).toContain('`merge_method: squash`');
+    expect(item6).toContain('-f merge_method=squash');
     expect(ceiling).toContain(
       'the squash of item 6 takes the WIP out of the epic history',
     );

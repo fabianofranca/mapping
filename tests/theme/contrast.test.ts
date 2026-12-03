@@ -49,6 +49,8 @@ const PAIRS: readonly [string, string, number][] = [
   ['border-control', 'surface', 3],
   ['border-control', 'bg', 3],
   ['border-control', 'hover', 3],
+  // The Catalog's View at 100% chip edge over the (token) preview frame.
+  ['border-control', 'preview-surface', 3],
   ['accent', 'surface', 3],
   ['accent', 'bg', 3],
 ];

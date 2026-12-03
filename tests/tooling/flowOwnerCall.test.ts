@@ -35,11 +35,11 @@ describe('DN1 — "Call the owner" defined once (#1826, decision 1)', () => {
     expect(orchestrator.slice(after + 2).startsWith('**Call the owner:**')).toBe(true);
   });
 
-  it('says PushNotification, AskUserQuestion with the recommended one first, item 8 and the queue', () => {
+  it('says notify-owner, ask-owner with the recommended one first, item 8 and the queue', () => {
     const p = callTheOwner();
-    expect(p).toContain('`PushNotification`');
+    expect(p).toContain('`notify-owner`');
     expect(p).toContain('with the reason and the link');
-    expect(p).toContain('`AskUserQuestion`');
+    expect(p).toContain('`ask-owner`');
     expect(p).toContain('with the recommended option first');
     expect(p).toContain('item 8 of "For the phase session"');
     expect(p).toContain('the question belongs to the phase, in its chat');
@@ -49,13 +49,13 @@ describe('DN1 — "Call the owner" defined once (#1826, decision 1)', () => {
 });
 
 describe('DN1 — the phase that does not notify follows the ladder before calling the owner (decision 2)', () => {
-  it('**Limits** carries the ladder: working, resume send_message, recreate once, Call the owner', () => {
+  it('**Limits** carries the ladder: working, resume message-session, recreate once, Call the owner', () => {
     const p = limits();
     expect(p).toContain('`implementar-fila`');
     expect(p).toContain('`working`');
     expect(p).toContain('another fallback check');
     expect(p).toContain(
-      '`review_ready` or `idle` with no pending `send_later` of the phase',
+      '`review_ready` or `idle` with no pending `schedule-wakeup` of the phase',
     );
     expect(p).toContain(
       '"Conferência do orquestrador: a fase não avisou. Retome do ponto em que parou (CI do PR, merge, aviso) e avise o coordenador."',
@@ -84,9 +84,9 @@ describe('DN1 — the tester that does not notify follows the same (decision 3)'
     return line;
   };
 
-  it('Directed round in groups cites **Limits** and keeps the send_later and the n notices', () => {
+  it('Directed round in groups cites **Limits** and keeps the schedule-wakeup and the n notices', () => {
     const l = fallback(groups);
-    expect(l).toContain('60 min `send_later`');
+    expect(l).toContain('60 min `schedule-wakeup`');
     expect(l).toContain('**n notices**');
     expect(l).toContain(
       'same as the phase that does not report (**Limits** paragraph of "Orchestrator — step by step")',
@@ -94,9 +94,9 @@ describe('DN1 — the tester that does not notify follows the same (decision 3)'
     expect(l).not.toMatch(/calls the owner/i);
   });
 
-  it('Full round in blocks cites **Limits** and keeps the send_later and one notice per block', () => {
+  it('Full round in blocks cites **Limits** and keeps the schedule-wakeup and one notice per block', () => {
     const l = fallback(fiveBlocks);
-    expect(l).toContain('60 min `send_later`');
+    expect(l).toContain('60 min `schedule-wakeup`');
     expect(l).toContain('**one notice per block**');
     expect(l).toContain(
       'same as the phase that does not report (**Limits** paragraph of "Orchestrator — step by step")',

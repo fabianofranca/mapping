@@ -17,7 +17,8 @@ describe('docs/TESTING-NUVEM.md delivery without the owner', () => {
 
   it('reaches GitHub only through gh api, authorized by the document', () => {
     expect(ROLE).toContain('only through `gh api`');
-    expect(ROLE).toContain('the GitHub MCP is retired');
+    expect(ROLE).toContain('read with `gh api repos/fabianofranca/mapping/issues/<n>`');
+    expect(ROLE).not.toMatch(/GitHub MCP/i);
     expect(ROLE).toContain('gh api repos/fabianofranca/mapping/issues/<n>/comments');
     expect(ROLE).toContain('authorized by this document');
     expect(REPORT).toContain(
