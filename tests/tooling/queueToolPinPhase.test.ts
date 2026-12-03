@@ -10,7 +10,9 @@ const perStage = SKILL.slice(start, SKILL.indexOf('\n## ', start + 1));
 /** The text between two markers of "3. Per stage". */
 function between(from: string, to: string): string {
   const a = perStage.indexOf(from);
-  return a === -1 ? '' : perStage.slice(a, perStage.indexOf(to, a));
+  const b = perStage.indexOf(to, a);
+  if (a === -1 || b === -1) throw new Error(`marker not found: ${from} / ${to}`);
+  return perStage.slice(a, b);
 }
 
 describe('#3745: a pinned row sends its phase and fix jobs to step 2c', () => {
