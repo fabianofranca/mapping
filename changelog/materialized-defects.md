@@ -6,6 +6,7 @@
 
 ## Corrigido
 
+- Dragging a stored child a few pixels by the part outside its slot, or while its parent's layer is hidden, keeps its parent and slot; it becomes loose only when dropped completely off its parent.
 - A format plugin can leave a node loose (`update_marking` `parent: null`); the SDUI FAB keeps its `bottom-end` anchor on a screen whose content reaches it (#3289, MD2 #3774)
 
 ## Adicionado

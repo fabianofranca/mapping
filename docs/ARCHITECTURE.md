@@ -235,15 +235,22 @@ never fails (if it fails, it settles the last valid preview).
   children are stored, not taken by geometry. To group materialized markings that already exist under a new region, use Wrap.
 - **The drop target of a materialized marking (stage #3087, MS4, decision 12):** dragging **one** materialized marking, the canvas computes where it
   would go (`src/canvas/structuralDrop.ts`, pure; the context of slots and observation markings is read once, when the drag starts, and the dragged
-  marking and its descendants are never targets). The target is the **innermost slot box** under the pointer (the box comes from the drawing,
-  `dropSlotsOf`), else the innermost **observation marking** that holds the dropped rectangle within `ABSORB_TOLERANCE`, else none. A slot target lights
+  marking and its descendants are never targets; it also reads the marking's **own stored parent**: its id, stored slot, canvas rectangle, the child's
+  current index and whether it can take a drop). The target is the first that applies (stage #3248, decision 4): (1) the **innermost slot box** under
+  the pointer (the box comes from the drawing, `dropSlotsOf`); (2) the marking's **own parent**, when the dropped rectangle overlaps its canvas rectangle
+  with a positive area: its own slot at the child's current index (the dragged one excluded), or `observation` of that parent when the parent is an
+  observation marking, so a nudge never drops the structure, not even through an observation marking that holds the rectangle (step 2 comes before 3);
+  (3) the innermost **observation marking** that holds the dropped rectangle within `ABSORB_TOLERANCE`; (4) **`keep`**, when the own parent cannot take
+  a drop (hidden, it draws in screen pixels with no drop slots, or its stored slot is hidden): it lights nothing, `parentTargetOf` gives `undefined` (the
+  plain move, which keeps the stored parent and slot) and the release applies no container snap; (5) none, which makes it loose **only when dropped
+  completely off its parent** over a place with no target. A loose marking and the Palette's drop have no own parent: they follow today's rules. A slot target lights
   up its slot (`DropTarget` carries `slot`, `insertAt`, the box and the `line`) with an **insertion line** at the index nearest the pointer along the
   slot's main axis: x in a `row`, y in a `column`, the reading order in a `grid` (or a wrapping line), with `reverse` and `rtl` accounted for
   (`slotFlows`, `src/model/slotFlow.ts`, resolves the layout the drawing uses); a `none` slot inserts last and draws no line. An observation target lights up
   like the container snap, and a slot or observation target takes the place of the container highlight. On release the target means the move and
   `setMarkingParent` in **one** undo entry (`finishMarkingMove` with the target: the marking leaves its stored parent, moves as a loose one and then
   enters the target where it was dropped); no target makes it loose, and the container snap still decides its space. Dropping on its own slot only
-  reorders. Only a **single** drag changes the parent: a joint drag, the keyboard arrows, a floating marking, an observation marking and an open
+  reorders (in an arranging slot the layout puts it back where it was). Only a **single** drag changes the parent: a joint drag, the keyboard arrows, a floating marking, an observation marking and an open
   perspective never do (containment stays Full's). The Palette follows the same idea without the line: a drop on a slot stores the slot under the pointer
   (`componentDropTarget`), and **Add** with a component that has a slot selected lets the placement pick the slot (`slotForPlacement`), both written with
   the parent.

@@ -689,7 +689,8 @@ export class PointerInput {
   /** Lights up the target container while the marking is dragged (if it is not the origin one). */
   private updateMoveTarget(g: Extract<Gesture, { kind: 'move-marking' }>): void {
     const { snap, origin } = this.moveSnap(g);
-    // A structural target (a slot or an observation marking) lights up in place of the container snap.
+    // A structural target (a slot, an observation marking or `keep`) lights up, or lights nothing, in place of the
+    // container snap: only a loose release (no target) snaps into a container.
     const next =
       snap && snap.containerId !== origin && g.target === null ? snap.containerId : null;
     if (this.o.state.moveTarget.peek() !== next) this.o.state.moveTarget.value = next;
@@ -837,9 +838,10 @@ export class PointerInput {
         return;
       case 'move-marking': {
         // Snap: nearly entirely in a container, the marking is carried into it. With a structural target
-        // (a slot or an observation marking) the target decides the space and there is no snap.
+        // (a slot, an observation marking, or `keep`: its stored parent decides) the target decides the space and
+        // there is no snap; with none (`null`: loose) the geometry decides.
         const parent = g.structure ? parentTargetOf(g.target) : undefined;
-        const snap = parent ? null : this.moveSnap(g).snap;
+        const snap = parent || g.target?.kind === 'keep' ? null : this.moveSnap(g).snap;
         actions.finishMarkingMove(
           g.markingId,
           g.dx + (snap?.dx ?? 0),
