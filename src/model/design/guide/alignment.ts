@@ -29,32 +29,28 @@ export const ALIGNMENT_GUIDE: TopicGuide = {
         'Compare the edges of neighboring markings (start, end, top, bottom) on their rects. When two edges are 1, 2 or 3 units apart, make them equal. A distance of 0 passes, and a distance above 3 is a deliberate offset and passes too. Check the list rows, the fields and the buttons in `render_container` for edges that almost line up.',
       good: [
         'ui/column (gap medium)',
-        '  ui/text-field "Name" (starts at x 16)',
-        '  ui/text-field "Email" (starts at x 16)',
-        '  ui/button "Invite member" (primary; starts at x 16)',
+        '  ui/text-field "Name" (starts at x 16; ends at x 344)',
+        '  ui/text-field "Email" (starts at x 16; ends at x 344)',
+        '  ui/button "Invite member" (primary; starts at x 16; ends at x 344)',
       ].join('\n'),
       bad: [
         'ui/column (gap medium)',
-        '  ui/text-field "Name" (starts at x 16)',
-        '  ui/text-field "Email" (starts at x 18)',
-        '  ui/button "Invite member" (primary; starts at x 15)',
+        '  ui/text-field "Name" (starts at x 16; ends at x 344)',
+        '  ui/text-field "Email" (starts at x 16; ends at x 342)',
+        '  ui/button "Invite member" (primary; starts at x 16; ends at x 341)',
       ].join('\n'),
     },
     'alignment.center-short-only': {
-      why: 'Centered text has a ragged start edge on every line, so the person has to hunt for the beginning of each line. This is fine for one or two short lines and tiring for a paragraph. Long centered text is read more slowly and with more errors.',
+      why: 'Centered text has a ragged start edge on every line, so the person has to hunt for the beginning of each line. This is fine for one or two short lines and tiring for a paragraph. Long centered text is slower to read, because every line starts in a different place.',
       check:
         'For each text with centered alignment, count its lines at the width it gets in the container. Two lines or fewer may stay centered. Text of more than two lines must align to the start. Check the empty state and the banners first, since their message is often centered and long.',
       good: [
-        'ui/empty-state (centered)',
-        '  ui/text "No members yet" (role title; 1 line, centered)',
-        '  ui/text "Invite people to start working together." (role body; 2 lines, centered)',
-        '  ui/button "Invite member" (primary)',
+        'ui/empty-state (centered; title "No members yet", 1 line; message "Invite people to start working together.", 2 lines)',
+        '  ui/button "Invite member" (primary; slot action)',
       ].join('\n'),
       bad: [
-        'ui/empty-state (centered)',
-        '  ui/text "No members yet" (role title; 1 line, centered)',
-        '  ui/text "Invite people to start working together. Members can see the list, search it and open any profile. Owners can also change roles." (role body; 4 lines, centered)',
-        '  ui/button "Invite member" (primary)',
+        'ui/empty-state (centered; title "No members yet", 1 line; message "Invite people to start working together. Members can see the list, search it and open any profile. Owners can also change roles.", 4 lines)',
+        '  ui/button "Invite member" (primary; slot action)',
       ].join('\n'),
     },
     'alignment.baseline': {

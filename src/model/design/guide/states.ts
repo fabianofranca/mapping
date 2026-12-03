@@ -7,19 +7,19 @@ export const STATES_GUIDE: TopicGuide = {
     'states.covered': {
       why: 'When the list of members is still loading, empty or failed, a view designed only for data shows a blank page, and the person cannot tell waiting from broken. A missing success state leaves them unsure whether their invite went through. Each state drawn in advance tells the person which of these moments they are in.',
       check:
-        'For each view that shows data, look for a container or a variant for every state: empty (`ui/empty-state`), loading (`ui/skeleton` or `ui/progress`), error (`ui/banner` with tone error), partial (some rows, a notice that more is loading or missing) and success (a confirmation such as a `ui/banner` with tone success). Use `list_markings` on the containers of the screen and compare against the five. It passes when all five exist for the Team list, or when the missing ones are justified in the view.',
+        'For each view that shows data, look for a container or a variant for every state: empty (`ui/empty-state`), loading (`ui/skeleton` or `ui/progress`), error (`ui/banner` with tone error), partial (some rows, a notice that more is loading or missing) and success (a confirmation such as a `ui/banner` with tone success). Use `get_container` on the views of the screen and compare against the five. It passes when all five exist for the Team list.',
       good: [
-        'ui/screen (Team; five containers, one per state)',
-        '  ui/list (data: Amara Okafor, Jonas Berg, Lucia Torres)',
+        'ui/screen (Team; five views of the list, one per state)',
+        '  ui/list (partial: Amara Okafor, Jonas Berg)',
+        '  ui/progress (kind spinner; "Loading more")',
         '  ui/empty-state (title "No members yet"; message "Invite people to start working together.")',
         '  ui/skeleton (lines 3; loading)',
         '  ui/banner (tone error; message "Couldn\'t load the team. Check your connection and try again.")',
         '  ui/banner (tone success; message "Invitation sent to Jonas Berg")',
       ].join('\n'),
       bad: [
-        'ui/screen (Team; one container only)',
+        'ui/screen (Team; only the view with data exists, no empty, loading, error, partial or success view)',
         '  ui/list (data: Amara Okafor, Jonas Berg, Lucia Torres)',
-        '  ui/text (role caption; no empty, loading, error, partial or success container exists)',
       ].join('\n'),
     },
     'states.next-step': {
@@ -42,17 +42,15 @@ export const STATES_GUIDE: TopicGuide = {
       check:
         'List the actions that depend on a condition. If they apply to this person later (an "Invite member" button until the name and email are filled), draw them with `state` disabled and keep them in place. If they never apply to this role or context (a "Remove member" action for a person without that right), leave them out. Check the `state` field of every `ui/button`: a disabled control with no way to enable it fails, and a hidden one that the person is waiting for fails too.',
       good: [
-        'ui/column (gap small; role: viewer, cannot remove members)',
+        'ui/column (gap small; role viewer, cannot remove members, so no "Remove member" action is drawn)',
         '  ui/text-field (label "Name"; value empty)',
         '  ui/text-field (label "Email"; value empty)',
         'ui/button "Invite member" (primary; state disabled until Name and Email are filled)',
-        'ui/text (role caption; no "Remove member" action is drawn for a viewer)',
       ].join('\n'),
       bad: [
-        'ui/column (gap small; role: viewer, cannot remove members)',
+        'ui/column (gap small; role viewer, cannot remove members; no "Invite member" action is drawn, so the person must guess why)',
         '  ui/text-field (label "Name"; value empty)',
         '  ui/text-field (label "Email"; value empty)',
-        'ui/text (role caption; no "Invite member" action is drawn, the person must guess why)',
         'ui/button "Remove member" (secondary; state disabled; never applies to a viewer)',
       ].join('\n'),
     },

@@ -9,7 +9,7 @@ export const TYPOGRAPHY_GUIDE: TopicGuide = {
     'typography.roles-only': {
       why: 'Text that does not use a type role of the library has a size nobody chose on purpose. Two lines that mean the same thing then look different, and the person cannot tell a title from a detail by its size. When the library later changes its roles, the invented text stays behind and the screen looks broken.',
       check:
-        "Read `get_design_guidance` for `typography.roles` and note its source. Open each `ui/text` and each text field of a component, and check that its `role` (display, title, body, label or caption) is one of the library's roles and that no size is typed by hand. If the source is `unknown`, do not guess the roles: ask for them, or count only the sizes that are on the screen, and say that the library could declare its roles. If the source is the neutral `default`, compare against those roles and say so in the rationale.",
+        "Read `get_design_guidance` for `typography.roles` and note its source. Open each text and each text value of a component, and check that its `role` (in the test library `ui`: display, title, body, label or caption) is one of the library's roles and that no size is typed by hand. If the source is `unknown`, do not guess the roles: ask for them, or count only the sizes that are on the screen, and say that the library could declare its roles. If the source is the neutral `default`, compare against those roles and say so in the rationale.",
       good: lines(
         'ui/screen (Phone 360 x 800)',
         '  ui/app-bar (title "Team")',
@@ -54,7 +54,7 @@ export const TYPOGRAPHY_GUIDE: TopicGuide = {
     'typography.line-length': {
       why: 'When a line of body text is too long, the eye loses the start of the next line after the return. When it is too short, the person reads in jerks and the text breaks into many small pieces. A line of 45 to 75 characters keeps the reading steady.',
       check:
-        'Take a block of body text, such as a `ui/text` with role body, and divide its width by the width of an average character, or count the characters of one full line in `render_container`. A full line of 45 to 75 characters passes. A line above 75 is too long: narrow the column or set a maximum width. A line below 45 in a long paragraph is too short: widen the block.',
+        'Take a block of body text, such as a text with the body role, and divide its width by the width of an average character, or count the characters of one full line in `render_container`. A full line of 45 to 75 characters passes. A line above 75 is too long: narrow the column or set a maximum width. A line below 45 in a long paragraph is too short: widen the block.',
       good: lines(
         'ui/screen (Phone 360 x 800)',
         '  ui/column (gap medium)',

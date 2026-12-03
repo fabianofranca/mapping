@@ -26,7 +26,7 @@ export const HIERARCHY_GUIDE: TopicGuide = {
     'hierarchy.emphasis-order': {
       why: 'If a secondary action looks as strong as the main one, or stronger, the person is drawn to the wrong choice. They may tap the action that discards their work, or never notice the one the screen needs. The emphasis of each button must match how important it is.',
       check:
-        'For each view, find the primary action (read `actions.primary` with `get_design_guidance` and look at its `source`). Compare the `variant` of every other action: they must be lower in order, from primary to secondary to ghost. When the source is `unknown`, ask for the primary action or compare only the buttons on the screen. When the source is the neutral `default`, say that the order is a default. The library could declare the order of its variants.',
+        'For each view, find the primary action (read `actions.primary` with `get_design_guidance` and look at its `source`). Compare the `variant` of every other action: they must be lower in order, from primary to secondary to ghost. When the source is `unknown`, ask for the primary action or compare only the buttons on the screen. When the source is the neutral `default`, say that the order is a default. The library could declare its primary action.',
       good: [
         'ui/row (gap small)',
         '  ui/button "Cancel" (ghost)',
@@ -45,13 +45,13 @@ export const HIERARCHY_GUIDE: TopicGuide = {
       check:
         'List the type roles of every text on the screen (`display`, `title`, `body`, `label`, `caption`) and count the distinct looks they produce (size and weight together). The count must be 3 at most. If there are more, merge the closest levels: for example use `body` for what was `label`. Check the Team screen: the app bar title, the member name and the role caption make three levels.',
       good: [
-        'ui/list-item "Amara Okafor" (subtitle "Owner")',
+        'ui/column (gap small)',
         '  ui/text "Team" (role title)',
         '  ui/text "Amara Okafor" (role body)',
         '  ui/text "Owner" (role caption)',
       ].join('\n'),
       bad: [
-        'ui/list-item "Amara Okafor" (subtitle "Owner")',
+        'ui/column (gap small)',
         '  ui/text "Team" (role display)',
         '  ui/text "Members" (role title)',
         '  ui/text "Amara Okafor" (role body)',
@@ -65,7 +65,7 @@ export const HIERARCHY_GUIDE: TopicGuide = {
       good: [
         'ui/column (gap small)',
         '  ui/text "Amara Okafor" (role title)',
-        '  ui/text "Owner" (role caption; smaller and lighter)',
+        '  ui/text "Owner" (role caption; smaller size and lighter weight)',
       ].join('\n'),
       bad: [
         'ui/column (gap small)',
@@ -76,7 +76,7 @@ export const HIERARCHY_GUIDE: TopicGuide = {
     'hierarchy.main-content-first': {
       why: 'The person scans a screen from the top, and a screen reader reads it in order. When the first things they meet are secondary items, they have to move past them to reach the reason they came, and a person who navigates by keyboard or by voice does so on every visit. The main content must come first.',
       check:
-        'Read the order of the markings in the content slot (top to bottom, start to end). The first item after the app bar must be the main content of the view: on the Team screen, the member list, or the search that leads to it. Banners, promotions and secondary controls come after it, or at the bottom slot. Check the reading order in `get_container` and compare it with `render_container`.',
+        'Read the order of the markings in the content slot (top to bottom, start to end). The first item after the app bar must be the main content of the view: on the Team screen, the member list, or the search that leads to it. Banners, promotions and secondary controls come after it, or at the bottom slot. Read the markings of the container with `get_container` and compare their order with `render_container`.',
       good: [
         'ui/screen',
         '  ui/app-bar "Team"',

@@ -7,7 +7,7 @@ export const NAVIGATION_GUIDE: TopicGuide = {
     'navigation.one-way-back': {
       why: "A person who opens a member's profile from the Team screen needs to know how to return. Without one visible way back, they hunt for it, use a gesture they may not know, or leave the product. Two competing ways back are as confusing as none, because the person cannot tell where each one leads.",
       check:
-        'Read the `top` slot of the screen: a view that is not a root destination holds an `ui/app-bar` with one `ui/icon-button` (icon back) whose `label` says "Back". Count the back controls on the view with `get_container`: exactly one passes, zero or two fail. A root destination reached from the `ui/nav-bar` needs no back control, because the bar is the way out. Confirm with `render_container` that the back control is drawn at the start of the app bar.',
+        'Read the `top` slot of the screen: a view that is not a root destination holds an `ui/app-bar` with one `ui/icon-button` (icon back) whose `label` says "Back". Count the controls whose only job is to go back (an icon button, a button or a link) on the view with `get_container`: exactly one passes, zero or two fail. A root destination reached from the `ui/nav-bar` needs no back control, because the bar is the way out. Confirm with `render_container` that exactly one back control is drawn, in the same place on every view.',
       good: [
         'ui/screen (Member profile)',
         '  ui/app-bar "Amara Okafor" (slot top)',
@@ -18,26 +18,25 @@ export const NAVIGATION_GUIDE: TopicGuide = {
       ].join('\n'),
       bad: [
         'ui/screen (Member profile)',
-        '  ui/app-bar "Amara Okafor" (slot top; no back control)',
+        '  ui/app-bar "Amara Okafor" (slot top)',
+        '    ui/icon-button (icon back; label "Back")',
         '  ui/column (gap medium; slot content)',
         '    ui/avatar "AO"',
         '    ui/text (role body; "Owner")',
-        '    ui/link "Back to Team" (a second way back, in the content)',
+        '    ui/button "Back to Team" (ghost; a second way back, in the content)',
       ].join('\n'),
     },
     'navigation.destination-count': {
-      why: 'A bar with two destinations wastes a permanent place that a simple switch could cover. A bar with six or more makes each target narrow, so people miss taps, and it makes them read a long list before choosing. Three to five destinations stay easy to scan and wide enough to hit.',
+      why: 'With only two destinations, a permanent bar adds little: the person gains nothing over a single switch. A bar with six or more makes each target narrow, so people miss taps, and it makes them read a long list before choosing. Three to five destinations stay easy to scan and wide enough to hit.',
       check:
-        'Count the entries in the `items` field of the `ui/nav-bar`. Three to five passes (the rule\'s `min` is 3 and its `max` is 5); fewer or more fails. If the product has more places, keep the five most used in the bar and move the rest to a "Settings" or "More" destination. Check with `render_container` that each item is still wide enough for a 24 by 24 touch target.',
+        'Count the entries in the `items` field of the `ui/nav-bar`. Three to five passes (the rule\'s `min` is 3 and its `max` is 5); fewer or more fails. If the product has more places, keep the four most used in the bar and move the rest behind a fifth destination such as "More". Check with `render_container` that each item is still wide enough for a 24 by 24 touch target.',
       good: [
-        'ui/nav-bar (slot bottom; active "Team")',
-        '  ui/text (role label; "Home")',
-        '  ui/text (role label; "Team")',
-        '  ui/text (role label; "Settings")',
+        'ui/screen (Team)',
+        '  ui/nav-bar (slot bottom; active "Team"; items Home, Team, Settings)',
       ].join('\n'),
       bad: [
-        'ui/nav-bar (slot bottom; active "Team")',
-        '  ui/text (role label; "Home", "Team", "Reports", "Billing", "Activity", "Settings", "Help")',
+        'ui/screen (Team)',
+        '  ui/nav-bar (slot bottom; active "Team"; items Home, Team, Reports, Billing, Activity, Settings, Help)',
       ].join('\n'),
     },
     'navigation.current-place': {
@@ -52,7 +51,7 @@ export const NAVIGATION_GUIDE: TopicGuide = {
       bad: [
         'ui/screen (Team)',
         '  ui/app-bar "Team" (slot top)',
-        '  ui/nav-bar (slot bottom; no active item; items Home, Team, Settings)',
+        '  ui/nav-bar (slot bottom; active left at its default, so "Home" is marked on the Team screen; items Home, Team, Settings)',
       ].join('\n'),
     },
   },

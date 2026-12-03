@@ -22,7 +22,7 @@ export const CONTENT_GUIDE: TopicGuide = {
       ].join('\n'),
     },
     'content.sentence-case': {
-      why: 'Text in all capitals or in title case is slower to read because the shape of each word is lost. A row of capitalized words also looks like a shout and makes people skim past the labels that matter. Sentence case, with a capital only on the first word and on names, reads at normal speed.',
+      why: 'Text in all capitals is slower to read because every word has the same block shape. Capitals on every word of a label hide which words are names, so people stop on each one. Sentence case, with a capital only on the first word and on names, reads at normal speed.',
       check:
         'Read the `title` of the `ui/app-bar` and of every `ui/section`, the `label` of buttons, fields, chips and checkboxes, and the `text` of every `ui/text` with role title or label. Only the first word and proper names start with a capital. "Invite Member" and "INVITE MEMBER" fail; "Invite member" passes. Do not fix the case by a drawing effect: write the text in sentence case.',
       good: [
@@ -48,13 +48,13 @@ export const CONTENT_GUIDE: TopicGuide = {
         'ui/app-bar "Team" (slot top)',
         'ui/list-item (title "Amara Okafor"; subtitle "Owner")',
         'ui/button "Invite member" (primary)',
-        'ui/empty-state "No members yet" (message "Invite people to start working together.")',
+        'ui/empty-state "No members yet" (shown instead of the list when it is empty; message "Invite people to start working together.")',
       ].join('\n'),
       bad: [
         'ui/app-bar "Team" (slot top)',
         'ui/list-item (title "Amara Okafor"; subtitle "Owner")',
         'ui/button "Add user" (primary; the list calls them members)',
-        'ui/empty-state "No teammates yet" (message "Invite people to start working together.")',
+        'ui/empty-state "No teammates yet" (shown instead of the list when it is empty; message "Invite people to start working together.")',
       ].join('\n'),
     },
     'content.formatted-values': {

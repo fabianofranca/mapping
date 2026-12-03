@@ -7,7 +7,7 @@ export const COMPONENTS_GUIDE: TopicGuide = {
     'components.right-type': {
       why: 'People learn what a control does from its type: a button runs something, a nav-bar item moves to another place, a chip or a switch changes a choice. A link dressed as a button, or a button used as a tab, behaves differently from what its look promises. Screen readers also announce the wrong role, so a person who cannot see the screen does not know what will happen.',
       check:
-        'For each interactive marking, name the job (act, navigate, select) and compare it with the type in the library. Read the type of every marking in `get_container`: an "Invite member" that only opens another view is a navigation and not a `ui/button`, and a `ui/text` placed on top of a rectangle to act as a button fails. The `accessible-label-missing` audit also shows controls with the wrong or missing role. A screen passes when no marking uses a type whose job differs from the job it performs.',
+        'For each interactive marking, name the job (act, navigate, select) and compare it with the type in the library. Read the type of every marking in `get_container`: a "Members" item that only opens another view is a navigation (a nav-bar item) and not a `ui/button`, and a `ui/text` placed on top of a rectangle to act as a button fails. The `accessible-label-missing` audit only catches a missing label, so the types have to be read by you. A screen passes when no marking uses a type whose job differs from the job it performs.',
       good: [
         'ui/screen (Team)',
         '  ui/app-bar "Team"',
@@ -28,9 +28,9 @@ export const COMPONENTS_GUIDE: TopicGuide = {
       ].join('\n'),
     },
     'components.destructive-apart': {
-      why: 'A person who taps "Remove member" next to "Edit role" by habit can delete someone in one slip, and there is no way back. Placing the destructive action apart and asking for confirmation gives a moment to stop. Without it, a small miss costs the person real work or another person\'s access.',
+      why: 'A person who taps "Remove member" next to "Edit role" by habit can delete someone in one slip, and may not be able to undo it. Placing the destructive action apart and asking for confirmation gives a moment to stop. Without it, a small miss costs the person real work or another person\'s access.',
       check:
-        'Find the markings that remove, delete or reset something (the "Remove member" action of a member). Measure the distance to the nearest other action: it should be at least a `gap` of `space-24`, or the action should live in a separate place such as the end of the view. Then check that a confirmation exists: a `ui/banner` or a second view with a "Cancel" and a clearly named confirm button. It passes when the destructive action is apart and the next step asks to confirm.',
+        'Find the markings that remove, delete or reset something (the "Remove member" action of a member). Measure the distance to the nearest other action: it should be clearly apart (for example a `gap` of `space-24` or more), or the action should live in a separate place such as the end of the view. Then check that a confirmation exists: a `ui/banner` or a second view with a "Cancel" and a clearly named confirm button. It passes when the destructive action is apart and the next step asks to confirm.',
       good: [
         'ui/screen (member profile; context)',
         '  ui/column (gap medium)',
@@ -39,11 +39,12 @@ export const COMPONENTS_GUIDE: TopicGuide = {
         '  ui/divider',
         '  ui/button "Remove member" (ghost; 32 below the actions; opens a confirmation)',
         '  ui/banner (tone warning; "Remove Jonas Berg from the team?")',
+        '  ui/button "Remove Jonas Berg" (primary; confirms)',
         '  ui/button "Cancel" (secondary)',
       ].join('\n'),
       bad: [
         'ui/screen (member profile; context)',
-        '  ui/row (gap none)',
+        '  ui/row (gap small)',
         '    ui/button "Edit role" (secondary)',
         '    ui/button "Remove member" (secondary; right next to Edit role; removes at once)',
         '    ui/button "Send message" (secondary)',
@@ -52,7 +53,7 @@ export const COMPONENTS_GUIDE: TopicGuide = {
     'components.one-icon-set': {
       why: 'Icons are read by shape, and a person learns the shapes of one set quickly. When line icons sit next to filled ones, or sizes change within one bar, the person has to stop and work out what each one means. Mixed styles also look like different states, such as active and inactive, when they are not.',
       check:
-        'List the `ui/icon` and `ui/icon-button` markings of the screen with their `icon` field and size. Within one context, such as one bar or one list, all icons must come from the same library set, share one style (outline or filled) and have one size. Compare the sizes in the marking rects: a 24 by 24 icon beside a 16 by 16 one in the same bar fails. Use `render_container` to see the style differences.',
+        'List the `ui/icon` and `ui/icon-button` markings of the screen with their `name` (or `icon`) field and size. Within one context, such as one bar or one list, all icons must come from the same library set, share one style (outline or filled) and have one size. Compare the sizes in the marking rects: a 24 by 24 icon beside a 16 by 16 one in the same bar fails. Use `render_container` to see the style differences.',
       good: [
         'ui/app-bar "Team"',
         '  ui/icon-button (icon search; label "Search"; 24 units)',
@@ -63,7 +64,7 @@ export const COMPONENTS_GUIDE: TopicGuide = {
         'ui/app-bar "Team"',
         '  ui/icon-button (icon search; label "Search"; outline, 24 units)',
         '  ui/icon-button (icon add; label "Invite member"; filled, 32 units)',
-        '  ui/icon-button (icon settings; label "Settings"; picture from another set, 20 units)',
+        '  ui/icon-button (icon settings; label "Settings"; picture from another set, 28 units)',
       ].join('\n'),
     },
     'components.max-actions-in-bar': {
