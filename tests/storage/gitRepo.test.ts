@@ -1,0 +1,495 @@
+import { DecompressionStream as NodeDecompressionStream } from 'node:stream/web';
+import { afterAll, describe, expect, it, vi } from 'vitest';
+import { readdirSync, readFileSync } from 'node:fs';
+import { deflateSync, inflateSync } from 'node:zlib';
+import { canInflate, inflate as defaultInflate } from '../../src/storage/git/inflate';
+import { bytesToHex, parseCommit, parseTree } from '../../src/storage/git/objects';
+import {
+  DEFAULT_CACHE_LIMIT_BYTES,
+  openGitRepo,
+  type GitRepo,
+  type OpenGitRepoResult,
+} from '../../src/storage/git/repo';
+import { MemoryDirectory } from './memoryFs';
+import { GitFixture, bigText } from '../support/gitFixture';
+
+const inflate = async (bytes: Uint8Array) => new Uint8Array(inflateSync(bytes));
+const fixtures: GitFixture[] = [];
+afterAll(() => fixtures.forEach((f) => f.remove()));
+
+function newRepo(options?: ConstructorParameters<typeof GitFixture>[0]): GitFixture {
+  const repo = new GitFixture(options);
+  fixtures.push(repo);
+  return repo;
+}
+
+async function open(dir: MemoryDirectory, cacheLimitBytes?: number): Promise<GitRepo> {
+  const result = await openGitRepo(dir, { inflate, cacheLimitBytes });
+  if (result.status !== 'ok') throw new Error(`not ok: ${JSON.stringify(result)}`);
+  return result.repo;
+}
+
+interface ListedObject {
+  hash: string;
+  type: 'commit' | 'tree' | 'blob' | 'tag';
+}
+
+function listObjects(repo: GitFixture): ListedObject[] {
+  return repo
+    .git('cat-file', '--batch-all-objects', '--batch-check=%(objectname) %(objecttype)')
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => {
+      const [hash, type] = line.split(' ');
+      return { hash: hash!, type: type as ListedObject['type'] };
+    });
+}
+
+/** Every object of the repository, read by the reader, equals what `git cat-file` prints. */
+async function expectSameAsGit(repo: GitFixture, reader: GitRepo): Promise<number> {
+  const objects = listObjects(repo);
+  for (const { hash, type } of objects) {
+    const object = await reader.readObject(hash);
+    expect(object, hash).not.toBeNull();
+    expect(object!.type, hash).toBe(type);
+    const expected = repo.gitBytes('cat-file', type, hash);
+    expect(bytesToHex(object!.content), hash).toBe(expected.toString('hex'));
+  }
+  return objects.length;
+}
+
+function seed(repo: GitFixture): { first: string; last: string } {
+  const png = Uint8Array.from([137, 80, 78, 71, 0, 1, 2, 255, 254, 0, 13, 10, 26, 10]);
+  const first = repo.commit('Old format', {
+    'projeto/mapping.json': '{"schemaVersion":1}\n',
+    'projeto/images/login.png': png,
+    'README.md': 'readme\n',
+    'big.txt': bigText(900),
+  });
+  repo.commit('Rename and delete', {
+    'projeto/mapping.json': '{"schemaVersion":1,"x":1}\n',
+  });
+  repo.commit('Add banner', {
+    'projeto/specs/ui.json': '{"id":"ui"}\n',
+    'big.txt': bigText(900, { 5: 'changed five', 6: 'changed six' }),
+  });
+  const last = repo.commit('Edit again', {
+    'big.txt': bigText(900, { 5: 'changed five', 6: 'changed six', 400: 'changed 400' }),
+    'projeto/images/login.png': null,
+  });
+  return { first, last };
+}
+
+describe('openGitRepo: loose objects', () => {
+  it('reads every object the same as `git cat-file`', async () => {
+    const repo = newRepo();
+    seed(repo);
+    const reader = await open(await repo.toMemory());
+    expect(await expectSameAsGit(repo, reader)).toBeGreaterThan(10);
+  });
+
+  it('reads a commit and a tree the way `git cat-file -p` prints them', async () => {
+    const repo = newRepo();
+    const { first } = seed(repo);
+    const reader = await open(await repo.toMemory());
+
+    const commit = await reader.readCommit(first);
+    expect(commit?.parents).toEqual([]);
+    expect(commit?.author).toEqual({
+      name: 'Ana Souza',
+      email: 'ana@example.com',
+      timestamp: 1_700_000_000,
+      timezone: '+0000',
+    });
+    expect(commit?.message).toBe('Old format\n');
+    expect(commit?.tree).toBe(repo.git('rev-parse', `${first}^{tree}`).trim());
+
+    const entries = await reader.readTree(commit!.tree);
+    const printed = repo
+      .git('cat-file', '-p', commit!.tree)
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => {
+        const [meta, name] = line.split('\t');
+        const [mode, type, hash] = meta!.split(' ');
+        return { mode: String(Number(mode)), name, hash, type };
+      });
+    expect(
+      entries?.map((e) => ({
+        mode: String(Number(e.mode)),
+        name: e.name,
+        hash: e.hash,
+        type: e.type,
+      })),
+    ).toEqual(printed);
+  });
+
+  it('gives null for an object that is not there and reads a blob', async () => {
+    const repo = newRepo();
+    const { last } = seed(repo);
+    const reader = await open(await repo.toMemory());
+    expect(await reader.readObject('0'.repeat(40))).toBeNull();
+    const tree = await reader.readTree((await reader.readCommit(last))!.tree);
+    const readme = tree!.find((e) => e.name === 'README.md')!;
+    expect(new TextDecoder().decode((await reader.readBlob(readme.hash))!)).toBe(
+      'readme\n',
+    );
+  });
+
+  it('a commit read matches `git log` on a merge with two parents', async () => {
+    const repo = newRepo();
+    repo.commit('base', { 'a.txt': 'a\n' });
+    repo.git('switch', '-q', '-c', 'side');
+    const side = repo.commit('side', { 'b.txt': 'b\n' });
+    repo.git('switch', '-q', 'main');
+    const main = repo.commit('main work', { 'c.txt': 'c\n' });
+    repo.git('merge', '-q', '--no-ff', '-m', 'Merge side', 'side');
+    const merge = repo.git('rev-parse', 'HEAD').trim();
+    const reader = await open(await repo.toMemory());
+    expect((await reader.readCommit(merge))?.parents).toEqual([main, side]);
+  });
+});
+
+describe('openGitRepo: packed objects with deltas', () => {
+  it('reads every object after `git gc --aggressive` (OFS_DELTA chains)', async () => {
+    const repo = newRepo();
+    for (let i = 0; i < 14; i++) {
+      repo.commit(`c${i}`, {
+        'big.txt': bigText(900, { [i]: `e${i}`, [i + 100]: `f${i}` }),
+      });
+    }
+    repo.gc({ aggressive: true });
+    expect(repo.git('count-objects', '-v')).toMatch(/^count: 0$/m);
+    const verify = repo.git(
+      'verify-pack',
+      '-v',
+      `${repo.dir}/.git/objects/pack/${packName(repo)}.idx`,
+    );
+    expect(verify).toMatch(/ \d+ [0-9a-f]{40}$/m); // a delta: depth + base hash
+    const reader = await open(await repo.toMemory());
+    expect(await expectSameAsGit(repo, reader)).toBeGreaterThan(28);
+  });
+
+  it('reads every object with REF_DELTA entries', async () => {
+    const repo = newRepo();
+    for (let i = 0; i < 14; i++) {
+      repo.commit(`c${i}`, {
+        'big.txt': bigText(900, { [i]: `e${i}`, [i + 100]: `f${i}` }),
+      });
+    }
+    repo.gc({ aggressive: true, refDeltas: true });
+    const reader = await open(await repo.toMemory());
+    expect(await expectSameAsGit(repo, reader)).toBeGreaterThan(28);
+  });
+
+  it('reads a repository that has loose objects and a pack at the same time', async () => {
+    const repo = newRepo();
+    for (let i = 0; i < 6; i++)
+      repo.commit(`c${i}`, { 'big.txt': bigText(500, { [i]: `e${i}` }) });
+    repo.gc();
+    repo.commit('after gc', { 'big.txt': bigText(500, { 1: 'later' }) });
+    const reader = await open(await repo.toMemory());
+    expect(await expectSameAsGit(repo, reader)).toBeGreaterThan(10);
+  });
+
+  it('reads a pack received by a clone', async () => {
+    const source = newRepo();
+    seed(source);
+    const clone = source.shallowClone(2);
+    fixtures.push(clone);
+    const reader = await open(await clone.toMemory());
+    // A shallow clone lacks the old history: every object it has is read like `git cat-file`.
+    expect(await expectSameAsGit(clone, reader)).toBeGreaterThan(4);
+  });
+
+  it('gives the same bytes on a second read (cache) without touching the storage', async () => {
+    const repo = newRepo();
+    seed(repo);
+    repo.gc();
+    const reader = await open(await repo.toMemory());
+    const { hash } = listObjects(repo).find((o) => o.type === 'blob')!;
+    const a = await reader.readObject(hash);
+    const reads = reader.stats.objectReads;
+    const b = await reader.readObject(hash);
+    expect(bytesToHex(b!.content)).toBe(bytesToHex(a!.content));
+    expect(reader.stats.objectReads).toBe(reads);
+    expect(reader.stats.cacheHits).toBe(1);
+  });
+});
+
+function packName(repo: GitFixture): string {
+  const idx = readdirSync(`${repo.dir}/.git/objects/pack`).find((n) =>
+    n.endsWith('.idx'),
+  );
+  expect(idx).toBeDefined();
+  return idx!.replace('.idx', '');
+}
+
+describe('openGitRepo: HEAD, refs and shallow', () => {
+  it('reads HEAD through ref: and the loose ref', async () => {
+    const repo = newRepo();
+    const { last } = seed(repo);
+    const reader = await open(await repo.toMemory());
+    expect(await reader.readHead()).toEqual({ ref: 'refs/heads/main', hash: last });
+    expect(await reader.resolveRef('refs/heads/main')).toBe(last);
+    expect(await reader.resolveRef('refs/heads/nope')).toBeNull();
+  });
+
+  it('reads a detached HEAD', async () => {
+    const repo = newRepo();
+    const { first } = seed(repo);
+    repo.git('checkout', '-q', '--detach', first);
+    const reader = await open(await repo.toMemory());
+    expect(await reader.readHead()).toEqual({ ref: null, hash: first });
+  });
+
+  it('reads a ref that lives only in packed-refs (and a tag)', async () => {
+    const repo = newRepo();
+    const { first, last } = seed(repo);
+    repo.git('tag', 'v1', first);
+    repo.git('branch', 'feature', first);
+    repo.gc(); // packs the refs
+    const memory = await repo.toMemory();
+    const git = (await memory.getDirectoryHandle('.git')) as MemoryDirectory;
+    const refs = (await git.getDirectoryHandle('refs')) as MemoryDirectory;
+    const heads = (await refs.getDirectoryHandle('heads')) as MemoryDirectory;
+    expect([...heads.files.keys()]).toEqual([]);
+    expect(await memory.read('.git/packed-refs')).toContain('refs/heads/main');
+    const reader = await open(memory);
+    expect(await reader.resolveRef('refs/heads/main')).toBe(last);
+    expect(await reader.resolveRef('refs/heads/feature')).toBe(first);
+    expect(await reader.resolveRef('refs/tags/v1')).toBe(first);
+    expect(await reader.readHead()).toEqual({ ref: 'refs/heads/main', hash: last });
+  });
+
+  it('an unborn branch has a ref but no hash', async () => {
+    const repo = newRepo();
+    const reader = await open(await repo.toMemory());
+    expect(await reader.readHead()).toEqual({ ref: 'refs/heads/main', hash: null });
+  });
+
+  it('follows a symbolic ref (refs/remotes/origin/HEAD)', async () => {
+    const repo = newRepo();
+    const { last } = seed(repo);
+    const memory = await repo.toMemory();
+    memory.put('.git/refs/remotes/origin/main', `${last}\n`);
+    memory.put('.git/refs/remotes/origin/HEAD', 'ref: refs/remotes/origin/main\n');
+    const reader = await open(memory);
+    expect(await reader.resolveRef('refs/remotes/origin/HEAD')).toBe(last);
+  });
+
+  it('reads .git/shallow', async () => {
+    const source = newRepo();
+    seed(source);
+    const clone = source.shallowClone(2);
+    fixtures.push(clone);
+    const reader = await open(await clone.toMemory());
+    const expected = readFileLines(`${clone.dir}/.git/shallow`);
+    expect(expected.length).toBeGreaterThan(0);
+    expect([...reader.shallow].sort()).toEqual(expected.sort());
+    const full = await open(await source.toMemory());
+    expect(full.shallow.size).toBe(0);
+  });
+});
+
+function readFileLines(path: string): string[] {
+  return readFileSync(path, 'utf8').split('\n').filter(Boolean);
+}
+
+describe('openGitRepo: results that are not a repository', () => {
+  it('gives `none` for a folder without .git', async () => {
+    const result = await openGitRepo(new MemoryDirectory('empty'), { inflate });
+    expect(result).toEqual({ status: 'none' });
+  });
+
+  it('unsupported: worktree (.git is a file with gitdir:)', async () => {
+    const dir = new MemoryDirectory('wt');
+    dir.put('.git', 'gitdir: /somewhere/.git/worktrees/wt\n');
+    expect(await openGitRepo(dir, { inflate })).toEqual({
+      status: 'unsupported',
+      reason: 'worktree',
+    });
+  });
+
+  it('unsupported: alternates', async () => {
+    const repo = newRepo();
+    seed(repo);
+    const memory = await repo.toMemory();
+    memory.put('.git/objects/info/alternates', '/other/repo/objects\n');
+    expect(await openGitRepo(memory, { inflate })).toEqual({
+      status: 'unsupported',
+      reason: 'alternates',
+    });
+  });
+
+  it('unsupported: sha256 (a repository built with --object-format=sha256)', async () => {
+    const repo = newRepo({ objectFormat: 'sha256' });
+    repo.commit('first', { 'a.txt': 'a\n' });
+    const result = await openGitRepo(await repo.toMemory(), { inflate });
+    expect(result).toEqual({ status: 'unsupported', reason: 'sha256' });
+  });
+
+  it('unsupported: sha256 (a detached HEAD with a 64-character hash)', async () => {
+    const dir = new MemoryDirectory('r');
+    dir.put('.git/HEAD', `${'a'.repeat(64)}\n`);
+    expect(await openGitRepo(dir, { inflate })).toEqual({
+      status: 'unsupported',
+      reason: 'sha256',
+    });
+  });
+
+  it('unsupported: index-v1 (a pack written with pack.indexVersion=1)', async () => {
+    const repo = newRepo();
+    seed(repo);
+    repo.gc({ indexVersion: 1 });
+    const result: OpenGitRepoResult = await openGitRepo(await repo.toMemory(), {
+      inflate,
+    });
+    expect(result).toEqual({ status: 'unsupported', reason: 'index-v1' });
+  });
+
+  it('never throws to the caller for any of them', async () => {
+    const dir = new MemoryDirectory('x');
+    dir.put('.git/HEAD', 'ref: refs/heads/main\n');
+    dir.put('.git/objects/info/alternates', 'x\n');
+    await expect(openGitRepo(dir, { inflate })).resolves.toMatchObject({
+      status: 'unsupported',
+    });
+  });
+});
+
+describe('the LRU cache', () => {
+  it('the default budget is 32 MB', () => {
+    expect(DEFAULT_CACHE_LIMIT_BYTES).toBe(32 * 1024 * 1024);
+  });
+
+  it('keeps under the budget with blobs larger than it', async () => {
+    const repo = newRepo();
+    const files: Record<string, string> = {};
+    for (let i = 0; i < 4; i++) files[`blob${i}.txt`] = `${i}`.repeat(30_000);
+    repo.commit('blobs', files);
+    const budget = 70_000; // fits two 30 KB blobs, not four
+    const reader = await open(await repo.toMemory(), budget);
+    const blobs = listObjects(repo).filter((o) => o.type === 'blob');
+    for (const { hash } of blobs) {
+      await reader.readObject(hash);
+      expect(reader.stats.cacheBytes).toBeLessThanOrEqual(budget);
+    }
+    expect(reader.stats.cacheBytes).toBeGreaterThan(0);
+  });
+
+  it('does not cache an object larger than the whole budget, but still returns it', async () => {
+    const repo = newRepo();
+    repo.commit('big', { 'big.txt': 'x'.repeat(50_000) });
+    const reader = await open(await repo.toMemory(), 10_000);
+    const { hash } = listObjects(repo).find((o) => o.type === 'blob')!;
+    const object = await reader.readObject(hash);
+    expect(object?.content.length).toBe(50_000);
+    expect(reader.stats.cacheBytes).toBeLessThanOrEqual(10_000);
+    const again = await reader.readObject(hash);
+    expect(again?.content.length).toBe(50_000);
+    expect(reader.stats.cacheHits).toBe(0);
+  });
+
+  it('evicts the least recently used first', async () => {
+    const repo = newRepo();
+    repo.commit('three', {
+      'a.txt': 'a'.repeat(20_000),
+      'b.txt': 'b'.repeat(20_000),
+      'c.txt': 'c'.repeat(20_000),
+    });
+    const [a, b, c] = listObjects(repo).filter((o) => o.type === 'blob');
+    const reader = await open(await repo.toMemory(), 45_000); // two blobs fit
+    await reader.readObject(a!.hash);
+    await reader.readObject(b!.hash);
+    await reader.readObject(a!.hash); // a is the most recent now
+    await reader.readObject(c!.hash); // evicts b
+    const hits = reader.stats.cacheHits;
+    await reader.readObject(a!.hash);
+    expect(reader.stats.cacheHits).toBe(hits + 1);
+    await reader.readObject(b!.hash);
+    expect(reader.stats.cacheHits).toBe(hits + 1); // b was evicted: read again
+  });
+});
+
+describe('the default inflate (DecompressionStream)', () => {
+  // jsdom has no `DecompressionStream`: the tests give it the one from Node (the browser has it).
+  const withNative = (run: () => Promise<void>) => async () => {
+    vi.stubGlobal('DecompressionStream', NodeDecompressionStream);
+    try {
+      await run();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  };
+
+  it(
+    'inflates a zlib stream',
+    withNative(async () => {
+      expect(canInflate()).toBe(true);
+      const text = 'hello hello hello hello';
+      const out = await defaultInflate(new Uint8Array(deflateSync(Buffer.from(text))));
+      expect(new TextDecoder().decode(out)).toBe(text);
+    }),
+  );
+
+  it(
+    'inflates more than one chunk',
+    withNative(async () => {
+      const big = Buffer.from(Array.from({ length: 400_000 }, (_, i) => (i * 31) % 251));
+      const out = await defaultInflate(new Uint8Array(deflateSync(big)));
+      expect(Buffer.from(out).equals(big)).toBe(true);
+    }),
+  );
+
+  it(
+    'rejects data that is not zlib',
+    withNative(async () => {
+      await expect(defaultInflate(Uint8Array.from([1, 2, 3, 4, 5]))).rejects.toThrow();
+    }),
+  );
+
+  it('canInflate is false without DecompressionStream', () => {
+    expect(canInflate()).toBe(false);
+  });
+
+  it(
+    'openGitRepo works with the default inflate on a real repository',
+    withNative(async () => {
+      const repo = newRepo();
+      const { last } = seed(repo);
+      repo.gc();
+      const result = await openGitRepo(await repo.toMemory());
+      expect(result.status).toBe('ok');
+      if (result.status !== 'ok') return;
+      expect((await result.repo.readCommit(last))?.message).toBe('Edit again\n');
+      const commit = parseCommit((await result.repo.readObject(last))!.content);
+      expect(
+        parseTree((await result.repo.readObject(commit.tree))!.content).length,
+      ).toBeGreaterThan(0);
+    }),
+  );
+});
+
+describe('the reader stays inside the CSP', () => {
+  it('uses no network, eval, worker, innerHTML or inline style in src/storage/git/', () => {
+    const dir = `${process.cwd()}/src/storage/git/`;
+    const forbidden = [
+      /\bfetch\s*\(/,
+      /\beval\s*\(/,
+      /new\s+Function\b/,
+      /\bWorker\b/,
+      /\binnerHTML\b/,
+      /\bouterHTML\b/,
+      /setAttribute\s*\(\s*['"]style['"]/,
+      /XMLHttpRequest|WebSocket/,
+    ];
+    const files = readdirSync(dir).filter((name) => name.endsWith('.ts'));
+    expect(files.length).toBeGreaterThanOrEqual(5);
+    for (const file of files) {
+      const code = readFileSync(`${dir}${file}`, 'utf8').replace(/\/\/.*$/gm, '');
+      for (const pattern of forbidden)
+        expect(code, `${file} ${pattern}`).not.toMatch(pattern);
+    }
+  });
+});

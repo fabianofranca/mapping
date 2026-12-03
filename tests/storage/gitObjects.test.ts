@@ -1,0 +1,176 @@
+import { describe, expect, it } from 'vitest';
+import {
+  bytesToHex,
+  hexToBytes,
+  parseCommit,
+  parseObjectHeader,
+  parseTree,
+} from '../../src/storage/git/objects';
+import { GitFormatError } from '../../src/storage/git/errors';
+
+const enc = new TextEncoder();
+
+function concat(...parts: Uint8Array[]): Uint8Array {
+  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+  let pos = 0;
+  for (const part of parts) {
+    out.set(part, pos);
+    pos += part.length;
+  }
+  return out;
+}
+
+const TREE = 'a'.repeat(40);
+const PARENT_1 = 'b'.repeat(40);
+const PARENT_2 = 'c'.repeat(40);
+
+describe('hex helpers', () => {
+  it('round-trips bytes and lower-case hex', () => {
+    const bytes = Uint8Array.from([0, 1, 15, 16, 255]);
+    expect(bytesToHex(bytes)).toBe('00010f10ff');
+    expect(Array.from(hexToBytes('00010f10ff'))).toEqual(Array.from(bytes));
+  });
+});
+
+describe('parseObjectHeader (a loose object after inflating)', () => {
+  it('reads the type, the size and where the content starts', () => {
+    const bytes = concat(enc.encode('blob 5\0'), enc.encode('hello'));
+    expect(parseObjectHeader(bytes)).toEqual({ type: 'blob', size: 5, contentStart: 7 });
+  });
+
+  it('knows the four types', () => {
+    for (const type of ['commit', 'tree', 'blob', 'tag'] as const) {
+      expect(parseObjectHeader(enc.encode(`${type} 0\0`)).type).toBe(type);
+    }
+  });
+
+  it('rejects a bad header', () => {
+    expect(() => parseObjectHeader(enc.encode('widget 3\0abc'))).toThrow(GitFormatError);
+    expect(() => parseObjectHeader(enc.encode('blob abc\0'))).toThrow(GitFormatError);
+    expect(() => parseObjectHeader(enc.encode('blob 3'))).toThrow(GitFormatError);
+  });
+});
+
+describe('parseCommit', () => {
+  it('reads tree, parents, author, committer and message', () => {
+    const text = [
+      `tree ${TREE}`,
+      `parent ${PARENT_1}`,
+      `parent ${PARENT_2}`,
+      'author Ana Souza <ana@example.com> 1700000000 -0300',
+      'committer Bruno Lima <bruno@example.com> 1700003600 +0530',
+      '',
+      'Merge the banner work',
+      '',
+      'A longer body.',
+      '',
+    ].join('\n');
+    const commit = parseCommit(enc.encode(text));
+    expect(commit.tree).toBe(TREE);
+    expect(commit.parents).toEqual([PARENT_1, PARENT_2]);
+    expect(commit.author).toEqual({
+      name: 'Ana Souza',
+      email: 'ana@example.com',
+      timestamp: 1700000000,
+      timezone: '-0300',
+    });
+    expect(commit.committer).toEqual({
+      name: 'Bruno Lima',
+      email: 'bruno@example.com',
+      timestamp: 1700003600,
+      timezone: '+0530',
+    });
+    expect(commit.message).toBe('Merge the banner work\n\nA longer body.\n');
+  });
+
+  it('reads a root commit (no parents) and UTF-8 text', () => {
+    const text = [
+      `tree ${TREE}`,
+      'author José Ação <j@example.com> 1 +0000',
+      'committer José Ação <j@example.com> 1 +0000',
+      '',
+      'Cabeçalho — título',
+      '',
+    ].join('\n');
+    const commit = parseCommit(enc.encode(text));
+    expect(commit.parents).toEqual([]);
+    expect(commit.author.name).toBe('José Ação');
+    expect(commit.message).toBe('Cabeçalho — título\n');
+  });
+
+  it('skips multi-line headers (gpgsig, mergetag) without mixing them into the message', () => {
+    const text = [
+      `tree ${TREE}`,
+      `parent ${PARENT_1}`,
+      'author A <a@example.com> 5 +0000',
+      'committer A <a@example.com> 5 +0000',
+      'gpgsig -----BEGIN PGP SIGNATURE-----',
+      ' ',
+      ' abcdef',
+      ' -----END PGP SIGNATURE-----',
+      '',
+      'Signed commit',
+      '',
+    ].join('\n');
+    const commit = parseCommit(enc.encode(text));
+    expect(commit.parents).toEqual([PARENT_1]);
+    expect(commit.message).toBe('Signed commit\n');
+  });
+
+  it('accepts an empty message and an author with an empty name', () => {
+    const text = `tree ${TREE}\nauthor <x@example.com> 7 +0000\ncommitter <x@example.com> 7 +0000\n\n`;
+    const commit = parseCommit(enc.encode(text));
+    expect(commit.message).toBe('');
+    expect(commit.author.name).toBe('');
+    expect(commit.author.email).toBe('x@example.com');
+  });
+
+  it('rejects a commit with no tree', () => {
+    expect(() => parseCommit(enc.encode('author A <a@b> 1 +0000\n\nmsg'))).toThrow(
+      GitFormatError,
+    );
+  });
+});
+
+describe('parseTree', () => {
+  function entry(mode: string, name: string, hash: string): Uint8Array {
+    return concat(enc.encode(`${mode} ${name}\0`), hexToBytes(hash));
+  }
+
+  it('reads files, folders, executables, symlinks and submodules', () => {
+    const h1 = '01'.repeat(20);
+    const h2 = 'ff'.repeat(20);
+    const h3 = '7f'.repeat(20);
+    const tree = concat(
+      entry('100644', 'mapping.json', h1),
+      entry('40000', 'images', h2),
+      entry('100755', 'run.sh', h3),
+      entry('120000', 'link', h1),
+      entry('160000', 'sub', h2),
+    );
+    expect(parseTree(tree)).toEqual([
+      { mode: '100644', name: 'mapping.json', hash: h1, type: 'blob' },
+      { mode: '40000', name: 'images', hash: h2, type: 'tree' },
+      { mode: '100755', name: 'run.sh', hash: h3, type: 'blob' },
+      { mode: '120000', name: 'link', hash: h1, type: 'blob' },
+      { mode: '160000', name: 'sub', hash: h2, type: 'commit' },
+    ]);
+  });
+
+  it('keeps names with spaces and UTF-8, and bytes that look like separators in the hash', () => {
+    const hash = '00200a00'.repeat(5);
+    const tree = concat(entry('100644', 'my image ação.png', hash));
+    expect(parseTree(tree)).toEqual([
+      { mode: '100644', name: 'my image ação.png', hash, type: 'blob' },
+    ]);
+  });
+
+  it('reads an empty tree', () => {
+    expect(parseTree(new Uint8Array(0))).toEqual([]);
+  });
+
+  it('rejects a truncated entry', () => {
+    const tree = entry('100644', 'a', '11'.repeat(20)).slice(0, -3);
+    expect(() => parseTree(tree)).toThrow(GitFormatError);
+  });
+});
