@@ -430,3 +430,34 @@ test('Button: the detail pane has no horizontal scroll at 900 × 720', async ({
     `scrollWidth ${scrollWidth} vs clientWidth ${clientWidth}`,
   ).toBeLessThanOrEqual(clientWidth);
 });
+
+// CL1 (#3851, R69.4): on Button the Description column is at least 45 % of the Properties table,
+// and the Key, Type and Required cells stay on one line each.
+test('Button: the Properties table gives the Description at least 45 % of its width', async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.setViewportSize(sizes[0]!);
+  await openButtonPage(page);
+  const m = await page.locator('.catalog-props').evaluate((table) => {
+    const th = [...table.querySelectorAll('thead th')].find(
+      (x) => x.textContent?.trim() === 'Description',
+    );
+    const lines = (c: Element) => {
+      const range = document.createRange();
+      range.selectNodeContents(c);
+      return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
+    };
+    const oneLine = [...table.querySelectorAll('tbody tr')].every((tr) =>
+      [1, 3, 4].every((n) => lines(tr.children[n - 1]!) <= 1),
+    );
+    return {
+      ratio:
+        (th?.getBoundingClientRect().width ?? 0) / table.getBoundingClientRect().width,
+      oneLine,
+    };
+  });
+  expect(m.ratio, `ratio ${m.ratio.toFixed(3)}`).toBeGreaterThanOrEqual(0.45);
+  expect(m.oneLine).toBe(true);
+});
