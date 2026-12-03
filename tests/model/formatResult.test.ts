@@ -130,6 +130,44 @@ describe('checkFormatResult: keys', () => {
     }
   });
 
+  it('accepts `parent` (a marking or null) and `slot` in update_marking, with the MCP rules left to the batch (stage #3248, decision 9)', () => {
+    const loose = { ...VALID.update_marking, parent: null, rect: { x: 1, y: 1 } };
+    expect(check({ operations: [loose] }).ok).toBe(true);
+    const inside = { ...VALID.update_marking, parent: m('m4'), slot: 'content' };
+    expect(check({ operations: [inside] }).ok).toBe(true);
+    const created = {
+      op: 'create_marking',
+      as: '$p',
+      container: i('c1'),
+      rect: { x: 0, y: 0, width: 50, height: 50 },
+      annotation: { type: 'class', values: { name: 'P' } },
+    };
+    const aliased = { ...VALID.update_marking, parent: '$p' };
+    expect(check({ operations: [created, aliased] }).ok).toBe(true);
+  });
+
+  it('refuses `parent` of update_marking that cites a missing item or the wrong kind', () => {
+    expect(texts({ operations: [{ ...VALID.update_marking, parent: m('m2') }] })).toEqual(
+      [
+        'operations[0].parent: not in the input and not an alias created earlier: ' +
+          m('m2'),
+      ],
+    );
+    expect(
+      texts({ operations: [{ ...VALID.update_marking, parent: i('c1') }] })[0],
+    ).toMatch(/^operations\[0\]\.parent: /);
+    expect(
+      texts({ operations: [{ ...VALID.update_marking, parent: '$later' }] })[0],
+    ).toMatch(/^operations\[0\]\.parent: /);
+  });
+
+  it('still refuses `parent` on create_marking (it has `inside`)', () => {
+    const op = { ...VALID.create_marking, parent: m('m1') };
+    expect(texts({ operations: [op] })).toEqual([
+      'operations[0].parent: not allowed in a plugin result',
+    ]);
+  });
+
   it('refuses a key that the operation does not have, and the route of an arrow', () => {
     expect(texts({ operations: [{ ...VALID.update_marking, nope: 1 }] })[0]).toMatch(
       /^operations\[0\]\.nope: /,

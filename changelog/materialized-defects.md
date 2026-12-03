@@ -3,3 +3,11 @@
 ## Alterado
 
 - Records opened with the epic; each phase adds its own item.
+
+## Corrigido
+
+- A format plugin can leave a node loose (`update_marking` `parent: null`); the SDUI FAB keeps its `bottom-end` anchor on a screen whose content reaches it (#3289, MD2 #3774)
+
+## Adicionado
+
+- `parent` and `slot` in a format plugin's `update_marking`, with the MCP's own rules (`docs/PLUGIN-FORMAT.md#the-result-of-parse`); `create_marking` still refuses `parent`. Plugin contract stays 1: an older MCP or app refuses a result that uses them with `plugin-output-invalid` (MD2 #3774)
