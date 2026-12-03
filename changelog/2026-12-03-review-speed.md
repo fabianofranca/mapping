@@ -14,4 +14,4 @@ MCP patch, schema unchanged. Stage #3750.
 
 ## Alterado
 
-- Teto do `dist/index.html` subiu 16 KiB, de 3096576 para 3112960, pela regra do orçamento; acima dos limites, `bug` #3843 para o dono revisar.
+- The `dist/index.html` ceiling went up 16 KiB, from 3096576 to 3112960, by the budget rule; above the limits, `bug` #3843 for the owner to review.
