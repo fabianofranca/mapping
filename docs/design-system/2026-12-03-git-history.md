@@ -9,12 +9,8 @@
 
 ## Sincronização
 
-Versão 1796239685-e2f7, unchanged: the **Mapping** artifact was not written at this closing. The single publish (guides and previews for HistoryWindow, ConnectRepository and HistoryBar, the review guide tweaks, the ToolWindow note, `Revisao.md`, the `history` icon and the index with `lastChange`) was refused by the artifact with "You haven't viewed the latest version of this artifact", even after re-reading the index and the edited files (version unchanged) and listing the files; `force` was not used. Only the standalone upload of the icon asset `history.svg` (id `41b1b322445f20c423a99568e57f1241`) reached the artifact, unreferenced by the index.
+Gravado no artefato **Mapping** on 2026-12-03: version 135 (the first publish was refused with "latest version not viewed"; after reading the artifact page itself it went through on the retry, without `force`). New guides with a preview: `HistoryWindow`, `ConnectRepository` and `HistoryBar`. Updated guides: `ReviewBar`, `DecisionControl`, `ReviewRow`, `ProposalRow`, `ReviewHeader` and `ReplacementCard` (review without decision controls, `review.decidable` false), `ToolWindow` (the History tab) and `Revisao.md` (a new row in the table). The `history.svg` icon entered the Icons group (`assetGroups.Icons.files` and `order`) and the index `lastChange` was filled in (`Claude Code (epic git-history)`).
 
 ## Ficou sem gravar
 
-- **History window** (`HistoryWindow`, `CommitRow`, tab with the `history` icon): the same refusal; guide and preview were prepared and checked against the code, not written.
-- **Connect and permission notices** (`ConnectRepository`): the same refusal; guide and preview prepared, not written.
-- **History bar** (`HistoryBar`): the same refusal; guide and preview prepared, not written.
-- **Review without decision controls** (`ReviewBar`, `DecisionControl`, `ReviewRow`, `ProposalRow`, `ReviewHeader`, `ReplacementCard`, `Revisao.md`): the same refusal; guide tweaks prepared, not written.
-- **Icon `history`**: the asset was uploaded, but its entry in the index (`assetGroups.Icons`) depends on the refused publish; until then it is outside the DS icon count.
+None
