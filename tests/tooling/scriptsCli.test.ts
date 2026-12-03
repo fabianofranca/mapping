@@ -242,7 +242,10 @@ rl.on('line', (line) => {
     it('an unknown uri prints the server error and the client goes on to the next call', () => {
       writeFileSync(
         calls,
-        JSON.stringify([{ resource: 'mapping-docs://NOPE.md' }, { name: 'tool', args: {} }]),
+        JSON.stringify([
+          { resource: 'mapping-docs://NOPE.md' },
+          { name: 'tool', args: {} },
+        ]),
       );
       const r = run([client, calls, '--', resourceServer()]);
       expect(r.status).toBe(0);
