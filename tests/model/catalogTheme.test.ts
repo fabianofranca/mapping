@@ -93,6 +93,8 @@ describe('Catalog: the drawing mode', () => {
           const json = JSON.parse(f.text);
           json.tokens.values.surface = surface;
           delete json.tokens.values.background;
+          // The ready-made sizes read `background`: without the token they have none.
+          for (const size of json.containers) delete size.background;
           return { ...f, text: JSON.stringify(json) };
         }),
       );

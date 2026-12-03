@@ -288,7 +288,14 @@ describe('the usage per key (decision 3)', () => {
     put([{ id: 'a', issue: '#10', kind: 'fase' }]);
     runAt('2026-11-20T02:00:00Z', 'published', dir);
     runAt('2026-11-20T02:00:00Z', 'published', dir, '--done');
-    const out = runAt('2026-11-20T03:00:00Z', 'context', dir, '20');
+    const out = runAt(
+      '2026-11-20T03:00:00Z',
+      'context',
+      dir,
+      '20000',
+      '--threshold',
+      '367000',
+    );
     expect(out).toMatch(/^alterados: meta\.json$/m);
     expect(metaFile().unpublished).toBeUndefined();
     expect(runAt('2026-11-20T03:00:00Z', 'show', dir)).toMatch(

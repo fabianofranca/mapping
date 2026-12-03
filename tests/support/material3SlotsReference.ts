@@ -107,22 +107,36 @@ export const CASES: Record<SlotType, Record<string, Record<string, unknown>>> = 
     pressed: { checked: 'true', interaction: 'pressed' },
     focused: { checked: 'false', interaction: 'focused', thumbIcon: 'true' },
   },
+  // LA4 (#3177): the type's `sizing` follows its Width option, whose default `wrap` hugs the content; `fill` keeps the 360 wide
+  // drawing that the reference recorded.
   'swipe-to-dismiss': {
-    settled: { title: 'Team meeting', supportingText: 'Today, 2 pm', icon: 'Delete' },
+    settled: {
+      width: 'fill',
+      title: 'Team meeting',
+      supportingText: 'Today, 2 pm',
+      icon: 'Delete',
+    },
     'start-to-end': {
+      width: 'fill',
       title: 'Team meeting',
       supportingText: 'Today, 2 pm',
       direction: 'StartToEnd',
       icon: 'Check',
     },
     'end-to-start': {
+      width: 'fill',
       title: 'Team meeting',
       supportingText: 'Today, 2 pm',
       direction: 'EndToStart',
       icon: 'Delete',
     },
-    'end-to-start-no-icon': { title: 'Team meeting', direction: 'EndToStart' },
+    'end-to-start-no-icon': {
+      width: 'fill',
+      title: 'Team meeting',
+      direction: 'EndToStart',
+    },
     'end-to-start-disabled': {
+      width: 'fill',
       title: 'Team meeting',
       direction: 'EndToStart',
       enableDismissFromEndToStart: 'false',

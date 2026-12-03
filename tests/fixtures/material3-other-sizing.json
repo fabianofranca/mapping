@@ -1,0 +1,129 @@
+{
+  "alert-dialog": {
+    "width": 312,
+    "height": "hug"
+  },
+  "badge": {
+    "width": "hug",
+    "height": "hug"
+  },
+  "bottom-app-bar": {
+    "width": "fill",
+    "height": 80
+  },
+  "bottom-sheet": {
+    "width": "fill",
+    "height": "hug"
+  },
+  "checkbox": {
+    "width": "fill",
+    "height": 40
+  },
+  "chip": {
+    "width": "hug",
+    "height": "hug"
+  },
+  "date-picker": {
+    "width": 360,
+    "height": "hug"
+  },
+  "divider": {
+    "width": "fill",
+    "height": 1
+  },
+  "dropdown-menu": {
+    "width": {
+      "$if": {
+        "$eq": ["style", "exposed"]
+      },
+      "then": "fill",
+      "else": "hug"
+    },
+    "height": "hug"
+  },
+  "extended-fab": {
+    "width": "hug",
+    "height": "hug"
+  },
+  "fab": {
+    "width": 56,
+    "height": 56
+  },
+  "icon-button": {
+    "width": 40,
+    "height": 40
+  },
+  "icon-toggle-button": {
+    "width": 40,
+    "height": 40
+  },
+  "icon": {
+    "width": 24,
+    "height": 24
+  },
+  "list-item": {
+    "width": "fill",
+    "height": "hug"
+  },
+  "navigation-bar": {
+    "width": "fill",
+    "height": 80
+  },
+  "navigation-drawer": {
+    "width": "fill",
+    "height": 400
+  },
+  "navigation-rail": {
+    "width": "hug",
+    "height": 400
+  },
+  "progress-indicator": {
+    "width": "fill",
+    "height": 48
+  },
+  "radio-button": {
+    "width": "fill",
+    "height": 40
+  },
+  "segmented-button": {
+    "width": "hug",
+    "height": 40
+  },
+  "short-navigation-bar": {
+    "width": "fill",
+    "height": 64
+  },
+  "snackbar": {
+    "width": "fill",
+    "height": "hug"
+  },
+  "switch": {
+    "width": "fill",
+    "height": 32
+  },
+  "tabs": {
+    "width": "fill",
+    "height": 48
+  },
+  "time-picker": {
+    "width": 328,
+    "height": "hug"
+  },
+  "tooltip": {
+    "width": "hug",
+    "height": "hug"
+  },
+  "top-app-bar": {
+    "width": "fill",
+    "height": {
+      "$switch": "style",
+      "cases": {
+        "small": 64,
+        "center": 64,
+        "medium": 112,
+        "large": 152
+      },
+      "default": 64
+    }
+  }
+}

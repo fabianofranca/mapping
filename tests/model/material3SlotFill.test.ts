@@ -34,6 +34,7 @@ function screen(typeId: 'lazy-column' | 'lazy-vertical-grid', values: object): P
       parentId: 'G',
       rect: { x: 147, y: 46, width: 1035, height: 299 },
       values: {
+        width: 'fill',
         title: id,
         subtitle: 'Subtitle',
         supportingText: 'Supporting text',
@@ -106,6 +107,7 @@ describe('nested fill containers settle in one layout', () => {
       parentId: 'L',
       rect: { x: 0, y: 0, width: 10, height: 10 },
       values: {
+        width: 'fill',
         title: 'Card',
         subtitle: 'Subtitle',
         supportingText: 'Supporting text',
