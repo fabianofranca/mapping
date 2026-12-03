@@ -18,11 +18,13 @@ export function ExitReviewDialog({ onClose }: { readonly onClose: () => void }) 
   const apply = useApplyAccepted();
   const counts = review.derived.counts.value;
   const canApply = review.derived.canApply.value;
+  // Its own "Apply now" (or another apply) is on its way: nothing leaves the review until it ends.
+  const applying = review.derived.applying.value;
   // The proposal from when the dialog opened: leaving resets `proposalId` before focus returns.
   const proposalId = useRef(review.proposalId.peek());
   const exit = () => {
+    if (!review.close()) return;
     onClose();
-    review.close();
     ui.reviewReturn.value = proposalId.current;
   };
   // The click on "Leave" decided from the state before an application in progress finished:
@@ -31,10 +33,11 @@ export function ExitReviewDialog({ onClose }: { readonly onClose: () => void }) 
     review.derived.proposal.value?.status,
     counts.acceptedPending,
   );
+  // It waits for the apply to end: `review.close()` refuses while it runs.
   useEffect(() => {
-    if (!reminder) exit();
+    if (!reminder && !applying) exit();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [reminder]);
+  }, [reminder, applying]);
   return (
     <Dialog
       title={t('review.exitDialog.title')}
@@ -44,7 +47,13 @@ export function ExitReviewDialog({ onClose }: { readonly onClose: () => void }) 
       actions={
         <div class="exit-review-actions">
           <Button onClick={onClose}>{t('review.exitDialog.continue')}</Button>
-          <Button onClick={exit}>{t('review.exitDialog.exit')}</Button>
+          <Button
+            disabled={applying}
+            title={applying ? t('review.applying') : undefined}
+            onClick={exit}
+          >
+            {t('review.exitDialog.exit')}
+          </Button>
           <Button
             variant="primary"
             disabled={!canApply}
@@ -75,7 +84,11 @@ export function ExitReviewDialog({ onClose }: { readonly onClose: () => void }) 
         </li>
       </ul>
       <p class="muted">{t('review.exitDialog.nothingLost')}</p>
-      {!canApply && <p class="muted">{t('review.applyBlocked')}</p>}
+      {applying ? (
+        <p class="muted">{t('review.applying')}</p>
+      ) : (
+        !canApply && <p class="muted">{t('review.applyBlocked')}</p>
+      )}
     </Dialog>
   );
 }

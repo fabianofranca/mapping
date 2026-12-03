@@ -260,7 +260,9 @@ describe('new proposal notice', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Review: Checkout' }));
     expect(h.review.proposalId.value).toBe('P1');
     expect(screen.queryByRole('status')).toBeNull();
-    act(() => h.review.close());
+    act(() => {
+      h.review.close();
+    });
     expect(screen.queryByRole('status')).toBeNull();
     expect(h.session.proposals.notices.value).toEqual([]);
   });
