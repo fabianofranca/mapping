@@ -591,32 +591,39 @@ describe('CM1 — flow texts that use the measure (decisions 5 to 10)', () => {
   const perStage = section(queue, '## 3. Per stage');
   const switching = section(queue, '## Session switch');
 
-  it('implementar-fila: the fallback check measures with --max and falls back to get_session with no measure', () => {
+  it('implementar-fila: the fallback check measures with --threshold and falls back to get_session with no measure', () => {
     const check = between(
       perStage,
       '- At the check, the **first step** is the context',
       '- Then check whether the skill',
     );
-    expect(check).toContain('`node scripts/ci/contextUsage.mjs --max <max_tokens>`');
-    expect(check).toContain('`painel.py context <folder> --medir --max <max_tokens>`');
-    expect(check).toContain('`painel.py context <folder> <pct> --fonte get_session`');
-    expect(check).toContain('`pct`');
-    expect(check).toContain('`used_tokens`');
-  });
-
-  it('implementar-fila: step 3 of "In the new session" records the context with --medir --max <max_tokens>', () => {
-    const fresh = between(queue, '**In the new session**', '## End');
-    expect(fresh).toContain('--medir --max <max_tokens>');
-    expect(fresh).not.toContain('`painel.py context <folder> <pct>`');
-    expect(fresh).not.toContain('`painel.py context <folder> <pct>`');
-  });
-
-  it('implementar-fila: the "Session switch" measures with --max and the ctx of its own cost comes from the script', () => {
-    expect(switching).toContain('`node scripts/ci/contextUsage.mjs --max <max_tokens>`');
-    expect(switching).toContain(
-      '`painel.py context <folder> --medir --max <max_tokens>`',
+    expect(check).toContain(
+      '`node scripts/ci/contextUsage.mjs --teto 350000 --threshold <n>`',
     );
-    expect(switching).toContain('`painel.py context <folder> <pct> --fonte get_session`');
+    expect(check).toContain('`painel.py context <folder> --medir --threshold <n>`');
+    expect(check).toContain(
+      '`painel.py context <folder> <used_tokens> --fonte get_session --threshold <n>`',
+    );
+    expect(check).toContain('`autocompact_state.threshold`');
+    expect(check).toContain('`used_tokens`');
+    expect(check).not.toContain('`pct`');
+  });
+
+  it('implementar-fila: step 3 of "In the new session" records the context with --medir --threshold <n>', () => {
+    const fresh = between(queue, '**In the new session**', '## End');
+    expect(fresh).toContain('--medir --threshold <n>');
+    expect(fresh).not.toContain('--max');
+    expect(fresh).not.toContain('`painel.py context <folder> <pct>`');
+  });
+
+  it('implementar-fila: the "Session switch" measures with --threshold and the ctx of its own cost comes from the script', () => {
+    expect(switching).toContain(
+      '`node scripts/ci/contextUsage.mjs --teto 350000 --threshold <n>`',
+    );
+    expect(switching).toContain('`painel.py context <folder> --medir --threshold <n>`');
+    expect(switching).toContain(
+      '`painel.py context <folder> <used_tokens> --fonte get_session --threshold <n>`',
+    );
     const old = between(
       switching,
       '**In the old session:**',
@@ -702,15 +709,21 @@ describe('CM1 — flow texts that use the measure (decisions 5 to 10)', () => {
     expect(section(queue, '## Rules of this queue')).not.toContain('contextUsage');
   });
 
-  it('supervisionar-fila: "Size and baseline" measures through the script, baseline at the end of the first turn and ~50% through the pct', () => {
+  it('supervisionar-fila: "Size and baseline" measures through the script, baseline at the end of the first turn and the limit through acima=true', () => {
     const supSwitch = section(supervision, '## Session switch');
     const size = between(supSwitch, '**Size and baseline.**', '**Switch on return');
     expect(size).toContain('`node scripts/ci/contextUsage.mjs`');
     expect(size).toContain('`contexto`');
-    expect(size).toContain('--max <max_tokens>');
-    expect(size).toContain('`pct`');
+    expect(size).toContain(
+      '`node scripts/ci/contextUsage.mjs --teto 500000 --threshold <n>`',
+    );
+    expect(size).toContain('`acima=true`');
+    expect(size).toContain('`autocompact_state.threshold`');
+    expect(size).toContain('`min(500000, <n> − 80000)`');
+    expect(size).not.toContain('--max');
+    expect(size).not.toContain('~50%');
+    expect(size).not.toContain('`pct`');
     expect(size).toContain("end of this session's first turn");
-    expect(size).toContain('~50%');
     expect(size).toContain('`external_metadata.context_usage.used_tokens`');
   });
 });

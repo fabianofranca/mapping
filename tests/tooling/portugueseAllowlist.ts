@@ -2200,7 +2200,7 @@ export const PROTOCOL_TERMS: readonly ProtocolTerm[] = [
     group: 'owner-chat',
   },
   {
-    term: 'Supervisão acima de 50% e sem vaga na linhagem: abra uma sessão nova e mande',
+    term: 'Supervisão acima do limite de contexto e sem vaga na linhagem: abra uma sessão nova e mande',
     source: '.agents/skills/supervisionar-fila/SKILL.md',
     group: 'owner-chat',
   },
@@ -2463,7 +2463,7 @@ export const PROTOCOL_TERMS: readonly ProtocolTerm[] = [
     group: 'session-notices',
   },
   {
-    term: 'Supervisão acima de 50% e sem vaga na linhagem',
+    term: 'Supervisão acima do limite de contexto e sem vaga na linhagem',
     source: '.agents/skills/supervisionar-fila/SKILL.md',
     group: 'session-notices',
   },

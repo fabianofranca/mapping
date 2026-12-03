@@ -355,7 +355,7 @@ describe('implementar-fila and detalhar-backlog: slots, context and scripts (VG2
       'start <folder> --paralelo N',
       'hold=',
       "merged <folder> '#N'",
-      'context <folder> <pct>',
+      'context <folder> <used_tokens>',
       'contexto:',
     ]) {
       expect(panel).toContain(term);
@@ -371,9 +371,9 @@ describe('implementar-fila and detalhar-backlog: slots, context and scripts (VG2
     expect(changes).toContain('ordem do dono (');
   });
 
-  it('"Session switch" keeps Above 35%, switches right away and loses the child notice (decisions 3.1 and 3.2)', () => {
+  it('"Session switch" keeps Above the limit, switches right away and loses the child notice (decisions 3.1 and 3.2)', () => {
     const switchSection = section(queue, '## Session switch');
-    expect(switchSection).toContain('Above 35%');
+    expect(switchSection).toContain('Above the limit');
     expect(switchSection).toContain('right away');
     expect(switchSection).not.toContain('at each child notice');
   });
@@ -676,5 +676,88 @@ describe('implementar-fila and detalhar-backlog: append-only list in sync with p
     expect(between(detalhar, '4. Add to the body', '5. Product decision')).toContain(
       'append-only',
     );
+  });
+});
+
+describe('implementar-fila: the measure passages follow the real painel.py context (CL3, #3653)', () => {
+  const queue = readFileSync('.claude/skills/implementar-fila/SKILL.md', 'utf8');
+  const perStage = section(queue, '## 3. Per stage');
+  const panel = section(queue, '## Panel');
+  const switching = section(queue, '## Session switch');
+
+  beforeEach(() => {
+    dir = mkdtempSync(path.join(tmpdir(), 'ctx-skill-'));
+    run('init', dir);
+  });
+
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  // The terms below come from running the script, never from a regex over its source.
+  const help = (): string => run('context', '--help').replace(/\s+/g, ' ');
+
+  it('the real `context --help` offers --medir, --threshold and --fonte, and --max only as the same value', () => {
+    const h = help();
+    expect(h).toContain('--medir');
+    expect(h).toContain('--threshold');
+    expect(h).toContain('--fonte');
+    expect(h).toContain('--max MAX the same value as --threshold');
+  });
+
+  it('the real `show` line past the limit is the notice the skill quotes, with no percentage', () => {
+    run('context', dir, '350001', '--threshold', '1000000');
+    const line = run('show', dir)
+      .split('\n')
+      .find((l) => l.startsWith('contexto:'));
+    expect(line).toContain('of 350000 tokens');
+    const from = (line ?? '').indexOf('above the limit:');
+    expect(from).toBeGreaterThan(0);
+    const notice = (line ?? '').slice(from).split(' — ')[0];
+    expect(notice).toMatch(/^above the limit: .+\)$/);
+    expect(switching).toContain(`\`${notice}\``);
+    expect(panel).toContain('above the limit: troque de sessão agora');
+    expect(panel).toContain('`contexto: <tokens> of <limit> tokens (<when>, <source>)`');
+  });
+
+  it('the three measure passages say --medir --threshold <n>, name the threshold source and give the by-hand fallback', () => {
+    const check = between(
+      perStage,
+      '- At the check, the **first step** is the context',
+      '- Then check whether the skill',
+    );
+    for (const text of [check, switching]) {
+      expect(text).toContain('`painel.py context <folder> --medir --threshold <n>`');
+      expect(text).toContain('`autocompact_state.threshold`');
+      expect(text).toContain('`max_tokens`');
+      expect(text).toContain(
+        '`painel.py context <folder> <used_tokens> --fonte get_session --threshold <n>`',
+      );
+      expect(text).not.toContain('--max');
+      expect(text).not.toContain('<pct>');
+      expect(text).not.toContain('35%');
+    }
+    expect(panel).toContain('painel.py context <folder> --medir --threshold <n>');
+    expect(panel).toContain(
+      'painel.py context <folder> <used_tokens> [--fonte get_session] --threshold <n>',
+    );
+    expect(panel).not.toContain('--max');
+    expect(panel).not.toContain('35%');
+  });
+
+  it('"Session switch" says the limit formula and the hook warns from the limit minus 30 thousand (320 thousand without a measure)', () => {
+    expect(switching).toContain('`min(350000, <n> − 80000)`');
+    expect(switching).toContain('the limit minus 30 thousand');
+    expect(switching).toContain('320 thousand');
+    expect(switching).toContain('counts as "above the limit"');
+    expect(switching).toContain('(context above the limit)');
+    expect(queue).not.toContain('painel.py context <folder> --medir --max');
+    expect(queue).not.toContain('<max_tokens>');
+  });
+
+  it('the harness mapping row names the threshold the skill passes', () => {
+    const row = queue.split('\n').find((l) => l.startsWith('| `read-session`')) ?? '';
+    expect(row).toContain('`autocompact_state.threshold`');
+    expect(row).toContain('`max_tokens`');
   });
 });
