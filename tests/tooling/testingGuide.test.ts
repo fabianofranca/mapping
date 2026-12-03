@@ -774,8 +774,8 @@ describe('docs/FLOW.md (automated flow messages)', () => {
 
   it('the phase message points to the coordinator and the PR follow-up', () => {
     expect(flow).toContain('Coordenador: `<id da sessão do orquestrador>`');
-    expect(flow).toContain('subscribe_pr_activity');
-    expect(flow).toContain('send_message');
+    expect(flow).toContain('`watch-pr`');
+    expect(flow).toContain('`message-session`');
     expect(flow).toContain('Parte de #');
   });
 
@@ -784,20 +784,20 @@ describe('docs/FLOW.md (automated flow messages)', () => {
     expect(flow).toContain('`test first` rule of `docs/PROCESS.md`');
   });
 
-  it('the tester message follows the TESTING-NUVEM format and the notification cites PushNotification', () => {
+  it('the tester message follows the TESTING-NUVEM format and the notification cites notify-owner', () => {
     expect(flow).toMatch(
       /Read `docs\/TESTING-NUVEM\.md` and run in modo dirigido: [^\n]+\. Branch `[^`]+`, commit `[^`]+`\. Relato na sub-issue #[^\n]+\. Coordenador: `/,
     );
-    expect(flow).toContain('PushNotification');
+    expect(flow).toContain('`notify-owner`');
   });
 
   it('docs/PROCESS.md describes the flow and no longer has the old section', () => {
     const claude = read('docs/PROCESS.md');
     for (const term of [
       'Orquestrador',
-      'PushNotification',
+      '`notify-owner`',
       'pode mesclar',
-      'send_later',
+      '`schedule-wakeup`',
     ]) {
       expect(claude, term).toContain(term);
     }

@@ -318,11 +318,11 @@ describe('Resilient CI: phase, check and dist ceiling (CR1)', () => {
   const fallback = between(skill, '**Fallback checks:**', '**Red CI');
   const redCi = between(skill, '**Red CI', '## Queue changes during the run');
 
-  it('"For the phase session": send_later of 4 min and every 2 min, second rerun by the phase and notice (decisions 1 and 2)', () => {
-    expect(item6).toMatch(/first check with a `send_later` of 4 min/);
+  it('"For the phase session": schedule-wakeup of 4 min and every 2 min, second rerun by the phase and notice (decisions 1 and 2)', () => {
+    expect(item6).toMatch(/first check with a `schedule-wakeup` of 4 min/);
     expect(item6).toMatch(/every 2 min up to 20 min/);
     expect(item6).toMatch(/after that, every 8/);
-    expect(item6).not.toMatch(/`send_later` of 8 min/);
+    expect(item6).not.toMatch(/`schedule-wakeup` of 8 min/);
     expect(item6).toMatch(/never end the turn/i);
     expect(item6).toContain('ci-rerun.yml');
     expect(item6).toContain('node scripts/ci/ciRerun.mjs decide');
@@ -449,7 +449,7 @@ describe('Resilient CI: phase, check and dist ceiling (CR1)', () => {
     expect(item6).toMatch(/up to 14 KiB/);
     expect(item6).toMatch(/32 KiB/);
     expect(item6).toMatch(/64 KiB/);
-    expect(item6).toMatch(/`send_message`/);
+    expect(item6).toMatch(/`message-session`/);
   });
 
   it('"For the phase session": the ceiling always goes up and the phase opens the ceiling `bug` (#1802, decisions 1 to 6)', () => {
@@ -474,7 +474,7 @@ describe('Resilient CI: phase, check and dist ceiling (CR1)', () => {
       /the commit ends it in "; acima dos limites, `bug` para o dono revisar"/,
     );
     expect(ceiling).toMatch(/second commit completes the line[^\n]*only then the push/);
-    expect(ceiling).toMatch(/no `PushNotification`|the owner looks later/);
+    expect(ceiling).toMatch(/no `notify-owner`|the owner looks later/);
     expect(ceiling).toContain('#1493');
     expect(ceiling).toMatch(/another failure/);
   });
@@ -485,7 +485,7 @@ describe('Resilient CI: phase, check and dist ceiling (CR1)', () => {
       .filter((l) => /^\d+\. /.test(l) && !l.startsWith('6. '));
     expect(others.length).toBeGreaterThan(0);
     for (const line of others) {
-      expect(line).not.toContain('send_later');
+      expect(line).not.toContain('schedule-wakeup');
       expect(line).not.toContain('ci-rerun.yml');
       expect(line).not.toContain('distBudget.mjs');
     }
