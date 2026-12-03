@@ -258,6 +258,32 @@ test('Material 3 Text on a dark app: the frame is the light surface with dark te
   await expect(stage).toHaveCSS('background-color', 'rgb(20, 18, 24)');
 });
 
+test('View at 100% reads as a chip on a light and on a dark frame', async ({ page }) => {
+  test.setTimeout(90000);
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.setViewportSize(sizes[0]!);
+  await openMaterial3(page);
+  const dialog = await openType(page, 'top-app-bar', 'Top app bar');
+  const expand = dialog.getByRole('button', { name: 'View at 100%' }).first();
+  await expand.focus();
+  await expect(expand).toHaveCSS('opacity', '1');
+  await expect(expand).toHaveCSS('background-color', 'rgb(28, 32, 39)');
+  await expect(expand).toHaveCSS('border-top-color', 'rgb(107, 116, 128)');
+
+  await page.emulateMedia({ colorScheme: 'light' });
+  await dialog
+    .getByRole('group', { name: 'Mode' })
+    .getByRole('button', { name: 'Dark' })
+    .click();
+  await expect(dialog.locator('.catalog-image-frame').first()).toHaveCSS(
+    'background-color',
+    'rgb(20, 18, 24)',
+  );
+  await expand.focus();
+  await expect(expand).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(expand).toHaveCSS('border-top-color', 'rgb(125, 133, 144)');
+});
+
 test('a library with no modes shows no Mode selector and a white frame', async ({
   page,
 }) => {
