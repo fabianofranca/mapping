@@ -1,0 +1,212 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "nav-bar",
+  "name": "Navigation bar",
+  "description": "A bar 64 high on the raised color: one equal cell per place, with a mark above the label of the active one.",
+  "size": {
+    "width": 360,
+    "height": 64
+  },
+  "minSize": {
+    "width": 160,
+    "height": 64
+  },
+  "sizing": {
+    "width": "fill",
+    "height": 64
+  },
+  "preview": {
+    "items": [
+      {
+        "label": "Home"
+      },
+      {
+        "label": "Team"
+      },
+      {
+        "label": "Settings"
+      }
+    ],
+    "active": 1
+  },
+  "template": {
+    "type": "frame",
+    "name": "nav bar",
+    "layout": {
+      "type": "row"
+    },
+    "fill": {
+      "$token": "surface-variant"
+    },
+    "children": [
+      {
+        "type": "repeat",
+        "name": "places",
+        "field": "items",
+        "direction": "row",
+        "distribute": "fill",
+        "template": {
+          "type": "frame",
+          "name": "place",
+          "layout": {
+            "type": "column",
+            "align": "center",
+            "justify": "center",
+            "gap": {
+              "$token": "space-4"
+            }
+          },
+          "children": [
+            {
+              "type": "rect",
+              "name": "mark",
+              "width": 24,
+              "height": 4,
+              "fill": {
+                "$token": "primary"
+              },
+              "cornerRadius": {
+                "$token": "radius-full"
+              },
+              "visible": {
+                "$and": [
+                  {
+                    "$gte": [
+                      {
+                        "$add": [
+                          {
+                            "$field": "$index"
+                          },
+                          1
+                        ]
+                      },
+                      {
+                        "$field": "active",
+                        "default": 1
+                      }
+                    ]
+                  },
+                  {
+                    "$lte": [
+                      {
+                        "$add": [
+                          {
+                            "$field": "$index"
+                          },
+                          1
+                        ]
+                      },
+                      {
+                        "$field": "active",
+                        "default": 1
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "type": "text",
+              "name": "label",
+              "text": {
+                "$field": "label"
+              },
+              "color": {
+                "$if": {
+                  "$and": [
+                    {
+                      "$gte": [
+                        {
+                          "$add": [
+                            {
+                              "$field": "$index"
+                            },
+                            1
+                          ]
+                        },
+                        {
+                          "$field": "active",
+                          "default": 1
+                        }
+                      ]
+                    },
+                    {
+                      "$lte": [
+                        {
+                          "$add": [
+                            {
+                              "$field": "$index"
+                            },
+                            1
+                          ]
+                        },
+                        {
+                          "$field": "active",
+                          "default": 1
+                        }
+                      ]
+                    }
+                  ]
+                },
+                "then": {
+                  "$token": "primary"
+                },
+                "else": {
+                  "$token": "on-surface-variant"
+                }
+              },
+              "font": {
+                "size": {
+                  "$token": "type-label"
+                },
+                "weight": {
+                  "$if": {
+                    "$and": [
+                      {
+                        "$gte": [
+                          {
+                            "$add": [
+                              {
+                                "$field": "$index"
+                              },
+                              1
+                            ]
+                          },
+                          {
+                            "$field": "active",
+                            "default": 1
+                          }
+                        ]
+                      },
+                      {
+                        "$lte": [
+                          {
+                            "$add": [
+                              {
+                                "$field": "$index"
+                              },
+                              1
+                            ]
+                          },
+                          {
+                            "$field": "active",
+                            "default": 1
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  "then": 700,
+                  "else": 500
+                },
+                "lineHeight": 1.35
+              },
+              "width": "hug"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

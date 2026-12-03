@@ -1,0 +1,101 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "empty-state",
+  "name": "Empty state",
+  "description": "A centered column with the title, the message in the secondary color and the action slot, 32 of padding.",
+  "size": {
+    "width": 320,
+    "height": 200
+  },
+  "minSize": {
+    "width": 160,
+    "height": 80
+  },
+  "sizing": {
+    "width": "fill",
+    "height": "hug"
+  },
+  "preview": {
+    "title": "Nothing here yet",
+    "message": ""
+  },
+  "template": {
+    "type": "frame",
+    "name": "empty state",
+    "layout": {
+      "type": "column",
+      "align": "center",
+      "gap": {
+        "$token": "space-8"
+      },
+      "padding": {
+        "$token": "space-32"
+      }
+    },
+    "children": [
+      {
+        "type": "text",
+        "name": "title",
+        "text": {
+          "$field": "title",
+          "default": "Nothing here yet"
+        },
+        "color": {
+          "$token": "on-surface"
+        },
+        "font": {
+          "size": {
+            "$token": "type-title"
+          },
+          "weight": 600,
+          "lineHeight": 1.35,
+          "align": "center"
+        },
+        "width": "fill"
+      },
+      {
+        "type": "text",
+        "name": "message",
+        "text": {
+          "$field": "message"
+        },
+        "color": {
+          "$token": "on-surface-variant"
+        },
+        "font": {
+          "size": {
+            "$token": "type-body"
+          },
+          "weight": 400,
+          "lineHeight": 1.35,
+          "align": "center"
+        },
+        "width": "fill",
+        "visible": {
+          "$has": "message"
+        }
+      },
+      {
+        "type": "slot",
+        "id": "action",
+        "name": "action",
+        "width": "fill",
+        "height": "hug",
+        "minHeight": 52,
+        "layout": {
+          "type": "column",
+          "align": "center",
+          "padding": [
+            {
+              "$token": "space-8"
+            },
+            0,
+            0,
+            0
+          ]
+        }
+      }
+    ]
+  }
+}

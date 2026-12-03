@@ -1,0 +1,87 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "image",
+  "name": "Image",
+  "description": "A placeholder drawing: a rounded raised area with the description centered on it. Square is 200 × 200, wide fills the width and is 140 high.",
+  "size": {
+    "width": 320,
+    "height": 140
+  },
+  "minSize": {
+    "width": 48,
+    "height": 48
+  },
+  "sizing": {
+    "width": {
+      "$switch": "ratio",
+      "cases": {
+        "square": 200
+      },
+      "default": "fill"
+    },
+    "height": {
+      "$switch": "ratio",
+      "cases": {
+        "square": 200
+      },
+      "default": 140
+    }
+  },
+  "preview": {
+    "label": "Picture",
+    "ratio": "wide"
+  },
+  "template": {
+    "type": "frame",
+    "name": "image",
+    "layout": {
+      "type": "column",
+      "align": "center",
+      "justify": "center",
+      "gap": {
+        "$token": "space-8"
+      },
+      "padding": {
+        "$token": "space-16"
+      }
+    },
+    "fill": {
+      "$token": "surface-variant"
+    },
+    "cornerRadius": {
+      "$token": "radius-md"
+    },
+    "children": [
+      {
+        "type": "icon",
+        "name": "info",
+        "color": {
+          "$token": "on-surface-variant"
+        },
+        "width": 24,
+        "height": 24
+      },
+      {
+        "type": "text",
+        "name": "label",
+        "text": {
+          "$field": "label",
+          "default": "Picture"
+        },
+        "color": {
+          "$token": "on-surface-variant"
+        },
+        "font": {
+          "size": {
+            "$token": "type-caption"
+          },
+          "weight": 400,
+          "lineHeight": 1.35,
+          "align": "center"
+        },
+        "width": "fill"
+      }
+    ]
+  }
+}

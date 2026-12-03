@@ -1,0 +1,1426 @@
+{
+  "format": "mapping-spec",
+  "formatVersion": 28,
+  "id": "ui",
+  "name": "UI",
+  "version": 1,
+  "description": "A neutral, touch-first product library: layout, content and control types for building the screens of an app, with design tokens in a light and a dark theme, ready-made container sizes, window size classes, accessibility rules and its own icon set. Start a screen with `screen` and fill its slots; read the two library documents, `conventions` and `content`, before choosing components.",
+  "documents": [
+    {
+      "id": "conventions",
+      "name": "Conventions",
+      "doc": "guides/ui-conventions.md"
+    },
+    {
+      "id": "content",
+      "name": "Content",
+      "doc": "guides/ui-content.md"
+    }
+  ],
+  "tokens": {
+    "axes": {
+      "theme": ["light", "dark"]
+    },
+    "values": {
+      "surface": {
+        "$value": {
+          "$axis": "theme",
+          "light": "#FFFFFF",
+          "dark": "#121212"
+        },
+        "$description": "The screen and the page background.",
+        "$group": "color"
+      },
+      "on-surface": {
+        "$value": {
+          "$axis": "theme",
+          "light": "#1B1B1F",
+          "dark": "#E6E6EA"
+        },
+        "$description": "Text and icons on the surface.",
+        "$group": "color"
+      },
+      "surface-variant": {
+        "$value": {
+          "$axis": "theme",
+          "light": "#EEF0F4",
+          "dark": "#2A2C31"
+        },
+        "$description": "A raised area on the surface: cards, fields, banners.",
+        "$group": "color"
+      },
+      "on-surface-variant": {
+        "$value": {
+          "$axis": "theme",
+          "light": "#4A4D57",
+          "dark": "#C4C7D0"
+        },
+        "$description": "Secondary text and icons on the surface and on the raised area.",
+        "$group": "color"
+      },
+      "primary": {
+        "$value": {
+          "$axis": "theme",
+          "light": "#1F5FBF",
+          "dark": "#A9C7FF"
+        },
+        "$description": "The accent color: the primary action, the active item and links.",
+        "$group": "color"
+      },
+      "on-primary": {
+        "$value": {
+          "$axis": "theme",
+          "light": "#FFFFFF",
+          "dark": "#0A2E66"
+        },
+        "$description": "Text and icons on the primary color.",
+        "$group": "color"
+      },
+      "outline": {
+        "$value": {
+          "$axis": "theme",
+          "light": "#6E7280",
+          "dark": "#8E92A0"
+        },
+        "$description": "Borders of controls and dividers.",
+        "$group": "color"
+      },
+      "error": {
+        "$value": {
+          "$axis": "theme",
+          "light": "#B3261E",
+          "dark": "#FFB4AB"
+        },
+        "$description": "Errors: the error text, the error border and the error banner.",
+        "$group": "color"
+      },
+      "on-error": {
+        "$value": {
+          "$axis": "theme",
+          "light": "#FFFFFF",
+          "dark": "#690005"
+        },
+        "$description": "Text and icons on the error color.",
+        "$group": "color"
+      },
+      "success": {
+        "$value": {
+          "$axis": "theme",
+          "light": "#1B7A3D",
+          "dark": "#7FD99B"
+        },
+        "$description": "The success tone of a banner icon.",
+        "$group": "color"
+      },
+      "warning": {
+        "$value": {
+          "$axis": "theme",
+          "light": "#8A5A00",
+          "dark": "#F2C26B"
+        },
+        "$description": "The warning tone of a banner icon.",
+        "$group": "color"
+      },
+      "space-4": {
+        "$value": 4,
+        "$description": "The smallest gap: inside a control.",
+        "$group": "space"
+      },
+      "space-8": {
+        "$value": 8,
+        "$description": "Between related items.",
+        "$group": "space"
+      },
+      "space-12": {
+        "$value": 12,
+        "$description": "Inside a compact control or a list row.",
+        "$group": "space"
+      },
+      "space-16": {
+        "$value": 16,
+        "$description": "The screen margin and the gap between groups.",
+        "$group": "space"
+      },
+      "space-24": {
+        "$value": 24,
+        "$description": "Between sections.",
+        "$group": "space"
+      },
+      "space-32": {
+        "$value": 32,
+        "$description": "Around an empty state or a large block.",
+        "$group": "space"
+      },
+      "type-display": {
+        "$value": 28,
+        "$description": "The text size of the display role: one big number or headline.",
+        "$group": "type"
+      },
+      "type-title": {
+        "$value": 20,
+        "$description": "The text size of the title role: a screen or section title.",
+        "$group": "type"
+      },
+      "type-body": {
+        "$value": 16,
+        "$description": "The text size of the body role: running text and list rows.",
+        "$group": "type"
+      },
+      "type-label": {
+        "$value": 14,
+        "$description": "The text size of the label role: buttons, field labels and tabs.",
+        "$group": "type"
+      },
+      "type-caption": {
+        "$value": 12,
+        "$description": "The text size of the caption role: helper text and secondary detail.",
+        "$group": "type"
+      },
+      "radius-xs": {
+        "$value": 4,
+        "$description": "The corner of a small mark such as a checkbox.",
+        "$group": "radius"
+      },
+      "radius-sm": {
+        "$value": 8,
+        "$description": "The corner of a field, a chip or a banner.",
+        "$group": "radius"
+      },
+      "radius-md": {
+        "$value": 12,
+        "$description": "The corner of a card or an image.",
+        "$group": "radius"
+      },
+      "radius-full": {
+        "$value": 999,
+        "$description": "A fully round shape: buttons, avatars and switches.",
+        "$group": "radius"
+      }
+    }
+  },
+  "containers": [
+    {
+      "id": "phone",
+      "name": "Phone",
+      "width": 360,
+      "height": 800,
+      "background": {
+        "$token": "surface"
+      }
+    },
+    {
+      "id": "tablet",
+      "name": "Tablet",
+      "width": 768,
+      "height": 1024,
+      "background": {
+        "$token": "surface"
+      }
+    },
+    {
+      "id": "desktop",
+      "name": "Desktop",
+      "width": 1280,
+      "height": 800,
+      "background": {
+        "$token": "surface"
+      }
+    }
+  ],
+  "containerClasses": [
+    {
+      "id": "window",
+      "name": "Window",
+      "by": "width",
+      "classes": [
+        {
+          "id": "compact",
+          "name": "Compact",
+          "below": 600
+        },
+        {
+          "id": "medium",
+          "name": "Medium",
+          "below": 840
+        },
+        {
+          "id": "expanded",
+          "name": "Expanded"
+        }
+      ]
+    }
+  ],
+  "accessibility": {
+    "touchTarget": {
+      "width": 24,
+      "height": 24,
+      "mode": "visual",
+      "spacing": true
+    }
+  },
+  "icons": "icons/ui-icons.json",
+  "layers": [
+    {
+      "id": "layout",
+      "name": "Layout",
+      "color": "#1F5FBF",
+      "annotationTypes": [
+        {
+          "id": "screen",
+          "name": "Screen",
+          "description": "The root of a screen. It covers the whole container and lays out three slots from top to bottom: an app bar, the content and a navigation bar.",
+          "component": "components/ui-screen.json",
+          "doc": "docs/ui-screen.md",
+          "fields": [],
+          "slots": [
+            {
+              "id": "top",
+              "name": "Top",
+              "description": "The app bar of the screen, at most one.",
+              "accepts": ["app-bar"],
+              "max": 1
+            },
+            {
+              "id": "content",
+              "name": "Content",
+              "description": "The body of the screen: everything except another screen, an app bar and a navigation bar.",
+              "accepts": [
+                {
+                  "layer": "layout",
+                  "except": ["screen"]
+                },
+                {
+                  "layer": "content"
+                },
+                {
+                  "layer": "controls",
+                  "except": ["app-bar", "nav-bar"]
+                }
+              ]
+            },
+            {
+              "id": "bottom",
+              "name": "Bottom",
+              "description": "The navigation bar of the screen, at most one.",
+              "accepts": ["nav-bar"],
+              "max": 1
+            }
+          ],
+          "examples": [
+            {
+              "name": "Empty screen",
+              "values": {}
+            }
+          ]
+        },
+        {
+          "id": "column",
+          "name": "Column",
+          "description": "Stacks its items from top to bottom, with a gap between them.",
+          "component": "components/ui-column.json",
+          "doc": "docs/ui-column.md",
+          "fields": [
+            {
+              "key": "gap",
+              "label": "Gap",
+              "type": "enum",
+              "description": "The space between the items: none (0), small (8), medium (16) or large (24).",
+              "options": ["none", "small", "medium", "large"],
+              "default": "small"
+            }
+          ],
+          "slots": [
+            {
+              "id": "items",
+              "name": "Items",
+              "description": "The stacked items."
+            }
+          ],
+          "examples": [
+            {
+              "name": "Small gap",
+              "values": {
+                "gap": "small"
+              }
+            },
+            {
+              "name": "Large gap",
+              "values": {
+                "gap": "large"
+              }
+            }
+          ]
+        },
+        {
+          "id": "row",
+          "name": "Row",
+          "description": "Places its items side by side, centered vertically, with a gap between them.",
+          "component": "components/ui-row.json",
+          "doc": "docs/ui-row.md",
+          "fields": [
+            {
+              "key": "gap",
+              "label": "Gap",
+              "type": "enum",
+              "description": "The space between the items: none (0), small (8), medium (16) or large (24).",
+              "options": ["none", "small", "medium", "large"],
+              "default": "small"
+            }
+          ],
+          "slots": [
+            {
+              "id": "items",
+              "name": "Items",
+              "description": "The items, from start to end."
+            }
+          ],
+          "examples": [
+            {
+              "name": "Small gap",
+              "values": {
+                "gap": "small"
+              }
+            },
+            {
+              "name": "Medium gap",
+              "values": {
+                "gap": "medium"
+              }
+            }
+          ]
+        },
+        {
+          "id": "section",
+          "name": "Section",
+          "description": "A titled group of content: a heading followed by its items.",
+          "labelField": "title",
+          "component": "components/ui-section.json",
+          "doc": "docs/ui-section.md",
+          "fields": [
+            {
+              "key": "title",
+              "label": "Title",
+              "type": "string",
+              "description": "The heading of the section.",
+              "default": "Section"
+            }
+          ],
+          "slots": [
+            {
+              "id": "content",
+              "name": "Content",
+              "description": "The content that the heading introduces."
+            }
+          ],
+          "examples": [
+            {
+              "name": "Account",
+              "values": {
+                "title": "Account"
+              }
+            }
+          ]
+        },
+        {
+          "id": "card",
+          "name": "Card",
+          "description": "A raised, rounded area that holds content that belongs together.",
+          "component": "components/ui-card.json",
+          "doc": "docs/ui-card.md",
+          "fields": [],
+          "slots": [
+            {
+              "id": "content",
+              "name": "Content",
+              "description": "The content of the card."
+            }
+          ],
+          "examples": [
+            {
+              "name": "Empty card",
+              "values": {}
+            }
+          ]
+        },
+        {
+          "id": "list",
+          "name": "List",
+          "description": "A vertical list of rows, optionally separated by dividers.",
+          "component": "components/ui-list.json",
+          "doc": "docs/ui-list.md",
+          "fields": [],
+          "slots": [
+            {
+              "id": "items",
+              "name": "Items",
+              "description": "The rows and the dividers between them.",
+              "accepts": ["list-item", "divider"]
+            }
+          ],
+          "examples": [
+            {
+              "name": "Empty list",
+              "values": {}
+            }
+          ]
+        },
+        {
+          "id": "divider",
+          "name": "Divider",
+          "description": "A thin line that separates two groups of content.",
+          "component": "components/ui-divider.json",
+          "doc": "docs/ui-divider.md",
+          "fields": [],
+          "examples": [
+            {
+              "name": "Divider",
+              "values": {}
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "content",
+      "name": "Content",
+      "color": "#1B7A3D",
+      "annotationTypes": [
+        {
+          "id": "text",
+          "name": "Text",
+          "description": "A piece of text in one of five roles.",
+          "labelField": "text",
+          "component": "components/ui-text.json",
+          "doc": "docs/ui-text.md",
+          "fields": [
+            {
+              "key": "text",
+              "label": "Text",
+              "type": "string",
+              "description": "The words to show.",
+              "default": "Text"
+            },
+            {
+              "key": "role",
+              "label": "Role",
+              "type": "enum",
+              "description": "The text role: it sets the size and the weight (display, title, body, label or caption).",
+              "options": ["display", "title", "body", "label", "caption"],
+              "default": "body"
+            }
+          ],
+          "examples": [
+            {
+              "name": "Title",
+              "values": {
+                "text": "Team",
+                "role": "title"
+              }
+            },
+            {
+              "name": "Body",
+              "values": {
+                "text": "Invite people to work on the project together.",
+                "role": "body"
+              }
+            },
+            {
+              "name": "Caption",
+              "values": {
+                "text": "Updated today",
+                "role": "caption"
+              }
+            }
+          ]
+        },
+        {
+          "id": "icon",
+          "name": "Icon",
+          "description": "A decorative icon from the library set.",
+          "component": "components/ui-icon.json",
+          "doc": "docs/ui-icon.md",
+          "fields": [
+            {
+              "key": "name",
+              "label": "Icon",
+              "type": "enum",
+              "description": "The icon to show, from the library set.",
+              "options": [
+                "add",
+                "back",
+                "check",
+                "chevron-right",
+                "close",
+                "home",
+                "info",
+                "menu",
+                "person",
+                "search",
+                "settings",
+                "warning"
+              ],
+              "default": "info"
+            }
+          ],
+          "examples": [
+            {
+              "name": "Info",
+              "values": {
+                "name": "info"
+              }
+            }
+          ],
+          "accessibility": {
+            "role": "none"
+          }
+        },
+        {
+          "id": "image",
+          "name": "Image",
+          "description": "A picture placeholder with a short description of what it shows.",
+          "labelField": "label",
+          "component": "components/ui-image.json",
+          "doc": "docs/ui-image.md",
+          "fields": [
+            {
+              "key": "label",
+              "label": "Description",
+              "type": "string",
+              "description": "What the picture shows, in a few words.",
+              "default": "Picture"
+            },
+            {
+              "key": "ratio",
+              "label": "Ratio",
+              "type": "enum",
+              "description": "The shape: square (200 × 200) or wide (the full width, 140 high).",
+              "options": ["square", "wide"],
+              "default": "wide"
+            }
+          ],
+          "examples": [
+            {
+              "name": "Wide",
+              "values": {
+                "label": "Team photo",
+                "ratio": "wide"
+              }
+            },
+            {
+              "name": "Square",
+              "values": {
+                "label": "Product",
+                "ratio": "square"
+              }
+            }
+          ],
+          "accessibility": {
+            "role": "image",
+            "label": {
+              "fields": ["label"],
+              "required": false
+            }
+          }
+        },
+        {
+          "id": "avatar",
+          "name": "Avatar",
+          "description": "A round mark with the initials of a person.",
+          "labelField": "initials",
+          "component": "components/ui-avatar.json",
+          "doc": "docs/ui-avatar.md",
+          "fields": [
+            {
+              "key": "initials",
+              "label": "Initials",
+              "type": "string",
+              "description": "One or two letters.",
+              "default": "AB"
+            }
+          ],
+          "examples": [
+            {
+              "name": "Two letters",
+              "values": {
+                "initials": "AO"
+              }
+            }
+          ],
+          "accessibility": {
+            "role": "image",
+            "label": {
+              "fields": ["initials"],
+              "required": false
+            }
+          }
+        },
+        {
+          "id": "list-item",
+          "name": "List item",
+          "description": "A row of a list: a title, an optional second line and an optional chevron.",
+          "labelField": "title",
+          "component": "components/ui-list-item.json",
+          "doc": "docs/ui-list-item.md",
+          "fields": [
+            {
+              "key": "title",
+              "label": "Title",
+              "type": "string",
+              "description": "The first line, in the body role.",
+              "default": "Title"
+            },
+            {
+              "key": "subtitle",
+              "label": "Subtitle",
+              "type": "string",
+              "description": "The second line, smaller and in the secondary color; empty for none."
+            },
+            {
+              "key": "trailing",
+              "label": "Trailing",
+              "type": "enum",
+              "description": "What ends the row: nothing, or a chevron that says the row opens something.",
+              "options": ["none", "chevron"],
+              "default": "none"
+            }
+          ],
+          "examples": [
+            {
+              "name": "Title only",
+              "values": {
+                "title": "Notifications"
+              }
+            },
+            {
+              "name": "With a subtitle",
+              "values": {
+                "title": "Amara Okafor",
+                "subtitle": "Owner"
+              }
+            },
+            {
+              "name": "Opens a page",
+              "values": {
+                "title": "Profile",
+                "subtitle": "Name and photo",
+                "trailing": "chevron"
+              }
+            }
+          ],
+          "accessibility": {
+            "role": "button",
+            "label": {
+              "fields": ["title"]
+            }
+          }
+        },
+        {
+          "id": "banner",
+          "name": "Banner",
+          "description": "A message that informs the person about the state of the screen, with a tone.",
+          "labelField": "message",
+          "component": "components/ui-banner.json",
+          "doc": "docs/ui-banner.md",
+          "fields": [
+            {
+              "key": "message",
+              "label": "Message",
+              "type": "string",
+              "description": "What happened and what to do about it.",
+              "default": "Message"
+            },
+            {
+              "key": "tone",
+              "label": "Tone",
+              "type": "enum",
+              "description": "The tone: it picks the icon and, for an error, the color of the banner.",
+              "options": ["info", "success", "warning", "error"],
+              "default": "info"
+            }
+          ],
+          "examples": [
+            {
+              "name": "Info",
+              "values": {
+                "message": "Changes are saved automatically.",
+                "tone": "info"
+              }
+            },
+            {
+              "name": "Error",
+              "values": {
+                "message": "Couldn't load the data. Try again.",
+                "tone": "error"
+              }
+            }
+          ]
+        },
+        {
+          "id": "progress",
+          "name": "Progress",
+          "description": "An indicator that something is loading: a bar or a spinner.",
+          "component": "components/ui-progress.json",
+          "doc": "docs/ui-progress.md",
+          "fields": [
+            {
+              "key": "kind",
+              "label": "Kind",
+              "type": "enum",
+              "description": "A bar across the width, or a round spinner.",
+              "options": ["bar", "spinner"],
+              "default": "bar"
+            }
+          ],
+          "examples": [
+            {
+              "name": "Bar",
+              "values": {
+                "kind": "bar"
+              }
+            },
+            {
+              "name": "Spinner",
+              "values": {
+                "kind": "spinner"
+              }
+            }
+          ],
+          "accessibility": {
+            "role": "progressbar"
+          }
+        },
+        {
+          "id": "skeleton",
+          "name": "Skeleton",
+          "description": "The loading placeholder of text: gray lines where the words will be.",
+          "component": "components/ui-skeleton.json",
+          "doc": "docs/ui-skeleton.md",
+          "fields": [
+            {
+              "key": "lines",
+              "label": "Lines",
+              "type": "number",
+              "description": "How many lines to draw.",
+              "default": 3
+            }
+          ],
+          "examples": [
+            {
+              "name": "Three lines",
+              "values": {
+                "lines": 3
+              }
+            },
+            {
+              "name": "One line",
+              "values": {
+                "lines": 1
+              }
+            }
+          ]
+        },
+        {
+          "id": "empty-state",
+          "name": "Empty state",
+          "description": "What a screen shows when there is nothing to list yet: a title, a message and one action.",
+          "labelField": "title",
+          "component": "components/ui-empty-state.json",
+          "doc": "docs/ui-empty-state.md",
+          "fields": [
+            {
+              "key": "title",
+              "label": "Title",
+              "type": "string",
+              "description": "What is empty, in a few words.",
+              "default": "Nothing here yet"
+            },
+            {
+              "key": "message",
+              "label": "Message",
+              "type": "string",
+              "description": "What the person can do about it."
+            }
+          ],
+          "slots": [
+            {
+              "id": "action",
+              "name": "Action",
+              "description": "The button that fixes the emptiness, at most one.",
+              "accepts": ["button"],
+              "max": 1
+            }
+          ],
+          "examples": [
+            {
+              "name": "No members",
+              "values": {
+                "title": "No members yet",
+                "message": "Invite people to start working together."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "controls",
+      "name": "Controls",
+      "color": "#8A3FBF",
+      "annotationTypes": [
+        {
+          "id": "app-bar",
+          "name": "App bar",
+          "description": "The bar at the top of a screen: its title and a few actions.",
+          "labelField": "title",
+          "component": "components/ui-app-bar.json",
+          "doc": "docs/ui-app-bar.md",
+          "fields": [
+            {
+              "key": "title",
+              "label": "Title",
+              "type": "string",
+              "description": "The title of the screen.",
+              "default": "Title"
+            }
+          ],
+          "slots": [
+            {
+              "id": "actions",
+              "name": "Actions",
+              "description": "The icon buttons at the end of the bar.",
+              "accepts": ["icon-button"]
+            }
+          ],
+          "examples": [
+            {
+              "name": "Title only",
+              "values": {
+                "title": "Team"
+              }
+            }
+          ],
+          "accessibility": {
+            "role": "heading",
+            "label": {
+              "fields": ["title"]
+            }
+          }
+        },
+        {
+          "id": "nav-bar",
+          "name": "Navigation bar",
+          "description": "The bar at the bottom of a compact screen: the main places of the app, one of them active.",
+          "component": "components/ui-nav-bar.json",
+          "doc": "docs/ui-nav-bar.md",
+          "fields": [
+            {
+              "key": "items",
+              "label": "Items",
+              "type": "table",
+              "description": "The places, one row each, with a label.",
+              "required": true,
+              "columns": [
+                {
+                  "key": "label",
+                  "label": "Label",
+                  "type": "string",
+                  "description": "The name of the place."
+                }
+              ]
+            },
+            {
+              "key": "active",
+              "label": "Active",
+              "type": "number",
+              "description": "The position of the active place, counting from 1.",
+              "default": 1
+            }
+          ],
+          "examples": [
+            {
+              "name": "Three places",
+              "values": {
+                "items": [
+                  {
+                    "label": "Home"
+                  },
+                  {
+                    "label": "Team"
+                  },
+                  {
+                    "label": "Settings"
+                  }
+                ],
+                "active": 2
+              }
+            }
+          ],
+          "appliesIn": {
+            "window": ["compact"]
+          },
+          "accessibility": {
+            "role": "navigation"
+          }
+        },
+        {
+          "id": "button",
+          "name": "Button",
+          "description": "A control that does the main thing of a view or a secondary thing next to it.",
+          "labelField": "label",
+          "component": "components/ui-button.json",
+          "doc": "docs/ui-button.md",
+          "fields": [
+            {
+              "key": "label",
+              "label": "Label",
+              "type": "string",
+              "description": "A verb that says what the button does.",
+              "default": "Button"
+            },
+            {
+              "key": "variant",
+              "label": "Variant",
+              "type": "enum",
+              "description": "Primary (filled), secondary (outlined) or ghost (text only).",
+              "options": ["primary", "secondary", "ghost"],
+              "default": "primary"
+            },
+            {
+              "key": "state",
+              "label": "State",
+              "type": "enum",
+              "description": "Enabled, or disabled and dimmed.",
+              "options": ["enabled", "disabled"],
+              "default": "enabled"
+            }
+          ],
+          "examples": [
+            {
+              "name": "Primary",
+              "values": {
+                "label": "Invite member",
+                "variant": "primary"
+              }
+            },
+            {
+              "name": "Secondary",
+              "values": {
+                "label": "Try again",
+                "variant": "secondary"
+              }
+            },
+            {
+              "name": "Disabled",
+              "values": {
+                "label": "Save",
+                "variant": "primary",
+                "state": "disabled"
+              }
+            }
+          ],
+          "accessibility": {
+            "role": "button",
+            "label": {
+              "fields": ["label"]
+            }
+          }
+        },
+        {
+          "id": "icon-button",
+          "name": "Icon button",
+          "description": "A round button that shows only an icon.",
+          "component": "components/ui-icon-button.json",
+          "doc": "docs/ui-icon-button.md",
+          "fields": [
+            {
+              "key": "icon",
+              "label": "Icon",
+              "type": "enum",
+              "description": "The icon to show, from the library set.",
+              "options": [
+                "add",
+                "back",
+                "check",
+                "chevron-right",
+                "close",
+                "home",
+                "info",
+                "menu",
+                "person",
+                "search",
+                "settings",
+                "warning"
+              ],
+              "default": "add"
+            },
+            {
+              "key": "label",
+              "label": "Label",
+              "type": "string",
+              "description": "The accessible name: what the button does, for a screen reader. It is not drawn.",
+              "codeOnly": true
+            }
+          ],
+          "examples": [
+            {
+              "name": "Add",
+              "values": {
+                "icon": "add",
+                "label": "Add member"
+              }
+            }
+          ],
+          "accessibility": {
+            "role": "button",
+            "label": {
+              "fields": ["label"]
+            }
+          }
+        },
+        {
+          "id": "floating-action",
+          "name": "Floating action",
+          "description": "A round button that floats over the content for the main action of a compact screen.",
+          "component": "components/ui-floating-action.json",
+          "doc": "docs/ui-floating-action.md",
+          "fields": [
+            {
+              "key": "icon",
+              "label": "Icon",
+              "type": "enum",
+              "description": "The icon to show, from the library set.",
+              "options": [
+                "add",
+                "back",
+                "check",
+                "chevron-right",
+                "close",
+                "home",
+                "info",
+                "menu",
+                "person",
+                "search",
+                "settings",
+                "warning"
+              ],
+              "default": "add"
+            },
+            {
+              "key": "label",
+              "label": "Label",
+              "type": "string",
+              "description": "The accessible name: what the action does, for a screen reader. It is not drawn.",
+              "codeOnly": true
+            }
+          ],
+          "examples": [
+            {
+              "name": "Add",
+              "values": {
+                "icon": "add",
+                "label": "Add member"
+              }
+            }
+          ],
+          "appliesIn": {
+            "window": ["compact", "medium"]
+          },
+          "accessibility": {
+            "role": "button",
+            "label": {
+              "fields": ["label"]
+            }
+          }
+        },
+        {
+          "id": "link",
+          "name": "Link",
+          "description": "A short piece of text that takes the person elsewhere.",
+          "labelField": "label",
+          "component": "components/ui-link.json",
+          "doc": "docs/ui-link.md",
+          "fields": [
+            {
+              "key": "label",
+              "label": "Label",
+              "type": "string",
+              "description": "The words of the link, in a few words.",
+              "default": "Link"
+            }
+          ],
+          "examples": [
+            {
+              "name": "Terms",
+              "values": {
+                "label": "Read the terms"
+              }
+            }
+          ],
+          "accessibility": {
+            "role": "link",
+            "label": {
+              "fields": ["label"]
+            }
+          }
+        },
+        {
+          "id": "text-field",
+          "name": "Text field",
+          "description": "A field where the person types, with a label, a value and optional help or error text.",
+          "labelField": "label",
+          "component": "components/ui-text-field.json",
+          "doc": "docs/ui-text-field.md",
+          "fields": [
+            {
+              "key": "label",
+              "label": "Label",
+              "type": "string",
+              "description": "What the field asks for, above the box.",
+              "default": "Label"
+            },
+            {
+              "key": "value",
+              "label": "Value",
+              "type": "string",
+              "description": "The text that was typed; empty shows the placeholder."
+            },
+            {
+              "key": "placeholder",
+              "label": "Placeholder",
+              "type": "string",
+              "description": "The hint shown while the field is empty."
+            },
+            {
+              "key": "helper",
+              "label": "Helper",
+              "type": "string",
+              "description": "A line of help below the box."
+            },
+            {
+              "key": "error",
+              "label": "Error",
+              "type": "string",
+              "description": "What is wrong with the value; it replaces the helper and turns the box red."
+            }
+          ],
+          "examples": [
+            {
+              "name": "Empty",
+              "values": {
+                "label": "Email",
+                "placeholder": "name@example.com"
+              }
+            },
+            {
+              "name": "Filled",
+              "values": {
+                "label": "Name",
+                "value": "Amara Okafor",
+                "helper": "As it shows to your team"
+              }
+            },
+            {
+              "name": "With an error",
+              "values": {
+                "label": "Email",
+                "value": "amara@",
+                "error": "Enter a complete email address."
+              }
+            }
+          ],
+          "accessibility": {
+            "role": "textbox",
+            "label": {
+              "fields": ["label"]
+            }
+          }
+        },
+        {
+          "id": "search-field",
+          "name": "Search field",
+          "description": "A rounded field with a search icon, to filter or find content.",
+          "labelField": "placeholder",
+          "component": "components/ui-search-field.json",
+          "doc": "docs/ui-search-field.md",
+          "fields": [
+            {
+              "key": "placeholder",
+              "label": "Placeholder",
+              "type": "string",
+              "description": "The hint shown while the field is empty; it is also its accessible name.",
+              "default": "Search"
+            },
+            {
+              "key": "value",
+              "label": "Value",
+              "type": "string",
+              "description": "The text that was typed; empty shows the placeholder."
+            }
+          ],
+          "examples": [
+            {
+              "name": "Empty",
+              "values": {
+                "placeholder": "Search members"
+              }
+            },
+            {
+              "name": "With a query",
+              "values": {
+                "placeholder": "Search members",
+                "value": "Ama"
+              }
+            }
+          ],
+          "accessibility": {
+            "role": "searchbox",
+            "label": {
+              "fields": ["placeholder"]
+            }
+          }
+        },
+        {
+          "id": "checkbox",
+          "name": "Checkbox",
+          "description": "A box that is checked or not, with a label.",
+          "labelField": "label",
+          "component": "components/ui-checkbox.json",
+          "doc": "docs/ui-checkbox.md",
+          "fields": [
+            {
+              "key": "label",
+              "label": "Label",
+              "type": "string",
+              "description": "What the box turns on.",
+              "default": "Label"
+            },
+            {
+              "key": "checked",
+              "label": "Checked",
+              "type": "enum",
+              "description": "Whether the box is checked.",
+              "options": ["off", "on"],
+              "default": "off"
+            }
+          ],
+          "examples": [
+            {
+              "name": "Off",
+              "values": {
+                "label": "Send me updates",
+                "checked": "off"
+              }
+            },
+            {
+              "name": "On",
+              "values": {
+                "label": "I agree to the terms",
+                "checked": "on"
+              }
+            }
+          ],
+          "accessibility": {
+            "role": "checkbox",
+            "label": {
+              "fields": ["label"]
+            }
+          }
+        },
+        {
+          "id": "switch",
+          "name": "Switch",
+          "description": "A control that turns one setting on or off at once, with a label.",
+          "labelField": "label",
+          "component": "components/ui-switch.json",
+          "doc": "docs/ui-switch.md",
+          "fields": [
+            {
+              "key": "label",
+              "label": "Label",
+              "type": "string",
+              "description": "The setting that the switch turns on or off.",
+              "default": "Label"
+            },
+            {
+              "key": "checked",
+              "label": "Checked",
+              "type": "enum",
+              "description": "Whether the switch is on.",
+              "options": ["off", "on"],
+              "default": "off"
+            }
+          ],
+          "examples": [
+            {
+              "name": "On",
+              "values": {
+                "label": "Notifications",
+                "checked": "on"
+              }
+            },
+            {
+              "name": "Off",
+              "values": {
+                "label": "Dark mode",
+                "checked": "off"
+              }
+            }
+          ],
+          "accessibility": {
+            "role": "switch",
+            "label": {
+              "fields": ["label"]
+            }
+          }
+        },
+        {
+          "id": "chip",
+          "name": "Chip",
+          "description": "A small rounded control that filters content or picks one of a few options.",
+          "labelField": "label",
+          "component": "components/ui-chip.json",
+          "doc": "docs/ui-chip.md",
+          "fields": [
+            {
+              "key": "label",
+              "label": "Label",
+              "type": "string",
+              "description": "The option, in one or two words.",
+              "default": "Chip"
+            },
+            {
+              "key": "selected",
+              "label": "Selected",
+              "type": "enum",
+              "description": "Whether the chip is selected.",
+              "options": ["off", "on"],
+              "default": "off"
+            }
+          ],
+          "examples": [
+            {
+              "name": "Unselected",
+              "values": {
+                "label": "Admins",
+                "selected": "off"
+              }
+            },
+            {
+              "name": "Selected",
+              "values": {
+                "label": "All",
+                "selected": "on"
+              }
+            }
+          ],
+          "accessibility": {
+            "role": "option",
+            "label": {
+              "fields": ["label"]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
