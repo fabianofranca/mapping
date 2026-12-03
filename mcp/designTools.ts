@@ -163,7 +163,8 @@ function ruleIdResult(ruleId: string, libraries: readonly AnalysedLibrary[]): Js
         `the rule "${ruleId}" is declared by more than one library in scope: give \`specId\``,
         { specs: found.map(({ lib }) => lib.spec.id) },
       );
-    if (found[0] !== undefined) return ownRuleResult(found[0].lib.spec.id, found[0].own, libraries);
+    if (found[0] !== undefined)
+      return ownRuleResult(found[0].lib.spec.id, found[0].own, libraries);
     throw new ToolError('not-found', `no rule "${ruleId}" in the libraries in scope`, {
       available: libraries.flatMap((lib) => lib.rules.own.map((rule) => rule.id)),
     });
