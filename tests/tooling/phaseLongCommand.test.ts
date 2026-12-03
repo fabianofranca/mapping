@@ -35,8 +35,8 @@ describe('#1922 — the handover exemption holds only for the phase last PR', ()
     expect(ceiling).toContain('between a merged PR and the next one');
   });
 
-  it('implementar-fila: above 300 thousand, with no switch request, the coordinator sends the handover even with the last PR open; the `5 de 5` session does not receive it', () => {
-    expect(checks).toContain('above 300 thousand');
+  it('implementar-fila: above 270 thousand, with no switch request, the coordinator sends the handover even with the last PR open; the `5 de 5` session does not receive it', () => {
+    expect(checks).toContain('above 270 thousand');
     expect(checks).not.toContain('without its last PR open');
     expect(checks).toContain("even with the phase's last PR open");
     expect(checks).toContain('`message-session`');

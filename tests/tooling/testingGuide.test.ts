@@ -1692,3 +1692,26 @@ function perspectiveMenuHeading(): string {
   const src = read('src/i18n/perspectives.ts');
   return /'perspective\.menu\.sendHeading': '([^']+)'/.exec(src)?.[1] ?? '';
 }
+
+describe('CL1 of #3750 — R85 fixture fits `propose_changes` (#3801)', () => {
+  const guide = read('docs/TESTING.md');
+  // Each container of the `tree` helper is 1 container + 10 Boxes + 40 labels = 51 operations.
+  const OPERATIONS_PER_CONTAINER = 51;
+  const MAX_OPERATIONS_FROM_A_FILE = 1000;
+
+  it('large85.json stays within the 1,000 operations that propose_changes takes from a file', () => {
+    const containers = Number(/tree '\[\]' N (\d+) > large85\.json/.exec(guide)?.[1]);
+    expect(containers).toBeGreaterThan(0);
+    expect(containers * OPERATIONS_PER_CONTAINER).toBeLessThanOrEqual(
+      MAX_OPERATIONS_FROM_A_FILE,
+    );
+  });
+
+  it('the R85 expectations follow the 19 containers', () => {
+    expect(guide).toContain('19 containers N0..N18');
+    expect(guide).toContain('950 created markings and 19 containers');
+    expect(guide).toContain('about 1,919 undecided');
+    expect(guide).toContain('lists 29 containers');
+    expect(guide).toContain('is `1450`');
+  });
+});

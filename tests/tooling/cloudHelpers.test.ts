@@ -88,6 +88,8 @@ const EXPECTED_EXPORTS = [
   'find',
   'formatCandidates',
   'locatorTextFromError',
+  'CHROME_CANDIDATES',
+  'resolveChromeBin',
 ].sort();
 
 describe('scripts/testing/: cloud helpers (TR1)', () => {
@@ -3313,5 +3315,85 @@ describe('cloud.mjs: the cadastro.png screen (RH3)', () => {
     expect(embedded).toBeDefined();
     expect(fenced).toBeDefined();
     expect(embedded).toBe(fenced);
+  });
+});
+
+describe('Chrome detection and the pt-BR locale (stage #3524, TP1)', () => {
+  const FIRST = '/opt/pw-browsers/chromium';
+  const SECOND = '/usr/bin/google-chrome';
+
+  it('resolveChromeBin: CLOUD_UP_CHROME wins even when it is missing', async () => {
+    const { resolveChromeBin } = await import('../../scripts/testing/cloud.mjs');
+    expect(resolveChromeBin({ CLOUD_UP_CHROME: '/x/chrome' }, () => false)).toBe(
+      '/x/chrome',
+    );
+    expect(resolveChromeBin({ CLOUD_UP_CHROME: '/x/chrome' }, () => true)).toBe(
+      '/x/chrome',
+    );
+  });
+
+  it('resolveChromeBin: the first existing candidate, else the second, else the first', async () => {
+    const { resolveChromeBin } = await import('../../scripts/testing/cloud.mjs');
+    expect(resolveChromeBin({}, () => true)).toBe(FIRST);
+    expect(resolveChromeBin({}, (file: string) => file === SECOND)).toBe(SECOND);
+    expect(resolveChromeBin({}, () => false)).toBe(FIRST);
+  });
+
+  it('the bash and JS candidate lists are equal and in the same order', async () => {
+    const { CHROME_CANDIDATES } = await import('../../scripts/testing/cloud.mjs');
+    expect(CHROME_CANDIDATES).toEqual([FIRST, SECOND]);
+    const match = /^CHROME_CANDIDATES=\(([^)]*)\)/m.exec(read(CLOUD_UP));
+    expect(match, 'CHROME_CANDIDATES=(...) in cloud-up.sh').not.toBeNull();
+    expect((match?.[1] ?? '').trim().split(/\s+/)).toEqual(CHROME_CANDIDATES);
+  });
+
+  it('cloud-up.sh launches "$CHROME_BIN" and names the fixed path only in the candidate list', () => {
+    const code = read(CLOUD_UP)
+      .split('\n')
+      .filter((line) => !/^\s*#/.test(line));
+    expect(code.join('\n')).toMatch(/CHROME_CMD=\(\s*"\$CHROME_BIN" --no-sandbox/);
+    const stray = code.filter(
+      (line) =>
+        line.includes('/opt/pw-browsers/chromium') && !/^CHROME_CANDIDATES=/.test(line),
+    );
+    expect(stray).toEqual([]);
+  });
+
+  it('cloud-up.sh starts every Chrome with LANGUAGE=pt_BR:pt', () => {
+    const launches = read(CLOUD_UP)
+      .split('\n')
+      .filter((line) => line.includes('"${CHROME_CMD[@]}"'));
+    expect(launches.length).toBe(2);
+    for (const line of launches) {
+      expect(line).toContain('LANGUAGE=pt_BR:pt GTK_A11Y=atspi ACCESSIBILITY_ENABLED=1');
+    }
+  });
+
+  it('cloud.mjs: no HEADLESS_CHROMIUM, and makeCadastroPng passes --no-sandbox', () => {
+    const source = read(CLOUD_MJS);
+    expect(source).not.toContain('HEADLESS_CHROMIUM');
+    const body =
+      /export async function makeCadastroPng[\s\S]*?\n}\n/.exec(source)?.[0] ?? '';
+    expect(body).toContain('resolveChromeBin()');
+    expect(body).toContain("args: ['--no-sandbox']");
+  });
+
+  it('pickAutocompletePopup finds Google Chrome windows and still skips the tall main window', async () => {
+    const { pickAutocompletePopup } = await import('../../scripts/testing/cloud.mjs');
+    const dialog = { id: '1', name: 'Selecione uma pasta que este site pode ver' };
+    const main = { id: '2', name: 'Mapping: Google Chrome' };
+    const geometryOf = (id: string) => ({
+      HEIGHT: { '1': 822, '2': 999, '3': 94, '4': 48 }[id] ?? 0,
+    });
+    for (const { id, name } of [
+      { id: '3', name: 'google-chrome' },
+      { id: '4', name: 'Google-chrome' },
+    ]) {
+      const popup = { id, name };
+      expect(
+        pickAutocompletePopup([main, dialog, popup], geometryOf, dialog.id)?.window,
+      ).toBe(popup);
+    }
+    expect(pickAutocompletePopup([main, dialog], geometryOf, dialog.id)).toBeNull();
   });
 });
