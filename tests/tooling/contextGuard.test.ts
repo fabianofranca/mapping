@@ -688,6 +688,15 @@ describe('CL1 — contextGuard.mjs: the coordinator trigger from the limit file 
     expect(dflt).toContain('above its trigger of 320 thousand');
     expect(dflt).toContain('350 thousand');
   });
+
+  it('coordinatorWarningText rounds a trigger that is not a whole thousand up', () => {
+    const text = (
+      coordinatorWarningText as (c: number, j: unknown[], t?: number) => string
+    )(258_000, [], 257_123);
+    expect(text).toContain('above its trigger of 258 thousand');
+    expect(text).toContain('288 thousand');
+    expect(text).not.toMatch(/\d\.\d{3} thousand/);
+  });
 });
 
 describe('CH1 — contextGuard.mjs: the state without papel (decision 4)', () => {

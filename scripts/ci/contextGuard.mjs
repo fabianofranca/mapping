@@ -24,8 +24,8 @@
 //     decided again once.
 //   Limit file (stage #3635): next to the state, `<os.tmpdir()>/context-guard/<session_id>.limit.json`
 //     (`limitPath` of `contextUsage.mjs`; `{"limit","threshold","ceiling"}`, written by `contextUsage.mjs
-//     --threshold` in the session). Only the `coordenador` role reads it, at every call: a valid integer
-//     positive integer `limit` makes the trigger `max(limit − COORDINATOR_HOOK_GAP, 0)` (the reset of
+//     --threshold` in the session). Only the `coordenador` role reads it, at every call: a positive integer
+//     `limit` makes the trigger `max(limit − COORDINATOR_HOOK_GAP, 0)` (the reset of
 //     `ultimoAviso` uses the same trigger); no file or an invalid one keeps `GATILHO_COORDENADOR`. The
 //     `fase` and `testador` triggers stay fixed.
 //   PR gate (`PreToolUse`, with or without `agent_id`): a `fase` session above `GATILHO` (strictly more)
@@ -624,8 +624,8 @@ export function coordinatorWarningText(contexto, jumps, gatilho = GATILHO_COORDE
       : 'none recorded';
   const limit = gatilho + COORDINATOR_HOOK_GAP;
   return (
-    `Context hook: this coordinator session is at ${mil} thousand, above its trigger of ${gatilho / 1000} thousand ` +
-    `(the limit of "Session switch", ${limit / 1000} thousand, minus ${COORDINATOR_HOOK_GAP / 1000} thousand). ` +
+    `Context hook: this coordinator session is at ${mil} thousand, above its trigger of ${Math.ceil(gatilho / 1000)} thousand ` +
+    `(the limit of "Session switch", ${Math.ceil(limit / 1000)} thousand, minus ${COORDINATOR_HOOK_GAP / 1000} thousand). ` +
     `This counts as "above the limit" of "Session switch" in .agents/skills/implementar-fila/SKILL.md: ` +
     `hand the coordination over now, in this turn, after the lineage check ("Lineage limit"), ` +
     `without rereading a changed SKILL.md. ` +
