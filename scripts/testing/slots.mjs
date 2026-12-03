@@ -13,16 +13,16 @@
 //
 // What `propose` creates: the **Slots** container (400 x 2400, blank, #FFFFFF) and, for the type k (in the
 // order below) in a band of 400 px, a `<Type> bare` at (20, 400k + 20) and a `<Type> full` at (20, 400k + 200),
-// each with an annotation of `material3-compose/<type>` and empty `values` (except the `swipe-to-dismiss` ones, with `width` `fill`). The children's offsets are (x, y)
+// each with an annotation of `material3-compose/<type>` and empty `values` (except the `scaffold` ones, fixed at 360 x 240, and the `swipe-to-dismiss` ones, with `width` `fill`). The children's offsets are (x, y)
 // from the parent's top-left corner; each child's rect is the parent's (x, y) plus the offset.
 //   k  type              size      children (size at offset)
 //   0  bottom-app-bar    360 x 80  icon-button 48 x 48 at (+4, +16) and (+56, +16)
 //   1  top-app-bar       360 x 64  icon-button 48 x 48 at (+4, +8), (+260, +8) and (+308, +8)
-//   2  scaffold          360 x 240 top-app-bar 352 x 56 at (+4, +4); button 140 x 48 at (+110, +120);
+//   2  scaffold          360 x 240 (fixed) top-app-bar 352 x 56 at (+4, +4); button 140 x 48 at (+110, +120);
 //                                  fab 56 x 56 at (+288, +176)
 //   3  switch            52 x 32   icon 24 x 24 at (+14, +4)
 //   4  swipe-to-dismiss  360 x 72  list-item 344 x 56 at (+8, +8)
-//   5  bottom-sheet      360 x 160 text 200 x 24 at (+16, +80)
+//   5  bottom-sheet      380 x 80  text 200 x 24 at (+16, +40)
 import fs from 'node:fs';
 
 const PROJECT = 'screen-m3';
@@ -91,6 +91,9 @@ const TYPES = [
     name: 'Scaffold',
     width: 360,
     height: 240,
+    // The type's `sizing` defaults to `fill` on both axes (LA4): fixed 360 × 240 keeps the Scaffold the size of
+    // its band, so the later bands do not end up inside it and every band stays independent (R17.56).
+    values: { width: 'fixed', fixedWidth: 360, height: 'fixed', fixedHeight: 240 },
     kids: [
       {
         id: 'top-app-bar',
@@ -134,9 +137,11 @@ const TYPES = [
     id: 'bottom-sheet',
     name: 'Bottom sheet',
     width: 360,
-    height: 160,
+    height: 80,
+    // The sheet's `sizing` is `fill` wide and `hug` high (LA4): it lays out 380 x 80 here, so the text goes at +40
+    // to land inside it (at +80 it would be outside and the sheet would have no child).
     kids: [
-      { id: 'text', name: 'Bottom sheet text', dx: 16, dy: 80, width: 200, height: 24 },
+      { id: 'text', name: 'Bottom sheet text', dx: 16, dy: 40, width: 200, height: 24 },
     ],
   },
 ];
