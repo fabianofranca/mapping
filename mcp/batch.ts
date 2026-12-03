@@ -2202,7 +2202,8 @@ class Batch {
     const { project, marking: created, typeRef, notes } = made;
     // The summary quotes the size the layout gives, like the ignored-size note (a fixed-height leaf is not born at it).
     const rect =
-      laidOutRect(this.markingContext(rowAliases), project, made.markingId) ?? created.rect;
+      laidOutRect(this.markingContext(rowAliases), project, made.markingId) ??
+      created.rect;
     const label = this.createdMarkingLabel(p, project, created, made.componentName);
     return {
       project,

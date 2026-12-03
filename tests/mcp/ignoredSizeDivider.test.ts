@@ -1,8 +1,20 @@
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { applySpecialization, parseSpecText, serialize, type Rect } from '../../src/model';
+import {
+  applySpecialization,
+  parseSpecText,
+  serialize,
+  type Rect,
+} from '../../src/model';
 import { runBatch, type BatchResult } from '../../mcp/batch';
 import type { Operation } from '../../mcp/operations';
 import { Roots } from '../../mcp/paths';
@@ -47,7 +59,11 @@ beforeAll(async () => {
     projectWithLayer({
       name: 'Tela',
       now: NOW,
-      firstLayer: { id: 'cccccccc-0000-4000-8000-000000000001', name: 'L', color: '#D32F2F' },
+      firstLayer: {
+        id: 'cccccccc-0000-4000-8000-000000000001',
+        name: 'L',
+        color: '#D32F2F',
+      },
     }),
     parsed.spec,
     { packageSpecName: 'material3-compose.spec.json' },
@@ -63,7 +79,14 @@ describe('create_marking: the ignored size note of a Divider', () => {
     const result = await runBatch(
       loaded,
       [
-        { op: 'add_container', as: '$s', name: 'Screens', width: 200, height: 120, background: '#DDEEFF' },
+        {
+          op: 'add_container',
+          as: '$s',
+          name: 'Screens',
+          width: 200,
+          height: 120,
+          background: '#DDEEFF',
+        },
         {
           op: 'create_marking',
           as: '$d',
