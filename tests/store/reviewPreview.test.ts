@@ -4,6 +4,7 @@ import {
   approximateMeasurer,
   layoutTrees,
   NO_FILTERS,
+  previewProject,
   setFieldValue,
   type Project,
   type Proposal,
@@ -110,7 +111,7 @@ describe('the review preview is keyed on what it depends on', () => {
   });
 
   it('after a reject, the preview equals one computed from zero for the same decisions', () => {
-    const { base, proposal, first, second } = scenario();
+    const { base, proposal, first } = scenario();
     const { derived, decide } = reviewing(base, proposal);
     const before = derived.preview.value;
     decide('rejected', first);
@@ -130,7 +131,6 @@ describe('the review preview is keyed on what it depends on', () => {
     decide(null, first);
     expect(derived.preview.value?.project.markings).toEqual(before?.project.markings);
     expect(derived.preview.value?.problems).toEqual(before?.problems);
-    expect(second).toBeDefined();
   });
 
   it('without components it is the plain preview, and an accept keeps it', () => {
@@ -165,23 +165,23 @@ describe('the full preview', () => {
 describe('the preview while the apply runs, and after it', () => {
   it('keeps what it had while the apply is held, and recomputes on release', () => {
     const { base, proposal, first } = scenario();
-    const { derived, decide } = reviewing(base, proposal);
+    const { store, derived, decide } = reviewing(base, proposal);
     const preview = derived.preview.value;
     const proposedBase = derived.proposedBase.value;
     const full = derived.fullPreview.value;
     const release = derived.hold();
     expect(derived.applying.value).toBe(true);
-    // What the session does between the apply and the proposal.json write: the proposal changes under it.
-    decide('rejected', first);
+    // What happens between the apply and the proposal.json write: the project already has the accepted
+    // change, and the proposal only has the new decision.
+    decide('accepted', first);
+    store.apply((p) => setFieldValue(p, 'A_L1', 'text', LONG));
     expect(derived.preview.value).toBe(preview);
     expect(derived.proposedBase.value).toBe(proposedBase);
     expect(derived.fullPreview.value).toBe(full);
     release();
     expect(derived.applying.value).toBe(false);
     expect(derived.preview.value).not.toBe(preview);
-    expect(rectOf(derived.preview.value?.project as Project, 'L1')).toEqual(
-      rectOf(base, 'L1'),
-    );
+    expect(derived.proposedBase.value).not.toBe(proposedBase);
   });
 
   it('computes a value that was never read as usual while held', () => {
@@ -200,5 +200,26 @@ describe('the preview while the apply runs, and after it', () => {
     decide('rejected', second);
     expect(derived.preview.value?.project).toBe(store.committed.value);
     expect(derived.proposedBase.value).toBe(store.committed.value);
+    // The shortcut is what patching nothing gives.
+    const nothing = previewProject(
+      base,
+      { ...proposal, changes: [] },
+      { catalog: sizeCatalog },
+    );
+    expect(derived.preview.value?.project).toEqual(nothing.project);
+    expect(derived.preview.value?.problems).toEqual(nothing.problems);
+  });
+
+  it('does not keep a snapshot older than the last decision on the set', () => {
+    const { base, proposal, first } = scenario();
+    const { derived, decide } = reviewing(base, proposal);
+    const preview = derived.preview.value;
+    // Read before, rejected after, and not read again before the apply starts holding.
+    decide('rejected', first);
+    const release = derived.hold();
+    const held = derived.preview.value;
+    expect(held).not.toBe(preview);
+    expect(rectOf(held?.project as Project, 'L1')).toEqual(rectOf(base, 'L1'));
+    release();
   });
 });
