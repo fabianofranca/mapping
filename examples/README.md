@@ -43,6 +43,7 @@ Button and menu names are the app's English texts. On the home screen: **Open fo
 - References between declarations: the `outer` field (**Declared in**) and the `typeRef` column (**Mapped type**) are `ref` fields that accept the `kotlin-type` tag. Each **Properties** row is a reference target with the tags `data-field` and `kotlin-property`, named by the `name` column (`rowLabel`).
 - Text suggestions: the **Type** column of **Properties** has `suggestions` (`String`, `Int`, `List`…), which do not restrict the value.
 - Mapped targets in the list: `linkedRef` links the **Type** column to the **Mapped type** column; choosing a declaration saves the text and the reference together, in one undo entry.
+- One library document (`documents`): **Conventions**, with how the declarations are mapped, the `ref` fields that accept `kotlin-type` and how an agent reads them (`refs` and `backlinks`), listed under **Documents** in the Catalog.
 - `enum` with a default value (visibility, modality) and components with `$switch`, `$if`, `$concat`, `$has` and `$field` with `default`, italic text and opacity.
 
 **Scripts.** R14.
@@ -57,7 +58,9 @@ Button and menu names are the app's English texts. On the home screen: **Open fo
 
 - The Button, with the variants table in the Catalog (`variants` in `code`): the `style` field switches the composable (`Button`, `OutlinedButton`, `TextButton`, `FilledTonalButton`, `ElevatedButton`). Twenty-six types have variants.
 - The complete `code` of each type on the Compose platform: `symbol`, `path` in the androidx repository (with `repo` pinned to a commit and `urlTemplate`), `params`, `values` (the translation of the options into the code expression) and `notes`.
-- The four ready-made container sizes (`containers`): Phone, Large phone, Tablet and Desktop, in the **New container** dialog.
+- The size by option: on the 22 types with **Width**/**Height** (`wrap`, `fill`, `fixed`), `wrap` hugs the content, `fill` fills and `fixed` reads **Fixed width (dp)**/**Fixed height (dp)** (`fixedWidth`/`fixedHeight`), which dragging the marking's edge writes.
+- The four ready-made container sizes (`containers`): Phone, Large phone, Tablet and Desktop, in the **New container** dialog, each filled with the `background` token (`#FEF7FF` in the light theme). With the package applied, a container's Details shows its **Window** class (`containerClasses`): Compact, Medium or Expanded by width.
+- The chip's role follows its style (`accessibility.variants`): `checkbox` for filter, filter-elevated and input, `button` for the others.
 - The Roboto 400 and 500 fonts as `.woff2` (`fonts`), so the texts come out in Roboto and validation gives no warnings.
 - Components with room for children (the `slot` node): Scaffold, Surface, Box, Row, Column, LazyColumn, LazyRow, LazyVerticalGrid, FlowRow, HorizontalPager and PullToRefresh.
 - Drawn tables (`repeat`, in the column and in the row): Navigation bar, Navigation rail, Navigation drawer, Tabs, Segmented button, Dropdown menu, Bottom sheet, Carousel and Short navigation bar.
@@ -66,6 +69,7 @@ Button and menu names are the app's English texts. On the home screen: **Open fo
 - Official minimum size (`minSize`) only where Compose defines it on both axes: Button 58 × 40, Text field 280 × 56, FAB 40 × 40 and others.
 - Text suggestions on the icon fields (`suggestions`: `Home`, `Search`, `Add`…).
 - Sizing with percentages (Slider, Short navigation bar), anchors (`anchors`, including `centerX`), gradient (Carousel), dashed stroke and `outside`, `$and`, `$or` and `$not` in conditions.
+- Two library documents (`documents`): **Foundations** (the color roles, the type scale, the shape, the elevation and the state layers, with the values of the tokens) and **Conventions** (slots, Scaffold, size, alignment, icons, remote image and opt-in), listed under **Documents** in the Catalog and read by `get_library_document`.
 - All 50 types have a component, a document and one to three examples.
 
 **Scripts.** R17.

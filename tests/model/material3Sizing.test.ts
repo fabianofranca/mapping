@@ -1,0 +1,195 @@
+// LA4 (#3177, stage #1905, decision 11): the `sizing` of the 22 Material 3 types with the Width/Height option follows
+// the option: `wrap` hugs the content (or keeps the type's size), `fill` fills and `fixed` lands on the
+// `fixedWidth`/`fixedHeight` number field, which the edge handles write (#3136, decision 15). The 28 other types
+// keep their `sizing` (decision 20).
+import { describe, expect, it } from 'vitest';
+import { sizeFieldsOf } from '../../src/model';
+import type { FieldValues } from '../../src/model/components/componentFormat';
+import {
+  resolveSizing,
+  resolveSizingFields,
+  type SizingAxis,
+} from '../../src/model/components/sizing';
+import { base, catalog, component, put } from '../support/material3Adoption';
+import { entryOf } from '../support/material3Fitted';
+import { files } from '../support/material3Library';
+import otherSizing from '../fixtures/material3-other-sizing.json';
+
+type Spec = number | string;
+
+/** The 22 types and the axes that carry the option (`slider` has the width only). */
+const BOTH: readonly SizingAxis[] = ['width', 'height'];
+const TYPES: Record<string, readonly SizingAxis[]> = {
+  scaffold: BOTH,
+  surface: BOTH,
+  box: BOTH,
+  row: BOTH,
+  column: BOTH,
+  'lazy-column': BOTH,
+  'lazy-row': BOTH,
+  'lazy-vertical-grid': BOTH,
+  'flow-row': BOTH,
+  spacer: BOTH,
+  'horizontal-pager': BOTH,
+  text: BOTH,
+  image: BOTH,
+  button: BOTH,
+  'text-field': BOTH,
+  card: BOTH,
+  slider: ['width'],
+  'search-bar': BOTH,
+  'secure-text-field': BOTH,
+  carousel: BOTH,
+  'pull-to-refresh': BOTH,
+  'swipe-to-dismiss': BOTH,
+};
+
+/** The option's default per axis: `fill` for these, `fixed` for `spacer`, `wrap` for the rest. */
+const DEFAULT: Record<string, Partial<Record<SizingAxis, string>>> = {
+  scaffold: { width: 'fill', height: 'fill' },
+  'lazy-column': { width: 'fill', height: 'fill' },
+  slider: { width: 'fill' },
+  spacer: { width: 'fixed', height: 'fixed' },
+};
+const defaultOf = (id: string, axis: SizingAxis): string => DEFAULT[id]?.[axis] ?? 'wrap';
+
+/** `wrap`'s content size (`W`) on an axis when it is not `hug`: the type's own number (decision 11). */
+const WRAP: Record<string, Partial<Record<SizingAxis, Spec>>> = {
+  spacer: { width: 96, height: 24 },
+  image: { width: 160, height: 120 },
+  carousel: { height: 205 },
+  'swipe-to-dismiss': { height: 72 },
+  'search-bar': { height: 56 },
+  // The height by style (outlined 64 / 84 with supporting text, else 56 / 76), here the plain `filled` one.
+  'text-field': { height: 56 },
+  'secure-text-field': { height: 56 },
+};
+const wrapOf = (id: string, axis: SizingAxis): Spec => WRAP[id]?.[axis] ?? 'hug';
+
+/** The values that pick one `style` branch (the `sizing` of these reads it), the plain one. */
+const STYLE: Record<string, FieldValues> = {
+  'text-field': { style: 'filled' },
+  'secure-text-field': { style: 'filled' },
+  'search-bar': { style: 'bar' },
+};
+const fixedKey = (axis: SizingAxis) => (axis === 'width' ? 'fixedWidth' : 'fixedHeight');
+const sized = (id: string, values: FieldValues, axis: SizingAxis): Spec =>
+  resolveSizing(entryOf(id).component!, { ...STYLE[id], ...values })[axis].spec as Spec;
+const fieldsOf = (id: string, values: FieldValues) =>
+  resolveSizingFields(entryOf(id).component!, { ...STYLE[id], ...values });
+
+const cases = Object.entries(TYPES).flatMap(([id, axes]) =>
+  axes.map((axis) => [id, axis] as const),
+);
+
+describe('the 22 types: the sizing follows the Width/Height option (decision 11)', () => {
+  it('covers the 43 axes', () => expect(cases).toHaveLength(43));
+
+  describe.each(cases)('%s %s', (id, axis) => {
+    it('wrap hugs the content (or keeps the type size)', () => {
+      expect(sized(id, { [axis]: 'wrap' }, axis)).toBe(wrapOf(id, axis));
+    });
+
+    it('fill fills', () => expect(sized(id, { [axis]: 'fill' }, axis)).toBe('fill'));
+
+    it('fixed reads its number field, and only then the axis has a field', () => {
+      expect(sized(id, { [axis]: 'fixed', [fixedKey(axis)]: 120 }, axis)).toBe(120);
+      expect(fieldsOf(id, { [axis]: 'fixed' })[axis]).toBe(fixedKey(axis));
+      for (const other of ['wrap', 'fill'])
+        expect(fieldsOf(id, { [axis]: other })[axis]).toBeUndefined();
+    });
+
+    it('with no value takes the case of the option default', () => {
+      const def = defaultOf(id, axis);
+      const withDefault = (): FieldValues => ({ [axis]: def, [fixedKey(axis)]: 77 });
+      expect(sized(id, { [fixedKey(axis)]: 77 }, axis)).toBe(
+        sized(id, withDefault(), axis),
+      );
+    });
+
+    it('an empty fixed field keeps the type size until the first layout writes it', () => {
+      const size = entryOf(id).component!.size[axis];
+      expect(sized(id, { [axis]: 'fixed' }, axis)).toBe(size);
+    });
+  });
+
+  it('slider: the height has no option and stays 48', () => {
+    expect(component('slider').sizing).toMatchObject({ height: 48 });
+    expect(fieldsOf('slider', { width: 'fixed' })).toEqual({ width: 'fixedWidth' });
+  });
+
+  it('search-bar: docked keeps its 360 width on wrap', () => {
+    expect(sized('search-bar', { style: 'docked', width: 'wrap' }, 'width')).toBe(360);
+    expect(sized('search-bar', { style: 'bar', width: 'wrap' }, 'width')).toBe('hug');
+  });
+
+  it.each([
+    [{ style: 'filled' }, 56],
+    [{ style: 'filled', supportingText: 'Help' }, 76],
+    [{ style: 'outlined' }, 64],
+    [{ style: 'outlined', supportingText: 'Help' }, 84],
+  ])('text-field and secure-text-field: the wrap height by style %j is %i', (v, h) => {
+    for (const id of ['text-field', 'secure-text-field'])
+      expect(sized(id, { ...v, height: 'wrap' }, 'height')).toBe(h);
+  });
+
+  it('box: the height no longer reads the option by itself (`fixed` is the field, not `fill`)', () => {
+    expect(sized('box', { height: 'fixed', fixedHeight: 90 }, 'height')).toBe(90);
+  });
+});
+
+describe('the marking on the project', () => {
+  const draw = (
+    typeId: string,
+    values: Record<string, string | number>,
+  ): ReturnType<typeof put> =>
+    put(base(), {
+      markingId: 'M1',
+      typeId,
+      rect: { x: 10, y: 10, width: 120, height: 60 },
+      values,
+    });
+
+  it('a fixed text resizes in width (the edge writes fixedWidth); a wrap one does not', () => {
+    expect(
+      sizeFieldsOf(draw('text', { text: 'Hi', width: 'fixed' }), catalog, 'M1'),
+    ).toEqual({
+      width: 'fixedWidth',
+    });
+    expect(
+      sizeFieldsOf(draw('text', { text: 'Hi', width: 'wrap' }), catalog, 'M1'),
+    ).toEqual({});
+  });
+
+  it('both axes fixed resize on both', () => {
+    expect(
+      sizeFieldsOf(draw('box', { width: 'fixed', height: 'fixed' }), catalog, 'M1'),
+    ).toEqual({ width: 'fixedWidth', height: 'fixedHeight' });
+  });
+
+  it('a new spacer (fixed by default) gets 96 and 24 on the first layout', () => {
+    const p = put(base(), { markingId: 'S1', typeId: 'spacer' });
+    const values = p.annotations.find((a) => a.id === 'A_S1')!.values!;
+    expect([values.fixedWidth, values.fixedHeight]).toEqual([96, 24]);
+  });
+
+  it('a fixed marking with an empty field takes its current size into the field', () => {
+    const p = draw('box', { width: 'fixed', height: 'fixed' });
+    const values = p.annotations.find((a) => a.id === 'A_M1')!.values!;
+    expect(values.fixedWidth).toBeGreaterThan(0);
+    expect(values.fixedHeight).toBeGreaterThan(0);
+  });
+});
+
+describe('the 28 other types keep their sizing (decision 20)', () => {
+  it('has the 28 types of the base', () => {
+    expect(Object.keys(otherSizing)).toHaveLength(28);
+    expect(Object.keys(otherSizing).every((id) => !(id in TYPES))).toBe(true);
+  });
+
+  it.each(Object.entries(otherSizing))('%s', (id, sizing) => {
+    const file = files.find((f) => f.path === `components/${id}.json`)!;
+    const found = (JSON.parse(file.text!) as { sizing?: unknown }).sizing ?? '__none__';
+    expect(found).toEqual(sizing);
+  });
+});

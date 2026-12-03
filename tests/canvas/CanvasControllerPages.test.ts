@@ -282,7 +282,7 @@ describe('CanvasController: pages', () => {
       internals.drawnProject.peek()?.markings.find((m) => m.id === id)?.name;
 
     // Proposed view, page 1: only the page's containers, with the proposed name.
-    expect(review.view.value).toBe('proposed');
+    expect(review.view.value).toBe('both');
     expect(ids(internals.drawnProject.peek()).containers).toEqual(['I1', 'I2']);
     expect(nameOf('M1')).toBe('Renamed on page 1');
 
@@ -292,7 +292,7 @@ describe('CanvasController: pages', () => {
     expect(nameOf('M5')).toBe('Renamed on page 2');
 
     // Current view: the same page, the confirmed names.
-    review.setView('current');
+    review.setView('before');
     flush();
     expect(ids(internals.drawnProject.peek()).containers).toEqual(['I3']);
     expect(nameOf('M5')).not.toBe('Renamed on page 2');

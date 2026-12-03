@@ -103,22 +103,19 @@ export function ReviewViewToggle() {
       value={review.view.value}
       onSelect={(view) => review.setView(view)}
       items={[
+        { id: 'both', label: t('review.view.both') },
         {
-          id: 'current',
-          label: t('review.view.current'),
+          id: 'before',
+          label: t('review.view.before'),
           shortcut: REVIEW_KEYS.toggleView,
         },
-        {
-          id: 'proposed',
-          label: t('review.view.proposed'),
-          shortcut: REVIEW_KEYS.toggleView,
-        },
+        { id: 'after', label: t('review.view.after'), shortcut: REVIEW_KEYS.toggleView },
       ]}
     />
   );
 }
 
-/** Current / Proposed, the legend and "Compare" (breadcrumbs bar). */
+/** Both / Before / After, the legend and "Compare" (breadcrumbs bar). */
 export function ReviewCanvasControls() {
   const { review, ui } = useEditor();
   const comparable = useComparable();
@@ -186,6 +183,21 @@ export function ReviewLegend() {
   return <LegendPanel />;
 }
 
+/**
+ * A sample of the outline: solid `cv-review-in` for what comes (with the tint of a created one) or
+ * dashed `cv-review-out` for what leaves. Decoration: the row's text says the same.
+ */
+function LegendSwatch({
+  side,
+  tint = false,
+}: {
+  readonly side: 'in' | 'out';
+  readonly tint?: boolean;
+}) {
+  const classes = `legend-swatch legend-swatch-${side}${tint ? ' legend-swatch-tint' : ''}`;
+  return <span class={classes} aria-hidden="true" />;
+}
+
 function LegendPanel() {
   const { ui } = useEditor();
   const panel = legendPanel;
@@ -203,9 +215,28 @@ function LegendPanel() {
     close();
   };
   const rows: readonly [ComponentChildren, string][] = [
-    [<ChangeKind type="created" size="sm" decorative />, t('review.legend.created')],
-    [<ChangeKind type="moved" size="sm" decorative />, t('review.legend.moved')],
-    [<ChangeKind type="removed" size="sm" decorative />, t('review.legend.removed')],
+    [
+      <>
+        <ChangeKind type="created" size="sm" decorative />
+        <LegendSwatch side="in" tint />
+      </>,
+      t('review.legend.created'),
+    ],
+    [
+      <>
+        <ChangeKind type="moved" size="sm" decorative />
+        <LegendSwatch side="in" />
+        <LegendSwatch side="out" />
+      </>,
+      t('review.legend.moved'),
+    ],
+    [
+      <>
+        <ChangeKind type="removed" size="sm" decorative />
+        <LegendSwatch side="out" />
+      </>,
+      t('review.legend.removed'),
+    ],
     [<ChangeKind type="changed" size="sm" decorative />, t('review.legend.changed')],
     [<ChangeKind type="replaced" size="sm" decorative />, t('review.legend.replaced')],
     [

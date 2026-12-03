@@ -1,7 +1,13 @@
 import { act, cleanup, render } from '@testing-library/preact';
 import { signal } from '@preact/signals';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { EMPTY_CATALOG, type ComponentCatalog, type Project } from '../../src/model';
+import {
+  EMPTY_CATALOG,
+  type ComponentCatalog,
+  type Project,
+  type Rect,
+} from '../../src/model';
+import type { PreviewOutline } from '../../src/canvas/PreviewController';
 import { createDisplayImages } from '../../src/store/displayImages';
 import { setLocale, locale } from '../../src/store/settings';
 import { EditorContext, type EditorContextValue } from '../../src/ui/EditorContext';
@@ -33,7 +39,7 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-function mount() {
+function mount(extra: { frame?: Rect; outlines?: readonly PreviewOutline[] } = {}) {
   const catalog = signal<ComponentCatalog>(EMPTY_CATALOG);
   const fontsEpoch = signal(0);
   const value = {
@@ -43,7 +49,7 @@ function mount() {
   const project: Project = world();
   render(
     <EditorContext.Provider value={value}>
-      <PreviewHost project={project} itemId="M1" />
+      <PreviewHost project={project} itemId="M1" {...extra} />
     </EditorContext.Provider>,
   );
   return { catalog, fontsEpoch };
@@ -80,5 +86,65 @@ describe('PreviewHost', () => {
     const before = controllers.update.mock.calls.length;
     catalog.value = new Map();
     expect(controllers.update.mock.calls.length).toBe(before);
+  });
+
+  it('passes the frame and the outlines (stage #3206, RV6) to the controller', () => {
+    const frame = { x: 0, y: 0, width: 100, height: 50 };
+    const outlines: readonly PreviewOutline[] = [
+      { rect: { x: 10, y: 10, width: 20, height: 20 }, kind: 'out' },
+    ];
+    mount({ frame, outlines });
+    const options = controllers.ctor.mock.lastCall?.[0] as {
+      frame?: Rect;
+      outlines?: unknown;
+    };
+    expect(options.frame).toEqual(frame);
+    expect(options.outlines).toEqual(outlines);
+  });
+
+  it('sends a new frame and new outlines through update', () => {
+    const { rerender } = (() => {
+      const catalog = signal<ComponentCatalog>(EMPTY_CATALOG);
+      const value = {
+        display: createDisplayImages<ImageBitmap>(() => new Promise(() => undefined)),
+        review: { components: { catalog, fontsEpoch: signal(0) } },
+      } as unknown as EditorContextValue;
+      const project: Project = world();
+      const view = (frame: Rect) => (
+        <EditorContext.Provider value={value}>
+          <PreviewHost project={project} itemId="M1" frame={frame} outlines={[]} />
+        </EditorContext.Provider>
+      );
+      const first = render(view({ x: 0, y: 0, width: 10, height: 10 }));
+      return { rerender: (frame: Rect) => first.rerender(view(frame)) };
+    })();
+    const next = { x: 5, y: 5, width: 40, height: 40 };
+    rerender(next);
+    expect(controllers.update.mock.lastCall?.[0]).toMatchObject({ frame: next });
+  });
+
+  it('clears the frame and the outlines when the next render has none', () => {
+    const catalog = signal<ComponentCatalog>(EMPTY_CATALOG);
+    const value = {
+      display: createDisplayImages<ImageBitmap>(() => new Promise(() => undefined)),
+      review: { components: { catalog, fontsEpoch: signal(0) } },
+    } as unknown as EditorContextValue;
+    const project: Project = world();
+    const view = (extra: { frame?: Rect; outlines?: readonly PreviewOutline[] }) => (
+      <EditorContext.Provider value={value}>
+        <PreviewHost project={project} itemId="M1" {...extra} />
+      </EditorContext.Provider>
+    );
+    const first = render(
+      view({
+        frame: { x: 0, y: 0, width: 10, height: 10 },
+        outlines: [{ rect: { x: 1, y: 1, width: 2, height: 2 }, kind: 'in' }],
+      }),
+    );
+    first.rerender(view({}));
+    expect(controllers.update.mock.lastCall?.[0]).toMatchObject({
+      frame: null,
+      outlines: [],
+    });
   });
 });

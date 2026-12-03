@@ -33,6 +33,10 @@ export interface CanvasTokens {
   readonly warning: string;
   readonly nameTag: string;
   readonly nameTagText: string;
+  /** What comes in review (`cv-review-in`): the solid outline of the created, moved and resized, and the tint of the created. */
+  readonly reviewIn: string;
+  /** What leaves in review (`cv-review-out`): the dashed outline of the removed and of the old rectangle of a moved one. */
+  readonly reviewOut: string;
   /** Background of the review badges over the photo (`cv-badge`, proposal review). */
   readonly badge: string;
   /**
@@ -161,6 +165,8 @@ export function canvasTokensFrom(read: TokenReader): CanvasTokens {
     nameTag: read('--cv-name-tag'),
     nameTagText: read('--cv-name-tag-text'),
     badge: read('--cv-badge'),
+    reviewIn: read('--cv-review-in'),
+    reviewOut: read('--cv-review-out'),
     component: {
       placeholderFill: read('--cv-component-placeholder'),
       placeholderLine: read('--cv-component-placeholder-line'),

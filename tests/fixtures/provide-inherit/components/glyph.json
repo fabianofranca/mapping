@@ -1,0 +1,21 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "glyph",
+  "name": "Glyph",
+  "description": "A 24 by 24 square filled with the provided `content-color` (`#111827` when no ancestor offers it).",
+  "size": { "width": 24, "height": 24 },
+  "template": {
+    "type": "frame",
+    "name": "glyph",
+    "layout": { "type": "none" },
+    "children": [
+      {
+        "type": "rect",
+        "name": "shape",
+        "anchors": { "left": 0, "right": 0, "top": 0, "bottom": 0 },
+        "fill": { "$provided": "content-color", "default": "#111827" }
+      }
+    ]
+  }
+}

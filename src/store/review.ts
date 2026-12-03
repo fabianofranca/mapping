@@ -248,7 +248,12 @@ const targetSchema = z.object({
 
 const resumeSchema = z.object({
   selected: targetSchema.nullable(),
-  view: z.enum(['current', 'proposed']),
+  // Blob written before stage #3206 has `current` / `proposed`: they count as Before / Both (the
+  // version does not change); a write always stores the new values.
+  view: z.preprocess(
+    (v) => (v === 'current' ? 'before' : v === 'proposed' ? 'both' : v),
+    z.enum(['both', 'before', 'after']),
+  ),
   filters: z.object({
     types: z.array(z.enum(CHANGE_TYPES as [ChangeType, ...ChangeType[]])),
     imageId: z.string().nullable(),
@@ -361,7 +366,7 @@ function withoutEntry(blob: ResumeBlob, key: string): ResumeBlob | null {
   };
 }
 
-const START_VIEW: ReviewView = 'proposed';
+const START_VIEW: ReviewView = 'both';
 const NO_CONFLICTS: ReadonlySet<string> = new Set();
 /** Deciding without an open review: there is no proposal the decision applies to. */
 const NOT_OPEN: DecisionResult = { ok: false, error: 'unknown-proposal' };

@@ -58,21 +58,21 @@ describe('reviewPageOf: items the proposal creates', () => {
   it('Current view: a created canvas marking is on the page its creation carries', async () => {
     const { base, after } = creating();
     const review = await reviewOf(base, after);
-    review.setView('current');
+    review.setView('before');
     expect(reviewPageOf(review, item('N'), 'N')).toBe('PG2');
   });
 
   it('Current view: a marking inside a created container is on the container page', async () => {
     const { base, after } = creating();
     const review = await reviewOf(base, after);
-    review.setView('current');
+    review.setView('before');
     expect(reviewPageOf(review, item('N2'), 'N2')).toBe('PG2');
   });
 
   it('Proposed view: both are found on their page', async () => {
     const { base, after } = creating();
     const review = await reviewOf(base, after);
-    review.setView('proposed');
+    review.setView('both');
     expect(reviewPageOf(review, item('N'), 'N')).toBe('PG2');
     expect(reviewPageOf(review, item('N2'), 'N2')).toBe('PG2');
   });
@@ -83,9 +83,9 @@ describe('reviewPageOf: items the proposal moves', () => {
     const base = pagesProject();
     const after = moveRootsToPage(base, ['I2'], 'PG2');
     const review = await reviewOf(base, after);
-    review.setView('current');
+    review.setView('before');
     expect(reviewPageOf(review, item('I2'), 'I2')).toBe('PG1');
-    review.setView('proposed');
+    review.setView('both');
     expect(reviewPageOf(review, item('I2'), 'I2')).toBe('PG2');
   });
 
@@ -93,7 +93,7 @@ describe('reviewPageOf: items the proposal moves', () => {
     const base = pagesProject();
     const after = setMarkingRect(base, 'M5', rectOf(5, 5, 100, 100));
     const review = await reviewOf(base, after);
-    review.setView('current');
+    review.setView('before');
     expect(reviewPageOf(review, item('M5'), 'M5')).toBe('PG2');
   });
 });
@@ -116,7 +116,7 @@ describe('revealReviewItem: a page the proposal creates', () => {
 
   it('Proposed view: choosing the container creation opens the new page, which shows it', async () => {
     const h = await creatingPage();
-    h.review.setView('proposed');
+    h.review.setView('both');
     revealReviewItem(h.session, h.review, item('ID'), 'ID');
     expect(h.session.page.id.value).toBe('PGD');
     const shown = h.review.derived.shownProject.value;
@@ -125,7 +125,7 @@ describe('revealReviewItem: a page the proposal creates', () => {
 
   it('does not depend on the order of the effects: the reveal hands the preview over itself', async () => {
     const h = await creatingPage();
-    h.review.setView('proposed');
+    h.review.setView('both');
     h.session.page.setProposed(null);
     revealReviewItem(h.session, h.review, item('ID'), 'ID');
     expect(h.session.page.id.value).toBe('PGD');
@@ -133,23 +133,23 @@ describe('revealReviewItem: a page the proposal creates', () => {
 
   it('Current view: the same choice does not switch the page', async () => {
     const h = await creatingPage();
-    h.review.setView('current');
+    h.review.setView('before');
     revealReviewItem(h.session, h.review, item('ID'), 'ID');
     expect(h.session.page.id.value).toBe('PG1');
   });
 
   it('the Current view after it goes back to the page that was open before', async () => {
     const h = await creatingPage();
-    h.review.setView('proposed');
+    h.review.setView('both');
     revealReviewItem(h.session, h.review, item('ID'), 'ID');
-    h.review.setView('current');
+    h.review.setView('before');
     expect(h.session.page.id.value).toBe('PG1');
     expect(h.session.page.notice.value).toBeNull();
   });
 
   it('exiting the review goes back to a committed page with no notice', async () => {
     const h = await creatingPage();
-    h.review.setView('proposed');
+    h.review.setView('both');
     revealReviewItem(h.session, h.review, item('ID'), 'ID');
     h.review.close();
     expect(h.session.page.id.value).toBe('PG1');

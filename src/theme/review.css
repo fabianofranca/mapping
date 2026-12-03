@@ -246,12 +246,14 @@
 .review-counts {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-2);
-  white-space: nowrap;
+  flex-wrap: wrap;
+  gap: var(--space-0-5) var(--space-2);
+  min-width: 0;
 }
 
 .review-count {
   display: inline-flex;
+  white-space: nowrap;
   align-items: center;
   gap: var(--space-1);
   min-width: var(--space-8);
@@ -989,6 +991,34 @@
   border-style: dotted;
 }
 
+/* Samples of the outlines on the canvas (stage #3206): solid in what comes, dashed out what leaves. */
+.legend-swatch {
+  position: relative;
+  flex: none;
+  width: calc(var(--size-icon) + var(--space-0-5));
+  height: calc(var(--size-icon) + var(--space-0-5));
+  border-radius: var(--radius-xs);
+  border-width: 2px;
+}
+
+.legend-swatch-in {
+  border-style: solid;
+  border-color: var(--cv-review-in);
+}
+
+.legend-swatch-out {
+  border-style: dashed;
+  border-color: var(--cv-review-out);
+}
+
+.legend-swatch-tint::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--cv-review-in);
+  opacity: var(--opacity-dimmed);
+}
+
 /* ---------- ImageCompare ---------- */
 .image-compare {
   display: flex;
@@ -1177,14 +1207,15 @@
 }
 
 .diff-value-before {
-  color: var(--color-text-muted);
-  background: var(--color-bg);
+  color: var(--color-danger);
+  text-decoration: line-through;
+  background: var(--color-danger-bg);
 }
 
 .diff-value-after {
   font-weight: 600;
-  color: var(--color-text);
-  background: var(--color-selection);
+  color: var(--color-success);
+  background: var(--color-success-bg);
 }
 
 .diff-value-current {
@@ -1232,6 +1263,13 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
+}
+
+.review-note-hint {
+  flex: 1 1 0;
+  min-width: 0;
+  font: var(--t-text-small);
+  color: var(--color-text-muted);
 }
 
 .review-header-info {
@@ -1318,6 +1356,120 @@
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.review-summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.review-summary-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+}
+
+.review-summary-names {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.review-summary-old {
+  font: var(--t-text-small);
+}
+
+.review-show-fields {
+  align-self: flex-start;
+}
+
+.what-changes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.what-changes-heading {
+  margin: 0;
+  font: var(--t-text-heading);
+}
+
+.what-changes-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.what-changes-header {
+  justify-content: flex-start;
+  gap: var(--space-1);
+}
+
+.what-changes-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.what-changes-row {
+  display: grid;
+  /* The values take a line of their own: beside the label and the actions the column was squeezed (CL1 1.2). */
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--space-0-5) var(--space-2);
+  padding: var(--space-1) var(--space-1-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.what-changes-row.is-target {
+  background: var(--color-selection);
+  border-color: var(--color-accent);
+}
+
+.what-changes-row > .review-note-field {
+  grid-column: 1 / -1;
+}
+
+.what-changes-label {
+  grid-column: 1;
+  grid-row: 1;
+  color: var(--color-text-muted);
+  font: var(--t-text-small);
+}
+
+.what-changes-values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  grid-column: 1 / -1;
+  grid-row: 2;
+  min-width: 0;
+  font: var(--t-code);
+  overflow-wrap: break-word;
+}
+
+.what-changes-old {
+  color: var(--color-danger);
+  text-decoration: line-through;
+}
+
+.what-changes-new {
+  color: var(--color-success);
+  text-decoration: none;
+}
+
+.what-changes-actions {
+  grid-column: 2;
+  grid-row: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
 }
 
 .other-change-row {
@@ -1801,4 +1953,137 @@ del.identity-name {
   color: var(--color-text);
   pointer-events: none;
   white-space: nowrap;
+}
+
+/* The position sketch on a What changes row and the Before/After preview (decision 10 of #3206, RV6). */
+.rect-sketch {
+  display: block;
+  grid-column: 1 / -1;
+  width: 100%;
+  max-width: var(--size-review-thumb);
+  height: auto;
+  max-height: var(--size-review-thumb);
+}
+
+.rect-sketch-box {
+  fill: var(--color-bg);
+  stroke: var(--color-border-control);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.rect-sketch-old,
+.rect-sketch-new {
+  fill: none;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.rect-sketch-old {
+  stroke: var(--color-danger);
+  stroke-dasharray: var(--space-1-5) var(--space-1);
+}
+
+.rect-sketch-new {
+  stroke: var(--color-success);
+}
+
+.review-preview {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.review-thumb {
+  display: flex;
+  flex: 1 1 var(--size-review-thumb);
+  flex-direction: column;
+  gap: var(--space-0-5);
+  min-width: 0;
+  margin: 0;
+}
+
+.review-thumb-view {
+  position: relative;
+  height: var(--size-review-thumb);
+  overflow: hidden;
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-sm);
+  background: var(--color-canvas-bg);
+}
+
+.review-thumb-view .preview-host {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.review-thumb-caption {
+  color: var(--color-text-muted);
+  font: var(--t-text-small);
+}
+
+.review-preview-compare {
+  min-width: 0;
+}
+
+/* The Replacement card: a removed marking and the one created in its place (decision 12 of #3206, RV7). */
+.review-replacement {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.review-replacement-side {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1-5);
+  margin: 0;
+  font: var(--t-text-small);
+}
+
+.review-replacement-side b {
+  color: var(--color-text-muted);
+  font-weight: inherit;
+}
+
+.review-replacement-table {
+  width: 100%;
+  border-collapse: collapse;
+  font: var(--t-text-small);
+}
+
+.review-replacement-table th,
+.review-replacement-table td {
+  padding: var(--space-1) var(--space-1-5);
+  border-bottom: 1px solid var(--color-border);
+  text-align: start;
+  vertical-align: top;
+  overflow-wrap: break-word;
+}
+
+.review-replacement-table thead th {
+  white-space: nowrap;
+}
+
+.review-replacement-table thead th,
+.review-replacement-table tbody th {
+  color: var(--color-text-muted);
+  font-weight: inherit;
+}
+
+.review-replacement-warning {
+  margin: 0;
+  padding: var(--space-1-5) var(--space-2);
+  background: var(--color-warning-bg);
+  border-radius: var(--radius-sm);
+  font: var(--t-text-small);
+}
+
+.review-replacement-back {
+  align-self: flex-start;
 }

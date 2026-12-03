@@ -691,7 +691,7 @@ test.describe('remote images: http', () => {
 });
 
 test.describe('remote images: package that arrives through a proposal', () => {
-  test('the Proposed view shows the banner of the package origin and only loads after allowing', async ({
+  test('the Both view shows the banner of the package origin and only loads after allowing', async ({
     page,
   }) => {
     const server = await serve(page, `${ORIGIN}/**`);
@@ -706,9 +706,10 @@ test.describe('remote images: package that arrives through a proposal', () => {
     await expect(page.getByText('Read-only').first()).toBeVisible();
 
     const view = page.getByRole('group', { name: 'Canvas view' });
-    await expect(
-      view.getByRole('button', { name: 'Proposed', exact: true }),
-    ).toHaveAttribute('aria-pressed', 'true');
+    await expect(view.getByRole('button', { name: 'Both', exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
     await expect(host(page)).toHaveAttribute('data-components', '1');
     await expect(banner(page)).toContainText(ORIGIN);
     await expectNothingHappens(page, server);

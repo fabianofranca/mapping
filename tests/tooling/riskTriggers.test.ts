@@ -123,6 +123,11 @@ describe('riskTriggers.mjs (RS1)', () => {
     ['.agents/skills/supervisionar-fila/SKILL.md', 'supervisionar-fila'],
     ['.agents/skills/supervisionar-fila/custo.py', 'supervisionar-fila'],
     ['.agents/skills/via-rapida/SKILL.md', 'via-rapida'],
+    ['.agents/skills/queue-runner/SKILL.md', 'queue-runner'],
+    ['.claude/skills/queue-runner/SKILL.md', 'queue-runner'],
+    ['docs/WORKER-PROTOCOL.md', 'docs/WORKER-PROTOCOL.md'],
+    ['scripts/ci/runnerAudit.mjs', 'scripts/ci/runnerAudit.mjs'],
+    ['scripts/ci/runnerSteps.mjs', 'scripts/ci/runnerSteps.mjs'],
     ['.claude/skills/detalhar-backlog/SKILL.md', 'detalhar-backlog'],
     ['.claude/skills/supervisionar-fila/SKILL.md', 'supervisionar-fila'],
     ['.claude/skills/supervisionar-fila/custo.py', 'supervisionar-fila'],
@@ -142,24 +147,27 @@ describe('riskTriggers.mjs (RS1)', () => {
     expect(changed(file, 'a', 'b')).toBe(`gatilho: ${id}: ${file}`);
   });
 
-  it.each(['implementar-fila', 'detalhar-backlog', 'supervisionar-fila', 'via-rapida'])(
-    'a change to the .claude/skills/%s symlink hits its trigger',
-    (name) => {
-      const link = `.claude/skills/${name}`;
-      const full = path.join(repo, link);
-      rmSync(full, { recursive: true, force: true });
-      mkdirSync(path.dirname(full), { recursive: true });
-      symlinkSync(`../../.agents/skills/${name}`, full);
-      git('add', '-A');
-      git('commit', '-qm', 'link');
-      git('tag', '-f', 'base');
-      rmSync(full, { force: true });
-      symlinkSync(`../../.agents/skills/${name}-v2`, full);
-      git('add', '-A');
-      git('commit', '-qm', 'retarget');
-      expect(run('--base', 'base').out).toBe(`gatilho: ${name}: ${link}`);
-    },
-  );
+  it.each([
+    'implementar-fila',
+    'detalhar-backlog',
+    'supervisionar-fila',
+    'via-rapida',
+    'queue-runner',
+  ])('a change to the .claude/skills/%s symlink hits its trigger', (name) => {
+    const link = `.claude/skills/${name}`;
+    const full = path.join(repo, link);
+    rmSync(full, { recursive: true, force: true });
+    mkdirSync(path.dirname(full), { recursive: true });
+    symlinkSync(`../../.agents/skills/${name}`, full);
+    git('add', '-A');
+    git('commit', '-qm', 'link');
+    git('tag', '-f', 'base');
+    rmSync(full, { force: true });
+    symlinkSync(`../../.agents/skills/${name}-v2`, full);
+    git('add', '-A');
+    git('commit', '-qm', 'retarget');
+    expect(run('--base', 'base').out).toBe(`gatilho: ${name}: ${link}`);
+  });
 
   it('scripts/ci/dist-budget.json, which the raise writes, is not a trigger (stage #1594, decision 3)', () => {
     write('scripts/ci/dist-budget.json', '{"indexHtmlMaxBytes": 1}\n');

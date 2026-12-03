@@ -11,7 +11,7 @@
 //    internal/TextFieldImpl.kt (`MinSupportingTextLineHeight` 16);
 //  - SearchBar.kt 1356 to 1360 (`sizeIn(360, 720, 56)` of the field), 665 (the docked: `width(SearchBarMinWidth)`) and 2711 to 2714.
 import { describe, expect, it } from 'vitest';
-import { fitComponentSize } from '../../src/model/components/sizing';
+import { fitComponentSize, resolveSizing } from '../../src/model/components/sizing';
 import {
   approximateMeasurer,
   measureComponent,
@@ -88,7 +88,7 @@ describe('MC5 group C — button, the height follows the label lines (Button.kt 
 
   it('sizing.height is hug, the root keeps the minimum of 40 and the content and the label hug the height', () => {
     const comp = entryOf('button').component!;
-    expect(comp.sizing?.height).toBe('hug');
+    expect(resolveSizing(comp, { height: 'wrap' }).height.spec).toBe('hug');
     expect(comp.size.height).toBe(40);
     expect(comp.template.minHeight).toBe(40);
     expect(templateNodes('button', 'content')[0]!.height).toBe('hug');
@@ -390,7 +390,9 @@ describe('MC5 group C — search-bar, the width limits of the root (SearchBar.kt
           base: { width: 500, height: 56 },
         });
       expect(fit(docked)?.width).toBe(360);
-      expect(fit(bar)?.width ?? 500).toBe(500);
+      // LA4: the bar keeps the width it has with `fill`; with `wrap` it hugs to the 360 floor of the root.
+      expect(fit({ ...bar, width: 'fill' })?.width ?? 500).toBe(500);
+      expect(fit(bar)?.width).toBe(360);
     },
   );
 });

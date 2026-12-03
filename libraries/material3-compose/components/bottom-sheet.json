@@ -59,6 +59,7 @@
     },
     "shadow": [
       {
+        "$token": "elevation-1-point",
         "color": {
           "$if": {
             "$eq": ["style", "standard"]
@@ -67,18 +68,10 @@
             "$token": "elevation-point-shadow"
           },
           "else": "none"
-        },
-        "y": {
-          "$token": "elevation-1-point-y"
-        },
-        "blur": {
-          "$token": "elevation-1-point-blur"
-        },
-        "spread": {
-          "$token": "elevation-1-point-spread"
         }
       },
       {
+        "$token": "elevation-1-ambient",
         "color": {
           "$if": {
             "$eq": ["style", "standard"]
@@ -87,15 +80,6 @@
             "$token": "elevation-ambient-shadow"
           },
           "else": "none"
-        },
-        "y": {
-          "$token": "elevation-1-ambient-y"
-        },
-        "blur": {
-          "$token": "elevation-1-ambient-blur"
-        },
-        "spread": {
-          "$token": "elevation-1-ambient-spread"
         }
       }
     ],
@@ -156,18 +140,7 @@
             },
             "width": "fill",
             "font": {
-              "size": {
-                "$token": "title-large-size"
-              },
-              "weight": {
-                "$token": "title-large-weight"
-              },
-              "lineHeight": {
-                "$token": "title-large-line-height"
-              },
-              "letterSpacing": {
-                "$token": "title-large-tracking"
-              }
+              "$token": "title-large"
             },
             "color": {
               "$token": "on-surface"
@@ -407,18 +380,7 @@
                     },
                     "width": "fill",
                     "font": {
-                      "size": {
-                        "$token": "body-large-size"
-                      },
-                      "weight": {
-                        "$token": "body-large-weight"
-                      },
-                      "lineHeight": {
-                        "$token": "body-large-line-height"
-                      },
-                      "letterSpacing": {
-                        "$token": "body-large-tracking"
-                      },
+                      "$token": "body-large",
                       "maxLines": 1,
                       "ellipsis": true,
                       "verticalAlign": "cap-middle"

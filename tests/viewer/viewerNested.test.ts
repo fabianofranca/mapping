@@ -135,3 +135,102 @@ describe('createViewer: composed component', () => {
     expect(texts[0]?.fill()).toBe('#ff0000');
   });
 });
+
+// Decision 10 of #3286: the inner component of a `component` node sees what an ancestor marking's slot offers.
+describe('createViewer: inner component and the ancestor color', () => {
+  const INK_SPEC = {
+    ...SPEC,
+    id: 'ink',
+    layers: [
+      {
+        id: 'ui',
+        name: 'UI',
+        color: '#6750A4',
+        annotationTypes: ['panel', 'label', 'wrap'].map((id) => ({
+          id,
+          name: id,
+          component: `components/${id}.json`,
+          fields: [],
+        })),
+      },
+    ],
+  };
+  const PANEL = component(
+    'panel',
+    { width: 300, height: 100 },
+    {
+      type: 'frame',
+      layout: { type: 'none' },
+      children: [
+        {
+          type: 'slot',
+          anchors: { left: 0, right: 0, top: 0, bottom: 0 },
+          layout: { type: 'row', gap: 4, padding: 0 },
+          provide: { ink: '#0000ff' },
+        },
+      ],
+    },
+  );
+  const LABEL = component(
+    'label',
+    { width: 100, height: 40 },
+    {
+      type: 'frame',
+      layout: { type: 'none' },
+      children: [
+        { type: 'text', text: 'x', color: { $provided: 'ink', default: '#999999' } },
+      ],
+    },
+  );
+  const WRAP = component(
+    'wrap',
+    { width: 100, height: 40 },
+    {
+      type: 'frame',
+      layout: { type: 'none' },
+      children: [{ type: 'component', id: 'label', width: 100, height: 40 }],
+    },
+  );
+  const inkLibrary = loadLibrary([
+    { path: 'ink.spec.json', text: JSON.stringify(INK_SPEC) },
+    { path: 'components/panel.json', text: JSON.stringify(PANEL) },
+    { path: 'components/label.json', text: JSON.stringify(LABEL) },
+    { path: 'components/wrap.json', text: JSON.stringify(WRAP) },
+  ]);
+
+  function textFill(roots: readonly unknown[]): unknown {
+    const { screen } = layoutScreen(
+      {
+        id: 's',
+        name: 'S',
+        width: 400,
+        height: 200,
+        background: '#FFF',
+        roots,
+      } as never,
+      inkLibrary,
+      approximateMeasurer,
+    );
+    const el = document.createElement('div');
+    Object.defineProperty(el, 'clientWidth', { value: 800, configurable: true });
+    Object.defineProperty(el, 'clientHeight', { value: 600, configurable: true });
+    document.body.appendChild(el);
+    mounted.push(
+      createViewer(el, { measure: approximateMeasurer, library: inkLibrary, screen }),
+    );
+    const stage = Konva.stages.find((s) => s.container() === el);
+    if (!stage) throw new Error('stage not found');
+    return stage.find<Konva.Text>('Text')[0]?.fill();
+  }
+
+  it('the inner text of a wrap inside a panel gets the panel color, not its default', () => {
+    const wrap = { id: 'w', typeId: 'wrap', values: {}, children: [] };
+    const panel = { id: 'p', typeId: 'panel', values: {}, children: [wrap] };
+    expect(textFill([{ node: panel }])).toBe('#0000ff');
+  });
+
+  it('without a panel the inner default applies', () => {
+    const wrap = { id: 'w', typeId: 'wrap', values: {}, children: [] };
+    expect(textFill([{ node: wrap }])).toBe('#999999');
+  });
+});

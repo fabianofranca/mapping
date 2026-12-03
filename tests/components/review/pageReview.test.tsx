@@ -80,7 +80,7 @@ describe('choosing a change on another page opens its page', () => {
     expect(h.session.page.id.value).toBe('PG2');
     // Current view: it is still on its origin.
     act(() => h.review.select({ level: 'proposal', id: null }));
-    act(() => h.review.setView('current'));
+    act(() => h.review.setView('before'));
     act(() => h.review.select({ level: 'change', id: move.id }));
     expect(h.session.page.id.value).toBe('PG1');
     expect(h.session.perspective.id.value).toBeNull();

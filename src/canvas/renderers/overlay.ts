@@ -73,6 +73,7 @@ export type OverlayFrame = Pick<
   | 'hoverMarking'
   | 'tokens'
   | 'selection'
+  | 'removedSelection'
   | 'items'
   | 'resizeAxes'
   | 'mode'
@@ -448,7 +449,18 @@ export class OverlayRenderer {
     // what belongs to markings and containers goes away.
     if (!selected || selected.kind === 'arrow') {
       this.selectionLock.hide();
-      this.selectionOutline.visible(false);
+      // A selected item that leaves (review, Both) is not in the drawn project: only its outline.
+      const gone = selected ? null : (frame.removedSelection ?? null);
+      if (gone) {
+        this.selectionOutline.setAttrs({
+          ...gone,
+          visible: true,
+          stroke: tokens.select,
+          strokeWidth: SELECTION_STROKE / zoom,
+        });
+      } else {
+        this.selectionOutline.visible(false);
+      }
       this.nameTag.visible(false);
       this.linkHandle.visible(false);
       for (const handle of this.handles.values()) handle.visible(false);

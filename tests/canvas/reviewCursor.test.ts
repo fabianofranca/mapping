@@ -79,7 +79,7 @@ describe('canvas cursor in the review of a new import', () => {
     expect(controller.imageIdAt(190, 350)).toBe('I1');
 
     // Current view: the confirmed project does not have the image.
-    review.setView('current');
+    review.setView('before');
     move();
     expect(view.cursor.value).toBeNull();
     expect(controller.imageIdAt(190, 350)).toBeNull();

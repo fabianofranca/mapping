@@ -958,6 +958,24 @@ function createComponentMarking(
   return { project, annotationId, autoPlaced };
 }
 
+/**
+ * The rectangle the layout gives a marking of `p` (the one it ends the operation with), or `undefined` when no
+ * materialized tree holds it. The creation rectangle is only where it was born: a `fill` or `hug` axis, or a height
+ * the component fixes, changes it (CL1 F15: the plan summary and the ignored-size note quote this one).
+ */
+export function laidOutRect(
+  ctx: MarkingContext,
+  p: Project,
+  markingId: string,
+): Rect | undefined {
+  const root = treeRootOf(p, markingId);
+  if (root === null) return undefined;
+  const laid = projectIndex(
+    layoutTrees(p, ctx.catalog, ctx.measurer, [root]).project,
+  ).markings.get(markingId);
+  return laid?.rect;
+}
+
 /** The note for the width and height of a `rect` a loose marking ignored at creation (nothing when it kept the size). */
 function noteIgnoredCreateRect(
   ctx: MarkingContext,
@@ -973,14 +991,8 @@ function noteIgnoredCreateRect(
   if (asked === undefined || slotChild || nearRect !== null) return;
   const markingId = target.markingId;
   // The note quotes the size the layout gives (a `fill` or `hug` axis is not the one it was born at), CL1 5.6 and 5.13.
-  const root = treeRootOf(p, markingId);
-  const laid =
-    root === null
-      ? undefined
-      : projectIndex(
-          layoutTrees(p, ctx.catalog, ctx.measurer, [root]).project,
-        ).markings.get(markingId);
-  const note = ignoredSizeNote(p, ctx.catalog, markingId, asked, laid?.rect ?? kept);
+  const laid = laidOutRect(ctx, p, markingId);
+  const note = ignoredSizeNote(p, ctx.catalog, markingId, asked, laid ?? kept);
   if (note !== null) notes.push(note);
 }
 

@@ -1275,10 +1275,9 @@
         const fases = parsePhases(r);
         if (!fases.length) return null;
         const box = el('div', 'fases');
-        let agora = asText(r.status) === 'em andamento';
+        const agora = asText(r.status) === 'em andamento';
         for (const f of fases) {
           const now = agora && f.st === 'open';
-          if (now) agora = false;
           const rotulo = FASE_ESTADO[f.st] + (now ? ' (now)' : '');
           const c = el('span', 'fase ' + f.st + (now ? ' now' : ''));
           c.title = f.cod + ': ' + rotulo;

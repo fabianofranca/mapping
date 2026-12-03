@@ -30,32 +30,10 @@
     "maxWidth": 600,
     "shadow": [
       {
-        "color": {
-          "$token": "elevation-point-shadow"
-        },
-        "y": {
-          "$token": "elevation-3-point-y"
-        },
-        "blur": {
-          "$token": "elevation-3-point-blur"
-        },
-        "spread": {
-          "$token": "elevation-3-point-spread"
-        }
+        "$token": "elevation-3-point"
       },
       {
-        "color": {
-          "$token": "elevation-ambient-shadow"
-        },
-        "y": {
-          "$token": "elevation-3-ambient-y"
-        },
-        "blur": {
-          "$token": "elevation-3-ambient-blur"
-        },
-        "spread": {
-          "$token": "elevation-3-ambient-spread"
-        }
+        "$token": "elevation-3-ambient"
       }
     ],
     "layout": {
@@ -128,18 +106,7 @@
                 },
                 "width": "fill",
                 "font": {
-                  "size": {
-                    "$token": "body-medium-size"
-                  },
-                  "weight": {
-                    "$token": "body-medium-weight"
-                  },
-                  "lineHeight": {
-                    "$token": "body-medium-line-height"
-                  },
-                  "letterSpacing": {
-                    "$token": "body-medium-tracking"
-                  }
+                  "$token": "body-medium"
                 },
                 "color": {
                   "$token": "inverse-on-surface"
@@ -182,18 +149,7 @@
                 },
                 "width": "fill",
                 "font": {
-                  "size": {
-                    "$token": "body-medium-size"
-                  },
-                  "weight": {
-                    "$token": "body-medium-weight"
-                  },
-                  "lineHeight": {
-                    "$token": "body-medium-line-height"
-                  },
-                  "letterSpacing": {
-                    "$token": "body-medium-tracking"
-                  }
+                  "$token": "body-medium"
                 },
                 "color": {
                   "$token": "inverse-on-surface"
@@ -236,18 +192,7 @@
                   "$field": "actionLabel"
                 },
                 "font": {
-                  "size": {
-                    "$token": "label-large-size"
-                  },
-                  "weight": {
-                    "$token": "label-large-weight"
-                  },
-                  "lineHeight": {
-                    "$token": "label-large-line-height"
-                  },
-                  "letterSpacing": {
-                    "$token": "label-large-tracking"
-                  },
+                  "$token": "label-large",
                   "verticalAlign": "cap-middle"
                 },
                 "color": {
@@ -323,18 +268,7 @@
                 },
                 "width": "fill",
                 "font": {
-                  "size": {
-                    "$token": "body-medium-size"
-                  },
-                  "weight": {
-                    "$token": "body-medium-weight"
-                  },
-                  "lineHeight": {
-                    "$token": "body-medium-line-height"
-                  },
-                  "letterSpacing": {
-                    "$token": "body-medium-tracking"
-                  }
+                  "$token": "body-medium"
                 },
                 "color": {
                   "$token": "inverse-on-surface"
@@ -387,18 +321,7 @@
                       "$field": "actionLabel"
                     },
                     "font": {
-                      "size": {
-                        "$token": "label-large-size"
-                      },
-                      "weight": {
-                        "$token": "label-large-weight"
-                      },
-                      "lineHeight": {
-                        "$token": "label-large-line-height"
-                      },
-                      "letterSpacing": {
-                        "$token": "label-large-tracking"
-                      },
+                      "$token": "label-large",
                       "verticalAlign": "cap-middle"
                     },
                     "color": {

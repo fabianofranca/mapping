@@ -9,9 +9,30 @@
     "height": 400
   },
   "sizing": {
-    "width": "fill",
-    "height": "fill"
+    "width": {
+      "$switch": "width",
+      "cases": {
+        "wrap": "hug",
+        "fill": "fill",
+        "fixed": {
+          "$field": "fixedWidth"
+        }
+      },
+      "default": "fill"
+    },
+    "height": {
+      "$switch": "height",
+      "cases": {
+        "wrap": "hug",
+        "fill": "fill",
+        "fixed": {
+          "$field": "fixedHeight"
+        }
+      },
+      "default": "fill"
+    }
   },
+  "weight": { "$field": "weight" },
   "preview": {
     "horizontalAlignment": "Start",
     "spacing": 8,
@@ -32,6 +53,7 @@
       {
         "type": "slot",
         "name": "content",
+        "childOverflow": "intended",
         "label": {
           "$concat": [
             "LazyColumn",
