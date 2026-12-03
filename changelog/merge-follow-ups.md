@@ -3,6 +3,7 @@
 ## Alterado
 
 - Records opened with the epic; each phase adds its own item.
+- The review of a merge proposal speaks of Ours and Theirs: the views, Take theirs / Keep ours, and What changes shows base, ours and theirs.
 
 ## Corrigido
 

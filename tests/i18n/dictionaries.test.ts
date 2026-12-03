@@ -209,6 +209,9 @@ describe('dictionaries', () => {
       // "Commits" is the git term in both languages, and "…" is a symbol (the History window, #3219).
       'history.listLabel',
       'history.summary.pending',
+      // "Base" (the common ancestor of a git merge) is the same word in both languages (the review of a merge proposal, #3231).
+      'review.merge.diff.before',
+      'review.merge.what.base',
       // The product name is "Mapping" in both languages.
       'app.title',
       'editor.appName',

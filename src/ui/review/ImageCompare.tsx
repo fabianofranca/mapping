@@ -3,6 +3,7 @@ import { t } from '../../i18n';
 import type { DisplayImage } from '../../store/displayImages';
 import { Segmented } from '../controls';
 import { Icon } from '../icons';
+import { reviewKey } from './mergeText';
 
 // Before/after comparison of a replaced image (HANDOFF-PROPOSALS 2.1, ImageCompare): side by side,
 // slide (default) and overlay. The handle is a `role="slider"` (← → move it; in Slide mode the
@@ -61,6 +62,8 @@ interface ImageCompareProps {
   readonly beforeName: string;
   readonly afterName: string;
   readonly initialMode?: CompareMode;
+  /** A merge proposal: the sides read Ours and Theirs. */
+  readonly merge?: boolean;
 }
 
 export function ImageCompare({
@@ -69,6 +72,7 @@ export function ImageCompare({
   beforeName,
   afterName,
   initialMode = 'slide',
+  merge = false,
 }: ImageCompareProps) {
   const [mode, setMode] = useState<CompareMode>(initialMode);
   const [value, setValue] = useState(50);
@@ -110,8 +114,8 @@ export function ImageCompare({
     target.addEventListener('pointercancel', stop);
   };
 
-  const beforeLabel = t('review.compare.before', { name: beforeName });
-  const afterLabel = t('review.compare.after', { name: afterName });
+  const beforeLabel = t(reviewKey(merge, 'compare.before'), { name: beforeName });
+  const afterLabel = t(reviewKey(merge, 'compare.after'), { name: afterName });
 
   return (
     <div class="image-compare">
@@ -130,14 +134,18 @@ export function ImageCompare({
           <figure>
             <BitmapCanvas image={before} label={beforeLabel} />
             <figcaption>
-              <span class="image-compare-tag">{t('review.compare.beforeTag')}</span>
+              <span class="image-compare-tag">
+                {t(reviewKey(merge, 'compare.beforeTag'))}
+              </span>
               {beforeName}
             </figcaption>
           </figure>
           <figure>
             <BitmapCanvas image={after} label={afterLabel} />
             <figcaption>
-              <span class="image-compare-tag">{t('review.compare.afterTag')}</span>
+              <span class="image-compare-tag">
+                {t(reviewKey(merge, 'compare.afterTag'))}
+              </span>
               {afterName}
             </figcaption>
           </figure>
@@ -158,10 +166,10 @@ export function ImageCompare({
             <BitmapCanvas image={before} label={beforeLabel} />
           </div>
           <span class="image-compare-tag image-compare-tag-start">
-            {t('review.compare.beforeTag')}
+            {t(reviewKey(merge, 'compare.beforeTag'))}
           </span>
           <span class="image-compare-tag image-compare-tag-end">
-            {t('review.compare.afterTag')}
+            {t(reviewKey(merge, 'compare.afterTag'))}
           </span>
           {mode === 'slide' && (
             <span class="image-compare-line" style={{ left: `${value}%` }} />
@@ -172,15 +180,16 @@ export function ImageCompare({
             role="slider"
             tabIndex={0}
             aria-label={t(
-              mode === 'slide' ? 'review.compare.handle' : 'review.compare.blend',
+              reviewKey(merge, mode === 'slide' ? 'compare.handle' : 'compare.blend'),
             )}
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={value}
             aria-valuetext={t(
-              mode === 'slide'
-                ? 'review.compare.valueTextBefore'
-                : 'review.compare.valueText',
+              reviewKey(
+                merge,
+                mode === 'slide' ? 'compare.valueTextBefore' : 'compare.valueText',
+              ),
               { value },
             )}
             onKeyDown={onKeyDown}
@@ -191,7 +200,7 @@ export function ImageCompare({
       )}
       {mode !== 'side' && (
         <p class="muted image-compare-names">
-          {t('review.compare.names', { before: beforeName, after: afterName })}
+          {t(reviewKey(merge, 'compare.names'), { before: beforeName, after: afterName })}
         </p>
       )}
     </div>

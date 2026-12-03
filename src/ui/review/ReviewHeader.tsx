@@ -27,6 +27,7 @@ import { OpenMarkContext } from './ChangeMark';
 import { DecisionControl, type DecisionValue } from './DecisionControl';
 import { DecisionMark } from './DecisionMark';
 import { Flag } from './Flag';
+import { proposalKey } from './mergeText';
 import { removalFlag, removalListShown } from './removalState';
 import { formatFullDate } from './format';
 import { NoteField, useHasNote } from './NoteField';
@@ -700,7 +701,7 @@ function DecisionHeader({ target, whole = null }: ReviewHeaderProps) {
       />
       {ids.length > 1 && (
         <p class="review-hint muted">
-          {t('review.details.decideHint', { count: ids.length })}
+          {t(proposalKey(names.proposal, 'details.decideHint'), { count: ids.length })}
         </p>
       )}
       <IssueNotices target={target} ids={ids} open={open} />
