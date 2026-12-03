@@ -11,3 +11,4 @@ export {
 } from './resolveSpacing';
 export * from './merge';
 export * from './draft';
+export * from './search';
