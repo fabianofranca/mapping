@@ -177,4 +177,4 @@ Of the 5 blocks: total cost US$ 72.33 and median US$ 13.19; final context from 4
 
 **Previous baseline (3 blocks; time measured per block, stage #482, commit `159f46d`):** block 1 43:44, block 2 36:33 (with the visual pass) and block 3 33:52 ([summary](https://github.com/fabianofranca/mapping/issues/485#issuecomment-6643772361)); that of stage #424 was 47:18, 35:13 and 38:11 ([summary](https://github.com/fabianofranca/mapping/issues/424)). Indicative goal of 45 min, not a failure criterion.
 
-**R56 (#2144):** block 1, 185 steps. **R60 (#3132):** block 6, 178. **R58 (#3136):** block 7, 177 (the cap rose to 245,000).
+**R56 (#2144):** block 1, 185 steps. **R60 (#3132):** block 6, 178. **R58 (#3136):** block 7, 177 (the cap rose to 245,000). **R84 (#3219, GH5):** block 8 (the one with the most room, 228,245 characters before it), 182 steps: R84 adds 14 steps and about 12 thousand characters and the block measures 240,430 against the 245,000 cap; the base ceiling (`MAX_BLOCK_BASE_CHARS`) rose by 1,000 (to 47,000) for the History map and the `data-history-*` line of appendix A. R84 needs no section 6 and no MCP.

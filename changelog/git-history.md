@@ -8,4 +8,6 @@
 
 ## Alterado
 
+- **Test script R84 (GH5):** "Project history from git" (14 steps with its own visual pass) joins the manual guide and the cloud round, in block 8; nothing in the app changes.
+
 - **`dist/index.html` ceiling (GH4):** the ceiling rose 64 KiB, from 3014656 to 3080192, by the budget rule; above the limits, `bug` #3730 for the owner to review.
