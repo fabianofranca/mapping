@@ -49,7 +49,7 @@ describe('bug #2704 — child notices follow the coordinator through every switc
   });
 
   it('the Channel makes the child follow the pointer before sending, with a hop limit', () => {
-    expect(channel).toContain('`get_session`');
+    expect(channel).toContain('`read-session`');
     expect(channel).toContain('title');
     expect(channel).toContain('replaced by <id>');
     expect(channel).toMatch(/up to 8 hops/);
