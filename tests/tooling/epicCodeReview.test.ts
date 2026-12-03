@@ -157,13 +157,19 @@ describe('CA1 — the round finds the issue by listing, one attempt per reviewer
     expect(howItRuns).toContain('The automatic review failed');
   });
 
+  it('"How it runs" keeps the recreate-the-coordinator sentence well formed', () => {
+    expect(howItRuns).toMatch(
+      /or disappears\. Updating a schedule \(`schedule-recurring`\) does not change its session, so:/,
+    );
+  });
+
   it('"How it runs" says `main` only accepts a merge commit', () => {
     expect(howItRuns).toContain('only accepts a merge commit');
   });
 
   it('"How it runs" says only the conversation of the coordinator changes the prompt', () => {
     expect(howItRuns).toContain('Dono: aplicar este prompt no CR por épico');
-    expect(howItRuns).not.toContain('updates it (`schedule-recurring`) in the same epic');
+    expect(howItRuns).not.toMatch(/updates it \([^)]*\) in the same epic/);
   });
 
   it('the "Known limitations" record the trigger criterion, the search and the script', () => {
