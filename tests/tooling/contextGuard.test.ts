@@ -924,14 +924,15 @@ describe('CH1 — the "Session switch" section of the implementar-fila skill (de
   it('the first paragraph cites the hook, the 320 thousand and the same-turn switch', () => {
     expect(first).toContain('scripts/ci/contextGuard.mjs');
     expect(first).toContain(`${COORD_TRIGGER / 1000} thousand`);
-    expect(first).toContain('counts as "above 35%"');
+    expect(first).toContain('counts as "above the limit"');
     expect(first).toContain('same turn');
     expect(first).toContain('after the lineage check');
-    expect(first).toContain('painel.py context <folder> --medir --max <max_tokens>');
+    expect(first).toContain('painel.py context <folder> --medir --threshold <n>');
   });
 
   it('"New skill on main" keeps the cheap check with the context above 35% or the hook notice, and reads only the touched switch rules', () => {
-    expect(newSkill).toContain('above 35%');
+    expect(newSkill).toContain('above the limit');
+    expect(newSkill).not.toContain('35%');
     expect(newSkill).toContain("hook's notice");
     expect(newSkill).not.toContain('skip this check entirely');
     expect(newSkill).toContain(
