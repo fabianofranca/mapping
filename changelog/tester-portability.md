@@ -2,4 +2,4 @@
 
 ## Alterado
 
-- Records opened with the epic; each phase adds its own item.
+- The cloud tester's helpers find Chrome at `/opt/pw-browsers/chromium` or `/usr/bin/google-chrome` (or `CLOUD_UP_CHROME`), start it with `LANGUAGE=pt_BR:pt` themselves, and the GTK autocomplete list is found with Google Chrome too.
