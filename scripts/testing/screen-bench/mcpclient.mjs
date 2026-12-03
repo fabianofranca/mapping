@@ -26,7 +26,9 @@ export class McpClient {
     });
     this.child.stdout.setEncoding('utf8');
     this.child.stdout.on('data', (chunk) => this.onData(chunk));
-    this.child.on('error', (error) => this.onExit(`cannot start ${this.command}: ${error.message}`));
+    this.child.on('error', (error) =>
+      this.onExit(`cannot start ${this.command}: ${error.message}`),
+    );
     this.child.on('close', (code) => this.onExit(`server ended (code ${code})`));
     const init = await this.request('initialize', {
       protocolVersion: '2024-11-05',
@@ -54,7 +56,8 @@ export class McpClient {
       if (!waiting) continue;
       this.pending.delete(msg.id);
       clearTimeout(waiting.timer);
-      if (msg.error) waiting.reject(new Error(`MCP error ${msg.error.code}: ${msg.error.message}`));
+      if (msg.error)
+        waiting.reject(new Error(`MCP error ${msg.error.code}: ${msg.error.message}`));
       else waiting.resolve(msg.result);
     }
   }
@@ -107,7 +110,8 @@ export class McpClient {
     const images = content
       .filter((c) => c.type === 'image')
       .map((c) => ({ mimeType: c.mimeType, data: c.data }));
-    const isError = result?.isError === true || (data && typeof data === 'object' && 'error' in data);
+    const isError =
+      result?.isError === true || (data && typeof data === 'object' && 'error' in data);
     return { isError: Boolean(isError), text, data, images };
   }
 

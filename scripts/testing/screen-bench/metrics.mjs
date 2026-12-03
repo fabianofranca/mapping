@@ -130,7 +130,8 @@ export function lastProposal(calls) {
       title: call.args.title ?? null,
       description: call.args.description ?? null,
       operations: Array.isArray(call.args.operations) ? call.args.operations : null,
-      operationsFile: typeof call.args.operationsFile === 'string' ? call.args.operationsFile : null,
+      operationsFile:
+        typeof call.args.operationsFile === 'string' ? call.args.operationsFile : null,
       ref: data.proposal?.ref ?? null,
       project: call.args.project ?? null,
       containers: (Array.isArray(data.created) ? data.created : [])
@@ -173,7 +174,9 @@ export function processMetrics(calls, { costUsd = null, durationMs = null } = {}
     rounds: calls.filter((c) => c.name === 'plan_changes').length,
     libraryReads: calls.filter((c) => LIBRARY_READS.has(c.name)).length,
     toolErrors: calls.filter((c) => c.isError).length,
-    proposals: calls.filter((c) => c.name === 'propose_changes' && c.answered && !c.isError).length,
+    proposals: calls.filter(
+      (c) => c.name === 'propose_changes' && c.answered && !c.isError,
+    ).length,
     proposed: proposal !== null,
     durationMs: durationMs ?? Math.max(0, ended - started),
     costUsd,
@@ -184,9 +187,13 @@ export function processMetrics(calls, { costUsd = null, durationMs = null } = {}
 export function overflowCount(proposal) {
   if (!proposal) return null;
   const inWarnings = proposal.warnings.filter(
-    (w) => w?.code === 'component-overflow' || w?.issues?.some?.((i) => i?.code === 'component-overflow'),
+    (w) =>
+      w?.code === 'component-overflow' ||
+      w?.issues?.some?.((i) => i?.code === 'component-overflow'),
   ).length;
-  return proposal.issues.filter((i) => i.code === 'component-overflow').length + inWarnings;
+  return (
+    proposal.issues.filter((i) => i.code === 'component-overflow').length + inWarnings
+  );
 }
 
 /** The `overflow` criterion, computed from the log: 2 none, 1 exactly one, 0 more or no proposal. */
@@ -222,9 +229,14 @@ function multiset(types) {
 export function wrongComponents(builtTypes, keyTypes) {
   const built = multiset(builtTypes);
   let matched = 0;
-  for (const [type, count] of multiset(keyTypes)) matched += Math.min(count, built.get(type) ?? 0);
+  for (const [type, count] of multiset(keyTypes))
+    matched += Math.min(count, built.get(type) ?? 0);
   const regions = keyTypes.length;
-  return { regions, wrong: regions - matched, share: regions === 0 ? null : (regions - matched) / regions };
+  return {
+    regions,
+    wrong: regions - matched,
+    share: regions === 0 ? null : (regions - matched) / regions,
+  };
 }
 
 /**
@@ -281,7 +293,12 @@ export function parseReview(text, rubric, expectedStates) {
   const json = extractJson(text);
   const scores = {};
   const reasons = {};
-  if (!json || typeof json !== 'object' || typeof json.scores !== 'object' || json.scores === null) {
+  if (
+    !json ||
+    typeof json !== 'object' ||
+    typeof json.scores !== 'object' ||
+    json.scores === null
+  ) {
     return { ok: false, scores, reasons, errors: ['the answer has no `scores` object'] };
   }
   for (const id of reviewedCriteria(rubric, expectedStates)) {
@@ -326,7 +343,10 @@ export function pairScores({ review, proposal, expectedStates, rubric }) {
 export function totals(pairs, rubric) {
   const libraries = {};
   for (const pair of pairs) {
-    const lib = (libraries[pair.library] ??= { criteria: {}, total: { score: 0, max: 0 } });
+    const lib = (libraries[pair.library] ??= {
+      criteria: {},
+      total: { score: 0, max: 0 },
+    });
     for (const { id } of rubric.criteria) {
       const value = pair.scores[id];
       const slot = (lib.criteria[id] ??= { score: 0, max: 0 });
@@ -349,7 +369,8 @@ export function compare(a, b) {
   const rows = [];
   const libs = Object.keys(b.libraries ?? {}).filter((l) => a.libraries?.[l]);
   const criteria = new Set();
-  for (const l of libs) for (const id of Object.keys(b.libraries[l].criteria)) criteria.add(id);
+  for (const l of libs)
+    for (const id of Object.keys(b.libraries[l].criteria)) criteria.add(id);
   for (const l of libs) {
     for (const id of [...criteria, 'total']) {
       const before = id === 'total' ? a.libraries[l].total : a.libraries[l].criteria[id];
@@ -371,7 +392,10 @@ export function compare(a, b) {
   for (const row of rows) {
     if (row.criterion === 'total') continue;
     const others = rows.filter(
-      (r) => r.criterion === row.criterion && r.library !== row.library && r.criterion !== 'total',
+      (r) =>
+        r.criterion === row.criterion &&
+        r.library !== row.library &&
+        r.criterion !== 'total',
     );
     row.uneven = row.moved && others.length > 0 && others.some((o) => !o.moved);
   }
@@ -397,7 +421,9 @@ export function renderTable(result, rubric) {
     });
     return `| ${names.get(id)} | ${cells.join(' | ')} |`;
   });
-  const total = libs.map((l) => `**${result.libraries[l].total.score}/${result.libraries[l].total.max}**`);
+  const total = libs.map(
+    (l) => `**${result.libraries[l].total.score}/${result.libraries[l].total.max}**`,
+  );
   return [header, rule, ...rows, `| **Total** | ${total.join(' | ')} |`].join('\n');
 }
 
@@ -405,7 +431,10 @@ export function renderTable(result, rubric) {
 export function renderComparison(comparison) {
   const libs = comparison.libraries;
   const ids = [...new Set(comparison.rows.map((r) => r.criterion))];
-  const lines = [`| Criterion | ${libs.join(' | ')} |`, `| --- | ${libs.map(() => '---').join(' | ')} |`];
+  const lines = [
+    `| Criterion | ${libs.join(' | ')} |`,
+    `| --- | ${libs.map(() => '---').join(' | ')} |`,
+  ];
   for (const id of ids) {
     const cells = libs.map((l) => {
       const r = comparison.rows.find((x) => x.library === l && x.criterion === id);
@@ -416,9 +445,12 @@ export function renderComparison(comparison) {
     });
     lines.push(`| ${id} | ${cells.join(' | ')} |`);
   }
-  const list = (rows) => (rows.length ? rows.map((r) => `${r.library}/${r.criterion}`).join(', ') : 'none');
+  const list = (rows) =>
+    rows.length ? rows.map((r) => `${r.library}/${r.criterion}`).join(', ') : 'none';
   lines.push('', `Moved (+${MOVED_AT} or more): ${list(comparison.moved)}`);
-  lines.push(`Uneven (moved on one library, not on the other): ${list(comparison.uneven)}`);
+  lines.push(
+    `Uneven (moved on one library, not on the other): ${list(comparison.uneven)}`,
+  );
   lines.push(`Dropped: ${list(comparison.dropped)}`);
   return lines.join('\n');
 }

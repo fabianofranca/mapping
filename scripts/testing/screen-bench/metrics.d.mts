@@ -106,7 +106,10 @@ export interface WrongComponent {
 export function parseLog(text: string): LogEntry[];
 export function toolCalls(entries: LogEntry[]): ToolCall[];
 export function lastProposal(calls: ToolCall[]): Proposal | null;
-export function outcome(calls: ToolCall[], flags?: { timedOut?: boolean; builderError?: boolean }): Outcome;
+export function outcome(
+  calls: ToolCall[],
+  flags?: { timedOut?: boolean; builderError?: boolean },
+): Outcome;
 export function processMetrics(
   calls: ToolCall[],
   extra?: { costUsd?: number | null; durationMs?: number | null },
@@ -124,7 +127,12 @@ export function parseReview(
   text: string,
   rubric: Rubric,
   expectedStates: string[],
-): { ok: boolean; scores: Record<string, number>; reasons: Record<string, string>; errors: string[] };
+): {
+  ok: boolean;
+  scores: Record<string, number>;
+  reasons: Record<string, string>;
+  errors: string[];
+};
 export function pairScores(input: {
   review: Record<string, number> | null;
   proposal: PlanOnly | null;
@@ -135,6 +143,12 @@ export function totals(
   pairs: Array<{ case: string; library: string; scores: Record<string, number | null> }>,
   rubric: Rubric,
 ): Record<string, LibraryTotals>;
-export function compare(a: { libraries: Record<string, LibraryTotals> }, b: { libraries: Record<string, LibraryTotals> }): Comparison;
-export function renderTable(result: { libraries: Record<string, LibraryTotals> }, rubric: Rubric): string;
+export function compare(
+  a: { libraries: Record<string, LibraryTotals> },
+  b: { libraries: Record<string, LibraryTotals> },
+): Comparison;
+export function renderTable(
+  result: { libraries: Record<string, LibraryTotals> },
+  rubric: Rubric,
+): string;
 export function renderComparison(comparison: Comparison): string;

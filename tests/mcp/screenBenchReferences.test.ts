@@ -11,8 +11,11 @@ import { connect, type Connection } from './workspace';
 // an error or an overflow on the library it is drawn with, and `render_container` draws it, as `prepare` does.
 
 const BENCH = resolve('scripts/testing/screen-bench');
-const cases: Array<{ id: string; kind: string; reference?: { name: string; drawnWith: string; operations: string } }> =
-  JSON.parse(readFileSync(join(BENCH, 'cases.json'), 'utf8'));
+const cases: Array<{
+  id: string;
+  kind: string;
+  reference?: { name: string; drawnWith: string; operations: string };
+}> = JSON.parse(readFileSync(join(BENCH, 'cases.json'), 'utf8'));
 const references = cases.filter((c) => c.kind === 'reference');
 
 let root: string;
@@ -46,7 +49,10 @@ describe.each(references)('reference $id', (c) => {
   const batch =
     ref.drawnWith === 'notes'
       ? operations
-      : [{ op: 'apply_specialization', file: `specializations/${ref.drawnWith}` }, ...operations];
+      : [
+          { op: 'apply_specialization', file: `specializations/${ref.drawnWith}` },
+          ...operations,
+        ];
 
   async function project(): Promise<string> {
     const name = `ref-${++counter}`;
@@ -56,12 +62,17 @@ describe.each(references)('reference $id', (c) => {
 
   it(`${ref.name}: plans without an error or an overflow, and with no warning but the wireframe's sizes`, async () => {
     const name = await project();
-    const planned = ok(await mcp.call<Plan>('plan_changes', { project: name, operations: batch }));
+    const planned = ok(
+      await mcp.call<Plan>('plan_changes', { project: name, operations: batch }),
+    );
     expect(planned.errors ?? []).toEqual([]);
     expect(planned.valid).toBe(true);
     // The wireframe's text and lines give a size that their materialization overrides: that is the only warning allowed.
-    const codes = (planned.warnings as { code: string }[] | undefined)?.map((w) => w.code) ?? [];
-    expect(codes.filter((code) => code !== 'ignored-argument' || ref.drawnWith !== 'notes')).toEqual([]);
+    const codes =
+      (planned.warnings as { code: string }[] | undefined)?.map((w) => w.code) ?? [];
+    expect(
+      codes.filter((code) => code !== 'ignored-argument' || ref.drawnWith !== 'notes'),
+    ).toEqual([]);
     expect(planned.issues.new).toEqual([]);
   });
 
@@ -87,6 +98,8 @@ describe.each(references)('reference $id', (c) => {
     expect(types).toEqual(new Set([ref.drawnWith]));
     expect(text).not.toContain('team');
     for (const written of cases.filter((x) => x.kind === 'request'))
-      expect(text).not.toContain(String((written as { request?: string }).request).toLowerCase());
+      expect(text).not.toContain(
+        String((written as { request?: string }).request).toLowerCase(),
+      );
   });
 });

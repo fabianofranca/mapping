@@ -84,7 +84,11 @@ const writeJson = (file, value) => {
   mkdirSync(path.dirname(file), { recursive: true });
   writeFileSync(file, JSON.stringify(value, null, 2) + '\n');
 };
-const slug = (text) => String(text).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const slug = (text) =>
+  String(text)
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
 
 function loadData() {
   const cases = readJson(path.join(HERE, 'cases.json'));
@@ -106,18 +110,24 @@ function context(options) {
       options['builder-cmd'] ?? (dry ? DRY_BUILDER_TEMPLATE : BUILDER_TEMPLATE),
     reviewerTemplate:
       options['reviewer-cmd'] ?? (dry ? DRY_REVIEWER_TEMPLATE : REVIEWER_TEMPLATE),
-    timeoutMs: Number(options['timeout-seconds'] ?? Number(options['timeout-minutes'] ?? DEFAULT_TIMEOUT_MINUTES) * 60) * 1000,
+    timeoutMs:
+      Number(
+        options['timeout-seconds'] ??
+          Number(options['timeout-minutes'] ?? DEFAULT_TIMEOUT_MINUTES) * 60,
+      ) * 1000,
     parallel: Math.max(1, Number(options.parallel ?? 3)),
   };
 }
 
 /** The pairs to work on: every case on every library, narrowed by `--case` and `--library`. */
 function pairsOf(ctx, cases) {
-  const only = (list, key) => (ctx.options[key] ? list.filter((x) => x.id === ctx.options[key]) : list);
+  const only = (list, key) =>
+    ctx.options[key] ? list.filter((x) => x.id === ctx.options[key]) : list;
   const chosenCases = only(cases, 'case');
   const chosenLibraries = only(LIBRARIES, 'library');
   if (chosenCases.length === 0) throw new UsageError(`no case "${ctx.options.case}"`);
-  if (chosenLibraries.length === 0) throw new UsageError(`no library "${ctx.options.library}"`);
+  if (chosenLibraries.length === 0)
+    throw new UsageError(`no library "${ctx.options.library}"`);
   return chosenCases.flatMap((c) =>
     chosenLibraries.map((library) => ({
       case: c,
@@ -141,7 +151,10 @@ function splitCommand(template, values = {}) {
 /** Runs a command with the text on stdin; resolves with `{ code, stdout, stderr, timedOut }`. */
 function runCommand(words, { cwd, input, timeoutMs }) {
   return new Promise((resolve) => {
-    const child = spawn(words[0], words.slice(1), { cwd, stdio: ['pipe', 'pipe', 'pipe'] });
+    const child = spawn(words[0], words.slice(1), {
+      cwd,
+      stdio: ['pipe', 'pipe', 'pipe'],
+    });
     let stdout = '';
     let stderr = '';
     let timedOut = false;
@@ -193,17 +206,38 @@ async function pool(items, size, task) {
 
 /** The server command in the workspace: the real one, or the stand-in of `--dry-run`. */
 function serverCommand(ctx) {
-  if (ctx.dry) return { command: process.execPath, args: [path.join(HERE, 'dry-run.mjs'), 'server'] };
+  if (ctx.dry)
+    return {
+      command: process.execPath,
+      args: [path.join(HERE, 'dry-run.mjs'), 'server'],
+    };
   return {
     command: process.execPath,
-    args: ['tools/mapping-mcp.js', '--root', 'projects', '--root', 'specializations', '--scratch', 'scratch'],
+    args: [
+      'tools/mapping-mcp.js',
+      '--root',
+      'projects',
+      '--root',
+      'specializations',
+      '--scratch',
+      'scratch',
+    ],
   };
 }
 
 async function withServer(ctx, task, { roots } = {}) {
   const server = serverCommand(ctx);
-  const args = roots ? ['tools/mapping-mcp.js', ...roots.flatMap((r) => ['--root', r]), '--scratch', 'scratch'] : server.args;
-  const client = new McpClient(server.command, ctx.dry ? server.args : args, { cwd: ctx.workspace });
+  const args = roots
+    ? [
+        'tools/mapping-mcp.js',
+        ...roots.flatMap((r) => ['--root', r]),
+        '--scratch',
+        'scratch',
+      ]
+    : server.args;
+  const client = new McpClient(server.command, ctx.dry ? server.args : args, {
+    cwd: ctx.workspace,
+  });
   await client.start();
   try {
     return await task(client);
@@ -228,20 +262,29 @@ const state = (ctx) => readJson(path.join(ctx.work, 'state.json'));
 // prepare
 
 function must(result, what) {
-  if (result.status !== 0) throw new Error(`${what} failed:\n${result.stderr || result.stdout}`);
+  if (result.status !== 0)
+    throw new Error(`${what} failed:\n${result.stderr || result.stdout}`);
 }
 
 function buildWorkspace(ctx) {
   const release = path.join(ctx.work, 'release');
-  must(spawnSync('npm', ['run', 'build:mcp'], { cwd: REPO, encoding: 'utf8' }), 'npm run build:mcp');
+  must(
+    spawnSync('npm', ['run', 'build:mcp'], { cwd: REPO, encoding: 'utf8' }),
+    'npm run build:mcp',
+  );
   mkdirSync(release, { recursive: true });
   must(
-    spawnSync(process.execPath, ['scripts/release/workspaceAssets.mjs', release], { cwd: REPO, encoding: 'utf8' }),
+    spawnSync(process.execPath, ['scripts/release/workspaceAssets.mjs', release], {
+      cwd: REPO,
+      encoding: 'utf8',
+    }),
     'workspaceAssets.mjs',
   );
   for (const name of ['mapping-mcp.js', 'mapping-signature.mjs']) {
     cpSync(path.join(REPO, 'dist-mcp', name), path.join(release, name));
-    const hash = createHash('sha256').update(readFileSync(path.join(release, name))).digest('hex');
+    const hash = createHash('sha256')
+      .update(readFileSync(path.join(release, name)))
+      .digest('hex');
     writeFileSync(path.join(release, `${name}.sha256`), `${hash}  ${name}\n`);
   }
   cpSync(path.join(REPO, 'examples/workspace'), ctx.workspace, { recursive: true });
@@ -254,7 +297,8 @@ function buildWorkspace(ctx) {
 }
 
 function bareWorkspace(ctx) {
-  for (const dir of ['projects', 'specializations', 'scratch']) mkdirSync(path.join(ctx.workspace, dir), { recursive: true });
+  for (const dir of ['projects', 'specializations', 'scratch'])
+    mkdirSync(path.join(ctx.workspace, dir), { recursive: true });
 }
 
 function writeMcpConfig(ctx, file, log) {
@@ -263,7 +307,13 @@ function writeMcpConfig(ctx, file, log) {
     mcpServers: {
       mapping: {
         command: process.execPath,
-        args: [path.join(HERE, 'recorder.mjs'), log, '--', server.command, ...server.args],
+        args: [
+          path.join(HERE, 'recorder.mjs'),
+          log,
+          '--',
+          server.command,
+          ...server.args,
+        ],
       },
     },
   };
@@ -283,12 +333,25 @@ async function drawReferences(ctx, cases) {
       for (const c of cases.filter((x) => x.kind === 'reference')) {
         const ref = c.reference;
         const operations = readJson(path.join(HERE, ref.operations));
-        const batch = ref.drawnWith === 'notes' ? operations : [{ op: 'apply_specialization', file: ref.drawnWith }, ...operations];
-        const created = await client.call('create_project', { path: `ref-${c.id}`, name: `ref-${c.id}`, root: refsRoot });
-        if (created.isError) throw new Error(`create_project ref-${c.id}: ${created.text}`);
-        const image = await client.call('render_container', { project: path.join(refsRoot, `ref-${c.id}`), ref: '$ref', operations: batch });
+        const batch =
+          ref.drawnWith === 'notes'
+            ? operations
+            : [{ op: 'apply_specialization', file: ref.drawnWith }, ...operations];
+        const created = await client.call('create_project', {
+          path: `ref-${c.id}`,
+          name: `ref-${c.id}`,
+          root: refsRoot,
+        });
+        if (created.isError)
+          throw new Error(`create_project ref-${c.id}: ${created.text}`);
+        const image = await client.call('render_container', {
+          project: path.join(refsRoot, `ref-${c.id}`),
+          ref: '$ref',
+          operations: batch,
+        });
         const png = image.images[0];
-        if (image.isError || !png) throw new Error(`drawing reference ${c.id}: ${image.text}`);
+        if (image.isError || !png)
+          throw new Error(`drawing reference ${c.id}: ${image.text}`);
         writeFileSync(path.join(refs, `${c.id}.png`), Buffer.from(png.data, 'base64'));
         drawn.push(c.id);
       }
@@ -304,9 +367,18 @@ async function prepare(ctx) {
   mkdirSync(ctx.work, { recursive: true });
   if (ctx.dry) bareWorkspace(ctx);
   else buildWorkspace(ctx);
-  for (const lib of LIBRARIES) cpSync(path.join(REPO, lib.dir), path.join(ctx.workspace, 'specializations', lib.id), { recursive: true });
+  for (const lib of LIBRARIES)
+    cpSync(
+      path.join(REPO, lib.dir),
+      path.join(ctx.workspace, 'specializations', lib.id),
+      { recursive: true },
+    );
   const drawn = await drawReferences(ctx, cases);
-  writeMcpConfig(ctx, path.join(ctx.workspace, '.mcp.json'), path.join(ctx.work, 'default.jsonl'));
+  writeMcpConfig(
+    ctx,
+    path.join(ctx.workspace, '.mcp.json'),
+    path.join(ctx.work, 'default.jsonl'),
+  );
   const info = {
     preparedAt: new Date().toISOString(),
     commit: git(['rev-parse', 'HEAD']),
@@ -315,7 +387,9 @@ async function prepare(ctx) {
     dryRun: ctx.dry,
   };
   writeJson(path.join(ctx.work, 'state.json'), info);
-  console.log(`prepared ${ctx.workspace}\ncommit ${info.commit}${info.dirty ? ' (uncommitted changes)' : ''}, MCP ${info.mcpVersion}, references drawn: ${drawn.join(', ')}`);
+  console.log(
+    `prepared ${ctx.workspace}\ncommit ${info.commit}${info.dirty ? ' (uncommitted changes)' : ''}, MCP ${info.mcpVersion}, references drawn: ${drawn.join(', ')}`,
+  );
 }
 
 // --------------------------------------------------------------------------------------------------
@@ -343,7 +417,11 @@ async function runPair(ctx, pair) {
   const config = path.join(pair.dir, 'mcp.json');
   writeMcpConfig(ctx, config, log);
   await withServer(ctx, async (client) => {
-    const made = await client.call('create_project', { path: pair.project, name: pair.project, root: 'projects' });
+    const made = await client.call('create_project', {
+      path: pair.project,
+      name: pair.project,
+      root: 'projects',
+    });
     if (made.isError) throw new Error(`create_project ${pair.project}: ${made.text}`);
   });
   const prompt = builderPrompt(pair);
@@ -351,7 +429,11 @@ async function runPair(ctx, pair) {
   const words = splitCommand(ctx.builderTemplate, { mcpConfig: config });
   const started = Date.now();
   console.log(`run ${pair.name}`);
-  const out = await runCommand(words, { cwd: ctx.workspace, input: prompt, timeoutMs: ctx.timeoutMs });
+  const out = await runCommand(words, {
+    cwd: ctx.workspace,
+    input: prompt,
+    timeoutMs: ctx.timeoutMs,
+  });
   writeFileSync(path.join(pair.dir, 'builder.out.txt'), out.stdout);
   writeFileSync(path.join(pair.dir, 'builder.err.txt'), out.stderr);
   const reply = clientReply(out.stdout);
@@ -370,7 +452,8 @@ async function runPair(ctx, pair) {
 
 async function run(ctx) {
   const { cases } = loadData();
-  if (!existsSync(path.join(ctx.work, 'state.json'))) throw new UsageError('run `prepare` first');
+  if (!existsSync(path.join(ctx.work, 'state.json')))
+    throw new UsageError('run `prepare` first');
   await pool(pairsOf(ctx, cases), ctx.parallel, (pair) => runPair(ctx, pair));
 }
 
@@ -380,13 +463,16 @@ async function run(ctx) {
 function findOperationsFile(ctx, file) {
   const candidates = path.isAbsolute(file)
     ? [file]
-    : ['projects', 'specializations', 'scratch', '.'].map((root) => path.join(ctx.workspace, root, file));
+    : ['projects', 'specializations', 'scratch', '.'].map((root) =>
+        path.join(ctx.workspace, root, file),
+      );
   return candidates.find((candidate) => existsSync(candidate));
 }
 
 function operationsOf(ctx, proposal) {
   if (proposal.operations) return proposal.operations;
-  const file = proposal.operationsFile && findOperationsFile(ctx, proposal.operationsFile);
+  const file =
+    proposal.operationsFile && findOperationsFile(ctx, proposal.operationsFile);
   if (!file) return [];
   const parsed = readJson(file);
   return Array.isArray(parsed) ? parsed : (parsed.operations ?? []);
@@ -410,7 +496,12 @@ async function drawProposal(ctx, pair, proposal) {
         if (answer.isError || !png) continue;
         const name = `${index + 1}-${slug(container.alias ?? 'container')}${mode ? `-${mode}` : ''}.png`;
         writeFileSync(path.join(dir, name), Buffer.from(png.data, 'base64'));
-        drawings.push({ container: container.ref, alias: container.alias, mode, file: `drawings/${name}` });
+        drawings.push({
+          container: container.ref,
+          alias: container.alias,
+          mode,
+          file: `drawings/${name}`,
+        });
       }
     }
   });
@@ -430,20 +521,29 @@ async function collectPair(ctx, pair) {
   writeJson(file, {
     case: pair.case.id,
     library: pair.library.id,
-    outcome: metrics.outcome(calls, { timedOut: run.timedOut, builderError: run.builderError }),
+    outcome: metrics.outcome(calls, {
+      timedOut: run.timedOut,
+      builderError: run.builderError,
+    }),
     proposal: proposal && { ...proposal, operations },
     builtTypes: metrics.typesOf(operations),
     overflow: metrics.overflowCount(proposal),
     drawings,
-    process: metrics.processMetrics(calls, { costUsd: run.costUsd, durationMs: run.durationMs }),
+    process: metrics.processMetrics(calls, {
+      costUsd: run.costUsd,
+      durationMs: run.durationMs,
+    }),
   });
-  console.log(`collect ${pair.name}: ${metrics.outcome(calls, { timedOut: run.timedOut, builderError: run.builderError })}`);
+  console.log(
+    `collect ${pair.name}: ${metrics.outcome(calls, { timedOut: run.timedOut, builderError: run.builderError })}`,
+  );
 }
 
 async function collect(ctx) {
   const { cases } = loadData();
   for (const pair of pairsOf(ctx, cases)) {
-    if (!existsSync(path.join(pair.dir, 'run.json'))) console.log(`skip ${pair.name} (not run)`);
+    if (!existsSync(path.join(pair.dir, 'run.json')))
+      console.log(`skip ${pair.name} (not run)`);
     else await collectPair(ctx, pair);
   }
 }
@@ -455,7 +555,12 @@ async function componentList(ctx, library) {
   const text = await withServer(ctx, async (client) => {
     const answer = await client.call('list_components', { path: library.id });
     const list = answer.data?.components ?? [];
-    return list.map((c) => `- ${c.type}${c.name && c.name !== c.type ? ` (${c.name})` : ''}${c.layerName ? ` — layer ${c.layerName}` : ''}`).join('\n');
+    return list
+      .map(
+        (c) =>
+          `- ${c.type}${c.name && c.name !== c.type ? ` (${c.name})` : ''}${c.layerName ? ` — layer ${c.layerName}` : ''}`,
+      )
+      .join('\n');
   });
   return `Components of the library \`${library.id}\`:\n\n${text}\n`;
 }
@@ -463,7 +568,10 @@ async function componentList(ctx, library) {
 function reviewerPrompt(pair, files, rubric) {
   const c = pair.case;
   const expected = c.expectedStates;
-  const brief = c.kind === 'request' ? `Build ${c.request}.` : 'Build the screen shown in the image `reference.png`.';
+  const brief =
+    c.kind === 'request'
+      ? `Build ${c.request}.`
+      : 'Build the screen shown in the image `reference.png`.';
   const states = expected.length
     ? `The brief expects these states, each as its own container linked to the main one as a variant: ${expected.join(', ')}.`
     : 'No state is expected for this brief: do not score `states`.';
@@ -482,7 +590,10 @@ async function assembleReviewInput(ctx, pair, collected, rubric) {
   const files = ['rubric.json', 'operations.json', 'description.md', 'components.md'];
   writeJson(path.join(dir, 'rubric.json'), rubric);
   writeJson(path.join(dir, 'operations.json'), collected.proposal.operations);
-  writeFileSync(path.join(dir, 'description.md'), `# ${collected.proposal.title ?? ''}\n\n${collected.proposal.description ?? ''}\n`);
+  writeFileSync(
+    path.join(dir, 'description.md'),
+    `# ${collected.proposal.title ?? ''}\n\n${collected.proposal.description ?? ''}\n`,
+  );
   writeFileSync(path.join(dir, 'components.md'), await componentList(ctx, pair.library));
   for (const [i, drawing] of collected.drawings.entries()) {
     const name = `drawing-${i + 1}${drawing.mode ? `-${drawing.mode}` : ''}-${slug(drawing.alias ?? 'container')}.png`;
@@ -501,10 +612,19 @@ async function assembleReviewInput(ctx, pair, collected, rubric) {
 
 async function askReviewer(ctx, dir, prompt, rubric, expected) {
   const words = splitCommand(ctx.reviewerTemplate, {});
-  const out = await runCommand(words, { cwd: dir, input: prompt, timeoutMs: ctx.timeoutMs });
+  const out = await runCommand(words, {
+    cwd: dir,
+    input: prompt,
+    timeoutMs: ctx.timeoutMs,
+  });
   const reply = clientReply(out.stdout);
   const answer = typeof reply?.result === 'string' ? reply.result : out.stdout;
-  return { parsed: metrics.parseReview(answer, rubric, expected), costUsd: typeof reply?.total_cost_usd === 'number' ? reply.total_cost_usd : null, answer, code: out.code };
+  return {
+    parsed: metrics.parseReview(answer, rubric, expected),
+    costUsd: typeof reply?.total_cost_usd === 'number' ? reply.total_cost_usd : null,
+    answer,
+    code: out.code,
+  };
 }
 
 async function reviewPair(ctx, pair, rubric) {
@@ -512,7 +632,14 @@ async function reviewPair(ctx, pair, rubric) {
   if (existsSync(file)) return;
   const collected = readJson(path.join(pair.dir, 'collect.json'));
   if (collected.outcome !== 'proposed') {
-    writeJson(file, { ok: true, skipped: true, reason: `outcome ${collected.outcome}`, scores: null, reasons: {}, costUsd: 0 });
+    writeJson(file, {
+      ok: true,
+      skipped: true,
+      reason: `outcome ${collected.outcome}`,
+      scores: null,
+      reasons: {},
+      costUsd: 0,
+    });
     return console.log(`review ${pair.name}: no proposal, scores 0`);
   }
   const expected = pair.case.expectedStates;
@@ -536,14 +663,17 @@ async function reviewPair(ctx, pair, rubric) {
     costUsd: cost,
     answer: attempt.answer,
   });
-  console.log(`review ${pair.name}: ${attempt.parsed.ok ? 'ok' : 'INVALID'}${attempts.length > 1 ? ' (retry)' : ''}`);
+  console.log(
+    `review ${pair.name}: ${attempt.parsed.ok ? 'ok' : 'INVALID'}${attempts.length > 1 ? ' (retry)' : ''}`,
+  );
 }
 
 async function review(ctx) {
   const { cases, rubric } = loadData();
   const todo = [];
   for (const pair of pairsOf(ctx, cases)) {
-    if (!existsSync(path.join(pair.dir, 'collect.json'))) console.log(`skip ${pair.name} (not collected)`);
+    if (!existsSync(path.join(pair.dir, 'collect.json')))
+      console.log(`skip ${pair.name} (not collected)`);
     else todo.push(pair);
   }
   await pool(todo, ctx.parallel, (pair) => reviewPair(ctx, pair, rubric));
@@ -554,7 +684,9 @@ async function review(ctx) {
 
 function nextNumber(dir) {
   const numbers = existsSync(dir)
-    ? readdirSync(dir).flatMap((f) => (/^run-(\d+)-/.test(f) ? [Number(/^run-(\d+)-/.exec(f)[1])] : []))
+    ? readdirSync(dir).flatMap((f) =>
+        /^run-(\d+)-/.test(f) ? [Number(/^run-(\d+)-/.exec(f)[1])] : [],
+      )
     : [];
   return String(Math.max(0, ...numbers) + 1).padStart(2, '0');
 }
@@ -570,17 +702,30 @@ function gatherPairs(ctx, cases, rubric) {
     const collectFile = path.join(pair.dir, 'collect.json');
     const reviewFile = path.join(pair.dir, 'review.json');
     if (!existsSync(collectFile) || !existsSync(reviewFile)) {
-      missing.push(`${pair.name} (not ${existsSync(collectFile) ? 'reviewed' : 'collected'})`);
+      missing.push(
+        `${pair.name} (not ${existsSync(collectFile) ? 'reviewed' : 'collected'})`,
+      );
       continue;
     }
     const collected = readJson(collectFile);
     const reviewed = readJson(reviewFile);
     if (!reviewed.ok) {
-      missing.push(`${pair.name} (the review is invalid: ${reviewed.errors?.join('; ')})`);
+      missing.push(
+        `${pair.name} (the review is invalid: ${reviewed.errors?.join('; ')})`,
+      );
       continue;
     }
-    const proposal = collected.proposal && { ...collected.proposal, issues: collected.proposal.issues ?? [], warnings: collected.proposal.warnings ?? [] };
-    const scores = metrics.pairScores({ review: reviewed.scores, proposal, expectedStates: pair.case.expectedStates, rubric });
+    const proposal = collected.proposal && {
+      ...collected.proposal,
+      issues: collected.proposal.issues ?? [],
+      warnings: collected.proposal.warnings ?? [],
+    };
+    const scores = metrics.pairScores({
+      review: reviewed.scores,
+      proposal,
+      expectedStates: pair.case.expectedStates,
+      rubric,
+    });
     rows.push({ pair, collected, reviewed, scores });
   }
   return { rows, missing };
@@ -592,12 +737,20 @@ async function report(ctx) {
   const { cases, rubric } = loadData();
   const { rows, missing } = gatherPairs(ctx, cases, rubric);
   if (missing.length > 0) {
-    throw new Error(`cannot report: ${missing.length} pair(s) not ready:\n  ${missing.join('\n  ')}\nRun the missing commands (they resume).`);
+    throw new Error(
+      `cannot report: ${missing.length} pair(s) not ready:\n  ${missing.join('\n  ')}\nRun the missing commands (they resume).`,
+    );
   }
   const info = state(ctx);
   const sameLibraryRefs = rows.flatMap(({ pair, collected }) =>
     pair.case.kind === 'reference' && pair.case.reference.drawnWith === pair.library.id
-      ? [{ library: pair.library.id, built: collected.builtTypes ?? [], key: referenceKey(pair.case) }]
+      ? [
+          {
+            library: pair.library.id,
+            built: collected.builtTypes ?? [],
+            key: referenceKey(pair.case),
+          },
+        ]
       : [],
   );
   const builderUsd = rows.reduce((sum, r) => sum + (r.collected.process.costUsd ?? 0), 0);
@@ -611,7 +764,14 @@ async function report(ctx) {
     dryRun: info.dryRun,
     builder: { command: ctx.builderTemplate },
     reviewer: { command: ctx.reviewerTemplate },
-    libraries: metrics.totals(rows.map((r) => ({ case: r.pair.case.id, library: r.pair.library.id, scores: r.scores })), rubric),
+    libraries: metrics.totals(
+      rows.map((r) => ({
+        case: r.pair.case.id,
+        library: r.pair.library.id,
+        scores: r.scores,
+      })),
+      rubric,
+    ),
     wrongComponent: metrics.wrongComponentShare(sameLibraryRefs),
     cases: rows.map(({ pair, collected, reviewed, scores }) => ({
       case: pair.case.id,
@@ -621,7 +781,10 @@ async function report(ctx) {
       reasons: reviewed.reasons,
       overflow: collected.overflow,
       process: collected.process,
-      proposal: collected.proposal && { title: collected.proposal.title, ref: collected.proposal.ref },
+      proposal: collected.proposal && {
+        title: collected.proposal.title,
+        ref: collected.proposal.ref,
+      },
     })),
     cost: {
       builderUsd,
@@ -637,8 +800,12 @@ async function report(ctx) {
   writeJson(file, result);
   console.log(`wrote ${path.relative(process.cwd(), file)}\n`);
   console.log(metrics.renderTable(result, rubric));
-  console.log(`\nWrong-component share (references in the same library): ${JSON.stringify(result.wrongComponent)}`);
-  console.log(`Cost: $${result.cost.totalUsd.toFixed(2)} (builders $${builderUsd.toFixed(2)}, reviewers $${reviewerUsd.toFixed(2)}); duration of the builders: ${Math.round(result.durationMs.builders / 60000)} min`);
+  console.log(
+    `\nWrong-component share (references in the same library): ${JSON.stringify(result.wrongComponent)}`,
+  );
+  console.log(
+    `Cost: $${result.cost.totalUsd.toFixed(2)} (builders $${builderUsd.toFixed(2)}, reviewers $${reviewerUsd.toFixed(2)}); duration of the builders: ${Math.round(result.durationMs.builders / 60000)} min`,
+  );
 }
 
 function resolveResult(ctx, name) {
@@ -646,7 +813,12 @@ function resolveResult(ctx, name) {
   const direct = path.join(ctx.results, name.endsWith('.json') ? name : `${name}.json`);
   if (existsSync(direct)) return direct;
   const found = existsSync(ctx.results)
-    ? readdirSync(ctx.results).filter((f) => f.startsWith(`run-${name}-`) || f === `run-${name}.json` || f.endsWith(`-${name}.json`))
+    ? readdirSync(ctx.results).filter(
+        (f) =>
+          f.startsWith(`run-${name}-`) ||
+          f === `run-${name}.json` ||
+          f.endsWith(`-${name}.json`),
+      )
     : [];
   if (found.length === 1) return path.join(ctx.results, found[0]);
   throw new UsageError(`no unique result for "${name}" in ${ctx.results}`);
@@ -703,7 +875,11 @@ async function main() {
 main().then(
   (code) => process.exit(code),
   (error) => {
-    console.error(error instanceof UsageError ? `${error.message}\n\nRun with --help.` : `[bench] ${error.message}`);
+    console.error(
+      error instanceof UsageError
+        ? `${error.message}\n\nRun with --help.`
+        : `[bench] ${error.message}`,
+    );
     process.exit(error instanceof UsageError ? 2 : 1);
   },
 );

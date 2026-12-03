@@ -5298,6 +5298,14 @@ For those who maintain the project, after a full round with no high or medium fi
 | A17 Large zip | Export the A2 project (more than 100 MB); open the zip as a project on this device; export again and compare. | The two zips with the same content in `mapping.json` and the same images. | zip in memory, large files in the browser |
 | A18 Evolving specialization | Apply `sdui.json`; edit a copy of it for the next version with a new required field; **Update version…** (per row). Then, with Material 3 (Compose) applied (R3.10), raise the version with the copies from R3.14 (N = the package version at the time): N+1 (additive), N+2 (`rename-field`), N+3 (`remove-field`, warned loss) and N+4 (deletes a type without `migrations`); **Update from folder…** (or **Update from zip…**). Vary with `map-values` outside the options and `remove-type` in `delete`. In the MCP (stdio): `plan_library_update` with `mat-v<N+1>` and `propose_changes` (`update_specialization`); the package `path` is relative to a server root (e.g. `mat-v<N+1>`, with the folder of the copies as the root), not to the working folder; apply the proposal in the app. | Annotations without the new field stay in **Incomplete**; the old proposals open. Additive: "From version 1 to 2.", **Update** enabled, `specs/material3-compose/` rewritten. With migration: "Migration steps" with counts, values in the new field, loss highlighted, pending item in **Incomplete**, **Undo** returns library and data. Break without migration: contract error, **Update** disabled. MCP: the preview lists steps, losses and pending items without saving; the applied proposal copies the folder and migrates like the app. | specialization migration, retroactive pending items, `spec-unavailable` in the MCP |
 
+### Screen-quality benchmark (on demand)
+
+Not a script (there is no step, no code in A1 to A18 and nothing to report in the template): it scores the screens an agent builds with the Mapping MCP. Ten fixed cases are each built on two shared test libraries (`ui`, rich, and `blocks`, bare) by a fresh builder agent, and a fresh reviewer agent scores each one on nine criteria. It compares a change to the workflow (a skill, a rule, a tool) with the measurement before it.
+
+- **When:** when the owner asks, or when a stage's plan lists a measurement. A measurement never blocks a merge.
+- **Who runs it:** an agent session that has the `claude` CLI and credit, never the cloud tester and never CI. It is left out of every round guide (`round-guide.mjs`).
+- **How:** `scripts/testing/screen-bench/README.md` has the commands (`prepare`, `run`, `collect`, `review`, `report`, `compare`), how to resume, where the results go and the index of the measurements.
+
 ## 10. Templates
 
 ### Round report
