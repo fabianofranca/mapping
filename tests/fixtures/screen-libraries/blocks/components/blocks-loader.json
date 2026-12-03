@@ -1,0 +1,38 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "loader",
+  "name": "Loader",
+  "size": {
+    "width": 160,
+    "height": 8
+  },
+  "minSize": {
+    "width": 48,
+    "height": 8
+  },
+  "sizing": {
+    "width": "fill",
+    "height": 8
+  },
+  "template": {
+    "type": "frame",
+    "name": "loader",
+    "fill": "#E3E6EB",
+    "cornerRadius": 4,
+    "layout": {
+      "type": "none"
+    },
+    "children": [
+      {
+        "type": "frame",
+        "name": "bar",
+        "width": 48,
+        "height": 8,
+        "fill": "#2D6CDF",
+        "cornerRadius": 4,
+        "children": []
+      }
+    ]
+  }
+}

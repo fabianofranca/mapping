@@ -1,0 +1,48 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "header",
+  "name": "Header",
+  "size": {
+    "width": 320,
+    "height": 24
+  },
+  "minSize": {
+    "width": 40,
+    "height": 24
+  },
+  "sizing": {
+    "width": "fill",
+    "height": "hug"
+  },
+  "preview": {
+    "heading": "Heading"
+  },
+  "template": {
+    "type": "frame",
+    "name": "header",
+    "layout": {
+      "type": "row",
+      "align": "center",
+      "padding": [2, 0]
+    },
+    "minHeight": 24,
+    "children": [
+      {
+        "type": "text",
+        "name": "heading",
+        "text": {
+          "$field": "heading",
+          "default": "Heading"
+        },
+        "color": "#20242B",
+        "font": {
+          "size": 15,
+          "weight": 700,
+          "lineHeight": 1.25
+        },
+        "width": "fill"
+      }
+    ]
+  }
+}

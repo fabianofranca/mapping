@@ -445,3 +445,203 @@ describe('ui: each item that decision 11 lists', () => {
     expect(link.sizing).toMatchObject({ height: 20 });
   });
 });
+
+// --- blocks: the table of decision 12 ---------------------------------------------------------------
+
+const BLOCKS = SCREEN_LIBRARIES.find((l) => l.id === 'blocks')!;
+
+/** type → fields (key → options or `string`) and slots (id). One layer, `parts`. */
+const BLOCKS_TABLE: Record<
+  string,
+  { fields: Record<string, string[] | 'string'>; slots?: string[] }
+> = {
+  pane: { fields: {}, slots: ['body'] },
+  stack: { fields: {}, slots: ['parts'] },
+  strip: { fields: {}, slots: ['parts'] },
+  tile: { fields: {}, slots: ['body'] },
+  header: { fields: { heading: 'string' } },
+  copy: { fields: { words: 'string', scale: ['big', 'normal', 'small'] } },
+  action: { fields: { caption: 'string', tone: ['solid', 'outline', 'plain'] } },
+  input: {
+    fields: { caption: 'string', content: 'string', hint: 'string', problem: 'string' },
+  },
+  toggle: { fields: { caption: 'string', on: ['no', 'yes'] } },
+  entry: { fields: { main: 'string', detail: 'string' } },
+  rule: { fields: {} },
+  tag: { fields: { caption: 'string' } },
+  alert: { fields: { words: 'string', kind: ['note', 'problem'] } },
+  loader: { fields: {} },
+};
+
+/** Every key of a JSON value, on every level (objects inside arrays included). */
+function keysOf(value: unknown): string[] {
+  if (Array.isArray(value)) return value.flatMap(keysOf);
+  if (typeof value !== 'object' || value === null) return [];
+  return Object.entries(value).flatMap(([key, inner]) => [key, ...keysOf(inner)]);
+}
+
+describe('blocks: the types, fields, options and slots of decision 12', () => {
+  const spec = readSpecJson(BLOCKS);
+  const layers = spec.layers as Layer[];
+
+  it('has the one layer, parts, with the fourteen types in order', () => {
+    expect(layers.map((l) => [l.id, l.name])).toEqual([['parts', 'Parts']]);
+    expect(layers[0]!.annotationTypes.map((t) => t.id)).toEqual(
+      Object.keys(BLOCKS_TABLE),
+    );
+    expect(typesOf(spec)).toHaveLength(14);
+  });
+
+  it('is named Blocks, with the id of its folder', () => {
+    expect(spec.name).toBe('Blocks');
+    expect(spec.id).toBe('blocks');
+  });
+
+  describe.each(Object.entries(BLOCKS_TABLE).map(([id, row]) => ({ id, row })))(
+    '$id',
+    ({ id, row }) => {
+      const type = typesOf(spec).find((t) => t.id === id)!;
+
+      it('has exactly the field keys, kinds and options', () => {
+        expect(type.fields.map((f) => f.key)).toEqual(Object.keys(row.fields));
+        for (const field of type.fields) {
+          const want = row.fields[field.key]!;
+          if (Array.isArray(want)) {
+            expect(field.type).toBe('enum');
+            expect(field.options).toEqual(want);
+          } else expect(field.type).toBe(want);
+        }
+      });
+
+      it('has exactly the slot ids', () => {
+        expect((type.slots ?? []).map((s) => s.id)).toEqual(row.slots ?? []);
+      });
+
+      it('has a component and nothing else', () => {
+        expect(type.component).toBe(`components/blocks-${id}.json`);
+        expect(Object.keys(type).sort()).toEqual(
+          [
+            'component',
+            'fields',
+            'id',
+            'name',
+            ...(type.slots === undefined ? [] : ['slots']),
+            ...('labelField' in type ? ['labelField'] : []),
+          ].sort(),
+        );
+      });
+    },
+  );
+
+  it('the pane is the root: nothing else is a root, and the others are not accepted by it by name', () => {
+    const pane = typesOf(spec).find((t) => t.id === 'pane')!;
+    expect(pane.slots!.map((s) => s.id)).toEqual(['body']);
+    // The slots of the bare library declare no `accepts`: any part goes anywhere.
+    for (const type of typesOf(spec))
+      for (const slot of type.slots ?? [])
+        expect(slot.accepts, `${type.id}.${slot.id}`).toBeUndefined();
+  });
+
+  it('the components carry literal colors and sizes, never a token', () => {
+    for (const id of Object.keys(BLOCKS_TABLE)) {
+      const text = JSON.stringify(
+        readJson(join(BLOCKS.dir, `components/blocks-${id}.json`)),
+      );
+      expect(text, id).not.toContain('$token');
+    }
+    const colored = JSON.stringify(
+      readJson(join(BLOCKS.dir, 'components/blocks-action.json')),
+    );
+    expect(colored).toMatch(/"#[0-9A-F]{6}"/);
+  });
+});
+
+describe('blocks: the deny list of decision 12', () => {
+  const DENY = [
+    'description',
+    'doc',
+    'documents',
+    'examples',
+    'tokens',
+    'accessibility',
+    'containers',
+    'containerClasses',
+    'appliesIn',
+    'icons',
+    'fonts',
+    // The roadmap's future keys: a later stage that names its key differently adds it here.
+    'design',
+    'usage',
+    'patterns',
+  ];
+
+  it('the specialization file has none of them, on any level', () => {
+    const keys = new Set(keysOf(readSpecJson(BLOCKS)));
+    for (const key of DENY) expect(keys.has(key), key).toBe(false);
+  });
+
+  it('the package holds no document, guide, icon set or font', () => {
+    expect(packagePaths(BLOCKS).filter((p) => !p.startsWith('components/'))).toEqual([
+      'blocks.spec.json',
+    ]);
+  });
+});
+
+describe('blocks and ui share no id or key for the same job', () => {
+  /** blocks type → the ui types that do the same job. */
+  const PAIRS: Record<string, string[]> = {
+    pane: ['screen'],
+    stack: ['column', 'list'],
+    strip: ['row'],
+    tile: ['card', 'section'],
+    header: ['app-bar'],
+    copy: ['text'],
+    action: ['button', 'link'],
+    input: ['text-field', 'search-field'],
+    toggle: ['checkbox', 'switch'],
+    entry: ['list-item'],
+    rule: ['divider'],
+    tag: ['chip'],
+    alert: ['banner'],
+    loader: ['progress', 'skeleton'],
+  };
+  const blocksTypes = typesOf(readSpecJson(BLOCKS));
+  const uiTypes = typesOf(readSpecJson(UI));
+
+  it('the pair list covers the fourteen types of blocks', () => {
+    expect(Object.keys(PAIRS)).toEqual(blocksTypes.map((t) => t.id));
+    for (const ids of Object.values(PAIRS))
+      for (const id of ids) expect(uiTypes.map((t) => t.id)).toContain(id);
+  });
+
+  it('no type id of blocks is a type id of ui', () => {
+    const ui = new Set(uiTypes.map((t) => t.id));
+    for (const type of blocksTypes) expect(ui.has(type.id), type.id).toBe(false);
+  });
+
+  describe.each(Object.entries(PAIRS).map(([id, ui]) => ({ id, ui })))(
+    '$id against $ui',
+    ({ id, ui }) => {
+      const type = blocksTypes.find((t) => t.id === id)!;
+
+      it('shares no field key, no slot id and no field option', () => {
+        for (const uiId of ui) {
+          const other = uiTypes.find((t) => t.id === uiId)!;
+          const keys = new Set(other.fields.map((f) => f.key));
+          for (const field of type.fields)
+            expect(keys.has(field.key), `${id}.${field.key} / ${uiId}`).toBe(false);
+          const slots = new Set((other.slots ?? []).map((s) => s.id));
+          for (const slot of type.slots ?? [])
+            expect(slots.has(slot.id), `${id}.${slot.id} / ${uiId}`).toBe(false);
+          for (const field of type.fields)
+            for (const option of field.options ?? [])
+              for (const uiField of other.fields)
+                expect(
+                  (uiField.options ?? []).includes(option),
+                  `${id}.${field.key}=${option} / ${uiId}.${uiField.key}`,
+                ).toBe(false);
+        }
+      });
+    },
+  );
+});

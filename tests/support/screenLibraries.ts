@@ -51,6 +51,17 @@ export const SCREEN_LIBRARIES: readonly ScreenLibrary[] = [
       finding: `${SCREEN_LIBRARIES_DIR}/screens/ui-team-finding.operations.json`,
     },
   },
+  {
+    id: 'blocks',
+    dir: `${SCREEN_LIBRARIES_DIR}/blocks`,
+    specFile: 'blocks.spec.json',
+    nature: 'bare',
+    rootType: 'pane',
+    screens: {
+      team: `${SCREEN_LIBRARIES_DIR}/screens/blocks-team.operations.json`,
+      overflow: `${SCREEN_LIBRARIES_DIR}/screens/blocks-team-overflow.operations.json`,
+    },
+  },
 ];
 
 /** Every file of the package, as `/` paths relative to its folder (sorted). */

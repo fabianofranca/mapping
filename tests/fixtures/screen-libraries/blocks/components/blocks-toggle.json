@@ -1,0 +1,78 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "toggle",
+  "name": "Toggle",
+  "size": {
+    "width": 320,
+    "height": 24
+  },
+  "minSize": {
+    "width": 40,
+    "height": 24
+  },
+  "sizing": {
+    "width": "fill",
+    "height": "hug"
+  },
+  "preview": {
+    "caption": "Toggle",
+    "on": "no"
+  },
+  "template": {
+    "type": "frame",
+    "name": "toggle",
+    "layout": {
+      "type": "row",
+      "align": "center",
+      "gap": 6,
+      "padding": [3, 0]
+    },
+    "minHeight": 24,
+    "children": [
+      {
+        "type": "frame",
+        "name": "box",
+        "width": 14,
+        "height": 14,
+        "layout": {
+          "type": "none"
+        },
+        "fill": {
+          "$if": {
+            "$eq": ["on", "yes"]
+          },
+          "then": "#2D6CDF",
+          "else": "#FFFFFF"
+        },
+        "stroke": {
+          "color": {
+            "$if": {
+              "$eq": ["on", "yes"]
+            },
+            "then": "#2D6CDF",
+            "else": "#6B7280"
+          },
+          "width": 1
+        },
+        "cornerRadius": 2,
+        "children": []
+      },
+      {
+        "type": "text",
+        "name": "caption",
+        "text": {
+          "$field": "caption",
+          "default": "Toggle"
+        },
+        "color": "#20242B",
+        "font": {
+          "size": 12,
+          "weight": 400,
+          "lineHeight": 1.25
+        },
+        "width": "fill"
+      }
+    ]
+  }
+}

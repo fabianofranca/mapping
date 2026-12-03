@@ -1,0 +1,45 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "tile",
+  "name": "Tile",
+  "size": {
+    "width": 320,
+    "height": 60
+  },
+  "minSize": {
+    "width": 80,
+    "height": 60
+  },
+  "sizing": {
+    "width": "fill",
+    "height": "hug"
+  },
+  "template": {
+    "type": "frame",
+    "name": "tile",
+    "layout": {
+      "type": "column",
+      "padding": 8
+    },
+    "fill": "#FFFFFF",
+    "stroke": {
+      "color": "#C9CDD4",
+      "width": 1
+    },
+    "cornerRadius": 3,
+    "children": [
+      {
+        "type": "slot",
+        "id": "body",
+        "name": "body",
+        "width": "fill",
+        "height": "hug",
+        "layout": {
+          "type": "column",
+          "gap": 6
+        }
+      }
+    ]
+  }
+}
