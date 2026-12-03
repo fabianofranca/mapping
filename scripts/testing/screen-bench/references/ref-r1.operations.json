@@ -1,0 +1,168 @@
+[
+  {
+    "op": "add_container",
+    "as": "$ref",
+    "name": "Notification settings",
+    "width": 360,
+    "height": 800,
+    "background": {
+      "$token": "surface"
+    }
+  },
+  {
+    "op": "create_marking",
+    "as": "$m1",
+    "annotation": {
+      "type": "ui/screen"
+    },
+    "container": "$ref"
+  },
+  {
+    "op": "create_marking",
+    "as": "$m2",
+    "annotation": {
+      "type": "ui/app-bar",
+      "values": {
+        "title": "Notifications"
+      }
+    },
+    "inside": "$m1",
+    "slot": "top"
+  },
+  {
+    "op": "create_marking",
+    "as": "$m3",
+    "annotation": {
+      "type": "ui/text",
+      "values": {
+        "text": "Push",
+        "role": "label"
+      }
+    },
+    "inside": "$m1",
+    "slot": "content"
+  },
+  {
+    "op": "create_marking",
+    "as": "$m4",
+    "annotation": {
+      "type": "ui/column",
+      "values": {
+        "gap": "small"
+      }
+    },
+    "inside": "$m1",
+    "slot": "content"
+  },
+  {
+    "op": "create_marking",
+    "as": "$m5",
+    "annotation": {
+      "type": "ui/switch",
+      "values": {
+        "label": "New messages",
+        "checked": "on"
+      }
+    },
+    "inside": "$m4"
+  },
+  {
+    "op": "create_marking",
+    "as": "$m6",
+    "annotation": {
+      "type": "ui/switch",
+      "values": {
+        "label": "Mentions",
+        "checked": "on"
+      }
+    },
+    "inside": "$m4"
+  },
+  {
+    "op": "create_marking",
+    "as": "$m7",
+    "annotation": {
+      "type": "ui/switch",
+      "values": {
+        "label": "Weekly summary",
+        "checked": "off"
+      }
+    },
+    "inside": "$m4"
+  },
+  {
+    "op": "create_marking",
+    "as": "$m8",
+    "annotation": {
+      "type": "ui/text",
+      "values": {
+        "text": "Email",
+        "role": "label"
+      }
+    },
+    "inside": "$m1",
+    "slot": "content"
+  },
+  {
+    "op": "create_marking",
+    "as": "$m9",
+    "annotation": {
+      "type": "ui/column",
+      "values": {
+        "gap": "small"
+      }
+    },
+    "inside": "$m1",
+    "slot": "content"
+  },
+  {
+    "op": "create_marking",
+    "as": "$m10",
+    "annotation": {
+      "type": "ui/switch",
+      "values": {
+        "label": "Product news",
+        "checked": "off"
+      }
+    },
+    "inside": "$m9"
+  },
+  {
+    "op": "create_marking",
+    "as": "$m11",
+    "annotation": {
+      "type": "ui/switch",
+      "values": {
+        "label": "Security alerts",
+        "checked": "on"
+      }
+    },
+    "inside": "$m9"
+  },
+  {
+    "op": "create_marking",
+    "as": "$m12",
+    "annotation": {
+      "type": "ui/text",
+      "values": {
+        "text": "You can change these choices at any time.",
+        "role": "caption"
+      }
+    },
+    "inside": "$m1",
+    "slot": "content"
+  },
+  {
+    "op": "create_marking",
+    "as": "$m13",
+    "annotation": {
+      "type": "ui/button",
+      "values": {
+        "label": "Save",
+        "variant": "primary"
+      }
+    },
+    "inside": "$m1",
+    "slot": "content"
+  }
+]

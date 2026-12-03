@@ -563,6 +563,7 @@ describe('scripts/testing/ listed in the repository', () => {
         'rot.mjs',
         'round-guide.d.mts',
         'round-guide.mjs',
+        'screen-bench',
         'slots.mjs',
         'sombras.mjs',
         'tokens.mjs',
