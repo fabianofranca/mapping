@@ -97,6 +97,7 @@ written with `--dry-run` carries `dryRun: true`.
 
 ## Index of the measurements
 
-| File                           | Label    | Commit | What it measured                           |
-| ------------------------------ | -------- | ------ | ------------------------------------------ |
-| `results/run-01-baseline.json` | baseline | SB3    | the epic before the `screen-builder` skill |
+| File                                 | Label          | Commit | What it measured                                   |
+| ------------------------------------ | -------------- | ------ | -------------------------------------------------- |
+| `results/run-01-baseline.json`       | baseline       | SB3    | the epic before the `screen-builder` skill         |
+| `results/run-02-screen-builder.json` | screen-builder | SB6    | the epic with the `screen-builder` skill installed |
