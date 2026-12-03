@@ -7,6 +7,8 @@ import {
   matchShortCode,
   parseRef,
   shortCode,
+  shortCodeAfterAppend,
+  sharedIds,
   shortCodes,
   shortCodesFor,
   type Project,
@@ -93,6 +95,142 @@ describe('shortCode', () => {
     const added = { ...p, markings: [...p.markings, { ...p.markings[0]!, id: 'M-new' }] };
     expect(shortCodes(added, 'm')).not.toBe(shortCodes(p, 'm'));
     expect(shortCodes(added, 'm').get('M-new')).toBe('mnew');
+  });
+});
+
+describe('codes derived along a chain of creations', () => {
+  it('equal the full build for every version, past the recent versions it derives from', () => {
+    let p = withMarkings(['3f2a9c1e-1000-4000-8000-000000000001']);
+    const ids = ['3f2a9c1e-1000-4000-8000-000000000001'];
+    for (let i = 0; i < 12; i++) {
+      // The third creation shares its first 8 characters with the first, so it has no code of its own to derive.
+      const id =
+        i === 2
+          ? '3f2a9c1e-2000-4000-8000-00000000000a'
+          : `${i}0000000-0000-4000-8000-00000000000${i}`;
+      p = createMarking(p, {
+        id,
+        containerId: 'I1',
+        rect: { x: i * 30, y: 100, width: 20, height: 20 },
+        name: null,
+      });
+      ids.push(id);
+      const full = shortCodesFor(ids);
+      expect(shortCodes(p, 'm').size).toBe(full.size);
+      for (const [id, code] of full) expect(shortCodes(p, 'm').get(id)).toBe(code);
+    }
+  });
+
+  it('are derived again for a version older than the recent ones', () => {
+    const first = withMarkings(['aaaaaaaa-0000-4000-8000-000000000001']);
+    let p = first;
+    expect(shortCodes(first, 'm').get('aaaaaaaa-0000-4000-8000-000000000001')).toBe(
+      'aaaaaaaa',
+    );
+    for (let i = 0; i < 8; i++) {
+      p = createMarking(p, {
+        id: `b${i}bbbbbb-0000-4000-8000-000000000001`,
+        containerId: 'I1',
+        rect: { x: i * 30, y: 100, width: 20, height: 20 },
+        name: null,
+      });
+      shortCodes(p, 'm');
+    }
+    expect(shortCodes(first, 'm').size).toBe(1);
+    expect(shortCodes(p, 'm').size).toBe(9);
+  });
+});
+
+describe('shortCodeAfterAppend', () => {
+  const add = (p: Project, id: string, i: number) =>
+    createMarking(p, {
+      id,
+      containerId: 'I1',
+      rect: { x: i * 100, y: 0, width: 50, height: 50 },
+      name: null,
+    });
+
+  it('gives the code of the added marking and leaves the next version derivable from it', () => {
+    let p = withMarkings(['aaaaaaaa-0000-4000-8000-000000000001']);
+    shortCodes(p, 'm');
+    for (let i = 0; i < 6; i++) {
+      const id = `${i}bbbbbbb-0000-4000-8000-000000000001`;
+      const next = add(p, id, i + 1);
+      expect(shortCodeAfterAppend(p, next, id)).toBe(`${i}bbbbbbb`);
+      expect(shortCodes(next, 'm').get(id)).toBe(`${i}bbbbbbb`);
+      p = next;
+    }
+    const full = shortCodesFor(p.markings.map((m) => m.id));
+    for (const [id, code] of full) expect(shortCodes(p, 'm').get(id)).toBe(code);
+  });
+
+  it('falls back to the general code when the id shares its start with another, or the versions are not an append', () => {
+    const a = '3f2a9c1e-1000-4000-8000-000000000001';
+    const b = '3f2a9c1e-2000-4000-8000-000000000001';
+    const p = withMarkings([a]);
+    shortCodes(p, 'm');
+    const next = add(p, b, 1);
+    expect(shortCodeAfterAppend(p, next, b)).toBe('3f2a9c1e2000');
+    // Not the marking the version appended: the general path answers (and fails for an id that is not there).
+    expect(() => shortCodeAfterAppend(p, next, 'nope')).toThrow();
+    // A version whose first marking is not `before`'s is not an append of one marking: the general path answers.
+    const d = 'dddddddd-0000-4000-8000-000000000001';
+    const appended = add(p, d, 2);
+    const swapped: Project = {
+      ...appended,
+      markings: [
+        { ...appended.markings[0]!, id: 'ffffffff-0000-4000-8000-000000000001' },
+        ...appended.markings.slice(1),
+      ],
+    };
+    expect(shortCodeAfterAppend(p, swapped, d)).toBe('dddddddd');
+    expect(shortCodes(swapped, 'm').get('ffffffff-0000-4000-8000-000000000001')).toBe(
+      'ffffffff',
+    );
+    expect(shortCodes(swapped, 'm').has(a)).toBe(false);
+    // `before` without codes of its own: nothing to derive from.
+    const cold = withMarkings([a]);
+    const warm = add(cold, 'cccccccc-0000-4000-8000-000000000001', 1);
+    expect(shortCodeAfterAppend(cold, warm, 'cccccccc-0000-4000-8000-000000000001')).toBe(
+      'cccccccc',
+    );
+  });
+});
+
+describe('sharedIds', () => {
+  it('is memoized by the list, not by the project version', () => {
+    const p = withMarkings(['M1']);
+    const next = createMarking(p, {
+      id: 'M2',
+      containerId: 'I1',
+      rect: { x: 300, y: 0, width: 50, height: 50 },
+      name: null,
+    });
+    expect(next).not.toBe(p);
+    expect(next.containers).toBe(p.containers);
+    expect(sharedIds(next.containers)).toBe(sharedIds(p.containers));
+    expect([...sharedIds(p.containers)]).toEqual(['I1']);
+    const more = addContainer(p, {
+      id: 'I2',
+      file: 'images/b.jpg',
+      width: 10,
+      height: 10,
+    });
+    expect([...sharedIds(more.containers)].sort()).toEqual(['I1', 'I2']);
+  });
+
+  it('serves the exact container code of every version of a chain of creations', () => {
+    let p = withMarkings([]);
+    for (let i = 0; i < 5; i++) {
+      p = createMarking(p, {
+        id: `M${i}`,
+        containerId: 'I1',
+        rect: { x: i * 100, y: 0, width: 50, height: 50 },
+        name: null,
+      });
+      expect(matchShortCode(p, 'i', 'I1')).toEqual([{ kind: 'i', id: 'I1' }]);
+      expect(matchShortCode(p, 'i', 'nope')).toEqual([]);
+    }
   });
 });
 
