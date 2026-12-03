@@ -1,0 +1,188 @@
+---
+name: screen-builder
+description: Build a screen with the project's own library, review it, and propose it. Use when asked to build a screen from a written request or from a reference image (a screenshot, a mockup), to convert a screen to the project's library, or to change an existing screen.
+---
+
+# Build a screen
+
+Turn a request or a reference into a screen made of the project's library components, check it yourself, and send it as a proposal. You never write the project: the person reviews and applies the proposal.
+
+## When to use
+
+- A written request: "a settings screen", "the checkout".
+- A reference image (a screenshot, a mockup) to rebuild, convert to the project's library, or take as inspiration.
+- A change to a screen that already exists in the project.
+
+Do not use it to map an existing app's code or to write a library: those are other flows of the agent guide.
+
+## The flow
+
+Eight steps, in this order. A step that does not apply is one line in the rationale, not a silent skip. Read the guide section "Building a screen" (`mapping-docs://AGENT-GUIDE.md`) for the short form.
+
+### 1. Understand the input
+
+Classify it: a written request, a reference in the same library, a reference in another design system, or a change to an existing screen (`get_container`, `get_marking`).
+
+- Ask at most three questions, only for what is missing and changes the screen: the container class or size, the main task, the real content.
+- With nobody to answer, assume, and state the assumptions in the rationale.
+- When the request conflicts with a rule of the checklist, `open_thread` on the item (see "Findings inform, they never block").
+
+### 2. Read the library
+
+- Applied library: `get_specialization` (tokens, ready-made `containers`, `containerClasses`), `list_components`, `get_library_document`.
+- Library not applied yet: `list_components`, `get_component` and `get_library_document` by `path` (the library's folder, absolute or relative to a root of the server: `list_projects` lists the roots), the specialization file itself for what `get_specialization` would give (its `tokens`, `containers`, `containerClasses`), and `apply_specialization` with `file` = the folder first in the batch.
+- Several libraries: pick the one meant for screens (types with a component and slots). Ask only when two fit.
+
+Later: consultable guidance on the library will replace reading its documents one by one.
+
+### 3. Plan in words before building
+
+Write down, before choosing any component: the sections in reading order, the one primary action, the text hierarchy (at most three levels) and the states the screen needs. Check the plan against the design checklist.
+
+### 4. Choose the components
+
+`list_components` and `get_component`: the description, the document, the fields, the `values` examples and `appliesIn`. A library with no documents still gives the type names, the fields and their options: choose by those, and say in the rationale what the choice rests on.
+
+- Prefer the type whose document says it is meant for the job.
+- Never style a generic type to look like another.
+- `measure_component` only to choose between two components that could do the same job.
+
+Later: a component search and a sheet of candidates will replace choosing by reading the list.
+
+### 5. Build without geometry
+
+- `add_container` with a ready-made size from the library (its `width`, `height` and `background`, or the default of "When the library lacks something") and, when the library has tokens, a token background: `{ "$token": "surface" }`. Give it an alias with `as`.
+- `create_marking` for the root component, the one with a slot that covers the container.
+- `create_marking` for every other part with `inside` (and `slot` when the parent has several), in reading order, with no `rect`: the layout gives every rectangle. Do not compute positions or sizes.
+- Real content in every `values`, never placeholder text.
+
+Example, the Team screen in `ui/…` (a title bar, a search field, a list of members, one main action):
+
+```json
+[
+  {
+    "op": "add_container",
+    "as": "$team",
+    "name": "Team",
+    "width": 360,
+    "height": 800,
+    "background": { "$token": "surface" }
+  },
+  {
+    "op": "create_marking",
+    "as": "$t_screen",
+    "container": "$team",
+    "annotation": { "type": "ui/screen" }
+  },
+  {
+    "op": "create_marking",
+    "as": "$t_bar",
+    "annotation": { "type": "ui/app-bar", "values": { "title": "Team" } },
+    "inside": "$t_screen",
+    "slot": "top"
+  },
+  {
+    "op": "create_marking",
+    "as": "$t_search",
+    "annotation": {
+      "type": "ui/search-field",
+      "values": { "placeholder": "Search members" }
+    },
+    "inside": "$t_screen",
+    "slot": "content"
+  }
+]
+```
+
+Later: a tree of the screen's intent will replace choosing and placing the parts one by one.
+
+### 6. Check and fix, at most three rounds
+
+Each round:
+
+1. `plan_changes` with the batch. Fix until there is no error (an `invalid-parent` means the parent has no slot for that child: pick the layout type that has one) and `issues.new` is empty (`component-overflow`, `slot-not-accepted`, `slot-full`, `accessible-label-missing`). Read the `warnings` too (`touch-target-small`, `touch-target-overlap`).
+2. `render_container` with the same batch (`operations` or `operationsFile`, `project`, `ref` = the alias), once per drawing mode the library declares (the axes of its `tokens`; `drawingMode` `{ "theme": "dark" }` pins one; a library with no tokens has one mode), and look at each image.
+3. Go through the design checklist.
+
+Fix and draw again. After the third round, propose with what is still open, listed in the rationale.
+
+Later: automatic design checks will replace the checklist pass of this step.
+
+### 7. States
+
+When the screen shows data, build its empty, loading and error states: each is a container named `<Screen> — <state>`, created with `variantOf` set to the main one, so the states are linked variants of the same screen. When the screen needs none, say why in the rationale.
+
+### 8. Propose with a rationale
+
+`propose_changes` with a `title` and, in `description`:
+
+- the structure chosen and why;
+- the assumptions;
+- the choices that were not obvious;
+- what the checks found, and what was kept and why;
+- what was not converted from the reference;
+- what the library lacked.
+
+Pass `thread` when the request came from a conversation. Then notify the person and wait for the review (`get_proposal`, `get_proposal_review`); fix the same proposal with `revise_proposal` while nothing has been applied.
+
+## Design checklist
+
+Version 1. Go through it in step 3 and again in step 6.
+
+- Spacing only from the library's tokens.
+- Related items closer together than unrelated ones.
+- The same screen margin on every edge.
+- One start edge per column.
+- One primary action per view.
+- At most three text levels, and only the library's type roles.
+- Text contrast of at least 4.5:1 (3:1 for large text).
+- Touch targets large enough (the audit warns).
+- A label on every field and on every icon-only button.
+- Every state of the data covered.
+- Verbs on buttons, and sentence case.
+
+## From a reference image
+
+This section describes the resources you have to work from a reference image and gives tips; it prescribes no step, no order and no default strategy. You decide the strategy with the user: a faithful copy, a conversion to the project's library, or only an inspiration each ask for a different path.
+
+Resources:
+
+- **The reference inside the project.** `add_container` with `file` stores the image as a container, where it can be marked, cropped and compared. `density` says how many image pixels one unit has in a real capture at 2x or 3x. `beside` makes the new container be born next to another one, at the same scale. An image that stays only a file can simply be read.
+- **Looking at it.** `get_container_file` returns the whole image. `get_marking_image` returns the crop of one marking (with `padding`), the whole container with the marking outlined (`mode: "context"`), or the marking with its direct children outlined and a legend (`outlineChildren`).
+- **Marking an area.** A plain marking (`create_marking` with `container`, `rect` and a `name`) marks an area of the image; who contains whom comes from the geometry. A free annotation (`create_layer`, then `create_annotation` with `layer` and `entries`) keeps notes on it as pairs of key and value, with the keys you and the user choose.
+- **Pointing from one marking to another.** `create_arrow` links two markings, also of two containers of the same page, with an optional `name`. `get_marking` lists the arrows that leave and reach a marking, and removing either end removes the arrow.
+- **Seeing where two drawings differ.** `render_container` with `compare` draws two sides and returns the regions whose pixels differ; `compare.ref` takes another container of the same project as the other side. It is an exact pixel difference at the call's `zoom`: it says where the pixels differ, not whether the structure is the same.
+
+Later: a component search with a sheet of candidates drawn side by side, and a screen built from an intent tree (with the tree of an existing screen as a read), will each add a resource here.
+
+Tips:
+
+- A component screen is built with `inside`, not with rectangles traced over the pixels.
+- When the reference comes from another design system, the role of each part usually says more than its look.
+- The rationale of the proposal is a good place to say what had no equivalent and what was left out.
+
+## When the library lacks something
+
+Say what you assumed, from where, and what the library could declare. Look in this order and stop at the first that answers:
+
+1. What the library declares.
+2. Its tokens.
+3. The components themselves: their `gap`, `padding` and sizes, read in `get_component`.
+4. The neutral default.
+
+Neutral defaults, version 1:
+
+- Spacing in multiples of 4: 8 between related items, 16 as the screen margin, 24 between sections.
+- A 360 x 800 container for a phone request and 1280 x 800 otherwise, with a `#FFFFFF` background.
+- The three text levels by the sizes the library's text type offers.
+
+No component for a job: assemble it from what the library has. When that is not possible, a plain marking with a free annotation that says what it stands for, and a conversation (`open_thread`) on it.
+
+## Findings inform, they never block
+
+A finding (a design rule, an audit warning) never stops a proposal. The playbook never refuses to build.
+
+- Fix what can be fixed.
+- What you keep goes into the rationale, with the reason.
+- When the request conflicts with a rule and the developer must decide (two primary actions, for example), `open_thread` on the item and carry on with the rest.
+- Never refuse to build, and never drop a finding in silence.
