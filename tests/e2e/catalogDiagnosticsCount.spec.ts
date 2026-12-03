@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import JSZip from 'jszip';
+import { openLibraryZip, PACKAGE_CHECK_TIMEOUT, reviewPackageZip } from './helpers';
 
 // #1894: the Catalog said "Valid package, no errors or warnings." while Diagnostics and the package
 // window counted the warnings of the same package. The test reads the counts on screen, on the three
@@ -72,6 +73,14 @@ const warningsIn = (text: string | null): number => {
   return Number(match[2]);
 };
 
+// Reads the warnings of a count line; `-1` while it has no count yet (for `expect.poll`).
+const warningsNow = async (locator: Locator): Promise<number> => {
+  const match = COUNTS.exec(
+    (await locator.textContent({ timeout: 1000 }).catch(() => null)) ?? '',
+  );
+  return match === null ? -1 : Number(match[2]);
+};
+
 const warningsOf = async (locator: Locator): Promise<number> => {
   await expect(locator).toContainText(COUNTS);
   return warningsIn(await locator.textContent());
@@ -105,13 +114,8 @@ test('#1894 (a): R25 path, the package window, the Catalog and Diagnostics count
     .locator('.main-bar')
     .getByRole('button', { name: 'Specializations', exact: true })
     .click();
-  await page.locator('input[type=file][accept=".zip,application/zip"]').setInputFiles({
-    name: 'm3-fiel.zip',
-    mimeType: 'application/zip',
-    buffer: zip,
-  });
+  const packageLine = await reviewPackageZip(page, 'm3-fiel.zip', zip);
   const dialog = page.getByRole('dialog');
-  const packageLine = dialog.getByText(COUNTS);
   const inPackageWindow = await warningsOf(packageLine);
   expect(inPackageWindow).toBeGreaterThan(0);
   test
@@ -141,17 +145,24 @@ test('#1894 (a): R25 path, the package window, the Catalog and Diagnostics count
 
   // With Material 3 (Compose) chosen in the Library selector.
   await select.selectOption({ label: LIBRARY_NAME });
-  const inCatalog = await warningsOf(validation);
-  expect(inCatalog, 'Catalog with Material 3 chosen').toBe(inPackageWindow);
+  await expect
+    .poll(() => warningsNow(validation), {
+      message: 'Catalog with Material 3 chosen',
+      timeout: PACKAGE_CHECK_TIMEOUT,
+    })
+    .toBe(inPackageWindow);
 
   // Diagnostics (Ctrl+Shift+6): the Library section.
   await page.keyboard.press('Control+Shift+6');
   const diagnostics = page
     .getByRole('region', { name: 'Library' })
     .getByText(new RegExp(`^${LIBRARY_NAME.replace(/[()]/g, '\\$&')}: `));
-  expect(await warningsOf(diagnostics), 'Diagnostics, Library section').toBe(
-    inPackageWindow,
-  );
+  await expect
+    .poll(() => warningsNow(diagnostics), {
+      message: 'Diagnostics, Library section',
+      timeout: PACKAGE_CHECK_TIMEOUT,
+    })
+    .toBe(inPackageWindow);
 });
 
 for (const [path, build] of [
@@ -175,12 +186,7 @@ for (const [path, build] of [
       .locator('.main-bar')
       .getByRole('button', { name: 'Specializations', exact: true })
       .click();
-    await page.locator('input[type=file][accept=".zip,application/zip"]').setInputFiles({
-      name: 'library.zip',
-      mimeType: 'application/zip',
-      buffer: zip,
-    });
-    const reference = await warningsOf(page.getByRole('dialog').getByText(COUNTS));
+    const reference = await warningsOf(await reviewPackageZip(page, 'library.zip', zip));
     expect(reference).toBeGreaterThan(0);
     test
       .info()
@@ -188,16 +194,13 @@ for (const [path, build] of [
 
     // Home screen › Open library: the standalone Catalog.
     await page.goto('/');
-    await page.locator('input[data-library-zip]').setInputFiles({
-      name: 'library.zip',
-      mimeType: 'application/zip',
-      buffer: zip,
-    });
-    const screen = page.getByRole('main', { name: 'Library catalog' });
-    await expect(screen).toBeVisible();
+    const screen = await openLibraryZip(page, 'library.zip', zip);
     const line = screen.getByRole('region', { name: 'Package validation' });
-    expect(await warningsOf(line), 'Open library, Package validation line').toBe(
-      reference,
-    );
+    await expect
+      .poll(() => warningsNow(line), {
+        message: 'Open library, Package validation line',
+        timeout: PACKAGE_CHECK_TIMEOUT,
+      })
+      .toBe(reference);
   });
 }

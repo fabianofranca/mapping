@@ -1,4 +1,4 @@
-import { enterEdit, openMarkingSection } from './helpers';
+import { applyPackageZip, enterEdit, openMarkingSection } from './helpers';
 import { execFileSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -216,19 +216,7 @@ async function openTelas(page: Page): Promise<void> {
     .locator('.main-bar')
     .getByRole('button', { name: 'Specializations', exact: true })
     .click();
-  await page.locator('input[type=file][accept=".zip,application/zip"]').setInputFiles({
-    name: 'm3-fiel.zip',
-    mimeType: 'application/zip',
-    buffer: await fielZip(),
-  });
-  const confirm = page.getByRole('button', { name: 'Apply', exact: true });
-  await expect(confirm).toBeEnabled();
-  await confirm.click();
-  await expect(page.getByRole('status').filter({ hasText: 'applied' })).toBeVisible();
-  await page
-    .getByRole('dialog')
-    .getByRole('button', { name: 'Close', exact: true })
-    .click();
+  await applyPackageZip(page, 'm3-fiel.zip', await fielZip());
 
   await page.getByRole('button', { name: 'New container' }).first().click();
   const dialog = page.getByRole('dialog');
