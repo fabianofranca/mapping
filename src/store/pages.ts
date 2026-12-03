@@ -93,6 +93,11 @@ export interface PageStateDeps {
   readonly projectId: string;
   /** The open perspective's id (`session.perspective.id`; `null` = Completa); without it, always the Completa. */
   readonly perspectiveId?: ReadonlySignal<string | null>;
+  /**
+   * Keeps the open page in this browser (default `true`). With `false` (a History view) the kept
+   * choice is neither read nor written: the state starts at the first page and leaves nothing behind.
+   */
+  readonly remember?: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -140,6 +145,14 @@ function writeOpen(projectId: string, entry: StoredOpen): void {
   );
 }
 
+/** Whether the session keeps the open page in this browser (a History view does not). */
+const rememberOf = (deps: PageStateDeps): boolean => deps.remember ?? true;
+
+/** The kept choice of the project; `undefined` when nothing is kept or the session does not remember. */
+function keptOpen(remember: boolean, projectId: string): StoredOpen | undefined {
+  return remember ? readOpenBlob()[projectId] : undefined;
+}
+
 const NO_PAGES: ReadonlySet<string> = new Set();
 
 /** The name of the page `id` in `p`, or `null` if `p` does not have it. */
@@ -185,6 +198,10 @@ function resolveOpenId(
  */
 export function createPageState(deps: PageStateDeps): PageStateHandle {
   const { store, projectId } = deps;
+  const remember = rememberOf(deps);
+  const keep = (entry: StoredOpen): void => {
+    if (remember) writeOpen(projectId, entry);
+  };
   const first = store.committed.peek()?.pages[0];
   const chosen = signal<string>(first?.id ?? '');
   const notice = signal<PageNotice | null>(null);
@@ -197,7 +214,7 @@ export function createPageState(deps: PageStateDeps): PageStateHandle {
   /** The page whose next removal is deliberate (`expectRemoval`); every change of the project clears it. */
   let expected: string | null = null;
 
-  const saved = readOpenBlob()[projectId];
+  const saved = keptOpen(remember, projectId);
   if (saved !== undefined) {
     const name = nameOf(store.committed.peek(), saved.id);
     if (name !== null) {
@@ -205,7 +222,7 @@ export function createPageState(deps: PageStateDeps): PageStateHandle {
       knownName = name;
     } else {
       notice.value = { kind: 'removed', name: saved.name };
-      if (first !== undefined) writeOpen(projectId, { id: first.id, name: first.name });
+      if (first !== undefined) keep({ id: first.id, name: first.name });
     }
   }
 
@@ -234,10 +251,10 @@ export function createPageState(deps: PageStateDeps): PageStateHandle {
         if (!deliberate) notice.value = { kind: 'removed', name: knownName };
       });
       knownName = fallback.name;
-      writeOpen(projectId, { id: fallback.id, name: fallback.name });
+      keep({ id: fallback.id, name: fallback.name });
     } else if (name !== knownName) {
       knownName = name;
-      writeOpen(projectId, { id: current, name });
+      keep({ id: current, name });
     }
   });
 
@@ -300,7 +317,7 @@ export function createPageState(deps: PageStateDeps): PageStateHandle {
         chosen.value = page;
         proposedChoice.value = null;
       });
-      writeOpen(projectId, { id: page, name });
+      keep({ id: page, name });
       return true;
     },
     setProposed(project) {

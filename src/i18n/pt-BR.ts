@@ -1,6 +1,7 @@
 import type { Dictionary } from './en-US';
 import { catalogPtBR } from './catalog';
 import { modelMessagesPtBR } from './modelMessages';
+import { historyPtBR } from './history';
 import { reviewPtBR } from './review';
 import { perspectivesPtBR } from './perspectives';
 import { pagesPtBR } from './pages';
@@ -9,6 +10,7 @@ import { pagesPtBR } from './pages';
 // compiler reject a missing or an extra key.
 export const ptBR: Dictionary = {
   ...reviewPtBR,
+  ...historyPtBR,
   ...perspectivesPtBR,
   ...pagesPtBR,
   ...catalogPtBR,

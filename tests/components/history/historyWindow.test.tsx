@@ -1,0 +1,285 @@
+import { readFileSync } from 'node:fs';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/preact';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { t } from '../../../src/i18n';
+import { locale } from '../../../src/store/settings';
+import { HistoryWindow } from '../../../src/ui/history/HistoryWindow';
+import { formatFullDate } from '../../../src/ui/review/format';
+import { HASHES, entry, fakeHistory, readySummary } from './historyFake';
+
+// The History window (stage #3219, GH4, decisions 4, 10, 11 and 14): rows, selection, keyboard,
+// Uncommitted changes, "Load more" and the notices. It reads a `GitHistory`; here a fake of signals.
+
+beforeEach(() => {
+  localStorage.clear();
+  locale.value = 'en-US';
+});
+afterEach(cleanup);
+
+const rows = () => [
+  entry(HASHES[0], 'Add banner', 'Ana', 1_700_000_300),
+  entry(HASHES[1], 'Rename and delete', 'Beto', 1_700_000_200),
+  entry(HASHES[2], 'Old format', 'Caio', 1_700_000_100),
+];
+
+function readyHistory() {
+  const history = fakeHistory();
+  history.set.rows(rows());
+  history.set.summaries(
+    new Map([
+      [HASHES[0], readySummary({ created: 1 })],
+      [HASHES[1], readySummary({ changed: 1, removed: 1 })],
+    ]),
+  );
+  return history;
+}
+
+const rowButton = (hash: string) =>
+  document.querySelector<HTMLButtonElement>(
+    `[data-history-key="${hash}"]`,
+  ) as HTMLButtonElement;
+
+describe('rows', () => {
+  it('lists each commit with subject, author, date, short hash and summary', () => {
+    render(<HistoryWindow history={readyHistory()} />);
+    const first = rowButton(HASHES[0]);
+    expect(first.textContent).toContain('Add banner');
+    expect(first.textContent).toContain('Ana');
+    expect(first.textContent).toContain(HASHES[0].slice(0, 7));
+    expect(first.textContent).toContain(
+      formatFullDate('2023-11-14T22:18:20.000Z', 'en-US'),
+    );
+    expect(first.textContent).toContain('1 created');
+    expect(rowButton(HASHES[1]).textContent).toContain('1 changed, 1 removed');
+  });
+
+  // Finding 7 (CL1): the author, the date and the hash and the summary are never lost to an
+  // ellipsis (the real measurement is the visual check at 1280x720 and 900x720).
+  it('the meta and the summary give their full text in a tooltip and wrap instead of cutting', () => {
+    render(<HistoryWindow history={readyHistory()} />);
+    const button = rowButton(HASHES[1]);
+    const meta = button.querySelector<HTMLElement>('.history-row-meta');
+    const summary = button.querySelector<HTMLElement>('.history-row-summary');
+    expect(meta?.title).toBe(meta?.textContent);
+    expect(meta?.title).toContain(HASHES[1].slice(0, 7));
+    expect(summary?.title).toBe('1 changed, 1 removed');
+    expect(button.querySelector<HTMLElement>('.history-row-subject')?.title).toBe(
+      'Rename and delete',
+    );
+    const css = readFileSync('src/theme/panels.css', 'utf8');
+    const rule =
+      /\.history-row-meta,\s*\.history-row-summary\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
+    expect(rule).not.toBe('');
+    expect(rule).not.toMatch(/white-space:\s*nowrap/);
+    expect(rule).not.toMatch(/text-overflow:\s*ellipsis/);
+  });
+
+  it('publishes the number of listed commits in data-history-commits', () => {
+    render(<HistoryWindow history={readyHistory()} />);
+    expect(
+      document
+        .querySelector('[data-history-commits]')
+        ?.getAttribute('data-history-commits'),
+    ).toBe('3');
+  });
+
+  it('shows "…" while a summary is not ready', () => {
+    render(<HistoryWindow history={readyHistory()} />);
+    expect(rowButton(HASHES[2]).textContent).toContain('…');
+  });
+
+  it('shows a commit that cannot be read as such, with the reason in its tooltip, and cannot be selected', () => {
+    const history = readyHistory();
+    history.set.summaries(
+      new Map([[HASHES[2], { status: 'unreadable', reason: 'bad-json' }]]),
+    );
+    render(<HistoryWindow history={history} />);
+    const row = rowButton(HASHES[2]);
+    expect(row.textContent).toContain(t('history.unreadable'));
+    expect(row.disabled).toBe(true);
+    expect(
+      row.closest('[data-history-row]')?.getAttribute('title') ?? row.title,
+    ).toContain('bad-json');
+    fireEvent.click(row);
+    expect(history.spies.select).not.toHaveBeenCalled();
+  });
+
+  it('says so when no commit changed the project', () => {
+    const history = fakeHistory();
+    render(<HistoryWindow history={history} />);
+    expect(screen.getByText(t('history.empty'))).toBeTruthy();
+  });
+});
+
+describe('selection', () => {
+  it('a click selects the row alone, Ctrl+click and Cmd+click add it', () => {
+    const history = readyHistory();
+    render(<HistoryWindow history={history} />);
+    fireEvent.click(rowButton(HASHES[0]));
+    expect(history.spies.select).toHaveBeenLastCalledWith(HASHES[0], false);
+    fireEvent.click(rowButton(HASHES[1]), { ctrlKey: true });
+    expect(history.spies.select).toHaveBeenLastCalledWith(HASHES[1], true);
+    fireEvent.click(rowButton(HASHES[2]), { metaKey: true });
+    expect(history.spies.select).toHaveBeenLastCalledWith(HASHES[2], true);
+  });
+
+  it('marks the selected rows with aria-pressed', () => {
+    const history = readyHistory();
+    render(<HistoryWindow history={history} />);
+    expect(rowButton(HASHES[0]).getAttribute('aria-pressed')).toBe('false');
+    act(() => history.set.selection({ kind: 'rows', keys: [HASHES[0], HASHES[2]] }));
+    expect(rowButton(HASHES[0]).getAttribute('aria-pressed')).toBe('true');
+    expect(rowButton(HASHES[1]).getAttribute('aria-pressed')).toBe('false');
+    expect(rowButton(HASHES[2]).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('"Changes in this commit" in the row menu selects the commit\'s changes', () => {
+    const history = readyHistory();
+    render(<HistoryWindow history={history} />);
+    const row = rowButton(HASHES[1]).closest('[data-history-row]') as HTMLElement;
+    fireEvent.click(within(row).getByRole('button', { name: /./, expanded: false }));
+    fireEvent.click(screen.getByRole('menuitem', { name: t('history.row.changes') }));
+    expect(history.spies.selectChanges).toHaveBeenCalledWith(HASHES[1]);
+  });
+
+  it('marks "Changes in this commit" as pressed on its row', () => {
+    const history = readyHistory();
+    render(<HistoryWindow history={history} />);
+    act(() => history.set.selection({ kind: 'changes', key: HASHES[1] }));
+    expect(rowButton(HASHES[1]).getAttribute('aria-pressed')).toBe('true');
+  });
+});
+
+describe('keyboard', () => {
+  it('the arrows move the focus between the rows', () => {
+    render(<HistoryWindow history={readyHistory()} />);
+    rowButton(HASHES[0]).focus();
+    fireEvent.keyDown(rowButton(HASHES[0]), { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(rowButton(HASHES[1]));
+    fireEvent.keyDown(rowButton(HASHES[1]), { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(rowButton(HASHES[2]));
+    fireEvent.keyDown(rowButton(HASHES[2]), { key: 'ArrowUp' });
+    expect(document.activeElement).toBe(rowButton(HASHES[1]));
+  });
+
+  it('the arrows stop at the first and the last row', () => {
+    render(<HistoryWindow history={readyHistory()} />);
+    rowButton(HASHES[0]).focus();
+    fireEvent.keyDown(rowButton(HASHES[0]), { key: 'ArrowUp' });
+    expect(document.activeElement).toBe(rowButton(HASHES[0]));
+    rowButton(HASHES[2]).focus();
+    fireEvent.keyDown(rowButton(HASHES[2]), { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(rowButton(HASHES[2]));
+  });
+
+  it('Enter selects and Ctrl/Cmd+Enter adds to the selection', () => {
+    const history = readyHistory();
+    render(<HistoryWindow history={history} />);
+    fireEvent.keyDown(rowButton(HASHES[1]), { key: 'Enter' });
+    expect(history.spies.select).toHaveBeenLastCalledWith(HASHES[1], false);
+    fireEvent.keyDown(rowButton(HASHES[2]), { key: 'Enter', ctrlKey: true });
+    expect(history.spies.select).toHaveBeenLastCalledWith(HASHES[2], true);
+    fireEvent.keyDown(rowButton(HASHES[0]), { key: 'Enter', metaKey: true });
+    expect(history.spies.select).toHaveBeenLastCalledWith(HASHES[0], true);
+  });
+});
+
+describe('Uncommitted changes', () => {
+  it('is the first row when the open project differs from HEAD, with its summary', () => {
+    const history = readyHistory();
+    history.set.uncommitted({
+      status: 'changes',
+      counts: { created: 0, removed: 0, moved: 0, changed: 1, replaced: 0 },
+      total: 1,
+    });
+    render(<HistoryWindow history={history} />);
+    const list = document.querySelectorAll('[data-history-key]');
+    expect(list[0]?.getAttribute('data-history-key')).toBe('working');
+    expect(list[0]?.textContent).toContain(t('history.uncommitted'));
+    expect(list[0]?.textContent).toContain('1 changed');
+    // It is not a commit: the commits counter stays at 3.
+    expect(
+      document
+        .querySelector('[data-history-commits]')
+        ?.getAttribute('data-history-commits'),
+    ).toBe('3');
+    fireEvent.click(list[0] as Element);
+    expect(history.spies.select).toHaveBeenLastCalledWith('working', false);
+  });
+
+  it('does not show when there is nothing uncommitted', () => {
+    render(<HistoryWindow history={readyHistory()} />);
+    expect(document.querySelector('[data-history-key="working"]')).toBeNull();
+  });
+});
+
+describe('paging and the shallow notice', () => {
+  it('"Load more" shows while the walk is not done and loads the next page', () => {
+    const history = readyHistory();
+    history.set.done(false);
+    render(<HistoryWindow history={history} />);
+    fireEvent.click(screen.getByRole('button', { name: t('history.loadMore') }));
+    expect(history.spies.loadMore).toHaveBeenCalledTimes(1);
+  });
+
+  it('has no "Load more" when every commit was walked', () => {
+    render(<HistoryWindow history={readyHistory()} />);
+    expect(screen.queryByRole('button', { name: t('history.loadMore') })).toBeNull();
+  });
+
+  it('ends the list with the shallow-clone notice', () => {
+    const history = readyHistory();
+    history.set.shallow(true);
+    render(<HistoryWindow history={history} />);
+    expect(screen.getByText(t('history.shallow'))).toBeTruthy();
+  });
+});
+
+describe('the connection notices (decisions 1, 2 and 14)', () => {
+  it('looks for the repository when it opens idle', () => {
+    const history = fakeHistory({ connection: { status: 'idle' } });
+    render(<HistoryWindow history={history} />);
+    expect(history.spies.connect).toHaveBeenCalledTimes(1);
+  });
+
+  it('with no repository, says so and offers Connect repository…', () => {
+    const history = fakeHistory({ connection: { status: 'no-folder' } });
+    render(<HistoryWindow history={history} />);
+    expect(screen.getByText(t('history.noFolder'))).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: t('history.connect') }));
+    expect(history.spies.pick).toHaveBeenCalledTimes(1);
+  });
+
+  it('needing the permission again offers Allow reading the repository', () => {
+    const history = fakeHistory({ connection: { status: 'permission' } });
+    render(<HistoryWindow history={history} />);
+    fireEvent.click(screen.getByRole('button', { name: t('history.allow') }));
+    expect(history.spies.allow).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    [{ status: 'no-repo' }, 'history.noRepo'],
+    [{ status: 'not-inside' }, 'history.notInside'],
+    [{ status: 'unsupported', reason: 'worktree' }, 'history.unsupported.worktree'],
+    [{ status: 'unsupported', reason: 'alternates' }, 'history.unsupported.alternates'],
+    [{ status: 'unsupported', reason: 'sha256' }, 'history.unsupported.sha256'],
+    [{ status: 'unsupported', reason: 'index-v1' }, 'history.unsupported.index-v1'],
+    [{ status: 'error' }, 'history.error'],
+  ] as const)(
+    '%j shows its notice and lets the person connect another folder',
+    (state, key) => {
+      const history = fakeHistory({ connection: state as never });
+      render(<HistoryWindow history={history} />);
+      expect(screen.getByText(t(key))).toBeTruthy();
+      expect(screen.getByRole('button', { name: t('history.connect') })).toBeTruthy();
+    },
+  );
+
+  it('shows the rows only when the connection is ready', () => {
+    const history = readyHistory();
+    act(() => history.set.connection({ status: 'connecting' }));
+    render(<HistoryWindow history={history} />);
+    expect(document.querySelector('[data-history-key]')).toBeNull();
+    expect(screen.getByText(t('history.connecting'))).toBeTruthy();
+  });
+});

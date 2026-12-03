@@ -1,6 +1,7 @@
 import { t } from '../i18n';
 import {
   TOOL_WINDOWS,
+  isToolWindowAvailable,
   WINDOW_NUMBER,
   WINDOW_SIDE,
   type ToolWindowId,
@@ -29,6 +30,7 @@ const META: Readonly<Record<ToolWindowId, ToolWindowMeta>> = {
   diagnostics: { icon: 'diagnostics', title: () => t('diagnostics.title') },
   proposals: { icon: 'proposal', title: () => t('proposals.title') },
   comments: { icon: 'chat', title: () => t('comments.title') },
+  history: { icon: 'history', title: () => t('history.title') },
   catalog: { icon: 'library', title: () => t('catalog.window.title') },
 };
 
@@ -47,7 +49,9 @@ export function toolWindowShortcut(id: ToolWindowId): string | null {
  * Incomplete and Diagnostics, although its shortcut is 8).
  */
 export function windowsOfSide(side: ToolWindowSide): readonly ToolWindowId[] {
-  return TOOL_WINDOWS.filter((id) => WINDOW_SIDE[id] === side);
+  return TOOL_WINDOWS.filter(
+    (id) => WINDOW_SIDE[id] === side && isToolWindowAvailable(id),
+  );
 }
 
 /**

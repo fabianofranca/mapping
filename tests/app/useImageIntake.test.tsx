@@ -15,7 +15,7 @@ const png = (name: string) =>
   new File([new Uint8Array([1])], name, { type: 'image/png' });
 const text = (name: string) => new File(['x'], name, { type: 'text/plain' });
 
-function setup(busy = false) {
+function setup(busy = false, active = true) {
   const harness = createHarness(sampleProject());
   const addImages = vi.spyOn(harness.context.session, 'addImages').mockResolvedValue({
     added: [],
@@ -44,7 +44,7 @@ function setup(busy = false) {
   };
   let intake!: ImageIntake;
   const Probe = () => {
-    intake = useImageIntake({ dialogs, notices });
+    intake = useImageIntake({ dialogs, notices, active });
     return null;
   };
   render(
@@ -100,6 +100,14 @@ describe('useImageIntake: paste (#971, item 3)', () => {
     const s = setup();
     window.dispatchEvent(pasteEvent([png('a.png')]));
     await vi.waitFor(() => expect(s.addImages).toHaveBeenCalledOnce());
+  });
+
+  it('an editor hidden behind the History view takes no pasted image', () => {
+    const s = setup(false, false);
+    const event = pasteEvent([png('a.png')]);
+    window.dispatchEvent(event);
+    expect(s.addImages).not.toHaveBeenCalled();
+    expect(event.defaultPrevented).toBe(false);
   });
 
   it('with an import in progress (busy) the paste is ignored, like the drop', () => {
