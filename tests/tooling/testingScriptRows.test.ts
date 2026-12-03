@@ -44,4 +44,19 @@ describe('docs/TESTING.md rows fixed by the CL1 round', () => {
       'lists only the markings inside containers',
     );
   });
+
+  it('R67.10 greps for the stored keys, not for the fixture layer id "provide"', () => {
+    const patterns = [...row('R67.10').matchAll(/grep -c -e '([^']+)' -e '([^']+)'/g)][0];
+    expect(patterns).toBeDefined();
+    const stored = JSON.stringify(
+      JSON.parse(read('tests/fixtures/provide-inherit/provide-inherit.spec.json')),
+      null,
+      2,
+    );
+    expect(stored).toContain('"id": "provide"');
+    for (const pattern of [patterns?.[1], patterns?.[2]]) {
+      expect(stored).not.toContain(pattern);
+    }
+    expect(patterns?.[2]).toBe('"provide":');
+  });
 });
