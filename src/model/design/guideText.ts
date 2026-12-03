@@ -47,7 +47,8 @@ function renderRule(rule: DesignRule, text: RuleGuide | undefined): string {
     lines.push('**Good**', '', fence(text.good), '', '**Bad**', '', fence(text.bad), '');
   }
   lines.push(`**Parameters:** ${paramsLine(rule)}`);
-  if (rule.inputs.length > 0) lines.push('', `**Library values it reads:** ${codes(rule.inputs)}.`);
+  if (rule.inputs.length > 0)
+    lines.push('', `**Library values it reads:** ${codes(rule.inputs)}.`);
   if (rule.audit.length > 0) lines.push('', `**Audit codes:** ${codes(rule.audit)}.`);
   if (text?.reference) lines.push('', `**Reference:** ${text.reference}`);
   return lines.join('\n');

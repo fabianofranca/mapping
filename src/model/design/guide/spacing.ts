@@ -30,7 +30,7 @@ export const SPACING_GUIDE: TopicGuide = {
     'spacing.proximity': {
       why: 'People read things that sit close together as one group. When the space inside a group is about the same as the space between groups, the person cannot see where the member list ends and the invite form begins, and may type in the wrong field or miss a whole section. A clear difference lets the eye find groups without reading.',
       check:
-        'For each group, take its inner gap (the `gap` of its column or row) and the gap to the next group (the space between the two groups, measured on the marking rects). Divide the larger by the smaller: the space between groups divided by the space inside a group must be at least 1.5. Check it with `render_container`: the groups should be visible at a glance with the text blurred in your mind.',
+        'For each group, take its inner gap (the `gap` of its column or row) and the gap to the next group (the space between the two groups, measured on the marking rects). Divide the space between groups by the space inside a group: the result must be at least 1.5. Check it with `render_container`: the groups should be visible at a glance.',
       good: [
         'ui/column (gap large = 24 between groups)',
         '  ui/column (gap small = 8 inside the group)',
@@ -63,12 +63,12 @@ export const SPACING_GUIDE: TopicGuide = {
       bad: [
         'ui/column (gap medium)',
         '  ui/text-field "Name" (16 below)',
-        '  ui/text-field "Email" (28 below)',
+        '  ui/text-field "Email" (24 below)',
         '  ui/checkbox "Send a welcome message"',
       ].join('\n'),
     },
     'spacing.screen-margin': {
-      why: 'Content that is closer to one side of the screen than the other looks cut off and makes the person suspect that something is hidden past the edge. A margin that changes from one view to the next makes the product feel unreliable. A margin that is too small also makes content hard to touch near the edge of the glass.',
+      why: 'Content that is closer to one side of the screen than the other looks cut off and makes the person suspect that something is hidden past the edge. A margin that changes from one view to the next makes the person re-orient on every view. A margin that is too small also makes content hard to tap near the edge of the screen.',
       check:
         'Measure the distance from the left and the right edge of the container to the content of the screen: both must be equal and must match the screen margin of the container class (`compact` below 600, `medium` below 840, `expanded` from 840). Read the margin with `get_design_guidance` and look at its `source`. When the source is `unknown`, ask for the margin or compare the screens that already exist: the value they share is the margin. When the source is the neutral `default`, apply it and say it is a default. The library could declare the margin of each class.',
       good: [
@@ -108,8 +108,7 @@ export const SPACING_GUIDE: TopicGuide = {
       check:
         'For every text and control, measure the distance from its rect to the edge of the surface that holds it (the container, the card, the banner or the bar). No distance may be 0, and the smallest should be a step of the spacing scale. Look for it first in banners, chips, buttons and list rows, where a label often sits flush against the border in `render_container`.',
       good: [
-        'ui/banner (tone error; padding 12)',
-        '  ui/text "Couldn\'t load the team. Check your connection and try again." (12 from every edge)',
+        'ui/banner (tone error; message "Couldn\'t load the team. Check your connection and try again."; padding 12, so the message is 12 from every edge)',
         'ui/button "Try again" (secondary)',
       ].join('\n'),
       bad: [

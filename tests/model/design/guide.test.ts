@@ -5,7 +5,10 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { DESIGN_RULES, DESIGN_TOPICS, rulesOfTopic } from '../../../src/model/design';
 import { DESIGN_GUIDE, ruleGuide } from '../../../src/model/design/guide';
-import { MUST_SHOULD_SENTENCE, renderDesignGuide } from '../../../src/model/design/guideText';
+import {
+  MUST_SHOULD_SENTENCE,
+  renderDesignGuide,
+} from '../../../src/model/design/guideText';
 
 const REFERENCES: Record<string, string> = {
   'color.text-contrast': 'WCAG 2.2 — 1.4.3 Contrast (Minimum), AA',
@@ -80,7 +83,9 @@ describe('why', () => {
 describe('reference', () => {
   it('only the eight must rules carry one, word for word', () => {
     const withReference = allRuleGuides.filter((r) => r.guide?.reference !== undefined);
-    expect(withReference.map((r) => r.rule.id).sort()).toEqual(Object.keys(REFERENCES).sort());
+    expect(withReference.map((r) => r.rule.id).sort()).toEqual(
+      Object.keys(REFERENCES).sort(),
+    );
     for (const { rule, guide } of withReference) {
       expect(rule.severity, rule.id).toBe('must');
       expect(guide?.reference, rule.id).toBe(REFERENCES[rule.id]);
@@ -91,13 +96,16 @@ describe('reference', () => {
   it('the thresholds of the text agree with the criteria', () => {
     const text = (id: string) => `${ruleGuide(id)?.why}\n${ruleGuide(id)?.check}`;
     const contrast = text('color.text-contrast');
-    for (const needle of ['4.5:1', '3:1', '24', '18.66']) expect(contrast).toContain(needle);
+    for (const needle of ['4.5:1', '3:1', '24', '18.66'])
+      expect(contrast).toContain(needle);
     expect(text('color.non-text-contrast')).toContain('3:1');
     expect(text('layout.touch-target')).toContain('24 by 24');
   });
 
   it('layout.touch-target says the library declares its own minimum in accessibility.touchTarget', () => {
-    expect(ruleGuide('layout.touch-target')?.check).toContain('accessibility.touchTarget');
+    expect(ruleGuide('layout.touch-target')?.check).toContain(
+      'accessibility.touchTarget',
+    );
   });
 });
 
@@ -134,7 +142,10 @@ describe('examples (decision 7)', () => {
       const indent = line.length - line.trimStart().length;
       expect(indent % 2, `${o.rule.id} ${o.kind}: "${line}"`).toBe(0);
       const type = /^\s*(ui\/[a-z0-9-]+)/.exec(line);
-      expect(type, `${o.rule.id} ${o.kind}: "${line}" starts with ui/<type>`).not.toBeNull();
+      expect(
+        type,
+        `${o.rule.id} ${o.kind}: "${line}" starts with ui/<type>`,
+      ).not.toBeNull();
       expect(UI_TYPES.has(type![1]!.slice(3)), `${type![1]} is a type of ui`).toBe(true);
     }
     expect(lines[0], `${o.rule.id} ${o.kind}: the root is not indented`).toMatch(/^ui\//);
@@ -231,7 +242,9 @@ describe('renderDesignGuide', () => {
       .split('\n')
       .filter((l) => l.startsWith('### '))
       .map((l) => /^### `([^`]+)`/.exec(l)![1]);
-    expect(headings).toEqual(DESIGN_TOPICS.flatMap((t) => rulesOfTopic(t.id).map((r) => r.id)));
+    expect(headings).toEqual(
+      DESIGN_TOPICS.flatMap((t) => rulesOfTopic(t.id).map((r) => r.id)),
+    );
   });
 
   it('carries, per rule, its sentence, its text, its parameters, its audit codes and its reference', () => {
@@ -251,7 +264,8 @@ describe('renderDesignGuide', () => {
         expect(body, rule.id).toContain(`\`${name}\` = ${value}`);
       }
       for (const code of rule.audit) expect(body, rule.id).toContain(`\`${code}\``);
-      if (guide?.reference) expect(body, rule.id).toContain(`**Reference:** ${guide.reference}`);
+      if (guide?.reference)
+        expect(body, rule.id).toContain(`**Reference:** ${guide.reference}`);
       else expect(body, rule.id).not.toContain('**Reference:**');
     }
   });
@@ -271,7 +285,14 @@ describe('renderDesignGuide', () => {
     ]) {
       expect(intro, value).toContain(`\`${value}\``);
     }
-    for (const source of ['declared', 'tokens', 'components', 'types', 'default', 'unknown']) {
+    for (const source of [
+      'declared',
+      'tokens',
+      'components',
+      'types',
+      'default',
+      'unknown',
+    ]) {
       expect(intro, source).toContain(`\`${source}\``);
     }
   });
