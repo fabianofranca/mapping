@@ -352,7 +352,8 @@ describe('canario usar (decisions 12 and 14)', () => {
       'canario=D modelo=runner-tool esforco=medium',
     );
     expect(usar('fase', '#10', 'other-tool', 'high')).toBe('atual');
-    expect(usar('fase', '#10', 'runner-tool', 'medium')).toBe('atual');
+    const typo = ['papel=reteste', 'de=Sonnet medium', 'modelo=hauku', 'n=4', 'volta=1'];
+    expect(tryRunAt(START, 'canario', dir, 'add', 'X', ...typo).code).toBe(2);
   });
 
   it('refuses a role or an effort that does not exist, instead of answering `atual` for a typo', () => {

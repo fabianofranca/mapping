@@ -1477,8 +1477,7 @@ def find_canary(meta, cid):
     return None
 
 
-def tool_model(name):
-    """A Claude family or, for the runner canary D, a runner tool id (`de="<tool id> high"`)."""
+def tool_model(name):  # a Claude family or a runner tool id (canary D)
     return name in MODEL_LADDER or bool(TOOL_ID_RE.fullmatch(name))
 
 
@@ -1512,8 +1511,9 @@ def canary_config(pairs):
         raise Erro("falta modelo= or esforco=: a canary changes at least one of them")
     de_model, de_effort = parse_de(pairs["de"])
     modelo = model_family(pairs["modelo"]) if "modelo" in pairs else de_model
-    if not tool_model(modelo):
-        validate_choice("modelo", modelo, MODEL_LADDER)
+    for m in (de_model, modelo):  # a runner tool id is only for canary D's role
+        if pairs["papel"] != "fase" or not tool_model(m):
+            validate_choice("modelo", m, MODEL_LADDER)
     esforco = pairs.get("esforco", de_effort)
     validate_choice("esforco", esforco, EFFORTS)
     if (modelo, esforco) == (de_model, de_effort):
@@ -1822,7 +1822,7 @@ def canary_use(a):
             raise Erro(f"unknown field '{k}'; valid: modelo, esforco")
     want = (model_family(pairs["modelo"]), pairs["esforco"])
     validate_choice("papel", papel, RULER_KINDS)
-    if not tool_model(want[0]):
+    if papel != "fase" or not tool_model(want[0]):
         validate_choice("modelo", want[0], MODEL_LADDER)
     validate_choice("esforco", want[1], EFFORTS)
     q, m = load(a.dir, "queue"), load(a.dir, "meta")
