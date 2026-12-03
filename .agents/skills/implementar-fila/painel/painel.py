@@ -4770,7 +4770,7 @@ def cmd_jobs(a):
     for c in conflicts:
         print(c)
     for r in q:
-        if r.get("hold"):
+        if r.get("hold") or r.get("status") in FINAL_STATUS:
             continue
         for _, item in plan_phase_effort_problems(r.get("plan") or ""):
             print(f"ficha: {r.get('issue')} fases= item {item} has no known effort ({', '.join(EFFORTS)}; used medium)")
