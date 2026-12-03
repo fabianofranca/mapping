@@ -49,8 +49,8 @@ function parsed(spec: Json): Spec {
 }
 
 describe('formatVersion 5: repo nas plataformas', () => {
-  it('the current format version is 28', () => {
-    expect(SPEC_FORMAT_VERSION).toBe(28);
+  it('the current format version is 29', () => {
+    expect(SPEC_FORMAT_VERSION).toBe(29);
   });
 
   it('a complete repo is valid in zod and in the JSON Schema and survives parsing', () => {
