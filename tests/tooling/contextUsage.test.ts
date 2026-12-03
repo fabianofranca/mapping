@@ -5,8 +5,10 @@
 // `CLAUDE_CODE_SESSION_ID` in the process `env`); the rest is a text test.
 import { spawnSync } from 'node:child_process';
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   utimesSync,
@@ -15,8 +17,12 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-// @ts-expect-error .mjs module without type declarations
-import { lastContext } from '../../scripts/ci/contextUsage.mjs';
+import {
+  AUTOCOMPACT_MARGIN,
+  limitPath,
+  lastContext,
+  // @ts-expect-error .mjs module without type declarations
+} from '../../scripts/ci/contextUsage.mjs';
 import { scriptMeasureProblems } from '../support/contextMeasure';
 import { between, section } from '../support/textSlice';
 
@@ -314,6 +320,189 @@ describe('CM1 — contextUsage.mjs: the CLI (decisions 1 and 3)', () => {
     const r3 = cli(['--desconhecida'], {});
     expect(r3.status).toBe(2);
     expect(r3.stderr).toContain('Uso:');
+  });
+});
+
+describe('CL1 — contextUsage.mjs: --threshold and the limit file (decisions 3 and 4 of #3635)', () => {
+  const margin = AUTOCOMPACT_MARGIN as number;
+  const pathOf = limitPath as (id: string) => string;
+
+  /** A session transcript at `n` tokens plus an isolated `TMPDIR` for the limit file. */
+  function session(
+    id: string,
+    n = 112_697,
+  ): { env: Record<string, string>; tmp: string } {
+    const { config } = transcript(id, [user, main(n)]);
+    const tmp = join(dir, `tmp-${counter++}`);
+    mkdirSync(tmp, { recursive: true });
+    return {
+      env: { CLAUDE_CONFIG_DIR: config, CLAUDE_CODE_SESSION_ID: id, TMPDIR: tmp },
+      tmp,
+    };
+  }
+  const limitFile = (tmp: string, id: string): string =>
+    join(tmp, 'context-guard', `${id}.limit.json`);
+
+  it('the margin is 80000 and limitPath is <tmpdir>/context-guard/<id>.limit.json', () => {
+    expect(margin).toBe(80_000);
+    expect(pathOf('abc')).toBe(join(tmpdir(), 'context-guard', 'abc.limit.json'));
+  });
+
+  it('--threshold 367000 with the default --teto prints limit=287000 and acima= against 287000', () => {
+    const below = session('t1', 287_000);
+    const r1 = cli(['--threshold', '367000'], below.env);
+    expect(r1.status).toBe(0);
+    expect(r1.values).toMatchObject({
+      contexto: '287000',
+      limit: '287000',
+      acima: 'false',
+    });
+    const above = session('t2', 287_001);
+    const r2 = cli(['--threshold', '367000'], above.env);
+    expect(r2.values).toMatchObject({ limit: '287000', acima: 'true' });
+  });
+
+  it('--teto 350000 --threshold 1000000 prints limit=350000 (the ceiling wins)', () => {
+    const s = session('t3', 340_000);
+    const r = cli(['--teto', '350000', '--threshold', '1000000'], s.env);
+    expect(r.values).toMatchObject({ limit: '350000', acima: 'false' });
+    const over = session('t4', 350_001);
+    expect(
+      cli(['--teto', '350000', '--threshold', '1000000'], over.env).values.acima,
+    ).toBe('true');
+  });
+
+  it('without --threshold there is no limit= line and acima= still compares with --teto', () => {
+    const s = session('t5', 310_000);
+    const r = cli(['--teto', '350000'], s.env);
+    expect(r.stdout).not.toContain('limit=');
+    expect(r.values.acima).toBe('false');
+    expect(cli([], s.env).values.acima).toBe('true');
+    expect(existsSync(limitFile(s.tmp, 't5'))).toBe(false);
+  });
+
+  it('--max keeps pct= and adds nothing else; with --threshold the keys are the old ones plus limit', () => {
+    const s = session('t6', 100_000);
+    const r = cli(['--max', '400000', '--threshold', '367000'], s.env);
+    expect(r.values).toMatchObject({ pct: '25', limit: '287000' });
+  });
+
+  it('--threshold at or below 80000, a non-integer, a repeat or no value is a usage error (code 2)', () => {
+    const s = session('t7');
+    for (const args of [
+      ['--threshold', '80000'],
+      ['--threshold', '79999'],
+      ['--threshold', '0'],
+      ['--threshold', '-5'],
+      ['--threshold', '367000.5'],
+      ['--threshold', 'abc'],
+      ['--threshold', '367000', '--threshold', '367000'],
+      ['--threshold'],
+      ['--threshold', '--teto', '5'],
+    ]) {
+      const r = cli(args, s.env);
+      expect(r.status, args.join(' ')).toBe(2);
+      expect(r.stderr, args.join(' ')).toContain('Uso:');
+    }
+    expect(cli(['--threshold', '80001'], s.env).values.limit).toBe('1');
+  });
+
+  it('with CLAUDE_CODE_SESSION_ID and --threshold the limit file holds {limit, threshold, ceiling}', () => {
+    const s = session('lim1');
+    const r = cli(['--teto', '350000', '--threshold', '367000'], s.env);
+    expect(r.status).toBe(0);
+    expect(JSON.parse(readFileSync(limitFile(s.tmp, 'lim1'), 'utf8'))).toEqual({
+      limit: 287_000,
+      threshold: 367_000,
+      ceiling: 350_000,
+    });
+  });
+
+  it('a 1M window: the limit file holds the ceiling as the limit', () => {
+    const s = session('lim2');
+    cli(['--teto', '350000', '--threshold', '1000000'], s.env);
+    expect(JSON.parse(readFileSync(limitFile(s.tmp, 'lim2'), 'utf8'))).toEqual({
+      limit: 350_000,
+      threshold: 1_000_000,
+      ceiling: 350_000,
+    });
+  });
+
+  it('a second call overwrites the file with the new numbers and leaves no temporary file', () => {
+    const s = session('lim3');
+    cli(['--threshold', '367000'], s.env);
+    cli(['--threshold', '200000'], s.env);
+    expect(JSON.parse(readFileSync(limitFile(s.tmp, 'lim3'), 'utf8')).limit).toBe(
+      120_000,
+    );
+    expect(readdirSync(join(s.tmp, 'context-guard'))).toEqual(['lim3.limit.json']);
+  });
+
+  it('no file with fonte=recente, with --arquivo, or without --threshold', () => {
+    const { config, file } = transcript('rec', [user, main(50_000)]);
+    const tmp = join(dir, `tmp-${counter++}`);
+    mkdirSync(tmp, { recursive: true });
+    const recent = cli(['--threshold', '367000'], {
+      CLAUDE_CONFIG_DIR: config,
+      TMPDIR: tmp,
+    });
+    expect(recent.values).toMatchObject({ fonte: 'recente', limit: '287000' });
+    const byFile = cli(['--threshold', '367000', '--arquivo', file], {
+      CLAUDE_CODE_SESSION_ID: 'rec',
+      TMPDIR: tmp,
+    });
+    expect(byFile.values).toMatchObject({ fonte: 'arquivo', limit: '287000' });
+    cli([], { CLAUDE_CONFIG_DIR: config, CLAUDE_CODE_SESSION_ID: 'rec', TMPDIR: tmp });
+    expect(existsSync(join(tmp, 'context-guard'))).toBe(false);
+  });
+
+  it('an id outside the hook pattern (SESSION_ID) writes nothing, and the output is unchanged', () => {
+    const id = 'a.b';
+    const s = session(id);
+    const r = cli(['--threshold', '367000'], s.env);
+    expect(r.status).toBe(0);
+    expect(r.values).toMatchObject({ fonte: 'sessao', limit: '287000' });
+    expect(existsSync(join(s.tmp, 'context-guard'))).toBe(false);
+  });
+
+  it('no measure (code 1) writes no file', () => {
+    const empty = transcript('nm', [user]);
+    const tmp = join(dir, `tmp-${counter++}`);
+    mkdirSync(tmp, { recursive: true });
+    const r = cli(['--threshold', '367000'], {
+      CLAUDE_CONFIG_DIR: empty.config,
+      CLAUDE_CODE_SESSION_ID: 'nm',
+      TMPDIR: tmp,
+    });
+    expect(r.status).toBe(1);
+    expect(existsSync(join(tmp, 'context-guard'))).toBe(false);
+  });
+
+  it('an unwritable folder changes neither the output nor the exit code', () => {
+    const s = session('lim4');
+    const ok = cli(['--threshold', '367000'], s.env);
+    // A regular file where the folder should be: `mkdir` fails.
+    const blocked = session('lim5');
+    writeFileSync(join(blocked.tmp, 'context-guard'), 'not a folder');
+    const r = cli(['--threshold', '367000'], blocked.env);
+    expect(r.status).toBe(0);
+    expect(r.stderr).toBe('');
+    expect(r.stdout.replace(/arquivo=.*\n/, '')).toBe(
+      ok.stdout.replace(/arquivo=.*\n/, ''),
+    );
+  });
+
+  it('without --threshold the output is the old one, key for key', () => {
+    const s = session('old', 112_697);
+    const r = cli([], s.env);
+    expect(r.stdout.split('\n').map((l) => l.split('=')[0])).toEqual([
+      'contexto',
+      'mil',
+      'acima',
+      'fonte',
+      'arquivo',
+      '',
+    ]);
   });
 });
 

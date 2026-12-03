@@ -30,8 +30,12 @@ import {
   sessionRole,
   shouldWarn,
   testerStepCommand,
+  COORDINATOR_HOOK_GAP,
+  coordinatorWarningText,
   // @ts-expect-error .mjs module without type declarations
 } from '../../scripts/ci/contextGuard.mjs';
+// @ts-expect-error .mjs module without type declarations
+import { AUTOCOMPACT_MARGIN } from '../../scripts/ci/contextUsage.mjs';
 
 const TRIGGER = GATILHO as number;
 const COORD_TRIGGER = GATILHO_COORDENADOR as number;
@@ -503,9 +507,10 @@ describe('CH1 — contextGuard.mjs: the coordinator notice (decision 5)', () => 
     );
   });
 
-  it('counts as "above 35%" of "Session switch": hand over now, in this turn, after the lineage check, with no SKILL.md reread', () => {
+  it('counts as "above the limit" of "Session switch": hand over now, in this turn, after the lineage check, with no SKILL.md reread', () => {
     const text = notice();
-    expect(text).toContain('"above 35%"');
+    expect(text).toContain('"above the limit"');
+    expect(text).not.toContain('35%');
     expect(text).toContain('"Session switch"');
     expect(text).toContain('.agents/skills/implementar-fila/SKILL.md');
     expect(text).toContain('in this turn');
@@ -531,6 +536,157 @@ describe('CH1 — contextGuard.mjs: the coordinator notice (decision 5)', () => 
     expect(text).toContain('no longer the registered coordinator');
     expect(text).toContain('Largest jumps (approximate): Read: a.md +');
     expect(text).toContain('Subagent: ignore this notice.');
+  });
+});
+
+describe('CL1 — contextGuard.mjs: the coordinator trigger from the limit file (decision 5 of #3635)', () => {
+  const coordinator = '/implementar-fila retomar anterior=session_01ABC painel=x';
+  const gap = COORDINATOR_HOOK_GAP as number;
+  const margin = AUTOCOMPACT_MARGIN as number;
+  const limitOf = (box: Sandbox): string =>
+    join(box.tmp, 'context-guard', `${box.sessionId}.limit.json`);
+  /** Writes the limit file as `contextUsage.mjs --threshold` does. */
+  const seedLimit = (box: Sandbox, content: unknown): void => {
+    mkdirSync(join(box.tmp, 'context-guard'), { recursive: true });
+    writeFileSync(
+      limitOf(box),
+      typeof content === 'string' ? content : JSON.stringify(content),
+    );
+  };
+  const limitFile = (limit: number, threshold = limit + margin) => ({
+    limit,
+    threshold,
+    ceiling: 350_000,
+  });
+
+  it('the gap between the coordinator limit and its hook trigger is 30000', () => {
+    expect(gap).toBe(30_000);
+    expect(COORD_TRIGGER).toBe(350_000 - gap);
+  });
+
+  it('with a limit file of 287000 the hook is silent at 257000 and warns at 257001', () => {
+    const quiet = sandbox([userLine(coordinator), measure(257_000)]);
+    seedLimit(quiet, limitFile(287_000, 367_000));
+    silent(hook(quiet));
+    expect(stateOf(quiet).ultimoAviso).toBeNull();
+
+    const loud = sandbox([userLine(coordinator), measure(257_001)]);
+    seedLimit(loud, limitFile(287_000, 367_000));
+    const text = warningOf(hook(loud)).hookSpecificOutput.additionalContext;
+    expect(text).toContain('this coordinator session is at 258 thousand');
+    expect(stateOf(loud).ultimoAviso).toBe(257_001);
+  });
+
+  it('with no file, or an invalid one, it keeps 320000', () => {
+    const invalid: unknown[] = [
+      '',
+      'not json',
+      '[]',
+      'null',
+      {},
+      { limit: '287000' },
+      { limit: 287_000.5 },
+      { limit: 0 },
+      { limit: -1 },
+      { limit: null },
+    ];
+    for (const content of invalid) {
+      const quiet = sandbox([userLine(coordinator), measure(COORD_TRIGGER)]);
+      seedLimit(quiet, content);
+      silent(hook(quiet));
+      const loud = sandbox([userLine(coordinator), measure(COORD_TRIGGER + 1)]);
+      seedLimit(loud, content);
+      warningOf(hook(loud));
+    }
+    const none = sandbox([userLine(coordinator), measure(257_001)]);
+    silent(hook(none));
+  });
+
+  it('a small positive limit (a window near the margin) never goes back to 320000: the trigger bottoms out at 0', () => {
+    for (const limit of [gap, gap - 1, 1]) {
+      const box = sandbox([userLine(coordinator), measure(50_000)]);
+      seedLimit(box, limitFile(limit, limit + margin));
+      warningOf(hook(box));
+    }
+  });
+
+  it('the reset after a compaction uses the same trigger as the notice', () => {
+    const box = sandbox([userLine(coordinator), measure(260_000)]);
+    seedLimit(box, limitFile(287_000, 367_000));
+    warningOf(hook(box));
+    expect(stateOf(box).ultimoAviso).toBe(260_000);
+    // Back at the limit-file trigger or below: the last notice is cleared, although 257,000 is below 320,000 too.
+    appendFileSync(box.transcript, measure(257_000) + '\n');
+    silent(hook(box));
+    expect(stateOf(box).ultimoAviso).toBeNull();
+    appendFileSync(box.transcript, measure(258_000) + '\n');
+    warningOf(hook(box));
+    expect(stateOf(box).ultimoAviso).toBe(258_000);
+  });
+
+  it('the limit file is read at every call: a file that shows up later changes the trigger', () => {
+    const box = sandbox([userLine(coordinator), measure(270_000)]);
+    silent(hook(box));
+    seedLimit(box, limitFile(287_000, 367_000));
+    appendFileSync(box.transcript, measure(270_001) + '\n');
+    warningOf(hook(box));
+  });
+
+  it('the fase and testador roles ignore the file', () => {
+    const phase = sandbox([userLine(phasePrompt), measure(TRIGGER)]);
+    seedLimit(phase, limitFile(100_000, 180_000));
+    silent(hook(phase));
+    const phaseLoud = sandbox([userLine(phasePrompt), measure(TRIGGER + 1)]);
+    seedLimit(phaseLoud, limitFile(500_000, 580_000));
+    warningOf(hook(phaseLoud));
+
+    const testerPrompt =
+      'Read `docs/TESTING-NUVEM.md` and run in modo dirigido: findings 1 of the report.';
+    const tester = sandbox([userLine(testerPrompt), measure(TESTER_TRIGGER)]);
+    seedLimit(tester, limitFile(100_000, 180_000));
+    silent(hook(tester));
+    const testerLoud = sandbox([userLine(testerPrompt), measure(TESTER_TRIGGER + 1)]);
+    seedLimit(testerLoud, limitFile(500_000, 580_000));
+    warningOf(hook(testerLoud));
+  });
+
+  it('for thresholds 367000 and 1000000 each role trigger stays below that role limit', () => {
+    for (const threshold of [367_000, 1_000_000]) {
+      const coordinatorLimit = Math.min(350_000, threshold - margin);
+      const phaseLimit = Math.min(300_000, threshold - margin);
+      // Coordinator: the trigger is the limit file's limit minus the gap; warn there, not at the limit.
+      const box = sandbox([userLine(coordinator), measure(coordinatorLimit - gap + 1)]);
+      seedLimit(box, limitFile(coordinatorLimit, threshold));
+      warningOf(hook(box));
+      expect(coordinatorLimit - gap, `coordinator, threshold ${threshold}`).toBeLessThan(
+        coordinatorLimit,
+      );
+      // Phase and tester: fixed triggers, below the smallest window's limit.
+      expect(TRIGGER, `phase, threshold ${threshold}`).toBeLessThan(phaseLimit);
+      expect(TESTER_TRIGGER, `tester, threshold ${threshold}`).toBeLessThan(phaseLimit);
+    }
+    // A 1M window keeps today's trigger.
+    const oneMillion = sandbox([userLine(coordinator), measure(COORD_TRIGGER)]);
+    seedLimit(oneMillion, limitFile(350_000, 1_000_000));
+    silent(hook(oneMillion));
+  });
+
+  it('coordinatorWarningText states the trigger and the limit and says "above the limit", with no 35%', () => {
+    const text = (
+      coordinatorWarningText as (c: number, j: unknown[], t?: number) => string
+    )(258_000, [], 257_000);
+    expect(text).toContain('above its trigger of 257 thousand');
+    expect(text).toContain('287 thousand');
+    expect(text).toContain('"above the limit" of "Session switch"');
+    expect(text).not.toContain('35%');
+    expect(text).not.toContain('\n');
+    // Default trigger: the 1M-window numbers.
+    const dflt = (coordinatorWarningText as (c: number, j: unknown[]) => string)(
+      321_000,
+      [],
+    );
+    expect(dflt).toContain('above its trigger of 320 thousand');
+    expect(dflt).toContain('350 thousand');
   });
 });
 
@@ -1577,7 +1733,7 @@ describe('CG1 — the phase notice (decision 6)', () => {
     expect(text).not.toContain('\n');
   });
 
-  it('the coordinator notice is unchanged', () => {
+  it('the coordinator notice has no phase sentence', () => {
     const box = sandbox([
       userLine('/implementar-fila #1856'),
       measure(COORD_TRIGGER + 1),
@@ -1585,8 +1741,9 @@ describe('CG1 — the phase notice (decision 6)', () => {
     const text = warningOf(hook(box)).hookSpecificOutput.additionalContext;
     expect(text).not.toContain('refuses to open the PR');
     expect(text).toBe(
-      `Context hook: this coordinator session is at 321 thousand, above its trigger of 320 thousand. ` +
-        `This counts as "above 35%" of "Session switch" in .agents/skills/implementar-fila/SKILL.md: ` +
+      `Context hook: this coordinator session is at 321 thousand, above its trigger of 320 thousand ` +
+        `(the limit of "Session switch", 350 thousand, minus 30 thousand). ` +
+        `This counts as "above the limit" of "Session switch" in .agents/skills/implementar-fila/SKILL.md: ` +
         `hand the coordination over now, in this turn, after the lineage check ("Lineage limit"), ` +
         `without rereading a changed SKILL.md. ` +
         `With no room in the lineage, follow the owner's path of "Lineage limit" and keep working. This hook cannot see the lineage and repeats this notice every 10 thousand: if the \`current\` of the panel already says "aguardando o dono abrir a sessão nova da fila", the owner was notified, so do not send it again. ` +

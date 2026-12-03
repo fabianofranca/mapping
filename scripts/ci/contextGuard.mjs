@@ -9,7 +9,8 @@
 //     - `fase`: a phase or fix session (the prompt opens with `MARCADOR` or with the coordinator's short
 //       prompt), trigger `GATILHO` (270 thousand);
 //     - `coordenador`: the queue coordinator (the prompt is the `/implementar-fila` command,
-//       `MARCADOR_COORDENADOR`), trigger `GATILHO_COORDENADOR` (320 thousand);
+//       `MARCADOR_COORDENADOR`), trigger the limit of the limit file minus `COORDINATOR_HOOK_GAP` (30 thousand;
+//       stage #3635), or `GATILHO_COORDENADOR` (320 thousand) with no valid file;
 //     - `testador`: the cloud tester (the prompt opens with `Read `docs/TESTING-NUVEM.md` and run` in
 //       one of the `modo` forms, `MARCADOR_TESTADOR`), trigger `GATILHO_TESTADOR` (250 thousand).
 //     Any other session (supervisor, fast track, owner's chat) is silent (`nenhum`).
@@ -21,6 +22,12 @@
 //     `nenhum`), `fase` (true only for a phase), `contexto`, `ferramenta`, `ultimoAviso`, `saltos` (the
 //     3 largest) and `erro`. An old state without `papel` is a phase when `fase` is true, and otherwise
 //     decided again once.
+//   Limit file (stage #3635): next to the state, `<os.tmpdir()>/context-guard/<session_id>.limit.json`
+//     (`limitPath` of `contextUsage.mjs`; `{"limit","threshold","ceiling"}`, written by `contextUsage.mjs
+//     --threshold` in the session). Only the `coordenador` role reads it, at every call: a valid integer
+//     positive integer `limit` makes the trigger `max(limit − COORDINATOR_HOOK_GAP, 0)` (the reset of
+//     `ultimoAviso` uses the same trigger); no file or an invalid one keeps `GATILHO_COORDENADOR`. The
+//     `fase` and `testador` triggers stay fixed.
 //   PR gate (`PreToolUse`, with or without `agent_id`): a `fase` session above `GATILHO` (strictly more)
 //     that opens a PR (`opensPullRequest`) gets `{"hookSpecificOutput":{"hookEventName":"PreToolUse",
 //     "permissionDecision":"deny","permissionDecisionReason":"<text>"}}`, on every attempt. Exempt: the last
@@ -81,15 +88,18 @@ import { join } from 'node:path';
 import { Buffer } from 'node:buffer';
 import process from 'node:process';
 import { pathToFileURL } from 'node:url';
-import { lastContext } from './contextUsage.mjs';
+import { lastContext, limitPath, SESSION_ID } from './contextUsage.mjs';
 
 /** Context, in tokens, above which the hook warns a phase (single source; the phase ceiling is 300,000). */
 export const GATILHO = 270000;
 /**
- * Context above which the hook warns the queue coordinator (single source): 35% of a 1M window is
- * 350 thousand and the switch itself adds about 10 thousand.
+ * Context above which the hook warns the queue coordinator when there is no limit file (single source):
+ * the 350 thousand ceiling of its switch limit minus `COORDINATOR_HOOK_GAP`, because the switch itself
+ * adds about 10 thousand.
  */
 export const GATILHO_COORDENADOR = 320000;
+/** The gap between the coordinator's limit and its hook trigger (the limit file's `limit` minus this). */
+export const COORDINATOR_HOOK_GAP = 30000;
 /** Context above which the hook warns the cloud tester (single source; its ceiling is 300,000). */
 export const GATILHO_TESTADOR = 250000;
 /** The notice repeats at every rise of this much context since the last one. */
@@ -129,7 +139,6 @@ export const HEAD_BYTES = 1024 * 1024;
 const TETO_MIL = 300;
 const ROTULO_BASH = 40;
 const SALTOS_GUARDADOS = 3;
-const SESSION_ID = /^[A-Za-z0-9_-]+$/;
 
 /** Prompt texts of a `user` transcript line (the string, or the `text` blocks). */
 export function promptTexts(entry) {
@@ -603,16 +612,21 @@ export function warningText(contexto, jumps) {
   );
 }
 
-/** The coordinator's notice text (one line), with the context and the session's largest jumps. */
-export function coordinatorWarningText(contexto, jumps) {
+/**
+ * The coordinator's notice text (one line), with the context, the trigger used and the session's largest
+ * jumps. The trigger is the limit minus `COORDINATOR_HOOK_GAP`; with no `gatilho` it is the default one.
+ */
+export function coordinatorWarningText(contexto, jumps, gatilho = GATILHO_COORDENADOR) {
   const mil = Math.ceil(contexto / 1000);
   const saltos =
     jumps.length > 0
       ? jumps.map((j) => `${j.rotulo} +${j.mil} thousand`).join('; ')
       : 'none recorded';
+  const limit = gatilho + COORDINATOR_HOOK_GAP;
   return (
-    `Context hook: this coordinator session is at ${mil} thousand, above its trigger of ${GATILHO_COORDENADOR / 1000} thousand. ` +
-    `This counts as "above 35%" of "Session switch" in .agents/skills/implementar-fila/SKILL.md: ` +
+    `Context hook: this coordinator session is at ${mil} thousand, above its trigger of ${gatilho / 1000} thousand ` +
+    `(the limit of "Session switch", ${limit / 1000} thousand, minus ${COORDINATOR_HOOK_GAP / 1000} thousand). ` +
+    `This counts as "above the limit" of "Session switch" in .agents/skills/implementar-fila/SKILL.md: ` +
     `hand the coordination over now, in this turn, after the lineage check ("Lineage limit"), ` +
     `without rereading a changed SKILL.md. ` +
     `With no room in the lineage, follow the owner's path of "Lineage limit" and keep working. This hook cannot see the lineage and repeats this notice every ${PASSO / 1000} thousand: if the \`current\` of the panel already says "aguardando o dono abrir a sessão nova da fila", the owner was notified, so do not send it again. ` +
@@ -650,12 +664,12 @@ const TRIGGERS = {
   testador: GATILHO_TESTADOR,
 };
 
-/** The JSON that Claude Code reads from the hook's stdout. */
-export function warningOutput(contexto, jumps, papel = 'fase') {
+/** The JSON that Claude Code reads from the hook's stdout; `gatilho` is the trigger the coordinator used. */
+export function warningOutput(contexto, jumps, papel = 'fase', gatilho = undefined) {
   return JSON.stringify({
     hookSpecificOutput: {
       hookEventName: 'PostToolUse',
-      additionalContext: (WARNING_TEXTS[papel] ?? warningText)(contexto, jumps),
+      additionalContext: (WARNING_TEXTS[papel] ?? warningText)(contexto, jumps, gatilho),
     },
   });
 }
@@ -714,6 +728,22 @@ export function measureTranscript(path) {
   // The line cut off at the start of the piece does not count: its `JSON.parse` fails and it is skipped.
   const tail = lastContext(readRange(path, size - TAIL_BYTES, TAIL_BYTES));
   return tail !== null ? tail : lastContext(readFileSync(path, 'utf8'));
+}
+
+/**
+ * The coordinator's trigger: the `limit` of the session's limit file minus `COORDINATOR_HOOK_GAP`, or
+ * `GATILHO_COORDENADOR` with no file or an invalid one (never throws).
+ */
+export function coordinatorTrigger(sessionId) {
+  try {
+    const limit = JSON.parse(readFileSync(limitPath(sessionId), 'utf8'))?.limit;
+    // A limit smaller than the gap (a window close to the margin) bottoms out at 0: warn at once.
+    if (Number.isInteger(limit) && limit > 0)
+      return Math.max(limit - COORDINATOR_HOOK_GAP, 0);
+  } catch {
+    // No file, unreadable or not JSON: the default trigger.
+  }
+  return GATILHO_COORDENADOR;
 }
 
 function statePath(sessionId) {
@@ -824,7 +854,8 @@ export function handle(input, env = process.env) {
         ? state.saltos
         : [];
   // Context that returns to the role's trigger or below (compaction) resets the notice: the next crossing warns.
-  const gatilho = TRIGGERS[papel];
+  const gatilho =
+    papel === 'coordenador' ? coordinatorTrigger(sessionId) : TRIGGERS[papel];
   const lastWarning =
     contexto > gatilho && Number.isFinite(state?.ultimoAviso) ? state.ultimoAviso : null;
   const warn = shouldWarn(contexto, lastWarning, gatilho);
@@ -838,7 +869,7 @@ export function handle(input, env = process.env) {
     erro: erroEstado(erro) ?? state?.erro ?? null,
     ...(Number.isInteger(state?.execucoes) ? { execucoes: state.execucoes } : {}),
   });
-  return warn ? warningOutput(contexto, jumps, papel) : null;
+  return warn ? warningOutput(contexto, jumps, papel, gatilho) : null;
 }
 
 /** Whether the initial prompt carries the resume line of the phase's last session (`k` equal to `N`). */

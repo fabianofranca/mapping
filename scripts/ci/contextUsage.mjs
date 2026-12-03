@@ -1,22 +1,46 @@
 // Context measure of the session itself (stage #1699): the usage of the last model call, read from
 // the local Claude Code transcript. Node only, no dependencies. The `used_tokens` of `get_session`
 // only changes at the end of a turn (it is 0 in the first one); the transcript follows every call.
-//   node scripts/ci/contextUsage.mjs [--teto <n>] [--max <n>] [--arquivo <path>]
+//   node scripts/ci/contextUsage.mjs [--teto <n>] [--max <n>] [--threshold <n>] [--arquivo <path>]
 //     Reads `$CLAUDE_CONFIG_DIR` (or `~/.claude`), `projects/*/$CLAUDE_CODE_SESSION_ID.jsonl`. Without the
 //     variable, the most recent `.jsonl` directly in `projects/*/` (never those in `subagents/`).
 //     `--arquivo` reads that file. Writes, one key per line: `contexto=<n>`, `mil=<n/1000 rounded
-//     up>`, `acima=<true|false>` (`n` > `--teto`, default 300000), `fonte=<sessao|recente|arquivo>`,
-//     `arquivo=<path>` and, with `--max <n>`, `pct=<100·contexto/n rounded up>`.
+//     up>`, `acima=<true|false>` (`n` > the limit: `--teto`, default 300000, or, with `--threshold`, the
+//     `limit=` below), `limit=<min(teto, threshold − AUTOCOMPACT_MARGIN)>` (only with `--threshold`),
+//     `fonte=<sessao|recente|arquivo>`, `arquivo=<path>` and, with `--max <n>`, `pct=<100·contexto/n
+//     rounded up>`.
+//     `--threshold <n>` (stage #3635): the session's autocompact threshold (an integer above
+//     `AUTOCOMPACT_MARGIN`); the limit is capped at `n − AUTOCOMPACT_MARGIN`, so a smaller window switches
+//     ahead of autocompaction. With it, and the transcript found by `CLAUDE_CODE_SESSION_ID`
+//     (`fonte=sessao`, an id that matches `SESSION_ID`), the script also writes
+//     `<os.tmpdir()>/context-guard/<id>.limit.json` (`{"limit","threshold","ceiling"}`), which the
+//     coordinator's hook (`contextGuard.mjs`) reads; a write failure changes neither output nor exit code.
 //     Exit code 0 with a measure; 1 without one (`contexto=?` and `motivo=<text>`); 2 on a usage error.
-import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { homedir } from 'node:os';
+import {
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import process from 'node:process';
 import { pathToFileURL } from 'node:url';
 
 const USAGE =
-  'Uso: node scripts/ci/contextUsage.mjs [--teto <n>] [--max <n>] [--arquivo <caminho>]';
+  'Uso: node scripts/ci/contextUsage.mjs [--teto <n>] [--max <n>] [--threshold <n>] [--arquivo <caminho>]';
 const DEFAULT_CEILING = 300000;
+/** Tokens kept between the switch limit and the session's autocompact threshold (single source for Node). */
+export const AUTOCOMPACT_MARGIN = 80000;
+/** The session ids the hook accepts; the same pattern guards the limit file's name. */
+export const SESSION_ID = /^[A-Za-z0-9_-]+$/;
+
+/** Path of the limit file that `--threshold` writes and the coordinator's hook reads. */
+export function limitPath(sessionId) {
+  return join(tmpdir(), 'context-guard', `${sessionId}.limit.json`);
+}
 
 function count(value) {
   return typeof value === 'number' && Number.isFinite(value) ? value : 0;
@@ -114,7 +138,17 @@ function positive(raw, name) {
   return n;
 }
 
-const FLAGS = new Set(['--teto', '--max', '--arquivo']);
+function threshold(raw) {
+  if (raw === undefined) return undefined;
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n <= AUTOCOMPACT_MARGIN)
+    throw new Error(
+      `--threshold needs an integer above ${AUTOCOMPACT_MARGIN}, but got "${raw}". ${USAGE}`,
+    );
+  return n;
+}
+
+const FLAGS = new Set(['--teto', '--max', '--threshold', '--arquivo']);
 
 // Reads left to right: each flag takes one value, once only. A usage error throws with the
 // cause stated (stray token, unknown, repeated or valueless flag).
@@ -136,8 +170,22 @@ function parseArgs(argv) {
   return {
     teto: positive(values.get('--teto'), '--teto') ?? DEFAULT_CEILING,
     max: positive(values.get('--max'), '--max'),
+    threshold: threshold(values.get('--threshold')),
     arquivo: values.get('--arquivo'),
   };
+}
+
+/** Writes the limit file through a temporary file and `rename`; any failure is ignored. */
+function writeLimit(sessionId, limit, thresholdValue, ceiling) {
+  try {
+    const file = limitPath(sessionId);
+    mkdirSync(join(file, '..'), { recursive: true });
+    const temp = `${file}.${process.pid}.tmp`;
+    writeFileSync(temp, JSON.stringify({ limit, threshold: thresholdValue, ceiling }));
+    renameSync(temp, file);
+  } catch {
+    // The file only helps the hook: the measure printed to stdout is what counts.
+  }
 }
 
 function noMeasure(motivo) {
@@ -147,7 +195,7 @@ function noMeasure(motivo) {
 
 /** Runs the CLI and returns the exit code; a usage error throws. */
 export function run(argv, env = process.env) {
-  const { teto, max, arquivo } = parseArgs(argv);
+  const { teto, max, threshold: thresholdValue, arquivo } = parseArgs(argv);
   const config = env.CLAUDE_CONFIG_DIR || join(homedir(), '.claude');
   const sessionId = env.CLAUDE_CODE_SESSION_ID || '';
   const found = locate({ config, sessionId, arquivo });
@@ -161,13 +209,20 @@ export function run(argv, env = process.env) {
   const contexto = lastContext(text);
   if (contexto === null)
     return noMeasure(`nenhuma mensagem do assistente com usage em ${found.path}`);
+  const limit =
+    thresholdValue === undefined
+      ? undefined
+      : Math.min(teto, thresholdValue - AUTOCOMPACT_MARGIN);
   let out =
     `contexto=${contexto}\n` +
     `mil=${Math.ceil(contexto / 1000)}\n` +
-    `acima=${contexto > teto}\n` +
+    `acima=${contexto > (limit ?? teto)}\n` +
+    (limit === undefined ? '' : `limit=${limit}\n`) +
     `fonte=${found.fonte}\n` +
     `arquivo=${found.path}\n`;
   if (max !== undefined) out += `pct=${Math.ceil((100 * contexto) / max)}\n`;
+  if (limit !== undefined && found.fonte === 'sessao' && SESSION_ID.test(sessionId))
+    writeLimit(sessionId, limit, thresholdValue, teto);
   process.stdout.write(out);
   return 0;
 }
