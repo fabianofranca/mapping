@@ -125,10 +125,11 @@ describe('history review: no decision control anywhere', () => {
   });
 
   it('Details of the proposal level shows its title and no decision control', async () => {
-    const h = await openReview(importScenario(), true);
+    const scenario = importScenario();
+    const h = await openReview(scenario, true);
     act(() => h.review.select({ level: 'proposal', id: null }));
     renderInEditor(h, <PanelWithShortcuts />, { form: false });
-    expect(screen.getAllByText('Importação').length).toBeGreaterThan(0);
+    expect(screen.getAllByText(scenario.proposal.title).length).toBeGreaterThan(0);
     expect(names(decisionControls())).toEqual([]);
   });
 
