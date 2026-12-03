@@ -121,9 +121,11 @@ describe('$join: what the parser refuses', () => {
   });
 
   it('wants a literal text in `field` and in `separator`', () => {
-    expect(inPath(join({ field: 5 }))).toEqual([`${D}.$join.field: expected text`]);
+    const key = 'expected a field key (non-empty text)';
+    expect(inPath(join({ field: 5 }))).toEqual([`${D}.$join.field: ${key}`]);
+    expect(inPath(join({ field: '' }))).toEqual([`${D}.$join.field: ${key}`]);
     expect(inPath(join({ field: { $field: 'which' } }))).toEqual([
-      `${D}.$join.field: expected text`,
+      `${D}.$join.field: ${key}`,
     ]);
     expect(inPath(join({ separator: 5 }))).toEqual([
       `${D}.$join.separator: expected text`,

@@ -587,7 +587,7 @@ function checkJoinExpr(value: Rec, path: string, out: Ctx): void {
   if (!isRecord(body)) return add(out, at, 'expected an object');
   checkKeys(body, ['field', 'template', 'separator'], at, out);
   if (!('field' in body)) add(out, join(at, 'field'), 'required field');
-  else checkString(body.field, join(at, 'field'), out);
+  else checkFieldKey(body.field, join(at, 'field'), out);
   if (!('template' in body)) add(out, join(at, 'template'), 'required field');
   else checkExpr(body.template, join(at, 'template'), checkTextOrNumber, out);
   if ('separator' in body) checkString(body.separator, join(at, 'separator'), out);
