@@ -1,4 +1,5 @@
 import { signal } from '@preact/signals';
+import { packageDirOf, type Project } from '../model';
 import { canInflate } from '../storage/git/inflate';
 import type { GitRepo } from '../storage/git/repo';
 import type { SnapshotFiles } from '../storage/git/snapshotStorage';
@@ -8,6 +9,7 @@ import { createGitHistory, type GitHistory } from '../store/gitHistory';
 import { openHistorySession, type HistoryTarget } from '../store/historySession';
 import { err, guarded, ok, type AppResult } from './appResult';
 import { displayImagesOf } from './displayImagesOf';
+import { reportError } from '../utils/report';
 import type { OpenProject } from './controller';
 
 // The History view (stage #3219, GH3, decision 9): a read-only session over a commit or a pair,
@@ -22,7 +24,15 @@ export const historyView = signal<OpenProject | null>(null);
 const histories = new WeakMap<OpenProject, GitHistory>();
 
 /** The files of the open project's folder as a snapshot reads them (Uncommitted changes, decision 11). */
-function workingFilesOf(storage: ProjectStorage): SnapshotFiles {
+export function workingFilesOf(
+  storage: ProjectStorage,
+  project: () => Project | null,
+): SnapshotFiles {
+  /** The package folders of the open project's specializations (`specs/<folder>`). */
+  const packageDirs = (): string[] => {
+    const dirs = (project()?.specializations ?? []).map((s) => packageDirOf(s.file));
+    return [...new Set(dirs.filter((d): d is string => d !== null))].sort();
+  };
   return {
     readFile: (path) =>
       path.startsWith('images/')
@@ -30,12 +40,15 @@ function workingFilesOf(storage: ProjectStorage): SnapshotFiles {
         : path.startsWith('specs/')
           ? storage.readSpecFile(path)
           : Promise.resolve(null),
-    listFiles: async (dir) =>
-      dir === 'images'
-        ? [...(await storage.listImages())].sort()
-        : dir === 'specs' || dir.startsWith('specs/')
-          ? [...(await storage.listSpecDir(dir))].sort()
-          : [],
+    async listFiles(dir) {
+      if (dir === 'images') return [...(await storage.listImages())].sort();
+      // `specs` as a whole: the storage lists one package folder at a time.
+      if (dir === 'specs') {
+        const lists = await Promise.all(packageDirs().map((d) => storage.listSpecDir(d)));
+        return lists.flat().sort();
+      }
+      return dir.startsWith('specs/') ? [...(await storage.listSpecDir(dir))].sort() : [];
+    },
   };
 }
 
@@ -54,7 +67,7 @@ export function projectHistory(open: OpenProject): GitHistory | null {
       projectHandle: open.handle,
       folders: gitRepoFolders,
       openProject: session.store.committed,
-      workingFiles: workingFilesOf(session.storage),
+      workingFiles: workingFilesOf(session.storage, () => session.store.committed.peek()),
     });
     histories.set(open, history);
   }
@@ -65,6 +78,19 @@ export function projectHistory(open: OpenProject): GitHistory | null {
 export function forgetProjectHistory(open: OpenProject): void {
   histories.get(open)?.dispose();
   histories.delete(open);
+}
+
+/** Counts the opens, so the last selection wins when two overlap. */
+let opens = 0;
+
+/** Releases a view: its bitmaps and its session. A failure to close is logged, never thrown. */
+async function release(view: OpenProject): Promise<void> {
+  view.display.dispose();
+  try {
+    await view.session.close();
+  } catch (error) {
+    reportError('history.close', error);
+  }
 }
 
 /**
@@ -78,13 +104,13 @@ export function openHistoryView(
 ): Promise<AppResult<{ readonly unreadable?: string }>> {
   return guarded(async () => {
     if (base.history !== undefined) return err('not-found');
+    const mine = ++opens;
     const opened = await openHistorySession(
       { repo, ...(base.handle === undefined ? {} : { folderName: base.handle.name }) },
       target,
     );
     if (!opened.ok) return ok({ unreadable: opened.reason });
-    await closeHistoryView();
-    historyView.value = {
+    const next: OpenProject = {
       kind: 'folder',
       session: opened.session,
       display: displayImagesOf(opened.session),
@@ -92,15 +118,23 @@ export function openHistoryView(
       unexported: signal(false),
       history: { target, proposalId: opened.proposalId, storage: opened.storage },
     };
+    // A newer selection (or "Back to the project") came in while this one opened: it wins.
+    if (mine !== opens) {
+      await release(next);
+      return ok({});
+    }
+    const previous = historyView.peek();
+    historyView.value = next;
+    if (previous) await release(previous);
     return ok({});
   });
 }
 
 /** "Back to the project": the History view goes away and the open project is shown again. */
 export async function closeHistoryView(): Promise<void> {
+  opens++;
   const view = historyView.peek();
   if (!view) return;
   historyView.value = null;
-  view.display.dispose();
-  await view.session.close();
+  await release(view);
 }

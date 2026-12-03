@@ -81,7 +81,7 @@ export function EditorScreen({ hidden = false }: { readonly hidden?: boolean } =
   );
   const dialogs = useEditorDialogs();
   const notices = useEditorNotices();
-  const intake = useImageIntake({ dialogs, notices });
+  const intake = useImageIntake({ dialogs, notices, active: !hidden });
   const componentDrop = useComponentDrop(notices);
   const commands = useProjectCommands(dialogs, notices);
   // With the editor hidden behind the notice, the keyboard does not act on what is not seen.

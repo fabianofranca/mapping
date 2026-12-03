@@ -248,7 +248,62 @@ describe('the summaries of the rows (decision 4)', () => {
   });
 });
 
+describe('reconnecting', () => {
+  it('lists the first page again when it reconnects while a page is loading', async () => {
+    const s = await seed();
+    s.fixture.bulkCommits(60, (i) => ({
+      'projeto/mapping.json': serialize({ ...s.next, revision: 10 + i }),
+    }));
+    const memory = await s.fixture.toMemory();
+    const history = createGitHistory({
+      projectId: s.base.project.id,
+      projectHandle: {} as DirectoryHandleLike,
+      folders: fakeFolders({ status: 'ok', root: memory, path: ['projeto'] }),
+      inflate,
+      openProject: signal<Project | null>(s.next),
+      workingFiles: NO_FILES,
+      delay: 0,
+    });
+    await history.connect();
+    expect(history.done.value).toBe(false);
+    const more = history.loadMore();
+    await history.connect();
+    await more;
+    await history.idle();
+    expect(history.rows.value.length).toBeGreaterThan(0);
+  });
+
+  it('never leaves a readable row marked unreadable by a summary that finished after the reconnect', async () => {
+    const s = await seed();
+    const history = connected(s, signal(s.next));
+    await history.connect();
+    await history.connect();
+    await history.idle();
+    for (const row of history.rows.value) {
+      expect(history.summaries.value.get(row.hash)?.status).toBe('ready');
+    }
+  });
+});
+
 describe('Uncommitted changes (decision 11)', () => {
+  it('is none, not "everything created", when the project at HEAD cannot be read', async () => {
+    const s = await seed();
+    s.fixture.commit('Broken', { 'projeto/mapping.json': '{ not json' });
+    const memory = await s.fixture.toMemory();
+    const history = createGitHistory({
+      projectId: s.base.project.id,
+      projectHandle: {} as DirectoryHandleLike,
+      folders: fakeFolders({ status: 'ok', root: memory, path: ['projeto'] }),
+      inflate,
+      openProject: signal<Project | null>(s.next),
+      workingFiles: NO_FILES,
+      delay: 0,
+    });
+    await history.connect();
+    await history.idle();
+    expect(history.uncommitted.value.status).toBe('none');
+  });
+
   it('is empty while the open project equals HEAD', async () => {
     const s = await seed();
     const { history } = await ready(s, signal<Project | null>(s.next));

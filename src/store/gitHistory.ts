@@ -213,7 +213,7 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
   let loadingMore: Promise<void> | null = null;
 
   const summaryCache = new Map<string, RowSummary>();
-  const projectCache = new Map<string, Project | string>();
+  const projectCache = new Map<string, Project>();
   const queue: HistoryEntry[] = [];
   let pumping: Promise<void> | null = null;
   let uncommittedWork: Promise<void> | null = null;
@@ -250,13 +250,14 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
     if (key === null) return { project: null, reason: 'not-found', key: null };
     const hit = projectCache.get(key);
     if (hit !== undefined) {
-      return typeof hit === 'string'
-        ? { project: null, reason: hit, key }
-        : { project: hit, reason: '', key };
+      // Most recently used last, so the oldest goes first.
+      projectCache.delete(key);
+      projectCache.set(key, hit);
+      return { project: hit, reason: '', key };
     }
     const read = await readHistoryProject(repo, { id, tree, author: null, at: '' });
-    projectCache.delete(key);
-    projectCache.set(key, read.ok ? read.project : read.reason);
+    // Only what was read is kept: a failure may be a passing one (a missing object, a permission).
+    if (read.ok) projectCache.set(key, read.project);
     while (projectCache.size > PROJECT_CACHE) {
       const oldest = projectCache.keys().next().value;
       if (oldest === undefined) break;
@@ -295,12 +296,16 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
     for (;;) {
       const entry = queue.shift();
       if (entry === undefined || disposed || mine !== generation) return;
+      let summary: RowSummary;
       try {
-        setSummary(entry.hash, await summarize(entry));
+        summary = await summarize(entry);
       } catch (error) {
         reportError('history.summary', error);
-        setSummary(entry.hash, { status: 'unreadable', reason: 'failed' });
+        summary = { status: 'unreadable', reason: 'failed' };
       }
+      // A reconnect while it computed: the result belongs to the old repository, drop it.
+      if (mine !== generation || disposed) return;
+      setSummary(entry.hash, summary);
       // One row at a time: the interface gets the thread back between two of them.
       await new Promise<void>((resolve) => setTimeout(resolve, 0));
     }
@@ -362,6 +367,17 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
     };
   };
 
+  /**
+   * What Uncommitted changes starts from: the project at HEAD; an empty one when HEAD has no
+   * project folder (everything in the open project is new); `null` when HEAD's cannot be read.
+   */
+  const headBase = async (open: Project): Promise<Project | null> => {
+    if (head === null) return null;
+    const base = await projectAt(head.id, head.tree);
+    if (base.project !== null) return base.project;
+    return head.tree === null ? emptyLike(open) : null;
+  };
+
   const computeUncommitted = async (): Promise<void> => {
     const open = deps.openProject.peek();
     if (repo === null || head === null || open === null) {
@@ -369,9 +385,12 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
       return;
     }
     const mine = generation;
-    const base = await projectAt(head.id, head.tree);
+    const before = await headBase(open);
     if (mine !== generation || disposed) return;
-    const before = base.project ?? emptyLike(open);
+    if (before === null) {
+      uncommitted.value = { status: 'none' };
+      return;
+    }
     const { counts, total } = countChanges(before, deps.openProject.peek() ?? open);
     uncommitted.value =
       total === 0 ? { status: 'none' } : { status: 'changes', counts, total };
@@ -404,6 +423,7 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
   const reset = (): void => {
     generation++;
     queue.length = 0;
+    loadingMore = null;
     walk = null;
     repo = null;
     head = null;
