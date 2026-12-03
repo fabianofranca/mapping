@@ -1749,32 +1749,12 @@ export const PROTOCOL_TERMS: readonly ProtocolTerm[] = [
     group: 'error-messages',
   },
   {
-    term: '--max só vale com --medir',
-    source: '.agents/skills/implementar-fila/painel/painel.py',
-    group: 'error-messages',
-  },
-  {
     term: "--fonte só aceita get_session, veio '{a.fonte}'",
     source: '.agents/skills/implementar-fila/painel/painel.py',
     group: 'error-messages',
   },
   {
     term: '--fonte não vale com --medir (a fonte vem do script)',
-    source: '.agents/skills/implementar-fila/painel/painel.py',
-    group: 'error-messages',
-  },
-  {
-    term: '--medir precisa de --max <max_tokens> (o do get_session sem session_id)',
-    source: '.agents/skills/implementar-fila/painel/painel.py',
-    group: 'error-messages',
-  },
-  {
-    term: "--max precisa ser um inteiro positivo, veio '{a.max}'",
-    source: '.agents/skills/implementar-fila/painel/painel.py',
-    group: 'error-messages',
-  },
-  {
-    term: "pct precisa ser inteiro de 0 a 100, veio '{raw}'",
     source: '.agents/skills/implementar-fila/painel/painel.py',
     group: 'error-messages',
   },
@@ -2220,7 +2200,7 @@ export const PROTOCOL_TERMS: readonly ProtocolTerm[] = [
     group: 'owner-chat',
   },
   {
-    term: 'Supervisão acima de 50% e sem vaga na linhagem: abra uma sessão nova e mande',
+    term: 'Supervisão acima do limite de contexto e sem vaga na linhagem: abra uma sessão nova e mande',
     source: '.agents/skills/supervisionar-fila/SKILL.md',
     group: 'owner-chat',
   },
@@ -2483,7 +2463,7 @@ export const PROTOCOL_TERMS: readonly ProtocolTerm[] = [
     group: 'session-notices',
   },
   {
-    term: 'Supervisão acima de 50% e sem vaga na linhagem',
+    term: 'Supervisão acima do limite de contexto e sem vaga na linhagem',
     source: '.agents/skills/supervisionar-fila/SKILL.md',
     group: 'session-notices',
   },
