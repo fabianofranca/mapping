@@ -149,6 +149,40 @@ The tool answers "how should this screen look" with the same guide the app audit
 - **`query`** (with `limit`, a whole number from 1 to 20, default 5, only with `query`): `{ query, matches, libraries }`: the best rules for a question in words, each with its `score`. A question that matches nothing answers with a `hint`, not an error. For `"how much space between cards"` the first match is `spacing.padding-contains`.
 - **`draft: true`** (exactly one library: `path`, or `project` + `specId`): `{ spec, design, sources, missing, hint }`: a `design` section for the library's author to review and paste at the root of the specialization, then validate with `validate_specialization` (`validate_library` for a package). `design` is `null` when nothing could be drafted; `missing` lists the values the server could not infer.
 
+Short returns on the shared `ui` library (`path: "specializations/ui"`; `…` marks what is left out):
+
+```json
+// no selector
+{ "topics": [{ "id": "spacing", "name": "Spacing", "rules": 7, "must": 0 }, …],
+  "libraries": [{ "spec": "ui", "declared": true, "spacing": { "scale": { "values": [4, 8, 12, 16, 24, 32], "source": "declared" }, … }, … }],
+  "guide": "mapping-docs://DESIGN-GUIDE.md", "hint": "…" }
+
+// topic: "spacing"
+{ "topic": { "id": "spacing", "name": "Spacing", "summary": "…" },
+  "rules": [{ "id": "lib.list-gap", "spec": "ui", "severity": "should", "text": "…" },
+            { "id": "spacing.scale", "severity": "should", "text": "…", "inputs": { "ui": { "spacing.scale": "declared" } } }, …],
+  "libraries": [ … ] }
+
+// ruleId: "spacing.proximity"
+{ "rule": { "id": "spacing.proximity", "severity": "should", "text": "…", "params": { "minRatio": 1.5 },
+            "topic": "spacing", "why": "…", "check": "…", "good": "…", "bad": "…" },
+  "libraries": [ … ] }
+
+// query: "how much space between cards", limit: 2
+{ "query": "how much space between cards",
+  "matches": [{ "id": "spacing.padding-contains", "severity": "should", "text": "…", "topic": "spacing", "why": "…", "score": 4 },
+              { "id": "spacing.edge-clearance", …, "score": 4 }],
+  "libraries": [ … ] }
+
+// draft: true
+{ "spec": "ui", "design": { "rules": […], "spacing": { "scale": { "$tokens": "space" }, … }, … },
+  "sources": { "spacing.scale": "declared", "spacing.screenMargin": "declared", "typography.roles": "declared", "actions.primary": "declared" },
+  "missing": [], "hint": "…" }
+
+// topic: "nope"
+{ "error": { "code": "not-found", "message": "no design topic \"nope\"", "available": ["spacing", "alignment", …] } }
+```
+
 **What a library gives.** `libraries[]` carries `{ spec, name, declared, spacing, typography, actions, rules, documents }` with the values `spacing.scale`, `spacing.screenMargin`, `typography.roles` and `actions.primary`, each with its `source`:
 
 | `source`     | Meaning                                                                                      |
