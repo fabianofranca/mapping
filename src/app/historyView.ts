@@ -1,4 +1,4 @@
-import { signal } from '@preact/signals';
+import { effect, signal } from '@preact/signals';
 import { packageDirOf, type Project } from '../model';
 import { canInflate } from '../storage/git/inflate';
 import type { GitRepo } from '../storage/git/repo';
@@ -22,6 +22,7 @@ import type { OpenProject } from './controller';
 export const historyView = signal<OpenProject | null>(null);
 
 const histories = new WeakMap<OpenProject, GitHistory>();
+const stoppers = new WeakMap<OpenProject, () => void>();
 
 /** The files of the open project's folder as a snapshot reads them (Uncommitted changes, decision 11). */
 export function workingFilesOf(
@@ -70,12 +71,37 @@ export function projectHistory(open: OpenProject): GitHistory | null {
       workingFiles: workingFilesOf(session.storage, () => session.store.committed.peek()),
     });
     histories.set(open, history);
+    stoppers.set(open, syncView(open, history));
   }
   return history;
 }
 
+/**
+ * Keeps the History view in step with the History window's selection (decision 10): a target opens
+ * its view, no target (or "Back to the project", which clears the selection) closes it. It lives
+ * with the project's History state, not with the window, so closing the window keeps the view.
+ */
+function syncView(base: OpenProject, history: GitHistory): () => void {
+  let showing = false;
+  return effect(() => {
+    const target = history.target.value;
+    // `repo()` is not a signal: it changes together with the connection.
+    void history.connection.value;
+    const repo = history.repo();
+    if (target !== null && repo !== null) {
+      showing = true;
+      void openHistoryView(base, repo, target);
+    } else if (showing) {
+      showing = false;
+      void closeHistoryView();
+    }
+  });
+}
+
 /** Closing the project drops its History state. */
 export function forgetProjectHistory(open: OpenProject): void {
+  stoppers.get(open)?.();
+  stoppers.delete(open);
   histories.get(open)?.dispose();
   histories.delete(open);
 }

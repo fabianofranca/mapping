@@ -8,7 +8,7 @@ import { ChangeKind } from './ChangeKind';
 import { ChangeMark } from './ChangeMark';
 import { markType } from './ChangePopover';
 import { changeSummary, changeTitle, targetName } from './changeText';
-import { DecisionCounts } from './ProposalRow';
+import { LevelCounts } from './ProposalRow';
 import { useReviewNames, useReviewNavigate } from './useReview';
 
 // "Other changes" (HANDOFF-REVIEW-DETAILS 5.6, phase 9.6): what has no field in the normal
@@ -110,7 +110,7 @@ export function ImagesSection() {
               <span class="other-change-text">
                 <span class="other-change-title">{label}</span>
                 {summary && (
-                  <DecisionCounts
+                  <LevelCounts
                     undecided={summary.undecided}
                     accepted={summary.accepted}
                     rejected={summary.rejected}

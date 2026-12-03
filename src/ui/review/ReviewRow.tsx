@@ -5,6 +5,7 @@ import { classes } from '../controls/classes';
 import { Icon } from '../icons';
 import { ChangeKind } from './ChangeKind';
 import { DecisionControl, type DecisionValue } from './DecisionControl';
+import { useDecidable } from './useReview';
 import { DecisionMark, type DecisionCounts } from './DecisionMark';
 import { badgeText, RevisedFlag, type RevisedBadge } from './RevisedFlag';
 import { rowDomId, type RowPosition } from './levelRows';
@@ -122,6 +123,7 @@ export function ReviewRow({
   onDecide,
   onPointerFocus,
 }: ReviewRowProps) {
+  const decidable = useDecidable();
   // The button never takes the focus on a mouse press; the click still happens (#2160).
   const keepFocusOnTree = (e: MouseEvent) => {
     if (e.button !== 0) return;
@@ -166,7 +168,7 @@ export function ReviewRow({
         ) : (
           <span class="review-row-toggle" aria-hidden="true" />
         )}
-        <DecisionMark state={state} counts={counts} />
+        {decidable && <DecisionMark state={state} counts={counts} />}
         {type && <ChangeKind type={type} size="sm" />}
         <span class="review-row-label" title={label}>
           {label}
@@ -188,16 +190,18 @@ export function ReviewRow({
         {flags}
       </span>
       <span class="review-row-summary">{summary}</span>
-      <span class="review-row-decision" onMouseDown={keepFocusOnTree}>
-        <DecisionControl
-          value={decision}
-          name={label}
-          conflict={conflict}
-          disabled={decisionDisabled}
-          disabledReason={disabledReason}
-          onDecide={onDecide}
-        />
-      </span>
+      {decidable && (
+        <span class="review-row-decision" onMouseDown={keepFocusOnTree}>
+          <DecisionControl
+            value={decision}
+            name={label}
+            conflict={conflict}
+            disabled={decisionDisabled}
+            disabledReason={disabledReason}
+            onDecide={onDecide}
+          />
+        </span>
+      )}
     </div>
   );
 }

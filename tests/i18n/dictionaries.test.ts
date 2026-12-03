@@ -206,6 +206,9 @@ describe('dictionaries', () => {
       'review.value.parent',
       // "{a} → {b}": two parameters and an arrow, the same in both languages (the History view's synthetic proposal title, #3219).
       'history.proposal.title',
+      // "Commits" is the git term in both languages, and "…" is a symbol (the History window, #3219).
+      'history.listLabel',
+      'history.summary.pending',
       // The product name is "Mapping" in both languages.
       'app.title',
       'editor.appName',

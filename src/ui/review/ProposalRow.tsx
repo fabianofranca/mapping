@@ -15,6 +15,7 @@ import { DecisionMark } from './DecisionMark';
 import { Flag, type FlagTone } from './Flag';
 import { formatFullDate, formatWhen, joinParts } from './format';
 import { ProposalThreadLink } from './ProposalThreadLink';
+import { useDecidable } from './useReview';
 
 // Proposal list row (HANDOFF-PROPOSALS 5.1 and the ProposalRow component): set
 // state, title with the status, context (origin · author · date), counts and the
@@ -129,6 +130,22 @@ export function DecisionCounts({
       )}
     </span>
   );
+}
+
+/**
+ * Counts of a level of the review: the decision counts or, in a history session (nothing is
+ * decided), how many changes the level holds.
+ */
+export function LevelCounts(props: {
+  readonly undecided: number;
+  readonly accepted: number;
+  readonly rejected: number;
+  readonly conflicts?: number;
+}) {
+  const decidable = useDecidable();
+  if (decidable) return <DecisionCounts {...props} />;
+  const count = props.undecided + props.accepted + props.rejected;
+  return <span class="review-counts muted">{t('review.panel.changes', { count })}</span>;
 }
 
 interface ProposalRowProps {

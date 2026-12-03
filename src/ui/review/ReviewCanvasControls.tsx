@@ -20,7 +20,7 @@ import { imageLabel } from '../labels';
 import { ChangeKind } from './ChangeKind';
 import { DecisionControl, REVIEW_KEYS } from './DecisionControl';
 import { ImageCompare } from './ImageCompare';
-import { useDecide } from './useReview';
+import { useDecidable, useDecide } from './useReview';
 
 // Canvas controls in review (HANDOFF-PROPOSALS 4.6 and 5.2): Current / Proposed (P), the
 // mark legend (L) and "Compare" on the swapped image, which opens the ImageCompare.
@@ -297,6 +297,7 @@ function LegendPanel() {
 export function CompareDialog() {
   const { review, ui, store, display } = useEditor();
   const decide = useDecide();
+  const decidable = useDecidable();
   const imageId = ui.compareImage.value;
   const p = review.derived.proposal.value;
   // The "before" image is the confirmed project's by definition (not the view's): it is the base
@@ -323,19 +324,21 @@ export function CompareDialog() {
       onCancel={close}
       actions={
         <>
-          <div class="image-compare-decision">
-            <ChangeKind type="replaced" />
-            <span>{t('review.compare.decide')}</span>
-            <DecisionControl
-              variant="text"
-              value={decision}
-              name={name}
-              acceptText={t('review.compare.accept')}
-              rejectText={t('review.compare.reject')}
-              disabled={p.status !== 'open'}
-              onDecide={(state) => decide({ level: 'change', id: change.id }, state)}
-            />
-          </div>
+          {decidable && (
+            <div class="image-compare-decision">
+              <ChangeKind type="replaced" />
+              <span>{t('review.compare.decide')}</span>
+              <DecisionControl
+                variant="text"
+                value={decision}
+                name={name}
+                acceptText={t('review.compare.accept')}
+                rejectText={t('review.compare.reject')}
+                disabled={p.status !== 'open'}
+                onDecide={(state) => decide({ level: 'change', id: change.id }, state)}
+              />
+            </div>
+          )}
           <Button onClick={close}>{t('common.close')}</Button>
         </>
       }

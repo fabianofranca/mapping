@@ -32,7 +32,7 @@ import { formatFullDate } from './format';
 import { NoteField, useHasNote } from './NoteField';
 import { OpenNewer } from './ReviewLevels';
 import { RevisionLine } from './RevisedFlag';
-import { useDecide, useDecideMany, useReviewNames } from './useReview';
+import { useDecidable, useDecide, useDecideMany, useReviewNames } from './useReview';
 
 // Header for what is selected in the review Details (HANDOFF-REVIEW-DETAILS 5.4, 5.5
 // and 5.7, phase 9.6): what it is (changed, created or removed marking; image; proposal; the
@@ -200,6 +200,7 @@ export function IssueNotices({
   const { review } = useEditor();
   const names = useReviewNames();
   const decideMany = useDecideMany();
+  const decidable = useDecidable();
   if (!names) return null;
   const inLevel = new Set(ids);
   const issues = (review.derived.validation.value?.issues ?? []).filter(
@@ -217,38 +218,40 @@ export function IssueNotices({
           size="sm"
           title={t('review.issue.title')}
           actions={
-            <>
-              {issue.related.length > 0 && (
-                <Button
-                  size="sm"
-                  disabled={!open}
-                  onClick={() => decideMany(issue.related, 'accepted')}
-                >
-                  <Icon name="check" />
-                  {exitLabel(
-                    names,
-                    issue.related,
-                    'review.issue.acceptMissing',
-                    'review.issue.acceptOne',
-                  )}
-                </Button>
-              )}
-              {issue.changeIds.length > 0 && (
-                <Button
-                  size="sm"
-                  disabled={!open}
-                  onClick={() => decideMany(issue.changeIds, 'rejected')}
-                >
-                  <Icon name="close" />
-                  {exitLabel(
-                    names,
-                    issue.changeIds,
-                    'review.issue.rejectCause',
-                    'review.issue.rejectOne',
-                  )}
-                </Button>
-              )}
-            </>
+            decidable && (
+              <>
+                {issue.related.length > 0 && (
+                  <Button
+                    size="sm"
+                    disabled={!open}
+                    onClick={() => decideMany(issue.related, 'accepted')}
+                  >
+                    <Icon name="check" />
+                    {exitLabel(
+                      names,
+                      issue.related,
+                      'review.issue.acceptMissing',
+                      'review.issue.acceptOne',
+                    )}
+                  </Button>
+                )}
+                {issue.changeIds.length > 0 && (
+                  <Button
+                    size="sm"
+                    disabled={!open}
+                    onClick={() => decideMany(issue.changeIds, 'rejected')}
+                  >
+                    <Icon name="close" />
+                    {exitLabel(
+                      names,
+                      issue.changeIds,
+                      'review.issue.rejectCause',
+                      'review.issue.rejectOne',
+                    )}
+                  </Button>
+                )}
+              </>
+            )
           }
         >
           <span>{issueText(names, issue)}</span>
@@ -519,7 +522,8 @@ export function WholeDecision({ change }: { readonly change: Change }) {
   const openMark = useContext(OpenMarkContext);
   const names = useReviewNames();
   const decide = useDecide();
-  if (!names) return null;
+  const decidable = useDecidable();
+  if (!names || !decidable) return null;
   const p = names.proposal;
   const applied = review.derived.situation.value.get(change.id)?.applied === true;
   return (
@@ -554,7 +558,48 @@ interface ReviewHeaderProps {
   readonly whole?: Change | null;
 }
 
-export function ReviewHeader({ target, whole = null }: ReviewHeaderProps) {
+/**
+ * The card of a history session (a read-only synthetic proposal): what is selected and how many
+ * changes it holds, with no decision, count of decisions, note or exit.
+ */
+function ReadOnlyHeader({ target, whole = null }: ReviewHeaderProps) {
+  const { review } = useEditor();
+  const names = useReviewNames();
+  const d = review.derived;
+  const tree = d.tree.value;
+  const p = d.proposal.value;
+  if (!names || !tree || !p) return null;
+  const ids = tree.changeIdsOf(target);
+  const inLevel = new Set(ids);
+  const variant = headerVariant(
+    target,
+    whole,
+    names.proposal.changes.filter((c) => inLevel.has(c.id)),
+  );
+  return (
+    <div class="review-header">
+      <div class="review-header-state">
+        <b>{t(`review.header.kind.${variant}`)}</b>
+        <span class="muted">{t('review.panel.changes', { count: ids.length })}</span>
+      </div>
+      {whole?.kind === 'create' && target.level !== 'proposal' && (
+        <CreationInfo names={names} target={target} ids={ids} />
+      )}
+      {removalListShown(whole, p, d.situation.value) && (
+        <RemovalList names={names} target={target} ids={ids} />
+      )}
+      <IssueNotices target={target} ids={ids} open={false} />
+    </div>
+  );
+}
+
+/** The decision card of the Details: the read-only one in a history session. */
+export function ReviewHeader(props: ReviewHeaderProps) {
+  const decidable = useDecidable();
+  return decidable ? <DecisionHeader {...props} /> : <ReadOnlyHeader {...props} />;
+}
+
+function DecisionHeader({ target, whole = null }: ReviewHeaderProps) {
   const { review } = useEditor();
   const names = useReviewNames();
   const decide = useDecide();

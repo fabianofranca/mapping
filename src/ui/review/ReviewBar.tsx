@@ -17,6 +17,7 @@ import { reviewBarRef } from './reviewBarRef';
 import {
   useApplyAccepted,
   useConcludeReview,
+  useDecidable,
   useDecideVisible,
   useShowProblem,
 } from './useReview';
@@ -106,6 +107,7 @@ export function ReviewBar({ onExit }: { readonly onExit: () => void }) {
   const d = review.derived;
   const p = d.proposal.value;
   const decideVisible = useDecideVisible();
+  const decidable = useDecidable();
   const apply = useApplyAccepted();
   const conclude = useConcludeReview();
   const showProblem = useShowProblem();
@@ -191,70 +193,76 @@ export function ReviewBar({ onExit }: { readonly onExit: () => void }) {
             </span>
           )}
         </div>
-        <div class="review-bar-stats">
-          <ProgressBar summary={counts} />
-          <Stat
-            label={t('review.count.undecided')}
-            value={counts.undecided}
-            compact={narrow}
-          >
-            <DecisionMark state="undecided" decorative />
-          </Stat>
-          <Stat
-            label={t('review.count.accepted')}
-            value={counts.accepted}
-            compact={narrow}
-          >
-            <DecisionMark state="accepted" decorative />
-          </Stat>
-          <Stat
-            label={t('review.count.rejected')}
-            value={counts.rejected}
-            compact={narrow}
-          >
-            <DecisionMark state="rejected" decorative />
-          </Stat>
-          {counts.conflicts > 0 && (
+        {decidable && (
+          <div class="review-bar-stats">
+            <ProgressBar summary={counts} />
             <Stat
-              label={t('review.count.conflicts')}
-              value={counts.conflicts}
+              label={t('review.count.undecided')}
+              value={counts.undecided}
               compact={narrow}
-              warn
             >
-              <Icon name="warning" />
+              <DecisionMark state="undecided" decorative />
             </Stat>
-          )}
-        </div>
-        <div class="review-bar-actions">
-          {applyState.blocked && (
-            /* Exception to Button: clickable problem badge (docs/DESIGN-SYSTEM.md, "Loose buttons") */
-            <button
-              type="button"
-              class="flag flag-danger review-bar-problem"
-              title={t('review.problemTip')}
-              onClick={showProblem}
+            <Stat
+              label={t('review.count.accepted')}
+              value={counts.accepted}
+              compact={narrow}
             >
-              <Icon name="warning" />
-              {t('review.invalidSets', { count: applyState.issues })}
-            </button>
+              <DecisionMark state="accepted" decorative />
+            </Stat>
+            <Stat
+              label={t('review.count.rejected')}
+              value={counts.rejected}
+              compact={narrow}
+            >
+              <DecisionMark state="rejected" decorative />
+            </Stat>
+            {counts.conflicts > 0 && (
+              <Stat
+                label={t('review.count.conflicts')}
+                value={counts.conflicts}
+                compact={narrow}
+                warn
+              >
+                <Icon name="warning" />
+              </Stat>
+            )}
+          </div>
+        )}
+        <div class="review-bar-actions">
+          {decidable && (
+            <>
+              {applyState.blocked && (
+                /* Exception to Button: clickable problem badge (docs/DESIGN-SYSTEM.md, "Loose buttons") */
+                <button
+                  type="button"
+                  class="flag flag-danger review-bar-problem"
+                  title={t('review.problemTip')}
+                  onClick={showProblem}
+                >
+                  <Icon name="warning" />
+                  {t('review.invalidSets', { count: applyState.issues })}
+                </button>
+              )}
+              {filtered && (
+                <span class="review-bar-note">
+                  <Icon name="filter" />
+                  {t('review.filtersOn')}
+                </span>
+              )}
+              {bulk}
+              <Button
+                variant="primary"
+                disabled={applyState.disabled}
+                title={`${applyState.tooltip}  ${REVIEW_KEYS.apply}`}
+                aria-keyshortcuts={ariaKeys(REVIEW_KEYS.apply)}
+                onClick={() => void (applyState.conclude ? conclude() : apply())}
+              >
+                <Icon name="check" />
+                {applyState.label}
+              </Button>
+            </>
           )}
-          {filtered && (
-            <span class="review-bar-note">
-              <Icon name="filter" />
-              {t('review.filtersOn')}
-            </span>
-          )}
-          {bulk}
-          <Button
-            variant="primary"
-            disabled={applyState.disabled}
-            title={`${applyState.tooltip}  ${REVIEW_KEYS.apply}`}
-            aria-keyshortcuts={ariaKeys(REVIEW_KEYS.apply)}
-            onClick={() => void (applyState.conclude ? conclude() : apply())}
-          >
-            <Icon name="check" />
-            {applyState.label}
-          </Button>
           <Button variant="ghost" title={t('review.exitTip')} onClick={onExit}>
             {t('review.exit')}
           </Button>
