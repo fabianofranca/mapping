@@ -1,0 +1,27 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "ticket",
+  "name": "Ticket",
+  "description": "A 160 × 96 gray frame whose children are clipped to a chamfered outline with a round hole (evenodd): the blue child shows inside the path, the gray fill stays whole outside it.",
+  "size": { "width": 160, "height": 96 },
+  "template": {
+    "type": "frame",
+    "layout": { "type": "none" },
+    "fill": "#D1D5DB",
+    "clipPath": {
+      "d": "M16 0H144L160 16V80L144 96H16L0 80V16ZM60 48a20 20 0 1 0 40 0a20 20 0 1 0 -40 0Z",
+      "viewBox": [160, 96],
+      "fillRule": "evenodd"
+    },
+    "children": [
+      {
+        "type": "rect",
+        "name": "blue",
+        "width": 160,
+        "height": 96,
+        "fill": "#2563EB"
+      }
+    ]
+  }
+}

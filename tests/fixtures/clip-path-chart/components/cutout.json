@@ -1,0 +1,45 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "cutout",
+  "name": "Cutout",
+  "description": "A 200 × 120 component with a centered 96 × 96 frame (rtl) clipped to a speech bubble whose tail is at the bottom right of its viewBox and, mirrored, ends at the bottom left. A slot at the bubble's top right crosses the path's edge.",
+  "size": { "width": 200, "height": 120 },
+  "template": {
+    "type": "frame",
+    "layout": { "type": "row", "align": "center", "justify": "center" },
+    "children": [
+      {
+        "type": "frame",
+        "name": "bubble",
+        "width": 96,
+        "height": 96,
+        "direction": "rtl",
+        "layout": { "type": "none" },
+        "clipPath": {
+          "d": "M48 4A40 40 0 0 1 73.71 74.64L92 94L54.95 83.39A40 40 0 1 1 48 4Z",
+          "viewBox": [96, 96],
+          "mirror": true
+        },
+        "children": [
+          {
+            "type": "rect",
+            "name": "green",
+            "width": 96,
+            "height": 96,
+            "fill": "#16A34A"
+          },
+          {
+            "type": "slot",
+            "id": "content",
+            "name": "content",
+            "width": 40,
+            "height": 40,
+            "layout": { "type": "none" },
+            "anchors": { "right": 0, "top": 0 }
+          }
+        ]
+      }
+    ]
+  }
+}

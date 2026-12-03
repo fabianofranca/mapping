@@ -1,0 +1,38 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "sparkline",
+  "name": "Sparkline",
+  "description": "A 120 × 32 sparkline: a smooth line and area through the rows of the Series table (the row's index is x), on a pinned 0 to 100 range. A row with an empty value leaves a gap.",
+  "size": { "width": 120, "height": 32 },
+  "preview": {
+    "series": [
+      { "value": 10 },
+      { "value": 40 },
+      { "value": 85 },
+      { "value": 55 },
+      { "value": null },
+      { "value": 30 },
+      { "value": 70 },
+      { "value": 20 }
+    ]
+  },
+  "template": {
+    "type": "frame",
+    "layout": { "type": "none" },
+    "fill": "#FFFFFF",
+    "children": [
+      {
+        "type": "polyline",
+        "name": "trend",
+        "field": "series",
+        "y": { "$field": "value" },
+        "yMin": 0,
+        "yMax": 100,
+        "curve": "smooth",
+        "fill": "#7C3AED33",
+        "stroke": { "color": "#7C3AED", "width": 2 }
+      }
+    ]
+  }
+}

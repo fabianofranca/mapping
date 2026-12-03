@@ -1,0 +1,13 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "tile",
+  "name": "Tile",
+  "description": "A 40 × 40 square filled with its Color field.",
+  "size": { "width": 40, "height": 40 },
+  "template": {
+    "type": "frame",
+    "layout": { "type": "none" },
+    "fill": { "$field": "color", "default": "#DB2777" }
+  }
+}
