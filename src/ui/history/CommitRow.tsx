@@ -93,6 +93,9 @@ export function CommitRow({
   const when = formatFullDate(new Date(timestamp * 1000).toISOString(), locale.value);
   const unreadable = summary?.status === 'unreadable';
   const hash = shortHash(entry.hash);
+  const subject = commitSubject(entry.commit.message);
+  const meta = joinParts([name, when, hash]);
+  const summaryLabel = summaryText(summary);
   return (
     <li
       class="history-row"
@@ -109,9 +112,15 @@ export function CommitRow({
         disabled={unreadable}
         onSelect={onSelect}
       >
-        <span class="history-row-subject">{commitSubject(entry.commit.message)}</span>
-        <span class="history-row-meta">{joinParts([name, when, hash])}</span>
-        <span class="history-row-summary">{summaryText(summary)}</span>
+        <span class="history-row-subject" title={subject}>
+          {subject}
+        </span>
+        <span class="history-row-meta" title={meta}>
+          {meta}
+        </span>
+        <span class="history-row-summary" title={summaryLabel}>
+          {summaryLabel}
+        </span>
       </RowButton>
       <ActionMenu
         label={t('history.row.menu', { name: hash })}

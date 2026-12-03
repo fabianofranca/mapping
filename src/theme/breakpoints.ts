@@ -39,6 +39,11 @@ export const CONTAINER_BREAKPOINTS = {
   bottomWindow: 470,
   /** Comments window (`@container comments-window`, `panels.css`): the dialog's own width. */
   commentsWindow: 640,
+  /**
+   * Canvas bar in review and in the History view (`editor.css`, CL1 of stage #3219): up to this width the
+   * path folds to "Canvas › … › selection" so the selected item's name keeps its letters (470 and up to here).
+   */
+  canvasBarReview: 680,
   /** Editor container (unnamed `@container` of `editor.css`): the width of the editor area. */
   editor: 1100,
 } as const;

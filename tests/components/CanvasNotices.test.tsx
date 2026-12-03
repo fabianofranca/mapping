@@ -119,6 +119,33 @@ describe('CanvasNotices — top of the canvas', () => {
     expect(container.querySelector('.canvas-overlay-foot')).toBeNull();
   });
 
+  it('a History view shows no "newer version" notice: the History bar already says it is read-only', () => {
+    const harness = createHarness(sampleProject(), true);
+    const history = {
+      target: {
+        kind: 'snapshot',
+        source: {
+          id: 'aaaaaaa',
+          tree: 't',
+          author: 'Ana',
+          at: '2026-01-01T00:00:00.000Z',
+        },
+      },
+      proposalId: null,
+      storage: {},
+    } as unknown as NonNullable<typeof harness.context.open.history>;
+    const value = {
+      ...harness.context,
+      open: { ...harness.context.open, history },
+    };
+    render(
+      <EditorContext.Provider value={value}>
+        <CanvasNotices notices={fakeNotices()} />
+      </EditorContext.Provider>,
+    );
+    expect(screen.queryByText(t('editor.readOnlyNotice'))).toBeNull();
+  });
+
   it('the error message goes in .canvas-overlay, not in the foot', () => {
     const harness = createHarness(sampleProject());
     const { container } = mount(harness, fakeNotices({ message: 'It went wrong' }));

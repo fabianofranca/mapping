@@ -409,10 +409,22 @@ describe('the selection (decision 10)', () => {
     const target = history.target.value;
     if (target?.kind !== 'compare') throw new Error('not a compare');
     expect(target.after.id).toBe(s.c3.slice(0, 7));
+    // Only this entry point opens with its first changed item selected (stage #3219, CL1).
+    expect(target.selectFirst).toBe(true);
     // The parent commit (the readme one) has the same project folder as the one before it: C1's.
     expect(target.before).not.toBe('empty');
     if (target.before === 'empty') return;
     expect(target.before.tree).toBe(s.fixture.git('rev-parse', `${s.c1}:projeto`).trim());
+  });
+
+  it('a pair or Uncommitted changes does not ask for the first item to be selected', async () => {
+    const s = await seed();
+    const { history } = await ready(s);
+    history.select(s.c3);
+    history.select(s.c1, true);
+    const pair = history.target.value;
+    if (pair?.kind !== 'compare') throw new Error('not a compare');
+    expect(pair.selectFirst).toBeUndefined();
   });
 
   it('Changes in this commit of a root commit compares against an empty project', async () => {

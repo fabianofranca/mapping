@@ -660,6 +660,47 @@
   }
 }
 
+/*
+ * Review and History bar, a mid-width column (CL1, stage #3219; 471–680 px, where the Both / Before /
+ * After toggle, the info button and the zoom leave the path ~140 px): the same "Canvas › … › selection"
+ * path of the narrow bar, so the selected item's name keeps its letters instead of collapsing.
+ */
+@container (min-width: 471px) and (max-width: 680px) {
+  .canvas-bar:has(.review-canvas-controls) .crumb-more {
+    display: inline-flex;
+  }
+
+  .canvas-bar:has(.review-canvas-controls) .crumbs .crumb-mid {
+    display: none;
+  }
+
+  .canvas-bar:has(.review-canvas-controls) .crumbs .crumb-item:not(:last-child) {
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .canvas-bar:has(.review-canvas-controls) .crumb-more ~ .crumb-item .crumb .icon {
+    display: none;
+  }
+
+  .canvas-bar:has(.review-canvas-controls) .crumbs:has(.crumb-more) .crumb {
+    padding: 0 var(--space-1);
+  }
+
+  .canvas-bar:has(.review-canvas-controls) .crumbs .crumb-item:first-child {
+    flex-shrink: 20;
+  }
+
+  .canvas-bar:has(.review-canvas-controls) {
+    gap: var(--space-1);
+  }
+
+  .canvas-bar:has(.review-canvas-controls) .crumb-more .icon-button {
+    min-width: 0;
+    padding: 0 var(--space-0-5);
+  }
+}
+
 .crumbs {
   flex: 1;
   min-width: 0;
