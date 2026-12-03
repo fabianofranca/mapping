@@ -1,4 +1,4 @@
-# Component format: drawingMode on a frame and on a component node — [Não lançado] (épico `epic/pinned-drawing-mode`)
+# Component format: drawingMode on a frame and on a component node — 2026-12-03 (épico `epic/pinned-drawing-mode`)
 
 ## Pendências
 
