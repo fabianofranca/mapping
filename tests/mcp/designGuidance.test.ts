@@ -199,6 +199,19 @@ describe('the arguments (decision 19)', () => {
     );
   });
 
+  it('a lib. rule declared by two libraries in scope is invalid-arguments, and a specId settles it', async () => {
+    const ui = SCREEN_LIBRARIES.find((l) => l.id === 'ui')!;
+    copyLibrary(ui, 'ui-twin', (spec) => {
+      spec.id = 'ui-twin';
+    });
+    const project = await projectWith('ui', 'ui-twin');
+    const error = await failure({ project, ruleId: 'lib.list-gap' });
+    expect(error.code).toBe('invalid-arguments');
+    expect(error.message).toContain('more than one library');
+    const one = await guidance({ project, specId: 'ui-twin', ruleId: 'lib.list-gap' });
+    expect(one.rule).toMatchObject({ id: 'lib.list-gap', spec: 'ui-twin' });
+  });
+
   it('a specId the project does not apply is not-found with the applied ones', async () => {
     const project = await projectWith('ui');
     const error = await failure({ project, specId: 'nope' });

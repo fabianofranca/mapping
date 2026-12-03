@@ -1,5 +1,6 @@
 // Neutral vocabulary matchers (stage #3585, DG1, decision 18).
 import { describe, expect, it } from 'vitest';
+import { nameWords } from '../../../src/model/vocabulary/words';
 import {
   emphasisOf,
   isEmphasisField,
@@ -70,5 +71,7 @@ describe('the emphasis term', () => {
     expect(isEmphasisField('emphasis')).toBe(true);
     expect(isEmphasisField('buttonEmphasis')).toBe(true);
     expect(synonymsOf('emphasis')).toContain('variant');
+    // The synonyms are in the same folded, singular form as the words of a rule (`emphasis` is `emphasi`).
+    expect(synonymsOf('variant')).toContain(nameWords('emphasis').join(' '));
   });
 });

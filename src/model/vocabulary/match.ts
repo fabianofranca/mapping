@@ -80,7 +80,7 @@ export function synonymsOf(word: string): string[] {
   const out = new Set<string>();
   for (const group of VOCABULARY) {
     if (!group.terms.some((t) => normalized(t).join(' ') === term)) continue;
-    for (const t of group.terms) if (!t.includes(' ')) out.add(t);
+    for (const t of group.terms) if (!t.includes(' ')) out.add(normalized(t).join(' '));
   }
   return [...out];
 }

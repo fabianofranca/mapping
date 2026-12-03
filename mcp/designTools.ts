@@ -153,10 +153,17 @@ function ruleIdResult(ruleId: string, libraries: readonly AnalysedLibrary[]): Js
   if (ruleId.startsWith('lib.')) {
     if (libraries.length === 0)
       throw invalid('a `lib.` rule needs a library in scope: give `project` or `path`');
-    for (const lib of libraries) {
+    const found = libraries.flatMap((lib) => {
       const own = lib.rules.own.find((rule) => rule.id === ruleId);
-      if (own !== undefined) return ownRuleResult(lib.spec.id, own, libraries);
-    }
+      return own === undefined ? [] : [{ lib, own }];
+    });
+    if (found.length > 1)
+      throw new ToolError(
+        'invalid-arguments',
+        `the rule "${ruleId}" is declared by more than one library in scope: give \`specId\``,
+        { specs: found.map(({ lib }) => lib.spec.id) },
+      );
+    if (found[0] !== undefined) return ownRuleResult(found[0].lib.spec.id, found[0].own, libraries);
     throw new ToolError('not-found', `no rule "${ruleId}" in the libraries in scope`, {
       available: libraries.flatMap((lib) => lib.rules.own.map((rule) => rule.id)),
     });
