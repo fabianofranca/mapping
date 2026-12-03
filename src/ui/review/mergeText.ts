@@ -1,4 +1,5 @@
 import type { TranslationKey } from '../../i18n';
+import type { Project } from '../../model';
 
 // The wording of the review of a merge proposal (stage #3231, MR4, decisions 15 to 20 and 25): ours
 // and theirs in place of before and after. The one test lives here: components never read `merge`
@@ -64,4 +65,27 @@ export function proposalKey(
   name: MergeWorded,
 ): TranslationKey {
   return reviewKey(isMergeProposal(p), name);
+}
+
+const usageByProject = new WeakMap<Project, ReadonlyMap<string, number>>();
+
+/**
+ * How many markings have an own annotation typed by the specialization `specId` in `project`
+ * (decision 22). One pass over the annotations per project, memoized on the project: the rows of a
+ * proposal read it, none recomputes it per render.
+ */
+export function specializationUsage(project: Project, specId: string): number {
+  let counts = usageByProject.get(project);
+  if (!counts) {
+    const markings = new Map<string, Set<string>>();
+    for (const a of project.annotations) {
+      if (!a.type) continue;
+      const set = markings.get(a.type.specId) ?? new Set<string>();
+      set.add(a.markingId);
+      markings.set(a.type.specId, set);
+    }
+    counts = new Map([...markings].map(([id, set]) => [id, set.size]));
+    usageByProject.set(project, counts);
+  }
+  return counts.get(specId) ?? 0;
 }

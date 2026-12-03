@@ -1311,6 +1311,35 @@
   font: var(--t-text);
 }
 
+/* "Kept as ours (N)" of a merge proposal (stage #3231, MR5): read-only rows of kind, name and field. */
+.review-kept {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.review-kept-title {
+  margin: 0;
+  font: var(--t-label);
+}
+
+.review-kept-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.review-kept-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: baseline;
+  font: var(--t-text);
+}
+
 /* Note for the agent: the field saves when leaving it. */
 .review-note-field {
   display: flex;
