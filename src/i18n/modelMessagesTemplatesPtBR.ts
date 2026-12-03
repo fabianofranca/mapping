@@ -401,7 +401,6 @@ export const templatePtBR: {
     'o token "{name}" é um composto, mas aqui se espera um número',
   'model.spec.designNotRole':
     'o token "{name}" não é um papel de tipografia (um composto com tamanho numérico, ou um número)',
-  'model.spec.designMustBePositive': 'deve ser um número maior que 0',
   'model.spec.designMustBeNonNegative': 'deve ser um número de 0 ou mais',
   'model.spec.designClassSetUndeclared':
     'o conjunto de classes de contêiner "{set}" não está declarado',
@@ -415,7 +414,6 @@ export const templatePtBR: {
   'model.spec.designRuleChanged': 'a regra "{id}" já é alterada por outra entrada',
   'model.spec.designChangeNeeds': 'uma alteração precisa de off, params ou check',
   'model.spec.designOffExcludes': 'off exclui params e check',
-  'model.spec.designMustBeTrue': 'deve ser true',
   'model.spec.designMustBeFalse': 'deve ser false',
   'model.spec.designTextMax': 'no máximo {max} caracteres',
   'model.spec.designSeverity': 'deve ser "must" ou "should"',

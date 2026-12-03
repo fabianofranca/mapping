@@ -1,5 +1,9 @@
 import type { z } from 'zod';
-import { knownTokenKinds, type NamedTokenKind, type SpecTokens } from './components/tokens';
+import {
+  knownTokenKinds,
+  type NamedTokenKind,
+  type SpecTokens,
+} from './components/tokens';
 import { designRule } from './design/rules';
 import { DESIGN_TOPIC_IDS } from './design/topics';
 import { addSpecIssue, specMsg, type SpecMsg } from './specIssueCode';
@@ -100,7 +104,11 @@ export interface DesignHost {
   readonly layers: readonly {
     readonly annotationTypes: readonly {
       readonly id: string;
-      readonly fields: readonly { readonly key: string; readonly type: string; readonly options?: readonly string[] | undefined }[];
+      readonly fields: readonly {
+        readonly key: string;
+        readonly type: string;
+        readonly options?: readonly string[] | undefined;
+      }[];
     }[];
   }[];
 }
@@ -120,7 +128,8 @@ function classSets(raw: unknown): ReadonlyMap<string, ReadonlySet<string>> {
   const out = new Map<string, ReadonlySet<string>>();
   if (!Array.isArray(raw)) return out;
   for (const set of raw) {
-    if (!isObject(set) || typeof set.id !== 'string' || !Array.isArray(set.classes)) continue;
+    if (!isObject(set) || typeof set.id !== 'string' || !Array.isArray(set.classes))
+      continue;
     const ids = set.classes.flatMap((c: unknown) =>
       isObject(c) && typeof c.id === 'string' ? [c.id] : [],
     );
@@ -185,7 +194,9 @@ function tokenProblem(name: string, env: Env, role: boolean): SpecMsg | undefine
   const kind = env.kinds.get(name);
   if (kind === undefined) return specMsg('spec.tokenMissing', { name });
   if (role) {
-    const isRole = kind === 'number' || (kind === 'composite' && env.kinds.get(`${name}.size`) === 'number');
+    const isRole =
+      kind === 'number' ||
+      (kind === 'composite' && env.kinds.get(`${name}.size`) === 'number');
     return isRole ? undefined : specMsg('spec.designNotRole', { name });
   }
   if (kind === 'number') return undefined;
@@ -214,7 +225,10 @@ function checkGroup(ref: Obj, path: Path, env: Env, role: boolean): void {
     if (tokenProblem(name, env, role) === undefined) continue;
     env.add(
       path,
-      specMsg(role ? 'spec.designGroupNotRole' : 'spec.designGroupNotNumber', { name, group }),
+      specMsg(role ? 'spec.designGroupNotRole' : 'spec.designGroupNotNumber', {
+        name,
+        group,
+      }),
     );
   }
 }
@@ -224,7 +238,12 @@ function checkNumber(value: unknown, path: Path, env: Env, positive: boolean): v
   if (typeof value === 'number') {
     const ok = Number.isFinite(value) && (positive ? value > 0 : value >= 0);
     if (!ok) {
-      env.add(path, specMsg(positive ? 'spec.designMustBePositive' : 'spec.designMustBeNonNegative'));
+      env.add(
+        path,
+        specMsg(
+          positive ? 'spec.containerClassBelowInvalid' : 'spec.designMustBeNonNegative',
+        ),
+      );
     }
   } else if (isObject(value) && '$token' in value) {
     checkKeys(value, new Set(['$token']), path, env);
@@ -253,7 +272,10 @@ function checkMarginValues(by: string, values: unknown, path: Path, env: Env): v
   const known = env.sets.get(by);
   for (const [name, value] of Object.entries(entries)) {
     if (known !== undefined && !known.has(name)) {
-      env.add([...path, name], specMsg('spec.designClassUndeclared', { set: by, class: name }));
+      env.add(
+        [...path, name],
+        specMsg('spec.designClassUndeclared', { set: by, class: name }),
+      );
     } else {
       checkNumber(value, [...path, name], env, false);
     }
@@ -269,11 +291,13 @@ function checkMapMargin(margin: Obj, path: Path, env: Env): void {
     env.add([...path, 'by'], specMsg('spec.designClassSetUndeclared', { set: by }));
   }
   if (margin.values === undefined) env.add([...path, 'values'], specMsg('spec.required'));
-  else if (typeof by === 'string') checkMarginValues(by, margin.values, [...path, 'values'], env);
+  else if (typeof by === 'string')
+    checkMarginValues(by, margin.values, [...path, 'values'], env);
 }
 
 function checkMargin(value: unknown, path: Path, env: Env): void {
-  if (isObject(value) && ('by' in value || 'values' in value)) checkMapMargin(value, path, env);
+  if (isObject(value) && ('by' in value || 'values' in value))
+    checkMapMargin(value, path, env);
   else checkNumber(value, path, env, false);
 }
 
@@ -304,10 +328,17 @@ function checkTypography(value: unknown, env: Env): void {
   const typography = objectAt(value, path, env);
   if (typography === undefined) return;
   checkKeys(typography, new Set(['roles']), path, env);
-  if (typography.roles !== undefined) checkRoles(typography.roles, [...path, 'roles'], env);
+  if (typography.roles !== undefined)
+    checkRoles(typography.roles, [...path, 'roles'], env);
 }
 
-function checkWhereKey(type: string, key: string, value: unknown, path: Path, env: Env): void {
+function checkWhereKey(
+  type: string,
+  key: string,
+  value: unknown,
+  path: Path,
+  env: Env,
+): void {
   const options = env.types.get(type)?.get(key);
   if (options === undefined) {
     env.add(path, specMsg('spec.designFieldNotEnum', { type, key }));
@@ -329,7 +360,10 @@ function checkAction(action: unknown, path: Path, env: Env): void {
   checkKeys(action, ACTION_KEYS, path, env);
   const type = action.type;
   if (typeof type !== 'string') {
-    env.add([...path, 'type'], specMsg(type === undefined ? 'spec.required' : 'spec.mustBeText'));
+    env.add(
+      [...path, 'type'],
+      specMsg(type === undefined ? 'spec.required' : 'spec.mustBeText'),
+    );
     return;
   }
   const known = env.types.has(type);
@@ -349,7 +383,8 @@ function checkActions(value: unknown, env: Env): void {
   checkKeys(actions, new Set(['primary']), path, env);
   const primary = actions.primary;
   if (primary === undefined) return;
-  if (!Array.isArray(primary)) return shape(env.add, [...path, 'primary'], 'a list of types');
+  if (!Array.isArray(primary))
+    return shape(env.add, [...path, 'primary'], 'a list of types');
   if (primary.length === 0) env.add([...path, 'primary'], specMsg('spec.notEmpty'));
   primary.forEach((action, i) => checkAction(action, [...path, 'primary', i], env));
 }
@@ -381,7 +416,11 @@ function checkOwnRule(rule: Obj, path: Path, seen: Set<string>, env: Env): void 
   checkOwnId(rule.id, [...path, 'id'], seen, env);
   checkTopic(rule.topic, [...path, 'topic'], env);
   checkText(rule.text, [...path, 'text'], env);
-  if (rule.severity !== undefined && rule.severity !== 'must' && rule.severity !== 'should') {
+  if (
+    rule.severity !== undefined &&
+    rule.severity !== 'must' &&
+    rule.severity !== 'should'
+  ) {
     env.add([...path, 'severity'], specMsg('spec.designSeverity'));
   }
   if (rule.why !== undefined && typeof rule.why !== 'string') {
@@ -398,25 +437,34 @@ function checkParams(params: unknown, path: Path, env: Env): void {
   }
 }
 
-function checkChangeBody(change: Obj, path: Path, env: Env): void {
-  const { off, params, check } = change;
-  if (off !== undefined && off !== true) env.add([...path, 'off'], specMsg('spec.designMustBeTrue'));
-  if (check !== undefined && check !== false) {
+/** `off` is only `true` and `check` is only `false`. */
+function checkSwitches(change: Obj, path: Path, env: Env): void {
+  if (change.off !== undefined && change.off !== true) {
+    env.add([...path, 'off'], specMsg('spec.mustBeTrue'));
+  }
+  if (change.check !== undefined && change.check !== false) {
     env.add([...path, 'check'], specMsg('spec.designMustBeFalse'));
   }
+}
+
+/** A change does something (`off`, `params` or `check`), and `off` excludes the other two. */
+function checkChangeBody(change: Obj, path: Path, env: Env): void {
+  const { off, params, check } = change;
+  checkSwitches(change, path, env);
   if (params !== undefined) checkParams(params, [...path, 'params'], env);
-  if (off === undefined && params === undefined && check === undefined) {
-    env.add(path, specMsg('spec.designChangeNeeds'));
-  } else if (off !== undefined && (params !== undefined || check !== undefined)) {
-    env.add(path, specMsg('spec.designOffExcludes'));
-  }
+  const others = params !== undefined || check !== undefined;
+  if (off === undefined && !others) env.add(path, specMsg('spec.designChangeNeeds'));
+  else if (off !== undefined && others) env.add(path, specMsg('spec.designOffExcludes'));
 }
 
 function checkChange(change: Obj, path: Path, changed: Set<string>, env: Env): void {
   checkKeys(change, CHANGE_KEYS, path, env);
   const id = change.overrides;
   if (typeof id !== 'string' || id === '') {
-    env.add([...path, 'overrides'], specMsg(id === undefined ? 'spec.required' : 'spec.mustBeText'));
+    env.add(
+      [...path, 'overrides'],
+      specMsg(id === undefined ? 'spec.required' : 'spec.mustBeText'),
+    );
   } else if (changed.has(id)) {
     env.add([...path, 'overrides'], specMsg('spec.designRuleChanged', { id }));
   } else {
@@ -474,7 +522,8 @@ export function checkDesign(spec: DesignHost, ctx: z.RefinementCtx): void {
 export function checkDocumentTopics(
   spec: {
     readonly formatVersion: number;
-    readonly documents?: readonly { readonly topics?: readonly string[] | undefined }[] | undefined;
+    readonly documents?:
+      readonly { readonly topics?: readonly string[] | undefined }[] | undefined;
   },
   ctx: z.RefinementCtx,
 ): void {
@@ -508,7 +557,11 @@ export function designChangeEntries(design: SpecDesign | undefined): DesignChang
   const out: DesignChangeEntry[] = [];
   (design?.rules ?? []).forEach((entry, index) => {
     if (!('overrides' in entry)) return;
-    out.push({ index, overrides: entry.overrides, params: Object.keys(entry.params ?? {}) });
+    out.push({
+      index,
+      overrides: entry.overrides,
+      params: Object.keys(entry.params ?? {}),
+    });
   });
   return out;
 }

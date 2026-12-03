@@ -366,7 +366,6 @@ export const specMessages = {
     'the token "{name}" is a composite, but a number is expected here',
   'spec.designNotRole':
     'the token "{name}" is not a type role (a composite with a number size, or a number)',
-  'spec.designMustBePositive': 'must be a number greater than 0',
   'spec.designMustBeNonNegative': 'must be a number of 0 or more',
   'spec.designClassSetUndeclared': 'the container class set "{set}" is not declared',
   'spec.designClassUndeclared': 'the set "{set}" has no class "{class}"',
@@ -379,7 +378,6 @@ export const specMessages = {
   'spec.designRuleChanged': 'the rule "{id}" is already changed by another entry',
   'spec.designChangeNeeds': 'a change needs off, params or check',
   'spec.designOffExcludes': 'off excludes params and check',
-  'spec.designMustBeTrue': 'must be true',
   'spec.designMustBeFalse': 'must be false',
   'spec.designTextMax': 'at most {max} characters',
   'spec.designSeverity': 'must be "must" or "should"',

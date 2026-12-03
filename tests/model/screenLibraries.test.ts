@@ -71,7 +71,10 @@ describe.each(SCREEN_LIBRARIES)('the shared library $id', (lib: ScreenLibrary) =
 
   // `ui` is the reference of the format that stage #3585 added (`design` and `topics`: `formatVersion` 29, `version` 2);
   // `blocks` stays at 28 and 1, because a library of an older version must keep working.
-  const PINNED = lib.id === 'ui' ? { formatVersion: 29, version: 2 } : { formatVersion: 28, version: 1 };
+  const PINNED =
+    lib.id === 'ui'
+      ? { formatVersion: 29, version: 2 }
+      : { formatVersion: 28, version: 1 };
 
   it(`is at formatVersion ${PINNED.formatVersion} and version ${PINNED.version}, with the id of its folder`, () => {
     expect(spec.format).toBe('mapping-spec');

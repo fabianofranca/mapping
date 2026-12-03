@@ -143,10 +143,15 @@ function designWarnings(spec: Spec): SpecWarning[] {
     for (const name of entry.params) {
       if (ruleHasParam(entry.overrides, name)) continue;
       warnings.push(
-        warning('design-unknown-param', `${at}.params.${name}`, 'versions.designUnknownParam', {
-          id: entry.overrides,
-          name,
-        }),
+        warning(
+          'design-unknown-param',
+          `${at}.params.${name}`,
+          'versions.designUnknownParam',
+          {
+            id: entry.overrides,
+            name,
+          },
+        ),
       );
     }
   }

@@ -33,7 +33,11 @@ function base(edit?: (spec: Json) => void, formatVersion = 29): Json {
         'type-caption': { $value: 12, $group: 'type' },
         ink: '#112233',
         family: 'Sans',
-        'old-gap': { $value: 3, $group: 'old', $notices: [{ kind: 'deprecated', message: 'Old.' }] },
+        'old-gap': {
+          $value: 3,
+          $group: 'old',
+          $notices: [{ kind: 'deprecated', message: 'Old.' }],
+        },
         'mixed-a': { $value: 5, $group: 'mixed' },
         'mixed-b': { $value: '#445566', $group: 'mixed' },
         'role-bad': { $value: '#445566', $group: 'bad-roles' },
@@ -65,7 +69,11 @@ function base(edit?: (spec: Json) => void, formatVersion = 29): Json {
             id: 'button',
             name: 'Button',
             fields: [
-              { key: 'variant', type: 'enum', options: ['primary', 'secondary', 'ghost'] },
+              {
+                key: 'variant',
+                type: 'enum',
+                options: ['primary', 'secondary', 'ghost'],
+              },
               { key: 'label', type: 'string' },
               {
                 key: 'rows',
@@ -88,11 +96,18 @@ function base(edit?: (spec: Json) => void, formatVersion = 29): Json {
       },
       typography: { roles: { $tokens: 'type' } },
       actions: {
-        primary: [{ type: 'button', where: { variant: 'primary' } }, { type: 'floating-action' }],
+        primary: [
+          { type: 'button', where: { variant: 'primary' } },
+          { type: 'floating-action' },
+        ],
       },
       rules: [
         { id: 'lib.cards-gap', topic: 'spacing', text: 'Cards in a list are 8 apart.' },
-        { overrides: 'alignment.center-short-only', off: true, reason: 'Empty states center.' },
+        {
+          overrides: 'alignment.center-short-only',
+          off: true,
+          reason: 'Empty states center.',
+        },
         {
           overrides: 'typography.max-sizes',
           params: { max: 5 },
@@ -207,18 +222,18 @@ describe('the shape', () => {
       (s: Json) => (s.design.spacing.screenMargin.extra = 1),
       'design.spacing.screenMargin.extra',
     ],
-    ['typography', (s: Json) => (s.design.typography.extra = 1), 'design.typography.extra'],
+    [
+      'typography',
+      (s: Json) => (s.design.typography.extra = 1),
+      'design.typography.extra',
+    ],
     ['actions', (s: Json) => (s.design.actions.extra = 1), 'design.actions.extra'],
     [
       'a primary entry',
       (s: Json) => (s.design.actions.primary[0].extra = 1),
       'design.actions.primary[0].extra',
     ],
-    [
-      'an own rule',
-      (s: Json) => (s.design.rules[0].extra = 1),
-      'design.rules[0].extra',
-    ],
+    ['an own rule', (s: Json) => (s.design.rules[0].extra = 1), 'design.rules[0].extra'],
     ['a change', (s: Json) => (s.design.rules[1].extra = 1), 'design.rules[1].extra'],
   ])('every object is strict: %s', (_name, edit, path) => {
     expect(problems(edit)).toEqual([`${path}: unknown key: extra`]);
@@ -289,7 +304,9 @@ describe('the token checks', () => {
       problems(
         design((d) => (d.spacing.screenMargin = { by: 'nope', values: { compact: 16 } })),
       ),
-    ).toEqual(['design.spacing.screenMargin.by: the container class set "nope" is not declared']);
+    ).toEqual([
+      'design.spacing.screenMargin.by: the container class set "nope" is not declared',
+    ]);
   });
 
   it('a class outside its set', () => {
@@ -297,7 +314,9 @@ describe('the token checks', () => {
       problems(
         design((d) => (d.spacing.screenMargin = { by: 'window', values: { huge: 16 } })),
       ),
-    ).toEqual(['design.spacing.screenMargin.values.huge: the set "window" has no class "huge"']);
+    ).toEqual([
+      'design.spacing.screenMargin.values.huge: the set "window" has no class "huge"',
+    ]);
   });
 
   it('a margin by class needs at least one class', () => {
@@ -307,21 +326,25 @@ describe('the token checks', () => {
   });
 
   it('a role group whose member is not a type role', () => {
-    expect(problems(design((d) => (d.typography.roles = { $tokens: 'bad-roles' })))).toEqual([
+    expect(
+      problems(design((d) => (d.typography.roles = { $tokens: 'bad-roles' }))),
+    ).toEqual([
       'design.typography.roles: the token "role-bad" of the group "bad-roles" is not a type role (a composite with a number size, or a number)',
     ]);
-    expect(problems(design((d) => (d.typography.roles = { $tokens: 'comp-roles' })))).toEqual([
+    expect(
+      problems(design((d) => (d.typography.roles = { $tokens: 'comp-roles' }))),
+    ).toEqual([
       'design.typography.roles: the token "role-comp" of the group "comp-roles" is not a type role (a composite with a number size, or a number)',
     ]);
   });
 
   it('a role token that is not a type role, and one that does not exist', () => {
-    expect(problems(design((d) => (d.typography.roles = ['type-title', 'ink', 'nope'])))).toEqual(
-      [
-        'design.typography.roles[1]: the token "ink" is not a type role (a composite with a number size, or a number)',
-        'design.typography.roles[2]: the token "nope" does not exist in the specialization tokens',
-      ],
-    );
+    expect(
+      problems(design((d) => (d.typography.roles = ['type-title', 'ink', 'nope']))),
+    ).toEqual([
+      'design.typography.roles[1]: the token "ink" is not a type role (a composite with a number size, or a number)',
+      'design.typography.roles[2]: the token "nope" does not exist in the specialization tokens',
+    ]);
   });
 
   it('a role group with no token', () => {
@@ -340,12 +363,16 @@ describe('actions.primary', () => {
 
   it('a field that is not a top-level enum', () => {
     expect(
-      problems(design((d) => (d.actions.primary = [{ type: 'button', where: { label: 'x' } }]))),
+      problems(
+        design((d) => (d.actions.primary = [{ type: 'button', where: { label: 'x' } }])),
+      ),
     ).toEqual([
       'design.actions.primary[0].where.label: the type "button" has no enum field "label"',
     ]);
     expect(
-      problems(design((d) => (d.actions.primary = [{ type: 'button', where: { tone: 'a' } }]))),
+      problems(
+        design((d) => (d.actions.primary = [{ type: 'button', where: { tone: 'a' } }])),
+      ),
     ).toEqual([
       'design.actions.primary[0].where.tone: the type "button" has no enum field "tone"',
     ]);
@@ -354,7 +381,9 @@ describe('actions.primary', () => {
   it('an option outside the field, alone and in a list', () => {
     expect(
       problems(
-        design((d) => (d.actions.primary = [{ type: 'button', where: { variant: 'huge' } }])),
+        design(
+          (d) => (d.actions.primary = [{ type: 'button', where: { variant: 'huge' } }]),
+        ),
       ),
     ).toEqual([
       'design.actions.primary[0].where.variant: the field "variant" has no option "huge"',
@@ -363,7 +392,9 @@ describe('actions.primary', () => {
       problems(
         design(
           (d) =>
-            (d.actions.primary = [{ type: 'button', where: { variant: ['primary', 'huge'] } }]),
+            (d.actions.primary = [
+              { type: 'button', where: { variant: ['primary', 'huge'] } },
+            ]),
         ),
       ),
     ).toEqual([
@@ -391,7 +422,9 @@ describe('rules', () => {
   });
 
   it('a repeated id', () => {
-    expect(problems(rules(own, own))).toEqual(['design.rules[1].id: id "lib.x" repeated']);
+    expect(problems(rules(own, own))).toEqual([
+      'design.rules[1].id: id "lib.x" repeated',
+    ]);
   });
 
   it('an unknown topic', () => {
@@ -429,7 +462,11 @@ describe('rules', () => {
   });
 
   it('the second change to the same rule', () => {
-    expect(problems(rules(change, { ...change, params: undefined, off: undefined, check: false }))).toEqual([
+    expect(
+      problems(
+        rules(change, { ...change, params: undefined, off: undefined, check: false }),
+      ),
+    ).toEqual([
       'design.rules[1].overrides: the rule "spacing.scale" is already changed by another entry',
     ]);
   });
@@ -447,31 +484,39 @@ describe('rules', () => {
   });
 
   it('off is only true and check is only false', () => {
-    expect(problems(rules({ overrides: 'spacing.scale', reason: 'Why.', off: false }))).toEqual([
-      'design.rules[0].off: must be true',
-    ]);
-    expect(problems(rules({ overrides: 'spacing.scale', reason: 'Why.', check: true }))).toEqual([
-      'design.rules[0].check: must be false',
-    ]);
-    expect(problems(rules({ overrides: 'spacing.scale', reason: 'Why.', check: false }))).toEqual(
-      [],
-    );
+    expect(
+      problems(rules({ overrides: 'spacing.scale', reason: 'Why.', off: false })),
+    ).toEqual(['design.rules[0].off: must be true']);
+    expect(
+      problems(rules({ overrides: 'spacing.scale', reason: 'Why.', check: true })),
+    ).toEqual(['design.rules[0].check: must be false']);
+    expect(
+      problems(rules({ overrides: 'spacing.scale', reason: 'Why.', check: false })),
+    ).toEqual([]);
   });
 
   it('a negative parameter, and an empty params', () => {
     expect(
-      problems(rules({ overrides: 'typography.max-sizes', reason: 'W.', params: { max: -1 } })),
+      problems(
+        rules({ overrides: 'typography.max-sizes', reason: 'W.', params: { max: -1 } }),
+      ),
     ).toEqual(['design.rules[0].params.max: must be a number of 0 or more']);
     expect(
       problems(rules({ overrides: 'typography.max-sizes', reason: 'W.', params: {} })),
     ).toEqual(['design.rules[0].params: cannot be empty']);
     expect(
-      problems(rules({ overrides: 'typography.max-sizes', reason: 'W.', params: { max: 0 } })),
+      problems(
+        rules({ overrides: 'typography.max-sizes', reason: 'W.', params: { max: 0 } }),
+      ),
     ).toEqual([]);
   });
 
   it('a must rule is changed like any other, with no error and no warning', () => {
-    const edit = rules({ overrides: 'color.text-contrast', off: true, reason: 'Decorative.' });
+    const edit = rules({
+      overrides: 'color.text-contrast',
+      off: true,
+      reason: 'Decorative.',
+    });
     expect(problems(edit)).toEqual([]);
     const parsed = parseSpec(base(edit));
     expect(parsed.ok && specWarnings(parsed.spec)).toEqual([]);
@@ -494,7 +539,11 @@ describe('the warnings', () => {
       base(
         rules(
           { overrides: 'spacing.future-rule', off: true, reason: 'Newer catalog.' },
-          { overrides: 'typography.max-sizes', params: { max: 5, future: 1 }, reason: 'W.' },
+          {
+            overrides: 'typography.max-sizes',
+            params: { max: 5, future: 1 },
+            reason: 'W.',
+          },
         ),
       ),
     );
