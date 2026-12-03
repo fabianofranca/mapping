@@ -1464,6 +1464,34 @@
   text-decoration: none;
 }
 
+.what-changes-three {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.what-changes-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.what-changes-side-label {
+  color: var(--color-text-muted);
+  font: var(--t-text-small);
+}
+
+.what-changes-side-value {
+  margin: 0;
+  min-width: 0;
+}
+
+.what-changes-base {
+  color: var(--color-text-muted);
+}
+
 .what-changes-actions {
   grid-column: 2;
   grid-row: 1;

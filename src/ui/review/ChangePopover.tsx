@@ -32,7 +32,8 @@ import { formatFullDate } from './format';
 import { NoteField, useHasNote } from './NoteField';
 import { RevisedBefore } from './RevisedBefore';
 import { replaceChangeOf } from './ReviewCanvasControls';
-import { useDecidable, useDecide, useReviewNames } from './useReview';
+import { proposalKey, reviewKey } from './mergeText';
+import { useDecidable, useDecide, useMergeReview, useReviewNames } from './useReview';
 
 // Content of a marker's popover (HANDOFF-REVIEW-DETAILS 2.1 and 5.3, phases 9.5 and 9.6):
 // title with the kind and the field, the values (the other side first; in conflict, Current,
@@ -61,21 +62,21 @@ export function diffRows(
   if (situation?.conflict) {
     rows.push({
       kind: 'current',
-      label: t('review.diff.current'),
+      label: t(proposalKey(names.proposal, 'diff.current')),
       parts: valueParts(names, c, situation.current, c.to),
     });
   }
   if (c.kind !== 'create') {
     rows.push({
       kind: 'before',
-      label: t('review.diff.before'),
+      label: t(proposalKey(names.proposal, 'diff.before')),
       parts: valueParts(names, c, c.from, c.to),
     });
   }
   if (c.kind !== 'remove') {
     rows.push({
       kind: 'after',
-      label: t('review.diff.after'),
+      label: t(proposalKey(names.proposal, 'diff.after')),
       parts: valueParts(names, c, c.to, c.from),
     });
   }
@@ -166,6 +167,7 @@ function TableSides({
   readonly all: boolean;
   readonly order: 'current-first' | 'proposed-first';
 }) {
+  const merge = useMergeReview();
   const inProposed = new Set(proposed.map((r) => r.id));
   const inCurrent = new Set(current.map((r) => r.id));
   const side = (kind: 'current' | 'proposed') => {
@@ -174,7 +176,9 @@ function TableSides({
     return (
       <div key={kind} class="diff-value-row">
         <dt class="diff-value-label">
-          {kind === 'current' ? t('review.diff.current') : t('review.pop.proposed')}
+          {kind === 'current'
+            ? t(reviewKey(merge, 'diff.current'))
+            : t(reviewKey(merge, 'pop.proposed'))}
         </dt>
         <dd
           class={`diff-value-value diff-value-${kind === 'current' ? 'before' : 'after'}`}
@@ -244,10 +248,10 @@ function effectHint(
 ): string | null {
   const c = subject.change;
   if (!subject.part && situation?.conflict) {
-    if (c.kind !== 'update') return t('review.hint.conflictEntity');
+    if (c.kind !== 'update') return t(proposalKey(names.proposal, 'hint.conflictEntity'));
     const current = partsText(valueParts(names, c, situation.current, c.to));
     const after = partsText(valueParts(names, c, c.to, c.from));
-    return t('review.hint.conflict', { current, after });
+    return t(proposalKey(names.proposal, 'hint.conflict'), { current, after });
   }
   if (subject.field === 'rect') return t('review.pop.rectHint');
   if (table) return t('review.pop.tableHint');
@@ -305,17 +309,21 @@ function PopoverDecision({
   const conflictId = useId();
   // Name = "<visible text>: <field>" (WCAG 2.5.3); the state stays in `aria-pressed` and the
   // conflict's effect in the description, along with the reason it is disabled.
-  const acceptShown = conflict ? t('review.pop.overwrite') : t('review.accept');
-  const rejectShown = conflict ? t('review.pop.keepCurrent') : t('review.reject');
+  const acceptShown = conflict
+    ? t(proposalKey(names.proposal, 'pop.overwrite'))
+    : t('review.accept');
+  const rejectShown = conflict
+    ? t(proposalKey(names.proposal, 'pop.keepCurrent'))
+    : t('review.reject');
   const acceptLabel = t('review.decide.named', { text: acceptShown, name: field });
   const rejectLabel = t('review.decide.named', { text: rejectShown, name: field });
-  let acceptHint = t('review.decide.acceptConflictHint');
-  let rejectHint = t('review.decide.rejectConflictHint');
+  let acceptHint = t(proposalKey(names.proposal, 'decide.acceptConflictHint'));
+  let rejectHint = t(proposalKey(names.proposal, 'decide.rejectConflictHint'));
   if (conflict && c.kind === 'update') {
     const current = partsText(valueParts(names, c, situation.current, c.to));
     const after = partsText(valueParts(names, c, c.to, c.from));
-    acceptHint = t('review.pop.acceptConflict', { current, after });
-    rejectHint = t('review.pop.rejectConflict', { current });
+    acceptHint = t(proposalKey(names.proposal, 'pop.acceptConflict'), { current, after });
+    rejectHint = t(proposalKey(names.proposal, 'pop.rejectConflict'), { current });
   }
   const describedBy = (id: string) =>
     [disabled ? reasonId : undefined, conflict ? id : undefined]
@@ -472,12 +480,28 @@ export function ChangePopover({
     ? diffRows(names, c, situation)
     : order === 'current-first'
       ? [
-          { kind: 'before', label: t('review.diff.current'), parts: sides.current },
-          { kind: 'after', label: t('review.pop.proposed'), parts: sides.proposed },
+          {
+            kind: 'before',
+            label: t(proposalKey(names.proposal, 'diff.current')),
+            parts: sides.current,
+          },
+          {
+            kind: 'after',
+            label: t(proposalKey(names.proposal, 'pop.proposed')),
+            parts: sides.proposed,
+          },
         ]
       : [
-          { kind: 'after', label: t('review.pop.proposed'), parts: sides.proposed },
-          { kind: 'before', label: t('review.diff.current'), parts: sides.current },
+          {
+            kind: 'after',
+            label: t(proposalKey(names.proposal, 'pop.proposed')),
+            parts: sides.proposed,
+          },
+          {
+            kind: 'before',
+            label: t(proposalKey(names.proposal, 'diff.current')),
+            parts: sides.current,
+          },
         ];
   const long = table
     ? Math.max(fromRows.length, toRows.length) > TABLE_ROWS
