@@ -620,6 +620,8 @@ export const templatePtBR: {
   'model.versions.typeRemoved':
     'o tipo "{typeId}" foi removido; declare um passo "remove-type" ou "rename-type" em migrations',
   'model.component.unknownKey': 'chave desconhecida: {key}',
+  'model.component.unknownKeyUse': 'chave desconhecida: {key}; este formato usa {use}',
+  'model.component.foreignValue': '{message}; este formato escreve "{value}" como {use}',
   'model.component.expectedBoolean': 'esperava booleano',
   'model.component.expectedNumber': 'esperava número',
   'model.component.expectedNumberOrPercentage':

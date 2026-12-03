@@ -5,6 +5,8 @@
 export const componentMessages = {
   // Literals
   'component.unknownKey': 'unknown key: {key}',
+  'component.unknownKeyUse': 'unknown key: {key}; this format uses {use}',
+  'component.foreignValue': '{message}; this format writes "{value}" as {use}',
   'component.expectedBoolean': 'expected a boolean',
   'component.expectedNumber': 'expected a number',
   'component.expectedNumberOrPercentage': 'expected a number or a percentage ("2%")',

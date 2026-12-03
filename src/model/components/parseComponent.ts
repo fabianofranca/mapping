@@ -60,6 +60,7 @@ import { isRecord } from '../isRecord';
 import { expandVariables, variableSyntaxPaths } from './variables';
 import type { ModelMessageTemplateCode } from '../messages';
 import { componentCodeForText } from '../messages/textLookup';
+import { keyUse, valueUse, type KeyPlace, type ValuePlace } from './keyEquivalents';
 
 /**
  * A problem in the file: JSON path (empty = whole file) and message (default text). `code` and
@@ -265,11 +266,91 @@ function add(out: Ctx, path: string, message: string): void {
   addIssue(out.issues, path, message);
 }
 
+/**
+ * "Unknown key" at `path`; with the `place` of the object that holds it, a key another vocabulary
+ * writes by habit also says what this format uses (`; this format uses layout.justify`).
+ */
+function addUnknownKey(
+  out: Ctx,
+  path: string,
+  key: string,
+  place?: KeyPlace,
+  nodeType?: string,
+): void {
+  const use = place === undefined ? undefined : keyUse(place, key, nodeType);
+  add(
+    out,
+    join(path, key),
+    use === undefined
+      ? `unknown key: ${key}`
+      : `unknown key: ${key}; this format uses ${use}`,
+  );
+}
+
 /** Adds "unknown key" for each key outside `allowed`. */
-function checkKeys(value: Rec, allowed: readonly string[], path: string, out: Ctx): void {
+function checkKeys(
+  value: Rec,
+  allowed: readonly string[],
+  path: string,
+  out: Ctx,
+  place?: KeyPlace,
+): void {
   for (const key of Object.keys(value)) {
-    if (!allowed.includes(key)) add(out, join(path, key), `unknown key: ${key}`);
+    if (!allowed.includes(key)) addUnknownKey(out, path, key, place);
   }
+}
+
+/**
+ * Runs `check` on a text that sits at one of the places of `VALUE_EQUIVALENTS`: the problem it adds
+ * at `path` keeps its message and, when the text is another vocabulary's value, gains what this
+ * format writes in its place. An expression is not hinted (it is only known when drawn).
+ */
+function withValueHint(
+  out: Ctx,
+  place: ValuePlace,
+  value: unknown,
+  path: string,
+  check: () => void,
+): void {
+  const before = out.issues.length;
+  check();
+  if (typeof value !== 'string') return;
+  const use = valueUse(place, value);
+  const issue = out.issues[before];
+  if (use === undefined || issue?.path !== path) return;
+  out.issues[before] = issueOf(
+    path,
+    `${issue.message}; this format writes "${value}" as ${use}`,
+  );
+}
+
+/** A literal `direction` (`ltr`/`rtl` on a node, `row`/`column` on a `repeat`), with the hint on a foreign value. */
+function checkDirection(
+  value: Rec,
+  path: string,
+  place: 'direction' | 'repeat.direction',
+  options: readonly string[],
+  out: Ctx,
+): void {
+  const at = join(path, 'direction');
+  withValueHint(out, place, value.direction, at, () =>
+    oneOf(options)(value.direction, at, out),
+  );
+}
+
+/** `layout.align` and `layout.justify`: one of `options`, with the hint on a foreign value. */
+function checkLayoutChoice(
+  value: Rec,
+  key: 'align' | 'justify',
+  options: readonly string[],
+  path: string,
+  out: Ctx,
+): void {
+  if (!(key in value)) return;
+  const at = join(path, key);
+  withValueHint(out, `layout.${key}`, value[key], at, () =>
+    checkExpr(value[key], at, oneOf(options), out),
+  );
 }
 
 // ---------------------------------------------------------------------------------------
@@ -865,8 +946,10 @@ const SIZE_LIMIT_AXES = [
 /** `width`/`height` (literal or expression), `min*`/`max*` and the order between `min` and `max`. */
 function checkNodeSizes(value: Rec, path: string, nodeType: string, out: Ctx): void {
   const check = SIZE_CHECKS[nodeType] ?? checkSize;
-  for (const key of ['width', 'height']) {
-    if (key in value) checkExpr(value[key], join(path, key), check, out);
+  for (const key of ['width', 'height'] as const) {
+    if (!(key in value)) continue;
+    const at = join(path, key);
+    withValueHint(out, key, value[key], at, () => checkExpr(value[key], at, check, out));
   }
   for (const [min, max] of SIZE_LIMIT_AXES) {
     if (min in value) checkExpr(value[min], join(path, min), checkNonNegative, out);
@@ -984,6 +1067,7 @@ function checkStroke(value: unknown, path: string, out: Ctx, nodeType?: string):
     ],
     path,
     out,
+    'stroke',
   );
   if (!('color' in value)) add(out, join(path, 'color'), 'required field');
   else checkExpr(value.color, join(path, 'color'), checkColor, out);
@@ -1035,7 +1119,13 @@ function checkShadowItem(
   nodeType?: string,
 ): void {
   if (!isRecord(value)) return add(out, path, 'expected an object');
-  checkKeys(value, ['$token', 'color', 'x', 'y', 'blur', 'spread', 'inner'], path, out);
+  checkKeys(
+    value,
+    ['$token', 'color', 'x', 'y', 'blur', 'spread', 'inner'],
+    path,
+    out,
+    'shadow',
+  );
   if ('$token' in value) checkWholeToken(value, path, 'shadow', out);
   else if (!('color' in value)) add(out, join(path, 'color'), 'required field');
   if ('color' in value) checkExpr(value.color, join(path, 'color'), checkColor, out);
@@ -1108,7 +1198,7 @@ function checkFont(value: unknown, path: string, out: Ctx): void {
     maxLines: checkPositiveInteger,
     fit: oneOf(['none', 'shrink']),
   };
-  checkKeys(value, ['$token', 'fitSizes', ...Object.keys(specs)], path, out);
+  checkKeys(value, ['$token', 'fitSizes', ...Object.keys(specs)], path, out, 'font');
   if ('$token' in value) checkWholeToken(value, path, 'font', out);
   for (const [key, check] of Object.entries(specs)) {
     if (!(key in value)) continue;
@@ -1242,6 +1332,7 @@ function checkLayoutFlow(value: Rec, path: string, out: Ctx): void {
     ],
     path,
     out,
+    'layout',
   );
   checkWrapKeys(value, path, out);
   if (isExprObject(value.type)) checkTrackKeys(value, path, out);
@@ -1251,25 +1342,22 @@ function checkLayoutFlow(value: Rec, path: string, out: Ctx): void {
   if ('gap' in value) checkExpr(value.gap, join(path, 'gap'), checkFlowGap, out);
   if ('padding' in value)
     checkExpr(value.padding, join(path, 'padding'), checkPadding, out);
-  if ('align' in value)
-    checkExpr(
-      value.align,
-      join(path, 'align'),
-      oneOf(['start', 'center', 'end', 'stretch', 'baseline']),
-      out,
-    );
-  if ('justify' in value)
-    checkExpr(value.justify, join(path, 'justify'), oneOf(LAYOUT_JUSTIFIES), out);
+  checkLayoutChoice(
+    value,
+    'align',
+    ['start', 'center', 'end', 'stretch', 'baseline'],
+    path,
+    out,
+  );
+  checkLayoutChoice(value, 'justify', LAYOUT_JUSTIFIES, path, out);
   if ('reverse' in value) checkBoolExpr(value.reverse, join(path, 'reverse'), out);
 }
 
 /** A `none` layout: only `type`, `align` and `justify` (start, center, end or stretch; v4). */
 function checkNoneLayout(value: Rec, path: string, out: Ctx): void {
-  checkKeys(value, ['type', 'align', 'justify'], path, out);
-  if ('align' in value)
-    checkExpr(value.align, join(path, 'align'), oneOf(NONE_ALIGNS), out);
-  if ('justify' in value)
-    checkExpr(value.justify, join(path, 'justify'), oneOf(NONE_JUSTIFIES), out);
+  checkKeys(value, ['type', 'align', 'justify'], path, out, 'layout');
+  checkLayoutChoice(value, 'align', NONE_ALIGNS, path, out);
+  checkLayoutChoice(value, 'justify', NONE_JUSTIFIES, path, out);
 }
 
 const TRACK_ITEM_EXPECTED = 'expected a number ≥ 0, "<n>fr" or "hug"';
@@ -1336,6 +1424,7 @@ function checkGridLayout(value: Rec, path: string, out: Ctx): void {
     ],
     path,
     out,
+    'layout',
   );
   for (const key of GRID_REJECTED_WRAP_KEYS)
     if (key in value) add(out, join(path, key), 'not valid in a grid layout');
@@ -1345,10 +1434,8 @@ function checkGridLayout(value: Rec, path: string, out: Ctx): void {
     if (key in value) checkExpr(value[key], join(path, key), checkNonNegative, out);
   if ('padding' in value)
     checkExpr(value.padding, join(path, 'padding'), checkPadding, out);
-  if ('align' in value)
-    checkExpr(value.align, join(path, 'align'), oneOf(NONE_ALIGNS), out);
-  if ('justify' in value)
-    checkExpr(value.justify, join(path, 'justify'), oneOf(NONE_JUSTIFIES), out);
+  checkLayoutChoice(value, 'align', NONE_ALIGNS, path, out);
+  checkLayoutChoice(value, 'justify', NONE_JUSTIFIES, path, out);
   if ('reverse' in value) checkBoolExpr(value.reverse, join(path, 'reverse'), out);
 }
 
@@ -1361,7 +1448,9 @@ function checkLayout(value: unknown, path: string, out: Ctx): void {
   const at = join(path, 'type');
   if (isExprObject(value.type)) checkExpr(value.type, at, checkLayoutType, out);
   else if (value.type !== 'row' && value.type !== 'column')
-    return add(out, at, LAYOUT_TYPE_EXPECTED);
+    return withValueHint(out, 'layout.type', value.type, at, () =>
+      add(out, at, LAYOUT_TYPE_EXPECTED),
+    );
   checkLayoutFlow(value, path, out);
 }
 
@@ -1678,7 +1767,7 @@ function checkNode(
       );
       continue;
     }
-    if (!isKnownKey(type, key, extra)) add(out, join(path, key), `unknown key: ${key}`);
+    if (!isKnownKey(type, key, extra)) addUnknownKey(out, path, key, 'node', type);
   }
 
   if ('name' in value && type !== 'icon')
@@ -1686,7 +1775,7 @@ function checkNode(
   if ('visible' in value) checkBoolExpr(value.visible, join(path, 'visible'), out);
   if ('opacity' in value) checkExpr(value.opacity, join(path, 'opacity'), checkUnit, out);
   if ('direction' in value && type !== 'repeat')
-    oneOf(DIRECTIONS)(value.direction, join(path, 'direction'), out);
+    checkDirection(value, path, 'direction', DIRECTIONS, out);
   if ('rotation' in value)
     checkExpr(value.rotation, join(path, 'rotation'), checkNumber, out);
   checkIntendedKeys(value, path, type, out);
@@ -1798,6 +1887,7 @@ function checkComponentNode(
     [...COMPONENT_NODE_BASE_KEYS, 'id', 'values', 'provide', 'drawingMode'],
     path,
     out,
+    'node',
   );
   checkComponentBase(value, path, out, parent);
   checkComponentId(value, path, out);
@@ -1959,8 +2049,7 @@ function checkComponentBase(
   if ('name' in value) checkString(value.name, join(path, 'name'), out);
   if ('visible' in value) checkBoolExpr(value.visible, join(path, 'visible'), out);
   if ('opacity' in value) checkExpr(value.opacity, join(path, 'opacity'), checkUnit, out);
-  if ('direction' in value)
-    oneOf(DIRECTIONS)(value.direction, join(path, 'direction'), out);
+  if ('direction' in value) checkDirection(value, path, 'direction', DIRECTIONS, out);
   if ('rotation' in value)
     checkExpr(value.rotation, join(path, 'rotation'), checkNumber, out);
   checkIntendedKeys(value, path, 'component', out);
@@ -2133,7 +2222,7 @@ function checkRepeatLayout(value: Rec, path: string, out: Ctx): void {
 function checkRepeat(value: Rec, path: string, out: Ctx): void {
   checkRepeatSource(value, path, out);
   if ('direction' in value)
-    oneOf(['column', 'row'])(value.direction, join(path, 'direction'), out);
+    checkDirection(value, path, 'repeat.direction', ['column', 'row'], out);
   if ('gap' in value) checkExpr(value.gap, join(path, 'gap'), checkFlowGap, out);
   if ('distribute' in value)
     oneOf(['none', 'fill'])(value.distribute, join(path, 'distribute'), out);
@@ -3059,14 +3148,16 @@ function sizingForbiddenOps(value: unknown, path: string, out: Ctx): void {
 function checkSizing(value: unknown, path: string, v4: boolean, out: Ctx): void {
   if (!isRecord(value)) return add(out, path, 'expected an object { width?, height? }');
   checkKeys(value, ['width', 'height'], path, out);
-  for (const key of ['width', 'height']) {
+  for (const key of ['width', 'height'] as const) {
     if (!(key in value)) continue;
     const at = join(path, key);
     const axis = value[key];
     if (!v4 && (isExprObject(axis) || isIntrinsicSize(axis)))
       add(out, at, V4_ONLY_MESSAGE);
     else {
-      checkExpr(axis, at, checkSizingAxis, out);
+      withValueHint(out, `sizing.${key}`, axis, at, () =>
+        checkExpr(axis, at, checkSizingAxis, out),
+      );
       if (isExprObject(axis)) sizingForbiddenOps(axis, at, out);
     }
   }
@@ -3185,7 +3276,7 @@ function collectIssues(
     add(out, 'component', 'expected an object');
     return issues;
   }
-  checkKeys(input, ROOT_KEYS, '', out);
+  checkKeys(input, ROOT_KEYS, '', out, 'instance');
 
   if (input.format !== COMPONENT_FORMAT)
     add(out, 'format', `expected "${COMPONENT_FORMAT}"`);
