@@ -5923,8 +5923,6 @@ LANGUAGE=pt_BR:pt GTK_A11Y=atspi ACCESSIBILITY_ENABLED=1 nohup "$CHROME_BIN" --n
   --window-position=0,0 --window-size=1600,1200 http://localhost:8080/ >"$S/chrome.log" 2>&1 &
 ```
 
-`CHROME_BIN` is what `cloud-up.sh` resolves (and prints as `cloud-up.sh: Chrome <path>`): `CLOUD_UP_CHROME`, else `/opt/pw-browsers/chromium`, else `/usr/bin/google-chrome`.
-
 - **Recipe 3 (cloud), restart Chrome without duplicating tabs.** Never `pkill -f chrome`: the pattern matches the shell's own command line and kills it, and the SIGTERM counts as "Crashed" and restores tabs. Close through CDP (`const s = await browser.newBrowserCDPSession(); await s.send('Browser.close')`), wait for `pgrep -x chrome` to be empty, delete `"$S/profile/Default/Sessions"` (without it Chrome came back with 3 tabs) and bring it up again with the command of recipe 2. Restarting loses the folder permissions (the prompt comes back on reopening) and the undo history.
 - **Recipe 3 (cloud), continuation.** The helper does this: `cloud-up.sh <folder> --restart-chrome`.
 - **Recipe 4 (cloud), the page through Playwright over CDP.** The helper does this: `connect(apoioDir)`, `connectGuide(apoioDir)` (the guide's tab, see below), `clickNoWait(page, name)` and `state(page, apoioDir, { projectDir })` of `scripts/testing/cloud.mjs`.
@@ -6061,7 +6059,7 @@ WS=<working folder> MAPPING_MCP_ARGS='["<clone>/dist-mcp/mapping-mcp.js","--root
 
 <!-- /roteiros -->
 
-- **Working folder without accents:** `xdotool type` with accents was not tested; use paths without accents. `cloud-up.sh` starts Chrome with `LANGUAGE=pt_BR:pt` itself, so the app opens in pt-BR (the GTK picker stays in English).
+- **Working folder without accents:** `xdotool type` with accents was not tested; use paths without accents. `cloud-up.sh` sets `LANGUAGE=pt_BR:pt` and `CHROME_BIN` (its `Chrome <path>` line): the app opens in pt-BR (the GTK picker stays in English).
 
 **What the guide assumes of you.** You control Chrome through Playwright over CDP and have a **shell on the same computer** (the session's container). With the shell, you do the file operations outside the browser (create, copy, move, rename and unzip, read and rewrite `mapping.json`, change permissions in R6.8b, run the MCP) and all the **Disk** checks; that is why these steps are not [person].
 
