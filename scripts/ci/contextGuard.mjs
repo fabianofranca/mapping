@@ -7,7 +7,7 @@
 //   gate; `PostToolUse`, or no field, runs the notice. Only acts in the cloud (`CLAUDE_CODE_REMOTE=true`).
 //   Three roles, decided once from the transcript's initial prompt (`sessionRole`; checked in this order):
 //     - `fase`: a phase or fix session (the prompt opens with `MARCADOR` or with the coordinator's short
-//       prompt), trigger `GATILHO` (270 thousand);
+//       prompt), trigger `GATILHO` (240 thousand), hand-over limit `HANDOVER_LIMIT` (270 thousand);
 //     - `coordenador`: the queue coordinator (the prompt is the `/implementar-fila` command,
 //       `MARCADOR_COORDENADOR`), trigger the limit of the limit file minus `COORDINATOR_HOOK_GAP` (30 thousand;
 //       stage #3635), or `GATILHO_COORDENADOR` (320 thousand) with no valid file;
@@ -15,7 +15,7 @@
 //       one of the `modo` forms, `MARCADOR_TESTADOR`), trigger `GATILHO_TESTADOR` (250 thousand).
 //     Any other session (supervisor, fast track, owner's chat) is silent (`nenhum`).
 //   Notice (`PostToolUse`, main thread only, no `agent_id`): with the context above the role's trigger,
-//     and at every +`PASSO` after the last notice, it writes to stdout
+//     and at every +`PASSO` after the last notice (a phase that crosses `HANDOVER_LIMIT` is warned at once), it writes to stdout
 //     `{"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"<notice>"}}`; a compaction
 //     (context back at the trigger or below) resets it. The state lives in
 //     `<os.tmpdir()>/context-guard/<session_id>.json`: `papel` (`fase`, `coordenador`, `testador` or
@@ -91,7 +91,12 @@ import { pathToFileURL } from 'node:url';
 import { lastContext, limitPath, SESSION_ID } from './contextUsage.mjs';
 
 /** Context, in tokens, above which the hook warns a phase (single source; the phase ceiling is 300,000). */
-export const GATILHO = 270000;
+export const GATILHO = 240000;
+/**
+ * Context above which a phase hands over even with its last PR open (single source; stage #3015): the 30
+ * thousand between this limit and the 300,000 ceiling are the handover's room.
+ */
+export const HANDOVER_LIMIT = 270000;
 /**
  * Context above which the hook warns the queue coordinator when there is no limit file (single source):
  * the 350 thousand ceiling of its switch limit minus `COORDINATOR_HOOK_GAP`, because the switch itself
@@ -570,18 +575,28 @@ export function addJump(jumps, rotulo, delta) {
   return all.slice(0, SALTOS_GUARDADOS);
 }
 
-/** Whether the context calls for a notice: above the trigger and, after a notice, at every +`PASSO`. */
-export function shouldWarn(contexto, ultimoAviso, gatilho = GATILHO) {
+/**
+ * Whether the context calls for a notice: above the trigger and, after a notice, at every +`PASSO`; a phase
+ * that crosses `HANDOVER_LIMIT` since the last notice is warned at once, whatever `PASSO` (stage #3015);
+ * `handover` is `null` for the other roles, which keep only `PASSO`.
+ */
+export function shouldWarn(
+  contexto,
+  ultimoAviso,
+  gatilho = GATILHO,
+  handover = HANDOVER_LIMIT,
+) {
   if (contexto <= gatilho) return false;
-  return (
-    ultimoAviso === null || ultimoAviso === undefined || contexto >= ultimoAviso + PASSO
-  );
+  if (ultimoAviso === null || ultimoAviso === undefined) return true;
+  if (handover !== null && contexto > handover && ultimoAviso <= handover) return true;
+  return contexto >= ultimoAviso + PASSO;
 }
 
 /**
  * The notice text (one line), with the context and the session's largest jumps. Above the
- * ceiling (300 thousand) the phase hands over even with its last PR open; at the ceiling or
- * below, the last PR open still goes on (stage #2783, CX2).
+ * hand-over limit (270 thousand) the phase hands over even with its last PR open; at the limit or
+ * below, the last PR open still goes on (stages #2783, CX2, and #3015). The 300 thousand ceiling is
+ * only cited.
  */
 export function warningText(contexto, jumps) {
   const mil = Math.ceil(contexto / 1000);
@@ -589,13 +604,13 @@ export function warningText(contexto, jumps) {
     jumps.length > 0
       ? jumps.map((j) => `${j.rotulo} +${j.mil} thousand`).join('; ')
       : 'none recorded';
-  const above = contexto > TETO_MIL * 1000;
+  const above = contexto > HANDOVER_LIMIT;
   const head =
     `Context hook: this session is at ${mil} thousand, above the trigger of ${GATILHO / 1000} thousand ` +
-    `(ceiling ${TETO_MIL} thousand; sub-item "Phase context ceiling" of item 3 of "For the phase session", ` +
+    `(hand-over limit ${HANDOVER_LIMIT / 1000} thousand, ceiling ${TETO_MIL} thousand; sub-item "Phase context ceiling" of item 3 of "For the phase session", ` +
     `docs/FLOW.md). `;
   const verdict = above
-    ? `You are above the ceiling of ${TETO_MIL} thousand: hand over now even with the phase's last PR open (not in session 5 of 5), ` +
+    ? `You are above the handover limit of ${HANDOVER_LIMIT / 1000} thousand: hand over now even with the phase's last PR open (not in session 5 of 5), ` +
       `steps 1 to 5 of the handover, with <n> = ${mil}; with the PR open the handoff carries the line \`PR aberto:\` ` +
       `and the request ends with \`; PR aberto: <link do PR>.\`. ` +
       `Start no new gate run, \`/code-review\`, e2e or subagent. ` +
@@ -858,7 +873,12 @@ export function handle(input, env = process.env) {
     papel === 'coordenador' ? coordinatorTrigger(sessionId) : TRIGGERS[papel];
   const lastWarning =
     contexto > gatilho && Number.isFinite(state?.ultimoAviso) ? state.ultimoAviso : null;
-  const warn = shouldWarn(contexto, lastWarning, gatilho);
+  const warn = shouldWarn(
+    contexto,
+    lastWarning,
+    gatilho,
+    papel === 'fase' ? HANDOVER_LIMIT : null,
+  );
   saveState(file, {
     fase: papel === 'fase',
     papel,

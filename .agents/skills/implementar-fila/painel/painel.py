@@ -5,7 +5,8 @@ Files in one folder: queue.json, meta.json, log.json (JSON lists).
 Each command prints, at the end, `alterados: <files written>`; `apply`, a lone `row` that writes `stage` or `status` and `merged` then print, after `alterados:`, the
 `começar agora:` line of `show` (stage #2480, computed on the state just written), only when it is not `nenhuma`.
 The note "Vagas k/N" (meta.vagas) is recalculated on every write, from the fichas (`plan`),
-from `meta.paralelo` (`start --paralelo N`) and from `meta.merged` (`merged`); `context` keeps the coordinator's
+from `meta.paralelo` (`start --paralelo N`) and from `meta.merged` (`merged`); `k` counts the rows that `takes_slot`: `em andamento`,
+and `esperando dono` while a phase item is still `open` (decision 6 of #3015); `context` keeps the coordinator's
 context in tokens (#3635): `context --medir --threshold <n>` measures it with `scripts/ci/contextUsage.mjs` and writes the tokens and
 the limit `min(COORDINATOR_CEILING, n - AUTOCOMPACT_MARGIN)` with the source (`sessao`/`recente`); `<n>` is the autocompact threshold
 of `read-session`, or its `max_tokens` when it has none (`--max <n>` is the same value, kept for old calls);
@@ -3382,7 +3383,7 @@ def format_slots_md(q_rows, meta, cfg):
     for source in (meta, cfg):
         par = source.get("paralelo")
         if isinstance(par, int) and not isinstance(par, bool) and par > 0:
-            busy = sum(1 for r in q_rows if r.get("status") == "em andamento")
+            busy = sum(1 for r in q_rows if takes_slot(r))
             return f"Vagas {busy}/{par}"
     return "—"
 
@@ -6514,6 +6515,14 @@ def row_open_phases(r):
     return [c for c, st in parse_row_phases(r.get("phases")) if st == "open"]
 
 
+def takes_slot(r):
+    """Decision 6 of #3015: a row takes a stage slot when it is `em andamento`, or `esperando dono` with a phase item still `open`
+    (plan phase, `CL<k>`, `SM<k>` or `VR`): the owner's wait does not free the slot while a session of the stage runs. It frees the slot
+    when its last item leaves `open`, and as before when it has none (merge asked of the owner, a finding, a ruleset approval, a stuck CI
+    on the epic PR). `falhou`, `esperando entrega` and `aguardando` with `started` never take one."""
+    return r.get("status") == "em andamento" or (r.get("status") == "esperando dono" and bool(row_open_phases(r)))
+
+
 def phases_to_start(q, meta):
     """Decision 7 of #3536: {issue: [codes] or "all merged"} of the rows `em andamento` in `Fases` (not `via-rapida`, complete ficha, no `SM<k>`
     open): the plan phases `todo` whose After are all `ok`, up to the stage's free phase slots (`meta.phaseSlots`) and the queue's
@@ -6688,7 +6697,7 @@ def slots_plan(q, meta, exclude_busy=()):
     done = {r["issue"] for r in q if r["status"] == "concluída"}
     refused = refused_issues(q)
     excluded = set(exclude_busy)
-    busy = sum(1 for r in q if r["status"] == "em andamento" and r["issue"] not in excluded)
+    busy = sum(1 for r in q if takes_slot(r) and r["issue"] not in excluded)
     started = [r for r in q if is_started(r)]
     cands = sorted((r for r in q if r["status"] == "aguardando" and not r.get("started")),
                    key=lambda r: r["order"])
