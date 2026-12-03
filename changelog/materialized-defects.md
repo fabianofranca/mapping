@@ -1,4 +1,4 @@
-# Materialized defects: stored child keeps its parent on a nudge, loose plugin overlay, text tolerance for size notices — [Não lançado] (épico `epic/materialized-defects`, PR #3830, MCP minor 0.93.0, schema v29 unchanged)
+# Materialized defects: stored child keeps its parent on a nudge, loose plugin overlay, text tolerance for size notices — [Não lançado] (épico `epic/materialized-defects`, PR #3830, MCP 0.93.0 (minor), schema v29 unchanged)
 
 ## Alterado
 
