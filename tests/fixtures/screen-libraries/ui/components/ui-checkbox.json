@@ -1,0 +1,113 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "checkbox",
+  "name": "Checkbox",
+  "description": "A 24 × 24 box (filled with a check when on) and the label, in a row at least 48 high.",
+  "size": {
+    "width": 320,
+    "height": 48
+  },
+  "minSize": {
+    "width": 80,
+    "height": 48
+  },
+  "sizing": {
+    "width": "fill",
+    "height": "hug"
+  },
+  "preview": {
+    "label": "Label",
+    "checked": "off"
+  },
+  "template": {
+    "type": "frame",
+    "name": "checkbox",
+    "layout": {
+      "type": "row",
+      "align": "center",
+      "gap": {
+        "$token": "space-12"
+      },
+      "padding": [
+        {
+          "$token": "space-12"
+        },
+        0
+      ]
+    },
+    "minHeight": 48,
+    "children": [
+      {
+        "type": "frame",
+        "name": "box",
+        "width": 24,
+        "height": 24,
+        "layout": {
+          "type": "row",
+          "align": "center",
+          "justify": "center"
+        },
+        "fill": {
+          "$if": {
+            "$eq": ["checked", "on"]
+          },
+          "then": {
+            "$token": "primary"
+          },
+          "else": "none"
+        },
+        "stroke": {
+          "color": {
+            "$if": {
+              "$eq": ["checked", "on"]
+            },
+            "then": {
+              "$token": "primary"
+            },
+            "else": {
+              "$token": "outline"
+            }
+          },
+          "width": 2
+        },
+        "cornerRadius": {
+          "$token": "radius-xs"
+        },
+        "children": [
+          {
+            "type": "icon",
+            "name": "check",
+            "color": {
+              "$token": "on-primary"
+            },
+            "width": 16,
+            "height": 16,
+            "visible": {
+              "$eq": ["checked", "on"]
+            }
+          }
+        ]
+      },
+      {
+        "type": "text",
+        "name": "label",
+        "text": {
+          "$field": "label",
+          "default": "Label"
+        },
+        "color": {
+          "$token": "on-surface"
+        },
+        "font": {
+          "size": {
+            "$token": "type-body"
+          },
+          "weight": 400,
+          "lineHeight": 1.35
+        },
+        "width": "fill"
+      }
+    ]
+  }
+}

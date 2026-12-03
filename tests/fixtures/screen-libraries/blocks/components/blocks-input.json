@@ -1,0 +1,121 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "input",
+  "name": "Input",
+  "size": {
+    "width": 320,
+    "height": 58
+  },
+  "minSize": {
+    "width": 80,
+    "height": 40
+  },
+  "sizing": {
+    "width": "fill",
+    "height": "hug"
+  },
+  "preview": {
+    "caption": "Input",
+    "content": "",
+    "hint": "",
+    "problem": ""
+  },
+  "template": {
+    "type": "frame",
+    "name": "input",
+    "layout": {
+      "type": "column",
+      "gap": 2
+    },
+    "children": [
+      {
+        "type": "text",
+        "name": "caption",
+        "text": {
+          "$field": "caption",
+          "default": "Input"
+        },
+        "color": "#6B7280",
+        "font": {
+          "size": 10,
+          "weight": 600,
+          "lineHeight": 1.25
+        },
+        "width": "fill"
+      },
+      {
+        "type": "frame",
+        "name": "box",
+        "width": "fill",
+        "height": 26,
+        "layout": {
+          "type": "row",
+          "align": "center",
+          "padding": [0, 6]
+        },
+        "fill": "#FFFFFF",
+        "cornerRadius": 2,
+        "stroke": {
+          "color": {
+            "$if": {
+              "$has": "problem"
+            },
+            "then": "#C0392B",
+            "else": "#C9CDD4"
+          },
+          "width": 1
+        },
+        "children": [
+          {
+            "type": "text",
+            "name": "content",
+            "text": {
+              "$if": {
+                "$has": "content"
+              },
+              "then": {
+                "$field": "content"
+              },
+              "else": {
+                "$field": "hint"
+              }
+            },
+            "color": {
+              "$if": {
+                "$has": "content"
+              },
+              "then": "#20242B",
+              "else": "#6B7280"
+            },
+            "font": {
+              "size": 12,
+              "weight": 400,
+              "lineHeight": 1.25,
+              "maxLines": 1,
+              "ellipsis": true
+            },
+            "width": "fill"
+          }
+        ]
+      },
+      {
+        "type": "text",
+        "name": "note",
+        "text": {
+          "$field": "problem"
+        },
+        "color": "#C0392B",
+        "font": {
+          "size": 10,
+          "weight": 400,
+          "lineHeight": 1.25
+        },
+        "width": "fill",
+        "visible": {
+          "$has": "problem"
+        }
+      }
+    ]
+  }
+}

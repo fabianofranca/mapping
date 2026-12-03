@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Brings the mappings folder to the version of an MCP release (mcp-v*): the server, the spec-author
-# and watch-conversations skills (in .agents/ and in the link under .claude/), the AGENTS.md rules
+# Brings the mappings folder to the version of an MCP release (mcp-v*): the server, the spec-author,
+# watch-conversations and screen-builder skills (in .agents/ and in the link under .claude/), the AGENTS.md rules
 # block, the conversation watcher (watch-comments.mjs) and this script.
 # Usage: ./setup.sh [tag] [--no-self-update]     (the flag may come before or after the tag)
 #        ./setup.sh                      latest stable release
@@ -28,6 +28,7 @@
 #
 # Touches: tools/mapping-mcp.js(.sha256), tools/mapping-signature.mjs(.sha256), .agents/skills/spec-author, .claude/skills/spec-author,
 # .agents/skills/watch-conversations, .claude/skills/watch-conversations,
+# .agents/skills/screen-builder, .claude/skills/screen-builder,
 # watch-comments.mjs (in the root; overwritten by the release's version, no backup), setup.sh itself and the block between the mapping:begin/end markers of AGENTS.md (with a copy
 # AGENTS.md.bak-YYYYMMDD-HHMMSS when the file changes), and, inside a git work tree only, the root .gitattributes
 # (creates it or appends the line `mapping.json merge=mapping` once; no other line is rewritten) and the local git config
@@ -72,6 +73,7 @@ SKILL_FROM=""
 AGENTS_SUMMARY=""
 WATCHER_SUMMARY=""
 WATCH_SKILL_SUMMARY=""
+SCREEN_SKILL_SUMMARY=""
 EXTRACTOR_SUMMARY=""
 MERGE_SUMMARY=""
 MERGE_CHANGED=0
@@ -79,6 +81,7 @@ HAVE_SETUP=0
 HAVE_BLOCK=0
 HAVE_WATCHER=0
 HAVE_WATCH_SKILL=0
+HAVE_SCREEN_SKILL=0
 HAVE_EXTRACTOR=0
 # Download state (see `download` and `fetch_file`): HTTP code, curl stderr and failure class.
 DL_CODE=""
@@ -253,6 +256,7 @@ download_all() {
   if fetch_optional AGENTS.mapping.md; then HAVE_BLOCK=1; fi
   if fetch_optional watch-comments.mjs; then HAVE_WATCHER=1; fi
   if fetch_optional watch-conversations.SKILL.md; then HAVE_WATCH_SKILL=1; fi
+  if fetch_optional screen-builder.SKILL.md; then HAVE_SCREEN_SKILL=1; fi
   if fetch_optional mapping-signature.mjs; then HAVE_EXTRACTOR=1; fi
   if fetch_optional SKILL.md; then
     SKILL_FROM="release ${TAG:-latest}"
@@ -270,6 +274,7 @@ verify_all() {
   [ "$HAVE_BLOCK" = 0 ] || verify AGENTS.mapping.md
   [ "$HAVE_WATCHER" = 0 ] || verify watch-comments.mjs
   [ "$HAVE_WATCH_SKILL" = 0 ] || verify watch-conversations.SKILL.md
+  [ "$HAVE_SCREEN_SKILL" = 0 ] || verify screen-builder.SKILL.md
   [ "$HAVE_EXTRACTOR" = 0 ] || verify mapping-signature.mjs
   [ "$SKILL_FROM" = "main (old release)" ] || verify SKILL.md
 }
@@ -337,6 +342,22 @@ install_watch_skill() {
     WATCH_SKILL_SUMMARY="updated"
   fi
   install_skill_copy watch-conversations "$TMP/watch-conversations.SKILL.md"
+}
+
+# Same rules as spec-author; a release without the file leaves whatever is there untouched.
+install_screen_skill() {
+  local canonical=.agents/skills/screen-builder/SKILL.md
+  if [ "$HAVE_SCREEN_SKILL" = 0 ]; then
+    SCREEN_SKILL_SUMMARY="not updated (release without the skill)"
+    return 0
+  elif [ ! -f "$canonical" ]; then
+    SCREEN_SKILL_SUMMARY="installed"
+  elif cmp -s "$TMP/screen-builder.SKILL.md" "$canonical"; then
+    SCREEN_SKILL_SUMMARY="no change"
+  else
+    SCREEN_SKILL_SUMMARY="updated"
+  fi
+  install_skill_copy screen-builder "$TMP/screen-builder.SKILL.md"
 }
 
 # --- conversation watcher -----------------------------------------------------------------------
@@ -553,6 +574,7 @@ main() {
   install_server
   install_skill
   install_watch_skill
+  install_screen_skill
   install_watcher
   install_extractor
   install_merge_driver
@@ -560,6 +582,7 @@ main() {
   echo "Server: $(node tools/mapping-mcp.js --version)"
   echo "Skill: $SKILL_FROM"
   echo "Watch skill: $WATCH_SKILL_SUMMARY"
+  echo "Screen skill: $SCREEN_SKILL_SUMMARY"
   echo "AGENTS.md: $AGENTS_SUMMARY"
   echo "Watcher: $WATCHER_SUMMARY"
   echo "Extractor: $EXTRACTOR_SUMMARY"

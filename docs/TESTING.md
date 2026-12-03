@@ -83,7 +83,8 @@ Mapping is a web app to mark rectangular areas on images, organize them into lay
 | 71 | R76 — Clip path on a frame, polyline charts and `$join` | `REPO/tests/fixtures/clip-path-chart/` (the shell copies it and makes seven edited copies with `jq`), the shell, ImageMagick, the MCP over stdio (section 6), Playwright over CDP and the app; with its own visual pass | 40 min |
 | 72 | R74 — Real libraries adopt the format features | the `libraries/material3-compose/` and `libraries/kotlin/` packages and a copy of the Material 3 package at version 19 from git history (the shell copies and writes them), the shell, ImageMagick, `jq`, the MCP over stdio (section 6), Playwright over CDP and the app; with its own visual pass | 50 min |
 | 73 | R75 — Large batches, one container's render and cancellation in the MCP | the shell, `jq`, ImageMagick, the `materialized-size` fixture and the MCP over stdio (section 6); no app | 25 min |
-| 74 | R84 — Project history from git | the shell with `git`, `unzip` and `jq` (it builds the repositories `historia-git` and `historia-raso`), `REPO/tests/fixtures/mapping-v1.json` and `REPO/examples/full-example.zip`, Playwright over CDP and the app; no MCP and no section 6; with its own visual pass | 35 min |
+| 74 | R79 — Building a screen: the playbook by hand on the two shared libraries | the `tests/fixtures/screen-libraries/` libraries and the commit's `setup.sh` (the shell copies and builds them), `jq`, the MCP over stdio; no section 6, no app | 25 min |
+| 75 | R84 — Project history from git | the shell with `git`, `unzip` and `jq` (it builds the repositories `historia-git` and `historia-raso`), `REPO/tests/fixtures/mapping-v1.json` and `REPO/examples/full-example.zip`, Playwright over CDP and the app; no MCP and no section 6; with its own visual pass | 35 min |
 | on demand | RP — Installed app (PWA), in the **on-demand scripts (manual)** | main version or preview (`https:`) and the installable app; only when the owner asks | 15 min |
 | on demand | RF — `index.html` over `file://` (formerly R0.5), in the **on-demand scripts (manual)** | shell with access to GitHub Pages and the computer's Chrome; only when the owner asks | 10 min |
 | on demand | RA — Close the tab in the middle of a save (formerly R6.2), in the **on-demand scripts (manual)** | the `principal` folder and a `tela2.png`; only when the owner asks | 10 min |
@@ -645,6 +646,11 @@ Also counted as a finding: noticeable slowness (more than a second to respond), 
 <!-- roteiros: R75 -->
 
 - R75 uses its own project `lotes` in `ROOT`, a copy of `REPO/tests/fixtures/materialized-size/`, batches that the shell writes in `S/scratch/` and a work folder `W75`; the shell, `jq`, ImageMagick, the MCP client over stdio. Its steps follow in sequence and depend on no other script. No app, no visual pass. Without the MCP, mark the whole script "not executed (no MCP)".
+
+<!-- /roteiros -->
+<!-- roteiros: R79 -->
+
+- R79 uses a workspace of its own (`ws`, built by the commit's `setup.sh` in `W79`), the shell, `jq` and the MCP client over stdio; the steps follow in sequence (R79.1 builds the workspace) and depend on no other script nor section 6. Without the MCP, mark R79.2 to R79.8 "not executed (no MCP)".
 
 <!-- /roteiros -->
 
@@ -2407,9 +2413,9 @@ The package of R20.19 (`docs-gerais`, `formatVersion` 21) has `docRepos` with `d
 
 ### R21 — Workspace updated by the release
 
-**What it covers:** the Workspace updated stage (WA1 and WA2): the `setup.sh` of `examples/workspace/` that each MCP release publishes together with `mapping-mcp.js`, the `SKILL.md` skill, the `AGENTS.mapping.md` block and `watch-comments.mjs` (the conversation watcher, which `setup.sh` installs at the workspace root), `watch-conversations.SKILL.md` (the `watch-conversations` skill, which `setup.sh` installs in `.agents/skills/watch-conversations/` with its `.claude/skills/` link) and `mapping-signature.mjs` (the signature extractor, which `setup.sh` installs in `tools/`) (each file with its `.sha256`). The steps check, against the **real release on GitHub**, the new workspace through the single line, the migration of the old workspace through the transition line (the old skeleton's `AGENTS.md` becomes the block between `mapping:begin` and `mapping:end`, with a backup and the "Para que servem" section intact), the `setup.sh` self-update and `--no-self-update`, the repeat with no change, the updated copy of the skill in `.claude/skills/`, the `sha256` check of every file before replacing any of them, the workspace server answering through the stdio client and, with a local server that imitates GitHub, the commit's `setup.sh` showing the reason for a download failure (HTTP 504 and 404) and using the assets API when the release's direct download answers 5xx (stage #877). It uses neither the app nor the browser.
+**What it covers:** the Workspace updated stage (WA1 and WA2): the `setup.sh` of `examples/workspace/` that each MCP release publishes together with `mapping-mcp.js`, the `SKILL.md` skill, the `AGENTS.mapping.md` block and `watch-comments.mjs` (the conversation watcher, which `setup.sh` installs at the workspace root), `watch-conversations.SKILL.md` (the `watch-conversations` skill, which `setup.sh` installs in `.agents/skills/watch-conversations/` with its `.claude/skills/` link), `screen-builder.SKILL.md` (the `screen-builder` skill, the third one, which `setup.sh` installs in `.agents/skills/screen-builder/` with its `.claude/skills/` link) and `mapping-signature.mjs` (the signature extractor, which `setup.sh` installs in `tools/`) (each file with its `.sha256`). The steps check, against the **real release on GitHub**, the new workspace through the single line, the migration of the old workspace through the transition line (the old skeleton's `AGENTS.md` becomes the block between `mapping:begin` and `mapping:end`, with a backup and the "Para que servem" section intact), the `setup.sh` self-update and `--no-self-update`, the repeat with no change, the updated copy of the skill in `.claude/skills/`, the `sha256` check of every file before replacing any of them, the workspace server answering through the stdio client and, with a local server that imitates GitHub, the commit's `setup.sh` showing the reason for a download failure (HTTP 504 and 404) and using the assets API when the release's direct download answers 5xx (stage #877). It uses neither the app nor the browser.
 
-**Setup.** Only shell and the MCP client over stdio (appendix A: `WS=<workspace> node scripts/testing/mcp-stdio-client.mjs calls.json`). `REPO` is the Mapping clone (recipe 1 of appendix A). Each step works in its own subfolder of `W21`. The `TAG` comes from the tester's message (the epic's release candidate); in a full round on `main`, it is the latest stable. R21 downloads from the **real** release, not from the local build: with no network to `github.com`, mark them all "not executed (no network to the release)"; if the release for `TAG` does not have `setup.sh`, mark them all "not executed (the release does not ship setup.sh)". `setup.sh`'s summary has the lines `Server:`, `Skill:`, `Watch skill:` (`installed`, `updated`, `no change` or a skip with a warning when the release has no such file), `AGENTS.md:` (this one says `created`, `updated`, `migrated`, `no change` or `not recognized…`) `Watcher:` (`installed`, `updated`, `no change` or `not updated (release without the watcher)`), `Extractor:` and `Merge driver:` (`installed`, `no change`, `skipped (not a git repository)` or a skip with a warning when the files cannot be written; the release's `setup.sh` registers the git merge driver of stage #3220 only inside a git work tree, so `W21` must not be inside one; a release from before stage #3220 has no such line: mark that check "not executed (release without the merge driver)"); warnings go to stderr, which is why the output is saved with `2>&1`.
+**Setup.** Only shell and the MCP client over stdio (appendix A: `WS=<workspace> node scripts/testing/mcp-stdio-client.mjs calls.json`). `REPO` is the Mapping clone (recipe 1 of appendix A). Each step works in its own subfolder of `W21`. The `TAG` comes from the tester's message (the epic's release candidate); in a full round on `main`, it is the latest stable. R21 downloads from the **real** release, not from the local build: with no network to `github.com`, mark them all "not executed (no network to the release)"; if the release for `TAG` does not have `setup.sh`, mark them all "not executed (the release does not ship setup.sh)". `setup.sh`'s summary has the lines `Server:`, `Skill:`, `Watch skill:` and `Screen skill:` (each `installed`, `updated`, `no change` or a skip with a warning when the release has no such file), `AGENTS.md:` (this one says `created`, `updated`, `migrated`, `no change` or `not recognized…`) `Watcher:` (`installed`, `updated`, `no change` or `not updated (release without the watcher)`), `Extractor:` and `Merge driver:` (`installed`, `no change`, `skipped (not a git repository)` or a skip with a warning when the files cannot be written; the release's `setup.sh` registers the git merge driver of stage #3220 only inside a git work tree, so `W21` must not be inside one; a release from before stage #3220 has no such line: mark that check "not executed (release without the merge driver)"); warnings go to stderr, which is why the output is saved with `2>&1`.
 
 ```bash
 export W21=<work folder>/release-ws && mkdir -p "$W21" && cd "$W21"
@@ -2418,7 +2424,7 @@ TAG=$(basename "$(curl -fsSLI -o /dev/null -w '%{url_effective}' https://github.
 export TAG BASE="https://github.com/fabianofranca/mapping/releases/download/$TAG"
 curl -fsSI "$BASE/setup.sh" > /dev/null && echo "release with setup.sh"
 mkdir downloaded
-for f in mapping-mcp.js setup.sh SKILL.md AGENTS.mapping.md watch-comments.mjs watch-conversations.SKILL.md mapping-signature.mjs; do
+for f in mapping-mcp.js setup.sh SKILL.md AGENTS.mapping.md watch-comments.mjs watch-conversations.SKILL.md screen-builder.SKILL.md mapping-signature.mjs; do
   curl -fsSL "$BASE/$f" -o "downloaded/$f" && curl -fsSL "$BASE/$f.sha256" -o "downloaded/$f.sha256"
 done
 (cd downloaded && sha256sum -c *.sha256)
@@ -2438,6 +2444,8 @@ cmp .agents/skills/spec-author/SKILL.md ../downloaded/SKILL.md
 cmp watch-comments.mjs ../downloaded/watch-comments.mjs
 cmp .agents/skills/watch-conversations/SKILL.md ../downloaded/watch-conversations.SKILL.md
 test -L .claude/skills/watch-conversations && echo watch-link
+cmp .agents/skills/screen-builder/SKILL.md ../downloaded/screen-builder.SKILL.md
+test -L .claude/skills/screen-builder && echo screen-link
 (cd tools && sha256sum -c mapping-signature.mjs.sha256)
 cmp tools/mapping-signature.mjs ../downloaded/mapping-signature.mjs
 node tools/mapping-signature.mjs --help > /dev/null; echo "signature-exit=$?"
@@ -2566,7 +2574,7 @@ cat out-r11.txt; snap ws-r11 > after-r11.txt && diff before-r11.txt after-r11.tx
 
 | Step | Action | Expected |
 | --- | --- | --- |
-| R21.1 | **New workspace through the single line.** Run the R21.1 shell (empty `ws-new` folder, the `setup.sh` downloaded from the release and run with the tag). | **Disk:** `exit=0`; `mapping-mcp.js: OK`; the two `--version` equal and starting with the tag's number; `cmp` with no output (the skill, `watch-comments.mjs`, the `watch-conversations` skill and `tools/mapping-signature.mjs`); `watch-link`; `mapping-signature.mjs: OK` and `signature-exit=0`; `watcher-exit=2` and the watcher's usage message (`usage: node watch-comments.mjs …`); `link`; both counts `1`; the `grep` finds `# Mappings` and `## What these mappings are for`. **Response:** the summary has `Server:` (the same version), `Skill:` citing the release, `Watch skill: installed`, `AGENTS.md: created`, `Watcher: installed`, `Extractor: installed` and `Merge driver: skipped (not a git repository)` (`ws-new` is not a git repository, so `.gitattributes` does not exist: the `ls -a | grep -c`prints`0`). |
+| R21.1 | **New workspace through the single line.** Run the R21.1 shell (empty `ws-new` folder, the `setup.sh` downloaded from the release and run with the tag). | **Disk:** `exit=0`; `mapping-mcp.js: OK`; the two `--version` equal and starting with the tag's number; `cmp` with no output (the skill, `watch-comments.mjs`, the `watch-conversations` skill, the `screen-builder` skill and `tools/mapping-signature.mjs`); `watch-link` and `screen-link`; `mapping-signature.mjs: OK` and `signature-exit=0`; `watcher-exit=2` and the watcher's usage message (`usage: node watch-comments.mjs …`); `link`; both counts `1`; the `grep` finds `# Mappings` and `## What these mappings are for`. **Response:** the summary has `Server:` (the same version), `Skill:` citing the release, `Watch skill: installed`, `Screen skill: installed`, `AGENTS.md: created`, `Watcher: installed`, `Extractor: installed` and `Merge driver: skipped (not a git repository)` (`ws-new` is not a git repository, so `.gitattributes` does not exist: the `ls -a | grep -c`prints`0`). |
 | R21.2 | **Old workspace migrated through the transition line.** Run the R21.2 shell (builds `ws-old` from the history, with the owner's text in "Para que servem" (the old skeleton's heading), and runs the transition line) and its check. | **Disk:** `exit=0`; `setup.sh` is the release's (`cmp` with no output; the line's download already replaced it, so there is **no** "setup.sh updated"); **one** `AGENTS.md.bak-YYYYMMDD-HHMMSS`, equal to the copy; `1` `mapping:begin` marker; `block-same`; the owner's section byte-for-byte identical (`cmp` with no output) and with the text (`1`); `## Structure` once (inside the block) and none of the old sections outside it; `note.txt: OK` and `CLAUDE.md: OK`; `watch-comments.mjs` arrived equal to the release's (`cmp watch-comments.mjs ../downloaded/watch-comments.mjs`, no output). **Response:** the summary says `AGENTS.md: migrated` and `Watcher: installed`; `setup.sh` warns once (`see "Renaming the folders" in README.md`) because `projetos/` exists. **Disk:** no `projects/` was created next to `projetos/demo` (and `projetos/demo/note.txt` did not move). |
 | R21.3 | **`setup.sh` self-update.** Run the R21.3 shell (a copy of `ws-new` with the old `setup.sh`, run with the tag). | **Disk:** `exit=0`; `setup.sh` equal to the release's (`cmp` with no output). **Response:** "setup.sh updated" appears **once** and the summary (`Server:`) also **once**: the script ran again only once; `AGENTS.md: no change`. |
 | R21.4 | **Run again with no change.** Run the first part of the R21.4/R21.5 shell (`snap` of `ws-old`, `./setup.sh "$TAG"` and `snap` again). | **Disk:** `exit=0`; `same` (no file changed or appeared; if the script leaves a temporary directory in the folder, name which one in the report); `ls` shows the same single backup as R21.2; `0` occurrences of "setup.sh updated". **Response:** `AGENTS.md: no change`. |
@@ -2574,7 +2582,7 @@ cat out-r11.txt; snap ws-r11 > after-r11.txt && diff before-r11.txt after-r11.tx
 | R21.6 | **`--no-self-update`.** Run the first part of the R21.6/R21.7 shell (a copy of `ws-new` without `tools/`, with the old `setup.sh`, run with `--no-self-update`). | **Disk:** `exit=0`; `setup.sh: OK` (it stays the old one); `0` occurrences of "setup.sh updated"; `tools/mapping-mcp.js` is back and `mapping-mcp.js: OK` (the rest was updated). |
 | R21.7 | **A tampered file stops everything.** Run the second part of the R21.6/R21.7 shell (`fake-release` with one byte of `mapping-mcp.js` corrupted, `ws-tampered` copied from `ws-old`, and `setup.sh` with `MAPPING_RELEASE_BASE` pointing to it). | **Response:** `exit` different from `0`, and the output cites the `sha256` of `mapping-mcp.js` that does not match and that nothing was changed. **Disk:** `same` (no file changed: `setup.sh`, `tools/`, `.agents/`, `.claude/`, `AGENTS.md`); `ls` shows only the R21.2 backup, no new one. |
 | R21.8 | **The workspace server answers through the stdio client.** Run the R21.8 shell (creates the `Demo` project in `ws-new` and asks for `list_projects` through the client). | **Response:** `create_project` returns `created` `true`; `list_projects` brings `Demo` (in `projects/demo`), `roots` with the two roots (`projects` and `specializations`, real paths of the workspace) and `missingRoots` empty. The `--version` is the one from R21.1 (the tag's). **Disk:** `projects/demo/mapping.json` exists. |
-| R21.9 | **504 on the direct download, 200 on the assets API.** Run the first part of the R21.9 to R21.11 shell (local server with `--direct 504`; the commit's `setup.sh` points to it). | **Response:** `exit=0`; stderr brings `direct download failed (HTTP 504); using the GitHub assets API`; the summary has `Server:` (the tag's version), `Skill:` and `AGENTS.md:`. **Disk:** `mapping-mcp.js: OK` (the `sha256` matches); the server log has **one** call to `releases/latest` and the calls to `releases/assets/`. |
+| R21.9 | **504 on the direct download, 200 on the assets API.** Run the first part of the R21.9 to R21.11 shell (local server with `--direct 504`; the commit's `setup.sh` points to it). | **Response:** `exit=0`; stderr brings `direct download failed (HTTP 504); using the GitHub assets API`; the summary has `Server:` (the tag's version), `Skill:`, `Screen skill:` and `AGENTS.md:`. **Disk:** `mapping-mcp.js: OK` (the `sha256` matches); the server log has **one** call to `releases/latest` and the calls to `releases/assets/`. |
 | R21.10 | **404 on both paths.** Run the second part (release without `mapping-mcp.js`). | **Response:** `exit` different from `0`; the message says `does not include mapping-mcp.js (HTTP 404)` and cites `https://github.com/fabianofranca/mapping/releases`. **Disk:** `same` (the folder did not change); the server log has `0` calls to `/api/`. |
 | R21.11 | **504 on both paths.** Run the third part (`--direct 504 --api 504`). | **Response:** `exit` different from `0`; the message cites `GitHub did not respond (HTTP 504)`, `Try again in a few minutes` and that the assets API failed too. **Disk:** `same`. |
 
@@ -5319,6 +5327,161 @@ The caps in the steps are the measurement of the stage times 3 (the budgets of `
 
 R75 leaves `lotes` and `materialized-size` in `ROOT` and the files in `W75`; no other script uses them.
 
+### R79 — Building a screen: the playbook by hand on the two shared libraries
+
+**What it covers:** the screen-building playbook stage (#3584, SB1 to SB5; MCP minor): the two shared test libraries (`ui`, rich: 27 types, documents, tokens with a `light` and a `dark` mode, ready-made containers; `blocks`, bare: 14 types and nothing else), the `screen-builder` workspace skill that the commit's `setup.sh` installs, and the "Building a screen" section of the server's instructions and of the agent guide. The steps run the flow of the skill by hand, the way an agent does: read a library that is not applied yet, plan the Team screen, **draw it before proposing it**, see the check find an overflow and the fix clear it, propose the screen with its states as linked variants and a rationale, report a finding without stopping the proposal, and do the same on the library that declares no metadata. It uses neither the app nor the browser.
+
+**Setup.** Only the shell and the MCP client over stdio (appendix A: `WS=<workspace> node scripts/testing/mcp-stdio-client.mjs calls.json`); section 6 is not needed. `REPO` is the Mapping clone (recipe 1 of appendix A). R79 uses the **commit's** files (the `setup.sh` of `examples/workspace/` and a local release built from the commit, as R40 does), so it needs no network and no release tag. `W79` is the working folder; the workspace of the script is `W79/ws`, whose server is the default of the skeleton (`tools/mapping-mcp.js --root projects --root specializations --scratch scratch`). The libraries and the batches come from `REPO/tests/fixtures/screen-libraries/` (`ui/`, `blocks/` and `screens/`); each batch goes to `scratch/` with an `apply_specialization` put first by `jq`, so a project that starts empty gets the library in the same batch. The `path` of a library that the MCP reads and the `file` of `apply_specialization` are the name of the folder inside the `specializations` root (`ui`, `blocks`). The expected values are the ones `tests/mcp/screenLibraries.test.ts` pins.
+
+```bash
+export W79=<work folder>/r79 && mkdir -p "$W79/img" && cd "$REPO"
+npm run build:mcp
+node scripts/release/workspaceAssets.mjs "$W79/release" > /dev/null
+cp dist-mcp/mapping-mcp.js dist-mcp/mapping-signature.mjs "$W79/release/"
+(cd "$W79/release" && for f in mapping-mcp.js mapping-signature.mjs; do sha256sum "$f" > "$f.sha256"; done && sha256sum -c *.sha256)
+export MAPPING_RELEASE_BASE="file://$W79/release"
+export FX="$REPO/tests/fixtures/screen-libraries"
+# Runs a calls file inside the workspace; the images go to $W79/img.
+mcp() { (cd "$W79/ws" && WS="$W79/ws" IMGDIR="$W79/img" node "$REPO/scripts/testing/mcp-stdio-client.mjs" "$1"); }
+# Prints each response: the short keys in full, the long ones as a length, and the count of created containers.
+cat > "$W79/brief.mjs" <<'JS'
+import fs from 'node:fs';
+const text = fs.readFileSync(process.argv[2], 'utf8');
+for (const part of text.split(/^=== /m).slice(2)) {
+  const nl = part.indexOf('\n'); const name = part.slice(0, nl);
+  for (const item of JSON.parse(part.slice(nl + 1).trim())) {
+    let o; try { o = JSON.parse(item); } catch { console.log('==', name, JSON.stringify(item).slice(0, 200)); continue; }
+    const keep = {};
+    for (const [k, v] of Object.entries(o)) { const s = JSON.stringify(v); keep[k] = s.length > 400 ? `<${k}: ${s.length} chars>` : v; }
+    if (Array.isArray(o.created)) keep.containers = o.created.filter((c) => c.kind === 'container').length;
+    if (o.issues) keep.issues = o.issues;
+    console.log('==', name, JSON.stringify(keep));
+  }
+}
+JS
+```
+
+R79.1 runs the commit's `setup.sh` in an empty folder and puts the two libraries and the batches in place:
+
+```bash
+cd "$W79" && mkdir ws && cd ws && cp "$REPO/examples/workspace/setup.sh" . && chmod +x setup.sh
+./setup.sh > ../out-setup.txt 2>&1; echo "exit=$?"; cat ../out-setup.txt
+cmp .agents/skills/screen-builder/SKILL.md "$W79/release/screen-builder.SKILL.md"; echo "cmp=$?"
+test -L .claude/skills/screen-builder && echo screen-link
+grep -n '^## Skill `screen-builder`' AGENTS.md
+mkdir -p scratch && cp -r "$FX/ui" specializations/ui && cp -r "$FX/blocks" specializations/blocks
+mk() { jq --arg lib "$1" '[{op:"apply_specialization",file:$lib}] + .' "$FX/screens/$2.operations.json" > "scratch/$2.json"; }
+mk ui ui-team; mk ui ui-team-overflow; mk ui ui-team-finding; mk blocks blocks-team
+ls scratch specializations
+```
+
+R79.2 reads the `ui` library from its folder, without applying it:
+
+```bash
+cd "$W79" && cat > c2.json <<'EOF'
+[{"name":"validate_library","args":{"path":"ui"}},
+ {"name":"list_components","args":{"path":"ui"}},
+ {"name":"get_component","args":{"path":"ui","type":"button"}},
+ {"name":"get_library_document","args":{"path":"ui","document":"conventions"}}]
+EOF
+mcp "$W79/c2.json" > out2.txt 2> err2.txt; node brief.mjs out2.txt
+```
+
+R79.3 creates the project and plans the Team batch from the file (an empty project: the library comes in with the batch):
+
+```bash
+cd "$W79" && cat > c3.json <<'EOF'
+[{"name":"create_project","args":{"path":"team-ui","name":"team-ui","root":"projects","notes":false}},
+ {"name":"plan_changes","args":{"project":"team-ui","operationsFile":"scratch/ui-team.json"}}]
+EOF
+mcp "$W79/c3.json" > out3.txt 2> err3.txt; node brief.mjs out3.txt
+```
+
+R79.4 draws the Team screen from the same file, before anything is proposed, in each drawing mode of the library:
+
+```bash
+cd "$W79" && cat > c4.json <<'EOF'
+[{"name":"render_container","args":{"project":"team-ui","ref":"$team","operationsFile":"scratch/ui-team.json","drawingMode":"light"},"save":"team-ui-light.png"},
+ {"name":"render_container","args":{"project":"team-ui","ref":"$team","operationsFile":"scratch/ui-team.json","drawingMode":"dark"},"save":"team-ui-dark.png"}]
+EOF
+mcp "$W79/c4.json" > out4.txt 2> err4.txt; node brief.mjs out4.txt; ls -l img
+```
+
+R79.5 plans the overflow batch and then the Team batch again:
+
+```bash
+cd "$W79" && cat > c5.json <<'EOF'
+[{"name":"plan_changes","args":{"project":"team-ui","operationsFile":"scratch/ui-team-overflow.json"}},
+ {"name":"plan_changes","args":{"project":"team-ui","operationsFile":"scratch/ui-team.json"}}]
+EOF
+mcp "$W79/c5.json" > out5.txt 2> err5.txt; node brief.mjs out5.txt
+```
+
+R79.6 proposes the Team batch with a rationale and reads the proposal back:
+
+```bash
+cd "$W79" && cat > c6.json <<'EOF'
+[{"name":"propose_changes","args":{"project":"team-ui","title":"Team screen with its states","description":"One screen, Team, with its empty, loading and error states as linked variants. Structure: app bar, search field, list of members, one primary action.","operationsFile":"scratch/ui-team.json"}}]
+EOF
+mcp "$W79/c6.json" > out6.txt 2> err6.txt; node brief.mjs out6.txt
+REF=$(grep -o 'mapping://team-ui/p/[0-9a-f]*' out6.txt | head -1); echo "REF=$REF"
+printf '[{"name":"get_proposal","args":{"ref":"%s"}}]' "$REF" > c6b.json
+mcp "$W79/c6b.json" > out6b.txt 2> err6b.txt; node brief.mjs out6b.txt
+jq -r '.description' ws/projects/team-ui/proposals/*/proposal.json
+jq -c '[.changes[] | select(.entity == "image") | {name: .to.name, variantGroup: .to.variantGroup}]' ws/projects/team-ui/proposals/*/proposal.json
+jq .revision ws/projects/team-ui/mapping.json
+```
+
+R79.7 plans and proposes the known-finding batch in a project of its own, then opens the conversation that asks for the decision:
+
+```bash
+cd "$W79" && cat > c7.json <<'EOF'
+[{"name":"create_project","args":{"path":"finding-ui","name":"finding-ui","root":"projects","notes":false}},
+ {"name":"plan_changes","args":{"project":"finding-ui","operationsFile":"scratch/ui-team-finding.json"}},
+ {"name":"propose_changes","args":{"project":"finding-ui","title":"Team screen with a known finding","description":"The two small targets are kept on purpose: the row actions sit close together.","operationsFile":"scratch/ui-team-finding.json"}},
+ {"name":"open_thread","args":{"project":"finding-ui","anchor":{"point":{"container":null,"x":0,"y":0}},"text":"The plan reports touch-target-small for two controls. Keep them as they are, or enlarge them?"}}]
+EOF
+mcp "$W79/c7.json" > out7.txt 2> err7.txt; node brief.mjs out7.txt
+ls ws/projects/finding-ui/proposals ws/projects/finding-ui/comments
+```
+
+R79.8 reads the `blocks` library, plans the same Team screen in its vocabulary and draws it:
+
+```bash
+cd "$W79" && cat > c8.json <<'EOF'
+[{"name":"validate_library","args":{"path":"blocks"}},
+ {"name":"list_components","args":{"path":"blocks"}},
+ {"name":"get_library_document","args":{"path":"blocks","document":"conventions"}},
+ {"name":"create_project","args":{"path":"team-blocks","name":"team-blocks","root":"projects","notes":false}},
+ {"name":"plan_changes","args":{"project":"team-blocks","operationsFile":"scratch/blocks-team.json"}},
+ {"name":"render_container","args":{"project":"team-blocks","ref":"$team","operationsFile":"scratch/blocks-team.json"},"save":"team-blocks.png"}]
+EOF
+mcp "$W79/c8.json" > out8.txt 2> err8.txt; node brief.mjs out8.txt; ls -l img
+```
+
+R79.9 reads the three texts that reach the agent:
+
+```bash
+cd "$W79" && grep -c 'Building a screen' out2.txt
+S=ws/.agents/skills/screen-builder/SKILL.md
+grep -c '^## ' $S; grep -n '^## ' $S; grep -c '^### [1-8]\. ' $S; grep -n '^### [1-8]\. ' $S
+grep -n '^### Building a screen' "$REPO/docs/AGENT-GUIDE.md"
+```
+
+| Step | Action | Expected |
+| --- | --- | --- |
+| R79.1 | **New workspace.** Run the R79.1 shell (the commit's `setup.sh` on an empty `ws` folder, then the copy of `ui` and `blocks` into `specializations/` and the four batches into `scratch/`). | **Disk:** `exit=0`; `cmp=0` (the skill equals the release's copy); `screen-link`; the `grep` finds `## Skill \`screen-builder\``in`AGENTS.md`; `ls`shows`blocks-team.json`, `ui-team-finding.json`, `ui-team-overflow.json`and`ui-team.json`in`scratch`, and `blocks`and`ui`in`specializations`. **Response:** the summary has `Screen skill: installed`(and`Watch skill: installed`). |
+| R79.2 | **Reading a library that is not applied.** Run the R79.2 shell (`validate_library`, `list_components`, `get_component` of `button` and `get_library_document` of `conventions`, all with `path` `ui`). | **Response:** `validate_library`: `valid: true`, `errors` `[]`, `warnings` `[]` and 27 types; `list_components`: `count` 27, with `screen` among them; `get_component`: the type `button` with its three fields (`label`, `variant`, `state`) and three examples; `get_library_document`: `id` `conventions` and a `doc` that starts with `# Conventions` and has the `## Structure` and `## Spacing` sections. |
+| R79.3 | **Planning the screen.** Run the R79.3 shell (`create_project` `team-ui` with `notes` `false`, then `plan_changes` with `operationsFile` `scratch/ui-team.json`). | **Response:** `create_project`: `created: true`; `plan_changes`: `valid: true`, 31 operations, no `errors`, `issues.new` `[]` (no `component-overflow`), `containers` 4 (`Team`, `Team — empty`, `Team — loading` and `Team — error`, in the `summary`) and the markings of each; the `hint` says nothing was written. **Disk:** `projects/team-ui/mapping.json` still has `revision` 0 and no container. |
+| R79.4 | **Drawing before proposing.** Run the R79.4 shell (`render_container` of `$team` with the same file, in `light` and in `dark`, saved as `team-ui-light.png` and `team-ui-dark.png` in `img/`). **Look at both images** (open the files). | **Response:** two answers with `width` 360, `height` 800, `drawingMode` `light` and `dark` and `provisional: true`. **Images:** on both, a title bar with "Team" on top, the search field ("Search members"), three members with name and role (Amara Okafor — Owner, Jonas Berg — Designer, Lucia Torres — Engineer), one main action "Invite member" and a navigation bar at the bottom (Home, Team, Settings); nothing overlaps and nothing is cut; the text is readable in both modes (dark text on a white screen, light text on a near-black one). |
+| R79.5 | **The check finds an overflow and the fix clears it.** Run the R79.5 shell (`plan_changes` with `scratch/ui-team-overflow.json`, then with `scratch/ui-team.json` again). | **Response:** the first answer is `valid: true`, with no `errors`, and `issues.new` has exactly one item with exactly one issue, `component-overflow`, naming the node (`button`) and by how much (`missing` 275.3: "content larger than the box: button — 275.3 px short"); the second answer has `issues.new` `[]`. |
+| R79.6 | **States as linked variants, proposed with a rationale.** Run the R79.6 shell (`propose_changes` with the Team batch, a title and a description; `get_proposal` of the reference). | **Response:** `proposed: true` and a `proposal.ref` (`mapping://team-ui/p/<code>`); `get_proposal`: `status` `open`, `total` 60 and the `description` exactly as sent. **Disk:** `proposals/<id>/proposal.json` has the same `description` and the four container changes (`Team`, `Team — empty`, `Team — loading`, `Team — error`) with the **same** `variantGroup` (the second `jq` prints four items with one value); the `mapping.json` still has `revision` 0 (nothing applied). |
+| R79.7 | **A finding informs, it never blocks.** Run the R79.7 shell (project `finding-ui`: `plan_changes` and `propose_changes` with `scratch/ui-team-finding.json`, then `open_thread` anchored on the point 0, 0 of the canvas, asking the decision). | **Response:** `plan_changes` and `propose_changes`: `valid: true` and **two** warnings `touch-target-small` (96 × 20 and 53 × 20, each with `spacing` naming the other control and `min` 24 × 24), `issues.new` `[]`; `propose_changes` writes the proposal all the same (`proposal.ref`); `open_thread` returns `ref` `mapping://finding-ui/c/<code>`. **Disk:** `projects/finding-ui/proposals/` and `projects/finding-ui/comments/` each have one entry. |
+| R79.8 | **The library with no metadata.** Run the R79.8 shell (with `path` `blocks`: `validate_library`, `list_components` and `get_library_document` of `conventions`; `create_project` `team-blocks`; `plan_changes` and `render_container` with `scratch/blocks-team.json`). **Look at the image** (`img/team-blocks.png`). | **Response:** `validate_library`: `valid: true`, `errors` `[]`, `warnings` `[]` and 14 types; `list_components`: `count` 14; `get_library_document`: `error.code` `not-found` and `available` `[]`; `plan_changes`: `valid: true`, no `errors`, `issues.new` `[]`; `render_container`: `width` 1280 and `height` 800. **Image:** the same Team screen in the other vocabulary: the title "Team" on top, the labeled search field, three rows (name on the left, role on the right, a line between them) and the "Invite member" button; nothing overlaps or is cut and the text is readable. |
+| R79.9 | **The texts that reach the agent.** Run the R79.9 shell (the instructions that the client printed before the calls of R79.2, the installed skill and the agent guide). | **Response:** the `grep -c` of the instructions prints `1` (they name "Building a screen"); the skill has six `##` sections ("When to use", "The flow", "Design checklist", "From a reference image", "When the library lacks something" and "Findings inform, they never block") and eight numbered steps `### 1.` to `### 8.`; the guide has the line `### Building a screen`. |
+
+R79 leaves `ws` (with the projects `team-ui`, `finding-ui` and `team-blocks`), `img/` and the files in `W79`; no other script uses them.
+
 ### R84 — Project history from git
 
 **What it covers:** the stage "Project history from git" (#3219, GH1 to GH5; MCP unchanged, schema v26 unchanged): the **History** window lists the commits that changed the project folder (with **Uncommitted changes** on top), a commit opens the project as it was, read-only and migrated, two commits open the review of #3206 at **Both** with no decision control, the **History bar** brings the way back, and the app only reads the repository (loose objects, packs with deltas, a shallow clone, Git LFS pointers). **Rule to check at the end:** nothing is written to the project folder or to `.git` while the History view is open, and **Back to the project** returns the open project with its unsaved change, its perspective and its page.
@@ -5441,6 +5604,14 @@ For those who maintain the project, after a full round with no high or medium fi
 | A16 Keyboard only | Do R1.6 to R1.12 without a mouse (Tab, arrows, Enter, the layer's **+**, `Alt+L`, Delete, Esc), except drawing the markings. | Every control reachable and named; focus never disappears after closing a dialog. | lost focus, unnamed controls, focus traps |
 | A17 Large zip | Export the A2 project (more than 100 MB); open the zip as a project on this device; export again and compare. | The two zips with the same content in `mapping.json` and the same images. | zip in memory, large files in the browser |
 | A18 Evolving specialization | Apply `sdui.json`; edit a copy of it for the next version with a new required field; **Update version…** (per row). Then, with Material 3 (Compose) applied (R3.10), raise the version with the copies from R3.14 (N = the package version at the time): N+1 (additive), N+2 (`rename-field`), N+3 (`remove-field`, warned loss) and N+4 (deletes a type without `migrations`); **Update from folder…** (or **Update from zip…**). Vary with `map-values` outside the options and `remove-type` in `delete`. In the MCP (stdio): `plan_library_update` with `mat-v<N+1>` and `propose_changes` (`update_specialization`); the package `path` is relative to a server root (e.g. `mat-v<N+1>`, with the folder of the copies as the root), not to the working folder; apply the proposal in the app. | Annotations without the new field stay in **Incomplete**; the old proposals open. Additive: "From version 1 to 2.", **Update** enabled, `specs/material3-compose/` rewritten. With migration: "Migration steps" with counts, values in the new field, loss highlighted, pending item in **Incomplete**, **Undo** returns library and data. Break without migration: contract error, **Update** disabled. MCP: the preview lists steps, losses and pending items without saving; the applied proposal copies the folder and migrates like the app. | specialization migration, retroactive pending items, `spec-unavailable` in the MCP |
+
+### Screen-quality benchmark (on demand)
+
+Not a script (there is no step, no code in A1 to A18 and nothing to report in the template): it scores the screens an agent builds with the Mapping MCP. Ten fixed cases are each built on two shared test libraries (`ui`, rich, and `blocks`, bare) by a fresh builder agent, and a fresh reviewer agent scores each one on nine criteria. It compares a change to the workflow (a skill, a rule, a tool) with the measurement before it.
+
+- **When:** when the owner asks, or when a stage's plan lists a measurement. A measurement never blocks a merge.
+- **Who runs it:** an agent session that has the `claude` CLI and credit, never the cloud tester and never CI. It is left out of every round guide (`round-guide.mjs`).
+- **How:** `scripts/testing/screen-bench/README.md` has the commands (`prepare`, `run`, `collect`, `review`, `report`, `compare`), how to resume, where the results go and the index of the measurements.
 
 ## 10. Templates
 

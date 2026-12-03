@@ -1,0 +1,58 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "avatar",
+  "name": "Avatar",
+  "description": "A 40 × 40 circle on the primary color with the initials centered.",
+  "size": {
+    "width": 40,
+    "height": 40
+  },
+  "minSize": {
+    "width": 24,
+    "height": 24
+  },
+  "sizing": {
+    "width": 40,
+    "height": 40
+  },
+  "preview": {
+    "initials": "AB"
+  },
+  "template": {
+    "type": "frame",
+    "name": "avatar",
+    "layout": {
+      "type": "row",
+      "align": "center",
+      "justify": "center"
+    },
+    "fill": {
+      "$token": "primary"
+    },
+    "cornerRadius": {
+      "$token": "radius-full"
+    },
+    "children": [
+      {
+        "type": "text",
+        "name": "initials",
+        "text": {
+          "$field": "initials",
+          "default": "AB"
+        },
+        "color": {
+          "$token": "on-primary"
+        },
+        "font": {
+          "size": {
+            "$token": "type-label"
+          },
+          "weight": 600,
+          "lineHeight": 1.35
+        },
+        "width": "hug"
+      }
+    ]
+  }
+}

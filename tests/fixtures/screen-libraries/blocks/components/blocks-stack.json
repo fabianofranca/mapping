@@ -1,0 +1,38 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "stack",
+  "name": "Stack",
+  "size": {
+    "width": 320,
+    "height": 40
+  },
+  "minSize": {
+    "width": 40,
+    "height": 40
+  },
+  "sizing": {
+    "width": "fill",
+    "height": "hug"
+  },
+  "template": {
+    "type": "frame",
+    "name": "stack",
+    "layout": {
+      "type": "column"
+    },
+    "children": [
+      {
+        "type": "slot",
+        "id": "parts",
+        "name": "parts",
+        "width": "fill",
+        "height": "hug",
+        "layout": {
+          "type": "column",
+          "gap": 6
+        }
+      }
+    ]
+  }
+}

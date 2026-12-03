@@ -25,7 +25,8 @@ import { describe, expect, it } from 'vitest';
 // SM2 of #3436 (merge of main into the epic of #3436) raised it by 3,000 (245,000 -> 248,000): R74 (about 12 thousand, from main) and R76 (from the epic) did not fit together in block 8, and with R74 the roomiest block, 1, measures 247,294.
 // SM3 of #3436 (second merge of main into the epic of #3436, after epic/compare-source-pairing) raised it by 2,000 (248,000 -> 250,000): the new step of block 1 from main took it, with R74, from 247,294 to 249,314.
 // SM1 of #3219 (merge of main into the epic of #3219) raised it by 5,000 (250,000 -> 255,000): with R75 and R76 from main, R84 did not fit any block of 250,000 (block 8 measured 254,877, block 5 253,221); R84 moved to block 5.
-const MAX_BLOCK_GUIDE_CHARS = 255_000;
+// SM2 of #3219 (second merge of main into the epic of #3219, after epic/screen-playbook) raised it by 3,000 (255,000 -> 258,000): R79 and R75 from main took the blocks that had room, and with R84 the roomiest, block 6, measures 256,218; R84 moved to block 6.
+const MAX_BLOCK_GUIDE_CHARS = 258_000;
 
 /**
  * Stage #1533 (TE1, decisions 3 and 5): the limit above measures what the tester reads, the block's guide without the
@@ -147,6 +148,7 @@ describe('split of the full round into blocks (stages #424, #841, #2024 and #262
     expect(steps.filter((s) => s.startsWith('R59.'))).toHaveLength(13);
     expect(steps.filter((s) => s.startsWith('R74.'))).toHaveLength(12);
     expect(steps.filter((s) => s.startsWith('R75.'))).toHaveLength(7);
+    expect(steps.filter((s) => s.startsWith('R79.'))).toHaveLength(9);
     expect(steps.filter((s) => s.startsWith('R84.'))).toHaveLength(14);
   });
 

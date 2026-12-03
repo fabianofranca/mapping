@@ -1,0 +1,38 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "list",
+  "name": "List",
+  "description": "A column of rows with no gap that takes the width it is given.",
+  "size": {
+    "width": 320,
+    "height": 112
+  },
+  "minSize": {
+    "width": 120,
+    "height": 64
+  },
+  "sizing": {
+    "width": "fill",
+    "height": "hug"
+  },
+  "template": {
+    "type": "frame",
+    "name": "list",
+    "layout": {
+      "type": "column"
+    },
+    "children": [
+      {
+        "type": "slot",
+        "id": "items",
+        "name": "items",
+        "width": "fill",
+        "height": "hug",
+        "layout": {
+          "type": "column"
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,107 @@
+{
+  "scale": {
+    "min": 0,
+    "max": 2
+  },
+  "criteria": [
+    {
+      "id": "component",
+      "name": "Right component",
+      "anchors": {
+        "2": "every region uses the library's type for that job",
+        "1": "one or two regions use a wrong or generic type",
+        "0": "three or more, or plain markings where a type exists"
+      },
+      "computed": false,
+      "rules": []
+    },
+    {
+      "id": "hierarchy",
+      "name": "Hierarchy",
+      "anchors": {
+        "2": "one primary action, at most three text levels, a reading order that fits the request",
+        "1": "the order is right but two elements compete",
+        "0": "no hierarchy to speak of"
+      },
+      "computed": false,
+      "rules": []
+    },
+    {
+      "id": "spacing",
+      "name": "Spacing and proximity",
+      "anchors": {
+        "2": "related items grouped, gaps on one scale",
+        "1": "one inconsistent gap or grouping",
+        "0": "crowded or scattered"
+      },
+      "computed": false,
+      "rules": []
+    },
+    {
+      "id": "alignment",
+      "name": "Alignment",
+      "anchors": {
+        "2": "the items of each column share an edge",
+        "1": "one stray item",
+        "0": "several"
+      },
+      "computed": false,
+      "rules": []
+    },
+    {
+      "id": "contrast",
+      "name": "Contrast",
+      "anchors": {
+        "2": "every text and control readable on its background, in each mode drawn",
+        "1": "one hard to read",
+        "0": "more than one"
+      },
+      "computed": false,
+      "rules": []
+    },
+    {
+      "id": "states",
+      "name": "States",
+      "anchors": {
+        "2": "every expected state is there, as a linked variant, and plausible",
+        "1": "some of them",
+        "0": "none (not scored when the case expects none)"
+      },
+      "computed": false,
+      "rules": []
+    },
+    {
+      "id": "content",
+      "name": "Content fidelity",
+      "anchors": {
+        "2": "what was asked or shown is all there, with real content; nothing invented",
+        "1": "one item missing, invented or placeholder",
+        "0": "several"
+      },
+      "computed": false,
+      "rules": []
+    },
+    {
+      "id": "overflow",
+      "name": "Overflow",
+      "anchors": {
+        "2": "no error and no `component-overflow` in the proposal's own plan",
+        "1": "exactly one",
+        "0": "more, or no proposal"
+      },
+      "computed": true,
+      "rules": []
+    },
+    {
+      "id": "rationale",
+      "name": "Rationale",
+      "anchors": {
+        "2": "states the assumptions, the non-obvious choices and what was kept and why",
+        "1": "only describes what was built",
+        "0": "none"
+      },
+      "computed": false,
+      "rules": []
+    }
+  ]
+}

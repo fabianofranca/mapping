@@ -1,0 +1,79 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "app-bar",
+  "name": "App bar",
+  "description": "A bar 56 high on the surface color: the title in the title role takes the width and the action slot sits at the end.",
+  "size": {
+    "width": 360,
+    "height": 56
+  },
+  "minSize": {
+    "width": 160,
+    "height": 56
+  },
+  "sizing": {
+    "width": "fill",
+    "height": 56
+  },
+  "preview": {
+    "title": "Title"
+  },
+  "template": {
+    "type": "frame",
+    "name": "app bar",
+    "layout": {
+      "type": "row",
+      "align": "center",
+      "gap": {
+        "$token": "space-8"
+      },
+      "padding": [
+        0,
+        {
+          "$token": "space-16"
+        }
+      ]
+    },
+    "fill": {
+      "$token": "surface"
+    },
+    "children": [
+      {
+        "type": "text",
+        "name": "title",
+        "text": {
+          "$field": "title",
+          "default": "Title"
+        },
+        "color": {
+          "$token": "on-surface"
+        },
+        "font": {
+          "size": {
+            "$token": "type-title"
+          },
+          "weight": 600,
+          "lineHeight": 1.35,
+          "maxLines": 1,
+          "ellipsis": true
+        },
+        "width": "fill"
+      },
+      {
+        "type": "slot",
+        "id": "actions",
+        "name": "actions",
+        "width": "hug",
+        "height": "hug",
+        "layout": {
+          "type": "row",
+          "gap": {
+            "$token": "space-4"
+          },
+          "align": "center"
+        }
+      }
+    ]
+  }
+}
