@@ -708,6 +708,12 @@ export interface TokenTables {
   readonly get: (selection: string | TokenSelection | undefined) => ResolvedTokens;
   /** Does the library itself declare the token `name` (its `tokens.values`), as opposed to a built-in? */
   readonly declared: (name: string) => boolean;
+  /**
+   * The shared table of `table`'s selection with `pin` (axis → entry) on top: an axis the pin names takes its
+   * entry (an entry the axis does not declare uses the axis default), the others keep `table`'s. A table these
+   * tables did not build counts as the default selection; an axis the library does not declare is ignored.
+   */
+  readonly pinned: (table: ResolvedTokens, pin: TokenSelection) => ResolvedTokens;
 }
 
 /**
@@ -719,17 +725,22 @@ export function createTokenTables(
   host: HostFonts,
 ): TokenTables {
   const tables = new Map<string, ResolvedTokens>();
+  // The effective selection each table was built for, so a pin can go on top of it (`pinned`).
+  const selections = new WeakMap<ResolvedTokens, TokenSelection>();
+  const get = (selection: string | TokenSelection | undefined): ResolvedTokens => {
+    const key = selectionKey(tokens, selection);
+    let table = tables.get(key);
+    if (table === undefined) {
+      table = resolveTokens(tokens, host, selection);
+      tables.set(key, table);
+      if (tokens !== undefined) selections.set(table, chosenEntries(tokens, selection));
+    }
+    return table;
+  };
   return {
     declared: (name) => tokens !== undefined && Object.hasOwn(tokens.values, name),
-    get: (selection) => {
-      const key = selectionKey(tokens, selection);
-      let table = tables.get(key);
-      if (table === undefined) {
-        table = resolveTokens(tokens, host, selection);
-        tables.set(key, table);
-      }
-      return table;
-    },
+    get,
+    pinned: (table, pin) => get({ ...selections.get(table), ...pin }),
   };
 }
 
@@ -738,10 +749,14 @@ export function createTokenTables(
 /** The kinds of position that read a token by name: a color or a font family. */
 export type NamedPositionKind = 'color' | 'family';
 
-/** The value of the token `name` of that kind, or none. Each library and the built-ins are tried in order by the chain. */
+/**
+ * The value of the token `name` of that kind, or none. Each library and the built-ins are tried in order by the
+ * chain. `pin` (axis → entry, stage #3438) goes on top of the selection each library is read in; absent = none.
+ */
 export type NamedTokenLookup = (
   name: string,
   kind: NamedPositionKind,
+  pin?: TokenSelection,
 ) => string | undefined;
 
 /** A token value that has the position's kind (a number or the other kind is skipped). */
@@ -756,9 +771,9 @@ export function valueOfKind(
 export function chainNamedLookups(
   lookups: readonly NamedTokenLookup[],
 ): NamedTokenLookup {
-  return (name, kind) => {
+  return (name, kind, pin) => {
     for (const lookup of lookups) {
-      const value = lookup(name, kind);
+      const value = lookup(name, kind, pin);
       if (value !== undefined) return value;
     }
     return undefined;
@@ -773,12 +788,23 @@ export function declaredNamedLookup(
   table: ResolvedTokens,
   tables: TokenTables | undefined,
 ): NamedTokenLookup {
-  return (name, kind) =>
-    TOKEN_NAME_PATTERN.test(name) &&
-    Object.hasOwn(table, name) &&
-    (tables === undefined || tables.declared(name))
-      ? valueOfKind(table[name], kind)
+  return (name, kind, pin) => {
+    const read = pinnedTable(table, tables, pin);
+    return TOKEN_NAME_PATTERN.test(name) &&
+      Object.hasOwn(read, name) &&
+      (tables === undefined || tables.declared(name))
+      ? valueOfKind(read[name], kind)
       : undefined;
+  };
+}
+
+/** `table` with the lookup's pin on top: the library's own table when there is no pin or no tables to pin with. */
+function pinnedTable(
+  table: ResolvedTokens,
+  tables: TokenTables | undefined,
+  pin: TokenSelection | undefined,
+): ResolvedTokens {
+  return pin === undefined || tables === undefined ? table : tables.pinned(table, pin);
 }
 
 /** The built-ins (`font-sans`, `font-mono`) with their default stacks, the last place of every lookup. */
@@ -809,10 +835,12 @@ export function ownNamedLookup(
   table: ResolvedTokens,
   tables: TokenTables | undefined,
 ): NamedTokenLookup {
-  const builtinsOfTable: NamedTokenLookup = (name, kind) =>
-    BUILTIN_TOKENS.includes(name) && Object.hasOwn(table, name)
-      ? valueOfKind(table[name], kind)
+  const builtinsOfTable: NamedTokenLookup = (name, kind, pin) => {
+    const read = pinnedTable(table, tables, pin);
+    return BUILTIN_TOKENS.includes(name) && Object.hasOwn(read, name)
+      ? valueOfKind(read[name], kind)
       : undefined;
+  };
   return chainNamedLookups([
     declaredNamedLookup(table, tables),
     builtinsOfTable,

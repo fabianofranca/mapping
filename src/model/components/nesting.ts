@@ -150,8 +150,21 @@ export function componentNodeIds(
   fields: readonly ResolvedComponentField[] = [],
   tables: readonly string[] = [],
 ): ComponentNodeIds {
+  return exprCandidates(node.id, fields, tables);
+}
+
+/**
+ * The literal results an expression can give (the shared collector of the `id` and of a `drawingMode` entry,
+ * decision 2 of #3438): a literal, the options of the `enum` a `$field` cites (and its `default`), the results
+ * of a `$switch` and of a `$if`. `open` when the expression is not one of those closed forms.
+ */
+export function exprCandidates(
+  expr: unknown,
+  fields: readonly ResolvedComponentField[] = [],
+  tables: readonly string[] = [],
+): ComponentNodeIds {
   const out: string[] = [];
-  const closed = collectIds(node.id, { fields, tables, out });
+  const closed = collectIds(expr, { fields, tables, out });
   return { ids: [...new Set(out)], open: !closed };
 }
 

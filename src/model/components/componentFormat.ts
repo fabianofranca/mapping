@@ -1104,6 +1104,13 @@ export interface ComponentNodeTemplate extends TemplateNodeBase {
   readonly id: Expr<string>;
   readonly values?: Readonly<Record<string, Expr<string | number | boolean | null>>>;
   readonly provide?: Readonly<Record<string, Expr<string | number>>>;
+  /**
+   * Pins the drawing mode of the inner drawing (`formatVersion` 4): axis name → the entry its `$token`s
+   * resolve in, a literal or the forms of the instance swap `id` (`$field` of an `enum`, `$switch`, `$if`;
+   * an empty result pins nothing on that axis). The axes it leaves out follow the space. The node's own keys
+   * (`values`, `provide`, sizes) read the selection where the node sits.
+   */
+  readonly drawingMode?: Readonly<Record<string, Expr<string>>>;
 }
 
 export type TemplateNode =

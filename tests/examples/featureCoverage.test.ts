@@ -72,6 +72,11 @@ const PENDING_AFTER_REMOVAL: string[] = [];
  * ('Out' decision of #486); the feature is covered by tests/model/specV10.test.ts and by script R18.
  */
 const MISSING_TODAY: string[] = [
+  // `drawingMode` on a `component` node (component formatVersion 4, stage #3438, PM1; decision 14): no example package
+  // adopts it in this stage (each one needs its `examples/README.md` section, held by #1905). Covered by
+  // tests/model/components/drawingMode*.test.ts, tests/model/libraryDrawingModePin.test.ts, from PM2 by
+  // tests/fixtures/pinned-mode/ and, from PM3, by script R75.
+  'component:node.component.drawingMode',
   // `provide` on a `frame` (component formatVersion 4, stage #3286, PI1; decision 13): no example package adopts it in
   // this stage (each one needs its `examples/README.md` section, held by #1905). Covered by
   // tests/fixtures/provide-inherit/ (PI2), tests/model/components/frameProvide.test.ts and script R67.
