@@ -4,14 +4,13 @@ import { fail } from './errors';
 import type { SettleOptions } from './hierarchySettle';
 import type { ItemKind } from './itemRef';
 import { duplicateBeside } from './pasteItems';
-import { projectIndex } from './projectIndex';
 import type { NatureOptions } from './structure';
 import type { Annotation, Arrow, Marking, Project, ProjectContainer } from './types';
 
 // Data that Ctrl+C writes to the clipboard besides the reference text, in an app-specific format
 // (custom web format, ignored by other programs; the data travels with the text only when the
-// `clipboard-read` permission is already granted, otherwise only the text). For now it only
-// travels: the idea is, in the future, to duplicate items with Ctrl+C / Ctrl+V inside the app.
+// `clipboard-read` permission is already granted, otherwise only the text), and the duplicate, which
+// pastes a copy beside the original (stage #3249; the paste itself is `pasteItems.ts`).
 // Pure functions.
 
 /** MIME type of the app-specific format; in the `ClipboardItem` it goes with the `web ` prefix. */

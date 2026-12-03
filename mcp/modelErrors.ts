@@ -112,7 +112,8 @@ export const MODEL_ERROR_MESSAGES: Readonly<Record<ModelErrorCode, string>> = {
   'variant-self': 'a container cannot be a variant of itself',
   'variant-already-linked': 'the containers are already variants of each other',
   'invalid-arguments': 'the arguments are not valid for this operation',
-  'spec-missing': 'the copy uses a specialization type that the project no longer applies',
+  'spec-missing':
+    'the copy uses a specialization type that the project no longer applies',
 };
 
 /** Hint about the next step for the model errors that have one. */

@@ -1,13 +1,7 @@
 import { fail } from './errors';
 import { descendantsOf } from './hierarchy';
 import { projectIndex } from './projectIndex';
-import type {
-  Annotation,
-  Layer,
-  Marking,
-  Project,
-  ProjectContainer,
-} from './types';
+import type { Annotation, Layer, Marking, Project, ProjectContainer } from './types';
 
 // The copy (stage #3249, decisions 1 and 5): what Ctrl+C takes. `copySet` decides the roots, what each carries and
 // the kind of the copy; `copySnapshot` freezes all of it with the annotations, the layers and the space each copied
@@ -65,6 +59,19 @@ interface Carried {
   readonly containers: ReadonlySet<string>;
 }
 
+/** The containers a canvas marking wraps (through its subtree) and the markings of those containers. */
+function wrappedBy(p: Project, markings: ReadonlySet<string>): Carried {
+  const containers = new Set(
+    p.containers
+      .filter((c) => c.parentId !== null && markings.has(c.parentId))
+      .map((c) => c.id),
+  );
+  const inside = p.markings.filter(
+    (m) => m.containerId !== null && containers.has(m.containerId),
+  );
+  return { markings: new Set(inside.map((m) => m.id)), containers };
+}
+
 /** What the root carries (decision 5): a container, its markings; a marking, its subtree and, on the canvas, the containers it wraps. */
 function carriedBy(p: Project, root: CopyRef): Carried {
   const index = projectIndex(p);
@@ -74,16 +81,13 @@ function carriedBy(p: Project, root: CopyRef): Carried {
     return { markings: new Set(own), containers: new Set([root.id]) };
   }
   const marking = index.markings.get(root.id) ?? fail('not-found', root.id);
-  const subtree = descendantsOf(p, root.id);
-  const markings = new Set([root.id, ...subtree.map((m) => m.id)]);
-  const containers = new Set<string>();
-  if (marking.containerId === null) {
-    for (const c of p.containers)
-      if (c.parentId !== null && markings.has(c.parentId)) containers.add(c.id);
-    for (const m of p.markings)
-      if (m.containerId !== null && containers.has(m.containerId)) markings.add(m.id);
-  }
-  return { markings, containers };
+  const markings = new Set([root.id, ...descendantsOf(p, root.id).map((m) => m.id)]);
+  if (marking.containerId !== null) return { markings, containers: new Set() };
+  const wrapped = wrappedBy(p, markings);
+  return {
+    markings: new Set([...markings, ...wrapped.markings]),
+    containers: wrapped.containers,
+  };
 }
 
 /** The roots that no other root carries, in the order given, with what each carries. */
@@ -175,7 +179,8 @@ function spacesOf(p: Project, roots: readonly CopyRef[]): CopySpace[] {
     const space: CopySpace = {
       containerId: m.containerId,
       pageId: m.pageId,
-      container: m.containerId === null ? null : (index.containers.get(m.containerId) ?? null),
+      container:
+        m.containerId === null ? null : (index.containers.get(m.containerId) ?? null),
     };
     spaces.set(spaceKey(space), space);
   }

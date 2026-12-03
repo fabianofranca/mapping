@@ -24,14 +24,7 @@ import {
 } from './pastePlacement';
 import { containersOfPage, requirePage } from './spaces';
 import { findSpecType } from './specLookup';
-import type {
-  Annotation,
-  JsonValue,
-  Marking,
-  Project,
-  Rect,
-  TypedValues,
-} from './types';
+import type { Annotation, JsonValue, Marking, Project, Rect, TypedValues } from './types';
 
 // The paste of a copy (stage #3249, decisions 6, 7 and 11): new markings with new ids from a `CopySnapshot`, placed
 // in the target's space and structured by the sibling rule or the creation rule. One project change. Pure.
@@ -135,7 +128,9 @@ function copiedMarking(
   const inside = anchor != null && marking.has(anchor.to);
   return {
     ...rest,
-    ...(inside && anchor ? { anchor: { ...anchor, to: marking.get(anchor.to) as string } } : {}),
+    ...(inside && anchor
+      ? { anchor: { ...anchor, to: marking.get(anchor.to) as string } }
+      : {}),
     id: marking.get(m.id) as string,
     parentId: roots.has(m.id) ? null : (marking.get(m.parentId ?? '') ?? null),
     source: null,
@@ -167,7 +162,9 @@ function copiesOf(
 ): Copies {
   const rootIds = new Set(snapshot.roots.map((r) => r.id));
   const marking = new Map(placed.map((m) => [m.id, ids.newId()] as const));
-  const annotation = new Map(snapshot.annotations.map((a) => [a.id, ids.newId()] as const));
+  const annotation = new Map(
+    snapshot.annotations.map((a) => [a.id, ids.newId()] as const),
+  );
   const byId = new Map(placed.map((m) => [m.id, m] as const));
   const blocks = snapshot.roots.map((r) => ({
     rootId: marking.get(r.id) as string,
@@ -205,7 +202,8 @@ function landingOf(
     if (!index.containers.has(target.containerId)) fail('not-found', target.containerId);
     return { landing: { containerId: target.containerId, pageId: null }, beside: null };
   }
-  const marking = index.markings.get(target.markingId) ?? fail('not-found', target.markingId);
+  const marking =
+    index.markings.get(target.markingId) ?? fail('not-found', target.markingId);
   return {
     landing: { containerId: marking.containerId, pageId: marking.pageId },
     beside: marking,
@@ -265,7 +263,8 @@ function besideObstacles(p: Project, target: Marking): Rect[] {
 /** The area a block beside `target` stays in: its parent's rectangle, else the container, else the unbounded canvas. */
 function besideArea(p: Project, target: Marking): Rect | null {
   const index = projectIndex(p);
-  const parent = target.parentId === null ? undefined : index.markings.get(target.parentId);
+  const parent =
+    target.parentId === null ? undefined : index.markings.get(target.parentId);
   if (parent) return parent.rect;
   const container =
     target.containerId === null ? undefined : index.containers.get(target.containerId);
@@ -301,7 +300,10 @@ function cornerFor(
   const point =
     target.point === null
       ? null
-      : fromCanvasPoint((container as NonNullable<typeof container>).placement, target.point);
+      : fromCanvasPoint(
+          (container as NonNullable<typeof container>).placement,
+          target.point,
+        );
   return placeInContainer(size, point, bounds);
 }
 

@@ -19,7 +19,13 @@ export interface PasteSize {
   readonly height: number;
 }
 
-const boxAt = (size: PasteSize, at: PastePoint): Rect => ({ ...at, ...size });
+// `size` may be a whole rectangle (the paste hands its block's box): only its extent counts, never its position.
+const boxAt = (size: PasteSize, at: PastePoint): Rect => ({
+  x: at.x,
+  y: at.y,
+  width: size.width,
+  height: size.height,
+});
 
 /** The corner that centers a box of `size` on `point`, in whole units. */
 function centeredOn(size: PasteSize, point: PastePoint): PastePoint {

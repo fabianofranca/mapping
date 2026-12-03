@@ -6,7 +6,6 @@ import {
   addAnnotation,
   addLayer,
   removeLayer,
-  itemClipboardData,
   addTypedAnnotation,
   creationParent,
   addComponentMarking,
