@@ -24,6 +24,9 @@ export const versionMessages = {
     'the platform "{id}" is declared, but no type uses it in `code`',
   'versions.pathWithoutRepo':
     'the platform "{id}" has types with `path` ({count}), but does not declare `repo`: the agent does not know which repository holds those files; declare `repo` (formatVersion 5)',
+  // The design section (`specWarnings`, `formatVersion` 29)
+  'versions.designUnknownRule': 'the design guide has no rule "{id}"',
+  'versions.designUnknownParam': 'the rule "{id}" has no parameter "{name}"',
   // New field
   'versions.fieldNew': 'the field "{key}" of the type "{typeId}" is new',
   'versions.columnNew':
