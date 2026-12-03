@@ -38,8 +38,8 @@ concurrency:
 # shard, coverage 31 s, build 186 s, check 4 s, e2e 179 s + 1 min of `playwright install` without
 # cache). The test job was measured again on 2026-12-01: the shards of PR #3482 took up to
 # 7.9 min against the 8-min limit, so it is 15 min now. The build job was measured again on 2026-12-03 (stage #3560): it
-# took 6.3 min on BL1's code, 6.8 min on BL2's and was cut at 7 min on BL3's (`test:perf` alone runs 258 s, bug #3697),
-# so it is 9 min now, with the owner's authorization. A job that runs over stops with the maximum-time-exceeded annotation and the `check` (or the
+# took 6.3 min on BL1's code, 6.8 min on BL2's and, on BL3's, 7 min to more than 9 min depending on the runner
+# (`test:perf` alone runs 258 to 360 s, bug #3697), so it is 12 min now, with the owner's authorization. A job that runs over stops with the maximum-time-exceeded annotation and the `check` (or the
 # `e2e`) turns red: the required check finishes instead of staying pending. A timeout is not
 # rerun (`ci-rerun.yml`): it is a real defect. The mechanism: the job that overruns ends
 # `cancelled`, the CI run ends `cancelled` (not `failure`) and `ci-rerun.yml` is skipped
@@ -235,7 +235,7 @@ jobs:
 
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 9
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v7
         with:
