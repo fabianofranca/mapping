@@ -1,4 +1,4 @@
-# Queue README: running time per stage — [Não lançado] (épico `epic/queue-readme-running-for`)
+# Queue README: running time per stage — 2026-12-03 (épico `epic/queue-readme-running-for`)
 
 ## Pendências
 
