@@ -1,0 +1,382 @@
+[
+  {
+    "op": "add_container",
+    "as": "$team",
+    "name": "Team",
+    "width": 360,
+    "height": 800,
+    "background": {
+      "$token": "surface"
+    }
+  },
+  {
+    "op": "create_marking",
+    "as": "$t_screen",
+    "container": "$team",
+    "annotation": {
+      "type": "ui/screen"
+    }
+  },
+  {
+    "op": "create_marking",
+    "as": "$t_bar",
+    "annotation": {
+      "type": "ui/app-bar",
+      "values": {
+        "title": "Team"
+      }
+    },
+    "inside": "$t_screen",
+    "slot": "top"
+  },
+  {
+    "op": "create_marking",
+    "as": "$t_search",
+    "annotation": {
+      "type": "ui/search-field",
+      "values": {
+        "placeholder": "Search members"
+      }
+    },
+    "inside": "$t_screen",
+    "slot": "content"
+  },
+  {
+    "op": "create_marking",
+    "as": "$t_list",
+    "annotation": {
+      "type": "ui/list"
+    },
+    "inside": "$t_screen",
+    "slot": "content"
+  },
+  {
+    "op": "create_marking",
+    "as": "$t_row0",
+    "annotation": {
+      "type": "ui/list-item",
+      "values": {
+        "title": "Amara Okafor",
+        "subtitle": "Owner",
+        "trailing": "chevron"
+      }
+    },
+    "inside": "$t_list"
+  },
+  {
+    "op": "create_marking",
+    "as": "$t_div0",
+    "annotation": {
+      "type": "ui/divider"
+    },
+    "inside": "$t_list"
+  },
+  {
+    "op": "create_marking",
+    "as": "$t_row1",
+    "annotation": {
+      "type": "ui/list-item",
+      "values": {
+        "title": "Jonas Berg",
+        "subtitle": "Designer",
+        "trailing": "chevron"
+      }
+    },
+    "inside": "$t_list"
+  },
+  {
+    "op": "create_marking",
+    "as": "$t_div1",
+    "annotation": {
+      "type": "ui/divider"
+    },
+    "inside": "$t_list"
+  },
+  {
+    "op": "create_marking",
+    "as": "$t_row2",
+    "annotation": {
+      "type": "ui/list-item",
+      "values": {
+        "title": "Lucia Torres",
+        "subtitle": "Engineer",
+        "trailing": "chevron"
+      }
+    },
+    "inside": "$t_list"
+  },
+  {
+    "op": "create_marking",
+    "as": "$t_invite",
+    "annotation": {
+      "type": "ui/button",
+      "values": {
+        "label": "Invite every member of your whole team and organization to this project right now today",
+        "variant": "primary"
+      }
+    },
+    "inside": "$t_screen",
+    "slot": "content"
+  },
+  {
+    "op": "create_marking",
+    "as": "$t_nav",
+    "annotation": {
+      "type": "ui/nav-bar",
+      "values": {
+        "items": [
+          {
+            "label": "Home"
+          },
+          {
+            "label": "Team"
+          },
+          {
+            "label": "Settings"
+          }
+        ],
+        "active": 2
+      }
+    },
+    "inside": "$t_screen",
+    "slot": "bottom"
+  },
+  {
+    "op": "add_container",
+    "as": "$empty",
+    "name": "Team — empty",
+    "width": 360,
+    "height": 800,
+    "background": {
+      "$token": "surface"
+    },
+    "variantOf": "$team"
+  },
+  {
+    "op": "create_marking",
+    "as": "$e_screen",
+    "container": "$empty",
+    "annotation": {
+      "type": "ui/screen"
+    }
+  },
+  {
+    "op": "create_marking",
+    "as": "$e_bar",
+    "annotation": {
+      "type": "ui/app-bar",
+      "values": {
+        "title": "Team"
+      }
+    },
+    "inside": "$e_screen",
+    "slot": "top"
+  },
+  {
+    "op": "create_marking",
+    "as": "$e_empty",
+    "annotation": {
+      "type": "ui/empty-state",
+      "values": {
+        "title": "No members yet",
+        "message": "Invite people to start working together."
+      }
+    },
+    "inside": "$e_screen",
+    "slot": "content"
+  },
+  {
+    "op": "create_marking",
+    "as": "$e_invite",
+    "annotation": {
+      "type": "ui/button",
+      "values": {
+        "label": "Invite member",
+        "variant": "primary"
+      }
+    },
+    "inside": "$e_empty",
+    "slot": "action"
+  },
+  {
+    "op": "create_marking",
+    "as": "$e_nav",
+    "annotation": {
+      "type": "ui/nav-bar",
+      "values": {
+        "items": [
+          {
+            "label": "Home"
+          },
+          {
+            "label": "Team"
+          },
+          {
+            "label": "Settings"
+          }
+        ],
+        "active": 2
+      }
+    },
+    "inside": "$e_screen",
+    "slot": "bottom"
+  },
+  {
+    "op": "add_container",
+    "as": "$loading",
+    "name": "Team — loading",
+    "width": 360,
+    "height": 800,
+    "background": {
+      "$token": "surface"
+    },
+    "variantOf": "$team"
+  },
+  {
+    "op": "create_marking",
+    "as": "$l_screen",
+    "container": "$loading",
+    "annotation": {
+      "type": "ui/screen"
+    }
+  },
+  {
+    "op": "create_marking",
+    "as": "$l_bar",
+    "annotation": {
+      "type": "ui/app-bar",
+      "values": {
+        "title": "Team"
+      }
+    },
+    "inside": "$l_screen",
+    "slot": "top"
+  },
+  {
+    "op": "create_marking",
+    "as": "$l_search",
+    "annotation": {
+      "type": "ui/search-field",
+      "values": {
+        "placeholder": "Search members"
+      }
+    },
+    "inside": "$l_screen",
+    "slot": "content"
+  },
+  {
+    "op": "create_marking",
+    "as": "$l_skeleton",
+    "annotation": {
+      "type": "ui/skeleton",
+      "values": {
+        "lines": 6
+      }
+    },
+    "inside": "$l_screen",
+    "slot": "content"
+  },
+  {
+    "op": "create_marking",
+    "as": "$l_nav",
+    "annotation": {
+      "type": "ui/nav-bar",
+      "values": {
+        "items": [
+          {
+            "label": "Home"
+          },
+          {
+            "label": "Team"
+          },
+          {
+            "label": "Settings"
+          }
+        ],
+        "active": 2
+      }
+    },
+    "inside": "$l_screen",
+    "slot": "bottom"
+  },
+  {
+    "op": "add_container",
+    "as": "$error",
+    "name": "Team — error",
+    "width": 360,
+    "height": 800,
+    "background": {
+      "$token": "surface"
+    },
+    "variantOf": "$team"
+  },
+  {
+    "op": "create_marking",
+    "as": "$x_screen",
+    "container": "$error",
+    "annotation": {
+      "type": "ui/screen"
+    }
+  },
+  {
+    "op": "create_marking",
+    "as": "$x_bar",
+    "annotation": {
+      "type": "ui/app-bar",
+      "values": {
+        "title": "Team"
+      }
+    },
+    "inside": "$x_screen",
+    "slot": "top"
+  },
+  {
+    "op": "create_marking",
+    "as": "$x_banner",
+    "annotation": {
+      "type": "ui/banner",
+      "values": {
+        "message": "Couldn't load the team. Check your connection and try again.",
+        "tone": "error"
+      }
+    },
+    "inside": "$x_screen",
+    "slot": "content"
+  },
+  {
+    "op": "create_marking",
+    "as": "$x_retry",
+    "annotation": {
+      "type": "ui/button",
+      "values": {
+        "label": "Try again",
+        "variant": "secondary"
+      }
+    },
+    "inside": "$x_screen",
+    "slot": "content"
+  },
+  {
+    "op": "create_marking",
+    "as": "$x_nav",
+    "annotation": {
+      "type": "ui/nav-bar",
+      "values": {
+        "items": [
+          {
+            "label": "Home"
+          },
+          {
+            "label": "Team"
+          },
+          {
+            "label": "Settings"
+          }
+        ],
+        "active": 2
+      }
+    },
+    "inside": "$x_screen",
+    "slot": "bottom"
+  }
+]

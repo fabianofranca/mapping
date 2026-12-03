@@ -97,5 +97,6 @@ describe('Catalog and Diagnostics count the same package warnings', () => {
     const diagDisk = warningsOf([...second.libraryIssues.value.values()].flat());
     expect(diagDisk).toBe(diag);
     expect(await fromMemory(second)).toBe(diagDisk);
-  }, 60_000);
+    // About 12 s alone; under the CI shards with coverage it went past 60 s after the SM2 merge.
+  }, 180_000);
 });

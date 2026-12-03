@@ -1,0 +1,39 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "strip",
+  "name": "Strip",
+  "size": {
+    "width": 320,
+    "height": 32
+  },
+  "minSize": {
+    "width": 40,
+    "height": 32
+  },
+  "sizing": {
+    "width": "fill",
+    "height": "hug"
+  },
+  "template": {
+    "type": "frame",
+    "name": "strip",
+    "layout": {
+      "type": "row"
+    },
+    "children": [
+      {
+        "type": "slot",
+        "id": "parts",
+        "name": "parts",
+        "width": "fill",
+        "height": "hug",
+        "layout": {
+          "type": "row",
+          "gap": 6,
+          "align": "center"
+        }
+      }
+    ]
+  }
+}

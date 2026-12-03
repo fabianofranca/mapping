@@ -1,4 +1,7 @@
 import { fail } from './errors';
+import { diffItems } from './indexDerive';
+import { layered } from './layeredMap';
+import { projectIndex } from './projectIndex';
 import type { Project } from './types';
 
 // Copyable reference to a project item (stage 3a): `mapping://<project>/<m|i|a>/<code>`,
@@ -26,10 +29,13 @@ export function normalizeId(id: string): string {
   return id.replaceAll('-', '').toLowerCase();
 }
 
+function itemLists(p: Project, kind: ItemKind): readonly (readonly { id: string }[])[] {
+  if (kind === 'm') return [p.markings, p.arrows];
+  return [kind === 'i' ? p.containers : p.annotations];
+}
+
 function idsOf(p: Project, kind: ItemKind): readonly string[] {
-  if (kind === 'm') return [...p.markings, ...p.arrows].map((item) => item.id);
-  const items = kind === 'i' ? p.containers : p.annotations;
-  return items.map((item) => item.id);
+  return itemLists(p, kind).flatMap((list) => list.map((item) => item.id));
 }
 
 function commonPrefix(a: string, b: string): number {
@@ -39,10 +45,19 @@ function commonPrefix(a: string, b: string): number {
   return n;
 }
 
-const cache = new WeakMap<
-  Project,
-  Partial<Record<ItemKind, ReadonlyMap<string, string>>>
->();
+/** The short codes of one kind of a project, with what a later version needs to derive its own from them. */
+interface CodeSet {
+  readonly lists: readonly (readonly { readonly id: string }[])[];
+  readonly codes: ReadonlyMap<string, string>;
+  /** How many ids start (normalized) with each 8-character prefix. */
+  readonly prefixes: ReadonlyMap<string, number>;
+}
+
+const cache = new WeakMap<Project, Partial<Record<ItemKind, CodeSet>>>();
+/** The last projects whose codes were computed, per kind: a version that adds a few items derives from one of them. */
+const RECENT_CODES = 4;
+// Strong references on purpose (a `WeakRef` target lives to the end of the job, and a batch is one job of microtasks).
+const recent: Record<ItemKind, Project[]> = { m: [], i: [], a: [] };
 
 /**
  * Short code of each id in a list, in one pass (O(n log n)): the first 8 characters of
@@ -67,23 +82,104 @@ export function shortCodesFor(ids: readonly string[]): ReadonlyMap<string, strin
   return codes;
 }
 
+function prefixCounts(lists: CodeSet['lists']): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const list of lists) {
+    for (const item of list) {
+      const prefix = normalizeId(item.id).slice(0, SHORT_CODE_LENGTH);
+      counts.set(prefix, (counts.get(prefix) ?? 0) + 1);
+    }
+  }
+  return counts;
+}
+
 /**
- * Short code of all the items of a kind (`shortCodesFor` over the kind's ids).
- * Memoized per project.
+ * The codes of `lists` from those of a recent version whose lists differ only by replaced items (same ids) and a few
+ * appended ones, none of which shares its first 8 characters with another id: the other codes cannot change and each
+ * new one is its 8-character prefix. `null` for any other change (the caller computes them in full).
  */
-export function shortCodes(p: Project, kind: ItemKind): ReadonlyMap<string, string> {
+function deriveCodes(base: CodeSet, lists: CodeSet['lists']): CodeSet | null {
+  if (lists.length !== base.lists.length) return null;
+  const added: string[] = [];
+  for (let i = 0; i < lists.length; i++) {
+    const delta = diffItems(
+      base.lists[i] as readonly { id: string }[],
+      lists[i] as readonly { id: string }[],
+      Infinity,
+    );
+    if (delta === null) return null;
+    for (const item of delta.added) added.push(item.id);
+  }
+  const codes = new Map<string, string>();
+  const prefixes = new Map<string, number>();
+  for (const id of added) {
+    const norm = normalizeId(id);
+    const prefix = norm.slice(0, SHORT_CODE_LENGTH);
+    if (
+      norm.length < SHORT_CODE_LENGTH ||
+      base.prefixes.has(prefix) ||
+      prefixes.has(prefix)
+    )
+      return null;
+    prefixes.set(prefix, 1);
+    codes.set(id, prefix);
+  }
+  return {
+    lists,
+    codes: layered(base.codes, codes),
+    prefixes: layered(base.prefixes, prefixes),
+  };
+}
+
+function codeSet(p: Project, kind: ItemKind): CodeSet {
   const slot = cache.get(p) ?? {};
   cache.set(p, slot);
   const cached = slot[kind];
   if (cached) return cached;
-  const codes = shortCodesFor(idsOf(p, kind));
-  slot[kind] = codes;
-  return codes;
+  const lists = itemLists(p, kind);
+  let set: CodeSet | null = null;
+  for (const base of recent[kind]) {
+    const baseSet = cache.get(base)?.[kind];
+    if (baseSet !== undefined) set = deriveCodes(baseSet, lists);
+    if (set !== null) break;
+  }
+  set ??= {
+    lists,
+    codes: shortCodesFor(idsOf(p, kind)),
+    prefixes: prefixCounts(lists),
+  };
+  slot[kind] = set;
+  recent[kind] = [p, ...recent[kind]].slice(0, RECENT_CODES);
+  return set;
+}
+
+/**
+ * Short code of all the items of a kind (`shortCodesFor` over the kind's ids), memoized per project. A project that
+ * adds a few items to a recent one derives its codes from that one (O(change)); only `get` and `has` are cheap on it,
+ * and the iteration order of the derived map is not the alphabetical one of the full build.
+ */
+export function shortCodes(p: Project, kind: ItemKind): ReadonlyMap<string, string> {
+  return codeSet(p, kind).codes;
 }
 
 /** Short code of the item `id`, unique among the items of the same kind. Fails with `not-found` if the id does not exist. */
 export function shortCode(p: Project, kind: ItemKind, id: string): string {
   return shortCodes(p, kind).get(id) ?? fail('not-found', id);
+}
+
+/** `8-4-4-4-12` form of a 32-character id without hyphens. */
+const UUID_FORM = /^(.{8})(.{4})(.{4})(.{4})(.{12})$/;
+
+/** The id of the kind that `code` (normalized) is exactly, as it is, or in the form of an uuid; `undefined` if none. */
+function exactId(p: Project, kind: ItemKind, code: string): string | undefined {
+  const index = projectIndex(p);
+  const has = (id: string) =>
+    kind === 'm'
+      ? index.markings.has(id) || index.arrows.has(id)
+      : (kind === 'i' ? index.containers : index.annotations).has(id);
+  if (has(code)) return code;
+  const uuid = code.length === 32 ? UUID_FORM.exec(code)?.slice(1).join('-') : undefined;
+  return uuid !== undefined && has(uuid) ? uuid : undefined;
 }
 
 /**
@@ -98,6 +194,10 @@ export function matchShortCode(
 ): readonly { readonly kind: ItemKind; readonly id: string }[] {
   const wanted = normalizeId(code);
   if (wanted === '') return [];
+  // A code that is exactly an id of the kind (the usual case: an id from an alias or a previous result) is the whole
+  // answer: the exact match wins over the prefixes, and ids are unique.
+  const exact = kind === null ? undefined : exactId(p, kind, code);
+  if (kind !== null && exact !== undefined) return [{ kind, id: exact }];
   const found: { kind: ItemKind; id: string }[] = [];
   for (const k of kind ? [kind] : ITEM_KINDS) {
     const ids = idsOf(p, k).filter((id) => normalizeId(id).startsWith(wanted));

@@ -1,0 +1,60 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "row",
+  "name": "Row",
+  "description": "A row that takes the width it is given and hugs its content; the items are centered vertically.",
+  "size": {
+    "width": 320,
+    "height": 48
+  },
+  "minSize": {
+    "width": 120,
+    "height": 48
+  },
+  "sizing": {
+    "width": "fill",
+    "height": "hug"
+  },
+  "preview": {
+    "gap": "small"
+  },
+  "template": {
+    "type": "frame",
+    "name": "row",
+    "layout": {
+      "type": "row"
+    },
+    "children": [
+      {
+        "type": "slot",
+        "id": "items",
+        "name": "items",
+        "width": "fill",
+        "height": "hug",
+        "layout": {
+          "type": "row",
+          "gap": {
+            "$switch": "gap",
+            "cases": {
+              "none": 0,
+              "small": {
+                "$token": "space-8"
+              },
+              "medium": {
+                "$token": "space-16"
+              },
+              "large": {
+                "$token": "space-24"
+              }
+            },
+            "default": {
+              "$token": "space-8"
+            }
+          },
+          "align": "center"
+        }
+      }
+    ]
+  }
+}

@@ -1,3 +1,4 @@
+import { diffItems } from './indexDerive';
 import { materializedIds } from './nature';
 import { treeRootOf } from './materializedTrees';
 import { projectIndex } from './projectIndex';
@@ -70,6 +71,13 @@ function touchSpecializations(
 /** The owner of each annotation that is new, different or gone. */
 function touchAnnotations(before: Project, after: Project, touched: Set<string>): void {
   if (before.annotations === after.annotations) return;
+  // Replaced and appended annotations only (the usual operation): read just those.
+  const delta = diffItems(before.annotations, after.annotations, Infinity);
+  if (delta !== null) {
+    for (const [, a] of delta.changed) touched.add(a.markingId);
+    for (const a of delta.added) touched.add(a.markingId);
+    return;
+  }
   const was = new Map(before.annotations.map((a) => [a.id, a]));
   for (const a of after.annotations) {
     if (was.get(a.id) !== a) touched.add(a.markingId);
@@ -85,14 +93,24 @@ function touchAnnotations(before: Project, after: Project, touched: Set<string>)
  */
 function touchMarkings(before: Project, after: Project, touched: Set<string>): void {
   if (before.markings === after.markings) return;
-  const was = new Map(before.markings.map((m) => [m.id, m]));
   const { children, anchoredBy } = projectIndex(after);
+  const dependentsOf = (m: Marking) => [
+    ...(children.get(m.id) ?? []),
+    ...(anchoredBy.get(m.id) ?? []),
+  ];
+  // Replaced and appended markings only (same ids in the same places, so no sibling changed its order).
+  const delta = diffItems(before.markings, after.markings, Infinity);
+  if (delta !== null) {
+    for (const [old, m] of delta.changed) touchChanged(m, old, dependentsOf(m), touched);
+    for (const m of delta.added) touchChanged(m, undefined, dependentsOf(m), touched);
+    return;
+  }
+  const was = new Map(before.markings.map((m) => [m.id, m]));
   for (const m of after.markings) {
     const old = was.get(m.id);
     was.delete(m.id);
     if (old === m) continue;
-    const dependents = [...(children.get(m.id) ?? []), ...(anchoredBy.get(m.id) ?? [])];
-    touchChanged(m, old, dependents, touched);
+    touchChanged(m, old, dependentsOf(m), touched);
   }
   for (const gone of was.values()) if (gone.parentId !== null) touched.add(gone.parentId);
   touchReordered(before.markings, after.markings, touched);

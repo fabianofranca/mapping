@@ -1,5 +1,6 @@
 import { catalogEnUS } from './catalog';
 import { modelMessagesEnUS } from './modelMessages';
+import { historyEnUS } from './history';
 import { reviewEnUS } from './review';
 import { perspectivesEnUS } from './perspectives';
 import { pagesEnUS } from './pages';
@@ -10,6 +11,7 @@ import { pagesEnUS } from './pages';
 // `catalog`, `modelMessages`) follow the same rule and enter the dictionary through a spread.
 export const enUS = {
   ...reviewEnUS,
+  ...historyEnUS,
   ...perspectivesEnUS,
   ...pagesEnUS,
   ...catalogEnUS,

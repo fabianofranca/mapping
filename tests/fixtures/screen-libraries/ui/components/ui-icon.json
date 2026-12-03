@@ -1,0 +1,40 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "icon",
+  "name": "Icon",
+  "description": "A 24 × 24 icon in the primary text color.",
+  "size": {
+    "width": 24,
+    "height": 24
+  },
+  "minSize": {
+    "width": 24,
+    "height": 24
+  },
+  "sizing": {
+    "width": 24,
+    "height": 24
+  },
+  "preview": {
+    "name": "info"
+  },
+  "template": {
+    "type": "frame",
+    "name": "icon",
+    "children": [
+      {
+        "type": "icon",
+        "name": {
+          "$field": "name",
+          "default": "info"
+        },
+        "color": {
+          "$token": "on-surface"
+        },
+        "width": 24,
+        "height": 24
+      }
+    ]
+  }
+}

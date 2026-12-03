@@ -1,0 +1,82 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "text",
+  "name": "Text",
+  "description": "Text that takes the width it is given and wraps. The role sets the size and the weight; a caption uses the secondary color.",
+  "size": {
+    "width": 320,
+    "height": 24
+  },
+  "sizing": {
+    "width": "fill",
+    "height": "hug"
+  },
+  "preview": {
+    "text": "Text",
+    "role": "body"
+  },
+  "template": {
+    "type": "frame",
+    "name": "text",
+    "children": [
+      {
+        "type": "text",
+        "name": "text",
+        "text": {
+          "$field": "text",
+          "default": "Text"
+        },
+        "color": {
+          "$if": {
+            "$eq": ["role", "caption"]
+          },
+          "then": {
+            "$token": "on-surface-variant"
+          },
+          "else": {
+            "$token": "on-surface"
+          }
+        },
+        "font": {
+          "size": {
+            "$switch": "role",
+            "cases": {
+              "display": {
+                "$token": "type-display"
+              },
+              "title": {
+                "$token": "type-title"
+              },
+              "body": {
+                "$token": "type-body"
+              },
+              "label": {
+                "$token": "type-label"
+              },
+              "caption": {
+                "$token": "type-caption"
+              }
+            },
+            "default": {
+              "$token": "type-body"
+            }
+          },
+          "weight": {
+            "$switch": "role",
+            "cases": {
+              "display": 700,
+              "title": 600,
+              "body": 400,
+              "label": 500,
+              "caption": 400
+            },
+            "default": 400
+          },
+          "lineHeight": 1.35
+        },
+        "width": "fill"
+      }
+    ]
+  }
+}

@@ -32,7 +32,7 @@ import {
 } from './changeText';
 import { REVIEW_KEYS, type DecisionValue } from './DecisionControl';
 import { Flag } from './Flag';
-import { DecisionCounts } from './ProposalRow';
+import { LevelCounts } from './ProposalRow';
 import { changeBadge, levelBadge } from './RevisedFlag';
 import { ReviewRow } from './ReviewRow';
 import {
@@ -45,7 +45,7 @@ import {
   rowPositions,
   type LevelRow,
 } from './levelRows';
-import { useDecide, useReviewNames, useReviewNavigate } from './useReview';
+import { useDecidable, useDecide, useReviewNames, useReviewNavigate } from './useReview';
 import { useReviewCommands } from './useReviewCommands';
 import {
   drawnRange,
@@ -281,6 +281,7 @@ export function activeFilterConditions(f: ReviewFiltersState): readonly boolean[
  */
 export function ReviewFilters({ names }: { readonly names: ReviewNames }) {
   const { review, session } = useEditor();
+  const decidable = useDecidable();
   // The checkbox only exists with a perspective open.
   const openPerspective = session.perspective.id.value;
   const perspectiveName =
@@ -317,26 +318,28 @@ export function ReviewFilters({ names }: { readonly names: ReviewNames }) {
           </Button>
         )}
       >
-        <Segmented
-          label={t('review.filter.decision')}
-          value={filters.decision}
-          onSelect={(decision) => review.setFilters({ decision })}
-          items={[
-            { id: 'all', label: t('review.filter.all', { count: counts.total }) },
-            {
-              id: 'undecided',
-              label: t('review.filter.undecided', { count: counts.undecided }),
-            },
-            {
-              id: 'accepted',
-              label: t('review.filter.accepted', { count: counts.accepted }),
-            },
-            {
-              id: 'rejected',
-              label: t('review.filter.rejected', { count: counts.rejected }),
-            },
-          ]}
-        />
+        {decidable && (
+          <Segmented
+            label={t('review.filter.decision')}
+            value={filters.decision}
+            onSelect={(decision) => review.setFilters({ decision })}
+            items={[
+              { id: 'all', label: t('review.filter.all', { count: counts.total }) },
+              {
+                id: 'undecided',
+                label: t('review.filter.undecided', { count: counts.undecided }),
+              },
+              {
+                id: 'accepted',
+                label: t('review.filter.accepted', { count: counts.accepted }),
+              },
+              {
+                id: 'rejected',
+                label: t('review.filter.rejected', { count: counts.rejected }),
+              },
+            ]}
+          />
+        )}
         <span class="review-chips" role="group" aria-label={t('review.filter.type')}>
           {CHANGE_TYPES.map((type) => (
             <Chip
@@ -429,18 +432,29 @@ export function ReviewFilters({ names }: { readonly names: ReviewNames }) {
  */
 function ShortcutFooter() {
   const { review } = useEditor();
+  const decidable = useDecidable();
   const compact = useMediaQuery(`(max-width: ${BREAKPOINTS.compact}px)`);
-  const all: readonly [string, string][] = [
-    [REVIEW_KEYS.accept, t('review.accept')],
-    [REVIEW_KEYS.reject, t('review.reject')],
-    [REVIEW_KEYS.nextPending, t('review.nextPending')],
-    [REVIEW_KEYS.nextConflict, t('review.nextConflict')],
-    [REVIEW_KEYS.toggleView, t('review.view.toggle')],
-    [
-      REVIEW_KEYS.apply,
-      t(review.derived.canConclude.value ? 'review.concludeShort' : 'review.applyShort'),
-    ],
-  ];
+  // A history session decides and applies nothing: only the navigation keys are offered.
+  const all: readonly [string, string][] = decidable
+    ? [
+        [REVIEW_KEYS.accept, t('review.accept')],
+        [REVIEW_KEYS.reject, t('review.reject')],
+        [REVIEW_KEYS.nextPending, t('review.nextPending')],
+        [REVIEW_KEYS.nextConflict, t('review.nextConflict')],
+        [REVIEW_KEYS.toggleView, t('review.view.toggle')],
+        [
+          REVIEW_KEYS.apply,
+          t(
+            review.derived.canConclude.value
+              ? 'review.concludeShort'
+              : 'review.applyShort',
+          ),
+        ],
+      ]
+    : [
+        [REVIEW_KEYS.nextConflict, t('review.nextConflict')],
+        [REVIEW_KEYS.toggleView, t('review.view.toggle')],
+      ];
   const items = compact ? all.slice(0, 3) : all;
   return (
     <div
@@ -494,6 +508,7 @@ export function ReviewLevels() {
   const p = d.proposal.value;
   const tree = d.tree.value;
   const decide = useDecide();
+  const decidable = useDecidable();
   const navigate = useReviewNavigate();
   const scroller = useRef<HTMLDivElement>(null);
   // A mouse press on a row button leaves the focus on the tree (#2160).
@@ -746,14 +761,14 @@ export function ReviewLevels() {
         summary={
           summary && (
             <>
-              <DecisionCounts
+              <LevelCounts
                 undecided={summary.undecided}
                 accepted={summary.accepted}
                 rejected={summary.rejected}
               />
-              {p.changes.length > LARGE_PROPOSAL && row.target.level === 'image' && (
-                <ProgressBar summary={summary} />
-              )}
+              {decidable &&
+                p.changes.length > LARGE_PROPOSAL &&
+                row.target.level === 'image' && <ProgressBar summary={summary} />}
             </>
           )
         }

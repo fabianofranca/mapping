@@ -1,0 +1,46 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "card",
+  "name": "Card",
+  "description": "A rounded area on the raised color with 16 of padding and a column of content inside.",
+  "size": {
+    "width": 320,
+    "height": 96
+  },
+  "sizing": {
+    "width": "fill",
+    "height": "hug"
+  },
+  "template": {
+    "type": "frame",
+    "name": "card",
+    "layout": {
+      "type": "column",
+      "padding": {
+        "$token": "space-16"
+      }
+    },
+    "fill": {
+      "$token": "surface-variant"
+    },
+    "cornerRadius": {
+      "$token": "radius-md"
+    },
+    "children": [
+      {
+        "type": "slot",
+        "id": "content",
+        "name": "content",
+        "width": "fill",
+        "height": "hug",
+        "layout": {
+          "type": "column",
+          "gap": {
+            "$token": "space-8"
+          }
+        }
+      }
+    ]
+  }
+}

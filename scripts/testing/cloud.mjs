@@ -1538,6 +1538,7 @@ export const TOOL_WINDOW_IDS = [
   'proposals',
   'notices',
   'comments',
+  'history',
   'catalog',
 ];
 

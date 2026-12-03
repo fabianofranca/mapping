@@ -1,9 +1,10 @@
 // Workspace files that each MCP release publishes along with `mapping-mcp.js`
 // (stage #681, decision 1; stage #735, decision 1): `setup.sh`, `SKILL.md` (the `spec-author` skill),
 // `AGENTS.mapping.md` (the managed block of `examples/workspace/AGENTS.md`), `watch-comments.mjs`
-// (the conversation watcher) and `watch-conversations.SKILL.md` (the `watch-conversations` skill; plain
-// `SKILL.md` stays the `spec-author` one, which older `setup.sh` copies download under that name),
-// each with its `.sha256` (stage #1879, decision 7).
+// (the conversation watcher), `watch-conversations.SKILL.md` (the `watch-conversations` skill; plain
+// `SKILL.md` stays the `spec-author` one, which older `setup.sh` copies download under that name) and
+// `screen-builder.SKILL.md` (the `screen-builder` skill, stage #3584), each with its `.sha256`
+// (stage #1879, decision 7).
 // The three publishing jobs (snapshot, rc and stable) use this script, without repeating the list.
 //   node scripts/release/workspaceAssets.mjs <output folder> [--root <repository root>]
 // Prints the files written, one per line, with the output folder in front. Node only, no
@@ -28,6 +29,7 @@ export const WORKSPACE_SOURCES = [
   AGENTS_PATH,
   'examples/workspace/watch-comments.mjs',
   'examples/workspace/.agents/skills/watch-conversations/SKILL.md',
+  'examples/workspace/.agents/skills/screen-builder/SKILL.md',
 ];
 
 /** How many times `needle` appears in `text`. */
@@ -80,6 +82,7 @@ export function buildWorkspaceAssets(outDir, root) {
     ['AGENTS.mapping.md', `${extractBlock(readSource(root, WORKSPACE_SOURCES[2]))}\n`],
     ['watch-comments.mjs', readSource(root, WORKSPACE_SOURCES[3])],
     ['watch-conversations.SKILL.md', readSource(root, WORKSPACE_SOURCES[4])],
+    ['screen-builder.SKILL.md', readSource(root, WORKSPACE_SOURCES[5])],
   ];
   mkdirSync(outDir, { recursive: true });
   const written = [];

@@ -15,7 +15,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 // @ts-expect-error .mjs module without type declarations
-import { readQuota, runGroup } from '../../scripts/ci/runnerSteps.mjs';
+import { readQuota, runGroup, timeoutOnlyFiles } from '../../scripts/ci/runnerSteps.mjs';
 
 const SCRIPT = path.resolve('scripts/ci/runnerSteps.mjs');
 
@@ -46,9 +46,14 @@ if (s.killSelf) process.kill(process.pid, 'SIGKILL');
 process.exit(s.exit ?? 0);
 `;
 
-const GATE = `import { appendFileSync, writeFileSync } from 'node:fs';
+const GATE = `import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 const name = process.argv[2];
 appendFileSync(process.env.MARKER, name + '\\n');
+const runs = readFileSync(process.env.MARKER, 'utf8').split('\\n').filter((l) => l === name).length;
+if (process.env.GATE_FLAKY === name && runs <= Number(process.env.GATE_FLAKY_RUNS ?? 1)) {
+  console.log(process.env.GATE_OUT);
+  process.exit(1);
+}
 console.log('gate ' + name + ' running');
 if (process.env.GATE_WRITE === name) writeFileSync('notes/b.txt', 'rewritten\\n');
 if (process.env.GATE_FAIL === name) {
@@ -192,6 +197,16 @@ function invoke(args: string[], env: Record<string, string> = {}): Result {
   }
   return { out: r.stdout.trim(), err: r.stderr.trim(), code: r.status ?? -1, json };
 }
+
+/** A Vitest "Failed Tests" section with these blocks (`<test id>\n<error line>`). */
+function failed(...blocks: string[]): string {
+  const bar = '\u23af'.repeat(7);
+  return `${bar} Failed Tests ${blocks.length} ${bar}\n\n${blocks.map((b) => ` FAIL  ${b}\n\n`).join('')}`;
+}
+
+const SLOW_A = 'tests/tooling/a.test.ts > guide > slow\nError: Test timed out in 5000ms.';
+const SLOW_B = '|model| tests/model/b.test.ts > hook\nError: Hook timed out in 10000ms.';
+const WRONG = 'tests/tooling/c.test.ts > wrong\nAssertionError: expected 1 to be 2';
 
 function gatesRun(): string[] {
   return existsSync(marker)
@@ -414,6 +429,28 @@ describe('runnerSteps.mjs (RP3, decision 20)', () => {
     const gates = readFileSync(path.join(jobDir, 'gates-1.log'), 'utf8');
     expect(gates).toContain('gate lint running');
     expect(gates).toContain('failing line 40');
+  });
+
+  it('npm test failing only on timeouts runs once more and reports flaky: <files>; a second failure is a gates failure', () => {
+    scenario(1, { stream: ok(), bypass: '' });
+    const r = steps(1, [], { GATE_FLAKY: 'test', GATE_OUT: failed(SLOW_B, SLOW_A) });
+    expect(r.json).toMatchObject({
+      step: 'done',
+      flaky: 'tests/model/b.test.ts, tests/tooling/a.test.ts',
+    });
+    expect(gatesRun()).toEqual(['lint', 'typecheck', 'test', 'test', 'build']);
+    rmSync(marker);
+    scenario(2, { stream: ok(), bypass: '' });
+    const again = { GATE_FLAKY: 'test', GATE_FLAKY_RUNS: '2', GATE_OUT: failed(SLOW_A) };
+    expect(steps(2, [], again).json).toMatchObject({ step: 'gates', result: 'failed' });
+    expect(gatesRun()).toEqual(['lint', 'typecheck', 'test', 'test']);
+  });
+
+  it('timeoutOnlyFiles is null unless a Failed Tests section holds only timeouts', () => {
+    expect(timeoutOnlyFiles(failed(SLOW_A, SLOW_A))).toEqual(['tests/tooling/a.test.ts']);
+    const suites = failed(SLOW_A).replace('Tests', 'Suites');
+    for (const out of ['', failed(WRONG), failed(SLOW_A, WRONG), suites])
+      expect(timeoutOnlyFiles(out), out).toBeNull();
   });
 
   it('two runs sum the usage and keep the first quota before and the last after', () => {

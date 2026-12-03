@@ -1,0 +1,128 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "switch",
+  "name": "Switch",
+  "description": "The label and a track 52 × 32 with a round thumb: on the primary color with the thumb at the end, or off with an outline and the thumb at the start.",
+  "size": {
+    "width": 320,
+    "height": 48
+  },
+  "minSize": {
+    "width": 120,
+    "height": 48
+  },
+  "sizing": {
+    "width": "fill",
+    "height": "hug"
+  },
+  "preview": {
+    "label": "Label",
+    "checked": "off"
+  },
+  "template": {
+    "type": "frame",
+    "name": "switch",
+    "layout": {
+      "type": "row",
+      "align": "center",
+      "gap": {
+        "$token": "space-12"
+      },
+      "padding": [
+        {
+          "$token": "space-8"
+        },
+        0
+      ]
+    },
+    "minHeight": 48,
+    "children": [
+      {
+        "type": "text",
+        "name": "label",
+        "text": {
+          "$field": "label",
+          "default": "Label"
+        },
+        "color": {
+          "$token": "on-surface"
+        },
+        "font": {
+          "size": {
+            "$token": "type-body"
+          },
+          "weight": 400,
+          "lineHeight": 1.35
+        },
+        "width": "fill"
+      },
+      {
+        "type": "frame",
+        "name": "track",
+        "width": 52,
+        "height": 32,
+        "layout": {
+          "type": "none"
+        },
+        "fill": {
+          "$if": {
+            "$eq": ["checked", "on"]
+          },
+          "then": {
+            "$token": "primary"
+          },
+          "else": {
+            "$token": "surface-variant"
+          }
+        },
+        "stroke": {
+          "color": {
+            "$if": {
+              "$eq": ["checked", "on"]
+            },
+            "then": {
+              "$token": "primary"
+            },
+            "else": {
+              "$token": "outline"
+            }
+          },
+          "width": 2
+        },
+        "cornerRadius": {
+          "$token": "radius-full"
+        },
+        "children": [
+          {
+            "type": "ellipse",
+            "name": "thumb",
+            "width": 20,
+            "height": 20,
+            "anchors": {
+              "centerY": true,
+              "left": {
+                "$if": {
+                  "$eq": ["checked", "on"]
+                },
+                "then": 28,
+                "else": 6
+              }
+            },
+            "fill": {
+              "$if": {
+                "$eq": ["checked", "on"]
+              },
+              "then": {
+                "$token": "on-primary"
+              },
+              "else": {
+                "$token": "outline"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

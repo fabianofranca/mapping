@@ -1,0 +1,48 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "icon-button",
+  "name": "Icon button",
+  "description": "A 44 × 44 round area with a 24 × 24 icon centered.",
+  "size": {
+    "width": 44,
+    "height": 44
+  },
+  "minSize": {
+    "width": 44,
+    "height": 44
+  },
+  "sizing": {
+    "width": 44,
+    "height": 44
+  },
+  "preview": {
+    "icon": "add"
+  },
+  "template": {
+    "type": "frame",
+    "name": "icon button",
+    "layout": {
+      "type": "row",
+      "align": "center",
+      "justify": "center"
+    },
+    "cornerRadius": {
+      "$token": "radius-full"
+    },
+    "children": [
+      {
+        "type": "icon",
+        "name": {
+          "$field": "icon",
+          "default": "add"
+        },
+        "color": {
+          "$token": "on-surface"
+        },
+        "width": 24,
+        "height": 24
+      }
+    ]
+  }
+}

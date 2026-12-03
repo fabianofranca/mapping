@@ -1,0 +1,94 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "search-field",
+  "name": "Search field",
+  "description": "A fully round box 44 high on the raised color: a search icon and the text, or the placeholder in the secondary color.",
+  "size": {
+    "width": 320,
+    "height": 44
+  },
+  "minSize": {
+    "width": 120,
+    "height": 44
+  },
+  "sizing": {
+    "width": "fill",
+    "height": 44
+  },
+  "preview": {
+    "placeholder": "Search",
+    "value": ""
+  },
+  "template": {
+    "type": "frame",
+    "name": "search field",
+    "layout": {
+      "type": "row",
+      "align": "center",
+      "gap": {
+        "$token": "space-8"
+      },
+      "padding": [
+        0,
+        {
+          "$token": "space-16"
+        }
+      ]
+    },
+    "fill": {
+      "$token": "surface-variant"
+    },
+    "cornerRadius": {
+      "$token": "radius-full"
+    },
+    "children": [
+      {
+        "type": "icon",
+        "name": "search",
+        "color": {
+          "$token": "on-surface-variant"
+        },
+        "width": 24,
+        "height": 24
+      },
+      {
+        "type": "text",
+        "name": "value",
+        "text": {
+          "$if": {
+            "$has": "value"
+          },
+          "then": {
+            "$field": "value"
+          },
+          "else": {
+            "$field": "placeholder",
+            "default": "Search"
+          }
+        },
+        "color": {
+          "$if": {
+            "$has": "value"
+          },
+          "then": {
+            "$token": "on-surface"
+          },
+          "else": {
+            "$token": "on-surface-variant"
+          }
+        },
+        "font": {
+          "size": {
+            "$token": "type-body"
+          },
+          "weight": 400,
+          "lineHeight": 1.35,
+          "maxLines": 1,
+          "ellipsis": true
+        },
+        "width": "fill"
+      }
+    ]
+  }
+}

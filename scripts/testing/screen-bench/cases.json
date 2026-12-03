@@ -1,0 +1,82 @@
+[
+  {
+    "id": "w1",
+    "kind": "request",
+    "request": "an order list with search and a filter",
+    "expectedStates": ["empty", "loading", "error"]
+  },
+  {
+    "id": "w2",
+    "kind": "request",
+    "request": "sign in with email and password",
+    "expectedStates": ["error"]
+  },
+  {
+    "id": "w3",
+    "kind": "request",
+    "request": "profile settings with sections",
+    "expectedStates": ["loading", "error"]
+  },
+  {
+    "id": "w4",
+    "kind": "request",
+    "request": "an empty cart",
+    "expectedStates": []
+  },
+  {
+    "id": "w5",
+    "kind": "request",
+    "request": "a form with a validation error",
+    "expectedStates": []
+  },
+  {
+    "id": "r1",
+    "kind": "reference",
+    "reference": {
+      "name": "Notification settings",
+      "drawnWith": "ui",
+      "operations": "references/ref-r1.operations.json"
+    },
+    "expectedStates": []
+  },
+  {
+    "id": "r2",
+    "kind": "reference",
+    "reference": {
+      "name": "Product details",
+      "drawnWith": "ui",
+      "operations": "references/ref-r2.operations.json"
+    },
+    "expectedStates": []
+  },
+  {
+    "id": "r3",
+    "kind": "reference",
+    "reference": {
+      "name": "Inbox",
+      "drawnWith": "blocks",
+      "operations": "references/ref-r3.operations.json"
+    },
+    "expectedStates": []
+  },
+  {
+    "id": "r4",
+    "kind": "reference",
+    "reference": {
+      "name": "New contact",
+      "drawnWith": "blocks",
+      "operations": "references/ref-r4.operations.json"
+    },
+    "expectedStates": []
+  },
+  {
+    "id": "r5",
+    "kind": "reference",
+    "reference": {
+      "name": "Dashboard",
+      "drawnWith": "notes",
+      "operations": "references/ref-r5.operations.json"
+    },
+    "expectedStates": []
+  }
+]

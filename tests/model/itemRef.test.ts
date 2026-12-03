@@ -89,7 +89,10 @@ describe('shortCode', () => {
   it('is memoized per project', () => {
     const p = sampleProject();
     expect(shortCodes(p, 'm')).toBe(shortCodes(p, 'm'));
-    expect(shortCodes({ ...p }, 'm')).not.toBe(shortCodes(p, 'm'));
+    // A version that adds nothing derives the same codes; one that adds an id gets codes of its own.
+    const added = { ...p, markings: [...p.markings, { ...p.markings[0]!, id: 'M-new' }] };
+    expect(shortCodes(added, 'm')).not.toBe(shortCodes(p, 'm'));
+    expect(shortCodes(added, 'm').get('M-new')).toBe('mnew');
   });
 });
 

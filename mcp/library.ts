@@ -1,3 +1,4 @@
+import { checkpoint } from './cancel';
 import { readFile, readdir, realpath, stat } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { NOTES_LIBRARY } from '../libraries/notes';
@@ -435,12 +436,16 @@ export async function validateLibraryTool(
   },
   summarize: (spec: Spec) => Json,
   formatChecks: typeof PluginIssues,
+  signal?: AbortSignal,
 ): Promise<Json> {
+  await checkpoint(signal);
   const pkg = await readPackage(roots, args.path);
   const previous =
     args.previous === undefined
       ? undefined
       : await readPreviousSpec(roots, args.previous);
+  // Between reading and validating (decision 11): the validation itself is not stepped.
+  await checkpoint(signal);
   const report = await checkedLibrary(roots, pkg, previous, args.level, formatChecks);
   const errors = report.errors.map(issueView);
   // Document in an external repository: outside the package, it is checked here (a warning, never an error).

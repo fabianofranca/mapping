@@ -1,0 +1,278 @@
+[
+  {
+    "op": "add_container",
+    "as": "$team",
+    "name": "Team",
+    "width": 1280,
+    "height": 800,
+    "background": "#F2F3F5"
+  },
+  {
+    "op": "create_marking",
+    "as": "$t_pane",
+    "container": "$team",
+    "annotation": {
+      "type": "blocks/pane"
+    }
+  },
+  {
+    "op": "create_marking",
+    "as": "$t_head",
+    "annotation": {
+      "type": "blocks/header",
+      "values": {
+        "heading": "Team"
+      }
+    },
+    "inside": "$t_pane",
+    "slot": "body"
+  },
+  {
+    "op": "create_marking",
+    "as": "$t_search",
+    "annotation": {
+      "type": "blocks/input",
+      "values": {
+        "caption": "Search",
+        "hint": "Search members"
+      }
+    },
+    "inside": "$t_pane",
+    "slot": "body"
+  },
+  {
+    "op": "create_marking",
+    "as": "$t_list",
+    "annotation": {
+      "type": "blocks/stack"
+    },
+    "inside": "$t_pane",
+    "slot": "body"
+  },
+  {
+    "op": "create_marking",
+    "as": "$t_row0",
+    "annotation": {
+      "type": "blocks/entry",
+      "values": {
+        "main": "Amara Okafor",
+        "detail": "Owner"
+      }
+    },
+    "inside": "$t_list"
+  },
+  {
+    "op": "create_marking",
+    "as": "$t_rule0",
+    "annotation": {
+      "type": "blocks/rule"
+    },
+    "inside": "$t_list"
+  },
+  {
+    "op": "create_marking",
+    "as": "$t_row1",
+    "annotation": {
+      "type": "blocks/entry",
+      "values": {
+        "main": "Jonas Berg",
+        "detail": "Designer"
+      }
+    },
+    "inside": "$t_list"
+  },
+  {
+    "op": "create_marking",
+    "as": "$t_rule1",
+    "annotation": {
+      "type": "blocks/rule"
+    },
+    "inside": "$t_list"
+  },
+  {
+    "op": "create_marking",
+    "as": "$t_row2",
+    "annotation": {
+      "type": "blocks/entry",
+      "values": {
+        "main": "Lucia Torres",
+        "detail": "Engineer"
+      }
+    },
+    "inside": "$t_list"
+  },
+  {
+    "op": "create_marking",
+    "as": "$t_invite",
+    "annotation": {
+      "type": "blocks/action",
+      "values": {
+        "caption": "Invite member",
+        "tone": "solid"
+      }
+    },
+    "inside": "$t_pane",
+    "slot": "body"
+  },
+  {
+    "op": "add_container",
+    "as": "$empty",
+    "name": "Team — empty",
+    "width": 1280,
+    "height": 800,
+    "background": "#F2F3F5",
+    "variantOf": "$team"
+  },
+  {
+    "op": "create_marking",
+    "as": "$e_pane",
+    "container": "$empty",
+    "annotation": {
+      "type": "blocks/pane"
+    }
+  },
+  {
+    "op": "create_marking",
+    "as": "$e_head",
+    "annotation": {
+      "type": "blocks/header",
+      "values": {
+        "heading": "Team"
+      }
+    },
+    "inside": "$e_pane",
+    "slot": "body"
+  },
+  {
+    "op": "create_marking",
+    "as": "$e_copy",
+    "annotation": {
+      "type": "blocks/copy",
+      "values": {
+        "words": "No members yet. Invite people to start working together.",
+        "scale": "normal"
+      }
+    },
+    "inside": "$e_pane",
+    "slot": "body"
+  },
+  {
+    "op": "create_marking",
+    "as": "$e_invite",
+    "annotation": {
+      "type": "blocks/action",
+      "values": {
+        "caption": "Invite member",
+        "tone": "solid"
+      }
+    },
+    "inside": "$e_pane",
+    "slot": "body"
+  },
+  {
+    "op": "add_container",
+    "as": "$loading",
+    "name": "Team — loading",
+    "width": 1280,
+    "height": 800,
+    "background": "#F2F3F5",
+    "variantOf": "$team"
+  },
+  {
+    "op": "create_marking",
+    "as": "$l_pane",
+    "container": "$loading",
+    "annotation": {
+      "type": "blocks/pane"
+    }
+  },
+  {
+    "op": "create_marking",
+    "as": "$l_head",
+    "annotation": {
+      "type": "blocks/header",
+      "values": {
+        "heading": "Team"
+      }
+    },
+    "inside": "$l_pane",
+    "slot": "body"
+  },
+  {
+    "op": "create_marking",
+    "as": "$l_search",
+    "annotation": {
+      "type": "blocks/input",
+      "values": {
+        "caption": "Search",
+        "hint": "Search members"
+      }
+    },
+    "inside": "$l_pane",
+    "slot": "body"
+  },
+  {
+    "op": "create_marking",
+    "as": "$l_load",
+    "annotation": {
+      "type": "blocks/loader"
+    },
+    "inside": "$l_pane",
+    "slot": "body"
+  },
+  {
+    "op": "add_container",
+    "as": "$error",
+    "name": "Team — error",
+    "width": 1280,
+    "height": 800,
+    "background": "#F2F3F5",
+    "variantOf": "$team"
+  },
+  {
+    "op": "create_marking",
+    "as": "$x_pane",
+    "container": "$error",
+    "annotation": {
+      "type": "blocks/pane"
+    }
+  },
+  {
+    "op": "create_marking",
+    "as": "$x_head",
+    "annotation": {
+      "type": "blocks/header",
+      "values": {
+        "heading": "Team"
+      }
+    },
+    "inside": "$x_pane",
+    "slot": "body"
+  },
+  {
+    "op": "create_marking",
+    "as": "$x_alert",
+    "annotation": {
+      "type": "blocks/alert",
+      "values": {
+        "words": "Couldn't load the team. Check your connection and try again.",
+        "kind": "problem"
+      }
+    },
+    "inside": "$x_pane",
+    "slot": "body"
+  },
+  {
+    "op": "create_marking",
+    "as": "$x_retry",
+    "annotation": {
+      "type": "blocks/action",
+      "values": {
+        "caption": "Try again",
+        "tone": "outline"
+      }
+    },
+    "inside": "$x_pane",
+    "slot": "body"
+  }
+]

@@ -20,8 +20,10 @@ import { SHORTCUT_LABELS } from './shortcuts';
  * icons show, with tooltips (`compact`).
  */
 export function ViewEditToggle() {
-  const { store, ui } = useEditor();
+  const { store, ui, open } = useEditor();
   const locked = store.locked.value;
+  // A past version (the History view) says so; any other lock keeps its own reason.
+  const lockedTip = open.history ? t('history.editLocked') : t('editor.editLocked');
   return (
     <Segmented
       compact
@@ -34,7 +36,7 @@ export function ViewEditToggle() {
           icon: 'edit',
           showLabel: true,
           disabled: locked,
-          ...(locked ? { tooltip: t('editor.editLocked') } : {}),
+          ...(locked ? { tooltip: lockedTip } : {}),
         },
       ]}
       value={ui.editing.value ? 'edit' : 'view'}

@@ -112,6 +112,11 @@ function resizeFocused(dx: number, dy: number): void {
   resizeToolWindow(side, size + delta * RESIZE_STEP, spaceFor(el, side));
 }
 
+/** The shortcuts that decide or apply, which a read-only review does not have. */
+function decisionKey(shortcut: ReviewShortcut): boolean {
+  return shortcut.kind === 'decide' || shortcut.kind === 'apply';
+}
+
 /**
  * Keyboard shortcuts. Open dialogs handle their own keyboard (Esc).
  * The listener is subscribed once; `dialogs` points to the current version.
@@ -345,7 +350,7 @@ export function useEditorShortcuts(
     };
 
     /** Review shortcuts (HANDOFF-PROPOSALS 6): they act on the selected level. */
-    const runReview = (shortcut: ReviewShortcut) => {
+    const dispatchReview = (shortcut: ReviewShortcut) => {
       switch (shortcut.kind) {
         case 'decide': {
           const target = review.selected.peek();
@@ -367,6 +372,12 @@ export function useEditorShortcuts(
           void reviewRef.current.apply();
           return;
       }
+    };
+
+    const runReview = (shortcut: ReviewShortcut) => {
+      // A History comparison is read-only: its decision keys do nothing.
+      if (decisionKey(shortcut) && !review.decidable.peek()) return;
+      dispatchReview(shortcut);
     };
 
     // The arrows move the selection: pressing and releasing is one gesture; holding adds steps in the same gesture.
