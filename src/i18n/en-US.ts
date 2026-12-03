@@ -1544,6 +1544,9 @@ export const enUS = {
   'shortcuts.key.pinch': 'pinch',
   'shortcuts.key.drag': 'drag',
   'shortcuts.key.doubleClick': 'double click',
+  'history.proposal.title': '{a} → {b}',
+  'history.uncommitted': 'Uncommitted changes',
+  'history.root': 'Empty project',
 };
 
 /** Every dictionary has exactly the keys of the en-US one. */

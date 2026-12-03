@@ -1,0 +1,590 @@
+import { batch, computed, effect, signal, type ReadonlySignal } from '@preact/signals';
+import { changeType, computeChanges, type ChangeType, type Project } from '../model';
+import type { DirectoryHandleLike } from '../storage/folder';
+import type { GitUnsupportedReason } from '../storage/git/errors';
+import {
+  createHistoryWalk,
+  resolveProjectTree,
+  shortHash,
+  type HistoryEntry,
+  type HistoryWalk,
+} from '../storage/git/history';
+import type { Inflate } from '../storage/git/inflate';
+import { openGitRepo, type GitRepo } from '../storage/git/repo';
+import type { SnapshotFiles } from '../storage/git/snapshotStorage';
+import type { GitRepoFolders, RepoFolderResult } from '../storage/gitRepoFolders';
+import { reportError } from '../utils/report';
+import {
+  EMPTY_ID,
+  WORKING_ID,
+  emptyLike,
+  readHistoryProject,
+  type HistorySource,
+  type HistoryTarget,
+} from './historySession';
+
+export { historyProposalId } from './historySession';
+export type { HistorySource, HistoryTarget } from './historySession';
+
+// The History state (stage #3219, GH3, decisions 3, 4, 7, 10 and 11): the repository's connection,
+// the listed rows and their summaries (computed in the background, one at a time, cached by the
+// pair of `mapping.json` blobs), Uncommitted changes, and the selection of one or two rows. UI
+// state only: nothing here writes to the project, to `.git` or to this browser. The History view's
+// session is opened from `target` by `openHistorySession`.
+
+/** The repository folder is not usable, or is ready. */
+export type HistoryConnection =
+  | { readonly status: 'idle' }
+  | { readonly status: 'connecting' }
+  | { readonly status: 'ready' }
+  /** No `.git` in the project folder and no repository folder connected for this project. */
+  | { readonly status: 'no-folder' }
+  /** The connected folder needs the read permission again (a click). */
+  | { readonly status: 'permission' }
+  | { readonly status: 'no-repo' }
+  | { readonly status: 'not-inside' }
+  | { readonly status: 'unsupported'; readonly reason: GitUnsupportedReason }
+  /** An unexpected failure reading the repository. */
+  | { readonly status: 'error' };
+
+export type ChangeCounts = Readonly<Record<ChangeType, number>>;
+
+/** What a row says about its commit: the counts by change type, or why they are missing. */
+export type RowSummary =
+  | { readonly status: 'pending' }
+  | { readonly status: 'ready'; readonly counts: ChangeCounts; readonly total: number }
+  /** The project cannot be read at this commit: the row cannot be selected. `reason` is for the tooltip. */
+  | { readonly status: 'unreadable'; readonly reason: string }
+  /** The commit reads, but its parent does not: there is nothing to compare it with. */
+  | { readonly status: 'unknown' };
+
+export type UncommittedState =
+  | { readonly status: 'none' }
+  | { readonly status: 'changes'; readonly counts: ChangeCounts; readonly total: number };
+
+/** The selected rows, newest first: keys are commit hashes, or `working` for Uncommitted changes. */
+export type HistorySelection =
+  | { readonly kind: 'none' }
+  | { readonly kind: 'rows'; readonly keys: readonly string[] }
+  /** "Changes in this commit": the first parent against the commit. */
+  | { readonly kind: 'changes'; readonly key: string };
+
+export interface GitHistory {
+  readonly connection: ReadonlySignal<HistoryConnection>;
+  /** Looks for the repository (the project folder itself, then the connected folder) and lists it. */
+  connect(): Promise<void>;
+  /** "Connect repository…": the picker, only from a click. */
+  pick(): Promise<void>;
+  /** "Allow reading the repository": renews the permission, only from a click, then connects. */
+  allow(): Promise<void>;
+  /** The repository once `connection` is `ready`. */
+  repo(): GitRepo | null;
+  /** The listed rows, newest first; "Load more" appends. */
+  readonly rows: ReadonlySignal<readonly HistoryEntry[]>;
+  /** Every commit was walked. */
+  readonly done: ReadonlySignal<boolean>;
+  /** The walk reached the edge of a shallow clone. */
+  readonly shallow: ReadonlySignal<boolean>;
+  loadMore(): Promise<void>;
+  /** Each row's summary, by commit hash. A row that is not in the map is `pending`. */
+  readonly summaries: ReadonlySignal<ReadonlyMap<string, RowSummary>>;
+  readonly uncommitted: ReadonlySignal<UncommittedState>;
+  readonly selection: ReadonlySignal<HistorySelection>;
+  /**
+   * A click selects `key`; with `additive` (Ctrl/⌘), it adds a second row, takes out a selected one
+   * or, with two, replaces the older. `false` when the key is not a row or the commit cannot be read.
+   */
+  select(key: string, additive?: boolean): boolean;
+  /** "Changes in this commit". */
+  selectChanges(key: string): boolean;
+  clearSelection(): void;
+  /** What the History view shows for the selection; `null` with none. */
+  readonly target: ReadonlySignal<HistoryTarget | null>;
+  /** Resolves when the summaries and Uncommitted changes have caught up. */
+  idle(): Promise<void>;
+  dispose(): void;
+}
+
+export interface GitHistoryDeps {
+  /** `project.id`: keys the connected repository folder. */
+  readonly projectId: string;
+  /** The open project's folder. */
+  readonly projectHandle: DirectoryHandleLike;
+  readonly folders: GitRepoFolders;
+  /** Defaults to the native `DecompressionStream`. */
+  readonly inflate?: Inflate;
+  /** The open project (the committed one): Uncommitted changes follows it. */
+  readonly openProject: ReadonlySignal<Project | null>;
+  /** The open project's images and library packages, read through its storage. */
+  readonly workingFiles: SnapshotFiles;
+  /** Milliseconds Uncommitted changes waits after a change of the open project. Default 400. */
+  readonly delay?: number;
+  readonly now?: () => string;
+}
+
+const PROJECT_CACHE = 8;
+const NO_COUNTS: ChangeCounts = {
+  created: 0,
+  removed: 0,
+  moved: 0,
+  changed: 0,
+  replaced: 0,
+};
+
+/** A date as ISO 8601, from a commit's seconds since the epoch. */
+const isoOf = (seconds: number): string => new Date(seconds * 1000).toISOString();
+
+/**
+ * The keys after a click on `key`: a plain click selects it alone; with Ctrl/⌘ it adds a second
+ * row, takes out a selected one or, with two selected, replaces the older (the lower row).
+ */
+function nextKeys(keys: readonly string[], key: string, additive: boolean): string[] {
+  if (!additive || keys.length === 0) return [key];
+  if (keys.includes(key)) return keys.filter((k) => k !== key);
+  if (keys.length === 1) return [...keys, key];
+  return [keys[0] as string, key];
+}
+
+type Opened = { readonly repo: GitRepo } | { readonly refused: HistoryConnection };
+
+/** The repository in a folder, or why it cannot be read. */
+async function openRepoAt(
+  root: DirectoryHandleLike,
+  inflate: Inflate | undefined,
+): Promise<Opened> {
+  const opened = await openGitRepo(root, inflate === undefined ? {} : { inflate });
+  if (opened.status === 'none') return { refused: { status: 'no-repo' } };
+  if (opened.status === 'unsupported') {
+    return { refused: { status: 'unsupported', reason: opened.reason } };
+  }
+  return { repo: opened.repo };
+}
+
+/** The row as a side of the history. */
+export function sourceOfEntry(entry: HistoryEntry): HistorySource {
+  return {
+    id: shortHash(entry.hash),
+    tree: entry.projectTree,
+    author: entry.commit.author.name,
+    at: isoOf(entry.commit.author.timestamp),
+  };
+}
+
+/** The first parent of a row, or `'empty'` when it has none to compare with. */
+function parentSource(entry: HistoryEntry): HistorySource | 'empty' {
+  const parent = entry.commit.parents[0];
+  if (parent === undefined || entry.parentProjectTree === null) return 'empty';
+  return {
+    id: shortHash(parent),
+    tree: entry.parentProjectTree,
+    author: null,
+    at: isoOf(entry.commit.author.timestamp),
+  };
+}
+
+function countChanges(
+  before: Project,
+  after: Project,
+): { counts: ChangeCounts; total: number } {
+  const counts: Record<ChangeType, number> = { ...NO_COUNTS };
+  const changes = computeChanges(before, after);
+  for (const c of changes) counts[changeType(c)]++;
+  return { counts, total: changes.length };
+}
+
+export function createGitHistory(deps: GitHistoryDeps): GitHistory {
+  const delay = deps.delay ?? 400;
+  const connection = signal<HistoryConnection>({ status: 'idle' });
+  const rows = signal<readonly HistoryEntry[]>([]);
+  const done = signal(false);
+  const shallow = signal(false);
+  const summaries = signal<ReadonlyMap<string, RowSummary>>(new Map());
+  const uncommitted = signal<UncommittedState>({ status: 'none' });
+  const selection = signal<HistorySelection>({ kind: 'none' });
+  /** The open project as it was when Uncommitted changes was chosen. */
+  const workingAtClick = signal<Project | null>(null);
+
+  let repo: GitRepo | null = null;
+  let walk: HistoryWalk | null = null;
+  let path: readonly string[] = [];
+  let head: HistorySource | null = null;
+  let generation = 0;
+  let disposed = false;
+  let loadingMore: Promise<void> | null = null;
+
+  const summaryCache = new Map<string, RowSummary>();
+  const projectCache = new Map<string, Project | string>();
+  const queue: HistoryEntry[] = [];
+  let pumping: Promise<void> | null = null;
+  let uncommittedWork: Promise<void> | null = null;
+  let uncommittedTimer: ReturnType<typeof setTimeout> | null = null;
+  let resolveWork: (() => void) | null = null;
+  const settleUncommitted = (): void => {
+    uncommittedWork = null;
+    resolveWork?.();
+    resolveWork = null;
+  };
+
+  const setSummary = (hash: string, summary: RowSummary): void => {
+    const next = new Map(summaries.peek());
+    next.set(hash, summary);
+    summaries.value = next;
+  };
+
+  /** The `mapping.json` blob of a project folder tree: the cache key. */
+  const mappingBlob = async (tree: string): Promise<string | null> => {
+    const entries = await repo?.readTree(tree);
+    return (
+      entries?.find((e) => e.name === 'mapping.json' && e.type === 'blob')?.hash ?? null
+    );
+  };
+
+  /** A project read from a tree, kept by its `mapping.json` blob; a string is the reason it cannot be read. */
+  const projectAt = async (
+    id: string,
+    tree: string | null,
+  ): Promise<{ project: Project | null; reason: string; key: string | null }> => {
+    if (repo === null || tree === null)
+      return { project: null, reason: 'not-found', key: null };
+    const key = await mappingBlob(tree);
+    if (key === null) return { project: null, reason: 'not-found', key: null };
+    const hit = projectCache.get(key);
+    if (hit !== undefined) {
+      return typeof hit === 'string'
+        ? { project: null, reason: hit, key }
+        : { project: hit, reason: '', key };
+    }
+    const read = await readHistoryProject(repo, { id, tree, author: null, at: '' });
+    projectCache.delete(key);
+    projectCache.set(key, read.ok ? read.project : read.reason);
+    while (projectCache.size > PROJECT_CACHE) {
+      const oldest = projectCache.keys().next().value;
+      if (oldest === undefined) break;
+      projectCache.delete(oldest);
+    }
+    return read.ok
+      ? { project: read.project, reason: '', key }
+      : { project: null, reason: read.reason, key };
+  };
+
+  const summarize = async (entry: HistoryEntry): Promise<RowSummary> => {
+    const after = await projectAt(shortHash(entry.hash), entry.projectTree);
+    if (after.project === null) return { status: 'unreadable', reason: after.reason };
+    let before: Project;
+    let beforeKey = 'empty';
+    if (entry.parentProjectTree === null) {
+      before = emptyLike(after.project);
+    } else {
+      const parent = entry.commit.parents[0] ?? EMPTY_ID;
+      const read = await projectAt(shortHash(parent), entry.parentProjectTree);
+      if (read.project === null) return { status: 'unknown' };
+      before = read.project;
+      beforeKey = read.key ?? beforeKey;
+    }
+    const pair = `${beforeKey}:${after.key}`;
+    const cached = summaryCache.get(pair);
+    if (cached !== undefined) return cached;
+    const counted = countChanges(before, after.project);
+    const summary: RowSummary = { status: 'ready', ...counted };
+    summaryCache.set(pair, summary);
+    return summary;
+  };
+
+  const pump = async (): Promise<void> => {
+    const mine = generation;
+    for (;;) {
+      const entry = queue.shift();
+      if (entry === undefined || disposed || mine !== generation) return;
+      try {
+        setSummary(entry.hash, await summarize(entry));
+      } catch (error) {
+        reportError('history.summary', error);
+        setSummary(entry.hash, { status: 'unreadable', reason: 'failed' });
+      }
+      // One row at a time: the interface gets the thread back between two of them.
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    }
+  };
+
+  const startPump = (): void => {
+    if (pumping !== null) return;
+    pumping = pump().finally(() => {
+      pumping = null;
+      if (queue.length > 0 && !disposed) startPump();
+    });
+  };
+
+  const enqueue = (entries: readonly HistoryEntry[]): void => {
+    for (const entry of entries) {
+      if (!summaries.peek().has(entry.hash)) queue.push(entry);
+    }
+    if (queue.length > 0) startPump();
+  };
+
+  const loadMore = (): Promise<void> => {
+    if (walk === null || done.peek()) return Promise.resolve();
+    if (loadingMore !== null) return loadingMore;
+    const mine = generation;
+    const current = walk;
+    loadingMore = current
+      .nextPage()
+      .then((page) => {
+        if (mine !== generation || disposed) return;
+        batch(() => {
+          rows.value = [...rows.peek(), ...page.entries];
+          done.value = page.done;
+          shallow.value = page.shallow;
+        });
+        enqueue(page.entries);
+      })
+      .catch((error: unknown) => {
+        reportError('history.list', error);
+        if (mine === generation) connection.value = { status: 'error' };
+      })
+      .finally(() => {
+        loadingMore = null;
+      });
+    return loadingMore;
+  };
+
+  /** `HEAD` as a side: its commit, and the project folder's tree in it. */
+  const resolveHead = async (): Promise<HistorySource | null> => {
+    if (repo === null) return null;
+    const { hash } = await repo.readHead();
+    if (hash === null) return null;
+    const commit = await repo.readCommit(hash);
+    if (commit === null) return null;
+    return {
+      id: shortHash(hash),
+      tree: await resolveProjectTree(repo, commit.tree, path),
+      author: commit.author.name,
+      at: isoOf(commit.author.timestamp),
+    };
+  };
+
+  const computeUncommitted = async (): Promise<void> => {
+    const open = deps.openProject.peek();
+    if (repo === null || head === null || open === null) {
+      uncommitted.value = { status: 'none' };
+      return;
+    }
+    const mine = generation;
+    const base = await projectAt(head.id, head.tree);
+    if (mine !== generation || disposed) return;
+    const before = base.project ?? emptyLike(open);
+    const { counts, total } = countChanges(before, deps.openProject.peek() ?? open);
+    uncommitted.value =
+      total === 0 ? { status: 'none' } : { status: 'changes', counts, total };
+  };
+
+  /** The delayed recomputation of Uncommitted changes (the open project changes on every edit). */
+  const scheduleUncommitted = (): void => {
+    if (uncommittedTimer !== null) clearTimeout(uncommittedTimer);
+    if (repo === null) return;
+    uncommittedWork ??= new Promise<void>((resolve) => {
+      resolveWork = resolve;
+    });
+    uncommittedTimer = setTimeout(() => {
+      uncommittedTimer = null;
+      void computeUncommitted()
+        .catch((error: unknown) => reportError('history.uncommitted', error))
+        .finally(() => {
+          // A change that arrived meanwhile has its own timer: it settles the work.
+          if (uncommittedTimer === null) settleUncommitted();
+        });
+    }, delay);
+  };
+
+  // Follows the open project: every change (its revision moves with it) recomputes, with a delay.
+  const stopFollowing = effect(() => {
+    void deps.openProject.value;
+    if (repo !== null) scheduleUncommitted();
+  });
+
+  const reset = (): void => {
+    generation++;
+    queue.length = 0;
+    walk = null;
+    repo = null;
+    head = null;
+    if (uncommittedTimer !== null) clearTimeout(uncommittedTimer);
+    uncommittedTimer = null;
+    settleUncommitted();
+    batch(() => {
+      rows.value = [];
+      done.value = false;
+      shallow.value = false;
+      summaries.value = new Map();
+      uncommitted.value = { status: 'none' };
+      selection.value = { kind: 'none' };
+      workingAtClick.value = null;
+    });
+  };
+
+  const attach = async (result: RepoFolderResult): Promise<void> => {
+    reset();
+    if (result.status !== 'ok') {
+      connection.value = { status: result.status };
+      return;
+    }
+    const mine = generation;
+    connection.value = { status: 'connecting' };
+    try {
+      const opened = await openRepoAt(result.root, deps.inflate);
+      if (mine !== generation || disposed) return;
+      if ('refused' in opened) {
+        connection.value = opened.refused;
+        return;
+      }
+      repo = opened.repo;
+      path = result.path;
+      walk = createHistoryWalk(repo, path);
+      head = await resolveHead();
+      if (mine !== generation || disposed) return;
+      connection.value = { status: 'ready' };
+      scheduleUncommitted();
+      await loadMore();
+    } catch (error) {
+      reportError('history.connect', error);
+      if (mine === generation) connection.value = { status: 'error' };
+    }
+  };
+
+  const rowKeys = (): readonly string[] => [
+    ...(uncommitted.peek().status === 'changes' ? [WORKING_ID] : []),
+    ...rows.peek().map((r) => r.hash),
+  ];
+
+  const selectable = (key: string): boolean => {
+    if (!rowKeys().includes(key)) return false;
+    return summaries.peek().get(key)?.status !== 'unreadable';
+  };
+
+  /** Newest first: Uncommitted changes on top, then the rows in their order. */
+  const byPosition = (keys: readonly string[]): string[] => {
+    const order = rowKeys();
+    return [...new Set(keys)].sort((a, b) => order.indexOf(a) - order.indexOf(b));
+  };
+
+  const select = (key: string, additive = false): boolean => {
+    if (!selectable(key)) return false;
+    const current = selection.peek();
+    const keys = current.kind === 'rows' ? current.keys : [];
+    const next = nextKeys(keys, key, additive);
+    batch(() => {
+      // Uncommitted changes takes the open project as it is at the click, and keeps it while selected.
+      if (!next.includes(WORKING_ID)) workingAtClick.value = null;
+      else if (!keys.includes(WORKING_ID)) workingAtClick.value = deps.openProject.peek();
+      selection.value =
+        next.length === 0 ? { kind: 'none' } : { kind: 'rows', keys: byPosition(next) };
+    });
+    return true;
+  };
+
+  const entryOf = (hash: string): HistoryEntry | undefined =>
+    rows.peek().find((r) => r.hash === hash);
+
+  const workingSource = (): HistorySource | null => {
+    const project = workingAtClick.value;
+    if (project === null) return null;
+    return {
+      id: WORKING_ID,
+      tree: null,
+      author: null,
+      at: (deps.now ?? (() => new Date().toISOString()))(),
+      project,
+      files: deps.workingFiles,
+    };
+  };
+
+  const sourceOfKey = (key: string): HistorySource | null => {
+    if (key === WORKING_ID) return workingSource();
+    const entry = entryOf(key);
+    return entry === undefined ? null : sourceOfEntry(entry);
+  };
+
+  /** One selected row: that commit, or HEAD against the working copy for Uncommitted changes. */
+  const singleTarget = (key: string): HistoryTarget | null => {
+    const source = sourceOfKey(key);
+    if (source === null) return null;
+    if (key !== WORKING_ID) return { kind: 'snapshot', source };
+    return head === null
+      ? null
+      : { kind: 'compare', before: head.tree === null ? EMPTY_ID : head, after: source };
+  };
+
+  const target = computed((): HistoryTarget | null => {
+    const current = selection.value;
+    // Read so the target follows the rows and the working copy chosen at the click.
+    void rows.value;
+    void workingAtClick.value;
+    if (current.kind === 'none') return null;
+    if (current.kind === 'changes') {
+      const entry = entryOf(current.key);
+      return entry === undefined
+        ? null
+        : { kind: 'compare', before: parentSource(entry), after: sourceOfEntry(entry) };
+    }
+    const [first, second] = current.keys;
+    if (first === undefined) return null;
+    if (second === undefined) return singleTarget(first);
+    // The lower row is Before; Uncommitted changes is always After.
+    const after = sourceOfKey(first);
+    const before = sourceOfKey(second);
+    return after === null || before === null ? null : { kind: 'compare', before, after };
+  });
+
+  const dispose = (): void => {
+    disposed = true;
+    stopFollowing();
+    reset();
+    connection.value = { status: 'idle' };
+  };
+
+  return {
+    connection,
+    connect: async () =>
+      attach(await deps.folders.locate(deps.projectId, deps.projectHandle)),
+    async pick() {
+      const result = await deps.folders.pick(deps.projectId, deps.projectHandle);
+      if (result.status === 'cancelled') return;
+      await attach(result);
+    },
+    async allow() {
+      await deps.folders.request(deps.projectId);
+      await attach(await deps.folders.locate(deps.projectId, deps.projectHandle));
+    },
+    repo: () => repo,
+    rows,
+    done,
+    shallow,
+    loadMore,
+    summaries,
+    uncommitted,
+    selection,
+    select,
+    selectChanges(key) {
+      if (!selectable(key) || key === WORKING_ID) return false;
+      workingAtClick.value = null;
+      selection.value = { kind: 'changes', key };
+      return true;
+    },
+    clearSelection() {
+      batch(() => {
+        selection.value = { kind: 'none' };
+        workingAtClick.value = null;
+      });
+    },
+    target,
+    async idle() {
+      for (;;) {
+        const work = [loadingMore, pumping, uncommittedWork].filter(
+          (w): w is Promise<void> => w !== null,
+        );
+        if (work.length === 0) return;
+        await Promise.all(work);
+      }
+    },
+    dispose,
+  };
+}
