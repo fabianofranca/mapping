@@ -329,6 +329,10 @@ describe('docs/FLOW.md: Reading CI', () => {
     expect(stuck).toContain('`ci=none`');
     expect(stuck).toContain('`ci=running`');
     expect(stuck).toMatch(/non-empty Actions runs list for the branch/);
+    // The tab-separated read of **No run on the commit** gives the fields in order: name the ones used here.
+    expect(stuck).toContain(
+      'the second and third fields of the `gh api repos/fabianofranca/mapping/pulls/<n> --jq …` command',
+    );
     expect(stuck).not.toMatch(/read by Reading CI as "CI is still running"/);
   });
 
