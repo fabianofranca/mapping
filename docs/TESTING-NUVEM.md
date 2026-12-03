@@ -48,7 +48,7 @@ The environment is configured **outside the repository**, at claude.ai (environm
 - **Setup script:** `for i in 1 2 3 4 5; do apt-get update -q && apt-get install -y -q xdotool at-spi2-core python3-pyatspi openbox imagemagick && break; sleep $((i * 15)); done; true` (five attempts, for the `apt-get update` 503s; the setup never fails and `cloud-up.sh` handles what is missing)
 - **Environment variable:** `LANGUAGE=pt_BR:pt` (the GTK file chooser stays in English: **Open**, **Cancel**, **Save**).
 
-Chrome is Chrome for Testing at `/opt/pw-browsers/chromium`. If something is missing (e.g. no `/opt/pw-browsers/chromium`, or `cloud-up.sh` code `14`), **stop, do not improvise** and write in the report what was missing: it is an environment error, not an app finding.
+Chrome: `CLOUD_UP_CHROME`, else `/opt/pw-browsers/chromium`, else `/usr/bin/google-chrome`. `cloud-up.sh` sets `LANGUAGE=pt_BR:pt`. If something is missing (no Chrome or code `14`), **stop, do not improvise** and write in the report what was missing: it is an environment error, not an app finding.
 
 ## Local build, not the preview
 

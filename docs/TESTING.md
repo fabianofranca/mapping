@@ -5917,7 +5917,7 @@ sleep 1; openbox >/dev/null 2>&1 &
 export DBUS_SESSION_BUS_ADDRESS=$(dbus-daemon --session --fork --print-address=1)
 /usr/libexec/at-spi-bus-launcher --launch-immediately >/dev/null 2>&1 &
 echo "export DISPLAY=:99 DBUS_SESSION_BUS_ADDRESS=$DBUS_SESSION_BUS_ADDRESS" > "$S/env.sh"
-GTK_A11Y=atspi ACCESSIBILITY_ENABLED=1 nohup /opt/pw-browsers/chromium --no-sandbox \
+LANGUAGE=pt_BR:pt GTK_A11Y=atspi ACCESSIBILITY_ENABLED=1 nohup "$CHROME_BIN" --no-sandbox \
   --user-data-dir="$S/profile" --remote-debugging-port=9222 --force-renderer-accessibility \
   --no-first-run --no-default-browser-check --hide-crash-restore-bubble \
   --window-position=0,0 --window-size=1600,1200 http://localhost:8080/ >"$S/chrome.log" 2>&1 &
@@ -6059,7 +6059,7 @@ WS=<working folder> MAPPING_MCP_ARGS='["<clone>/dist-mcp/mapping-mcp.js","--root
 
 <!-- /roteiros -->
 
-- **Working folder without accents:** `xdotool type` with accents was not tested; use paths without accents. With `LANGUAGE=pt_BR:pt` the app opens in pt-BR (the GTK picker stays in English).
+- **Working folder without accents:** `xdotool type` with accents was not tested; use paths without accents. `cloud-up.sh` sets `LANGUAGE=pt_BR:pt` and `CHROME_BIN` (its `Chrome <path>` line): the app opens in pt-BR (the GTK picker stays in English).
 
 **What the guide assumes of you.** You control Chrome through Playwright over CDP and have a **shell on the same computer** (the session's container). With the shell, you do the file operations outside the browser (create, copy, move, rename and unzip, read and rewrite `mapping.json`, change permissions in R6.8b, run the MCP) and all the **Disk** checks; that is why these steps are not [person].
 
