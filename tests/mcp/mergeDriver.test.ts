@@ -23,6 +23,7 @@ import {
   setMarkingRect,
   type Project,
 } from '../../src/model';
+import { runMergeDriver } from '../../mcp/mergeDriver';
 import { expectValid, sampleProject } from '../model/fixtures';
 
 // The git merge driver in the real bundle (stage #3220, MG3): `mapping-mcp.js --merge-driver %O
@@ -324,5 +325,38 @@ describe('the merge driver, run by hand', () => {
     expect(run.stderr).toContain('different projects');
     expect(readFileSync(join(dir, 'ours'), 'utf8')).toBe(serialize(base));
     expect(existsSync(join(dir, 'p'))).toBe(false);
+  });
+
+  it('a project with no specialization merges outside git, with no git to run', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'mapping-merge-driver-'));
+    folders.push(dir);
+    const base = baseProject();
+    writeFileSync(join(dir, 'base'), serialize(base));
+    writeFileSync(join(dir, 'ours'), serialize(renameMarking(base, 'M1', 'Ours door')));
+    writeFileSync(
+      join(dir, 'theirs'),
+      serialize(
+        setMarkingRect(base, 'M2', { x: 1250, y: 1250, width: 300, height: 150 }),
+      ),
+    );
+    // No `git` on the PATH: a project that cites no library never asks git for anything.
+    const outcome = await runMergeDriver(
+      {
+        base: join(dir, 'base'),
+        ours: join(dir, 'ours'),
+        theirs: join(dir, 'theirs'),
+        path: 'p/mapping.json',
+      },
+      new Date('2026-12-03T12:00:00.000Z'),
+      { cwd: dir, env: { PATH: join(dir, 'nowhere') } },
+    );
+    expect(outcome.code).toBe(0);
+    expect(outcome.message).toBe(
+      'mapping-merge: p/mapping.json: merged 1 changes from theirs',
+    );
+    const merged = deserialize(readFileSync(join(dir, 'ours'), 'utf8'));
+    if (!merged.ok) throw new Error('unreadable result');
+    expect(merged.project.markings.find((m) => m.id === 'M1')?.name).toBe('Ours door');
+    expect(merged.project.markings.find((m) => m.id === 'M2')?.rect.width).toBe(300);
   });
 });
