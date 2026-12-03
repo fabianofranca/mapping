@@ -17,25 +17,40 @@ const g = (kind: VocabularyKind, id: string, ...terms: string[]): VocabularyGrou
 
 type RoleGroupId = Exclude<AccessibilityRole, 'none'>;
 const role = (id: RoleGroupId, ...terms: string[]): VocabularyGroup =>
-  g('role', id, ...terms);
+  /* @__PURE__ */ g('role', id, ...terms);
 
 /**
  * The neutral vocabulary (stage #3585, decision 18). Names no library, design system, design tool
  * or platform. Later stages add terms to these groups and groups of new kinds, not a new shape.
  */
 export const VOCABULARY: readonly VocabularyGroup[] = [
-  role('button', 'button', 'btn', 'action', 'cta', 'call to action'),
-  role('link', 'link', 'hyperlink'),
-  role('checkbox', 'checkbox', 'check box'),
-  role('radio', 'radio', 'radio button'),
-  role('switch', 'switch', 'toggle'),
-  role('slider', 'slider', 'seek bar'),
-  role('textbox', 'text field', 'text input', 'text box', 'text area', 'input', 'field'),
-  role('searchbox', 'search', 'search field', 'search bar', 'search box', 'search input'),
-  role('tab', 'tab'),
-  role('menuitem', 'menu item'),
-  role('option', 'option', 'dropdown item', 'select item'),
-  role(
+  /* @__PURE__ */ role('button', 'button', 'btn', 'action', 'cta', 'call to action'),
+  /* @__PURE__ */ role('link', 'link', 'hyperlink'),
+  /* @__PURE__ */ role('checkbox', 'checkbox', 'check box'),
+  /* @__PURE__ */ role('radio', 'radio', 'radio button'),
+  /* @__PURE__ */ role('switch', 'switch', 'toggle'),
+  /* @__PURE__ */ role('slider', 'slider', 'seek bar'),
+  /* @__PURE__ */ role(
+    'textbox',
+    'text field',
+    'text input',
+    'text box',
+    'text area',
+    'input',
+    'field',
+  ),
+  /* @__PURE__ */ role(
+    'searchbox',
+    'search',
+    'search field',
+    'search bar',
+    'search box',
+    'search input',
+  ),
+  /* @__PURE__ */ role('tab', 'tab'),
+  /* @__PURE__ */ role('menuitem', 'menu item'),
+  /* @__PURE__ */ role('option', 'option', 'dropdown item', 'select item'),
+  /* @__PURE__ */ role(
     'image',
     'image',
     'img',
@@ -45,9 +60,9 @@ export const VOCABULARY: readonly VocabularyGroup[] = [
     'illustration',
     'thumbnail',
   ),
-  role('heading', 'heading', 'headline', 'title'),
-  role('dialog', 'dialog', 'modal', 'popup'),
-  role(
+  /* @__PURE__ */ role('heading', 'heading', 'headline', 'title'),
+  /* @__PURE__ */ role('dialog', 'dialog', 'modal', 'popup'),
+  /* @__PURE__ */ role(
     'navigation',
     'navigation',
     'nav',
@@ -58,7 +73,7 @@ export const VOCABULARY: readonly VocabularyGroup[] = [
     'drawer',
     'sidebar',
   ),
-  role(
+  /* @__PURE__ */ role(
     'progressbar',
     'progress',
     'progress bar',
@@ -66,7 +81,7 @@ export const VOCABULARY: readonly VocabularyGroup[] = [
     'spinner',
     'loader',
   ),
-  g(
+  /* @__PURE__ */ g(
     'emphasis',
     'high',
     'primary',
@@ -80,7 +95,7 @@ export const VOCABULARY: readonly VocabularyGroup[] = [
     'strong',
     'cta',
   ),
-  g(
+  /* @__PURE__ */ g(
     'emphasis',
     'medium',
     'secondary',
@@ -93,7 +108,7 @@ export const VOCABULARY: readonly VocabularyGroup[] = [
     'default',
     'normal',
   ),
-  g(
+  /* @__PURE__ */ g(
     'emphasis',
     'low',
     'tertiary',
@@ -107,7 +122,7 @@ export const VOCABULARY: readonly VocabularyGroup[] = [
     'quiet',
     'flat',
   ),
-  g(
+  /* @__PURE__ */ g(
     'field',
     'emphasis',
     'variant',
@@ -122,7 +137,7 @@ export const VOCABULARY: readonly VocabularyGroup[] = [
     'level',
     'rank',
   ),
-  g(
+  /* @__PURE__ */ g(
     'token',
     'spacing',
     'space',
@@ -134,7 +149,7 @@ export const VOCABULARY: readonly VocabularyGroup[] = [
     'margin',
     'inset',
   ),
-  g(
+  /* @__PURE__ */ g(
     'token',
     'type',
     'type',
