@@ -154,6 +154,10 @@ export function lastProposal(calls) {
       title: call.args.title ?? null,
       description: call.args.description ?? null,
       operations,
+      revisionOperations: revisedOperations,
+      revisionFiles: revisions
+        .map((c) => c.args.operationsFile)
+        .filter((f) => typeof f === 'string'),
       operationsFile:
         typeof call.args.operationsFile === 'string' ? call.args.operationsFile : null,
       ref: data.proposal?.ref ?? null,

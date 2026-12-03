@@ -497,13 +497,21 @@ function findOperationsFile(ctx, file) {
   return candidates.find((candidate) => existsSync(candidate));
 }
 
-function operationsOf(ctx, proposal) {
-  if (proposal.operations) return proposal.operations;
-  const file =
-    proposal.operationsFile && findOperationsFile(ctx, proposal.operationsFile);
+function operationsFromFile(ctx, name) {
+  const file = name && findOperationsFile(ctx, name);
   if (!file) return [];
   const parsed = readJson(file);
   return Array.isArray(parsed) ? parsed : (parsed.operations ?? []);
+}
+
+/** The proposal's operations: the batch (inline or file) followed by its revisions (inline, then by file). */
+function operationsOf(ctx, proposal) {
+  if (proposal.operations) return proposal.operations;
+  return [
+    ...operationsFromFile(ctx, proposal.operationsFile),
+    ...(proposal.revisionOperations ?? []),
+    ...(proposal.revisionFiles ?? []).flatMap((name) => operationsFromFile(ctx, name)),
+  ];
 }
 
 async function drawProposal(ctx, pair, proposal) {
@@ -657,7 +665,8 @@ async function askReviewer(ctx, dir, prompt, rubric, expected) {
 
 async function reviewPair(ctx, pair, rubric) {
   const file = path.join(pair.dir, 'review.json');
-  if (existsSync(file)) return;
+  // a review that came out invalid (ok: false) is asked again; a valid or skipped one stays
+  if (existsSync(file) && readJson(file).ok !== false) return;
   const collected = readJson(path.join(pair.dir, 'collect.json'));
   if (collected.outcome !== 'proposed') {
     writeJson(file, {

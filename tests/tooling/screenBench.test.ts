@@ -833,6 +833,30 @@ describe('revised proposals and server-initiated requests', () => {
     expect(m.overflowCount(proposal)).toBe(0);
   });
 
+  it('revisions of a proposal that used operationsFile are kept apart, inline and by file', async () => {
+    const m = await metricsPromise;
+    const fix = [{ op: 'create_marking', as: '$b' }];
+    const log = [
+      entry(
+        'c2s',
+        call(1, 'propose_changes', { title: 'T', operationsFile: 'ops.json' }),
+        0,
+      ),
+      entry('s2c', reply(1, { proposal: { ref: 'mapping://p/p/1' } }), 1),
+      entry('c2s', call(2, 'revise_proposal', { operations: fix }), 2),
+      entry('s2c', reply(2, { issues: { new: [] } }), 3),
+      entry('c2s', call(3, 'revise_proposal', { operationsFile: 'fix.json' }), 4),
+      entry('s2c', reply(3, { issues: { new: [] } }), 5),
+    ]
+      .map((e) => JSON.stringify(e))
+      .join('\n');
+    const proposal = m.lastProposal(m.toolCalls(m.parseLog(log)))!;
+    expect(proposal.operations).toBeNull();
+    expect(proposal.operationsFile).toBe('ops.json');
+    expect(proposal.revisionOperations).toEqual(fix);
+    expect(proposal.revisionFiles).toEqual(['fix.json']);
+  });
+
   it('a request the server sends with the same id is not the answer of a tool call', async () => {
     const m = await metricsPromise;
     const log = [
