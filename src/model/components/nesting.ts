@@ -35,6 +35,24 @@ export function componentNodes(
   return out;
 }
 
+/** A `frame` that pins a drawing mode, with its path (`template`, `template.children[0]`, `…template`, `…fallback`). */
+export interface PinnedFrameRef {
+  readonly path: string;
+  readonly drawingMode: Readonly<Record<string, unknown>>;
+}
+
+/** Every `frame` of the tree with a `drawingMode` (the root, a child, a `repeat`'s `template`, a slot's `fallback`). */
+export function pinnedFrames(
+  node: TemplateNode,
+  path = 'template',
+  out: PinnedFrameRef[] = [],
+): PinnedFrameRef[] {
+  if (node.type === 'frame' && node.drawingMode !== undefined)
+    out.push({ path, drawingMode: node.drawingMode });
+  for (const [child, at] of nestedNodes(node, path, [])) pinnedFrames(child, at, out);
+  return out;
+}
+
 /** The nodes a node holds, with their paths and the tables of the `repeat`s around them. */
 function nestedNodes(
   node: TemplateNode,

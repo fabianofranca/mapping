@@ -164,12 +164,14 @@ export const componentMessages = {
   'component.variableUndefined': 'undefined variable: {name}',
   'component.variableCycle': 'variable cycle: {cycle}',
   'component.variablesTooBig': 'variable expansion too large (more than {max} nodes)',
-  // `drawingMode` of a component node (stage #3438)
+  // `drawingMode` of a component node and of a frame (stage #3438)
   'component.drawingModeNotObject':
     'drawingMode: expected an object of axis names to entries',
   'component.drawingModeEmpty': 'drawingMode: expected at least one axis',
   'component.drawingModeAxisInvalid': 'invalid axis name; use [a-z0-9][a-z0-9-]*',
   'component.drawingModeEntryInvalid': 'invalid entry name; use [a-z0-9][a-z0-9-]*',
+  'component.drawingModeFrameLiteral':
+    'a frame pins a literal entry; choose the entry by a field on a component node',
   // Dimensions, screen and file
   'component.expectedSizeObject': 'expected an object { width, height }',
   'component.expectedPositive': 'expected a positive number',

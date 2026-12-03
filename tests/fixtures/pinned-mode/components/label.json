@@ -1,0 +1,24 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "label",
+  "name": "Label",
+  "description": "An 80 by 24 `surface` label with a 12 by 12 square at left 6 that reads `content-color` from whoever offers it, else `on-surface`.",
+  "size": { "width": 80, "height": 24 },
+  "template": {
+    "type": "frame",
+    "name": "label",
+    "layout": { "type": "none" },
+    "fill": { "$token": "surface" },
+    "children": [
+      {
+        "type": "rect",
+        "name": "label-square",
+        "width": 12,
+        "height": 12,
+        "anchors": { "left": 6, "centerY": true },
+        "fill": { "$provided": "content-color", "default": { "$token": "on-surface" } }
+      }
+    ]
+  }
+}

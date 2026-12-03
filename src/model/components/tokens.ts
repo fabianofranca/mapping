@@ -9,6 +9,7 @@
  * token is valid anywhere an expression is valid (including as the result of `$switch` and `$if`).
  */
 import type { ComponentFile } from './componentFormat';
+import { literalFramePin } from './drawingPins';
 
 /** Value of a token: color or family (text) or number. */
 export type TokenValue = string | number;
@@ -371,6 +372,7 @@ function spreadComposite(
   key: WholeObject,
   node: unknown,
   tokens: ResolvedTokens,
+  tables?: TokenTables,
 ): Record<string, unknown> | undefined {
   if (!isObj(node) || typeof node.$token !== 'string') return undefined;
   const name = node.$token;
@@ -388,39 +390,68 @@ function spreadComposite(
   const explicit = Object.fromEntries(
     Object.entries(node).filter(([k]) => k !== '$token'),
   );
-  return { ...fields, ...(substitute(explicit, tokens) as Record<string, unknown>) };
+  return {
+    ...fields,
+    ...(substitute(explicit, tokens, tables) as Record<string, unknown>),
+  };
 }
 
 /** The value of `font` or `shadow` (an object or a list of shadows) when it reads a whole composite. */
-function wholeComposite(key: string, value: unknown, tokens: ResolvedTokens): unknown {
-  if (key === 'font') return spreadComposite('font', value, tokens);
+function wholeComposite(
+  key: string,
+  value: unknown,
+  tokens: ResolvedTokens,
+  tables?: TokenTables,
+): unknown {
+  if (key === 'font') return spreadComposite('font', value, tokens, tables);
   if (key !== 'shadow') return undefined;
-  if (!Array.isArray(value)) return spreadComposite('shadow', value, tokens);
+  if (!Array.isArray(value)) return spreadComposite('shadow', value, tokens, tables);
   return value.map(
     (item) =>
-      spreadComposite('shadow', item, tokens) ??
-      (isTokenRef(item) ? (resolveRef(item, tokens) ?? item) : substitute(item, tokens)),
+      spreadComposite('shadow', item, tokens, tables) ??
+      (isTokenRef(item)
+        ? (resolveRef(item, tokens) ?? item)
+        : substitute(item, tokens, tables)),
   );
 }
 
-function substitute(node: unknown, tokens: ResolvedTokens): unknown {
+/**
+ * The table a frame's own keys and subtree resolve in: `tokens` with the frame's literal `drawingMode` on top
+ * (stage #3438, decision 5), nested pins merging per axis. Any other node, or a frame whose `drawingMode` is not
+ * a literal pin, or a drawing with no `tables` to pin with, keeps `tokens`.
+ */
+function pinnedFor(
+  node: Obj,
+  tokens: ResolvedTokens,
+  tables: TokenTables | undefined,
+): ResolvedTokens {
+  if (tables === undefined || node.type !== 'frame') return tokens;
+  const pin = literalFramePin(node);
+  return pin === undefined ? tokens : tables.pinned(tokens, pin);
+}
+
+function substitute(node: unknown, outer: ResolvedTokens, tables?: TokenTables): unknown {
   if (Array.isArray(node)) {
     // A list item (`cornerRadius`, `dash`) does not vanish: a `$token` with no value stays as it is.
     return node.map((item) =>
-      isTokenRef(item) ? (resolveRef(item, tokens) ?? item) : substitute(item, tokens),
+      isTokenRef(item)
+        ? (resolveRef(item, outer) ?? item)
+        : substitute(item, outer, tables),
     );
   }
   if (typeof node !== 'object' || node === null) return node;
+  // A frame with a literal `drawingMode` reads its own keys and its whole subtree in the pinned table.
+  const tokens = pinnedFor(node as Obj, outer, tables);
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(node)) {
-    const whole = wholeComposite(key, value, tokens);
+    const whole = wholeComposite(key, value, tokens, tables);
     if (whole !== undefined) {
       out[key] = whole;
     } else if (isTokenRef(value)) {
       const resolved = resolveRef(value, tokens);
       if (resolved !== undefined) out[key] = resolved;
     } else {
-      out[key] = substitute(value, tokens);
+      out[key] = substitute(value, tokens, tables);
     }
   }
   return out;
@@ -453,7 +484,11 @@ export function applyTokens(
   const result = hasTokenRef(component.template)
     ? {
         ...component,
-        template: substitute(component.template, tokens) as ComponentFile['template'],
+        template: substitute(
+          component.template,
+          tokens,
+          component.tokenTables,
+        ) as ComponentFile['template'],
       }
     : component;
   byTokens.set(tokens, result);
