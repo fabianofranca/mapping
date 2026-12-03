@@ -342,6 +342,37 @@ describe('file format sdui (stage #1923, FP6)', () => {
     expect(floating).toMatchObject([{ type: 'FAB', anchor: 'bottom-end', margin: 16 }]);
   });
 
+  it('a floating node of another type than the one it replaces is also left loose (stage #3248)', async () => {
+    // `floating[0]` was a FAB (loose) and becomes a Button: `emitNode` creates a new marking, which the creation
+    // rule would adopt into the tall column unless the plugin follows it with `parent: null`.
+    const home = JSON.parse(HOME) as {
+      screen: { id: string };
+      content: { children: unknown[] };
+      floating: Record<string, unknown>[];
+    };
+    const first = home.content.children[0];
+    home.screen.id = 'home-swap';
+    home.content.children = Array.from({ length: 16 }, () => structuredClone(first));
+    const dir = await makeProject('swap');
+    await importHome('swap', dir, JSON.stringify(home));
+    home.floating = [
+      {
+        type: 'Button',
+        anchor: 'bottom-start',
+        margin: 16,
+        props: { text: 'Help', style: 'filled', mode: 'normal', disabled: false },
+      },
+    ];
+    const project = await importHome('swap', dir, JSON.stringify(home));
+    const container = project.containers[0]!;
+    const help = project.annotations.find(
+      (a) => a.values !== null && JSON.stringify(a.values).includes('Help'),
+    );
+    const marking = project.markings.find((m) => m.id === help?.markingId);
+    expect(marking?.containerId).toBe(container.id);
+    expect(marking?.parentId).toBeNull();
+  });
+
   it('a document with a modal warns and creates no scrim and no sheet', async () => {
     await makeProject('modal');
     const withModal = JSON.stringify({
