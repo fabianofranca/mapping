@@ -12,6 +12,7 @@ import {
   type Project,
   type Rect,
 } from '../../src/model';
+import type { SpecComponents } from '../../src/model/componentCatalog';
 import { emptyProject } from '../model/fixtures';
 
 // The `materialized-size` fixture library (stage #3136, MZ1: `label`, `box`, `bar`, `sized`) loaded as a
@@ -35,6 +36,8 @@ export interface LibraryOptions {
   readonly density?: number;
   /** An edit of the specialization file (a field, a type…). */
   readonly spec?: (spec: Json) => Json;
+  /** The library's `version` (default 1): written to the specialization and given to the catalog. */
+  readonly version?: number;
 }
 
 export interface SizeLibrary {
@@ -47,9 +50,15 @@ export function libraryWith(
   edits: Partial<Record<SizeType, ComponentEdit>> = {},
   options: LibraryOptions = {},
 ): SizeLibrary {
-  const { container = { width: 1000, height: 800 }, density, spec } = options;
+  const {
+    container = { width: 1000, height: 800 },
+    density,
+    spec,
+    version = 1,
+  } = options;
   const raw = JSON.parse(read('materialized-size.spec.json')) as Json;
-  const parsed = parseSpec(spec === undefined ? raw : spec(raw));
+  const edited = spec === undefined ? raw : spec(raw);
+  const parsed = parseSpec(version === 1 ? edited : { ...edited, version });
   if (!parsed.ok) throw new Error(parsed.errors.join('\n'));
   const texts = new Map(
     IDS.map((id) => {
@@ -64,7 +73,7 @@ export function libraryWith(
   const loaded = loadSpecComponents(
     parsed.spec,
     `specs/${SPEC_ID}/${SPEC_ID}.spec.json`,
-    1,
+    version,
     (path) => texts.get(path),
   );
   if (loaded.problems.length > 0) throw new Error(loaded.problems.join('\n'));
@@ -89,6 +98,18 @@ export function libraryWith(
           ),
         };
   return { catalog: new Map([[SPEC_ID, loaded]]), base };
+}
+
+/** A catalog entry as the entries built by hand have it: without the texts the files were read from. */
+export function withoutTexts(catalog: ComponentCatalog): ComponentCatalog {
+  return new Map(
+    [...catalog].map(([id, entry]) => [
+      id,
+      Object.fromEntries(
+        Object.entries(entry).filter(([key]) => key !== 'componentTexts'),
+      ) as unknown as SpecComponents,
+    ]),
+  );
 }
 
 const standard = libraryWith();

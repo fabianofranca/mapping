@@ -1,8 +1,10 @@
+import type { ComponentCatalog } from './componentCatalog';
 import { diffItems } from './indexDerive';
 import { materializedIds } from './nature';
 import { treeRootOf } from './materializedTrees';
 import { projectIndex } from './projectIndex';
-import type { Marking, Project } from './types';
+import { specLayoutChanges } from './specLayoutChanges';
+import type { Marking, Project, ProjectSpecialization } from './types';
 
 // The materialized trees whose inputs changed between `before` and `after` (stage #3136, decision 9), by identity of
 // the markings, annotations, specializations and containers, like `settleDelta.ts`: it never compares values. The
@@ -11,15 +13,38 @@ import type { Marking, Project } from './types';
 // offset the `none` slot keeps), the specialization (the component file and its library version), the container's
 // size and density, the box of the root's observation parent, the box of each member's anchor target and the
 // project's direction and drawing mode. Pure and with no browser API.
+//
+// The specialization inputs of a tree (stage #3883, decision 10), when the two catalogs are given: the component file
+// of each type the tree uses and, through the `component` nodes it draws, of the types those draw; the annotation
+// types themselves (their fields, defaults and name); and the library-wide inputs, which every tree of the library
+// reads: its `tokens`, `fonts`, `icons` (and the icon set text), `containerClasses`, `format`, `formatVersion` and
+// `id`. Its `version`, name, description, platforms, origins and the like are not inputs, so a new version of a
+// library lays out only the trees of what it changed. `specLayoutChanges.ts` has the rule, key by key. With no
+// catalogs every tree of a changed library is laid out. A library's change never touches another library's trees:
+// the tokens or fonts another library names through `$tokenNamed` are #3888.
 
-/** The ids that must be laid out again, as the roots of their trees; empty when no tree has a changed input. */
-export function layoutDelta(before: Project, after: Project): ReadonlySet<string> {
+/** The catalog the project `before` was laid out with and the one `after` is laid out with. */
+export interface LayoutCatalogs {
+  readonly before: ComponentCatalog;
+  readonly after: ComponentCatalog;
+}
+
+/**
+ * The ids that must be laid out again, as the roots of their trees; empty when no tree has a changed input. With
+ * `catalogs`, a changed specialization touches only what `specLayoutChanges` names for it; without them, every
+ * annotation of the library.
+ */
+export function layoutDelta(
+  before: Project,
+  after: Project,
+  catalogs?: LayoutCatalogs,
+): ReadonlySet<string> {
   const roots = new Set<string>();
   if (before === after || materializedIds(after).size === 0) return roots;
   const touched = new Set<string>();
   touchProjectSettings(before, after, touched);
   touchContainers(before, after, touched);
-  touchSpecializations(before, after, touched);
+  touchSpecializations(before, after, touched, catalogs);
   touchAnnotations(before, after, touched);
   touchMarkings(before, after, touched);
   for (const id of touched) {
@@ -52,20 +77,60 @@ function touchContainers(before: Project, after: Project, touched: Set<string>):
     if (m.containerId !== null && changed.has(m.containerId)) touched.add(m.id);
 }
 
-/** The markings whose component comes from a specialization that is new or different. */
+/**
+ * The markings whose component comes from a specialization that is new or different: with no catalogs, every one of
+ * the library; with them, the whole library or only the changed types (`specLayoutChanges`) for a specialization the
+ * two projects both have. One that only one of the projects has keeps the whole-library rule.
+ */
 function touchSpecializations(
   before: Project,
   after: Project,
   touched: Set<string>,
+  catalogs: LayoutCatalogs | undefined,
 ): void {
   if (before.specializations === after.specializations) return;
+  const { whole, types } = specializationChanges(before, after, catalogs);
+  if (whole.size === 0 && types.size === 0) return;
+  for (const a of after.annotations) {
+    if (a.type === null) continue;
+    if (whole.has(a.type.specId) || types.get(a.type.specId)?.has(a.type.typeId))
+      touched.add(a.markingId);
+  }
+}
+
+/** The libraries to lay out whole and, for the others that changed, the ids of their changed types. */
+function specializationChanges(
+  before: Project,
+  after: Project,
+  catalogs: LayoutCatalogs | undefined,
+): { whole: Set<string>; types: Map<string, ReadonlySet<string>> } {
   const was = new Map(before.specializations.map((s) => [s.id, s]));
-  const changed = new Set(
-    after.specializations.filter((s) => was.get(s.id) !== s).map((s) => s.id),
+  const whole = new Set<string>();
+  const types = new Map<string, ReadonlySet<string>>();
+  for (const s of after.specializations) {
+    const old = was.get(s.id);
+    if (old === s) continue;
+    const change =
+      catalogs === undefined || old === undefined
+        ? 'library'
+        : changeOf(old, s, catalogs);
+    if (change === 'library') whole.add(s.id);
+    else if (change.size > 0) types.set(s.id, change);
+  }
+  return { whole, types };
+}
+
+function changeOf(
+  old: ProjectSpecialization,
+  now: ProjectSpecialization,
+  catalogs: LayoutCatalogs,
+): 'library' | ReadonlySet<string> {
+  return specLayoutChanges(
+    old.spec,
+    now.spec,
+    catalogs.before.get(now.id),
+    catalogs.after.get(now.id),
   );
-  if (changed.size === 0) return;
-  for (const a of after.annotations)
-    if (a.type !== null && changed.has(a.type.specId)) touched.add(a.markingId);
 }
 
 /** The owner of each annotation that is new, different or gone. */

@@ -36,6 +36,14 @@ export interface SpecComponents {
   readonly problems: readonly string[];
   /** The same problems, with a code and parameters for the interface: same size and order. */
   readonly problemMessages: readonly ModelMessage[];
+  /**
+   * Type id → the text of its component file as read, for each type with a `component` whose file was read, valid or
+   * not (stage #3883, decision 4). `layoutDelta` compares it between two versions of a library to tell which types
+   * changed. Absent on an entry built by hand (it does not read files), which counts as a whole-library change.
+   */
+  readonly componentTexts?: ReadonlyMap<string, string>;
+  /** The text of the icon set, when the library declares `icons` and the file was read (same use as `componentTexts`). */
+  readonly iconsText?: string;
 }
 
 /** By specialization id. */
@@ -106,14 +114,20 @@ function invalidComponent(typeId: string, issue: IssueLike | undefined): ModelMe
   );
 }
 
+/** The specialization's icon set and the text it was read from (when the file was read, valid or not). */
+interface LoadedIcons {
+  readonly set?: IconSet;
+  readonly text?: string;
+}
+
 /** The specialization's icon set; a missing or invalid file becomes an `icons: …` problem. */
 function loadIcons(
   spec: Spec,
   specFile: string,
   readText: (projectPath: string) => string | undefined,
   problems: LoadProblems,
-): IconSet | undefined {
-  if (spec.icons === undefined) return undefined;
+): LoadedIcons {
+  if (spec.icons === undefined) return {};
   const path = resolvePathChecked(specFile, spec.icons);
   if (path === undefined) {
     pushProblem(
@@ -124,7 +138,7 @@ function loadIcons(
         `icons: caminho fora da biblioteca: ${spec.icons}`,
       ),
     );
-    return undefined;
+    return {};
   }
   const text = readText(path);
   if (text === undefined) {
@@ -132,17 +146,17 @@ function loadIcons(
       problems,
       modelMessage('icons.fileMissing', { path }, `icons: missing file (${path})`),
     );
-    return undefined;
+    return {};
   }
   const parsed = parseIconsText(text);
-  if (parsed.ok) return parsed.set;
+  if (parsed.ok) return { set: parsed.set, text };
   const issue = parsed.issues[0];
   if (issue === undefined) {
     pushProblem(
       problems,
       modelMessage('icons.invalidFallback', {}, 'icons: invalid icon set'),
     );
-    return undefined;
+    return { text };
   }
   const { at, reason, reasonParam, detail } = issueParts(issue);
   pushProblem(
@@ -154,7 +168,7 @@ function loadIcons(
       detail,
     ),
   );
-  return undefined;
+  return { text };
 }
 
 /** What comes from outside the model on load: the host font and the drawing mode. */
@@ -179,12 +193,16 @@ export function loadSpecComponents(
   options: LoadOptions = {},
 ): SpecComponents {
   const byType = new Map<string, ComponentFile>();
+  const componentTexts = new Map<string, string>();
   const problems: LoadProblems = { texts: [], messages: [] };
+  let iconsText: string | undefined;
   const fonts = options.fonts ?? {};
   const tokenTables = createTokenTables(spec.tokens, fonts);
   const resolvedTokens = tokenTables.get(options.mode);
   if (spec.formatVersion >= 4) {
-    const resolvedIcons = loadIcons(spec, specFile, readText, problems);
+    const icons = loadIcons(spec, specFile, readText, problems);
+    const resolvedIcons = icons.set;
+    iconsText = icons.text;
     for (const type of typesWithComponent(spec)) {
       const path = resolvePathChecked(specFile, type.component);
       if (path === undefined) {
@@ -210,6 +228,7 @@ export function loadSpecComponents(
         );
         continue;
       }
+      componentTexts.set(type.id, text);
       const parsed = parseComponentText(text);
       if (!parsed.ok) {
         pushProblem(problems, invalidComponent(type.id, parsed.issues[0]));
@@ -230,6 +249,8 @@ export function loadSpecComponents(
     byType,
     problems: problems.texts,
     problemMessages: problems.messages,
+    componentTexts,
+    ...(iconsText === undefined ? {} : { iconsText }),
   };
 }
 
