@@ -118,7 +118,14 @@ async function projectWith(...ids: string[]): Promise<string> {
       ids.map((id) => ({ op: 'apply_specialization', file: `specializations/${id}` })),
     );
     expect(proposed.valid, JSON.stringify(proposed.errors)).toBe(true);
-    acceptAllAndApply(join(root, 'projetos', name), proposed.proposal.id);
+    const dir = join(root, 'projetos', name);
+    acceptAllAndApply(dir, proposed.proposal.id);
+    // The harness writes only the spec files; the session also writes the package files next to them.
+    for (const id of ids)
+      cpSync(join(root, 'specializations', id), join(dir, 'specs', id), {
+        recursive: true,
+        force: false,
+      });
   }
   return name;
 }
@@ -196,7 +203,7 @@ describe('the arguments (decision 19)', () => {
     const project = await projectWith('ui');
     const error = await failure({ project, specId: 'nope' });
     expect(error.code).toBe('not-found');
-    expect(error.applied).toEqual(['ui']);
+    expect(error.applied).toEqual(['notes', 'ui']);
   });
 
   it('is read-only', async () => {
@@ -243,14 +250,14 @@ describe('no selector', () => {
   it('with a project gives every applied library, in the applied order', async () => {
     const project = await projectWith('blocks', 'ui');
     const result = await guidance({ project });
-    expect(result.libraries.map((l) => l.spec)).toEqual(['blocks', 'ui']);
+    expect(result.libraries.map((l) => l.spec)).toEqual(['notes', 'blocks', 'ui']);
     const only = await guidance({ project, specId: 'ui' });
     expect(only.libraries.map((l) => l.spec)).toEqual(['ui']);
   });
 
-  it('a project with no specialization gives no library', async () => {
+  it('a project with no library of its own gives only the notes one every project applies', async () => {
     const project = await projectWith();
-    expect((await guidance({ project })).libraries).toEqual([]);
+    expect((await guidance({ project })).libraries.map((l) => l.spec)).toEqual(['notes']);
   });
 });
 
@@ -327,7 +334,12 @@ const EXPECTED: Record<string, (library: Library) => void> = {
       source: 'types',
       primary: [{ type: 'action', where: { tone: ['solid'] } }],
     });
-    expect(library.missing).toEqual(['spacing.screenMargin', 'typography.roles']);
+    expect(library.missing).toEqual([
+      'spacing.scale',
+      'spacing.screenMargin',
+      'typography.roles',
+      'actions.primary',
+    ]);
     expect(library.hint).toContain('draft: true');
     expect(library.rules).toEqual({ own: [], changes: {} });
     expect(library.documents).toEqual([]);
@@ -345,10 +357,11 @@ describe.each(SCREEN_LIBRARIES)('the shared library $id', (lib: ScreenLibrary) =
   it('applied to a project gives the same values', async () => {
     const project = await projectWith(lib.id);
     const result = await guidance({ project });
-    expect(result.libraries).toHaveLength(1);
-    EXPECTED[lib.id]!(result.libraries[0]!);
+    const mine = result.libraries.filter((l) => l.spec === lib.id);
+    expect(mine).toHaveLength(1);
+    EXPECTED[lib.id]!(mine[0]!);
     const byId = await guidance({ project, specId: lib.id });
-    expect(byId.libraries).toEqual(result.libraries);
+    expect(byId.libraries).toEqual(mine);
   });
 
   it('a topic and a rule carry the library values the rules read, with the source', async () => {
@@ -442,7 +455,7 @@ describe('a library with less than it could have is never an error', () => {
     expect(proposed.valid, JSON.stringify(proposed.errors)).toBe(true);
     acceptAllAndApply(join(root, 'projetos', name), proposed.proposal.id);
     const result = await guidance({ project: name });
-    expect(result.libraries.map((l) => l.spec)).toEqual(['v1']);
+    expect(result.libraries.map((l) => l.spec)).toEqual(['notes', 'v1']);
   });
 
   it('blocks has no design, no tokens and bare components, and every mode answers', async () => {

@@ -114,7 +114,8 @@ function ownRuleView(spec: string, rule: LibraryRules['own'][number]): Json {
   };
 }
 
-const withoutTopic = ({ topic: _topic, ...rest }: Json): Json => rest;
+const withoutTopic = (view: Json): Json =>
+  Object.fromEntries(Object.entries(view).filter(([key]) => key !== 'topic'));
 
 // ---- A library -------------------------------------------------------------------------------------
 

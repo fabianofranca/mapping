@@ -57,6 +57,12 @@ const invalid = (message: string) => new ToolError('invalid-arguments', message)
 
 /** The checks that need no library: the combinations of arguments (decision 19). */
 function checkArguments(args: DesignGuidanceArgs): void {
+  checkLibrarySelectors(args);
+  checkModeSelectors(args);
+  checkLimit(args);
+}
+
+function checkLibrarySelectors(args: DesignGuidanceArgs): void {
   if (
     args.path !== undefined &&
     (args.project !== undefined || args.specId !== undefined)
@@ -64,6 +70,9 @@ function checkArguments(args: DesignGuidanceArgs): void {
     throw invalid('`path` cannot go with `project` or `specId`');
   if (args.specId !== undefined && args.project === undefined)
     throw invalid('`specId` needs `project`');
+}
+
+function checkModeSelectors(args: DesignGuidanceArgs): void {
   const selectors = [
     args.topic !== undefined,
     args.ruleId !== undefined,
@@ -72,15 +81,15 @@ function checkArguments(args: DesignGuidanceArgs): void {
   ].filter(Boolean).length;
   if (selectors > 1)
     throw invalid('give at most one of `topic`, `ruleId`, `query` and `draft`');
-  if (args.limit !== undefined && args.query === undefined)
-    throw invalid('`limit` goes only with `query`');
-  if (
-    args.limit !== undefined &&
-    !(Number.isInteger(args.limit) && args.limit >= 1 && args.limit <= MAX_LIMIT)
-  )
-    throw invalid(`\`limit\` is a whole number from 1 to ${MAX_LIMIT}`);
   if (args.draft === true && args.path === undefined && args.project === undefined)
     throw invalid(DRAFT_NEEDS_ONE);
+}
+
+function checkLimit({ limit, query }: DesignGuidanceArgs): void {
+  if (limit === undefined) return;
+  if (query === undefined) throw invalid('`limit` goes only with `query`');
+  if (!(Number.isInteger(limit) && limit >= 1 && limit <= MAX_LIMIT))
+    throw invalid(`\`limit\` is a whole number from 1 to ${MAX_LIMIT}`);
 }
 
 const DRAFT_NEEDS_ONE =
