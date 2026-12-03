@@ -46,6 +46,10 @@ const ALLOWLIST = [
   'src/app/EditorMainBar.tsx',
   // Outside the editor: session and recents.
   'src/app/controller.ts',
+  // The bitmap of a container's file, read from the session's own project (moved out of the controller).
+  'src/app/displayImagesOf.ts',
+  // The History view (#3219) reads the real project: its id and the packages Uncommitted changes serves.
+  'src/app/historyView.ts',
   // `mapping://` references and crops point to the real project.
   'src/app/itemClipboard.ts',
   // "Export image…" crops the real image of the committed project, like `copyCrop`; a marking only in the proposal gets the `notInProject` reason.

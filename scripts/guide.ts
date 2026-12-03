@@ -157,6 +157,7 @@ function windowTitles(
     comments: title('comments.title'),
     diagnostics: title('diagnostics.title'),
     proposals: title('proposals.title'),
+    history: title('history.title'),
     catalog: title('catalog.window.title'),
   };
 }

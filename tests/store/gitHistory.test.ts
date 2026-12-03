@@ -1,0 +1,520 @@
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { inflateSync } from 'node:zlib';
+import { signal, type Signal } from '@preact/signals';
+import {
+  createMarking,
+  removeMarking,
+  renameMarking,
+  serialize,
+  type Project,
+  type Rect,
+} from '../../src/model';
+import type { DirectoryHandleLike } from '../../src/storage/folder';
+import type { GitRepoFolders, RepoFolderResult } from '../../src/storage/gitRepoFolders';
+import type { SnapshotFiles } from '../../src/storage/git/snapshotStorage';
+import {
+  createGitHistory,
+  historyProposalId,
+  type GitHistory,
+} from '../../src/store/gitHistory';
+import { sampleProject } from '../model/fixtures';
+import { GitFixture } from '../support/gitFixture';
+import { MemoryDirectory } from '../storage/memoryFs';
+
+// The History state of stage #3219 (GH3, decisions 3, 4, 7, 10 and 11): the rows and their
+// summaries, Uncommitted changes, the selection rules and the synthetic proposal's id.
+
+const inflate = async (bytes: Uint8Array) => new Uint8Array(inflateSync(bytes));
+const fixtures: GitFixture[] = [];
+afterAll(() => fixtures.forEach((f) => f.remove()));
+beforeEach(() => localStorage.clear());
+
+const rect = (x: number, y: number, width: number, height: number): Rect => ({
+  x,
+  y,
+  width,
+  height,
+});
+
+function baseProject(): Project {
+  let p: Project = { ...sampleProject(), markings: [], annotations: [], revision: 3 };
+  p = createMarking(p, {
+    id: 'Hero',
+    containerId: 'I1',
+    rect: rect(100, 100, 400, 300),
+    name: 'Hero',
+  });
+  return createMarking(p, {
+    id: 'Keep',
+    containerId: 'I2',
+    rect: rect(10, 10, 50, 50),
+    name: 'Keep',
+  });
+}
+
+function nextProject(base: Project): Project {
+  let p = renameMarking(base, 'Keep', 'Kept');
+  p = removeMarking(p, 'Hero');
+  p = createMarking(p, {
+    id: 'Promo',
+    containerId: 'I1',
+    rect: rect(150, 150, 100, 80),
+    name: 'Promo',
+  });
+  return { ...p, revision: 4 };
+}
+
+interface Seed {
+  readonly fixture: GitFixture;
+  readonly memory: MemoryDirectory;
+  readonly base: Project;
+  readonly next: Project;
+  readonly c1: string;
+  readonly c2: string;
+  readonly c3: string;
+}
+
+async function seed(): Promise<Seed> {
+  const fixture = new GitFixture();
+  fixtures.push(fixture);
+  const base = baseProject();
+  const next = nextProject(base);
+  const c1 = fixture.commit('First', { 'projeto/mapping.json': serialize(base) });
+  const c2 = fixture.commit('Readme only', { 'README.md': 'readme\n' });
+  const c3 = fixture.commit('Rename and replace', {
+    'projeto/mapping.json': serialize(next),
+  });
+  return { fixture, memory: await fixture.toMemory(), base, next, c1, c2, c3 };
+}
+
+const NO_FILES: SnapshotFiles = {
+  readFile: async () => null,
+  listFiles: async () => [],
+};
+
+function fakeFolders(result: RepoFolderResult): GitRepoFolders {
+  return {
+    supported: () => true,
+    locate: async () => result,
+    pick: async () => result,
+    request: async () => true,
+  };
+}
+
+function connected(
+  s: Seed,
+  open: Signal<Project | null>,
+  extra: { folders?: GitRepoFolders } = {},
+): GitHistory {
+  return createGitHistory({
+    projectId: s.base.project.id,
+    projectHandle: {} as DirectoryHandleLike,
+    folders:
+      extra.folders ?? fakeFolders({ status: 'ok', root: s.memory, path: ['projeto'] }),
+    inflate,
+    openProject: open,
+    workingFiles: NO_FILES,
+    delay: 0,
+  });
+}
+
+async function ready(s: Seed, open = signal<Project | null>(s.next)) {
+  const history = connected(s, open);
+  await history.connect();
+  await history.idle();
+  return { history, open };
+}
+
+describe('connecting', () => {
+  it('lists the commits that changed the project folder, newest first', async () => {
+    const s = await seed();
+    const { history } = await ready(s);
+    expect(history.connection.value.status).toBe('ready');
+    expect(history.rows.value.map((r) => r.hash)).toEqual([s.c3, s.c1]);
+    expect(history.done.value).toBe(true);
+  });
+
+  it('keeps the reason a repository cannot be read', async () => {
+    const s = await seed();
+    for (const status of ['no-folder', 'permission', 'no-repo', 'not-inside'] as const) {
+      const history = connected(s, signal(s.next), {
+        folders: fakeFolders({ status }),
+      });
+      await history.connect();
+      expect(history.connection.value.status).toBe(status);
+      expect(history.rows.value).toEqual([]);
+    }
+  });
+
+  it('asks for the permission again, then connects', async () => {
+    const s = await seed();
+    const request = vi.fn(async () => true);
+    const results: RepoFolderResult[] = [
+      { status: 'permission' },
+      { status: 'ok', root: s.memory, path: ['projeto'] },
+    ];
+    const folders: GitRepoFolders = {
+      supported: () => true,
+      locate: async () => results.shift() ?? { status: 'permission' },
+      pick: async () => ({ status: 'permission' }),
+      request,
+    };
+    const history = connected(s, signal(s.next), { folders });
+    await history.connect();
+    expect(history.connection.value.status).toBe('permission');
+    await history.allow();
+    expect(request).toHaveBeenCalledOnce();
+    expect(history.connection.value.status).toBe('ready');
+  });
+});
+
+describe('the summaries of the rows (decision 4)', () => {
+  it('counts the changes by type against the first parent, in the background', async () => {
+    const s = await seed();
+    const { history } = await ready(s);
+    const at = (hash: string) => history.summaries.value.get(hash);
+    expect(at(s.c3)).toMatchObject({ status: 'ready' });
+    const replaced = at(s.c3);
+    if (replaced?.status !== 'ready') throw new Error('not ready');
+    expect(replaced.counts.created).toBeGreaterThanOrEqual(1);
+    expect(replaced.counts.removed).toBeGreaterThanOrEqual(1);
+    expect(replaced.counts.changed).toBeGreaterThanOrEqual(1);
+    // The root commit is compared against an empty project: everything is created.
+    const first = at(s.c1);
+    if (first?.status !== 'ready') throw new Error('not ready');
+    expect(first.counts.created).toBeGreaterThan(0);
+    expect(first.counts.removed).toBe(0);
+    expect(first.counts.changed).toBe(0);
+  });
+
+  it('shows a row as pending until its summary is computed', async () => {
+    const s = await seed();
+    const history = connected(s, signal(s.next));
+    await history.connect();
+    // `connect` lists the rows; the summaries come after, one at a time.
+    expect(history.summaries.value.get(s.c3)?.status ?? 'pending').toBe('pending');
+    await history.idle();
+    expect(history.summaries.value.get(s.c3)?.status).toBe('ready');
+  });
+
+  it('caches by the pair of mapping.json blobs: the same pair is summarized once', async () => {
+    const s = await seed();
+    // C4 goes back to C1's content and C5 forward to C3's again: (C3 → C4) is (C3 → C1) and
+    // (C4 → C5) is (C1 → C3), the pair of C3 itself, so C5 reuses C3's summary.
+    s.fixture.commit('Back', { 'projeto/mapping.json': serialize(s.base) });
+    const c5 = s.fixture.commit('Forward again', {
+      'projeto/mapping.json': serialize(s.next),
+    });
+    const memory = await s.fixture.toMemory();
+    const history = createGitHistory({
+      projectId: s.base.project.id,
+      projectHandle: {} as DirectoryHandleLike,
+      folders: fakeFolders({ status: 'ok', root: memory, path: ['projeto'] }),
+      inflate,
+      openProject: signal<Project | null>(s.next),
+      workingFiles: NO_FILES,
+      delay: 0,
+    });
+    await history.connect();
+    await history.idle();
+    const again = history.summaries.value.get(c5);
+    const first = history.summaries.value.get(s.c3);
+    expect(again?.status).toBe('ready');
+    // The same object: the second row did not compute it again.
+    expect(again).toBe(first);
+  });
+
+  it('marks a commit that cannot be read, with the reason, and refuses to select it', async () => {
+    const s = await seed();
+    s.fixture.commit('Broken', { 'projeto/mapping.json': '{ not json' });
+    const memory = await s.fixture.toMemory();
+    const history = createGitHistory({
+      projectId: s.base.project.id,
+      projectHandle: {} as DirectoryHandleLike,
+      folders: fakeFolders({ status: 'ok', root: memory, path: ['projeto'] }),
+      inflate,
+      openProject: signal<Project | null>(s.next),
+      workingFiles: NO_FILES,
+      delay: 0,
+    });
+    await history.connect();
+    await history.idle();
+    const broken = history.rows.value[0];
+    if (!broken) throw new Error('no rows');
+    const summary = history.summaries.value.get(broken.hash);
+    expect(summary?.status).toBe('unreadable');
+    expect(history.select(broken.hash)).toBe(false);
+    expect(history.selection.value).toEqual({ kind: 'none' });
+  });
+});
+
+describe('reconnecting', () => {
+  it('lists the first page again when it reconnects while a page is loading', async () => {
+    const s = await seed();
+    s.fixture.bulkCommits(60, (i) => ({
+      'projeto/mapping.json': serialize({ ...s.next, revision: 10 + i }),
+    }));
+    const memory = await s.fixture.toMemory();
+    const history = createGitHistory({
+      projectId: s.base.project.id,
+      projectHandle: {} as DirectoryHandleLike,
+      folders: fakeFolders({ status: 'ok', root: memory, path: ['projeto'] }),
+      inflate,
+      openProject: signal<Project | null>(s.next),
+      workingFiles: NO_FILES,
+      delay: 0,
+    });
+    await history.connect();
+    expect(history.done.value).toBe(false);
+    const more = history.loadMore();
+    await history.connect();
+    await more;
+    await history.idle();
+    expect(history.rows.value.length).toBeGreaterThan(0);
+  });
+
+  it('never leaves a readable row marked unreadable by a summary that finished after the reconnect', async () => {
+    const s = await seed();
+    const history = connected(s, signal(s.next));
+    await history.connect();
+    await history.connect();
+    await history.idle();
+    for (const row of history.rows.value) {
+      expect(history.summaries.value.get(row.hash)?.status).toBe('ready');
+    }
+  });
+});
+
+describe('Uncommitted changes (decision 11)', () => {
+  it('is none, not "everything created", when the project at HEAD cannot be read', async () => {
+    const s = await seed();
+    s.fixture.commit('Broken', { 'projeto/mapping.json': '{ not json' });
+    const memory = await s.fixture.toMemory();
+    const history = createGitHistory({
+      projectId: s.base.project.id,
+      projectHandle: {} as DirectoryHandleLike,
+      folders: fakeFolders({ status: 'ok', root: memory, path: ['projeto'] }),
+      inflate,
+      openProject: signal<Project | null>(s.next),
+      workingFiles: NO_FILES,
+      delay: 0,
+    });
+    await history.connect();
+    await history.idle();
+    expect(history.uncommitted.value.status).toBe('none');
+  });
+
+  it('is empty while the open project equals HEAD', async () => {
+    const s = await seed();
+    const { history } = await ready(s, signal<Project | null>(s.next));
+    expect(history.uncommitted.value.status).toBe('none');
+  });
+
+  it('lists the changes between HEAD and the open project, and follows its revision', async () => {
+    const s = await seed();
+    const open = signal<Project | null>(s.next);
+    const { history } = await ready(s, open);
+    open.value = { ...renameMarking(s.next, 'Promo', 'Banner'), revision: 5 };
+    await history.idle();
+    const state = history.uncommitted.value;
+    if (state.status !== 'changes') throw new Error(state.status);
+    expect(state.counts.changed).toBe(1);
+    expect(state.total).toBe(1);
+    // Back to HEAD's content: the row goes away.
+    open.value = { ...s.next, revision: 6 };
+    await history.idle();
+    expect(history.uncommitted.value.status).toBe('none');
+  });
+
+  it('ignores the write counters: revision and updatedAt are not changes', async () => {
+    const s = await seed();
+    const open = signal<Project | null>({
+      ...s.next,
+      revision: 9,
+      project: { ...s.next.project, updatedAt: '2030-01-01T00:00:00.000Z' },
+    });
+    const { history } = await ready(s, open);
+    expect(history.uncommitted.value.status).toBe('none');
+  });
+});
+
+describe('the selection (decision 10)', () => {
+  it('a click shows that commit; a Ctrl/⌘+click on a second row compares the two', async () => {
+    const s = await seed();
+    const { history } = await ready(s);
+    history.select(s.c3);
+    expect(history.target.value).toMatchObject({
+      kind: 'snapshot',
+      source: { id: s.c3.slice(0, 7) },
+    });
+    history.select(s.c1, true);
+    // The older of the two (the lower row) is Before.
+    expect(history.target.value).toMatchObject({
+      kind: 'compare',
+      before: { id: s.c1.slice(0, 7) },
+      after: { id: s.c3.slice(0, 7) },
+    });
+    expect(history.selection.value).toEqual({ kind: 'rows', keys: [s.c3, s.c1] });
+  });
+
+  it('is Before the lower row whichever was clicked first', async () => {
+    const s = await seed();
+    const { history } = await ready(s);
+    history.select(s.c1);
+    history.select(s.c3, true);
+    expect(history.selection.value).toEqual({ kind: 'rows', keys: [s.c3, s.c1] });
+  });
+
+  it('a third Ctrl/⌘+click replaces the older of the two', async () => {
+    const s = await seed();
+    s.fixture.commit('Another', {
+      'projeto/mapping.json': serialize({ ...s.next, revision: 5 }),
+    });
+    const memory = await s.fixture.toMemory();
+    const history = createGitHistory({
+      projectId: s.base.project.id,
+      projectHandle: {} as DirectoryHandleLike,
+      folders: fakeFolders({ status: 'ok', root: memory, path: ['projeto'] }),
+      inflate,
+      openProject: signal<Project | null>(s.next),
+      workingFiles: NO_FILES,
+      delay: 0,
+    });
+    await history.connect();
+    await history.idle();
+    const [newest, middle, oldest] = history.rows.value.map((r) => r.hash);
+    if (!newest || !middle || !oldest) throw new Error('rows');
+    history.select(middle);
+    history.select(oldest, true);
+    expect(history.selection.value).toEqual({ kind: 'rows', keys: [middle, oldest] });
+    history.select(newest, true);
+    expect(history.selection.value).toEqual({ kind: 'rows', keys: [newest, middle] });
+  });
+
+  it('a plain click goes back to one row; Ctrl/⌘+click on a selected row takes it out', async () => {
+    const s = await seed();
+    const { history } = await ready(s);
+    history.select(s.c3);
+    history.select(s.c1, true);
+    history.select(s.c1, true);
+    expect(history.selection.value).toEqual({ kind: 'rows', keys: [s.c3] });
+    history.select(s.c1);
+    expect(history.selection.value).toEqual({ kind: 'rows', keys: [s.c1] });
+  });
+
+  it('Changes in this commit compares the first parent with the commit', async () => {
+    const s = await seed();
+    const { history } = await ready(s);
+    expect(history.selectChanges(s.c3)).toBe(true);
+    const target = history.target.value;
+    if (target?.kind !== 'compare') throw new Error('not a compare');
+    expect(target.after.id).toBe(s.c3.slice(0, 7));
+    // Only this entry point opens with its first changed item selected (stage #3219, CL1).
+    expect(target.selectFirst).toBe(true);
+    // The parent commit (the readme one) has the same project folder as the one before it: C1's.
+    expect(target.before).not.toBe('empty');
+    if (target.before === 'empty') return;
+    expect(target.before.tree).toBe(s.fixture.git('rev-parse', `${s.c1}:projeto`).trim());
+  });
+
+  it('a pair or Uncommitted changes does not ask for the first item to be selected', async () => {
+    const s = await seed();
+    const { history } = await ready(s);
+    history.select(s.c3);
+    history.select(s.c1, true);
+    const pair = history.target.value;
+    if (pair?.kind !== 'compare') throw new Error('not a compare');
+    expect(pair.selectFirst).toBeUndefined();
+  });
+
+  it('Changes in this commit of a root commit compares against an empty project', async () => {
+    const s = await seed();
+    const { history } = await ready(s);
+    history.selectChanges(s.c1);
+    expect(history.target.value).toMatchObject({ kind: 'compare', before: 'empty' });
+  });
+
+  it('keeps the same time on the working side while rows load, so the view key is stable', async () => {
+    const s = await seed();
+    s.fixture.bulkCommits(60, (i) => ({
+      'projeto/mapping.json': serialize({ ...s.next, revision: 10 + i }),
+    }));
+    const memory = await s.fixture.toMemory();
+    let tick = 0;
+    const history = createGitHistory({
+      projectId: s.base.project.id,
+      projectHandle: {} as DirectoryHandleLike,
+      folders: fakeFolders({ status: 'ok', root: memory, path: ['projeto'] }),
+      inflate,
+      openProject: signal<Project | null>(renameMarking(s.next, 'Promo', 'Banner')),
+      workingFiles: NO_FILES,
+      delay: 0,
+      now: () => `t${++tick}`,
+    });
+    await history.connect();
+    await history.idle();
+    history.select('working');
+    const first = history.target.value;
+    // Loading more rows rebuilds the target (it reads the rows) without a new click.
+    await history.loadMore();
+    const second = history.target.value;
+    if (first?.kind !== 'compare' || second?.kind !== 'compare')
+      throw new Error('not a compare');
+    expect(second).not.toBe(first);
+    expect(second.after.at).toBe(first.after.at);
+  });
+
+  it('Uncommitted changes always compares HEAD with the open project as it is at the click', async () => {
+    const s = await seed();
+    const open = signal<Project | null>(renameMarking(s.next, 'Promo', 'Banner'));
+    const { history } = await ready(s, open);
+    history.select('working');
+    const clicked = history.target.value;
+    if (clicked?.kind !== 'compare') throw new Error('not a compare');
+    expect(clicked.after.id).toBe('working');
+    expect(clicked.after.project?.markings.find((m) => m.id === 'Promo')?.name).toBe(
+      'Banner',
+    );
+    expect(clicked.before).toMatchObject({ id: s.c3.slice(0, 7) });
+    // A later edit of the open project does not move the comparison already chosen.
+    open.value = renameMarking(s.next, 'Promo', 'Later');
+    const again = history.target.value;
+    if (again?.kind !== 'compare') throw new Error('not a compare');
+    expect(again.after.project?.markings.find((m) => m.id === 'Promo')?.name).toBe(
+      'Banner',
+    );
+  });
+
+  it('Uncommitted changes is After when it is selected with a commit', async () => {
+    const s = await seed();
+    const { history } = await ready(
+      s,
+      signal<Project | null>(renameMarking(s.next, 'Promo', 'B')),
+    );
+    history.select(s.c1);
+    history.select('working', true);
+    const target = history.target.value;
+    if (target?.kind !== 'compare') throw new Error('not a compare');
+    expect(target.after.id).toBe('working');
+    expect(target.before).toMatchObject({ id: s.c1.slice(0, 7) });
+  });
+
+  it('clears the selection', async () => {
+    const s = await seed();
+    const { history } = await ready(s);
+    history.select(s.c3);
+    history.clearSelection();
+    expect(history.selection.value).toEqual({ kind: 'none' });
+    expect(history.target.value).toBeNull();
+  });
+});
+
+describe('the synthetic proposal', () => {
+  it('has the id history-<a7>-<b7>, and working for the working copy', () => {
+    expect(historyProposalId('aaaaaaa1111', 'bbbbbbb2222')).toBe(
+      'history-aaaaaaa-bbbbbbb',
+    );
+    expect(historyProposalId('aaaaaaa1111', 'working')).toBe('history-aaaaaaa-working');
+    expect(historyProposalId('empty', 'bbbbbbb2222')).toBe('history-empty-bbbbbbb');
+  });
+});

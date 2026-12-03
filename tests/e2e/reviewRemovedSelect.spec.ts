@@ -120,10 +120,13 @@ test('a click on the faded removed marking selects it, and a second click inside
   await expect(crumb(page, 'Hero card')).toBeVisible();
   // "Hero card" and "Promo banner" overlap, so they are one replacement (RV7): Details shows its card.
   await expect(page.getByRole('region', { name: 'Replacement' })).toBeVisible();
-  // It is not the container "Home".
+  // It is not the container "Home" (in a mid-width bar the middle crumb folds into the "…" path menu,
+  // so it is attached but not always visible).
   await expect(
-    page.getByRole('navigation').getByRole('button', { name: 'Image Home' }),
-  ).toBeVisible();
+    page
+      .getByRole('navigation')
+      .getByRole('button', { name: 'Image Home', includeHidden: true }),
+  ).toBeAttached();
 
   // Step 4: inside "Promo banner" the created marking is the topmost hit; clicking again on the same
   // point goes down to the removed "Hero card".

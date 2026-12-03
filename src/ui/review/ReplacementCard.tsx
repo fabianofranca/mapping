@@ -16,7 +16,7 @@ import { IssueNotices } from './ReviewHeader';
 import { Thumb } from './ReviewPreview';
 import { replacementRows, sideName, sideType, type SideRead } from './replacementRows';
 import { setDecideEach } from './replacementUi';
-import { useDecideMany } from './useReview';
+import { useDecidable, useDecideMany } from './useReview';
 
 // The Replacement card (stage #3206, RV7, decision 12): a removed marking and the marking created
 // in its place, reviewed as one replacement: Before and After side by side, a table of what
@@ -52,9 +52,77 @@ function SideLine({
   );
 }
 
+/** The card's title and its decision state; only the title in a history session. */
+function StateLine({ state }: { readonly state: ReplacementState }) {
+  const decidable = useDecidable();
+  return (
+    <div class="review-header-state">
+      {decidable && <DecisionMark state={MARK[state]} decorative />}
+      <b>{t('review.replacement.title')}</b>
+      {decidable && <span class="muted">{t(`review.replacement.state.${state}`)}</span>}
+    </div>
+  );
+}
+
+interface ReplacementActionsProps {
+  readonly pair: ReplacementPair;
+  readonly open: boolean;
+  readonly oldName: string;
+  readonly noteOn: boolean;
+  readonly onNote: () => void;
+}
+
+/** Accept replacement, Keep, Decide each side and the note button; none in a history session. */
+function ReplacementActions({
+  pair,
+  open,
+  oldName,
+  noteOn,
+  onNote,
+}: ReplacementActionsProps) {
+  const { review } = useEditor();
+  const decideMany = useDecideMany();
+  const decidable = useDecidable();
+  if (!decidable) return null;
+  return (
+    <div class="review-header-actions">
+      <Button
+        variant="primary"
+        size="sm"
+        disabled={!open}
+        onClick={() => decideMany(pair.changeIds, 'accepted')}
+      >
+        {t('review.replacement.accept')}
+      </Button>
+      <Button
+        size="sm"
+        disabled={!open}
+        onClick={() => decideMany(pair.changeIds, 'rejected')}
+      >
+        {t('review.replacement.keep', { name: oldName })}
+      </Button>
+      <Button
+        size="sm"
+        variant="ghost"
+        onClick={() => setDecideEach(review, pair.removed, true)}
+      >
+        {t('review.replacement.decideEach')}
+      </Button>
+      {open && (
+        <IconButton
+          icon="note"
+          size="sm"
+          label={t('review.note.add')}
+          pressed={noteOn}
+          onClick={onNote}
+        />
+      )}
+    </div>
+  );
+}
+
 export function ReplacementCard({ pair }: ReplacementCardProps) {
   const { review, store } = useEditor();
-  const decideMany = useDecideMany();
   const [noteShown, setNoteShown] = useState(false);
   const [noteFocus, setNoteFocus] = useState(0);
   // The pair's note lives on the created side, whichever side is selected.
@@ -88,11 +156,7 @@ export function ReplacementCard({ pair }: ReplacementCardProps) {
       role="region"
       aria-label={t('review.replacement.title')}
     >
-      <div class="review-header-state">
-        <DecisionMark state={MARK[state]} decorative />
-        <b>{t('review.replacement.title')}</b>
-        <span class="muted">{t(`review.replacement.state.${state}`)}</span>
-      </div>
+      <StateLine state={state} />
       {plan && (
         <div class="review-preview review-replacement-preview">
           {plan.before && (
@@ -149,42 +213,16 @@ export function ReplacementCard({ pair }: ReplacementCardProps) {
           {t('review.replacement.warning', { new: newName, old: oldName })}
         </p>
       )}
-      <div class="review-header-actions">
-        <Button
-          variant="primary"
-          size="sm"
-          disabled={!open}
-          onClick={() => decideMany(pair.changeIds, 'accepted')}
-        >
-          {t('review.replacement.accept')}
-        </Button>
-        <Button
-          size="sm"
-          disabled={!open}
-          onClick={() => decideMany(pair.changeIds, 'rejected')}
-        >
-          {t('review.replacement.keep', { name: oldName })}
-        </Button>
-        <Button
-          size="sm"
-          variant="ghost"
-          onClick={() => setDecideEach(review, pair.removed, true)}
-        >
-          {t('review.replacement.decideEach')}
-        </Button>
-        {open && (
-          <IconButton
-            icon="note"
-            size="sm"
-            label={t('review.note.add')}
-            pressed={noteShown || hasNote}
-            onClick={() => {
-              setNoteShown(true);
-              setNoteFocus((n) => n + 1);
-            }}
-          />
-        )}
-      </div>
+      <ReplacementActions
+        pair={pair}
+        open={open}
+        oldName={oldName}
+        noteOn={noteShown || hasNote}
+        onNote={() => {
+          setNoteShown(true);
+          setNoteFocus((n) => n + 1);
+        }}
+      />
       <NoteField
         target={target}
         show={noteShown}

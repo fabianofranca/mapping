@@ -4,6 +4,7 @@ import { ariaKeys } from '../../app/shortcuts';
 import { Button, IconButton } from '../controls';
 import { Icon } from '../icons';
 import { useClickSource } from './clickSource';
+import { useDecidable } from './useReview';
 
 // ✓ ✕ pair that decides a level (HANDOFF-PROPOSALS 2.1): none checked means "no decision";
 // pressing the checked one clears the decision. Deciding saves immediately, without confirmation (it is
@@ -69,6 +70,7 @@ export function DecisionControl({
   disabledReason,
   describedBy,
 }: DecisionControlProps) {
+  const decidable = useDecidable();
   const reason = disabled ? describedBy : undefined;
   const rejectClick = useClickSource();
   const acceptClick = useClickSource();
@@ -107,6 +109,9 @@ export function DecisionControl({
     undefined;
   const acceptTip = disabled && disabledReason ? disabledReason : t('review.accept');
   const rejectTip = disabled && disabledReason ? disabledReason : t('review.reject');
+
+  // A history session decides nothing: the control is not drawn.
+  if (!decidable) return null;
 
   if (variant === 'text') {
     return (

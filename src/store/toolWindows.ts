@@ -21,6 +21,7 @@ export const TOOL_WINDOWS = [
   'diagnostics',
   'proposals',
   'comments',
+  'history',
   'catalog',
 ] as const;
 
@@ -39,6 +40,7 @@ export const WINDOW_SIDE: Readonly<Record<ToolWindowId, ToolWindowSide>> = {
   diagnostics: 'bottom',
   proposals: 'bottom',
   comments: 'bottom',
+  history: 'bottom',
   catalog: 'left',
 };
 
@@ -50,6 +52,7 @@ export const WINDOW_SIDE: Readonly<Record<ToolWindowId, ToolWindowSide>> = {
  * is the Warnings window (stage #486), which sits in the tab between Incomplete and Diagnostics.
  * The 0 is the Comments window (Comments stage), the last tab of the bottom window.
  * The Conversation window has no number (`null`): it opens from the strip or from a conversation.
+ * The History window has none either: it opens from the strip.
  */
 export const WINDOW_NUMBER: Readonly<Record<ToolWindowId, number | null>> = {
   tree: 1,
@@ -62,6 +65,8 @@ export const WINDOW_NUMBER: Readonly<Record<ToolWindowId, number | null>> = {
   diagnostics: 6,
   proposals: 7,
   comments: 0,
+  // The History window has no number either (stage #3219, decision 14): it opens from the strip.
+  history: null,
   catalog: 9,
 };
 
@@ -243,6 +248,25 @@ const bottomTab = signal<ToolWindowId>(
     : 'list',
 );
 
+/**
+ * The History window exists only where the open project has a History: a folder project, in a
+ * browser with `showDirectoryPicker` and `DecompressionStream` (stage #3219, decision 14). `App`
+ * keeps it in step with the open project; every other window is always available.
+ */
+const historyAvailableSignal = signal(false);
+
+export const historyAvailable: ReadonlySignal<boolean> = historyAvailableSignal;
+
+export function setHistoryAvailable(available: boolean): void {
+  if (historyAvailableSignal.value !== available)
+    historyAvailableSignal.value = available;
+}
+
+/** The window can be shown for the open project. */
+export function isToolWindowAvailable(id: ToolWindowId): boolean {
+  return id !== 'history' || historyAvailableSignal.value;
+}
+
 export const openToolWindows: ReadonlySignal<ReadonlySet<ToolWindowId>> = openIds;
 export const toolWindowSizes: ReadonlySignal<Readonly<Record<ToolWindowSide, number>>> =
   sizes;
@@ -257,7 +281,7 @@ export function openWindowsOf(side: ToolWindowSide): readonly ToolWindowId[] {
   const open = openToolWindows.value;
   if (side === 'bottom') {
     const tab = bottomToolWindow.value;
-    return open.has(tab) ? [tab] : [];
+    return open.has(tab) && isToolWindowAvailable(tab) ? [tab] : [];
   }
   return TOOL_WINDOWS.filter((id) => WINDOW_SIDE[id] === side && open.has(id));
 }

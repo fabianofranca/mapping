@@ -10,7 +10,7 @@ import {
 import { TextArea } from '../controls';
 import { useEditor } from '../EditorContext';
 import { droppedChangeSummary } from './changeText';
-import { useReviewNames } from './useReview';
+import { useDecidable, useReviewNames } from './useReview';
 import { useReviewCommands } from './useReviewCommands';
 
 // Note for the agent (HANDOFF-REVIEW-DETAILS 5.5, phase 9.6): a text field that saves on
@@ -118,7 +118,9 @@ export function NoteField({
   onHide,
 }: NoteFieldProps) {
   const { review } = useEditor();
+  const decidable = useDecidable();
   const notes = review.derived.notes.value.get(reviewKey(target)) ?? [];
+  if (!decidable) return null;
   const open = review.derived.proposal.value?.status === 'open';
   if (notes.length === 0 && !(show && open)) return null;
   const list: readonly (ProposalNote | null)[] = notes.length > 0 ? notes : [null];

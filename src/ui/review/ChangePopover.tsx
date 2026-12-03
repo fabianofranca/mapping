@@ -32,7 +32,7 @@ import { formatFullDate } from './format';
 import { NoteField, useHasNote } from './NoteField';
 import { RevisedBefore } from './RevisedBefore';
 import { replaceChangeOf } from './ReviewCanvasControls';
-import { useDecide, useReviewNames } from './useReview';
+import { useDecidable, useDecide, useReviewNames } from './useReview';
 
 // Content of a marker's popover (HANDOFF-REVIEW-DETAILS 2.1 and 5.3, phases 9.5 and 9.6):
 // title with the kind and the field, the values (the other side first; in conflict, Current,
@@ -407,6 +407,7 @@ export function ChangePopover({
 }) {
   const { review, ui } = useEditor();
   const names = useReviewNames();
+  const decidable = useDecidable();
   const [all, setAll] = useState(false);
   const [noteShown, setNoteShown] = useState(false);
   const [noteFocus, setNoteFocus] = useState(0);
@@ -485,8 +486,9 @@ export function ChangePopover({
 
   // Decide only in an open proposal and on a change not yet applied (the reason goes in the
   // `aria-describedby` of the disabled buttons).
-  const open = p.status === 'open';
-  const disabled = !open || applied;
+  // A history session decides nothing: no state line, buttons or note, and nothing to explain.
+  const open = decidable && p.status === 'open';
+  const disabled = decidable && (p.status !== 'open' || applied);
   const reason = applied
     ? t('review.appliedReason')
     : p.status === 'superseded' && decision === null
@@ -494,7 +496,10 @@ export function ChangePopover({
       : t('review.closedReason');
   // Applied, rejected or withdrawn: the popover only shows the decision and the dates, without buttons.
   const closedForGood =
-    p.status === 'applied' || p.status === 'withdrawn' || p.status === 'rejected';
+    !decidable ||
+    p.status === 'applied' ||
+    p.status === 'withdrawn' ||
+    p.status === 'rejected';
   const appliedAt = p.applied[c.id]?.at;
   const when = (iso: string) => formatFullDate(iso, locale.value);
 
@@ -542,10 +547,12 @@ export function ChangePopover({
           <p class="muted">{partHint(c)}</p>
         ) : (
           <>
-            <span class="change-popover-state">
-              <DecisionMark state={state} decorative />
-              {t('review.pop.decision', { state: t(`review.details.state.${state}`) })}
-            </span>
+            {decidable && (
+              <span class="change-popover-state">
+                <DecisionMark state={state} decorative />
+                {t('review.pop.decision', { state: t(`review.details.state.${state}`) })}
+              </span>
+            )}
             {decision && appliedAt && (
               <p class="muted">
                 {t('review.pop.closed', {

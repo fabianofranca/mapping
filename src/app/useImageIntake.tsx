@@ -20,6 +20,8 @@ import type { EditorNotices } from './useEditorNotices';
 interface ImageIntakeOptions {
   readonly dialogs: EditorDialogs;
   readonly notices: EditorNotices;
+  /** `false` while the editor is hidden behind the History view: it takes no pasted image. */
+  readonly active?: boolean;
 }
 
 export interface ImageIntake {
@@ -40,7 +42,11 @@ export interface ImageIntake {
 }
 
 /** Image intake: pick, paste, drag and drop, and replace an image's file. */
-export function useImageIntake({ dialogs, notices }: ImageIntakeOptions): ImageIntake {
+export function useImageIntake({
+  dialogs,
+  notices,
+  active = true,
+}: ImageIntakeOptions): ImageIntake {
   const { session, store, ui, canvas } = useEditor();
   const { busy, setProgress, setMessage } = notices;
   const readOnly = store.locked.value;
@@ -123,9 +129,11 @@ export function useImageIntake({ dialogs, notices }: ImageIntakeOptions): ImageI
   };
   const busyRef = useRef(busy);
   busyRef.current = busy;
+  const activeRef = useRef(active);
+  activeRef.current = active;
   useEffect(() => {
     const onPaste = (e: ClipboardEvent) => {
-      if (isTextInput(e.target) || modalOpen.peek() > 0) return;
+      if (!activeRef.current || isTextInput(e.target) || modalOpen.peek() > 0) return;
       const files = imagesFromPaste(e.clipboardData);
       if (files.length === 0 || !store.project.peek() || store.locked.peek()) return;
       // View (stage #3181, decision 14): the image is not taken; the toast says how to add it.
