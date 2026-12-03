@@ -95,7 +95,7 @@ interface LoadedComponent {
   readonly problem?: string;
 }
 
-async function loadComponent(
+export async function loadComponent(
   source: PackageSource,
   type: SpecAnnotationType,
 ): Promise<LoadedComponent | null> {

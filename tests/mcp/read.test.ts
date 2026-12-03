@@ -1068,6 +1068,7 @@ describe('resources and instructions', () => {
       'get_component',
       'get_container',
       'get_container_file',
+      'get_design_guidance',
       'get_image',
       'get_image_file',
       'get_library_document',
@@ -1132,9 +1133,14 @@ describe('resources and instructions', () => {
         'list_proposals',
         'get_proposal',
         'get_proposal_review',
+        'get_design_guidance',
       ]),
     );
     expect(mcp.client.getInstructions()).toContain('mapping-docs://AGENT-GUIDE.md');
+    // Stage #3585, DG5 (decision 21): read the design guidance before building or reviewing a screen.
+    expect(mcp.client.getInstructions()).toContain(
+      'Before building or reviewing a screen, read get_design_guidance',
+    );
     // Stage #3584, SB4: building a screen points to its section of the guide.
     expect(mcp.client.getInstructions()).toContain(
       'To build a screen from a written request or a reference image, follow "Building a screen" in the guide.',
