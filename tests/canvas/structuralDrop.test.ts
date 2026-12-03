@@ -476,7 +476,7 @@ describe('structuralDropTarget: the own parent (#3248)', () => {
           own: own({ id: 'OUT', slot: null, rect: outer.rect }),
           draggedId: 'b',
           point: { x: 250, y: 250 },
-          dropped: r(90, 90, 40, 40),
+          dropped: r(20, 20, 40, 40),
         }),
       ),
     ).toMatchObject({ kind: 'observation', parentId: 'OUT' });
