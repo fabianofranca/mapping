@@ -527,7 +527,7 @@ describe.each(FORMS)('queue panel page: "Progress" card (PA1), %s', (_forma, wra
     expect(card('#6')?.querySelector('.mot')).toBeNull();
   });
 
-  it('only the first open phase of the row in progress gets the "now" highlight', () => {
+  it('every open phase of the row in progress gets the "now" highlight; a row that is not in progress gets none', () => {
     mount({}, [
       queueRow({ issue: '#1', phases: 'D1:ok|D2:open|D3:open|D4:todo' }),
       queueRow({ issue: '#2', status: 'aguardando', phases: 'E1:open|E2:open' }),
@@ -535,11 +535,13 @@ describe.each(FORMS)('queue panel page: "Progress" card (PA1), %s', (_forma, wra
     expect(chips('#1').map((c) => c.classes)).toEqual([
       ['ok'],
       ['open', 'now'],
-      ['open'],
+      ['open', 'now'],
       ['todo'],
     ]);
     expect(chips('#1')[1]?.title).toBe('D2: open (now)');
     expect(chips('#1')[1]?.sr).toBe('open (now)');
+    expect(chips('#1')[2]?.title).toBe('D3: open (now)');
+    expect(chips('#1')[2]?.sr).toBe('open (now)');
     expect(chips('#2').map((c) => c.classes)).toEqual([['open'], ['open']]);
   });
 

@@ -366,6 +366,41 @@ describe('painel.py render-md (QS2, #3408)', { timeout: SUBPROCESS_TIMEOUT }, ()
     expect(canarySection).toContain('sem base');
   });
 
+  it('PP3: the Phases cell lists every open phase as `<done>/<total> (open: P2, P3)`, and only `<done>/<total>` with none open', () => {
+    const stateDir = path.join(root, 'state');
+    const row = (order: number, issue: string, phases: string, done: number) => ({
+      order,
+      issue,
+      title: `Stage ${issue}`,
+      kind: 'etapa',
+      status: 'em andamento',
+      stage: 'Fases',
+      phases,
+      phasesDone: done,
+      phasesTotal: 4,
+    });
+    writeJson(path.join(stateDir, 'queue.json'), [
+      row(1, '#101', 'P1:ok|P2:open|P3:open|P4:todo', 1),
+      row(2, '#102', 'P1:ok|P2:ok|P3:open|P4:todo', 2),
+      row(3, '#103', 'P1:ok|P2:ok|P3:ok|P4:todo', 3),
+    ]);
+    writeJson(path.join(stateDir, 'meta.json'), [{ paralelo: 4, merged: [] }]);
+    writeJson(path.join(stateDir, 'log.json'), []);
+
+    const res = runPainel('render-md', stateDir);
+    expect(res.status, res.stderr).toBe(0);
+    const phasesCell = (issue: string): string => {
+      const line = res.stdout
+        .split('\n')
+        .find((l) => l.includes(`issues/${issue.slice(1)})`));
+      expect(line, issue).toBeTruthy();
+      return splitMarkdownRow(line ?? '')[3] ?? '';
+    };
+    expect(phasesCell('#101')).toBe('1/4 (open: P2, P3)');
+    expect(phasesCell('#102')).toBe('2/4 (open: P3)');
+    expect(phasesCell('#103')).toBe('3/4');
+  });
+
   it('caps Completed collapsible section at 20 most recent items and formats per-stage costs', () => {
     const stateDir = path.join(root, 'state');
     const rows = [];

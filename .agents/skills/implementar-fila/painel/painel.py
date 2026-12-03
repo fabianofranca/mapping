@@ -237,6 +237,14 @@ non-final rows whose ficha has no `formato=` at all (it does not make the ficha 
 session kind `sincronização` (`SESSION_KINDS`) has no ruler, signals or context ceiling, and `sinal` refuses it. Graph: `estado` `entrega` (reason =
 the step) for `esperando entrega`, `cedo` on every node (the holders still open, `#S, #T`, or "") and an arrow `{de: #S, para: #E, tipo: entrega}` for
 each open holder of a started row with `cedo`; a `começa cedo` candidate is in wave 0 like `começa`.
+`show` prints `phases to start: #12 P2, P3; #14 all merged` (or `none`; stage #3536, decision 7), computed on the state: for each row `em andamento` in
+`Fases` (not `via-rapida`, complete ficha, no `SM<k>` open), the plan phases `todo` whose After (fourth part of `fases=`) are all `ok`, up to the stage's free
+phase slots (`start --phase-slots`, default 2) and the queue's (`paralelo` x phase slots, every `open` item of the started rows counted); `all merged` when
+every plan phase is `ok`. The `em andamento` line ends in ` · open: P2, P3`, and `apply`, a lone `row` that writes `stage` or `status` and a lone `phase`
+print the line when it is not `none`. Guards (decision 8): with a ficha that carries fourth parts, `phase` refuses a plan phase `open` before its After are `ok`;
+`row` refuses `stage=Testador`, `stage=Fechamento` and `status=esperando entrega` while a plan phase is `open` (or, with fourth parts, not `ok`). `waitChild=<id>`
+(decision 9) is the id of `child` that `wait` is about: a `child` write keeps `wait` and `waitChild` while it stays in `child` and clears both otherwise,
+`wait=` clears it, and `atrasadas:` still lists a row with `wait` whose `child` has another id.
 Standard library only. Usage: painel.py [--now ISO] <subcommand> DIR ...
 (the subcommand comes BEFORE the folder: `painel.py row <folder> '#n' status=...`).
 """
@@ -283,7 +291,7 @@ OWNER_WAIT_PREFIX = "dono no chat da fase:"  # the mark of the `wait` of a phase
 MERGE_ASK_PREFIX = "merge pedido ao dono:"  # the mark of the `wait` of a merge asked to the owner by text (decision 3 of #1791)
 OWNER_RECHECK_MINUTES = 60  # the hourly check rereads the phase waiting for the owner
 OWNER_DEADLINE_MINUTES = 240  # with no answer from the owner by here, the coordinator interrupts the question
-IMPORT_RUNNING_FIELDS = ["child", "childAt", "wait", "ciWait", "ciWaitAt", "sessions"]
+IMPORT_RUNNING_FIELDS = ["child", "childAt", "wait", "waitChild", "ciWait", "ciWaitAt", "sessions"]
 DEFAULT_PARALELO = 2
 INT_FIELDS = ["order", "phasesTotal", "phasesDone"]
 QUEUE_EMPTY = {
@@ -298,6 +306,8 @@ QUEUE_EMPTY = {
     "ciWait": "", "ciWaitAt": "",
     # Short reason the child waits for the coordinator (question, stuck CI, calls the owner); empty if it does not wait.
     "wait": "",
+    # The child (one of the ids of `child`) that `wait` is about; empty: `wait` is about the row (decision 9 of #3536).
+    "waitChild": "",
     # Sessions created for the stage (ids separated by spaces), to archive at the end.
     "sessions": "",
     # The owner's reason for holding a stage that has not started ("esperando dono (…)",
@@ -499,6 +509,7 @@ def count_phases(phases):
 
 PHASE_CODE = re.compile(r"[A-Za-z][A-Za-z0-9-]*")
 PHASE_STATES = ("todo", "open", "ok")
+PHASE_SM = re.compile(r"SM[0-9]+")  # a sync session of the stage: while it is open the row starts no new phase
 
 
 def validate_phases(value):
@@ -581,6 +592,10 @@ def cmd_start(a):
         if a.paralelo < 1:
             raise Erro("--paralelo precisa ser um inteiro a partir de 1")
         m["paralelo"] = a.paralelo
+    if a.phase_slots is not None:
+        if a.phase_slots < 1:
+            raise Erro("--phase-slots must be an integer from 1")
+        m["phaseSlots"] = a.phase_slots
     s.touch("meta")
     s.commit()
 
@@ -655,6 +670,43 @@ def check_delivery_wait(pairs, row):
         raise Erro("esperando entrega needs a row with cedo (the stage that started early waits for its holders)")
 
 
+def check_phases_merged(pairs, row):
+    """Decision 8 of #3536: `stage=Testador`, `stage=Fechamento` and `status=esperando entrega` wait for the plan phases: refused while one is
+    `open` (a phase session still running) or, with a ficha that carries fourth parts, while one is not `ok`."""
+    if not (pairs.get("stage") in ("Testador", "Fechamento") or pairs.get("status") == WAITS_DELIVERY) or row is None:
+        return
+    plan = pairs.get("plan", row.get("plan") or "")
+    codes = plan_phase_codes(plan)
+    if not codes:
+        return
+    state = dict(parse_row_phases(pairs.get("phases", row.get("phases") or "")))
+    strict = plan_has_after(plan)
+    pending = [c for c in codes if state.get(c, "todo") == "open" or (strict and state.get(c, "todo") != "ok")]
+    if pending:
+        raise Erro("the phases " + ", ".join(pending) + " are not merged yet: no stage Testador, Fechamento or esperando entrega before them")
+
+
+def apply_wait_child(pairs, row):
+    """Decision 9 of #3536: `waitChild` is one of the `child` ids. A `child` write keeps `wait` and `waitChild` while `waitChild` stays in
+    `child` and clears both otherwise; `wait=` clears `waitChild`."""
+    old = row or {}
+    if "wait" in pairs and not pairs["wait"] and "waitChild" not in pairs:
+        pairs["waitChild"] = ""
+    if "child" in pairs and "waitChild" not in pairs:
+        keep = old.get("waitChild") and old["waitChild"] in pairs["child"].split()
+        if not keep:
+            # Child replaced (session recreated) or removed: the previous one's wait does not apply to the new one.
+            pairs["waitChild"] = ""
+            if "wait" not in pairs:
+                pairs["wait"] = ""
+    wait_child = pairs.get("waitChild", old.get("waitChild") or "")
+    if wait_child and "waitChild" in pairs:
+        if wait_child not in pairs.get("child", old.get("child") or "").split():
+            raise Erro(f"waitChild '{wait_child}' is not in child")
+        if not pairs.get("wait", old.get("wait") or ""):
+            raise Erro("waitChild needs a wait")
+
+
 def cmd_row(a):
     s = open_session(a.dir)
     q = s.get("queue")
@@ -663,6 +715,7 @@ def cmd_row(a):
     validate_row_pairs(pairs, issue)
     row = find_row(q, issue)
     stamp_early_start(s, pairs, row)
+    check_phases_merged(pairs, row)
     check_delivery_wait(pairs, row)
     ended_follows_status(pairs, row)
     if pairs.get("child") == "":
@@ -676,9 +729,7 @@ def cmd_row(a):
     if (pairs.get("status") in FINAL_STATUS or pairs.get("ended")) and "ciWait" not in pairs:
         # A finished stage does not wait for CI: a forgotten ciWait does not stay in the check forever.
         pairs["ciWait"] = pairs["ciWaitAt"] = ""
-    if "child" in pairs and "wait" not in pairs:
-        # Child replaced (session recreated) or removed: the previous one's wait does not apply to the new one.
-        pairs["wait"] = ""
+    apply_wait_child(pairs, row)
     for k in TIME_FIELDS:
         if k in pairs:
             pairs[k] = now() if pairs[k] == "now" else (check_iso(pairs[k]) if pairs[k] else "")
@@ -701,10 +752,11 @@ def cmd_row(a):
     s.commit()
     if BATCH is None and ("stage" in pairs or "status" in pairs):
         print_starting(s)  # a lone write that can free a start; inside an `apply` the batch prints once at the end
+        print_phases_to_start(s)
 
 
 REENTRA_KINDS = ["via-rapida", "etapa", "bug"]
-REENTRA_CLEARED = ("stage", "started", "ended", "pr", "child", "childAt", "wait", "ciWait", "ciWaitAt", "hold", "phases", "cedo")
+REENTRA_CLEARED = ("stage", "started", "ended", "pr", "child", "childAt", "wait", "waitChild", "ciWait", "ciWaitAt", "hold", "phases", "cedo")
 
 
 def cmd_reentra(a):
@@ -752,10 +804,27 @@ def cmd_phase(a):
                 break
         else:
             parts.append([code, st])
+    check_phase_after(row, parts, changes)
     row["phases"] = "|".join(c + ":" + st for c, st in parts)
     row["phasesTotal"], row["phasesDone"] = count_phases(row["phases"])
     s.touch("queue")
     s.commit()
+    if BATCH is None:
+        print_phases_to_start(s)
+
+
+def check_phase_after(row, parts, changes):
+    """Decision 8 of #3536: with a ficha that carries fourth parts, a plan phase that goes `open` needs every After `ok`, counting the call's own
+    changes; `CL<k>`, `SM<k>` and `VR` (outside the ficha) are not checked."""
+    plan = row.get("plan") or ""
+    if not plan_has_after(plan):
+        return
+    state = dict((c, st) for c, st in parts)
+    after = plan_phase_after(plan)
+    for code, st in changes.items():
+        waiting = [c for c in after.get(code, []) if st == "open" and state.get(c) != "ok"]
+        if waiting:
+            raise Erro(f"phase {code} cannot be open: {', '.join(waiting)} not ok yet (its After)")
 
 
 def cmd_reorder(a):
@@ -3338,6 +3407,14 @@ def issue_cost_map(meta):
 
 
 def format_phases_md(row):
+    """`<done>/<total>`, plus ` (open: P2, P3)` when the row has open phases (decision 10 of #3536)."""
+    cell = format_phases_count_md(row)
+    raw = row.get("phases")
+    open_codes = row_open_phases(row) if isinstance(raw, str) else []
+    return f"{cell} (open: {', '.join(open_codes)})" if open_codes and cell != "—" else cell
+
+
+def format_phases_count_md(row):
     total = row.get("phasesTotal")
     done = row.get("phasesDone")
     if isinstance(total, int) and not isinstance(total, bool) and total > 0:
@@ -4017,6 +4094,45 @@ def parse_plan_phases(plan):
     return out
 
 
+def plan_has_after(plan):
+    """Does the ficha's `fases=` carry a fourth part (an After) in any item? Without one the ficha runs one phase at a time, as before."""
+    raw = plan_field(plan or "", "fases")
+    return bool(raw) and any(len(item.split(":")) >= 4 for item in raw.split(","))
+
+
+def plan_phase_after(plan):
+    """{code: [After codes]} of the ficha's `fases=`, in order (decision 3 of #3536): the fourth part of an item is its After codes joined with
+    `+` (`-` for none); an item without it is after the previous code (the first: after none). The codes are returned as written, not checked
+    (`phase_graph_ok` checks them); empty without a valid `fases=`."""
+    raw = plan_field(plan or "", "fases")
+    out = {}
+    if raw is None or raw.strip() in ("", "?"):
+        return out
+    prev = None
+    for item in raw.split(","):
+        parts = [p.strip() for p in item.strip().split(":")]
+        code = parts[0]
+        if not PHASE_CODE.fullmatch(code) or code in out:
+            continue
+        if len(parts) >= 4:
+            out[code] = [] if parts[3] == "-" else [c.strip() for c in parts[3].split("+")]
+        else:
+            out[code] = [prev] if prev else []
+        prev = code
+    return out
+
+
+def phase_graph_ok(plan):
+    """Do the After codes of the ficha name only earlier codes of its `fases=` (decision 3 of #3536)? An unknown code, the phase itself,
+    a later code or an empty part is not."""
+    earlier = []
+    for code, after in plan_phase_after(plan).items():
+        if any(c not in earlier for c in after):
+            return False
+        earlier.append(code)
+    return True
+
+
 def parse_row_phases(phases_str):
     """Returns [(code, state)] from row['phases'] preserving order."""
     out = []
@@ -4225,6 +4341,54 @@ def compute_design_waiting(q, live_leases, mapping_dir):
     return closing_design, design_waiting
 
 
+def build_queue_job(r, kind, code, effort, requires, inputs, epic, prev, ov, current_now, escalate_on_retry):
+    """One derived queue job (`prev`: its file on disk, if any; `ov`: the attempt, handoffs and expiries overrides of the reconcile)."""
+    tier, default_effort, default_requires = JOB_KIND_SPEC[kind]
+    created_at = prev.get("created_at") if prev and isinstance(prev.get("created_at"), str) else current_now
+    if is_plain_int(ov.get("attempt")) and ov["attempt"] >= 1:
+        attempt = ov["attempt"]
+    elif prev and is_plain_int(prev.get("attempt")) and prev.get("attempt") >= 1:
+        attempt = prev["attempt"]
+    else:
+        attempt = 1
+    job = {
+        "v": 1,
+        "id": job_id_for(r["issue"], kind, code),
+        "kind": kind,
+        "issue": r["issue"],
+        "code": code,
+        "epic": epic,
+        "tier": tier,
+        "effort": escalated_effort(effort or default_effort, attempt, escalate_on_retry),
+        "requires": list(requires if requires is not None else default_requires),
+        "attempt": attempt,
+        "origin": "queue",
+        "inputs": inputs,
+        "created_at": created_at,
+    }
+    handoffs = ov.get("handoffs") if "handoffs" in ov else (prev.get("handoffs") if prev else 0)
+    if is_plain_int(handoffs) and handoffs > 0:
+        job["handoffs"] = handoffs
+    expiries = ov.get("expiries") if "expiries" in ov else (prev.get("expiries") if prev else 0)
+    if is_plain_int(expiries) and expiries > 0:
+        job["expiries"] = expiries
+    return job
+
+
+def phase_job_specs(r, plan_phases, row_phase_map, startable, leased=()):
+    """[(code, sub_issue, effort)] of the `phase` jobs of a row `em andamento` in `Fases` (decision 10 of #3536): every plan phase that is
+    `open`, plus the ones that start now by decision 7 (`startable`, from `phases_to_start`) and the ones whose job holds a live lease (`leased`,
+    job ids: a claimed phase keeps its job while other rows fill the queue slots), in plan order. A row outside decision 7 (an
+    incomplete ficha, a fast track) keeps today's single job: the first plan phase not `ok`."""
+    if row_incomplete(r) or r.get("kind") == "via-rapida":
+        return [spec for spec in plan_phases if row_phase_map.get(spec[0], "todo") != "ok"][:1]
+    starting = startable if isinstance(startable, list) else []
+    return [spec for spec in plan_phases
+            if row_phase_map.get(spec[0], "todo") == "open"
+            or (row_phase_map.get(spec[0], "todo") != "ok"
+                and (spec[0] in starting or job_id_for(r["issue"], "phase", spec[0]) in leased))]
+
+
 def derive_jobs(store_dir, mapping_dir=None, escalate_on_retry=True, job_overrides=None, q_override=None, meta_override=None):
     """Derives the current queue jobs from state/queue.json and state/meta.json.
 
@@ -4250,6 +4414,7 @@ def derive_jobs(store_dir, mapping_dir=None, escalate_on_retry=True, job_overrid
 
     jobs_out = []
     unknown_design_ids = set()
+    startable = phases_to_start(q, meta)
 
     for r in sorted(q, key=lambda x: x.get("order", 0)):
         if r.get("hold"):
@@ -4269,18 +4434,18 @@ def derive_jobs(store_dir, mapping_dir=None, escalate_on_retry=True, job_overrid
         effort = None
         requires = None
         inputs = {"sub_issue": ""}
+        extra_phases = []
 
         if status == "aguardando" and not r.get("started") and r["issue"] in agora_set:
             kind = "via_rapida" if r.get("kind") == "via-rapida" else "epic_init"
         elif status == "em andamento":
             if stage == "Fases":
-                for pcode, psub, peffort in plan_phases:
-                    if row_phase_map.get(pcode, "todo") != "ok":
-                        kind = "phase"
-                        code = pcode
-                        effort = peffort
-                        inputs = {"sub_issue": psub}
-                        break
+                specs = phase_job_specs(r, plan_phases, row_phase_map, startable.get(r["issue"]), live_leases)
+                if specs:
+                    kind = "phase"
+                    code, psub, effort = specs[0]
+                    inputs = {"sub_issue": psub}
+                    extra_phases = specs[1:]
             elif stage == "Testador":
                 kind = "tester"
                 effort = tester_effort_from_plan(plan)
@@ -4322,41 +4487,13 @@ def derive_jobs(store_dir, mapping_dir=None, escalate_on_retry=True, job_overrid
         if kind is None:
             continue
 
-        tier, default_effort, default_requires = JOB_KIND_SPEC[kind]
-        jid = job_id_for(r["issue"], kind, code)
-        prev = existing.get(jid)
-        ov = overrides.get(jid) or {}
-        created_at = prev.get("created_at") if prev and isinstance(prev.get("created_at"), str) else current_now
-        if is_plain_int(ov.get("attempt")) and ov["attempt"] >= 1:
-            attempt = ov["attempt"]
-        elif prev and is_plain_int(prev.get("attempt")) and prev.get("attempt") >= 1:
-            attempt = prev["attempt"]
-        else:
-            attempt = 1
-        base_effort = effort or default_effort
-        eff = escalated_effort(base_effort, attempt, escalate_on_retry)
-        job = {
-            "v": 1,
-            "id": jid,
-            "kind": kind,
-            "issue": r["issue"],
-            "code": code,
-            "epic": epic,
-            "tier": tier,
-            "effort": eff,
-            "requires": list(requires if requires is not None else default_requires),
-            "attempt": attempt,
-            "origin": "queue",
-            "inputs": inputs,
-            "created_at": created_at,
-        }
-        handoffs = ov.get("handoffs") if "handoffs" in ov else (prev.get("handoffs") if prev else 0)
-        if is_plain_int(handoffs) and handoffs > 0:
-            job["handoffs"] = handoffs
-        expiries = ov.get("expiries") if "expiries" in ov else (prev.get("expiries") if prev else 0)
-        if is_plain_int(expiries) and expiries > 0:
-            job["expiries"] = expiries
-        jobs_out.append(job)
+        job_specs = [(code, effort, inputs)] + [
+            (pcode, peffort, {"sub_issue": psub}) for pcode, psub, peffort in extra_phases
+        ]
+        for jcode, jeffort, jinputs in job_specs:
+            jobs_out.append(build_queue_job(
+                r, kind, jcode, jeffort, requires, jinputs, epic, existing.get(job_id_for(r["issue"], kind, jcode)),
+                overrides.get(job_id_for(r["issue"], kind, jcode)) or {}, current_now, escalate_on_retry))
 
     return jobs_out, {"leases": live_leases, "unknown_design": unknown_design_ids}
 
@@ -5757,7 +5894,7 @@ def cmd_reconcile(a):
 
 BATCH_REJECTED = ("show", "apply", "init", "published", "slug", "toca", "conflito", "costs", "roles", "requests", "import",
                   "uso", "outliers", "init-store", "pull", "push", "migrate-store", "render-md", "config-check", "jobs", "next",
-                  "claim", "heartbeat", "release", "emit", "reconcile", "brief")
+                  "claim", "heartbeat", "release", "emit", "reconcile", "phase-plan", "brief")
 
 
 def batch_lines(src):
@@ -5809,6 +5946,7 @@ def cmd_apply(a):
         BATCH.deferred = False
         BATCH.flush()
         print_starting(BATCH)
+        print_phases_to_start(BATCH)
     finally:
         BATCH = None
 
@@ -5830,6 +5968,18 @@ APPEND_ONLY = (
     "src/i18n/en-US.ts",
     "src/i18n/pt-BR.ts",
 )
+# Generated files (decision 4 of #3536): two phases of one stage that share only these may run together, because a conflict in one of them is
+# resolved by its generator (decision 13), never by hand. It only applies between the phases of a stage (`phase-plan`); the comparison between
+# stages (`first_conflict` with no `skip`) still counts them. A phase still cites them in its "Toca em:".
+REGENERATED = (
+    "public/guide/index.html",
+    "examples/full-example.zip",
+    "examples/proposal-components.zip",
+    "examples/proposal-example.zip",
+    "examples/suggestions-kotlin.zip",
+    "examples/material3-compose.zip",
+)
+DEFAULT_PHASE_SLOTS = 2  # phases of one stage open at once when `meta.phaseSlots` is absent (decision 6 of #3536)
 SECTION_GLOB = ".agents/skills/*/SKILL.md"  # besides every `.md` of docs/ and of the root: compared by anchor (`##` section)
 TESTING_DOC = "docs/TESTING.md"  # its anchors are also scripts (`R<n>`, `RP`, `RF`, `RA`, `RB`)
 STARTED_STATUS = ("em andamento", "esperando dono", "falhou", "esperando entrega")
@@ -6139,12 +6289,22 @@ def is_append_only(cite):
     return False
 
 
-def first_conflict(mine, other):
-    """The citation of `mine` (or `?`) that touches the same place as one of `other`; the append-only ones of both sides do not count."""
+def is_regenerated(cite):
+    """Is the citation (as `norm_toca` leaves it) a file of REGENERATED, whole or with an anchor?"""
+    return cite.partition("#")[0] in REGENERATED
+
+
+def first_conflict(mine, other, between_phases=False):
+    """The citation of `mine` (or `?`) that touches the same place as one of `other`; the append-only ones of both sides do not count,
+    and between the phases of one stage (`between_phases`) neither do the REGENERATED ones."""
     if "?" in mine or "?" in other:  # before the filter: an empty list (only notes or append-only citations) does not escape a started `?`
         return "?"
-    for x in (c for c in mine if not is_append_only(c)):
-        for y in (c for c in other if not is_append_only(c)):
+
+    def counts(c):
+        return not is_append_only(c) and not (between_phases and is_regenerated(c))
+
+    for x in (c for c in mine if counts(c)):
+        for y in (c for c in other if counts(c)):
             if same_target(x, y):
                 return x
     return None
@@ -6184,7 +6344,7 @@ def incomplete_fields(plan, exclusive=False):
         if bad:
             out.append(f"toca: {bad}")
     fases = plan_field(plan, "fases")
-    if fases is not None and fases.strip() in ("", "?"):
+    if fases is not None and (fases.strip() in ("", "?") or not phase_graph_ok(plan)):
         out.append("fases")
     return out
 
@@ -6285,6 +6445,50 @@ def print_starting(s):
     _, agora, _, reasons, _ = slots_plan(s.get("queue"), s.get("meta")[0])
     if agora:
         print("começar agora: " + " ".join(starting_text(i, reasons) for i in agora))
+
+
+def row_open_phases(r):
+    """Codes `open` in the row's `phases` (plan phases, `CL<k>`, `SM<k>` and `VR` alike), in order."""
+    return [c for c, st in parse_row_phases(r.get("phases")) if st == "open"]
+
+
+def phases_to_start(q, meta):
+    """Decision 7 of #3536: {issue: [codes] or "all merged"} of the rows `em andamento` in `Fases` (not `via-rapida`, complete ficha, no `SM<k>`
+    open): the plan phases `todo` whose After are all `ok`, up to the stage's free phase slots (`meta.phaseSlots`) and the queue's
+    (`paralelo` x phase slots, every `open` item of the started rows counted), in queue order."""
+    slots = meta.get("phaseSlots") or DEFAULT_PHASE_SLOTS
+    overall = (meta.get("paralelo") or DEFAULT_PARALELO) * slots - sum(
+        len(row_open_phases(r)) for r in q if r.get("status") in STARTED_STATUS)
+    out = {}
+    for r in sorted(q, key=lambda x: x.get("order", 0)):
+        codes = plan_phase_codes(r.get("plan") or "")
+        open_now = row_open_phases(r)
+        if (r.get("status") != "em andamento" or r.get("stage") != "Fases" or r.get("kind") == "via-rapida" or not codes
+                or row_incomplete(r) or any(PHASE_SM.fullmatch(c) for c in open_now)):
+            continue
+        state = dict(parse_row_phases(r.get("phases")))
+        if all(state.get(c) == "ok" for c in codes):
+            out[r["issue"]] = "all merged"
+            continue
+        after = plan_phase_after(r.get("plan") or "")
+        free = min(slots - len(open_now), overall)
+        ready = [c for c in codes if state.get(c, "todo") == "todo" and all(state.get(a) == "ok" for a in after.get(c, []))][:max(free, 0)]
+        if ready:
+            out[r["issue"]] = ready
+            overall -= len(ready)
+    return out
+
+
+def phases_to_start_text(q, meta):
+    """`#12 P2, P3; #14 all merged`, or `none`."""
+    return "; ".join(f"{i} " + (v if isinstance(v, str) else ", ".join(v)) for i, v in phases_to_start(q, meta).items()) or "none"
+
+
+def print_phases_to_start(s):
+    """`phases to start:` after a write, as `começar agora:`; silent when `none`."""
+    text = phases_to_start_text(s.get("queue"), s.get("meta")[0])
+    if text != "none":
+        print("phases to start: " + text)
 
 
 def waiting_delivery_text(q, meta):
@@ -6642,12 +6846,9 @@ def graph_blockers(nodes, state, wave, q, meta):
             if not is_started(r) and wave[k] and state[k][0] not in ("segurada", "ficha")}
 
 
-def first_open_phase(r):
-    for item in (r.get("phases") or "").split("|"):
-        code, _, st = item.partition(":")
-        if item and st == "open":
-            return code
-    return ""
+def open_phases_text(r):
+    """Every open phase code of the row, comma-separated (`P2, P3`); one open phase stays as its code, none is empty (decision 10 of #3536)."""
+    return ", ".join(row_open_phases(r))
 
 
 def queue_graph(q, meta, reasons):
@@ -6685,7 +6886,7 @@ def queue_graph(q, meta, reasons):
     graph_nodes = [{
         "issue": r["issue"], "titulo": r.get("title", ""), "onda": wave[r["issue"]],
         "rank": rank.get(r["issue"]), "estado": state[r["issue"]][0], "motivo": blocked.get(r["issue"], (None,))[0] or state[r["issue"]][1],
-        "fase": first_open_phase(r), "feitas": r.get("phasesDone", 0), "total": r.get("phasesTotal", 0),
+        "fase": open_phases_text(r), "feitas": r.get("phasesDone", 0), "total": r.get("phasesTotal", 0),
         "cedo": ", ".join(open_holders(r, q, merged)),
     } for r in listed]
     return graph_nodes, [{"de": d, "para": k, "tipo": t} for d, k, t in edges]
@@ -6712,9 +6913,15 @@ def context_notes(meta):
 
 
 def late_rows(q):
-    """A child with no notice for more than 30 min; one waiting for the coordinator (`wait`) does not count."""
-    return [r for r in q if r.get("child") and r.get("childAt") and not r.get("wait")
+    """A child with no notice for more than 30 min; one waiting for the coordinator (`wait`) does not count, unless its `child` has an id other
+    than `waitChild` (decision 9 of #3536)."""
+    return [r for r in q if r.get("child") and r.get("childAt") and (not r.get("wait") or other_child(r))
             and minutes_since(r["childAt"]) > LATE_MINUTES]
+
+
+def other_child(r):
+    """A row whose `wait` is about `waitChild`, with another id in `child` still owing its notice."""
+    return bool(r.get("waitChild")) and any(c != r["waitChild"] for c in r["child"].split())
 
 
 def is_owner_wait(r):
@@ -6863,6 +7070,124 @@ def cmd_toca(a):
     return 0
 
 
+PHASE_PLAN_KEYS = ("sub", "effort", "after", "toca")
+
+
+def parse_phase_plan(lines):
+    """[(code, {sub, effort, after, toca})] from the lines of `phase-plan`: `<code> | sub=#<n> | effort=<effort> | after=<codes or none> | toca=<toca>`;
+    a line that does not have this shape is an Erro (usage error, nothing printed)."""
+    rows = []
+    for n, raw in enumerate(lines, 1):
+        if not raw.strip() or raw.lstrip().startswith("#"):
+            continue
+        fields = [f.strip() for f in raw.split("|", 4)]
+        if len(fields) != 5 or not fields[0]:
+            raise Erro(f"line {n}: expected `<code> | sub=#<n> | effort=<effort> | after=<codes or none> | toca=<toca>`")
+        values = {}
+        for key, field in zip(PHASE_PLAN_KEYS, fields[1:]):
+            k, sep, v = field.partition("=")
+            if not sep or k.strip() != key:
+                raise Erro(f"line {n}: expected `{key}=…` in field {PHASE_PLAN_KEYS.index(key) + 2}")
+            values[key] = v.strip()
+        rows.append((fields[0], values))
+    if not rows:
+        raise Erro("no phase line (expected one line per phase, in plan order)")
+    return rows
+
+
+def phase_after_list(text):
+    """The After codes of an `after=` value (`none` or empty: none), without repeats."""
+    out = []
+    for c in (text.split(",") if text.strip().lower() not in ("", "none") else []):
+        c = c.strip()
+        if c and c not in out:
+            out.append(c)
+    return out
+
+
+def phase_graph_problems(rows):
+    """(problems, ancestors): the `invalid:` lines of the After graph (codes, efforts, earlier codes only, the join rule) and, by code, every
+    phase it is after, directly or not (empty when the graph is not valid)."""
+    problems, codes, afters = [], [r[0] for r in rows], {}
+    for i, (code, v) in enumerate(rows):
+        if not PHASE_CODE.fullmatch(code):
+            problems.append(f"invalid: malformed code '{code}'")
+        elif code in codes[:i]:
+            problems.append(f"invalid: {code} is repeated")
+        if not re.fullmatch(r"#\d+", v["sub"]):
+            problems.append(f"invalid: {code} has a malformed sub-issue '{v['sub']}'")
+        if v["effort"] not in EFFORTS:
+            problems.append(f"invalid: {code} has an unknown effort '{v['effort']}'")
+        afters[code] = phase_after_list(v["after"])
+        for a in afters[code]:
+            if a == code:
+                problems.append(f"invalid: {code} is after itself")
+            elif a not in codes:
+                problems.append(f"invalid: {code} is after {a}, an unknown phase")
+            elif codes.index(a) > i:
+                problems.append(f"invalid: {code} is after {a}, a later phase")
+    if problems:
+        return problems, {}
+    ancestors = {}
+    for code in codes:  # plan order: every After code was already visited
+        ancestors[code] = set(afters[code]).union(*(ancestors[a] for a in afters[code]))
+    last = codes[-1]
+    problems = [f"invalid: {last} (last) is not after {c}" for c in codes[:-1] if c not in ancestors[last]]
+    return problems, ancestors
+
+
+def phase_toca_problems(code, toca):
+    """(problems, citations) of a phase's `toca` (the `toca` check, and not only ignored citations)."""
+    if only_ignored(toca):
+        return [f"invalid: {code} toca: {ONLY_IGNORED_REASON}"], None
+    cites = norm_toca(toca)
+    if not cites:
+        return [f"invalid: {code} toca: no citation"], None
+    bad = [f"invalid: {code} toca: {line[len('inválida: '):]}" for line in invalid_lines(cites)]
+    return bad, (None if bad else cites)
+
+
+def phase_plan_problems(rows):
+    """Every `invalid:` line of a plan (decision 5 of #3536), in a stable order; `[]` when it is valid."""
+    problems, ancestors = phase_graph_problems(rows)
+    cites = {}
+    for code, v in rows:
+        bad, found = phase_toca_problems(code, v["toca"])
+        problems += bad
+        cites[code] = found
+    codes = [r[0] for r in rows]
+    for i, a in enumerate(codes):
+        for b in codes[i + 1:]:
+            if not ancestors or a in ancestors[b] or b in ancestors[a] or cites[a] is None or cites[b] is None:
+                continue
+            shared = first_conflict(cites[a], cites[b], between_phases=True)
+            if shared:
+                problems.append(f"invalid: {a} and {b} share {shared}: put one in the other's After")
+    return problems
+
+
+def phase_plan_fases(rows):
+    """The `fases=` value of the ficha, every item with its fourth part (the After codes in plan order joined with `+`, `-` for none)."""
+    codes = [r[0] for r in rows]
+    items = []
+    for code, v in rows:
+        after = [c for c in codes if c in phase_after_list(v["after"])]
+        items.append(f"{code}:{v['sub']}:{v['effort']}:{'+'.join(after) or '-'}")
+    return "fases=" + ",".join(items)
+
+
+def cmd_phase_plan(a):
+    """Checks the phase graph of a stage before it is written (decision 5 of #3536): `ok` and its `fases=` line (0), or `invalid: …` lines (1)."""
+    rows = parse_phase_plan(batch_lines(a.file))  # a malformed line is an Erro before anything is printed
+    problems = phase_plan_problems(rows)
+    if problems:
+        print("\n".join(problems))
+        return 1
+    print("ok")
+    print(phase_plan_fases(rows))
+    return 0
+
+
 def conflict_others(d):
     """[(#N, status, citations)] of the folder that a new `toca` must respect, as `slots_plan` reads them: the started ones
     (`is_started`) and the ones it makes start now. Read-only."""
@@ -6931,6 +7256,7 @@ def cmd_show(a):
     print(f"vagas: {vagas}")
     print("começar agora: " + (" ".join(starting_text(i, reasons) for i in agora) or "nenhuma"))
     print(f"drenando para a exclusiva: {drena or 'nenhuma'}")
+    print("phases to start: " + phases_to_start_text(q, meta))
     print(f"início: {meta.get('runStart') or '—'}  atualizado: {meta.get('updatedAt', '—')}")
     print(f"reserva: {meta.get('reserve') or '—'}")
     redo = redo_rows(q)
@@ -6959,7 +7285,8 @@ def cmd_show(a):
     for r in q:
         if r["status"] == "em andamento":
             early = f" · cedo: {', '.join(r['cedo'].split())}" if r.get("cedo") else ""
-            print(f"  {r['issue']} {r['stage']} · {r['step']} · filhas: {r.get('child') or '—'}{early}")
+            opened = f" · open: {', '.join(row_open_phases(r))}" if row_open_phases(r) else ""
+            print(f"  {r['issue']} {r['stage']} · {r['step']} · filhas: {r.get('child') or '—'}{early}{opened}")
     late = late_rows(q)
     print("atrasadas: " + ("; ".join(
         f"{r['issue']} {r['child']} ({minutes_since(r['childAt'])} min)" for r in late) or "nenhuma"))
@@ -7003,6 +7330,7 @@ def build_parser():
     sp.add_argument("--force", action="store_true")
     sp = add("start", cmd_start, "marks the start of the run (and the slots with --paralelo N)")
     sp.add_argument("--paralelo", type=int, help="number of slots (default 2)")
+    sp.add_argument("--phase-slots", type=int, help=f"phases of one stage open at once (default {DEFAULT_PHASE_SLOTS})")
     add("end", cmd_end, "marks the end of the run (meta.runEnd = now; `start` clears it)")
     sp = add("row", cmd_row, "inserts or updates a queue row")
     sp.add_argument("issue")
@@ -7085,6 +7413,14 @@ def build_parser():
     sp = sub.add_parser("toca", help="checks citations of the toca= (files and sections): ok, or `inválida: … — <reason>` and code 1")
     sp.add_argument("cites", metavar="citations", help="separated by commas, as in the ficha's toca=")
     sp.set_defaults(fn=cmd_toca)
+    sp = sub.add_parser(
+        "phase-plan", help="checks the phase graph of a stage (read-only): ok and its fases= line (0), or `invalid: …` lines (1)",
+        description="One line per phase, in plan order: <code> | sub=#<n> | effort=<effort> | after=<codes, comma-separated, or none> | toca=<Toca em>",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="Two phases with no After path may share these generated files (each is resolved by its generator):\n"
+               + "\n".join("  " + f for f in REGENERATED))
+    sp.add_argument("file", metavar="file", help="file with the lines, or - for stdin")
+    sp.set_defaults(fn=cmd_phase_plan)
     sp = sub.add_parser("conflito", help="checks a toca against the queue (read-only): livre (0), `conflito: … com #N (…)` (1) or `inválida: …` (2)")
     sp.add_argument("toca", metavar="toca", help="citations separated by commas, as in the ficha's toca=")
     sp.add_argument("--pasta", help="panel folder: the started and not merged ones and those of `começar agora:` count")
