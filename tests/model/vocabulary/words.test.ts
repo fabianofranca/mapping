@@ -13,7 +13,7 @@ describe('nameWords', () => {
     expect(nameWords('space-16')).toEqual(['space', '16']);
   });
   it('folds accents and handles an empty text', () => {
-    expect(nameWords('Ação Primária')).toEqual(['acao', 'primaria']);
+    expect(nameWords('Café Crème')).toEqual(['cafe', 'creme']);
     expect(nameWords('')).toEqual([]);
     expect(nameWords(' -_ ')).toEqual([]);
   });
