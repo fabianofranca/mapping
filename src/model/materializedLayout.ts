@@ -286,6 +286,8 @@ function differingMembers(
   for (const id of treeMembers(p, root)) {
     const [stored, target] = [was.get(id), wanted.get(id)];
     if (stored === undefined || target === undefined) continue;
+    // Within 1 px nothing differs on any axis: only a gap past it reads the sizing for the `hug` tolerance.
+    if (!sizeGap(stored.rect, target.rect, null)) continue;
     if (!sizeGap(stored.rect, target.rect, markingHugAxes(p, catalog, id))) continue;
     const annotation = markingComponent(p, catalog, id)?.annotation.id;
     if (annotation !== undefined) found.set(id, annotation);
@@ -323,7 +325,8 @@ function treeEntry(
 
 /**
  * "Size differs from its materialization" (decision 20, `size-differs`): the materialized markings whose stored
- * size is not what the layout of their tree gives (more than `SIZE_TOLERANCE` px on an axis), each with the id of
+ * size is not what the layout of their tree gives (more than `SIZE_TOLERANCE` px on an axis, or more than
+ * `TEXT_SIZE_SHARE` of the layout's size on a `hug` one), each with the id of
  * its component annotation. A tree whose component the catalog lacks is not laid out, so it has none. The model does
  * not make the pending item from it: `src/store/derived.ts` and the MCP do, like `component-overflow`. With a
  * `cache`, a tree whose inputs did not change since the last call is not laid out again.

@@ -157,7 +157,7 @@ import { applyGaps } from './strokeGaps';
 import { approximateExtents, lineBaseline, type CapMetrics } from './baseline';
 import { withMeasureMemo } from './measureCache';
 import { WRAP_SLACK } from './textWrap';
-import { textTolerance } from './textTolerance';
+import { TEXT_MIN_TOLERANCE, textTolerance } from './textTolerance';
 import {
   applyTokens,
   defaultFontFamily,
@@ -2851,7 +2851,7 @@ function createEngine(
     if (layout.main === axis) {
       const fitted =
         axis === 'w' && space.content !== null
-          ? shrinkEllipsis(kids, sizes, layout, space.content, tolerance)
+          ? shrinkEllipsis(kids, sizes, layout, space.content, TEXT_MIN_TOLERANCE)
           : sizes;
       return resolveMain(
         frame,
