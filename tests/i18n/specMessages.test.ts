@@ -515,6 +515,10 @@ const CASES: readonly (readonly [string, (s: Raw) => void])[] = [
     (s) => (type(s).examples = [{ name: 'x', values: {}, system: 'a' }]),
   ],
   ['spec.exampleNoMode', (s) => (type(s).examples = [{ name: 'x' }])],
+  [
+    'spec.exampleNeedsValues',
+    (s) => ((s.formatVersion = 22), (type(s).examples = [{ name: 'x' }])),
+  ],
   ['spec.requiredWithFile', (s) => (type(s).examples = [{ name: 'x', file: 'a.json' }])],
   ['spec.requiredWithSystem', (s) => (type(s).examples = [{ name: 'x', system: 'a' }])],
   [

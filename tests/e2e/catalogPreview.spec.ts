@@ -355,8 +355,9 @@ test('Row: the Playground Spacing moves the sample blocks apart', async ({ page 
   const dialog = await openType(page, 'row', 'Row');
   const gap = async (): Promise<number> => {
     const edges = await blockEdges(dialog);
-    // The slot's left edge is the first block's, and its right edge closes the list.
-    expect(edges).toHaveLength(7);
+    // The slot's left edge is the first block's; the row hugs its content (LA4, #3177), so its right edge is the
+    // last block's and adds no edge of its own.
+    expect(edges).toHaveLength(6);
     return edges[2]! - edges[1]!;
   };
   const spacing = dialog.getByRole('textbox', { name: 'Spacing (dp)' });

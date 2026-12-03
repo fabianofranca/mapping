@@ -50,6 +50,7 @@ describe('Kotlin library', () => {
         SPEC_FILE,
         ...ALL_TYPES.map((id) => `components/${id}.json`),
         ...ALL_TYPES.map((id) => `docs/${id}.md`),
+        'docs/conventions.md',
       ].sort(),
     );
   });
@@ -63,15 +64,36 @@ describe('Kotlin library', () => {
       level: 3,
       types: 11,
       components: 11,
-      docs: 11,
+      docs: 12,
     });
   });
 
-  it('the specialization is formatVersion 8 with two layers and the properties as targets', () => {
+  it('conventions explains the mapping of declarations, the ref fields and how an agent reads them', () => {
+    const body = text('docs/conventions.md');
+    expect(body.length).toBeGreaterThan(500);
+    for (const needle of [
+      '`kotlin-type`',
+      '`kotlin-property`',
+      '`data-field`',
+      'Declared in',
+      'Supertypes',
+      'Mapped type',
+      '`refs`',
+      '`backlinks`',
+    ])
+      expect(body, needle).toContain(needle);
+    const readme = readFileSync(join(__dirname, '../../libraries/README.md'), 'utf8');
+    expect(readme).toContain('kotlin/docs/conventions.md');
+  });
+
+  it('the specialization is formatVersion 21 with two layers and the properties as targets', () => {
     const parsed = parseSpecText(text(SPEC_FILE));
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
-    expect(parsed.spec).toMatchObject({ formatVersion: 8, id: 'kotlin', version: 3 });
+    expect(parsed.spec).toMatchObject({ formatVersion: 21, id: 'kotlin', version: 4 });
+    expect(parsed.spec.documents).toEqual([
+      { id: 'conventions', name: 'Conventions', doc: 'docs/conventions.md' },
+    ]);
     expect(parsed.spec.layers.map((l) => l.id)).toEqual([
       'kotlin-classes',
       'kotlin-interfaces',

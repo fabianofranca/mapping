@@ -385,18 +385,7 @@
                 "$field": "label"
               },
               "font": {
-                "size": {
-                  "$token": "label-medium-size"
-                },
-                "weight": {
-                  "$token": "label-medium-weight"
-                },
-                "lineHeight": {
-                  "$token": "label-medium-line-height"
-                },
-                "letterSpacing": {
-                  "$token": "label-medium-tracking"
-                },
+                "$token": "label-medium",
                 "verticalAlign": "cap-middle"
               },
               "color": {

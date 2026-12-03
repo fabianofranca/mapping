@@ -39,7 +39,7 @@ describe('zip of the Material 3 (Compose) library', () => {
     const names = (await zipEntries()).map(([name]) => name);
     expect(names).toContain(SPEC_FILE);
     expect(names.filter((n) => n.startsWith('components/')).length).toBe(50);
-    expect(names.filter((n) => n.startsWith('docs/')).length).toBe(50);
+    expect(names.filter((n) => n.startsWith('docs/')).length).toBe(52);
   });
 
   it('is a valid package (levels 1 and 2 of the validation, no errors)', async () => {

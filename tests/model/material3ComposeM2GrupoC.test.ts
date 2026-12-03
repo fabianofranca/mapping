@@ -4,15 +4,11 @@ import { describe, expect, it } from 'vitest';
 import { buildCatalog, findEntry } from '../../src/model/catalog';
 import { walk } from '../../src/model/components/scene';
 import type { SceneNode, TextNode } from '../../src/model/components/scene';
-import { SPEC_FILE, drawIn, findText, solid, text } from '../support/material3Library';
+import { drawIn, findText, plainTokens, solid } from '../support/material3Library';
 
 type Mode = 'light' | 'dark';
 const MODES: Mode[] = ['light', 'dark'];
-const tokens = (
-  JSON.parse(text(SPEC_FILE)) as {
-    tokens: { values: Record<string, Record<Mode, string> | number | string> };
-  }
-).tokens.values;
+const tokens = plainTokens as Record<string, Record<Mode, string> | number | string>;
 const color = (name: string, mode: Mode): string => {
   const v = tokens[name] as Record<Mode, string>;
   return v[mode];
@@ -43,10 +39,10 @@ describe('M2 group C — Compose values', () => {
       expect(solid(container?.fills ?? [])).toBe(color('primary', mode));
       const label = findText(d.root) as TextNode;
       expect(label.text).toBe('Save');
-      expect(label.style.fontSize).toBe(number('label-large-size'));
-      expect(label.style.fontWeight).toBe(number('label-large-weight'));
-      expect(label.style.lineHeight).toBe(number('label-large-line-height'));
-      expect(label.style.letterSpacing).toBe(number('label-large-tracking'));
+      expect(label.style.fontSize).toBe(number('label-large.size'));
+      expect(label.style.fontWeight).toBe(number('label-large.weight'));
+      expect(label.style.lineHeight).toBe(number('label-large.lineHeight'));
+      expect(label.style.letterSpacing).toBe(number('label-large.letterSpacing'));
       expect(label.style.fontFamily).toMatch(/Roboto/);
       expect(solid(label.fills)).toBe(color('on-primary', mode));
       const icon = named(d.root, 'add');
@@ -63,9 +59,9 @@ describe('M2 group C — Compose values', () => {
       expect(solid(box.fills)).toBe(color('surface-container-low', mode));
       expect(box.effects).toHaveLength(2);
       for (const [i, kind] of ['point', 'ambient'].entries()) {
-        expect(box.effects[i]?.blur).toBe(number(`elevation-1-${kind}-blur`));
-        expect(box.effects[i]?.offset.y).toBe(number(`elevation-1-${kind}-y`));
-        expect(box.effects[i]?.spread ?? 0).toBe(number(`elevation-1-${kind}-spread`));
+        expect(box.effects[i]?.blur).toBe(number(`elevation-1-${kind}.blur`));
+        expect(box.effects[i]?.offset.y).toBe(number(`elevation-1-${kind}.y`));
+        expect(box.effects[i]?.spread ?? 0).toBe(number(`elevation-1-${kind}.spread`));
         expect(box.effects[i]?.color).toBe(color(`elevation-${kind}-shadow`, mode));
       }
       expect(solid(findText(elevated.root)!.fills)).toBe(color('primary', mode));
@@ -216,10 +212,10 @@ describe('M2 group C — Compose values', () => {
       expect(pill.type === 'frame' && pill.cornerRadius).toBe(number('corner-full'));
       expect(solid(pill.fills)).toBe(color('error', mode));
       const label = findText(one.root)!;
-      expect(label.style.fontSize).toBe(number('label-small-size'));
-      expect(label.style.fontWeight).toBe(number('label-small-weight'));
-      expect(label.style.lineHeight).toBe(number('label-small-line-height'));
-      expect(label.style.letterSpacing).toBe(number('label-small-tracking'));
+      expect(label.style.fontSize).toBe(number('label-small.size'));
+      expect(label.style.fontWeight).toBe(number('label-small.weight'));
+      expect(label.style.lineHeight).toBe(number('label-small.lineHeight'));
+      expect(label.style.letterSpacing).toBe(number('label-small.letterSpacing'));
       expect(label.style.fontFamily).toMatch(/Roboto/);
       expect(solid(label.fills)).toBe(color('on-error', mode));
 

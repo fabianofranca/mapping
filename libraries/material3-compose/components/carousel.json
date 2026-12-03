@@ -9,9 +9,30 @@
     "height": 205
   },
   "sizing": {
-    "width": "fill",
-    "height": 205
+    "width": {
+      "$switch": "width",
+      "cases": {
+        "wrap": "hug",
+        "fill": "fill",
+        "fixed": {
+          "$field": "fixedWidth"
+        }
+      },
+      "default": "hug"
+    },
+    "height": {
+      "$switch": "height",
+      "cases": {
+        "wrap": 205,
+        "fill": "fill",
+        "fixed": {
+          "$field": "fixedHeight"
+        }
+      },
+      "default": 205
+    }
   },
+  "weight": { "$field": "weight" },
   "preview": {
     "items": [
       {
@@ -1187,18 +1208,7 @@
                     "bottom": 14
                   },
                   "font": {
-                    "size": {
-                      "$token": "label-large-size"
-                    },
-                    "weight": {
-                      "$token": "label-large-weight"
-                    },
-                    "lineHeight": {
-                      "$token": "label-large-line-height"
-                    },
-                    "letterSpacing": {
-                      "$token": "label-large-tracking"
-                    },
+                    "$token": "label-large",
                     "maxLines": 1,
                     "ellipsis": true,
                     "verticalAlign": "cap-middle"
