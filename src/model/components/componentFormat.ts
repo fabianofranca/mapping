@@ -662,6 +662,11 @@ export interface FrameTemplate extends TemplateNodeBase {
    * reach the `$provided` of the frame's own template nodes, the child markings of a slot or a slot's `fallback`.
    */
   readonly provide?: Readonly<Record<string, Expr<string | number>>>;
+  /**
+   * `formatVersion` 4: pins the drawing mode of the frame and its subtree (the template root and a
+   * `repeat`'s `template` frame included): axis name → literal entry name (no expressions).
+   */
+  readonly drawingMode?: Readonly<Record<string, string>>;
 }
 
 export interface RectTemplate extends TemplateNodeBase {

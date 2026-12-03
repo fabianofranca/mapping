@@ -750,6 +750,8 @@ export const templatePtBR: {
     'nome de eixo inválido; use [a-z0-9][a-z0-9-]*',
   'model.component.drawingModeEntryInvalid':
     'nome de entrada inválido; use [a-z0-9][a-z0-9-]*',
+  'model.component.drawingModeFrameLiteral':
+    'um frame fixa uma entrada literal; escolha a entrada por campo em um nó component',
   'model.component.expectedSizeObject': 'esperava objeto { width, height }',
   'model.component.expectedPositive': 'esperava número positivo',
   'model.component.expectedSizingObject': 'esperava objeto { width?, height? }',

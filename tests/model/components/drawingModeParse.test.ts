@@ -1,5 +1,5 @@
-// PM1 (decisions 1 to 3 of #3438): `drawingMode` on the `component` node — level 1: the key, its value forms,
-// the texts of the checks, the version gate and the nodes that do not accept it.
+// PM1 & PM2 (decisions 1 to 3 of #3438): `drawingMode` on the `component` node and on a `frame` — level 1:
+// the key, its value forms, the texts of the checks, the version gate and the nodes that do not accept it.
 import { describe, expect, it } from 'vitest';
 import { COMPONENT_FORMAT } from '../../../src/model/components/componentFormat';
 import {
@@ -9,16 +9,22 @@ import {
 
 const V4 = 'only allowed with formatVersion 4';
 const AT = 'template.children[0]';
+const FRAME_LITERAL =
+  'a frame pins a literal entry; choose the entry by a field on a component node';
 
-function withChild(child: Record<string, unknown>, version = 4): unknown {
+function withTemplate(template: Record<string, unknown>, version = 4): unknown {
   return {
     format: COMPONENT_FORMAT,
     formatVersion: version,
     id: 'c',
     name: 'C',
     size: { width: 100, height: 40 },
-    template: { type: 'frame', children: [child] },
+    template,
   };
+}
+
+function withChild(child: Record<string, unknown>, version = 4): unknown {
+  return withTemplate({ type: 'frame', children: [child] }, version);
 }
 
 const node = (drawingMode: unknown, extra: Record<string, unknown> = {}) => ({
@@ -29,11 +35,19 @@ const node = (drawingMode: unknown, extra: Record<string, unknown> = {}) => ({
 });
 
 /** `[path, message]` of each issue (`validateComponent` gives `path: message`). */
-const issues = (child: Record<string, unknown>, version = 4): [string, string][] =>
-  validateComponent(withChild(child, version)).map((line) => {
+const parseIssues = (input: unknown): [string, string][] =>
+  validateComponent(input).map((line) => {
     const cut = line.indexOf(': ');
     return [line.slice(0, cut), line.slice(cut + 2)];
   });
+
+const issues = (child: Record<string, unknown>, version = 4): [string, string][] =>
+  parseIssues(withChild(child, version));
+
+const templateIssues = (
+  template: Record<string, unknown>,
+  version = 4,
+): [string, string][] => parseIssues(withTemplate(template, version));
 
 describe('drawingMode on a component node: accepted forms', () => {
   it('accepts a literal entry, per axis', () => {
@@ -162,5 +176,158 @@ describe('drawingMode: versions and the nodes that do not accept it', () => {
           .filter(([path]) => path.endsWith('drawingMode'))
           .map(([, message]) => message),
       ).toEqual(['unknown key: drawingMode']);
+    expect(issues({ type: 'rect', drawingMode: { theme: 'dark' } }, 3)).toEqual([
+      [`${AT}.drawingMode`, 'unknown key: drawingMode'],
+    ]);
+  });
+});
+
+const frame = (drawingMode: unknown, extra: Record<string, unknown> = {}) => ({
+  type: 'frame',
+  ...(drawingMode === undefined ? {} : { drawingMode }),
+  ...extra,
+});
+
+const repeatRowFrame = (drawingMode: unknown): Record<string, unknown> => ({
+  type: 'repeat',
+  field: 'rows',
+  template: frame(drawingMode),
+});
+
+describe('drawingMode on a frame: accepted forms', () => {
+  it('accepts a literal entry per axis on the root, a child frame and a repeat template', () => {
+    expect(templateIssues(frame({ mode: 'dark' }))).toEqual([]);
+    expect(templateIssues(frame({ theme: 'dark', contrast: 'high' }))).toEqual([]);
+    expect(issues(frame({ theme: 'dark' }))).toEqual([]);
+    expect(issues(repeatRowFrame({ theme: 'dark' }))).toEqual([]);
+  });
+
+  it('parses into a frame that keeps drawingMode on root, child and repeat template', () => {
+    const root = parseComponent(withTemplate(frame({ theme: 'dark' })));
+    expect(root.ok).toBe(true);
+    if (root.ok) expect(root.component.template.drawingMode).toEqual({ theme: 'dark' });
+
+    const child = parseComponent(withChild(frame({ theme: 'dark' })));
+    expect(child.ok).toBe(true);
+    if (child.ok)
+      expect(child.component.template.children?.[0]).toMatchObject({
+        type: 'frame',
+        drawingMode: { theme: 'dark' },
+      });
+
+    const row = parseComponent(withChild(repeatRowFrame({ theme: 'dark' })));
+    expect(row.ok).toBe(true);
+    if (row.ok)
+      expect(row.component.template.children?.[0]).toMatchObject({
+        type: 'repeat',
+        template: { type: 'frame', drawingMode: { theme: 'dark' } },
+      });
+  });
+
+  it('does not change a frame without drawingMode', () => {
+    expect(templateIssues(frame(undefined))).toEqual([]);
+    expect(issues(frame(undefined))).toEqual([]);
+  });
+});
+
+describe('drawingMode on a frame: level 1 checks', () => {
+  it('not an object', () => {
+    for (const bad of ['dark', 3, true, null, ['dark'], { $field: 'mode' }])
+      expect(templateIssues(frame(bad))).toEqual([
+        [
+          'template.drawingMode',
+          'drawingMode: expected an object of axis names to entries',
+        ],
+      ]);
+    expect(issues(frame('dark'))).toEqual([
+      [`${AT}.drawingMode`, 'drawingMode: expected an object of axis names to entries'],
+    ]);
+    expect(issues(repeatRowFrame('dark'))).toEqual([
+      [
+        `${AT}.template.drawingMode`,
+        'drawingMode: expected an object of axis names to entries',
+      ],
+    ]);
+  });
+
+  it('an empty object', () => {
+    expect(templateIssues(frame({}))).toEqual([
+      ['template.drawingMode', 'drawingMode: expected at least one axis'],
+    ]);
+    expect(issues(frame({}))).toEqual([
+      [`${AT}.drawingMode`, 'drawingMode: expected at least one axis'],
+    ]);
+  });
+
+  it('an axis name outside the pattern', () => {
+    expect(templateIssues(frame({ Theme: 'dark' }))).toEqual([
+      ['template.drawingMode.Theme', 'invalid axis name; use [a-z0-9][a-z0-9-]*'],
+    ]);
+    expect(issues(frame({ '-x': 'dark' }))).toEqual([
+      [`${AT}.drawingMode.-x`, 'invalid axis name; use [a-z0-9][a-z0-9-]*'],
+    ]);
+  });
+
+  it('a literal entry that is not text matching the pattern', () => {
+    for (const bad of ['Dark', 'a b', 3, true, '-x', '', null])
+      expect(templateIssues(frame({ theme: bad }))).toEqual([
+        ['template.drawingMode.theme', 'invalid entry name; use [a-z0-9][a-z0-9-]*'],
+      ]);
+  });
+
+  it('an expression entry ($field, $switch, $if) on a frame is refused with the frame literal message', () => {
+    const exprs: unknown[] = [
+      { $field: 'mode' },
+      { $field: 'mode', default: 'light' },
+      { $switch: 'tone', cases: { a: 'dark' }, default: 'light' },
+      { $if: { $has: 'on' }, then: 'dark', else: 'light' },
+    ];
+    for (const expr of exprs) {
+      expect(templateIssues(frame({ theme: expr }))).toEqual([
+        ['template.drawingMode.theme', FRAME_LITERAL],
+      ]);
+      expect(issues(frame({ theme: expr }))).toEqual([
+        [`${AT}.drawingMode.theme`, FRAME_LITERAL],
+      ]);
+      expect(issues(repeatRowFrame({ theme: expr }))).toEqual([
+        [`${AT}.template.drawingMode.theme`, FRAME_LITERAL],
+      ]);
+    }
+    const parsed = parseComponent(withTemplate(frame({ theme: { $field: 'mode' } })));
+    expect(parsed.ok).toBe(false);
+    if (!parsed.ok) {
+      expect(parsed.issues).toEqual([
+        {
+          path: 'template.drawingMode.theme',
+          message: FRAME_LITERAL,
+          code: 'component.drawingModeFrameLiteral',
+        },
+      ]);
+    }
+  });
+
+  it('every axis is checked, in document order', () => {
+    expect(
+      templateIssues(frame({ Bad: 'dark', ok: 'Nope', dyn: { $field: 'm' } })),
+    ).toEqual([
+      ['template.drawingMode.Bad', 'invalid axis name; use [a-z0-9][a-z0-9-]*'],
+      ['template.drawingMode.ok', 'invalid entry name; use [a-z0-9][a-z0-9-]*'],
+      ['template.drawingMode.dyn', FRAME_LITERAL],
+    ]);
+  });
+
+  it('formatVersion 1 to 3: only allowed with formatVersion 4, on root, child and repeat template', () => {
+    for (const version of [1, 2, 3]) {
+      expect(templateIssues(frame({ theme: 'dark' }), version)).toEqual([
+        ['template.drawingMode', V4],
+      ]);
+      expect(issues(frame({ theme: 'dark' }), version)).toEqual([
+        [`${AT}.drawingMode`, V4],
+      ]);
+      expect(issues(repeatRowFrame({ theme: 'dark' }), version)).toContainEqual([
+        `${AT}.template.drawingMode`,
+        V4,
+      ]);
+    }
   });
 });

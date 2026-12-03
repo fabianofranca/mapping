@@ -1,8 +1,30 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { PROPOSAL_DRAWING_MODE_MAP_FORMAT_VERSION } from '../../src/model';
+import {
+  PROPOSAL_DRAWING_MODE_MAP_FORMAT_VERSION,
+  applySpecialization,
+  parseSpecText,
+  serialize,
+} from '../../src/model';
+import { runBatch } from '../../mcp/batch';
+import { decodeImage } from '../../mcp/image/codecs';
+import type { Raster } from '../../mcp/image/raster';
+import { Refs } from '../../mcp/items';
+import type { Operation } from '../../mcp/operations';
+import { Roots } from '../../mcp/paths';
+import { findProject, loadProject } from '../../mcp/projects';
+import { renderMarking } from '../../mcp/renderImage';
+import { NOW } from '../model/fixtures';
+import { projectWithLayer } from '../support/projectWithLayer';
 import { parseSpec } from '../../src/model/spec';
 import {
   acceptAllAndApply,
@@ -445,5 +467,142 @@ describe('get_specialization: the written form of `$tokens` suggestions', () => 
     expect(field).not.toContain('suggestionsSource');
     expect(field).toContain('"suggestions":[{"$tokens":"sizes"},"custom"]');
     expect(parseSpec(view.spec).ok).toBe(true);
+  });
+});
+
+// PM2 (decision 13 of #3438): the raster of `render_marking` on the pinned-mode fixture, with and without the
+// `drawingMode` parameter. The probes are the ones script R75 reads (marking-local pixels at zoom 1).
+describe('render_marking of the pinned-mode fixture', () => {
+  const FIXTURE = 'tests/fixtures/pinned-mode';
+  let base: string;
+  let roots: Roots;
+
+  beforeAll(() => {
+    base = mkdtempSync(join(tmpdir(), 'mapping-pinned-'));
+    const dir = join(base, 'telas');
+    const lib = join(dir, 'specs', 'pinned-mode');
+    mkdirSync(join(dir, 'images'), { recursive: true });
+    cpSync(FIXTURE, lib, { recursive: true });
+    const text = JSON.stringify(
+      JSON.parse(readFileSync(join(FIXTURE, 'pinned-mode.spec.json'), 'utf8')),
+    );
+    const parsed = parseSpecText(text);
+    if (!parsed.ok) throw new Error(`invalid spec: ${JSON.stringify(parsed)}`);
+    let p = projectWithLayer({
+      name: 'Telas',
+      now: NOW,
+      firstLayer: {
+        id: 'cccccccc-0000-4000-8000-000000000001',
+        name: 'L',
+        color: '#D32F2F',
+      },
+    });
+    p = applySpecialization(p, parsed.spec, { packageSpecName: 'pinned-mode.spec.json' });
+    writeFileSync(join(dir, 'mapping.json'), serialize(p));
+    roots = new Roots([base]);
+  });
+
+  afterAll(() => {
+    rmSync(base, { recursive: true, force: true });
+  });
+
+  const io = {
+    readSource: () => Promise.reject(new Error('no files')),
+    readSpecInput: () => Promise.reject(new Error('no files')),
+    takenImageFiles: new Set<string>(),
+    now: () => new Date(NOW),
+  };
+
+  /** Renders the Carousel (240 × 120) with the field `indicatorMode`, in a white container, optionally pinned. */
+  async function carousel(
+    indicatorMode: string,
+    drawingMode?: Record<string, string>,
+  ): Promise<Raster> {
+    const ops: Operation[] = [
+      { op: 'add_container', as: '$c', width: 440, height: 320, background: '#FFFFFF' },
+      {
+        op: 'create_marking',
+        as: '$m',
+        container: '$c',
+        rect: { x: 20, y: 10, width: 240, height: 120 },
+        annotation: { type: 'pinned-mode/carousel', values: { indicatorMode } },
+      },
+    ];
+    const loaded = await loadProject(roots, await findProject(roots, 'telas'));
+    const result = await runBatch(loaded, ops, io);
+    expect(result.errors).toEqual([]);
+    const refs = new Refs({ ...loaded, project: result.project });
+    const id = (result.aliases.get('$m') as { id: string }).id;
+    const marking = result.project.markings.find((m) => m.id === id)!;
+    const out = await renderMarking(roots, refs, marking, {
+      background: 'none',
+      ...(drawingMode === undefined ? {} : { drawingMode }),
+    });
+    return (await decodeImage(out.image.bytes)).raster;
+  }
+
+  const pixel = (raster: Raster, x: number, y: number): number[] => {
+    const i = (y * raster.width + x) * 4;
+    return [raster.data[i]!, raster.data[i + 1]!, raster.data[i + 2]!];
+  };
+  const hex = (value: string): number[] => [
+    parseInt(value.slice(1, 3), 16),
+    parseInt(value.slice(3, 5), 16),
+    parseInt(value.slice(5, 7), 16),
+  ];
+
+  /** The probes (marking-local): the Carousel, the indicator's surface and dots, the badge and its square. */
+  const PROBES = {
+    carousel: [200, 60],
+    indicator: [93, 97],
+    dotA: [100, 104],
+    dotB: [116, 104],
+    dotC: [132, 104],
+    badge: [10, 10],
+    badgeDot: [28, 16],
+  } as const;
+  const read = (raster: Raster) =>
+    Object.fromEntries(
+      Object.entries(PROBES).map(([key, [x, y]]) => [key, pixel(raster, x, y)]),
+    );
+
+  it('without drawingMode: light, the indicator in the mode its field chooses', async () => {
+    expect(read(await carousel('light'))).toEqual({
+      carousel: hex('#FFFFFF'),
+      indicator: hex('#FFFFFF'),
+      dotA: hex('#2563EB'),
+      dotB: hex('#111827'),
+      dotC: hex('#2563EB'),
+      badge: hex('#1F2937'),
+      badgeDot: hex('#93C5FD'),
+    });
+    expect(read(await carousel('dark'))).toMatchObject({
+      carousel: hex('#FFFFFF'),
+      indicator: hex('#1F2937'),
+      dotA: hex('#93C5FD'),
+      dotB: hex('#F9FAFB'),
+      dotC: hex('#2563EB'),
+    });
+  });
+
+  it('with drawingMode theme dark: the carousel and the badge dark, the indicator light by its field', async () => {
+    expect(read(await carousel('light', { theme: 'dark' }))).toEqual({
+      carousel: hex('#1F2937'),
+      indicator: hex('#FFFFFF'),
+      dotA: hex('#2563EB'),
+      dotB: hex('#111827'),
+      dotC: hex('#93C5FD'), // `accent` is offered by the dark carousel and crosses the indicator's light pin
+      badge: hex('#1F2937'),
+      badgeDot: hex('#93C5FD'),
+    });
+  });
+
+  it('with contrast high the pinned parts keep their axes: the badge square and the dark dots', async () => {
+    const raster = await carousel('dark', { contrast: 'high' });
+    expect(read(raster)).toMatchObject({
+      dotA: hex('#DBEAFE'),
+      dotC: hex('#1E3A8A'),
+      badgeDot: hex('#DBEAFE'),
+    });
   });
 });
