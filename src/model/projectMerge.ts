@@ -11,6 +11,7 @@ import {
   toJson,
   toSideRefs,
 } from './proposalValues';
+import { natureOf } from './nature';
 import { projectIndex } from './projectIndex';
 import type { Arrival, Arrow, JsonValue, Perspective, Project } from './types';
 
@@ -161,9 +162,13 @@ function updateVerdict(
   return 'merge';
 }
 
-/** The `parentId` a marking creation carries: derived, so the settle gives it again when it is gone. */
-function derivedParentKey(c: Change): string | null {
+/**
+ * The `parentId` a marking creation carries when it is derived, so the settle gives it again when it is gone:
+ * only an observation marking's. A materialized marking's `parentId` (and `slot`) is stored, a strong reference.
+ */
+function derivedParentKey(c: Change, theirs: Project): string | null {
   if (c.kind !== 'create' || c.entity !== 'marking') return null;
+  if (natureOf(theirs, c.entityId) === 'materialized') return null;
   const parent =
     c.to !== null && typeof c.to === 'object'
       ? (c.to as { parentId?: unknown }).parentId
@@ -172,9 +177,9 @@ function derivedParentKey(c: Change): string | null {
 }
 
 /** Theirs cites an entity ours removed: a dependency conflict (a specialization cannot be put back: kept). */
-function dependencyVerdict(t: Change, ours: OursIndex): Verdict {
+function dependencyVerdict(t: Change, ours: OursIndex, theirs: Project): Verdict {
   if (t.kind === 'remove') return 'merge';
-  const parent = derivedParentKey(t);
+  const parent = derivedParentKey(t, theirs);
   const cited = toSideRefs(t).filter(
     (r) => r.strong && r.key !== parent && ours.removed.has(r.key),
   );
@@ -188,7 +193,7 @@ function classify(t: Change, ours: OursIndex, theirs: Project): Verdict {
   if (t.kind === 'remove') verdict = removalVerdict(t, own, ours);
   else if (t.kind === 'create') verdict = creationVerdict(t, own);
   else verdict = updateVerdict(t, own, ours, theirs);
-  if (verdict === 'merge') verdict = dependencyVerdict(t, ours);
+  if (verdict === 'merge') verdict = dependencyVerdict(t, ours, theirs);
   return verdict === 'conflict' && unreviewable(t) ? 'kept' : verdict;
 }
 
@@ -200,14 +205,17 @@ function propagate(changes: readonly Change[], verdicts: Map<string, Verdict>): 
   const index = { changes };
   const verdictOf = (id: string): Verdict => verdicts.get(id) ?? 'merge';
   for (;;) {
-    const blocked = changes
-      .filter((c) => ['conflict', 'kept'].includes(verdictOf(c.id)))
-      .map((c) => c.id);
+    const blocked = new Set(
+      changes
+        .filter((c) => ['conflict', 'kept'].includes(verdictOf(c.id)))
+        .map((c) => c.id),
+    );
+    // A kept removal (a specialization the proposal cannot carry) blocks its cascade like a conflicting one.
     const removals = changes
-      .filter((c) => c.kind === 'remove' && verdictOf(c.id) === 'conflict')
+      .filter((c) => c.kind === 'remove' && blocked.has(c.id))
       .map((c) => c.id);
     const pulled = [
-      ...dependentChanges(index, blocked),
+      ...dependentChanges(index, [...blocked]),
       ...requiredChanges(index, removals),
     ].filter((id) => verdictOf(id) === 'merge');
     if (pulled.length === 0) return;
@@ -260,7 +268,11 @@ interface Ref {
 const refKey = (r: Ref): string => `${r.entity}:${r.id}`;
 
 /** The entity a reference key (`entityKey`) names in theirs, if there is one. */
-function resolveRef(key: string, theirs: Project): Ref | null {
+function resolveRef(
+  key: string,
+  theirs: Project,
+  pageIds: ReadonlySet<string>,
+): Ref | null {
   const sep = key.indexOf(':');
   const kind = key.slice(0, sep);
   const id = key.slice(sep + 1);
@@ -273,7 +285,7 @@ function resolveRef(key: string, theirs: Project): Ref | null {
     image: index.containers.has(id),
     layer: index.layers.has(id),
     annotation: index.annotations.has(id),
-    page: theirs.pages.some((g) => g.id === id),
+    page: pageIds.has(id),
   };
   return known[kind] === true ? { entity: kind as ChangeEntity, id } : null;
 }
@@ -283,10 +295,11 @@ function neededRoots(
   conflicting: readonly Change[],
   ours: OursIndex,
   theirs: Project,
+  pageIds: ReadonlySet<string>,
 ): Ref[] {
   const out: Ref[] = [];
   const add = (key: string) => {
-    const ref = ours.removed.has(key) ? resolveRef(key, theirs) : null;
+    const ref = ours.removed.has(key) ? resolveRef(key, theirs, pageIds) : null;
     if (ref) out.push(ref);
   };
   for (const t of conflicting) {
@@ -306,11 +319,8 @@ function lostAnnotations(
 ): Ref[] {
   if (owner.entity !== 'marking' && owner.entity !== 'arrow') return [];
   const have = projectIndex(ours).annotations;
-  return theirs.annotations
-    .filter(
-      (a) =>
-        a.markingId === owner.id && !have.has(a.id) && !created.has(`annotation:${a.id}`),
-    )
+  return (projectIndex(theirs).annotationsByMarking.get(owner.id) ?? [])
+    .filter((a) => !have.has(a.id) && !created.has(`annotation:${a.id}`))
     .map((a) => ({ entity: 'annotation' as const, id: a.id }));
 }
 
@@ -336,12 +346,17 @@ function creationsOf(theirs: Project, set: ReadonlyMap<string, Ref>): Change[] {
 }
 
 /** What a creation cites that ours removed (the marking's parent is derived: the settle gives it again). */
-function citedRemoved(c: Change, ours: OursIndex, theirs: Project): Ref[] {
-  const parent = derivedParentKey(c);
+function citedRemoved(
+  c: Change,
+  ours: OursIndex,
+  theirs: Project,
+  pageIds: ReadonlySet<string>,
+): Ref[] {
+  const parent = derivedParentKey(c, theirs);
   return toSideRefs(c)
     .filter((r) => r.strong && ours.removed.has(r.key))
     .filter((r) => r.key !== parent)
-    .map((r) => resolveRef(r.key, theirs))
+    .map((r) => resolveRef(r.key, theirs, pageIds))
     .filter((r): r is Ref => r !== null);
 }
 
@@ -356,16 +371,34 @@ function resurrection(
     theirsChanges.filter((c) => c.kind === 'create').map((c) => ownKey(c)),
   );
   const set = new Map<string, Ref>();
-  let queue = neededRoots(conflicting, ours, theirs);
+  const pageIds: ReadonlySet<string> = new Set(theirs.pages.map((g) => g.id));
+  let queue = neededRoots(conflicting, ours, theirs, pageIds);
   while (queue.length > 0) {
     const fresh = queue.filter((r) => !set.has(refKey(r)));
     for (const r of fresh) set.set(refKey(r), r);
     const more = fresh.flatMap((r) => lostAnnotations(r, oursProject, theirs, created));
-    const cited = creationsOf(theirs, set).flatMap((c) => citedRemoved(c, ours, theirs));
+    const cited = creationsOf(theirs, set).flatMap((c) =>
+      citedRemoved(c, ours, theirs, pageIds),
+    );
     queue = [...more, ...cited].filter((r) => !set.has(refKey(r)));
   }
   const replaced = new Set(set.keys());
   return { creations: set.size === 0 ? [] : creationsOf(theirs, set), replaced };
+}
+
+/** The conflicts as the proposal's changes, after the resurrection: the whole creations first, then what they do not replace. */
+function withResurrection(
+  conflicting: readonly Change[],
+  ours: OursIndex,
+  oursProject: Project,
+  theirs: Project,
+  theirsChanges: readonly Change[],
+): Change[] {
+  const back = resurrection(conflicting, ours, oursProject, theirs, theirsChanges);
+  const rest = conflicting.filter(
+    (c) => !(c.kind === 'update' && back.replaced.has(ownKey(c))),
+  );
+  return numbered(back.creations, rest);
 }
 
 const CREATION_ORDER: readonly ChangeEntity[] = [
@@ -604,6 +637,7 @@ function fallbackResult(
   theirsChanges: readonly Change[],
   plan: Plan,
   whole: Whole,
+  index: OursIndex,
 ): MergeResult {
   const pending = theirsChanges.filter((c) => !oursHas(ours, c));
   const reviewable = pending.filter((c) => !unreviewable(c));
@@ -613,7 +647,7 @@ function fallbackResult(
   const conflicts = reviewable.filter((c) => !keptKeys.has(keptKey(keptOf(c))));
   return {
     project: stamped(ours, ours, theirs),
-    conflicts: numbered([], conflicts),
+    conflicts: withResurrection(conflicts, index, ours, theirs, theirsChanges),
     kept: uniqueKept([...plan.kept, ...blocked, ...whole.kept, ...whole.taken]),
     merged: already,
     fallback: true,
@@ -652,17 +686,14 @@ export function mergeProjects(
   const whole = mergeWhole(patched.project, base, ours, theirs);
   const candidate = stamped(whole.project, ours, theirs);
   if (patched.problems.length > 0 || breaksInvariants(candidate, ours)) {
-    return fallbackResult(ours, theirs, theirsChanges, plan, whole);
+    return fallbackResult(ours, theirs, theirsChanges, plan, whole, index);
   }
-  const back = resurrection(plan.conflicting, index, ours, theirs, theirsChanges);
-  const rest = plan.conflicting.filter(
-    (c) => !(c.kind === 'update' && back.replaced.has(ownKey(c))),
-  );
   return {
     project: candidate,
-    conflicts: numbered(back.creations, rest),
+    conflicts: withResurrection(plan.conflicting, index, ours, theirs, theirsChanges),
     kept: uniqueKept([...plan.kept, ...whole.kept]),
-    merged: plan.merging.length + plan.already,
+    // What `mergeWhole` took from theirs (a rename of the project, a perspective, an arrow field) counts too.
+    merged: plan.merging.length + plan.already + whole.taken.length,
     fallback: false,
   };
 }
