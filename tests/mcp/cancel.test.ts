@@ -31,7 +31,20 @@ const seen = vi.hoisted(() => ({
   built: 0,
   abortAfterPaint: null as (() => void) | null,
   abortAfterBuild: null as (() => void) | null,
+  /** `writesInProgress()` at each `updateStored` call (the proposal it marks `superseded`). */
+  writingAtUpdate: [] as number[],
 }));
+
+vi.mock('../../mcp/proposalStore', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../../mcp/proposalStore')>();
+  return {
+    ...original,
+    updateStored: (...args: Parameters<typeof original.updateStored>) => {
+      seen.writingAtUpdate.push(original.writesInProgress());
+      return original.updateStored(...args);
+    },
+  };
+});
 
 vi.mock('../../src/model/batchMarkings', async (importOriginal) => {
   const original = await importOriginal<typeof import('../../src/model/batchMarkings')>();
@@ -128,6 +141,7 @@ beforeEach(() => {
   seen.built = 0;
   seen.abortAfterPaint = null;
   seen.abortAfterBuild = null;
+  seen.writingAtUpdate = [];
 });
 
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
@@ -321,6 +335,25 @@ describe('a call that is not cancelled answers as before', () => {
     expect(reply.isError).toBe(false);
     expect(reply.data.proposed).toBe(true);
     expect(existsSync(join(root, 'cancel', 'proposals'))).toBe(true);
+  });
+
+  it('propose_changes with supersedes marks the previous one inside the same write in progress', async () => {
+    const first = await call('propose_changes', {
+      project: 'cancel',
+      title: 'First',
+      operationsFile: file(creations(1, 1)),
+    });
+    const previous = (first.data.proposal as { ref: string }).ref;
+    seen.writingAtUpdate = [];
+    const second = await call('propose_changes', {
+      project: 'cancel',
+      title: 'Second',
+      supersedes: previous,
+      operationsFile: file(creations(2, 2)),
+    });
+    expect(second.data.proposed).toBe(true);
+    // The server must not leave between the new proposal and the `superseded` mark: both are one write in progress.
+    expect(seen.writingAtUpdate).toEqual([1]);
   });
 
   it('render_container draws the container', async () => {

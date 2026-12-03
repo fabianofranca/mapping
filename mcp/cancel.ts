@@ -1,7 +1,8 @@
 // Cancellation of the long tools (stage #3560, decision 11). The server is one single-threaded Node process: a tool
 // handler that runs for seconds keeps the event loop, so the client's `notifications/cancelled` (and every other
-// call) waits for it. The long tools call `checkpoint(signal)` at their steps: it gives the event loop back at most
-// every `YIELD_AFTER_MS` of work, and stops the work when the request's `AbortSignal` is aborted.
+// call) waits for it. The long tools call `checkpoint(signal)` at their steps: it gives the event loop back after
+// `YIELD_AFTER_MS` of work (plus the step in progress: a step is not interrupted), and stops the work when the
+// request's `AbortSignal` is aborted.
 
 /**
  * Thrown by `checkpoint` when the request was cancelled (the client sent `notifications/cancelled`, or the connection

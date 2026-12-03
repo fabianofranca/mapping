@@ -28,6 +28,7 @@ import {
   listStored,
   newProposalReserve,
   reservedImages,
+  trackWrite,
   updateStored,
   writeNewProposal,
   type StoredProposal,
@@ -178,21 +179,25 @@ export class Proposals {
     }
     // The last point where a cancelled call can stop: once the write starts it ends, so no proposal is half written.
     await checkpoint(signal);
-    const { written, writtenPackage } = await writeNewProposal(
-      this.roots,
-      location,
-      proposal,
-      images,
-      packageFiles,
-    );
-
     const warnings: Json[] = [];
     let superseded: Json | undefined;
-    if (previous) {
-      const outcome = await this.supersede(location, all, previous, proposal);
-      superseded = outcome.view;
-      if (outcome.warning) warnings.push(outcome.warning);
-    }
+    // The new proposal and the `superseded` mark of the previous one are one write in progress: a client that
+    // disconnects in between does not leave the server to exit with two open proposals.
+    const { written, writtenPackage } = await trackWrite(async () => {
+      const wrote = await writeNewProposal(
+        this.roots,
+        location,
+        proposal,
+        images,
+        packageFiles,
+      );
+      if (previous) {
+        const outcome = await this.supersede(location, all, previous, proposal);
+        superseded = outcome.view;
+        if (outcome.warning) warnings.push(outcome.warning);
+      }
+      return wrote;
+    });
 
     const stored: StoredProposal = { id: proposal.id, proposal, text: '' };
     const refs = new ProposalRefs(location.name, {

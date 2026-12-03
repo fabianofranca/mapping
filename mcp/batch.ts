@@ -663,12 +663,14 @@ class Batch {
         this.catalog,
         this.measurer,
       );
-      let next = steps.next();
-      while (next.done !== true) {
+      for (;;) {
         await checkpoint(this.io.signal);
-        next = steps.next();
+        const next = steps.next();
+        if (next.done === true) {
+          this.p = next.value.project;
+          break;
+        }
       }
-      this.p = next.value.project;
     } catch (error) {
       if (isCancelled(error)) throw error;
       // A layout that throws is reported once, as an error of the batch, and the pending trees stay as they are:
