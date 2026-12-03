@@ -1,4 +1,4 @@
-# compareProposals pairs each new change once — [Não lançado] (épico `epic/compare-source-pairing`)
+# compareProposals pairs each new change once — 2026-12-03 (épico `epic/compare-source-pairing`)
 
 ## Pendências
 

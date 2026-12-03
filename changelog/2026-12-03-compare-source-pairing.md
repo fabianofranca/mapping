@@ -1,4 +1,4 @@
-# compareProposals pairs each new change once — [Não lançado] (épico `epic/compare-source-pairing`, PR #3667, MCP 0.89.1, schema v29 unchanged)
+# compareProposals pairs each new change once — 2026-12-03 (épico `epic/compare-source-pairing`, PR #3672, MCP 0.89.2, schema v29 unchanged)
 
 MCP patch, schema unchanged, proposal formatVersion unchanged.
 
