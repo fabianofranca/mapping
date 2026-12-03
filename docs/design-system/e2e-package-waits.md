@@ -2,7 +2,7 @@
 
 ## Pendências
 
-None yet.
+None.
 
 ## Sincronização
 
