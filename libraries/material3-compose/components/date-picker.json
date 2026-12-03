@@ -63,12 +63,7 @@
                     "default": "Select date"
                   }
                 },
-                "font": {
-                  "size": { "$token": "label-large-size" },
-                  "weight": { "$token": "label-large-weight" },
-                  "lineHeight": { "$token": "label-large-line-height" },
-                  "letterSpacing": { "$token": "label-large-tracking" }
-                },
+                "font": { "$token": "label-large" },
                 "color": { "$token": "on-surface-variant" }
               }
             ]
@@ -117,23 +112,23 @@
                         "font": {
                           "size": {
                             "$if": { "$eq": ["selection", "range"] },
-                            "then": { "$token": "title-large-size" },
-                            "else": { "$token": "headline-large-size" }
+                            "then": { "$token": "title-large.size" },
+                            "else": { "$token": "headline-large.size" }
                           },
                           "weight": {
                             "$if": { "$eq": ["selection", "range"] },
-                            "then": { "$token": "title-large-weight" },
-                            "else": { "$token": "headline-large-weight" }
+                            "then": { "$token": "title-large.weight" },
+                            "else": { "$token": "headline-large.weight" }
                           },
                           "lineHeight": {
                             "$if": { "$eq": ["selection", "range"] },
-                            "then": { "$token": "title-large-line-height" },
-                            "else": { "$token": "headline-large-line-height" }
+                            "then": { "$token": "title-large.lineHeight" },
+                            "else": { "$token": "headline-large.lineHeight" }
                           },
                           "letterSpacing": {
                             "$if": { "$eq": ["selection", "range"] },
-                            "then": { "$token": "title-large-tracking" },
-                            "else": { "$token": "headline-large-tracking" }
+                            "then": { "$token": "title-large.letterSpacing" },
+                            "else": { "$token": "headline-large.letterSpacing" }
                           },
                           "maxLines": 1
                         },
@@ -209,13 +204,7 @@
                 "type": "text",
                 "name": "displayed month",
                 "text": { "$field": "displayedMonth", "default": "-" },
-                "font": {
-                  "size": { "$token": "label-large-size" },
-                  "weight": { "$token": "label-large-weight" },
-                  "lineHeight": { "$token": "label-large-line-height" },
-                  "letterSpacing": { "$token": "label-large-tracking" },
-                  "verticalAlign": "cap-middle"
-                },
+                "font": { "$token": "label-large", "verticalAlign": "cap-middle" },
                 "color": { "$token": "on-surface-variant" },
                 "height": "fill"
               },
@@ -285,10 +274,7 @@
             "width": 48,
             "height": 48,
             "font": {
-              "size": { "$token": "body-large-size" },
-              "weight": { "$token": "body-large-weight" },
-              "lineHeight": { "$token": "body-large-line-height" },
-              "letterSpacing": { "$token": "body-large-tracking" },
+              "$token": "body-large",
               "align": "center",
               "verticalAlign": "cap-middle"
             },
@@ -301,10 +287,7 @@
             "width": 48,
             "height": 48,
             "font": {
-              "size": { "$token": "body-large-size" },
-              "weight": { "$token": "body-large-weight" },
-              "lineHeight": { "$token": "body-large-line-height" },
-              "letterSpacing": { "$token": "body-large-tracking" },
+              "$token": "body-large",
               "align": "center",
               "verticalAlign": "cap-middle"
             },
@@ -317,10 +300,7 @@
             "width": 48,
             "height": 48,
             "font": {
-              "size": { "$token": "body-large-size" },
-              "weight": { "$token": "body-large-weight" },
-              "lineHeight": { "$token": "body-large-line-height" },
-              "letterSpacing": { "$token": "body-large-tracking" },
+              "$token": "body-large",
               "align": "center",
               "verticalAlign": "cap-middle"
             },
@@ -333,10 +313,7 @@
             "width": 48,
             "height": 48,
             "font": {
-              "size": { "$token": "body-large-size" },
-              "weight": { "$token": "body-large-weight" },
-              "lineHeight": { "$token": "body-large-line-height" },
-              "letterSpacing": { "$token": "body-large-tracking" },
+              "$token": "body-large",
               "align": "center",
               "verticalAlign": "cap-middle"
             },
@@ -349,10 +326,7 @@
             "width": 48,
             "height": 48,
             "font": {
-              "size": { "$token": "body-large-size" },
-              "weight": { "$token": "body-large-weight" },
-              "lineHeight": { "$token": "body-large-line-height" },
-              "letterSpacing": { "$token": "body-large-tracking" },
+              "$token": "body-large",
               "align": "center",
               "verticalAlign": "cap-middle"
             },
@@ -365,10 +339,7 @@
             "width": 48,
             "height": 48,
             "font": {
-              "size": { "$token": "body-large-size" },
-              "weight": { "$token": "body-large-weight" },
-              "lineHeight": { "$token": "body-large-line-height" },
-              "letterSpacing": { "$token": "body-large-tracking" },
+              "$token": "body-large",
               "align": "center",
               "verticalAlign": "cap-middle"
             },
@@ -381,10 +352,7 @@
             "width": 48,
             "height": 48,
             "font": {
-              "size": { "$token": "body-large-size" },
-              "weight": { "$token": "body-large-weight" },
-              "lineHeight": { "$token": "body-large-line-height" },
-              "letterSpacing": { "$token": "body-large-tracking" },
+              "$token": "body-large",
               "align": "center",
               "verticalAlign": "cap-middle"
             },
@@ -404,12 +372,7 @@
             "type": "text",
             "name": "range month",
             "text": { "$field": "displayedMonth", "default": "-" },
-            "font": {
-              "size": { "$token": "title-small-size" },
-              "weight": { "$token": "title-small-weight" },
-              "lineHeight": { "$token": "title-small-line-height" },
-              "letterSpacing": { "$token": "title-small-tracking" }
-            },
+            "font": { "$token": "title-small" },
             "color": { "$token": "on-surface-variant" }
           }
         ]
@@ -972,10 +935,7 @@
                       "width": 48,
                       "height": 48,
                       "font": {
-                        "size": { "$token": "body-large-size" },
-                        "weight": { "$token": "body-large-weight" },
-                        "lineHeight": { "$token": "body-large-line-height" },
-                        "letterSpacing": { "$token": "body-large-tracking" },
+                        "$token": "body-large",
                         "align": "center",
                         "verticalAlign": "cap-middle"
                       },
@@ -1079,10 +1039,7 @@
                           "name": "number",
                           "text": { "$add": [{ "$field": "$index" }, 1] },
                           "font": {
-                            "size": { "$token": "body-large-size" },
-                            "weight": { "$token": "body-large-weight" },
-                            "lineHeight": { "$token": "body-large-line-height" },
-                            "letterSpacing": { "$token": "body-large-tracking" },
+                            "$token": "body-large",
                             "verticalAlign": "cap-middle"
                           },
                           "color": { "$token": "on-primary" },

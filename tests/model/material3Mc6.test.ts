@@ -147,7 +147,8 @@ describe('MC6 flow-row — Arrange breaks the children into lines (FlowLayout.kt
   it('the flow-row is hug in height and grows with the lines (56 + 12 + 56)', () => {
     const { project } = arranged();
     expect(at(project, 'F').height).toBe(124);
-    expect(at(project, 'F').width).toBe(200);
+    // LA4: the default width is `wrap`: the flow-row hugs its first line (3 × 56 + 2 × 8).
+    expect(at(project, 'F').width).toBe(184);
   });
 
   it('step R17.34: five 56 fabs in a 200 × 100 flow-row give 3 + 2 and the height 124', () => {
@@ -200,7 +201,8 @@ describe('MC6 flow-row — Arrange breaks the children into lines (FlowLayout.kt
       [10, 608],
       [74, 608],
     ]);
-    expect(at(project, 'F')).toEqual(rect(10, 540, 200, 124));
+    // LA4: `wrap` width, 184 (3 × 56 + 2 × 8), where `fill` was the 200 of the stored rectangle.
+    expect(at(project, 'F')).toEqual(rect(10, 540, 184, 124));
   });
 
   it('the Fidelity section no longer says the slot is a row without wrapping', () => {

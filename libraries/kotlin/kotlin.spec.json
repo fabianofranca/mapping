@@ -1,10 +1,13 @@
 {
   "format": "mapping-spec",
-  "formatVersion": 8,
+  "formatVersion": 21,
   "id": "kotlin",
   "name": "Kotlin",
-  "version": 3,
+  "version": 4,
   "description": "Kotlin declarations on the canvas: classes, objects and interfaces of every kind, with properties, functions and supertypes; the properties are reference targets for annotations of other layers.",
+  "documents": [
+    { "id": "conventions", "name": "Conventions", "doc": "docs/conventions.md" }
+  ],
   "layers": [
     {
       "id": "kotlin-classes",

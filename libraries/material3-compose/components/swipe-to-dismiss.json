@@ -9,9 +9,30 @@
     "height": 72
   },
   "sizing": {
-    "width": "fill",
-    "height": 72
+    "width": {
+      "$switch": "width",
+      "cases": {
+        "wrap": "hug",
+        "fill": "fill",
+        "fixed": {
+          "$field": "fixedWidth"
+        }
+      },
+      "default": "hug"
+    },
+    "height": {
+      "$switch": "height",
+      "cases": {
+        "wrap": 72,
+        "fill": "fill",
+        "fixed": {
+          "$field": "fixedHeight"
+        }
+      },
+      "default": 72
+    }
   },
+  "weight": { "$field": "weight" },
   "preview": {
     "title": "Team meeting",
     "supportingText": "Hoje, 14:00",
@@ -188,18 +209,7 @@
                         "$token": "on-surface"
                       },
                       "font": {
-                        "size": {
-                          "$token": "body-large-size"
-                        },
-                        "weight": {
-                          "$token": "body-large-weight"
-                        },
-                        "lineHeight": {
-                          "$token": "body-large-line-height"
-                        },
-                        "letterSpacing": {
-                          "$token": "body-large-tracking"
-                        },
+                        "$token": "body-large",
                         "maxLines": 1,
                         "ellipsis": true
                       }
@@ -218,18 +228,7 @@
                         "$has": "supportingText"
                       },
                       "font": {
-                        "size": {
-                          "$token": "body-medium-size"
-                        },
-                        "weight": {
-                          "$token": "body-medium-weight"
-                        },
-                        "lineHeight": {
-                          "$token": "body-medium-line-height"
-                        },
-                        "letterSpacing": {
-                          "$token": "body-medium-tracking"
-                        },
+                        "$token": "body-medium",
                         "maxLines": 1,
                         "ellipsis": true
                       }

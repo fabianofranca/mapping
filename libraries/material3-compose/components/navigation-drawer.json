@@ -90,18 +90,7 @@
               "$field": "headline"
             },
             "font": {
-              "size": {
-                "$token": "title-small-size"
-              },
-              "weight": {
-                "$token": "title-small-weight"
-              },
-              "lineHeight": {
-                "$token": "title-small-line-height"
-              },
-              "letterSpacing": {
-                "$token": "title-small-tracking"
-              },
+              "$token": "title-small",
               "verticalAlign": "cap-middle"
             },
             "color": {
@@ -350,18 +339,7 @@
                     "$field": "label"
                   },
                   "font": {
-                    "size": {
-                      "$token": "label-large-size"
-                    },
-                    "weight": {
-                      "$token": "label-large-weight"
-                    },
-                    "lineHeight": {
-                      "$token": "label-large-line-height"
-                    },
-                    "letterSpacing": {
-                      "$token": "label-large-tracking"
-                    },
+                    "$token": "label-large",
                     "verticalAlign": "cap-middle"
                   },
                   "color": {
@@ -387,18 +365,7 @@
                     "$field": "badge"
                   },
                   "font": {
-                    "size": {
-                      "$token": "label-large-size"
-                    },
-                    "weight": {
-                      "$token": "label-large-weight"
-                    },
-                    "lineHeight": {
-                      "$token": "label-large-line-height"
-                    },
-                    "letterSpacing": {
-                      "$token": "label-large-tracking"
-                    },
+                    "$token": "label-large",
                     "verticalAlign": "cap-middle"
                   },
                   "color": {

@@ -9,7 +9,7 @@ import { resolveTokens } from '../../src/model/components/tokens';
 import { defaultValues } from '../../src/model/libraryDrawing';
 import { absoluteBoxes, walk } from '../../src/model/components/scene';
 import type { PathNode, SceneNode, TextNode } from '../../src/model/components/scene';
-import { drawIn, files, solid, spec } from '../support/material3Library';
+import { drawIn, files, solid, plainTokens } from '../support/material3Library';
 
 const catalog = buildCatalog(files);
 const entryOf = (id: string) => findEntry(catalog, id)!;
@@ -44,7 +44,7 @@ function drawBox(
   );
 }
 
-const tokens = spec.tokens!.values as Record<string, unknown>;
+const tokens = plainTokens;
 /** Value of the specialization token in the mode (color). */
 const tok = (name: string, mode: Mode): string => {
   const value = tokens[name] as string | Record<Mode, string>;
@@ -88,10 +88,10 @@ const fontOf = (node: TextNode | undefined) =>
         node.style.letterSpacing,
       ];
 const scale = (name: string): number[] => [
-  num(`${name}-size`),
-  num(`${name}-line-height`),
-  num(`${name}-weight`),
-  num(`${name}-tracking`),
+  num(`${name}.size`),
+  num(`${name}.lineHeight`),
+  num(`${name}.weight`),
+  num(`${name}.letterSpacing`),
 ];
 const absOf = (d: Drawing, node: SceneNode) => absoluteBoxes(d.root).get(node.id)!;
 
@@ -351,9 +351,9 @@ describe('M4 group A — dropdown-menu', () => {
       expect(m.node.effects).toHaveLength(2);
       for (const [i, kind] of (['point', 'ambient'] as const).entries()) {
         const shadow = m.node.effects[i];
-        expect(shadow?.blur, kind).toBe(num(`elevation-2-${kind}-blur`));
-        expect(shadow?.offset.y, kind).toBe(num(`elevation-2-${kind}-y`));
-        expect(shadow?.spread ?? 0, kind).toBe(num(`elevation-2-${kind}-spread`));
+        expect(shadow?.blur, kind).toBe(num(`elevation-2-${kind}.blur`));
+        expect(shadow?.offset.y, kind).toBe(num(`elevation-2-${kind}.y`));
+        expect(shadow?.spread ?? 0, kind).toBe(num(`elevation-2-${kind}.spread`));
         expect(shadow?.color, kind).toBe(tok(`elevation-${kind}-shadow`, mode));
       }
       // 8 + 3 items of 48 + 8

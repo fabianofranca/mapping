@@ -6,16 +6,18 @@ Annotation type: `lazy-vertical-grid` (Layout layer).
 
 ## Fields
 
-| Key                 | Label                     | Type   | Required | Options                 | Default | Description                                                                                           |
-| ------------------- | ------------------------- | ------ | -------- | ----------------------- | ------- | ----------------------------------------------------------------------------------------------------- |
-| `columns`           | Columns                   | number | no       |                         | `2`     | Number of fixed columns (GridCells.Fixed).                                                            |
-| `minColumnWidth`    | Minimum column width (dp) | number | no       |                         |         | If filled, the columns adapt to this width (GridCells.Adaptive) and the number of columns is ignored. |
-| `verticalSpacing`   | Vertical spacing (dp)     | number | no       |                         |         | Space between the grid rows in dp (verticalArrangement).                                              |
-| `horizontalSpacing` | Horizontal spacing (dp)   | number | no       |                         |         | Space between the grid columns in dp (horizontalArrangement).                                         |
-| `contentPadding`    | Content padding (dp)      | number | no       |                         |         | Inner padding of the grid in dp (PaddingValues). Empty = 0.                                           |
-| `width`             | Width                     | enum   | no       | `wrap`, `fill`, `fixed` | `wrap`  | wrap fits the content, fill takes all the available width and fixed uses the marking's width (dp).    |
-| `height`            | Height                    | enum   | no       | `wrap`, `fill`, `fixed` | `wrap`  | wrap fits the content, fill takes all the available height and fixed uses the marking's height (dp).  |
-| `weight`            | Weight                    | number | no       |                         |         | Share of the space left over in a Row or Column (Modifier.weight). Empty = no weight.                 |
+| Key                 | Label                     | Type   | Required | Options                 | Default | Description                                                                                                                   |
+| ------------------- | ------------------------- | ------ | -------- | ----------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `columns`           | Columns                   | number | no       |                         | `2`     | Number of fixed columns (GridCells.Fixed).                                                                                    |
+| `minColumnWidth`    | Minimum column width (dp) | number | no       |                         |         | If filled, the columns adapt to this width (GridCells.Adaptive) and the number of columns is ignored.                         |
+| `verticalSpacing`   | Vertical spacing (dp)     | number | no       |                         |         | Space between the grid rows in dp (verticalArrangement).                                                                      |
+| `horizontalSpacing` | Horizontal spacing (dp)   | number | no       |                         |         | Space between the grid columns in dp (horizontalArrangement).                                                                 |
+| `contentPadding`    | Content padding (dp)      | number | no       |                         |         | Inner padding of the grid in dp (PaddingValues). Empty = 0.                                                                   |
+| `width`             | Width                     | enum   | no       | `wrap`, `fill`, `fixed` | `wrap`  | wrap fits the content, fill takes all the available width and fixed uses Fixed width (dp).                                    |
+| `fixedWidth`        | Fixed width (dp)          | number | no       |                         |         | Width in dp when Width is fixed. Dragging the marking's edge writes it.                                                       |
+| `height`            | Height                    | enum   | no       | `wrap`, `fill`, `fixed` | `wrap`  | wrap fits the content, fill takes all the available height and fixed uses Fixed height (dp).                                  |
+| `fixedHeight`       | Fixed height (dp)         | number | no       |                         |         | Height in dp when Height is fixed. Dragging the marking's edge writes it.                                                     |
+| `weight`            | Weight                    | number | no       |                         |         | Share of the space left over in a Row or Column (Modifier.weight); the layout applies it to the main axis. Empty = no weight. |
 
 ## Compose
 
@@ -39,7 +41,7 @@ LazyVerticalGrid(
 
 Notes from `code` (what the tool hands to the agent):
 
-> Pass `columns = GridCells.Fixed(<columns>)`; with `minColumnWidth` filled, use `GridCells.Adaptive(<minColumnWidth>.dp)` instead. Each child marking becomes an `item { … }` (identical, repeated children become `items(list) { … }`). `verticalSpacing` and `horizontalSpacing` become `Arrangement.spacedBy(<n>.dp)` in `verticalArrangement` and `horizontalArrangement`, and `contentPadding` becomes `PaddingValues(<contentPadding>.dp)`; the grid needs a bounded height. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<marking width>.dp)`/`height(<marking height>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside a Row, Column or FlowRow).
+> Pass `columns = GridCells.Fixed(<columns>)`; with `minColumnWidth` filled, use `GridCells.Adaptive(<minColumnWidth>.dp)` instead. Each child marking becomes an `item { … }` (identical, repeated children become `items(list) { … }`). `verticalSpacing` and `horizontalSpacing` become `Arrangement.spacedBy(<n>.dp)` in `verticalArrangement` and `horizontalArrangement`, and `contentPadding` becomes `PaddingValues(<contentPadding>.dp)`; the grid needs a bounded height. Size: `fill` becomes `Modifier.fillMaxWidth()`/`fillMaxHeight()`, `fixed` becomes `Modifier.width(<fixedWidth>.dp)`/`height(<fixedHeight>.dp)` and `weight` becomes `Modifier.weight(<weight>f)` (only inside a Row, Column or FlowRow).
 
 ## Examples
 
@@ -68,4 +70,4 @@ Reference: Compose `material3` 1.4.0, commit `5113b82a4ed6416d6344efa50e41db8cb6
 - The columns have equal size (`1fr`): the format has no `GridCells.FixedSize` or cells of different widths, and a child does not take more than one column (a child marking's `span` does not exist; Compose's `GridItemSpan` is left out).
 - `reverseLayout` is a field and code, but the drawing does not use it; the horizontal grid (`LazyHorizontalGrid`) is not a field of this type.
 - The child keeps its own size inside the cell (the start of the cell); Compose measures it with the cell width as a fixed constraint (`Constraints.fixedWidth`, `LazyGridMeasuredLineProvider.kt` lines 41 to 42), so every child fills the cell. Resize the child to fill the column.
-- Scrolling and `state` do not exist in a static drawing: whatever goes past the box is clipped and there is no way to scroll to it. The children's `weight` is left out (the layout does not read the children's fields).
+- Scrolling and `state` do not exist in a static drawing: whatever goes past the box is clipped and there is no way to scroll to it. A grid has no main axis, so the layout ignores the children's `weight`.
