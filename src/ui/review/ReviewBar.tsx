@@ -263,7 +263,12 @@ export function ReviewBar({ onExit }: { readonly onExit: () => void }) {
               </Button>
             </>
           )}
-          <Button variant="ghost" title={t('review.exitTip')} onClick={onExit}>
+          <Button
+            variant="ghost"
+            disabled={d.applying.value}
+            title={d.applying.value ? t('review.applying') : t('review.exitTip')}
+            onClick={onExit}
+          >
             {t('review.exit')}
           </Button>
         </div>

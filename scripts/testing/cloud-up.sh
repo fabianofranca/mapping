@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Brings up the cloud test environment (docs/TESTING.md, appendix A, recipes 1 to 3; and
 # docs/TESTING-NUVEM.md, "First 10 minutes", items 1 to 7): local build, static server,
-# MCP build, virtual screen (Xvfb), D-Bus, AT-SPI and Chrome for Testing with a fresh profile.
+# MCP build, virtual screen (Xvfb), D-Bus, AT-SPI and Chrome with a fresh profile (`CLOUD_UP_CHROME`,
+# else /opt/pw-browsers/chromium, else /usr/bin/google-chrome), always in pt-BR (`LANGUAGE=pt_BR:pt`).
 #
 # Usage:
 #   scripts/testing/cloud-up.sh <round-folder> [--restart-chrome | --check-packages]
@@ -44,8 +45,22 @@ S="$ROUND_DIR/apoio"
 mkdir -p "$S" "$ROUND_DIR/anexos"
 export APOIO="$S"
 
+# Chrome binaries in order of preference (the same list as CHROME_CANDIDATES in cloud.mjs; a test checks it).
+CHROME_CANDIDATES=(/opt/pw-browsers/chromium /usr/bin/google-chrome)
+# `CLOUD_UP_CHROME` as is, else the first existing candidate, else the first (so code 14 names it).
+CHROME_BIN="${CLOUD_UP_CHROME:-}"
+if [ -z "$CHROME_BIN" ]; then
+  CHROME_BIN="${CHROME_CANDIDATES[0]}"
+  for candidate in "${CHROME_CANDIDATES[@]}"; do
+    if [ -e "$candidate" ]; then
+      CHROME_BIN="$candidate"
+      break
+    fi
+  done
+fi
+
 CHROME_CMD=(
-  /opt/pw-browsers/chromium --no-sandbox
+  "$CHROME_BIN" --no-sandbox
   --user-data-dir="$S/profile" --remote-debugging-port=9222 --force-renderer-accessibility
   --no-first-run --no-default-browser-check --hide-crash-restore-bubble
   --window-position=0,0 --window-size=1600,1200 http://localhost:8080/
@@ -53,7 +68,6 @@ CHROME_CMD=(
 
 # Paths checked in the pre-check (the variables only exist for the test).
 ATSPI_LAUNCHER="${CLOUD_UP_ATSPI_LAUNCHER:-/usr/libexec/at-spi-bus-launcher}"
-CHROME_BIN="${CLOUD_UP_CHROME:-/opt/pw-browsers/chromium}"
 ATSPI_PYTHON="${CLOUD_UP_PYTHON:-/usr/bin/python3.12}"
 PACKAGES=(xdotool at-spi2-core python3-pyatspi openbox imagemagick)
 
@@ -132,7 +146,7 @@ start_display_and_chrome() {
   export DBUS_SESSION_BUS_ADDRESS=$(setsid dbus-daemon --session --fork --print-address=1 </dev/null 2>"$S/dbus.log")
   setsid /usr/libexec/at-spi-bus-launcher --launch-immediately </dev/null >"$S/at-spi.log" 2>&1 &
   echo "export DISPLAY=:99 DBUS_SESSION_BUS_ADDRESS=$DBUS_SESSION_BUS_ADDRESS" >"$S/env.sh"
-  GTK_A11Y=atspi ACCESSIBILITY_ENABLED=1 setsid nohup "${CHROME_CMD[@]}" </dev/null >"$S/chrome.log" 2>&1 &
+  LANGUAGE=pt_BR:pt GTK_A11Y=atspi ACCESSIBILITY_ENABLED=1 setsid nohup "${CHROME_CMD[@]}" </dev/null >"$S/chrome.log" 2>&1 &
 }
 
 if [ "$RESTART_CHROME" -eq 1 ]; then
@@ -167,7 +181,7 @@ if [ "$RESTART_CHROME" -eq 1 ]; then
   if ! (pgrep -x Xvfb >/dev/null 2>&1 && pgrep -x dbus-daemon >/dev/null 2>&1); then
     start_display_and_chrome
   else
-    GTK_A11Y=atspi ACCESSIBILITY_ENABLED=1 setsid nohup "${CHROME_CMD[@]}" </dev/null >>"$S/chrome.log" 2>&1 &
+    LANGUAGE=pt_BR:pt GTK_A11Y=atspi ACCESSIBILITY_ENABLED=1 setsid nohup "${CHROME_CMD[@]}" </dev/null >>"$S/chrome.log" 2>&1 &
   fi
   sleep 2
   check_one_tab
@@ -242,4 +256,5 @@ check_one_tab
 
 node "$REPO_DIR/scripts/testing/cloud.mjs" mark ambiente end
 
+echo "cloud-up.sh: Chrome $CHROME_BIN"
 echo "cloud-up.sh: environment up, checks 4 to 7 passed."

@@ -138,7 +138,9 @@ describe('shown project in the review (shownProject contract)', () => {
     const h = await openProposed();
     renderInEditor(h, <Breadcrumbs onSelect={() => {}} />);
     expect(crumbButtons()).toHaveLength(2);
-    act(() => h.review.close());
+    act(() => {
+      h.review.close();
+    });
     // On exit, the selection of an item that existed only in the preview is cleared by
     // `useReviewSync`; here, without the hook, the breadcrumbs simply do not find it in the committed one.
     expect(screen.getByText(nothing())).toBeTruthy();
