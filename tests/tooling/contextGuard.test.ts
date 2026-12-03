@@ -930,7 +930,7 @@ describe('CH1 — the "Session switch" section of the implementar-fila skill (de
     expect(first).toContain('painel.py context <folder> --medir --threshold <n>');
   });
 
-  it('"New skill on main" keeps the cheap check with the context above 35% or the hook notice, and reads only the touched switch rules', () => {
+  it('"New skill on main" keeps the cheap check with the context above the limit or the hook notice, and reads only the touched switch rules', () => {
     expect(newSkill).toContain('above the limit');
     expect(newSkill).not.toContain('35%');
     expect(newSkill).toContain("hook's notice");
