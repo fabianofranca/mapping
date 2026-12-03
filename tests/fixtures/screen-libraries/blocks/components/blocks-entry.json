@@ -1,0 +1,67 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "entry",
+  "name": "Entry",
+  "size": {
+    "width": 320,
+    "height": 28
+  },
+  "minSize": {
+    "width": 60,
+    "height": 28
+  },
+  "sizing": {
+    "width": "fill",
+    "height": "hug"
+  },
+  "preview": {
+    "main": "Entry",
+    "detail": ""
+  },
+  "template": {
+    "type": "frame",
+    "name": "entry",
+    "layout": {
+      "type": "row",
+      "align": "center",
+      "gap": 8,
+      "padding": [4, 6]
+    },
+    "minHeight": 28,
+    "children": [
+      {
+        "type": "text",
+        "name": "main",
+        "text": {
+          "$field": "main",
+          "default": "Entry"
+        },
+        "color": "#20242B",
+        "font": {
+          "size": 12,
+          "weight": 400,
+          "lineHeight": 1.25
+        },
+        "width": "fill"
+      },
+      {
+        "type": "text",
+        "name": "detail",
+        "text": {
+          "$field": "detail"
+        },
+        "color": "#6B7280",
+        "font": {
+          "size": 10,
+          "weight": 400,
+          "lineHeight": 1.25
+        },
+        "width": "hug",
+        "visible": {
+          "$has": "detail"
+        }
+      }
+    ]
+  }
+}

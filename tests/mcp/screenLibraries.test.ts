@@ -109,7 +109,12 @@ describe.each(SCREEN_LIBRARIES)(
           expect(result.doc).toContain('#');
         }
       } else {
-        expect((await read('conventions')).isError).toBe(true);
+        // The bare library has no library document: the read says so and offers nothing else.
+        const missing = await read('conventions');
+        expect(missing.isError).toBe(true);
+        const body = missing.data as { error: { code: string; available?: unknown[] } };
+        expect(body.error.code).toBe('not-found');
+        expect(body.error.available ?? []).toEqual([]);
       }
     });
 
@@ -144,12 +149,18 @@ describe.each(SCREEN_LIBRARIES)(
     it('render_container of the batch returns an image', async () => {
       const { name } = await newProject();
       const operations = batchOf(lib, lib.screens.team);
-      const modes = lib.nature === 'rich' ? ['light', 'dark'] : ['light'];
+      // A bare library declares no drawing axis, so it has no mode to name.
+      const modes = lib.nature === 'rich' ? ['light', 'dark'] : [undefined];
       const backgrounds: number[][] = [];
       for (const drawingMode of modes) {
         const result = await mcp.client.callTool({
           name: 'render_container',
-          arguments: { project: name, ref: '$team', operations, drawingMode },
+          arguments: {
+            project: name,
+            ref: '$team',
+            operations,
+            ...(drawingMode === undefined ? {} : { drawingMode }),
+          },
         });
         const content = result.content as { type: string; data?: string }[];
         expect(result.isError, JSON.stringify(content)).not.toBe(true);
@@ -163,6 +174,9 @@ describe.each(SCREEN_LIBRARIES)(
       if (lib.nature === 'rich') {
         expect(backgrounds[0]).toEqual([0xff, 0xff, 0xff]);
         expect(backgrounds[1]).toEqual([0x12, 0x12, 0x12]);
+      } else {
+        // The literal background of the container, as the fixture screen gives it.
+        expect(backgrounds[0]).toEqual([0xf2, 0xf3, 0xf5]);
       }
     });
 
