@@ -80,6 +80,8 @@ const updateMarking = z.object({
   anchor: anchor.nullable().optional(),
   rect: rect.optional(),
   container: text.nullable().optional(),
+  parent: text.nullable().optional(),
+  slot: text.optional(),
   floating: z.boolean().optional(),
   move: z.object({ dx: int, dy: int }).optional(),
   locked: z.boolean().optional(),
