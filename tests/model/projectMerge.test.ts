@@ -2,6 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
   addAnnotation,
   addLayer,
+  applyAccepted,
+  buildMergeProposal,
+  decide,
+  removeSpecialization,
+  renameProject,
+  reviewTree,
   addPerspective,
   createMarking,
   createPage,
@@ -22,6 +28,14 @@ import {
 } from '../../src/model';
 import { deserialize, serialize } from '../../src/model';
 import { expectValid, moveLayerForTest, sampleProject } from './fixtures';
+import {
+  PLAIN_LAYER,
+  find as markingById,
+  plainTyped,
+  r as rectOf,
+  raw,
+  structureProject,
+} from '../support/structureFixtures';
 
 // The three-way merge of two versions of a project (stage #3220, MG1): `mergeProjects(base, ours,
 // theirs)` merges by entity and field what does not conflict and turns the rest into the changes
@@ -609,5 +623,149 @@ describe('mergeProjects: guarantees (decision 8)', () => {
     const read = deserialize(serialize(r.project));
     expect(read.ok).toBe(true);
     if (read.ok) expect(read.project).toEqual(r.project);
+  });
+});
+
+describe('mergeProjects: the gaps of the closing review (stage #3231, MR1)', () => {
+  const AT = '2026-10-01T00:00:00.000Z';
+
+  /** Accepts the changes of the merge proposal (all, or those `only` picks) over the merged project. */
+  function accept(r: MergeResult, only: (c: Change) => boolean = () => true) {
+    let proposal = buildMergeProposal(r, { id: 'merge-test', createdAt: AT });
+    for (const c of proposal.changes.filter(only)) {
+      const decided = decide(
+        proposal,
+        reviewTree(proposal, r.project),
+        { level: 'change', id: c.id },
+        'accepted',
+        AT,
+      );
+      if (!decided.ok) throw new Error(decided.reason);
+      proposal = { ...proposal, decisions: decided.decisions };
+    }
+    return applyAccepted(r.project, proposal, AT);
+  }
+  const acceptAll = (r: MergeResult) => accept(r);
+
+  describe.each([
+    ['without a slot', undefined],
+    ['in a slot', 'content'],
+  ])('a materialized child created under a parent ours removed (%s)', (_name, slot) => {
+    const parent = () => raw('P', rectOf(0, 0, 400, 400));
+    const child = () =>
+      raw('C', rectOf(10, 10, 100, 40), {
+        parentId: 'P',
+        ...(slot === undefined ? {} : { slot }),
+      });
+
+    it("C's creation is a conflict and P comes back whole in the proposal", () => {
+      const b = structureProject([parent()], ['P']);
+      const ours = removeMarking(b, 'P');
+      const theirs = structureProject([parent(), child()], ['P', 'C']);
+      const r = merge(b, ours, theirs);
+      expect(r.fallback).toBe(false);
+      expect(marking(r.project, 'C')).toBeUndefined();
+      expect(marking(r.project, 'P')).toBeUndefined();
+      expect(
+        find(r.conflicts, { kind: 'create', entity: 'marking', entityId: 'C' }),
+      ).toBeDefined();
+      expect(
+        find(r.conflicts, { kind: 'create', entity: 'marking', entityId: 'P' }),
+      ).toBeDefined();
+      expect(validateProject(r.project)).toEqual([]);
+      const accepted = acceptAll(r);
+      expect(accepted.ok).toBe(true);
+      if (accepted.ok) {
+        expect(markingById(accepted.project, 'C').parentId).toBe('P');
+        expect(markingById(accepted.project, 'C').slot).toBe(slot);
+      }
+    });
+  });
+
+  it('an observation child created under a parent ours removed still merges (the settle gives it a parent)', () => {
+    const b = structureProject([raw('P', rectOf(0, 0, 400, 400))]);
+    const ours = removeMarking(b, 'P');
+    const theirs = structureProject([
+      raw('P', rectOf(0, 0, 400, 400)),
+      raw('C', rectOf(10, 10, 100, 40), { parentId: 'P' }),
+    ]);
+    const r = merge(b, ours, theirs);
+    expect(r.fallback).toBe(false);
+    expect(r.conflicts).toEqual([]);
+    expect(marking(r.project, 'C')).toBeDefined();
+    expect(marking(r.project, 'C')?.parentId).not.toBe('P');
+    expect(validateProject(r.project)).toEqual([]);
+  });
+
+  it('theirs removes a specialization ours added an annotation typed with: it is kept and its cascade is not merged halfway', () => {
+    const b = plainTyped(
+      structureProject([
+        raw('A', rectOf(0, 0, 100, 100)),
+        raw('B', rectOf(200, 0, 100, 100)),
+      ]),
+      'A',
+    );
+    const ours = plainTyped(
+      {
+        ...b,
+        annotations: b.annotations,
+      },
+      'B',
+    );
+    const theirs = removeSpecialization(b, 'test', 'convert');
+    const r = merge(b, ours, theirs);
+    expect(r.fallback).toBe(false);
+    expect(r.kept).toContainEqual({ entity: 'specialization', id: 'test', field: null });
+    // Nothing of the removal is applied: the layer stays attached and the base annotation stays typed.
+    expect(r.project.specializations.map((s) => s.id)).toEqual(['test']);
+    expect(r.project.layers.find((l) => l.id === PLAIN_LAYER)?.spec).not.toBeNull();
+    expect(annotation(r.project, 'A_A_plain')?.type).not.toBeNull();
+    // The detachment and the type loss are conflicts in the proposal.
+    expect(
+      r.conflicts.some((c) => c.entity === 'layer' && c.entityId === PLAIN_LAYER),
+    ).toBe(true);
+    expect(
+      r.conflicts.some((c) => c.entity === 'annotation' && c.entityId === 'A_A_plain'),
+    ).toBe(true);
+    expect(validateProject(r.project)).toEqual([]);
+  });
+
+  it('theirs only renames the project: merged is 1, nothing kept, no conflict', () => {
+    const b = base();
+    const r = merge(b, b, renameProject(b, 'Renamed by theirs'));
+    expect(r.project.project.name).toBe('Renamed by theirs');
+    expect(r.merged).toBe(1);
+    expect(r.kept).toEqual([]);
+    expect(r.conflicts).toEqual([]);
+  });
+
+  it('the fallback brings back what ours removed: the changes of the proposal can be accepted', () => {
+    const b = expectValid(createPage(base(), { id: 'PG2', name: 'Second' }));
+    // The page names collide (`page-duplicate-name`): the merge falls back. Ours also removed M4.
+    const ours = removeMarking(renamePage(b, 'PG1', 'Same'), 'M4');
+    const theirs = renameMarking(renamePage(b, 'PG2', 'same'), 'M4', 'Theirs');
+    const r = merge(b, ours, theirs);
+    expect(r.fallback).toBe(true);
+    expect(marking(r.project, 'M4')).toBeUndefined();
+    // M4 comes back whole: its creation and its annotation, with no update of a missing entity.
+    expect(
+      find(r.conflicts, { kind: 'create', entity: 'marking', entityId: 'M4' }),
+    ).toBeDefined();
+    expect(
+      find(r.conflicts, { kind: 'create', entity: 'annotation', entityId: 'A4' }),
+    ).toBeDefined();
+    expect(
+      find(r.conflicts, { kind: 'update', entity: 'marking', entityId: 'M4' }),
+    ).toBeUndefined();
+    const accepted = accept(r, (c) => c.entity !== 'page');
+    expect(accepted.ok).toBe(true);
+    if (accepted.ok) {
+      expect(marking(accepted.project, 'M4')?.name).toBe('Theirs');
+      expect(annotation(accepted.project, 'A4')).toBeDefined();
+    }
+    // Accepting the page rename too is the collision that made the merge fall back, not a missing entity.
+    const all = acceptAll(r);
+    expect(all.ok).toBe(false);
+    if (!all.ok) expect(all.issues.map((i) => i.code)).not.toContain('entity-missing');
   });
 });
