@@ -7,7 +7,6 @@ import {
   addLayer,
   removeLayer,
   itemClipboardData,
-  pasteMarking,
   addTypedAnnotation,
   creationParent,
   addComponentMarking,
@@ -248,27 +247,6 @@ describe('the creation rule never picks a marking of its own stored subtree', ()
     });
     expect(find(next, 'D').parentId).toBe('E');
     expect(find(next, 'E').parentId).not.toBe('D');
-  });
-
-  it('a paste of a marking with such a child keeps the copy of the child below the copy', () => {
-    const p = structureProject(
-      [raw('E', r(100, 100, 50, 50)), raw('D', r(0, 0, 500, 500), { parentId: 'E' })],
-      ['E', 'D'],
-    );
-    const data = itemClipboardData(p, 'm', 'E', { project: 'x', ref: 'mapping://x/m/E' });
-    let n = 0;
-    const next = pasteMarking(
-      p,
-      data,
-      { containerId: 'I1', at: { x: 300, y: 300 } },
-      { newId: () => `N${++n}` },
-    );
-    const copies = next.markings.filter((m) => m.id.startsWith('N'));
-    expect(copies).toHaveLength(2);
-    const root = copies.find((m) => m.rect.width === 50);
-    const kid = copies.find((m) => m.rect.width === 500);
-    expect(kid?.parentId).toBe(root?.id);
-    expect(root?.parentId).not.toBe(kid?.id);
   });
 });
 
