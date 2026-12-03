@@ -3,7 +3,13 @@
  * reads (`$provided`). Pure functions over the component and the already resolved values; whoever
  * walks the tree (the drawing cache, the viewer's and the lab's screen) uses these.
  */
-import type { ComponentFile, SlotTemplate } from './componentFormat';
+import type {
+  ComponentFile,
+  ComponentNodeTemplate,
+  FrameTemplate,
+  SlotTemplate,
+  TemplateNode,
+} from './componentFormat';
 import type { ProvidedValues } from './expressions';
 import { componentSlots } from './slots';
 
@@ -30,7 +36,11 @@ function isReadExpr(record: Record<string, unknown>): boolean {
 
 const readsCache = new WeakMap<ComponentFile, readonly string[]>();
 
-/** The names the template reads with `$provided`, without repetition and in order; memoized per component. */
+/**
+ * The names the component reads with `$provided`, without repetition and in order: in its template and
+ * through every inner component of a `component` node (`resolvedComponents`, recursively, as `containerReads`
+ * does: the inner drawing sees what the ancestor markings offer). Memoized per component.
+ */
 export function providedReads(component: ComponentFile): readonly string[] {
   const hit = readsCache.get(component);
   if (hit !== undefined) return hit;
@@ -39,6 +49,8 @@ export function providedReads(component: ComponentFile): readonly string[] {
     if (typeof record.$provided === 'string' && isReadExpr(record))
       names.add(record.$provided);
   });
+  for (const inner of Object.values(component.resolvedComponents ?? {}))
+    for (const name of providedReads(inner.component)) names.add(name);
   const result = names.size === 0 ? NO_NAMES : [...names].sort();
   readsCache.set(component, result);
   return result;
@@ -88,3 +100,41 @@ export function extendProvided(
   if (offered === undefined || Object.keys(offered).length === 0) return inherited;
   return { ...inherited, ...offered };
 }
+
+const NO_FRAMES: readonly FrameTemplate[] = Object.freeze([]);
+
+/** Does the frame offer anything (`provide` with at least one name)? */
+function offers(frame: FrameTemplate): boolean {
+  return frame.provide !== undefined && Object.keys(frame.provide).length > 0;
+}
+
+/**
+ * For each `component` node of the template, the frames with `provide` that enclose it, outermost first
+ * (decision 7 of #3286: a frame's `provide` reaches the inner drawing of every `component` node of its
+ * subtree, nested ones included; the nearest wins). A frame does not reach through a slot, so the slot's
+ * `fallback` is not walked. A node with no such frame has no entry. Memoized per template object.
+ */
+export function enclosingProvides(
+  template: TemplateNode,
+): ReadonlyMap<ComponentNodeTemplate, readonly FrameTemplate[]> {
+  const hit = framesCache.get(template);
+  if (hit !== undefined) return hit;
+  const found = new Map<ComponentNodeTemplate, readonly FrameTemplate[]>();
+  const visit = (node: TemplateNode, frames: readonly FrameTemplate[]): void => {
+    if (node.type === 'component') {
+      if (frames.length > 0) found.set(node, frames);
+      return;
+    }
+    if (node.type !== 'frame') return;
+    const inside = offers(node) ? [...frames, node] : frames;
+    for (const child of node.children ?? []) visit(child, inside);
+  };
+  visit(template, NO_FRAMES);
+  framesCache.set(template, found);
+  return found;
+}
+
+const framesCache = new WeakMap<
+  TemplateNode,
+  ReadonlyMap<ComponentNodeTemplate, readonly FrameTemplate[]>
+>();

@@ -62,6 +62,12 @@ export function ReviewLevelPanel({ target }: { readonly target: ReviewTarget }) 
   const { header, others, images } = plan(target, change?.imageId, change?.markingId);
   const ids = tree.changeIdsOf(others);
 
+  // The creation or removal of the item itself (an applied, accepted removal reads "Removed").
+  const whole =
+    header.level === 'item' || header.level === 'image'
+      ? (d.fieldIndex.value.entities.get(header.id ?? '')?.whole ?? null)
+      : null;
+
   let identity;
   if (header.level === 'proposal') {
     identity = (
@@ -85,7 +91,7 @@ export function ReviewLevelPanel({ target }: { readonly target: ReviewTarget }) 
               ? 'review.panel.canvasSub'
               : 'review.panel.levelSub',
         )}
-        flags={<IdentityFlags target={header} />}
+        flags={<IdentityFlags target={header} whole={whole} />}
       />
     );
   }

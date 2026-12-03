@@ -39,11 +39,11 @@ export type ImageFrame = Pick<
 
 /** Image nodes, reused between frames (one group per image). */
 export class ImageRenderer {
-  private readonly layer: Konva.Layer;
+  private readonly layer: Konva.Container;
   private readonly nodes = new Map<string, ImageNode>();
   private titles: ReadonlyMap<string, Rect> = new Map();
 
-  constructor(layer: Konva.Layer) {
+  constructor(layer: Konva.Container) {
     this.layer = layer;
   }
 

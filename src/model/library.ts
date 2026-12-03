@@ -1007,6 +1007,7 @@ function typeCoherence(
       });
     }
   }
+  inheritChecks(type, path, component.inherit, out);
   const drawn = new Set([...used2, ...innerUsed]);
   const coded = fieldsUsedByCode(type);
   type.fields.forEach((field, index) => {
@@ -1073,6 +1074,28 @@ function fieldsUsedByCode(type: SpecAnnotationType): Set<string> {
     if (new RegExp(`(?<![\\w$])${escaped}(?![\\w$])`).test(text)) used.add(field.key);
   }
   return used;
+}
+
+/**
+ * The `inherit` of the component file (decision 4 of #3286): each key is a field of the type, and not a `table`
+ * or `ref` one. At `inherit.<key>` of the file. It does not relax `required`: that is the node's `values` check.
+ */
+function inheritChecks(
+  type: SpecAnnotationType,
+  path: string,
+  inherit: Readonly<Record<string, string>> | undefined,
+  out: Collector,
+): void {
+  for (const key of Object.keys(inherit ?? {})) {
+    const field = type.fields.find((f) => f.key === key);
+    if (field === undefined)
+      out.error(path, `inherit.${key}`, 'library.inheritNoField', {
+        typeId: type.id,
+        key,
+      });
+    else if (field.type === 'table' || field.type === 'ref')
+      out.error(path, `inherit.${key}`, 'library.inheritFieldKind', { key });
+  }
 }
 
 /** The `preview` of a `table` field is a list of rows, and the rows' columns exist. */

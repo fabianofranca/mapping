@@ -9,7 +9,7 @@ import {
   type ChangeType,
   type JsonValue,
 } from '../../model';
-import type { ChangeSituation, ReviewView } from '../../store/derived';
+import { reviewSide, type ChangeSituation, type ReviewView } from '../../store/derived';
 import { locale } from '../../store/settings';
 import { Button, IconButton } from '../controls';
 import { useEditor } from '../EditorContext';
@@ -466,7 +466,7 @@ export function ChangePopover({
   const table = fromRows !== null && toRows !== null;
 
   const sides = markSides(names, subject, situation);
-  const order = view === 'proposed' ? 'current-first' : 'proposed-first';
+  const order = reviewSide(view) === 'proposed' ? 'current-first' : 'proposed-first';
   const rows: DiffRow[] = conflict
     ? diffRows(names, c, situation)
     : order === 'current-first'

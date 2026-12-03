@@ -1,0 +1,31 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "radio",
+  "name": "Radio",
+  "description": "A 24 by 24 circle filled by `state`: blue, gray or light gray. `inherit` maps `state` to the `state` that an outer drawing offers; drawn as a marking, it draws its own field.",
+  "size": { "width": 24, "height": 24 },
+  "inherit": { "state": "state" },
+  "template": {
+    "type": "frame",
+    "name": "radio",
+    "layout": { "type": "none" },
+    "children": [
+      {
+        "type": "ellipse",
+        "name": "disc",
+        "anchors": { "left": 0, "right": 0, "top": 0, "bottom": 0 },
+        "fill": {
+          "$switch": "state",
+          "cases": {
+            "enabled": "#2563EB",
+            "disabled": "#9CA3AF",
+            "skeleton": "#E5E7EB"
+          },
+          "default": "#2563EB"
+        }
+      }
+    ]
+  },
+  "preview": { "state": "enabled" }
+}

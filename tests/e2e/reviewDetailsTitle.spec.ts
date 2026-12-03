@@ -53,14 +53,16 @@ test('the Slide handle stays whole at 0% and at 100%', async ({ page }) => {
     .getByRole('button', { name: /^Compare/ })
     .first()
     .click();
-  const grip = page.getByRole('slider', { name: 'Divider between before and after' });
+  // Details shows its own comparison of the replaced file (RV6): the dialog's is the one measured.
+  const dialog = page.getByRole('dialog', { name: /^Compare/ });
+  const grip = dialog.getByRole('slider', { name: 'Divider between before and after' });
   await expect(grip).toBeVisible();
   await grip.focus();
   for (const key of ['Home', 'End']) {
     await page.keyboard.press(key);
     const [g, s] = await Promise.all([
       grip.boundingBox(),
-      page.locator('.image-compare-stage').boundingBox(),
+      dialog.locator('.image-compare-stage').boundingBox(),
     ]);
     expect(g!.x).toBeGreaterThanOrEqual(s!.x - 0.5);
     expect(g!.x + g!.width).toBeLessThanOrEqual(s!.x + s!.width + 0.5);

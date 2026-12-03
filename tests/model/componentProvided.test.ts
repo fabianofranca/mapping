@@ -125,3 +125,47 @@ describe('inherited color: redraw only the child that reads it (decision 10)', (
     expect(after.get('D')).toBe(before.get('D'));
   });
 });
+
+describe('inherited color: an inner component sees the ancestor markings (decision 10 of #3286)', () => {
+  function nested(): Project {
+    let p = add(baseProject(), 'P', 'panel', {
+      rect: { x: 100, y: 100, width: 300, height: 100 },
+    });
+    p = add(p, 'W', 'wrap', { parentId: 'P' });
+    p = add(p, 'D', 'dot', { parentId: 'P' });
+    return p;
+  }
+
+  it('the inner text of a component node gets the panel color, not its default', () => {
+    expect(colorOf(draw(nested()).get('W')!.root)).toBe('#0000ff');
+  });
+
+  it('a grandparent that offers reaches the inner component through a parent that offers nothing', () => {
+    let p = add(baseProject(), 'G', 'grand', {
+      rect: { x: 100, y: 100, width: 400, height: 200 },
+    });
+    p = add(p, 'S', 'shell', {
+      parentId: 'G',
+      rect: { x: 110, y: 110, width: 300, height: 100 },
+    });
+    p = add(p, 'W', 'wrap', { parentId: 'S' });
+    expect(colorOf(draw(p).get('W')!.root)).toBe('#00ff00');
+  });
+
+  it('with no ancestor that offers, the inner default applies', () => {
+    const p = add(baseProject(), 'W', 'wrap');
+    expect(colorOf(draw(p).get('W')!.root)).toBe('#999999');
+  });
+
+  it('changing the panel field that changes `ink` redraws the marking whose inner component reads it', () => {
+    const cache = createDrawingCache();
+    const p1 = nested();
+    const before = cache(p1, cat, approximateMeasurer, 0);
+    const p2 = setFieldValue(p1, 'A_P', 'ink', '#ff0000');
+    const after = cache(p2, cat, approximateMeasurer, 0);
+    expect(colorOf(after.get('W')!.root)).toBe('#ff0000');
+    expect(after.get('W')).not.toBe(before.get('W'));
+    // A sibling that reads nothing comes back as the same object.
+    expect(after.get('D')).toBe(before.get('D'));
+  });
+});
