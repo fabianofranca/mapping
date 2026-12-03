@@ -149,7 +149,7 @@ At each hourly check the coordinator renews (`painel.py heartbeat … --runner <
 Runner sessions use the `budget` mode of their tool's `context_control` (private `config/tools.json`), with these keys, in this order:
 
 1. `max_jobs_per_session: 1`: one runner session per job, so each starts with a fresh context;
-2. `max_session_hours: 3`: then a handoff;
+2. `max_session_hours: 3`: then a handoff, except in the merge wait ("Runner steps", step 11);
 3. `phase_soft_minutes: 20`: the longest headless run (`runnerSteps.mjs --timeout 20m`);
 4. `max_local_gate_cycles: 3`;
 5. `max_ci_fix_commits: 2`;

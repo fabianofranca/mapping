@@ -97,6 +97,26 @@ describe('stage #3737 — step 11 is the merge wait', () => {
   });
 });
 
+describe('stage #3737 — review findings: the clock and the re-send stay consistent with the merge wait', () => {
+  it('the step 10 clock line and the handoff outcome exclude the merge wait', () => {
+    const clockLine = step10.split('\n').find((l) => /max_session_hours/.test(l)) ?? '';
+    expect(clockLine).toContain('except in the merge wait of step 11');
+    const handoff = outcomes.split('\n').find((l) => /\*\*`handoff`\*\*/.test(l)) ?? '';
+    expect(handoff).toContain('except in the merge wait of step 11');
+  });
+
+  it('the protocol context budget excludes the merge wait from the handoff', () => {
+    expect(protocolSection('Context budget')).toMatch(
+      /`max_session_hours: 3`: then a handoff, except in the merge wait/,
+    );
+  });
+
+  it('the 30 min re-send of ci green is its own notice with a single retry and no sub-issue comment', () => {
+    expect(step11).toMatch(/separate notice with its own single retry/);
+    expect(step11).toMatch(/not commented on the sub-issue/);
+  });
+});
+
 describe('stage #3737 — outcomes name the coordinator merge', () => {
   it('done is merged into the epic by the coordinator, the sub-issue closed by the runner', () => {
     expect(outcomes).toMatch(/merged into the epic by the coordinator/);

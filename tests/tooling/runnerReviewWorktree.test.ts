@@ -42,6 +42,10 @@ describe('stage #3737 — queue-runner step 8 reviews the worktree diff', () => 
     }
   });
 
+  it('the job folder review.diff is the one file read outside the worktree', () => {
+    expect(review).toMatch(/except `review\.diff` of the job folder/);
+  });
+
   it('no /code-review skill call runs in a runner session, in the main thread or in the subagent', () => {
     expect(review).toMatch(/No `\/code-review` skill call runs in a runner session/);
     expect(review).toContain('main thread');
