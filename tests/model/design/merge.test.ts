@@ -32,7 +32,12 @@ describe('libraryRules: own rules', () => {
       },
     ]);
     expect(result.own).toEqual([
-      { id: 'lib.cards-gap', topic: 'spacing', text: 'Cards are 8 apart.', severity: 'should' },
+      {
+        id: 'lib.cards-gap',
+        topic: 'spacing',
+        text: 'Cards are 8 apart.',
+        severity: 'should',
+      },
       {
         id: 'lib.dense',
         topic: 'layout',
@@ -48,7 +53,11 @@ describe('libraryRules: own rules', () => {
 describe('libraryRules: changes to generic rules', () => {
   it('gives off, with the reason', () => {
     const { changes } = rulesOf([
-      { overrides: 'alignment.center-short-only', off: true, reason: 'Empty states center.' },
+      {
+        overrides: 'alignment.center-short-only',
+        off: true,
+        reason: 'Empty states center.',
+      },
     ]);
     expect(changes).toEqual({
       'alignment.center-short-only': { reason: 'Empty states center.', off: true },
@@ -57,7 +66,11 @@ describe('libraryRules: changes to generic rules', () => {
 
   it('gives params, with the reason', () => {
     const { changes } = rulesOf([
-      { overrides: 'typography.max-sizes', params: { max: 5 }, reason: 'A display size.' },
+      {
+        overrides: 'typography.max-sizes',
+        params: { max: 5 },
+        reason: 'A display size.',
+      },
     ]);
     expect(changes).toEqual({
       'typography.max-sizes': { reason: 'A display size.', params: { max: 5 } },
@@ -77,7 +90,11 @@ describe('libraryRules: changes to generic rules', () => {
     const { changes } = rulesOf([
       { overrides: 'color.text-contrast', off: true, reason: 'The brand shows no text.' },
       { overrides: 'layout.touch-target', params: { min: 20 }, reason: 'A dense table.' },
-      { overrides: 'forms.visible-label', check: false, reason: 'Labels live in a header.' },
+      {
+        overrides: 'forms.visible-label',
+        check: false,
+        reason: 'Labels live in a header.',
+      },
     ]);
     expect(Object.keys(changes)).toEqual([
       'color.text-contrast',
@@ -115,7 +132,10 @@ describe('libraryRules: changes to generic rules', () => {
         reason: 'Why.',
       },
     ]);
-    expect(changes['color.text-contrast']).toEqual({ reason: 'Why.', params: { min: 4 } });
+    expect(changes['color.text-contrast']).toEqual({
+      reason: 'Why.',
+      params: { min: 4 },
+    });
   });
 
   it('leaves out an entry whose only content was an unknown parameter', () => {
@@ -171,13 +191,18 @@ describe('effectiveParams', () => {
 
   it('works on a must rule like on any other', () => {
     expect(
-      effectiveParams(rule('layout.touch-target'), { reason: 'Why.', params: { min: 20 } }),
+      effectiveParams(rule('layout.touch-target'), {
+        reason: 'Why.',
+        params: { min: 20 },
+      }),
     ).toEqual({ min: 20 });
   });
 
   it('ignores a parameter the rule does not have, and does not change the rule', () => {
     const target = rule('typography.max-sizes');
-    expect(effectiveParams(target, { reason: 'Why.', params: { max: 6, bogus: 1 } })).toEqual({
+    expect(
+      effectiveParams(target, { reason: 'Why.', params: { max: 6, bogus: 1 } }),
+    ).toEqual({
       max: 6,
     });
     expect(target.params).toEqual({ max: 4 });

@@ -1,5 +1,5 @@
 import type { SpecDesign, SpecDesignNumber, SpecDesignScreenMargin } from '../specDesign';
-import { tokenPurposeOf } from '../vocabulary';
+import { nameWords, tokenPurposeOf } from '../vocabulary';
 import {
   distinctSteps,
   hasSlot,
@@ -54,15 +54,30 @@ function declaredItems(
   return (raw as SpecDesignNumber[]).flatMap((item) => quantityOf(item, facts) ?? []);
 }
 
-function declaredScale(spacing: Spacing | undefined, facts: TokenFacts): ResolvedScale | undefined {
+function declaredScale(
+  spacing: Spacing | undefined,
+  facts: TokenFacts,
+): ResolvedScale | undefined {
   if (spacing?.scale === undefined) return undefined;
   const steps = distinctSteps(declaredItems(spacing.scale, facts));
   return steps.length > 0 ? { steps, source: 'declared' } : undefined;
 }
 
+/** Words that make a `spacing` token a typographic one (`letter-spacing`, `line-spacing`), not a step. */
+const TYPOGRAPHIC_WORDS = new Set([
+  'letter',
+  'tracking',
+  'leading',
+  'line',
+  'font',
+  'word',
+  'text',
+]);
+
 const readsAsSpacing = (fact: TokenFact): boolean =>
-  (fact.group !== undefined && tokenPurposeOf(fact.group) === 'spacing') ||
-  tokenPurposeOf(fact.name) === 'spacing';
+  !nameWords(fact.name).some((word) => TYPOGRAPHIC_WORDS.has(word)) &&
+  ((fact.group !== undefined && tokenPurposeOf(fact.group) === 'spacing') ||
+    tokenPurposeOf(fact.name) === 'spacing');
 
 function tokenScale(facts: TokenFacts): ResolvedScale | undefined {
   const candidates = facts.list.flatMap((fact) =>
@@ -76,7 +91,9 @@ function tokenScale(facts: TokenFacts): ResolvedScale | undefined {
 function layoutQuantities(layout: Obj, facts: TokenFacts): ScaleStep[] {
   const padding = layout.padding;
   const items = Array.isArray(padding) ? padding : [padding];
-  return [layout.gap, layout.lineGap, ...items].flatMap((item) => quantityOf(item, facts) ?? []);
+  return [layout.gap, layout.lineGap, ...items].flatMap(
+    (item) => quantityOf(item, facts) ?? [],
+  );
 }
 
 function spacingOfNode(node: Obj, facts: TokenFacts, out: ScaleStep[]): void {
@@ -123,8 +140,9 @@ export function resolveScale(
 
 // ---- spacing.screenMargin ----------------------------------------------------------------------------
 
-const isByClass = (raw: SpecDesignNumber | SpecDesignScreenMargin): raw is SpecDesignScreenMargin =>
-  isObject(raw) && 'by' in raw;
+const isByClass = (
+  raw: SpecDesignNumber | SpecDesignScreenMargin,
+): raw is SpecDesignScreenMargin => isObject(raw) && 'by' in raw;
 
 function declaredMargin(
   spacing: Spacing | undefined,
@@ -141,7 +159,9 @@ function declaredMargin(
     const value = quantityOf(item, facts, true);
     if (value !== undefined) values[id] = value;
   }
-  return Object.keys(values).length > 0 ? { source: 'declared', by: raw.by, values } : undefined;
+  return Object.keys(values).length > 0
+    ? { source: 'declared', by: raw.by, values }
+    : undefined;
 }
 
 const fillsBothAxes = (sizing: unknown): boolean =>
@@ -151,6 +171,7 @@ const fillsBothAxes = (sizing: unknown): boolean =>
 function horizontalPadding(padding: unknown, facts: TokenFacts): ScaleStep | undefined {
   if (!Array.isArray(padding)) return quantityOf(padding, facts);
   if (padding.length === 2) return quantityOf(padding[1], facts);
+  // A list of one or three items leaves the left side at 0 (`normalizePadding`): no symmetric margin.
   if (padding.length !== 4) return undefined;
   const second = quantityOf(padding[1], facts);
   const fourth = quantityOf(padding[3], facts);
@@ -160,6 +181,17 @@ function horizontalPadding(padding: unknown, facts: TokenFacts): ScaleStep | und
 function rootPadding(template: unknown, facts: TokenFacts): ScaleStep | undefined {
   if (!isObject(template) || !isObject(template.layout)) return undefined;
   return horizontalPadding(template.layout.padding, facts);
+}
+
+/** The most frequent tally; the smallest value on a tie. */
+function mostFrequent(found: ScaleStep[]): [number, Tally] | undefined {
+  let best: [number, Tally] | undefined;
+  for (const entry of tally(found)) {
+    const [value, counted] = entry;
+    if (best === undefined || counted.count > best[1].count) best = entry;
+    else if (counted.count === best[1].count && value < best[0]) best = entry;
+  }
+  return best;
 }
 
 /** The most frequent value of the screens' horizontal padding; the smallest on a tie. */
@@ -173,12 +205,7 @@ function componentMargin(
     const padding = rootPadding(component.template, facts);
     if (padding !== undefined) found.push(padding);
   }
-  let best: [number, Tally] | undefined;
-  for (const entry of tally(found)) {
-    const [value, counted] = entry;
-    if (best === undefined || counted.count > best[1].count) best = entry;
-    else if (counted.count === best[1].count && value < best[0]) best = entry;
-  }
+  const best = mostFrequent(found);
   return best === undefined
     ? undefined
     : { source: 'components', value: stepOfTally(best[0], best[1]) };

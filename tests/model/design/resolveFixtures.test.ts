@@ -114,8 +114,16 @@ describe('ui as written', () => {
     });
     const at = (width: number, window: string) =>
       screenMarginOf(resolved, { width, classes: { window } });
-    expect(at(360, 'compact')).toEqual({ value: 16, token: 'space-16', source: 'declared' });
-    expect(at(1280, 'expanded')).toEqual({ value: 24, token: 'space-24', source: 'declared' });
+    expect(at(360, 'compact')).toEqual({
+      value: 16,
+      token: 'space-16',
+      source: 'declared',
+    });
+    expect(at(1280, 'expanded')).toEqual({
+      value: 24,
+      token: 'space-24',
+      source: 'declared',
+    });
   });
 
   it('has the type roles of the type group', () => {
@@ -208,7 +216,10 @@ describe('blocks', () => {
   });
 
   it('takes the scale from the values its components repeat', () => {
-    expect(resolved.spacing.scale).toEqual({ source: 'components', steps: steps([2], [6], [8]) });
+    expect(resolved.spacing.scale).toEqual({
+      source: 'components',
+      steps: steps([2], [6], [8]),
+    });
   });
 
   it('knows its text sizes but no roles', () => {
@@ -257,7 +268,10 @@ describe('blocks', () => {
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
     const again = resolveDesign(parsed.spec, components);
-    expect(again.spacing.scale).toEqual({ ...resolved.spacing.scale, source: 'declared' });
+    expect(again.spacing.scale).toEqual({
+      ...resolved.spacing.scale,
+      source: 'declared',
+    });
     expect(again.actions).toEqual({ ...resolved.actions, source: 'declared' });
   });
 });

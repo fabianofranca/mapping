@@ -165,7 +165,11 @@ describe('actions.primary: types', () => {
   it('keeps the file order of the types', () => {
     const result = primaryOf({
       types: [
-        { id: 'first', role: 'button', fields: [enumField('variant', ['primary', 'ghost'])] },
+        {
+          id: 'first',
+          role: 'button',
+          fields: [enumField('variant', ['primary', 'ghost'])],
+        },
         { id: 'second', role: 'button', fields: [enumField('tone', ['solid', 'plain'])] },
       ],
     });
@@ -178,7 +182,9 @@ describe('actions.primary: types', () => {
         {
           id: 'press',
           role: 'button',
-          fields: [{ key: 'variant', label: 'Variant', type: 'string', default: 'primary' }],
+          fields: [
+            { key: 'variant', label: 'Variant', type: 'string', default: 'primary' },
+          ],
         },
       ],
     });

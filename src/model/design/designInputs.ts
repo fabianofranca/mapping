@@ -89,10 +89,15 @@ export function tokenFacts(tokens: SpecTokens | undefined): TokenFacts {
 // ---- Numbers -----------------------------------------------------------------------------------------
 
 /** The step of a number token: its value and its name. */
-export function stepOfFact(fact: TokenFact | undefined, allowZero = false): ScaleStep | undefined {
+export function stepOfFact(
+  fact: TokenFact | undefined,
+  allowZero = false,
+): ScaleStep | undefined {
   const value = fact?.value;
   if (fact === undefined || value === undefined) return undefined;
-  return value > 0 || (allowZero && value === 0) ? { value, token: fact.name } : undefined;
+  return value > 0 || (allowZero && value === 0)
+    ? { value, token: fact.name }
+    : undefined;
 }
 
 /**
@@ -110,7 +115,9 @@ export function quantityOf(
   }
   if (!isObject(node) || Object.keys(node).length !== 1) return undefined;
   const name = node.$token;
-  return typeof name === 'string' ? stepOfFact(facts.byName.get(name), allowZero) : undefined;
+  return typeof name === 'string'
+    ? stepOfFact(facts.byName.get(name), allowZero)
+    : undefined;
 }
 
 /** Steps without repeats, ascending. The first of a value wins, but one with a token beats one without. */
@@ -136,7 +143,10 @@ export function tally(quantities: Iterable<ScaleStep>): Map<number, Tally> {
   for (const q of quantities) {
     const kept = out.get(q.value);
     if (kept === undefined) {
-      out.set(q.value, { count: 1, ...(q.token === undefined ? {} : { token: q.token }) });
+      out.set(q.value, {
+        count: 1,
+        ...(q.token === undefined ? {} : { token: q.token }),
+      });
       continue;
     }
     kept.count += 1;
@@ -155,11 +165,13 @@ export function walkObjects(root: unknown, visit: (node: Obj) => void): void {
   const stack: unknown[] = [root];
   while (stack.length > 0) {
     const node = stack.pop();
+    // Children are pushed in reverse, so the stack pops them in document order.
     if (Array.isArray(node)) {
-      for (const item of node) stack.push(item);
+      for (let i = node.length - 1; i >= 0; i -= 1) stack.push(node[i]);
     } else if (isObject(node)) {
       visit(node);
-      for (const value of Object.values(node)) stack.push(value);
+      const values = Object.values(node);
+      for (let i = values.length - 1; i >= 0; i -= 1) stack.push(values[i]);
     }
   }
 }

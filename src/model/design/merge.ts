@@ -39,8 +39,9 @@ export interface LibraryRules {
   readonly changes: Readonly<Record<string, LibraryRuleChange>>;
 }
 
-const isChange = (entry: NonNullable<SpecDesign['rules']>[number]): entry is SpecDesignChange =>
-  'overrides' in entry;
+const isChange = (
+  entry: NonNullable<SpecDesign['rules']>[number],
+): entry is SpecDesignChange => 'overrides' in entry;
 
 function ownRule(entry: SpecDesignOwnRule): LibraryOwnRule {
   return {
@@ -55,7 +56,9 @@ function ownRule(entry: SpecDesignOwnRule): LibraryOwnRule {
 /** The parameters of a change that the rule has; an unknown name is dropped. */
 function knownParams(change: SpecDesignChange): Record<string, number> {
   return Object.fromEntries(
-    Object.entries(change.params ?? {}).filter(([name]) => ruleHasParam(change.overrides, name)),
+    Object.entries(change.params ?? {}).filter(([name]) =>
+      ruleHasParam(change.overrides, name),
+    ),
   );
 }
 
@@ -69,7 +72,10 @@ function changeOf(entry: SpecDesignChange): LibraryRuleChange | undefined {
   const params = knownParams(entry);
   const hasParams = Object.keys(params).length > 0;
   const onlyUnknownParams =
-    entry.params !== undefined && !hasParams && entry.off !== true && entry.check !== false;
+    entry.params !== undefined &&
+    !hasParams &&
+    entry.off !== true &&
+    entry.check !== false;
   if (onlyUnknownParams) return undefined;
   return {
     reason: entry.reason,

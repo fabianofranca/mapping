@@ -40,7 +40,8 @@ const isInferred = (source: DesignSource): boolean =>
 function exactGroup(names: readonly string[], facts: TokenFacts): string | undefined {
   const wanted = new Set(names);
   for (const [group, members] of facts.groups) {
-    if (members.length === wanted.size && members.every((m) => wanted.has(m.name))) return group;
+    if (members.length === wanted.size && members.every((m) => wanted.has(m.name)))
+      return group;
   }
   return undefined;
 }
@@ -55,7 +56,10 @@ function tokenForm<T>(
   return group === undefined ? names.map(ref) : { $tokens: group };
 }
 
-function scaleOf(resolved: ResolvedDesign, facts: TokenFacts): SpecDesignNumber[] | { $tokens: string } {
+function scaleOf(
+  resolved: ResolvedDesign,
+  facts: TokenFacts,
+): SpecDesignNumber[] | { $tokens: string } {
   const { steps, source } = resolved.spacing.scale;
   if (source === 'components') return steps.map((step) => step.value);
   const names = steps.flatMap((step) => step.token ?? []);
@@ -69,9 +73,14 @@ function spacingOf(
   declared: SpecDesign['spacing'],
 ): SpecDesign['spacing'] | undefined {
   const spacing: NonNullable<SpecDesign['spacing']> = { ...declared };
-  if (isInferred(sources['spacing.scale'])) spacing.scale = scaleOf(resolved, facts);
+  if (declared?.scale === undefined && isInferred(sources['spacing.scale']))
+    spacing.scale = scaleOf(resolved, facts);
   const margin = resolved.spacing.screenMargin;
-  if (isInferred(sources['spacing.screenMargin']) && margin.value !== undefined) {
+  if (
+    declared?.screenMargin === undefined &&
+    isInferred(sources['spacing.screenMargin']) &&
+    margin.value !== undefined
+  ) {
     spacing.screenMargin = margin.value.value;
   }
   return Object.keys(spacing).length > 0 ? spacing : undefined;
@@ -85,7 +94,7 @@ function typographyOf(
 ): SpecDesign['typography'] | undefined {
   const typography: NonNullable<SpecDesign['typography']> = { ...declared };
   // Sizes found in the components have no token to name: the format has no form for them.
-  if (sources['typography.roles'] === 'tokens') {
+  if (declared?.roles === undefined && sources['typography.roles'] === 'tokens') {
     const names = resolved.typography.roles.map((role) => role.token);
     typography.roles = tokenForm<string>(names, facts, (name) => name);
   }
@@ -98,12 +107,16 @@ function actionsOf(
   declared: SpecDesign['actions'],
 ): SpecDesign['actions'] | undefined {
   const actions: NonNullable<SpecDesign['actions']> = { ...declared };
-  if (sources['actions.primary'] === 'types') {
+  if (declared?.primary === undefined && sources['actions.primary'] === 'types') {
     actions.primary = resolved.actions.primary.map((action) => ({
       type: action.type,
       ...(action.where === undefined
         ? {}
-        : { where: Object.fromEntries(Object.entries(action.where).map(([k, v]) => [k, [...v]])) }),
+        : {
+            where: Object.fromEntries(
+              Object.entries(action.where).map(([k, v]) => [k, [...v]]),
+            ),
+          }),
     }));
   }
   return Object.keys(actions).length > 0 ? actions : undefined;
@@ -118,11 +131,29 @@ function sourcesOf(resolved: ResolvedDesign): DesignDraft['sources'] {
   };
 }
 
-/** The values the draft cannot write: the default, unknown, or sizes with no token to name. */
-function missingOf(sources: DesignDraft['sources']): DesignValueKey[] {
+/** Is this value written in the declared section, whatever the resolver made of it? */
+function isDeclaredKey(design: SpecDesign | undefined, key: DesignValueKey): boolean {
+  const [section, name] = key.split('.') as [keyof SpecDesign, string];
+  const value: unknown = design?.[section];
+  return typeof value === 'object' && value !== null && name in value;
+}
+
+/**
+ * The values the draft cannot write: the default, unknown, sizes with no token to name, and a declared
+ * value that did not resolve (the draft keeps what the author wrote; the author has to fix it).
+ */
+function missingOf(
+  sources: DesignDraft['sources'],
+  declared: SpecDesign | undefined,
+): DesignValueKey[] {
   return DESIGN_VALUE_KEYS.filter((key) => {
     const source = sources[key];
-    return source === 'default' || source === 'unknown' || (key === 'typography.roles' && source === 'components');
+    return (
+      source === 'default' ||
+      source === 'unknown' ||
+      (key === 'typography.roles' && source === 'components') ||
+      (source !== 'declared' && isDeclaredKey(declared, key))
+    );
   });
 }
 
@@ -153,6 +184,6 @@ export function draftDesign(
   return {
     design: Object.keys(design).length > 0 ? design : null,
     sources,
-    missing: missingOf(sources),
+    missing: missingOf(sources, declared),
   };
 }

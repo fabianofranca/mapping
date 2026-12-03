@@ -15,7 +15,10 @@ describe('typography.roles: declared', () => {
   });
 
   it('takes a token group', () => {
-    const spec = specOf({ tokens, design: { typography: { roles: { $tokens: 'type' } } } });
+    const spec = specOf({
+      tokens,
+      design: { typography: { roles: { $tokens: 'type' } } },
+    });
     expect(rolesOf(spec)).toEqual({
       source: 'declared',
       roles: [
@@ -41,6 +44,35 @@ describe('typography.roles: declared', () => {
   it('wins over tokens that read as type', () => {
     const spec = specOf({ tokens, design: { typography: { roles: ['type-body'] } } });
     expect(rolesOf(spec).roles).toHaveLength(1);
+  });
+});
+
+describe('typography.roles: declared group with companion numbers', () => {
+  it('does not turn a weight or a line height of the group into a role', () => {
+    const spec = specOf({
+      tokens: tokensOf({
+        'body-size': token(14, 'type'),
+        'body-line-height': token(1.5, 'type'),
+        'body-weight': token(400, 'type'),
+      }),
+      design: { typography: { roles: { $tokens: 'type' } } },
+    });
+    const result = rolesOf(spec);
+    expect(result.source).toBe('declared');
+    expect(result.roles.map((r) => r.name)).toEqual(['body']);
+    expect(result.sizes).toEqual([14]);
+  });
+});
+
+describe('typography.roles: composites that do not read as type', () => {
+  it('leaves out a composite token with a size that is not a type token', () => {
+    const spec = specOf({
+      tokens: tokensOf({
+        'icon-glyph': token({ size: 24 }, 'icon'),
+        'type-body': token({ size: 16 }, 'type'),
+      }),
+    });
+    expect(rolesOf(spec).roles.map((r) => r.name)).toEqual(['type-body']);
   });
 });
 
@@ -142,7 +174,9 @@ describe('typography.roles: components', () => {
   it('gives the distinct font sizes of the text nodes, as sizes only', () => {
     const components = componentsOf({
       a: { template: frame({ type: 'column' }, text(16), text(12), text(16)) },
-      b: { template: frame({ type: 'row' }, text(20), text({ $field: 'size' }), text(12)) },
+      b: {
+        template: frame({ type: 'row' }, text(20), text({ $field: 'size' }), text(12)),
+      },
     });
     expect(rolesOf(specOf(), components)).toEqual({
       source: 'components',
@@ -153,14 +187,21 @@ describe('typography.roles: components', () => {
 
   it('ignores a font size that is not a text node', () => {
     const components = componentsOf({
-      a: { template: frame({ type: 'column' }, { type: 'rect', name: 'r', font: { size: 99 } }) },
+      a: {
+        template: frame(
+          { type: 'column' },
+          { type: 'rect', name: 'r', font: { size: 99 } },
+        ),
+      },
     });
     expect(rolesOf(specOf(), components).source).toBe('unknown');
   });
 
   it('comes after the tokens step', () => {
     const spec = specOf({ tokens: tokensOf({ 'type-body': token(16, 'type') }) });
-    const components = componentsOf({ a: { template: frame({ type: 'row' }, text(13)) } });
+    const components = componentsOf({
+      a: { template: frame({ type: 'row' }, text(13)) },
+    });
     expect(rolesOf(spec, components).source).toBe('tokens');
   });
 });

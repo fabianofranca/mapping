@@ -43,7 +43,9 @@ describe('spacing.scale: declared', () => {
   it('takes a list of numbers and tokens, ascending and without repeats', () => {
     const spec = specOf({
       tokens: SPACE_TOKENS,
-      design: { spacing: { scale: [24, { $token: 'space-8' }, 8, 2, { $token: 'space-16' }] } },
+      design: {
+        spacing: { scale: [24, { $token: 'space-8' }, 8, 2, { $token: 'space-16' }] },
+      },
     });
     expect(scaleOf(spec)).toEqual({
       source: 'declared',
@@ -146,6 +148,22 @@ describe('spacing.scale: tokens', () => {
 /** A component that spends each listed value in a layout. */
 const withLayout = (layout: unknown) => ({ template: frame(layout) });
 
+describe('spacing.scale: tokens that are typographic', () => {
+  it('leaves letter spacing and line spacing out of the scale', () => {
+    const spec = specOf({
+      tokens: tokensOf({
+        'space-1': token(4, 'space'),
+        'space-2': token(8, 'space'),
+        'letter-spacing': token(0.5),
+        'line-spacing': token(2),
+      }),
+    });
+    const scale = resolveDesign(spec, componentsOf({})).spacing.scale;
+    expect(scale.source).toBe('tokens');
+    expect(scale.steps.map((s) => s.value)).toEqual([4, 8]);
+  });
+});
+
 describe('spacing.scale: components', () => {
   it('counts gap, lineGap and padding (a number, a pair, a list of four) of a layout', () => {
     const components = componentsOf({
@@ -164,7 +182,12 @@ describe('spacing.scale: components', () => {
       a: {
         template: frame(
           { type: 'column', gap: 8 },
-          { type: 'repeat', field: 'rows', gap: 16, template: frame({ type: 'row', gap: 12 }) },
+          {
+            type: 'repeat',
+            field: 'rows',
+            gap: 16,
+            template: frame({ type: 'row', gap: 12 }),
+          },
         ),
       },
       b: {
@@ -182,8 +205,16 @@ describe('spacing.scale: components', () => {
       tokens: tokensOf({ 'edge-a': 8, 'edge-b': 16, 'edge-c': 24 }),
     });
     const components = componentsOf({
-      a: withLayout({ type: 'column', gap: { $token: 'edge-a' }, padding: { $token: 'edge-b' } }),
-      b: withLayout({ type: 'row', gap: 8, padding: [{ $token: 'edge-b' }, { $token: 'edge-c' }] }),
+      a: withLayout({
+        type: 'column',
+        gap: { $token: 'edge-a' },
+        padding: { $token: 'edge-b' },
+      }),
+      b: withLayout({
+        type: 'row',
+        gap: 8,
+        padding: [{ $token: 'edge-b' }, { $token: 'edge-c' }],
+      }),
       c: withLayout({ type: 'row', gap: { $token: 'edge-c' } }),
     });
     expect(scaleOf(spec, components)).toEqual({
@@ -209,7 +240,12 @@ describe('spacing.scale: components', () => {
           stroked,
         ),
       },
-      b: { template: frame({ type: 'row', gap: { $token: 'missing' }, padding: -4 }, stroked) },
+      b: {
+        template: frame(
+          { type: 'row', gap: { $token: 'missing' }, padding: -4 },
+          stroked,
+        ),
+      },
     });
     expect(scaleOf(specOf(), components).source).toBe('default');
   });
@@ -333,7 +369,10 @@ describe('spacing.screenMargin: components', () => {
   });
 
   it('reads a list of four with equal sides', () => {
-    expect(margin([8, 20, 8, 20])).toEqual({ source: 'components', value: { value: 20 } });
+    expect(margin([8, 20, 8, 20])).toEqual({
+      source: 'components',
+      value: { value: 20 },
+    });
   });
 
   it('skips a list of four with different sides', () => {
@@ -405,27 +444,36 @@ describe('screenMarginOf', () => {
           },
         ],
         design: {
-          spacing: { screenMargin: { by: 'window', values: { compact: 12, expanded: 32 } } },
+          spacing: {
+            screenMargin: { by: 'window', values: { compact: 12, expanded: 32 } },
+          },
         },
       }),
     );
 
   it('gives the declared value of the container class', () => {
-    expect(screenMarginOf(declaredByClass(), { width: 360, classes: { window: 'compact' } })).toEqual({
+    expect(
+      screenMarginOf(declaredByClass(), { width: 360, classes: { window: 'compact' } }),
+    ).toEqual({
       value: 12,
       source: 'declared',
     });
-    expect(screenMarginOf(declaredByClass(), { width: 900, classes: { window: 'expanded' } }).value).toBe(
-      32,
-    );
+    expect(
+      screenMarginOf(declaredByClass(), { width: 900, classes: { window: 'expanded' } })
+        .value,
+    ).toBe(32);
   });
 
   it('gives the default by width to a class the map leaves out', () => {
-    expect(screenMarginOf(declaredByClass(), { width: 700, classes: { window: 'medium' } })).toEqual({
+    expect(
+      screenMarginOf(declaredByClass(), { width: 700, classes: { window: 'medium' } }),
+    ).toEqual({
       value: 24,
       source: 'default',
     });
-    expect(screenMarginOf(declaredByClass(), { width: 500, classes: { window: 'medium' } })).toEqual({
+    expect(
+      screenMarginOf(declaredByClass(), { width: 500, classes: { window: 'medium' } }),
+    ).toEqual({
       value: 16,
       source: 'default',
     });

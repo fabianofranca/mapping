@@ -98,7 +98,10 @@ export function componentsOf(entries: Record<string, ComponentInput>): DesignCom
 }
 
 /** A frame with a layout and children. */
-export const frame = (layout: unknown, ...children: unknown[]): Record<string, unknown> => ({
+export const frame = (
+  layout: unknown,
+  ...children: unknown[]
+): Record<string, unknown> => ({
   type: 'frame',
   name: 'frame',
   layout,
@@ -113,6 +116,10 @@ export const text = (size: unknown): Record<string, unknown> => ({
 });
 
 /** The slot of a template. */
-export const slot: Record<string, unknown> = { type: 'slot', id: 'content', name: 'content' };
+export const slot: Record<string, unknown> = {
+  type: 'slot',
+  id: 'content',
+  name: 'content',
+};
 
 export const FILL = { width: 'fill', height: 'fill' } as const;

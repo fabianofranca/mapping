@@ -60,7 +60,9 @@ function byClass(
 ): ScaleStep | undefined {
   if (margin.by === undefined || margin.values === undefined) return undefined;
   const id = container.classes[margin.by];
-  return id !== undefined && Object.hasOwn(margin.values, id) ? margin.values[id] : undefined;
+  return id !== undefined && Object.hasOwn(margin.values, id)
+    ? margin.values[id]
+    : undefined;
 }
 
 /**

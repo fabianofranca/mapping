@@ -72,5 +72,8 @@ function typeActions(spec: DesignSpec): ResolvedActions | undefined {
 }
 
 export function resolveActions(spec: DesignSpec): ResolvedActions {
-  return declaredActions(spec.design) ?? typeActions(spec) ?? { source: 'unknown', primary: [] };
+  return (
+    declaredActions(spec.design) ??
+    typeActions(spec) ?? { source: 'unknown', primary: [] }
+  );
 }
