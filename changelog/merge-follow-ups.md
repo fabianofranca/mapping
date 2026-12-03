@@ -8,4 +8,8 @@
 
 ## Corrigido
 
+- A merge no longer lets a component created under a component the other side removed slip through: it now asks, and brings the removed parent back with it.
+- A merge no longer half-applies the removal of a library when the other side added something using it: the detached layers and lost types now come to review too.
+- A merge where the other side only renamed the project now says it merged one change.
+- A merge proposal that comes from a fallback can now be accepted whole: what was removed comes back with its notes.
 - A git merge of a project whose components sit in slots no longer stops: the merge driver reads each branch's library from git.
