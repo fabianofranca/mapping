@@ -17,6 +17,10 @@
 //     {"urlCheck": {url, head, get, sameAsImage}} (sameAsImage compares the bytes of the GET with those of the
 //     response's image; null if there is no image; on a fetch failure, {url, error}).
 //
+// Resources: a call `{"resource": "<uri>"}` reads the MCP resource (`resources/read`) and prints
+// `=== resources/read <uri>` and its text. An unknown uri prints the server's error and the client
+// goes on to the next call.
+//
 // Time and cancellation (stage #3560):
 //   - each call's elapsed time goes to stderr as `time <tool> <ms> ms` (stdout keeps its format);
 //   - a call may carry `"timeoutMs": <positive integer>`: past it, the client sends
@@ -239,7 +243,8 @@ const request = (method, params, timeoutMs) =>
           method: 'notifications/cancelled',
           params: { requestId: id, reason: `client timeout after ${timeoutMs} ms` },
         });
-        resolve({ cancelled: true, afterMs: Date.now() - started });
+        // The timer can fire a millisecond before `Date.now()` shows the timeout: the call waited at least `timeoutMs`.
+        resolve({ cancelled: true, afterMs: Math.max(timeoutMs, Date.now() - started) });
       }, timeoutMs);
     }
     send({ jsonrpc: '2.0', id, method, params });
@@ -261,21 +266,29 @@ console.log(init.result?.instructions ?? '(no instructions)');
 
 for (const call of calls) {
   const started = Date.now();
-  const response = call.list
-    ? await request('tools/list', {}, call.timeoutMs)
-    : await request(
-        'tools/call',
-        { name: call.name, arguments: call.args ?? {} },
-        call.timeoutMs,
-      );
-  console.error(
-    `time ${call.list ? 'tools/list' : call.name} ${Date.now() - started} ms`,
-  );
+  const label = call.list
+    ? 'tools/list'
+    : call.resource !== undefined
+      ? `resources/read ${call.resource}`
+      : call.name;
+  let response;
+  if (call.list) response = await request('tools/list', {}, call.timeoutMs);
+  else if (call.resource !== undefined)
+    response = await request('resources/read', { uri: call.resource }, call.timeoutMs);
+  else
+    response = await request(
+      'tools/call',
+      { name: call.name, arguments: call.args ?? {} },
+      call.timeoutMs,
+    );
+  console.error(`time ${label} ${Date.now() - started} ms`);
   let out;
   if (response.cancelled) {
     out = { cancelled: true, afterMs: response.afterMs };
   } else if (response.error) {
     out = response.error;
+  } else if (call.resource !== undefined) {
+    out = response.result.contents.map((item) => item.text ?? { uri: item.uri });
   } else if (call.list) {
     out = response.result.tools.map((t) => ({
       name: t.name,
@@ -299,7 +312,7 @@ for (const call of calls) {
     });
     if (url) out.push({ urlCheck: await checkUrl(url, imageBytes) });
   }
-  console.log(`=== ${call.list ? 'tools/list' : call.name}`);
+  console.log(`=== ${label}`);
   console.log(JSON.stringify(out, null, 1));
 }
 server.kill();

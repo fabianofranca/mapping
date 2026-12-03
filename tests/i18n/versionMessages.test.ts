@@ -111,7 +111,25 @@ function warningSpecs(): { spec: Spec; ignored: Ignored }[] {
       },
     ]),
   );
-  return [legacy, platforms, ignored, v11, grouped, labelled, labelledCase];
+  const designed = parsed(
+    spec(
+      {
+        formatVersion: 29,
+        design: {
+          rules: [
+            { overrides: 'spacing.future-rule', off: true, reason: 'A newer catalog.' },
+            {
+              overrides: 'spacing.proximity',
+              params: { future: 1 },
+              reason: 'A newer one.',
+            },
+          ],
+        },
+      },
+      [{ id: 't', name: 'T', fields: [] }],
+    ),
+  );
+  return [legacy, platforms, ignored, v11, grouped, labelled, labelledCase, designed];
 }
 
 const PORTUGUESE = /[ãõçáéíóúâêô]/i;
@@ -229,6 +247,8 @@ describe('specialization version messages (MB3)', () => {
       'versions.unusedDocRepo',
       'versions.labelWithoutRole',
       'versions.labelWithoutRoleCase',
+      'versions.designUnknownRule',
+      'versions.designUnknownParam',
     ]) {
       expect(codes, code).toContain(code);
     }

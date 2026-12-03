@@ -54,10 +54,10 @@ describe('CN1 — the nightly CR skips the epics with a CR at the closing', () =
     expect(howItRuns).toContain('another output');
   });
 
-  it('"How it runs" teaches how to recreate the coordinator without `update_trigger` changing the session', () => {
-    expect(howItRuns).toContain('create_session');
+  it('"How it runs" teaches how to recreate the coordinator without updating the schedule changing its session', () => {
+    expect(howItRuns).toContain('`spawn-session`');
     expect(howItRuns).toContain('source_url');
-    expect(howItRuns).toContain('create_trigger');
+    expect(howItRuns).toContain('`schedule-recurring` (create)');
     expect(howItRuns).toContain('persistent_session_id');
     expect(howItRuns).toContain('enabled: false');
   });
@@ -157,13 +157,19 @@ describe('CA1 — the round finds the issue by listing, one attempt per reviewer
     expect(howItRuns).toContain('The automatic review failed');
   });
 
+  it('"How it runs" keeps the recreate-the-coordinator sentence well formed', () => {
+    expect(howItRuns).toMatch(
+      /or disappears\. Updating a schedule \(`schedule-recurring`\) does not change its session, so:/,
+    );
+  });
+
   it('"How it runs" says `main` only accepts a merge commit', () => {
     expect(howItRuns).toContain('only accepts a merge commit');
   });
 
   it('"How it runs" says only the conversation of the coordinator changes the prompt', () => {
     expect(howItRuns).toContain('Dono: aplicar este prompt no CR por épico');
-    expect(howItRuns).not.toContain('updates it (`update_trigger`) in the same epic');
+    expect(howItRuns).not.toMatch(/updates it \([^)]*\) in the same epic/);
   });
 
   it('the "Known limitations" record the trigger criterion, the search and the script', () => {
