@@ -9,9 +9,30 @@
     "height": 120
   },
   "sizing": {
-    "width": 160,
-    "height": 120
+    "width": {
+      "$switch": "width",
+      "cases": {
+        "wrap": 160,
+        "fill": "fill",
+        "fixed": {
+          "$field": "fixedWidth"
+        }
+      },
+      "default": 160
+    },
+    "height": {
+      "$switch": "height",
+      "cases": {
+        "wrap": 120,
+        "fill": "fill",
+        "fixed": {
+          "$field": "fixedHeight"
+        }
+      },
+      "default": 120
+    }
   },
+  "weight": { "$field": "weight" },
   "preview": {
     "url": "https://example.com/photo.jpg",
     "contentDescription": "Photo",
@@ -203,19 +224,8 @@
           "$token": "on-surface-variant"
         },
         "font": {
-          "size": {
-            "$token": "label-small-size"
-          },
-          "weight": {
-            "$token": "label-small-weight"
-          },
-          "lineHeight": {
-            "$token": "label-small-line-height"
-          },
-          "align": "center",
-          "letterSpacing": {
-            "$token": "label-small-tracking"
-          }
+          "$token": "label-small",
+          "align": "center"
         }
       }
     ]

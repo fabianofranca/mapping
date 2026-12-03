@@ -5,11 +5,11 @@ import { describe, expect, it } from 'vitest';
 import { buildCatalog, findEntry } from '../../src/model/catalog';
 import { findSlot, resolveSlotLayout } from '../../src/model/components/arrange';
 import { defaultValues } from '../../src/model/libraryDrawing';
-import { drawIn, files, findText, solid, spec } from '../support/material3Library';
+import { drawIn, files, findText, solid, plainTokens } from '../support/material3Library';
 
 const catalog = buildCatalog(files);
 const entry = (id: string) => findEntry(catalog, id)!;
-const tokens = spec.tokens!.values as Record<string, unknown>;
+const tokens = plainTokens;
 const mode = (token: string, m: 'light' | 'dark'): string =>
   (tokens[token] as Record<'light' | 'dark', string>)[m];
 
@@ -131,10 +131,10 @@ describe('M2 group B — foundation in format 4', () => {
       expect(root.cornerRadius).toBe(tokens['corner-extra-small']);
       const label = findText(root)!;
       expect(solid(label.fills)).toBe(mode('outline', m));
-      expect(label.style.fontSize).toBe(tokens['label-small-size']);
-      expect(label.style.lineHeight).toBe(tokens['label-small-line-height']);
-      expect(label.style.fontWeight).toBe(tokens['label-small-weight']);
-      expect(label.style.letterSpacing).toBe(tokens['label-small-tracking']);
+      expect(label.style.fontSize).toBe(tokens['label-small.size']);
+      expect(label.style.lineHeight).toBe(tokens['label-small.lineHeight']);
+      expect(label.style.fontWeight).toBe(tokens['label-small.weight']);
+      expect(label.style.letterSpacing).toBe(tokens['label-small.letterSpacing']);
       expect(label.style.fontFamily).toBe(tokens['font-sans']);
     }
   });

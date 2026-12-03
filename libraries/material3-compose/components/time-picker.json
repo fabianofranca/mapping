@@ -33,12 +33,7 @@
             "type": "text",
             "name": "title",
             "text": { "$field": "title" },
-            "font": {
-              "size": { "$token": "label-medium-size" },
-              "weight": { "$token": "label-medium-weight" },
-              "lineHeight": { "$token": "label-medium-line-height" },
-              "letterSpacing": { "$token": "label-medium-tracking" }
-            },
+            "font": { "$token": "label-medium" },
             "color": { "$token": "on-surface-variant" }
           }
         ]
@@ -169,19 +164,19 @@
                     "font": {
                       "size": {
                         "$if": { "$eq": ["mode", "input"] },
-                        "then": { "$token": "display-medium-size" },
-                        "else": { "$token": "display-large-size" }
+                        "then": { "$token": "display-medium.size" },
+                        "else": { "$token": "display-large.size" }
                       },
-                      "weight": { "$token": "display-large-weight" },
+                      "weight": { "$token": "display-large.weight" },
                       "lineHeight": {
                         "$if": { "$eq": ["mode", "input"] },
-                        "then": { "$token": "display-medium-line-height" },
-                        "else": { "$token": "display-large-line-height" }
+                        "then": { "$token": "display-medium.lineHeight" },
+                        "else": { "$token": "display-large.lineHeight" }
                       },
                       "letterSpacing": {
                         "$if": { "$eq": ["mode", "input"] },
-                        "then": { "$token": "display-medium-tracking" },
-                        "else": { "$token": "display-large-tracking" }
+                        "then": { "$token": "display-medium.letterSpacing" },
+                        "else": { "$token": "display-large.letterSpacing" }
                       },
                       "verticalAlign": "cap-middle"
                     },
@@ -198,12 +193,7 @@
                 "type": "text",
                 "name": "hour label",
                 "text": "Hour",
-                "font": {
-                  "size": { "$token": "body-small-size" },
-                  "weight": { "$token": "body-small-weight" },
-                  "lineHeight": { "$token": "body-small-line-height" },
-                  "letterSpacing": { "$token": "body-small-tracking" }
-                },
+                "font": { "$token": "body-small" },
                 "color": { "$token": "on-surface-variant" },
                 "visible": { "$eq": ["mode", "input"] }
               }
@@ -223,19 +213,19 @@
                 "font": {
                   "size": {
                     "$if": { "$eq": ["mode", "input"] },
-                    "then": { "$token": "display-medium-size" },
-                    "else": { "$token": "display-large-size" }
+                    "then": { "$token": "display-medium.size" },
+                    "else": { "$token": "display-large.size" }
                   },
-                  "weight": { "$token": "display-large-weight" },
+                  "weight": { "$token": "display-large.weight" },
                   "lineHeight": {
                     "$if": { "$eq": ["mode", "input"] },
-                    "then": { "$token": "display-medium-line-height" },
-                    "else": { "$token": "display-large-line-height" }
+                    "then": { "$token": "display-medium.lineHeight" },
+                    "else": { "$token": "display-large.lineHeight" }
                   },
                   "letterSpacing": {
                     "$if": { "$eq": ["mode", "input"] },
-                    "then": { "$token": "display-medium-tracking" },
-                    "else": { "$token": "display-large-tracking" }
+                    "then": { "$token": "display-medium.letterSpacing" },
+                    "else": { "$token": "display-large.letterSpacing" }
                   },
                   "align": "center",
                   "verticalAlign": "cap-middle",
@@ -321,19 +311,19 @@
                     "font": {
                       "size": {
                         "$if": { "$eq": ["mode", "input"] },
-                        "then": { "$token": "display-medium-size" },
-                        "else": { "$token": "display-large-size" }
+                        "then": { "$token": "display-medium.size" },
+                        "else": { "$token": "display-large.size" }
                       },
-                      "weight": { "$token": "display-large-weight" },
+                      "weight": { "$token": "display-large.weight" },
                       "lineHeight": {
                         "$if": { "$eq": ["mode", "input"] },
-                        "then": { "$token": "display-medium-line-height" },
-                        "else": { "$token": "display-large-line-height" }
+                        "then": { "$token": "display-medium.lineHeight" },
+                        "else": { "$token": "display-large.lineHeight" }
                       },
                       "letterSpacing": {
                         "$if": { "$eq": ["mode", "input"] },
-                        "then": { "$token": "display-medium-tracking" },
-                        "else": { "$token": "display-large-tracking" }
+                        "then": { "$token": "display-medium.letterSpacing" },
+                        "else": { "$token": "display-large.letterSpacing" }
                       },
                       "verticalAlign": "cap-middle"
                     },
@@ -350,12 +340,7 @@
                 "type": "text",
                 "name": "minute label",
                 "text": "Minute",
-                "font": {
-                  "size": { "$token": "body-small-size" },
-                  "weight": { "$token": "body-small-weight" },
-                  "lineHeight": { "$token": "body-small-line-height" },
-                  "letterSpacing": { "$token": "body-small-tracking" }
-                },
+                "font": { "$token": "body-small" },
                 "color": { "$token": "on-surface-variant" },
                 "visible": { "$eq": ["mode", "input"] }
               }
@@ -396,13 +381,7 @@
                     "type": "text",
                     "name": "text",
                     "text": "AM",
-                    "font": {
-                      "size": { "$token": "title-medium-size" },
-                      "weight": { "$token": "title-medium-weight" },
-                      "lineHeight": { "$token": "title-medium-line-height" },
-                      "letterSpacing": { "$token": "title-medium-tracking" },
-                      "verticalAlign": "cap-middle"
-                    },
+                    "font": { "$token": "title-medium", "verticalAlign": "cap-middle" },
                     "color": {
                       "$if": { "$not": { "$gte": [{ "$field": "hour" }, 12] } },
                       "then": { "$token": "on-tertiary-container" },
@@ -435,13 +414,7 @@
                     "type": "text",
                     "name": "text",
                     "text": "PM",
-                    "font": {
-                      "size": { "$token": "title-medium-size" },
-                      "weight": { "$token": "title-medium-weight" },
-                      "lineHeight": { "$token": "title-medium-line-height" },
-                      "letterSpacing": { "$token": "title-medium-tracking" },
-                      "verticalAlign": "cap-middle"
-                    },
+                    "font": { "$token": "title-medium", "verticalAlign": "cap-middle" },
                     "color": {
                       "$if": { "$gte": [{ "$field": "hour" }, 12] },
                       "then": { "$token": "on-tertiary-container" },
@@ -517,10 +490,7 @@
                     }
                   },
                   "font": {
-                    "size": { "$token": "body-large-size" },
-                    "weight": { "$token": "body-large-weight" },
-                    "lineHeight": { "$token": "body-large-line-height" },
-                    "letterSpacing": { "$token": "body-large-tracking" },
+                    "$token": "body-large",
                     "align": "center",
                     "verticalAlign": "cap-middle"
                   },
@@ -705,10 +675,7 @@
                         }
                       },
                       "font": {
-                        "size": { "$token": "body-large-size" },
-                        "weight": { "$token": "body-large-weight" },
-                        "lineHeight": { "$token": "body-large-line-height" },
-                        "letterSpacing": { "$token": "body-large-tracking" },
+                        "$token": "body-large",
                         "align": "center",
                         "verticalAlign": "cap-middle"
                       },

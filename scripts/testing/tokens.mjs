@@ -12,7 +12,7 @@ for (const layer of spec.layers)
       type.fields = type.fields.filter((f) => f.key !== 'interaction');
       type.examples = type.examples.filter((e) => e.values?.interaction === undefined);
     }
-// The package already carries `tokens` (~170 keys) and `icons`: the four values below are MERGED into the
+// The package already carries `tokens` (94 keys, each a `$value` wrapper) and `icons`: the four values below are MERGED into the
 // existing ones (replacing the whole `spec.tokens` deletes the ones the other components use).
 const base = spec.tokens ?? { modes: ['light', 'dark'], values: {} };
 spec.tokens = {

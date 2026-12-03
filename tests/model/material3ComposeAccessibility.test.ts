@@ -24,9 +24,6 @@ import { emptyProject } from './fixtures';
 import { idGen, layerOf } from './specFixtures';
 import { files, spec, text, typeOf, types } from '../support/material3Library';
 
-/** The role-by-case roadmap issue (decision 11; `impact: low`). */
-const ROLE_BY_CASE_ROADMAP = 1999;
-
 type Expected = { role: string; label?: string[]; required?: false };
 
 /** Decision 11: role and label per type (`icon-toggle-button` is `checkbox`: `Role.Checkbox` in `IconButton.kt`). */
@@ -160,8 +157,8 @@ const NEW_COLUMNS: Record<string, string> = {
 const accessibilityOf = (id: string) => typeAccessibility(spec, typeOf(id));
 
 describe('Material 3 (Compose): accessibility of the library (A4, decision 11)', () => {
-  it('is formatVersion 18, at least version 18, with the root touch target 48 x 48 expanded', () => {
-    expect(spec.formatVersion).toBe(18);
+  it('is formatVersion 26, at least version 18, with the root touch target 48 x 48 expanded', () => {
+    expect(spec.formatVersion).toBe(26);
     expect(spec.version).toBeGreaterThanOrEqual(18);
     expect(spec.accessibility).toEqual({
       touchTarget: { width: 48, height: 48, mode: 'expanded' },
@@ -191,6 +188,24 @@ describe('Material 3 (Compose): accessibility of the library (A4, decision 11)',
         expected.required ??
           (INTERACTIVE_ROLES as readonly string[]).includes(expected.role),
       );
+    }
+  });
+
+  it('chip: the resolved role per style is checkbox for filter, filter-elevated and input, button for the rest', () => {
+    const a = accessibilityOf('chip');
+    expect(a?.role).toBe('button');
+    expect(a?.variants?.field).toBe('style');
+    const style = typeOf('chip').fields.find((f) => f.key === 'style');
+    const styles = style?.type === 'enum' ? style.options : [];
+    expect(styles).toHaveLength(7);
+    const checkbox = ['filter', 'filter-elevated', 'input'];
+    expect(Object.keys(a?.variants?.cases ?? {}).sort()).toEqual([...checkbox].sort());
+    for (const style of styles) {
+      const role = a?.variants?.cases[style]?.role ?? a?.role;
+      expect(role, style).toBe(checkbox.includes(style) ? 'checkbox' : 'button');
+    }
+    for (const style of checkbox) {
+      expect(a?.variants?.cases[style]?.label?.fields, style).toEqual(['label']);
     }
   });
 
@@ -448,13 +463,23 @@ describe('Material 3 (Compose): the Fidelity cites the Compose and the roadmap i
   );
 
   it.each(['chip', 'segmented-button'])(
-    '%s: the Fidelity records the role of the base case and cites the role-by-case roadmap',
+    '%s: the Fidelity records the role of the base case and no longer cites the role-by-case roadmap',
     (id) => {
       const f = fidelity(id);
       expect(f, id).toMatch(/Role\.\w+/);
-      expect(f, id).toContain(`#${ROLE_BY_CASE_ROADMAP}`);
+      expect(f, id).not.toContain('#1999');
     },
   );
+
+  it('the chip Fidelity cites Role.Checkbox and accessibility.variants', () => {
+    const f = fidelity('chip');
+    expect(f).toContain('Role.Checkbox');
+    expect(f).toContain('accessibility.variants');
+  });
+
+  it('the segmented button Fidelity says a case cannot change parts', () => {
+    expect(fidelity('segmented-button')).toMatch(/cannot change `parts`/);
+  });
 
   it('the docs that registered the minimum as text no longer say it is not a field of the type', () => {
     for (const id of [

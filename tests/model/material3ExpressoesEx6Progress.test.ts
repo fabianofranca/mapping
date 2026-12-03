@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { absoluteBoxes, walk } from '../../src/model/components/scene';
 import type { PathNode, SceneNode } from '../../src/model/components/scene';
-import { solid, spec, text, typeOf } from '../support/material3Library';
+import { solid, text, typeOf, plainTokens } from '../support/material3Library';
 import {
   draw,
   drawnPathPoints,
@@ -15,7 +15,7 @@ import {
 import type { Drawing, Mode, Values } from '../support/material3Ex6Fixture';
 
 // pt-BR kept: node names of libraries/material3-compose and of tests/fixtures/material3-ex6-v1.json are Portuguese data
-const tokens = spec.tokens!.values as Record<string, unknown>;
+const tokens = plainTokens;
 const tok = (name: string, mode: Mode = 'light'): string => {
   const value = tokens[name] as string | Record<Mode, string>;
   return typeof value === 'string' ? value : value[mode];
