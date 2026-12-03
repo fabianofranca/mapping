@@ -8,4 +8,4 @@
 
 ## Alterado
 
-- **`dist/index.html` ceiling (GH4):** the ceiling rose 64 KiB, from 3014656 to 3080192, by the budget rule; above the limits, `bug` for the owner to review.
+- **`dist/index.html` ceiling (GH4):** the ceiling rose 64 KiB, from 3014656 to 3080192, by the budget rule; above the limits, `bug` #3730 for the owner to review.
