@@ -460,6 +460,37 @@ function packageFilePath(proposalId: string, file: string): string {
   return `${proposalDir(proposalId)}/${file}`;
 }
 
+// The writes in progress (stage #3560, decision 12): the server exits when stdin ends, but not in the middle of a
+// proposal write, so a disconnected client never leaves a half-written proposal. `trackWrite` counts each one.
+let writing = 0;
+let idle: (() => void)[] = [];
+
+/** Runs a write of the proposal store and counts it while it is in progress. */
+export async function trackWrite<T>(write: () => Promise<T>): Promise<T> {
+  writing++;
+  try {
+    return await write();
+  } finally {
+    writing--;
+    if (writing === 0) {
+      const waiting = idle;
+      idle = [];
+      for (const done of waiting) done();
+    }
+  }
+}
+
+/** How many proposal writes are in progress now. */
+export function writesInProgress(): number {
+  return writing;
+}
+
+/** Resolves once no proposal write is in progress (at once when none is). */
+export function whenWritesDone(): Promise<void> {
+  if (writing === 0) return Promise.resolve();
+  return new Promise((done) => idle.push(done));
+}
+
 /**
  * Writes a new proposal: the `proposals/<id>/` folder, the new or replaced images in
  * `proposals/<id>/images/`, the library package files in
@@ -467,12 +498,24 @@ function packageFilePath(proposalId: string, file: string): string {
  * proposal folder) and, last, the `proposal.json` (a folder without it never looks like a
  * ready proposal). No file is overwritten. If something fails, the created folder is removed.
  */
-export async function writeNewProposal(
+export function writeNewProposal(
   roots: Roots,
   location: ProjectLocation,
   proposal: Proposal,
   images: ReadonlyMap<string, Uint8Array>,
   packageFiles: ReadonlyMap<string, Uint8Array> = new Map(),
+): Promise<{ written: string[]; writtenPackage: string[] }> {
+  return trackWrite(() =>
+    writeProposalFiles(roots, location, proposal, images, packageFiles),
+  );
+}
+
+async function writeProposalFiles(
+  roots: Roots,
+  location: ProjectLocation,
+  proposal: Proposal,
+  images: ReadonlyMap<string, Uint8Array>,
+  packageFiles: ReadonlyMap<string, Uint8Array>,
 ): Promise<{ written: string[]; writtenPackage: string[] }> {
   const parent = join(location.dir, PROPOSALS_DIR);
   await mkdir(parent, { recursive: true });
@@ -540,7 +583,7 @@ export async function updateStored(
     // Checks again immediately before writing.
     const again = await readProposalText(roots, location, id);
     if (again === null || again.text !== read.text) continue;
-    await writeFileAtomic(read.real, serializeProposal(updated));
+    await trackWrite(() => writeFileAtomic(read.real, serializeProposal(updated)));
     return updated;
   }
   throw new ToolError(
@@ -724,15 +767,17 @@ export async function reviseStored<R>(
     await plan.check();
     const again = await readProposalText(roots, location, id);
     if (again === null || again.text !== read.text) continue;
-    const written = await writeRevisionImages(roots, location, next, plan.images);
-    try {
-      await writeFileAtomic(read.real, serializeProposal(next));
-    } catch (error) {
-      for (const relative of written)
-        await rm(join(location.dir, relative), { force: true });
-      throw error;
-    }
-    await removeUncited(roots, location, next);
+    await trackWrite(async () => {
+      const written = await writeRevisionImages(roots, location, next, plan.images);
+      try {
+        await writeFileAtomic(read.real, serializeProposal(next));
+      } catch (error) {
+        for (const relative of written)
+          await rm(join(location.dir, relative), { force: true });
+        throw error;
+      }
+      await removeUncited(roots, location, next);
+    });
     return { proposal: next, result: plan.result };
   }
   throw new ToolError(

@@ -543,10 +543,16 @@ describe('MCP batch at scale', () => {
         client = new Client({ name: 'batch', version: '0' });
         await client.connect(clientSide);
         const start = performance.now();
-        const result = await client.callTool({
-          name: 'plan_changes',
-          arguments: { project: 'grande', operationsFile: file },
-        });
+        // The server gives the event loop back at its checkpoints (BL4), so the client's own request timer (60 s by
+        // default in the SDK) now runs while the batch does: the call may take up to the budget.
+        const result = await client.callTool(
+          {
+            name: 'plan_changes',
+            arguments: { project: 'grande', operationsFile: file },
+          },
+          undefined,
+          { timeout: BUDGET_TOOL_4000_BOXES_MS },
+        );
         const ms = performance.now() - start;
         const text = (result.content as { text: string }[])[0]!.text;
         expect(result.isError, text.slice(0, 300)).toBeFalsy();

@@ -1,3 +1,4 @@
+import { checkpoint } from './cancel';
 import {
   prepareRevision,
   reviseProposal,
@@ -161,6 +162,7 @@ async function compute(
   now: () => number,
   args: ReviseArgs,
   current: Proposal,
+  signal: AbortSignal | undefined,
 ): Promise<RevisionPlan<Computed> | RevisionStop<Computed>> {
   // Checked again on the proposal that `reviseStored` read under its lock, not only on the earlier snapshot.
   refuseMergeProposal(current);
@@ -168,6 +170,7 @@ async function compute(
   const operations = args.operations ?? [];
   const prepared = await prepareBatch(roots, location, operations, {
     now,
+    signal,
     ...(await revisionReserve(roots, location, current.id)),
     startFrom: (project, catalog) => {
       const prep = prepareRevision(project, current, drop, { catalog });
@@ -210,6 +213,8 @@ async function compute(
     proposal: revised.proposal,
     images: result.imageFiles,
     check: async () => {
+      // The last point where a cancelled call can stop: once the write starts it ends.
+      await checkpoint(signal);
       const text = await readMapping(roots, location.dir);
       if (text === null || sha256(text) !== prepared.baseHash) {
         throw new ToolError(
@@ -255,6 +260,7 @@ export async function reviseOnDisk(
   now: () => number,
   resolved: ResolvedProposal,
   args: ReviseArgs,
+  signal?: AbortSignal,
 ): Promise<Json> {
   refuseMergeProposal(resolved.stored.proposal);
   if ((args.drop?.length ?? 0) === 0 && (args.operations?.length ?? 0) === 0) {
@@ -270,7 +276,7 @@ export async function reviseOnDisk(
     location,
     stored.id,
     !dryRun,
-    (current) => compute(roots, location, now, args, current),
+    (current) => compute(roots, location, now, args, current, signal),
   );
   if (proposal === null) return result.view;
   const refs = new ProposalRefs(location.name, resolved.all);
