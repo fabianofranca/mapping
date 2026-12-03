@@ -27,7 +27,7 @@ interface Rule {
   text: string;
   params?: Record<string, number>;
   audit?: string[];
-  inputs?: Record<string, string>;
+  inputs?: Record<string, Record<string, string>>;
   unknown?: string[];
   changes?: {
     spec: string;
@@ -370,7 +370,9 @@ describe.each(SCREEN_LIBRARIES)('the shared library $id', (lib: ScreenLibrary) =
       ruleId: 'spacing.scale',
     });
     expect(result.rule!.inputs).toEqual({
-      'spacing.scale': lib.nature === 'rich' ? 'declared' : 'components',
+      [lib.id]: {
+        'spacing.scale': lib.nature === 'rich' ? 'declared' : 'components',
+      },
     });
     expect(result.libraries[0]!.spacing!.scale.values.length).toBeGreaterThan(0);
     expect(result.libraries[0]!.typography).toBeUndefined();
@@ -540,12 +542,12 @@ describe('topic', () => {
       topic: 'typography',
     });
     const roles = result.rules!.find((r) => r.id === 'typography.roles-only')!;
-    expect(roles.inputs).toEqual({ 'typography.roles': 'components' });
+    expect(roles.inputs).toEqual({ blocks: { 'typography.roles': 'components' } });
     const unknown = await guidance({ path: 'specializations/v1', topic: 'hierarchy' });
     const one = unknown.rules!.find((r) => r.id === 'hierarchy.one-primary-action')!;
-    expect(Object.keys(one.inputs ?? {})).toEqual(['actions.primary']);
-    if (one.inputs!['actions.primary'] === 'unknown') {
-      expect(one.unknown).toEqual(['actions.primary']);
+    expect(Object.keys(one.inputs?.v1 ?? {})).toEqual(['actions.primary']);
+    if (one.inputs!.v1!['actions.primary'] === 'unknown') {
+      expect(one.unknown).toEqual({ v1: ['actions.primary'] });
     }
   });
 

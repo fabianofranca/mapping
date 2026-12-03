@@ -127,6 +127,14 @@ async function librariesInScope(
       applied: loaded.project.specializations.map((s) => s.id),
     });
   }
+  const unreadable = applied.find((s) => s.spec === null);
+  if (args.specId !== undefined && unreadable !== undefined) {
+    throw new ToolError(
+      'not-found',
+      `the copy of the specialization is missing or invalid: ${args.specId}`,
+      { applied: loaded.project.specializations.map((s) => s.id) },
+    );
+  }
   // The components come from the package when there is one (the catalog read on load); a copy that is
   // missing or invalid has no spec and is left out.
   return applied.flatMap((s) =>

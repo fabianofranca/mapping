@@ -77,27 +77,25 @@ export function ruleView(rule: DesignRule, libraries: readonly AnalysedLibrary[]
     const change = lib.rules.changes[rule.id];
     return change === undefined ? [] : [changeView(lib.spec.id, change)];
   });
-  const first = libraries[0];
-  const inputs =
-    first === undefined || rule.inputs.length === 0
-      ? undefined
-      : Object.fromEntries(
-          rule.inputs.map((key) => [key, first.draft.sources[key as DesignValueKey]]),
-        );
-  const unknown =
-    inputs === undefined
-      ? []
-      : Object.entries(inputs)
-          .filter(([, source]) => source === 'unknown')
-          .map(([key]) => key);
+  const inputs: Record<string, Record<string, string>> = {};
+  const unknown: Record<string, string[]> = {};
+  for (const lib of libraries) {
+    if (rule.inputs.length === 0) break;
+    const sources = Object.fromEntries(
+      rule.inputs.map((key) => [key, lib.draft.sources[key as DesignValueKey]]),
+    ) as Record<string, string>;
+    inputs[lib.spec.id] = sources;
+    const missing = Object.keys(sources).filter((key) => sources[key] === 'unknown');
+    if (missing.length > 0) unknown[lib.spec.id] = missing;
+  }
   return {
     id: rule.id,
     severity: rule.severity,
     text: rule.text,
     ...(Object.keys(rule.params).length > 0 ? { params: rule.params } : {}),
     ...(rule.audit.length > 0 ? { audit: rule.audit } : {}),
-    ...(inputs === undefined ? {} : { inputs }),
-    ...(unknown.length > 0 ? { unknown } : {}),
+    ...(Object.keys(inputs).length === 0 ? {} : { inputs }),
+    ...(Object.keys(unknown).length === 0 ? {} : { unknown }),
     ...(changes.length > 0 ? { changes } : {}),
   };
 }
@@ -389,6 +387,6 @@ export function draftView(lib: AnalysedLibrary): Json {
     design: lib.draft.design,
     sources: lib.draft.sources,
     missing: lib.draft.missing,
-    hint: "review the draft against the design system's documentation, paste `design` at the root of the specialization and run validate_specialization; the values in `missing` stay for the author to declare",
+    hint: "review the draft against the design system's documentation, paste `design` at the root of the specialization and run validate_specialization (validate_library for a package); the values in `missing` stay for the author to declare",
   };
 }
