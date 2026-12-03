@@ -757,6 +757,11 @@ interface ResolvedAnchors {
 // Instantiation
 // ---------------------------------------------------------------------------------------
 
+/** The pins of the frames of `template`: none for a drawing with no token tables, which has nothing to pin with. */
+function templatePins(original: ComponentFile, template: unknown): FramePins {
+  return collectFramePins(original.tokenTables === undefined ? undefined : template);
+}
+
 /** The pin a frame gives each `$tokenNamed` expression under it; none when no frame pins anything. */
 function pinLookup(
   pins: FramePins,
@@ -906,7 +911,8 @@ function createEngine(
 
   // `$tokenNamed`: the project's lookup, or the own library's declared tokens and then the built-ins.
   // The drawing mode each frame pins around a node or `$tokenNamed` (decision 10 of #3438), like `dirOf`.
-  const framePins = collectFramePins(component.template);
+  // A drawing with no token tables has nothing to pin with: its frames' pins are ignored as a whole.
+  const framePins = templatePins(original, component.template);
   const { colorContext, familyContext } = namedContexts(
     options,
     original,
@@ -2155,10 +2161,14 @@ function createEngine(
     pinAt(framePins, node, options.drawingPin);
 
   /** The pin the node's inner drawing draws in: the pin where the node sits, with the node's own on top. */
+  const innerPins = new Map<ComponentNodeTemplate, TokenSelection | undefined>();
   const innerPin = (node: ComponentNodeTemplate): TokenSelection | undefined => {
+    if (innerPins.has(node)) return innerPins.get(node);
     const own = nodePin(node);
     const here = pinHere(node);
-    return own === undefined ? here : { ...here, ...own };
+    const pin = own === undefined ? here : { ...here, ...own };
+    innerPins.set(node, pin);
+    return pin;
   };
 
   /** The tokens the node's inner drawing reads: the ones of the space's selection with `innerPin` on top. */

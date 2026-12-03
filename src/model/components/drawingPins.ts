@@ -33,6 +33,12 @@ export type FramePins = ReadonlyMap<object, TokenSelection>;
 
 const NONE: FramePins = new Map();
 
+/** The node types a pin is read at (the engine looks them up by identity); a `values` object with a `type` key is not one. */
+const PINNED_TYPES: ReadonlySet<unknown> = new Set(['frame', 'slot', 'component']);
+
+const isTemplateNode = (tree: Record<string, unknown>): boolean =>
+  PINNED_TYPES.has(tree.type);
+
 function visit(
   tree: unknown,
   inherited: TokenSelection | undefined,
@@ -45,7 +51,7 @@ function visit(
   if (!isRecord(tree)) return;
   const own = literalFramePin(tree);
   const effective = own === undefined ? inherited : { ...inherited, ...own };
-  if (effective !== undefined && (typeof tree.type === 'string' || '$tokenNamed' in tree))
+  if (effective !== undefined && (isTemplateNode(tree) || '$tokenNamed' in tree))
     out.set(tree, effective);
   for (const value of Object.values(tree)) visit(value, effective, out);
 }
