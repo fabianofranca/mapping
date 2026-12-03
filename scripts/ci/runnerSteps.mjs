@@ -366,7 +366,7 @@ function runGates(args, logFile, flaky) {
     };
     let r = run();
     const files =
-      r.status !== 0 && label === 'npm test' ? timeoutOnlyFiles(r.output) : null;
+      r.status > 0 && label === 'npm test' ? timeoutOnlyFiles(r.output) : null;
     if (files) {
       writeFileSync(logFile, `flaky: ${files.join(', ')}\n`, { flag: 'a' });
       r = run();
