@@ -125,13 +125,16 @@ describe('painel.py role / roles (decision 7)', () => {
     run('role', dir, 'coordenador', 'session_b');
     const before = (meta().roles as Record<string, unknown>).coordenador;
     const batch = path.join(dir, 'batch.txt');
-    writeFileSync(batch, 'role coordenador session_b\ncontext 40\n');
+    writeFileSync(
+      batch,
+      'role coordenador session_b\ncontext 40000 --threshold 367000\n',
+    );
     const r = runRaw('apply', dir, batch);
     expect(r.status).toBe(0);
     expect(r.stdout).toContain('já é o registrado');
     expect(r.stdout).toContain('alterados: meta.json');
     expect(meta().roles).toEqual({ coordenador: before });
-    expect(meta().context).toBe(40);
+    expect(meta().contextTokens).toBe(40_000);
   });
 
   it('role with an id different from the registered one adds 1 and keeps the previous (#1628)', () => {
@@ -143,11 +146,11 @@ describe('painel.py role / roles (decision 7)', () => {
     ).toMatchObject({ id: 'session_c', n: 3, previous: 'session_b' });
   });
 
-  it('show: context 35 does not warn; 36 warns "acima de 35%"', () => {
-    run('context', dir, '35');
+  it('show: the limit does not warn; one token above it warns "above the limit"', () => {
+    run('context', dir, '287000', '--threshold', '367000');
     expect(run('show', dir)).not.toContain('troque de sessão');
-    run('context', dir, '36');
-    expect(run('show', dir)).toContain('acima de 35%: troque de sessão agora');
+    run('context', dir, '287001', '--threshold', '367000');
+    expect(run('show', dir)).toContain('above the limit: troque de sessão agora');
   });
 });
 
