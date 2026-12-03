@@ -1,4 +1,4 @@
-# MCP large batches — [Não lançado] (épico `epic/mcp-large-batches`)
+# MCP large batches — 2026-12-03 (épico `epic/mcp-large-batches`)
 
 ## Pendências
 
@@ -6,7 +6,7 @@ None. The epic only touches the MCP server (the batch, the render and the cancel
 
 ## Sincronização
 
-Nothing to write to the **Mapping** artifact: the epic does not change a component, token or icon of the app.
+Sem impacto: nothing was written to the **Mapping** artifact: the epic does not change a component, token or icon of the app.
 
 ## Ficou sem gravar
 

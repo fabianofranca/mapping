@@ -1,4 +1,4 @@
-# MCP large batches — [Não lançado] (épico `epic/mcp-large-batches`, PR #3594, MCP 0.89.2, schema v29 unchanged)
+# MCP large batches — 2026-12-03 (épico `epic/mcp-large-batches`, PR #3594, MCP 0.90.1, schema v29 unchanged)
 
 ## Alterado
 
