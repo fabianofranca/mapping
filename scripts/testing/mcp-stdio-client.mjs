@@ -243,7 +243,8 @@ const request = (method, params, timeoutMs) =>
           method: 'notifications/cancelled',
           params: { requestId: id, reason: `client timeout after ${timeoutMs} ms` },
         });
-        resolve({ cancelled: true, afterMs: Date.now() - started });
+        // The timer can fire a millisecond before `Date.now()` shows the timeout: the call waited at least `timeoutMs`.
+        resolve({ cancelled: true, afterMs: Math.max(timeoutMs, Date.now() - started) });
       }, timeoutMs);
     }
     send({ jsonrpc: '2.0', id, method, params });
