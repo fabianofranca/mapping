@@ -173,6 +173,21 @@ describe('shortCodeAfterAppend', () => {
     expect(shortCodeAfterAppend(p, next, b)).toBe('3f2a9c1e2000');
     // Not the marking the version appended: the general path answers (and fails for an id that is not there).
     expect(() => shortCodeAfterAppend(p, next, 'nope')).toThrow();
+    // A version whose first marking is not `before`'s is not an append of one marking: the general path answers.
+    const d = 'dddddddd-0000-4000-8000-000000000001';
+    const appended = add(p, d, 2);
+    const swapped: Project = {
+      ...appended,
+      markings: [
+        { ...appended.markings[0]!, id: 'ffffffff-0000-4000-8000-000000000001' },
+        ...appended.markings.slice(1),
+      ],
+    };
+    expect(shortCodeAfterAppend(p, swapped, d)).toBe('dddddddd');
+    expect(shortCodes(swapped, 'm').get('ffffffff-0000-4000-8000-000000000001')).toBe(
+      'ffffffff',
+    );
+    expect(shortCodes(swapped, 'm').has(a)).toBe(false);
     // `before` without codes of its own: nothing to derive from.
     const cold = withMarkings([a]);
     const warm = add(cold, 'cccccccc-0000-4000-8000-000000000001', 1);

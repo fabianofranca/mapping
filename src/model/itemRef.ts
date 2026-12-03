@@ -186,16 +186,23 @@ export function shortCodeAfterAppend(
   return set.codes.get(id) as string;
 }
 
+/** Whether `project` is `before` plus the marking `id` added last: the arrays are checked at their ends, which stand for the rest (a creation copies the list). */
+function isAppendOf(before: Project, project: Project, id: string): boolean {
+  const n = before.markings.length;
+  return (
+    project.arrows === before.arrows &&
+    project.markings.length === n + 1 &&
+    project.markings[n]?.id === id &&
+    project.markings[0] === before.markings[0] &&
+    project.markings[n - 1] === before.markings[n - 1]
+  );
+}
+
 /** The marking codes of `project` derived from `before`'s, or `null` when the pair is not the append of `id` or `id` has no code of its own. */
 function appendedCodeSet(before: Project, project: Project, id: string): CodeSet | null {
   const base = cache.get(before)?.m;
-  const n = before.markings.length;
-  const appended =
-    project.arrows === before.arrows &&
-    project.markings.length === n + 1 &&
-    project.markings[n]?.id === id;
-  if (!appended || base === undefined || cache.get(project)?.m !== undefined) return null;
-  return withAdded(base, [id]);
+  if (base === undefined || cache.get(project)?.m !== undefined) return null;
+  return isAppendOf(before, project, id) ? withAdded(base, [id]) : null;
 }
 
 /**
