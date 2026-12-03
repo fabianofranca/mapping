@@ -26,7 +26,10 @@ export interface LayoutResult {
   readonly warnings: readonly ModelMessage[];
 }
 
-/** What a layout generator yields after each tree: the project so far (the warnings come with the final result). */
+/**
+ * What a layout generator yields after each tree: the project so far (the warnings come with the final result). It is
+ * **not settled**: the pass settles once, at its end, so only the generator's return value is a settled project.
+ */
 export interface LayoutStep {
   readonly project: Project;
 }

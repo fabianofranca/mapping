@@ -592,6 +592,25 @@ describe('layoutAfterOperation: one settle per pass equals one settle per tree (
     expectSameAsOneAtATime({ catalog: layoutCatalog, base: project }, project, after);
   });
 
+  it('lays out a follower of a tree that the layout grows past the container edge', () => {
+    // The first tree sits at the right edge of its container, so its growth is clamped there; a second tree follows
+    // one of its labels. The layout of the first tree must not leave the second one laid out against a stale anchor.
+    let p = addSized(std, std.base, 'B1', 'box', r(900, 20, 10, 10));
+    p = addSized(std, p, 'L1', 'label', r(908, 28, 5, 5), { parentId: 'B1' });
+    p = addSized(std, p, 'B2', 'box', r(20, 300, 10, 10));
+    p = addSized(std, p, 'L2', 'label', r(28, 308, 5, 5), { parentId: 'B2' });
+    p = setMarkingAnchor(p, 'B2', {
+      to: 'L1',
+      side: 'start',
+      align: 'start',
+      offset: { main: 16, cross: 0 },
+    });
+    const before = layout(std, p);
+    const after = setText(setText(before, 'A_L1', LONG), 'A_L2', LONG);
+    expect(layoutDelta(before, after).size).toBeGreaterThan(1);
+    expectSameAsOneAtATime(std, before, after);
+  });
+
   it('lays out a marking anchored to a marking of another tree', () => {
     let p = addSized(std, std.base, 'B1', 'box', r(20, 20, 10, 10));
     p = addSized(std, p, 'L1', 'label', r(28, 28, 5, 5), { parentId: 'B1' });

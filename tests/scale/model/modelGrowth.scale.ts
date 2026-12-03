@@ -226,13 +226,14 @@ describe('materialized layout growth (n = 1,250, 4n = 5,000 markings)', () => {
   it('lays every changed tree out in one pass', GROWTH_OPTIONS, () => {
     interface Pass {
       readonly base: Project;
+      readonly trees: number;
       before: Project;
       after: Project;
     }
-    const trees = (markings: number): number => Math.ceil(markings / 5);
     const build = (markings: number): Pass => {
-      const base = buildLayoutProject(trees(markings)).project;
-      return { base, before: base, after: base };
+      const trees = Math.ceil(markings / 5);
+      const base = buildLayoutProject(trees).project;
+      return { base, trees, before: base, after: base };
     };
     expectLinearGrowth('layoutAfterOperation of every changed tree', {
       build,
@@ -241,7 +242,7 @@ describe('materialized layout growth (n = 1,250, 4n = 5,000 markings)', () => {
         pass.before = { ...pass.base };
         pass.after = withEveryTreeText(
           pass.before,
-          pass.base.markings.length / 5,
+          pass.trees,
           'A somewhat longer label text',
         );
       },
