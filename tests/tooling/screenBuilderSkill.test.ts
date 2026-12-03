@@ -152,7 +152,7 @@ describe('screen-builder skill', () => {
     const withLater = bodies
       .map((body, index) => (/^Later: .+\.$/m.test(body) ? index + 1 : 0))
       .filter((n) => n > 0);
-    expect(withLater).toEqual([2, 4, 5, 6]);
+    expect(withLater).toEqual([4, 5]);
   });
 
   it('has the design checklist of version 1', () => {

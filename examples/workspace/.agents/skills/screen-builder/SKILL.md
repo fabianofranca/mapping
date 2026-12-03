@@ -32,12 +32,11 @@ Classify it: a written request, a reference in the same library, a reference in 
 - Applied library: `get_specialization` (tokens, ready-made `containers`, `containerClasses`), `list_components`, `get_library_document`.
 - Library not applied yet: `list_components`, `get_component` and `get_library_document` by `path` (the library's folder, absolute or relative to a root of the server: `list_projects` lists the roots), the specialization file itself for what `get_specialization` would give (its `tokens`, `containers`, `containerClasses`), and `apply_specialization` with `file` = the folder first in the batch.
 - Several libraries: pick the one meant for screens (types with a component and slots). Ask only when two fit.
-
-Later: consultable guidance on the library will replace reading its documents one by one.
+- The design guidance: `get_design_guidance({ project })` (or `{ path }` for a library not applied yet). It gives the spacing scale, the screen margin, the type roles and the primary action of each library, each with its `source` (`declared`, `tokens`, `components`, `types`, `default` or `unknown`), and the rules the library added (`lib.<name>`) or changed. Read it before planning. A value that is not `declared` was inferred by the server: use it, and say in the rationale that it is a guess and from where.
 
 ### 3. Plan in words before building
 
-Write down, before choosing any component: the sections in reading order, the one primary action, the text hierarchy (at most three levels) and the states the screen needs. Check the plan against the design checklist.
+Write down, before choosing any component: the sections in reading order, the one primary action, the text hierarchy (at most three levels) and the states the screen needs. Check the plan against the rules of `get_design_guidance` (the design checklist below is the short form).
 
 ### 4. Choose the components
 
@@ -102,11 +101,9 @@ Each round:
 
 1. `plan_changes` with the batch. Fix until there is no error (an `invalid-parent` means the parent has no slot for that child: pick the layout type that has one) and `issues.new` is empty (`component-overflow`, `slot-not-accepted`, `slot-full`, `accessible-label-missing`). Read the `warnings` too (`touch-target-small`, `touch-target-overlap`).
 2. `render_container` with the same batch (`operations` or `operationsFile`, `project`, `ref` = the alias), once per drawing mode the library declares (the axes of its `tokens`; `drawingMode` `{ "theme": "dark" }` pins one; a library with no tokens has one mode), and look at each image.
-3. Go through the design checklist.
+3. Go through the design rules (`get_design_guidance`, or the checklist below).
 
 Fix and draw again. After the third round, propose with what is still open, listed in the rationale.
-
-Later: automatic design checks will replace the checklist pass of this step.
 
 ### 7. States
 
@@ -121,13 +118,14 @@ When the screen shows data, build its empty, loading and error states: each is a
 - the choices that were not obvious;
 - what the checks found, and what was kept and why;
 - what was not converted from the reference;
-- what the library lacked.
+- what the library lacked;
+- which values were inferred and from where (their `source`), and the ids of the design rules that shaped the screen (`spacing.proximity`, `lib.list-gap`).
 
 Pass `thread` when the request came from a conversation. Then notify the person and wait for the review (`get_proposal`, `get_proposal_review`); fix the same proposal with `revise_proposal` while nothing has been applied.
 
 ## Design checklist
 
-Version 1. Go through it in step 3 and again in step 6.
+The rules come from `get_design_guidance`, each with an id you can cite in the rationale. This list (version 1) stays as the fallback for a server that lacks the tool. Go through the rules in step 3 and again in step 6. For a question while building (how much space between cards), call `get_design_guidance` with a `query` or a `topic`.
 
 - Spacing only from the library's tokens.
 - Related items closer together than unrelated ones.
@@ -163,7 +161,7 @@ Tips:
 
 ## When the library lacks something
 
-Say what you assumed, from where, and what the library could declare. Look in this order and stop at the first that answers:
+The server infers what the library does not declare and `get_design_guidance` gives the `source` of each value; say what you assumed, from where, and what the library could declare (`get_design_guidance({ path, draft: true })` drafts that section for the library's author). Look in this order and stop at the first that answers:
 
 1. What the library declares.
 2. Its tokens.
@@ -185,4 +183,5 @@ A finding (a design rule, an audit warning) never stops a proposal. The playbook
 - Fix what can be fixed.
 - What you keep goes into the rationale, with the reason.
 - When the request conflicts with a rule and the developer must decide (two primary actions, for example), `open_thread` on the item and carry on with the rest.
+- A `must` rule you go against is handled the same way: a reason in the rationale, or a conversation, and then you carry on.
 - Never refuse to build, and never drop a finding in silence.

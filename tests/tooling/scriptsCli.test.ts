@@ -214,6 +214,47 @@ rl.on('line', (line) => {
     );
   });
 
+  describe('`resource` reads an MCP resource (DG6)', () => {
+    const resourceServer = () =>
+      fakeServer(
+        'resource.cjs',
+        `if (m.method === 'resources/read') {
+        const known = m.params.uri === 'mapping-docs://X.md';
+        const reply = known
+          ? { result: { contents: [{ uri: m.params.uri, mimeType: 'text/markdown', text: '# Guide\\n## Topic' }] } }
+          : { error: { code: -32002, message: 'Resource not found: ' + m.params.uri } };
+        process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: m.id, ...reply }) + '\\n');
+      }
+      if (m.method === 'tools/call') {
+        process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: m.id, result: { content: [{ type: 'text', text: 'after' }] } }) + '\\n');
+      }`,
+      );
+
+    it('prints `=== resources/read <uri>` and the resource text', () => {
+      writeFileSync(calls, JSON.stringify([{ resource: 'mapping-docs://X.md' }]));
+      const r = run([client, calls, '--', resourceServer()]);
+      expect(r.status).toBe(0);
+      expect(r.stdout).toContain('=== resources/read mapping-docs://X.md');
+      expect(r.stdout).toContain('## Topic');
+      expect(r.stderr).toMatch(/^time resources\/read mapping-docs:\/\/X\.md \d+ ms$/m);
+    });
+
+    it('an unknown uri prints the server error and the client goes on to the next call', () => {
+      writeFileSync(
+        calls,
+        JSON.stringify([
+          { resource: 'mapping-docs://NOPE.md' },
+          { name: 'tool', args: {} },
+        ]),
+      );
+      const r = run([client, calls, '--', resourceServer()]);
+      expect(r.status).toBe(0);
+      expect(r.stdout).toContain('=== resources/read mapping-docs://NOPE.md');
+      expect(r.stdout).toContain('Resource not found: mapping-docs://NOPE.md');
+      expect(r.stdout).toMatch(/=== tool\n\[\s*"after"\s*\]/);
+    });
+  });
+
   describe('`save` names the image file (RH4)', () => {
     const PNG = Buffer.from('fake-png').toString('base64');
     const imageServer = (images: number) =>
