@@ -1,3 +1,4 @@
+import { checkpoint } from './cancel';
 import type { ProjectContainer } from '../src/model';
 import { ToolError } from './errors';
 import { encodeImage } from './image/codecs';
@@ -77,9 +78,15 @@ async function openSide(
   now: () => number,
   args: PreviewArgs,
   today: TodaySide,
+  signal: AbortSignal | undefined,
 ): Promise<Side> {
   if (hasPreview(args)) {
-    const { preview, target, container } = await openContainerSide(roots, now, args);
+    const { preview, target, container } = await openContainerSide(
+      roots,
+      now,
+      args,
+      signal,
+    );
     return {
       refs: preview.refs,
       container,
@@ -226,10 +233,15 @@ export async function renderCompare(
     operationsFile: compare.operationsFile,
   };
   const opened = {
-    before: await onSide('before', () => openSide(roots, now, beforeArgs, today)),
-    after: await onSide('after', () => openSide(roots, now, after, today)),
+    before: await onSide('before', () =>
+      openSide(roots, now, beforeArgs, today, options.signal),
+    ),
+    after: await onSide('after', () =>
+      openSide(roots, now, after, today, options.signal),
+    ),
   };
   requireSameProject(opened.before, opened.after);
+  await checkpoint(options.signal);
   const drawn = {
     before: await onSide('before', () =>
       drawContainer(
@@ -250,6 +262,7 @@ export async function renderCompare(
       ),
     ),
   };
+  await checkpoint(options.signal);
   const zoom = options.zoom ?? 1;
   const geometry: DiffGeometry = {
     zoom,
@@ -265,6 +278,7 @@ export async function renderCompare(
     drawn.after.region,
     format,
   );
+  await checkpoint(options.signal);
   const bytes = await encodeImage(image.raster, format);
   const warnings = warningsOf(opened, drawn);
   return {

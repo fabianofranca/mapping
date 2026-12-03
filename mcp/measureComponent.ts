@@ -1,3 +1,4 @@
+import { checkpoint } from './cancel';
 import { dirname } from 'node:path';
 import {
   ModelError,
@@ -218,6 +219,7 @@ function typeWithComponent(spec: Spec, typeRef: string): SpecAnnotationType {
 async function measureByPath(
   roots: Roots,
   args: MeasureComponentToolArgs,
+  signal: AbortSignal | undefined,
 ): Promise<Json> {
   if (args.project === undefined || args.specId !== undefined) {
     throw new ToolError(
@@ -230,6 +232,7 @@ async function measureByPath(
   const location = await findProject(roots, args.project);
   const disk = await loadProject(roots, location);
   const { loaded, fonts } = await workingCopy(roots, disk, source);
+  await checkpoint(signal);
   const containerId = await containerIdOf(roots, args.project, args.container);
   const ids = { specId: source.spec.id, typeId: type.id, containerId };
   const { result, approximate } = measured(loaded, ids, args, fonts, type);
@@ -240,8 +243,10 @@ async function measureByPath(
 export async function measureComponent(
   roots: Roots,
   args: MeasureComponentToolArgs,
+  signal?: AbortSignal,
 ): Promise<Json> {
-  if (args.path !== undefined) return measureByPath(roots, args);
+  await checkpoint(signal);
+  if (args.path !== undefined) return measureByPath(roots, args, signal);
   if (args.project === undefined) {
     throw new ToolError(
       'invalid-arguments',
@@ -249,6 +254,7 @@ export async function measureComponent(
     );
   }
   const { source, loaded } = await openPackage(roots, args);
+  await checkpoint(signal);
   const type = typeWithComponent(source.spec, args.type);
   const containerId = await containerIdOf(roots, args.project, args.container);
   const fonts = loaded!.fonts ?? builtinFontBook();

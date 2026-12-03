@@ -740,3 +740,77 @@ describe('the reference of a deleted container (#2934)', () => {
     expect(error.message).not.toContain('deleted');
   });
 });
+
+// Stage #3560, decision 10 (BL3): a render draws only the container it was asked for. The whole batch still runs, but
+// what another container's operations build never changes the pixels of the drawn one.
+describe('a render draws only its container (#3560)', () => {
+  const OTHER = {
+    op: 'add_container',
+    as: '$other',
+    width: 300,
+    height: 200,
+    background: '#E3F2FD',
+  };
+  const OTHER_BUTTON = (label: string) => ({
+    op: 'create_marking',
+    as: '$otherButton',
+    container: '$other',
+    rect: { x: 10, y: 10, width: 120, height: 40 },
+    annotation: { type: 'lib/btn', values: { label } },
+  });
+  const WITH_OTHER = [SCREEN, OTHER, BUTTON_OP(), OTHER_BUTTON('Elsewhere')];
+
+  it('render_container of a batch that also fills another container equals the one from its own operations', async () => {
+    const own = ok(
+      await call('render_container', {
+        project: 'telas',
+        ref: '$screen',
+        operations: BATCH,
+      }),
+    );
+    const both = ok(
+      await call('render_container', {
+        project: 'telas',
+        ref: '$screen',
+        operations: WITH_OTHER,
+      }),
+    );
+    expect(both.image).toBe(own.image);
+    // The other container is still drawn when it is the one asked for.
+    const other = ok(
+      await call('render_container', {
+        project: 'telas',
+        ref: '$other',
+        operations: WITH_OTHER,
+      }),
+    );
+    expect(other.image).not.toBe(own.image);
+    expect(pixel(await raster(other), 20, 20)).toEqual([255, 255, 255]);
+  });
+
+  it('render_marking of a batch that also fills another container equals the one from its own operations', async () => {
+    const own = ok(
+      await call('render_marking', {
+        project: 'telas',
+        ref: '$button',
+        operations: BATCH,
+      }),
+    );
+    const both = ok(
+      await call('render_marking', {
+        project: 'telas',
+        ref: '$button',
+        operations: WITH_OTHER,
+      }),
+    );
+    expect(both.image).toBe(own.image);
+    const elsewhere = ok(
+      await call('render_marking', {
+        project: 'telas',
+        ref: '$otherButton',
+        operations: WITH_OTHER,
+      }),
+    );
+    expect(elsewhere.json).toMatchObject({ width: 120, height: 40 });
+  });
+});

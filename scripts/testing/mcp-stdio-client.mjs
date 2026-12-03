@@ -17,6 +17,13 @@
 //     {"urlCheck": {url, head, get, sameAsImage}} (sameAsImage compares the bytes of the GET with those of the
 //     response's image; null if there is no image; on a fetch failure, {url, error}).
 //
+// Time and cancellation (stage #3560):
+//   - each call's elapsed time goes to stderr as `time <tool> <ms> ms` (stdout keeps its format);
+//   - a call may carry `"timeoutMs": <positive integer>`: past it, the client sends
+//     `notifications/cancelled` for that request, prints {"cancelled": true, "afterMs": <n>} in place
+//     of the response and goes on to the next call (the server stops the work and keeps answering).
+//     A call without `timeoutMs` waits for the response as before.
+//
 // <calls.json> is a list: {"list":true} shows the tools and the schemas; each
 // {"name":"<tool>","args":{...}} calls a tool, in order. A call may carry `"save": "<file name>"`:
 // its image is written as IMGDIR/<file name> (a second image of the same response, as
@@ -148,6 +155,13 @@ function imageFile(call, index, ext, id) {
 }
 
 for (const call of calls) {
+  if (
+    call.timeoutMs !== undefined &&
+    !(Number.isInteger(call.timeoutMs) && call.timeoutMs > 0)
+  )
+    fail(
+      `invalid "timeoutMs" ${JSON.stringify(call.timeoutMs)}: use a positive integer (milliseconds)`,
+    );
   if (call.save !== undefined && !validSave(call.save))
     fail(
       `invalid "save" ${JSON.stringify(call.save)}: use a file name, with no "/", "\\" or ".."`,
@@ -198,14 +212,36 @@ server.stdout.on('data', (chunk) => {
 });
 
 const send = (message) => server.stdin.write(JSON.stringify(message) + '\n');
-const request = (method, params) =>
+/**
+ * Sends a request and waits for its response. With `timeoutMs`, an unanswered request is cancelled:
+ * the client sends `notifications/cancelled`, forgets the request (a late response is ignored) and
+ * resolves {cancelled: true, afterMs}.
+ */
+const request = (method, params, timeoutMs) =>
   new Promise((resolve, reject) => {
     if (exited) {
       reject(new Error(exited));
       return;
     }
     const id = ++lastId;
-    pending.set(id, { resolve, reject });
+    const started = Date.now();
+    let timer = null;
+    const done = (fn) => (value) => {
+      if (timer) clearTimeout(timer);
+      fn(value);
+    };
+    pending.set(id, { resolve: done(resolve), reject: done(reject) });
+    if (timeoutMs !== undefined) {
+      timer = setTimeout(() => {
+        pending.delete(id);
+        send({
+          jsonrpc: '2.0',
+          method: 'notifications/cancelled',
+          params: { requestId: id, reason: `client timeout after ${timeoutMs} ms` },
+        });
+        resolve({ cancelled: true, afterMs: Date.now() - started });
+      }, timeoutMs);
+    }
     send({ jsonrpc: '2.0', id, method, params });
   });
 
@@ -224,11 +260,21 @@ console.log('=== instructions');
 console.log(init.result?.instructions ?? '(no instructions)');
 
 for (const call of calls) {
+  const started = Date.now();
   const response = call.list
-    ? await request('tools/list', {})
-    : await request('tools/call', { name: call.name, arguments: call.args ?? {} });
+    ? await request('tools/list', {}, call.timeoutMs)
+    : await request(
+        'tools/call',
+        { name: call.name, arguments: call.args ?? {} },
+        call.timeoutMs,
+      );
+  console.error(
+    `time ${call.list ? 'tools/list' : call.name} ${Date.now() - started} ms`,
+  );
   let out;
-  if (response.error) {
+  if (response.cancelled) {
+    out = { cancelled: true, afterMs: response.afterMs };
+  } else if (response.error) {
     out = response.error;
   } else if (call.list) {
     out = response.result.tools.map((t) => ({
