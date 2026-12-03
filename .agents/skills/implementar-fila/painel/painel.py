@@ -1477,10 +1477,14 @@ def find_canary(meta, cid):
     return None
 
 
+def tool_model(name):  # a Claude family or a runner tool id (canary D)
+    return name in MODEL_LADDER or bool(TOOL_ID_RE.fullmatch(name))
+
+
 def parse_de(text):
     """`(model family, effort)` of a `de="<model> <effort>"`; code 2 for anything else."""
     words = (text or "").split()
-    if len(words) != 2 or model_family(words[0]) not in MODEL_LADDER or words[1] not in EFFORTS:
+    if len(words) != 2 or not tool_model(model_family(words[0])) or words[1] not in EFFORTS:
         raise Erro(f"invalid de '{text}' (use de=\"<model> <effort>\", like \"Sonnet medium\")")
     return model_family(words[0]), words[1]
 
@@ -1507,7 +1511,9 @@ def canary_config(pairs):
         raise Erro("falta modelo= or esforco=: a canary changes at least one of them")
     de_model, de_effort = parse_de(pairs["de"])
     modelo = model_family(pairs["modelo"]) if "modelo" in pairs else de_model
-    validate_choice("modelo", modelo, MODEL_LADDER)
+    for m in (de_model, modelo):  # a runner tool id is only for canary D's role
+        if pairs["papel"] != "fase" or not tool_model(m):
+            validate_choice("modelo", m, MODEL_LADDER)
     esforco = pairs.get("esforco", de_effort)
     validate_choice("esforco", esforco, EFFORTS)
     if (modelo, esforco) == (de_model, de_effort):
@@ -1816,7 +1822,8 @@ def canary_use(a):
             raise Erro(f"unknown field '{k}'; valid: modelo, esforco")
     want = (model_family(pairs["modelo"]), pairs["esforco"])
     validate_choice("papel", papel, RULER_KINDS)
-    validate_choice("modelo", want[0], MODEL_LADDER)
+    if papel != "fase" or not tool_model(want[0]):
+        validate_choice("modelo", want[0], MODEL_LADDER)
     validate_choice("esforco", want[1], EFFORTS)
     q, m = load(a.dir, "queue"), load(a.dir, "meta")
     meta = m[0] if m else {}
@@ -4787,6 +4794,13 @@ def brief_cli_effort(job_effort, map_effort):
     return map_effort
 
 
+def brief_lower_effort(cli_effort, wanted):
+    """`--effort` (runner canary D) only lowers `cli_effort`; a higher value is a usage error."""
+    if wanted and (cli_effort not in EFFORTS or EFFORTS.index(wanted) > EFFORTS.index(cli_effort)):
+        raise Erro(f"--effort {wanted} is above cli_effort {cli_effort}: it may only lower it")
+    return wanted or cli_effort
+
+
 def brief_mcp_rc(job, plan):
     """`yes` only for the last ficha phase of a row whose `mcp=` does not opt out; a `fix` is never `yes`."""
     if job.get("kind") != "phase":
@@ -4853,7 +4867,7 @@ def cmd_brief(a):
         f"tier: {job.get('tier', '')}",
         f"effort: {effort}",
         f"model: {tool_model_for_tier(tool_entry, job.get('tier', ''))}",
-        f"cli_effort: {brief_cli_effort(effort, map_effort)}",
+        f"cli_effort: {brief_lower_effort(brief_cli_effort(effort, map_effort), a.effort)}",
         f"lease_ttl_minutes: {lease_ttl_minutes(queue_cfg, job, tool_entry)}",
     ]
     lines += brief_budget_lines(tool_entry)
@@ -7492,6 +7506,7 @@ def build_parser():
     sp.add_argument("job", metavar="job-id", help="job id, e.g. 301-phase-P1")
     sp.add_argument("--tool", required=True, help="tool id from config/tools.json (its `runner` object is printed)")
     sp.add_argument("--review", choices=EFFORTS, default=None, help="force the review line to /code-review <level>")
+    sp.add_argument("--effort", choices=EFFORTS, default=None, help="runner canary: lowers cli_effort to this level (never raises)")
     sp.set_defaults(fn=cmd_brief)
     sp = sub.add_parser("pin", help="pins or unpins a stage to a specific tool (writes toolPin and logs)")
     sp.add_argument("dir", metavar="state-dir", help="folder containing queue.json, meta.json, and log.json")

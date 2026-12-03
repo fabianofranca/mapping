@@ -9,7 +9,7 @@ const SKILL = readFileSync('.claude/skills/implementar-fila/SKILL.md', 'utf8');
 const STAGE = section(SKILL, '## 3. Per stage');
 const CANARIES = between(
   STAGE,
-  '**Canaries B and C**',
+  '**Canaries B, C and D**',
   '**Child that waits for the coordinator**',
 );
 const PAINEL = '.claude/skills/implementar-fila/painel/painel.py';
