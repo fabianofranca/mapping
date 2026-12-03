@@ -1,12 +1,12 @@
 ---
 name: queue-runner
-description: 'The step by step of a runner session of the fabianofranca/mapping queue: one job (a phase or a fix) driven through the second harness''s headless CLI by the private script, from attaching the repository and the early push to the audit, the gates, the review, the PR, the CI wait, the merge and the outcome notice. Use when the session was created by the queue coordinator with a message that starts "Runner job <job-id>" and carries a job hand-off block; never for a session that is not a runner job.'
+description: 'The step by step of a runner session of the fabianofranca/mapping queue: one job (a phase or a fix) driven through the second harness''s headless CLI by the private script, from attaching the repository and the early push to the audit, the gates, the review, the PR, the CI wait, the merge wait (the coordinator merges) and the outcome notice. Use when the session was created by the queue coordinator with a message that starts "Runner job <job-id>" and carries a job hand-off block; never for a session that is not a runner job.'
 compatibility: Requires git, gh (REST API via gh api), Node.js (npm ci and the scripts of scripts/ci), and the private script of the second harness (its path is the runner_script line of the job hand-off block). Needs session actions (spawn-subagent, read-session, message-session) and scheduled wake-ups (schedule-wakeup).
 ---
 
 # Queue runner
 
-This session is **one runner job** of the queue: a `phase` or a `fix` that the coordinator pinned to the second harness. The runner does not write code itself: it prepares the worktree, hands the work to the harness's headless CLI through the private script, checks the result, and does every GitHub write of the job. The why of each rule is in [`docs/WORKER-PROTOCOL.md`](../../../docs/WORKER-PROTOCOL.md); what is here is the order of the steps, and the protocol is not repeated.
+This session is **one runner job** of the queue: a `phase` or a `fix` that the coordinator pinned to the second harness. The runner does not write code itself: it prepares the worktree, hands the work to the harness's headless CLI through the private script, checks the result, and does every GitHub write of the job except the merge of its PR, which the coordinator does. The why of each rule is in [`docs/WORKER-PROTOCOL.md`](../../../docs/WORKER-PROTOCOL.md); what is here is the order of the steps, and the protocol is not repeated.
 
 GitHub operations use `gh api` REST (no GraphQL, no porcelain commands). The runner never attaches the queue store and never writes it: the coordinator writes every board record.
 
@@ -51,7 +51,7 @@ In the clone, read `docs/WORKER-PROTOCOL.md`, this file and `AGENTS.md`. Nothing
 
 ### 3. Started
 
-Send the coordinator `Runner <job-id>: started` (`message-session`, to the target of "The milestone notices"; check `status: delivered`, and repeat once without it). It has already claimed the job with this session's id.
+Send the coordinator `Runner <job-id>: started` (`message-session`, to the target of "The milestone notices"; the retry rule of "The milestone notices" covers a denied or undelivered send). It has already claimed the job with this session's id.
 
 ### 4. Worktree and early push
 
@@ -100,13 +100,25 @@ A usage error (exit 2) is the runner's mistake: fix the arguments and run again 
 
 ### 8. Review
 
-When `review` is `none`, the review does not apply (`review not applicable` in the PR and the notice). Otherwise, start a Sonnet subagent at the job's `effort` (`spawn-subagent`) that runs `/code-review <level>` on `git diff origin/<epic>...HEAD` in the worktree (the run's work is already committed locally by step 7; an empty diff is a mistake to fix, never a clean review), before the push, with neither `--comment` nor `--fix`. It returns only the confirmed findings (a defect confirmed by reading the code). If there are any, they go back to the CLI in **one** run (a gate cycle: step 6 again with a prompt of the findings, then commit locally again), and the gates run again; the cycle counts against `max_local_gate_cycles`. The line for the PR and the notice is `Review /code-review <level>: N findings, X fixed`.
+When `review` is `none`, the review does not apply (`review not applicable` in the PR and the notice). Otherwise, start a Sonnet subagent at the job's `effort` (`spawn-subagent`) that reviews the phase diff **in the worktree**, before the push. No `/code-review` skill call runs in a runner session, in the main thread or in the subagent: a skill call starts in the session's directory, the private credentials repository, and no subagent can move its working directory for good (the reviews of the first runner jobs read that repository's files instead of the diff, #3737).
+
+The subagent first writes the phase diff and checks it (the run's work is already committed locally by step 7):
+
+```text
+git -C /tmp/runner-wt/<job-id> diff origin/<epic>...HEAD > $HOME/runner-jobs/<job-id>/review.diff
+git -C /tmp/runner-wt/<job-id> rev-parse --show-toplevel    # prints /tmp/runner-wt/<job-id>
+git -C /tmp/runner-wt/<job-id> remote get-url origin        # names fabianofranca/mapping
+```
+
+`review.diff` must be not empty (an empty diff is the runner's mistake to fix, never a clean review), `rev-parse --show-toplevel` must print the worktree, and `remote get-url origin` must name `fabianofranca/mapping`; a check that fails stops the review until the runner fixes it. Every command it runs names the worktree in the same command (`git -C <worktree> …` or `cd <worktree> && …`), and it reads files only by their absolute path under the worktree, except `review.diff` of the job folder.
+
+It then reviews `review.diff` itself, at the depth of the `review` line's level, with the whole files for context, looking for correctness defects, regressions and broken `AGENTS.md` rules. It returns only the confirmed findings (a defect confirmed by reading the code); a finding on a file outside the diff is discarded. If there are any, they go back to the CLI in **one** run (a gate cycle: step 6 again with a prompt of the findings, then commit locally again), and the gates run again; the cycle counts against `max_local_gate_cycles`. The line for the PR and the notice is `Review /code-review <level>: N findings, X fixed`.
 
 ### 9. Commit, push and PR
 
 Commit what is left, if anything, with the session's git identity (no model name in the message) and push the branch. Open the PR with base the epic and title `<code> — <title>` through `gh api repos/fabianofranca/mapping/pulls -X POST`. The body starts with "Parte de #<sub_issue>" and has the usual sections of [`docs/PROCESS.md`](../../../docs/PROCESS.md) (Summary, How to test, Decisions made, DS impact, Agent impact), the review line when it applies, and a **"Runner audit"** section with the audit summary line of the last run (`audit-<n>.txt`) and the `usage` string of the last summary. When `mcp_rc` is `yes`, put the label `mcp-rc` on the PR (`gh api repos/fabianofranca/mapping/issues/<pr>/labels -X POST -f 'labels[]=mcp-rc'`); when it is `no`, put none.
 
-Send the coordinator `Runner <job-id>: pr <n>` (to the target of "The milestone notices").
+Send the coordinator `Runner <job-id>: pr <n>` (to the target of "The milestone notices", with its retry rule of "The milestone notices").
 
 ### 10. CI wait
 
@@ -116,17 +128,29 @@ Never end the turn waiting for CI without a wake-up. Schedule one with `schedule
 gh api "repos/fabianofranca/mapping/commits/$(gh api repos/fabianofranca/mapping/pulls/<n> --jq .head.sha)/check-runs?per_page=100" > <job-dir>/checks.json && node scripts/ci/ciStatus.mjs --checks <job-dir>/checks.json
 ```
 
-The line is `ci=<green|red|running|none> sha=… failed=… pending=…`. `green`: send `Runner <job-id>: ci green` (to the target of "The milestone notices") and go to step 11. `running`: schedule the next wake-up. `red`: save the tail of each failed job's log (the CLI's sandbox has no network): for each id in `failed=`, `gh api repos/fabianofranca/mapping/actions/jobs/<check run id>/logs | tail -n 80 > <job-dir>/ci-<n>.log` (the check run's `id` in `checks.json` is the job id), and put those tails in the next prompt (step 6, with the scope statement); the review is not repeated; commit, push and restart the wait. At most `budget.max_ci_fix_commits` such commits; after that send `failed` with the note `ci red after <k> fixes`. The commits whose CI was red are counted for the notice (`CI red after PR: <k>`; a rerun that turned green does not count). A run with `ci=none` ~10 min after the push, or a run stuck in the queue, is reported to the coordinator, never worked around: no closing and reopening of the PR, no empty commit.
+The line is `ci=<green|red|running|none> sha=… failed=… pending=…`. `green`: send `Runner <job-id>: ci green` (to the target of "The milestone notices", with the retry rule of "The milestone notices") and go to step 11, the merge wait: the coordinator merges the PR. `running`: schedule the next wake-up. `red`: save the tail of each failed job's log (the CLI's sandbox has no network): for each id in `failed=`, `gh api repos/fabianofranca/mapping/actions/jobs/<check run id>/logs | tail -n 80 > <job-dir>/ci-<n>.log` (the check run's `id` in `checks.json` is the job id), and put those tails in the next prompt (step 6, with the scope statement); the review is not repeated; commit, push and restart the wait. At most `budget.max_ci_fix_commits` such commits; after that send `failed` with the note `ci red after <k> fixes`. The commits whose CI was red are counted for the notice (`CI red after PR: <k>`; a rerun that turned green does not count). A run with `ci=none` ~10 min after the push, or a run stuck in the queue, is reported to the coordinator, never worked around: no closing and reopening of the PR, no empty commit.
 
-At every wake-up, also check the clock: at `budget.max_session_hours` since the start, hand over (below) instead of waiting longer.
+At every wake-up, also check the clock: at `budget.max_session_hours` since the start, hand over (below) instead of waiting longer, except in the merge wait of step 11.
 
-### 11. Merge and sub-issue
+### 11. Merge wait and sub-issue
 
-With green CI, merge the PR into the epic with `gh api repos/fabianofranca/mapping/pulls/<n>/merge -X PUT -f merge_method=merge` (`squash` when `git log --format=%s origin/<epic>..HEAD` has a `WIP <código>: passagem por contexto` commit, so the red commit does not enter the epic history). When the epic moved and the PR conflicts, `git fetch origin` and `git merge origin/<epic>` (never rebase), run the gates by step 6, push and restart the CI wait. After the merge, tick the sub-issue's checkboxes and close it as completed: save the body (`gh api repos/fabianofranca/mapping/issues/<sub_issue> --jq .body > <job-dir>/body.md`), tick only the `## Checklist` section (`sed -i '/^## Checklist/,/^## /{s/^- \[ \]/- [x]/}' <job-dir>/body.md`; untick by hand an item the job did not do), check with `diff` that nothing outside the checkboxes changed (the **Testador** section is the coordinator's and is never edited), then `gh api repos/fabianofranca/mapping/issues/<sub_issue> -X PATCH -F body=@<job-dir>/body.md -f state=closed -f state_reason=completed`.
+The runner never calls the merge endpoint (`pulls/<n>/merge`), for any reason, a conflict included: the coordinator merges the PR into the epic at the `ci green` notice, and the runner waits for it. Schedule a `schedule-wakeup` 4 min later and then every 8 min; each wake-up reads the PR:
+
+```text
+gh api repos/fabianofranca/mapping/pulls/<n> --jq '[.merged, .state, .mergeable_state] | @tsv'
+```
+
+- `merged` true: tick the sub-issue's checkboxes and close it as completed, then the outcome `done` (step 12). Save the body (`gh api repos/fabianofranca/mapping/issues/<sub_issue> --jq .body > <job-dir>/body.md`), tick only the `## Checklist` section (`sed -i '/^## Checklist/,/^## /{s/^- \[ \]/- [x]/}' <job-dir>/body.md`; untick by hand an item the job did not do), check with `diff` that nothing outside the checkboxes changed (the **Testador** section is the coordinator's and is never edited), then `gh api repos/fabianofranca/mapping/issues/<sub_issue> -X PATCH -F body=@<job-dir>/body.md -f state=closed -f state_reason=completed`.
+- `mergeable_state` `dirty` (the epic moved and the PR conflicts): `git fetch origin` and `git merge origin/<epic>` (never rebase), run the gates by step 6, push, and go back to the CI wait of step 10; its next `ci green` starts a new merge wait.
+- `state` `closed` with `merged` false (someone closed the PR without merging it): no merge will come, so the runner does not wait for the 90 min: send the outcome `failed` with the note `PR closed without merge: PR <n>`, push nothing new and go to step 12.
+- `mergeable_state` `unknown` (GitHub computes it lazily): read the PR again a minute later (a 1 min `schedule-wakeup`), up to 3 times, without restarting the 30 and 90 min counts, before treating it as "otherwise".
+- Otherwise wait. 30 min after the `ci green` notice with no merge, re-send `ci green` once: it is a separate notice with its own single retry (the retry rule of "The milestone notices"), and a failed re-send is not commented on the sub-issue (the first `ci green` already was, if it failed). 90 min after it, with no merge, send the outcome `failed` with the note `merge not done: PR <n>`: push nothing new and go to step 12.
+
+The `budget.max_session_hours` clock brings no handoff during the merge wait (no CLI work is left): the 90 min bound it.
 
 ### 12. Outcome notice and cleanup
 
-Send the coordinator **one line** (`message-session`, to the target of "The milestone notices"; check `status: delivered`; repeat once; if it still fails, comment "Aviso não entregue: <text>" on the sub-issue):
+Send the coordinator **one line** (`message-session`, to the target of "The milestone notices", with the retry rule of "The milestone notices"; a second failure comments "Aviso não entregue: <text>" on the sub-issue):
 
 ```text
 Runner <job-id>: <outcome>; PR <link|none>; audit <ok|failed: <reason>>; review <N> findings, <X> fixed|review not applicable; CI red after PR: <k>; gate cycles: <k>; token <unchanged|re-encrypted>; usage <the --usage string>; context <n>k
@@ -138,15 +162,17 @@ Every outcome, a `failed` and a `handoff` included, ends through this step: the 
 
 ## The milestone notices
 
-The runner sends one-line notices only at these points: `started` (step 3), `pr <n>` (step 9), `ci green` (step 10) and the outcome (step 12), each as `Runner <job-id>: <text>`. It sends nothing else (no progress, no questions to the owner): a product doubt the plan does not settle is a `failed` with the doubt as its note, and the coordinator decides.
+The runner sends one-line notices only at these points: `started` (step 3), `pr <n>` (step 9), `ci green` (step 10, and again from the merge wait of step 11) and the outcome (step 12), each as `Runner <job-id>: <text>`. It sends nothing else (no progress, no questions to the owner): a product doubt the plan does not settle is a `failed` with the doubt as its note, and the coordinator decides.
 
-**The notice target.** The id on the `Coordinator: <id>` line of the spawn message is the one the job was born with, and the coordinator is replaced about every hour (bug #2704): at the switch the old coordinator writes ` · replaced by <new id>` at the end of its own session title. So before every notice (`started`, `pr <n>`, `ci green`, the outcome) the runner reads the `title` of the id it holds with `read-session`; a title that ends with `replaced by <id>` sends it to that id, and it repeats the reading there, up to 8 hops; the last id is the target and the one the runner keeps for the next notice. The same reading gives the session's status. A notice to an archived coordinator gets `status: delivered` and is lost, so with the last id archived, no live id after the 8 hops or the reading itself failing (repeat it once), the notice goes through the "Aviso não entregue:" path of step 12 (a comment on the sub-issue). The runner reads only the session of the coordinator, never the queue store: it still never attaches it.
+**The notice target.** The id on the `Coordinator: <id>` line of the spawn message is the one the job was born with, and the coordinator is replaced about every hour (bug #2704): at the switch the old coordinator writes ` · replaced by <new id>` at the end of its own session title. So before every notice (`started`, `pr <n>`, `ci green`, the outcome) the runner reads the `title` of the id it holds with `read-session`; a title that ends with `replaced by <id>` sends it to that id, and it repeats the reading there, up to 8 hops; the last id is the target and the one the runner keeps for the next notice. The same reading gives the session's status. A notice to an archived coordinator gets `status: delivered` and is lost, so with the last id archived, no live id after the 8 hops or the reading itself failing (repeat it once), the notice goes through the "Aviso não entregue:" path below (a comment on the sub-issue). The runner reads only the session of the coordinator, never the queue store: it still never attaches it.
+
+**The retry rule.** Every notice (`started`, `pr <n>`, `ci green`, the outcome) is retried once, after the target is read again: a send that is denied (a permission or classifier denial) or does not return `status: delivered` makes the runner read the target again from the id it holds (the same `read-session` reading: the title, a trailing `replaced by <id>`, up to 8 hops), because the first send may have gone to a coordinator that was replaced a moment before, and send **once** more to the target it finds. A second denial or failure goes through the "Aviso não entregue: <the notice line>" comment on the sub-issue. Never a third send. After an undelivered `started`, `pr <n>` or `ci green` the job goes on (the coordinator's hourly check covers it).
 
 ## Outcomes
 
-- **`done`**: the PR is merged into the epic, the sub-issue is closed.
-- **`failed`**: the notes above (`audit: <reason>`, `sign-in failed`, `run failed: <reason>`, `gate cycles exhausted: <step>`, `ci red after <k> fixes`, `github write refused: <call>`, `brief incomplete`). Push nothing new after the failure is known; whatever is already pushed stays. The coordinator counts the attempt and decides the retry; an audit failure and a sign-in failure stop in `esperando dono`.
-- **`handoff`**: at `budget.max_session_hours` since the start (checked after each run and at each wake-up), stop new work, commit what is done with the message `WIP <code>: passagem por contexto` (even with the gates red), push it, comment on the sub-issue a text that starts with `Handoff of <job-id>:` with the branch, the commit, what is done, what is missing and the next step, and send the notice with the outcome `handoff`. With the PR already open, the commit is pushed to it and the notice names it. The coordinator creates the successor with the `Resume:` line.
+- **`done`**: the PR is merged into the epic by the coordinator and the sub-issue is closed by the runner.
+- **`failed`**: the notes above (`audit: <reason>`, `sign-in failed`, `run failed: <reason>`, `gate cycles exhausted: <step>`, `ci red after <k> fixes`, `github write refused: <call>`, `merge not done: PR <n>`, `PR closed without merge: PR <n>`, `brief incomplete`). Push nothing new after the failure is known; whatever is already pushed stays. The coordinator counts the attempt and decides the retry; an audit failure and a sign-in failure stop in `esperando dono`. `merge not done: PR <n>` is 90 min with the green PR still unmerged (step 11): the coordinator merges a green PR, the sub-issue is closed and the outcome becomes `done`, with no attempt counted.
+- **`handoff`**: at `budget.max_session_hours` since the start (checked after each run and at each wake-up, except in the merge wait of step 11), stop new work, commit what is done with the message `WIP <code>: passagem por contexto` (even with the gates red), push it, comment on the sub-issue a text that starts with `Handoff of <job-id>:` with the branch, the commit, what is done, what is missing and the next step, and send the notice with the outcome `handoff`. With the PR already open, the commit is pushed to it and the notice names it. The coordinator creates the successor with the `Resume:` line.
 
 ## The token rule
 
@@ -157,5 +183,6 @@ The private script re-encrypts the sign-in token when it changed. The runner **o
 - Attach, read or write the queue store, or write any board record (`painel.py` is the coordinator's).
 - Run the CLI's checks, git or network commands inside the CLI, or give it a bypass: the audit fails closed on any of them.
 - Edit `.github/workflows/`, `.claude/settings.json`, the allowlists or the **Testador** section of the sub-issue; add an `extra_allowed_tools` entry; delete a branch.
+- Merge a PR (any `pulls/<n>/merge` call), even on a conflict: the coordinator merges the runner's PR into the epic.
 - Rebase, force push, push an empty commit, or close and reopen a PR to run its CI.
 - Comment anywhere but its own PR and sub-issue.
