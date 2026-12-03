@@ -7,6 +7,7 @@ import { initShaper } from './image/harfbuzz';
 import { ImageServer } from './imageServer';
 import { runMergeDriver } from './mergeDriver';
 import { scratchOverlap } from './paths';
+import { createInflightTracker, type InflightTracker } from './inflight';
 import { whenWritesDone } from './proposalStore';
 import { runPlugin } from './pluginRunner';
 import { createServer } from './server';
@@ -55,19 +56,23 @@ async function checkPluginRunner(): Promise<number> {
 
 /**
  * The stdio transport does not watch for the end of stdin (stage #3560, decision 12): when the client is gone (its
- * process ended or closed the pipe) nobody reads the answers, so the server exits with code 0. A proposal write in
- * progress finishes first, so no proposal is left half written; the local image server, if it started, would
+ * process ended or closed the pipe) nobody reads the answers, so the server exits with code 0. The requests already
+ * received are answered first (a client that pipes its calls and closes stdin still gets them) and a proposal write
+ * in progress finishes, so no proposal is left half written; the local image server, if it started, would
  * otherwise keep the process alive.
  */
-function exitWhenStdinEnds(): void {
+function exitWhenStdinEnds(inflight: InflightTracker): void {
   let leaving = false;
   const leave = () => {
     if (leaving) return;
     leaving = true;
-    void whenWritesDone().then(() => {
-      process.stderr.write('mapping-mcp: client disconnected\n');
-      process.exit(0);
-    });
+    void inflight
+      .whenIdle()
+      .then(() => whenWritesDone())
+      .then(() => {
+        process.stderr.write('mapping-mcp: client disconnected\n');
+        process.exit(0);
+      });
   };
   process.stdin.once('end', leave);
   process.stdin.once('close', leave);
@@ -137,8 +142,19 @@ async function main(): Promise<void> {
     process.stderr.write(`mapping-mcp: ${failure ?? 'stdio transport closed'}\n`);
     process.exit(1);
   };
-  exitWhenStdinEnds();
+  const inflight = createInflightTracker();
+  exitWhenStdinEnds(inflight);
   await server.connect(transport);
+  const deliver = transport.onmessage;
+  transport.onmessage = (message, extra) => {
+    inflight.received(message);
+    deliver?.(message, extra);
+  };
+  const send = transport.send.bind(transport);
+  transport.send = async (message, options) => {
+    await send(message, options);
+    inflight.sent(message);
+  };
 }
 
 main().catch((error: unknown) => {
