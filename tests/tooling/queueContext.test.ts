@@ -194,6 +194,12 @@ describe('painel.py context — usage errors and by-hand tokens (CL2, decision 6
     expect(readFileSync(path.join(dir, 'meta.json'), 'utf8')).toBe(antes);
   });
 
+  it('bad <tokens> without a threshold names the tokens, not the missing flag', () => {
+    const r = ctx(['context', dir, '55%']);
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain('tokens needs an integer');
+  });
+
   it('context <tokens> --threshold writes the source manual, the limit, and show flags the by-hand measure', () => {
     ok(['context', dir, '200000', '--threshold', THRESHOLD]);
     expect(meta().contextTokens).toBe(200_000);

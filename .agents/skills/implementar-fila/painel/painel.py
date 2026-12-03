@@ -2055,11 +2055,12 @@ def context_request(a):
         raise Erro("--fonte não vale com --medir (a fonte vem do script)")
     if not a.medir and a.fonte not in (None, "get_session"):
         raise Erro(f"--fonte só aceita get_session, veio '{a.fonte}'")
+    tokens = None if a.medir else check_tokens(a.tokens)  # the tokens first: a bad number is the first error to show
     threshold = context_threshold(a)
     if a.medir:
         values = measure_context(threshold)
         return int(values["contexto"]), int(values["limit"]), values.get("fonte", "sessao"), values
-    return check_tokens(a.tokens), min(COORDINATOR_CEILING, threshold - AUTOCOMPACT_MARGIN), a.fonte or "manual", None
+    return tokens, min(COORDINATOR_CEILING, threshold - AUTOCOMPACT_MARGIN), a.fonte or "manual", None
 
 
 def check_tokens(raw):
