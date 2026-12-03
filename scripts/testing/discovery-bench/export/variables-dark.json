@@ -1,0 +1,252 @@
+{
+  "color": {
+    "$type": "color",
+    "$description": "Colors of the components.",
+    "surface": {
+      "base": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.0902,
+            0.0941,
+            0.1098
+          ],
+          "hex": "#17181c"
+        }
+      },
+      "raised": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.1647,
+            0.1765,
+            0.2039
+          ],
+          "hex": "#2a2d34"
+        }
+      }
+    },
+    "text": {
+      "primary": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.9255,
+            0.9294,
+            0.9373
+          ],
+          "hex": "#ecedef"
+        }
+      },
+      "secondary": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.6627,
+            0.6824,
+            0.7333
+          ],
+          "hex": "#a9aebb"
+        }
+      }
+    },
+    "border": {
+      "subtle": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.2275,
+            0.2431,
+            0.2824
+          ],
+          "hex": "#3a3e48"
+        }
+      }
+    },
+    "neutral": {
+      "background": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.2275,
+            0.2431,
+            0.2824
+          ],
+          "hex": "#3a3e48"
+        }
+      },
+      "text": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.8941,
+            0.9059,
+            0.9255
+          ],
+          "hex": "#e4e7ec"
+        }
+      }
+    },
+    "accent": {
+      "background": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.1137,
+            0.2275,
+            0.4314
+          ],
+          "hex": "#1d3a6e"
+        }
+      },
+      "text": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.7961,
+            0.8627,
+            1
+          ],
+          "hex": "#cbdcff"
+        }
+      }
+    },
+    "badge": {
+      "background": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            1,
+            0.5412,
+            0.502
+          ],
+          "hex": "#ff8a80"
+        }
+      }
+    },
+    "toolbar": {
+      "background": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.1333,
+            0.1451,
+            0.1725
+          ],
+          "hex": "#22252c"
+        }
+      }
+    },
+    "chip": {
+      "background": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.1804,
+            0.2039,
+            0.251
+          ],
+          "hex": "#2e3440"
+        }
+      },
+      "text": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.851,
+            0.8863,
+            0.949
+          ],
+          "hex": "#d9e2f2"
+        }
+      }
+    }
+  },
+  "space": {
+    "1": {
+      "$value": {
+        "value": 4,
+        "unit": "px"
+      }
+    },
+    "2": {
+      "$value": {
+        "value": 8,
+        "unit": "px"
+      }
+    },
+    "3": {
+      "$value": {
+        "value": 12,
+        "unit": "px"
+      }
+    },
+    "4": {
+      "$value": {
+        "value": 16,
+        "unit": "px"
+      }
+    },
+    "$type": "dimension"
+  },
+  "radius": {
+    "$type": "dimension",
+    "small": {
+      "$value": {
+        "value": 8,
+        "unit": "px"
+      }
+    },
+    "chip": {
+      "$value": {
+        "value": 16,
+        "unit": "px"
+      }
+    },
+    "pill": {
+      "$value": {
+        "value": 999,
+        "unit": "px"
+      }
+    }
+  },
+  "type": {
+    "$type": "typography",
+    "title": {
+      "$value": {
+        "fontFamily": [
+          "Mapping Sans",
+          "sans-serif"
+        ],
+        "fontSize": {
+          "value": 16,
+          "unit": "px"
+        },
+        "fontWeight": 600,
+        "lineHeight": 1.25,
+        "letterSpacing": {
+          "value": 0,
+          "unit": "px"
+        }
+      }
+    },
+    "caption": {
+      "$value": {
+        "fontFamily": [
+          "Mapping Sans",
+          "sans-serif"
+        ],
+        "fontSize": {
+          "value": 12,
+          "unit": "px"
+        },
+        "fontWeight": 400,
+        "lineHeight": 1.3,
+        "letterSpacing": {
+          "value": 0.2,
+          "unit": "px"
+        }
+      }
+    }
+  }
+}

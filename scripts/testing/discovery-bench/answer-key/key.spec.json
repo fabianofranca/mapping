@@ -1,0 +1,202 @@
+{
+  "format": "mapping-spec",
+  "formatVersion": 28,
+  "id": "key",
+  "name": "Answer key",
+  "version": 1,
+  "tokens": {
+    "modes": [
+      "light",
+      "dark"
+    ],
+    "values": {
+      "color-surface-base": {
+        "light": "#FFFFFF",
+        "dark": "#17181C"
+      },
+      "color-surface-raised": {
+        "light": "#F1F3F6",
+        "dark": "#2A2D34"
+      },
+      "color-text-primary": {
+        "light": "#1B1D22",
+        "dark": "#ECEDEF"
+      },
+      "color-text-secondary": {
+        "light": "#5B6070",
+        "dark": "#A9AEBB"
+      },
+      "color-border-subtle": {
+        "light": "#D5D8DE",
+        "dark": "#3A3E48"
+      },
+      "color-neutral-background": {
+        "light": "#E4E7EC",
+        "dark": "#3A3E48"
+      },
+      "color-neutral-text": {
+        "light": "#1F2430",
+        "dark": "#E4E7EC"
+      },
+      "color-accent-background": {
+        "light": "#D6E4FF",
+        "dark": "#1D3A6E"
+      },
+      "color-accent-text": {
+        "light": "#0B3B8C",
+        "dark": "#CBDCFF"
+      },
+      "color-badge-background": {
+        "light": "#D93025",
+        "dark": "#FF8A80"
+      },
+      "color-toolbar-background": {
+        "light": "#EEF1F6",
+        "dark": "#22252C"
+      },
+      "color-chip-background": {
+        "light": "#EAEFF7",
+        "dark": "#2E3440"
+      },
+      "color-chip-text": {
+        "light": "#23324D",
+        "dark": "#D9E2F2"
+      },
+      "space-1": 4,
+      "space-2": 8,
+      "space-3": 12,
+      "space-4": 16,
+      "radius-small": 8,
+      "radius-chip": 16,
+      "radius-pill": 999
+    }
+  },
+  "layers": [
+    {
+      "id": "parts",
+      "name": "Parts",
+      "color": "#3D7A5F",
+      "annotationTypes": [
+        {
+          "id": "tag",
+          "name": "Tag",
+          "labelField": "label",
+          "component": "components/key-tag.json",
+          "fields": [
+            {
+              "key": "label",
+              "label": "Label",
+              "type": "string",
+              "default": "Tag"
+            },
+            {
+              "key": "tone",
+              "label": "Tone",
+              "type": "enum",
+              "options": [
+                "neutral",
+                "accent"
+              ],
+              "default": "neutral"
+            }
+          ]
+        },
+        {
+          "id": "list-row",
+          "name": "List row",
+          "labelField": "title",
+          "component": "components/key-list-row.json",
+          "fields": [
+            {
+              "key": "initial",
+              "label": "Initial",
+              "type": "string",
+              "default": "A"
+            },
+            {
+              "key": "title",
+              "label": "Title",
+              "type": "string",
+              "default": "Title"
+            },
+            {
+              "key": "subtitle",
+              "label": "Subtitle",
+              "type": "string",
+              "default": "Subtitle"
+            },
+            {
+              "key": "value",
+              "label": "Value",
+              "type": "string",
+              "default": "0"
+            }
+          ]
+        },
+        {
+          "id": "toolbar",
+          "name": "Toolbar",
+          "labelField": "title",
+          "component": "components/key-toolbar.json",
+          "fields": [
+            {
+              "key": "title",
+              "label": "Title",
+              "type": "string",
+              "default": "Title"
+            },
+            {
+              "key": "action",
+              "label": "Action",
+              "type": "string",
+              "default": "Action"
+            }
+          ]
+        },
+        {
+          "id": "chip-group",
+          "name": "Chip group",
+          "component": "components/key-chip-group.json",
+          "fields": [
+            {
+              "key": "chip1",
+              "label": "Chip 1",
+              "type": "string",
+              "default": "Chip"
+            },
+            {
+              "key": "chip2",
+              "label": "Chip 2",
+              "type": "string",
+              "default": "Chip"
+            },
+            {
+              "key": "chip3",
+              "label": "Chip 3",
+              "type": "string",
+              "default": "Chip"
+            },
+            {
+              "key": "chip4",
+              "label": "Chip 4",
+              "type": "string",
+              "default": "Chip"
+            },
+            {
+              "key": "chip5",
+              "label": "Chip 5",
+              "type": "string",
+              "default": "Chip"
+            },
+            {
+              "key": "chip6",
+              "label": "Chip 6",
+              "type": "string",
+              "default": "Chip"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,64 @@
+{
+  "id": "3:1",
+  "name": "Toolbar",
+  "type": "component",
+  "properties": {
+    "title": { "type": "text", "default": "Title" },
+    "action": { "type": "text", "default": "Action" }
+  },
+  "layout": {
+    "direction": "horizontal",
+    "padding": { "top": 0, "right": 16, "bottom": 0, "left": 16 },
+    "mainAlign": "space-between",
+    "crossAlign": "center"
+  },
+  "sizing": { "horizontal": "fixed", "vertical": "fixed" },
+  "width": 360,
+  "height": 56,
+  "clipContent": true,
+  "fills": [{ "type": "solid", "variable": "color.toolbar.background" }],
+  "children": [
+    {
+      "id": "3:2",
+      "name": "title",
+      "type": "text",
+      "bind": { "characters": "title" },
+      "characters": "Title",
+      "sizing": { "horizontal": "hug", "vertical": "hug" },
+      "fills": [{ "type": "solid", "variable": "color.text.primary" }],
+      "textStyle": { "fontFamily": "Mapping Sans", "fontSize": 18, "fontWeight": 600, "lineHeight": 1.25 }
+    },
+    {
+      "id": "3:3",
+      "name": "spacer",
+      "type": "rectangle",
+      "sizing": { "horizontal": "fill", "vertical": "fixed" },
+      "layoutGrow": 1,
+      "minWidth": 8,
+      "height": 1,
+      "fills": []
+    },
+    {
+      "id": "3:4",
+      "name": "action",
+      "type": "text",
+      "bind": { "characters": "action" },
+      "characters": "Action",
+      "sizing": { "horizontal": "hug", "vertical": "hug" },
+      "fills": [{ "type": "solid", "variable": "color.accent.text" }],
+      "textStyle": { "fontFamily": "Mapping Sans", "fontSize": 14, "fontWeight": 600, "lineHeight": 1.25 }
+    },
+    {
+      "id": "3:5",
+      "name": "badge",
+      "type": "ellipse",
+      "position": "absolute",
+      "x": 336,
+      "y": -3,
+      "sizing": { "horizontal": "fixed", "vertical": "fixed" },
+      "width": 12,
+      "height": 12,
+      "fills": [{ "type": "solid", "variable": "color.badge.background" }]
+    }
+  ]
+}

@@ -1,0 +1,56 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "toolbar",
+  "name": "Toolbar",
+  "size": { "width": 360, "height": 56 },
+  "minSize": { "width": 200, "height": 56 },
+  "sizing": { "width": 360, "height": 56 },
+  "preview": { "title": "Title", "action": "Action" },
+  "template": {
+    "type": "frame",
+    "name": "toolbar",
+    "layout": { "type": "row", "align": "center", "justify": "space-between", "padding": [0, 16] },
+    "clip": true,
+    "fill": { "$token": "color-toolbar-background" },
+    "children": [
+      {
+        "type": "text",
+        "name": "title",
+        "text": { "$field": "title", "default": "Title" },
+        "color": { "$token": "color-text-primary" },
+        "font": { "size": 18, "weight": 600, "lineHeight": 1.25 },
+        "width": "hug"
+      },
+      {
+        "type": "frame",
+        "name": "spacer",
+        "width": "fill",
+        "height": 1,
+        "minWidth": 8,
+        "weight": 1,
+        "children": []
+      },
+      {
+        "type": "text",
+        "name": "action",
+        "text": { "$field": "action", "default": "Action" },
+        "color": { "$token": "color-accent-text" },
+        "font": { "size": 14, "weight": 600, "lineHeight": 1.25 },
+        "width": "hug"
+      },
+      {
+        "type": "frame",
+        "name": "badge",
+        "position": "absolute",
+        "anchors": { "right": 12, "top": -3 },
+        "width": 12,
+        "height": 12,
+        "cornerRadius": 6,
+        "overflow": "intended",
+        "fill": { "$token": "color-badge-background" },
+        "children": []
+      }
+    ]
+  }
+}
