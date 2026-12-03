@@ -20,11 +20,13 @@ import { Notice } from '../Notice';
 import { SelectionPanel } from '../SelectionPanel';
 import { createOpenMark, OpenMarkContext } from './ChangeMark';
 import { canvasSelectionOf } from './canvasSelection';
+import { reviewKey } from './mergeText';
 import { ReviewDetails } from './ReviewDetails';
 import { reviewExtension, sectionsFor, sectionsForChange } from './reviewExtension';
 import { ReplacementCard } from './ReplacementCard';
 import { decideEachOf, setDecideEach } from './replacementUi';
 import { ReviewSummary } from './ReviewSummary';
+import { useMergeReview } from './useReview';
 import { formFieldCount } from './whatChangesRows';
 
 // Details in review (phases 9.5 and 9.6, HANDOFF-REVIEW-DETAILS 5.1): an image and an item show
@@ -236,6 +238,7 @@ function ReviewItemPanel({
 }: ReviewPanelProps & { readonly item: ShownItem }) {
   const { review, ui, store, display } = useEditor();
   const d = review.derived;
+  const merge = useMergeReview();
   const index = d.fieldIndex.value;
   const tree = d.tree.value;
   const current = store.committed.value;
@@ -309,11 +312,11 @@ function ReviewItemPanel({
         size="sm"
         actions={
           <Button size="sm" onClick={() => review.setView('before')}>
-            {t('review.panel.seeBefore')}
+            {t(reviewKey(merge, 'panel.seeBefore'))}
           </Button>
         }
       >
-        <span>{t('review.panel.notInView.after')}</span>
+        <span>{t(reviewKey(merge, 'panel.notInView.after'))}</span>
       </Notice>
     ) : item.away === 'before' ? (
       <Notice
@@ -321,11 +324,11 @@ function ReviewItemPanel({
         size="sm"
         actions={
           <Button size="sm" onClick={() => review.setView('after')}>
-            {t('review.panel.seeAfter')}
+            {t(reviewKey(merge, 'panel.seeAfter'))}
           </Button>
         }
       >
-        <span>{t('review.panel.notInView.before')}</span>
+        <span>{t(reviewKey(merge, 'panel.notInView.before'))}</span>
       </Notice>
     ) : item.away === 'rejected' ? (
       <Notice tone="info" size="sm">

@@ -163,6 +163,52 @@ export const reviewEnUS = {
   'review.shortcuts': 'Review shortcuts',
   'review.nextPending': 'Next pending',
   'review.nextConflict': 'Next conflict',
+  // The review of a merge proposal (stage #3231, MR4, decisions 15 to 20): ours and theirs in place of
+  // before and after. `mergeText.ts` picks these over the `review.<name>` ones.
+  'review.merge.view.before': 'Ours',
+  'review.merge.view.after': 'Theirs',
+  'review.merge.compare.before': 'Ours: {name}',
+  'review.merge.compare.after': 'Theirs: {name}',
+  'review.merge.compare.beforeTag': 'Ours',
+  'review.merge.compare.afterTag': 'Theirs',
+  'review.merge.compare.names': 'Ours: {before} · Theirs: {after}',
+  'review.merge.compare.handle': 'Divider between ours and theirs',
+  'review.merge.compare.blend': 'Blend between ours and theirs',
+  'review.merge.compare.valueText': '{value}% of theirs',
+  'review.merge.compare.valueTextBefore': '{value}% of ours',
+  'review.merge.preview.before': 'Ours',
+  'review.merge.preview.after': 'Theirs',
+  'review.merge.preview.beforeName': 'Ours: {name}',
+  'review.merge.preview.cropName': 'Ours and theirs: {name}',
+  'review.merge.preview.cropCaption': 'Ours (dashed) and theirs (solid)',
+  'review.merge.preview.afterName': 'Theirs: {name}',
+  'review.merge.panel.notInView.before':
+    'Not in Ours. Theirs creates this item: showing how it would look.',
+  'review.merge.panel.notInView.after':
+    "Not in Theirs. This item doesn't exist once theirs is taken: showing the project as it is.",
+  'review.merge.panel.seeBefore': 'See Ours',
+  'review.merge.panel.seeAfter': 'See Theirs',
+  'review.merge.diff.current': 'Ours',
+  'review.merge.diff.before': 'Base',
+  'review.merge.diff.after': 'Theirs',
+  'review.merge.pop.proposed': 'Theirs',
+  'review.merge.pop.overwrite': 'Take theirs',
+  'review.merge.pop.keepCurrent': 'Keep ours',
+  'review.merge.pop.acceptConflict': 'Take theirs: replaces {current} with {after}',
+  'review.merge.pop.rejectConflict': 'Keep ours: leaves {current}',
+  'review.merge.decide.acceptConflict': 'Take theirs: {name}',
+  'review.merge.decide.rejectConflict': 'Keep ours: {name}',
+  'review.merge.decide.acceptConflictHint': "Takes theirs' value.",
+  'review.merge.decide.rejectConflictHint': 'Keeps ours.',
+  'review.merge.hint.conflict':
+    'Both branches changed this. Taking theirs replaces {current} with {after}; keeping ours leaves {current}.',
+  'review.merge.hint.conflictEntity':
+    'Both branches changed this item: taking theirs applies their version; keeping ours leaves it.',
+  'review.merge.details.decideHint':
+    'Deciding here decides the {count} change(s) below, conflicts included (accepting takes theirs, rejecting keeps ours). Each change can go against the level.',
+  'review.merge.what.base': 'Base',
+  'review.merge.what.ours': 'Ours',
+  'review.merge.what.theirs': 'Theirs',
   'review.view.toggle': 'Before / After',
   'review.lockedItem': 'Locked item: accepting is allowed and the lock stays on',
   'review.hasConflict': 'Contains a conflict',
@@ -562,7 +608,7 @@ export const reviewEnUS = {
   'help.proposals.review':
     'Review opens review mode: the project is read-only, the blue strip shows the progress and the Proposals window lists the levels Proposal → Image → Item → Change. The canvas shows the proposed project (P toggles with the current one) with marks for each kind of change; L opens the legend.',
   'help.proposals.decide':
-    'Each level has Accept and Reject; deciding a level decides every change inside it, and each change can go against the level. Pressing the same button again sets it back to "undecided". The filters (decision, kind, image, layer, conflicts only) narrow the list and the bulk actions.',
+    'Each level has Accept and Reject; deciding a level decides every change inside it, and each change can go against the level. Pressing the same button again sets it back to "undecided". The filters (decision, kind, image, layer, conflicts only) narrow the list and the bulk actions. In a merge proposal the two ways out are Take theirs and Keep ours.',
   'help.proposals.details':
     'The Details window shows the selected item with its usual fields, read-only, and a marker on each changed field: hovering it or reaching it with Tab shows the current and the proposed value (in a conflict, the current, the previous and the proposed one). Each field is decided in its own box (Accept, Reject, Clear; in a conflict, Overwrite or Keep current), and with focus on the marker the A, R and Backspace keys decide that field. The item header, right below the name, decides the whole item and spells out a creation or removal, set conflicts (with both ways out), the locked item and the item note. Notes stay with the proposal and the agent can read them.',
   'help.proposals.apply':
@@ -780,6 +826,51 @@ export const reviewPtBR: Record<keyof typeof reviewEnUS, string> = {
   'review.shortcuts': 'Atalhos da revisão',
   'review.nextPending': 'Próxima pendente',
   'review.nextConflict': 'Próximo conflito',
+  // The merge review wording in pt-BR (stage #3231, MR4; the terms of the owner's decision P3).
+  'review.merge.view.before': 'Nosso',
+  'review.merge.view.after': 'Deles',
+  'review.merge.compare.before': 'Nosso: {name}',
+  'review.merge.compare.after': 'Deles: {name}',
+  'review.merge.compare.beforeTag': 'Nosso',
+  'review.merge.compare.afterTag': 'Deles',
+  'review.merge.compare.names': 'Nosso: {before} · Deles: {after}',
+  'review.merge.compare.handle': 'Divisória entre o nosso e o deles',
+  'review.merge.compare.blend': 'Mistura entre o nosso e o deles',
+  'review.merge.compare.valueText': '{value}% do deles',
+  'review.merge.compare.valueTextBefore': '{value}% do nosso',
+  'review.merge.preview.before': 'Nosso',
+  'review.merge.preview.after': 'Deles',
+  'review.merge.preview.beforeName': 'Nosso: {name}',
+  'review.merge.preview.cropName': 'Nosso e deles: {name}',
+  'review.merge.preview.cropCaption': 'Nosso (tracejado) e deles (cheio)',
+  'review.merge.preview.afterName': 'Deles: {name}',
+  'review.merge.panel.notInView.before':
+    'Não está no Nosso. O deles cria este item: o painel mostra como ficaria.',
+  'review.merge.panel.notInView.after':
+    'Não está no Deles. Este item não existe com o deles aplicado: o painel mostra o projeto como está.',
+  'review.merge.panel.seeBefore': 'Ver o Nosso',
+  'review.merge.panel.seeAfter': 'Ver o Deles',
+  'review.merge.diff.current': 'Nosso',
+  'review.merge.diff.before': 'Base',
+  'review.merge.diff.after': 'Deles',
+  'review.merge.pop.proposed': 'Deles',
+  'review.merge.pop.overwrite': 'Usar o deles',
+  'review.merge.pop.keepCurrent': 'Manter o nosso',
+  'review.merge.pop.acceptConflict': 'Usar o deles: troca {current} por {after}',
+  'review.merge.pop.rejectConflict': 'Manter o nosso: deixa {current}',
+  'review.merge.decide.acceptConflict': 'Usar o deles: {name}',
+  'review.merge.decide.rejectConflict': 'Manter o nosso: {name}',
+  'review.merge.decide.acceptConflictHint': 'Usa o valor deles.',
+  'review.merge.decide.rejectConflictHint': 'Mantém o nosso.',
+  'review.merge.hint.conflict':
+    'Os dois ramos mudaram isto. Usar o deles troca {current} por {after}; manter o nosso deixa {current}.',
+  'review.merge.hint.conflictEntity':
+    'Os dois ramos mudaram este item: usar o deles aplica a versão deles; manter o nosso deixa como está.',
+  'review.merge.details.decideHint':
+    'Decidir aqui decide as {count} mudança(s) abaixo, inclusive os conflitos (aceitar usa o deles, rejeitar mantém o nosso). Cada mudança pode contrariar o nível.',
+  'review.merge.what.base': 'Base',
+  'review.merge.what.ours': 'Nosso',
+  'review.merge.what.theirs': 'Deles',
   'review.view.toggle': 'Antes / Depois',
   'review.lockedItem': 'Item trancado: aceitar é permitido e a trava continua',
   'review.hasConflict': 'Contém conflito',
@@ -1178,7 +1269,7 @@ export const reviewPtBR: Record<keyof typeof reviewEnUS, string> = {
   'help.proposals.review':
     'Revisar abre o modo revisão: o projeto fica somente leitura, a faixa azul mostra o progresso e a janela Propostas lista os níveis Proposta → Imagem → Item → Mudança. O canvas mostra o projeto proposto (P alterna com o atual) com as marcas de cada tipo de mudança; L abre a legenda.',
   'help.proposals.decide':
-    'Cada nível tem Aceitar e Rejeitar; decidir um nível decide todas as mudanças dentro dele, e cada mudança pode contrariar o nível. Clicar de novo no mesmo botão volta para "sem decisão". Os filtros (decisão, tipo, imagem, camada, só conflitos) limitam a lista e as ações em lote.',
+    'Cada nível tem Aceitar e Rejeitar; decidir um nível decide todas as mudanças dentro dele, e cada mudança pode contrariar o nível. Clicar de novo no mesmo botão volta para "sem decisão". Os filtros (decisão, tipo, imagem, camada, só conflitos) limitam a lista e as ações em lote. Em uma proposta de mesclagem, as duas saídas são Usar o deles e Manter o nosso.',
   'help.proposals.details':
     'A janela Detalhes mostra o item selecionado com os campos de sempre, só para ler, e um marcador em cada campo alterado: passar o mouse ou chegar nele com Tab abre o valor atual e o proposto (num conflito, o atual, o de antes e o proposto). Cada campo se decide no próprio quadro (Aceitar, Rejeitar, Limpar; num conflito, Sobrescrever ou Manter atual), e com o foco no marcador as teclas A, R e Backspace decidem aquele campo. O cabeçalho do item, logo abaixo do nome, decide o item inteiro e mostra a criação ou a remoção por extenso, os conflitos de conjunto (com as duas saídas), o item trancado e a nota do item. As notas vão junto com a proposta e o agente pode ler.',
   'help.proposals.apply':
