@@ -88,6 +88,12 @@ describe('Catalog dialog (CL1)', () => {
     ).toMatch(/opacity:\s*1/);
   });
 
+  it('View at 100% is a chip: its own surface and a control border', () => {
+    const body = rule(catalog, '.catalog-image-expand .icon-button');
+    expect(body).toMatch(/background:\s*var\(--color-surface\)/);
+    expect(body).toMatch(/border-color:\s*var\(--color-border-control\)/);
+  });
+
   it('CP6: the frame no longer reads the app surface: the preview surface is a fixed light neutral', () => {
     const body = rule(catalog, '.catalog-image-frame');
     expect(body).not.toMatch(/--color-surface\b/);

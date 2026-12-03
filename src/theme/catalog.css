@@ -424,6 +424,13 @@
   }
 }
 
+/* A chip with its own surface and control border: the frame can be white or a library's dark
+   surface, and the icon reads on both. Hover and pressed stay the IconButton base's. */
+.catalog-image-expand .icon-button {
+  background: var(--color-surface);
+  border-color: var(--color-border-control);
+}
+
 .catalog-warnings {
   margin: var(--space-1) 0 0;
   padding-inline-start: var(--space-4);
