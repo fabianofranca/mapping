@@ -54,11 +54,17 @@ export interface GitRepoStats {
 
 export interface GitRepo {
   readHead(): Promise<GitHead>;
-  /** The commit a ref points to (`refs/heads/main`, `refs/tags/v1`, `HEAD`), loose or packed; `null` if none. */
+  /**
+   * The object a ref points to (`refs/heads/main`, `HEAD`), loose or packed; `null` if there is none.
+   * An annotated tag gives the tag object's own hash (tags are not followed: the list starts at `HEAD`).
+   */
   resolveRef(name: string): Promise<string | null>;
   /** The commits listed in `.git/shallow`: the history stops there. */
   readonly shallow: ReadonlySet<string>;
-  /** `null` if the object is not in the repository. */
+  /**
+   * `null` if the object is not in the repository. The bytes are shared with the cache: treat them
+   * as read-only.
+   */
   readObject(hash: string): Promise<GitObject | null>;
   /** `null` if missing; a `GitFormatError` if the object is not a commit. */
   readCommit(hash: string): Promise<GitCommit | null>;
@@ -130,6 +136,18 @@ async function readText(
   return file ? decoder.decode(await readBytes(file)) : null;
 }
 
+/** An inflater that reports a damaged stream as a `GitFormatError`, whatever the injected one throws. */
+function typedInflate(inflate: Inflate): Inflate {
+  return async (bytes) => {
+    try {
+      return await inflate(bytes);
+    } catch (error) {
+      if (error instanceof GitFormatError) throw error;
+      throw new GitFormatError(`Corrupt compressed data: ${(error as Error).message}`);
+    }
+  };
+}
+
 // ------------------------------------------------------------------------------------------ cache
 
 /** Inflated objects by hash, least recently used out first, with a budget in bytes. */
@@ -160,6 +178,12 @@ class ObjectCache {
   }
 }
 
+/** A memoized promise that failed is dropped, so a transient error (a locked file) is tried again. */
+function forgetOnFailure<T>(promise: Promise<T>, forget: () => void): Promise<T> {
+  promise.catch(forget);
+  return promise;
+}
+
 // ------------------------------------------------------------------------------------------ packs
 
 /** A pack and its index: the index is read whole on the first lookup, the pack by `File.slice`. */
@@ -173,12 +197,18 @@ class Pack {
   ) {}
 
   index(): Promise<PackIndex> {
-    this.indexPromise ??= this.loadIndex();
+    this.indexPromise ??= forgetOnFailure(
+      this.loadIndex(),
+      () => (this.indexPromise = null),
+    );
     return this.indexPromise;
   }
 
   file(): Promise<Blob> {
-    this.filePromise ??= this.loadFile();
+    this.filePromise ??= forgetOnFailure(
+      this.loadFile(),
+      () => (this.filePromise = null),
+    );
     return this.filePromise;
   }
 
@@ -212,6 +242,7 @@ const PLAIN_KINDS: readonly string[] = ['commit', 'tree', 'blob', 'tag'];
 
 class Repo implements GitRepo {
   private readonly cache: ObjectCache;
+  private readonly inflate: Inflate;
   private objectReads = 0;
   private cacheHits = 0;
   private packedRefs: Promise<Map<string, string>> | null = null;
@@ -220,10 +251,11 @@ class Repo implements GitRepo {
     private readonly git: DirectoryHandleLike,
     private readonly packs: readonly Pack[],
     readonly shallow: ReadonlySet<string>,
-    private readonly inflate: Inflate,
+    inflate: Inflate,
     cacheLimit: number,
   ) {
     this.cache = new ObjectCache(cacheLimit);
+    this.inflate = typedInflate(inflate);
   }
 
   get stats(): GitRepoStats {
@@ -258,7 +290,10 @@ class Repo implements GitRepo {
   }
 
   private loadPackedRefs(): Promise<Map<string, string>> {
-    this.packedRefs ??= readText(this.git, 'packed-refs').then(parsePackedRefs);
+    this.packedRefs ??= forgetOnFailure(
+      readText(this.git, 'packed-refs').then(parsePackedRefs),
+      () => (this.packedRefs = null),
+    );
     return this.packedRefs;
   }
 
@@ -369,7 +404,12 @@ class Repo implements GitRepo {
     from: PackLocation,
   ): Promise<PackLocation | GitObject> {
     if (header.kind === 'ofs-delta') {
-      return { pack: from.pack, offset: from.offset - (header.baseDistance ?? 0) };
+      const distance = header.baseDistance ?? 0;
+      // The base is an earlier entry of the same pack: a distance of 0 (the entry itself) or one
+      // past the start of the pack comes from a damaged file.
+      if (distance <= 0 || distance > from.offset)
+        throw new GitFormatError('Invalid OFS_DELTA base');
+      return { pack: from.pack, offset: from.offset - distance };
     }
     const hash = header.baseHash ?? '';
     const cached = this.cache.get(hash);

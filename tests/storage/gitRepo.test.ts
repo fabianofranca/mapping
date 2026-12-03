@@ -3,6 +3,7 @@ import { afterAll, describe, expect, it, vi } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { deflateSync, inflateSync } from 'node:zlib';
 import { canInflate, inflate as defaultInflate } from '../../src/storage/git/inflate';
+import { GitFormatError } from '../../src/storage/git/errors';
 import { bytesToHex, parseCommit, parseTree } from '../../src/storage/git/objects';
 import {
   DEFAULT_CACHE_LIMIT_BYTES,
@@ -11,6 +12,7 @@ import {
   type OpenGitRepoResult,
 } from '../../src/storage/git/repo';
 import { MemoryDirectory } from './memoryFs';
+import { buildDelta, buildPackIndex, copyOp } from '../support/gitBytes';
 import { GitFixture, bigText } from '../support/gitFixture';
 
 const inflate = async (bytes: Uint8Array) => new Uint8Array(inflateSync(bytes));
@@ -355,6 +357,112 @@ describe('openGitRepo: results that are not a repository', () => {
     await expect(openGitRepo(dir, { inflate })).resolves.toMatchObject({
       status: 'unsupported',
     });
+  });
+});
+
+describe('a damaged repository gives typed errors', () => {
+  it('a loose object that is not zlib throws a GitFormatError', async () => {
+    const repo = newRepo();
+    const { last } = seed(repo);
+    const memory = await repo.toMemory();
+    memory.put(`.git/objects/${last.slice(0, 2)}/${last.slice(2)}`, 'not zlib at all');
+    const reader = await open(memory);
+    await expect(reader.readObject(last)).rejects.toBeInstanceOf(GitFormatError);
+  });
+
+  it('the default inflate turns a corrupt stream into a GitFormatError', async () => {
+    vi.stubGlobal('DecompressionStream', NodeDecompressionStream);
+    try {
+      await expect(
+        defaultInflate(Uint8Array.from([1, 2, 3, 4, 5])),
+      ).rejects.toBeInstanceOf(GitFormatError);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  const BLOB = 'aa'.repeat(20);
+  const DELTA = 'bb'.repeat(20);
+
+  /** A pack of two entries: a blob "hello" and an OFS_DELTA on it with the given distance back. */
+  async function syntheticPack(
+    distance: (blobLength: number) => number,
+  ): Promise<GitRepo> {
+    const blob = new Uint8Array(deflateSync(Buffer.from('hello')));
+    const blobEntry = Uint8Array.from([0x35, ...blob]); // blob, size 5
+    const rawDelta = buildDelta(5, 5, copyOp(0, 5));
+    const payload = new Uint8Array(deflateSync(Buffer.from(rawDelta)));
+    const deltaEntry = Uint8Array.from([
+      0x60 | rawDelta.length,
+      distance(blobEntry.length),
+      ...payload,
+    ]);
+    const header = Uint8Array.from([0x50, 0x41, 0x43, 0x4b, 0, 0, 0, 2, 0, 0, 0, 2]);
+    const pack = new Uint8Array([
+      ...header,
+      ...blobEntry,
+      ...deltaEntry,
+      ...new Array<number>(20).fill(0),
+    ]);
+    const index = buildPackIndex([
+      { hash: BLOB, offset: header.length },
+      { hash: DELTA, offset: header.length + blobEntry.length },
+    ]);
+    const dir = new MemoryDirectory('r');
+    dir.put('.git/HEAD', 'ref: refs/heads/main\n');
+    const packDir = (await (
+      await dir.getDirectoryHandle('.git', { create: true })
+    ).getDirectoryHandle('objects', { create: true })) as MemoryDirectory;
+    const inner = (await packDir.getDirectoryHandle('pack', {
+      create: true,
+    })) as MemoryDirectory;
+    inner.files.set('pack-x.pack', new Blob([pack]));
+    inner.files.set('pack-x.idx', new Blob([index.slice()]));
+    return open(dir);
+  }
+
+  it('the synthetic pack reads when the distance is right (so the helper itself is sound)', async () => {
+    const reader = await syntheticPack((blobLength) => blobLength);
+    const object = await reader.readObject(DELTA);
+    expect(new TextDecoder().decode(object!.content)).toBe('hello');
+  });
+
+  it('an OFS_DELTA whose distance points before the pack throws, not reads another entry', async () => {
+    const reader = await syntheticPack(() => 100);
+    await expect(reader.readObject(DELTA)).rejects.toThrow(/OFS_DELTA/);
+  });
+
+  it('an OFS_DELTA with a zero distance throws at once, not after thousands of rounds', async () => {
+    const reader = await syntheticPack(() => 0);
+    const started = Date.now();
+    await expect(reader.readObject(DELTA)).rejects.toThrow(/OFS_DELTA/);
+    expect(Date.now() - started).toBeLessThan(500);
+  });
+});
+
+describe('a transient failure is not remembered', () => {
+  it('a pack index that fails to read once is read again on the next lookup', async () => {
+    const repo = newRepo();
+    seed(repo);
+    repo.gc();
+    const memory = await repo.toMemory();
+    const objects = (await (
+      await memory.getDirectoryHandle('.git')
+    ).getDirectoryHandle('objects')) as MemoryDirectory;
+    const packDir = (await objects.getDirectoryHandle('pack')) as MemoryDirectory;
+    const original = packDir.getFileHandle.bind(packDir);
+    let idxCalls = 0;
+    // The first call is the check at open; the second is the whole-index read, which fails once.
+    packDir.getFileHandle = async (name, options) => {
+      if (name.endsWith('.idx') && ++idxCalls === 2) {
+        throw new DOMException('locked', 'NotReadableError');
+      }
+      return original(name, options);
+    };
+    const reader = await open(memory);
+    const { hash } = listObjects(repo).find((o) => o.type === 'blob')!;
+    await expect(reader.readObject(hash)).rejects.toThrow();
+    expect((await reader.readObject(hash))?.type).toBe('blob');
   });
 });
 

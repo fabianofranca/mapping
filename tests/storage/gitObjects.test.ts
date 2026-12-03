@@ -165,6 +165,13 @@ describe('parseTree', () => {
     ]);
   });
 
+  it('classifies a zero-padded folder mode (040000) as a tree', () => {
+    const hash = '12'.repeat(20);
+    expect(parseTree(entry('040000', 'src', hash))).toEqual([
+      { mode: '040000', name: 'src', hash, type: 'tree' },
+    ]);
+  });
+
   it('reads an empty tree', () => {
     expect(parseTree(new Uint8Array(0))).toEqual([]);
   });

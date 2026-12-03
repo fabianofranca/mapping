@@ -136,7 +136,8 @@ export interface GitTreeEntry {
 }
 
 function entryType(mode: string): GitTreeEntry['type'] {
-  if (mode === '40000') return 'tree';
+  // Some writers pad a folder's mode with a zero (`040000`); git reads it as a folder too.
+  if (mode === '40000' || mode === '040000') return 'tree';
   if (mode === '160000') return 'commit';
   return 'blob';
 }

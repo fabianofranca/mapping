@@ -1,3 +1,5 @@
+import { GitFormatError } from './errors';
+
 /** Inflates a zlib stream (what a loose object and a pack entry hold). Injectable in the reader. */
 export type Inflate = (bytes: Uint8Array) => Promise<Uint8Array>;
 
@@ -34,5 +36,9 @@ export const inflate: Inflate = async (bytes) => {
   // their errors surface through the readable side.
   writer.write(bytes as Uint8Array<ArrayBuffer>).catch(() => undefined);
   writer.close().catch(() => undefined);
-  return drain(stream.readable.getReader());
+  try {
+    return await drain(stream.readable.getReader());
+  } catch (error) {
+    throw new GitFormatError(`Corrupt compressed data: ${(error as Error).message}`);
+  }
 };
