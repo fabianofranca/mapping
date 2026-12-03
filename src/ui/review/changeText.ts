@@ -387,7 +387,7 @@ export function entityKindOf(names: ReviewNames, id: string): Change['entity'] |
 
 /**
  * Name of an entity cited only by id (the problems of the accepted set): looked up in the
- * preview and in the current project (marking, image, layer, annotation, specialization) and, lastly,
+ * preview and in the current project (marking, image, layer, annotation, page, perspective, specialization) and, lastly,
  * in the record of its creation or removal in the proposal. `null` if it is nowhere:
  * the target no longer exists.
  */
@@ -401,6 +401,8 @@ export function entityName(names: ReviewNames, id: string): string | null {
     if (index.annotations.has(id)) return annotationName(names, id);
     const page = p.pages.find((g) => g.id === id);
     if (page) return page.name;
+    const perspective = p.perspectives.find((x) => x.id === id);
+    if (perspective) return perspective.name;
     // Without the copy in `specs/` (`spec: null`), the name may be in the proposal itself.
     const spec = index.specializations.get(id)?.spec;
     if (spec) return spec.name;
