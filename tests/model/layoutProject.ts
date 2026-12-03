@@ -1,6 +1,7 @@
 import {
   approximateMeasurer,
   layoutTrees,
+  setFieldValue,
   type Annotation,
   type Marking,
   type Project,
@@ -89,4 +90,14 @@ export function buildLayoutProject(
     project: { ...unit, markings, annotations },
     editable: 'A_L0',
   };
+}
+
+/** The annotation of the first label of tree `t`, as `buildLayoutProject` names it: `LayoutProject.editable` for `t` = 0. */
+export const editableOf = (t: number): string => renamed('A_L0', t);
+
+/** `p` (from `buildLayoutProject(trees, …)`) with the text of the first label of **every** tree set to `text`: every tree's inputs changed. */
+export function withEveryTreeText(p: Project, trees: number, text: string): Project {
+  let next = p;
+  for (let t = 0; t < trees; t++) next = setFieldValue(next, editableOf(t), 'text', text);
+  return next;
 }

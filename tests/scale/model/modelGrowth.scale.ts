@@ -5,6 +5,7 @@ import {
   buildListing,
   deserialize,
   layerDotsByMarking,
+  layoutAfterOperation,
   layoutChanged,
   layoutTrees,
   markingVisibility,
@@ -17,7 +18,11 @@ import {
   type Project,
 } from '../../../src/model';
 import { withAccessibility } from '../../model/accessibilityFixtures';
-import { buildLayoutProject, layoutCatalog } from '../../model/layoutProject';
+import {
+  buildLayoutProject,
+  layoutCatalog,
+  withEveryTreeText,
+} from '../../model/layoutProject';
 import { buildScaleProject } from '../../model/scaleProject';
 import { GROWTH_OPTIONS, expectLinearGrowth } from '../../support/growth';
 
@@ -212,6 +217,39 @@ describe('materialized layout growth (n = 1,250, 4n = 5,000 markings)', () => {
           approximateMeasurer,
         ),
       runs: 41,
+    });
+  });
+
+  // Review speed (stage #3750, RS1): every tree changed. The case above lays out trees that are already laid out:
+  // they change nothing and never reach the settle, which is why the per-tree settle (O(trees × project)) went
+  // unseen. Here every tree reaches it, from the laid-out project to a version with a text changed in each tree.
+  it('lays every changed tree out in one pass', GROWTH_OPTIONS, () => {
+    interface Pass {
+      readonly base: Project;
+      before: Project;
+      after: Project;
+    }
+    const trees = (markings: number): number => Math.ceil(markings / 5);
+    const build = (markings: number): Pass => {
+      const base = buildLayoutProject(trees(markings)).project;
+      return { base, before: base, after: base };
+    };
+    expectLinearGrowth('layoutAfterOperation of every changed tree', {
+      build,
+      // A fresh `before` and its edited `after` each round (the index is memoized per version), outside the timing.
+      prepare: (pass) => {
+        pass.before = { ...pass.base };
+        pass.after = withEveryTreeText(
+          pass.before,
+          pass.base.markings.length / 5,
+          'A somewhat longer label text',
+        );
+      },
+      run: (pass) =>
+        layoutAfterOperation(pass.before, pass.after, layoutCatalog, approximateMeasurer),
+      n: 1250,
+      warmup: 2,
+      runs: 5,
     });
   });
 
