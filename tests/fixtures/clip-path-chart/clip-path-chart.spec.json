@@ -75,6 +75,41 @@
           ]
         },
         {
+          "id": "join-chart",
+          "name": "Join chart",
+          "component": "components/join-chart.json",
+          "fields": [
+            {
+              "key": "points",
+              "type": "table",
+              "columns": [
+                {
+                  "key": "day",
+                  "type": "number"
+                },
+                {
+                  "key": "revenue",
+                  "type": "number"
+                },
+                {
+                  "key": "cost",
+                  "type": "number"
+                }
+              ]
+            },
+            {
+              "key": "maxDay",
+              "label": "Max day",
+              "type": "number"
+            },
+            {
+              "key": "maxValue",
+              "label": "Max value",
+              "type": "number"
+            }
+          ]
+        },
+        {
           "id": "sparkline",
           "name": "Sparkline",
           "component": "components/sparkline.json",

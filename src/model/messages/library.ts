@@ -57,6 +57,8 @@ export const libraryMessages = {
     'the repeat repeats the rows of "{key}", which is a {fieldType} field of the type "{typeId}", not a table',
   'library.polylineNotTable':
     'the polyline draws the rows of "{key}", which is a {fieldType} field of the type "{typeId}", not a table',
+  'library.joinNotTable':
+    'the $join joins the rows of "{key}", which is a {fieldType} field of the type "{typeId}", not a table',
   'library.repeatRowUnknownColumn':
     'the row drawing uses "{name}", which is neither a column of the table "{key}" nor a field of the type "{typeId}"',
   'library.repeatRowUnknown':

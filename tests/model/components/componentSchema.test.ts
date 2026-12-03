@@ -1091,3 +1091,47 @@ describe('component.schema.json — the polyline node (stage #3436, CL3)', () =>
     expect(parseComponent(component).ok).toBe(false);
   });
 });
+
+describe('component.schema.json — the $join expression (stage #3436, CL5)', () => {
+  const withText = (text: unknown) => {
+    const component = clone();
+    component.formatVersion = 4;
+    const template = component.template as { children?: Record<string, unknown>[] };
+    template.children = [{ type: 'text', text, font: { size: 10, lineHeight: 12 } }];
+    return component;
+  };
+  const joined = (extra: Record<string, unknown> = {}) => ({
+    $join: { field: 'rows', template: { $field: 'label' }, ...extra },
+  });
+
+  it('accepts field, template and separator, in a text, a $concat and a text operation, and the parser agrees', () => {
+    for (const text of [
+      joined(),
+      joined({ separator: ', ' }),
+      joined({ template: { $concat: [{ $field: '$index' }, ':', { $field: 'label' }] } }),
+      { $concat: ['<', joined(), '>'] },
+      { $upper: joined() },
+    ]) {
+      const component = withText(text);
+      expect(checkSchema(schema, component), JSON.stringify(text)).toEqual([]);
+      expect(parseComponent(component).ok, JSON.stringify(text)).toBe(true);
+    }
+  });
+
+  it('rejects a missing field or template, a separator that is not text and an unknown key, as the parser does', () => {
+    for (const text of [
+      { $join: { template: 'a' } },
+      { $join: { field: 'rows' } },
+      joined({ separator: 5 }),
+      joined({ separator: { $field: 'sep' } }),
+      joined({ field: { $field: 'which' } }),
+      joined({ gap: 2 }),
+    ]) {
+      const component = withText(text);
+      expect(checkSchema(schema, component).length, JSON.stringify(text)).toBeGreaterThan(
+        0,
+      );
+      expect(parseComponent(component).ok, JSON.stringify(text)).toBe(false);
+    }
+  });
+});

@@ -17,7 +17,8 @@ import { SPEC_FORMAT_VERSION } from '../../src/model/spec';
 
 // The `clip-path-chart` fixture library (stage #3436, CL2 and CL4): the Ticket, the Cutout and the Tile show a frame's
 // `clipPath` (an evenodd hole, a mirrored speech bubble and a slot that crosses the path's edge); the Line chart and the
-// Sparkline show the `polyline` node (two linear series, and a smooth pinned one with a gap). The numbers pinned here are
+// Sparkline show the `polyline` node (two linear series, and a smooth pinned one with a gap); the Join chart draws the
+// same line with a `$join` (CL5). The numbers pinned here are
 // the probe points `tests/mcp/sceneRasterClipPath.test.ts` and the parity spec read.
 
 const DIR = 'tests/fixtures/clip-path-chart';
@@ -74,11 +75,11 @@ function polylines(name: string): Record<string, Record<string, string>> {
 describe('the clip-path-chart fixture', () => {
   const report = validateLibrary({ files: pkg() });
 
-  it('validates with zero errors and zero warnings, five types', () => {
+  it('validates with zero errors and zero warnings, six types', () => {
     expect(report.errors).toEqual([]);
     expect(report.warnings).toEqual([]);
     expect(report.ok).toBe(true);
-    expect(report.summary.types).toBe(5);
+    expect(report.summary.types).toBe(6);
   });
 
   it('is at the current specialization formatVersion', () => {
@@ -218,5 +219,67 @@ describe('the clip-path-chart fixture', () => {
     );
     expect(trend?.area).toContain('L51.4286 32 L0 32 Z M85.7143 22.4');
     expect(trend?.area?.endsWith('L120 32 L85.7143 32 Z')).toBe(true);
+  });
+
+  it('Join chart: 320 × 160, the Points table of the Line chart and the Max day and Max value fields', () => {
+    const file = component('join-chart');
+    expect(file.size).toEqual({ width: 320, height: 160 });
+    const spec = JSON.parse(read('clip-path-chart.spec.json')) as {
+      layers: {
+        annotationTypes: {
+          id: string;
+          fields: { key: string; label?: string; type: string; columns?: unknown }[];
+        }[];
+      }[];
+    };
+    const types = spec.layers.flatMap((l) => l.annotationTypes);
+    const join = types.find((t) => t.id === 'join-chart');
+    const line = types.find((t) => t.id === 'line-chart');
+    expect(join?.fields[0]).toEqual(line?.fields[0]);
+    expect(join?.fields.slice(1).map((f) => [f.key, f.label, f.type])).toEqual([
+      ['maxDay', 'Max day', 'number'],
+      ['maxValue', 'Max value', 'number'],
+    ]);
+    const [revenue] = scene('join-chart', preview('join-chart')).children as PathNode[];
+    expect(revenue?.name).toBe('revenue');
+    expect(revenue?.stroke).toMatchObject({
+      paints: [{ type: 'solid', color: '#7C3AED' }],
+      width: 2,
+    });
+  });
+
+  it('Join chart: with the bounds equal to the data, its line covers the same pixels as the Line chart revenue line', () => {
+    // The `$join` scales by hand (`x` = day / Max day, `y` = 1 - revenue / Max value, both from 0), so the polyline gets
+    // the same bounds pinned: x from 0 to Max day and y from 0 to Max value.
+    const values = { ...preview('join-chart'), maxDay: 6, maxValue: 95 };
+    const [joined] = scene('join-chart', values).children as PathNode[];
+    const lineFile = component('line-chart') as unknown as {
+      template: { children: Record<string, unknown>[] };
+    };
+    Object.assign(lineFile.template.children[0] as Record<string, unknown>, {
+      xMin: 0,
+      xMax: 6,
+      yMin: 0,
+      yMax: 95,
+    });
+    const { root } = instantiate(
+      lineFile as unknown as ComponentFile,
+      preview('line-chart'),
+      { x: 0, y: 0, width: 320, height: 160 },
+      { measure: approximateMeasurer },
+    );
+    const group = (root.children as GroupNode[])[0] as GroupNode;
+    const drawn = (group.children as PathNode[]).find((n) => n.name === 'line');
+    // Both paths are in the 320 × 160 box with no scale (the `viewBox` of the `$join` path is the box).
+    expect(joined?.transform).toEqual([1, 0, 0, 1, 0, 0]);
+    const numbers = (d: string | undefined): number[] =>
+      (d ?? '').match(/-?\d+(\.\d+)?/g)?.map(Number) ?? [];
+    const got = numbers(joined?.d);
+    const want = numbers(drawn?.d);
+    expect(got).toHaveLength(12);
+    expect(got).toHaveLength(want.length);
+    got.forEach((n, i) => expect(n).toBeCloseTo(want[i] as number, 3));
+    expect(joined?.d.startsWith('M')).toBe(true);
+    expect(joined?.d.match(/L/g)).toHaveLength(5);
   });
 });

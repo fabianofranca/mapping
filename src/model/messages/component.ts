@@ -155,6 +155,8 @@ export const componentMessages = {
   'component.v4Only': 'only allowed with formatVersion 4',
   'component.anchorFieldUnknown': 'field does not exist: {name}',
   'component.indexOnlyInRepeat': '$index is only valid inside a repeat',
+  'component.joinNested': '$join cannot be nested',
+  'component.joinInPolyline': '$join is not allowed inside a polyline',
   'component.repeatOnlyV2': 'the repeat node only exists in formatVersion 2',
   'component.imageOnlyV3': 'the image node only exists in formatVersion 3',
   // Variables (`let` and `$var`, stage #1504)

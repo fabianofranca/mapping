@@ -114,7 +114,7 @@ import {
   evaluateBoolean,
   evaluateText,
   DIRECTION_FIELD,
-  INDEX_FIELD,
+  fillRowScope,
   linesCitations,
   linesKey,
   linesNodeName,
@@ -4033,23 +4033,6 @@ function createEngine(
       d: str(node.d, ''),
       fillRule: node.fillRule ?? 'nonzero',
     };
-  };
-
-  /**
-   * Fills `scope` (a copy of the instance's values, made once per table) with what one row of a
-   * `polyline` reads (decision 8 of #3436): the row's columns (which shadow a type field of the same
-   * name; a column the row lacks is empty) and `$index`, the row's position from 0. Every row sets
-   * every column, so the same object serves all rows; nothing keeps it after the evaluation.
-   */
-  const fillRowScope = (
-    scope: Record<string, FieldValue>,
-    row: FieldRow,
-    index: number,
-    columns: readonly string[],
-  ): FieldValues => {
-    for (const column of columns) scope[column] = row[column] ?? null;
-    scope[INDEX_FIELD] = index;
-    return scope;
   };
 
   /** The columns of a `polyline`'s table: the keys of its rows, and the names `x` and `y` cite that are no type field. */

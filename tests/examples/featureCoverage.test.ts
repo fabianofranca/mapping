@@ -86,6 +86,10 @@ const MISSING_TODAY: string[] = [
   'component:node.polyline.y',
   'component:node.polyline.yMax',
   'component:node.polyline.yMin',
+  // The `$join` expression (component formatVersion 4, stage #3436, CL5; decision 16): no example package adopts it in
+  // this stage (each one needs its `examples/README.md` section, held by #1905). Covered by
+  // tests/model/components/join*.test.ts, tests/model/joinLibrary.test.ts and tests/fixtures/clip-path-chart/.
+  'component:expr.$join',
   // `clipPath` on a frame (component formatVersion 4, stage #3436, CL1; decision 16): no example package adopts it in
   // this stage (each one needs its `examples/README.md` section, held by #1905). Covered by
   // tests/model/components/clipPath*.test.ts, tests/canvas/components/renderSceneClipPath.test.ts and, from CL2, by
