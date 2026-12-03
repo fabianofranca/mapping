@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import JSZip from 'jszip';
 import { readFile } from 'node:fs/promises';
 import { solidPng } from './png';
@@ -219,6 +219,64 @@ export async function applySpecialization(page: Page, file: string): Promise<voi
     .getByRole('dialog')
     .getByRole('button', { name: 'Close', exact: true })
     .click();
+}
+
+/**
+ * Budget for the package check (`validatePackageWithFormats`: the three levels of `validateLibrary`
+ * plus the format plugins in the sandbox) of a large library such as `libraries/material3-compose`.
+ * It takes about 3 s alone and about 5 s with 3 workers on a loaded CI runner, so Playwright's
+ * default 5 s is not enough; the app shows "Checking the package…" meanwhile.
+ */
+export const PACKAGE_CHECK_TIMEOUT = 30_000;
+
+const PACKAGE_COUNTS = /(\d+) error\(s\) and (\d+) warning\(s\)/;
+
+/**
+ * With the Specializations window open: picks the package zip and waits for the package window's
+ * count line; returns that line's locator.
+ */
+export async function reviewPackageZip(
+  page: Page,
+  name: string,
+  buffer: Buffer,
+): Promise<Locator> {
+  await page
+    .locator('input[type=file][accept=".zip,application/zip"]')
+    .setInputFiles({ name, mimeType: 'application/zip', buffer });
+  const line = page.getByRole('dialog').getByText(PACKAGE_COUNTS);
+  await expect(line).toBeVisible({ timeout: PACKAGE_CHECK_TIMEOUT });
+  return line;
+}
+
+/** With the Specializations window open: reviews the package zip, applies it and closes the window. */
+export async function applyPackageZip(
+  page: Page,
+  name: string,
+  buffer: Buffer,
+): Promise<void> {
+  await reviewPackageZip(page, name, buffer);
+  const confirm = page.getByRole('button', { name: 'Apply', exact: true });
+  await expect(confirm).toBeEnabled();
+  await confirm.click();
+  await expect(page.getByRole('status').filter({ hasText: 'applied' })).toBeVisible();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: 'Close', exact: true })
+    .click();
+}
+
+/** On the home screen: picks the library zip and waits for the standalone Library catalog. */
+export async function openLibraryZip(
+  page: Page,
+  name: string,
+  buffer: Buffer,
+): Promise<Locator> {
+  await page
+    .locator('input[data-library-zip]')
+    .setInputFiles({ name, mimeType: 'application/zip', buffer });
+  const screen = page.getByRole('main', { name: 'Library catalog' });
+  await expect(screen).toBeVisible({ timeout: PACKAGE_CHECK_TIMEOUT });
+  return screen;
 }
 
 export interface Violation {
