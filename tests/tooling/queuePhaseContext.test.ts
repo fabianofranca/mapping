@@ -176,8 +176,10 @@ describe('PP2 — item 6 of "For the phase session": squash of the PR with a WIP
   it('the phase or fix PR with the WIP commit is merged with merge_method squash; the others with merge', () => {
     expect(item6).toContain('`WIP <código>: passagem por contexto`');
     expect(item6).toContain('`git log --format=%s origin/epic/<name>..HEAD`');
-    expect(item6).toContain('`merge_pull_request` `merge_method: squash`');
-    expect(item6).toMatch(/The other PRs stay with `merge`/);
+    expect(item6).toContain(
+      '`gh api -X PUT repos/fabianofranca/mapping/pulls/<n>/merge -f merge_method=squash`',
+    );
+    expect(item6).toMatch(/The other PRs stay with `-f merge_method=merge`/);
     expect(item6).toMatch(/the red commit does not enter the epic history/);
     expect(item6).toMatch(/fix/);
     // The merge-into-the-epic sentence stays.
@@ -621,7 +623,7 @@ describe('CX2 — the phase hands over above 300 thousand with its PR open (deci
   });
 
   it('decision 5: the squash rule for a WIP commit holds for the open PR', () => {
-    expect(item6).toContain('`merge_method: squash`');
+    expect(item6).toContain('-f merge_method=squash');
     expect(ceiling).toContain(
       'the squash of item 6 takes the WIP out of the epic history',
     );

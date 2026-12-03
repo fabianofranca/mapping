@@ -328,27 +328,33 @@ describe('docs/FLOW.md: Reading CI', () => {
     const stuck = between(item6, '   - **Run stuck in the queue:**', '   - **Ceiling of');
     expect(stuck).toContain('`ci=none`');
     expect(stuck).toContain('`ci=running`');
-    expect(stuck).toMatch(/non-empty `actions_list`/);
+    expect(stuck).toMatch(/non-empty Actions runs list for the branch/);
     expect(stuck).not.toMatch(/read by Reading CI as "CI is still running"/);
   });
 
-  it('the transition sub-item keeps get_check_runs for the commit that lacks the script', () => {
+  it('the transition sub-item falls back to the check-runs read for the commit that lacks the script', () => {
     const transition = between(item6, '   - **Transition (CI script):**', '\n   - **');
     expect(transition).toContain('git show origin/main:scripts/ci/ciStatus.mjs');
-    expect(transition).toContain('`pull_request_read` `get_check_runs`');
-    expect(item6.replace(transition, '')).not.toContain('get_check_runs');
+    expect(transition).toContain(
+      '`gh api "repos/fabianofranca/mapping/commits/<sha>/check-runs?per_page=100"`',
+    );
+    expect(transition).toContain('same rule by hand');
+    expect(item6).not.toContain('get_check_runs');
   });
 
   it('the CI wait sub-item uses the script', () => {
     expect(between(item6, '   - **CI wait:**', '\n   - **')).toContain('ciStatus.mjs');
   });
 
-  it('no run on the commit reads ci=none and an empty actions_list', () => {
+  it('no run on the commit reads ci=none and an empty Actions runs list for the branch', () => {
     const noRun = between(
       item6,
       '   - **No run on the commit:**',
       '   - **Run stuck in the queue:**',
     );
-    expect(noRun).toMatch(/`ci=none`[^.]*`actions_list`[^.]*empty/);
+    expect(noRun).toMatch(/`ci=none`[^.]*Actions runs list for the branch[^.]*empty/);
+    expect(noRun).toContain(
+      "`gh api -X GET 'repos/fabianofranca/mapping/actions/runs?branch=<branch>&per_page=5'`",
+    );
   });
 });

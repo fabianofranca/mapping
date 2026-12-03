@@ -1,4 +1,4 @@
-# Replace the retired GitHub MCP references in the delivery workflow with gh api — [Não lançado] (épico `epic/portable-flow`)
+# Replace the retired GitHub tool server references in the delivery workflow with gh api — [Não lançado] (épico `epic/portable-flow`)
 
 ## Pendências
 

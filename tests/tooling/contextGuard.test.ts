@@ -977,10 +977,10 @@ describe('GC1 — .claude/settings.json (decision 10)', () => {
     ]);
   });
 
-  it('CG1 — PreToolUse has one entry: matcher Bash|mcp__github__create_pull_request, the same command, timeout 10', () => {
+  it('GH1 — PreToolUse has one entry: matcher Bash (the retired GitHub MCP tool is gone), the same command, timeout 10', () => {
     expect(settings.hooks.PreToolUse).toEqual([
       {
-        matcher: 'Bash|mcp__github__create_pull_request',
+        matcher: 'Bash',
         hooks: [
           {
             type: 'command',
@@ -1166,11 +1166,13 @@ describe('CX2 — the notice above 300 thousand hands over even with the last PR
 });
 
 // Stage #2474, phase CG1 (decisions 1 to 7 and 11): the `PreToolUse` gate on opening a PR, and the tester role.
-const PR_TOOL = 'mcp__github__create_pull_request';
+// Stage #3365, phase GH1 (decision 3): the cases that used the retired `create_pull_request` tool are the same
+// cases with a `Bash` `gh pr create` call.
+const PR_COMMAND = 'gh pr create --base epic/x --title t';
 const CREATE_PR: Call = {
   hook_event_name: 'PreToolUse',
-  tool_name: PR_TOOL,
-  tool_input: { owner: 'o', repo: 'r', title: 't', head: 'h', base: 'b' },
+  tool_name: 'Bash',
+  tool_input: { command: PR_COMMAND },
 };
 const preCall = (command: string): Call => ({
   hook_event_name: 'PreToolUse',
@@ -1194,8 +1196,15 @@ const denialOf = (r: Result): Denial => {
 };
 
 describe('CG1 — opensPullRequest (decision 2)', () => {
-  it('the create_pull_request tool opens a PR', () => {
-    expect(opensPr(PR_TOOL, {})).toBe(true);
+  it('the retired create_pull_request tool no longer opens a PR (GH1, decision 3)', () => {
+    expect(opensPr('mcp__github__create_pull_request', {})).toBe(false);
+    expect(opensPr('mcp__github__create_pull_request', { command: 'gh pr create' })).toBe(
+      false,
+    );
+  });
+
+  it('a Bash gh pr create call opens a PR', () => {
+    expect(opensPr('Bash', { command: PR_COMMAND })).toBe(true);
   });
 
   it.each([
@@ -1558,7 +1567,7 @@ describe('CT1 — opensPullRequest: inert text, wrappers, curl and GraphQL (deci
 });
 
 describe('CG1 — the PR gate (decisions 1, 3, 4 and 5)', () => {
-  it('create_pull_request above 270,000 in a phase is refused, with the JSON and the text of decision 4', () => {
+  it('gh pr create above 270,000 in a phase is refused, with the JSON and the text of decision 4', () => {
     const box = sandbox([userLine(phasePrompt), measure(TRIGGER + 1)]);
     const out = denialOf(hook(box, CREATE_PR));
     expect(Object.keys(out)).toEqual(['hookSpecificOutput']);
@@ -1712,7 +1721,7 @@ describe('CG1 — the PR gate (decisions 1, 3, 4 and 5)', () => {
     expect(out.hookSpecificOutput.hookEventName).toBe('PostToolUse');
   });
 
-  it('PostToolUse, or no hook_event_name, runs today path; a PostToolUse of create_pull_request is not gated', () => {
+  it('PostToolUse, or no hook_event_name, runs today path; a PostToolUse of gh pr create is not gated', () => {
     const a = sandbox([userLine(phasePrompt), measure(TRIGGER + 1)]);
     expect(
       warningOf(hook(a, { ...CREATE_PR, hook_event_name: 'PostToolUse' }))
@@ -1720,7 +1729,8 @@ describe('CG1 — the PR gate (decisions 1, 3, 4 and 5)', () => {
     ).toBe('PostToolUse');
     const b = sandbox([userLine(phasePrompt), measure(TRIGGER + 1)]);
     expect(
-      warningOf(hook(b, { tool_name: PR_TOOL })).hookSpecificOutput.hookEventName,
+      warningOf(hook(b, { tool_name: 'Bash', tool_input: { command: PR_COMMAND } }))
+        .hookSpecificOutput.hookEventName,
     ).toBe('PostToolUse');
   });
 
