@@ -394,7 +394,7 @@ describe('painel.py render-md (QS2, #3408)', { timeout: SUBPROCESS_TIMEOUT }, ()
         .split('\n')
         .find((l) => l.includes(`issues/${issue.slice(1)})`));
       expect(line, issue).toBeTruthy();
-      return splitMarkdownRow(line ?? '')[3] ?? '';
+      return splitMarkdownRow(line ?? '')[4] ?? '';
     };
     expect(phasesCell('#101')).toBe('1/4 (open: P2, P3)');
     expect(phasesCell('#102')).toBe('2/4 (open: P3)');
@@ -481,6 +481,49 @@ describe('painel.py render-md (QS2, #3408)', { timeout: SUBPROCESS_TIMEOUT }, ()
     expect(row223).toBeDefined();
     const cells223 = splitMarkdownRow(row223!);
     expect(cells223[4]).toBe('—');
+  });
+
+  it('the Running for column shows the time since `started`, the step age from `childAt`, and `—` without `started`', () => {
+    const stateDir = path.join(root, 'state');
+    const row = (order: number, issue: string, extra: Record<string, unknown>) => ({
+      order,
+      issue,
+      title: `Stage ${issue}`,
+      kind: 'etapa',
+      status: 'em andamento',
+      ...extra,
+    });
+    writeJson(path.join(stateDir, 'queue.json'), [
+      row(1, '#301', {
+        started: '2026-11-30T06:48:00Z',
+        child: 'P2',
+        childAt: '2026-11-30T11:20:00Z',
+      }),
+      row(2, '#302', { started: '2026-11-30T11:20:00Z' }),
+      row(3, '#303', {
+        started: '2026-11-29T08:30:00Z',
+        child: 'P1',
+        childAt: '2026-11-30T11:55:00Z',
+      }),
+      row(4, '#304', { status: 'aguardando' }),
+    ]);
+    writeJson(path.join(stateDir, 'meta.json'), [
+      { paralelo: 4, merged: [], updatedAt: NOW },
+    ]);
+    writeJson(path.join(stateDir, 'log.json'), []);
+    const res = runPainel('render-md', stateDir);
+    expect(res.status, res.stderr).toBe(0);
+    const cell = (line: string): string => splitMarkdownRow(line)[3] ?? '';
+    const lines = res.stdout.split('\n');
+    expect(cell(lines.find((l) => l.startsWith('| Issue |')) ?? '')).toBe('Running for');
+    const running = (n: number) =>
+      cell(lines.find((l) => l.includes(`issues/${n})`)) ?? '');
+    expect([301, 302, 303, 304].map(running)).toEqual([
+      '5h 12m (step 40m)',
+      '40m',
+      '1d 3h (step 5m)',
+      '—',
+    ]);
   });
 
   it('caps Recent Log at 15 entries ordered newest first', () => {
@@ -638,7 +681,7 @@ describe('painel.py render-md (QS2, #3408)', { timeout: SUBPROCESS_TIMEOUT }, ()
     expect(res.status).toBe(0);
     const md = res.stdout;
 
-    // Active table row has exactly 6 columns despite `|`, `\|`, `[...]`, and `\r\n`
+    // Active table row has exactly 7 columns despite `|`, `\|`, `[...]`, and `\r\n`
     const activeLines = (
       md.split('## Active & Waiting Queue')[1]?.split('<details>')[0] ?? ''
     )
@@ -646,7 +689,7 @@ describe('painel.py render-md (QS2, #3408)', { timeout: SUBPROCESS_TIMEOUT }, ()
       .filter((l) => l.trim().startsWith('|'));
     expect(activeLines).toHaveLength(3);
     for (const line of activeLines) {
-      expect(splitMarkdownRow(line)).toHaveLength(6);
+      expect(splitMarkdownRow(line)).toHaveLength(7);
     }
 
     // Completed table row has exactly 5 columns

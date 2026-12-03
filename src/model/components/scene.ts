@@ -295,11 +295,16 @@ export interface FrameNode extends NodeBase {
   readonly cornerRadius: CornerRadius;
   /** Blurs what is already drawn under the node's outline before its fills (`backdropBlur`, px of the node's space); absent = none. */
   readonly backdropBlur?: number;
+  /**
+   * Clips the children (not the frame's own fill, stroke or shadow) to this path, in the frame's local space, as well as
+   * `clip` (the intersection); absent = no path clip. From the template's `clipPath`.
+   */
+  readonly clipPath?: ClipPath;
   readonly children: readonly SceneNode[];
 }
 
 /**
- * The clip of an icon group (icons file formatVersion 4): a path in the group's local space,
+ * The clip of an icon group or of a frame (`clipPath`) (icons file formatVersion 4): a path in the group's local space,
  * with the matrix that takes its `viewBox` to the box (the same as the children's, mirrored in
  * `rtl`) and the fill rule that decides what is inside.
  */

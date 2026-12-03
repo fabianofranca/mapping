@@ -66,6 +66,7 @@
     "Raised to 2,981,888 (2,912 KiB) by the budget rule (2026-12-01, epic `arrow-layout-perspectives`): excess of 885 bytes, growth of 6340 bytes over `main`. Above the limits: raises since the owner review above 64 KiB.",
     "Raised to 2,998,272 (2,928 KiB) by the budget rule (2026-12-02, epic `review-before-after`): excess of 1631 bytes, growth of 24319 bytes over `main`. Above the limits: raises since the owner review above 64 KiB.",
     "Raised to 3,014,656 (2,944 KiB) by the budget rule (2026-12-02, epic `review-before-after`): excess of 8680 bytes, growth of 47752 bytes over `main`. Above the limits: growth above 32 KiB over `main`; raises since the owner review above 64 KiB.",
-    "Raised to 3,031,040 (2,960 KiB) by the budget rule (2026-12-03, epic `mcp-large-batches`): excess of 5512 bytes, growth of 10322 bytes over `main`. Above the limits: raises since the owner review above 64 KiB."
+    "Raised to 3,031,040 (2,960 KiB) by the budget rule (2026-12-03, epic `mcp-large-batches`): excess of 5512 bytes, growth of 10322 bytes over `main`. Above the limits: raises since the owner review above 64 KiB.",
+    "Raised to 3,031,040 (2,960 KiB) by the budget rule (2026-12-03, epic `clip-path-chart`): excess of 3319 bytes, growth of 8291 bytes over `main`. Above the limits: raises since the owner review above 64 KiB."
   ]
 }

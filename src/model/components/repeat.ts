@@ -46,12 +46,17 @@ import { textsOf } from '../messages/collector';
 import type { ModelMessage } from '../modelMessage';
 import {
   INDEX_FIELD,
+  columnsOf,
   evaluate,
   linesCitations,
   linesNodeName,
   referencedFields,
+  rowsOf,
   toNumber,
 } from './expressions';
+
+// The rows of a `table` field live with the expressions (`$join` reads them); the engine files import them from here.
+export { columnsOf, rowsOf };
 
 /** Ceiling on the rows of a `repeat` by `count`. */
 export const REPEAT_COUNT_LIMIT = 1000;
@@ -138,24 +143,6 @@ export function hasRepeat(node: TemplateNode): boolean {
   if (node.type === 'repeat') return true;
   if (node.type === 'text') return (node.runs ?? []).some(isRunsTable);
   return node.type === 'frame' && (node.children ?? []).some(hasRepeat);
-}
-
-/** The rows of the `table` field as the engine receives them (non-object items are left out). */
-export function rowsOf(value: FieldValue): readonly FieldRow[] {
-  if (!Array.isArray(value)) return [];
-  return (value as readonly unknown[]).filter(
-    (row): row is FieldRow =>
-      typeof row === 'object' && row !== null && !Array.isArray(row),
-  );
-}
-
-/** Columns seen in the rows (the union of the keys, without `_id`), in the order they appear. */
-export function columnsOf(rows: readonly FieldRow[]): string[] {
-  const columns = new Set<string>();
-  for (const row of rows) {
-    for (const key of Object.keys(row)) if (key !== '_id') columns.add(key);
-  }
-  return [...columns];
 }
 
 /** The names of the `template`'s text nodes that a `$lines` of the same `template` cites (the node on the same row). */
