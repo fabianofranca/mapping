@@ -317,6 +317,8 @@ export function tokenSlotCatalog(): ComponentCatalog {
         declared: () => true,
         get: (selection) =>
           typeof selection === 'object' && selection.mode === 'dark' ? dark : light,
+        pinned: (table, pin) =>
+          pin.mode === 'dark' ? dark : pin.mode === undefined ? table : light,
       },
     });
   }

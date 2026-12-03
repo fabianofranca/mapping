@@ -400,7 +400,7 @@ export const EXTRA_KEYS: Record<(typeof NODE_TYPES)[number], readonly string[]> 
   ],
   image: ['src', 'fit'],
   icon: ['name', 'color', 'strokeWidth', 'mirror'],
-  component: ['id', 'values', 'provide'],
+  component: ['id', 'values', 'provide', 'drawingMode'],
 };
 /** `repeat` only accepts these common keys: the drawing belongs to the `template` of each row. */
 export const REPEAT_BASE_KEYS = [

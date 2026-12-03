@@ -133,6 +133,11 @@ export const templatePtBR: {
   'model.library.componentNodeCycle': 'ciclo de componentes: {cycle}',
   'model.library.componentNodeIdOpen':
     'o id de um nó component deve resolver para uma lista conhecida de tipos: um literal, $field de um campo enum, ou $switch/$if com resultados literais',
+  'model.library.drawingModeAxis':
+    'o eixo "{axis}" não é declarado nos tokens da especialização',
+  'model.library.drawingModeEntry': 'o eixo "{axis}" não tem a entrada "{entry}"',
+  'model.library.drawingModeOpen':
+    'o modo de desenho de um nó component deve resolver para uma lista conhecida de entradas: um literal, $field de um campo enum, ou $switch/$if com resultados literais',
   'model.library.componentNodeNoFieldAny':
     'nenhum tipo que este nó pode desenhar tem o campo "{key}"',
   'model.library.componentNodeRequiredOf':
@@ -738,6 +743,13 @@ export const templatePtBR: {
   'model.component.variableCycle': 'ciclo de variáveis: {cycle}',
   'model.component.variablesTooBig':
     'expansão das variáveis grande demais (mais de {max} nós)',
+  'model.component.drawingModeNotObject':
+    'drawingMode: esperava objeto de nomes de eixo para entradas',
+  'model.component.drawingModeEmpty': 'drawingMode: esperava pelo menos um eixo',
+  'model.component.drawingModeAxisInvalid':
+    'nome de eixo inválido; use [a-z0-9][a-z0-9-]*',
+  'model.component.drawingModeEntryInvalid':
+    'nome de entrada inválido; use [a-z0-9][a-z0-9-]*',
   'model.component.expectedSizeObject': 'esperava objeto { width, height }',
   'model.component.expectedPositive': 'esperava número positivo',
   'model.component.expectedSizingObject': 'esperava objeto { width?, height? }',

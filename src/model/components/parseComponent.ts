@@ -1647,7 +1647,7 @@ function checkNode(
     ],
     image: ['src', 'fit'],
     icon: ['name', 'color', 'strokeWidth', 'mirror'],
-    component: ['id', 'values', 'provide'],
+    component: ['id', 'values', 'provide', 'drawingMode'],
   };
   // children/layout on a node that is not a frame have their own message, instead of "unknown key"
   for (const key of ['children', 'layout']) {
@@ -1782,11 +1782,51 @@ function checkComponentNode(
   out: Ctx,
   parent: ParentKind,
 ): void {
-  checkKeys(value, [...COMPONENT_NODE_BASE_KEYS, 'id', 'values', 'provide'], path, out);
+  checkKeys(
+    value,
+    [...COMPONENT_NODE_BASE_KEYS, 'id', 'values', 'provide', 'drawingMode'],
+    path,
+    out,
+  );
   checkComponentBase(value, path, out, parent);
   checkComponentId(value, path, out);
   if ('values' in value) checkComponentValues(value.values, join(path, 'values'), out);
   if ('provide' in value) checkProvide(value.provide, join(path, 'provide'), out);
+  if ('drawingMode' in value)
+    checkDrawingMode(value.drawingMode, join(path, 'drawingMode'), out);
+}
+
+/** Pattern of an axis or entry name of `drawingMode` (the one of the specialization's `tokens`). */
+const DRAWING_MODE_NAME_PATTERN = /^[a-z0-9][a-z0-9-]*$/;
+
+/** An entry of a pin: a name, or (inside an expression) an empty result, `null` or `""`, that pins nothing. */
+const checkEntryResult: Check = (value, path, out) => {
+  if (value === null || value === '') return;
+  checkEntryName(value, path, out);
+};
+
+function checkEntryName(value: unknown, path: string, out: Ctx): void {
+  if (typeof value !== 'string' || !DRAWING_MODE_NAME_PATTERN.test(value))
+    add(out, path, 'invalid entry name; use [a-z0-9][a-z0-9-]*');
+}
+
+/**
+ * `drawingMode` of a `component` node (v4, decisions 1 to 3 of #3438): an object of axis names to entries, a
+ * literal or any expression object (the shape of the expression is level 2's, as with the `id`). The empty
+ * results `null` and `""` are valid only inside an expression: they pin nothing on that axis.
+ */
+function checkDrawingMode(value: unknown, path: string, out: Ctx): void {
+  if (!isRecord(value) || isExprObject(value))
+    return add(out, path, 'drawingMode: expected an object of axis names to entries');
+  const axes = Object.entries(value);
+  if (axes.length === 0) return add(out, path, 'drawingMode: expected at least one axis');
+  for (const [axis, entry] of axes) {
+    const at = join(path, axis);
+    if (!DRAWING_MODE_NAME_PATTERN.test(axis))
+      add(out, at, 'invalid axis name; use [a-z0-9][a-z0-9-]*');
+    if (isExprObject(entry)) checkExpr(entry, at, checkEntryResult, out);
+    else checkEntryName(entry, at, out);
+  }
 }
 
 /** A type id, or (inside an `id` expression) an empty result: `null` or `""`. */
@@ -2784,6 +2824,25 @@ function componentNodeVersionIssues(
   );
 }
 
+/** `drawingMode` on a `component` node in a version before 4: `only allowed with formatVersion 4`, at the key. */
+function drawingModeVersionIssues(version: unknown, template: unknown): ComponentIssue[] {
+  if (typeof version === 'number' && version >= COMPONENT_FORMAT_VERSION_FIDELITY)
+    return [];
+  const out: ComponentIssue[] = [];
+  const walk = (node: unknown, at: string): void => {
+    if (!isRecord(node)) return;
+    if (node.type === 'component' && 'drawingMode' in node)
+      addIssue(out, join(at, 'drawingMode'), V4_ONLY_MESSAGE);
+    if (Array.isArray(node.children))
+      node.children.forEach((child: unknown, i) =>
+        walk(child, `${join(at, 'children')}[${i}]`),
+      );
+    if (node.type === 'repeat') walk(node.template, join(at, 'template'));
+  };
+  walk(template, 'template');
+  return out;
+}
+
 /** A package image path in `src` (literal, or the results of a `$switch` or `$if`) in formatVersion 3: `only allowed with formatVersion 4`, at the `src` path. */
 function imageSrcVersionIssues(version: unknown, template: unknown): ComponentIssue[] {
   if (version !== 3) return [];
@@ -3215,6 +3274,7 @@ function collectIssues(
     issues.push(...iconVersionIssues(version, template));
     issues.push(...polylineVersionIssues(version, template));
     issues.push(...componentNodeVersionIssues(version, template));
+    issues.push(...drawingModeVersionIssues(version, template));
     issues.push(...slotVersionIssues(version, template));
     issues.push(...slotNameIssues(version, template));
   }

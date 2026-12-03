@@ -192,6 +192,37 @@ describe('component.schema.json', () => {
       expect(checkSchema(schema, v4(bare)).length).toBeGreaterThan(0);
       expect(checkSchema(schema, v4(node({ id: 'Bad' }))).length).toBeGreaterThan(0);
     });
+
+    it('drawingMode: accepts a literal entry and the forms of the id, per axis (stage #3438)', () => {
+      const forms: Record<string, unknown>[] = [
+        { mode: 'dark' },
+        { theme: 'dark', contrast: 'high' },
+        { theme: { $field: 'indicatorMode', default: 'light' } },
+        {
+          theme: {
+            $switch: 'kind',
+            cases: { a: 'dark', b: null, c: '' },
+            default: 'light',
+          },
+        },
+        { theme: { $if: { $has: 'kind' }, then: 'dark', else: { $field: 'kind' } } },
+      ];
+      for (const drawingMode of forms) {
+        expect(
+          checkSchema(schema, v4(node({ drawingMode }))),
+          JSON.stringify(drawingMode),
+        ).toEqual([]);
+        expect(parseComponent(v4(node({ drawingMode }))).ok).toBe(true);
+      }
+    });
+
+    it('drawingMode: rejects a value that is not an object of axis to entries', () => {
+      for (const drawingMode of ['dark', 3, [], { theme: 3 }, { theme: 'Dark' }])
+        expect(
+          checkSchema(schema, v4(node({ drawingMode }))).length,
+          JSON.stringify(drawingMode),
+        ).toBeGreaterThan(0);
+    });
   });
 
   describe('format gaps, FG4 (formatVersion 4)', () => {
