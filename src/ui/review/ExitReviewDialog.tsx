@@ -22,8 +22,11 @@ export function ExitReviewDialog({ onClose }: { readonly onClose: () => void }) 
   const applying = review.derived.applying.value;
   // The proposal from when the dialog opened: leaving resets `proposalId` before focus returns.
   const proposalId = useRef(review.proposalId.peek());
+  // Both the effect below and the end of "Apply now" can leave: only the first does.
+  const left = useRef(false);
   const exit = () => {
-    if (!review.close()) return;
+    if (left.current || !review.close()) return;
+    left.current = true;
     onClose();
     ui.reviewReturn.value = proposalId.current;
   };

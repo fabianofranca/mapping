@@ -109,4 +109,18 @@ describe('Exiting the review while and right after applying', () => {
       await h.session.proposals.settled();
     });
   });
+  it('the dialog leaves once after its Apply now: onClose runs one time', async () => {
+    const { base, proposal } = richScenario();
+    const p = decided(proposal, base, { level: 'item', id: 'M1' }, 'accepted');
+    const h = await openReviewHarness({ proposals: [p] });
+    h.review.open('P1');
+    const onClose = vi.fn();
+    renderInEditor(h, <ExitReviewDialog onClose={onClose} />);
+    fireEvent.click(screen.getByRole('button', { name: /Apply now · 1/ }));
+    await waitFor(() => expect(h.review.proposalId.value).toBeNull());
+    await act(async () => {
+      await h.session.proposals.settled();
+    });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
 });
