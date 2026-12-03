@@ -62,7 +62,7 @@ import {
   annotationShortLabel,
   applySpecialization,
   checkSpecApply,
-  shortCode,
+  shortCodeAfterAppend,
   effectiveDensity,
   componentMinSize,
   EMPTY_CATALOG,
@@ -1070,17 +1070,18 @@ class Batch {
   /**
    * Label of the newly created marking (`Container › Name`), the same as `markingLabel`'s, without building
    * the index: a marking with no parent and a code of its own (no other id starts the same) is labeled from its
-   * 8-character code, which `shortCodes` derives from the version before in O(change); in the other cases it falls
+   * 8-character code, which `shortCodeAfterAppend` derives from the version before in O(1); in the other cases it falls
    * back to `markingLabel` (which decides the name and code from the whole project).
    * `typeName` comes from `componentTypeName` (the same rule as `markingName`, with no catalog).
    */
   private createdMarkingLabel(
+    before: Project,
     project: Project,
     marking: Marking,
     typeName: string | null,
   ): string {
     if (marking.parentId !== null) return this.markingLabel(project, marking.id);
-    const code = shortCode(project, 'm', marking.id);
+    const code = shortCodeAfterAppend(before, project, marking.id);
     const name = marking.name ?? `${typeName ?? 'Marking'} ${code}`;
     return [this.refs(project).imageLabelNoIndex(marking.containerId), name].join(' › ');
   }
@@ -2235,7 +2236,7 @@ class Batch {
     const rect =
       laidOutRect(this.markingContext(rowAliases), project, made.markingId) ??
       created.rect;
-    const label = this.createdMarkingLabel(project, created, made.componentName);
+    const label = this.createdMarkingLabel(p, project, created, made.componentName);
     return {
       project,
       ...(notes.length > 0 ? { notes: [...notes] } : {}),

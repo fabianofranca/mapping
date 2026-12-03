@@ -493,6 +493,15 @@ Applies to every image that enters through the app (file, camera, paste, drag an
   GB) alive until the batch ended. The short codes (`itemRef.ts`), the materialized ids (`nature.ts`), the stored
   structure (`settleStructure.ts`, read by id from the materialized ids), the layout and settle deltas (`layoutDelta.ts`,
   `settleDelta.ts`) and the exact-id lookup of a reference work from the same delta instead of scanning the lists.
+  **A plain creation (no materialized marking, no component) never builds the index** (stage #3697, PC1): the settle reads
+  `projectIndex` only when the project has materialized markings (`settleGeometry` passes the stored structure no `byId`
+  otherwise), the exact lookup of a container reference reads the containers' ids by their list (`sharedIds`, one set for
+  all the versions that share the list), and the label of a creation derives its short code from the version before it
+  (`shortCodeAfterAppend`, O(1)). The cache entries per version (`WeakMap`) must not reference the version's marking
+  list: a scavenge keeps the value of a `WeakMap` entry alive with everything it references, so such an entry kept every
+  version of a batch until the next full collection (15 full collections per 1,000 creations against 1 on BL1's code, 2×
+  the time); the short codes' set holds only maps. The plain creation budgets are back at 1 s (1,000 creations in a project
+  of 10,000 markings) and 5 s (5,000 by `operationsFile`), and the model's growth case at 60 s under coverage.
   **Rule:** an array that a project shares is never mutated in place after the project is built (the derivation trusts
   identity). Budgets (`tests/mcp/batchPerf.test.ts`, measured in the cloud, cap = 3× the measurement): 1,000 creations
   in 40 Boxes in a project of 10,000 markings ~13 s (cap 40 s); `plan_changes` of 4,000 creations in 80 Boxes in a project

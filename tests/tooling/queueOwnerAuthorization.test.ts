@@ -1,7 +1,7 @@
 // @vitest-environment node
 // Phase AF1 (stage #1602, decisions 1 to 4 and 11): the owner's authorization is asked in the phase
 // chat, with the notice to the coordinator before the question, and every notice to the coordinator
-// goes through the `send_message` of `claude-code-remote`. Text-only test (reads `docs/FLOW.md`).
+// goes through `message-session`. Text-only test (reads `docs/FLOW.md`).
 // Phase AF2 (decisions 4 to 9 and 14): the coordinator does not relay authorization, checks the
 // stopped phase's question against the closed list, and the panel separates "esperando o dono no
 // chat da fase" from "esperando o coordenador" (text of the `implementar-fila` skill and output of
@@ -59,19 +59,19 @@ describe('AF1 — owner authorization in the phase chat (#1602)', () => {
     expect(authorization).toContain('"Product decision"');
   });
 
-  it('the order: chat link, PushNotification, "Esperando o dono:" notice and only then the AskUserQuestion', () => {
+  it('the order: chat link, notify-owner, "Esperando o dono:" notice and only then the ask-owner', () => {
     const authorization = ownerAuthorization();
     const link = authorization.indexOf('https://claude.ai/code/<id of this session>');
-    const push = authorization.indexOf('(2) `PushNotification`');
+    const push = authorization.indexOf('(2) `notify-owner`');
     const notice = authorization.indexOf('Esperando o dono:');
-    const question = authorization.indexOf('(4) `AskUserQuestion`');
+    const question = authorization.indexOf('(4) `ask-owner`');
     expect(link).toBeGreaterThanOrEqual(0);
     expect(push).toBeGreaterThan(link);
     expect(notice).toBeGreaterThan(push);
     expect(question).toBeGreaterThan(notice);
-    expect(authorization).toContain('send_message');
+    expect(authorization).toContain('`message-session`');
     // The phase message has no "model check" step: the link cannot depend on it.
-    expect(authorization).toContain('`get_session` without `session_id`');
+    expect(authorization).toContain('`read-session` without `session_id`');
     expect(authorization).not.toContain('model check');
   });
 
@@ -84,15 +84,12 @@ describe('AF1 — owner authorization in the phase chat (#1602)', () => {
     expect(authorization).toContain('schedules');
   });
 
-  it('item 7: "Channel" sub-item with the claude-code-remote send_message and the delivered status', () => {
+  it('item 7: "Channel" sub-item with message-session and the delivered status', () => {
     expect(item7).toContain('\n   - **Channel:**');
     const channel = tail(item7, '   - **Channel:**');
-    expect(channel).toContain('claude-code-remote');
-    expect(channel).toContain('`send_message`');
-    expect(channel).toContain('`session_id`');
+    expect(channel).toContain('`message-session` to the id on the "Coordenador" line');
     expect(channel).toContain('`status: delivered`');
     expect(channel).toContain('repeats once');
-    expect(channel).toContain('never through `SendMessage`');
     expect(channel).toMatch(/items 6 to 9/);
   });
 
@@ -117,8 +114,8 @@ describe('AF1 — owner authorization in the phase chat (#1602)', () => {
     const limits = tail(orchestrator, '**Limits:**');
     expect(limits).toMatch(/does not relay the owner's answer/);
     expect(limits).toContain('Owner authorization');
-    expect(limits).toContain('`AskUserQuestion`');
-    expect(limits).toContain('`list_events`');
+    expect(limits).toContain('`ask-owner`');
+    expect(limits).toContain('`read-session` of its events');
     expect(limits).toContain('"Product decision"');
   });
 
@@ -491,10 +488,8 @@ describe('CL1 — text of the check, the phase prompt and the delivery fallback 
     const first = between(flow, 'Você é o agente da fase', '\n');
     expect(first).not.toContain('Ninguém está olhando');
     expect(first).toContain("in this session's chat");
-    expect(authorization).toContain('`ToolSearch`');
-    expect(authorization).toMatch(
-      /without `PushNotification`|`PushNotification` does not exist/,
-    );
+    expect(authorization).toContain('`load-tool`');
+    expect(authorization).toMatch(/without `notify-owner`|`notify-owner` does not exist/);
   });
 
   it('finding 6: 240 min deadline without an answer and fallback recorded in "Defeitos pendentes"', () => {

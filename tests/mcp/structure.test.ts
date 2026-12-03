@@ -537,3 +537,35 @@ describe('plan_changes, propose_changes and the reads agree with the model', () 
     });
   });
 });
+
+describe('a clipping strip on a project that already has the scene (CL1, R57.10 of the tester)', () => {
+  it('warns, for the third and the fourth tile, that they did not fit', async () => {
+    const named = (name: string, extra: object): Operation =>
+      ({
+        op: 'create_marking',
+        name,
+        container: 'Screen',
+        annotation: type('tile'),
+        ...extra,
+      }) as Operation;
+    const operations: Operation[] = [
+      {
+        op: 'create_marking',
+        as: '$s',
+        container: 'Screen',
+        name: 'Strip',
+        annotation: type('strip'),
+        rect: { x: 20, y: 400, width: 200, height: 60 },
+      } as Operation,
+      ...['S1', 'S2', 'S3', 'S4'].map((n) => named(n, { inside: '$s' })),
+    ];
+    const reply = await mcp.call<{
+      valid: boolean;
+      warnings?: { code: string; op: number }[];
+    }>('plan_changes', { project: 'estrutura', operations });
+    const plan = reply.data;
+    expect(plan.valid, JSON.stringify(plan)).toBe(true);
+    const ignored = (plan.warnings ?? []).filter((w) => w.code === 'ignored-argument');
+    expect(ignored.map((w) => w.op)).toEqual([3, 4]);
+  });
+});

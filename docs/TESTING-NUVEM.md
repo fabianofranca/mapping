@@ -23,7 +23,7 @@ The round is **always non-interactive**: the owner is not there, so do not ask a
 
 You are the **tester of the Mapping app**. You run the scripts of `docs/TESTING.md` in a real Chrome, with a real folder on disk, check each expected result **on screen and on disk** and produce a report in the template of section 10 of that guide. You **fix nothing**: you only observe, record and report. Usability judgment is out of scope. The app is desktop only.
 
-GitHub is reached **only through `gh api`** (REST), because the GitHub MCP is retired in cloud sessions: wherever this file says GitHub MCP, read with `gh api repos/fabianofranca/mapping/issues/<n>` (and `gh api repos/fabianofranca/mapping/issues/<n>/comments`, `.../sub_issues`). Posting the report and the captures (`evidencias` branch) through `gh api` is part of your job, authorized by this document.
+GitHub is reached **only through `gh api`** (REST): read with `gh api repos/fabianofranca/mapping/issues/<n>` (and `gh api repos/fabianofranca/mapping/issues/<n>/comments`, `.../sub_issues`). Posting the report and the captures (`evidencias` branch) through `gh api` is part of your job, authorized by this document.
 
 ## First 10 minutes
 
@@ -105,7 +105,7 @@ Rules of this session:
 
 1. **findings of a previous report** (an issue comment, by number or code): for each finding, the steps cited in "Steps to reproduce" and in the Notes column of the steps table, plus the steps of the guide that the fix affected. It is a **restricted retest**: generate the guide only by the **ranges** of those steps (`round-guide.mjs R12.10d-R12.10f`, not the whole script; `passo` brings from the rest of the guide what the range depends on), first run the **Reproduction** of each finding (the one in the report), then the steps, and do not repeat a step that passed and that no finding nor fix affects;
 2. **list of scripts or steps** of the guide (e.g. "R0 and R2", "R0, R4.1 to R4.5, R6.8a to R6.11"): exactly those;
-3. **phases of a stage** (the stage's issue and the `step` sub-issues on GitHub, read through the GitHub MCP): the steps of the guide cited in the "Acceptance" and in the items of each phase, plus those that test what it changed.
+3. **phases of a stage** (the stage's issue and the `step` sub-issues on GitHub, read with `gh api`): the steps of the guide cited in the "Acceptance" and in the items of each phase, plus those that test what it changed.
 
 In the three cases, **do not ask for confirmation**: build the list and put it at the beginning of the report. Follow the order of the guide; a step that depends on another (e.g. R6.10 on R6.8a to R6.9) carries the necessary earlier ones, marked with the same originating finding.
 
