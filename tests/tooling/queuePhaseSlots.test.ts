@@ -351,6 +351,28 @@ describe('painel.py — waitChild (PP2, decision 9)', () => {
   );
 
   it(
+    '(h) a child write with a new wait drops a waitChild that left child',
+    () => {
+      stage('#5', OLD_FICHA, ...LATE, 'waitChild=s1');
+      ok('row', dir, '#5', 'child=s3', 'wait=CI stuck');
+      expect(row('#5').wait).toBe('CI stuck');
+      expect(row('#5').waitChild).toBe('');
+    },
+    TIMEOUT,
+  );
+
+  it(
+    '(h) an explicit waitChild with an empty wait is refused, not discarded',
+    () => {
+      stage('#5', OLD_FICHA, ...LATE);
+      const bad = run(['row', dir, '#5', 'wait=', 'waitChild=s1']);
+      expect(bad.status).toBe(2);
+      expect(bad.stderr).toContain('waitChild needs a wait');
+    },
+    TIMEOUT,
+  );
+
+  it(
     '(h) a child write without waitChild clears wait, as before',
     () => {
       stage('#5', OLD_FICHA, ...LATE);

@@ -687,14 +687,15 @@ def apply_wait_child(pairs, row):
     """Decision 9 of #3536: `waitChild` is one of the `child` ids. A `child` write keeps `wait` and `waitChild` while `waitChild` stays in
     `child` and clears both otherwise; `wait=` clears `waitChild`."""
     old = row or {}
-    if "wait" in pairs and not pairs["wait"]:
+    if "wait" in pairs and not pairs["wait"] and "waitChild" not in pairs:
         pairs["waitChild"] = ""
-    if "child" in pairs and "wait" not in pairs and "waitChild" not in pairs:
+    if "child" in pairs and "waitChild" not in pairs:
         keep = old.get("waitChild") and old["waitChild"] in pairs["child"].split()
         if not keep:
             # Child replaced (session recreated) or removed: the previous one's wait does not apply to the new one.
-            pairs["wait"] = ""
             pairs["waitChild"] = ""
+            if "wait" not in pairs:
+                pairs["wait"] = ""
     wait_child = pairs.get("waitChild", old.get("waitChild") or "")
     if wait_child and "waitChild" in pairs:
         if wait_child not in pairs.get("child", old.get("child") or "").split():
