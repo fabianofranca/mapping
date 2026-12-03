@@ -14,4 +14,4 @@ MCP minor, viewer minor, project schema unchanged, component `formatVersion` 4 u
 
 ## Alterado
 
-- Teto do `dist/index.html` subiu 16 KiB, de 3014656 para 3031040, pela regra do orçamento; acima dos limites, `bug` para o dono revisar
+- The `dist/index.html` ceiling rose 16 KiB, from 3014656 to 3031040, by the budget rule; above the limits, `bug` #3690 for the owner to review
