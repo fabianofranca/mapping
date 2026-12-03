@@ -626,6 +626,7 @@ Also counted as a finding: noticeable slowness (more than a second to respond), 
 
 - R67 uses folders of its own (`provide-inherit`, its copies `pi-*` and the project `provide`, built from `REPO/tests/fixtures/provide-inherit/`) and a work folder `W67`, the shell, ImageMagick, `jq`, the MCP client over stdio, Playwright over CDP and the app; the steps follow in sequence (R67.3 builds the project the rest use) and depend on no other script. Without the MCP, mark R67.1 to R67.3 and R67.8 "not executed (no MCP)"; the other steps need the project that R67.3 builds, so they are also "not executed (no MCP)".
 
+<!-- /roteiros -->
 <!-- roteiros: R74 -->
 
 - R74 uses folders of its own (`m3-novo`, `kt-novo`, `m3-antes` and `adocao`, built by the shell from `REPO/libraries/` and from the git history) and a work folder `W74`, the shell, ImageMagick, `jq`, the MCP client over stdio, Playwright over CDP and the app; the steps follow in sequence (R74.3 creates the project the rest use) and depend on no other script. Without the MCP, mark R74.1, R74.3 to R74.7, R74.11 and R74.12 "not executed (no MCP)".
