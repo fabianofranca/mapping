@@ -2,11 +2,15 @@ import { describe, expect, it } from 'vitest';
 import {
   EMPTY_CATALOG,
   approximateMeasurer,
+  componentMinSize,
   createMarking,
   fitToMaterialization,
   layoutChanged,
+  layoutAfterOperation,
   layoutChangedSteps,
+  layoutDelta,
   layoutTrees,
+  plainNoneOffsets,
   removeAnnotation,
   setFieldValue,
   setMarkingAnchor,
@@ -15,6 +19,7 @@ import {
   type Project,
   type Rect,
 } from '../../src/model';
+import { buildLayoutProject, layoutCatalog, withEveryTreeText } from './layoutProject';
 import {
   addSized,
   libraryWith,
@@ -537,5 +542,92 @@ describe('layoutChangedSteps: the layout one tree at a time (stage #3560, decisi
     const first = steps.next();
     expect(first.done).toBe(true);
     expect(first.value).toEqual({ project: before, warnings: [] });
+  });
+});
+
+// Review speed (stage #3750, RS1, decisions 2 and 3): a pass over several changed roots settles once at its end. The
+// result is the one of laying the same roots out one at a time, each with its own settle, which is what the pass gave
+// when it settled after every tree.
+describe('layoutAfterOperation: one settle per pass equals one settle per tree (stage #3750)', () => {
+  /** `layoutAfterOperation` as it was: every changed root laid out on its own, with its own settle. */
+  function oneAtATime(lib: SizeLibrary, before: Project, after: Project): Project {
+    const roots = [...layoutDelta(before, after)];
+    const options = {
+      settle: true,
+      before,
+      minSizeOf: (id: string) => componentMinSize(after, lib.catalog, id),
+      noneOffsets: plainNoneOffsets(
+        before,
+        after,
+        lib.catalog,
+        approximateMeasurer,
+        roots,
+      ),
+    };
+    return roots.reduce(
+      (p, root) =>
+        layoutTrees(p, lib.catalog, approximateMeasurer, [root], options).project,
+      after,
+    );
+  }
+
+  /** Every marking's rectangle and parent, and the perspectives: what a layout can change. */
+  const shape = (p: Project) => ({
+    markings: p.markings.map((m) => ({ id: m.id, rect: m.rect, parentId: m.parentId })),
+    perspectives: p.perspectives,
+  });
+
+  function expectSameAsOneAtATime(lib: SizeLibrary, before: Project, after: Project) {
+    const pass = layoutAfterOperation(before, after, lib.catalog, approximateMeasurer);
+    const reference = oneAtATime(lib, before, after);
+    expect(pass.project).not.toBe(after);
+    expect(shape(pass.project)).toEqual(shape(reference));
+    expect(pass.project).toEqual(reference);
+  }
+
+  it('lays out a text changed in every tree of a project with observation markings below', () => {
+    const trees = 4;
+    const { project } = buildLayoutProject(trees, 4, 12);
+    const after = withEveryTreeText(project, trees, 'A somewhat longer label text');
+    expectSameAsOneAtATime({ catalog: layoutCatalog, base: project }, project, after);
+  });
+
+  it('lays out a follower of a tree that the layout grows past the container edge', () => {
+    // The first tree sits at the right edge of its container, so its growth is clamped there; a second tree follows
+    // one of its labels. The layout of the first tree must not leave the second one laid out against a stale anchor.
+    let p = addSized(std, std.base, 'B1', 'box', r(900, 20, 10, 10));
+    p = addSized(std, p, 'L1', 'label', r(908, 28, 5, 5), { parentId: 'B1' });
+    p = addSized(std, p, 'B2', 'box', r(20, 300, 10, 10));
+    p = addSized(std, p, 'L2', 'label', r(28, 308, 5, 5), { parentId: 'B2' });
+    p = setMarkingAnchor(p, 'B2', {
+      to: 'L1',
+      side: 'start',
+      align: 'start',
+      offset: { main: 16, cross: 0 },
+    });
+    const before = layout(std, p);
+    const after = setText(setText(before, 'A_L1', LONG), 'A_L2', LONG);
+    expect(layoutDelta(before, after).size).toBeGreaterThan(1);
+    expectSameAsOneAtATime(std, before, after);
+  });
+
+  it('lays out a marking anchored to a marking of another tree', () => {
+    let p = addSized(std, std.base, 'B1', 'box', r(20, 20, 10, 10));
+    p = addSized(std, p, 'L1', 'label', r(28, 28, 5, 5), { parentId: 'B1' });
+    p = addSized(std, p, 'B2', 'box', r(400, 20, 10, 10));
+    p = addSized(std, p, 'L2', 'label', r(408, 28, 5, 5), { parentId: 'B2' });
+    p = setMarkingAnchor(p, 'B2', {
+      to: 'L1',
+      side: 'end',
+      align: 'start',
+      offset: { main: 24, cross: 0 },
+    });
+    const before = layout(std, p);
+    const after = setText(setText(before, 'A_L1', LONG), 'A_L2', LONG);
+    expect(layoutDelta(before, after).size).toBeGreaterThan(1);
+    expectSameAsOneAtATime(std, before, after);
+    // The follower is where its anchor ended up: the pass settled after both trees.
+    const result = layoutAfterOperation(before, after, std.catalog, approximateMeasurer);
+    expect(rectOf(result.project, 'B2').x).toBeGreaterThan(rectOf(before, 'B2').x);
   });
 });
