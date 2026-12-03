@@ -1,0 +1,45 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "carousel",
+  "name": "Carousel",
+  "description": "A 240 by 120 `surface` carousel. Its Page indicator is pinned on `theme` by the field `indicatorMode` and is offered `accent` (resolved where it is offered, so it crosses the pin unchanged). Its Badge is pinned to `theme` `dark`.",
+  "size": { "width": 240, "height": 120 },
+  "template": {
+    "type": "frame",
+    "name": "carousel",
+    "layout": { "type": "none" },
+    "fill": { "$token": "surface" },
+    "children": [
+      {
+        "type": "component",
+        "name": "indicator",
+        "id": "page-indicator",
+        "anchors": { "bottom": 8, "centerX": true },
+        "drawingMode": { "theme": { "$field": "indicatorMode" } },
+        "provide": { "dot-color": { "$token": "accent" } }
+      },
+      {
+        "type": "frame",
+        "name": "badge",
+        "width": 40,
+        "height": 16,
+        "anchors": { "top": 8, "left": 8 },
+        "layout": { "type": "none" },
+        "fill": { "$token": "surface" },
+        "drawingMode": { "theme": "dark" },
+        "children": [
+          {
+            "type": "rect",
+            "name": "badge-dot",
+            "width": 8,
+            "height": 8,
+            "anchors": { "centerX": true, "centerY": true },
+            "fill": { "$token": "accent" }
+          }
+        ]
+      }
+    ]
+  },
+  "preview": { "indicatorMode": "light" }
+}

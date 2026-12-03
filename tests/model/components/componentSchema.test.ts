@@ -103,6 +103,72 @@ describe('component.schema.json', () => {
     });
   });
 
+  describe('drawingMode on the frame (formatVersion 4, stage #3438)', () => {
+    const v4 = (template: Record<string, unknown>): Record<string, unknown> => ({
+      format: 'mapping-component',
+      formatVersion: 4,
+      id: 'card',
+      name: 'Card',
+      size: { width: 200, height: 80 },
+      template,
+    });
+
+    it('accepts literal entries per axis on the root, a child frame and a repeat template frame', () => {
+      const forms: Record<string, unknown>[] = [
+        { mode: 'dark' },
+        { theme: 'dark', contrast: 'high' },
+      ];
+      for (const drawingMode of forms) {
+        const child = { type: 'frame', drawingMode };
+        const cases = [
+          v4(child),
+          v4({ type: 'frame', children: [child] }),
+          v4({
+            type: 'frame',
+            children: [{ type: 'repeat', field: 'rows', template: child }],
+          }),
+        ];
+        for (const c of cases) {
+          expect(checkSchema(schema, c), JSON.stringify(drawingMode)).toEqual([]);
+          expect(parseComponent(c).ok, JSON.stringify(drawingMode)).toBe(true);
+        }
+      }
+    });
+
+    it('rejects expressions, non-objects, bad axis names and bad entry values', () => {
+      const bad: unknown[] = [
+        'dark',
+        3,
+        [],
+        { Theme: 'dark' },
+        { theme: 3 },
+        { theme: 'Dark' },
+        { theme: '' },
+        { theme: null },
+        { theme: { $field: 'mode' } },
+        { theme: { $switch: 'tone', cases: { a: 'dark' } } },
+        { theme: { $if: { $has: 'on' }, then: 'dark', else: 'light' } },
+      ];
+      for (const drawingMode of bad) {
+        const c = v4({ type: 'frame', drawingMode });
+        expect(
+          checkSchema(schema, c).length,
+          JSON.stringify(drawingMode),
+        ).toBeGreaterThan(0);
+        expect(parseComponent(c).ok, JSON.stringify(drawingMode)).toBe(false);
+      }
+    });
+
+    it('stays unknown on a rect, as in the parser', () => {
+      const c = v4({
+        type: 'frame',
+        children: [{ type: 'rect', drawingMode: { theme: 'dark' } }],
+      });
+      expect(checkSchema(schema, c).length).toBeGreaterThan(0);
+      expect(parseComponent(c).ok).toBe(false);
+    });
+  });
+
   describe('inherit at the root (formatVersion 4)', () => {
     const v4 = (extra: Record<string, unknown>): Record<string, unknown> => ({
       format: 'mapping-component',
@@ -191,6 +257,37 @@ describe('component.schema.json', () => {
       delete bare.id;
       expect(checkSchema(schema, v4(bare)).length).toBeGreaterThan(0);
       expect(checkSchema(schema, v4(node({ id: 'Bad' }))).length).toBeGreaterThan(0);
+    });
+
+    it('drawingMode: accepts a literal entry and the forms of the id, per axis (stage #3438)', () => {
+      const forms: Record<string, unknown>[] = [
+        { mode: 'dark' },
+        { theme: 'dark', contrast: 'high' },
+        { theme: { $field: 'indicatorMode', default: 'light' } },
+        {
+          theme: {
+            $switch: 'kind',
+            cases: { a: 'dark', b: null, c: '' },
+            default: 'light',
+          },
+        },
+        { theme: { $if: { $has: 'kind' }, then: 'dark', else: { $field: 'kind' } } },
+      ];
+      for (const drawingMode of forms) {
+        expect(
+          checkSchema(schema, v4(node({ drawingMode }))),
+          JSON.stringify(drawingMode),
+        ).toEqual([]);
+        expect(parseComponent(v4(node({ drawingMode }))).ok).toBe(true);
+      }
+    });
+
+    it('drawingMode: rejects a value that is not an object of axis to entries', () => {
+      for (const drawingMode of ['dark', 3, [], { theme: 3 }, { theme: 'Dark' }])
+        expect(
+          checkSchema(schema, v4(node({ drawingMode }))).length,
+          JSON.stringify(drawingMode),
+        ).toBeGreaterThan(0);
     });
   });
 

@@ -109,6 +109,20 @@ describe('projectNamedLookup', () => {
     expect(projectNamedLookup(p, own, null)('own-only', 'color')).toBe('#aaaaaa');
   });
 
+  it('the pin (third argument) goes on top of the selection, in every library that declares the axis', () => {
+    const lookup = projectNamedLookup(p, own, null);
+    // the canvas follows the project (light); the pin asks for dark
+    expect(lookup('surface', 'color', { mode: 'dark' })).toBe('#101010');
+    expect(lookup('own-only', 'color', { mode: 'dark' })).toBe('#bbbbbb');
+    // a pin on a space that is already dark can ask for light
+    const inDark = projectNamedLookup(p, own, 'D');
+    expect(inDark('surface', 'color', { mode: 'light' })).toBe('#ffffff');
+    // an axis no library declares changes nothing
+    expect(inDark('surface', 'color', { shade: 'light' })).toBe('#101010');
+    // no pin, as before
+    expect(inDark('surface', 'color')).toBe('#101010');
+  });
+
   it('a library redefining font-sans wins over the built-in', () => {
     const q = project(
       specOf('own', OWN),

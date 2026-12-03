@@ -138,6 +138,11 @@ export const libraryMessages = {
   'library.componentNodeCycle': 'component cycle: {cycle}',
   'library.componentNodeIdOpen':
     'the id of a component node must resolve to a known list of types: a literal, $field of an enum field, or $switch/$if with literal results',
+  'library.drawingModeAxis':
+    'the axis "{axis}" is not declared in the specialization tokens',
+  'library.drawingModeEntry': 'the axis "{axis}" has no entry "{entry}"',
+  'library.drawingModeOpen':
+    'the drawing mode of a component node must resolve to a known list of entries: a literal, $field of an enum field, or $switch/$if with literal results',
   'library.componentNodeNoFieldAny': 'no type this node can draw has the field "{key}"',
   'library.componentNodeRequiredOf':
     'required field of "{typeId}" missing in values: {key}',

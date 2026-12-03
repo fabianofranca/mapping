@@ -146,6 +146,7 @@ import { slotKey } from './slots';
 import { anchorFieldValues, type InstanceAnchor } from './anchor';
 import { containerFieldValues, type InstanceContainer } from './container';
 import { ownDirection, resolveDirections } from './direction';
+import { collectFramePins, pinAt, type FramePins } from './drawingPins';
 import { createMessageSet, textsOf, type Params } from '../messages/collector';
 import type { ModelMessageTemplateCode } from '../messages';
 import type { ModelMessage } from '../modelMessage';
@@ -163,6 +164,7 @@ import {
   resolveTokens,
   type NamedTokenLookup,
   type ResolvedTokens,
+  type TokenSelection,
 } from './tokens';
 import {
   alignInCell,
@@ -335,6 +337,13 @@ export interface InstantiateOptions {
    */
   readonly tokenNamed?: NamedTokenLookup;
   /**
+   * The drawing mode pinned where this instance is drawn (stage #3438): the merged `drawingMode` of the `component`
+   * nodes above it, axis → entry, the nearest wins per axis. `tokens` is already the table of the pinned selection;
+   * the pin goes on top of the selection of each library that `$tokenNamed` reads (`tokenNamed`'s third argument).
+   * Absent = nothing pinned.
+   */
+  readonly drawingPin?: TokenSelection;
+  /**
    * Reading direction of the instance (v4; default `ltr`): in `rtl` the rows, the grids, the
    * `start`/`end` positions and the default `font.align` mirror, and the `mirror` nodes flip. The
    * final position stays physical (x from the left): see "Reading direction" in `docs/COMPONENT-FORMAT.md`.
@@ -420,6 +429,7 @@ const nestedKey = (
     nestingDepthOf(options),
     options.direction ?? 'ltr',
     memoId(memo, options.tokenNamed),
+    JSON.stringify(options.drawingPin ?? null),
     JSON.stringify(options.provided ?? null),
     JSON.stringify(options.inDrawing ?? null),
     JSON.stringify(options.container ?? null),
@@ -747,16 +757,45 @@ interface ResolvedAnchors {
 // Instantiation
 // ---------------------------------------------------------------------------------------
 
+/** The pins of the frames of `template`: none for a drawing with no token tables, which has nothing to pin with. */
+function templatePins(original: ComponentFile, template: unknown): FramePins {
+  return collectFramePins(original.tokenTables === undefined ? undefined : template);
+}
+
+/** The pin a frame gives each `$tokenNamed` expression under it; none when no frame pins anything. */
+function pinLookup(
+  pins: FramePins,
+): ((expr: object) => TokenSelection | undefined) | undefined {
+  return pins.size === 0 ? undefined : (expr) => pins.get(expr);
+}
+
 /** What `evaluate` needs to read a `$tokenNamed` in a color position and in a font-family one. */
 function namedContexts(
   options: InstantiateOptions,
   original: ComponentFile,
   tokens: ResolvedTokens,
+  pinOf?: (expr: object) => TokenSelection | undefined,
 ): { colorContext: EvalContext; familyContext: EvalContext } {
-  const tokenNamed = options.tokenNamed ?? ownNamedLookup(tokens, original.tokenTables);
+  const lookup = options.tokenNamed ?? ownNamedLookup(tokens, original.tokenTables);
+  const pin = options.drawingPin;
+  // A `drawingMode` above this instance, and the one of a frame around the `$tokenNamed` (the expression's own
+  // pin, `pinOf`), go on top of the selection each library is read in; the frame's wins per axis.
+  const tokenNamed: NamedTokenLookup =
+    pin === undefined && pinOf === undefined
+      ? lookup
+      : (name, kind, own) =>
+          lookup(name, kind, own === undefined ? pin : { ...pin, ...own });
   return {
-    colorContext: { kind: 'color', tokenNamed },
-    familyContext: { kind: 'family', tokenNamed },
+    colorContext: {
+      kind: 'color',
+      tokenNamed,
+      ...(pinOf === undefined ? {} : { pinOf }),
+    },
+    familyContext: {
+      kind: 'family',
+      tokenNamed,
+      ...(pinOf === undefined ? {} : { pinOf }),
+    },
   };
 }
 
@@ -871,7 +910,15 @@ function createEngine(
   // --- expression evaluation ------------------------------------------------------------
 
   // `$tokenNamed`: the project's lookup, or the own library's declared tokens and then the built-ins.
-  const { colorContext, familyContext } = namedContexts(options, original, tokens);
+  // The drawing mode each frame pins around a node or `$tokenNamed` (decision 10 of #3438), like `dirOf`.
+  // A drawing with no token tables has nothing to pin with: its frames' pins are ignored as a whole.
+  const framePins = templatePins(original, component.template);
+  const { colorContext, familyContext } = namedContexts(
+    options,
+    original,
+    tokens,
+    pinLookup(framePins),
+  );
 
   const ev = <T>(expr: Expr<T> | undefined, fallback: T): T =>
     expr === undefined ? fallback : evaluate(expr, values, fallback, colorContext);
@@ -1015,7 +1062,11 @@ function createEngine(
     const lh = num(font.lineHeight, 1.2);
     return {
       ...textWrapping(font),
-      family: str(font.family, defaultFontFamily(tokens), familyContext),
+      family: str(
+        font.family,
+        defaultFontFamily(tablesFor(pinHere(node))),
+        familyContext,
+      ),
       size,
       weight: num(font.weight, 400),
       italic: bool(font.italic, false),
@@ -1872,7 +1923,16 @@ function createEngine(
     };
     delete rest.slotContent;
     delete rest.filledSlots;
-    return { ...rest, idPrefix: `${prefix}/${idPath}/fallback`, direction: dirOf(node) };
+    const pin = pinHere(node);
+    return {
+      ...rest,
+      idPrefix: `${prefix}/${idPath}/fallback`,
+      direction: dirOf(node),
+      // The `fallback` sits inside the frames pinned around the slot: it draws in their selection.
+      ...(pin === undefined || pin === options.drawingPin
+        ? {}
+        : { drawingPin: pin, tokens: tablesFor(pin) }),
+    };
   };
 
   const fallbackMeasures = new Map<SlotTemplate, Map<string, number>>();
@@ -2078,16 +2138,59 @@ function createEngine(
 
   const { nestedMemo } = withNestedMemo(options);
 
+  /**
+   * The drawing mode the node pins on its inner drawing: each axis of `drawingMode` with the entry it evaluates to
+   * in the node's scope (the row's inside a `repeat`). An empty or non-text result pins nothing on that axis.
+   */
+  const pinsOf = new Map<ComponentNodeTemplate, TokenSelection | undefined>();
+  const nodePin = (node: ComponentNodeTemplate): TokenSelection | undefined => {
+    if (node.drawingMode === undefined) return undefined;
+    if (pinsOf.has(node)) return pinsOf.get(node);
+    const pin: Record<string, string> = {};
+    for (const [axis, expr] of Object.entries(node.drawingMode)) {
+      const entry = typeof expr === 'string' ? expr : ev<unknown>(expr, null);
+      if (typeof entry === 'string' && entry !== '') pin[axis] = entry;
+    }
+    const result = Object.keys(pin).length === 0 ? undefined : pin;
+    pinsOf.set(node, result);
+    return result;
+  };
+
+  /** The shared table of the space's selection with `pin` on top (the space's own when nothing is pinned). */
+  const tablesFor = (pin: TokenSelection | undefined): ResolvedTokens =>
+    pin === undefined ? tokens : (original.tokenTables?.pinned(tokens, pin) ?? tokens);
+
+  /** The pin where a node sits: the frames pinned around it, on top of the instance's (none = nothing pinned). */
+  const pinHere = (node: object): TokenSelection | undefined =>
+    pinAt(framePins, node, options.drawingPin);
+
+  /** The pin the node's inner drawing draws in: the pin where the node sits, with the node's own on top. */
+  const innerPins = new Map<ComponentNodeTemplate, TokenSelection | undefined>();
+  const innerPin = (node: ComponentNodeTemplate): TokenSelection | undefined => {
+    if (innerPins.has(node)) return innerPins.get(node);
+    const own = nodePin(node);
+    const here = pinHere(node);
+    const pin = own === undefined ? here : { ...here, ...own };
+    innerPins.set(node, pin);
+    return pin;
+  };
+
+  /** The tokens the node's inner drawing reads: the ones of the space's selection with `innerPin` on top. */
+  const innerTokens = (node: ComponentNodeTemplate): ResolvedTokens =>
+    tablesFor(innerPin(node));
+
   /** The options the inner component is instantiated with: the outer's scope, one level deeper, in its own ids. */
   const componentOptions = (
     node: ComponentNodeTemplate,
     idPath: string,
   ): InstantiateOptions => {
     const icons = options.icons ?? original.resolvedIcons;
+    const drawingPin = innerPin(node);
     return {
       measure: options.measure,
       idPrefix: `${prefix}/${idPath}/component`,
-      tokens,
+      tokens: innerTokens(node),
+      ...(drawingPin === undefined ? {} : { drawingPin }),
       ...(icons === undefined ? {} : { icons }),
       provided: innerScope(node),
       inDrawing: scopesOf(node).drawing,
@@ -2113,7 +2216,7 @@ function createEngine(
         ...containerFieldValues(options.container),
         ...providedFields(innerScope(node)),
       },
-      tokens,
+      innerTokens(node),
     );
     for (const message of resolved.messages)
       warn(message.code as ModelMessageTemplateCode, message.params);

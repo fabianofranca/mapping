@@ -6,9 +6,11 @@ import type {
 import {
   componentNodeIds,
   componentNodes,
+  exprCandidates,
   findComponentCycles,
   resolvedFields,
 } from './components/nesting';
+import { tokenAxes } from './components/tokens';
 import { componentSlots } from './components/slots';
 import type { LibraryIssue } from './library';
 import { libraryIssue } from './libraryIssue';
@@ -29,6 +31,8 @@ export interface NestingEnv {
   readonly componentOf: (typeId: string) => ComponentFile | undefined;
   /** The cycles of the nesting graph (`findComponentCycles`), each starting at its smallest id. */
   readonly cycles: readonly (readonly string[])[];
+  /** The axes of the specialization's `tokens` (`axes`, or `modes` as the axis `mode`) and their entries. */
+  readonly axes: ReadonlyMap<string, readonly string[]>;
 }
 
 /** The nesting environment of a specialization: its types and the cycles between their components. */
@@ -55,7 +59,12 @@ export function nestingEnv(
       ),
     );
   }
-  return { types, componentOf, cycles: findComponentCycles(graph) };
+  return {
+    types,
+    componentOf,
+    cycles: findComponentCycles(graph),
+    axes: tokenAxes(spec.tokens),
+  };
 }
 
 /** The level 2 problems of every `component` node of `component` (the component of the type `type`, in `file`). */
@@ -73,6 +82,7 @@ export function componentNodeIssues(
     if (open)
       out.push(libraryIssue('error', file, `${path}.id`, 'library.componentNodeIdOpen'));
     out.push(...candidateIssues(env, type, file, path, node, ids));
+    out.push(...drawingModeIssues(env, fields, file, path, node, tables));
   }
   out.push(...cycleIssues(env, file, type.id, fields, nodes));
   return out;
@@ -113,6 +123,38 @@ function candidateIssues(
   const known = ids.flatMap((id) => env.types.get(id) ?? []);
   const scope = { file, path, several: ids.length > 1, unknown };
   out.push(...valuesIssues(type, known, drawable, node, scope));
+  return out;
+}
+
+/**
+ * The three errors of a `drawingMode` (decision 4 of #3438), at `<node>.drawingMode.<axis>`: an axis the
+ * tokens do not declare (a library without `tokens` declares none), an entry the axis does not have (once per
+ * candidate) and a value that is not a closed list of entries (the form of the instance swap `id`).
+ */
+function drawingModeIssues(
+  env: NestingEnv,
+  fields: readonly ResolvedComponentField[],
+  file: string,
+  path: string,
+  node: ComponentNodeTemplate,
+  tables: readonly string[],
+): LibraryIssue[] {
+  const out: LibraryIssue[] = [];
+  for (const [axis, expr] of Object.entries(node.drawingMode ?? {})) {
+    const at = `${path}.drawingMode.${axis}`;
+    const entries = env.axes.get(axis);
+    if (entries === undefined) {
+      out.push(libraryIssue('error', file, at, 'library.drawingModeAxis', { axis }));
+      continue;
+    }
+    const { ids, open } = exprCandidates(expr, fields, tables);
+    if (open) out.push(libraryIssue('error', file, at, 'library.drawingModeOpen'));
+    for (const entry of ids)
+      if (!entries.includes(entry))
+        out.push(
+          libraryIssue('error', file, at, 'library.drawingModeEntry', { axis, entry }),
+        );
+  }
   return out;
 }
 

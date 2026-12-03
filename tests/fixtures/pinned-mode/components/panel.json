@@ -1,0 +1,36 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "panel",
+  "name": "Panel",
+  "description": "A 320 by 160 `surface` panel with a 240 by 120 dark zone (pinned to `theme` `dark`) at left 40, top 20. The zone's slot offers `content-color` (`on-surface`, resolved in the pin) to the markings inside it.",
+  "size": { "width": 320, "height": 160 },
+  "template": {
+    "type": "frame",
+    "name": "panel",
+    "layout": { "type": "none" },
+    "fill": { "$token": "surface" },
+    "children": [
+      {
+        "type": "frame",
+        "name": "dark-zone",
+        "width": 240,
+        "height": 120,
+        "anchors": { "left": 40, "top": 20 },
+        "layout": { "type": "none" },
+        "fill": { "$token": "surface" },
+        "drawingMode": { "theme": "dark" },
+        "children": [
+          {
+            "type": "slot",
+            "id": "content",
+            "name": "content",
+            "anchors": { "left": 0, "right": 0, "top": 0, "bottom": 0 },
+            "layout": { "type": "column", "padding": 16, "gap": 8 },
+            "provide": { "content-color": { "$token": "on-surface" } }
+          }
+        ]
+      }
+    ]
+  }
+}
