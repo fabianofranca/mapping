@@ -1,4 +1,4 @@
-# Session switch by an absolute context limit — [Não lançado] (épico `epic/context-limit`, PR #3673, MCP unchanged, schema v29 unchanged)
+# Session switch by an absolute context limit — 2026-12-02 (épico `epic/context-limit`, PR #3673, MCP unchanged, schema v29 unchanged)
 
 ## Alterado
 

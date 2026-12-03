@@ -1,4 +1,4 @@
-# Session switch by an absolute context limit — [Não lançado] (épico `epic/context-limit`)
+# Session switch by an absolute context limit — 2026-12-02 (épico `epic/context-limit`)
 
 ## Pendências
 
@@ -6,7 +6,7 @@ None. The epic only changes the delivery flow (the context measure, the context 
 
 ## Sincronização
 
-Nothing to write to the **Mapping** artifact: the epic does not change a component, token or icon of the app.
+Sem impacto: the epic does not change a component, token or icon of the app, so nothing was written to the **Mapping** artifact.
 
 ## Ficou sem gravar
 
