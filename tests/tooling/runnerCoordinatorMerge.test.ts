@@ -1,7 +1,8 @@
 // @vitest-environment node
-// Stage #3737, phase QR1 (decisions 4 to 6, runner side): the runner never calls the merge endpoint;
-// the coordinator merges its PR into the epic at the `ci green` notice, and the runner waits for it
-// (step 11) and ends with `merge not done: PR <n>` after 90 min. Text-only test.
+// Stage #3737, phases QR1 and QR2 (decisions 4 to 8): the runner never calls the merge endpoint;
+// the coordinator merges its PR into the epic at the `ci green` notice (QR2, `implementar-fila`),
+// and the runner waits for it (step 11, QR1) and ends with `merge not done: PR <n>` after 90 min.
+// Text-only test.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { between, section } from '../support/textSlice';
@@ -62,10 +63,17 @@ describe('stage #3737 — step 11 is the merge wait', () => {
     expect(step11).toMatch(/4 min later/);
     expect(step11).toMatch(/every 8 min/);
     expect(step11).toContain(
-      "gh api repos/fabianofranca/mapping/pulls/<n> --jq '[.merged, .mergeable_state] | @tsv'",
+      "gh api repos/fabianofranca/mapping/pulls/<n> --jq '[.merged, .state, .mergeable_state] | @tsv'",
     );
     expect(step11).toContain('`merged`');
     expect(step11).toContain('`mergeable_state`');
+  });
+
+  it('a PR closed without merge ends failed at once; an unknown state is read again', () => {
+    expect(step11).toMatch(/`state` `closed` with `merged` false/);
+    expect(step11).toContain('`PR closed without merge: PR <n>`');
+    expect(step11).toMatch(/does not wait for the 90 min/);
+    expect(step11).toMatch(/`unknown`[^\n]*(again|re-?read)[^\n]*(minute|up to 3)/);
   });
 
   it('merged ticks and closes the sub-issue, then the outcome done', () => {
@@ -118,6 +126,10 @@ describe('stage #3737 — review findings: the clock and the re-send stay consis
 });
 
 describe('stage #3737 — outcomes name the coordinator merge', () => {
+  it('the failed notes gain PR closed without merge: PR <n>', () => {
+    expect(outcomes).toContain('`PR closed without merge: PR <n>`');
+  });
+
   it('done is merged into the epic by the coordinator, the sub-issue closed by the runner', () => {
     expect(outcomes).toMatch(/merged into the epic by the coordinator/);
     expect(outcomes).toMatch(/sub-issue (is )?closed by the runner/);
@@ -148,11 +160,166 @@ describe('stage #3737 — the worker protocol says the same', () => {
     expect(step11Protocol).toMatch(/no handoff/);
   });
 
+  it('Runner step 11: a closed, unmerged PR ends failed at once', () => {
+    expect(step11Protocol).toMatch(/closed without a merge/);
+    expect(step11Protocol).toContain('`PR closed without merge: PR <n>`');
+  });
+
   it('Failure, retry and handoff: the merge not done path (decision 6)', () => {
     expect(failure).toContain('`merge not done: PR <n>`');
     expect(failure).toMatch(/merges (it|the PR)/);
     expect(failure).toMatch(/closes the sub-issue/);
     expect(failure).toMatch(/emits `done`/);
     expect(failure).toMatch(/no attempt is counted/);
+  });
+});
+
+// Phase QR2 (decisions 4, 6, 7 and 8, coordinator side): `implementar-fila` › "3. Per stage".
+const queueSkill = readFileSync('.agents/skills/implementar-fila/SKILL.md', 'utf8');
+const processDoc = readFileSync('docs/PROCESS.md', 'utf8');
+const perStage = section(queueSkill, '## 3. Per stage');
+const step2c = between(perStage, '2c. **Runner jobs**', '\n3. ');
+const bullet = (name: string): string =>
+  step2c.split('\n').find((l) => l.startsWith(`- **${name}`)) ?? '';
+const notices = bullet('Notices');
+const failedBullet = bullet('`failed`');
+const fallback =
+  queueSkill
+    .split('\n')
+    .find((l) => l.startsWith('- **Green runner PR of an overdue runner')) ?? '';
+
+describe('stage #3737 QR2 — step 2c Notices: the coordinator merges at ci green (decision 4)', () => {
+  it('reads the PR by the Reading CI and its mergeable_state on the head commit', () => {
+    expect(notices).toContain('`ci green`');
+    expect(notices).toContain('**Reading CI**');
+    expect(notices).toContain('`mergeable_state`');
+    expect(notices).toMatch(/head commit/);
+  });
+
+  it('merges green and mergeable in the same turn, merge or squash after a fetch, with the log line and ciWait', () => {
+    expect(notices).toMatch(/merges it in the same turn/);
+    expect(notices).toContain('merge_method=merge');
+    expect(notices).toContain('squash');
+    expect(notices).toContain('WIP <código>: passagem por contexto');
+    expect(notices).toContain('git fetch origin <runner branch>');
+    expect(notices).toContain('<code>: PR #<n> merged (runner job <job-id>)');
+    expect(notices).toContain("row '#n' childAt=now ciWait=");
+  });
+
+  it('still running goes to the PR that waits for the coordinator; red or dirty leaves the PR to the runner', () => {
+    expect(notices).toContain('PR that waits for the coordinator');
+    expect(notices).toMatch(/red or `dirty`[^.]*no merge/i);
+    expect(notices).toMatch(/stays the runner's/);
+  });
+
+  it('started and pr <n> stay only row childAt=now, and no phase, pr or stage is written', () => {
+    expect(notices).toMatch(/`started` and `pr <n>`[^.]*only `row '#n' childAt=now`/);
+    expect(notices).toMatch(/no `phase`, `pr` or `stage`/);
+  });
+
+  it('refers to the squash rule of step 2 by name instead of copying it', () => {
+    expect(notices).toMatch(/When the phase notifies/);
+    expect(notices).not.toContain('git log --format=%s origin/epic');
+  });
+});
+
+describe('stage #3737 QR2 — transition (decision 8)', () => {
+  it('merges at ci green only a runner created after the epic merged into main', () => {
+    expect(notices).toMatch(/created after[^.]*merge[^.]*into `main`/);
+    expect(notices).toContain('`created_at`');
+    expect(notices).toMatch(/older runner[^.]*merges its own PR/);
+  });
+});
+
+describe('stage #3737 QR2 — merge not done at the coordinator (decision 6)', () => {
+  it('merges a green and mergeable PR, ticks and closes the sub-issue, emits done with the note', () => {
+    expect(failedBullet).toContain('`merge not done: PR <n>`');
+    expect(failedBullet).toContain('**Reading CI**');
+    expect(failedBullet).toContain('`## Checklist`');
+    expect(failedBullet).toMatch(/closes (it|the sub-issue)/);
+    expect(failedBullet).toContain('--outcome done --pr <n>');
+    expect(failedBullet).toContain(
+      "merged by the coordinator after the runner's merge wait",
+    );
+    expect(failedBullet).toMatch(/no attempt is counted/);
+  });
+
+  it('otherwise the usual failed, and a PR closed without merge is the usual failed too', () => {
+    expect(failedBullet).toMatch(/otherwise[^.]*usual `failed`/i);
+    expect(failedBullet).toContain('`PR closed without merge: PR <n>`');
+  });
+});
+
+describe('stage #3737 QR2 — the hourly check (decision 7)', () => {
+  it("finds an overdue runner's open PR by head runner/<job-id> and merges it when green and mergeable", () => {
+    expect(fallback).not.toBe('');
+    expect(fallback).toContain('overdue');
+    expect(fallback).toContain(
+      "gh api -X GET 'repos/fabianofranca/mapping/pulls?state=open&head=fabianofranca:runner/<job-id>'",
+    );
+    expect(fallback).toContain('**Reading CI**');
+    expect(fallback).toContain('`mergeable_state`');
+    expect(fallback).toMatch(/merges it as (in|there)/);
+    expect(fallback).toContain('Aviso não entregue:');
+  });
+
+  it('sits right after the runner leases item and leaves the lease renewal alone', () => {
+    const lines = queueSkill.split('\n');
+    const leases = lines.findIndex((l) =>
+      l.startsWith('- **Runner leases and the local `reconcile`**'),
+    );
+    const ours = lines.findIndex((l) =>
+      l.startsWith('- **Green runner PR of an overdue runner'),
+    );
+    expect(leases).toBeGreaterThan(0);
+    expect(ours).toBe(leases + 1);
+    expect(fallback).toMatch(
+      /lease renewal and the dead-runner path (do not change|stay)/,
+    );
+  });
+});
+
+describe('stage #3737 QR2 — docs/PROCESS.md names who merges a runner PR', () => {
+  const pinned =
+    processDoc
+      .split('\n')
+      .find((l) => l.includes('A stage pinned to the second harness')) ?? '';
+
+  it('the pinned-stage bullet says the coordinator merges each runner PR at its ci green notice', () => {
+    expect(pinned).toMatch(
+      /the coordinator merges each runner PR into the epic at its `ci green` notice/,
+    );
+  });
+
+  it('still says Claude keeps coordination, GitHub writes and review', () => {
+    expect(pinned).toMatch(/Claude keeps coordination, GitHub writes and review/);
+  });
+});
+
+describe('stage #3737 QR2 — review findings: edge cases of the coordinator merge', () => {
+  it('the transition names the epic that delivers #3737, not "this stage"', () => {
+    expect(notices).toContain('`epic/runner-review-merge`');
+    expect(notices).not.toMatch(/this stage's epic/);
+  });
+
+  it('a rejected merge call (405 or 409) logs nothing and leaves the PR to the runner', () => {
+    expect(notices).toMatch(/405 or 409/);
+    expect(notices).toMatch(/only when the call returns merged/);
+  });
+
+  it('merge not done on a PR that is already merged ticks, closes and emits done', () => {
+    expect(failedBullet).toMatch(/already merged/);
+  });
+
+  it('the hourly check closes the job of a dead runner after the merge and needs the merge wait and the guard', () => {
+    expect(fallback).toMatch(/reached the merge wait/);
+    expect(fallback).toMatch(/transition/i);
+    expect(fallback).toMatch(/ended without an outcome notice/);
+    expect(fallback).toContain('--outcome done --pr <n>');
+  });
+
+  it('the runner re-reads an unknown state with a 1 min schedule-wakeup that does not restart the clocks', () => {
+    expect(step11).toMatch(/1 min `schedule-wakeup`/);
+    expect(step11).toMatch(/without restarting the 30 and 90 min counts/);
   });
 });
