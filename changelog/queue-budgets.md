@@ -1,4 +1,4 @@
-# Phase sessions still end above the 300 thousand context ceiling — [Não lançado] (épico `epic/queue-budgets`, PR #0, MCP unchanged, schema v29 unchanged)
+# Phase sessions still end above the 300 thousand context ceiling — [Não lançado] (épico `epic/queue-budgets`, PR #3829, MCP unchanged, schema v29 unchanged)
 
 ## Alterado
 
