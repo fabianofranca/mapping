@@ -11,6 +11,8 @@ import {
   applySpecialization,
   approximateMeasurer,
   createMarking,
+  duplicateMarking,
+  settleHierarchy,
   loadSpecComponents,
   moveMarking,
   removeMarking,
@@ -707,6 +709,50 @@ describe('pasteItems: the kinds that wait for CP3', () => {
     expect(code(() => paste(world(), [m('B'), m('C')], target))).toBe(
       'invalid-arguments',
     );
+  });
+});
+
+describe('pasteItems: a container whose image changed after the copy', () => {
+  it('converts the copy from the units it had to the units it has now', () => {
+    const p = world();
+    const snapshot = copySnapshot(p, [m('B')]);
+    // `I1` is replaced by a 500 × 400 image at scale 2: the same footprint on the canvas.
+    const smaller: Project = {
+      ...p,
+      containers: p.containers.map((c) =>
+        c.id === 'I1'
+          ? { ...c, width: 500, height: 400, placement: { x: 0, y: 0, scale: 2 } }
+          : c,
+      ),
+    };
+    const { project } = pasteItems(
+      smaller,
+      snapshot,
+      { kind: 'container', containerId: 'I1', point: null },
+      ids(),
+      new Map(),
+    );
+    // 100 px at scale 1 are 50 px at scale 2: the copy keeps its size on screen.
+    expect(copyOf(project)[0]?.rect).toMatchObject({ width: 50, height: 50 });
+  });
+});
+
+describe('duplicateMarking: markings that are not one-space', () => {
+  it('duplicates a floating note', () => {
+    const p = patchMarking(world(), 'K', { floating: true });
+    const next = duplicateMarking(p, 'K', ids());
+    expect(copyOf(next)).toHaveLength(1);
+    expect(copyOf(next)[0]).toMatchObject({ floating: true, containerId: null });
+  });
+
+  it('duplicates a canvas marking that wraps a container without copying the container', () => {
+    let p = world();
+    p = createMarking(p, { id: 'W', containerId: null, rect: rc(-50, -50, 1100, 900) });
+    p = settleHierarchy(p);
+    expect(p.containers.find((c) => c.id === 'I1')?.parentId).toBe('W');
+    const next = duplicateMarking(p, 'W', ids());
+    expect(copyOf(next)).toHaveLength(1);
+    expect(next.containers).toHaveLength(p.containers.length);
   });
 });
 

@@ -59,31 +59,45 @@ interface Carried {
   readonly containers: ReadonlySet<string>;
 }
 
+/** The markings of each container, grouped once for the whole copy. */
+type ByContainer = ReadonlyMap<string, readonly Marking[]>;
+
+function groupedByContainer(p: Project): ByContainer {
+  const groups = new Map<string, Marking[]>();
+  for (const m of p.markings) {
+    if (m.containerId === null) continue;
+    const list = groups.get(m.containerId);
+    if (list) list.push(m);
+    else groups.set(m.containerId, [m]);
+  }
+  return groups;
+}
+
 /** The containers a canvas marking wraps (through its subtree) and the markings of those containers. */
-function wrappedBy(p: Project, markings: ReadonlySet<string>): Carried {
-  const containers = new Set(
-    p.containers
-      .filter((c) => c.parentId !== null && markings.has(c.parentId))
-      .map((c) => c.id),
-  );
-  const inside = p.markings.filter(
-    (m) => m.containerId !== null && containers.has(m.containerId),
-  );
+function wrappedBy(
+  p: Project,
+  markings: ReadonlySet<string>,
+  byContainer: ByContainer,
+): Carried {
+  const wrapping = projectIndex(p).containersByParent;
+  const containers = new Set<string>();
+  for (const id of markings) for (const c of wrapping.get(id) ?? []) containers.add(c.id);
+  const inside = [...containers].flatMap((id) => byContainer.get(id) ?? []);
   return { markings: new Set(inside.map((m) => m.id)), containers };
 }
 
 /** What the root carries (decision 5): a container, its markings; a marking, its subtree and, on the canvas, the containers it wraps. */
-function carriedBy(p: Project, root: CopyRef): Carried {
+function carriedBy(p: Project, root: CopyRef, byContainer: ByContainer): Carried {
   const index = projectIndex(p);
   if (root.kind === 'i') {
     if (!index.containers.has(root.id)) fail('not-found', root.id);
-    const own = p.markings.filter((m) => m.containerId === root.id).map((m) => m.id);
+    const own = (byContainer.get(root.id) ?? []).map((m) => m.id);
     return { markings: new Set(own), containers: new Set([root.id]) };
   }
   const marking = index.markings.get(root.id) ?? fail('not-found', root.id);
   const markings = new Set([root.id, ...descendantsOf(p, root.id).map((m) => m.id)]);
   if (marking.containerId !== null) return { markings, containers: new Set() };
-  const wrapped = wrappedBy(p, markings);
+  const wrapped = wrappedBy(p, markings, byContainer);
   return {
     markings: new Set([...markings, ...wrapped.markings]),
     containers: wrapped.containers,
@@ -102,7 +116,8 @@ function independentRoots(
     seen.add(key);
     return true;
   });
-  const carried = unique.map((r) => carriedBy(p, r));
+  const byContainer = groupedByContainer(p);
+  const carried = unique.map((r) => carriedBy(p, r, byContainer));
   const roots: CopyRef[] = [];
   const kept: Carried[] = [];
   unique.forEach((root, i) => {
@@ -201,5 +216,24 @@ export function copySnapshot(p: Project, refs: readonly CopyRef[]): CopySnapshot
     annotations,
     layers: p.layers.filter((l) => layerIds.has(l.id)),
     spaces: spacesOf(p, set.roots),
+  };
+}
+
+/**
+ * The copy a duplicate pastes: the marking and its stored subtree only, whatever the marking is (a floating note, a
+ * canvas marking that wraps containers: their copies are a paste's, never a duplicate's), as one-space.
+ */
+export function duplicateSnapshot(p: Project, markingId: string): CopySnapshot {
+  const snapshot = copySnapshot(p, [{ kind: 'm', id: markingId }]);
+  const own = new Set([markingId, ...descendantsOf(p, markingId).map((m) => m.id)]);
+  const annotations = snapshot.annotations.filter((a) => own.has(a.markingId));
+  const layerIds = new Set(annotations.map((a) => a.layerId));
+  return {
+    ...snapshot,
+    kind: 'one-space',
+    containers: [],
+    markings: snapshot.markings.filter((m) => own.has(m.id)),
+    annotations,
+    layers: snapshot.layers.filter((l) => layerIds.has(l.id)),
   };
 }

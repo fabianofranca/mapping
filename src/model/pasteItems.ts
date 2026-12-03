@@ -14,7 +14,12 @@ import { addLayer } from './layers';
 import { materializedIds } from './nature';
 import { projectIndex } from './projectIndex';
 import { withoutSlot } from './settleStructure';
-import { spaceKey, type CopyRef, type CopySnapshot } from './copySnapshot';
+import {
+  spaceKey,
+  type CopyRef,
+  type CopySnapshot,
+  type CopySpace,
+} from './copySnapshot';
 import {
   fits,
   placeBeside,
@@ -24,7 +29,15 @@ import {
 } from './pastePlacement';
 import { containersOfPage, requirePage } from './spaces';
 import { findSpecType } from './specLookup';
-import type { Annotation, JsonValue, Marking, Project, Rect, TypedValues } from './types';
+import type {
+  Annotation,
+  JsonValue,
+  Marking,
+  Project,
+  ProjectContainer,
+  Rect,
+  TypedValues,
+} from './types';
 
 // The paste of a copy (stage #3249, decisions 6, 7 and 11): new markings with new ids from a `CopySnapshot`, placed
 // in the target's space and structured by the sibling rule or the creation rule. One project change. Pure.
@@ -137,21 +150,22 @@ function copiedMarking(
   };
 }
 
-/** The markings of one root (it and its subtree), in the order the copy holds them. */
-function blockOf(snapshot: CopySnapshot, rootId: string): Marking[] {
-  const members = new Set<string>([rootId]);
-  const list = snapshot.markings;
-  let grew = true;
-  while (grew) {
-    grew = false;
-    for (const m of list) {
-      if (m.parentId !== null && members.has(m.parentId) && !members.has(m.id)) {
-        members.add(m.id);
-        grew = true;
-      }
-    }
-  }
-  return list.filter((m) => members.has(m.id));
+/** The markings of each root (it and its subtree), in the order the copy holds them. */
+function blocksOf(snapshot: CopySnapshot): Map<string, Marking[]> {
+  const byId = new Map(snapshot.markings.map((m) => [m.id, m] as const));
+  const roots = new Set(snapshot.roots.map((r) => r.id));
+  const rootOf = new Map<string, string | null>();
+  const find = (m: Marking): string | null => {
+    const known = rootOf.get(m.id);
+    if (known !== undefined) return known;
+    const parent = m.parentId === null ? undefined : byId.get(m.parentId);
+    const root = roots.has(m.id) ? m.id : parent ? find(parent) : null;
+    rootOf.set(m.id, root);
+    return root;
+  };
+  const blocks = new Map<string, Marking[]>(snapshot.roots.map((r) => [r.id, []]));
+  for (const m of snapshot.markings) blocks.get(find(m) ?? '')?.push(m);
+  return blocks;
 }
 
 /** The copies of the converted markings and of the annotations, with new ids. */
@@ -166,9 +180,10 @@ function copiesOf(
     snapshot.annotations.map((a) => [a.id, ids.newId()] as const),
   );
   const byId = new Map(placed.map((m) => [m.id, m] as const));
+  const members = blocksOf(snapshot);
   const blocks = snapshot.roots.map((r) => ({
     rootId: marking.get(r.id) as string,
-    markings: blockOf(snapshot, r.id).map((m) =>
+    markings: (members.get(r.id) ?? []).map((m) =>
       copiedMarking(byId.get(m.id) as Marking, rootIds, marking),
     ),
   }));
@@ -225,6 +240,18 @@ function sourceProject(p: Project, snapshot: CopySnapshot, landing: Landing): Pr
   return { ...p, containers: [...records, ...live], markings: snapshot.markings };
 }
 
+/** Does the live container keep the pixels it had when the copy was made (an image replaced at another size does not)? */
+function sameUnits(p: Project, from: CopySpace, landing: Landing): boolean {
+  if (landing.containerId === null || from.container === null) return true;
+  const live = projectIndex(p).containers.get(landing.containerId);
+  return (
+    live !== undefined &&
+    live.width === from.container.width &&
+    live.height === from.container.height &&
+    live.placement.scale === from.container.placement.scale
+  );
+}
+
 /** The copied markings in the units of the landing space, still at the place they came from. */
 function convertedMarkings(
   p: Project,
@@ -234,11 +261,30 @@ function convertedMarkings(
 ): Marking[] {
   const from = snapshot.spaces[0];
   if (from === undefined) return [...snapshot.markings];
-  if (spaceKey(from) === spaceKey(landing)) {
+  if (spaceKey(from) === spaceKey(landing) && sameUnits(p, from, landing)) {
     return snapshot.markings.map((m) => ({ ...m, ...landing }));
   }
   const ids = new Set(snapshot.markings.map((m) => m.id));
-  return relocatedMarkings(sourceProject(p, snapshot, landing), ids, landing, options);
+  if (spaceKey(from) !== spaceKey(landing)) {
+    return relocatedMarkings(sourceProject(p, snapshot, landing), ids, landing, options);
+  }
+  // The same container, now in other units: through the canvas, from the record of the copy to the live container.
+  const page = { containerId: null, pageId: (from.container as ProjectContainer).pageId };
+  const onCanvas = relocatedMarkings(
+    sourceProject(p, snapshot, page),
+    ids,
+    page,
+    options,
+  );
+  const unbounded = p.containers.map((c) =>
+    c.id === landing.containerId ? { ...c, width: UNBOUNDED, height: UNBOUNDED } : c,
+  );
+  return relocatedMarkings(
+    { ...p, containers: unbounded, markings: onCanvas },
+    ids,
+    landing,
+    options,
+  );
 }
 
 /** The rectangles of the siblings of `target` (and, on the canvas, of the page's containers) that a block beside it must avoid. */
@@ -451,6 +497,8 @@ export function pasteItems(
   options: PasteOptions = {},
 ): PasteResult {
   void files;
+  if (snapshot.kind !== 'one-space')
+    fail('invalid-arguments', `a ${snapshot.kind} copy is not pasted yet`);
   return landed(p, snapshot, target, ids, 'materialized', options);
 }
 
@@ -473,8 +521,6 @@ function landed(
   rule: KeepRule,
   options: PasteOptions,
 ): PasteResult {
-  if (snapshot.kind !== 'one-space')
-    fail('invalid-arguments', `a ${snapshot.kind} copy is not pasted yet`);
   const { landing, beside } = landingOf(p, target);
   const converted = convertedMarkings(p, snapshot, landing, options);
   const placed = placedMarkings(p, target, beside, landing, converted);

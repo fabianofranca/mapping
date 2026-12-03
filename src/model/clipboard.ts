@@ -1,4 +1,4 @@
-import { copySnapshot } from './copySnapshot';
+import { duplicateSnapshot } from './copySnapshot';
 import { descendantsOf } from './hierarchy';
 import { fail } from './errors';
 import type { SettleOptions } from './hierarchySettle';
@@ -97,6 +97,6 @@ export function duplicateMarking(
   ids: CopyIds,
   options: CopyOptions = {},
 ): Project {
-  const snapshot = copySnapshot(p, [{ kind: 'm', id: markingId }]);
+  const snapshot = duplicateSnapshot(p, markingId);
   return duplicateBeside(p, snapshot, markingId, ids, options).project;
 }
