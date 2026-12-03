@@ -58,6 +58,10 @@ export const templatePtBR: {
     '"{column}" não é coluna da table "{key}" do tipo "{typeId}"',
   'model.library.repeatNotTable':
     'o repeat repete as linhas de "{key}", que é um campo {fieldType} do tipo "{typeId}", não uma table',
+  'model.library.polylineNotTable':
+    'o polyline desenha as linhas de "{key}", que é um campo {fieldType} do tipo "{typeId}", não uma table',
+  'model.library.joinNotTable':
+    'o $join junta as linhas de "{key}", que é um campo {fieldType} do tipo "{typeId}", não uma table',
   'model.library.repeatRowUnknownColumn':
     'o desenho da linha usa "{name}", que não é coluna da table "{key}" nem campo do tipo "{typeId}"',
   'model.library.repeatRowUnknown':
@@ -626,6 +630,10 @@ export const templatePtBR: {
     'o nó image não aceita hug: a arrumação não depende da imagem baixada',
   'model.component.imageNoIntrinsic':
     'o nó image não aceita min-content nem max-content: a arrumação não depende da imagem baixada',
+  'model.component.polylineNoHug':
+    'o nó polyline não aceita hug: a arrumação não depende dos dados',
+  'model.component.polylineNoIntrinsic':
+    'o nó polyline não aceita min-content nem max-content: a arrumação não depende dos dados',
   'model.component.notGreaterThan': 'não pode ser maior que {max}',
   'model.component.expectedSides': 'esperava lista de lados',
   'model.component.expectedOneSide': 'esperava ao menos um lado',
@@ -721,6 +729,8 @@ export const templatePtBR: {
   'model.component.v4Only': 'só é permitido com formatVersion 4',
   'model.component.anchorFieldUnknown': 'campo não existe: {name}',
   'model.component.indexOnlyInRepeat': '$index só vale dentro de um repeat',
+  'model.component.joinNested': '$join não pode ser aninhado',
+  'model.component.joinInPolyline': '$join não é permitido dentro de um polyline',
   'model.component.repeatOnlyV2': 'o nó repeat só existe na formatVersion 2',
   'model.component.imageOnlyV3': 'o nó image só existe na formatVersion 3',
   'model.component.expectedVariableName': 'esperava nome de variável ([a-z][a-zA-Z0-9]*)',

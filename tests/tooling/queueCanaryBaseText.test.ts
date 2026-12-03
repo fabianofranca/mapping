@@ -20,9 +20,9 @@ const perStage = section(queue, '## 3. Per stage');
 const panel = section(queue, '## Panel');
 
 const canaries = (): string =>
-  between(perStage, '   **Canaries B and C**', '   - **Reverted canary**');
+  between(perStage, '   **Canaries B, C and D**', '   - **Reverted canary**');
 
-describe('CB2 — implementar-fila, paragraph "Canaries B and C": the baseline rule (decision 12)', () => {
+describe('CB2 — implementar-fila, paragraph "Canaries B, C and D": the baseline rule (decision 12)', () => {
   it('names the `sem base` line of `show` and the command that answers it', () => {
     expect(canaries()).toContain('`sem base — rodar canario base`');
     expect(canaries()).toContain('`canario base <id> <folder> fonte=<panel url>`');

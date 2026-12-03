@@ -80,6 +80,29 @@ const MISSING_TODAY: string[] = [
   // package adopts it in this stage (each one needs its `examples/README.md` section, held by #1905). Covered by
   // tests/fixtures/provide-inherit/ (PI2), tests/model/components/inherit*.test.ts and script R67.
   'component:root.inherit',
+  // The `polyline` node (component formatVersion 4, stage #3436, CL3; decision 16): no example package adopts it in
+  // this stage (each one needs its `examples/README.md` section, held by #1905). Covered by
+  // tests/model/components/polyline*.test.ts, tests/model/polylineLibrary.test.ts and, from CL2, by
+  // tests/fixtures/clip-path-chart/ and script R76.
+  'component:node.polyline',
+  'component:node.polyline.curve',
+  'component:node.polyline.field',
+  'component:node.polyline.mirror',
+  'component:node.polyline.x',
+  'component:node.polyline.xMax',
+  'component:node.polyline.xMin',
+  'component:node.polyline.y',
+  'component:node.polyline.yMax',
+  'component:node.polyline.yMin',
+  // The `$join` expression (component formatVersion 4, stage #3436, CL5; decision 16): no example package adopts it in
+  // this stage (each one needs its `examples/README.md` section, held by #1905). Covered by
+  // tests/model/components/join*.test.ts, tests/model/joinLibrary.test.ts and tests/fixtures/clip-path-chart/.
+  'component:expr.$join',
+  // `clipPath` on a frame (component formatVersion 4, stage #3436, CL1; decision 16): no example package adopts it in
+  // this stage (each one needs its `examples/README.md` section, held by #1905). Covered by
+  // tests/model/components/clipPath*.test.ts, tests/canvas/components/renderSceneClipPath.test.ts and, from CL2, by
+  // tests/fixtures/clip-path-chart/ and script R76.
+  'component:node.frame.clipPath',
   // `blendMode` (component formatVersion 4, stage #3131, FB1; decision 12): no example package adopts it in this
   // stage (each one needs its `examples/README.md` section, held by #1905). Covered by
   // tests/fixtures/format-blend-runs-gap/ (FB6), tests/model/components/blendMode.test.ts and script R59.

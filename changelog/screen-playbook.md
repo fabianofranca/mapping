@@ -1,4 +1,4 @@
-# Screen-building playbook and screen-quality benchmark — [Não lançado] (épico `epic/screen-playbook`, PR #3693, MCP 0.90.0, schema v29)
+# Screen-building playbook and screen-quality benchmark — [Não lançado] (épico `epic/screen-playbook`, PR #3693, MCP 0.91.0, schema v29)
 
 Stage #3584. The title carries the MCP version of `mcp/version.ts`: the provisional minor SB4 set, and the closing picks the next free number.
 

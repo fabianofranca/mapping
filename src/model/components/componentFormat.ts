@@ -111,6 +111,20 @@ export type Expr<T> =
   /** Text only: concatenates the parts (numbers become text). */
   | { readonly $concat: readonly Expr<string | number>[] }
   /**
+   * Text only (v4): the rows of a `table` field joined into one text. `template` is evaluated per row with the row scope
+   * (the row's columns, which shadow a type field of the same name, and `$index`), read as a `$concat` part; the parts
+   * are joined by `separator` (literal text, default none) in the table's order. An empty table or an empty result is
+   * no value, so the position's default applies. Valid wherever `$concat` is, except in an `image` `src`; not inside
+   * another `$join` nor inside a `repeat`.
+   */
+  | {
+      readonly $join: {
+        readonly field: string;
+        readonly template: Expr<string | number>;
+        readonly separator?: string;
+      };
+    }
+  /**
    * Number only (v4): arithmetic and trigonometric operations (`$sin`/`$cos` in degrees). An
    * operand without a value (empty, non-numeric text, division by zero) makes the operation
    * produce no value.
@@ -603,10 +617,27 @@ interface TemplateNodeBase {
   readonly cornerRadius?: Expr<number | readonly [Radius, Radius, Radius, Radius]>;
 }
 
+/**
+ * A clip path on a `frame` (`formatVersion` 4, stage #3436): SVG path data in `viewBox` units, scaled on each axis
+ * to the frame's box (like the `path` node), that clips the frame's children. The frame's own fill, stroke and
+ * shadow stay whole.
+ */
+export interface ClipPathTemplate {
+  /** SVG path data, or a text expression (`$switch`, `$if`, `$concat`…). Empty data clips everything. */
+  readonly d: Expr<string>;
+  readonly viewBox: readonly [number, number];
+  /** A literal (default `nonzero`). */
+  readonly fillRule?: 'nonzero' | 'evenodd';
+  /** Mirrors the path horizontally inside the box when the frame's direction is `rtl` (default `false`). */
+  readonly mirror?: BoolExpr;
+}
+
 export interface FrameTemplate extends TemplateNodeBase {
   readonly type: 'frame';
   /** Clips the children to the box (default: only the root clips). Expression only in v4. */
   readonly clip?: BoolExpr;
+  /** `formatVersion` 4: clips the children to an arbitrary path, as well as `clip` (the intersection). Drawing only. */
+  readonly clipPath?: ClipPathTemplate;
   readonly layout?: LayoutSpec;
   readonly children?: readonly TemplateNode[];
   /**
@@ -796,14 +827,27 @@ function branchResults(template: Record<string, unknown>): RunsTableBranch[] {
 /** An item of `runs`: a run or a runs table (`field` + `template`). */
 export type TextRunItem = TextRunTemplate | RunsTableTemplate;
 
-/** Is the key `runs` of this node the list of a text node's runs (where the runs tables live)? */
+/**
+ * Does the value under this key hold rows items: the list of a text node's `runs` (where the runs tables live) or
+ * the body of a `$join` (`{ field, template, separator? }`, the same shape as a runs table)?
+ */
 export function isRunsKey(node: Record<string, unknown>, key: string): boolean {
-  return node.type === 'text' && key === 'runs';
+  return (node.type === 'text' && key === 'runs') || key === '$join';
 }
 
-/** A node that repeats rows of a `table` field: a `repeat`, or a runs table as an item of `runs`. */
+/**
+ * A node that reads the rows of a `table` field: a `repeat`, a `polyline`, a runs table as an
+ * item of `runs` or the body of a `$join`. Its `field` is cited; the keys of `rowScopeKeys` read the row's columns.
+ */
 export function isRowsNode(node: Record<string, unknown>, runsItem: boolean): boolean {
-  return node.type === 'repeat' || (runsItem && isRunsTable(node));
+  return (
+    node.type === 'repeat' || node.type === 'polyline' || (runsItem && isRunsTable(node))
+  );
+}
+
+/** The keys of a rows node whose expressions are evaluated per row: the `template` (`repeat`, runs table) or the `x` and `y` of a `polyline`. */
+export function rowScopeKeys(node: Record<string, unknown>): readonly string[] {
+  return node.type === 'polyline' ? ['x', 'y'] : ['template'];
 }
 
 /** Is the `runs` item a runs table (`{ field, template }`) and not a run? */
@@ -855,6 +899,36 @@ export interface PathTemplate extends TemplateNodeBase {
   readonly viewBox: readonly [number, number];
   readonly fillRule?: 'nonzero' | 'evenodd';
   /** Mirrors the drawing horizontally when the node's direction is `rtl` (v4; default `false`). */
+  readonly mirror?: BoolExpr;
+}
+
+/**
+ * A line and an area drawn from the rows of a `table` field (`formatVersion` 4): `field` is the
+ * literal key of the type's `table` field, and `x` and `y` are numbers read **per row** (the row's
+ * columns, which shadow a type field of the same name, and `{ "$field": "$index" }`, like inside a
+ * `repeat`'s `template`). Without `x`, `x` is the row's index. The points follow the table's
+ * order; a row without a number in `x` or `y` is a gap. They are mapped to the node's box by a
+ * range: `xMin`, `xMax`, `yMin` and `yMax` (numbers in the instance's scope) or, without one, the
+ * minimum or maximum of the valid points. The node becomes a scene `group` with the area (`fill`,
+ * closed down to the bottom edge of the box) and the line (`stroke`). `width` and `height`
+ * default to `fill`; `hug` and the intrinsic measures are refused (the layout never depends on the
+ * data). It cannot sit inside a `repeat`.
+ */
+export interface PolylineTemplate extends TemplateNodeBase {
+  readonly type: 'polyline';
+  /** Key of the type's `table` field whose rows are the points (literal text). */
+  readonly field: string;
+  /** Number per row (decision 8 of #3436); without it, the row's index. */
+  readonly x?: Expr<number>;
+  /** Number per row. */
+  readonly y: Expr<number>;
+  readonly xMin?: Expr<number>;
+  readonly xMax?: Expr<number>;
+  readonly yMin?: Expr<number>;
+  readonly yMax?: Expr<number>;
+  /** `"linear"` (the default): straight segments; `"smooth"`: the monotone cubic in x (decision 12 of #3436). */
+  readonly curve?: Expr<'linear' | 'smooth'>;
+  /** Mirrors the drawing horizontally when the node's direction is `rtl` (default `false`). */
   readonly mirror?: BoolExpr;
 }
 
@@ -1038,6 +1112,7 @@ export type TemplateNode =
   | EllipseTemplate
   | TextTemplate
   | PathTemplate
+  | PolylineTemplate
   | SlotTemplate
   | RepeatTemplate
   | ImageTemplate
