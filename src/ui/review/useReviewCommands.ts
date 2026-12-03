@@ -23,6 +23,18 @@ function reporterOf(editor: EditorContextValue): Reporter {
     showToast(editor.ui, proposalErrorMessage(error, path), REVIEW_ERROR_MS);
 }
 
+/** Warns by toast why the proposal did not open. */
+function reportOpenError(
+  editor: EditorContextValue,
+  error: 'unknown-proposal' | 'withdrawn' | 'no-project' | 'applying',
+): void {
+  const { ui } = editor;
+  if (error === 'withdrawn') showToast(ui, t('proposals.withdrawnInfo'), REVIEW_ERROR_MS);
+  else if (error === 'applying') showToast(ui, t('review.applying'), REVIEW_ERROR_MS);
+  else
+    reporterOf(editor)(error === 'unknown-proposal' ? 'unknown-proposal' : 'no-project');
+}
+
 /**
  * Opens the proposal in the review (Proposals and Details windows) and warns by toast when it
  * cannot. Not a hook: it serves the click of a citation chip, which has the editor context at hand.
@@ -33,13 +45,9 @@ export function openReviewIn(
   threadId?: string,
 ): boolean {
   const { review, ui, canvas, derived } = editor;
-  const report = reporterOf(editor);
   const result = review.open(proposalId);
   if (!result.ok) {
-    if (result.error === 'withdrawn') {
-      showToast(ui, t('proposals.withdrawnInfo'), REVIEW_ERROR_MS);
-    } else
-      report(result.error === 'unknown-proposal' ? 'unknown-proposal' : 'no-project');
+    reportOpenError(editor, result.error);
     return false;
   }
   ui.reviewReturn.value = null;
