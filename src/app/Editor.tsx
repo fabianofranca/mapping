@@ -34,6 +34,7 @@ import { QuickReviewBar } from '../ui/review/QuickReviewBar';
 import { CompareDialog, ReviewLegend } from '../ui/review/ReviewCanvasControls';
 import { useExitReview } from './useExitReview';
 import { Button } from '../ui/controls';
+import { HistoryBar } from '../ui/history/HistoryBar';
 
 export function Editor({
   open,
@@ -61,6 +62,24 @@ function visibility(narrow: boolean, hidden: boolean) {
     notice: narrow && !hidden,
     listening: !narrow && !hidden,
   };
+}
+
+/** `data-history-view`: only the visible editor says what it shows (`snapshot`, `compare` or none). */
+function historyViewAttr(open: OpenProject, hidden: boolean): string | undefined {
+  return hidden ? undefined : open.history?.target.kind;
+}
+
+/** The History view has its own bar, and "Back to the project" is its only way out. */
+function ReviewOrHistoryBar({
+  reviewing,
+  onExit,
+}: {
+  readonly reviewing: boolean;
+  readonly onExit: () => void;
+}) {
+  const { open } = useEditor();
+  if (open.history) return <HistoryBar />;
+  return reviewing ? <ReviewBar onExit={onExit} /> : null;
 }
 
 /**
@@ -133,7 +152,7 @@ export function EditorScreen({ hidden = false }: { readonly hidden?: boolean } =
           dialogs={dialogs}
           commands={commands}
         />
-        {reviewing && <ReviewBar onExit={exitReview} />}
+        <ReviewOrHistoryBar reviewing={reviewing} onExit={exitReview} />
         <EditorWindows
           panel={panel}
           onSelect={onSelect}
@@ -142,6 +161,8 @@ export function EditorScreen({ hidden = false }: { readonly hidden?: boolean } =
               class="canvas-area"
               aria-label={t('editor.canvasLabel')}
               data-canvas-area
+              // Only the visible editor says what it shows: `snapshot`, `compare` or nothing (the open project).
+              data-history-view={historyViewAttr(editor.open, hidden)}
               tabIndex={-1}
               onDragOver={(e) => {
                 intake.dropHandlers.onDragOver(e);

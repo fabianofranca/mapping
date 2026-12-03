@@ -1344,3 +1344,113 @@ button.tree-toggle:hover {
 .page-move-hint {
   font: var(--t-small);
 }
+
+/* The History window (stage #3219, GH4): rows of commits, Uncommitted changes on top, notices. */
+.history-window {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2);
+}
+
+.history-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.history-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.history-row:hover {
+  background: var(--color-hover);
+}
+
+.history-row-button {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 2fr) minmax(0, 1.5fr);
+  align-items: baseline;
+  gap: var(--space-3);
+  height: auto;
+  padding: var(--space-1-5) var(--space-2);
+  text-align: start;
+  border-radius: 0;
+}
+
+.history-row-button[aria-pressed='true'] {
+  background: var(--color-selection);
+}
+
+.history-row-subject {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.history-row-meta,
+.history-row-summary {
+  overflow: hidden;
+  font: var(--t-text-small);
+  color: var(--color-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.history-notice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-3);
+}
+
+.history-more {
+  align-self: flex-start;
+}
+
+.history-note {
+  margin: 0;
+  padding: var(--space-1-5) var(--space-2);
+}
+
+/* The History bar: where the review bar sits in the History view. */
+.history-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  height: var(--size-stripe);
+  padding: 0 var(--space-2) 0 var(--space-3);
+  background: var(--color-selection);
+  border-bottom: 1px solid var(--color-accent);
+}
+
+.history-bar-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.history-bar-note {
+  flex: 0 100 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  overflow: hidden;
+  font: var(--t-text-small);
+  white-space: nowrap;
+}

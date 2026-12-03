@@ -30,7 +30,7 @@ import { entityName, partsText, type ReviewNames } from './changeText';
 import { REVIEW_KEYS } from './DecisionControl';
 import { DecisionMark } from './DecisionMark';
 import { belowReviewBar } from './reviewBarRef';
-import { useReviewNames } from './useReview';
+import { useDecidable, useReviewNames } from './useReview';
 
 // Marker of the changed field (HANDOFF-REVIEW-DETAILS 2.1 and 4, phase 9.5): an 18 px piece
 // with the kind on the left (the ChangeKind glyph) and the decision on the right (the shape of
@@ -114,6 +114,7 @@ export function ChangeMark(subject: MarkSubject) {
   const { change, field, part } = subject;
   const { review } = useEditor();
   const names = useReviewNames();
+  const decidable = useDecidable();
   const openMark = useContext(OpenMarkContext);
   const [mode, setMode] = useState<OpenMode>('focus');
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -237,7 +238,7 @@ export function ChangeMark(subject: MarkSubject) {
             aria-controls={open ? panelId : undefined}
             aria-label={label}
             aria-current={target ? 'true' : undefined}
-            aria-keyshortcuts={ariaKeysAll(MARK_KEYS)}
+            {...(decidable ? { 'aria-keyshortcuts': ariaKeysAll(MARK_KEYS) } : {})}
             data-change={change.id}
             data-part={part ? '' : undefined}
             data-state={part ? undefined : (decision ?? 'undecided')}
@@ -259,7 +260,9 @@ export function ChangeMark(subject: MarkSubject) {
             }}
           >
             <Icon name={glyph} />
-            {!part && <DecisionMark state={decision ?? 'undecided'} decorative />}
+            {!part && decidable && (
+              <DecisionMark state={decision ?? 'undecided'} decorative />
+            )}
           </button>
         )}
       >

@@ -364,6 +364,10 @@ const SHAPES = {
       'M8 2c2 1.8 2.5 3.5 2.5 6S10 12.2 8 14c-2-1.8-2.5-3.5-2.5-6S6 3.8 8 2Z',
     ],
   },
+  // The History window (stage #3219): a clock whose arrow goes back.
+  history: {
+    d: ['M2.5 8a5.5 5.5 0 1 0 1.6-3.9', 'M2.5 2.5v3h3', 'M8 5v3.2l2 1.3'],
+  },
 } as const satisfies Record<string, IconShape>;
 
 export type IconName = keyof typeof SHAPES;

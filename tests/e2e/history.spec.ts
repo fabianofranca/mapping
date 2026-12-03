@@ -1,0 +1,118 @@
+import { expect, test, type Page } from '@playwright/test';
+import {
+  PROJECT_FOLDER,
+  REPO_FOLDER,
+  buildGitFixture,
+  installGitFixture,
+  type GitFixture,
+} from './gitFixture';
+
+// Stage #3219, GH4: the History window over a real git repository (built with `git`, packed with
+// `git gc`, copied into an OPFS folder): connect, list, a snapshot, a comparison at Both,
+// Uncommitted changes, and "Back to the project" with `mapping.json` untouched on disk.
+
+let fixture: GitFixture;
+test.beforeAll(() => {
+  fixture = buildGitFixture();
+});
+
+const view = (page: Page) => page.locator('[data-history-view]').first();
+
+async function diskMapping(page: Page): Promise<string> {
+  return page.evaluate(
+    async ([repo, project]) => {
+      const root = await navigator.storage.getDirectory();
+      const top = await root.getDirectoryHandle(repo as string);
+      const dir = await top.getDirectoryHandle(project as string);
+      for (let attempt = 0; ; attempt++) {
+        try {
+          return await (await (await dir.getFileHandle('mapping.json')).getFile()).text();
+        } catch (error) {
+          if (attempt >= 20) throw error;
+          await new Promise((resolve) => setTimeout(resolve, 50));
+        }
+      }
+    },
+    [REPO_FOLDER, PROJECT_FOLDER],
+  );
+}
+
+async function openHistory(page: Page): Promise<void> {
+  await installGitFixture(page, fixture);
+  await page.getByRole('button', { name: /Open folder/ }).click();
+  await expect(page.getByRole('main', { name: 'Project canvas' })).toBeVisible();
+  await page.locator('[data-strip-window="history"]').click();
+  await page.getByRole('button', { name: 'Connect repository…' }).click();
+  await expect(page.locator('[data-history-commits]')).toHaveAttribute(
+    'data-history-commits',
+    '3',
+  );
+}
+
+const row = (page: Page, subject: string) =>
+  page.locator('[data-history-row]').filter({ hasText: subject });
+
+test('lists the commits that changed the folder, with Uncommitted changes on top', async ({
+  page,
+}) => {
+  await openHistory(page);
+  const rows = page.locator('[data-history-row]');
+  await expect(rows).toHaveCount(4);
+  await expect(rows.nth(0)).toContainText('Uncommitted changes');
+  await expect(rows.nth(1)).toContainText('Add banner');
+  await expect(rows.nth(2)).toContainText('Rename and delete');
+  await expect(rows.nth(3)).toContainText('First version');
+  // The commit that touched only the README is not listed.
+  await expect(page.locator('[data-history-list]')).not.toContainText('Readme only');
+  await expect(row(page, 'Add banner')).toContainText('1 created');
+  await expect(row(page, 'Rename and delete')).toContainText('1 changed, 1 removed');
+  await expect(row(page, 'Add banner')).toContainText('Ana');
+});
+
+test('a commit opens read-only, and Back to the project leaves mapping.json untouched', async ({
+  page,
+}) => {
+  await openHistory(page);
+  const before = await diskMapping(page);
+  await row(page, 'First version').locator('[data-history-key]').click();
+  await expect(view(page)).toHaveAttribute('data-history-view', 'snapshot');
+  await expect(page.locator('[data-history-bar]')).toContainText('Viewing');
+  await expect(page.locator('[data-history-bar]')).toContainText('First version');
+  await expect(page.getByRole('button', { name: 'Edit', exact: true })).toBeDisabled();
+  await page.getByRole('button', { name: 'Back to the project' }).click();
+  await expect(page.locator('[data-history-view]')).toHaveCount(0);
+  expect(await diskMapping(page)).toBe(before);
+});
+
+test('two commits compare at Both with no decision control', async ({ page }) => {
+  await openHistory(page);
+  await row(page, 'First version').locator('[data-history-key]').click();
+  await row(page, 'Rename and delete')
+    .locator('[data-history-key]')
+    .click({ modifiers: ['Control'] });
+  await expect(view(page)).toHaveAttribute('data-history-view', 'compare');
+  await expect(page.locator('[data-history-bar]')).toContainText('Comparing');
+  await expect(page.locator('[data-review-view]')).toHaveAttribute(
+    'data-review-view',
+    'both',
+  );
+  await expect(page.getByRole('button', { name: /^Accept/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Reject/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Apply accepted/ })).toHaveCount(0);
+});
+
+test('Changes in this commit and Uncommitted changes open a comparison', async ({
+  page,
+}) => {
+  await openHistory(page);
+  await row(page, 'Add banner')
+    .getByRole('button', { name: /^Actions for/ })
+    .click();
+  await page.getByRole('menuitem', { name: 'Changes in this commit' }).click();
+  await expect(view(page)).toHaveAttribute('data-history-view', 'compare');
+  await expect(page.locator('[data-history-bar]')).toContainText('Comparing');
+  await page.locator('[data-history-key="working"]').click();
+  await expect(page.locator('[data-history-bar]')).toContainText('Uncommitted changes');
+  await page.getByRole('button', { name: 'Back to the project' }).click();
+  await expect(page.locator('[data-history-view]')).toHaveCount(0);
+});

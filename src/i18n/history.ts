@@ -1,0 +1,106 @@
+// Texts of the History window, the History bar and the read-only review of a past version (stage
+// #3219, GH4), kept apart from the general dictionaries as `review.ts` does; they enter them through
+// `...historyEnUS` / `...historyPtBR`. The same rules hold: en-US is the base (it defines the keys),
+// pt-BR is typed against it, and both have the same {parameters}.
+
+export const historyEnUS = {
+  // The synthetic proposal of a comparison and the rows that are not commits
+  'history.proposal.title': '{a} → {b}',
+  'history.uncommitted': 'Uncommitted changes',
+  'history.root': 'Empty project',
+  // The window
+  'history.title': 'History',
+  'history.listLabel': 'Commits',
+  'history.empty': 'No commit changed this project.',
+  'history.loadMore': 'Load more',
+  'history.shallow': 'History starts here: this is a shallow clone.',
+  // A row
+  'history.row.menu': 'Actions for {name}',
+  'history.row.changes': 'Changes in this commit',
+  'history.unreadable': "Can't read the project at this commit",
+  'history.unreadable.tip': 'Reason: {reason}',
+  'history.summary.created': '{count} created',
+  'history.summary.changed': '{count} changed',
+  'history.summary.moved': '{count} moved',
+  'history.summary.replaced': '{count} replaced',
+  'history.summary.removed': '{count} removed',
+  'history.summary.none': 'No changes',
+  'history.summary.pending': '…',
+  // The repository: connecting and what cannot be read (decisions 1 and 2)
+  'history.connecting': 'Looking for the repository…',
+  'history.noFolder': 'This project is not in a git repository the app can read.',
+  'history.connect': 'Connect repository…',
+  'history.allow': 'Allow reading the repository',
+  'history.allowBody':
+    'The app needs your permission to read the repository folder again.',
+  'history.noRepo': 'No git repository in this folder.',
+  'history.notInside': 'This folder does not contain the project folder.',
+  'history.unsupported.worktree':
+    'This repository keeps its data elsewhere (.git is a file: a worktree or a submodule), which the app cannot read.',
+  'history.unsupported.alternates':
+    'This repository borrows objects from another one (alternates), which the app cannot read.',
+  'history.unsupported.sha256':
+    'This repository uses SHA-256 hashes, which the app cannot read.',
+  'history.unsupported.index-v1':
+    'This repository has a version 1 pack index, which the app cannot read.',
+  'history.error': "Couldn't read the repository.",
+  // The History bar and the main bar
+  'history.bar.label': 'History',
+  'history.bar.viewing': 'Viewing {hash} · {subject}',
+  'history.bar.viewingBare': 'Viewing {hash}',
+  'history.bar.comparing': 'Comparing {a} → {b}',
+  'history.bar.back': 'Back to the project',
+  'history.bar.lfsOne': '1 image is in Git LFS and not in this clone.',
+  'history.bar.lfsMany': '{count} images are in Git LFS and not in this clone.',
+  'history.editLocked': 'A past version is read-only.',
+} as const;
+
+// portuguese-guard:begin pt-BR part of the bilingual module (decision 2 of #741)
+export const historyPtBR: Record<keyof typeof historyEnUS, string> = {
+  'history.proposal.title': '{a} → {b}',
+  'history.uncommitted': 'Alterações não commitadas',
+  'history.root': 'Projeto vazio',
+  'history.title': 'Histórico',
+  'history.listLabel': 'Commits',
+  'history.empty': 'Nenhum commit alterou este projeto.',
+  'history.loadMore': 'Carregar mais',
+  'history.shallow': 'O histórico começa aqui: este é um clone raso.',
+  'history.row.menu': 'Ações de {name}',
+  'history.row.changes': 'Alterações neste commit',
+  'history.unreadable': 'Não é possível ler o projeto neste commit',
+  'history.unreadable.tip': 'Motivo: {reason}',
+  'history.summary.created': '{count} criado(s)',
+  'history.summary.changed': '{count} alterado(s)',
+  'history.summary.moved': '{count} movido(s)',
+  'history.summary.replaced': '{count} substituído(s)',
+  'history.summary.removed': '{count} removido(s)',
+  'history.summary.none': 'Sem alterações',
+  'history.summary.pending': '…',
+  'history.connecting': 'Procurando o repositório…',
+  'history.noFolder':
+    'Este projeto não está em um repositório git que o app consiga ler.',
+  'history.connect': 'Conectar repositório…',
+  'history.allow': 'Permitir a leitura do repositório',
+  'history.allowBody':
+    'O app precisa da sua permissão para ler a pasta do repositório de novo.',
+  'history.noRepo': 'Nenhum repositório git nesta pasta.',
+  'history.notInside': 'Esta pasta não contém a pasta do projeto.',
+  'history.unsupported.worktree':
+    'Este repositório guarda os dados em outro lugar (.git é um arquivo: um worktree ou um submódulo), e o app não consegue lê-lo.',
+  'history.unsupported.alternates':
+    'Este repositório pega objetos emprestados de outro (alternates), e o app não consegue lê-lo.',
+  'history.unsupported.sha256':
+    'Este repositório usa hashes SHA-256, e o app não consegue lê-lo.',
+  'history.unsupported.index-v1':
+    'Este repositório tem um índice de pacote na versão 1, e o app não consegue lê-lo.',
+  'history.error': 'Não foi possível ler o repositório.',
+  'history.bar.label': 'Histórico',
+  'history.bar.viewing': 'Vendo {hash} · {subject}',
+  'history.bar.viewingBare': 'Vendo {hash}',
+  'history.bar.comparing': 'Comparando {a} → {b}',
+  'history.bar.back': 'Voltar ao projeto',
+  'history.bar.lfsOne': '1 imagem está no Git LFS e não neste clone.',
+  'history.bar.lfsMany': '{count} imagens estão no Git LFS e não neste clone.',
+  'history.editLocked': 'Uma versão passada é somente leitura.',
+};
+// portuguese-guard:end

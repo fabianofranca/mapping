@@ -5,6 +5,7 @@ import { IconButton } from '../controls';
 import { REVIEW_KEYS } from './DecisionControl';
 import { ProposalList } from './ProposalList';
 import { ReviewLevels } from './ReviewLevels';
+import { useDecidable } from './useReview';
 
 // Content of the Proposals window (bottom): the list of
 // proposals outside review and the levels of the open proposal in review mode.
@@ -44,7 +45,10 @@ export function useScanProposals(): () => void {
 export function ProposalsHeaderActions() {
   const { review, canvas } = useEditor();
   const scan = useScanProposals();
+  const decidable = useDecidable();
   if (review.proposalId.value !== null) {
+    // A history session has nothing pending to step to.
+    if (!decidable) return null;
     return (
       <IconButton
         icon="arrowDown"

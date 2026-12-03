@@ -1,8 +1,9 @@
+import { useContext } from 'preact/hooks';
 import { t } from '../../i18n';
 import type { ReviewTarget } from '../../model';
 import type { DecisionResult } from '../../store/proposalActions';
 import { showToast } from '../../store/ui';
-import { useEditor } from '../EditorContext';
+import { EditorContext, useEditor } from '../EditorContext';
 import type { ReviewNames } from './changeText';
 import type { DecisionValue } from './DecisionControl';
 import { askReplacementApply } from './replacementUi';
@@ -19,6 +20,15 @@ export function useReviewNames(): ReviewNames | null {
   const current = store.committed.value;
   if (!proposal || !current) return null;
   return { current, preview: review.derived.preview.value?.project ?? null, proposal };
+}
+
+/**
+ * Can this review decide? `false` in a history session (a read-only synthetic proposal): no
+ * decision control, note or apply action is drawn then. Outside an editor context (isolated
+ * component) it is `true`, as in a normal review.
+ */
+export function useDecidable(): boolean {
+  return useContext(EditorContext)?.review.decidable.value ?? true;
 }
 
 /** Decides a target and notifies if the decision was refused (e.g. the proposal is no longer open). */

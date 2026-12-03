@@ -195,6 +195,7 @@ describe('interactive guide', () => {
       comments: dict['comments.title']!,
       diagnostics: dict['diagnostics.title']!,
       proposals: dict['proposals.title']!,
+      history: dict['history.title']!,
       catalog: dict['catalog.window.title']!,
       conversation: dict['conversation.title']!,
     });
