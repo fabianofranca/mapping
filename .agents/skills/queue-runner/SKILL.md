@@ -137,11 +137,13 @@ At every wake-up, also check the clock: at `budget.max_session_hours` since the 
 The runner never calls the merge endpoint (`pulls/<n>/merge`), for any reason, a conflict included: the coordinator merges the PR into the epic at the `ci green` notice, and the runner waits for it. Schedule a `schedule-wakeup` 4 min later and then every 8 min; each wake-up reads the PR:
 
 ```text
-gh api repos/fabianofranca/mapping/pulls/<n> --jq '[.merged, .mergeable_state] | @tsv'
+gh api repos/fabianofranca/mapping/pulls/<n> --jq '[.merged, .state, .mergeable_state] | @tsv'
 ```
 
 - `merged` true: tick the sub-issue's checkboxes and close it as completed, then the outcome `done` (step 12). Save the body (`gh api repos/fabianofranca/mapping/issues/<sub_issue> --jq .body > <job-dir>/body.md`), tick only the `## Checklist` section (`sed -i '/^## Checklist/,/^## /{s/^- \[ \]/- [x]/}' <job-dir>/body.md`; untick by hand an item the job did not do), check with `diff` that nothing outside the checkboxes changed (the **Testador** section is the coordinator's and is never edited), then `gh api repos/fabianofranca/mapping/issues/<sub_issue> -X PATCH -F body=@<job-dir>/body.md -f state=closed -f state_reason=completed`.
 - `mergeable_state` `dirty` (the epic moved and the PR conflicts): `git fetch origin` and `git merge origin/<epic>` (never rebase), run the gates by step 6, push, and go back to the CI wait of step 10; its next `ci green` starts a new merge wait.
+- `state` `closed` with `merged` false (someone closed the PR without merging it): no merge will come, so the runner does not wait for the 90 min: send the outcome `failed` with the note `PR closed without merge: PR <n>`, push nothing new and go to step 12.
+- `mergeable_state` `unknown` (GitHub computes it lazily): read the PR again a minute later, up to 3 times, before treating it as "otherwise".
 - Otherwise wait. 30 min after the `ci green` notice with no merge, re-send `ci green` once: it is a separate notice with its own single retry (the retry rule of "The milestone notices"), and a failed re-send is not commented on the sub-issue (the first `ci green` already was, if it failed). 90 min after it, with no merge, send the outcome `failed` with the note `merge not done: PR <n>`: push nothing new and go to step 12.
 
 The `budget.max_session_hours` clock brings no handoff during the merge wait (no CLI work is left): the 90 min bound it.
@@ -169,7 +171,7 @@ The runner sends one-line notices only at these points: `started` (step 3), `pr 
 ## Outcomes
 
 - **`done`**: the PR is merged into the epic by the coordinator and the sub-issue is closed by the runner.
-- **`failed`**: the notes above (`audit: <reason>`, `sign-in failed`, `run failed: <reason>`, `gate cycles exhausted: <step>`, `ci red after <k> fixes`, `github write refused: <call>`, `merge not done: PR <n>`, `brief incomplete`). Push nothing new after the failure is known; whatever is already pushed stays. The coordinator counts the attempt and decides the retry; an audit failure and a sign-in failure stop in `esperando dono`. `merge not done: PR <n>` is 90 min with the green PR still unmerged (step 11): the coordinator merges a green PR, the sub-issue is closed and the outcome becomes `done`, with no attempt counted.
+- **`failed`**: the notes above (`audit: <reason>`, `sign-in failed`, `run failed: <reason>`, `gate cycles exhausted: <step>`, `ci red after <k> fixes`, `github write refused: <call>`, `merge not done: PR <n>`, `PR closed without merge: PR <n>`, `brief incomplete`). Push nothing new after the failure is known; whatever is already pushed stays. The coordinator counts the attempt and decides the retry; an audit failure and a sign-in failure stop in `esperando dono`. `merge not done: PR <n>` is 90 min with the green PR still unmerged (step 11): the coordinator merges a green PR, the sub-issue is closed and the outcome becomes `done`, with no attempt counted.
 - **`handoff`**: at `budget.max_session_hours` since the start (checked after each run and at each wake-up, except in the merge wait of step 11), stop new work, commit what is done with the message `WIP <code>: passagem por contexto` (even with the gates red), push it, comment on the sub-issue a text that starts with `Handoff of <job-id>:` with the branch, the commit, what is done, what is missing and the next step, and send the notice with the outcome `handoff`. With the PR already open, the commit is pushed to it and the notice names it. The coordinator creates the successor with the `Resume:` line.
 
 ## The token rule
