@@ -118,11 +118,48 @@ describe('the table of the keys of Spec', () => {
     }
   });
 
-  it('keys with the same value in another order are not a difference', () => {
+  it('the order of the keys of a library key is a difference (the first branch is the fallback)', () => {
     const { spec, components } = versionOf(std);
     const a = { ...spec, tokens: { x: 1, y: 2 } } as unknown as Spec;
     const b = { ...spec, tokens: { y: 2, x: 1 } } as unknown as Spec;
-    expect(sorted(specLayoutChanges(a, b, components, components))).toEqual([]);
+    expect(specLayoutChanges(a, b, components, components)).toBe('library');
+    expect(specLayoutChanges(a, { ...a }, components, components)).not.toBe('library');
+  });
+
+  it('a type with the same value and its keys in another order is not a change', () => {
+    const { spec, components } = versionOf(std);
+    const reordered: Spec = {
+      ...spec,
+      layers: spec.layers.map((layer) => ({
+        ...layer,
+        annotationTypes: layer.annotationTypes.map((t) =>
+          Object.fromEntries(Object.entries(t).reverse()),
+        ) as typeof layer.annotationTypes,
+      })),
+    };
+    expect(sorted(specLayoutChanges(spec, reordered, components, components))).toEqual(
+      [],
+    );
+  });
+
+  it('a repeated type id counts as the first one, as the project index does', () => {
+    const { spec, components } = versionOf(std);
+    const [layer] = spec.layers;
+    const first = layer?.annotationTypes.find((t) => t.id === 'label');
+    if (layer === undefined || first === undefined) throw new Error('no label type');
+    const twin = (name: string): Spec => ({
+      ...spec,
+      layers: [
+        {
+          ...layer,
+          annotationTypes: [...layer.annotationTypes, { ...first, name }],
+        },
+      ],
+    });
+    // Only the second `label` differs: the index never sees it.
+    expect(
+      sorted(specLayoutChanges(twin('One'), twin('Two'), components, components)),
+    ).toEqual([]);
   });
 });
 

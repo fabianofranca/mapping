@@ -21,7 +21,8 @@ import type { Marking, Project, ProjectSpecialization } from './types';
 // `id`. Its `version`, name, description, platforms, origins and the like are not inputs, so a new version of a
 // library lays out only the trees of what it changed. `specLayoutChanges.ts` has the rule, key by key. With no
 // catalogs every tree of a changed library is laid out. A library's change never touches another library's trees:
-// the tokens or fonts another library names through `$tokenNamed` are #3888.
+// the tokens or fonts another library names through `$tokenNamed` are #3888. Both catalogs are taken as loaded with the
+// same host fonts and mode, and a catalog entry of another version than its specialization counts as a whole-library change.
 
 /** The catalog the project `before` was laid out with and the one `after` is laid out with. */
 export interface LayoutCatalogs {
@@ -120,17 +121,19 @@ function specializationChanges(
   return { whole, types };
 }
 
+/**
+ * What changed in a library the two projects have. A catalog entry of another version than the specialization it is
+ * for draws nothing (`markingComponent` matches them), so its layout is no base to compare with: the whole library.
+ */
 function changeOf(
   old: ProjectSpecialization,
   now: ProjectSpecialization,
   catalogs: LayoutCatalogs,
 ): 'library' | ReadonlySet<string> {
-  return specLayoutChanges(
-    old.spec,
-    now.spec,
-    catalogs.before.get(now.id),
-    catalogs.after.get(now.id),
-  );
+  const was = catalogs.before.get(now.id);
+  const next = catalogs.after.get(now.id);
+  if (was?.version !== old.version || next?.version !== now.version) return 'library';
+  return specLayoutChanges(old.spec, now.spec, was, next);
 }
 
 /** The owner of each annotation that is new, different or gone. */

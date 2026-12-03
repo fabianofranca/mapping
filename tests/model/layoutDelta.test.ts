@@ -398,6 +398,24 @@ describe('layoutDelta with the two catalogs', () => {
     );
   });
 
+  it('a catalog entry of another version than the specialization marks every tree', () => {
+    // The project says v2 but the catalog it was laid out with is the v1 one: it drew nothing (`markingComponent`).
+    const v2 = libraryWith({}, { version: 2 });
+    const after = updated(v2);
+    const stale = { before: std.catalog, after: libraryWith().catalog };
+    const everything = ['B1', 'B2', 'F', 'IN'];
+    expect([...layoutDelta(before, after, stale)].sort()).toEqual(everything);
+    const wasStale: Project = {
+      ...before,
+      specializations: before.specializations.map((s) => ({ ...s, version: 7 })),
+    };
+    expect(
+      [
+        ...layoutDelta(wasStale, after, { before: std.catalog, after: v2.catalog }),
+      ].sort(),
+    ).toEqual(everything);
+  });
+
   it('with no catalogs the rule is the whole library, as before', () => {
     const v2 = libraryWith({}, { version: 2 });
     expect([...layoutDelta(before, updated(v2))].sort()).toEqual(['B1', 'B2', 'F', 'IN']);

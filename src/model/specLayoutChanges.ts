@@ -61,10 +61,16 @@ function same(a: unknown, b: unknown): boolean {
   return a === b || jsonEqual(toJson(a), toJson(b));
 }
 
-/** Whether a key of the `library` class differs between the two versions. */
+/**
+ * Whether a key of the `library` class differs between the two versions. By the text, so the order of the keys counts:
+ * the token resolution falls back to the first branch of a node, and the order is part of what the library says.
+ */
 function libraryKeysDiffer(before: Spec, after: Spec): boolean {
   return KEYS.some(
-    (key) => SPEC_KEY_CLASS[key] === 'library' && !same(before[key], after[key]),
+    (key) =>
+      SPEC_KEY_CLASS[key] === 'library' &&
+      before[key] !== after[key] &&
+      JSON.stringify(before[key]) !== JSON.stringify(after[key]),
   );
 }
 
@@ -76,9 +82,10 @@ interface TypeEntry {
 
 function typesOf(spec: Spec): ReadonlyMap<string, TypeEntry> {
   const out = new Map<string, TypeEntry>();
+  // The first type of an id wins, as in the project index (`findSpecType`).
   for (const layer of spec.layers)
     for (const type of layer.annotationTypes)
-      out.set(type.id, { layerId: layer.id, type });
+      if (!out.has(type.id)) out.set(type.id, { layerId: layer.id, type });
   return out;
 }
 
