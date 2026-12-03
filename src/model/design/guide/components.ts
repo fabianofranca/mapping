@@ -2,7 +2,7 @@ import type { TopicGuide } from './index';
 
 export const COMPONENTS_GUIDE: TopicGuide = {
   summary:
-    'Components are the library\'s answer to a job: a button acts, a nav-bar moves between places, a chip or a switch picks a value. When one type is dressed up as another, the person cannot tell from its look what it will do, and tools that read the screen announce the wrong thing. Use the type made for the job, keep icons and bars consistent, and make risky actions hard to trigger by accident.',
+    "Components are the library's answer to a job: a button acts, a nav-bar moves between places, a chip or a switch picks a value. When one type is dressed up as another, the person cannot tell from its look what it will do, and tools that read the screen announce the wrong thing. Use the type made for the job, keep icons and bars consistent, and make risky actions hard to trigger by accident.",
   rules: {
     'components.right-type': {
       why: 'People learn what a control does from its type: a button runs something, a nav-bar item moves to another place, a chip or a switch changes a choice. A link dressed as a button, or a button used as a tab, behaves differently from what its look promises. Screen readers also announce the wrong role, so a person who cannot see the screen does not know what will happen.',

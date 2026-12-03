@@ -19,7 +19,7 @@ export const STATES_GUIDE: TopicGuide = {
       bad: [
         'ui/screen (Team; one container only)',
         '  ui/list (data: Amara Okafor, Jonas Berg, Lucia Torres)',
-        '  (no empty, loading, error, partial or success container exists)',
+        '  ui/text (role caption; no empty, loading, error, partial or success container exists)',
       ].join('\n'),
     },
     'states.next-step': {
@@ -46,13 +46,13 @@ export const STATES_GUIDE: TopicGuide = {
         '  ui/text-field (label "Name"; value empty)',
         '  ui/text-field (label "Email"; value empty)',
         'ui/button "Invite member" (primary; state disabled until Name and Email are filled)',
-        '(no "Remove member" action is drawn for a viewer)',
+        'ui/text (role caption; no "Remove member" action is drawn for a viewer)',
       ].join('\n'),
       bad: [
         'ui/column (gap small; role: viewer, cannot remove members)',
         '  ui/text-field (label "Name"; value empty)',
         '  ui/text-field (label "Email"; value empty)',
-        '(no "Invite member" action is drawn; the person must guess why)',
+        'ui/text (role caption; no "Invite member" action is drawn, the person must guess why)',
         'ui/button "Remove member" (secondary; state disabled; never applies to a viewer)',
       ].join('\n'),
     },
