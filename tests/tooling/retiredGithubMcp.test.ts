@@ -44,7 +44,13 @@ function scannedFiles(): string[] {
     .toString('utf8')
     .split('\0')
     .filter((path) => path !== '')
-    .filter((path) => statSync(path).isFile());
+    .filter((path) => {
+      try {
+        return statSync(path).isFile();
+      } catch {
+        return false;
+      }
+    });
 }
 
 describe('the retired GitHub MCP (#3365, decision 4)', () => {
@@ -59,7 +65,7 @@ describe('the retired GitHub MCP (#3365, decision 4)', () => {
       'README.md',
     ])
       expect(files, path).toContain(path);
-    expect(files).not.toContain('changelog/portable-flow.md');
+    expect(files).not.toContain('changelog/2026-12-03-portable-flow.md');
   });
 
   it('no tracked workflow file cites the GitHub MCP server or its tools', () => {
