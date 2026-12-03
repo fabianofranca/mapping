@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { workingFilesOf } from '../../src/app/historyView';
 import type { Project } from '../../src/model';
 import { createFolderStorage } from '../../src/storage/folder';
@@ -49,5 +49,58 @@ describe('workingFilesOf', () => {
   it('lists nothing for "specs" without a project', async () => {
     const files = workingFilesOf(folder(), () => null);
     expect(await files.listFiles('specs')).toEqual([]);
+  });
+});
+
+describe('syncView', () => {
+  const source = (id: string) => ({ id, tree: 't', author: 'Ana', at: '2026-01-01' });
+
+  async function setup() {
+    vi.resetModules();
+    const opened: unknown[] = [];
+    vi.doMock('../../src/store/historySession', () => ({
+      openHistorySession: vi.fn(async (_deps: unknown, target: unknown) => {
+        opened.push(target);
+        return { ok: false, error: 'unreadable', reason: 'nope' };
+      }),
+    }));
+    const { signal, computed } = await import('@preact/signals');
+    const { syncView } = await import('../../src/app/historyView');
+    const rows = signal(0);
+    const picked = signal<string | null>('aaaaaaa');
+    const cleared = vi.fn(() => {
+      picked.value = null;
+    });
+    const repo = {};
+    const history = {
+      // A new object on every change of the rows, as `GitHistory.target` is.
+      target: computed(() => {
+        void rows.value;
+        return picked.value === null
+          ? null
+          : { kind: 'snapshot' as const, source: source(picked.value) };
+      }),
+      connection: signal({ status: 'ready' }),
+      repo: () => repo,
+      clearSelection: cleared,
+    };
+    const stop = syncView({} as never, history as never);
+    return { opened, rows, picked, cleared, stop };
+  }
+
+  it('does not reopen the view when only the rows change', async () => {
+    const { opened, rows, picked, stop } = await setup();
+    expect(opened).toHaveLength(1);
+    rows.value += 1;
+    expect(opened).toHaveLength(1);
+    picked.value = 'bbbbbbb';
+    expect(opened).toHaveLength(2);
+    stop();
+  });
+
+  it('drops the selection when the commit cannot be read', async () => {
+    const { cleared, stop } = await setup();
+    await vi.waitFor(() => expect(cleared).toHaveBeenCalled());
+    stop();
   });
 });

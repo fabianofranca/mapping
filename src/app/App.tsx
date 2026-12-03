@@ -15,9 +15,8 @@ export function App() {
   const open = openProject.value;
   const history = historyView.value;
   // The History window exists only for a folder project in a browser that can read git (decision 14).
-  useEffect(() => {
-    setHistoryAvailable(open !== null && projectHistory(open) !== null);
-  }, [open]);
+  // Set during render, before the windows read it, so a persisted History tab does not flash empty.
+  setHistoryAvailable(open !== null && projectHistory(open) !== null);
   if (open) {
     return (
       <div class="app app-editor" data-focus-root>

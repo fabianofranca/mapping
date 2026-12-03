@@ -39,7 +39,11 @@ function barText(
     });
   }
   const { id } = target.source;
-  return t('history.bar.viewing', { hash: id, subject: subjectOf(id) ?? '' });
+  const subject = subjectOf(id);
+  const hash = sideName(target.source);
+  return subject === null
+    ? t('history.bar.viewingBare', { hash })
+    : t('history.bar.viewing', { hash, subject });
 }
 
 function lfsText(missing: number): string {

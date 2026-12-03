@@ -80,7 +80,7 @@ test('a commit opens read-only, and Back to the project leaves mapping.json unto
   await expect(page.locator('[data-history-bar]')).toContainText('First version');
   await expect(page.getByRole('button', { name: 'Edit', exact: true })).toBeDisabled();
   await page.getByRole('button', { name: 'Back to the project' }).click();
-  await expect(view(page)).toHaveAttribute('data-history-view', '');
+  await expect(page.locator('[data-history-view]')).toHaveCount(0);
   expect(await diskMapping(page)).toBe(before);
 });
 
@@ -114,5 +114,5 @@ test('Changes in this commit and Uncommitted changes open a comparison', async (
   await page.locator('[data-history-key="working"]').click();
   await expect(page.locator('[data-history-bar]')).toContainText('Uncommitted changes');
   await page.getByRole('button', { name: 'Back to the project' }).click();
-  await expect(view(page)).toHaveAttribute('data-history-view', '');
+  await expect(page.locator('[data-history-view]')).toHaveCount(0);
 });

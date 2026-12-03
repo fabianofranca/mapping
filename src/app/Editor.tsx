@@ -66,7 +66,7 @@ function visibility(narrow: boolean, hidden: boolean) {
 
 /** `data-history-view`: only the visible editor says what it shows (`snapshot`, `compare` or none). */
 function historyViewAttr(open: OpenProject, hidden: boolean): string | undefined {
-  return hidden ? undefined : (open.history?.target.kind ?? '');
+  return hidden ? undefined : open.history?.target.kind;
 }
 
 /** The History view has its own bar, and "Back to the project" is its only way out. */

@@ -47,6 +47,7 @@ export const historyEnUS = {
   // The History bar and the main bar
   'history.bar.label': 'History',
   'history.bar.viewing': 'Viewing {hash} · {subject}',
+  'history.bar.viewingBare': 'Viewing {hash}',
   'history.bar.comparing': 'Comparing {a} → {b}',
   'history.bar.back': 'Back to the project',
   'history.bar.lfsOne': '1 image is in Git LFS and not in this clone.',
@@ -95,6 +96,7 @@ export const historyPtBR: Record<keyof typeof historyEnUS, string> = {
   'history.error': 'Não foi possível ler o repositório.',
   'history.bar.label': 'Histórico',
   'history.bar.viewing': 'Vendo {hash} · {subject}',
+  'history.bar.viewingBare': 'Vendo {hash}',
   'history.bar.comparing': 'Comparando {a} → {b}',
   'history.bar.back': 'Voltar ao projeto',
   'history.bar.lfsOne': '1 imagem está no Git LFS e não neste clone.',

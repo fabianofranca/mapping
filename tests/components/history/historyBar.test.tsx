@@ -42,6 +42,16 @@ describe('the History bar', () => {
     expect(screen.getByText('Viewing aaaaaaa · Old format')).toBeTruthy();
   });
 
+  it('drops the separator when the commit is not among the loaded rows', () => {
+    bar({ kind: 'snapshot', source: side('ccccccc') });
+    expect(screen.getByText('Viewing ccccccc')).toBeTruthy();
+  });
+
+  it('names the working copy by its label, with no subject', () => {
+    bar({ kind: 'snapshot', source: { ...side('working', null) } });
+    expect(screen.getByText('Viewing Uncommitted changes')).toBeTruthy();
+  });
+
   it('says which two commits it is comparing', () => {
     bar({ kind: 'compare', before: side('aaaaaaa'), after: side('bbbbbbb') });
     expect(screen.getByText('Comparing aaaaaaa → bbbbbbb')).toBeTruthy();
