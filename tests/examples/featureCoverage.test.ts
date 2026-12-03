@@ -77,6 +77,10 @@ const MISSING_TODAY: string[] = [
   // tests/model/components/drawingMode*.test.ts, tests/model/libraryDrawingModePin.test.ts, from PM2 by
   // tests/fixtures/pinned-mode/ and, from PM3, by script R75.
   'component:node.component.drawingMode',
+  // `drawingMode` on a `frame` (component formatVersion 4, stage #3438, PM2; decision 14): no example package
+  // adopts it in this stage (each one needs its `examples/README.md` section, held by #1905). Covered by
+  // tests/fixtures/pinned-mode/, the unit tests (tests/model/components/drawingMode*.test.ts) and script R75.
+  'component:node.frame.drawingMode',
   // `provide` on a `frame` (component formatVersion 4, stage #3286, PI1; decision 13): no example package adopts it in
   // this stage (each one needs its `examples/README.md` section, held by #1905). Covered by
   // tests/fixtures/provide-inherit/ (PI2), tests/model/components/frameProvide.test.ts and script R67.
