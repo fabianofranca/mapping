@@ -12,7 +12,7 @@ import {
 } from './geometry';
 import { reconcilePerspectives, reconcilePerspectivesFrom } from './perspectiveReconcile';
 import { materializedIds } from './nature';
-import { projectIndex } from './projectIndex';
+import { markingsById, projectIndex } from './projectIndex';
 import { settleDelta, type SettleDelta } from './settleDelta';
 import { localParents, type Dirty } from './settleLocal';
 import { canContain, equalRectRanks, pickParent, type Entry } from './settleParent';
@@ -516,7 +516,7 @@ function settleGeometry(
     table,
     touched: [],
     materialized,
-    structure: storedStructure(p.markings, materialized),
+    structure: storedStructure(p.markings, materialized, markingsById(p)),
     wasMaterialized: delta?.wasMaterialized ?? materialized,
   };
   dropInvalidParents(w);

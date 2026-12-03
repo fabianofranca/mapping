@@ -1,3 +1,4 @@
+import { markingsById } from './projectIndex';
 import { materializedIds, natureChanges } from './nature';
 import type { Marking, Project, ProjectContainer } from './types';
 
@@ -95,15 +96,38 @@ function addNatureChanges(before: Project, next: Project, delta: MarkingDelta): 
   const flipped = natureChanges(before, next);
   if (flipped.size === 0) return true;
   const known = new Set(delta.changed);
-  const was = new Map(before.markings.map((m) => [m.id, m]));
-  next.markings.forEach((m, i) => {
+  const unique = markingsById(before) !== null && markingsById(next) !== null;
+  const was = unique
+    ? markingsById(before)
+    : new Map(before.markings.map((m) => [m.id, m]));
+  const visit = (m: Marking, i: number) => {
     if (!flipped.has(m.id) || known.has(i)) return;
     delta.changed.push(i);
-    const old = was.get(m.id);
+    const old = was?.get(m.id);
     if (old !== undefined && old === m) delta.old.push(old);
-  });
+  };
+  if (unique) visitFlipped(next.markings, flipped, visit);
+  else next.markings.forEach(visit);
   delta.changed.sort((a, b) => a - b);
   return delta.changed.length + delta.old.length <= next.markings.length / 2;
+}
+
+/**
+ * Calls `visit` for the markings of `list` whose id is in `flipped`, from the end (a marking whose nature just changed
+ * is usually a recent one) and stopping once every id was seen: the ids of `list` are unique.
+ */
+function visitFlipped(
+  list: readonly Marking[],
+  flipped: ReadonlySet<string>,
+  visit: (m: Marking, i: number) => void,
+): void {
+  let left = flipped.size;
+  for (let i = list.length - 1; i >= 0 && left > 0; i--) {
+    const m = list[i] as Marking;
+    if (!flipped.has(m.id)) continue;
+    left--;
+    visit(m, i);
+  }
 }
 
 function sameOrder(was: readonly Marking[], now: readonly Marking[]): boolean {

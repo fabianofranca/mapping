@@ -461,7 +461,27 @@ Applies to every image that enters through the app (file, camera, paste, drag an
 
 ## Performance
 
-- **Continuous layout** (`layoutChanged`): the store hook, the batch (once per flush, not after every operation: 250 renames of the labels of one Box are laid out once, 16× faster than the per-operation layout; a creation `inside` a component still lays out per operation until the creation cost stage, BL2 of #3560) and the previews lay out only the trees whose inputs changed (a delta by identity of markings, annotations, specializations and containers), so a drag frame or an edit that touches no materialized marking pays one comparison; a project with no materialized marking, or an empty catalog, skips the layout. A drag's preview runs the hook on each `updateGesture`; the budgets are in `tests/canvas/renderPerformance.test.ts`, `tests/mcp/batchPerf.test.ts` (250 renames in one Box, deferred against per-operation layout, at least 5× faster) and `tests/scale/app/sessionGrowth.scale.ts`.
+- **Continuous layout** (`layoutChanged`): the store hook, the batch (once per flush, not after every operation: 250 renames of the labels of one Box are laid out once, 16× faster than the per-operation layout; a creation `inside` a component still lays out the whole tree per operation: bug #3596) and the previews lay out only the trees whose inputs changed (a delta by identity of markings, annotations, specializations and containers), so a drag frame or an edit that touches no materialized marking pays one comparison; a project with no materialized marking, or an empty catalog, skips the layout. A drag's preview runs the hook on each `updateGesture`; the budgets are in `tests/canvas/renderPerformance.test.ts`, `tests/mcp/batchPerf.test.ts` (250 renames in one Box, deferred against per-operation layout, at least 5× faster) and `tests/scale/app/sessionGrowth.scale.ts`.
+- **Cost of a creation inside a component** (stage #3560, BL2): a creation `inside` a Box in a project of 10,000 markings
+  cost ~175 ms on BL1's code (project-size bound: ~73% was `buildIndex` run for each of the ~7 intermediate versions of a
+  creation) and costs ~8–13 ms now, independent of the project's size. What changed: `projectIndex(p)` is lazy (each
+  field is built on first read) and a version that differs from one of the last 8 indexed versions by replaced and
+  appended items **derives** its parts from that one (`indexDerive.ts`: `diffItems` by identity, at most 64 items; a
+  marking re-parented while it is the array's last one, as a creation does, is covered; anything else builds in full)
+  through `layeredMap.ts` (a read-only map: a plain root plus layers of changes merged like the levels of a
+  log-structured tree, O(log n) layers). The "recent versions" rings (`projectIndex.ts`, `itemRef.ts`, `nature.ts`) hold
+  their versions by **strong** reference, bounded to 4–8: a `WeakRef` keeps its target alive until the end of the job,
+  and a batch is one job of microtasks, so weak rings kept every intermediate version of a 1,000-creation batch (several
+  GB) alive until the batch ended. The short codes (`itemRef.ts`), the materialized ids (`nature.ts`), the stored
+  structure (`settleStructure.ts`, read by id from the materialized ids), the layout and settle deltas (`layoutDelta.ts`,
+  `settleDelta.ts`) and the exact-id lookup of a reference work from the same delta instead of scanning the lists.
+  **Rule:** an array that a project shares is never mutated in place after the project is built (the derivation trusts
+  identity). Budgets (`tests/mcp/batchPerf.test.ts`, measured in the cloud, cap = 3× the measurement): 1,000 creations
+  in 40 Boxes in a project of 10,000 markings ~13 s (cap 40 s); `plan_changes` of 4,000 creations in 80 Boxes in a project
+  of 2,500 markings ~75 s (cap 225 s). The stage's ceilings (5 s and 15 s) are **not met**: what is left is the layout of
+  the Box's whole tree after every creation (a creation inside a component is not blind, bug #3596), so the cost grows
+  with the tree (250 → 1,000 creations: 6.5× in 40 Boxes, 13.6× for 100 → 400 in one Box; target 6×). The tests guard the
+  measured ceilings until the owner decides #3596 (blind creation or an incremental layout).
 - **Index and derived state** (`model/projectIndex.ts`, `store/derived.ts`): `projectIndex(p)` is memoized in a
   `WeakMap<Project, ProjectIndex>` (it works in Node), so `issues`, `refs`, `hierarchy` and the listing use maps by id instead of
   `find`/`filter` in loops. The index also keeps the root of each container, marking and annotation by position (`containerRoots`, `markingRoots`, `annotationRoots`), and `perspectiveView` reads those arrays instead of hashing each id and reading each annotation (stage #2674). `derived.ts` separates what depends on the **project and the UI** from what depends on the **viewport**: pan and zoom only

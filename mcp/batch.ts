@@ -61,8 +61,7 @@ import {
   annotationShortLabel,
   applySpecialization,
   checkSpecApply,
-  SHORT_CODE_LENGTH,
-  normalizeId,
+  shortCode,
   effectiveDensity,
   componentMinSize,
   EMPTY_CATALOG,
@@ -463,8 +462,6 @@ class Batch {
   /** Index of the operation being applied (the paths of an `import_format` error). */
   private current = 0;
   private readonly formatImports: FormatImportResult[] = [];
-  /** Count of the first 8 characters (normalized) of the marking and arrow ids, for the version in `project`. */
-  private prefixCounts: { project: Project; counts: Map<string, number> } | null = null;
 
   private componentTypes: {
     specs: Project['specializations'];
@@ -648,12 +645,18 @@ class Batch {
    */
   private layOutPending(): void {
     if (this.p === this.laidOut) return;
-    this.p = layoutAfterOperation(
-      this.laidOut,
-      this.p,
-      this.catalog,
-      this.measurer,
-    ).project;
+    try {
+      this.p = layoutAfterOperation(
+        this.laidOut,
+        this.p,
+        this.catalog,
+        this.measurer,
+      ).project;
+    } catch (error) {
+      // A layout that throws is reported once, as an error of the batch, and the pending trees stay as they are:
+      // the operations and steps already done are kept, and the next flush does not repeat the same failure.
+      this.errors.push(this.describeError(this.current, 'layout', error));
+    }
     this.laidOut = this.p;
   }
 
@@ -1046,28 +1049,19 @@ class Batch {
 
   /**
    * Label of the newly created marking (`Container › Name`), the same as `markingLabel`'s, without building
-   * the index or sorting the codes of the whole project: the cost does not grow with it, and a batch of
-   * a thousand creations stays linear. `freshCode` runs on every creation that adds no arrow, with or
-   * without a parent, for its side effect (it advances `prefixCounts`, so the next creation does not
-   * rebuild it); only the label of a marking without a parent uses its result. The fast label holds
-   * for a marking with no parent and no other id starting the same; in the other cases it falls back
-   * to `markingLabel` (which decides the name and code from the whole project).
+   * the index: a marking with no parent and a code of its own (no other id starts the same) is labeled from its
+   * 8-character code, which `shortCodes` derives from the version before in O(change); in the other cases it falls
+   * back to `markingLabel` (which decides the name and code from the whole project).
    * `typeName` comes from `componentTypeName` (the same rule as `markingName`, with no catalog).
    */
   private createdMarkingLabel(
-    before: Project,
     project: Project,
     marking: Marking,
     typeName: string | null,
   ): string {
-    // Runs for the side effect on `prefixCounts` (see the doc comment); the result is used only without a parent.
-    const code =
-      project.arrows === before.arrows
-        ? this.freshCode(before, project, marking.id)
-        : null;
-    const fast = marking.parentId === null ? code : null;
-    if (fast === null) return this.markingLabel(project, marking.id);
-    const name = marking.name ?? `${typeName ?? 'Marking'} ${fast}`;
+    if (marking.parentId !== null) return this.markingLabel(project, marking.id);
+    const code = shortCode(project, 'm', marking.id);
+    const name = marking.name ?? `${typeName ?? 'Marking'} ${code}`;
     return [this.refs(project).imageLabelNoIndex(marking.containerId), name].join(' › ');
   }
 
@@ -1091,33 +1085,6 @@ class Batch {
     }
     this.componentTypes = { specs: p.specializations, catalog, map };
     return map;
-  }
-
-  /**
-   * Short code of the new id if no other marking or arrow id starts with the same 8
-   * characters (the code is then the 8-character prefix, as `shortCode` would give); `null` if there is
-   * a collision or if the project is not the previous one plus one marking.
-   */
-  private freshCode(before: Project, project: Project, id: string): string | null {
-    if (project.markings.length !== before.markings.length + 1) {
-      this.prefixCounts = null;
-      return null;
-    }
-    if (this.prefixCounts?.project !== before) {
-      const counts = new Map<string, number>();
-      for (const item of [...before.markings, ...before.arrows]) {
-        const prefix = normalizeId(item.id).slice(0, SHORT_CODE_LENGTH);
-        counts.set(prefix, (counts.get(prefix) ?? 0) + 1);
-      }
-      this.prefixCounts = { project: before, counts };
-    }
-    const { counts } = this.prefixCounts;
-    const norm = normalizeId(id);
-    const prefix = norm.slice(0, SHORT_CODE_LENGTH);
-    const taken = norm.length < SHORT_CODE_LENGTH || counts.has(prefix);
-    counts.set(prefix, (counts.get(prefix) ?? 0) + 1);
-    this.prefixCounts = { project, counts };
-    return taken ? null : prefix;
   }
 
   private annotationLabel(p: Project, id: string): string {
@@ -2245,7 +2212,7 @@ class Batch {
     );
     const { project, marking: created, typeRef, notes } = made;
     const { rect } = created;
-    const label = this.createdMarkingLabel(p, project, created, made.componentName);
+    const label = this.createdMarkingLabel(project, created, made.componentName);
     return {
       project,
       ...(notes.length > 0 ? { notes: [...notes] } : {}),
