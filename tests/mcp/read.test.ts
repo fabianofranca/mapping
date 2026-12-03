@@ -9,6 +9,7 @@ import {
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { deserialize } from '../../src/model';
+import { renderDesignGuide } from '../../src/model/design/guideText';
 import { loadLegacySdui } from '../model/specFixtures';
 import {
   codeOf,
@@ -1017,6 +1018,7 @@ describe('resources and instructions', () => {
       'mapping-docs://AGENT-GUIDE.md',
       'mapping-docs://COMMENT-FORMAT.md',
       'mapping-docs://COMPONENT-FORMAT.md',
+      'mapping-docs://DESIGN-GUIDE.md',
       'mapping-docs://FORMAT.md',
       'mapping-docs://PLUGIN-FORMAT.md',
       'mapping-docs://SIGNATURE-FORMAT.md',
@@ -1037,6 +1039,20 @@ describe('resources and instructions', () => {
         text: readFileSync(join('docs', file), 'utf8'),
       });
     }
+    const guide = await mcp.client.readResource({
+      uri: 'mapping-docs://DESIGN-GUIDE.md',
+    });
+    expect(guide.contents[0]).toMatchObject({
+      mimeType: 'text/markdown',
+      text: renderDesignGuide(),
+    });
+    expect(
+      resources.find((r) => r.uri === 'mapping-docs://DESIGN-GUIDE.md'),
+    ).toMatchObject({
+      name: 'design-guide',
+      title: 'Design guide',
+      mimeType: 'text/markdown',
+    });
   });
 
   it('announces the read, image and write tools and the instructions point to the guide', async () => {
