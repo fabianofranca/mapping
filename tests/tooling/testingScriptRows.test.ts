@@ -13,7 +13,7 @@ const row = (id: string): string => {
 describe('docs/TESTING.md rows fixed by the CL1 round', () => {
   it('R25.23 does not cite errorCount, which validate_library does not return', () => {
     expect(row('R25.23')).not.toContain('`errorCount`');
-    expect(row('R25.23')).toContain('`moreErrors` `217`');
+    expect(row('R25.23')).toContain('`moreErrors` `261`');
   });
 
   it('R49.9 lists the notes with canvas true', () => {
