@@ -2,6 +2,8 @@
 // already receives: `loadLibrary` attaches the inner components, so the `component` node is drawn
 // with its values and the color its `provide` passes to the inner `$provided`.
 import Konva from 'konva';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { installFakeCanvas } from '../canvas/harness';
 import { approximateMeasurer } from '../../src/model/components/instantiate';
@@ -232,5 +234,88 @@ describe('createViewer: inner component and the ancestor color', () => {
   it('without a panel the inner default applies', () => {
     const wrap = { id: 'w', typeId: 'wrap', values: {}, children: [] };
     expect(textFill([{ node: wrap }])).toBe('#999999');
+  });
+});
+
+// Decision 13 of #3438: the viewer draws the pinned-mode fixture through `src/model/`, with no code of its own.
+describe('createViewer: pinned drawing mode', () => {
+  const DIR = 'tests/fixtures/pinned-mode';
+  const names = ['page-indicator', 'carousel', 'panel', 'label'];
+  const pinnedLibrary = loadLibrary([
+    {
+      path: 'pinned-mode.spec.json',
+      text: readFileSync(join(DIR, 'pinned-mode.spec.json'), 'utf8'),
+    },
+    ...names.map((id) => ({
+      path: `components/${id}.json`,
+      text: readFileSync(join(DIR, `components/${id}.json`), 'utf8'),
+    })),
+  ]);
+
+  /** The solid fill of each Konva shape the viewer draws for the carousel, by position (the top-left corner). */
+  function fillsAt(drawingMode: string, indicatorMode: string): string[] {
+    const { screen } = layoutScreen(
+      {
+        id: 's',
+        name: 'S',
+        width: 240,
+        height: 120,
+        background: '#FFF',
+        roots: [
+          {
+            node: {
+              id: 'c',
+              typeId: 'carousel',
+              values: { indicatorMode },
+              children: [],
+            },
+          },
+        ],
+      },
+      pinnedLibrary,
+      approximateMeasurer,
+    );
+    const el = document.createElement('div');
+    Object.defineProperty(el, 'clientWidth', { value: 800, configurable: true });
+    Object.defineProperty(el, 'clientHeight', { value: 600, configurable: true });
+    document.body.appendChild(el);
+    mounted.push(
+      createViewer(el, {
+        measure: approximateMeasurer,
+        library: pinnedLibrary,
+        screen,
+        drawingMode,
+      }),
+    );
+    const stage = Konva.stages.find((s) => s.container() === el);
+    if (!stage) throw new Error('stage not found');
+    return stage
+      .find<Konva.Shape>('Rect, Circle, Ellipse')
+      .map((shape) => String(shape.fill()).toLowerCase());
+  }
+
+  it('loadLibrary attaches the Page indicator to the Carousel', () => {
+    const carousel = pinnedLibrary.types.find((t) => t.id === 'carousel')?.component;
+    expect(carousel?.resolvedComponents?.['page-indicator']?.component.id).toBe(
+      'page-indicator',
+    );
+  });
+
+  it('in dark, the Carousel and the Badge draw dark and the indicator the mode its field chooses', () => {
+    const light = fillsAt('dark', 'light');
+    // the carousel (dark), the indicator pinned to light, the badge (dark) and its square (dark accent)
+    expect(light).toContain('#1f2937');
+    expect(light).toContain('#ffffff');
+    expect(light).toContain('#93c5fd');
+    const dark = fillsAt('dark', 'dark');
+    expect(dark).not.toContain('#ffffff');
+    expect(dark).toContain('#f9fafb'); // dot-b of the indicator, pinned to dark
+  });
+
+  it('in light, a dark indicator over a light carousel', () => {
+    const fills = fillsAt('light', 'dark');
+    expect(fills).toContain('#ffffff'); // the carousel
+    expect(fills).toContain('#1f2937'); // the indicator and the badge
+    expect(fills).toContain('#f9fafb'); // dot-b in dark
   });
 });

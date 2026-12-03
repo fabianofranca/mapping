@@ -34,7 +34,8 @@ export function tokenTablesOf(tokens: SpecTokens | undefined): TokenTables | und
  * loaded from), then the other applied specializations in `specializations[]` order, then `font-sans` and
  * `font-mono`; each library in the effective selection of `containerId`'s space (`null` = the canvas, which
  * follows the project). The first value with the position's kind wins; a name that is a number, a composite
- * or the other kind is skipped.
+ * or the other kind is skipped. The lookup's `pin` (axis → entry; a `drawingMode` of a `component` node) goes on
+ * top of that selection for every library that declares the axis.
  */
 export function projectNamedLookup(
   p: Project,
@@ -43,9 +44,9 @@ export function projectNamedLookup(
 ): NamedTokenLookup {
   // Built on the first read: most components never read a token by name.
   let chain: NamedTokenLookup | undefined;
-  return (name, kind) => {
+  return (name, kind, pin) => {
     chain ??= buildLookup(p, component, containerId);
-    return chain(name, kind);
+    return chain(name, kind, pin);
   };
 }
 

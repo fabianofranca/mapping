@@ -19,8 +19,10 @@ import {
   type IconNodeRef,
   type IconSet,
 } from './components/icons';
+import { pinnedFrames } from './components/nesting';
 import {
   knownTokenKinds,
+  tokenAxes,
   tokenNotices,
   WHOLE_FIELD_KINDS,
   type NamedTokenKind,
@@ -848,6 +850,30 @@ function tokenChecks(pkg: Package, path: string, out: Collector): void {
 }
 
 /**
+ * Each `frame` that pins a `drawingMode` (the root, a child, a `repeat`'s `template` and a slot's `fallback`)
+ * names an axis the specialization's `tokens` declare and an entry that axis has (decision 4 of #3438), at
+ * `<node>.drawingMode.<axis>`: `library.drawingModeAxis` and `library.drawingModeEntry`. A frame pins a literal
+ * only (level 1 refuses an expression), so each entry is one candidate.
+ */
+function framePinChecks(
+  pkg: Package,
+  path: string,
+  component: ComponentFile,
+  out: Collector,
+): void {
+  const axes = tokenAxes(pkg.spec.tokens);
+  for (const frame of pinnedFrames(component.template)) {
+    for (const [axis, entry] of Object.entries(frame.drawingMode)) {
+      const at = `${frame.path}.drawingMode.${axis}`;
+      const entries = axes.get(axis);
+      if (entries === undefined) out.error(path, at, 'library.drawingModeAxis', { axis });
+      else if (typeof entry === 'string' && !entries.includes(entry))
+        out.error(path, at, 'library.drawingModeEntry', { axis, entry });
+    }
+  }
+}
+
+/**
  * The type's `slots` (`formatVersion` 17) and the `code.<platform>.slots` keys (and those of the `variants`
  * cases) name slots that the component has; a component whose slots have no `id` takes none.
  */
@@ -984,6 +1010,7 @@ function typeCoherence(
   containerNameChecks(pkg, type, path, raw, out);
   // The `tokenRefs` already come with the written file's path (`parseComponent`).
   tokenChecks(pkg, path, out);
+  framePinChecks(pkg, path, component, out);
   from = out.issues.length;
   const innerUsed = repeatChecks(type, path, rawTemplate, out);
   rowsChecks(type, path, rawTemplate, out);

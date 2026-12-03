@@ -14,7 +14,11 @@ import {
   parseComponent,
   validateComponent,
 } from '../../../src/model/components/parseComponent';
-import { resolveTokens, tokenKind } from '../../../src/model/components/tokens';
+import {
+  createTokenTables,
+  resolveTokens,
+  tokenKind,
+} from '../../../src/model/components/tokens';
 
 const V4 = 'only allowed with formatVersion 4';
 
@@ -308,5 +312,68 @@ describe('tokenKind with a hex of invalid size (epic review)', () => {
       expect(tokenKind(ok)).toBe('color');
     for (const bad of ['#12345', '#1234567', '#12'])
       expect(tokenKind(bad)).not.toBe('color');
+  });
+});
+
+describe('createTokenTables: the remembered selection and pinned (decision 10 of #3438)', () => {
+  const TWO_AXES = {
+    axes: { theme: ['light', 'dark'], contrast: ['standard', 'high'] },
+    values: {
+      surface: { $axis: 'theme', light: '#ffffff', dark: '#111111' },
+      accent: {
+        $axis: 'theme',
+        light: { $axis: 'contrast', standard: '#2563eb', high: '#1e3a8a' },
+        dark: { $axis: 'contrast', standard: '#93c5fd', high: '#dbeafe' },
+      },
+    },
+  };
+  const tables = createTokenTables(TWO_AXES, {});
+
+  it('returns the shared table of the selection with the pin on top', () => {
+    const light = tables.get({ theme: 'light' });
+    expect(tables.pinned(light, { theme: 'dark' })).toBe(tables.get({ theme: 'dark' }));
+    expect(tables.pinned(light, { theme: 'dark' }).surface).toBe('#111111');
+  });
+
+  it('keeps the axes the pin does not name, and the pin wins on the ones it names', () => {
+    const high = tables.get({ theme: 'light', contrast: 'high' });
+    expect(tables.pinned(high, { theme: 'dark' })).toBe(
+      tables.get({ theme: 'dark', contrast: 'high' }),
+    );
+    expect(tables.pinned(high, { contrast: 'standard' }).accent).toBe('#2563eb');
+  });
+
+  it('a pin on top of a pin: the nearest wins per axis', () => {
+    const base = tables.get({ contrast: 'high' });
+    const once = tables.pinned(base, { theme: 'dark' });
+    expect(tables.pinned(once, { theme: 'light' })).toBe(
+      tables.get({ theme: 'light', contrast: 'high' }),
+    );
+  });
+
+  it('a table it did not build counts as the default selection', () => {
+    const foreign = resolveTokens(TWO_AXES, {}, { theme: 'dark', contrast: 'high' });
+    expect(tables.pinned(foreign, { theme: 'dark' })).toBe(
+      tables.get({ theme: 'dark', contrast: 'standard' }),
+    );
+    expect(tables.pinned(foreign, {})).toBe(tables.get(undefined));
+  });
+
+  it('an axis the library does not declare, and an entry the axis does not declare, change nothing', () => {
+    const dark = tables.get({ theme: 'dark' });
+    expect(tables.pinned(dark, { shade: 'dark' })).toBe(dark);
+    // an undeclared entry uses the axis default (today's selection rule)
+    expect(tables.pinned(dark, { theme: 'sepia' })).toBe(tables.get({ theme: 'light' }));
+  });
+
+  it('a library without tokens answers the same table', () => {
+    const none = createTokenTables(undefined, {});
+    const table = none.get(undefined);
+    expect(none.pinned(table, { theme: 'dark' })).toBe(table);
+  });
+
+  it('the legacy modes axis is the axis `mode`', () => {
+    const modes = createTokenTables(TOKENS, {});
+    expect(modes.pinned(modes.get(undefined), { mode: 'dark' }).primary).toBe('#8ab4f8');
   });
 });
