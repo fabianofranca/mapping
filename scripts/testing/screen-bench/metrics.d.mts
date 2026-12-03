@@ -35,6 +35,8 @@ export interface Proposal extends PlanOnly {
   description: string | null;
   operations: Array<Record<string, unknown>> | null;
   operationsFile: string | null;
+  revisionOperations: unknown[];
+  revisionFiles: string[];
   ref: string | null;
   project: string | null;
   containers: Array<{ alias: string | null; ref: string }>;
