@@ -11,3 +11,8 @@
 - **Test script R84 (GH5):** "Project history from git" (14 steps with its own visual pass) joins the manual guide and the cloud round, in block 5; nothing in the app changes.
 
 - **`dist/index.html` ceiling (GH4):** the ceiling rose 64 KiB, from 3014656 to 3080192, by the budget rule; above the limits, `bug` #3730 for the owner to review.
+- The `dist/index.html` ceiling went up 16 KiB, from 3,080,192 to 3,096,576, by the budget rule; above the limits, `bug` #3741 for the owner to review.
+
+## Corrigido
+
+- **History view (closing review):** a failed open no longer leaves the row stuck (it could not be selected again), the Uncommitted changes view no longer reopens when more rows load (its time is taken once, at the click), a late page load of a previous connection no longer clears the guard of the current one, and the project cache is keyed by the project folder's tree, so a change beside `mapping.json` (the spec copies) is not shown as "No changes".

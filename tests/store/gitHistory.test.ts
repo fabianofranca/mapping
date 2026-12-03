@@ -434,6 +434,36 @@ describe('the selection (decision 10)', () => {
     expect(history.target.value).toMatchObject({ kind: 'compare', before: 'empty' });
   });
 
+  it('keeps the same time on the working side while rows load, so the view key is stable', async () => {
+    const s = await seed();
+    s.fixture.bulkCommits(60, (i) => ({
+      'projeto/mapping.json': serialize({ ...s.next, revision: 10 + i }),
+    }));
+    const memory = await s.fixture.toMemory();
+    let tick = 0;
+    const history = createGitHistory({
+      projectId: s.base.project.id,
+      projectHandle: {} as DirectoryHandleLike,
+      folders: fakeFolders({ status: 'ok', root: memory, path: ['projeto'] }),
+      inflate,
+      openProject: signal<Project | null>(renameMarking(s.next, 'Promo', 'Banner')),
+      workingFiles: NO_FILES,
+      delay: 0,
+      now: () => `t${++tick}`,
+    });
+    await history.connect();
+    await history.idle();
+    history.select('working');
+    const first = history.target.value;
+    // Loading more rows rebuilds the target (it reads the rows) without a new click.
+    await history.loadMore();
+    const second = history.target.value;
+    if (first?.kind !== 'compare' || second?.kind !== 'compare')
+      throw new Error('not a compare');
+    expect(second).not.toBe(first);
+    expect(second.after.at).toBe(first.after.at);
+  });
+
   it('Uncommitted changes always compares HEAD with the open project as it is at the click', async () => {
     const s = await seed();
     const open = signal<Project | null>(renameMarking(s.next, 'Promo', 'Banner'));

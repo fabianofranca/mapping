@@ -55,12 +55,13 @@ describe('workingFilesOf', () => {
 describe('syncView', () => {
   const source = (id: string) => ({ id, tree: 't', author: 'Ana', at: '2026-01-01' });
 
-  async function setup() {
+  async function setup(throws = false) {
     vi.resetModules();
     const opened: unknown[] = [];
     vi.doMock('../../src/store/historySession', () => ({
       openHistorySession: vi.fn(async (_deps: unknown, target: unknown) => {
         opened.push(target);
+        if (throws) throw new Error('permission lapsed');
         return { ok: false, error: 'unreadable', reason: 'nope' };
       }),
     }));
@@ -101,6 +102,16 @@ describe('syncView', () => {
   it('drops the selection when the commit cannot be read', async () => {
     const { cleared, stop } = await setup();
     await vi.waitFor(() => expect(cleared).toHaveBeenCalled());
+    stop();
+  });
+
+  it('drops the selection when the open itself fails, so the same row can be tried again', async () => {
+    const { opened, picked, cleared, stop } = await setup(true);
+    await vi.waitFor(() => expect(cleared).toHaveBeenCalled());
+    expect(opened).toHaveLength(1);
+    // Selecting the same commit again is not swallowed by the "already showing" shortcut.
+    picked.value = 'aaaaaaa';
+    expect(opened).toHaveLength(2);
     stop();
   });
 });

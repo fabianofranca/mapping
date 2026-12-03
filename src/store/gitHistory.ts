@@ -203,6 +203,8 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
   const selection = signal<HistorySelection>({ kind: 'none' });
   /** The open project as it was when Uncommitted changes was chosen. */
   const workingAtClick = signal<Project | null>(null);
+  /** The time of the click that selected Uncommitted changes: the side keeps it while selected. */
+  let workingAt = '';
 
   let repo: GitRepo | null = null;
   let walk: HistoryWalk | null = null;
@@ -231,7 +233,7 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
     summaries.value = next;
   };
 
-  /** The `mapping.json` blob of a project folder tree: the cache key. */
+  /** The `mapping.json` blob of a project folder tree: tells whether the folder holds a project. */
   const mappingBlob = async (tree: string): Promise<string | null> => {
     const entries = await repo?.readTree(tree);
     return (
@@ -246,8 +248,10 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
   ): Promise<{ project: Project | null; reason: string; key: string | null }> => {
     if (repo === null || tree === null)
       return { project: null, reason: 'not-found', key: null };
-    const key = await mappingBlob(tree);
-    if (key === null) return { project: null, reason: 'not-found', key: null };
+    if ((await mappingBlob(tree)) === null)
+      return { project: null, reason: 'not-found', key: null };
+    // The folder's tree, not only its `mapping.json`: the specs it cites are read from beside it.
+    const key = tree;
     const hit = projectCache.get(key);
     if (hit !== undefined) {
       // Most recently used last, so the oldest goes first.
@@ -347,7 +351,8 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
         if (mine === generation) connection.value = { status: 'error' };
       })
       .finally(() => {
-        loadingMore = null;
+        // `reset()` already cleared the guard of an older attach: a newer load keeps its own.
+        if (mine === generation) loadingMore = null;
       });
     return loadingMore;
   };
@@ -494,7 +499,10 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
     batch(() => {
       // Uncommitted changes takes the open project as it is at the click, and keeps it while selected.
       if (!next.includes(WORKING_ID)) workingAtClick.value = null;
-      else if (!keys.includes(WORKING_ID)) workingAtClick.value = deps.openProject.peek();
+      else if (!keys.includes(WORKING_ID)) {
+        workingAtClick.value = deps.openProject.peek();
+        workingAt = (deps.now ?? (() => new Date().toISOString()))();
+      }
       selection.value =
         next.length === 0 ? { kind: 'none' } : { kind: 'rows', keys: byPosition(next) };
     });
@@ -511,7 +519,7 @@ export function createGitHistory(deps: GitHistoryDeps): GitHistory {
       id: WORKING_ID,
       tree: null,
       author: null,
-      at: (deps.now ?? (() => new Date().toISOString()))(),
+      at: workingAt,
       project,
       files: deps.workingFiles,
     };

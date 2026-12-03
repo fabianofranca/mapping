@@ -102,7 +102,14 @@ export function syncView(base: OpenProject, history: GitHistory): () => void {
       void openHistoryView(base, repo, target).then((result) => {
         // Nothing opened: drop the selection so no row looks pressed for a view that is not there
         // (the row itself says "unreadable", with the reason).
-        if (result.ok && result.value.unreadable !== undefined && shown === key) {
+        if (shown !== key) return;
+        if (!result.ok || result.value.unreadable !== undefined) {
+          // A failed open must not leave `shown` claiming a view that is not there: the same row
+          // could never be tried again.
+          if (!result.ok) {
+            showing = false;
+            shown = '';
+          }
           history.clearSelection();
         }
       });
