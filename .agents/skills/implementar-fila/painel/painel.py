@@ -6029,6 +6029,17 @@ APPEND_ONLY = (
     "tests/tooling/roundBlocks.test.ts",
     "src/i18n/en-US.ts",
     "src/i18n/pt-BR.ts",
+    # Registries every stage appends to, and the MCP version mentions (the epic's closing redoes a colliding version); the two `docs/MCP.md`
+    # sections also get real additions (merge-driver steps, an asset table row), which git merges too (#3764).
+    "docs/TESTING-NUVEM.md#inicio",
+    "docs/TESTING-NUVEM.md#what-to-run",
+    "tests/tooling/testingGuide.test.ts",
+    "tests/examples/featureCoverage.test.ts",
+    "tests/examples/featureCoverage.ts",
+    "src/i18n/modelMessagesTemplatesPtBR.ts",
+    "docs/TESTING.md#appendix-a-for-the-tester-agent",
+    "docs/MCP.md#installation",
+    "docs/MCP.md#publishing-a-version-maintainers",
 )
 # Generated files (decision 4 of #3536): two phases of one stage that share only these may run together, because a conflict in one of them is
 # resolved by its generator (decision 13), never by hand. It only applies between the phases of a stage (`phase-plan`); the comparison between
