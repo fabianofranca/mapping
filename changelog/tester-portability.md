@@ -1,4 +1,4 @@
-# Cloud tester portability: Chrome detection and the pt-BR locale in the cloud helpers — [Não lançado] (épico `epic/tester-portability`, PR #0, MCP unchanged, schema v29 unchanged)
+# Cloud tester portability: Chrome detection and the pt-BR locale in the cloud helpers — [Não lançado] (épico `epic/tester-portability`, PR #3826, MCP unchanged, schema v29 unchanged)
 
 ## Alterado
 
