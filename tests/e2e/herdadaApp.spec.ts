@@ -3,7 +3,7 @@
 // offers (the blue `default` of the empty `ink`; red after the `Ink` field is `#D32F2F`) and the
 // loose Text, in its green `default`. The color is read from the PNG crop of the canvas (as the script does),
 // and `mapping.json` stores nothing of the drawing.
-import { enterEdit, openMarkingSection } from './helpers';
+import { applyPackageZip, enterEdit, openMarkingSection } from './helpers';
 import { execFileSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -145,19 +145,7 @@ test('R25.84 to R25.86: the child inherits the Card color and the disk does not 
     .locator('.main-bar')
     .getByRole('button', { name: 'Specializations', exact: true })
     .click();
-  await page.locator('input[type=file][accept=".zip,application/zip"]').setInputFiles({
-    name: 'm3-herdada.zip',
-    mimeType: 'application/zip',
-    buffer: await herdadaZip(),
-  });
-  const confirm = page.getByRole('button', { name: 'Apply', exact: true });
-  await expect(confirm).toBeEnabled();
-  await confirm.click();
-  await expect(page.getByRole('status').filter({ hasText: 'applied' })).toBeVisible();
-  await page
-    .getByRole('dialog')
-    .getByRole('button', { name: 'Close', exact: true })
-    .click();
+  await applyPackageZip(page, 'm3-herdada.zip', await herdadaZip());
   await page.getByRole('button', { name: 'New container' }).first().click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Name', { exact: true }).fill('Screens');
