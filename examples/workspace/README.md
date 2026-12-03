@@ -23,7 +23,7 @@ Run `./setup.sh` again (or `./setup.sh <tag>`). Each run, in this order:
 7. Installs `watch-comments.mjs` in the workspace root, over whatever is there, with no backup (it is a managed file, like the server; do not edit it). A release without it (an old tag): warns and the local file, if any, stays.
 8. Installs the extractor `tools/mapping-signature.mjs` (and its `.sha256`) next to the server, also with no backup; a release without it: warns and the local one stays. Usage: `node tools/mapping-signature.mjs kotlin --file … --symbol … [--path] [--ref] [--also] [--overload] [--out]`; it extracts the signature sheet that the agent passes to `plan_signature_import`.
 9. Updates the rules block of `AGENTS.md`, described below.
-10. Prints a summary: the server version, where the `spec-author` skill came from, what happened to `AGENTS.md` the `Watch skill:` and `Screen skill:` lines (`installed`, `updated`, `no change` or `not updated (release without the skill)`), `Watcher:` and `Extractor:` lines (`installed`, `updated`, `no change` or `not updated (release without the …)`). Running twice in a row changes nothing the second time (and creates no backup).
+10. Prints a summary: the server version, where the `spec-author` skill came from, what happened to `AGENTS.md`, the `Watch skill:` and `Screen skill:` lines (`installed`, `updated`, `no change` or `not updated (release without the skill)`), `Watcher:` and `Extractor:` lines (`installed`, `updated`, `no change` or `not updated (release without the …)`). Running twice in a row changes nothing the second time (and creates no backup).
 
 ### Workspace created before this
 
