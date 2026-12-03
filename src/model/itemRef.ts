@@ -56,7 +56,8 @@ interface CodeSet {
 const cache = new WeakMap<Project, Partial<Record<ItemKind, CodeSet>>>();
 /** The last projects whose codes were computed, per kind: a version that adds a few items derives from one of them. */
 const RECENT_CODES = 4;
-const recent: Record<ItemKind, WeakRef<Project>[]> = { m: [], i: [], a: [] };
+// Strong references on purpose (a `WeakRef` target lives to the end of the job, and a batch is one job of microtasks).
+const recent: Record<ItemKind, Project[]> = { m: [], i: [], a: [] };
 
 /**
  * Short code of each id in a list, in one pass (O(n log n)): the first 8 characters of
@@ -137,9 +138,8 @@ function codeSet(p: Project, kind: ItemKind): CodeSet {
   if (cached) return cached;
   const lists = itemLists(p, kind);
   let set: CodeSet | null = null;
-  for (const ref of recent[kind]) {
-    const base = ref.deref();
-    const baseSet = base === undefined ? undefined : cache.get(base)?.[kind];
+  for (const base of recent[kind]) {
+    const baseSet = cache.get(base)?.[kind];
     if (baseSet !== undefined) set = deriveCodes(baseSet, lists);
     if (set !== null) break;
   }
@@ -149,10 +149,7 @@ function codeSet(p: Project, kind: ItemKind): CodeSet {
     prefixes: prefixCounts(lists),
   };
   slot[kind] = set;
-  recent[kind] = [
-    new WeakRef(p),
-    ...recent[kind].filter((r) => r.deref() !== undefined),
-  ].slice(0, RECENT_CODES);
+  recent[kind] = [p, ...recent[kind]].slice(0, RECENT_CODES);
   return set;
 }
 

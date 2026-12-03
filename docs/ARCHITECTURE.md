@@ -469,7 +469,10 @@ Applies to every image that enters through the app (file, camera, paste, drag an
   appended items **derives** its parts from that one (`indexDerive.ts`: `diffItems` by identity, at most 64 items; a
   marking re-parented while it is the array's last one, as a creation does, is covered; anything else builds in full)
   through `layeredMap.ts` (a read-only map: a plain root plus layers of changes merged like the levels of a
-  log-structured tree, O(log n) layers). The short codes (`itemRef.ts`), the materialized ids (`nature.ts`), the stored
+  log-structured tree, O(log n) layers). The "recent versions" rings (`projectIndex.ts`, `itemRef.ts`, `nature.ts`) hold
+  their versions by **strong** reference, bounded to 4–8: a `WeakRef` keeps its target alive until the end of the job,
+  and a batch is one job of microtasks, so weak rings kept every intermediate version of a 1,000-creation batch (several
+  GB) alive until the batch ended. The short codes (`itemRef.ts`), the materialized ids (`nature.ts`), the stored
   structure (`settleStructure.ts`, read by id from the materialized ids), the layout and settle deltas (`layoutDelta.ts`,
   `settleDelta.ts`) and the exact-id lookup of a reference work from the same delta instead of scanning the lists.
   **Rule:** an array that a project shares is never mutated in place after the project is built (the derivation trusts

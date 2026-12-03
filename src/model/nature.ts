@@ -44,7 +44,9 @@ function componentTypes(specs: readonly ProjectSpecialization[]): ReadonlySet<st
 
 /** The last annotation lists whose materialized ids were computed: a list that adds a few annotations derives from one. */
 const RECENT_LISTS = 4;
-let recentLists: WeakRef<readonly Annotation[]>[] = [];
+// Strong references on purpose: a `WeakRef` keeps its target alive until the end of the current job, and a batch runs
+// as one job of microtasks, so every intermediate version would stay alive until the batch ends.
+let recentLists: (readonly Annotation[])[] = [];
 
 const isComponentAnnotation = (a: Annotation, types: ReadonlySet<string>): boolean =>
   a.type !== null && a.values !== null && types.has(keyOf(a.type.specId, a.type.typeId));
@@ -87,19 +89,14 @@ export function materializedIds(p: Project): ReadonlySet<string> {
   const types = componentTypes(p.specializations);
   const ids = derivedIds(p, types) ?? readIds(p.annotations, types);
   idSets.set(p.annotations, { specs: p.specializations, ids });
-  recentLists = [
-    new WeakRef(p.annotations),
-    ...recentLists.filter((r) => r.deref() !== undefined),
-  ].slice(0, RECENT_LISTS);
+  recentLists = [p.annotations, ...recentLists].slice(0, RECENT_LISTS);
   return ids;
 }
 
 function derivedIds(p: Project, types: ReadonlySet<string>): ReadonlySet<string> | null {
-  for (const ref of recentLists) {
-    const base = ref.deref();
-    const entry = base === undefined ? undefined : idSets.get(base);
-    if (base === undefined || entry === undefined || entry.specs !== p.specializations)
-      continue;
+  for (const base of recentLists) {
+    const entry = idSets.get(base);
+    if (entry === undefined || entry.specs !== p.specializations) continue;
     const ids = deriveMaterialized(base, entry.ids, p.annotations, types);
     if (ids !== null) return ids;
   }

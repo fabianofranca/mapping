@@ -550,7 +550,9 @@ class LazyIndex implements ProjectIndex {
 
 /** The versions indexed last, newest first: the candidates a new version derives its index from. */
 const RECENT_LIMIT = 8;
-let recent: WeakRef<Project>[] = [];
+// Strong references on purpose: a `WeakRef` keeps its target alive until the end of the current job, and a batch runs
+// as one job of microtasks, so every intermediate version (and its arrays) would stay alive until the batch ends.
+let recent: Project[] = [];
 const indexes = new WeakMap<Project, LazyIndex>();
 
 /** The parts of `prev` that `next` can reuse: shared by identity, or derived from the few items that differ. */
@@ -591,9 +593,8 @@ function seedParts(prev: LazyIndex, next: Project): Parts {
 
 function buildLazyIndex(p: Project): LazyIndex {
   let parts: Parts = {};
-  for (const ref of recent) {
-    const candidate = ref.deref();
-    const prev = candidate && indexes.get(candidate);
+  for (const candidate of recent) {
+    const prev = indexes.get(candidate);
     if (!prev) continue;
     // The newest version wins; an older one only fills what the newer ones could not give.
     parts = { ...seedParts(prev, p), ...parts };
@@ -601,10 +602,7 @@ function buildLazyIndex(p: Project): LazyIndex {
   }
   const index = new LazyIndex(p, parts);
   indexes.set(p, index);
-  recent = [new WeakRef(p), ...recent.filter((r) => r.deref() !== undefined)].slice(
-    0,
-    RECENT_LIMIT,
-  );
+  recent = [p, ...recent].slice(0, RECENT_LIMIT);
   return index;
 }
 
