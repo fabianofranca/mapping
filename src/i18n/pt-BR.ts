@@ -1539,4 +1539,7 @@ export const ptBR: Dictionary = {
   'shortcuts.key.pinch': 'pinça',
   'shortcuts.key.drag': 'arrasto',
   'shortcuts.key.doubleClick': 'duplo clique',
+  'history.proposal.title': '{a} → {b}',
+  'history.uncommitted': 'Alterações não commitadas',
+  'history.root': 'Projeto vazio',
 };

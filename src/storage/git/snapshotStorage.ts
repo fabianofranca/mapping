@@ -243,6 +243,11 @@ export interface GitSnapshotSource {
   readonly id: string;
   /** The project folder's tree in that commit (`HistoryEntry.projectTree`). */
   readonly tree: string | null;
+  /**
+   * The files of the open project's folder (Uncommitted changes, decision 11 of stage #3219), read
+   * through its storage: used instead of `tree`, which is then `null`.
+   */
+  readonly files?: SnapshotFiles;
 }
 
 export interface GitSnapshotOptions {
@@ -260,7 +265,7 @@ export function createGitSnapshot(
   const lfs = createLfsTracker((path) => repo.readGitFile(path));
   const side = (source: GitSnapshotSource): SnapshotSide => ({
     id: source.id,
-    files: gitTreeFiles(repo, source.tree, lfs),
+    files: source.files ?? gitTreeFiles(repo, source.tree, lfs),
   });
   return createSnapshotStorage({
     a: side(options.a),

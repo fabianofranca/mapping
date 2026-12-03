@@ -55,6 +55,14 @@ function must<T>(value: T | null | undefined): T {
 }
 
 describe('opening the review', () => {
+  it('is decidable in a writable session (a read-only one, the History view, is not)', async () => {
+    const { proposal } = richScenario();
+    const { review } = await openHarness({ proposals: [proposal] });
+    expect(review.decidable.value).toBe(true);
+    review.open('P1');
+    expect(review.decidable.value).toBe(true);
+  });
+
   it('locks the project (read-only) until leaving, and starts at the first pending one', async () => {
     const { proposal, ids } = richScenario();
     const { session, review } = await openHarness({ proposals: [proposal] });
