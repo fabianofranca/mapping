@@ -57,8 +57,17 @@ describe('implementar-fila: parallel and order (decisions 2 and 3)', () => {
 
   it('only `em andamento` takes a slot and the "Toca em:" are also compared with the stopped stages', () => {
     expect(parallel).toContain('only the `em andamento` stages take a slot');
-    expect(parallel).toContain('esperando dono');
+    expect(parallel).toContain(
+      'and an `esperando dono` stage while a phase of it is still `open`',
+    );
+    expect(parallel).toContain('with no phase `open` does not take a slot');
+    expect(section(queue, '## 3. Per stage')).toContain(
+      'the `esperando dono` stage frees the slot unless a phase of the stage is still open',
+    );
     expect(parallel).toMatch(/stopped/);
+    expect(readFileSync('.agents/skills/implementar-fila/SKILL.md', 'utf8')).toContain(
+      'the `esperando dono` stage keeps its slot while a phase of it is still `open`',
+    );
   });
 
   it('the "Order" no longer talks about the order of the versions', () => {

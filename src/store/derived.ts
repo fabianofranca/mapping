@@ -1704,28 +1704,115 @@ export function createReviewDerived(
     );
   });
 
-  const unlaidPreview = computed((): PatchResult | null => {
+  // The review preview (stage #3750, decisions 4 to 6). `previewIds` and `unappliedIds` are the ids of the changes
+  // the preview patches (not rejected and not applied) and the ones the full preview patches (not applied): a
+  // new decision map that leaves the set as it was gives the same array, so what is keyed on it does not run.
+  const stableIds = (): ((ids: readonly string[]) => readonly string[]) => {
+    let last: readonly string[] = NO_IDS;
+    return (ids) => {
+      const same = ids.length === last.length && ids.every((id, i) => id === last[i]);
+      if (!same) last = ids;
+      return last;
+    };
+  };
+  const stablePreviewIds = stableIds();
+  const previewIds = computed((): readonly string[] => {
     const p = proposal.value;
-    const current = project.value;
-    return p && current
-      ? previewProject(current, p, { catalog: sources.settleCatalog?.value })
-      : null;
+    if (!p) return NO_IDS;
+    return stablePreviewIds(
+      p.changes
+        .filter(
+          (c) =>
+            p.decisions[c.id]?.state !== 'rejected' && !Object.hasOwn(p.applied, c.id),
+        )
+        .map((c) => c.id),
+    );
   });
+  const stableUnappliedIds = stableIds();
+  const unappliedIds = computed((): readonly string[] => {
+    const p = proposal.value;
+    if (!p) return NO_IDS;
+    return stableUnappliedIds(
+      p.changes.filter((c) => !Object.hasOwn(p.applied, c.id)).map((c) => c.id),
+    );
+  });
+  const formatVersionOf = computed(() => proposal.value?.formatVersion ?? null);
+
+  // While the open proposal's apply runs, a derived value keeps the one it last had (the project already has
+  // the accepted changes and the proposal does not yet give them as applied: recomputing in that window would
+  // patch and lay out every accepted change again). One never read is computed as usual, and the value kept goes
+  // away on release.
+  // `key` is what the value is keyed on in the set of changes (identity-stable): a snapshot taken before a decision
+  // that changed the set is not kept (it would show the earlier set), and the set does not change inside the window.
+  const whileApplying = <T>(
+    compute: () => T,
+    key: () => readonly unknown[],
+  ): ReadonlySignal<T> => {
+    let last: {
+      readonly id: string | null;
+      readonly key: readonly unknown[];
+      readonly value: T;
+    } | null = null;
+    return computed((): T => {
+      const id = sources.proposalId.value;
+      const now = key();
+      if (
+        applying.value &&
+        last !== null &&
+        last.id === id &&
+        last.key.every((k, i) => k === now[i])
+      ) {
+        return last.value;
+      }
+      const value = compute();
+      last = { id, key: now, value };
+      return value;
+    });
+  };
+
+  const unlaidPreview = whileApplying(
+    (): PatchResult | null => {
+      const p = untracked(() => proposal.value);
+      const ids = previewIds.value;
+      const changes = changesOf.value;
+      void appliedOf.value;
+      void formatVersionOf.value;
+      const current = project.value;
+      const catalog = sources.settleCatalog?.value;
+      if (!p || !changes || !current) return null;
+      // Nothing to preview: the committed project itself, with no patch and no layout.
+      if (ids.length === 0) return { project: current, problems: [] };
+      const chosen = new Set(ids);
+      return previewProject(
+        current,
+        {
+          ...p,
+          changes: changes.filter((c) => chosen.has(c.id)),
+          decisions: NO_DECISIONS,
+        },
+        { catalog },
+      );
+    },
+    () => [previewIds.value],
+  );
   // The previewed project laid out as the apply will leave it (decision 10 of #3136). The base is the
   // confirmed project, which is laid out where its inputs did not change.
-  const preview = computed((): PatchResult | null => {
-    const raw = unlaidPreview.value;
-    const current = project.value;
-    const components = sources.components;
-    if (!raw || !current || !components) return raw;
-    const laid = layoutAfterOperation(
-      current,
-      raw.project,
-      (components.layoutCatalog ?? components.catalog).value,
-      memoizedTextMeasurer(textMeasurer.value, components.fontsEpoch.value),
-    ).project;
-    return laid === raw.project ? raw : { ...raw, project: laid };
-  });
+  const preview = whileApplying(
+    (): PatchResult | null => {
+      const raw = unlaidPreview.value;
+      const current = project.value;
+      const components = sources.components;
+      if (!raw || !current || !components || raw.project === current) return raw;
+      const laid = layoutAfterOperation(
+        current,
+        raw.project,
+        (components.layoutCatalog ?? components.catalog).value,
+        memoizedTextMeasurer(textMeasurer.value, components.fontsEpoch.value),
+      ).project;
+      return laid === raw.project ? raw : { ...raw, project: laid };
+    },
+    () => [previewIds.value],
+  );
 
   // The project in view: the confirmed one or the proposal's "as it would be", clipped by the open
   // page and then by the open perspective (decision 3; pages, decision 16). `projectInPerspective` is memoized by project and perspective, and nothing
@@ -1771,12 +1858,31 @@ export function createReviewDerived(
     sources.proposalId.value === null ? null : (unlaidPreview.value?.project ?? null),
   );
 
-  const fullPreview = computed((): Project | null => {
-    const changes = changesOf.value;
-    const applied = appliedOf.value;
-    const current = project.value;
+  // The full preview patches every change that is not applied and ignores the decisions (decision 5 of #3750).
+  // When nothing is rejected its set is the preview's, so it is the preview's laid-out project, computed once. Its
+  // own result is keyed on its inputs: a reject does not recompute it, and a result the preview already computed
+  // for the same inputs is reused.
+  // Every input of the preview (and of the full preview's own result) belongs in this key: `sharedFull` below hands
+  // the preview's project to `ownFull` only while this array is the same one.
+  const fullInputs = computed((): readonly unknown[] => [
+    changesOf.value,
+    project.value,
+    unappliedIds.value,
+    formatVersionOf.value,
+    sources.settleCatalog?.value,
+    sources.components
+      ? (sources.components.layoutCatalog ?? sources.components.catalog).value
+      : null,
+    sources.components?.fontsEpoch.value,
+    textMeasurer.value,
+  ]);
+  let sharedFull: { inputs: readonly unknown[]; project: Project | null } | null = null;
+  const ownFull = computed((): Project | null => {
+    const inputs = fullInputs.value;
+    if (sharedFull !== null && sharedFull.inputs === inputs) return sharedFull.project;
     const p = untracked(() => proposal.value);
-    if (!changes || !applied || !current || !p) return null;
+    const current = project.value;
+    if (!p || !current) return null;
     const full = previewProject(
       current,
       { ...p, decisions: NO_DECISIONS },
@@ -1792,6 +1898,23 @@ export function createReviewDerived(
         ).project
       : full;
   });
+  const fullPreview = whileApplying(
+    (): Project | null => {
+      const changes = changesOf.value;
+      const applied = appliedOf.value;
+      const current = project.value;
+      const p = untracked(() => proposal.value);
+      if (!changes || !applied || !current || !p) return null;
+      // The preview's set is inside the full one: the same size is the same set.
+      if (previewIds.value.length === unappliedIds.value.length) {
+        const shared = preview.value?.project ?? null;
+        sharedFull = { inputs: fullInputs.value, project: shared };
+        return shared;
+      }
+      return ownFull.value;
+    },
+    () => [previewIds.value, unappliedIds.value],
+  );
 
   const fieldIndex = computed((): FieldChangeIndex => {
     const changes = changesOf.value;

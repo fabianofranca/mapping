@@ -620,7 +620,7 @@ describe('apply in progress: the review holds the re-evaluation', () => {
     expect(review.newConflicts.value).toEqual(new Set([ids.name]));
   });
 
-  it('the snapshot belongs to the proposal: holding A, closing and opening B shows the live values of B', async () => {
+  it('the snapshot belongs to the proposal: holding A, closing is refused; after the release B shows its live values', async () => {
     const { proposal: a, ids, base } = richScenario('P1');
     const edited = renameMarking(base, 'M1', 'Top');
     const b = propose(
@@ -636,6 +636,11 @@ describe('apply in progress: the review holds the re-evaluation', () => {
     // A has the name conflict (the project already has another name).
     expect(review.derived.conflictIds.value).toEqual(new Set([ids.name]));
     const release = review.derived.hold();
+    // Stage #3750 (decision 10): while A is held (applying) the review stays on A.
+    expect(review.close()).toBe(false);
+    expect(review.open('P2')).toEqual({ ok: false, error: 'applying' });
+    expect(review.proposalId.value).toBe('P1');
+    release();
     review.close();
 
     expect(review.open('P2').ok).toBe(true);
@@ -651,10 +656,8 @@ describe('apply in progress: the review holds the re-evaluation', () => {
     // Outside, the name goes back to the one of proposal A: live, A has no conflict anymore.
     root.put('mapping.json', serialize({ ...base, revision: 4 }));
     expect(await session.sync()).toBe('reloaded');
-    // A, still held: its snapshot comes back.
+    // A, live again: no conflict anymore.
     review.open('P1');
-    expect(review.derived.conflictIds.value).toEqual(new Set([ids.name]));
-    release();
     expect(review.derived.conflictIds.value.size).toBe(0);
   });
 });
@@ -2112,5 +2115,84 @@ describe('conclude review (stage #2085)', () => {
     review.close();
     expect(await review.removeProposal('P1')).toMatchObject({ ok: true });
     expect(await root.read('proposals/P1/proposal.json')).toBeNull();
+  });
+});
+
+// Stage #3750 (RS2, decisions 9 to 11): the review cannot be left, nor switched to another
+// proposal, while the open proposal's apply runs, so the read-only lock holds until it ends.
+describe('the review cannot be left while the open proposal applies', () => {
+  /** Holds the next write of `proposal.json` until `release()`. */
+  function holdWrite(h: Harness) {
+    const original = h.storage.writeProposal.bind(h.storage);
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let reachedNow: () => void = () => undefined;
+    const reached = new Promise<void>((resolve) => {
+      reachedNow = resolve;
+    });
+    vi.spyOn(h.storage, 'writeProposal').mockImplementationOnce(async (id, text) => {
+      reachedNow();
+      await held;
+      return original(id, text);
+    });
+    return { reached, release };
+  }
+
+  async function applyingHarness() {
+    const { proposal, after } = richScenario();
+    const p2 = propose(after, renameMarking(after, 'M5', 'Button 2'), { id: 'P2' });
+    const h = await openHarness({
+      proposals: [proposal, p2],
+      files: { [NEW_IMAGE_PATH]: 'WEBP' },
+    });
+    h.review.open('P1');
+    await h.review.decide({ level: 'proposal', id: null }, 'accepted');
+    const hold = holdWrite(h);
+    const applying = h.review.apply();
+    await hold.reached;
+    return { h, hold, applying };
+  }
+
+  it('close() and open(other) are refused while applying, and accepted after', async () => {
+    const { h, hold, applying } = await applyingHarness();
+    const { review, session } = h;
+    expect(review.derived.applying.value).toBe(true);
+    expect(review.close()).toBe(false);
+    expect(review.proposalId.value).toBe('P1');
+    expect(review.open('P2')).toEqual({ ok: false, error: 'applying' });
+    expect(review.proposalId.value).toBe('P1');
+    expect(session.store.reviewing.value).toBe(true);
+
+    hold.release();
+    await applying;
+    await session.proposals.settled();
+    expect(review.derived.applying.value).toBe(false);
+    expect(review.open('P2')).toMatchObject({ ok: true });
+    expect(review.proposalId.value).toBe('P2');
+    expect(review.close()).toBe(true);
+    expect(review.proposalId.value).toBeNull();
+  });
+
+  it('the apply of a held write ends with the proposal applied and the review open', async () => {
+    const { h, hold, applying } = await applyingHarness();
+    hold.release();
+    expect(await applying).toMatchObject({ ok: true });
+    await h.session.proposals.settled();
+    expect(h.review.proposalId.value).toBe('P1');
+    expect((await diskProposal(h.root)).status).toBe('applied');
+    expect(h.session.store.project.value?.containers.map((i) => i.id)).toContain('I3');
+    expect(h.review.close()).toBe(true);
+  });
+
+  it('close() with no review open is not a refusal, and the proposal deleted outside still closes', async () => {
+    const { proposal } = richScenario();
+    const { session, root, review } = await openHarness({ proposals: [proposal] });
+    expect(review.close()).toBe(true);
+    review.open('P1');
+    root.dirs.get('proposals')?.dirs.delete('P1');
+    await session.sync();
+    expect(review.proposalId.value).toBeNull();
   });
 });
