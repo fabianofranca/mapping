@@ -43,7 +43,7 @@ const BUDGET_1000_MS = 1000;
 const BUDGET_TOOL_1000_MS = 2000;
 /**
  * `plan_changes` of 5,000 creations by `operationsFile` (AR3, decision 12): BL1's CI took 2.3 s. Back at 5,000 ms (PC1 of
- * stage #3697, after the stop-gap of 8,000 ms of BL3 of stage #3560; the PR has the CI measurement).
+ * stage #3697, after the stop-gap of 8,000 ms of BL3 of stage #3560): 1.8 s here, with the cloud's own measurement in the PR.
  */
 const BUDGET_TOOL_5000_MS = 5000;
 /** Stage #3560: the deferred layout against the per-operation one on 250 renames in one Box (measured in the cloud at ~15×; cap = a third). */
