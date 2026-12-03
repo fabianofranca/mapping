@@ -4,11 +4,13 @@
 // from the shared `display` (it only calls `ensure`, never `retain`) and the drawings from the host.
 import { effect } from '@preact/signals';
 import Konva from 'konva/lib/Core';
+import { Rect as KonvaRect } from 'konva/lib/shapes/Rect';
 import {
   projectIndex,
   structuralMarkingIds,
   type ComponentDrawings,
   type Project,
+  type Rect,
 } from '../model';
 import { drawnIds, fullVisibility } from '../store/derived';
 import type { DisplayImages } from '../store/displayImages';
@@ -22,12 +24,23 @@ import {
 } from './components/remoteImages';
 import type { PackageImages } from '../storage/packageImages';
 import { cancelFrame, FILTER_ALL, requestFrame, visibleArea, type Frame } from './frame';
-import { previewSelection, previewViewport } from './previewFrame';
+import { frameViewport, previewSelection, previewViewport } from './previewFrame';
 import { ArrowRenderer } from './renderers/arrows';
+import { HALO_WIDTH } from './renderers/metrics';
 import { ImageRenderer } from './renderers/images';
 import { MarkingRenderer } from './renderers/markings';
 import { readCanvasTokens, watchTheme, type CanvasTokens } from './theme';
 import type { Size, Viewport } from './viewport';
+
+/** A rectangle outlined over the preview (canvas units): what comes is solid, what leaves is dashed. */
+export interface PreviewOutline {
+  readonly rect: Rect;
+  readonly kind: 'in' | 'out';
+}
+
+/** Stroke of an outline, in screen pixels (the review canvas' own widths). */
+const OUTLINE_STROKE = 2;
+const OUTLINE_DASH = [6, 4];
 
 export interface PreviewControllerOptions {
   readonly container: HTMLElement;
@@ -42,11 +55,19 @@ export interface PreviewControllerOptions {
   readonly remoteImages?: RemoteImageSource;
   /** The package images of the applied libraries (decision 18 of stage #1903); absent = placeholder. */
   readonly packageImages?: PackageImages;
+  /**
+   * Canvas rectangle to fit in the box instead of framing the item (the Before/After thumbnails of
+   * the review share one, so they share the scale; stage #3206, RV6).
+   */
+  readonly frame?: Rect;
+  /** Rectangles outlined over the drawing; with any, the item is not highlighted as selected. */
+  readonly outlines?: readonly PreviewOutline[];
 }
 
 const NO_ITEMS: readonly SelectionItem[] = [];
 const NO_INCOMPLETE: ReadonlySet<string> = new Set();
 const NO_PLACEMENTS_FRAME: readonly never[] = [];
+const NO_OUTLINES: readonly PreviewOutline[] = [];
 
 export class PreviewController {
   private readonly container: HTMLElement;
@@ -58,6 +79,8 @@ export class PreviewController {
   private project: Project;
   private itemId: string;
   private drawings: ComponentDrawings;
+  private frameRect: Rect | null;
+  private outlines: readonly PreviewOutline[];
   private tokens: CanvasTokens = readCanvasTokens();
   private size: Size = { width: 1, height: 1 };
   private viewportValue: Viewport = { x: 0, y: 0, scale: 1 };
@@ -68,6 +91,7 @@ export class PreviewController {
     readonly components: Konva.Layer;
     readonly markings: Konva.Layer;
     readonly floating: Konva.Layer;
+    readonly outlines: Konva.Layer;
   };
   private readonly floatingDrawings: Konva.Group;
   private readonly images: ImageRenderer;
@@ -97,6 +121,8 @@ export class PreviewController {
     this.project = options.project;
     this.itemId = options.itemId;
     this.drawings = options.drawings;
+    this.frameRect = options.frame ?? null;
+    this.outlines = options.outlines ?? NO_OUTLINES;
 
     this.stage = new Konva.Stage({
       container: this.container as HTMLDivElement,
@@ -111,8 +137,16 @@ export class PreviewController {
     const markingGroup = new Konva.Group({ listening: false });
     arrowMarkingLayer.add(arrowGroup, markingGroup);
     const floatingTop = new Konva.Layer({ listening: false, name: 'floating' });
-    this.stage.add(imageLayer, componentGroup, arrowMarkingLayer, floatingTop);
+    const outlineLayer = new Konva.Layer({ listening: false, name: 'outlines' });
+    this.stage.add(
+      imageLayer,
+      componentGroup,
+      arrowMarkingLayer,
+      floatingTop,
+      outlineLayer,
+    );
     this.layers = {
+      outlines: outlineLayer,
       images: imageLayer,
       components: componentGroup,
       markings: arrowMarkingLayer,
@@ -175,15 +209,21 @@ export class PreviewController {
   }
 
   update(
-    next: Partial<Pick<PreviewControllerOptions, 'project' | 'itemId' | 'drawings'>>,
+    next: Partial<Pick<PreviewControllerOptions, 'project' | 'itemId' | 'drawings'>> & {
+      /** `null` goes back to framing the item. */
+      readonly frame?: Rect | null;
+      readonly outlines?: readonly PreviewOutline[];
+    },
   ): void {
     if (this.destroyed) return;
     if (next.project !== undefined) this.project = next.project;
     if (next.itemId !== undefined) this.itemId = next.itemId;
     if (next.drawings !== undefined) this.drawings = next.drawings;
+    if (next.frame !== undefined) this.frameRect = next.frame;
+    if (next.outlines !== undefined) this.outlines = next.outlines;
     this.derived = null;
     this.ensureBitmaps();
-    this.viewportValue = previewViewport(this.project, this.itemId, this.size);
+    this.viewportValue = this.fitViewport();
     this.requestRender();
   }
 
@@ -240,14 +280,22 @@ export class PreviewController {
     const height = Math.max(1, this.container.clientHeight);
     if (width === this.size.width && height === this.size.height) return;
     this.size = { width, height };
-    this.viewportValue = previewViewport(this.project, this.itemId, this.size);
+    this.viewportValue = this.fitViewport();
     this.requestRender();
+  }
+
+  /** The given frame fitted whole, or the item framed with its context. */
+  private fitViewport(): Viewport {
+    return this.frameRect
+      ? frameViewport(this.frameRect, this.size)
+      : previewViewport(this.project, this.itemId, this.size);
   }
 
   private derive(): NonNullable<PreviewController['derived']> {
     if (this.derived) return this.derived;
     const project = this.project;
-    const selection = previewSelection(project, this.itemId);
+    const selection =
+      this.outlines.length > 0 ? null : previewSelection(project, this.itemId);
     const containers = projectIndex(project).containers;
     const visibility = fullVisibility(project);
     const drawn = new Set(
@@ -308,8 +356,7 @@ export class PreviewController {
   /** Draws everything: the preview is small and static, so each frame goes through the renderers. */
   private render(): void {
     const last = this.frame;
-    if (last === null)
-      this.viewportValue = previewViewport(this.project, this.itemId, this.size);
+    if (last === null) this.viewportValue = this.fitViewport();
     const frame = this.buildFrame();
     this.frame = frame;
     const { size, viewport: v } = frame;
@@ -342,7 +389,37 @@ export class PreviewController {
     }
     this.arrows.render(frame, placements);
     this.markings.render(frame, placements);
+    this.drawOutlines(frame);
     this.stage.batchDraw();
+  }
+
+  /** The outlined rectangles: in solid `cv-review-in`, out dashed `cv-review-out`, over a halo. */
+  private drawOutlines(frame: Frame): void {
+    const layer = this.layers.outlines;
+    layer.destroyChildren();
+    const zoom = frame.viewport.scale;
+    for (const { rect, kind } of this.outlines) {
+      const out = kind === 'out';
+      const dash = out ? OUTLINE_DASH.map((d) => d / zoom) : [];
+      layer.add(
+        new KonvaRect({
+          ...rect,
+          name: 'preview-outline',
+          stroke: frame.tokens.halo,
+          strokeWidth: (OUTLINE_STROKE + 2 * HALO_WIDTH) / zoom,
+          dash,
+          listening: false,
+        }),
+        new KonvaRect({
+          ...rect,
+          name: 'preview-outline',
+          stroke: out ? frame.tokens.reviewOut : frame.tokens.reviewIn,
+          strokeWidth: OUTLINE_STROKE / zoom,
+          dash,
+          listening: false,
+        }),
+      );
+    }
   }
 
   /** The placeholder colors are fixed when a drawing is mounted: a new theme remounts them. */

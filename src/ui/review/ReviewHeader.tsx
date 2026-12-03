@@ -27,6 +27,7 @@ import { OpenMarkContext } from './ChangeMark';
 import { DecisionControl, type DecisionValue } from './DecisionControl';
 import { DecisionMark } from './DecisionMark';
 import { Flag } from './Flag';
+import { removalFlag, removalListShown } from './removalState';
 import { formatFullDate } from './format';
 import { NoteField, useHasNote } from './NoteField';
 import { OpenNewer } from './ReviewLevels';
@@ -187,7 +188,7 @@ function exitLabel(
     : t(many, { count: ids.length });
 }
 
-function IssueNotices({
+export function IssueNotices({
   target,
   ids,
   open,
@@ -486,13 +487,17 @@ export function IdentityFlags({
   const invalid = d.invalid.value;
   const locked = ids.some((id) => situation.get(id)?.locked === true);
   const blocks = ids.some((id) => invalid.changeIds.has(id) || invalid.related.has(id));
+  const removal = removalFlag(whole, d.proposal.value, d.situation.value);
   return (
     <>
       {whole?.kind === 'create' && (
         <Flag icon="plus">{t('review.panel.createdByProposal')}</Flag>
       )}
-      {whole?.kind === 'remove' && (
+      {removal === 'pending' && (
         <Flag icon="minus">{t('review.panel.willBeRemoved')}</Flag>
+      )}
+      {removal === 'removed' && (
+        <Flag icon="minus">{t('review.panel.removedByProposal')}</Flag>
       )}
       {locked && (
         <Flag icon="lock" title={t('review.lockedItem')}>
@@ -626,6 +631,9 @@ export function ReviewHeader({ target, whole = null }: ReviewHeaderProps) {
             }}
           />
         )}
+        {rejected && open && (
+          <span class="review-note-hint muted">{t('review.note.suggested')}</span>
+        )}
       </div>
       {disabled && (
         <p class="review-hint muted" id={reasonId}>
@@ -635,13 +643,14 @@ export function ReviewHeader({ target, whole = null }: ReviewHeaderProps) {
       {whole?.kind === 'create' && target.level !== 'proposal' && (
         <CreationInfo names={names} target={target} ids={ids} />
       )}
-      {whole?.kind === 'remove' && (
+      {removalListShown(whole, p, d.situation.value) && (
         <RemovalList names={names} target={target} ids={ids} />
       )}
       <NoteField
         target={target}
         show={noteShown}
         focusSeq={noteFocus}
+        rejected={rejected}
         onHide={() => setNoteShown(false)}
       />
       {ids.length > 1 && (
@@ -649,7 +658,6 @@ export function ReviewHeader({ target, whole = null }: ReviewHeaderProps) {
           {t('review.details.decideHint', { count: ids.length })}
         </p>
       )}
-      {rejected && <p class="review-hint muted">{t('review.note.suggested')}</p>}
       <IssueNotices target={target} ids={ids} open={open} />
       {locked && (
         <Notice tone="warning" size="sm" icon="lock" title={t('review.locked.title')}>

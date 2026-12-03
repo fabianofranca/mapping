@@ -10,6 +10,7 @@ import { addAnnotation, addContainer, addLayer, createMarking } from '../../../s
 import { createDisplayImages } from '../../../src/store/displayImages';
 import { EditorContext, createEditorContextValue } from '../../../src/ui/EditorContext';
 import { AT, propose } from '../../model/proposalFixtures';
+import { installFakeCanvas } from '../../canvas/harness';
 import { openHarness, type HarnessOptions } from '../../store/proposalHarness';
 import { projectWithLayer } from '../../support/projectWithLayer';
 
@@ -19,6 +20,8 @@ import { projectWithLayer } from '../../support/projectWithLayer';
  * review (`context.review`) that the components read.
  */
 export async function openReviewHarness(options: HarnessOptions = {}) {
+  // The Details of an item mount the Before/After preview (a Konva stage): jsdom has no 2D context.
+  installFakeCanvas();
   const harness = await openHarness(options);
   // The store harness review is not used here: the context creates its own.
   harness.review.dispose();
@@ -68,10 +71,17 @@ export function firstImport() {
   return { base, proposal: propose(base, after, { id: 'P1', title: 'Importação' }) };
 }
 
-export function renderInEditor(h: ReviewHarness, children: ComponentChildren) {
-  return render(
+export function renderInEditor(
+  h: ReviewHarness,
+  children: ComponentChildren,
+  { form = true }: { readonly form?: boolean } = {},
+) {
+  const view = render(
     <EditorContext.Provider value={h.context}>{children}</EditorContext.Provider>,
   );
+  // The Details of an item start with the summary; most tests look at the form's markers.
+  if (form) openAllFields();
+  return view;
 }
 
 /** The review Details (`ReviewPanel`) with the editor shortcuts on (A, R, N, C…). */
@@ -86,10 +96,22 @@ export function PanelWithShortcuts() {
 export async function showReviewPanel(
   options: Parameters<typeof openReviewHarness>[0],
   target: Parameters<ReviewHarness['review']['select']>[0],
+  { form = true }: { readonly form?: boolean } = {},
 ) {
   const h = await openReviewHarness(options);
   expect(h.review.open('P1').ok).toBe(true);
   act(() => h.review.select(target));
-  renderInEditor(h, <PanelWithShortcuts />);
+  renderInEditor(h, <PanelWithShortcuts />, { form });
   return h;
+}
+
+/**
+ * Opens the full read-only form below the summary ("Show all fields"), closed on every item;
+ * most of the Details tests look at the field markers in it. No button: the form is already open.
+ */
+export function openAllFields(): void {
+  const button = document.querySelector<HTMLButtonElement>(
+    '.review-show-fields[aria-expanded="false"]',
+  );
+  if (button) act(() => button.click());
 }

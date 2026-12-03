@@ -388,4 +388,35 @@ describe('painel.py — queue graph (GF1, #1761)', () => {
     },
     SUBPROCESS_TIMEOUT,
   );
+
+  it(
+    'l. PP3: the node fase lists every open phase, comma-separated; one open phase stays as it was',
+    () => {
+      const diamond = (toca: string) =>
+        `dep=nenhuma | nivel=impact: low | mcp=não | schema=não | toca=${toca} | fases=P1:#1:high:-,P2:#2:medium:P1,P3:#3:medium:P1,P4:#4:high:P2+P3`;
+      stage(
+        '#1',
+        diamond('a.ts'),
+        'status=em andamento',
+        'phases=P1:ok|P2:open|P3:open|P4:todo',
+        'step=fases P2, P3',
+      );
+      stage(
+        '#2',
+        diamond('b.ts'),
+        'status=em andamento',
+        'phases=P1:ok|P2:ok|P3:open|P4:todo',
+      );
+      stage(
+        '#3',
+        diamond('c.ts'),
+        'status=em andamento',
+        'phases=P1:ok|P2:ok|P3:ok|P4:todo',
+      );
+      expect(node('#1')).toMatchObject({ fase: 'P2, P3', feitas: 1, total: 4 });
+      expect(node('#2').fase).toBe('P3');
+      expect(node('#3').fase).toBe('');
+    },
+    SUBPROCESS_TIMEOUT,
+  );
 });

@@ -235,6 +235,14 @@ non-final rows whose ficha has no `formato=` at all (it does not make the ficha 
 session kind `sincronização` (`SESSION_KINDS`) has no ruler, signals or context ceiling, and `sinal` refuses it. Graph: `estado` `entrega` (reason =
 the step) for `esperando entrega`, `cedo` on every node (the holders still open, `#S, #T`, or "") and an arrow `{de: #S, para: #E, tipo: entrega}` for
 each open holder of a started row with `cedo`; a `começa cedo` candidate is in wave 0 like `começa`.
+`show` prints `phases to start: #12 P2, P3; #14 all merged` (or `none`; stage #3536, decision 7), computed on the state: for each row `em andamento` in
+`Fases` (not `via-rapida`, complete ficha, no `SM<k>` open), the plan phases `todo` whose After (fourth part of `fases=`) are all `ok`, up to the stage's free
+phase slots (`start --phase-slots`, default 2) and the queue's (`paralelo` x phase slots, every `open` item of the started rows counted); `all merged` when
+every plan phase is `ok`. The `em andamento` line ends in ` · open: P2, P3`, and `apply`, a lone `row` that writes `stage` or `status` and a lone `phase`
+print the line when it is not `none`. Guards (decision 8): with a ficha that carries fourth parts, `phase` refuses a plan phase `open` before its After are `ok`;
+`row` refuses `stage=Testador`, `stage=Fechamento` and `status=esperando entrega` while a plan phase is `open` (or, with fourth parts, not `ok`). `waitChild=<id>`
+(decision 9) is the id of `child` that `wait` is about: a `child` write keeps `wait` and `waitChild` while it stays in `child` and clears both otherwise,
+`wait=` clears it, and `atrasadas:` still lists a row with `wait` whose `child` has another id.
 Standard library only. Usage: painel.py [--now ISO] <subcommand> DIR ...
 (the subcommand comes BEFORE the folder: `painel.py row <folder> '#n' status=...`).
 """
@@ -256,6 +264,7 @@ import sys
 import tempfile
 import unicodedata
 
+REVIEW_STATES = ["", "pending", "closing", "done", "failed"]  # the row field `review` (decision 19 of #3404)
 STATUS = ["aguardando", "em andamento", "concluída", "falhou", "esperando dono", "recusada", "esperando entrega"]
 FINAL_STATUS = ("concluída", "falhou", "recusada")  # `ended` is written with them (decision 5 of #1791)
 OPEN_STATUS = ("aguardando", "em andamento", "esperando dono", "esperando entrega")  # `ended` is cleared with them
@@ -279,7 +288,7 @@ OWNER_WAIT_PREFIX = "dono no chat da fase:"  # the mark of the `wait` of a phase
 MERGE_ASK_PREFIX = "merge pedido ao dono:"  # the mark of the `wait` of a merge asked to the owner by text (decision 3 of #1791)
 OWNER_RECHECK_MINUTES = 60  # the hourly check rereads the phase waiting for the owner
 OWNER_DEADLINE_MINUTES = 240  # with no answer from the owner by here, the coordinator interrupts the question
-IMPORT_RUNNING_FIELDS = ["child", "childAt", "wait", "ciWait", "ciWaitAt", "sessions"]
+IMPORT_RUNNING_FIELDS = ["child", "childAt", "wait", "waitChild", "ciWait", "ciWaitAt", "sessions"]
 DEFAULT_PARALELO = 2
 INT_FIELDS = ["order", "phasesTotal", "phasesDone"]
 QUEUE_EMPTY = {
@@ -294,6 +303,8 @@ QUEUE_EMPTY = {
     "ciWait": "", "ciWaitAt": "",
     # Short reason the child waits for the coordinator (question, stuck CI, calls the owner); empty if it does not wait.
     "wait": "",
+    # The child (one of the ids of `child`) that `wait` is about; empty: `wait` is about the row (decision 9 of #3536).
+    "waitChild": "",
     # Sessions created for the stage (ids separated by spaces), to archive at the end.
     "sessions": "",
     # The owner's reason for holding a stage that has not started ("esperando dono (…)",
@@ -306,6 +317,10 @@ QUEUE_EMPTY = {
     "cedo": "",
     # Tool id pinned to this stage by `pin` (overrides routing filters, not capabilities/tiers/max_slots); empty: unpinned.
     "toolPin": "",
+    # Per-epic code review state, written by the coordinator: `pending` (queue the `code_review` job), `closing` (the closing
+    # reviewed the epic whole), `done`, `failed` (the job failed `max_attempts` times or its lease expired twice); empty: none
+    # (decision 19 of #3404). Only a `concluída` row with `pending` gets a job.
+    "review": "",
 }
 TIME_FIELDS = ["started", "ended", "childAt", "ciWaitAt"]
 LATE_MINUTES = 30
@@ -491,6 +506,7 @@ def count_phases(phases):
 
 PHASE_CODE = re.compile(r"[A-Za-z][A-Za-z0-9-]*")
 PHASE_STATES = ("todo", "open", "ok")
+PHASE_SM = re.compile(r"SM[0-9]+")  # a sync session of the stage: while it is open the row starts no new phase
 
 
 def validate_phases(value):
@@ -573,6 +589,10 @@ def cmd_start(a):
         if a.paralelo < 1:
             raise Erro("--paralelo precisa ser um inteiro a partir de 1")
         m["paralelo"] = a.paralelo
+    if a.phase_slots is not None:
+        if a.phase_slots < 1:
+            raise Erro("--phase-slots must be an integer from 1")
+        m["phaseSlots"] = a.phase_slots
     s.touch("meta")
     s.commit()
 
@@ -614,7 +634,7 @@ def validate_row_pairs(pairs, issue):
             raise Erro(f"campo desconhecido '{k}'; válidos: " + ", ".join(QUEUE_EMPTY))
     if "issue" in pairs and pairs["issue"] != issue:
         raise Erro("não é possível trocar o campo issue")
-    for k, allowed in (("status", STATUS), ("kind", KINDS), ("exclusive", ["", "sim"]), ("stage", STAGES)):
+    for k, allowed in (("status", STATUS), ("kind", KINDS), ("exclusive", ["", "sim"]), ("stage", STAGES), ("review", REVIEW_STATES)):
         if k in pairs:
             validate_choice(k, pairs[k], allowed)
     if pairs.get("cedo"):
@@ -647,6 +667,43 @@ def check_delivery_wait(pairs, row):
         raise Erro("esperando entrega needs a row with cedo (the stage that started early waits for its holders)")
 
 
+def check_phases_merged(pairs, row):
+    """Decision 8 of #3536: `stage=Testador`, `stage=Fechamento` and `status=esperando entrega` wait for the plan phases: refused while one is
+    `open` (a phase session still running) or, with a ficha that carries fourth parts, while one is not `ok`."""
+    if not (pairs.get("stage") in ("Testador", "Fechamento") or pairs.get("status") == WAITS_DELIVERY) or row is None:
+        return
+    plan = pairs.get("plan", row.get("plan") or "")
+    codes = plan_phase_codes(plan)
+    if not codes:
+        return
+    state = dict(parse_row_phases(pairs.get("phases", row.get("phases") or "")))
+    strict = plan_has_after(plan)
+    pending = [c for c in codes if state.get(c, "todo") == "open" or (strict and state.get(c, "todo") != "ok")]
+    if pending:
+        raise Erro("the phases " + ", ".join(pending) + " are not merged yet: no stage Testador, Fechamento or esperando entrega before them")
+
+
+def apply_wait_child(pairs, row):
+    """Decision 9 of #3536: `waitChild` is one of the `child` ids. A `child` write keeps `wait` and `waitChild` while `waitChild` stays in
+    `child` and clears both otherwise; `wait=` clears `waitChild`."""
+    old = row or {}
+    if "wait" in pairs and not pairs["wait"] and "waitChild" not in pairs:
+        pairs["waitChild"] = ""
+    if "child" in pairs and "waitChild" not in pairs:
+        keep = old.get("waitChild") and old["waitChild"] in pairs["child"].split()
+        if not keep:
+            # Child replaced (session recreated) or removed: the previous one's wait does not apply to the new one.
+            pairs["waitChild"] = ""
+            if "wait" not in pairs:
+                pairs["wait"] = ""
+    wait_child = pairs.get("waitChild", old.get("waitChild") or "")
+    if wait_child and "waitChild" in pairs:
+        if wait_child not in pairs.get("child", old.get("child") or "").split():
+            raise Erro(f"waitChild '{wait_child}' is not in child")
+        if not pairs.get("wait", old.get("wait") or ""):
+            raise Erro("waitChild needs a wait")
+
+
 def cmd_row(a):
     s = open_session(a.dir)
     q = s.get("queue")
@@ -655,6 +712,7 @@ def cmd_row(a):
     validate_row_pairs(pairs, issue)
     row = find_row(q, issue)
     stamp_early_start(s, pairs, row)
+    check_phases_merged(pairs, row)
     check_delivery_wait(pairs, row)
     ended_follows_status(pairs, row)
     if pairs.get("child") == "":
@@ -668,9 +726,7 @@ def cmd_row(a):
     if (pairs.get("status") in FINAL_STATUS or pairs.get("ended")) and "ciWait" not in pairs:
         # A finished stage does not wait for CI: a forgotten ciWait does not stay in the check forever.
         pairs["ciWait"] = pairs["ciWaitAt"] = ""
-    if "child" in pairs and "wait" not in pairs:
-        # Child replaced (session recreated) or removed: the previous one's wait does not apply to the new one.
-        pairs["wait"] = ""
+    apply_wait_child(pairs, row)
     for k in TIME_FIELDS:
         if k in pairs:
             pairs[k] = now() if pairs[k] == "now" else (check_iso(pairs[k]) if pairs[k] else "")
@@ -693,10 +749,11 @@ def cmd_row(a):
     s.commit()
     if BATCH is None and ("stage" in pairs or "status" in pairs):
         print_starting(s)  # a lone write that can free a start; inside an `apply` the batch prints once at the end
+        print_phases_to_start(s)
 
 
 REENTRA_KINDS = ["via-rapida", "etapa", "bug"]
-REENTRA_CLEARED = ("stage", "started", "ended", "pr", "child", "childAt", "wait", "ciWait", "ciWaitAt", "hold", "phases", "cedo")
+REENTRA_CLEARED = ("stage", "started", "ended", "pr", "child", "childAt", "wait", "waitChild", "ciWait", "ciWaitAt", "hold", "phases", "cedo")
 
 
 def cmd_reentra(a):
@@ -744,10 +801,27 @@ def cmd_phase(a):
                 break
         else:
             parts.append([code, st])
+    check_phase_after(row, parts, changes)
     row["phases"] = "|".join(c + ":" + st for c, st in parts)
     row["phasesTotal"], row["phasesDone"] = count_phases(row["phases"])
     s.touch("queue")
     s.commit()
+    if BATCH is None:
+        print_phases_to_start(s)
+
+
+def check_phase_after(row, parts, changes):
+    """Decision 8 of #3536: with a ficha that carries fourth parts, a plan phase that goes `open` needs every After `ok`, counting the call's own
+    changes; `CL<k>`, `SM<k>` and `VR` (outside the ficha) are not checked."""
+    plan = row.get("plan") or ""
+    if not plan_has_after(plan):
+        return
+    state = dict((c, st) for c, st in parts)
+    after = plan_phase_after(plan)
+    for code, st in changes.items():
+        waiting = [c for c in after.get(code, []) if st == "open" and state.get(c) != "ok"]
+        if waiting:
+            raise Erro(f"phase {code} cannot be open: {', '.join(waiting)} not ok yet (its After)")
 
 
 def cmd_reorder(a):
@@ -2578,6 +2652,11 @@ STORE_DEFAULT_TOOLS_CONFIG = {
                 "max_ci_fix_commits": 2,
             },
             "tiers": ["lite", "fast", "standard"],
+            "runner": {
+                "environment": "runner-environment",
+                "source_repo": "owner/private-repo",
+                "script": "scripts/run-job.sh",
+            },
             "routing": {
                 "mode": "prefer",
                 "issue_kinds": ["bug", "etapa", "via-rapida"],
@@ -3312,6 +3391,14 @@ def issue_cost_map(meta):
 
 
 def format_phases_md(row):
+    """`<done>/<total>`, plus ` (open: P2, P3)` when the row has open phases (decision 10 of #3536)."""
+    cell = format_phases_count_md(row)
+    raw = row.get("phases")
+    open_codes = row_open_phases(row) if isinstance(raw, str) else []
+    return f"{cell} (open: {', '.join(open_codes)})" if open_codes and cell != "—" else cell
+
+
+def format_phases_count_md(row):
     total = row.get("phasesTotal")
     done = row.get("phasesDone")
     if isinstance(total, int) and not isinstance(total, bool) and total > 0:
@@ -3721,6 +3808,12 @@ MODEL_TIERS = ("lite", "fast", "standard", "reasoning")
 TOOL_CAPABILITIES = ("code", "browser-xvfb", "claude-design", "spawn-children")
 ROUTING_MODES = ("only", "prefer")
 TOOL_ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
+CONTEXT_MODES = ("tokens", "budget")
+BUDGET_KEYS = ("max_jobs_per_session", "max_session_hours", "phase_soft_minutes", "max_local_gate_cycles", "max_ci_fix_commits", "tester_batch_steps")
+TOKEN_KEYS = ("coordinator_pct_limit", "phase_soft_tokens", "phase_hard_tokens", "tester_soft_tokens")
+RUNNER_REQUIRED = ("environment", "source_repo", "script")
+QUOTA_BUCKET_KEYS = ("q5h", "qweek")
+SOURCE_REPO_RE = re.compile(r"^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$")
 HIGH_OR_ABOVE_EFFORTS = ("high", "xhigh", "max")
 DS_NO_PENDING_RE = re.compile(
     r"^(?:\*\*)?(?:[A-Za-z][A-Za-z0-9_-]*\s*:\s*(?:\*\*\s*)?|\*\*\s*)?(?:nenhum[ao]?|none|nothing|n/a|sem\s+pend[e\u00ea]ncias?|sem\s+impacto)(?:[\s.,;:(].*)?$",
@@ -3794,6 +3887,60 @@ def validate_tool_routing(prefix, routing):
     return errors
 
 
+def validate_context_control(prefix, cc):
+    """`context_control` (decision 13 of #3404): `mode` is required; the other keys are integers >= 1 and depend on the mode."""
+    path = f"{prefix}.context_control"
+    if not isinstance(cc, dict):
+        return [(path, "must be a JSON object")]
+    mode = cc.get("mode")
+    if mode not in CONTEXT_MODES:
+        return [(f"{path}.mode", "must be 'tokens' or 'budget'")]
+    allowed = BUDGET_KEYS if mode == "budget" else TOKEN_KEYS
+    errors = []
+    for key, val in cc.items():
+        if key == "mode":
+            continue
+        if key not in allowed:
+            errors.append((f"{path}.{key}", f"unknown key for mode '{mode}'"))
+        elif not (is_plain_int(val) and val >= 1):
+            errors.append((f"{path}.{key}", "must be an integer >= 1"))
+    return errors
+
+
+def non_empty_string(value):
+    return isinstance(value, str) and bool(value.strip())
+
+
+def validate_runner(prefix, runner):
+    """`runner` (decision 17 of #3404): the environment, the source repository and the private script, plus optional quota bucket ids."""
+    path = f"{prefix}.runner"
+    if not isinstance(runner, dict):
+        return [(path, "must be a JSON object")]
+    errors = []
+    for key in RUNNER_REQUIRED:
+        if not non_empty_string(runner.get(key)):
+            errors.append((f"{path}.{key}", "must be a non-empty string"))
+    repo = runner.get("source_repo")
+    if non_empty_string(repo) and not SOURCE_REPO_RE.fullmatch(repo.strip()):
+        errors.append((f"{path}.source_repo", "must look like owner/repo"))
+    script = runner.get("script")
+    if non_empty_string(script):
+        parts = script.strip().replace("\\", "/").split("/")
+        if script.strip().startswith("/") or ".." in parts:
+            errors.append((f"{path}.script", "must be a relative path without '..'"))
+    if "quota_buckets" in runner:
+        buckets = runner["quota_buckets"]
+        if not isinstance(buckets, dict):
+            errors.append((f"{path}.quota_buckets", "must be a JSON object"))
+        else:
+            for key, val in buckets.items():
+                if key not in QUOTA_BUCKET_KEYS:
+                    errors.append((f"{path}.quota_buckets.{key}", "unknown bucket (only q5h and qweek)"))
+                elif not non_empty_string(val):
+                    errors.append((f"{path}.quota_buckets.{key}", "must be a non-empty string"))
+    return errors
+
+
 def validate_tools_config(cfg):
     errors = []
     if not isinstance(cfg, dict):
@@ -3851,6 +3998,14 @@ def validate_tools_config(cfg):
             errors.append((prefix, "must declare at least one valid tier in tiers or tier_map"))
         if "routing" in entry:
             errors.extend(validate_tool_routing(prefix, entry["routing"]))
+        if "context_control" in entry:
+            errors.extend(validate_context_control(prefix, entry["context_control"]))
+        if "lease_ttl_minutes" in entry:
+            ttl = entry["lease_ttl_minutes"]
+            if not (is_plain_int(ttl) and ttl >= 1):
+                errors.append((f"{prefix}.lease_ttl_minutes", "must be an integer >= 1"))
+        if "runner" in entry:
+            errors.extend(validate_runner(prefix, entry["runner"]))
     return errors
 
 
@@ -3921,6 +4076,45 @@ def parse_plan_phases(plan):
         effort = parts[2] if len(parts) >= 3 and parts[2] in EFFORTS else "medium"
         out.append((code, sub_issue, effort))
     return out
+
+
+def plan_has_after(plan):
+    """Does the ficha's `fases=` carry a fourth part (an After) in any item? Without one the ficha runs one phase at a time, as before."""
+    raw = plan_field(plan or "", "fases")
+    return bool(raw) and any(len(item.split(":")) >= 4 for item in raw.split(","))
+
+
+def plan_phase_after(plan):
+    """{code: [After codes]} of the ficha's `fases=`, in order (decision 3 of #3536): the fourth part of an item is its After codes joined with
+    `+` (`-` for none); an item without it is after the previous code (the first: after none). The codes are returned as written, not checked
+    (`phase_graph_ok` checks them); empty without a valid `fases=`."""
+    raw = plan_field(plan or "", "fases")
+    out = {}
+    if raw is None or raw.strip() in ("", "?"):
+        return out
+    prev = None
+    for item in raw.split(","):
+        parts = [p.strip() for p in item.strip().split(":")]
+        code = parts[0]
+        if not PHASE_CODE.fullmatch(code) or code in out:
+            continue
+        if len(parts) >= 4:
+            out[code] = [] if parts[3] == "-" else [c.strip() for c in parts[3].split("+")]
+        else:
+            out[code] = [prev] if prev else []
+        prev = code
+    return out
+
+
+def phase_graph_ok(plan):
+    """Do the After codes of the ficha name only earlier codes of its `fases=` (decision 3 of #3536)? An unknown code, the phase itself,
+    a later code or an empty part is not."""
+    earlier = []
+    for code, after in plan_phase_after(plan).items():
+        if any(c not in earlier for c in after):
+            return False
+        earlier.append(code)
+    return True
 
 
 def parse_row_phases(phases_str):
@@ -4131,6 +4325,54 @@ def compute_design_waiting(q, live_leases, mapping_dir):
     return closing_design, design_waiting
 
 
+def build_queue_job(r, kind, code, effort, requires, inputs, epic, prev, ov, current_now, escalate_on_retry):
+    """One derived queue job (`prev`: its file on disk, if any; `ov`: the attempt, handoffs and expiries overrides of the reconcile)."""
+    tier, default_effort, default_requires = JOB_KIND_SPEC[kind]
+    created_at = prev.get("created_at") if prev and isinstance(prev.get("created_at"), str) else current_now
+    if is_plain_int(ov.get("attempt")) and ov["attempt"] >= 1:
+        attempt = ov["attempt"]
+    elif prev and is_plain_int(prev.get("attempt")) and prev.get("attempt") >= 1:
+        attempt = prev["attempt"]
+    else:
+        attempt = 1
+    job = {
+        "v": 1,
+        "id": job_id_for(r["issue"], kind, code),
+        "kind": kind,
+        "issue": r["issue"],
+        "code": code,
+        "epic": epic,
+        "tier": tier,
+        "effort": escalated_effort(effort or default_effort, attempt, escalate_on_retry),
+        "requires": list(requires if requires is not None else default_requires),
+        "attempt": attempt,
+        "origin": "queue",
+        "inputs": inputs,
+        "created_at": created_at,
+    }
+    handoffs = ov.get("handoffs") if "handoffs" in ov else (prev.get("handoffs") if prev else 0)
+    if is_plain_int(handoffs) and handoffs > 0:
+        job["handoffs"] = handoffs
+    expiries = ov.get("expiries") if "expiries" in ov else (prev.get("expiries") if prev else 0)
+    if is_plain_int(expiries) and expiries > 0:
+        job["expiries"] = expiries
+    return job
+
+
+def phase_job_specs(r, plan_phases, row_phase_map, startable, leased=()):
+    """[(code, sub_issue, effort)] of the `phase` jobs of a row `em andamento` in `Fases` (decision 10 of #3536): every plan phase that is
+    `open`, plus the ones that start now by decision 7 (`startable`, from `phases_to_start`) and the ones whose job holds a live lease (`leased`,
+    job ids: a claimed phase keeps its job while other rows fill the queue slots), in plan order. A row outside decision 7 (an
+    incomplete ficha, a fast track) keeps today's single job: the first plan phase not `ok`."""
+    if row_incomplete(r) or r.get("kind") == "via-rapida":
+        return [spec for spec in plan_phases if row_phase_map.get(spec[0], "todo") != "ok"][:1]
+    starting = startable if isinstance(startable, list) else []
+    return [spec for spec in plan_phases
+            if row_phase_map.get(spec[0], "todo") == "open"
+            or (row_phase_map.get(spec[0], "todo") != "ok"
+                and (spec[0] in starting or job_id_for(r["issue"], "phase", spec[0]) in leased))]
+
+
 def derive_jobs(store_dir, mapping_dir=None, escalate_on_retry=True, job_overrides=None, q_override=None, meta_override=None):
     """Derives the current queue jobs from state/queue.json and state/meta.json.
 
@@ -4156,6 +4398,7 @@ def derive_jobs(store_dir, mapping_dir=None, escalate_on_retry=True, job_overrid
 
     jobs_out = []
     unknown_design_ids = set()
+    startable = phases_to_start(q, meta)
 
     for r in sorted(q, key=lambda x: x.get("order", 0)):
         if r.get("hold"):
@@ -4175,18 +4418,18 @@ def derive_jobs(store_dir, mapping_dir=None, escalate_on_retry=True, job_overrid
         effort = None
         requires = None
         inputs = {"sub_issue": ""}
+        extra_phases = []
 
         if status == "aguardando" and not r.get("started") and r["issue"] in agora_set:
             kind = "via_rapida" if r.get("kind") == "via-rapida" else "epic_init"
         elif status == "em andamento":
             if stage == "Fases":
-                for pcode, psub, peffort in plan_phases:
-                    if row_phase_map.get(pcode, "todo") != "ok":
-                        kind = "phase"
-                        code = pcode
-                        effort = peffort
-                        inputs = {"sub_issue": psub}
-                        break
+                specs = phase_job_specs(r, plan_phases, row_phase_map, startable.get(r["issue"]), live_leases)
+                if specs:
+                    kind = "phase"
+                    code, psub, effort = specs[0]
+                    inputs = {"sub_issue": psub}
+                    extra_phases = specs[1:]
             elif stage == "Testador":
                 kind = "tester"
                 effort = tester_effort_from_plan(plan)
@@ -4222,45 +4465,19 @@ def derive_jobs(store_dir, mapping_dir=None, escalate_on_retry=True, job_overrid
         elif status == WAITS_DELIVERY and can_sync_row(r, q, merged):
             kind = "sync_main"
             code = next_sync_code(row_phases)
+        elif status == "concluída" and r.get("review") == "pending":
+            kind = "code_review"  # decision 19 of #3404: one per finished row the closing left for review
 
         if kind is None:
             continue
 
-        tier, default_effort, default_requires = JOB_KIND_SPEC[kind]
-        jid = job_id_for(r["issue"], kind, code)
-        prev = existing.get(jid)
-        ov = overrides.get(jid) or {}
-        created_at = prev.get("created_at") if prev and isinstance(prev.get("created_at"), str) else current_now
-        if is_plain_int(ov.get("attempt")) and ov["attempt"] >= 1:
-            attempt = ov["attempt"]
-        elif prev and is_plain_int(prev.get("attempt")) and prev.get("attempt") >= 1:
-            attempt = prev["attempt"]
-        else:
-            attempt = 1
-        base_effort = effort or default_effort
-        eff = escalated_effort(base_effort, attempt, escalate_on_retry)
-        job = {
-            "v": 1,
-            "id": jid,
-            "kind": kind,
-            "issue": r["issue"],
-            "code": code,
-            "epic": epic,
-            "tier": tier,
-            "effort": eff,
-            "requires": list(requires if requires is not None else default_requires),
-            "attempt": attempt,
-            "origin": "queue",
-            "inputs": inputs,
-            "created_at": created_at,
-        }
-        handoffs = ov.get("handoffs") if "handoffs" in ov else (prev.get("handoffs") if prev else 0)
-        if is_plain_int(handoffs) and handoffs > 0:
-            job["handoffs"] = handoffs
-        expiries = ov.get("expiries") if "expiries" in ov else (prev.get("expiries") if prev else 0)
-        if is_plain_int(expiries) and expiries > 0:
-            job["expiries"] = expiries
-        jobs_out.append(job)
+        job_specs = [(code, effort, inputs)] + [
+            (pcode, peffort, {"sub_issue": psub}) for pcode, psub, peffort in extra_phases
+        ]
+        for jcode, jeffort, jinputs in job_specs:
+            jobs_out.append(build_queue_job(
+                r, kind, jcode, jeffort, requires, jinputs, epic, existing.get(job_id_for(r["issue"], kind, jcode)),
+                overrides.get(job_id_for(r["issue"], kind, jcode)) or {}, current_now, escalate_on_retry))
 
     return jobs_out, {"leases": live_leases, "unknown_design": unknown_design_ids}
 
@@ -4385,9 +4602,23 @@ def read_lease_job_ids(store_dir):
     return leased
 
 
-def check_tool_job_eligibility(job, row, tool_id, tool_entry, live_leases, leased_job_ids=None):
+def effective_pin(job, row, tools_map=None):
+    """The tool the job is pinned to, or "" (decision 2 of #3404): a pin applies only to the job kinds that the pinned tool's
+    `routing.job_kinds` lists (with no list, to every kind), and never to `code_review`."""
+    pin = (row.get("toolPin") or "").strip() if row else ""
+    if not pin or (job or {}).get("kind") == "code_review":
+        return ""
+    pinned_entry = (tools_map or {}).get(pin)
+    routing = pinned_entry.get("routing") if isinstance(pinned_entry, dict) else None
+    if isinstance(routing, dict) and "job_kinds" in routing and (job or {}).get("kind") not in routing["job_kinds"]:
+        return ""
+    return pin
+
+
+def check_tool_job_eligibility(job, row, tool_id, tool_entry, live_leases, leased_job_ids=None, tools_map=None):
     """Checks whether `tool_id` can claim `job` (reused by `next` and `claim`).
 
+    `tools_map` (the config's `tools`) lets the pin scope read the pinned tool's `routing.job_kinds`.
     Returns (eligible: bool, preferred: bool, reason: str).
     """
     jid = job.get("id", "")
@@ -4398,7 +4629,9 @@ def check_tool_job_eligibility(job, row, tool_id, tool_entry, live_leases, lease
     live_count = tool_live_lease_count(live_leases, tool_id)
     if live_count >= max_slots:
         return False, False, f"max_slots reached ({live_count}/{max_slots})"
-    pin = (row.get("toolPin") or "").strip() if row else ""
+    if row and tools_map is None:
+        tools_map = {tool_id: tool_entry}
+    pin = effective_pin(job, row, tools_map)
     if pin and pin != tool_id:
         return False, False, f"pinned to {pin}"
     tool_caps = set(tool_entry.get("capabilities") or [])
@@ -4461,7 +4694,7 @@ def cmd_jobs(a):
         if j["id"] in unknown_design:
             line += " claude-design: unknown"
         row = rows_by_issue.get(j.get("issue"))
-        pin = (row.get("toolPin") or "").strip() if row else ""
+        pin = effective_pin(j, row, tools_map)
         if pin and pin in tools_map:
             tool_caps = set(tools_map[pin].get("capabilities") or [])
             missing = [c for c in j["requires"] if c not in tool_caps]
@@ -4508,7 +4741,7 @@ def cmd_next(a):
             continue
         row = rows_by_issue.get(j.get("issue"))
         eligible, preferred, _ = check_tool_job_eligibility(
-            j, row, tool_id, tool_entry, live_leases, leased_job_ids=leased_job_ids
+            j, row, tool_id, tool_entry, live_leases, leased_job_ids=leased_job_ids, tools_map=tools_map
         )
         if not eligible:
             continue
@@ -4526,6 +4759,97 @@ def cmd_next(a):
         f"next: {chosen['id']} kind={chosen['kind']} issue={chosen.get('issue', '')} "
         f"tier={chosen.get('tier', '')} effort={chosen.get('effort', '')} model={model}"
     )
+    return 0
+
+
+def brief_cli_effort(job_effort, map_effort):
+    """`cli_effort`: the tier_map's effort, or the job's when that is higher (or the map has none)."""
+    if map_effort not in EFFORTS:
+        return job_effort
+    if job_effort in EFFORTS and EFFORTS.index(job_effort) > EFFORTS.index(map_effort):
+        return job_effort
+    return map_effort
+
+
+def brief_mcp_rc(job, plan):
+    """`yes` only for the last ficha phase of a row whose `mcp=` does not opt out; a `fix` is never `yes`."""
+    if job.get("kind") != "phase":
+        return "no"
+    phases = parse_plan_phases(plan)
+    if not phases or phases[-1][0] != job.get("code"):
+        return "no"
+    mcp = (plan_field(plan, "mcp") or "").strip()
+    return "yes" if re.match(r"(?i)(major|minor|patch)\b", mcp) else "no"  # the ficha: an opt-out, or the bump and the version
+
+
+def brief_budget_lines(tool_entry):
+    cc = tool_entry.get("context_control")
+    if not isinstance(cc, dict):
+        return []
+    order = BUDGET_KEYS if cc.get("mode") == "budget" else TOKEN_KEYS
+    return [f"budget.{k}: {cc[k]}" for k in ("mode",) + order if k in cc]
+
+
+def brief_runner_quota(runner):
+    buckets = runner.get("quota_buckets")
+    pairs = [f"{k}={buckets[k]}" for k in QUOTA_BUCKET_KEYS if isinstance(buckets, dict) and k in buckets]
+    return ",".join(pairs) or "none"
+
+
+def cmd_brief(a):
+    """Decision 4 of #3404: the read-only hand-off block of a runner job, one `key: value` per line."""
+    job_id = validate_job_id(a.job)
+    queue_cfg, tools_cfg, errors = load_store_configs(a.dir)
+    if errors:
+        print("\n".join(errors))
+        return 1
+    job = read_single_json(os.path.join(a.dir, "jobs", f"{job_id}.json"))
+    if job is None:
+        print(f"brief: job '{job_id}' not found")
+        return 1
+    tool_entry = ((tools_cfg or {}).get("tools") or {}).get(a.tool)
+    if tool_entry is None:
+        print(f"brief: unknown tool '{a.tool}' (not in config/tools.json)")
+        return 1
+    runner = tool_entry.get("runner")
+    if not isinstance(runner, dict):
+        print(f"brief: tool '{a.tool}' has no runner object (config/tools.json)")
+        return 1
+    row = find_row(load(os.path.join(a.dir, "state"), "queue"), job.get("issue", "")) if job.get("issue") else None
+    tmap = tool_entry.get("tier_map")
+    spec = tmap.get(job.get("tier", "")) if isinstance(tmap, dict) else None
+    map_effort = spec.get("effort") if isinstance(spec, dict) else None
+    effort = job.get("effort", "")
+    if a.review:
+        review = f"/code-review {a.review}"
+    elif effort in HIGH_OR_ABOVE_EFFORTS:
+        review = f"/code-review {effort}"
+    else:
+        review = "none"
+    lines = [
+        f"job: {job_id}",
+        f"kind: {job.get('kind', '')}",
+        f"issue: {job.get('issue', '')}",
+        f"sub_issue: {(job.get('inputs') or {}).get('sub_issue', '')}",
+        f"epic: {job.get('epic', '')}",
+        f"branch: runner/{job_id}",
+        f"attempt: {job.get('attempt', 1)}",
+        f"tier: {job.get('tier', '')}",
+        f"effort: {effort}",
+        f"model: {tool_model_for_tier(tool_entry, job.get('tier', ''))}",
+        f"cli_effort: {brief_cli_effort(effort, map_effort)}",
+        f"lease_ttl_minutes: {lease_ttl_minutes(queue_cfg, job, tool_entry)}",
+    ]
+    lines += brief_budget_lines(tool_entry)
+    lines += [
+        f"review: {review}",
+        f"mcp_rc: {brief_mcp_rc(job, (row or {}).get('plan') or '')}",
+        f"runner_environment: {runner['environment']}",
+        f"runner_source: {runner['source_repo']}",
+        f"runner_script: {runner['script']}",
+        f"runner_quota: {brief_runner_quota(runner)}",
+    ]
+    print("\n".join(lines))
     return 0
 
 
@@ -4594,7 +4918,11 @@ def iso_plus_minutes(iso_str, minutes):
     return (dt + datetime.timedelta(minutes=minutes)).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def lease_ttl_minutes(queue_cfg, job):
+def lease_ttl_minutes(queue_cfg, job, tool_entry=None):
+    """The lease TTL: the tool's own `lease_ttl_minutes` (decision 14 of #3404), else the queue's tester or default one."""
+    own = (tool_entry or {}).get("lease_ttl_minutes")
+    if is_plain_int(own) and own >= 1:
+        return own
     kind = (job or {}).get("kind", "")
     if kind in ("tester", "retest"):
         return int((queue_cfg or {}).get("tester_lease_ttl_minutes", 90))
@@ -4685,13 +5013,13 @@ def cmd_claim(a):
     live_leases = read_live_leases(repo_dir, current_now)
     leased_job_ids = read_lease_job_ids(repo_dir)
     eligible, _, reason = check_tool_job_eligibility(
-        job, row, tool_id, tool_entry, live_leases, leased_job_ids=leased_job_ids
+        job, row, tool_id, tool_entry, live_leases, leased_job_ids=leased_job_ids, tools_map=tools_map
     )
     if not eligible:
         print(f"claim lost: {job_id} ({reason})")
         return 1
 
-    ttl = lease_ttl_minutes(queue_cfg, job)
+    ttl = lease_ttl_minutes(queue_cfg, job, tool_entry)
     expires_at = iso_plus_minutes(current_now, ttl)
     lease_rel = f"leases/{job_id}.json"
     lease_path = os.path.join(repo_dir, lease_rel)
@@ -4771,7 +5099,8 @@ def cmd_claim(a):
         live2 = {k: v for k, v in read_live_leases(repo_dir, current_now).items() if k != job_id}
         leased2 = read_lease_job_ids(repo_dir) - {job_id}
         elig2, _, reason2 = check_tool_job_eligibility(
-            job2, row2, tool_id, tool_entry2, live2, leased_job_ids=leased2
+            job2, row2, tool_id, tool_entry2, live2, leased_job_ids=leased2,
+            tools_map=(tools_cfg2 or {}).get("tools", {}),
         )
         if not elig2:
             reset_to_remote(repo_dir, remote, branch)
@@ -4818,7 +5147,7 @@ def cmd_heartbeat(a):
     ensure_clean_and_synced_checkout(repo_dir, remote, branch)
     git_pull_clean(repo_dir, remote, branch)
 
-    queue_cfg, _, errors = load_store_configs(repo_dir)
+    queue_cfg, tools_cfg, errors = load_store_configs(repo_dir)
     if errors:
         print("\n".join(errors))
         return 1
@@ -4832,7 +5161,8 @@ def cmd_heartbeat(a):
 
     current_now = now()
     job = read_single_json(os.path.join(repo_dir, "jobs", f"{job_id}.json"))
-    ttl = lease_ttl_minutes(queue_cfg, job)
+    tool_entry = ((tools_cfg or {}).get("tools") or {}).get(lease.get("tool"))
+    ttl = lease_ttl_minutes(queue_cfg, job, tool_entry)
     expires_at = iso_plus_minutes(current_now, ttl)
     lease["heartbeat_at"] = current_now
     lease["expires_at"] = expires_at
@@ -4928,6 +5258,44 @@ def parse_pr_arg(raw):
     return int(s)
 
 
+USAGE_INT_KEYS = ("in", "out", "cache", "wall", "runs", "bypass")
+USAGE_FRACTION_KEYS = ("q5h", "qweek")
+USAGE_KEYS = USAGE_INT_KEYS + USAGE_FRACTION_KEYS  # the order of the `log` suffix
+USAGE_FRACTION_RE = re.compile(r"^(\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)$")
+
+
+def usage_value_ok(key, val):
+    """One `usage` value (decision 5 of #3404): a non-negative integer, or `<before>-<after>` remaining fractions (0 to 1)."""
+    if key in USAGE_INT_KEYS:
+        return is_plain_int(val) and val >= 0
+    if key in USAGE_FRACTION_KEYS and isinstance(val, str):
+        m = USAGE_FRACTION_RE.fullmatch(val)
+        return bool(m) and float(m.group(1)) <= 1 and float(m.group(2)) <= 1
+    return False
+
+
+def parse_usage_arg(raw):
+    out = {}
+    for part in str(raw).split(","):
+        key, sep, val = part.strip().partition("=")
+        if not sep or key not in USAGE_KEYS or key in out:
+            raise Erro(f"invalid --usage '{raw}': expected <k>=<v>,... with k in {', '.join(USAGE_KEYS)}, each once")
+        if key in USAGE_INT_KEYS:
+            val = int(val) if re.fullmatch(r"\d+", val) else None
+        if not usage_value_ok(key, val):
+            raise Erro(f"invalid --usage '{raw}': bad value for '{key}' (integer >= 0, or <fraction>-<fraction> for q5h and qweek)")
+        out[key] = val
+    return out
+
+
+def valid_usage_obj(usage):
+    return isinstance(usage, dict) and bool(usage) and all(k in USAGE_KEYS and usage_value_ok(k, v) for k, v in usage.items())
+
+
+def format_usage(usage):
+    return ",".join(f"{k}={usage[k]}" for k in USAGE_KEYS if k in usage)
+
+
 def cmd_emit(a):
     repo_dir = a.dir
     job_id = validate_job_id(a.job)
@@ -4935,6 +5303,7 @@ def cmd_emit(a):
     outcome = a.outcome
     if outcome not in EMIT_OUTCOMES:
         raise Erro(f"invalid --outcome '{outcome}'")
+    usage = parse_usage_arg(a.usage) if a.usage is not None else None
     remote = validate_git_ref_arg("--remote", a.remote)
     branch = validate_git_ref_arg("--branch", a.branch)
     retries = a.retries
@@ -5040,6 +5409,8 @@ def cmd_emit(a):
         payload["retest"] = retest
     if a.note:
         payload["note"] = a.note
+    if usage is not None:
+        payload["usage"] = usage
     if is_stale:
         payload["late"] = True
 
@@ -5087,6 +5458,8 @@ def validate_inbox_event_base(ev):
     if ev.get("outcome") not in EMIT_OUTCOMES:
         return False
     if "note" in ev and ev["note"] is not None and not isinstance(ev["note"], str):
+        return False
+    if "usage" in ev and not valid_usage_obj(ev["usage"]):
         return False
     return True
 
@@ -5166,6 +5539,12 @@ def handle_failed_attempt(parser, state_dir, job, job_overrides, existing_jobs, 
         cur_attempt = 1
     if cur_attempt >= max_attempts:
         step_text = f"{job['kind']} failed {cur_attempt} times: {note or 'failed'}"
+        if job["kind"] == "code_review":
+            # the row is already finished (`concluída`): a failing review ends as `review=failed` (so the job is not
+            # derived again) and is logged, never a failed stage
+            run_batch_subcmd(parser, state_dir, ["row", job["issue"], "review=failed"])
+            run_batch_subcmd(parser, state_dir, ["log", "--", f"{job['issue']}: {step_text}"])
+            return
         run_batch_subcmd(parser, state_dir, ["row", job["issue"], "status=falhou", f"step={step_text}"])
     else:
         ov["attempt"] = cur_attempt + 1
@@ -5282,6 +5661,8 @@ def cmd_reconcile(a):
                 log_line += f" (PR #{pr})"
             if note:
                 log_line += f": {note}"
+            if ev.get("usage"):
+                log_line += f" usage {format_usage(ev['usage'])}"
             run_batch_subcmd(parser, state_dir, ["log", "--", log_line])
 
             if outcome == "done":
@@ -5332,6 +5713,8 @@ def cmd_reconcile(a):
                         else:
                             run_batch_subcmd(parser, state_dir, ["row", issue, "stage=Correção"])
                             run_batch_subcmd(parser, state_dir, ["phase", issue, f"CL{next_cl}=open"])
+                elif kind == "code_review":
+                    run_batch_subcmd(parser, state_dir, ["row", issue, "review=done"])
                 elif kind == "fix":
                     run_batch_subcmd(parser, state_dir, ["phase", issue, f"{code}=ok"])
                     if ev["retest"] == "no":
@@ -5419,9 +5802,12 @@ def cmd_reconcile(a):
                     ov["expiries"] = new_exp
                     if new_exp >= 2:
                         step_msg = f"{jid}: lease expired twice without a result"
-                        run_batch_subcmd(
-                            parser, state_dir, ["row", job["issue"], "status=esperando dono", f"step={step_msg}"]
-                        )
+                        # a finished row stays `concluída`: its review ends as `failed`, so the job is not derived again
+                        if job.get("kind") == "code_review":
+                            row_change = ["review=failed"]
+                        else:
+                            row_change = ["status=esperando dono", f"step={step_msg}"]
+                        run_batch_subcmd(parser, state_dir, ["row", job["issue"]] + row_change)
                         run_batch_subcmd(parser, state_dir, ["log", step_msg])
 
         if BATCH.dirty:
@@ -5492,7 +5878,7 @@ def cmd_reconcile(a):
 
 BATCH_REJECTED = ("show", "apply", "init", "published", "slug", "toca", "conflito", "costs", "roles", "requests", "import",
                   "uso", "outliers", "init-store", "pull", "push", "migrate-store", "render-md", "config-check", "jobs", "next",
-                  "claim", "heartbeat", "release", "emit", "reconcile")
+                  "claim", "heartbeat", "release", "emit", "reconcile", "phase-plan", "brief")
 
 
 def batch_lines(src):
@@ -5544,6 +5930,7 @@ def cmd_apply(a):
         BATCH.deferred = False
         BATCH.flush()
         print_starting(BATCH)
+        print_phases_to_start(BATCH)
     finally:
         BATCH = None
 
@@ -5565,6 +5952,18 @@ APPEND_ONLY = (
     "src/i18n/en-US.ts",
     "src/i18n/pt-BR.ts",
 )
+# Generated files (decision 4 of #3536): two phases of one stage that share only these may run together, because a conflict in one of them is
+# resolved by its generator (decision 13), never by hand. It only applies between the phases of a stage (`phase-plan`); the comparison between
+# stages (`first_conflict` with no `skip`) still counts them. A phase still cites them in its "Toca em:".
+REGENERATED = (
+    "public/guide/index.html",
+    "examples/full-example.zip",
+    "examples/proposal-components.zip",
+    "examples/proposal-example.zip",
+    "examples/suggestions-kotlin.zip",
+    "examples/material3-compose.zip",
+)
+DEFAULT_PHASE_SLOTS = 2  # phases of one stage open at once when `meta.phaseSlots` is absent (decision 6 of #3536)
 SECTION_GLOB = ".agents/skills/*/SKILL.md"  # besides every `.md` of docs/ and of the root: compared by anchor (`##` section)
 TESTING_DOC = "docs/TESTING.md"  # its anchors are also scripts (`R<n>`, `RP`, `RF`, `RA`, `RB`)
 STARTED_STATUS = ("em andamento", "esperando dono", "falhou", "esperando entrega")
@@ -5874,12 +6273,22 @@ def is_append_only(cite):
     return False
 
 
-def first_conflict(mine, other):
-    """The citation of `mine` (or `?`) that touches the same place as one of `other`; the append-only ones of both sides do not count."""
+def is_regenerated(cite):
+    """Is the citation (as `norm_toca` leaves it) a file of REGENERATED, whole or with an anchor?"""
+    return cite.partition("#")[0] in REGENERATED
+
+
+def first_conflict(mine, other, between_phases=False):
+    """The citation of `mine` (or `?`) that touches the same place as one of `other`; the append-only ones of both sides do not count,
+    and between the phases of one stage (`between_phases`) neither do the REGENERATED ones."""
     if "?" in mine or "?" in other:  # before the filter: an empty list (only notes or append-only citations) does not escape a started `?`
         return "?"
-    for x in (c for c in mine if not is_append_only(c)):
-        for y in (c for c in other if not is_append_only(c)):
+
+    def counts(c):
+        return not is_append_only(c) and not (between_phases and is_regenerated(c))
+
+    for x in (c for c in mine if counts(c)):
+        for y in (c for c in other if counts(c)):
             if same_target(x, y):
                 return x
     return None
@@ -5919,7 +6328,7 @@ def incomplete_fields(plan, exclusive=False):
         if bad:
             out.append(f"toca: {bad}")
     fases = plan_field(plan, "fases")
-    if fases is not None and fases.strip() in ("", "?"):
+    if fases is not None and (fases.strip() in ("", "?") or not phase_graph_ok(plan)):
         out.append("fases")
     return out
 
@@ -6020,6 +6429,50 @@ def print_starting(s):
     _, agora, _, reasons, _ = slots_plan(s.get("queue"), s.get("meta")[0])
     if agora:
         print("começar agora: " + " ".join(starting_text(i, reasons) for i in agora))
+
+
+def row_open_phases(r):
+    """Codes `open` in the row's `phases` (plan phases, `CL<k>`, `SM<k>` and `VR` alike), in order."""
+    return [c for c, st in parse_row_phases(r.get("phases")) if st == "open"]
+
+
+def phases_to_start(q, meta):
+    """Decision 7 of #3536: {issue: [codes] or "all merged"} of the rows `em andamento` in `Fases` (not `via-rapida`, complete ficha, no `SM<k>`
+    open): the plan phases `todo` whose After are all `ok`, up to the stage's free phase slots (`meta.phaseSlots`) and the queue's
+    (`paralelo` x phase slots, every `open` item of the started rows counted), in queue order."""
+    slots = meta.get("phaseSlots") or DEFAULT_PHASE_SLOTS
+    overall = (meta.get("paralelo") or DEFAULT_PARALELO) * slots - sum(
+        len(row_open_phases(r)) for r in q if r.get("status") in STARTED_STATUS)
+    out = {}
+    for r in sorted(q, key=lambda x: x.get("order", 0)):
+        codes = plan_phase_codes(r.get("plan") or "")
+        open_now = row_open_phases(r)
+        if (r.get("status") != "em andamento" or r.get("stage") != "Fases" or r.get("kind") == "via-rapida" or not codes
+                or row_incomplete(r) or any(PHASE_SM.fullmatch(c) for c in open_now)):
+            continue
+        state = dict(parse_row_phases(r.get("phases")))
+        if all(state.get(c) == "ok" for c in codes):
+            out[r["issue"]] = "all merged"
+            continue
+        after = plan_phase_after(r.get("plan") or "")
+        free = min(slots - len(open_now), overall)
+        ready = [c for c in codes if state.get(c, "todo") == "todo" and all(state.get(a) == "ok" for a in after.get(c, []))][:max(free, 0)]
+        if ready:
+            out[r["issue"]] = ready
+            overall -= len(ready)
+    return out
+
+
+def phases_to_start_text(q, meta):
+    """`#12 P2, P3; #14 all merged`, or `none`."""
+    return "; ".join(f"{i} " + (v if isinstance(v, str) else ", ".join(v)) for i, v in phases_to_start(q, meta).items()) or "none"
+
+
+def print_phases_to_start(s):
+    """`phases to start:` after a write, as `começar agora:`; silent when `none`."""
+    text = phases_to_start_text(s.get("queue"), s.get("meta")[0])
+    if text != "none":
+        print("phases to start: " + text)
 
 
 def waiting_delivery_text(q, meta):
@@ -6377,12 +6830,9 @@ def graph_blockers(nodes, state, wave, q, meta):
             if not is_started(r) and wave[k] and state[k][0] not in ("segurada", "ficha")}
 
 
-def first_open_phase(r):
-    for item in (r.get("phases") or "").split("|"):
-        code, _, st = item.partition(":")
-        if item and st == "open":
-            return code
-    return ""
+def open_phases_text(r):
+    """Every open phase code of the row, comma-separated (`P2, P3`); one open phase stays as its code, none is empty (decision 10 of #3536)."""
+    return ", ".join(row_open_phases(r))
 
 
 def queue_graph(q, meta, reasons):
@@ -6420,7 +6870,7 @@ def queue_graph(q, meta, reasons):
     graph_nodes = [{
         "issue": r["issue"], "titulo": r.get("title", ""), "onda": wave[r["issue"]],
         "rank": rank.get(r["issue"]), "estado": state[r["issue"]][0], "motivo": blocked.get(r["issue"], (None,))[0] or state[r["issue"]][1],
-        "fase": first_open_phase(r), "feitas": r.get("phasesDone", 0), "total": r.get("phasesTotal", 0),
+        "fase": open_phases_text(r), "feitas": r.get("phasesDone", 0), "total": r.get("phasesTotal", 0),
         "cedo": ", ".join(open_holders(r, q, merged)),
     } for r in listed]
     return graph_nodes, [{"de": d, "para": k, "tipo": t} for d, k, t in edges]
@@ -6447,9 +6897,15 @@ def context_notes(meta):
 
 
 def late_rows(q):
-    """A child with no notice for more than 30 min; one waiting for the coordinator (`wait`) does not count."""
-    return [r for r in q if r.get("child") and r.get("childAt") and not r.get("wait")
+    """A child with no notice for more than 30 min; one waiting for the coordinator (`wait`) does not count, unless its `child` has an id other
+    than `waitChild` (decision 9 of #3536)."""
+    return [r for r in q if r.get("child") and r.get("childAt") and (not r.get("wait") or other_child(r))
             and minutes_since(r["childAt"]) > LATE_MINUTES]
+
+
+def other_child(r):
+    """A row whose `wait` is about `waitChild`, with another id in `child` still owing its notice."""
+    return bool(r.get("waitChild")) and any(c != r["waitChild"] for c in r["child"].split())
 
 
 def is_owner_wait(r):
@@ -6598,6 +7054,124 @@ def cmd_toca(a):
     return 0
 
 
+PHASE_PLAN_KEYS = ("sub", "effort", "after", "toca")
+
+
+def parse_phase_plan(lines):
+    """[(code, {sub, effort, after, toca})] from the lines of `phase-plan`: `<code> | sub=#<n> | effort=<effort> | after=<codes or none> | toca=<toca>`;
+    a line that does not have this shape is an Erro (usage error, nothing printed)."""
+    rows = []
+    for n, raw in enumerate(lines, 1):
+        if not raw.strip() or raw.lstrip().startswith("#"):
+            continue
+        fields = [f.strip() for f in raw.split("|", 4)]
+        if len(fields) != 5 or not fields[0]:
+            raise Erro(f"line {n}: expected `<code> | sub=#<n> | effort=<effort> | after=<codes or none> | toca=<toca>`")
+        values = {}
+        for key, field in zip(PHASE_PLAN_KEYS, fields[1:]):
+            k, sep, v = field.partition("=")
+            if not sep or k.strip() != key:
+                raise Erro(f"line {n}: expected `{key}=…` in field {PHASE_PLAN_KEYS.index(key) + 2}")
+            values[key] = v.strip()
+        rows.append((fields[0], values))
+    if not rows:
+        raise Erro("no phase line (expected one line per phase, in plan order)")
+    return rows
+
+
+def phase_after_list(text):
+    """The After codes of an `after=` value (`none` or empty: none), without repeats."""
+    out = []
+    for c in (text.split(",") if text.strip().lower() not in ("", "none") else []):
+        c = c.strip()
+        if c and c not in out:
+            out.append(c)
+    return out
+
+
+def phase_graph_problems(rows):
+    """(problems, ancestors): the `invalid:` lines of the After graph (codes, efforts, earlier codes only, the join rule) and, by code, every
+    phase it is after, directly or not (empty when the graph is not valid)."""
+    problems, codes, afters = [], [r[0] for r in rows], {}
+    for i, (code, v) in enumerate(rows):
+        if not PHASE_CODE.fullmatch(code):
+            problems.append(f"invalid: malformed code '{code}'")
+        elif code in codes[:i]:
+            problems.append(f"invalid: {code} is repeated")
+        if not re.fullmatch(r"#\d+", v["sub"]):
+            problems.append(f"invalid: {code} has a malformed sub-issue '{v['sub']}'")
+        if v["effort"] not in EFFORTS:
+            problems.append(f"invalid: {code} has an unknown effort '{v['effort']}'")
+        afters[code] = phase_after_list(v["after"])
+        for a in afters[code]:
+            if a == code:
+                problems.append(f"invalid: {code} is after itself")
+            elif a not in codes:
+                problems.append(f"invalid: {code} is after {a}, an unknown phase")
+            elif codes.index(a) > i:
+                problems.append(f"invalid: {code} is after {a}, a later phase")
+    if problems:
+        return problems, {}
+    ancestors = {}
+    for code in codes:  # plan order: every After code was already visited
+        ancestors[code] = set(afters[code]).union(*(ancestors[a] for a in afters[code]))
+    last = codes[-1]
+    problems = [f"invalid: {last} (last) is not after {c}" for c in codes[:-1] if c not in ancestors[last]]
+    return problems, ancestors
+
+
+def phase_toca_problems(code, toca):
+    """(problems, citations) of a phase's `toca` (the `toca` check, and not only ignored citations)."""
+    if only_ignored(toca):
+        return [f"invalid: {code} toca: {ONLY_IGNORED_REASON}"], None
+    cites = norm_toca(toca)
+    if not cites:
+        return [f"invalid: {code} toca: no citation"], None
+    bad = [f"invalid: {code} toca: {line[len('inválida: '):]}" for line in invalid_lines(cites)]
+    return bad, (None if bad else cites)
+
+
+def phase_plan_problems(rows):
+    """Every `invalid:` line of a plan (decision 5 of #3536), in a stable order; `[]` when it is valid."""
+    problems, ancestors = phase_graph_problems(rows)
+    cites = {}
+    for code, v in rows:
+        bad, found = phase_toca_problems(code, v["toca"])
+        problems += bad
+        cites[code] = found
+    codes = [r[0] for r in rows]
+    for i, a in enumerate(codes):
+        for b in codes[i + 1:]:
+            if not ancestors or a in ancestors[b] or b in ancestors[a] or cites[a] is None or cites[b] is None:
+                continue
+            shared = first_conflict(cites[a], cites[b], between_phases=True)
+            if shared:
+                problems.append(f"invalid: {a} and {b} share {shared}: put one in the other's After")
+    return problems
+
+
+def phase_plan_fases(rows):
+    """The `fases=` value of the ficha, every item with its fourth part (the After codes in plan order joined with `+`, `-` for none)."""
+    codes = [r[0] for r in rows]
+    items = []
+    for code, v in rows:
+        after = [c for c in codes if c in phase_after_list(v["after"])]
+        items.append(f"{code}:{v['sub']}:{v['effort']}:{'+'.join(after) or '-'}")
+    return "fases=" + ",".join(items)
+
+
+def cmd_phase_plan(a):
+    """Checks the phase graph of a stage before it is written (decision 5 of #3536): `ok` and its `fases=` line (0), or `invalid: …` lines (1)."""
+    rows = parse_phase_plan(batch_lines(a.file))  # a malformed line is an Erro before anything is printed
+    problems = phase_plan_problems(rows)
+    if problems:
+        print("\n".join(problems))
+        return 1
+    print("ok")
+    print(phase_plan_fases(rows))
+    return 0
+
+
 def conflict_others(d):
     """[(#N, status, citations)] of the folder that a new `toca` must respect, as `slots_plan` reads them: the started ones
     (`is_started`) and the ones it makes start now. Read-only."""
@@ -6666,6 +7240,7 @@ def cmd_show(a):
     print(f"vagas: {vagas}")
     print("começar agora: " + (" ".join(starting_text(i, reasons) for i in agora) or "nenhuma"))
     print(f"drenando para a exclusiva: {drena or 'nenhuma'}")
+    print("phases to start: " + phases_to_start_text(q, meta))
     print(f"início: {meta.get('runStart') or '—'}  atualizado: {meta.get('updatedAt', '—')}")
     print(f"reserva: {meta.get('reserve') or '—'}")
     redo = redo_rows(q)
@@ -6694,7 +7269,8 @@ def cmd_show(a):
     for r in q:
         if r["status"] == "em andamento":
             early = f" · cedo: {', '.join(r['cedo'].split())}" if r.get("cedo") else ""
-            print(f"  {r['issue']} {r['stage']} · {r['step']} · filhas: {r.get('child') or '—'}{early}")
+            opened = f" · open: {', '.join(row_open_phases(r))}" if row_open_phases(r) else ""
+            print(f"  {r['issue']} {r['stage']} · {r['step']} · filhas: {r.get('child') or '—'}{early}{opened}")
     late = late_rows(q)
     print("atrasadas: " + ("; ".join(
         f"{r['issue']} {r['child']} ({minutes_since(r['childAt'])} min)" for r in late) or "nenhuma"))
@@ -6738,6 +7314,7 @@ def build_parser():
     sp.add_argument("--force", action="store_true")
     sp = add("start", cmd_start, "marks the start of the run (and the slots with --paralelo N)")
     sp.add_argument("--paralelo", type=int, help="number of slots (default 2)")
+    sp.add_argument("--phase-slots", type=int, help=f"phases of one stage open at once (default {DEFAULT_PHASE_SLOTS})")
     add("end", cmd_end, "marks the end of the run (meta.runEnd = now; `start` clears it)")
     sp = add("row", cmd_row, "inserts or updates a queue row")
     sp.add_argument("issue")
@@ -6819,6 +7396,14 @@ def build_parser():
     sp = sub.add_parser("toca", help="checks citations of the toca= (files and sections): ok, or `inválida: … — <reason>` and code 1")
     sp.add_argument("cites", metavar="citations", help="separated by commas, as in the ficha's toca=")
     sp.set_defaults(fn=cmd_toca)
+    sp = sub.add_parser(
+        "phase-plan", help="checks the phase graph of a stage (read-only): ok and its fases= line (0), or `invalid: …` lines (1)",
+        description="One line per phase, in plan order: <code> | sub=#<n> | effort=<effort> | after=<codes, comma-separated, or none> | toca=<Toca em>",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="Two phases with no After path may share these generated files (each is resolved by its generator):\n"
+               + "\n".join("  " + f for f in REGENERATED))
+    sp.add_argument("file", metavar="file", help="file with the lines, or - for stdin")
+    sp.set_defaults(fn=cmd_phase_plan)
     sp = sub.add_parser("conflito", help="checks a toca against the queue (read-only): livre (0), `conflito: … com #N (…)` (1) or `inválida: …` (2)")
     sp.add_argument("toca", metavar="toca", help="citations separated by commas, as in the ficha's toca=")
     sp.add_argument("--pasta", help="panel folder: the started and not merged ones and those of `começar agora:` count")
@@ -6885,6 +7470,12 @@ def build_parser():
     sp.add_argument("dir", metavar="store", help="path to the Git queue store repository")
     sp.add_argument("--tool", required=True, help="tool id from config/tools.json")
     sp.set_defaults(fn=cmd_next)
+    sp = sub.add_parser("brief", help="prints the hand-off block of a runner job (read-only)")
+    sp.add_argument("dir", metavar="store", help="path to the Git queue store repository")
+    sp.add_argument("job", metavar="job-id", help="job id, e.g. 301-phase-P1")
+    sp.add_argument("--tool", required=True, help="tool id from config/tools.json (its `runner` object is printed)")
+    sp.add_argument("--review", choices=EFFORTS, default=None, help="force the review line to /code-review <level>")
+    sp.set_defaults(fn=cmd_brief)
     sp = sub.add_parser("pin", help="pins or unpins a stage to a specific tool (writes toolPin and logs)")
     sp.add_argument("dir", metavar="state-dir", help="folder containing queue.json, meta.json, and log.json")
     sp.add_argument("issue", help="stage issue number, e.g. '#101'")
@@ -6927,6 +7518,7 @@ def build_parser():
     sp.add_argument("--findings", default=None, help="findings high=<k>,medium=<k>,low=<k> (tester/retest only)")
     sp.add_argument("--retest", default=None, choices=("yes", "no"), help="retest required? yes|no (fix only)")
     sp.add_argument("--note", default="", help="optional short note")
+    sp.add_argument("--usage", default=None, help="headless usage in=,out=,cache=,wall=,runs=,bypass= (integers >= 0) and q5h=,qweek= (<fraction>-<fraction>)")
     sp.add_argument("--remote", default="origin", help="git remote name (default: origin)")
     sp.add_argument("--branch", default="main", help="git branch name (default: main)")
     sp.add_argument("--retries", type=int, default=3, help="push attempts on non-fast-forward rejection (default: 3)")

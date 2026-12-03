@@ -3,6 +3,7 @@ import { t } from '../../src/i18n';
 import { locale } from '../../src/store/settings';
 import {
   addBackgroundContainer,
+  addLayer,
   changeType,
   createArrow,
   createMarking,
@@ -798,5 +799,21 @@ describe('perspective changes', () => {
       'Mobile',
     );
     expect(changePerspectiveName(names, created({}))).toBeNull();
+  });
+});
+
+describe('changeTitle: a layer created by a rejected proposal (CL1 1.1)', () => {
+  it('names the layer, never its id, when it is in neither the preview nor the current project', () => {
+    locale.value = 'en-US';
+    const before = emptyProject();
+    const after = addLayer(before, { id: 'L2', name: 'Events', color: '#336699' });
+    const proposal = propose(before, after);
+    const created = proposal.changes.find(
+      (c) => c.entity === 'layer' && c.field === null,
+    );
+    if (!created) throw new Error('no layer creation');
+    const title = changeTitle({ current: before, preview: null, proposal }, created);
+    expect(title).toContain('Events');
+    expect(title).not.toContain('L2');
   });
 });
