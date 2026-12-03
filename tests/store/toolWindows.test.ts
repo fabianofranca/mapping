@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BREAKPOINTS } from '../../src/theme/breakpoints';
 import { tokenValue } from '../../src/theme/tokens';
+import { windowsOfSide } from '../../src/ui/toolWindowMeta';
 import {
   RESIZE_STEP,
   WINDOW_LIMITS,
@@ -20,6 +21,7 @@ import {
   resetToolWindowSize,
   resizeToolWindow,
   REVIEW_BOTTOM_DEFAULT,
+  setHistoryAvailable,
   setReviewLayout,
   showToolWindow,
   sideWidth,
@@ -411,5 +413,40 @@ describe('Conversation window (right column)', () => {
   it('clampStackedHeight keeps 160 in the right column and 96 in the left', () => {
     expect(clampStackedHeight(10, 800, 160)).toBe(160);
     expect(clampStackedHeight(10, 800, 96)).toBe(96);
+  });
+});
+
+describe('the History window (stage #3219, decision 14)', () => {
+  beforeEach(() => {
+    setHistoryAvailable(false);
+    hideToolWindow('history');
+  });
+
+  it('is a bottom window with no shortcut number', () => {
+    expect(WINDOW_SIDE.history).toBe('bottom');
+    expect(WINDOW_NUMBER.history).toBeNull();
+    for (let n = 0; n <= 10; n++) expect(toolWindowByNumber(n)).not.toBe('history');
+  });
+
+  it('only exists where the project has a History (a folder project, with the features)', () => {
+    expect(windowsOfSide('bottom')).not.toContain('history');
+    showToolWindow('history');
+    expect(isToolWindowOpen('history')).toBe(false);
+    expect(openWindowsOf('bottom')).toEqual([]);
+    setHistoryAvailable(true);
+    expect(windowsOfSide('bottom')).toContain('history');
+    expect(isToolWindowOpen('history')).toBe(true);
+    expect(openWindowsOf('bottom')).toEqual(['history']);
+    setHistoryAvailable(false);
+    expect(openWindowsOf('bottom')).toEqual([]);
+  });
+
+  it('shares the bottom window with the other tabs: one at a time', () => {
+    setHistoryAvailable(true);
+    showToolWindow('list');
+    showToolWindow('history');
+    expect(openWindowsOf('bottom')).toEqual(['history']);
+    showToolWindow('list');
+    expect(openWindowsOf('bottom')).toEqual(['list']);
   });
 });

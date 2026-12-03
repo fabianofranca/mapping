@@ -91,6 +91,13 @@ export interface SessionOptions {
   readonly storage: ProjectStorage;
   readonly project: Project;
   readonly readOnly?: boolean;
+  /**
+   * Whether the session keeps per-device memory in this browser: the open perspective
+   * (`mapping.openPerspective`), the open page (`mapping.openPage`) and the review resume and "seen"
+   * (`mapping.reviewResume`). Default `true`. The History view's snapshot sessions (stage #3219) pass
+   * `false`: they read none of it and write none of it, so the open project's memory is untouched.
+   */
+  readonly remember?: boolean;
   /** Reads and normalizes an image chosen by the user (see `storage/imageImport`). */
   readonly prepareImage: (file: File) => Promise<PreparedImage>;
   /**
@@ -239,6 +246,8 @@ export interface CollectedFiles extends ProjectFiles {
 /** An open project: store with undo/redo tied to storage. */
 export interface ProjectSession {
   readonly storage: ProjectStorage;
+  /** Keeps per-device memory in this browser (`SessionOptions.remember`); `false` in a History view. */
+  readonly remember: boolean;
   /** Calls and time of the last operation of each kind in the folder; `null` outside a folder. */
   readonly folderCalls: FolderCalls | null;
   readonly store: ProjectStore;
@@ -469,16 +478,19 @@ export function openSession(options: SessionOptions): ProjectSession {
     options.project,
   );
   store.load(joined.project, { readOnly: options.readOnly });
+  const remember = options.remember ?? true;
   const perspective = createPerspectiveState({
     store,
     projectId: options.project.project.id,
     localAvailable: localStore !== null,
     localIds: joined.ids,
+    remember,
   });
   const page = createPageState({
     store,
     projectId: options.project.project.id,
     perspectiveId: perspective.id,
+    remember,
   });
   const localSync = attachLocalSync({
     store,
@@ -1427,6 +1439,7 @@ export function openSession(options: SessionOptions): ProjectSession {
 
   return {
     storage,
+    remember,
     folderCalls,
     store,
     actions,

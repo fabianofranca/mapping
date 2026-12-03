@@ -45,6 +45,9 @@ const OLD_WATCHER = '// watcher copied by hand, old\n';
 const RELEASE_WATCH_SKILL = '# watch skill from the release\n';
 const OLD_WATCH_SKILL = '# old watch skill\n';
 const WATCH_DIR = '.agents/skills/watch-conversations';
+const RELEASE_SCREEN_SKILL = '# screen skill from the release\n';
+const OLD_SCREEN_SKILL = '# old screen skill\n';
+const SCREEN_DIR = '.agents/skills/screen-builder';
 const RELEASE_EXTRACTOR = '// extractor from the release\n';
 const OLD_EXTRACTOR = '// old extractor\n';
 
@@ -95,6 +98,11 @@ function setup(options: Options = {}): Env {
     join(root, 'examples/workspace', WATCH_DIR, 'SKILL.md'),
     RELEASE_WATCH_SKILL,
   );
+  mkdirSync(join(root, 'examples/workspace', SCREEN_DIR), { recursive: true });
+  writeFileSync(
+    join(root, 'examples/workspace', SCREEN_DIR, 'SKILL.md'),
+    RELEASE_SCREEN_SKILL,
+  );
   const release = join(tmp('release'), 'rel');
   buildWorkspaceAssets(release, root);
   const server = "if (process.argv.includes('--version')) console.log('0.0.0-test');\n";
@@ -119,6 +127,7 @@ function setup(options: Options = {}): Env {
   cpSync(SKELETON, ws, { recursive: true, filter: (src) => !src.endsWith('setup.sh') });
   // The skeleton carries the skill source; a workspace starts without its installed copy.
   rmSync(join(ws, WATCH_DIR), { recursive: true, force: true });
+  rmSync(join(ws, SCREEN_DIR), { recursive: true, force: true });
   if (!options.noLocalSetup) {
     writeFileSync(join(ws, 'setup.sh'), LOCAL_SETUP);
     chmodSync(join(ws, 'setup.sh'), 0o755);
@@ -361,6 +370,109 @@ describe('watch-conversations skill (stage #1879, decision 7)', () => {
   });
 });
 
+describe('screen-builder skill (stage #3584, phase SB5)', () => {
+  const skillPath = (env: Env, root: string): string =>
+    join(env.ws, root, 'screen-builder');
+
+  it('new workspace: installs it in .agents/skills/ and links .claude/skills/, with the line "Screen skill: installed"', () => {
+    const env = setup();
+    const result = run(env);
+    expect(result.status, result.all).toBe(0);
+    expect(read(env, `${SCREEN_DIR}/SKILL.md`)).toBe(RELEASE_SCREEN_SKILL);
+    expect(lstatSync(skillPath(env, '.claude/skills')).isSymbolicLink()).toBe(true);
+    expect(readlinkSync(skillPath(env, '.claude/skills'))).toBe(
+      '../../.agents/skills/screen-builder',
+    );
+    expect(read(env, '.claude/skills/screen-builder/SKILL.md')).toBe(
+      RELEASE_SCREEN_SKILL,
+    );
+    expect(result.out).toContain('Screen skill: installed');
+    // The other two skills are untouched by it.
+    expect(read(env, '.agents/skills/spec-author/SKILL.md')).toBe(RELEASE_SKILL);
+    expect(read(env, `${WATCH_DIR}/SKILL.md`)).toBe(RELEASE_WATCH_SKILL);
+  });
+
+  it('an old copy is replaced by the release one: "Screen skill: updated"', () => {
+    const env = setup();
+    write(env, `${SCREEN_DIR}/SKILL.md`, OLD_SCREEN_SKILL);
+    const result = run(env);
+    expect(result.status, result.all).toBe(0);
+    expect(read(env, `${SCREEN_DIR}/SKILL.md`)).toBe(RELEASE_SCREEN_SKILL);
+    expect(result.out).toContain('Screen skill: updated');
+  });
+
+  it('equal copy: "Screen skill: no change", and a second run changes nothing', () => {
+    const env = setup();
+    expect(run(env).status).toBe(0);
+    const before = snapshot(env.ws);
+    const second = run(env);
+    expect(second.status, second.all).toBe(0);
+    expect(second.out).toContain('Screen skill: no change');
+    expect(snapshot(env.ws)).toEqual(before);
+  });
+
+  it('.claude/skills/screen-builder as a copy (real folder) is copied again', () => {
+    const env = setup();
+    write(env, '.claude/skills/screen-builder/SKILL.md', 'old copy\n');
+    write(env, '.claude/skills/screen-builder/extra.md', 'leftover\n');
+    const result = run(env);
+    expect(result.status, result.all).toBe(0);
+    expect(lstatSync(skillPath(env, '.claude/skills')).isDirectory()).toBe(true);
+    expect(read(env, '.claude/skills/screen-builder/SKILL.md')).toBe(
+      RELEASE_SCREEN_SKILL,
+    );
+    expect(existsSync(join(skillPath(env, '.claude/skills'), 'extra.md'))).toBe(false);
+  });
+
+  it('.claude/skills/screen-builder as a link stays a link', () => {
+    const env = setup();
+    mkdirSync(join(env.ws, '.claude/skills'), { recursive: true });
+    mkdirSync(join(env.ws, SCREEN_DIR), { recursive: true });
+    symlinkSync('../../.agents/skills/screen-builder', skillPath(env, '.claude/skills'));
+    const result = run(env);
+    expect(result.status, result.all).toBe(0);
+    expect(readlinkSync(skillPath(env, '.claude/skills'))).toBe(
+      '../../.agents/skills/screen-builder',
+    );
+    expect(read(env, '.claude/skills/screen-builder/SKILL.md')).toBe(
+      RELEASE_SCREEN_SKILL,
+    );
+  });
+
+  it('release without the skill: warning, the local copy intact and the rest of the setup carries on', () => {
+    const env = setup({ omit: ['screen-builder.SKILL.md'] });
+    write(env, `${SCREEN_DIR}/SKILL.md`, OLD_SCREEN_SKILL);
+    const result = run(env);
+    expect(result.status, result.all).toBe(0);
+    expect(result.err).toContain('screen-builder.SKILL.md');
+    expect(read(env, `${SCREEN_DIR}/SKILL.md`)).toBe(OLD_SCREEN_SKILL);
+    expect(result.out).toContain('Screen skill: not updated (release without the skill)');
+    expect(result.out).toContain('Server: 0.0.0-test');
+    expect(read(env, `${WATCH_DIR}/SKILL.md`)).toBe(RELEASE_WATCH_SKILL);
+  });
+
+  it('release without the skill and without a local copy: nothing is created', () => {
+    const env = setup({ omit: ['screen-builder.SKILL.md'] });
+    const result = run(env);
+    expect(result.status, result.all).toBe(0);
+    expect(existsSync(join(env.ws, SCREEN_DIR))).toBe(false);
+    expect(existsSync(skillPath(env, '.claude/skills'))).toBe(false);
+    expect(result.out).toContain('Screen skill: not updated (release without the skill)');
+  });
+
+  it('mismatching sha256 changes nothing (no skill installed)', () => {
+    const env = setup();
+    const file = join(env.release, 'screen-builder.SKILL.md');
+    writeFileSync(file, `${readFileSync(file, 'utf8')}tampered\n`);
+    const before = snapshot(env.ws);
+    const result = run(env);
+    expect(result.status).not.toBe(0);
+    expect(snapshot(env.ws)).toEqual(before);
+    expect(existsSync(join(env.ws, SCREEN_DIR))).toBe(false);
+    expect(leftovers(env)).toEqual([]);
+  });
+});
+
 describe('self-update', () => {
   it('replaces setup.sh, warns and runs again once only', () => {
     const env = setup();
@@ -416,6 +528,7 @@ describe('mismatching sha256', () => {
     'AGENTS.mapping.md',
     'watch-comments.mjs',
     'watch-conversations.SKILL.md',
+    'screen-builder.SKILL.md',
     'mapping-signature.mjs',
   ])('in %s: exits with an error and nothing changes', (name) => {
     const env = setup();

@@ -8,6 +8,7 @@ import { Button, IconButton } from '../controls';
 import { useEditor, type EditorContextValue } from '../EditorContext';
 import { conversationFocusTarget } from '../toolWindowLayout';
 import { RevisedFlag } from './RevisedFlag';
+import { useDecidable } from './useReview';
 import { openReviewIn, useReviewCommands } from './useReviewCommands';
 
 // The quick review bar (stage #1932, QR3, decisions 14 to 21): Reject · Review… · Accept under the
@@ -331,8 +332,10 @@ function Bar({ view, box }: { readonly view: QuickReviewView; readonly box: Rect
 
 export function QuickReviewBar() {
   const { quick, view: canvasView } = useEditor();
+  const decidable = useDecidable();
   const view = quick.current.value;
   const box = canvasView.quickReviewBox.value;
-  if (view === null || box === null) return null;
+  // Off in a history session: nothing is accepted or rejected there.
+  if (!decidable || view === null || box === null) return null;
   return <Bar view={view} box={box} />;
 }

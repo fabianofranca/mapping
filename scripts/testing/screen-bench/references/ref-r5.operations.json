@@ -1,0 +1,460 @@
+[
+  {
+    "op": "add_container",
+    "as": "$ref",
+    "name": "Dashboard",
+    "width": 1280,
+    "height": 800,
+    "background": "#FFFFFF"
+  },
+  {
+    "op": "create_marking",
+    "container": "$ref",
+    "annotation": {
+      "type": "notes/text",
+      "values": {
+        "text": "Dashboard",
+        "size": 28,
+        "weight": "bold"
+      }
+    },
+    "rect": {
+      "x": 40,
+      "y": 28,
+      "width": 160,
+      "height": 34
+    }
+  },
+  {
+    "op": "create_marking",
+    "container": "$ref",
+    "annotation": {
+      "type": "notes/line",
+      "values": {
+        "orientation": "horizontal",
+        "width": 1200,
+        "thickness": 2
+      }
+    },
+    "rect": {
+      "x": 40,
+      "y": 78,
+      "width": 1200,
+      "height": 2
+    }
+  },
+  {
+    "op": "create_marking",
+    "container": "$ref",
+    "annotation": {
+      "type": "notes/frame",
+      "values": {
+        "width": 380,
+        "height": 130,
+        "thickness": 2,
+        "radius": 8
+      }
+    },
+    "rect": {
+      "x": 40,
+      "y": 104,
+      "width": 380,
+      "height": 130
+    }
+  },
+  {
+    "op": "create_marking",
+    "container": "$ref",
+    "annotation": {
+      "type": "notes/text",
+      "values": {
+        "text": "Revenue",
+        "size": 16
+      }
+    },
+    "rect": {
+      "x": 60,
+      "y": 122,
+      "width": 120,
+      "height": 22
+    }
+  },
+  {
+    "op": "create_marking",
+    "container": "$ref",
+    "annotation": {
+      "type": "notes/text",
+      "values": {
+        "text": "$48,200",
+        "size": 32,
+        "weight": "bold"
+      }
+    },
+    "rect": {
+      "x": 60,
+      "y": 156,
+      "width": 200,
+      "height": 40
+    }
+  },
+  {
+    "op": "create_marking",
+    "container": "$ref",
+    "annotation": {
+      "type": "notes/frame",
+      "values": {
+        "width": 380,
+        "height": 130,
+        "thickness": 2,
+        "radius": 8
+      }
+    },
+    "rect": {
+      "x": 450,
+      "y": 104,
+      "width": 380,
+      "height": 130
+    }
+  },
+  {
+    "op": "create_marking",
+    "container": "$ref",
+    "annotation": {
+      "type": "notes/text",
+      "values": {
+        "text": "Orders",
+        "size": 16
+      }
+    },
+    "rect": {
+      "x": 470,
+      "y": 122,
+      "width": 120,
+      "height": 22
+    }
+  },
+  {
+    "op": "create_marking",
+    "container": "$ref",
+    "annotation": {
+      "type": "notes/text",
+      "values": {
+        "text": "1,284",
+        "size": 32,
+        "weight": "bold"
+      }
+    },
+    "rect": {
+      "x": 470,
+      "y": 156,
+      "width": 200,
+      "height": 40
+    }
+  },
+  {
+    "op": "create_marking",
+    "container": "$ref",
+    "annotation": {
+      "type": "notes/frame",
+      "values": {
+        "width": 380,
+        "height": 130,
+        "thickness": 2,
+        "radius": 8
+      }
+    },
+    "rect": {
+      "x": 860,
+      "y": 104,
+      "width": 380,
+      "height": 130
+    }
+  },
+  {
+    "op": "create_marking",
+    "container": "$ref",
+    "annotation": {
+      "type": "notes/text",
+      "values": {
+        "text": "Visitors",
+        "size": 16
+      }
+    },
+    "rect": {
+      "x": 880,
+      "y": 122,
+      "width": 120,
+      "height": 22
+    }
+  },
+  {
+    "op": "create_marking",
+    "container": "$ref",
+    "annotation": {
+      "type": "notes/text",
+      "values": {
+        "text": "23,910",
+        "size": 32,
+        "weight": "bold"
+      }
+    },
+    "rect": {
+      "x": 880,
+      "y": 156,
+      "width": 200,
+      "height": 40
+    }
+  },
+  {
+    "op": "create_marking",
+    "container": "$ref",
+    "annotation": {
+      "type": "notes/frame",
+      "values": {
+        "width": 760,
+        "height": 380,
+        "thickness": 2,
+        "radius": 8
+      }
+    },
+    "rect": {
+      "x": 40,
+      "y": 262,
+      "width": 760,
+      "height": 380
+    }
+  },
+  {
+    "op": "create_marking",
+    "container": "$ref",
+    "annotation": {
+      "type": "notes/text",
+      "values": {
+        "text": "Sales over time",
+        "size": 16
+      }
+    },
+    "rect": {
+      "x": 60,
+      "y": 278,
+      "width": 160,
+      "height": 22
+    }
+  },
+  {
+    "op": "create_marking",
+    "container": "$ref",
+    "annotation": {
+      "type": "notes/line",
+      "values": {
+        "orientation": "horizontal",
+        "width": 700,
+        "thickness": 2
+      }
+    },
+    "rect": {
+      "x": 70,
+      "y": 590,
+      "width": 700,
+      "height": 2
+    }
+  },
+  {
+    "op": "create_marking",
+    "container": "$ref",
+    "annotation": {
+      "type": "notes/line",
+      "values": {
+        "orientation": "vertical",
+        "height": 260,
+        "thickness": 2
+      }
+    },
+    "rect": {
+      "x": 70,
+      "y": 320,
+      "width": 2,
+      "height": 260
+    }
+  },
+  {
+    "op": "create_marking",
+    "container": "$ref",
+    "annotation": {
+      "type": "notes/frame",
+      "values": {
+        "width": 420,
+        "height": 380,
+        "thickness": 2,
+        "radius": 8
+      }
+    },
+    "rect": {
+      "x": 820,
+      "y": 262,
+      "width": 420,
+      "height": 380
+    }
+  },
+  {
+    "op": "create_marking",
+    "container": "$ref",
+    "annotation": {
+      "type": "notes/text",
+      "values": {
+        "text": "Recent activity",
+        "size": 16
+      }
+    },
+    "rect": {
+      "x": 840,
+      "y": 278,
+      "width": 160,
+      "height": 22
+    }
+  },
+  {
+    "op": "create_marking",
+    "container": "$ref",
+    "annotation": {
+      "type": "notes/text",
+      "values": {
+        "text": "New order #1284",
+        "size": 14
+      }
+    },
+    "rect": {
+      "x": 840,
+      "y": 320,
+      "width": 200,
+      "height": 20
+    }
+  },
+  {
+    "op": "create_marking",
+    "container": "$ref",
+    "annotation": {
+      "type": "notes/line",
+      "values": {
+        "orientation": "horizontal",
+        "width": 380,
+        "thickness": 1,
+        "style": "dashed"
+      }
+    },
+    "rect": {
+      "x": 840,
+      "y": 352,
+      "width": 380,
+      "height": 2
+    }
+  },
+  {
+    "op": "create_marking",
+    "container": "$ref",
+    "annotation": {
+      "type": "notes/text",
+      "values": {
+        "text": "Refund requested",
+        "size": 14
+      }
+    },
+    "rect": {
+      "x": 840,
+      "y": 376,
+      "width": 200,
+      "height": 20
+    }
+  },
+  {
+    "op": "create_marking",
+    "container": "$ref",
+    "annotation": {
+      "type": "notes/line",
+      "values": {
+        "orientation": "horizontal",
+        "width": 380,
+        "thickness": 1,
+        "style": "dashed"
+      }
+    },
+    "rect": {
+      "x": 840,
+      "y": 408,
+      "width": 380,
+      "height": 2
+    }
+  },
+  {
+    "op": "create_marking",
+    "container": "$ref",
+    "annotation": {
+      "type": "notes/text",
+      "values": {
+        "text": "Review posted",
+        "size": 14
+      }
+    },
+    "rect": {
+      "x": 840,
+      "y": 432,
+      "width": 200,
+      "height": 20
+    }
+  },
+  {
+    "op": "create_marking",
+    "container": "$ref",
+    "annotation": {
+      "type": "notes/line",
+      "values": {
+        "orientation": "horizontal",
+        "width": 380,
+        "thickness": 1,
+        "style": "dashed"
+      }
+    },
+    "rect": {
+      "x": 840,
+      "y": 464,
+      "width": 380,
+      "height": 2
+    }
+  },
+  {
+    "op": "create_marking",
+    "container": "$ref",
+    "annotation": {
+      "type": "notes/text",
+      "values": {
+        "text": "New order #1283",
+        "size": 14
+      }
+    },
+    "rect": {
+      "x": 840,
+      "y": 488,
+      "width": 200,
+      "height": 20
+    }
+  },
+  {
+    "op": "create_marking",
+    "container": "$ref",
+    "annotation": {
+      "type": "notes/line",
+      "values": {
+        "orientation": "horizontal",
+        "width": 380,
+        "thickness": 1,
+        "style": "dashed"
+      }
+    },
+    "rect": {
+      "x": 840,
+      "y": 520,
+      "width": 380,
+      "height": 2
+    }
+  }
+]

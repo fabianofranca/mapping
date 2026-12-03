@@ -1119,5 +1119,9 @@ describe('resources and instructions', () => {
       ]),
     );
     expect(mcp.client.getInstructions()).toContain('mapping-docs://AGENT-GUIDE.md');
+    // Stage #3584, SB4: building a screen points to its section of the guide.
+    expect(mcp.client.getInstructions()).toContain(
+      'To build a screen from a written request or a reference image, follow "Building a screen" in the guide.',
+    );
   });
 });

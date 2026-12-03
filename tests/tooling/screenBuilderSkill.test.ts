@@ -1,0 +1,416 @@
+// @vitest-environment node
+// Stage #3584, phase SB4 (decision 18): the `screen-builder` skill of the example workspace and the
+// "Building a screen" section of the agent guide say the same thing with the same tools.
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { describe, expect, it } from 'vitest';
+import { operationSchema } from '../../mcp/operations';
+import { createServer } from '../../mcp/server';
+
+const read = (path: string) => readFileSync(path, 'utf8');
+const SKILL_PATH = 'examples/workspace/.agents/skills/screen-builder/SKILL.md';
+const SKILL = existsSync(SKILL_PATH) ? read(SKILL_PATH) : '';
+const GUIDE = read('docs/AGENT-GUIDE.md');
+const GUIDE_SECTION_TITLE = '### Building a screen';
+const SECTIONS = [
+  'When to use',
+  'The flow',
+  'Design checklist',
+  'From a reference image',
+  'When the library lacks something',
+  'Findings inform, they never block',
+];
+const STEPS = [
+  'Understand the input',
+  'Read the library',
+  'Plan in words before building',
+  'Choose the components',
+  'Build without geometry',
+  'Check and fix, at most three rounds',
+  'States',
+  'Propose with a rationale',
+];
+
+/** The frontmatter between the first two `---` lines. */
+function frontmatter(text: string): string {
+  const match = /^---\n([\s\S]*?)\n---\n/.exec(text);
+  if (!match) throw new Error('frontmatter not found');
+  return match[1]!;
+}
+
+/** The body of the `## <title>` section of the skill, up to the next `## `. */
+function skillSection(title: string): string {
+  const start = SKILL.indexOf(`\n## ${title}\n`);
+  if (start < 0) return '';
+  const rest = SKILL.slice(start + 1);
+  const next = rest.slice(3).search(/\n## /);
+  return next < 0 ? rest : rest.slice(0, next + 3);
+}
+
+/** The guide's section, up to the next heading of level 1 to 3. */
+function guideSection(): string {
+  const start = GUIDE.indexOf(`\n${GUIDE_SECTION_TITLE}\n`);
+  if (start < 0) return '';
+  const rest = GUIDE.slice(start + 1);
+  const next = rest.slice(3).search(/\n#{1,3} /);
+  return next < 0 ? rest : rest.slice(0, next + 3);
+}
+
+async function toolNames(): Promise<string[]> {
+  const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+  await createServer({ roots: [] }).connect(serverSide);
+  const client = new Client({ name: 'teste', version: '0' });
+  await client.connect(clientSide);
+  const { tools } = await client.listTools();
+  await client.close();
+  return tools.map((tool) => tool.name);
+}
+
+const operationNames = (): string[] =>
+  operationSchema.options.map((option) => String(option.shape.op.value));
+
+/** Every backticked token of the text. */
+function backticked(text: string): string[] {
+  return [...text.matchAll(/`([^`\n]+)`/g)].map((match) => match[1]!);
+}
+
+/** The tools and batch operations a text cites in backticks, sorted. */
+async function cited(text: string): Promise<string[]> {
+  const known = new Set([...(await toolNames()), ...operationNames()]);
+  return [...new Set(backticked(text).filter((token) => known.has(token)))].sort();
+}
+
+/** Backticked tokens written like a tool or an operation (`snake_case`) that the server does not have. */
+async function unknownToolLike(text: string): Promise<string[]> {
+  const known = new Set([...(await toolNames()), ...operationNames()]);
+  return [
+    ...new Set(
+      backticked(text).filter(
+        (token) => /^[a-z][a-z0-9]*(_[a-z0-9]+)+$/.test(token) && !known.has(token),
+      ),
+    ),
+  ];
+}
+
+/** The texts no skill or guide section may carry: another library, a platform or a benchmark case. */
+function forbiddenTexts(): string[] {
+  const libraries = readdirSync('libraries', { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && entry.name !== 'notes')
+    .map((entry) => entry.name);
+  const cases = JSON.parse(read('scripts/testing/screen-bench/cases.json')) as {
+    request?: string;
+    reference?: { name?: string };
+  }[];
+  const caseTexts = cases
+    .flatMap((c) => [c.request, c.reference?.name])
+    .filter((t) => !!t) as string[];
+  return [...libraries, ...caseTexts];
+}
+
+const PLATFORM_WORDS = /\b(android|ios|kotlin|compose|material|flutter|swiftui|figma)\b/i;
+
+describe('screen-builder skill', () => {
+  it('is in the example workspace', () => {
+    expect(existsSync(SKILL_PATH)).toBe(true);
+  });
+
+  it('has the name and an English printable-ASCII description with the four triggers', () => {
+    const fm = frontmatter(SKILL);
+    expect(fm).toMatch(/^name: screen-builder$/m);
+    const description = /^description: (.+)$/m.exec(fm)?.[1] ?? '';
+    expect(/^[ -~]+$/.test(description)).toBe(true);
+    expect(description).toMatch(/written request/i);
+    expect(description).toMatch(/reference image/i);
+    expect(description).toMatch(/screenshot/i);
+    expect(description).toMatch(/mockup/i);
+    expect(description).toMatch(/convert/i);
+    expect(description).toMatch(/existing screen/i);
+  });
+
+  it('has the six sections, in order', () => {
+    const titles = [...SKILL.matchAll(/^## (.+)$/gm)].map((match) => match[1]);
+    expect(titles).toEqual(SECTIONS);
+  });
+
+  it('has the eight steps of the flow, in order, and one line on what a later tool replaces in each', () => {
+    const flow = skillSection('The flow');
+    const steps = [...flow.matchAll(/^### (\d+)\. (.+)$/gm)];
+    expect(steps.map((match) => match[1])).toEqual([
+      '1',
+      '2',
+      '3',
+      '4',
+      '5',
+      '6',
+      '7',
+      '8',
+    ]);
+    expect(steps.map((match) => match[2])).toEqual(STEPS);
+    const bodies = flow.split(/^### /m).slice(1);
+    // The steps that a later tool replaces say so in one line (a "Later:" line), the others do not need it.
+    const withLater = bodies
+      .map((body, index) => (/^Later: .+\.$/m.test(body) ? index + 1 : 0))
+      .filter((n) => n > 0);
+    expect(withLater).toEqual([2, 4, 5, 6]);
+  });
+
+  it('has the design checklist of version 1', () => {
+    const checklist = skillSection('Design checklist');
+    for (const text of [
+      'tokens',
+      'closer',
+      'margin',
+      'start edge',
+      'primary action',
+      'three text levels',
+      '4.5:1',
+      '3:1',
+      'touch target',
+      'label',
+      'every state',
+      'sentence case',
+    ]) {
+      expect(checklist.toLowerCase(), text).toContain(text.toLowerCase());
+    }
+  });
+
+  it('has the missing-library order and its neutral defaults', () => {
+    const missing = skillSection('When the library lacks something');
+    for (const text of [
+      'multiples of 4',
+      '360',
+      '800',
+      '1280',
+      '#FFFFFF',
+      'open_thread',
+    ]) {
+      expect(missing, text).toContain(text);
+    }
+    expect(missing.indexOf('tokens')).toBeLessThan(missing.indexOf('neutral default'));
+  });
+
+  it('never makes a finding block the build', () => {
+    const findings = skillSection('Findings inform, they never block');
+    expect(findings).toMatch(/never refuse to build/i);
+    expect(findings).toContain('open_thread');
+    expect(findings).toMatch(/rationale/i);
+  });
+
+  it('describes the reference-image resources and prescribes no step, order or strategy', () => {
+    const reference = skillSection('From a reference image');
+    const first = reference.replace(/^## .+\n+/, '').split(/(?<=\.)\s/)[0]!;
+    expect(first).toMatch(/resources/i);
+    expect(reference).toMatch(/decides? the strategy with the user/i);
+    expect(reference).not.toMatch(/^\s*\d+\.\s/m);
+    expect(reference).not.toMatch(/^### /m);
+    for (const text of [
+      'add_container',
+      'density',
+      'beside',
+      'get_container_file',
+      'get_marking_image',
+      'outlineChildren',
+      'create_marking',
+      'create_layer',
+      'create_annotation',
+      'create_arrow',
+      'render_container',
+      'compare',
+    ]) {
+      expect(reference, text).toContain(text);
+    }
+  });
+
+  it('cites only tools and operations that exist', async () => {
+    expect(await unknownToolLike(SKILL)).toEqual([]);
+    expect(await unknownToolLike(guideSection())).toEqual([]);
+  });
+
+  it('cites, in "The flow" and "From a reference image", the same tools as the guide section', async () => {
+    const skill = await cited(
+      `${skillSection('The flow')}\n${skillSection('From a reference image')}`,
+    );
+    const guide = await cited(guideSection());
+    expect(skill.length).toBeGreaterThan(12);
+    expect(guide).toEqual(skill);
+  });
+
+  it('names no other library, platform or benchmark case, and its only example is Team in ui', () => {
+    const guide = guideSection();
+    for (const [name, text] of [
+      ['skill', SKILL],
+      ['guide', guide],
+    ] as const) {
+      expect(text.length, name).toBeGreaterThan(0);
+      const lower = text.toLowerCase();
+      for (const forbidden of forbiddenTexts()) {
+        expect(
+          lower.includes(forbidden.toLowerCase()),
+          `${name} cites "${forbidden}"`,
+        ).toBe(false);
+      }
+      expect(PLATFORM_WORDS.test(text), `${name} names a platform`).toBe(false);
+    }
+    expect(SKILL).toMatch(/ui\/[a-z-]+/);
+    expect(SKILL).toContain('Team');
+  });
+
+  it('shows only excerpts of the Team fixture in its json blocks', () => {
+    const fixture = JSON.parse(
+      read('tests/fixtures/screen-libraries/screens/ui-team.operations.json'),
+    ) as Record<string, unknown>[];
+    const blocks = [...SKILL.matchAll(/```json\n([\s\S]*?)\n```/g)].map(
+      (match) => match[1]!,
+    );
+    expect(blocks.length).toBeGreaterThan(0);
+    for (const block of blocks) {
+      for (const op of JSON.parse(block) as Record<string, unknown>[]) {
+        expect(fixture, JSON.stringify(op)).toContainEqual(op);
+      }
+    }
+  });
+});
+
+describe('guide section "Building a screen"', () => {
+  it('sits inside "Changing a project", right after "Assembling a container with components"', () => {
+    const changing = GUIDE.indexOf('\n## Changing a project: proposals for review\n');
+    const assembling = GUIDE.indexOf('\n### Assembling a container with components\n');
+    const building = GUIDE.indexOf(`\n${GUIDE_SECTION_TITLE}\n`);
+    expect(changing).toBeGreaterThan(0);
+    expect(assembling).toBeGreaterThan(changing);
+    expect(building).toBeGreaterThan(assembling);
+    const between = GUIDE.slice(changing + 1, building);
+    expect(between.match(/^## /gm)).toEqual(['## ']);
+    const headings = [
+      ...GUIDE.slice(assembling + 1, building).matchAll(/^#{2,3} (.+)$/gm),
+    ].map((match) => match[1]);
+    expect(headings).toEqual(['Assembling a container with components']);
+  });
+
+  it('carries the eight steps, the checklist, the resources, the missing-library rules and the Team example', () => {
+    const section = guideSection();
+    for (const step of STEPS) expect(section, step).toContain(step);
+    for (const text of [
+      '4.5:1',
+      'multiples of 4',
+      'open_thread',
+      'never refuse',
+      '`ui/',
+      'Team',
+    ]) {
+      expect(section.toLowerCase(), text).toContain(text.toLowerCase());
+    }
+    expect(section).toMatch(/screen-builder/);
+    expect(section).toMatch(/decides? the strategy with the user/i);
+    expect(section).toMatch(/resources/i);
+  });
+
+  it('shows the Team example as an excerpt of the fixture, with its states', () => {
+    const section = guideSection();
+    const block = /```json\n([\s\S]*?)\n```/.exec(section)?.[1];
+    expect(block, 'a json block').toBeDefined();
+    const shown = JSON.parse(block!) as Record<string, unknown>[];
+    const fixture = JSON.parse(
+      read('tests/fixtures/screen-libraries/screens/ui-team.operations.json'),
+    ) as Record<string, unknown>[];
+    expect(shown.length).toBeGreaterThan(4);
+    for (const op of shown) {
+      expect(fixture, JSON.stringify(op)).toContainEqual(op);
+    }
+    expect(
+      shown.some((op) => op.op === 'add_container' && op.variantOf === '$team'),
+    ).toBe(true);
+  });
+});
+
+describe('variants are also states', () => {
+  it('the guide says it in "When to link", in the concepts and in the `missingTypes` hint', () => {
+    const link = GUIDE.slice(
+      GUIDE.indexOf('### Linking variants'),
+      GUIDE.indexOf('### Assembling a container'),
+    );
+    expect(link).toMatch(
+      /another size or in another state\*\* \(empty, loading, error\)/,
+    );
+    expect(link).toMatch(/Do not link screens that merely look alike/);
+    const hint = link
+      .split('\n')
+      .find((line) => line.startsWith('- **`missingTypes` is a hint'))!;
+    expect(hint).toMatch(/empty state/);
+    const concept = GUIDE.split('\n').find((line) =>
+      line.startsWith('- **Variants of a screen.**'),
+    )!;
+    expect(concept).toMatch(/or in another state \(empty, loading, error\)/);
+  });
+
+  it('`variantOf` says "the same screen in another size or state" in the batch schema', async () => {
+    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+    await createServer({ roots: [] }).connect(serverSide);
+    const client = new Client({ name: 'teste', version: '0' });
+    await client.connect(clientSide);
+    const { tools } = await client.listTools();
+    await client.close();
+    const plan = tools.find((tool) => tool.name === 'plan_changes')!;
+    const text = JSON.stringify(plan.inputSchema);
+    expect(text).toContain('the same screen in another size or state');
+    expect(text).not.toContain('the same screen in another size)');
+  });
+});
+
+describe('the docs cite the skill', () => {
+  const BEGIN =
+    '<!-- mapping:begin (gerenciado pelo setup.sh; não edite entre estas linhas) -->';
+  const END = '<!-- mapping:end -->';
+  const blockOf = (path: string): string => {
+    const text = read(path);
+    return text.slice(text.indexOf(BEGIN), text.indexOf(END) + END.length);
+  };
+
+  it('the workspace README and the skills README name the third skill and the summary line', () => {
+    const readme = read('examples/workspace/README.md');
+    expect(readme).toContain('screen-builder');
+    expect(readme).toContain('screen-builder.SKILL.md');
+    expect(readme).toContain('.agents/skills/screen-builder');
+    expect(readme).toContain('`Screen skill:`');
+    const skills = read('examples/workspace/.agents/skills/README.md');
+    expect(skills).toContain('`screen-builder`');
+    expect(skills).toContain('`Screen skill:`');
+  });
+
+  it('the Portuguese workspace README mentions the skill', () => {
+    expect(read('mappings-workspace/README.md')).toContain('screen-builder');
+  });
+
+  it.each(['examples/workspace/AGENTS.md', 'mappings-workspace/AGENTS.md'])(
+    'the managed block of %s has the section, the flow item and the structure row',
+    (path) => {
+      const block = blockOf(path);
+      const spec = block.indexOf('## Skill `spec-author`');
+      const screen = block.indexOf('## Skill `screen-builder`');
+      expect(spec).toBeGreaterThan(-1);
+      expect(screen).toBeGreaterThan(spec);
+      expect(screen).toBeLessThan(block.indexOf('## Typical flow'));
+      const section = block.slice(screen, block.indexOf('## Typical flow'));
+      expect(section).toContain('.agents/skills/screen-builder/SKILL.md');
+      const flow = block.slice(block.indexOf('## Typical flow'));
+      expect(flow).toContain('`screen-builder`');
+      const row = block.split('\n').find((l) => l.startsWith('| `.agents/skills/`'))!;
+      for (const name of ['spec-author', 'watch-conversations', 'screen-builder']) {
+        expect(row).toContain(name);
+      }
+    },
+  );
+
+  it('the two managed blocks are the same', () => {
+    expect(blockOf('mappings-workspace/AGENTS.md')).toBe(
+      blockOf('examples/workspace/AGENTS.md'),
+    );
+  });
+
+  it('docs/MCP.md cites the skill in the installation and in the release assets', () => {
+    const mcp = read('docs/MCP.md');
+    expect(mcp.split('screen-builder.SKILL.md').length - 1).toBeGreaterThanOrEqual(2);
+    expect(mcp).toContain('.agents/skills/screen-builder');
+  });
+});

@@ -199,7 +199,7 @@ const classesField = z
   );
 
 const variantOfText =
-  'Links the container as a variant of another one (the same screen in another size): a container reference, id or alias `$name`. The link is symmetric, with no main container; two groups merge. The same container, or one already in its group, is `invalid-arguments` (`variantError` says which); an unknown one is `not-found`. It says nothing about the page or the class.';
+  'Links the container as a variant of another one (the same screen in another size or state): a container reference, id or alias `$name`. The link is symmetric, with no main container; two groups merge. The same container, or one already in its group, is `invalid-arguments` (`variantError` says which); an unknown one is `not-found`. It says nothing about the page or the class.';
 
 /** Fields of `update_container` (and of the old `update_image`). */
 const updateContainerFields = {

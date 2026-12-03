@@ -25,8 +25,7 @@ import {
 import { canEditMarkingGeometry, requireUnlocked } from './locks';
 import { checkArrowsStayOnPage } from './markings';
 import { materializedIds, natureChanges, natureOf } from './nature';
-import { findById } from './project';
-import { projectIndex } from './projectIndex';
+import { markingOf, projectIndex } from './projectIndex';
 import { withoutSlot } from './settleStructure';
 import type { Marking, Project, Rect } from './types';
 
@@ -247,7 +246,7 @@ function planParent(
   target: ParentTarget | null,
   rect: Rect | undefined,
 ): ParentPlan {
-  const parent = target === null ? null : findById(p.markings, target.parentId);
+  const parent = target === null ? null : markingOf(p, target.parentId);
   if (parent !== null) checkParent(p, marking, parent);
   const slot = target === null ? undefined : slotToStore(p, catalog, target);
   const place =
@@ -336,7 +335,7 @@ export function setMarkingParent(
 
 /** The marking whose parent may be chosen: a materialized, non-floating one. */
 function requireChoosable(p: Project, markingId: string): Marking {
-  const marking = findById(p.markings, markingId);
+  const marking = markingOf(p, markingId);
   if (natureOf(p, markingId) !== 'materialized') fail('parent-by-geometry', markingId);
   if (marking.floating) fail('invalid-parent', markingId);
   return marking;

@@ -1,3 +1,4 @@
+import { checkpoint } from './cancel';
 import { createHash } from 'node:crypto';
 import { readFile, readdir, stat } from 'node:fs/promises';
 import { basename, isAbsolute, join } from 'node:path';
@@ -196,6 +197,11 @@ export interface PrepareOptions {
    * canvas during the batch, so a new container does not get their place, and leave the result.
    */
   readonly reservedContainers?: readonly ProjectContainer[];
+  /**
+   * The request's signal (stage #3560, decision 11): the batch checks it before each operation and between the trees of
+   * a layout flush, and stops with `Cancelled` when it is aborted.
+   */
+  readonly signal?: AbortSignal | undefined;
 }
 
 /**
@@ -229,11 +235,13 @@ export async function prepareBatch(
     takenImageFiles: taken,
     diskProject: loaded.project,
     now: () => new Date(options.now()),
+    signal: options.signal,
   };
   const base = options.startFrom?.(loaded.project, loaded.catalog) ?? loaded.project;
   const { start, held } = withReserved(base, options.reservedContainers ?? []);
   const startLoaded = await loadedAt(loaded, start, base, options.catalogFor);
   const ran = await runBatch(startLoaded, operations, io);
+  await checkpoint(options.signal);
   const result = held.length === 0 ? ran : withoutContainers(ran, held);
   let changes: readonly Change[] | undefined;
   return {
@@ -410,12 +418,15 @@ export async function planChanges(
   location: ProjectLocation,
   operations: readonly Operation[],
   now: () => number,
+  signal?: AbortSignal,
 ): Promise<Record<string, unknown>> {
   // As a `propose_changes` without `supersedes` would: the names and the space of the open proposals are taken.
   const prepared = await prepareBatch(roots, location, operations, {
     now,
+    signal,
     ...(await newProposalReserveAt(roots, location)),
   });
+  await checkpoint(signal);
   const report = batchReport(prepared);
   if (!prepared.valid) {
     return {
@@ -423,6 +434,7 @@ export async function planChanges(
       hint: 'nothing was stored: fix the operations with errors and call plan_changes again with the whole batch',
     };
   }
+  await checkpoint(signal);
   const proposed = prepared.changes();
   return {
     ...report,

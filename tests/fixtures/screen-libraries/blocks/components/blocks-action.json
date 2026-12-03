@@ -1,0 +1,74 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "action",
+  "name": "Action",
+  "size": {
+    "width": 96,
+    "height": 24
+  },
+  "minSize": {
+    "width": 40,
+    "height": 24
+  },
+  "sizing": {
+    "width": "hug",
+    "height": 24
+  },
+  "preview": {
+    "caption": "Action",
+    "tone": "solid"
+  },
+  "template": {
+    "type": "frame",
+    "name": "action",
+    "layout": {
+      "type": "row",
+      "align": "center",
+      "justify": "center",
+      "padding": [0, 10]
+    },
+    "minWidth": 40,
+    "fill": {
+      "$switch": "tone",
+      "cases": {
+        "solid": "#2D6CDF"
+      },
+      "default": "none"
+    },
+    "stroke": {
+      "color": {
+        "$switch": "tone",
+        "cases": {
+          "outline": "#2D6CDF"
+        },
+        "default": "none"
+      },
+      "width": 1
+    },
+    "cornerRadius": 3,
+    "children": [
+      {
+        "type": "text",
+        "name": "caption",
+        "text": {
+          "$field": "caption",
+          "default": "Action"
+        },
+        "color": {
+          "$switch": "tone",
+          "cases": {
+            "solid": "#FFFFFF"
+          },
+          "default": "#2D6CDF"
+        },
+        "font": {
+          "size": 12,
+          "weight": 600,
+          "lineHeight": 1.25
+        },
+        "width": "hug"
+      }
+    ]
+  }
+}

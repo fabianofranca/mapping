@@ -9,7 +9,7 @@ import { DecisionControl } from './DecisionControl';
 import { NoteField, useHasNote } from './NoteField';
 import { RectSketch, changeSketch } from './RectSketch';
 import { PAGE_FIRST, PAGE_STEP } from './reviewExtension';
-import { useDecide, useReviewNames } from './useReview';
+import { useDecidable, useDecide, useReviewNames } from './useReview';
 import {
   whatChangesCount,
   whatChangesGroups,
@@ -70,7 +70,8 @@ function RowActions({ row, proposal, noteOn, onNote }: RowActionsProps) {
   const { review } = useEditor();
   const names = useReviewNames();
   const decide = useDecide();
-  if (!names) return null;
+  const decidable = useDecidable();
+  if (!names || !decidable) return null;
   const applied = review.derived.situation.value.get(row.id)?.applied === true;
   const target = { level: 'change', id: row.id } as const;
   return (

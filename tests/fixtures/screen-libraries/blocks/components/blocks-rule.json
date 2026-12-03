@@ -1,0 +1,24 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "rule",
+  "name": "Rule",
+  "size": {
+    "width": 320,
+    "height": 1
+  },
+  "minSize": {
+    "width": 1,
+    "height": 1
+  },
+  "sizing": {
+    "width": "fill",
+    "height": 1
+  },
+  "template": {
+    "type": "frame",
+    "name": "rule",
+    "fill": "#C9CDD4",
+    "children": []
+  }
+}

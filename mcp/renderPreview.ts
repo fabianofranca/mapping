@@ -16,6 +16,7 @@ import {
   type ReviseError,
 } from '../src/model';
 import type { BatchResult } from './batch';
+import { checkpoint } from './cancel';
 import { prepareBatch, type PrepareOptions } from './changes';
 import { ToolError } from './errors';
 import { assertFileSize } from './image/codecs';
@@ -295,13 +296,15 @@ async function batchOptions(
   now: () => number,
   location: ProjectLocation,
   resolved: ResolvedProposal | undefined,
+  signal: AbortSignal | undefined,
 ): Promise<PrepareOptions> {
   const proposal = resolved?.stored.proposal;
   if (resolved === undefined || proposal === undefined) {
-    return { now, ...(await newProposalReserveAt(roots, location)) };
+    return { now, signal, ...(await newProposalReserveAt(roots, location)) };
   }
   return {
     now,
+    signal,
     ...(await revisionReserve(roots, location, resolved.stored.id)),
     startFrom: (project: Project, catalog: ComponentCatalog) =>
       proposedState(project, proposal, catalog),
@@ -317,13 +320,15 @@ async function previewBatch(
   location: ProjectLocation,
   batch: readonly Operation[],
   resolved: ResolvedProposal | undefined,
+  signal: AbortSignal | undefined,
 ): Promise<Previewed> {
   const prepared = await prepareBatch(
     roots,
     location,
     batch,
-    await batchOptions(roots, now, location, resolved),
+    await batchOptions(roots, now, location, resolved, signal),
   );
+  await checkpoint(signal);
   if (!prepared.valid) throw invalidBatch(prepared.result);
   const { result } = prepared;
   const read = fontReaderOf(
@@ -355,6 +360,7 @@ export async function openPreview(
   roots: Roots,
   now: () => number,
   args: OpenArgs,
+  signal?: AbortSignal,
 ): Promise<Previewed> {
   const batch = await resolveOptionalOperations(roots, args);
   const name = await projectNameOf(roots, args);
@@ -366,7 +372,7 @@ export async function openPreview(
     return previewProposal(roots, resolved);
   }
   const location = resolved?.location ?? (await locationOf(roots, args, name));
-  return previewBatch(roots, now, location, batch ?? [], resolved);
+  return previewBatch(roots, now, location, batch ?? [], resolved, signal);
 }
 
 /** The item a `$alias` names in the batch (the wrong kind and an unknown alias are refused). */
@@ -547,8 +553,9 @@ export async function openContainerSide(
   roots: Roots,
   now: () => number,
   args: PreviewArgs,
+  signal?: AbortSignal,
 ): Promise<ContainerSide> {
-  const preview = await openPreview(roots, now, args);
+  const preview = await openPreview(roots, now, args, signal);
   const target = targetOf(preview, args.ref, 'i');
   const container = projectIndex(preview.refs.project).containers.get(target.id);
   if (!container) throw new ToolError('not-found', `container not found: ${args.ref}`);
@@ -563,7 +570,12 @@ export async function previewContainer(
   options: RenderOptions,
   images: ImageServer | null,
 ): Promise<ImageResult> {
-  const { preview, target, container } = await openContainerSide(roots, now, args);
+  const { preview, target, container } = await openContainerSide(
+    roots,
+    now,
+    args,
+    options.signal,
+  );
   const result = await renderContainer(
     roots,
     preview.refs,
@@ -583,7 +595,7 @@ export async function previewMarking(
   options: RenderOptions,
   images: ImageServer | null,
 ): Promise<ImageResult> {
-  const preview = await openPreview(roots, now, args);
+  const preview = await openPreview(roots, now, args, options.signal);
   const target = targetOf(preview, args.ref, 'm');
   const marking = drawableMarking(preview.refs, target.id, args.ref);
   const result = await renderMarking(

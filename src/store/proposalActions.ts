@@ -43,7 +43,13 @@ import type { ProposalErrorCode, ProposalStore, RemoveProposalError } from './pr
 
 export type DecisionError =
   /** The agent revised this change while the person was looking at the old version (decision 8). */
-  'revised' | 'not-open' | 'unknown-target' | 'no-project' | ProposalErrorCode;
+  | 'revised'
+  | 'not-open'
+  | 'unknown-target'
+  | 'no-project'
+  /** A read-only session (a past version in the History view, stage #3219) decides nothing. */
+  | 'read-only'
+  | ProposalErrorCode;
 
 /** What a decision changed, to explain ("4 changes rejected along with it") and for the batches' "Undo". */
 export interface DecisionOutcome {
@@ -62,19 +68,19 @@ export type DecisionResult =
   | { readonly ok: false; readonly error: DecisionError };
 
 export type NoteError =
-  'unknown-target' | 'empty-note' | 'unknown-note' | ProposalErrorCode;
+  'unknown-target' | 'empty-note' | 'unknown-note' | 'read-only' | ProposalErrorCode;
 
 export type NoteResult =
   | { readonly ok: true; readonly proposal: Proposal; readonly noteId: string | null }
   | { readonly ok: false; readonly error: NoteError };
 
-export type RestoreError = 'not-open' | 'stale' | ProposalErrorCode;
+export type RestoreError = 'not-open' | 'stale' | 'read-only' | ProposalErrorCode;
 
 /**
  * "Conclude review": `not-open` (the proposal is already closed) and `incomplete` (something
  * new to decide or to apply: the review is not complete, for instance after an agent revision).
  */
-export type ConcludeError = 'not-open' | 'incomplete' | ProposalErrorCode;
+export type ConcludeError = 'not-open' | 'incomplete' | 'read-only' | ProposalErrorCode;
 
 export type ConcludeActionResult =
   | {
@@ -358,6 +364,7 @@ export function createProposalActions(deps: ProposalActionsDeps): ProposalAction
     deps.measure ? deps.measure(op, fn) : fn();
 
   const decideMany: ProposalActions['decideMany'] = async (id, targets, state) => {
+    if (store.readOnly.peek()) return { ok: false, error: 'read-only' };
     const result = await measure('decide', () =>
       proposals.mutate<DecisionOutcome, DecisionError>(id, (p, seen) => {
         const project = store.committed.peek();
@@ -413,17 +420,19 @@ export function createProposalActions(deps: ProposalActionsDeps): ProposalAction
     mutation: (p: Proposal) => Proposal | NoteError,
     noteIdOf: (before: Proposal, after: Proposal) => string | null,
   ): Promise<NoteResult> =>
-    measure('decide', () =>
-      proposals.mutate<string | null, NoteError>(id, (p) => {
-        const next = mutation(p);
-        if (typeof next === 'string') return { ok: false, error: next };
-        return { ok: true, proposal: next, value: noteIdOf(p, next) };
-      }),
-    ).then((result) =>
-      result.ok
-        ? { ok: true, proposal: result.proposal, noteId: result.value }
-        : { ok: false, error: result.error },
-    );
+    store.readOnly.peek()
+      ? Promise.resolve({ ok: false, error: 'read-only' })
+      : measure('decide', () =>
+          proposals.mutate<string | null, NoteError>(id, (p) => {
+            const next = mutation(p);
+            if (typeof next === 'string') return { ok: false, error: next };
+            return { ok: true, proposal: next, value: noteIdOf(p, next) };
+          }),
+        ).then((result) =>
+          result.ok
+            ? { ok: true, proposal: result.proposal, noteId: result.value }
+            : { ok: false, error: result.error },
+        );
 
   /** The target exists in the proposal (so the note does not point to nothing). */
   const targetExists = (p: Proposal, target: ReviewTarget): boolean => {
@@ -733,6 +742,7 @@ export function createProposalActions(deps: ProposalActionsDeps): ProposalAction
     decideMany,
 
     async restoreDecisions(id, previous, expected) {
+      if (store.readOnly.peek()) return { ok: false, error: 'read-only' };
       const result = await proposals.mutate<void, 'not-open' | 'stale'>(id, (p) => {
         if (p.status !== 'open') return { ok: false, error: 'not-open' };
         if (!sameDecisions(p.decisions, expected)) return { ok: false, error: 'stale' };
@@ -785,6 +795,7 @@ export function createProposalActions(deps: ProposalActionsDeps): ProposalAction
     quickAccept: (id) => runApply(id, true),
 
     async concludeProposal(id) {
+      if (store.readOnly.peek()) return { ok: false, error: 'read-only' };
       const result = await proposals.mutate<'applied' | 'rejected', ConcludeError>(
         id,
         (p) => {

@@ -1,0 +1,115 @@
+[
+  {
+    "op": "add_container",
+    "as": "$ref",
+    "name": "New contact",
+    "width": 1280,
+    "height": 800,
+    "background": "#F2F3F5"
+  },
+  {
+    "op": "create_marking",
+    "as": "$m1",
+    "annotation": {
+      "type": "blocks/pane"
+    },
+    "container": "$ref"
+  },
+  {
+    "op": "create_marking",
+    "as": "$m2",
+    "annotation": {
+      "type": "blocks/header",
+      "values": {
+        "heading": "New contact"
+      }
+    },
+    "inside": "$m1",
+    "slot": "body"
+  },
+  {
+    "op": "create_marking",
+    "as": "$m3",
+    "annotation": {
+      "type": "blocks/input",
+      "values": {
+        "caption": "Full name",
+        "hint": "Jane Doe"
+      }
+    },
+    "inside": "$m1",
+    "slot": "body"
+  },
+  {
+    "op": "create_marking",
+    "as": "$m4",
+    "annotation": {
+      "type": "blocks/input",
+      "values": {
+        "caption": "Phone",
+        "hint": "+1 555 0100"
+      }
+    },
+    "inside": "$m1",
+    "slot": "body"
+  },
+  {
+    "op": "create_marking",
+    "as": "$m5",
+    "annotation": {
+      "type": "blocks/input",
+      "values": {
+        "caption": "Email",
+        "hint": "jane@example.com"
+      }
+    },
+    "inside": "$m1",
+    "slot": "body"
+  },
+  {
+    "op": "create_marking",
+    "as": "$m6",
+    "annotation": {
+      "type": "blocks/toggle",
+      "values": {
+        "caption": "Mark as favorite",
+        "on": "no"
+      }
+    },
+    "inside": "$m1",
+    "slot": "body"
+  },
+  {
+    "op": "create_marking",
+    "as": "$m7",
+    "annotation": {
+      "type": "blocks/strip"
+    },
+    "inside": "$m1",
+    "slot": "body"
+  },
+  {
+    "op": "create_marking",
+    "as": "$m8",
+    "annotation": {
+      "type": "blocks/action",
+      "values": {
+        "caption": "Save contact",
+        "tone": "solid"
+      }
+    },
+    "inside": "$m7"
+  },
+  {
+    "op": "create_marking",
+    "as": "$m9",
+    "annotation": {
+      "type": "blocks/action",
+      "values": {
+        "caption": "Cancel",
+        "tone": "plain"
+      }
+    },
+    "inside": "$m7"
+  }
+]

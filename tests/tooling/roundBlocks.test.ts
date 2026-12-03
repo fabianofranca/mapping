@@ -19,11 +19,14 @@ import { describe, expect, it } from 'vitest';
 // WH1 of #2810 raised it by 2,000 (233,000 -> 235,000): R12.31c (wheel and two fingers pan, Ctrl/⌘+wheel zooms) took block 3 from 232,762 to 233,810.
 // MG5 of #3220 raised the ceiling by 6,000 (232,000 -> 238,000): R65 (about 17.4 thousand) did not fit any of the 7 blocks of 232,000 (block 7, the one with the most room, with R65 measures 237,200).
 // SM1 of #3220 raised it by 2,000 (238,000 -> 240,000): after merging main (the R12.31b/c and guide edits from main) block 7 with R65 measures 239,433.
+// GH5 of #3219 added R84 (14 steps, about 13 thousand characters) to block 8, the one with the most room (228,245 before it); the ceiling stays at 245,000.
 // MZ9 of #3136 raised it by 10,000 (235,000 -> 245,000): R58 (22.5 thousand) did not fit any of the 7 blocks of 235,000 (block 7, the roomiest, with R58 measures 244.5 thousand).
 // SM1 of #3220 (merge of main into the epic of #3136): both ceilings were raised; the table is checked again below.
 // SM2 of #3436 (merge of main into the epic of #3436) raised it by 3,000 (245,000 -> 248,000): R74 (about 12 thousand, from main) and R76 (from the epic) did not fit together in block 8, and with R74 the roomiest block, 1, measures 247,294.
 // SM3 of #3436 (second merge of main into the epic of #3436, after epic/compare-source-pairing) raised it by 2,000 (248,000 -> 250,000): the new step of block 1 from main took it, with R74, from 247,294 to 249,314.
-const MAX_BLOCK_GUIDE_CHARS = 250_000;
+// SM1 of #3219 (merge of main into the epic of #3219) raised it by 5,000 (250,000 -> 255,000): with R75 and R76 from main, R84 did not fit any block of 250,000 (block 8 measured 254,877, block 5 253,221); R84 moved to block 5.
+// SM2 of #3219 (second merge of main into the epic of #3219, after epic/screen-playbook) raised it by 3,000 (255,000 -> 258,000): R79 and R75 from main took the blocks that had room, and with R84 the roomiest, block 6, measures 256,218; R84 moved to block 6.
+const MAX_BLOCK_GUIDE_CHARS = 258_000;
 
 /**
  * Stage #1533 (TE1, decisions 3 and 5): the limit above measures what the tester reads, the block's guide without the
@@ -31,7 +34,8 @@ const MAX_BLOCK_GUIDE_CHARS = 250_000;
  * (without the test scripts, which come out through `passo`) has up to 45 thousand characters (the largest base, block 2, measures 42,922 after the seventh block of #2625).
  */
 // VE5 of #3201 raised the base ceiling by 1,000 (45,000 -> 46,000): the View | Edit convention, the section 5 map and the `data-editing` line of appendix A took block 2's base from 44,955 to 45,633.
-const MAX_BLOCK_BASE_CHARS = 46_000;
+// GH5 of #3219 raised the base ceiling by 1,000 (46,000 -> 47,000): the History window and History bar in the section 5 map and the `data-history-*` line of appendix A took block 2's base from 45,901 to 46,354.
+const MAX_BLOCK_BASE_CHARS = 47_000;
 
 const GUIDE = readFileSync('docs/TESTING.md', 'utf8');
 const CLOUD = readFileSync('docs/TESTING-NUVEM.md', 'utf8');
@@ -143,6 +147,9 @@ describe('split of the full round into blocks (stages #424, #841, #2024 and #262
     expect(steps.filter((s) => s.startsWith('R60.'))).toHaveLength(9);
     expect(steps.filter((s) => s.startsWith('R59.'))).toHaveLength(13);
     expect(steps.filter((s) => s.startsWith('R74.'))).toHaveLength(12);
+    expect(steps.filter((s) => s.startsWith('R75.'))).toHaveLength(7);
+    expect(steps.filter((s) => s.startsWith('R79.'))).toHaveLength(9);
+    expect(steps.filter((s) => s.startsWith('R84.'))).toHaveLength(14);
   });
 
   it('every step from R0 to R86 is in exactly one block, and R0 in all of them', () => {

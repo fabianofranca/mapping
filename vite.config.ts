@@ -157,6 +157,8 @@ export default defineConfig({
           include: [
             'tests/mcp/**/*.test.ts',
             'tests/examples/exampleMaterialized.test.ts',
+            // Reads the server's tool and operation lists (stage #3584, SB4).
+            'tests/tooling/screenBuilderSkill.test.ts',
           ],
           exclude: perfMcpFiles,
           // Generates dist-mcp/mapping-mcp.js once: the integration tests start that file over stdio.
@@ -192,6 +194,7 @@ export default defineConfig({
             'tests/mcp/**',
             // Runs in the `mcp` project (the server's text measurer).
             'tests/examples/exampleMaterialized.test.ts',
+            'tests/tooling/screenBuilderSkill.test.ts',
             'tests/signature/**',
             'tests/build/**',
             'tests/viewer/react*.test.tsx',

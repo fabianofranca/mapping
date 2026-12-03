@@ -1,0 +1,69 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "screen",
+  "name": "Screen",
+  "description": "The root of a screen: a column with the top slot (an app bar), the content slot (it takes the rest of the height, with the screen margin) and the bottom slot (a navigation bar).",
+  "size": {
+    "width": 360,
+    "height": 800
+  },
+  "minSize": {
+    "width": 240,
+    "height": 320
+  },
+  "sizing": {
+    "width": "fill",
+    "height": "fill"
+  },
+  "template": {
+    "type": "frame",
+    "name": "screen",
+    "layout": {
+      "type": "column"
+    },
+    "fill": {
+      "$token": "surface"
+    },
+    "children": [
+      {
+        "type": "slot",
+        "id": "top",
+        "name": "top",
+        "width": "fill",
+        "height": "hug",
+        "layout": {
+          "type": "column"
+        }
+      },
+      {
+        "type": "slot",
+        "id": "content",
+        "name": "content",
+        "width": "fill",
+        "height": "fill",
+        "clip": true,
+        "layout": {
+          "type": "column",
+          "gap": {
+            "$token": "space-16"
+          },
+          "padding": {
+            "$token": "space-16"
+          }
+        }
+      },
+      {
+        "type": "slot",
+        "id": "bottom",
+        "name": "bottom",
+        "width": "fill",
+        "height": "hug",
+        "minHeight": 64,
+        "layout": {
+          "type": "column"
+        }
+      }
+    ]
+  }
+}

@@ -4106,6 +4106,25 @@ def cmd_config_check(a):
     return 0
 
 
+def phase_item_effort(third):
+    """The effort of a `fases=` item's third part: a bare effort (`high`) or `<Model> <effort>` (`Sonnet high`, the last word); None if neither."""
+    words = (third or "").split()
+    return words[-1] if words and words[-1] in EFFORTS else None
+
+
+def plan_phase_effort_problems(plan):
+    """[(code, item)] of the `fases=` items whose third part is not empty yet names no known effort (`parse_plan_phases` reads them as `medium`)."""
+    raw = plan_field(plan or "", "fases")
+    if raw is None or raw.strip() in ("", "?"):
+        return []
+    out = []
+    for item in raw.split(","):
+        parts = [p.strip() for p in item.strip().split(":")]
+        if PHASE_CODE.fullmatch(parts[0]) and len(parts) >= 3 and parts[2] and phase_item_effort(parts[2]) is None:
+            out.append((parts[0], ":".join(parts[:3])))
+    return out
+
+
 def parse_plan_phases(plan):
     """Returns [(code, sub_issue, effort)] from the ficha's `fases=` field in order."""
     raw = plan_field(plan or "", "fases")
@@ -4120,7 +4139,7 @@ def parse_plan_phases(plan):
         code = parts[0]
         seen.add(code)
         sub_issue = parts[1] if len(parts) >= 2 and parts[1].startswith("#") else ""
-        effort = parts[2] if len(parts) >= 3 and parts[2] in EFFORTS else "medium"
+        effort = (phase_item_effort(parts[2]) if len(parts) >= 3 else None) or "medium"
         out.append((code, sub_issue, effort))
     return out
 
@@ -4750,6 +4769,11 @@ def cmd_jobs(a):
         print(line)
     for c in conflicts:
         print(c)
+    for r in q:
+        if r.get("hold") or r.get("status") in FINAL_STATUS:
+            continue
+        for _, item in plan_phase_effort_problems(r.get("plan") or ""):
+            print(f"ficha: {r.get('issue')} fases= item {item} has no known effort ({', '.join(EFFORTS)}; used medium)")
     print(f"jobs: {len(jobs_list)}")
     return 0
 

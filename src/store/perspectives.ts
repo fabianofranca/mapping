@@ -167,6 +167,11 @@ export interface PerspectiveStateDeps {
   readonly localAvailable: boolean;
   /** Ids of the "Only me" ones that the session already merged into the project on opening. */
   readonly localIds?: ReadonlySet<string>;
+  /**
+   * Keeps the open perspective in this browser (default `true`). With `false` (a History view) the
+   * kept choice is neither read nor written: the state starts at Main and leaves nothing behind.
+   */
+  readonly remember?: boolean;
 }
 
 /** The name of the perspective `id` in `p`, or `null` if `p` does not have it. */
@@ -232,6 +237,10 @@ export function createPerspectiveState(
   deps: PerspectiveStateDeps,
 ): PerspectiveStateHandle {
   const { store, projectId } = deps;
+  const remember = deps.remember ?? true;
+  const keep = (entry: StoredOpen | null): void => {
+    if (remember) writeOpen(projectId, entry);
+  };
   /** The kept choice of the committed project (`null` = Main). */
   const chosen = signal<string | null>(null);
   /** The project the review's Proposed view shows; `null` outside it. */
@@ -244,7 +253,7 @@ export function createPerspectiveState(
   /** The name of the open one the last time the project had it (for the `removed` notice). */
   let knownName = '';
 
-  const saved = readOpenBlob()[projectId];
+  const saved = remember ? readOpenBlob()[projectId] : undefined;
   if (saved !== undefined) {
     const name = nameOf(store.committed.peek(), saved.id);
     if (name !== null) {
@@ -252,7 +261,7 @@ export function createPerspectiveState(
       knownName = name;
     } else {
       notice.value = { kind: 'removed', name: saved.name };
-      writeOpen(projectId, null);
+      keep(null);
     }
   }
 
@@ -276,10 +285,10 @@ export function createPerspectiveState(
         chosen.value = null;
         notice.value = { kind: 'removed', name: knownName };
       });
-      writeOpen(projectId, null);
+      keep(null);
     } else if (name !== knownName) {
       knownName = name;
-      writeOpen(projectId, { id, name });
+      keep({ id, name });
     }
   });
 
@@ -317,7 +326,7 @@ export function createPerspectiveState(
           proposedChoice.value = null;
         });
         knownName = '';
-        writeOpen(projectId, null);
+        keep(null);
         return true;
       }
       const name = nameOf(store.committed.peek(), id);
@@ -329,7 +338,7 @@ export function createPerspectiveState(
         chosen.value = id;
         proposedChoice.value = null;
       });
-      writeOpen(projectId, { id, name });
+      keep({ id, name });
       return true;
     },
     openForReview() {

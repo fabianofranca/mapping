@@ -36,10 +36,11 @@ import {
   createFolderCalls,
   type FolderCalls,
 } from '../storage/folderCalls';
-import { createDisplayBitmap, prepareImage, readImageSize } from '../storage/imageImport';
+import { prepareImage, readImageSize } from '../storage/imageImport';
 import { loadProject, type InconsistentLoad } from '../storage/loadProject';
 import { loadProposals } from '../storage/loadProposals';
 import { loadThreads } from '../storage/loadThreads';
+import type { SnapshotStorage } from '../storage/git/snapshotStorage';
 import { loadLibraryIssues, type LibraryIssues } from '../storage/specPackage';
 import { requestPersistentStorage } from '../storage/local';
 import {
@@ -48,7 +49,8 @@ import {
 } from '../storage/localPerspectives';
 import type { ProjectStorage, StorageKind } from '../storage/types';
 import { readProjectZip, writeProjectZip, zipFileName } from '../storage/zip';
-import { createDisplayImages, type DisplayImages } from '../store/displayImages';
+import type { DisplayImages } from '../store/displayImages';
+import type { HistoryTarget } from '../store/historySession';
 import { openLibraryPreview, type LibraryPreview } from '../store/libraryPreview';
 import { openSession, type ProjectSession } from '../store/session';
 import {
@@ -58,6 +60,8 @@ import {
   type PackageReadResult,
 } from '../ui/specPackageImport';
 import { reportError } from '../utils/report';
+import { displayImagesOf } from './displayImagesOf';
+import { closeHistoryView, forgetProjectHistory } from './historyView';
 import { err, guarded, inconsistentResult, ok, type AppResult } from './appResult';
 import { runFormat } from './formatRunner';
 import { bindPageLifecycle } from './pageLifecycle';
@@ -65,6 +69,12 @@ import * as recents from './recents';
 import { localLibrary, touchFolder } from './recents';
 
 export type { AppErrorCode, AppResult, InconsistentProject } from './appResult';
+export {
+  closeHistoryView,
+  historyView,
+  openHistoryView,
+  projectHistory,
+} from './historyView';
 export {
   deleteLocalProject,
   forgetFolder,
@@ -100,6 +110,18 @@ export interface OpenProject {
   readonly unexported: Signal<boolean>;
   /** Repairs made when opening an inconsistent project (empty or absent in the normal case). */
   readonly repaired?: readonly RepairRecord[];
+  /** The project folder (folder mode only): the History window finds the repository from it. */
+  readonly handle?: DirectoryHandleLike;
+  /** Set on the History view's project (stage #3219): what it shows. Absent on a real project. */
+  readonly history?: HistoryInfo;
+}
+
+/** What a History view shows (stage #3219, decision 9). */
+export interface HistoryInfo {
+  readonly target: HistoryTarget;
+  /** The synthetic proposal's id; `null` for one commit. */
+  readonly proposalId: string | null;
+  readonly storage: SnapshotStorage;
 }
 
 export const features = signal<Features | null>(null);
@@ -153,6 +175,8 @@ interface OpenTarget {
   readonly localId: string | null;
   /** The folder call counter, which wraps the `storage` root (folder only). */
   readonly folderCalls?: FolderCalls;
+  /** The project folder (folder mode only). */
+  readonly handle?: DirectoryHandleLike;
   readonly bind?: (project: Project) => Promise<Bound>;
 }
 
@@ -248,20 +272,13 @@ async function openLoaded(
       for (const path of paths) display.invalidate(path);
     },
   });
-  const display = createDisplayImages(async (path) => {
-    const blob = await session.readImage(path);
-    if (!blob) return null;
-    const image = session.store.project.peek()?.containers.find((i) => i.file === path);
-    return createDisplayBitmap(
-      blob,
-      image && { width: image.width, height: image.height },
-    );
-  });
+  const display = displayImagesOf(session);
   openProject.value = {
     kind: storage.kind,
     session,
     display,
     localId,
+    ...(target.handle === undefined ? {} : { handle: target.handle }),
     ...(folderId === undefined ? {} : { folderId }),
     unexported,
     repaired: loaded.repaired ?? [],
@@ -501,6 +518,7 @@ const folderTarget = (handle: DirectoryHandleLike, replaceId?: string): OpenTarg
     storage: createFolderStorage(root),
     localId: null,
     folderCalls,
+    handle,
     bind: async (project) => {
       const { folderId, copyId } = await recents.rememberFolder(
         handle,
@@ -633,6 +651,9 @@ export async function markExported(): Promise<void> {
 export async function closeProject(): Promise<void> {
   const current = openProject.value;
   if (!current) return;
+  // Closing the project closes the History view and its state (stage #3219, decision 9).
+  await closeHistoryView();
+  forgetProjectHistory(current);
   const name = current.session.store.project.peek()?.project.name;
   openProject.value = null;
   pendingExport = null;

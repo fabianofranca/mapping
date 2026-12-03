@@ -100,6 +100,12 @@ export interface ReviewState {
   readonly proposalId: ReadonlySignal<string | null>;
   /** Selected target (proposal, project, image, item or change). */
   readonly selected: ReadonlySignal<ReviewTarget | null>;
+  /**
+   * Whether the person can decide: `false` in a read-only session (the History view's synthetic
+   * proposal, stage #3219). Then no decision control renders, the review's decision shortcuts do
+   * nothing, and `decide`, `decideMany`, the notes, apply and conclude refuse with `read-only`.
+   */
+  readonly decidable: ReadonlySignal<boolean>;
   readonly view: ReadonlySignal<ReviewView>;
   readonly filters: ReadonlySignal<ReviewFilters>;
   /** Proposals already opened in this copy of the project, on this device (ids). */
@@ -378,6 +384,14 @@ function sameTarget(a: ReviewTarget | null, b: ReviewTarget | null): boolean {
 export function createReviewState(session: ProjectSession): ReviewState {
   const { store, proposals, proposalActions, perspective, page } = session;
   const scope = resumeScope(session.storage);
+  // A History view's session (`remember: false`) neither reads nor writes the per-device blob.
+  const keeps = session.remember;
+  const readMemory = (): ResumeBlob => (keeps ? readBlob() : EMPTY_BLOB);
+  const writeMemory = (blob: ResumeBlob): void => {
+    if (keeps) writeBlob(blob);
+  };
+  // Nothing can be decided in a read-only session (a past version): the controls do not render.
+  const decidable = computed(() => !store.readOnly.value);
   const proposalId = signal<string | null>(null);
   const selected = signal<ReviewTarget | null>(null);
   const view = signal<ReviewView>(START_VIEW);
@@ -399,7 +413,7 @@ export function createReviewState(session: ProjectSession): ReviewState {
   const staleDismissed = signal<ReadonlySet<string>>(NO_CONFLICTS);
   const supersededDismissed = signal(false);
   // Only the proposals of this copy count as seen (that of a new copy is new, G1).
-  const seen = signal<ReadonlySet<string>>(seenOf(readBlob(), scope));
+  const seen = signal<ReadonlySet<string>>(seenOf(readMemory(), scope));
 
   /**
    * Merges into the in-memory `seen` what the blob has now (another tab may have opened a
@@ -494,7 +508,7 @@ export function createReviewState(session: ProjectSession): ReviewState {
   let pendingBlob: ResumeBlob | null = null;
   let resumeFrame: number | null = null;
   let resumeTimer: ReturnType<typeof setTimeout> | null = null;
-  const currentBlob = (): ResumeBlob => pendingBlob ?? readBlob();
+  const currentBlob = (): ResumeBlob => pendingBlob ?? readMemory();
   const flushResume = () => {
     if (resumeFrame !== null && typeof cancelAnimationFrame === 'function')
       cancelAnimationFrame(resumeFrame);
@@ -504,7 +518,7 @@ export function createReviewState(session: ProjectSession): ReviewState {
     if (pendingBlob === null) return;
     const blob = pendingBlob;
     pendingBlob = null;
-    writeBlob(blob);
+    writeMemory(blob);
   };
   const scheduleResumeWrite = () => {
     if (resumeFrame !== null || resumeTimer !== null) return;
@@ -629,6 +643,7 @@ export function createReviewState(session: ProjectSession): ReviewState {
   return {
     proposalId,
     selected,
+    decidable,
     view,
     filters,
     seen,
@@ -674,7 +689,9 @@ export function createReviewState(session: ProjectSession): ReviewState {
       // known on close; those that appear during the review, only if decided.
       conflictsAtOpen = conflicts;
       let target = entry?.selected ?? null;
-      if (target === null || !exists(target, p)) target = firstPending();
+      // Nothing is pending in a read-only session (a history diff, stage #3219): it opens on the proposal.
+      if (target === null || !exists(target, p))
+        target = decidable.peek() ? firstPending() : { level: 'proposal', id: null };
       // Filters of an image or layer that no longer exist must not hide everything. The
       // layer counts if it exists in the current project or in the preview (created by the proposal).
       const savedFilters = entry?.filters ?? NO_FILTERS;
@@ -857,7 +874,7 @@ export function createReviewState(session: ProjectSession): ReviewState {
       const blob = currentBlob();
       pendingBlob = null;
       const trimmed = withoutEntry(blob, keyOf(scope, id));
-      if (trimmed) writeBlob(trimmed);
+      if (trimmed) writeMemory(trimmed);
       if (seen.peek().has(id)) {
         const next = new Set(seen.peek());
         next.delete(id);

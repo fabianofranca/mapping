@@ -1,0 +1,75 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "skeleton",
+  "name": "Skeleton",
+  "description": "The given number of rounded lines 12 high, 8 apart; the last one is shorter. They take the width they are given.",
+  "size": {
+    "width": 320,
+    "height": 52
+  },
+  "minSize": {
+    "width": 24,
+    "height": 12
+  },
+  "sizing": {
+    "width": "fill",
+    "height": "hug"
+  },
+  "preview": {
+    "lines": 3
+  },
+  "template": {
+    "type": "frame",
+    "name": "skeleton",
+    "layout": {
+      "type": "column"
+    },
+    "children": [
+      {
+        "type": "repeat",
+        "name": "lines",
+        "count": {
+          "$field": "lines",
+          "default": 3
+        },
+        "direction": "column",
+        "gap": {
+          "$token": "space-8"
+        },
+        "template": {
+          "type": "frame",
+          "name": "line",
+          "width": {
+            "$if": {
+              "$gte": [
+                {
+                  "$add": [
+                    {
+                      "$field": "$index"
+                    },
+                    1
+                  ]
+                },
+                {
+                  "$field": "lines",
+                  "default": 3
+                }
+              ]
+            },
+            "then": "60%",
+            "else": "fill"
+          },
+          "height": 12,
+          "fill": {
+            "$token": "surface-variant"
+          },
+          "cornerRadius": {
+            "$token": "radius-sm"
+          },
+          "children": []
+        }
+      }
+    ]
+  }
+}

@@ -34,14 +34,52 @@ import { QuickReviewBar } from '../ui/review/QuickReviewBar';
 import { CompareDialog, ReviewLegend } from '../ui/review/ReviewCanvasControls';
 import { useExitReview } from './useExitReview';
 import { Button } from '../ui/controls';
+import { HistoryBar } from '../ui/history/HistoryBar';
 
-export function Editor({ open }: { readonly open: OpenProject }) {
+export function Editor({
+  open,
+  hidden = false,
+}: {
+  readonly open: OpenProject;
+  /** Behind the History view: mounted and saving, but not shown and deaf to the keyboard. */
+  readonly hidden?: boolean;
+}) {
   // A new context (and UI state) per open project: the Editor is not remounted on switching.
   return (
     <EditorProvider open={open}>
-      <EditorScreen />
+      <EditorScreen hidden={hidden} />
     </EditorProvider>
   );
+}
+
+/**
+ * What the narrow window and the History view do to the editor: either one hides it, only the narrow
+ * window shows its notice, and only a visible, wide one listens to the keyboard.
+ */
+function visibility(narrow: boolean, hidden: boolean) {
+  return {
+    away: narrow || hidden,
+    notice: narrow && !hidden,
+    listening: !narrow && !hidden,
+  };
+}
+
+/** `data-history-view`: only the visible editor says what it shows (`snapshot`, `compare` or none). */
+function historyViewAttr(open: OpenProject, hidden: boolean): string | undefined {
+  return hidden ? undefined : open.history?.target.kind;
+}
+
+/** The History view has its own bar, and "Back to the project" is its only way out. */
+function ReviewOrHistoryBar({
+  reviewing,
+  onExit,
+}: {
+  readonly reviewing: boolean;
+  readonly onExit: () => void;
+}) {
+  const { open } = useEditor();
+  if (open.history) return <HistoryBar />;
+  return reviewing ? <ReviewBar onExit={onExit} /> : null;
 }
 
 /**
@@ -52,21 +90,21 @@ export function Editor({ open }: { readonly open: OpenProject }) {
  * Below the minimum width it stays hidden behind the notice, without unmounting: the canvas is
  * mounted once and the selection and viewport continue when the window widens.
  */
-export function EditorScreen() {
+export function EditorScreen({ hidden = false }: { readonly hidden?: boolean } = {}) {
   const editor = useEditor();
   const { store, review, ui } = editor;
-  const narrow = useNarrowWindow();
+  const shown = visibility(useNarrowWindow(), hidden);
   // Compact desktop band (900 to 1199px): below it the window is narrow.
   const compact = useMediaQuery(
     `(min-width: ${BREAKPOINTS.appMin}px) and (max-width: ${BREAKPOINTS.compact}px)`,
   );
   const dialogs = useEditorDialogs();
   const notices = useEditorNotices();
-  const intake = useImageIntake({ dialogs, notices });
+  const intake = useImageIntake({ dialogs, notices, active: !hidden });
   const componentDrop = useComponentDrop(notices);
   const commands = useProjectCommands(dialogs, notices);
   // With the editor hidden behind the notice, the keyboard does not act on what is not seen.
-  useEditorShortcuts(dialogs, commands, !narrow, notices.busy);
+  useEditorShortcuts(dialogs, commands, shown.listening, notices.busy);
   useExternalChanges();
   useReviewSync();
   const reviewing = review.proposalId.value !== null;
@@ -107,14 +145,14 @@ export function EditorScreen() {
 
   return (
     <>
-      <div class="editor editor-desktop" hidden={narrow}>
+      <div class="editor editor-desktop" hidden={shown.away}>
         <EditorMainBar
           busy={busy}
           onAdd={intake.onAddClick}
           dialogs={dialogs}
           commands={commands}
         />
-        {reviewing && <ReviewBar onExit={exitReview} />}
+        <ReviewOrHistoryBar reviewing={reviewing} onExit={exitReview} />
         <EditorWindows
           panel={panel}
           onSelect={onSelect}
@@ -123,6 +161,8 @@ export function EditorScreen() {
               class="canvas-area"
               aria-label={t('editor.canvasLabel')}
               data-canvas-area
+              // Only the visible editor says what it shows: `snapshot`, `compare` or nothing (the open project).
+              data-history-view={historyViewAttr(editor.open, hidden)}
               tabIndex={-1}
               onDragOver={(e) => {
                 intake.dropHandlers.onDragOver(e);
@@ -183,7 +223,7 @@ export function EditorScreen() {
         <EditorDialogs dialogs={dialogs} />
         <RefPreviewWindow />
       </div>
-      {narrow && <NarrowWindowNotice />}
+      {shown.notice && <NarrowWindowNotice />}
     </>
   );
 }

@@ -1,0 +1,41 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "pane",
+  "name": "Pane",
+  "size": {
+    "width": 1280,
+    "height": 800
+  },
+  "minSize": {
+    "width": 320,
+    "height": 240
+  },
+  "sizing": {
+    "width": "fill",
+    "height": "fill"
+  },
+  "template": {
+    "type": "frame",
+    "name": "pane",
+    "layout": {
+      "type": "column"
+    },
+    "fill": "#F2F3F5",
+    "children": [
+      {
+        "type": "slot",
+        "id": "body",
+        "name": "body",
+        "width": "fill",
+        "height": "fill",
+        "clip": true,
+        "layout": {
+          "type": "column",
+          "gap": 8,
+          "padding": 8
+        }
+      }
+    ]
+  }
+}

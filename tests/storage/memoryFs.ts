@@ -101,6 +101,24 @@ export class MemoryDirectory implements DirectoryHandleLike {
     if (!this.dirs.delete(name)) throw notFound(name);
   }
 
+  /**
+   * `FileSystemDirectoryHandle.resolve`: the names from this folder down to `descendant` (`[]` for
+   * the same folder), or `null` if it is not inside this one.
+   */
+  async resolve(descendant: unknown): Promise<string[] | null> {
+    await this.delay();
+    const path: string[] = [];
+    let current: MemoryDirectory | undefined =
+      descendant instanceof MemoryDirectory ? descendant : undefined;
+    while (current) {
+      if (current === this) return path.reverse();
+      if (!current.attached) return null;
+      path.push(current.name);
+      current = current.parent;
+    }
+    return null;
+  }
+
   /** Test shortcut: removes the folder by path, "from outside" the app; its old handles start failing. */
   removeAt(path: string): void {
     const parts = path.split('/');
