@@ -25,7 +25,7 @@
 //   Limit file (stage #3635): next to the state, `<os.tmpdir()>/context-guard/<session_id>.limit.json`
 //     (`limitPath` of `contextUsage.mjs`; `{"limit","threshold","ceiling"}`, written by `contextUsage.mjs
 //     --threshold` in the session). Only the `coordenador` role reads it, at every call: a valid integer
-//     `limit` above `COORDINATOR_HOOK_GAP` makes the trigger `limit − COORDINATOR_HOOK_GAP` (the reset of
+//     positive integer `limit` makes the trigger `max(limit − COORDINATOR_HOOK_GAP, 0)` (the reset of
 //     `ultimoAviso` uses the same trigger); no file or an invalid one keeps `GATILHO_COORDENADOR`. The
 //     `fase` and `testador` triggers stay fixed.
 //   PR gate (`PreToolUse`, with or without `agent_id`): a `fase` session above `GATILHO` (strictly more)
@@ -737,8 +737,9 @@ export function measureTranscript(path) {
 export function coordinatorTrigger(sessionId) {
   try {
     const limit = JSON.parse(readFileSync(limitPath(sessionId), 'utf8'))?.limit;
-    if (Number.isInteger(limit) && limit > COORDINATOR_HOOK_GAP)
-      return limit - COORDINATOR_HOOK_GAP;
+    // A limit smaller than the gap (a window close to the margin) bottoms out at 0: warn at once.
+    if (Number.isInteger(limit) && limit > 0)
+      return Math.max(limit - COORDINATOR_HOOK_GAP, 0);
   } catch {
     // No file, unreadable or not JSON: the default trigger.
   }

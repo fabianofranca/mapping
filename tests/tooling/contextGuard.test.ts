@@ -587,7 +587,6 @@ describe('CL1 — contextGuard.mjs: the coordinator trigger from the limit file 
       { limit: '287000' },
       { limit: 287_000.5 },
       { limit: 0 },
-      { limit: gap },
       { limit: -1 },
       { limit: null },
     ];
@@ -601,6 +600,14 @@ describe('CL1 — contextGuard.mjs: the coordinator trigger from the limit file 
     }
     const none = sandbox([userLine(coordinator), measure(257_001)]);
     silent(hook(none));
+  });
+
+  it('a small positive limit (a window near the margin) never goes back to 320000: the trigger bottoms out at 0', () => {
+    for (const limit of [gap, gap - 1, 1]) {
+      const box = sandbox([userLine(coordinator), measure(50_000)]);
+      seedLimit(box, limitFile(limit, limit + margin));
+      warningOf(hook(box));
+    }
   });
 
   it('the reset after a compaction uses the same trigger as the notice', () => {
