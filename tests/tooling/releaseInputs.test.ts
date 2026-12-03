@@ -112,7 +112,7 @@ describe('MCP release inputs', () => {
   }, 60_000);
 
   it('the list covers the sources of the workspace files', () => {
-    expect(WORKSPACE_SOURCES.length).toBe(5);
+    expect(WORKSPACE_SOURCES.length).toBe(6);
     for (const path of WORKSPACE_SOURCES) expect(isReleaseInput(path), path).toBe(true);
   });
 

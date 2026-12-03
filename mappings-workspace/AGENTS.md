@@ -19,7 +19,7 @@ This folder centralizes the **Mapping** projects: containers (images of screens,
 | `projects/<name>/`       | A Mapping project: `mapping.json`, `images/`, `specs/` (copies of the applied specializations), `proposals/`.                                            |
 | `specializations/`       | The **sources** of the specializations (`<id>.json`). The copy in `projects/*/specs/` is derived; edit here and reapply.                                 |
 | `tools/mapping-mcp.js`   | The Mapping MCP server (self-contained; Node ≥ 20).                                                                                                      |
-| `.agents/skills/`        | Skills in the Agent Skills standard; `.claude/skills/spec-author` is a link to its folder (or a copy, where links do not exist; `setup.sh` recopies it). |
+| `.agents/skills/`        | Skills in the Agent Skills standard (`spec-author`, `watch-conversations` and `screen-builder`); `.claude/skills/<name>` is a link to each folder (or a copy, where links do not exist; `setup.sh` recopies it). |
 | `.mcp.json` and siblings | The same server configuration for each client (Claude Code, Cursor, Gemini CLI, Copilot, Codex).                                                         |
 
 ## MCP server `mapping`
@@ -48,12 +48,17 @@ Start with `list_projects`. The server describes its usage in its own instructio
 
 To write, review or update a specialization, use the `spec-author` skill (`.agents/skills/spec-author/SKILL.md`): it brings the method, the mandatory reading of the format and the validation; the request only needs to state the `id`, the origin, the `formatVersion`, the platforms and what stays out and, for a library, the output folder and the origin of the components (template at the end of the skill). Save the source in `specializations/<id>.json` (library: in the `specializations/<id>/` folder).
 
+## Skill `screen-builder`
+
+To build a screen from a written request or a reference image, to convert a screen to the project's library or to change an existing screen, use the `screen-builder` skill (`.agents/skills/screen-builder/SKILL.md`): it brings the flow from the request to the proposal, the design checklist and what to do when the library lacks something; the request only needs to state the project, the library and what the screen is for.
+
 ## Typical flow
 
 1. `list_projects` → `get_project` → `get_specialization` of the types you will use.
 2. Read the containers and markings that matter (`list_markings`, `get_marking`, `get_marking_image`). If your client does not show images in the chat (like Cursor), paste the `markdown` that `get_marking_image`/`get_container_file` return (local URL of the server).
 3. Build the batch, check it with `plan_changes` (read the response's `membership`, which lists who changes parent or space; do not compute intersections), send it with `propose_changes`, notify the person.
 4. When the review is done, read `get_proposal_review` and, if needed, fix the same proposal with `revise_proposal` (while nothing has been applied; afterwards, send another one with `supersedes`).
+5. To build or convert a screen, follow the `screen-builder` skill before step 3: it fills the batch and checks it, and the proposal still goes out through `propose_changes`.
 
 ## Conversations
 

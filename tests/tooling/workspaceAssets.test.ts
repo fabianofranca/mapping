@@ -13,6 +13,8 @@ const BEGIN =
 const END = '<!-- mapping:end -->';
 const WATCH_SKILL_DIR = 'examples/workspace/.agents/skills/watch-conversations';
 const WATCH_SKILL = `${WATCH_SKILL_DIR}/SKILL.md`;
+const SCREEN_SKILL_DIR = 'examples/workspace/.agents/skills/screen-builder';
+const SCREEN_SKILL = `${SCREEN_SKILL_DIR}/SKILL.md`;
 const read = (path: string): string => readFileSync(path, 'utf8');
 
 const dirs: string[] = [];
@@ -38,6 +40,8 @@ function fakeRoot(agents: string): string {
   writeFileSync(join(root, 'examples/workspace/watch-comments.mjs'), '// watcher\n');
   mkdirSync(join(root, WATCH_SKILL_DIR), { recursive: true });
   writeFileSync(join(root, WATCH_SKILL), '# watch skill\n');
+  mkdirSync(join(root, SCREEN_SKILL_DIR), { recursive: true });
+  writeFileSync(join(root, SCREEN_SKILL), '# screen skill\n');
   writeFileSync(join(root, 'examples/workspace/AGENTS.md'), agents);
   return root;
 }
@@ -83,7 +87,7 @@ describe('the examples/workspace/AGENTS.md skeleton', () => {
 });
 
 describe('scripts/release/workspaceAssets.mjs', () => {
-  it('writes the five files and the five .sha256, and prints the list (one per line)', () => {
+  it('writes the six files and the six .sha256, and prints the list (one per line)', () => {
     const out = tmp();
     const result = run(out);
     expect(result.status, result.stderr).toBe(0);
@@ -99,6 +103,8 @@ describe('scripts/release/workspaceAssets.mjs', () => {
       'watch-comments.mjs.sha256',
       'watch-conversations.SKILL.md',
       'watch-conversations.SKILL.md.sha256',
+      'screen-builder.SKILL.md',
+      'screen-builder.SKILL.md.sha256',
     ]);
     for (const file of files) expect(read(file).length).toBeGreaterThan(0);
   });
@@ -112,6 +118,7 @@ describe('scripts/release/workspaceAssets.mjs', () => {
       'AGENTS.mapping.md',
       'watch-comments.mjs',
       'watch-conversations.SKILL.md',
+      'screen-builder.SKILL.md',
     ]) {
       const check = spawnSync('sha256sum', ['-c', `${name}.sha256`], {
         cwd: out,
@@ -131,6 +138,7 @@ describe('scripts/release/workspaceAssets.mjs', () => {
       read('examples/workspace/watch-comments.mjs'),
     );
     expect(read(join(out, 'watch-conversations.SKILL.md'))).toBe(read(WATCH_SKILL));
+    expect(read(join(out, 'screen-builder.SKILL.md'))).toBe(read(SCREEN_SKILL));
     const agents = read('examples/workspace/AGENTS.md');
     const block = agents.slice(agents.indexOf(BEGIN), agents.indexOf(END) + END.length);
     expect(read(join(out, 'AGENTS.mapping.md'))).toBe(`${block}\n`);
@@ -186,6 +194,24 @@ describe('scripts/release/workspaceAssets.mjs', () => {
     const result = run(tmp(), root);
     expect(result.status).not.toBe(0);
     expect(result.stderr).toContain('watch-conversations/SKILL.md');
+  });
+
+  it('publishes the screen-builder skill under its own name, and SKILL.md stays the spec-author skill', () => {
+    const out = tmp();
+    expect(run(out).status).toBe(0);
+    expect(read(join(out, 'SKILL.md'))).toBe(read('.agents/skills/spec-author/SKILL.md'));
+    expect(read(join(out, 'screen-builder.SKILL.md'))).toBe(read(SCREEN_SKILL));
+    expect(read(join(out, 'screen-builder.SKILL.md.sha256'))).toMatch(
+      /^[0-9a-f]{64} {2}screen-builder\.SKILL\.md\n$/,
+    );
+  });
+
+  it('fails, naming the file, if the source of the screen-builder skill is missing', () => {
+    const root = fakeRoot(`${BEGIN}\nx\n${END}\n`);
+    rmSync(join(root, SCREEN_SKILL));
+    const result = run(tmp(), root);
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain('screen-builder/SKILL.md');
   });
 
   it('fails if a source file is missing', () => {
@@ -274,6 +300,20 @@ describe('the release workflows publish the workspace files', () => {
     expect(read('.github/workflows/mcp-release.yml')).toContain(
       'watch-conversations.SKILL.md',
     );
+  });
+
+  it('the expected lists of the publishing jobs and the notes carry the screen-builder skill', () => {
+    const pre = read('.github/workflows/mcp-prerelease.yml');
+    for (const name of ['snapshot-publish', 'rc-publish']) {
+      const job = jobOf(pre, name);
+      expect(job, name).toContain(
+        'screen-builder.SKILL.md screen-builder.SKILL.md.sha256',
+      );
+      expect(job, name).toContain('skill that builds a screen');
+    }
+    const release = read('.github/workflows/mcp-release.yml');
+    expect(release).toContain('screen-builder.SKILL.md');
+    expect(release).toContain('skill that builds a screen');
   });
 
   it('the release notes quote the transition line', () => {
