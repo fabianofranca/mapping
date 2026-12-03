@@ -134,7 +134,7 @@ describe('label with a non-breaking space and a word with a wide glyph', () => {
   it('an emoji wider than 1em does not disappear in the shortcut', () => {
     const wide = (value: string): number => [...value].length * 14 * 1.5;
     const made = instantiate(
-      file({ ...base, width: 60, text: '😀😀😀', font: { size: 14 } }),
+      file({ ...base, width: 60, text: '😀😀😀😀', font: { size: 14 } }),
       {} as never,
       { x: 0, y: 0, width: 60, height: 60 },
       { measure: (text, font, max) => measureLines(text, font, max, wide) },

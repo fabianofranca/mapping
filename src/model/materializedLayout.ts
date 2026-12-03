@@ -2,11 +2,13 @@ import { arrangeMarking, plainNoneOffsets, type NoneOffsets } from './componentA
 import {
   componentMinSize,
   markingComponent,
+  markingHugAxes,
   type ComponentCatalog,
 } from './componentCatalog';
 import type { TextMeasurer } from './components/instantiate';
+import { TEXT_SIZE_SHARE } from './components/textTolerance';
 import { fail } from './errors';
-import type { SettleOptions } from './hierarchySettle';
+import { settleFrom, type SettleOptions } from './hierarchySettle';
 import { layoutDelta } from './layoutDelta';
 import { treeMembers, treeRootOf, treeRoots } from './materializedTrees';
 import type { ModelMessage } from './modelMessage';
@@ -26,7 +28,10 @@ export interface LayoutResult {
   readonly warnings: readonly ModelMessage[];
 }
 
-/** What a layout generator yields after each tree: the project so far (the warnings come with the final result). */
+/**
+ * What a layout generator yields after each tree: the project so far (the warnings come with the final result). It is
+ * **not settled**: the pass settles once, at its end, so only the generator's return value is a settled project.
+ */
 export interface LayoutStep {
   readonly project: Project;
 }
@@ -39,6 +44,12 @@ export type LayoutSteps = Generator<LayoutStep, LayoutResult, void>;
  * decision 11): a caller that must give the event loop back or stop between two trees (the MCP batch) drives this one.
  * The generator returns the whole result, which is what `layoutTrees` gives. A synchronous generator with no browser or
  * Node API.
+ *
+ * The pass settles once, at its end (stage #3750, decision 2): each tree is laid out with `settle: false` and the
+ * settle runs from `p`, the project the pass started from, so what the steps yield is not settled and the result is.
+ * A settle after every tree reconciled the perspectives against a delta that grew with each tree (O(trees × project)).
+ * Nothing settles when the pass changed nothing or `options.settle` is `false`. `arrangeMarking` on its own still
+ * settles at its end.
  */
 export function* layoutTreeSteps(
   p: Project,
@@ -49,14 +60,16 @@ export function* layoutTreeSteps(
 ): LayoutSteps {
   let project = p;
   const warnings = new Map<string, ModelMessage>();
+  const arrangeOptions = { ...options, settle: false };
   for (const root of roots) {
     // An earlier tree's layout (a followed anchor) may have changed what the root is: read it again.
     if (treeRootOf(project, root) !== root) continue;
-    const laid = arrangeMarking(project, catalog, root, measure, options);
+    const laid = arrangeMarking(project, catalog, root, measure, arrangeOptions);
     project = laid.project;
     for (const warning of laid.warnings) warnings.set(warning.text, warning);
     yield { project };
   }
+  if (project !== p) project = settleFrom(p, project, options);
   return { project, warnings: [...warnings.values()] };
 }
 
@@ -190,6 +203,12 @@ export function fitToMaterialization(
 export const SIZE_TOLERANCE = 1;
 
 /**
+ * The share of the layout's size that a `hug` axis tolerates besides `SIZE_TOLERANCE` (decision 12 of #3248): the text
+ * that sizes it measures a little differently on another machine. The text overflow checks of the drawing engine share it.
+ */
+export { TEXT_SIZE_SHARE };
+
+/**
  * Memo of `sizeDifferences` per tree (decision 20), keyed by the tree's inputs by identity (the markings, annotations,
  * specializations and containers it reads), like the drawing cache: an edit lays out only the trees it changed.
  * It starts over when the catalog or the measurer is another.
@@ -239,15 +258,32 @@ function sameInputs(a: readonly unknown[], b: readonly unknown[]): boolean {
   return a.length === b.length && a.every((x, i) => x === b[i]);
 }
 
-/** The two rectangles differ in width or height by more than `SIZE_TOLERANCE` (the position is not compared). */
-function sizeGap(stored: Rect, wanted: Rect): boolean {
+/** The tolerance (px) of one axis: `max(SIZE_TOLERANCE, TEXT_SIZE_SHARE × the layout's size)` on a `hug` axis. */
+function axisTolerance(hug: boolean, wanted: number): number {
+  return hug ? Math.max(SIZE_TOLERANCE, TEXT_SIZE_SHARE * wanted) : SIZE_TOLERANCE;
+}
+
+/**
+ * The two rectangles differ in width or height by more than the axis tolerance (the position is not compared): 1 px,
+ * and on a `hug` axis (`hug`) up to 5% of the layout's size (`wanted`), which absorbs the text measurers' gap.
+ */
+function sizeGap(
+  stored: Rect,
+  wanted: Rect,
+  hug: { readonly width: boolean; readonly height: boolean } | null,
+): boolean {
   return (
-    Math.abs(stored.width - wanted.width) > SIZE_TOLERANCE ||
-    Math.abs(stored.height - wanted.height) > SIZE_TOLERANCE
+    Math.abs(stored.width - wanted.width) >
+      axisTolerance(hug?.width === true, wanted.width) ||
+    Math.abs(stored.height - wanted.height) >
+      axisTolerance(hug?.height === true, wanted.height)
   );
 }
 
-/** The members of the tree whose stored size is not the layout's (more than `SIZE_TOLERANCE` px on an axis). */
+/**
+ * The members of the tree whose stored size is not the layout's (more than 1 px on an axis, or more than 5% on a `hug`
+ * one).
+ */
 function differingMembers(
   p: Project,
   catalog: ComponentCatalog,
@@ -261,7 +297,9 @@ function differingMembers(
   for (const id of treeMembers(p, root)) {
     const [stored, target] = [was.get(id), wanted.get(id)];
     if (stored === undefined || target === undefined) continue;
-    if (!sizeGap(stored.rect, target.rect)) continue;
+    // Within 1 px nothing differs on any axis: only a gap past it reads the sizing for the `hug` tolerance.
+    if (!sizeGap(stored.rect, target.rect, null)) continue;
+    if (!sizeGap(stored.rect, target.rect, markingHugAxes(p, catalog, id))) continue;
     const annotation = markingComponent(p, catalog, id)?.annotation.id;
     if (annotation !== undefined) found.set(id, annotation);
   }
@@ -298,7 +336,8 @@ function treeEntry(
 
 /**
  * "Size differs from its materialization" (decision 20, `size-differs`): the materialized markings whose stored
- * size is not what the layout of their tree gives (more than `SIZE_TOLERANCE` px on an axis), each with the id of
+ * size is not what the layout of their tree gives (more than `SIZE_TOLERANCE` px on an axis, or more than
+ * `TEXT_SIZE_SHARE` of the layout's size on a `hug` one), each with the id of
  * its component annotation. A tree whose component the catalog lacks is not laid out, so it has none. The model does
  * not make the pending item from it: `src/store/derived.ts` and the MCP do, like `component-overflow`. With a
  * `cache`, a tree whose inputs did not change since the last call is not laid out again.

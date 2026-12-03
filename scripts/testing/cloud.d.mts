@@ -32,6 +32,11 @@ export function pickAutocompletePopup(
   geometryOf: (id: string) => { HEIGHT: number },
   dialogWindowId: string,
 ): { window: X11Window; geometry: { HEIGHT: number } } | null;
+export const CHROME_CANDIDATES: string[];
+export function resolveChromeBin(
+  env?: Record<string, string | undefined>,
+  exists?: (file: string) => boolean,
+): string;
 export function openButtonPoints(geometry: {
   X: number;
   Y: number;

@@ -203,3 +203,37 @@ describe('applying accepted changes without false warnings (return from the 8.2 
     container.remove();
   });
 });
+
+describe('the review cannot be left while it applies (stage #3750, RS2)', () => {
+  it('Exit review is disabled with the reason, close() and open(other) are refused; after the release exiting works', async () => {
+    const { base, proposal } = firstImport();
+    const other = { ...proposal, id: 'P2', title: 'Other' };
+    const h = await openReviewHarness({ project: base, proposals: [proposal, other] });
+    expect(h.review.open('P1').ok).toBe(true);
+    await h.review.decide({ level: 'project', id: null }, 'accepted');
+    renderReview(h);
+
+    const { hold, bar } = await applyAndHold(h);
+    const exit = within(bar).getByRole('button', { name: 'Exit review' });
+    expect((exit as HTMLButtonElement).disabled).toBe(true);
+    expect(exit.getAttribute('title')).toBe(t('review.applying'));
+    act(() => exit.click());
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(h.review.close()).toBe(false);
+    expect(h.review.proposalId.value).toBe('P1');
+    expect(h.review.open('P2')).toEqual({ ok: false, error: 'applying' });
+
+    await act(async () => {
+      hold.release();
+      await h.session.proposals.settled();
+    });
+    await waitFor(() =>
+      expect(
+        (within(bar).getByRole('button', { name: 'Exit review' }) as HTMLButtonElement)
+          .disabled,
+      ).toBe(false),
+    );
+    expect(h.review.close()).toBe(true);
+    expect(h.review.proposalId.value).toBeNull();
+  });
+});
