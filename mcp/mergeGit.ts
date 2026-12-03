@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
-import { readFile } from 'node:fs/promises';
 import { isAbsolute, posix, resolve } from 'node:path';
+import { readMergeSide } from './proposalStore';
 
 // What the git merge driver reads from git (stage #3231, MR2; decisions 6 and 7): the commit each
 // side of the merge comes from, and the library files of each side at that commit. Read-only: the
@@ -120,7 +120,7 @@ async function rebaseHead(git: GitContext): Promise<string | null> {
   if (dir === undefined) return null;
   let text: string;
   try {
-    text = await readFile(resolve(git.cwd, dir, 'done'), 'utf8');
+    text = await readMergeSide(resolve(git.cwd, dir, 'done'));
   } catch {
     return null;
   }
