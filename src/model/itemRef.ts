@@ -120,6 +120,11 @@ function deriveCodes(
     if (delta === null) return null;
     for (const item of delta.added) added.push(item.id);
   }
+  return withAdded(base, added);
+}
+
+/** The codes of `base` plus the ids `added`; `null` when one of them shares its first 8 characters with another id. */
+function withAdded(base: CodeSet, added: readonly string[]): CodeSet | null {
   const codes = new Map<string, string>();
   const prefixes = new Map<string, number>();
   for (const id of added) {
@@ -159,6 +164,39 @@ function codeSet(p: Project, kind: ItemKind): CodeSet {
   slot[kind] = set;
   recent[kind] = [p, ...recent[kind]].slice(0, RECENT_CODES);
   return set;
+}
+
+/**
+ * Short code of the marking `id` that `project` added to `before`, which must be what a creation returns: `before`'s
+ * markings plus that one marking, and the same arrows. The codes derive from `before`'s without comparing the marking
+ * lists item by item (O(1) instead of O(project) for each creation of a batch); any other pair of versions, or an id that
+ * shares its first 8 characters with another, takes the general path of `shortCode`.
+ */
+export function shortCodeAfterAppend(
+  before: Project,
+  project: Project,
+  id: string,
+): string {
+  const slot = cache.get(project) ?? {};
+  const base = cache.get(before)?.m;
+  const n = before.markings.length;
+  if (
+    slot.m === undefined &&
+    base !== undefined &&
+    project.arrows === before.arrows &&
+    project.markings.length === n + 1 &&
+    project.markings[n]?.id === id
+  ) {
+    const set = withAdded(base, [id]);
+    const code = set?.codes.get(id);
+    if (set !== null && code !== undefined) {
+      slot.m = set;
+      cache.set(project, slot);
+      recent.m = [project, ...recent.m].slice(0, RECENT_CODES);
+      return code;
+    }
+  }
+  return shortCode(project, 'm', id);
 }
 
 /**
