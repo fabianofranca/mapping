@@ -146,13 +146,13 @@ async function main(): Promise<void> {
   exitWhenStdinEnds(inflight);
   await server.connect(transport);
   const deliver = transport.onmessage;
-  transport.onmessage = (message, extra) => {
+  transport.onmessage = (message) => {
     inflight.received(message);
-    deliver?.(message, extra);
+    deliver?.(message);
   };
   const send = transport.send.bind(transport);
-  transport.send = async (message, options) => {
-    await send(message, options);
+  transport.send = async (message) => {
+    await send(message);
     inflight.sent(message);
   };
 }
