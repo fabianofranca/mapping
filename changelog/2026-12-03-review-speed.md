@@ -11,3 +11,7 @@ MCP patch, schema unchanged. Stage #3750.
 ## Adicionado
 
 - Test script R85 (Review of a large proposal with components): opening, accepting, rejecting and applying a proposal of about 2,000 changes, and **Exit review** and the exit dialog during the apply.
+
+## Alterado
+
+- Teto do `dist/index.html` subiu 16 KiB, de 3096576 para 3112960, pela regra do orçamento; acima dos limites, `bug` #3843 para o dono revisar.
