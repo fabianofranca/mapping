@@ -1,4 +1,4 @@
-# Merge follow-ups: merge model gaps, library contents read from git, reviewable changes, ours/theirs review — [Não lançado] (épico `epic/merge-follow-ups`, PR #0, MCP minor 0.94.0, schema v29 unchanged)
+# Merge follow-ups: merge model gaps, library contents read from git, reviewable changes, ours/theirs review — [Não lançado] (épico `epic/merge-follow-ups`, PR #3831, MCP minor 0.94.0, schema v29 unchanged)
 
 ## Alterado
 
