@@ -199,6 +199,7 @@ describe('file format sdui (stage #1923, FP6)', () => {
   interface Planned {
     valid: boolean;
     errors?: { code: string; message: string }[];
+    warnings?: { code: string; op: number; message: string }[];
     created: { kind: string }[];
     imports?: { created: string[]; updated: string[]; warnings: string[] }[];
     issues?: { new?: { issues: { code: string; node?: string }[] }[] };
@@ -260,6 +261,8 @@ describe('file format sdui (stage #1923, FP6)', () => {
     // content + 2 buttons, bottom bar + 1 button, the FAB.
     expect(planned.created.filter((c) => c.kind === 'marking')).toHaveLength(6);
     expect(planned.imports![0]!.warnings).toEqual([]);
+    // The batch's own `warnings` carry no `ignored-argument` about a `rect` size the import never asked to give (CL1 R32.14).
+    expect(planned.warnings ?? []).toEqual([]);
   });
 
   it('the imported screen draws with no component-overflow under the server measurer (R32-F3)', async () => {
