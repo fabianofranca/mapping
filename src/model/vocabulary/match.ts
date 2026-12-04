@@ -42,6 +42,42 @@ function bestOfGroup(
   return best;
 }
 
+/** The reading of a name over the roles and the component kinds at once (stage #3588, decision 6). */
+export type NameReading =
+  | { readonly kind: 'role'; readonly id: Exclude<AccessibilityRole, 'none'> }
+  | { readonly kind: 'component'; readonly id: string };
+
+const READ_KINDS: readonly VocabularyKind[] = ['role', 'component'];
+
+/**
+ * What a name reads as, once: the group of a role or of a component kind. The longest term wins,
+ * then the one that starts later in the name (the head noun comes last), then a role before a
+ * component kind, then the table order (the roles come first in the table).
+ */
+export function nameReading(text: string): NameReading | undefined {
+  const words = nameWords(text);
+  let best: Hit | undefined;
+  let bestKind: VocabularyKind | undefined;
+  VOCABULARY.forEach((group, order) => {
+    if (!READ_KINDS.includes(group.kind)) return;
+    const hit = bestOfGroup(words, group, order);
+    if (hit && better(hit, best)) {
+      best = hit;
+      bestKind = group.kind;
+    }
+  });
+  if (best === undefined) return undefined;
+  return bestKind === 'role'
+    ? { kind: 'role', id: best.id as Exclude<AccessibilityRole, 'none'> }
+    : { kind: 'component', id: best.id };
+}
+
+/** The component kind a name reads as, when its one reading is a component kind. */
+export function componentKindOf(text: string): string | undefined {
+  const reading = nameReading(text);
+  return reading?.kind === 'component' ? reading.id : undefined;
+}
+
 /**
  * The id of the group of `kind` that a name reads as, or `undefined`: the longest term wins, then
  * the one that starts later in the name (the head noun comes last), then the table order.

@@ -1,9 +1,12 @@
 // Neutral vocabulary matchers (stage #3585, DG1, decision 18).
 import { describe, expect, it } from 'vitest';
 import { nameWords } from '../../../src/model/vocabulary/words';
+import { VOCABULARY } from '../../../src/model/vocabulary/groups';
 import {
+  componentKindOf,
   emphasisOf,
   isEmphasisField,
+  nameReading,
   readsAs,
   roleOfName,
   synonymsOf,
@@ -73,5 +76,227 @@ describe('the emphasis term', () => {
     expect(synonymsOf('emphasis')).toContain('variant');
     // The synonyms are in the same folded, singular form as the words of a rule (`emphasis` is `emphasi`).
     expect(synonymsOf('variant')).toContain(nameWords('emphasis').join(' '));
+  });
+});
+
+describe('the kind component (stage #3588, FC2, decision 6)', () => {
+  const components = VOCABULARY.filter((group) => group.kind === 'component');
+
+  it('has the 24 groups, in order', () => {
+    expect(components.map((group) => group.id)).toEqual([
+      'screen',
+      'app-bar',
+      'list',
+      'list-item',
+      'card',
+      'section',
+      'column',
+      'row',
+      'grid',
+      'divider',
+      'text',
+      'icon',
+      'chip',
+      'badge',
+      'banner',
+      'snackbar',
+      'menu',
+      'tooltip',
+      'empty-state',
+      'skeleton',
+      'accordion',
+      'carousel',
+      'table',
+      'form',
+    ]);
+  });
+
+  it('has the terms of the table', () => {
+    const terms = (id: string) => components.find((group) => group.id === id)?.terms;
+    expect(terms('screen')).toEqual(['screen', 'page', 'scaffold']);
+    expect(terms('app-bar')).toEqual([
+      'app bar',
+      'top bar',
+      'toolbar',
+      'title bar',
+      'action bar',
+      'header',
+    ]);
+    expect(terms('list-item')).toEqual(['list item', 'list row', 'cell', 'entry']);
+    expect(terms('column')).toEqual(['column', 'stack', 'vertical stack', 'vstack']);
+    expect(terms('row')).toEqual(['row', 'horizontal stack', 'hstack']);
+    expect(terms('divider')).toEqual(['divider', 'separator', 'rule', 'hr']);
+    expect(terms('banner')).toEqual(['banner', 'alert', 'notice', 'callout']);
+    expect(terms('menu')).toEqual(['menu', 'dropdown', 'select', 'picker']);
+    expect(terms('empty-state')).toEqual(['empty state', 'zero state', 'blank slate']);
+    expect(terms('accordion')).toEqual([
+      'accordion',
+      'disclosure',
+      'expander',
+      'collapsible',
+    ]);
+    expect(terms('table')).toEqual(['table', 'data table']);
+    expect(terms('form')).toEqual(['form']);
+  });
+
+  it('gives the new terms of the role groups', () => {
+    const terms = (id: string) =>
+      VOCABULARY.find((group) => group.kind === 'role' && group.id === id)?.terms ?? [];
+    expect(terms('button')).toEqual(expect.arrayContaining(['fab', 'floating action']));
+    expect(terms('textbox')).toContain('text entry');
+    expect(terms('tab')).toEqual(
+      expect.arrayContaining(['segmented control', 'segmented button']),
+    );
+    expect(terms('dialog')).toEqual(expect.arrayContaining(['sheet', 'bottom sheet']));
+    expect(terms('navigation')).toEqual(
+      expect.arrayContaining(['bottom navigation', 'bottom bar', 'side navigation']),
+    );
+    expect(terms('progressbar')).toEqual(
+      expect.arrayContaining(['loading', 'loading indicator', 'activity indicator']),
+    );
+  });
+
+  it('keeps every term the four kinds of #3585 had', () => {
+    const had: Record<string, string[]> = {
+      'role:button': ['button', 'btn', 'action', 'cta', 'call to action'],
+      'role:textbox': [
+        'text field',
+        'text input',
+        'text box',
+        'text area',
+        'input',
+        'field',
+      ],
+      'role:navigation': [
+        'navigation',
+        'nav',
+        'navigation bar',
+        'nav bar',
+        'tab bar',
+        'navigation rail',
+        'drawer',
+        'sidebar',
+      ],
+      'role:progressbar': [
+        'progress',
+        'progress bar',
+        'progress indicator',
+        'spinner',
+        'loader',
+      ],
+      'role:dialog': ['dialog', 'modal', 'popup'],
+      'role:tab': ['tab'],
+      'emphasis:high': [
+        'primary',
+        'filled',
+        'contained',
+        'solid',
+        'high',
+        'prominent',
+        'emphasized',
+        'main',
+        'strong',
+        'cta',
+      ],
+      'token:type': [
+        'type',
+        'typography',
+        'text',
+        'font',
+        'display',
+        'headline',
+        'heading',
+        'title',
+        'subtitle',
+        'body',
+        'paragraph',
+        'label',
+        'caption',
+        'overline',
+      ],
+    };
+    for (const [key, terms] of Object.entries(had)) {
+      const [kind, id] = key.split(':');
+      const group = VOCABULARY.find((g) => g.kind === kind && g.id === id);
+      expect(group?.terms, key).toEqual(expect.arrayContaining(terms));
+    }
+  });
+
+  it('repeats no term inside a kind', () => {
+    for (const kind of ['role', 'component', 'emphasis', 'field', 'token']) {
+      const seen = new Map<string, string>();
+      for (const group of VOCABULARY.filter((g) => g.kind === kind)) {
+        for (const term of group.terms) {
+          const where = seen.get(term);
+          // `cta` is a term of a role and of an emphasis: a different kind. Inside one kind a term lives once.
+          expect(where, `${kind}: "${term}" in ${where} and ${group.id}`).toBeUndefined();
+          seen.set(term, group.id);
+        }
+      }
+    }
+  });
+
+  it('keeps the groups of the four kinds first and the shape { kind, id, terms }', () => {
+    for (const group of VOCABULARY) {
+      expect(Object.keys(group).sort()).toEqual(['id', 'kind', 'terms']);
+    }
+  });
+});
+
+describe('nameReading: one reading per name', () => {
+  const kind = (text: string) => nameReading(text);
+  it.each([
+    ['text-field', 'role', 'textbox'],
+    ['icon-button', 'role', 'button'],
+    ['action-bar', 'component', 'app-bar'],
+    ['title-bar', 'component', 'app-bar'],
+    ['TopAppBar', 'component', 'app-bar'],
+    ['list-item', 'component', 'list-item'],
+    ['menu-item', 'role', 'menuitem'],
+    ['dropdown-item', 'role', 'option'],
+    ['tab-bar', 'role', 'navigation'],
+    ['nav-item', 'role', 'navigation'],
+    ['search-field', 'role', 'searchbox'],
+    ['card-title', 'role', 'heading'],
+    ['bottom-sheet', 'role', 'dialog'],
+    ['segmented-button', 'role', 'tab'],
+    ['text-entry', 'role', 'textbox'],
+    ['data-table', 'component', 'table'],
+    ['EmptyState', 'component', 'empty-state'],
+    ['FloatingActionButton', 'role', 'button'],
+  ] as const)('%s reads as the %s %s', (name, expectedKind, id) => {
+    expect(kind(name)).toEqual({ kind: expectedKind, id });
+  });
+
+  it('gives nothing for a name that reads as nothing', () => {
+    expect(nameReading('x1')).toBeUndefined();
+    expect(nameReading('')).toBeUndefined();
+    expect(nameReading('Container')).toBeUndefined();
+  });
+
+  it('reads a single term in its own kind', () => {
+    expect(nameReading('tab')).toEqual({ kind: 'role', id: 'tab' });
+    expect(nameReading('text')).toEqual({ kind: 'component', id: 'text' });
+  });
+
+  it('the longest term wins over the later start, and the later start over the table order', () => {
+    // `text field` (2 words, role) beats `text` (1 word, component) and `field` is inside it.
+    expect(nameReading('text field')).toEqual({ kind: 'role', id: 'textbox' });
+    // Same length, the later one wins: `icon` (component, start 0) loses to `button` (role, start 1).
+    expect(nameReading('icon button')).toEqual({ kind: 'role', id: 'button' });
+    expect(nameReading('button icon')).toEqual({ kind: 'component', id: 'icon' });
+  });
+
+  it('componentKindOf is the id when the reading is a component kind', () => {
+    expect(componentKindOf('EmptyState')).toBe('empty-state');
+    expect(componentKindOf('data-table')).toBe('table');
+    expect(componentKindOf('text-field')).toBeUndefined();
+    expect(componentKindOf('x1')).toBeUndefined();
+  });
+
+  it('leaves the other readers as they were', () => {
+    expect(roleOfName('action-bar')).toBe('button');
+    expect(readsAs('card-title', 'role')).toBe('heading');
+    expect(readsAs('card', 'component')).toBe('card');
   });
 });
