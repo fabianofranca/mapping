@@ -186,11 +186,167 @@ describe('inherit: where the value comes from', () => {
     expect(texts(root)).toEqual(['7']);
   });
 
-  it('an `enum` value outside the options is not refused, as with a `values` expression', () => {
+  it('an `enum` value outside the options is not taken: the type default, and the drawing warns', () => {
     const outer = host(frame([node()], { provide: { state: 'weird' } }));
-    const root = run(outer).root;
-    expect(color(root, 'sw')).toEqual(['#999999']);
-    expect(named(root, 'gate')).toHaveLength(0);
+    const drawn = run(outer);
+    expect(color(drawn.root, 'sw')).toEqual(['#999999']);
+    expect(named(drawn.root, 'gate')).toHaveLength(0);
+    expect(drawn.warnings).toEqual([
+      'inherited value does not fit the field "kind" (enum) of "dot": weird',
+    ]);
+  });
+});
+
+describe('inherit: the inherited value fits the field (decisions 7 and 8 of #2405)', () => {
+  /** The inherited-value warnings only (a field the node does not give also warns "field not provided"). */
+  const misfits = (drawn: { warnings: readonly string[] }): string[] =>
+    drawn.warnings.filter((w) => w.startsWith('inherited value'));
+  const numberOf = (offered: string | number) =>
+    run(host(frame([node()], { provide: { count: offered } })));
+
+  it('a `number` field takes a number and a numeric text (as a number)', () => {
+    expect(texts(numberOf(12).root)).toEqual(['12']);
+    expect(texts(numberOf('12').root)).toEqual(['12']);
+    expect(texts(numberOf(' 12.5 ').root)).toEqual(['12.5']);
+    expect(misfits(numberOf(12))).toEqual([]);
+    expect(misfits(numberOf('12'))).toEqual([]);
+  });
+
+  it('a `number` field refuses a text that is not a number: no default, empty, one warning', () => {
+    const drawn = numberOf('enabled');
+    expect(texts(drawn.root)).toEqual(['-']);
+    expect(misfits(drawn)).toEqual([
+      'inherited value does not fit the field "n" (number) of "dot": enabled',
+    ]);
+  });
+
+  it('a `number` field falls to its default when the value does not fit', () => {
+    const withDefault = entry(dot(), [
+      field('tone'),
+      field('kind', 'enum', { default: 'off', options: ['on', 'off'] }),
+      field('n', 'number', { default: 3 }),
+    ]);
+    const drawn = run(host(frame([node()], { provide: { count: 'many' } }), withDefault));
+    expect(texts(drawn.root)).toEqual(['3']);
+    expect(misfits(drawn)).toHaveLength(1);
+  });
+
+  it('an `enum` field takes an option, and a number whose text is an option', () => {
+    const levels = entry(dot({ inherit: { kind: 'state' } }), [
+      field('kind', 'enum', { default: '1', options: ['1', '2'] }),
+    ]);
+    const kindOf = (state: string | number) =>
+      run(host(frame([node()], { provide: { state } }), levels));
+    expect(misfits(kindOf('2'))).toEqual([]);
+    expect(misfits(kindOf(2))).toEqual([]);
+    const outside = kindOf(5);
+    expect(misfits(outside)).toEqual([
+      'inherited value does not fit the field "kind" (enum) of "dot": 5',
+    ]);
+  });
+
+  it('a `string` and a `date` field take a text, and a number becomes its text', () => {
+    const labelled = entry(dot({ inherit: { tone: 'ink', n: 'count' } }), [
+      field('tone', 'date'),
+      field('n', 'string'),
+    ]);
+    const drawn = run(
+      host(frame([node()], { provide: { ink: '2026-12-03', count: 7 } }), labelled),
+    );
+    expect(texts(drawn.root)).toEqual(['7']);
+    expect(misfits(drawn)).toEqual([]);
+  });
+
+  it('the engine does not repeat the warning: two nodes with the same field, type and value warn once', () => {
+    const drawn = run(
+      host(frame([node(), node()], { provide: { count: 'many', state: 'weird' } })),
+    );
+    expect(misfits(drawn)).toEqual([
+      'inherited value does not fit the field "kind" (enum) of "dot": weird',
+      'inherited value does not fit the field "n" (number) of "dot": many',
+    ]);
+  });
+});
+
+describe('inherit: a text offer never changes a `$provided` color (decision 9 of #2405)', () => {
+  /** The inner `glyph`: `ink` reads the color `content-color`; `label` shows the field mapped to the same name. */
+  const glyph = (): ComponentFile =>
+    file(
+      'glyph',
+      {
+        type: 'frame',
+        layout: { type: 'none' },
+        children: [
+          {
+            type: 'rect',
+            name: 'ink',
+            fill: { $provided: 'content-color', default: '#111111' },
+          },
+          { type: 'text', name: 'num', text: { $field: 'shown', default: '-' } },
+        ],
+      },
+      { inherit: { shown: 'content-color' } },
+    );
+  const shownFields = [field('shown')];
+  const withGlyph = (offer: Json, provided?: Record<string, string>) =>
+    run(
+      host(
+        frame([{ type: 'component', id: 'glyph', width: 24, height: 24 }], {
+          provide: offer,
+        }),
+        entry(dot()),
+        { glyph: entry(glyph(), shownFields) },
+      ),
+      {},
+      provided === undefined ? {} : { provided },
+    ).root;
+
+  it('a frame offering a text leaves `$provided` with its default, and `inherit` still gets the text', () => {
+    const root = withGlyph({ 'content-color': 'enabled' });
+    expect(color(root, 'ink')).toEqual(['#111111']);
+    expect(texts(root)).toEqual(['enabled']);
+  });
+
+  it("a text offer leaves the outer instance's color (an outer slot) in place", () => {
+    const root = withGlyph(
+      { 'content-color': 'enabled' },
+      { 'content-color': '#DC2626' },
+    );
+    expect(color(root, 'ink')).toEqual(['#DC2626']);
+    expect(texts(root)).toEqual(['enabled']);
+  });
+
+  it('a number offered by a frame reaches no `$provided`', () => {
+    const root = withGlyph({ 'content-color': 12 });
+    expect(color(root, 'ink')).toEqual(['#111111']);
+    expect(texts(root)).toEqual(['12']);
+  });
+
+  it('a color offered by a frame still reaches both scopes', () => {
+    const root = withGlyph({ 'content-color': '#0000ff' });
+    expect(color(root, 'ink')).toEqual(['#0000ff']);
+    expect(texts(root)).toEqual(['#0000ff']);
+  });
+
+  it("a node's own `provide` is filtered the same way", () => {
+    const own = (offer: unknown) =>
+      run(
+        host(
+          frame([
+            {
+              type: 'component',
+              id: 'glyph',
+              width: 24,
+              height: 24,
+              provide: { 'content-color': offer },
+            },
+          ]),
+          entry(dot()),
+          { glyph: entry(glyph(), shownFields) },
+        ),
+      ).root;
+    expect(color(own('enabled'), 'ink')).toEqual(['#111111']);
+    expect(color(own('rgb(1, 2, 3)'), 'ink')).not.toEqual(['#111111']);
   });
 });
 
@@ -221,7 +377,11 @@ describe('inherit: the inherited field reads like any field', () => {
     const widthOf = (state: string): number => {
       const outer = host(
         frame([{ type: 'component', id: 'dot' }], { provide: { state } }),
-        entry(sized),
+        entry(sized, [
+          field('tone'),
+          field('kind', 'enum', { default: 'off', options: ['on', 'off', 'skeleton'] }),
+          field('n', 'number'),
+        ]),
       );
       const drawn = run(outer).root;
       return (drawn.children[0] as { width: number }).width;
