@@ -517,12 +517,7 @@ const OPS: Record<string, { weight: number; run: Op }> = {
       const m = check.natures ? anyMarking(c) : null;
       if (!m || m.floating) return c.p;
       let n = 0;
-      return duplicateMarking(
-        c.p,
-        m.id,
-        { newId: () => c.next(`D${n++}`) },
-        { dx: c.rng.int(-30, 30), dy: c.rng.int(-30, 30) },
-      );
+      return duplicateMarking(c.p, m.id, { newId: () => c.next(`D${n++}`) });
     },
   },
   storeParent: {

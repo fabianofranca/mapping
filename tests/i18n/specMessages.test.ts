@@ -1116,6 +1116,10 @@ const CASES: readonly (readonly [string, (s: Raw) => void])[] = [
   // Tokens and icons
   ['spec.tokensShape', (s) => (s.tokens = 'x')],
   ['spec.tokenKeyUnknown', (s) => (s.tokens = { modes: ['a'], values: {}, zz: 1 })],
+  [
+    'spec.tokenKeyDtcg',
+    (s) => (s.tokens = { color: { brand: { $type: 'color', $value: '#3366cc' } } }),
+  ],
   ['spec.tokenModesEmpty', (s) => (s.tokens = { modes: [], values: {} })],
   ['spec.tokenModeInvalid', (s) => (s.tokens = { modes: ['A b'], values: {} })],
   ['spec.tokenModeRepeated', (s) => (s.tokens = { modes: ['a', 'a'], values: {} })],

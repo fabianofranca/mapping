@@ -509,6 +509,8 @@ export const templatePtBR: {
     '"{typeId}" exige dono, mas nenhum outro tipo o aceita como filho (só ele mesmo o lista em allowedChildren)',
   'model.spec.tokensShape': 'deve ser um objeto com modes e values',
   'model.spec.tokenKeyUnknown': 'chave desconhecida: {key}',
+  'model.spec.tokenKeyDtcg':
+    'chave desconhecida: {key}; isto parece um documento DTCG: converta com plan_tokens_import',
   'model.spec.tokenModesEmpty': 'deve ser uma lista com ao menos um modo',
   'model.spec.tokenModeInvalid': 'modo inválido; use [a-z0-9][a-z0-9-]*',
   'model.spec.tokenModeRepeated': 'modo "{mode}" repetido',
@@ -620,6 +622,17 @@ export const templatePtBR: {
   'model.versions.typeRemoved':
     'o tipo "{typeId}" foi removido; declare um passo "remove-type" ou "rename-type" em migrations',
   'model.component.unknownKey': 'chave desconhecida: {key}',
+  'model.component.unknownKeyUse': 'chave desconhecida: {key}; este formato usa {use}',
+  'model.component.unknownKeyUseEither':
+    'chave desconhecida: {key}; este formato usa {use} ou {other}',
+  'model.component.expectedOneOfUse':
+    'esperava um de: {options}; este formato escreve "{value}" como {use}',
+  'model.component.expectedLayoutFlowUse':
+    'esperava "none", "row", "column" ou "grid"; este formato escreve "{value}" como {use}',
+  'model.component.expectedSizeUse':
+    'esperava número maior ou igual a 0, "fill", "hug", "min-content", "max-content" ou "<número>%"; este formato escreve "{value}" como {use}',
+  'model.component.expectedSizingUse':
+    'esperava número maior ou igual a 0, "fill", "hug", "min-content" ou "max-content"; este formato escreve "{value}" como {use}',
   'model.component.expectedBoolean': 'esperava booleano',
   'model.component.expectedNumber': 'esperava número',
   'model.component.expectedNumberOrPercentage':
