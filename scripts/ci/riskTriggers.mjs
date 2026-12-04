@@ -52,6 +52,14 @@ const PATH_TRIGGERS = [
       '.claude/skills/queue-runner',
     ],
   },
+  {
+    id: 'session-spawner',
+    paths: [
+      '.agents/skills/session-spawner/',
+      '.claude/skills/session-spawner/',
+      '.claude/skills/session-spawner',
+    ],
+  },
   // Any change counts (decision 2): the script does not tell a rule from text.
   { id: 'docs/FLOW.md', path: 'docs/FLOW.md' },
   { id: 'docs/PROCESS.md', path: 'docs/PROCESS.md' },

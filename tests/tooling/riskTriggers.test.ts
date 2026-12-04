@@ -124,6 +124,8 @@ describe('riskTriggers.mjs (RS1)', () => {
     ['.agents/skills/supervisionar-fila/custo.py', 'supervisionar-fila'],
     ['.agents/skills/via-rapida/SKILL.md', 'via-rapida'],
     ['.agents/skills/queue-runner/SKILL.md', 'queue-runner'],
+    ['.agents/skills/session-spawner/SKILL.md', 'session-spawner'],
+    ['.claude/skills/session-spawner/SKILL.md', 'session-spawner'],
     ['.claude/skills/queue-runner/SKILL.md', 'queue-runner'],
     ['docs/WORKER-PROTOCOL.md', 'docs/WORKER-PROTOCOL.md'],
     ['scripts/ci/runnerAudit.mjs', 'scripts/ci/runnerAudit.mjs'],
@@ -153,6 +155,7 @@ describe('riskTriggers.mjs (RS1)', () => {
     'supervisionar-fila',
     'via-rapida',
     'queue-runner',
+    'session-spawner',
   ])('a change to the .claude/skills/%s symlink hits its trigger', (name) => {
     const link = `.claude/skills/${name}`;
     const full = path.join(repo, link);

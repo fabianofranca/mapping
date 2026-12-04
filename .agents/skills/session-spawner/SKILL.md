@@ -1,0 +1,82 @@
+---
+name: session-spawner
+description: Runs the session spawner of the fabianofranca/mapping development queue. The owner opens a chat from the app (Haiku, effort low, Auto) and sends `/session-spawner`; the chat names itself, registers with the queue coordinator and from then on only creates the successor of the coordinator or of the supervisor on request, so every successor is born at lineage 1. Use when the owner asks for the session spawner, or runs /session-spawner.
+compatibility: Requires git, gh (REST API via gh api) and Python 3 (to read the queue panel with painel.py); session actions are required. Primary queue state uses fabianofranca/mapping-queue. A harness without session actions or scheduled wake-ups can run a stage pinned to it, but cannot coordinate the queue.
+---
+
+# Session spawner
+
+This session does one thing: it creates the successor of the queue coordinator ([`implementar-fila`](../implementar-fila/SKILL.md)) or of the supervisor ([`supervisionar-fila`](../supervisionar-fila/SKILL.md)) when asked. Each successor created by the coordinator or by the supervisor itself goes one lineage level deeper (`lineage.depth`, limit 8); the owner opens this chat from the app, at depth 0, so what it creates is born at depth 1. It never talks to the owner except as written below, and it does nothing else.
+
+Run this chat on **Haiku, `effort: low`, in Auto mode**, opened from the app by the owner, who sends `/session-spawner`.
+
+### Harness mapping
+
+Portable actions used in this skill (vocabulary and fallbacks in [`docs/HARNESSES.md`](../../../docs/HARNESSES.md#portable-actions)):
+
+| Action            | Claude Code                                                                                                                   | Fallback                              |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| `read-session`    | `get_session` (without `session_id`: `session_context`, `lineage.depth`, `lineage.limit`, `used_tokens`, `external_metadata`) | None; required.                       |
+| `name-session`    | `set_session_title`                                                                                                           | None; the owner renames the chat.     |
+| `spawn-session`   | `create_session` (`source_url`, `source_revision`, `model`, `effort`, `title`, initial prompt)                                | None; required.                       |
+| `message-session` | `send_message` (to the queue coordinator, the sender of a request or the supervisor)                                          | None; required.                       |
+| `notify-owner`    | `PushNotification` (deferred: load with `ToolSearch`)                                                                         | None; the chat message is the notice. |
+| `load-tool`       | `ToolSearch`                                                                                                                  | No-op when tools are already loaded.  |
+
+## Start (once)
+
+1. `read-session` without `session_id`: keep this session's id, `lineage.depth`, `lineage.limit` and the autocompact threshold (`autocompact_state.threshold` of `external_metadata`, else `max_tokens`).
+2. `name-session`: `Queue — spawner · lineage <depth>/<limit>` (the title is in English, unlike the coordinator's `Fila — coordenador …`).
+3. **Only at depth 0.** With `lineage.depth > 0` this session does not register and ends with one line asking the owner to open it from the app: a spawner at depth `d` gives successors `d + 1`, and only 0 gives the 1/8 this skill exists for.
+
+## Registration
+
+The coordinator is the only writer of the panel's `state/`, so this session registers by asking it, and never writes the store.
+
+1. Attach `fabianofranca/mapping-queue` read-only, clone it into the scratchpad, `git switch main`, and run `python3 .agents/skills/implementar-fila/painel/painel.py roles <store>/state` from this repository's checkout.
+2. With `spawner` already this session's id, skip the request.
+3. Otherwise `message-session` to `roles.coordenador` with the single line `SPAWNER register <id>` (`<id>` = this session's id; the coordinator applies it only when the sender is `<id>`).
+4. With no coordinator registered, or the delivery failing: one line in the chat ("no queue coordinator to register with; run `/session-spawner` again once the queue runs") and end.
+5. The turn ends with one line: `Spawner ready: <id> at <depth>/<limit>`.
+
+## Accepted messages
+
+Act only on a message from another session whose first line is exactly `SPAWN coordenador <n> anterior=<id> args=<args>` or `SPAWN supervisor <n> anterior=<id>`, with `<n>` a positive integer, **and whose sender session id equals `anterior=`**: a coordinator or a supervisor asks only for its own successor (the peer-message marking carries the sender's id). Any other message, including a `SPAWN` from another sender: no reply, no action.
+
+## Args whitelist
+
+For the coordinator, `<args>` may hold only these tokens, space-separated, each at most once, copied verbatim as the requester wrote them (the copy rule of the session switch in `implementar-fila`):
+
+- `store=fabianofranca/mapping-queue`
+- `paralelo=<1-20>`
+- `phase-slots=<1-4>`
+- `sem-confirmar`
+- `mesclar=auto`
+
+The first token outside the list gets the reply `SPAWN recusado: <token>` and nothing is created. The supervisor's request carries no `args`.
+
+## Creation
+
+With the request accepted, `spawn-session` with the same message the old path sends, so both paths give the successor the same call:
+
+- coordinator: `source_url` `https://github.com/fabianofranca/mapping`, `source_revision` `main`, model `sonnet`, title `Fila — coordenador <n> · linhagem <depth + 1>/<limit>` (this session's `lineage.depth` and `lineage.limit`; plus ` · último da linhagem` when `depth + 1 + 2 > limit`; the successor sets its own title again), message **only** `/implementar-fila retomar anterior=<anterior> <args>`;
+- supervisor: the same `source_url` and `source_revision`, model `claude-opus-5-5`, effort `high`, title `Supervisor <n>`, message **only** `/supervisionar-fila retomar anterior=<anterior>`.
+
+Then `message-session` to the sender, one of:
+
+- `SPAWNED coordenador <n>: <id>`
+- `SPAWNED supervisor <n>: <id>`
+
+(`<id>` = the new session's id.) At most one session per request: a repeated kind and `<n>` gets the id already created, without creating another. A `spawn-session` error gets `SPAWN recusado: create_session <short reason>`, and the requester then takes its fallback at once, instead of waiting 15 minutes.
+
+## Small context
+
+No file reads, no git beyond the registration and the notice below, no subagents, no other tools.
+
+## Context notice
+
+After each `SPAWNED`, `read-session` without `session_id`. When `used_tokens` passes `min(300000, threshold − 80000)` (`threshold` = `autocompact_state.threshold` of `external_metadata`, else `max_tokens`; the same margin as the coordinator's and the supervisor's limits, so a 367 thousand threshold gives 287 thousand), say it **once**: `painel.py pull <store>` and `roles`, then `message-session` to `roles.supervisor`:
+
+`Spawner <id> above its context limit (<k> thousand): open a new chat (Haiku, effort low) and run /session-spawner.`
+
+With no supervisor registered, `notify-owner` with the same text. The spawner keeps serving until a new spawner registers (from then on nobody asks it).
