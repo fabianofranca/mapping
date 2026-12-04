@@ -88,6 +88,7 @@ Mapping is a web app to mark rectangular areas on images, organize them into lay
 | 76 | R84 — Project history from git | the shell with `git`, `unzip` and `jq` (it builds the repositories `historia-git` and `historia-raso`), `REPO/tests/fixtures/mapping-v1.json` and `REPO/examples/full-example.zip`, Playwright over CDP and the app; no MCP and no section 6; with its own visual pass | 45 min |
 | 77 | R85 — Review of a large proposal with components | the shell, `jq`, the `materialized-size` fixture, the MCP over stdio (section 6), Playwright over CDP and the app; times read in the page; no visual pass | 20 min |
 | 78 | R86 — Pinned drawing mode | `REPO/tests/fixtures/pinned-mode/` (the shell copies it and makes five edited copies with `jq`), the shell, ImageMagick, the MCP over stdio (section 6), Playwright over CDP and the app; no visual pass | 25 min |
+| 79 | R77 — A screen from an intent tree | the `tests/fixtures/materialized-size/`, `slots/` and `screen-libraries/` (`ui`, `blocks`) libraries (the shell copies them and writes the trees with `python3`), the shell, `jq`, ImageMagick, the MCP over stdio (section 6), Playwright over CDP and the app for R77.8 to R77.10; no visual pass | 25 min |
 | on demand | RP — Installed app (PWA), in the **on-demand scripts (manual)** | main version or preview (`https:`) and the installable app; only when the owner asks | 15 min |
 | on demand | RF — `index.html` over `file://` (formerly R0.5), in the **on-demand scripts (manual)** | shell with access to GitHub Pages and the computer's Chrome; only when the owner asks | 10 min |
 | on demand | RA — Close the tab in the middle of a save (formerly R6.2), in the **on-demand scripts (manual)** | the `principal` folder and a `tela2.png`; only when the owner asks | 10 min |
@@ -675,6 +676,11 @@ Also counted as a finding: noticeable slowness (more than a second to respond), 
 <!-- roteiros: R86 -->
 
 - R86 uses folders of its own (`pm`, the five `b1` to `b5` copies and the project `pmp`, built by the shell from `REPO/tests/fixtures/pinned-mode/`) and a work folder `W86`, the shell, `jq`, ImageMagick, the MCP client over stdio, Playwright over CDP and the app; the steps follow in sequence (R86.3 applies the library and adds the markings that R86.4 to R86.11 use) and depend on no other script. Without the MCP, mark R86.1, R86.2 and R86.9 "not executed (no MCP)".
+
+<!-- /roteiros -->
+<!-- roteiros: R77 -->
+
+- R77 uses its own project `tree-demo` in `ROOT`, copies of `REPO/tests/fixtures/materialized-size/`, `slots/` and `screen-libraries/ui/` and `blocks/` (the same copies as R75's, R79's and R78's, when they made them), the trees and batches that the shell writes in `S/scratch/` and in `W77`, a work folder `W77`, the shell, `python3`, ImageMagick (`compare`), the MCP client over stdio, Playwright over CDP and the app (R77.8 to R77.10). The steps follow in sequence (R77.1 to R77.7 only plan and draw; R77.8 applies the proposal that R77.9 and R77.10 read) and depend on no other script. Without the MCP, mark the whole script "not executed (no MCP)"; without the app, mark R77.8 to R77.10 "not executed (no app)".
 
 <!-- /roteiros -->
 <!-- roteiros: R62 -->
@@ -5850,6 +5856,126 @@ edit b5 carousel '.formatVersion = 3'
 | R86.11 | **What the disk keeps.** Close the project and reopen `ROOT/pmp` (**Recent projects**); select `C` and take its crop again; repeat the probes of R86.4. In the shell: `jq '[.markings[] \| select(has("drawingMode"))] \| length' "$ROOT/pmp/mapping.json"`; `jq -c '[.. \| objects \| select(has("indicatorMode")) \| .indicatorMode]' "$ROOT/pmp/mapping.json"`; `grep -rl '"drawingMode"' "$ROOT/pmp/specs"`. | **Screen:** the same probes after the reopen. **Disk:** the first command prints `0` (no marking carries a `drawingMode`); the second prints `["light"]` (the annotation stores only the field); the third lists `carousel.json` and `panel.json` (the pin lives in `specs/`). |
 
 The script has no visual pass (the probes cover the drawing). R86 leaves `pm`, `pmp` and the `b1` to `b5` copies in `ROOT` and the files in `W86`; no other script uses them.
+
+### R77 — A screen from an intent tree
+
+**What it covers:** the stage "Intent tree" (#3590, IT1 to IT4; MCP minor, project schema unchanged): the `create_tree` batch operation (a whole screen as a tree of types, values and children, with no geometry), its errors by node, its limits, its equality with the list of `create_marking` operations it replaces, and `get_tree`, the way back that reads a screen as the tree that creates it again. It runs on `materialized-size` (a `box` that holds `label`s), `slots` (a bar with two named slots) and the two shared screen libraries, `ui` and `blocks`. **Rule to check at the end:** a plan and a render write nothing, and a tree with a problem creates nothing.
+
+**Setup.** Section 6 done **before the script starts** (the test repository, `mapping-mcp.js` and `.mcp.json` with the roots and `--scratch scratch`). `ROOT` is the projects root (`design/mapeamentos`), `REPO` the Mapping clone, `S` the workspace with its `scratch/` folder and `W77` the script's work folder. The libraries `REPO/tests/fixtures/materialized-size/`, `REPO/tests/fixtures/slots/`, `REPO/tests/fixtures/screen-libraries/ui/` and `REPO/tests/fixtures/screen-libraries/blocks/` are copied to `ROOT` (skip a copy a previous script already made). Steps R77.8 to R77.10 also use Playwright over CDP and the app (`select_folder` for the picker, as in R58). Without the MCP, mark the whole script "not executed (no MCP)"; without the app, mark R77.8 to R77.10 "not executed (no app)". **The block runs only once, at the start;** to redo R77, close the project and delete `ROOT/tree-demo` first. The numbers in the steps (the cap of R77.4, the counts) are those of a local run of the built server.
+
+```bash
+export W77=<work folder>/r77 && mkdir -p "$W77/img" "$S/scratch"
+for l in materialized-size slots; do [ -d "$ROOT/$l" ] || cp -r "$REPO/tests/fixtures/$l" "$ROOT/$l"; done
+for l in ui blocks; do [ -d "$ROOT/$l" ] || cp -r "$REPO/tests/fixtures/screen-libraries/$l" "$ROOT/$l"; done
+mcp() { WS="$S" IMGDIR="$W77/img" node "$REPO/scripts/testing/mcp-stdio-client.mjs" "$1" -- "$REPO/dist-mcp/mapping-mcp.js" --root design/mapeamentos --scratch scratch; }
+# The trees (written in S/scratch/, where `file` reads them) and flat.py, which turns a tree into the list of `create_marking` operations (decision 9: the root with `container` and a `rect` at the tree's `at`, each child with `inside` and its `slot`).
+python3 - <<'PY'
+import json, os
+S = os.environ['S'] + '/scratch/'
+lab = lambda n, t: {"type": "materialized-size/label", "name": n, "values": {"text": t}}
+json.dump({"type": "materialized-size/box", "name": "Box", "as": "$box", "children": [lab("L1", "First"), lab("L2", "Second")]}, open(S + 'box.tree.json', 'w'))
+def big(extra=0):  # 1 + 9 + 90 + 900 = 1,000 nodes; extra = 1 gives 1,001
+    root = {"type": "materialized-size/box", "children": []}
+    for i in range(9):
+        mid = {"type": "materialized-size/box", "children": []}
+        for j in range(10):
+            mid["children"].append({"type": "materialized-size/box", "children": [{"type": "materialized-size/label", "values": {"text": f"t{i}.{j}.{k}"}} for k in range(10)]})
+        root["children"].append(mid)
+    root["children"] += [lab(None, "extra")] * extra
+    return root
+json.dump(big(), open(S + 'big.tree.json', 'w')); json.dump(big(1), open(S + 'over.tree.json', 'w'))
+node = {"type": "materialized-size/label", "values": {"text": "leaf"}}
+for _ in range(32): node = {"type": "materialized-size/box", "children": [node]}  # 33 levels
+json.dump(node, open(S + 'deep.tree.json', 'w'))
+member = lambda n, r: {"type": "ui/list-item", "values": {"title": n, "subtitle": r, "trailing": "chevron"}}
+json.dump({"type": "ui/screen", "children": [{"type": "ui/app-bar", "values": {"title": "Team"}}, {"type": "ui/column", "children": [{"type": "ui/search-field", "values": {"placeholder": "Search members"}}, member("Amara Okafor", "Owner"), member("Jonas Berg", "Designer"), member("Lucia Torres", "Engineer"), {"type": "ui/button", "values": {"label": "Invite member"}}]}]}, open(S + 'ui.tree.json', 'w'))
+entry = lambda m, d: {"type": "blocks/entry", "values": {"main": m, "detail": d}}
+json.dump({"type": "blocks/pane", "children": [{"type": "blocks/header", "values": {"heading": "Team"}}, {"type": "blocks/stack", "children": [entry("Amara Okafor", "Owner"), entry("Jonas Berg", "Designer"), entry("Lucia Torres", "Engineer"), {"type": "blocks/action", "values": {"caption": "Invite member"}}]}]}, open(S + 'blocks.tree.json', 'w'))
+open(S + 'flat.py', 'w').write('''import json, sys
+tree, container, x, y = json.load(open(sys.argv[1])), sys.argv[2], int(sys.argv[3]), int(sys.argv[4])
+ops = []
+def walk(node, parent, path):
+    alias = "$n" + path
+    op = {"op": "create_marking", "as": alias, "annotation": {"type": node["type"]}}
+    if node.get("values"): op["annotation"]["values"] = node["values"]
+    if node.get("name"): op["name"] = node["name"]
+    if parent is None: op["container"] = container; op["rect"] = {"x": x, "y": y, "width": 10, "height": 10}
+    else:
+        op["inside"] = parent
+        if node.get("slot"): op["slot"] = node["slot"]
+    ops.append(op)
+    for i, c in enumerate(node.get("children", [])): walk(c, alias, path + "_" + str(i))
+walk(tree, None, "")
+print(json.dumps(ops))
+''')
+PY
+# The batches. step1 is the batch of R77.1 (and of R77.8); `heads` is the start of a batch (the library and the container).
+cat > "$W77/mk77.py" <<'PY'
+import json, os, subprocess
+W, S = os.environ['W77'], os.environ['S'] + '/scratch/'
+tree = lambda f: json.load(open(S + f))
+flat = lambda f, c, x, y: json.loads(subprocess.check_output(['python3', S + 'flat.py', S + f, c, str(x), str(y)]))
+head = lambda spec, w, h, bg, n="A": [{"op": "apply_specialization", "file": spec}, {"op": "add_container", "name": n, "width": w, "height": h, "background": bg, "as": "$a"}]
+P = "tree-demo"
+step1 = head("materialized-size", 400, 300, "#FFFFFF") + [{"op": "create_tree", "container": "$a", "at": {"x": 20, "y": 20}, "tree": tree('box.tree.json')}]
+bad = {"type": "materialized-size/box", "as": "$bad", "children": [{"type": "materialized-size/nope"}, {"type": "materialized-size/label", "values": {"txt": "x"}}, {"type": "materialized-size/label", "children": [{"type": "materialized-size/label"}]}, {"type": "materialized-size/label", "rect": {"x": 0, "y": 0, "width": 5, "height": 5}}]}
+b = head("materialized-size", 400, 300, "#FFFFFF", "B")
+b[1]["as"] = "$b"
+b += [{"op": "create_tree", "container": "$b", "tree": bad}, {"op": "create_marking", "inside": "$bad", "annotation": {"type": "materialized-size/label"}}]
+c = lambda ops, tool="plan_changes", **k: {"name": tool, "args": {"project": P, "operations": ops, **k}}
+json.dump([{"name": "create_project", "args": {"path": P, "name": "Tree demo", "root": "design/mapeamentos"}}], open(W + '/c0.json', 'w'))
+json.dump([c(step1), c(b)], open(W + '/c1.json', 'w'))
+pin = lambda t, **k: {"type": "slots/pin", "values": {"label": t}, **k}
+bar = {"type": "slots/bar", "children": [pin("nav", slot="navigationIcon")] + [pin("a%d" % i, slot="actions") for i in range(4)]}
+bar2 = json.loads(json.dumps(bar)); bar2["children"][4]["slot"] = "nope"
+sl = lambda t: head("slots", 400, 200, "#FFFFFF", "C") + [{"op": "create_tree", "container": "$a", "tree": t}]
+json.dump([c(sl(bar)), c(sl(bar2))], open(W + '/c3.json', 'w'))
+bigf = lambda f: head("materialized-size", 6000, 4400, "#FFFFFF", "D") + [{"op": "create_tree", "container": "$a", "file": f}]
+two = [{"op": "apply_specialization", "file": "materialized-size"}]
+for n in ("D1", "D2"): two += [{"op": "add_container", "name": n, "width": 6000, "height": 4400, "background": "#FFFFFF", "as": "$" + n}, {"op": "create_tree", "container": "$" + n, "file": "big.tree.json"}]
+json.dump([c(bigf("big.tree.json")), c(bigf("over.tree.json")), c(bigf("deep.tree.json")), c(two, "propose_changes", title="Two big trees")], open(W + '/c4.json', 'w'))
+# R77.5 and R77.6: the three trees, built as a tree and as a list, and the two libraries from their file
+cases = {"box": ("materialized-size", "box.tree.json", 400, 300, 20, 20, "#FFFFFF"), "ui": ("ui", "ui.tree.json", 360, 800, 0, 0, {"$token": "surface"}), "blocks": ("blocks", "blocks.tree.json", 390, 844, 0, 0, "#FFFFFF")}
+c5, c6 = [], []
+for k, (spec, f, w, h, x, y, bg) in cases.items():
+    h_ = head(spec, w, h, bg)
+    for lab, ops in (("tree", h_ + [{"op": "create_tree", "container": "$a", "at": {"x": x, "y": y}, "tree": tree(f)}]), ("list", h_ + flat(f, "$a", x, y))):
+        c5.append({"name": "render_container", "args": {"project": P, "operations": ops, "ref": "$a"}, "save": f"{k}-{lab}.png"})
+    if k != "box":
+        byFile = h_ + [{"op": "create_tree", "container": "$a", "at": {"x": x, "y": y}, "file": f}]
+        c6 += [c(byFile), {"name": "render_container", "args": {"project": P, "operations": byFile, "ref": "$a"}, "save": f"{k}-file.png"}]
+json.dump(c5, open(W + '/c5.json', 'w')); json.dump(c6, open(W + '/c6.json', 'w'))
+json.dump([c(step1, "propose_changes", title="Tree")], open(W + '/c8.json', 'w'))
+# R77.9 and R77.10 need the reference of the container A (python3 mk77.py <ref of A>)
+import sys
+if len(sys.argv) > 1:
+    aref = sys.argv[1]
+    json.dump([{"name": "get_tree", "args": {"project": P, "ref": aref, "refs": True}}] + [{"name": "get_tree", "args": {"project": P, "operations": head(s, w, h, bg) + [{"op": "create_tree", "container": "$a", "at": {"x": 0, "y": 0}, "file": f}], "ref": "$a"}} for s, f, w, h, bg in (("ui", "ui.tree.json", 360, 800, {"$token": "surface"}), ("blocks", "blocks.tree.json", 390, 844, "#FFFFFF"))], open(W + '/c9.json', 'w'))
+    ed = {"type": "materialized-size/box", "name": "Box", "children": [{"type": "materialized-size/label", "name": "L1", "values": {"text": "First"}}, {"type": "materialized-size/label", "name": "L2", "values": {"text": "No members yet"}}]}
+    ops = [{"op": "add_container", "name": "A2", "width": 400, "height": 300, "background": "#FFFFFF", "variantOf": aref, "as": "$a2"}, {"op": "create_tree", "container": "$a2", "at": {"x": 20, "y": 20}, "tree": ed}]
+    json.dump([c(ops), {"name": "get_tree", "args": {"project": P, "operations": ops, "ref": "$a2"}}], open(W + '/c10.json', 'w'))
+PY
+python3 "$W77/mk77.py"
+mcp "$W77/c0.json"   # creates the project tree-demo (name "Tree demo")
+sha256sum "$ROOT/tree-demo/mapping.json" > "$W77/map.txt"; (cd "$S/scratch" && sha256sum * > "$W77/scratch.txt")
+```
+
+The rectangles of R77.8 are those of R58.1, which builds the same instances one by one. The time cap of R77.4 is three times the 4.9 s of a local run of the built server (15 s). If a test of IT1 to IT3 pinned another number, the test wins and the step says so.
+
+| Step | Action | Expected |
+| --- | --- | --- |
+| R77.1 | **One operation builds the tree.** In the stdio client, run `mcp "$W77/c1.json"` (two plans on `tree-demo`; the first is this step). The plan has `apply_specialization` of `materialized-size`, `add_container` `A` (400 × 300, `#FFFFFF`, `as` `$a`) and `create_tree` with `container` `$a`, `at` (20, 20) and the tree of `box.tree.json` inline. | **Response (first plan):** `valid` `true`, `operations` `3`, no `errors`, `issues.new` empty. `created` has the layer, the container, the three markings and their three annotations (8 entries), with the `node`s `tree`, `tree.children[0]` and `tree.children[1]`, the alias `$box` on the root and the Box as the `parent` of the two labels. The last `summary` line is `Create the tree "A › Box" (3 instances, 2 levels)`. |
+| R77.2 | **Every problem at once, by node, and nothing is created.** The second plan of `c1.json`: `add_container` `B` (`as` `$b`), a `create_tree` in `$b` whose root `box` (`as` `$bad`) has four children (a `materialized-size/nope`; a `label` with `values` `{ "txt": "x" }`; a `label` with a `label` child; a `label` with a `rect`), and then a `create_marking` with `inside` `$bad`. | **Response:** `valid` `false`; five `errors`: four with `op` `create_tree` and the `node`s `tree.children[0]` (`unknown-type`), `tree.children[1]` (`unknown-field`, `key` `txt`), `tree.children[2]` (`invalid-parent`) and `tree.children[3]` (`invalid-arguments`, and the message says a tree carries no geometry), and a fifth, `alias-unavailable` (`alias` `$bad`, `failedOperation` `2`), for the last operation. `created` has only the layer and the container `B`: no marking and no annotation. |
+| R77.3 | **Named slots, and a pending item stays pending.** Run `mcp "$W77/c3.json"`: `apply_specialization` of `slots`, `add_container` `C` and a `create_tree` of a `bar` with five `pin` children, the first with `slot` `navigationIcon` and the other four with `slot` `actions`; then the same batch with `slot` `nope` on the last child. | **First plan:** `valid` `true`; `changes.markings.created` is `6`; `issues.new` has one entry, `slot-full` (the slot `actions`, `max` `3`), with `op` `2` and `node` `tree.children[4]`; `warnings` has `ignored-argument` entries that carry a `node` and say the marking did not fit in the slot (`tree.children[2]`, `[3]` and `[4]`). **Second plan:** `valid` `false`, one error, `invalid-arguments` at `tree.children[4]`, and `detail.slots` lists `navigationIcon` and `actions`. |
+| R77.4 | **A tree from a file, and the limits.** Run `mcp "$W77/c4.json"` and read the time of each call on stderr (`time plan_changes <ms> ms`): `plan_changes` with `add_container` `D` (6000 × 4400) and `create_tree` with `file` `big.tree.json`; the same with `over.tree.json` and with `deep.tree.json`; then `propose_changes` with two containers and `big.tree.json` in each. In the shell: `ls "$ROOT/tree-demo/proposals" 2>&1`. | **`big`:** `valid` `true`, 1,000 markings in `created` (2,002 entries) and the call under **15 s** (4.9 s in the local run). **`over`:** `valid` `false`, `invalid-arguments`, `nodes` `1001`, `limit` `1000`. **`deep`:** `valid` `false`, `invalid-arguments`, `levels` `33`, `limit` `32`. **The proposal:** `valid` `false`, `proposed` `false`, one error `invalid-arguments` (`nodes` `1000`, `limit` `1000`: "the trees of the batch would have 2,000 nodes in all"). **Disk:** `ls` finds no `proposals` folder, or an empty one: no new folder. |
+| R77.5 | **The tree equals the list.** Run `mcp "$W77/c5.json"`: `render_container` of the new container with the tree's batch and again with the list `flat.py` writes, for `box.tree.json` (at 20, 20) and for each shared library's screen. In the shell: `cd "$W77/img"; for k in box ui blocks; do compare -metric AE $k-tree.png $k-list.png null: ; echo; done`. | `0` for the three pairs. |
+| R77.6 | **The two shared libraries.** Run `mcp "$W77/c6.json"`: for each, `plan_changes` with `apply_specialization` of its folder, `add_container` (`ui`: the ready-made Phone, 360 × 800 with the `surface` token; `blocks`: 390 × 844) and `create_tree` of its screen from the file, then `render_container` of that batch. Read the two drawings (`ui-file.png`, `blocks-file.png`). | **Response:** `valid` `true`, `issues.new` empty and one `created` marking per node (8 for `ui`, 7 for `blocks`). **Drawing:** the screen's sections come in the tree's order and none is over another: the title bar, then (`ui`) the search field, three rows with a chevron and the **Invite member** button, or (`blocks`) the heading, three rows and the **Invite member** button. The tester says what it sees in the report. |
+| R77.7 | **Nothing written by the plans and the renders.** In the shell: `sha256sum -c "$W77/map.txt"; (cd "$S/scratch" && sha256sum -c "$W77/scratch.txt")`; `ls "$ROOT/tree-demo"`. | `OK` for the `mapping.json`, and `OK` for every file of the scratch folder (the batches and trees are unchanged). `ls` lists `mapping.json` and `specs` (what `create_project` made) and no `proposals` folder. |
+| R77.8 | **Propose, apply in the app and read the disk.** Run `mcp "$W77/c8.json"` (`propose_changes`, title `Tree`, the batch of R77.1). In the app: `select_folder` `ROOT/tree-demo` (**Open folder**), **Review**, **Accept all changes**, **Apply accepted**, **Exit review**, wait for **Saved**. Read the markings from the disk with R58's reader (`python3 -c "import json;d=json.load(open('ROOT/tree-demo/mapping.json'));n={m['id']:m['name'] for m in d['markings']};[print(m['name'],m['rect']['x'],m['rect']['y'],m['rect']['width'],m['rect']['height'],'parent=',n.get(m['parentId'])) for m in d['markings']]"`). | **Response:** `valid` `true`, `proposed` `true`. **Disk:** `Box` 100 × 36 at (20, 20); `L1` (28, 28, 28 × 20) and `L2` (64, 28, 48 × 20), both with `parent= Box`. |
+| R77.9 | **The way back.** Read the reference of the container `A` (`get_project`, `containers`), run `python3 "$W77/mk77.py" <ref of A>` and then `mcp "$W77/c9.json"`: `get_tree` of the container `A` with `refs: true`; then, for each shared library, `get_tree` with the batch of R77.6 as `operations` and `ref` `$a`. | **`A`:** one tree, `container` `A`'s reference, `at` (20, 20), `nodes` `3`, an empty `omitted`; `tree` is R77.1's tree without the alias (the `box` has `name` `Box` and no `values`; each `label` has its `text` and its `name`); `refs` gives the three node paths (`tree`, `tree.children[0]`, `tree.children[1]`) and the references `list_markings` shows. **Each library:** `tree` equals the file's tree, `omitted` is empty and the response carries `preview` and `provisional` `true`. |
+| R77.10 | **Read, edit, create: a state of the screen.** Run `mcp "$W77/c10.json"` (it takes the `tree` of R77.9, changes `L2`'s `text` to `No members yet`, and plans `add_container` `A2` (400 × 300, `variantOf` the reference of `A`, `as` `$a2`) and `create_tree` of the edited tree at (20, 20); then `get_tree` with those `operations` and `ref` `$a2`). In the shell, read `revision` of `ROOT/tree-demo/mapping.json`. | **Plan:** `valid` `true`; `created` has the container and three markings. **`get_tree`:** returns the edited tree (`L2`'s `text` is `No members yet`, `omitted` empty). **Disk:** nothing was written: the `revision` is the one of R77.8. |
+
+R77 leaves `tree-demo`, `materialized-size`, `slots`, `ui` and `blocks` in `ROOT`, and its files in `W77` and `$S/scratch`; no other script uses them.
 
 ### On-demand scripts (manual)
 
