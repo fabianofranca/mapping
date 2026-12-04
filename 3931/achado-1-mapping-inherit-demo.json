@@ -1,0 +1,211 @@
+{
+  "schemaVersion": 29,
+  "revision": 3,
+  "app": "mapping",
+  "coordinateSystem": "image-pixels-exif-oriented",
+  "project": {
+    "id": "364f91c0-547e-4303-a224-95462f256048",
+    "name": "inherit-demo",
+    "createdAt": "2026-12-04T16:56:49.037Z",
+    "updatedAt": "2026-12-04T16:58:53.564Z"
+  },
+  "specializations": [
+    {
+      "id": "notes",
+      "version": 8,
+      "file": "specs/notes/notes.spec.json"
+    },
+    {
+      "id": "provide-inherit",
+      "version": 1,
+      "file": "specs/provide-inherit/provide-inherit.spec.json"
+    }
+  ],
+  "platformRepos": {},
+  "docRepos": {},
+  "pages": [
+    {
+      "id": "40f02420-4c3d-4dca-8e04-7ef885c43aa7",
+      "name": "Page 1"
+    }
+  ],
+  "layers": [
+    {
+      "id": "5009d310-19e7-40f8-a5f8-0e5a7c86f6e0",
+      "name": "Notes",
+      "color": "#F5C400",
+      "spec": {
+        "specId": "notes",
+        "layerId": "notes"
+      }
+    },
+    {
+      "id": "29ced7d9-4e68-44c9-b93d-1caeaf5e30f0",
+      "name": "Provide",
+      "color": "#2563EB",
+      "spec": {
+        "specId": "provide-inherit",
+        "layerId": "provide"
+      }
+    }
+  ],
+  "containers": [
+    {
+      "id": "71392a35-4afe-4185-9612-8de1baf3b4c8",
+      "name": "Screen",
+      "file": null,
+      "width": 440,
+      "height": 300,
+      "placement": {
+        "x": 0,
+        "y": 0,
+        "scale": 2.27272727273
+      },
+      "parentId": null,
+      "pageId": "40f02420-4c3d-4dca-8e04-7ef885c43aa7",
+      "markingColor": null,
+      "locked": false,
+      "source": null,
+      "background": "#FFFFFF"
+    }
+  ],
+  "markings": [
+    {
+      "id": "5eb41559-acab-45ec-9f0e-563fb7456c61",
+      "containerId": "71392a35-4afe-4185-9612-8de1baf3b4c8",
+      "parentId": null,
+      "pageId": null,
+      "name": "S",
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "width": 400,
+        "height": 160
+      },
+      "needsReview": false,
+      "locked": false,
+      "floating": false,
+      "source": null
+    },
+    {
+      "id": "b51841f6-e4ee-41d0-ae1e-bd328ac9620b",
+      "containerId": "71392a35-4afe-4185-9612-8de1baf3b4c8",
+      "parentId": "5eb41559-acab-45ec-9f0e-563fb7456c61",
+      "pageId": null,
+      "name": "A",
+      "rect": {
+        "x": 8,
+        "y": 8,
+        "width": 280,
+        "height": 56
+      },
+      "needsReview": false,
+      "locked": false,
+      "floating": false,
+      "source": null
+    },
+    {
+      "id": "cca9582c-dadb-4aeb-a25e-db24fdf089c3",
+      "containerId": "71392a35-4afe-4185-9612-8de1baf3b4c8",
+      "parentId": "5eb41559-acab-45ec-9f0e-563fb7456c61",
+      "pageId": null,
+      "name": "R",
+      "rect": {
+        "x": 8,
+        "y": 72,
+        "width": 24,
+        "height": 24
+      },
+      "needsReview": false,
+      "locked": false,
+      "floating": false,
+      "source": null
+    },
+    {
+      "id": "49380835-e918-49e1-8277-b7cfe62ab850",
+      "containerId": "71392a35-4afe-4185-9612-8de1baf3b4c8",
+      "parentId": null,
+      "pageId": null,
+      "name": "B",
+      "rect": {
+        "x": 0,
+        "y": 180,
+        "width": 280,
+        "height": 56
+      },
+      "needsReview": false,
+      "locked": false,
+      "floating": false,
+      "source": null
+    }
+  ],
+  "arrows": [],
+  "perspectives": [],
+  "arrivals": [],
+  "annotations": [
+    {
+      "id": "e2477b26-26f1-4e8e-bffc-ab40db1d7d68",
+      "markingId": "5eb41559-acab-45ec-9f0e-563fb7456c61",
+      "layerId": "29ced7d9-4e68-44c9-b93d-1caeaf5e30f0",
+      "name": null,
+      "parentAnnotationId": null,
+      "parentRole": null,
+      "type": {
+        "specId": "provide-inherit",
+        "typeId": "surface"
+      },
+      "values": {},
+      "entries": []
+    },
+    {
+      "id": "64da247f-e141-493d-87ea-af29f5968a47",
+      "markingId": "b51841f6-e4ee-41d0-ae1e-bd328ac9620b",
+      "layerId": "29ced7d9-4e68-44c9-b93d-1caeaf5e30f0",
+      "name": null,
+      "parentAnnotationId": null,
+      "parentRole": null,
+      "type": {
+        "specId": "provide-inherit",
+        "typeId": "list-item"
+      },
+      "values": {
+        "state": "skeleton",
+        "title": "Title"
+      },
+      "entries": []
+    },
+    {
+      "id": "4d2b890c-fcb3-4a0e-b073-a06058584c48",
+      "markingId": "cca9582c-dadb-4aeb-a25e-db24fdf089c3",
+      "layerId": "29ced7d9-4e68-44c9-b93d-1caeaf5e30f0",
+      "name": null,
+      "parentAnnotationId": null,
+      "parentRole": null,
+      "type": {
+        "specId": "provide-inherit",
+        "typeId": "radio"
+      },
+      "values": {
+        "state": "enabled"
+      },
+      "entries": []
+    },
+    {
+      "id": "d7e3f1ae-c3d8-4262-8c82-594c06228be3",
+      "markingId": "49380835-e918-49e1-8277-b7cfe62ab850",
+      "layerId": "29ced7d9-4e68-44c9-b93d-1caeaf5e30f0",
+      "name": null,
+      "parentAnnotationId": null,
+      "parentRole": null,
+      "type": {
+        "specId": "provide-inherit",
+        "typeId": "list-item"
+      },
+      "values": {
+        "state": "enabled",
+        "title": "Title"
+      },
+      "entries": []
+    }
+  ]
+}
