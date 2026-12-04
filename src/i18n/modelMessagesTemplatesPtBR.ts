@@ -509,6 +509,8 @@ export const templatePtBR: {
     '"{typeId}" exige dono, mas nenhum outro tipo o aceita como filho (só ele mesmo o lista em allowedChildren)',
   'model.spec.tokensShape': 'deve ser um objeto com modes e values',
   'model.spec.tokenKeyUnknown': 'chave desconhecida: {key}',
+  'model.spec.tokenKeyDtcg':
+    'chave desconhecida: {key}; isto parece um documento DTCG: converta com plan_tokens_import',
   'model.spec.tokenModesEmpty': 'deve ser uma lista com ao menos um modo',
   'model.spec.tokenModeInvalid': 'modo inválido; use [a-z0-9][a-z0-9-]*',
   'model.spec.tokenModeRepeated': 'modo "{mode}" repetido',
