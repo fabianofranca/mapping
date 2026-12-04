@@ -8,12 +8,7 @@
     "sha256": "7724c48c3abb496d98c4cb0d71005c14b2141296fe35c5d96c8efb2102c3dac0"
   },
   "dryRun": false,
-  "caseIds": [
-    "c1",
-    "c2",
-    "c3",
-    "c4"
-  ],
+  "caseIds": ["c1", "c2", "c3", "c4"],
   "agent": {
     "command": "claude -p --model sonnet --effort medium --output-format json --mcp-config {mcpConfig} --strict-mcp-config --setting-sources project --tools Read,Write,Edit,Glob,Grep,ListMcpResourcesTool,ReadMcpResourceTool --allowedTools mcp__mapping,mcp__design --permission-mode acceptEdits --no-session-persistence"
   },
