@@ -195,6 +195,21 @@ describe('paste on a materialized marking: into a slot (decision 4)', () => {
     expect(copyOf(project)[0]).toMatchObject({ parentId: 'B', slot: 'actions' });
   });
 
+  it('a child with no stored slot counts against the slot the placement gives it', () => {
+    // `N1` has no `slot`: with no geometry it is in `navigationIcon` (the first slot that accepts a pin, max 1).
+    const filled = fillSlot(scene(), 'navigationIcon', 1, 'N');
+    const loose: Project = {
+      ...filled,
+      markings: filled.markings.map((m) => {
+        if (m.id !== 'N1') return m;
+        return { ...m, slot: undefined };
+      }),
+    };
+    expect(getMarking(loose, 'N1').slot).toBeUndefined();
+    const project = paste(loose, ['P2'], onMarking('B'));
+    expect(copyOf(project)[0]).toMatchObject({ parentId: 'B', slot: 'actions' });
+  });
+
   it('every slot full: the copy goes beside the bar, not inside', () => {
     let p = fillSlot(scene(), 'navigationIcon', 1, 'N');
     p = fillSlot(p, 'actions', 3, 'A');

@@ -369,6 +369,19 @@ function rootTypes(p: Project, snapshot: CopySnapshot): string[] | null {
   return types;
 }
 
+/** The slot a child with no stored `slot` is in: the placement's pick for its type, with no geometry (as the layout reads it). */
+function unstoredSlot(
+  index: ReturnType<typeof projectIndex>,
+  slots: readonly PlacementSlot[],
+  childId: string,
+): string | undefined {
+  const drawn = (index.annotationsByMarking.get(childId) ?? []).find(
+    (a) => a.type !== null && a.values !== null,
+  );
+  const placed = slotForPlacement(slots, { typeId: drawn?.type?.typeId });
+  return placed.ok ? placed.id : undefined;
+}
+
 /** How many children each slot of `host` has and the last of each (a single slot is never stored on its children). */
 function slotChildren(
   p: Project,
@@ -376,11 +389,13 @@ function slotChildren(
   slots: readonly PlacementSlot[],
 ): { counts: Map<string, number>; last: Map<string, string> } {
   const sole = slots.length === 1 ? (slots[0] as PlacementSlot).id : undefined;
+  const index = projectIndex(p);
   const counts = new Map<string, number>();
   const last = new Map<string, string>();
-  for (const child of projectIndex(p).children.get(host.id) ?? []) {
-    const id = child.slot ?? sole;
-    if (id === undefined || child.decorative) continue;
+  for (const child of index.children.get(host.id) ?? []) {
+    if (child.decorative) continue;
+    const id = child.slot ?? sole ?? unstoredSlot(index, slots, child.id);
+    if (id === undefined) continue;
     counts.set(id, (counts.get(id) ?? 0) + 1);
     last.set(id, child.id);
   }
