@@ -53,6 +53,10 @@ export const historyEnUS = {
   'history.bar.lfsOne': '1 image is in Git LFS and not in this clone.',
   'history.bar.lfsMany': '{count} images are in Git LFS and not in this clone.',
   'history.editLocked': 'A past version is read-only.',
+  'history.carry.page': 'The page {name} is not in this version. The first page is open.',
+  'history.carry.perspective':
+    'The perspective {name} is not in this version. Full is open.',
+  'history.carry.selection': 'The selected item is not on this page in this version.',
 } as const;
 
 // portuguese-guard:begin pt-BR part of the bilingual module (decision 2 of #741)
@@ -102,5 +106,10 @@ export const historyPtBR: Record<keyof typeof historyEnUS, string> = {
   'history.bar.lfsOne': '1 imagem está no Git LFS e não neste clone.',
   'history.bar.lfsMany': '{count} imagens estão no Git LFS e não neste clone.',
   'history.editLocked': 'Uma versão passada é somente leitura.',
+  'history.carry.page':
+    'A página {name} não existe nesta versão. A primeira página está aberta.',
+  'history.carry.perspective':
+    'A perspectiva {name} não existe nesta versão. A Completa está aberta.',
+  'history.carry.selection': 'O item selecionado não está nesta página nesta versão.',
 };
 // portuguese-guard:end
