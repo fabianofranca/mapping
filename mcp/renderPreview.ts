@@ -53,7 +53,7 @@ import {
 } from './previewFonts';
 import { revisionReserve, toToolError } from './proposalRevise';
 import { newProposalReserveAt } from './proposalStore';
-import { resolveProposal, type ResolvedProposal } from './proposalRefs';
+import { parseProposalRef, resolveProposal, type ResolvedProposal } from './proposalRefs';
 import { renderContainer, renderMarking, type RenderOptions } from './renderImage';
 import type { ImageServer } from './imageServer';
 
@@ -441,6 +441,18 @@ async function previewBatch(
   };
 }
 
+/**
+ * The project the proposal's search starts from: the `project` the caller sent or, for a proposal code with no
+ * project of its own, the one of `ref` (so a code is not searched in every project). A proposal reference that
+ * names a project is checked against `ref` afterwards, and the mismatch is blamed on `ref`.
+ */
+function proposalProjectArg(args: OpenArgs): string | undefined {
+  if (args.project !== undefined) return args.project;
+  const own =
+    args.proposal === undefined ? null : parseProposalRef(args.proposal)?.project;
+  return own === null || own === undefined ? projectOfRef(args.ref) : undefined;
+}
+
 /** The item `ref` and the proposal must be in the same project (`project` was not sent, or it agrees with both). */
 async function checkProposalProject(
   roots: Roots,
@@ -465,11 +477,10 @@ export async function openPreview(
 ): Promise<Previewed> {
   const batch = await resolveOptionalOperations(roots, args);
   const name = await projectNameOf(roots, args);
-  // Only the `project` the caller sent goes to the proposal: a mismatch with `ref` is blamed on `ref` (below).
   const resolved =
     args.proposal === undefined
       ? undefined
-      : await resolveProposal(roots, args.proposal, args.project);
+      : await resolveProposal(roots, args.proposal, proposalProjectArg(args));
   if (resolved !== undefined) await checkProposalProject(roots, resolved, args.ref);
   if (resolved !== undefined && batch === undefined) {
     return previewProposal(roots, resolved);

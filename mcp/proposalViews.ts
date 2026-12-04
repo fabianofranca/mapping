@@ -356,9 +356,14 @@ const REVISE_HINT =
 const SUPERSEDE_HINT =
   'correct only what was rejected (and the conflicts) by reading the current project, and send with propose_changes and supersedes pointing to this proposal';
 
+/** The path as a shell word: as is when it is plain, else in single quotes (a folder with spaces still works when pasted). */
+function shellQuoted(path: string): string {
+  return /^[\w@%+=:,./-]+$/.test(path) ? path : `'${path.replaceAll("'", "'\\''")}'`;
+}
+
 /** What finishes a git merge: one `git add` of the project folder (its absolute real path works from any folder of the repository). */
 export function mergeAddText(folder: string): string {
-  return `git add ${folder} (the merged mapping.json, the proposal folder and the files the merge copied) and a commit`;
+  return `git add ${shellQuoted(folder)} (the merged mapping.json, the proposal folder and the files the merge copied) and a commit`;
 }
 
 /**

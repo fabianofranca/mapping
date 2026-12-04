@@ -637,6 +637,24 @@ describe('refusals', () => {
     }
   });
 
+  it('a proposal code with no project is searched only in the project of `ref`', async () => {
+    const other = join(base, 'outros');
+    const { id } = await propose(BATCH);
+    cpSync(dir, other, { recursive: true });
+    try {
+      // The same proposal exists in `outros`: a code read in every project would be ambiguous.
+      const reply = ok(
+        await call('render_container', {
+          ref: 'mapping://telas/i/bbbbbbbb',
+          proposal: id,
+        }),
+      );
+      expect(reply.image).toBeDefined();
+    } finally {
+      rmSync(other, { recursive: true, force: true });
+    }
+  });
+
   it('both operations and operationsFile is invalid-arguments', async () => {
     const reply = await call('render_container', {
       project: 'telas',

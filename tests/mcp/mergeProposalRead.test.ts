@@ -19,6 +19,7 @@ import {
   serializeProposal,
   type Project,
 } from '../../src/model';
+import { mergeAddText } from '../../mcp/proposalViews';
 import { encodePng, quadrants } from './images';
 import {
   acceptAllAndApply,
@@ -246,6 +247,14 @@ describe('a merge proposal over the MCP', () => {
       expect(names()).toEqual(folders);
       expect(readProposal(dir(), 'MERGES1').status).toBe(withdraw ? 'withdrawn' : 'open');
     }
+  });
+
+  it('a folder path with spaces or quotes is quoted so the git add can be pasted', () => {
+    expect(mergeAddText('/work/loja')).toMatch(/^git add \/work\/loja \(/);
+    expect(mergeAddText('/Users/Ana Silva/loja')).toMatch(
+      /^git add '\/Users\/Ana Silva\/loja' \(/,
+    );
+    expect(mergeAddText("/a/it's")).toMatch(/^git add '\/a\/it'\\''s' \(/);
   });
 
   it('withdraw_proposal works as usual', async () => {
