@@ -18,7 +18,11 @@ export const MODEL_PAGE = 'mapping-docs://MODEL.md';
 /** The hint codes and texts the measured server may put in a validation (decisions 4, 5 and 19). */
 const HINT_CODES = [
   'component.unknownKeyUse',
-  'component.foreignValue',
+  'component.unknownKeyUseEither',
+  'component.expectedOneOfUse',
+  'component.expectedLayoutFlowUse',
+  'component.expectedSizeUse',
+  'component.expectedSizingUse',
   'spec.tokenKeyDtcg',
 ];
 const HINT_TEXTS = [

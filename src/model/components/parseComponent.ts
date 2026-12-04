@@ -1761,6 +1761,7 @@ function checkNode(
     icon: ['name', 'color', 'strokeWidth', 'mirror'],
     component: ['id', 'values', 'provide', 'drawingMode'],
   };
+  const accepted = nodeKeys(type, extra);
   // children/layout on a node that is not a frame have their own message, instead of "unknown key"
   for (const key of ['children', 'layout']) {
     if (acceptsLayout(type) && key === 'layout') continue;
@@ -1782,7 +1783,8 @@ function checkNode(
       );
       continue;
     }
-    if (!isKnownKey(type, key, extra)) addUnknownKey(out, path, key, 'node', type);
+    if (!isKnownKey(type, key, extra))
+      addUnknownKey(out, path, key, 'node', type, accepted);
   }
 
   if ('name' in value && type !== 'icon')
@@ -2029,6 +2031,18 @@ function isKnownKey(
   if (type === 'repeat' && REPEAT_REJECTED_BASE_KEYS.includes(key)) return false;
   if (type === 'polyline' && POLYLINE_REJECTED_BASE_KEYS.includes(key)) return false;
   return BASE_KEYS.includes(key) || (extra[type]?.includes(key) ?? false);
+}
+
+/** The keys a node of `type` takes, for the hint of an unknown key (a repeat has no drawing of its own). */
+function nodeKeys(
+  type: string,
+  extra: Readonly<Record<string, readonly string[] | undefined>>,
+): string[] {
+  return [...BASE_KEYS, ...(extra[type] ?? [])].filter(
+    (key) =>
+      isKnownKey(type, key, extra) &&
+      !(type === 'repeat' && REPEAT_REJECTED_KEYS.includes(key)),
+  );
 }
 
 /** `overflow` (every node but `repeat`) and `childOverflow` (the slot): the literal `"intended"` (v4). */

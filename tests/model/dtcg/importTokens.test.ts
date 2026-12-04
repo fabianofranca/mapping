@@ -235,6 +235,45 @@ describe('merging into the library', () => {
     expect(report.kept).toBe(1);
   });
 
+  it('drops a replacement that would break a token the library already has, and keeps the library one', () => {
+    const heading = {
+      family: 'Inter',
+      size: 20,
+      weight: 600,
+      lineHeight: 1.2,
+      letterSpacing: 0,
+    };
+    const current = {
+      values: { heading, 'heading-size': { $token: 'heading.size' }, other: 7 },
+    };
+    const { values, report } = done(
+      importTokens(current, [
+        doc({
+          heading: { $type: 'number', $value: 4 },
+          extra: { $type: 'number', $value: 1 },
+        }),
+      ]),
+    );
+    expect(values.heading).toEqual(heading);
+    expect(valueOf(values, 'extra')).toBe(1);
+    expect(report.replaced).toEqual([]);
+    expect(report.kept).toBe(3);
+    expect(report.dropped).toEqual([
+      {
+        path: 'heading',
+        reason: expect.stringContaining('heading-size') as unknown as string,
+      },
+    ]);
+  });
+
+  it('still refuses when the library had the problem before the import', () => {
+    const result = importTokens({ values: { bad: { $token: 'missing' } } }, [
+      doc({ extra: { $type: 'number', $value: 1 } }),
+    ]);
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.code).toBe('invalid-arguments');
+  });
+
   it('refuses an axis the library declares with other entries', () => {
     const result = importTokens(
       { axes: { theme: ['light', 'dark', 'sepia'] }, values: {} },
@@ -373,6 +412,47 @@ describe('the reader', () => {
     expect(valueOf(values, 'two-b')).toBe(3);
     expect(valueOf(values, 'x')).toBe(1);
     expect(report.dropped.map((d) => d.reason)).toContain('$extends makes a cycle');
+  });
+
+  it('drops an $extends that names one of its own ancestors instead of overflowing the stack', () => {
+    const { values, report } = done(
+      importTokens(undefined, [
+        doc({ a: { b: { $extends: '{a}', x: { $value: 1, $type: 'number' } } } }),
+      ]),
+    );
+    expect(valueOf(values, 'x')).toBe(1);
+    expect(report.dropped.map((d) => d.reason)).toContain('$extends makes a cycle');
+  });
+
+  it('drops a cycle that goes through two groups and a child', () => {
+    const { values, report } = done(
+      importTokens(undefined, [
+        doc({
+          a: { x: { $extends: '{b}', n: { $value: 1, $type: 'number' } } },
+          b: { y: { $extends: '{a}', m: { $value: 2, $type: 'number' } } },
+        }),
+      ]),
+    );
+    expect(valueOf(values, 'a-x-n')).toBe(1);
+    expect(valueOf(values, 'b-y-m')).toBe(2);
+    expect(report.dropped.map((d) => d.reason)).toContain('$extends makes a cycle');
+  });
+
+  it('resolves an alias to the $root token of a group, in curly and pointer form', () => {
+    const { values, report } = done(
+      importTokens(undefined, [
+        doc({
+          color: {
+            accent: { $root: { $type: 'color', $value: '#ff0000' } },
+            link: { $type: 'color', $value: '{color.accent.$root}' },
+            ptr: { $type: 'color', $value: { $ref: '#/color/accent/$root' } },
+          },
+        }),
+      ]),
+    );
+    expect(valueOf(values, 'link')).toEqual({ $token: 'accent' });
+    expect(valueOf(values, 'ptr')).toEqual({ $token: 'accent' });
+    expect(report.dropped).toEqual([]);
   });
 
   it('takes the type of the group, and the $type of the token over it', () => {

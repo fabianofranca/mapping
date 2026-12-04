@@ -1,6 +1,7 @@
 // The import's tokens put into the library's `tokens`, and the library's own check run on the result until
 // it passes (decisions 14 and 15 of #3088): a token the check refuses is dropped with the check's message,
-// and so is what aliases it. Pure, no browser or Node API.
+// and so is what aliases it; an imported token whose replacement breaks a token the library already had is
+// dropped too, and the library's own comes back. Pure, no browser or Node API.
 
 import type { z } from 'zod';
 import { BUILTIN_TOKENS } from '../components/tokens';
@@ -80,21 +81,31 @@ function checkIssues(tokens: TokensJson): Issue[] {
   return issues;
 }
 
-/** The token each problem is at (the first problem of each), or the first problem outside the import. */
+/** The name of the token a problem is at, when it is at a named value. */
+function tokenOf(issue: Issue): string | undefined {
+  const name =
+    issue.path[0] === 'tokens' && issue.path[1] === 'values' ? issue.path[2] : undefined;
+  return typeof name === 'string' ? name : undefined;
+}
+
+/**
+ * The first problem of each imported token, and of each token the library already had (a replacement can break
+ * one that aliases it); or the first problem that is at neither.
+ */
 function attribute(
   issues: readonly Issue[],
   imported: ReadonlyMap<string, Imported>,
-): { bad: Map<string, string> } | { outside: Issue } {
+): { bad: Map<string, string>; library: Map<string, Issue> } | { outside: Issue } {
   const bad = new Map<string, string>();
+  const library = new Map<string, Issue>();
   for (const issue of issues) {
-    const name =
-      issue.path[0] === 'tokens' && issue.path[1] === 'values'
-        ? issue.path[2]
-        : undefined;
-    if (typeof name !== 'string' || !imported.has(name)) return { outside: issue };
-    if (!bad.has(name)) bad.set(name, issue.message);
+    const name = tokenOf(issue);
+    if (name === undefined) return { outside: issue };
+    if (!imported.has(name)) {
+      if (!library.has(name)) library.set(name, issue);
+    } else if (!bad.has(name)) bad.set(name, issue.message);
   }
-  return { bad };
+  return { bad, library };
 }
 
 /** The names an entry points to with `$token` (`name` or `name.field`, anywhere inside it). */
@@ -149,6 +160,45 @@ function dropDangling(state: State, gone: ReadonlyMap<string, string>): void {
   }
 }
 
+/** The imported tokens a token reaches through its aliases (the library's own tokens followed), in order. */
+function reachedImports(state: State, name: string): string[] {
+  const { values } = build(state.current, state.plan, state.imported);
+  const seen = new Set([name]);
+  const queue = [name];
+  const found: string[] = [];
+  for (const at of queue) {
+    for (const ref of referencesOf(values[at])) {
+      if (seen.has(ref)) continue;
+      seen.add(ref);
+      queue.push(ref);
+      if (state.imported.has(ref)) found.push(ref);
+    }
+  }
+  return found;
+}
+
+/** The imported token whose replacement breaks the library's token `name`: leaving it out clears the problem. */
+function culprit(state: State, name: string): string | undefined {
+  return reachedImports(state, name).find((candidate) => {
+    const imported = new Map(state.imported);
+    imported.delete(candidate);
+    return !checkIssues(build(state.current, state.plan, imported)).some(
+      (issue) => tokenOf(issue) === name,
+    );
+  });
+}
+
+/** Drops the imported token that breaks a token of the library; the problem outside any import's reach is returned. */
+function dropBreaking(state: State, library: Map<string, Issue>): Issue | undefined {
+  const [name, issue] = library.entries().next().value as [string, Issue];
+  const blamed = culprit(state, name);
+  if (blamed === undefined) return issue;
+  const path = state.imported.get(blamed)?.path ?? blamed;
+  drop(state, blamed, `breaks the library's ${name}: ${issue.message}`);
+  dropDangling(state, new Map([[blamed, path]]));
+  return undefined;
+}
+
 /** One round: drops what the check refuses (and what points to it); `false` when the check passes. */
 function round(state: State): { more: boolean } | { outside: Issue } {
   const issues = checkIssues(build(state.current, state.plan, state.imported));
@@ -161,6 +211,11 @@ function round(state: State): { more: boolean } | { outside: Issue } {
     drop(state, name, message);
   }
   dropDangling(state, gone);
+  // What the library's own tokens suffer waits until the imported ones are right: dropping those may cure it.
+  if (found.bad.size === 0) {
+    const outside = dropBreaking(state, found.library);
+    if (outside !== undefined) return { outside };
+  }
   return { more: true };
 }
 

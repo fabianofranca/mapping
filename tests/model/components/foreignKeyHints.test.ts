@@ -226,6 +226,51 @@ describe('the hint does not promise what the object refuses', () => {
     expect(issue.message).toBe('unknown key: spacing; this format uses gap');
   });
 
+  it.each([
+    ['clipContent on a text node', 'text', 'clipContent', 'a text refuses clip'],
+    ['backdropFilter on an ellipse', 'ellipse', 'backdropFilter', 'only frame and rect'],
+    ['backdropFilter on a text node', 'text', 'backdropFilter', 'only frame and rect'],
+    ['paddingFromBaseline on a frame', 'frame', 'paddingFromBaseline', 'text only'],
+    ['background on a repeat', 'repeat', 'background', 'a repeat has no fill'],
+    [
+      'borderRadius on a polyline',
+      'polyline',
+      'borderRadius',
+      'a polyline has no corners',
+    ],
+    ['borderRadius on a repeat', 'repeat', 'borderRadius', 'a repeat has no corners'],
+    ['strokeAlign on a component node', 'component', 'strokeAlign', 'no stroke there'],
+    ['strokeAlign on a repeat', 'repeat', 'strokeAlign', 'a repeat has no stroke'],
+  ])('%s is not told to use a key the node refuses (%s)', (_name, type, key) => {
+    const node: Raw =
+      type === 'repeat'
+        ? { type, field: 'items', template: { type: 'frame', children: [] } }
+        : type === 'component'
+          ? { type, id: 'other' }
+          : type === 'text'
+            ? { type, text: 'a' }
+            : type === 'frame'
+              ? { type, children: [] }
+              : { type };
+    const issue = issuesOf(frame({ children: [{ ...node, [key]: 'x' }] })).find(
+      (i) => i.path === `template.children[0].${key}`,
+    );
+    expect(issue?.message).toBe(`unknown key: ${key}`);
+  });
+
+  it.each([
+    ['frame', { type: 'frame', children: [] }, 'clipContent', 'clip'],
+    ['rect', { type: 'rect' }, 'backdropFilter', 'backdropBlur'],
+    ['text', { type: 'text', text: 'a' }, 'paddingFromBaseline', 'baselinePadding'],
+    ['rect', { type: 'rect' }, 'borderRadius', 'cornerRadius'],
+    ['rect', { type: 'rect' }, 'strokeAlign', 'stroke.align'],
+  ])('a %s still gets the hint for %s', (_type, node, key, use) => {
+    const issue = issuesOf(frame({ children: [{ ...node, [key]: 'x' }] })).find(
+      (i) => i.path === `template.children[0].${key}`,
+    );
+    expect(issue?.message).toBe(`unknown key: ${key}; this format uses ${use}`);
+  });
+
   it('no name points to more than two keys', () => {
     for (const entry of KEY_EQUIVALENTS)
       for (const name of entry.foreign)

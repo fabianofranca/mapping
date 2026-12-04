@@ -16,3 +16,11 @@ Final version: `0.99.0` (the next free minor over `main` `0.98.0`; no other open
 
 - The component validation names the equivalent: a key from another vocabulary now reads `unknown key: justifyContent; this format uses layout.justify` (`component.unknownKeyUse`), and a foreign value reads `…; this format writes "flex-start" as start` (`component.expectedOneOfUse` and its siblings). The same texts come out in pt-BR.
 - The `dist/index.html` ceiling went up 16 KiB, from 3145728 to 3162112, by the budget rule; above the limits, ceiling `bug` #3944 for the owner to review.
+
+## Corrigido
+
+- `plan_tokens_import` no longer overflows the stack on a group whose `$extends` names one of its own ancestors: the `$extends` is dropped as a cycle and reported.
+- `plan_tokens_import` resolves an alias to the `$root` token of a group (`{color.accent.$root}`); before, the token that used it was dropped with `alias target not found`.
+- `plan_tokens_import` no longer refuses the whole import when a replaced token breaks a token the library already has (a field alias such as `heading.size` whose `heading` the import turns into a number): the replacement is dropped, with a reason that names the library's token, and the library's own token stays.
+- The hint on a key from another vocabulary no longer names a key the node refuses (`clipContent` on a `text` node, `backdropFilter` on an `ellipse`, `background` on a `repeat`, `strokeAlign` on a `component` node): the plain `unknown key` message stays, so the author is not sent to a second error.
+- The discovery measurement counts the real hint codes (`component.expectedOneOfUse`, `component.expectedLayoutFlowUse`, `component.expectedSizeUse`, `component.expectedSizingUse` and `component.unknownKeyUseEither`) instead of one that is never emitted.

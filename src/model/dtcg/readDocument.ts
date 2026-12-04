@@ -194,7 +194,10 @@ function extendedGroup(
   if (target === undefined || node === undefined)
     return drop('the $extends does not point to a group');
   const here = [...chain, dotted(path)];
-  if (here.includes(dotted(target))) return drop('$extends makes a cycle');
+  // A group that extends one of its own ancestors contains itself; one met again while it is resolved is a loop.
+  const ownAncestor = target.every((segment, index) => segment === path[index]);
+  if (ownAncestor || chain.includes(dotted(path)) || here.includes(dotted(target)))
+    return drop('$extends makes a cycle');
   return resolveGroup(node, target, typeAt(env.root, target), here, env);
 }
 

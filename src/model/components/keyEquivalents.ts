@@ -842,8 +842,8 @@ function reach(
  * The format's key for a foreign name written in an object: the path from that object
  * (`layout.justify` on a node, `justify` inside `layout`), one entry per row when two
  * rows have the name. Empty when the name is no row's foreign name there. `accepts` are
- * the keys the written object takes (a `none` layout takes three): a key of that object that it
- * would refuse is not suggested.
+ * the keys the written object takes (a `none` layout takes three, a text no `clip`): a key of that
+ * object that it would refuse is not suggested, and neither is a path into an object (`stroke.`) it has no key for.
  */
 export function keyUses(
   written: KeyPlace,
@@ -857,8 +857,13 @@ export function keyUses(
     const prefix = places.get(entry.at);
     if (prefix === undefined || !entry.foreign.includes(key)) continue;
     if (entry.key === key && entry.at === written) continue;
-    // A key of the written object itself is only suggested when that object takes it.
-    if (prefix === '' && accepts !== undefined && !accepts.includes(entry.key)) continue;
+    // A key of the written object itself is only suggested when that object takes it, and a key of an object
+    // inside it (`stroke.align`) only when that object is one the written object takes.
+    if (
+      accepts !== undefined &&
+      !accepts.includes(prefix === '' ? entry.key : prefix.slice(0, -1))
+    )
+      continue;
     const use = `${prefix}${entry.key}`;
     if (!uses.includes(use)) uses.push(use);
   }

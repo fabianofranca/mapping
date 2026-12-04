@@ -78,17 +78,23 @@ export function referenceSegments(value: unknown): string[] | undefined {
   return text === undefined || text === '' ? undefined : text.split('.');
 }
 
+/** The path of the token an alias names: a `$root` token has the path of its group, so the `$root` step goes. */
+const tokenPath = (path: string): string => {
+  const kept = path.split('.').filter((segment) => segment !== '$root');
+  return kept.length === 0 ? path : kept.join('.');
+};
+
 /** `{ path }` for an alias, `{ reason }` for a `$ref` that is not a pointer to a token, none for another value. */
 function readAlias(value: unknown): { path: string } | { reason: string } | undefined {
   if (typeof value === 'string') {
     const inner = CURLY.exec(value.trim())?.[1];
-    return inner === undefined ? undefined : { path: inner };
+    return inner === undefined ? undefined : { path: tokenPath(inner) };
   }
   if (!isObject(value) || typeof value.$ref !== 'string') return undefined;
   const path = pointerPath(value.$ref);
   return path === undefined
     ? { reason: `pointer "${value.$ref}" does not point to a token` }
-    : { path };
+    : { path: tokenPath(path) };
 }
 
 // ---- scalars ---------------------------------------------------------------------------------------

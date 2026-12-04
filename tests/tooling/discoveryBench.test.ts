@@ -301,7 +301,11 @@ describe('metrics.mjs over recorded logs', () => {
           { valid: false, errors: [stuck] },
           {
             valid: false,
-            errors: [{ ...stuck, code: 'component.foreignValue', message: 'x' }],
+            errors: [{ ...stuck, code: 'component.expectedSizeUse', message: 'x' }],
+          },
+          {
+            valid: false,
+            errors: [{ ...stuck, code: 'component.unknownKeyUseEither', message: 'y' }],
           },
           { valid: true, warnings: [{ message: 'looks like a DTCG document' }] },
         ]),
@@ -309,12 +313,14 @@ describe('metrics.mjs over recorded logs', () => {
     );
     const hints = m.hintsReceived(calls);
     expect(hints['component.unknownKeyUse']).toBe(1);
-    expect(hints['component.foreignValue']).toBe(1);
+    expect(hints['component.expectedSizeUse']).toBe(1);
+    expect(hints['component.unknownKeyUseEither']).toBe(1);
     expect(hints['looks like a DTCG document']).toBe(1);
     expect(hints['; this format uses']).toBe(1);
     expect(m.errorsByCode(calls)).toEqual({
       'component.unknownKeyUse': 1,
-      'component.foreignValue': 1,
+      'component.expectedSizeUse': 1,
+      'component.unknownKeyUseEither': 1,
     });
   });
 

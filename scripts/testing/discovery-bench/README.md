@@ -23,7 +23,8 @@ Per case, three parts:
 - **where it got stuck** (reported, not scored, read from the logs by `metrics.mjs`): the resources read and their
   order, whether `mapping-docs://MODEL.md` was read first, the `validate_library` rounds, each path that kept the same
   problem (file, path and code) for three rounds in a row, the hints received (the codes `component.unknownKeyUse`,
-  `component.foreignValue` and `spec.tokenKeyDtcg`, and the texts `; this format uses`, `; this format writes` and
+  `component.unknownKeyUseEither`, `component.expectedOneOfUse`, `component.expectedLayoutFlowUse`,
+  `component.expectedSizeUse`, `component.expectedSizingUse` and `spec.tokenKeyDtcg`, and the texts `; this format uses`, `; this format writes` and
   `looks like a DTCG document`), the tool errors by code, whether `plan_tokens_import` was used, the time and the cost.
 
 ## The cases
