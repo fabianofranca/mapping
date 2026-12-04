@@ -5,3 +5,7 @@
 - Records opened with the epic; each phase adds its own item.
 
 ## Alterado
+
+## Corrigido
+
+- A change to one library's tokens or fonts lays out again the markings of other libraries that read them (a token named through `$tokenNamed`, or a font family).

@@ -105,11 +105,7 @@ export function* layoutChangedSteps(
   beforeCatalog?: ComponentCatalog,
 ): LayoutSteps {
   const roots = [
-    ...layoutDelta(
-      before,
-      after,
-      beforeCatalog === undefined ? undefined : { before: beforeCatalog, after: catalog },
-    ),
+    ...layoutDelta(before, after, { before: beforeCatalog, after: catalog }),
   ];
   if (roots.length === 0) return { project: after, warnings: [] };
   const noneOffsets = plainNoneOffsets(before, after, catalog, measure, roots);
@@ -123,7 +119,8 @@ export function* layoutChangedSteps(
  * Lays out only the trees whose inputs changed between `before` (laid out) and `after`, in full: the result
  * equals `layoutTrees(after)` of those trees. With `beforeCatalog` (the catalog `before` was laid out with), a library
  * whose specialization changed lays out only the trees of the types its new version changes (stage #3883); without it,
- * every tree of that library. A child of a plain `none` slot keeps its offset from the slot box
+ * every tree of that library. Either way, a change to a library's `tokens` or `fonts` also lays out the trees of the
+ * other libraries that read them (stage #2966). A child of a plain `none` slot keeps its offset from the slot box
  * (decision 16), read from `before`. The same `Project` when no tree changed.
  */
 export function layoutChanged(
