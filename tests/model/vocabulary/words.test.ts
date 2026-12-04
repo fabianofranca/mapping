@@ -37,7 +37,7 @@ describe('VOCABULARY', () => {
     const roles = VOCABULARY.filter((g) => g.kind === 'role').map((g) => g.id);
     expect(roles).toEqual(ACCESSIBILITY_ROLES.filter((r) => r !== 'none'));
   });
-  it('has the four kinds with the listed groups', () => {
+  it('has the kinds with the listed groups', () => {
     const ids = (kind: string) =>
       VOCABULARY.filter((g) => g.kind === kind).map((g) => g.id);
     expect(ids('emphasis')).toEqual(['high', 'medium', 'low']);
@@ -45,7 +45,7 @@ describe('VOCABULARY', () => {
     expect(ids('token')).toEqual(['spacing', 'type']);
   });
   it('writes every term folded and singular, and no term repeats inside a kind', () => {
-    for (const kind of ['role', 'emphasis', 'field', 'token']) {
+    for (const kind of ['role', 'component', 'emphasis', 'field', 'token']) {
       const seen = new Set<string>();
       for (const g of VOCABULARY.filter((x) => x.kind === kind)) {
         for (const term of g.terms) {
@@ -66,6 +66,8 @@ describe('VOCABULARY', () => {
       'action',
       'cta',
       'call to action',
+      'fab',
+      'floating action',
     ]);
     expect(terms('role', 'link')).toEqual(['link', 'hyperlink']);
     expect(terms('role', 'checkbox')).toEqual(['checkbox', 'check box']);
@@ -79,6 +81,7 @@ describe('VOCABULARY', () => {
       'text area',
       'input',
       'field',
+      'text entry',
     ]);
     expect(terms('role', 'searchbox')).toEqual([
       'search',
@@ -87,7 +90,11 @@ describe('VOCABULARY', () => {
       'search box',
       'search input',
     ]);
-    expect(terms('role', 'tab')).toEqual(['tab']);
+    expect(terms('role', 'tab')).toEqual([
+      'tab',
+      'segmented control',
+      'segmented button',
+    ]);
     expect(terms('role', 'menuitem')).toEqual(['menu item']);
     expect(terms('role', 'option')).toEqual(['option', 'dropdown item', 'select item']);
     expect(terms('role', 'image')).toEqual([
@@ -100,7 +107,13 @@ describe('VOCABULARY', () => {
       'thumbnail',
     ]);
     expect(terms('role', 'heading')).toEqual(['heading', 'headline', 'title']);
-    expect(terms('role', 'dialog')).toEqual(['dialog', 'modal', 'popup']);
+    expect(terms('role', 'dialog')).toEqual([
+      'dialog',
+      'modal',
+      'popup',
+      'sheet',
+      'bottom sheet',
+    ]);
     expect(terms('role', 'navigation')).toEqual([
       'navigation',
       'nav',
@@ -110,6 +123,9 @@ describe('VOCABULARY', () => {
       'navigation rail',
       'drawer',
       'sidebar',
+      'bottom navigation',
+      'bottom bar',
+      'side navigation',
     ]);
     expect(terms('role', 'progressbar')).toEqual([
       'progress',
@@ -117,6 +133,9 @@ describe('VOCABULARY', () => {
       'progress indicator',
       'spinner',
       'loader',
+      'loading',
+      'loading indicator',
+      'activity indicator',
     ]);
     expect(terms('emphasis', 'high')).toEqual([
       'primary',

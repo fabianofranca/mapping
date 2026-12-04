@@ -160,4 +160,5 @@ export * from './formatApply';
 export * from './formatValues';
 export * from './imageExport';
 export * from './vocabulary';
+export * from './typeProfile';
 export * from './design';
