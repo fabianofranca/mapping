@@ -57,6 +57,12 @@ export const historyEnUS = {
   'history.carry.perspective':
     'The perspective {name} is not in this version. Full is open.',
   'history.carry.selection': 'The selected item is not on this page in this version.',
+  // Restoring a version as a proposal (stage #3229, GR1)
+  'history.restore.title': 'Restore {hash} · {subject}',
+  'history.restore.description': 'Restored from commit {hash} ({date}, {author}).',
+  'history.restore.descriptionNoAuthor': 'Restored from commit {hash} ({date}).',
+  'history.restore.descriptionUnreadable':
+    'The image {file} could not be read at that commit, so it was not restored.',
 } as const;
 
 // portuguese-guard:begin pt-BR part of the bilingual module (decision 2 of #741)
@@ -111,5 +117,10 @@ export const historyPtBR: Record<keyof typeof historyEnUS, string> = {
   'history.carry.perspective':
     'A perspectiva {name} não existe nesta versão. A Completa está aberta.',
   'history.carry.selection': 'O item selecionado não está nesta página nesta versão.',
+  'history.restore.title': 'Restaurar {hash} · {subject}',
+  'history.restore.description': 'Restaurado do commit {hash} ({date}, {author}).',
+  'history.restore.descriptionNoAuthor': 'Restaurado do commit {hash} ({date}).',
+  'history.restore.descriptionUnreadable':
+    'A imagem {file} não pôde ser lida nesse commit e não foi restaurada.',
 };
 // portuguese-guard:end
