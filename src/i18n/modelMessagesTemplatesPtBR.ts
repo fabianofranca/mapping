@@ -19,6 +19,7 @@ export const templatePtBR: {
   'model.library.specAmbiguous':
     'há {count} especializações no pacote ({files}): indique qual validar',
   'model.library.paramOutsideSignature': 'parâmetro fora da ficha: "{name}"',
+  'model.library.ignoreOutsideSignature': 'nome de ignore fora da ficha: "{name}"',
   'model.library.slotNotInComponent': 'slot não existe no componente: {id}',
   'model.library.slotParameterRepeated':
     'dois slots mapeiam para o mesmo parâmetro "{parameter}": {first} e {second}',

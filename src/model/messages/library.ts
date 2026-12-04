@@ -17,6 +17,7 @@ export const libraryMessages = {
   'library.specAmbiguous':
     'there are {count} specializations in the package ({files}): say which one to validate',
   'library.paramOutsideSignature': 'parameter outside the signature: "{name}"',
+  'library.ignoreOutsideSignature': 'ignore name not in the sheet: "{name}"',
   'library.slotNotInComponent': 'slot does not exist in the component: {id}',
   'library.slotParameterRepeated':
     'two slots map to the same parameter "{parameter}": {first} and {second}',
