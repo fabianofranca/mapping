@@ -89,4 +89,21 @@ describe('scripts/testing/library-update-project.mjs', () => {
       ).toThrow();
     }
   });
+
+  it('prints the usage, and writes nothing, when --root is missing', () => {
+    const cwd = mkdtempSync(join(tmpdir(), 'library-update-project-cwd-'));
+    try {
+      const script = join(process.cwd(), SCRIPT);
+      let status: number | null = null;
+      try {
+        execFileSync('node', [script, '--containers', '5'], { cwd, stdio: 'pipe' });
+      } catch (error) {
+        status = (error as { status: number | null }).status;
+      }
+      expect(status).toBe(2);
+      expect(readdirSync(cwd)).toEqual([]);
+    } finally {
+      rmSync(cwd, { recursive: true, force: true });
+    }
+  });
 });

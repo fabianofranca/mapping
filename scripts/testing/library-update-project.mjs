@@ -21,7 +21,10 @@ import { mcpPlugins } from '../../mcp/buildPlugins.mjs';
 
 const repo = resolve(import.meta.dirname, '../..');
 const args = process.argv.slice(2);
-const option = (name) => args[args.indexOf(`--${name}`) + 1];
+const option = (name) => {
+  const at = args.indexOf(`--${name}`);
+  return at === -1 ? undefined : args[at + 1];
+};
 const count = Number(option('containers'));
 const rootArg = option('root');
 if (!Number.isInteger(count) || count < 1 || count > 40 || !rootArg) {
