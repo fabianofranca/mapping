@@ -39,6 +39,7 @@ import {
 } from './renderPreview';
 import { Proposals } from './proposals';
 import { Threads, resolveExtended } from './threads';
+import { registerComponentSearchTools } from './componentSearch';
 import { registerDesignTools } from './designTools';
 import { registerThreadTools } from './threadTools';
 import { findBySourceResult, findTypesBySourceResult } from './sourceTools';
@@ -981,6 +982,7 @@ export function registerTools(
     optionalProjectArg,
   });
   registerDesignTools(server, { roots, respond });
+  registerComponentSearchTools(server, { roots, respond });
 
   server.registerTool(
     'propose_changes',
@@ -1452,7 +1454,7 @@ export function registerTools(
     'list_components',
     {
       description:
-        'The components of a library (formatVersion 4): per annotation type with a component, `type`, `name`, `layer`, `size` and `minSize` (px), whether it has a document (`hasDoc`) and how many examples. Provide `project` + `specId` (the applied copy) or the package `path`. Read-only.',
+        'The components of a library (formatVersion 4): per annotation type with a component, `type`, `name`, `layer`, `size` and `minSize` (px), whether it has a document (`hasDoc`) and how many examples. To choose a type by its purpose, call search_components. Provide `project` + `specId` (the applied copy) or the package `path`. Read-only.',
       inputSchema: packageArgs,
       annotations: READ_ONLY,
     },
