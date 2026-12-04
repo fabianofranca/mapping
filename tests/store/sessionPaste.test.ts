@@ -151,6 +151,21 @@ describe('session paste and duplicate of containers', () => {
     expect(project().containers).toBe(before.containers);
   });
 
+  it('a duplicate that spans two spaces copies the files of its containers', async () => {
+    const root = new MemoryDirectory('p');
+    const { s, login, home } = await withTwoContainers(root);
+    const markingId = project().markings[0]?.id ?? '';
+
+    const result = await s.duplicateItems([ct(login), ct(home), mk(markingId)]);
+
+    expect(result.ok).toBe(true);
+    expect(await root.read('images/login-2.png')).toBe('400x300');
+    expect(await root.read('images/home-2.png')).toBe('200x100');
+    expect(project().containers).toHaveLength(4);
+    // The marking is carried by its container's copy: it is not a root of its own, so it is copied once.
+    expect(project().markings).toHaveLength(2);
+  });
+
   it('a duplicate of markings writes no file', async () => {
     const root = new MemoryDirectory('p');
     const { s } = await withTwoContainers(root);
@@ -219,6 +234,63 @@ describe('session paste and duplicate of containers', () => {
     expect(project()).toBe(before);
     expect(await root.read('images/login-2.png')).toBeNull();
     expect(await root.read('images/home-2.png')).toBeNull();
+  });
+
+  it('a write that fails after the file landed leaves no file behind', async () => {
+    const root = new MemoryDirectory('p');
+    const base = createFolderStorage(root);
+    let armed = false;
+    const storage: ProjectStorage = {
+      ...base,
+      writeImage: async (path, data) => {
+        await base.writeImage(path, data);
+        if (armed) throw new Error('cut short');
+      },
+    };
+    start(root, storage);
+    const s = session as ProjectSession;
+    await s.addImages([file('login.png', '400x300')]);
+    const snapshot = copySnapshot(project(), [ct(project().containers[0]?.id ?? '')]);
+    const before = project();
+    armed = true;
+
+    const result = await s.pasteItems(snapshot, canvasTarget());
+
+    expect(result).toEqual({ ok: false, error: 'failed' });
+    expect(project()).toBe(before);
+    expect(await root.read('images/login-2.png')).toBeNull();
+  });
+
+  it('a save that finishes in the middle of a paste does not delete the copies already written', async () => {
+    const root = new MemoryDirectory('p');
+    const base = createFolderStorage(root);
+    let during: (() => Promise<void>) | null = null;
+    const storage: ProjectStorage = {
+      ...base,
+      readImage: async (path) => {
+        // The second original is read after the first copy was written: an edit saves in between.
+        if (path === 'images/home.png' && during) await during();
+        return base.readImage(path);
+      },
+    };
+    start(root, storage);
+    const s = session as ProjectSession;
+    await s.addImages([file('login.png', '400x300'), file('home.png', '200x100')]);
+    const [login, home] = project().containers;
+    const snapshot = copySnapshot(project(), [ct(login?.id ?? ''), ct(home?.id ?? '')]);
+    during = async () => {
+      s.actions.createMarking(login?.id ?? '', { x: 5, y: 5, width: 20, height: 20 });
+      await s.flush();
+    };
+
+    const result = await s.pasteItems(snapshot, canvasTarget());
+
+    expect(result.ok).toBe(true);
+    const files = project().containers.map((c) => c.file);
+    expect(files).toContain('images/login-2.png');
+    expect(files).toContain('images/home-2.png');
+    expect(await root.read('images/login-2.png')).toBe('400x300');
+    expect(await root.read('images/home-2.png')).toBe('200x100');
   });
 
   it('a model refusal after the files removes them', async () => {

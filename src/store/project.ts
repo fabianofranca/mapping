@@ -549,6 +549,7 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
       const current = store.project.peek();
       if (current === null) return [];
       const wanted = new Set<string>();
+      let probes = 0;
       const recording: ReadonlyMap<string, string> = Object.assign(
         new Map<string, string>(),
         {
@@ -559,10 +560,16 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
         },
       );
       try {
-        paste.duplicateItems(current, refs, { newId: () => 'probe' }, recording, {
-          ...pasteOptions(current),
-          settle: false,
-        });
+        paste.duplicateItems(
+          current,
+          refs,
+          { newId: () => `probe-${++probes}` },
+          recording,
+          {
+            ...pasteOptions(current),
+            settle: false,
+          },
+        );
       } catch (e) {
         if (!(e instanceof ModelError)) throw e;
         return [];

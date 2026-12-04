@@ -784,27 +784,32 @@ export function openSession(options: SessionOptions): ProjectSession {
   /** An image file's bytes: a deleted container's file is still in the trash while undo can bring it back. */
   const readStoredImage = async (path: string): Promise<Blob | null> =>
     trash.get(path) ?? storage.readImage(path);
-  /** Removes the files a failed paste already wrote, as `addImages` does. */
+  /** Removes the files a failed paste wrote (or started to write), as `addImages` does. */
   const removeWritten = async (paths: readonly string[]): Promise<void> => {
     for (const path of paths) {
-      if (stored.delete(path)) {
-        pendingFiles.delete(path);
-        await storage.removeImage(path).catch(reportCleanupFailure);
-      }
+      stored.delete(path);
+      pendingFiles.delete(path);
+      await storage.removeImage(path).catch(reportCleanupFailure);
     }
   };
-  /** Copies one original file under a new reserved name: `null` when it cannot be read. */
+  /**
+   * Copies one original file under a new reserved name: `null` when it cannot be read. The path goes into `written`
+   * before the write, so a write that fails half way is removed too. The copy is not in `stored` yet: a save that
+   * finishes while the paste goes on would delete it, as nothing cites it until the single store action.
+   */
   const copyImageFile = async (
     original: string,
     written: string[],
   ): Promise<string | null> => {
-    const blob = await readStoredImage(original).catch(() => null);
+    const blob = await readStoredImage(original).catch((e: unknown) => {
+      reportError('session.pasteItems', e);
+      return null;
+    });
     if (blob === null) return null;
     const path = await reserveImageFile(original.slice(original.lastIndexOf('/') + 1));
     try {
-      await putImage(path, blob);
-      stored.add(path);
       written.push(path);
+      await putImage(path, blob);
       return path;
     } finally {
       reservedFiles.delete(path);
@@ -819,10 +824,12 @@ export function openSession(options: SessionOptions): ProjectSession {
   };
   /**
    * The paste's files and then its single store action (`apply`, given the map from each original file to its copy).
-   * One at a time, like an import. Nothing is left on a failure: the copies written so far are removed.
+   * One at a time, like an import. Nothing is left on a failure: the copies written so far are removed. A copy joins
+   * `stored` only right before `apply` (nothing awaits in between); one that a reload of the project removed while the
+   * paste went on (`adopt` clears `pendingFiles`) fails the paste.
    */
   const pasteWithFiles = async (
-    originals: readonly string[],
+    originalsOf: () => readonly string[],
     apply: (files: ReadonlyMap<string, string>) => ActionResult<readonly CopyRef[]>,
     onProgress: ((progress: PasteProgress) => void) | undefined,
   ): Promise<PasteOutcome> => {
@@ -831,6 +838,7 @@ export function openSession(options: SessionOptions): ProjectSession {
     const written: string[] = [];
     const files = new Map<string, string>();
     try {
+      const originals = originalsOf();
       for (const [i, original] of originals.entries()) {
         onProgress?.({ current: i + 1, total: originals.length });
         const copy = await copyImageFile(original, written);
@@ -840,6 +848,8 @@ export function openSession(options: SessionOptions): ProjectSession {
         }
         files.set(original, copy);
       }
+      if (written.some((path) => !pendingFiles.has(path))) throw new Error('copy lost');
+      for (const path of written) stored.add(path);
       const result = apply(files);
       if (!result.ok) await removeWritten(written);
       else if (written.length > 0) await saver.flush();
@@ -1666,14 +1676,14 @@ export function openSession(options: SessionOptions): ProjectSession {
 
     pasteItems: (snapshot, target, onProgress) =>
       pasteWithFiles(
-        distinctFiles(snapshot.containers),
+        () => distinctFiles(snapshot.containers),
         (files) => actions.pasteItems(snapshot, target, files),
         onProgress,
       ),
 
     duplicateItems: (refs, onProgress) =>
       pasteWithFiles(
-        actions.filesOfDuplicate(refs),
+        () => actions.filesOfDuplicate(refs),
         (files) => actions.duplicateItems(refs, files),
         onProgress,
       ),
