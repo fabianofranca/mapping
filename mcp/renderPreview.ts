@@ -221,18 +221,43 @@ export function packageImageLocatorOf(
   packageFiles: ReadonlyMap<string, Uint8Array>,
   mapped: ((path: string) => string) | undefined,
 ): PackageImageLocator {
+  const brought = new Set<string>();
+  for (const path of packageFiles.keys()) {
+    const dir = packageDirOf(path);
+    if (dir !== null) brought.add(dir);
+  }
   return async (path) => {
     const given = packageFiles.get(path);
     if (given !== undefined) {
-      const stamp = `mem:${createHash('sha256').update(given).digest('hex')}`;
-      return { key: `mem:${path}`, size: given.byteLength, stamp, bytes: given };
+      return {
+        key: `mem:${location.dir}:${path}`,
+        size: given.byteLength,
+        stamp: memoryStamp(given),
+        bytes: given,
+      };
     }
-    for (const candidate of mapped === undefined ? [path] : [mapped(path), path]) {
-      const found = await fileStamp(roots, location.dir, candidate);
-      if (found !== null) return found;
+    // A package the batch carries is read only from the batch: an image its new version dropped is not there.
+    const dir = packageDirOf(path);
+    if (dir !== null && brought.has(dir)) return null;
+    const inProposal = mapped?.(path);
+    // The same for a package the proposal brings: only its folder.
+    if (inProposal !== undefined && inProposal !== path) {
+      return fileStamp(roots, location.dir, inProposal);
     }
-    return null;
+    return fileStamp(roots, location.dir, path);
   };
+}
+
+const memoryStamps = new WeakMap<Uint8Array, string>();
+
+/** `mem:<SHA-256>` of the bytes, computed once per buffer (a preview asks again on every drawing). */
+function memoryStamp(bytes: Uint8Array): string {
+  let stamp = memoryStamps.get(bytes);
+  if (stamp === undefined) {
+    stamp = `mem:${createHash('sha256').update(bytes).digest('hex')}`;
+    memoryStamps.set(bytes, stamp);
+  }
+  return stamp;
 }
 
 /** `loaded` with the package images of the preview: the locator over the batch, the proposal and the project copy. */

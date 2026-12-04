@@ -143,7 +143,9 @@ describe('packageImageResolver: only a package specialization draws an image', (
 describe('packageImageResolver: the preview locator', () => {
   const LOGO = 'specs/drawing-extras/images/logo.png';
   const proposalLogo = 'proposals/pp/specs/drawing-extras/images/logo.png';
-  const mapped = (path: string): string => `proposals/pp/${path}`;
+  // As `componentPath` (renderPreview): only the folders the proposal brings are mapped.
+  const mapped = (path: string): string =>
+    path.startsWith('specs/drawing-extras/') ? `proposals/pp/${path}` : path;
   const bytes = (n: number) => new Uint8Array([n, n, n]);
 
   beforeAll(() => {
@@ -165,7 +167,8 @@ describe('packageImageResolver: the preview locator', () => {
   it('the batch comes first: an in-memory file keyed by its path, stamped by its SHA-256', async () => {
     const found = await locate(new Map([[LOGO, bytes(1)]]), mapped, LOGO);
     expect(found).not.toBeNull();
-    expect(found).toMatchObject({ key: `mem:${LOGO}`, size: 3 });
+    expect(found).toMatchObject({ size: 3 });
+    expect(found && 'key' in found && found.key).toContain(LOGO);
     expect(found && 'stamp' in found && found.stamp).toMatch(/^mem:[0-9a-f]{64}$/);
     expect(found && 'bytes' in found && [...found.bytes]).toEqual([1, 1, 1]);
   });
@@ -180,14 +183,23 @@ describe('packageImageResolver: the preview locator', () => {
     expect(project && 'real' in project && project.real).toContain(
       join('telas', 'specs', 'drawing-extras', 'images'),
     );
-    // A path the proposal does not carry falls back to the project copy.
-    const fallback = await locate(
-      new Map(),
-      mapped,
-      'specs/drawing-extras/images/photo.jpg',
-    );
-    expect(fallback && 'real' in fallback && fallback.real).not.toContain('proposals');
-    expect(fallback).not.toBeNull();
+  });
+
+  it('a package the batch carries is read only from the batch: an image its new version dropped is not found', async () => {
+    // The project copy has `images/logo.png`; the batch's package of the same folder does not.
+    const dropped = new Map([
+      ['specs/drawing-extras/drawing-extras.spec.json', bytes(1)],
+    ]);
+    expect(await locate(dropped, undefined, LOGO)).toBeNull();
+    // Another package's image still comes from the project copy.
+    expect(await locate(dropped, undefined, 'specs/other/images/logo.png')).toBeNull();
+  });
+
+  it('a package the proposal brings is read only from the proposal folder', async () => {
+    // `photo.jpg` is in the project copy but the proposal folder (`proposals/pp/…`) lacks it.
+    expect(
+      await locate(new Map(), mapped, 'specs/drawing-extras/images/photo.jpg'),
+    ).toBeNull();
   });
 
   it('a path nobody has is null', async () => {
