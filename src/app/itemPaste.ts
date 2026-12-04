@@ -1,0 +1,127 @@
+// Paste and duplicate from the app (stage #3249, decisions 3, 4, 12, 13 and 14): the target, the point, the
+// toasts and the selection afterwards. The model places the copy, the session copies the image files and the store
+// applies it in one undo entry; this file only decides what the keyboard asks of them.
+import { t, type TranslationKey } from '../i18n';
+import type { CopyRef } from '../model/copySnapshot';
+import type { PasteTarget } from '../model/pasteItems';
+import type { PasteError, PasteOutcome, PasteProgress } from '../store/session';
+import { selectItems, showToast, type SelectionItem } from '../store/ui';
+import type { EditorContextValue } from '../ui/EditorContext';
+import { reportError } from '../utils/report';
+import { copyableRefs, tabCopy } from './itemClipboard';
+
+/** The model's and the session's refusals that have a text of their own; the rest is `paste.failed`. */
+const REFUSAL_TEXTS: Readonly<Partial<Record<PasteError, TranslationKey>>> = {
+  'rect-out-of-image': 'paste.tooBig',
+  'image-overlap': 'paste.tooBig',
+  'spec-missing': 'paste.specMissing',
+  'principal-only': 'paste.principalOnly',
+  'image-missing': 'paste.imageMissing',
+};
+
+// One paste or duplicate at a time: a second key press while the files are copied would paste twice.
+let running = false;
+
+/** Where the keyboard pastes: the primary selection decides (decision 4), and the view center is the point. */
+export function pasteTargetOf(editor: EditorContextValue): PasteTarget | null {
+  const { store, ui, session, canvas } = editor;
+  const project = store.project.peek();
+  if (!project) return null;
+  const point = canvas.current?.viewportCenter() ?? { x: 0, y: 0 };
+  const selection = ui.selection.peek();
+  if (
+    selection?.kind === 'image' &&
+    project.containers.some((c) => c.id === selection.id)
+  ) {
+    return { kind: 'container', containerId: selection.id, point };
+  }
+  if (
+    selection?.kind === 'marking' &&
+    project.markings.some((m) => m.id === selection.id)
+  ) {
+    return { kind: 'marking', markingId: selection.id, point };
+  }
+  return { kind: 'canvas', pageId: session.page.openId(), point };
+}
+
+/**
+ * Can the key act now? Read-only and review ignore it, a pointer gesture or another paste in progress too; View
+ * shows its toast (`viewToast`) and does nothing else.
+ */
+function canAct(editor: EditorContextValue, viewToast: TranslationKey): boolean {
+  const { store, ui, canvas } = editor;
+  if (!store.project.peek() || store.locked.peek() || running) return false;
+  if (canvas.current?.isInteracting()) return false;
+  if (!ui.editing.peek()) {
+    showToast(ui, t(viewToast));
+    return false;
+  }
+  return true;
+}
+
+/** The pasted roots become the selection (the first one is the primary) and the canvas reveals them. */
+function selectPasted(editor: EditorContextValue, roots: readonly CopyRef[]): void {
+  const items: SelectionItem[] = roots.map((r) =>
+    r.kind === 'i' ? { kind: 'image', id: r.id } : { kind: 'marking', id: r.id },
+  );
+  // The last item is the primary: the roots come first-primary, so they go in reversed.
+  selectItems(editor.ui, items.reverse());
+  editor.canvas.current?.revealSelection();
+}
+
+/** Shows what a paste or a duplicate did; a refusal also goes to the Diagnostics. */
+function finish(editor: EditorContextValue, outcome: PasteOutcome): boolean {
+  if (outcome.ok) {
+    selectPasted(editor, outcome.value);
+    return true;
+  }
+  const key = REFUSAL_TEXTS[outcome.error];
+  if (!key) reportError('paste', new Error(`paste refused: ${outcome.error}`));
+  showToast(editor.ui, t(key ?? 'paste.failed'));
+  return false;
+}
+
+async function run(
+  editor: EditorContextValue,
+  start: (onProgress: (progress: PasteProgress) => void) => Promise<PasteOutcome>,
+): Promise<boolean> {
+  running = true;
+  try {
+    const outcome = await start((progress) =>
+      showToast(editor.ui, t('paste.progress', { ...progress })),
+    );
+    return finish(editor, outcome);
+  } catch (e) {
+    reportError('paste', e);
+    showToast(editor.ui, t('paste.failed'));
+    return false;
+  } finally {
+    running = false;
+  }
+}
+
+/**
+ * Pastes the tab's copy (decision 3). `false` when nothing was pasted; another project's copy only gets its toast.
+ */
+export async function pasteTabCopy(editor: EditorContextValue): Promise<boolean> {
+  const copy = tabCopy();
+  const project = editor.store.project.peek();
+  if (!copy || !project) return false;
+  if (copy.projectId !== project.project.id) {
+    showToast(editor.ui, t('paste.otherProject'));
+    return false;
+  }
+  if (!canAct(editor, 'paste.editToPaste')) return false;
+  const target = pasteTargetOf(editor);
+  if (!target) return false;
+  return run(editor, (onProgress) =>
+    editor.session.pasteItems(copy.snapshot, target, onProgress),
+  );
+}
+
+/** Duplicates the selection beside itself (decision 12), never touching the tab's copy or the clipboard. */
+export async function duplicateSelection(editor: EditorContextValue): Promise<boolean> {
+  const refs = copyableRefs(editor);
+  if (refs.length === 0 || !canAct(editor, 'copy.editToDuplicate')) return false;
+  return run(editor, (onProgress) => editor.session.duplicateItems(refs, onProgress));
+}

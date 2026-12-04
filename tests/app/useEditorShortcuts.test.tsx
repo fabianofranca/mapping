@@ -10,6 +10,7 @@ import { useEditorShortcuts } from '../../src/app/useEditorShortcuts';
 import { t } from '../../src/i18n';
 import {
   ITEM_CLIPBOARD_MIME,
+  createArrow,
   parseAnyRef,
   parseRef,
   type Project,
@@ -25,6 +26,7 @@ import {
 } from '../../src/store/toolWindows';
 import { EditorContext } from '../../src/ui/EditorContext';
 import { locale } from '../../src/store/settings';
+import { clearTabCopy, tabCopy } from '../../src/app/itemClipboard';
 import { selectItems, setEditing } from '../../src/store/ui';
 import { createHarness, type Harness } from '../components/harness';
 import { sampleProject } from '../model/fixtures';
@@ -924,9 +926,7 @@ describe('useEditorShortcuts: copy reference and crop', () => {
     // pt-BR kept: shared fixture data (project slug `projeto` of sampleProject) asserted by tests/mcp, tests/examples
     expect(text).toBe('mapping://projeto/m/m2');
     expect(parseRef(text)).toEqual({ project: 'projeto', kind: 'm', code: 'm2' });
-    await vi.waitFor(() =>
-      expect(s.harness.ui.toast.value).toBe(t('copy.referenceDone')),
-    );
+    await vi.waitFor(() => expect(s.harness.ui.toast.value).toBe(t('copy.itemDone')));
   });
 
   it('Cmd+C (macOS) also copies', async () => {
@@ -1008,6 +1008,142 @@ describe('useEditorShortcuts: copy reference and crop', () => {
     await vi.waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
     const ref = parseRef(String(writeText.mock.calls[0]?.[0]));
     expect(ref).toMatchObject({ kind: 'a', code: 'a1' });
+  });
+
+  describe('the tab copy and Ctrl+D (stage #3249, phase CP5)', () => {
+    beforeEach(() => clearTabCopy());
+
+    it('several markings: one reference per line, the primary first, and the plural toast', async () => {
+      const { writeText } = mockClipboard();
+      const s = setup();
+      selectItems(s.harness.ui, [
+        { kind: 'marking', id: 'M1' },
+        { kind: 'marking', id: 'M4' },
+      ]);
+      s.press('c', { ctrl: true });
+      await vi.waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+      const lines = String(writeText.mock.calls[0]?.[0]).split('\n');
+      expect(lines).toHaveLength(2);
+      expect(
+        lines.every((line) => /^mapping:\/\/projeto\/m\/[0-9a-z]+$/.test(line)),
+      ).toBe(true);
+      // M4 is the primary (the last one selected): it comes first.
+      expect(tabCopy()?.snapshot.roots.map((r) => r.id)).toEqual(['M4', 'M1']);
+      expect(tabCopy()?.text).toBe(lines.join('\n'));
+      await vi.waitFor(() =>
+        expect(s.harness.ui.toast.value).toBe(t('copy.itemsDone', { n: 2 })),
+      );
+    });
+
+    it('a project without a folder copies the labels, one per line', async () => {
+      const { writeText } = mockClipboard();
+      const s = setup();
+      Object.defineProperty(s.harness.context.session.storage, 'folderName', {
+        value: undefined,
+        configurable: true,
+      });
+      selectItems(s.harness.ui, [
+        { kind: 'marking', id: 'M1' },
+        { kind: 'marking', id: 'M4' },
+      ]);
+      expect(s.press('c', { ctrl: true }).defaultPrevented).toBe(true);
+      await vi.waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+      expect(writeText.mock.calls[0]?.[0]).toBe(`${t('marking.unnamed')}\nPorta`);
+    });
+
+    it('only an arrow copies the reference and leaves the tab copy unchanged', async () => {
+      const { writeText } = mockClipboard();
+      const s = setup({
+        project: createArrow(sampleProject(), { id: 'R1', from: 'M1', to: 'M4' }),
+      });
+      s.harness.ui.selection.value = { kind: 'marking', id: 'M1' };
+      s.press('c', { ctrl: true });
+      await vi.waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+      const before = tabCopy();
+      s.harness.ui.selection.value = { kind: 'arrow', id: 'R1' };
+      s.press('c', { ctrl: true });
+      await vi.waitFor(() => expect(writeText).toHaveBeenCalledTimes(2));
+      expect(tabCopy()).toBe(before);
+    });
+
+    it('View and read-only still copy', async () => {
+      const { writeText } = mockClipboard();
+      const s = setup({ readOnly: true });
+      setEditing(s.harness.ui, false);
+      s.harness.ui.selection.value = { kind: 'marking', id: 'M1' };
+      expect(s.press('c', { ctrl: true }).defaultPrevented).toBe(true);
+      await vi.waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+      expect(tabCopy()).not.toBeNull();
+    });
+
+    it('in review, an item that only exists in the proposal is skipped and the browser keeps the key', () => {
+      const { writeText } = mockClipboard();
+      const s = setup();
+      s.harness.ui.selection.value = { kind: 'marking', id: 'ONLY-IN-PROPOSAL' };
+      expect(s.press('c', { ctrl: true }).defaultPrevented).toBe(false);
+      expect(writeText).not.toHaveBeenCalled();
+      expect(tabCopy()).toBeNull();
+    });
+
+    it('Ctrl+D duplicates the selection, takes the key and leaves the clipboard alone', async () => {
+      const { writeText } = mockClipboard();
+      const s = setup();
+      s.harness.ui.selection.value = { kind: 'marking', id: 'M3' };
+      const before = s.harness.project().markings.length;
+      expect(s.press('d', { ctrl: true }).defaultPrevented).toBe(true);
+      await vi.waitFor(() =>
+        expect(s.harness.project().markings).toHaveLength(before + 1),
+      );
+      expect(writeText).not.toHaveBeenCalled();
+      expect(tabCopy()).toBeNull();
+    });
+
+    it('Ctrl+D in View shows its toast and duplicates nothing', async () => {
+      const s = setup();
+      setEditing(s.harness.ui, false);
+      s.harness.ui.selection.value = { kind: 'marking', id: 'M3' };
+      const before = s.harness.project().markings.length;
+      expect(s.press('d', { ctrl: true }).defaultPrevented).toBe(true);
+      await vi.waitFor(() =>
+        expect(s.harness.ui.toast.value).toBe(t('copy.editToDuplicate')),
+      );
+      expect(s.harness.project().markings).toHaveLength(before);
+    });
+
+    it('Ctrl+D is ignored in a read-only project', async () => {
+      const s = setup({ readOnly: true });
+      s.harness.ui.selection.value = { kind: 'marking', id: 'M3' };
+      const before = s.harness.project().markings.length;
+      s.press('d', { ctrl: true });
+      await Promise.resolve();
+      expect(s.harness.project().markings).toHaveLength(before);
+      expect(s.harness.ui.toast.value).toBeNull();
+    });
+
+    it("Ctrl+D in a text field is the browser's", () => {
+      const s = setup();
+      s.harness.ui.selection.value = { kind: 'marking', id: 'M3' };
+      const input = document.body.appendChild(document.createElement('input'));
+      input.focus();
+      expect(pressOn(input, 'd', { ctrl: true }).defaultPrevented).toBe(false);
+    });
+
+    it('a held Ctrl+D does not duplicate once per repeat', async () => {
+      const s = setup();
+      s.harness.ui.selection.value = { kind: 'marking', id: 'M3' };
+      const before = s.harness.project().markings.length;
+      const down = new KeyboardEvent('keydown', {
+        key: 'd',
+        ctrlKey: true,
+        repeat: true,
+        cancelable: true,
+        bubbles: true,
+      });
+      window.dispatchEvent(down);
+      expect(down.defaultPrevented).toBe(true);
+      await Promise.resolve();
+      expect(s.harness.project().markings).toHaveLength(before);
+    });
   });
 
   describe('with focus on a property (CM5, decision 32)', () => {
