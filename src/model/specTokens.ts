@@ -130,6 +130,25 @@ function declaredEntries(tokens: Obj, add: Add): Declared {
   };
 }
 
+/** Does the value hold a DTCG token (`$value` or `$type`) at any depth? */
+function holdsDtcg(value: unknown, depth = 0): boolean {
+  if (typeof value !== 'object' || value === null || depth > 32) return false;
+  if (Array.isArray(value)) return value.some((item) => holdsDtcg(item, depth + 1));
+  const record = value as Record<string, unknown>;
+  return (
+    '$value' in record ||
+    '$type' in record ||
+    Object.values(record).some((member) => holdsDtcg(member, depth + 1))
+  );
+}
+
+/** The message of an unknown key of `tokens`: it names `plan_tokens_import` when the value is DTCG. */
+function unknownTokensKey(key: string, value: unknown): ReturnType<typeof specMsg> {
+  return specMsg(holdsDtcg(value) ? 'spec.tokenKeyDtcg' : 'spec.tokenKeyUnknown', {
+    key,
+  });
+}
+
 // ---- formatVersion 15 to 22: `modes` plus a literal or one literal per mode -------------------------
 
 /** Only `modes` and `values` are valid in `tokens` (`axes` is for 23): the rest is an unknown key. */
@@ -138,7 +157,7 @@ function checkModesKeys(tokens: Obj, add: Add): void {
     if (key === 'axes') {
       add(['tokens', 'axes'], specMsg('spec.onlyFormat', { version: '23' }));
     } else if (key !== 'modes' && key !== 'values') {
-      add(['tokens', key], specMsg('spec.tokenKeyUnknown', { key }));
+      add(['tokens', key], unknownTokensKey(key, tokens[key]));
     }
   }
 }
@@ -394,7 +413,8 @@ function checkWrapperMeta(raw: Obj, path: Path, env: Env): void {
 function parseWrapper(raw: Obj, path: Path, env: Env): Node | null {
   for (const key of Object.keys(raw)) {
     if (!WRAPPER_KEYS.includes(key)) {
-      env.add([...path, key], specMsg('spec.tokenKeyUnknown', { key }));
+      const code = key === '$type' ? 'spec.tokenKeyDtcg' : 'spec.tokenKeyUnknown';
+      env.add([...path, key], specMsg(code, { key }));
     }
   }
   checkWrapperMeta(raw, path, env);
@@ -689,7 +709,7 @@ function checkValues(values: Obj, env: Env): void {
 function checkNamedKeys(tokens: Obj, add: Add): void {
   for (const key of Object.keys(tokens)) {
     if (key !== 'modes' && key !== 'axes' && key !== 'values') {
-      add(['tokens', key], specMsg('spec.tokenKeyUnknown', { key }));
+      add(['tokens', key], unknownTokensKey(key, tokens[key]));
     }
   }
 }

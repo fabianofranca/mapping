@@ -157,16 +157,36 @@ function parsedSpec(raw: JsonValue | undefined): Spec | null {
     : null;
 }
 
-function decode(entity: ChangeEntity, value: JsonValue): Entity {
-  if (entity === 'arrow') return decodeArrow(value);
+/**
+ * The creation value of a container: an empty `variantGroup` reads as no group, like the load, and the key
+ * is never kept (a proposal edited by hand can carry one).
+ */
+function decodeImage(value: Readonly<Record<string, JsonValue>>): Entity {
+  if (value.variantGroup !== '') return value as unknown as Entity;
+  const { variantGroup, ...rest } = value;
+  void variantGroup;
+  return rest as unknown as Entity;
+}
+
+/** A record's entity with the defaults of a proposal written before the field existed. */
+function decodeRecord(
+  entity: ChangeEntity,
+  value: Readonly<Record<string, JsonValue>>,
+): Entity {
   // Proposal written before v14: an annotation without `parentRole` counts as having no role.
-  if (entity === 'annotation' && isRecord(value) && !('parentRole' in value)) {
+  if (entity === 'annotation' && !('parentRole' in value)) {
     return { ...value, parentRole: null } as unknown as Entity;
   }
   // Schema v25: a marking without `decorative` (a proposal from before it) reads as `false`.
-  if (entity === 'marking' && isRecord(value) && !('decorative' in value)) {
+  if (entity === 'marking' && !('decorative' in value)) {
     return { ...value, decorative: false } as unknown as Entity;
   }
+  if (entity === 'image') return decodeImage(value);
+  return value as unknown as Entity;
+}
+
+function decode(entity: ChangeEntity, value: JsonValue): Entity {
+  if (entity === 'arrow') return decodeArrow(value);
   if (entity === 'specialization' && isRecord(value)) {
     return {
       id: value.id as string,
@@ -175,7 +195,7 @@ function decode(entity: ChangeEntity, value: JsonValue): Entity {
       spec: parsedSpec(value.spec),
     };
   }
-  return value as unknown as Entity;
+  return isRecord(value) ? decodeRecord(entity, value) : (value as unknown as Entity);
 }
 
 /**
