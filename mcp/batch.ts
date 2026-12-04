@@ -167,7 +167,7 @@ import {
 } from './library';
 import { MAX_BASE64_LENGTH, MIME, detectFormat } from './image/formats';
 import { builtinFontBook, measurerFor, type FontBook } from './image/textMeasurer';
-import { buildPreviewFonts, type FontReader } from './previewFonts';
+import { buildPreviewFonts, declaresFonts, type FontReader } from './previewFonts';
 import { prepareImage } from './imagePrepare';
 import { isBlindOperation } from './batchLayoutFlush';
 import { Refs } from './items';
@@ -471,8 +471,9 @@ function previousCopy(
 }
 
 /** Whether the library `specId` of `project` declares a non-empty `fonts`. */
-function declaresFonts(project: Project, specId: string): boolean {
-  return (getSpecialization(project, specId)?.spec?.fonts?.length ?? 0) > 0;
+function libraryDeclaresFonts(project: Project, specId: string): boolean {
+  const applied = getSpecialization(project, specId);
+  return applied !== null && declaresFonts(applied);
 }
 
 class Batch {
@@ -708,6 +709,7 @@ class Batch {
             this.catalog,
             this.measurer,
             true,
+            this.laidOutMeasurer,
           )
         : layoutAfterOperationSteps(
             this.laidOut,
@@ -830,7 +832,11 @@ class Batch {
     }
     const specId = op.op === 'remove_specialization' ? op.specId : step.specId;
     if (specId === undefined) return;
-    if (!declaresFonts(before, specId) && !declaresFonts(step.project, specId)) return;
+    if (
+      !libraryDeclaresFonts(before, specId) &&
+      !libraryDeclaresFonts(step.project, specId)
+    )
+      return;
     // The start key reads the project as it was when the batch began (never the files this batch carries).
     this.fontsKey ??= (
       await buildPreviewFonts(

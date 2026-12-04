@@ -575,6 +575,61 @@ describe('layoutAllAfterOperationSteps: every tree, for a measurer that changed 
     expect(rectOf(next.value.project, 'B1')).not.toEqual(rectOf(before, 'B1'));
   });
 
+  it('reads the offsets of a plain none slot with the measurer `before` was laid out with', () => {
+    const lib = libraryWith({
+      box: (c) => ({
+        ...c,
+        template: {
+          type: 'frame',
+          layout: { type: 'column', padding: 8 },
+          fill: '#F3EDF7',
+          children: [
+            {
+              type: 'text',
+              text: 'Title',
+              font: { family: 'Mapping Sans', size: 16, weight: 400, lineHeight: 20 },
+              color: '#000000',
+            },
+            {
+              type: 'slot',
+              id: 'items',
+              name: 'items',
+              width: 'fill',
+              height: 'fill',
+              layout: { type: 'none' },
+            },
+          ],
+        },
+      }),
+    });
+    let p = addSized(lib, lib.base, 'B', 'box', r(20, 20, 200, 100));
+    p = addSized(lib, p, 'L1', 'label', r(60, 60, 5, 5), { parentId: 'B' });
+    const before = layoutTrees(p, lib.catalog, approximateMeasurer).project;
+    const offset = {
+      x: rectOf(before, 'L1').x - rectOf(before, 'B').x,
+      y: rectOf(before, 'L1').y - rectOf(before, 'B').y,
+    };
+    // A font whose lines are taller: the header above the slot grows, the slot box moves down.
+    const taller: typeof approximateMeasurer = (text, font) => ({
+      ...approximateMeasurer(text, font),
+      height: approximateMeasurer(text, font).height + 10,
+    });
+    const next = layoutAllAfterOperationSteps(
+      before,
+      before,
+      lib.catalog,
+      taller,
+      true,
+      approximateMeasurer,
+    );
+    let step = next.next();
+    while (!step.done) step = next.next();
+    const result = step.value.project;
+    // The child keeps its offset from the slot box as it was drawn with the old measurer.
+    expect(rectOf(result, 'L1').x - rectOf(result, 'B').x).toBe(offset.x);
+    expect(rectOf(result, 'L1').y - rectOf(result, 'B').y).toBe(offset.y + 10);
+  });
+
   it('yields nothing with an empty catalog', () => {
     const first = layoutAllAfterOperationSteps(
       std.base,

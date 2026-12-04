@@ -27,7 +27,7 @@ export interface PreviewFonts {
   readonly key: string;
 }
 
-const declaresFonts = (s: ProjectSpecialization): boolean =>
+export const declaresFonts = (s: ProjectSpecialization): boolean =>
   (s.spec?.fonts?.length ?? 0) > 0;
 
 /** The specializations the preview brings (new or changed) that declare `fonts`. */
