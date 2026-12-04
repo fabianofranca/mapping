@@ -17,3 +17,4 @@
 
 - `dist/index.html` ceiling raised by 16 KiB, from 3,145,728 to 3,162,112, by the budget rule; above the limits, `bug` #3965 for the owner to review
 - `dist/index.html` ceiling raised by 16 KiB, from 3,162,112 to 3,178,496, by the budget rule; above the limits, `bug` for the owner to review
+- Test script text fixed after the tester round: R89.3 now pastes a marking that fits **Settings** (and shows the refusal of **Name**, which does not), R89.7 says the floating note is centered on the paste point, R89.10 compares the copies with each other (the set is centered and clamped in the container), the R89.15 Action asks for a project that is not a copy of the example, and R5.1 says what `resolve` returns. A test pins how a set keeps its offsets when it changes scale.
