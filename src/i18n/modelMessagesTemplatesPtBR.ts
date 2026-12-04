@@ -620,6 +620,17 @@ export const templatePtBR: {
   'model.versions.typeRemoved':
     'o tipo "{typeId}" foi removido; declare um passo "remove-type" ou "rename-type" em migrations',
   'model.component.unknownKey': 'chave desconhecida: {key}',
+  'model.component.unknownKeyUse': 'chave desconhecida: {key}; este formato usa {use}',
+  'model.component.unknownKeyUseEither':
+    'chave desconhecida: {key}; este formato usa {use} ou {other}',
+  'model.component.expectedOneOfUse':
+    'esperava um de: {options}; este formato escreve "{value}" como {use}',
+  'model.component.expectedLayoutFlowUse':
+    'esperava "none", "row", "column" ou "grid"; este formato escreve "{value}" como {use}',
+  'model.component.expectedSizeUse':
+    'esperava número maior ou igual a 0, "fill", "hug", "min-content", "max-content" ou "<número>%"; este formato escreve "{value}" como {use}',
+  'model.component.expectedSizingUse':
+    'esperava número maior ou igual a 0, "fill", "hug", "min-content" ou "max-content"; este formato escreve "{value}" como {use}',
   'model.component.expectedBoolean': 'esperava booleano',
   'model.component.expectedNumber': 'esperava número',
   'model.component.expectedNumberOrPercentage':

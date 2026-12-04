@@ -5,3 +5,9 @@ Provisional version: `0.95.0` (the next free minor over `main` `0.93.0` and the 
 ## Adicionado
 
 - The discovery measurement harness (`scripts/testing/discovery-bench/`, #3821): `prepare`, `run`, `collect`, `review`, `report` and `compare` over four fixed cases (a tag, a list row, a toolbar, a chip group) given to a fresh agent that holds a design stand-in server and the Mapping server under test; the grade is `valid`, `fidelity` and where it got stuck. `--mcp <file>` measures another build and `--dry-run` runs the whole pipeline in `npm test` with no model. The rule of the stages (P4) and "Discovery measurement (on demand)" in `docs/TESTING.md`.
+- A table of equivalents in `docs/COMPONENT-FORMAT.md` (`### Equivalents in other vocabularies`) that maps the keys and values other vocabularies use (CSS, flexbox, mobile layout) to the ones this format writes; it is generated from `src/model/components/keyEquivalents.ts` and a test keeps the two equal.
+
+## Alterado
+
+- The component validation names the equivalent: a key from another vocabulary now reads `unknown key: justifyContent; this format uses layout.justify` (`component.unknownKeyUse`), and a foreign value reads `…; this format writes "flex-start" as start` (`component.expectedOneOfUse` and its siblings). The same texts come out in pt-BR.
+- The `dist/index.html` ceiling went up 16 KiB, from 3145728 to 3162112, by the budget rule; above the limits, ceiling `bug` #3944 for the owner to review.
