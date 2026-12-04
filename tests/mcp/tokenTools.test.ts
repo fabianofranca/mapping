@@ -12,7 +12,10 @@ import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { applySpecialization, parseSpecText, serialize } from '../../src/model';
 import { createServer } from '../../mcp/server';
+import { NOW } from '../model/fixtures';
+import { projectWithLayer } from '../support/projectWithLayer';
 
 // `plan_tokens_import` (stage #3088, FD2, decisions 8, 9 and 17): the preview of importing DTCG documents
 // as the `tokens` of a library package. Read-only: the test writes what the tool returns (as the agent does)
@@ -295,5 +298,200 @@ describe('plan_tokens_import: errors', () => {
       documents: [{ file: '../outside.json' }],
     });
     expect(r.isError).toBe(true);
+  });
+});
+
+// ---- `export_tokens` (FD3, decision 20) ---------------------------------------------------------------------
+
+const LUMEN_TOKENS = {
+  axes: { theme: ['light', 'dark'] },
+  values: {
+    brand: {
+      $value: { $axis: 'theme', light: '#1F5FBF', dark: '#A9C7FF' },
+      $description: 'The accent color.',
+      $group: 'color',
+    },
+    'brand-soft': { $value: { $token: 'brand' }, $group: 'color' },
+    gap: { $value: 8, $group: 'space' },
+  },
+};
+
+/** A project that applies the copy of the library in its `specs/lumen/` (`project` + `specId`). */
+function makeProject(name: string, spec: Record<string, unknown>): void {
+  const dir = join(base, name);
+  const specFile = 'specs/lumen/lumen.spec.json';
+  mkdirSync(join(dir, 'specs/lumen'), { recursive: true });
+  writeFileSync(join(dir, specFile), JSON.stringify(spec));
+  const parsed = parseSpecText(JSON.stringify(spec));
+  if (!parsed.ok) throw new Error(JSON.stringify(parsed));
+  let n = 0;
+  let p = projectWithLayer({
+    name,
+    now: NOW,
+    firstLayer: {
+      id: 'cccccccc-0000-4000-8000-000000000001',
+      name: 'Free',
+      color: '#D32F2F',
+    },
+  });
+  p = applySpecialization(p, parsed.spec, {
+    newId: () => `dddddddd-0000-4000-8000-${String(++n).padStart(12, '0')}`,
+  });
+  p = { ...p, specializations: p.specializations.map((s) => ({ ...s, file: specFile })) };
+  writeFileSync(join(dir, 'mapping.json'), serialize(p));
+}
+
+describe('export_tokens: the export', () => {
+  it('by path with an axis: one file per entry, and it writes nothing', async () => {
+    makeLibrary('lib', library(23, LUMEN_TOKENS));
+    const before = tree();
+    const r = await call('export_tokens', { path: 'lib', axis: 'theme' });
+    expect(r.isError, JSON.stringify(r.data)).toBe(false);
+    expect(
+      r.data.files.map((f: { name: string; axis: string; entry: string }) => [
+        f.name,
+        f.axis,
+        f.entry,
+      ]),
+    ).toEqual([
+      ['lumen.light.tokens.json', 'theme', 'light'],
+      ['lumen.dark.tokens.json', 'theme', 'dark'],
+    ]);
+    expect(r.data.files[0].document.color['brand-soft']).toEqual({
+      $type: 'color',
+      $value: '{color.brand}',
+    });
+    expect(r.data.files[1].document.color.brand.$value.hex).toBe('#a9c7ff');
+    expect(r.data.report).toMatchObject({ exported: 3, resolved: [], leftOut: [] });
+    expect(r.data.hint).toContain('nothing was written');
+    expect(tree()).toEqual(before);
+  });
+
+  it('by project + specId it gives the same files as by path', async () => {
+    makeLibrary('lib', library(23, LUMEN_TOKENS));
+    makeProject('proj', library(23, LUMEN_TOKENS));
+    const byPath = await call('export_tokens', { path: 'lib', axis: 'theme' });
+    const byProject = await call('export_tokens', {
+      project: 'proj',
+      specId: 'lumen',
+      axis: 'theme',
+    });
+    expect(byProject.isError, JSON.stringify(byProject.data)).toBe(false);
+    expect(byProject.data.files).toEqual(byPath.data.files);
+  });
+
+  it('without an axis it gives one file at the selection', async () => {
+    makeLibrary('lib', library(23, LUMEN_TOKENS));
+    const r = await call('export_tokens', {
+      path: 'lib',
+      selection: { theme: 'dark' },
+    });
+    expect(r.data.files).toHaveLength(1);
+    expect(r.data.files[0].name).toBe('lumen.tokens.json');
+    expect(r.data.files[0].document.color.brand.$value.hex).toBe('#a9c7ff');
+    expect(r.data.report.resolved).toEqual([
+      { name: 'axis:theme', reason: expect.stringContaining('"dark"') },
+    ]);
+  });
+
+  it('a library with no tokens gives one empty document and says so', async () => {
+    makeLibrary('lib', library(23));
+    const r = await call('export_tokens', { path: 'lib' });
+    expect(r.isError).toBe(false);
+    expect(r.data.files).toEqual([{ name: 'lumen.tokens.json', document: {} }]);
+    expect(r.data.report.notes[0]).toContain('no tokens');
+  });
+
+  it('a library below formatVersion 23 says plan_tokens_import cannot read the files back', async () => {
+    makeLibrary('old', library(16));
+    const r = await call('export_tokens', { path: 'old' });
+    expect(r.isError).toBe(false);
+    expect(r.data.report.notes.join(' ')).toContain('formatVersion 16');
+  });
+
+  it('the files, written as the agent does, import back as the same tokens', async () => {
+    makeLibrary('lib', library(23, LUMEN_TOKENS));
+    makeLibrary('empty', library(23));
+    const out = await call('export_tokens', { path: 'lib', axis: 'theme' });
+    mkdirSync(join(base, 'out'));
+    for (const file of out.data.files as { name: string; document: unknown }[]) {
+      writeFileSync(join(base, 'out', file.name), JSON.stringify(file.document));
+    }
+    const back = await call('plan_tokens_import', {
+      path: 'empty',
+      documents: (out.data.files as { name: string; axis: string; entry: string }[]).map(
+        (file) => ({ file: `out/${file.name}`, axis: file.axis, entry: file.entry }),
+      ),
+    });
+    expect(back.isError, JSON.stringify(back.data)).toBe(false);
+    expect(back.data.report.dropped).toEqual([]);
+    expect(back.data.tokens.axes).toEqual(LUMEN_TOKENS.axes);
+    const lower = (x: unknown): unknown => JSON.parse(JSON.stringify(x).toLowerCase());
+    expect(lower(back.data.tokens.values)).toEqual(lower(LUMEN_TOKENS.values));
+  });
+
+  it('reports what the standard cannot keep, by name', async () => {
+    makeLibrary(
+      'lib',
+      library(23, {
+        values: {
+          brand: '#336699',
+          scrim: { $token: 'brand', alpha: 0.5 },
+          old: { $value: 4, $notices: [{ kind: 'deprecated', message: 'use gap' }] },
+        },
+      }),
+    );
+    const r = await call('export_tokens', { path: 'lib' });
+    expect(r.data.report.resolved.map((x: { name: string }) => x.name)).toEqual([
+      'scrim',
+    ]);
+    expect(r.data.report.leftOut.map((x: { name: string }) => x.name)).toEqual(['old']);
+  });
+});
+
+describe('export_tokens: errors', () => {
+  it('an unknown axis is invalid-arguments with the declared ones', async () => {
+    makeLibrary('lib', library(23, LUMEN_TOKENS));
+    const r = await call('export_tokens', { path: 'lib', axis: 'density' });
+    expect(r.isError).toBe(true);
+    expect(r.data.error.code).toBe('invalid-arguments');
+    expect(r.data.error.message).toContain('theme (light, dark)');
+  });
+
+  it('an unknown entry of the selection is invalid-arguments with the declared entries', async () => {
+    makeLibrary('lib', library(23, LUMEN_TOKENS));
+    const r = await call('export_tokens', { path: 'lib', selection: { theme: 'sepia' } });
+    expect(r.isError).toBe(true);
+    expect(r.data.error.code).toBe('invalid-arguments');
+    expect(r.data.error.message).toContain('light, dark');
+  });
+
+  it('an axis on a library with no axes says it declares none', async () => {
+    makeLibrary('lib', library(23));
+    const r = await call('export_tokens', { path: 'lib', axis: 'theme' });
+    expect(r.data.error.code).toBe('invalid-arguments');
+    expect(r.data.error.message).toContain('no axes');
+  });
+
+  it('naming the library both ways, or neither, is invalid-arguments', async () => {
+    makeLibrary('lib', library(23, LUMEN_TOKENS));
+    makeProject('proj', library(23, LUMEN_TOKENS));
+    for (const args of [
+      { path: 'lib', project: 'proj', specId: 'lumen' },
+      {},
+      { project: 'proj' },
+    ]) {
+      const r = await call('export_tokens', args);
+      expect(r.isError).toBe(true);
+      expect(r.data.error.code).toBe('invalid-arguments');
+    }
+  });
+
+  it('a specialization the project does not apply is not-found, and a missing path path-not-found', async () => {
+    makeProject('proj', library(23, LUMEN_TOKENS));
+    const absent = await call('export_tokens', { project: 'proj', specId: 'other' });
+    expect(absent.data.error.code).toBe('not-found');
+    const missing = await call('export_tokens', { path: 'nothing' });
+    expect(missing.isError).toBe(true);
   });
 });
