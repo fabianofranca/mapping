@@ -408,3 +408,42 @@ describe('the merge driver, run by hand', () => {
     expect(merged.project.markings.find((m) => m.id === 'M2')?.rect.width).toBe(300);
   });
 });
+
+describe('the merge driver with no common base (stage #3283)', () => {
+  const NOW = new Date('2026-12-03T12:00:00.000Z');
+
+  for (const [label, content] of [
+    ['a 0-byte base', ''],
+    ['a base with only a line break', '\n'],
+  ] as const) {
+    it(`${label}: ours stays, one line, no proposal, exit 1`, async () => {
+      const dir = mkdtempSync(join(tmpdir(), 'mapping-merge-driver-'));
+      folders.push(dir);
+      const base = baseProject();
+      const ours = serialize(renameMarking(base, 'M1', 'Ours door'));
+      writeFileSync(join(dir, 'base'), content);
+      writeFileSync(join(dir, 'ours'), ours);
+      writeFileSync(
+        join(dir, 'theirs'),
+        serialize(renameMarking(base, 'M1', 'Theirs door')),
+      );
+      const outcome = await runMergeDriver(
+        {
+          base: join(dir, 'base'),
+          ours: join(dir, 'ours'),
+          theirs: join(dir, 'theirs'),
+          path: 'projects/x/mapping.json',
+        },
+        NOW,
+        { cwd: dir, env: { PATH: join(dir, 'nowhere') } },
+      );
+      expect(outcome).toEqual({
+        code: 1,
+        message:
+          'mapping-merge: projects/x/mapping.json: no common base (both branches created this file); ours stays',
+      });
+      expect(readFileSync(join(dir, 'ours'), 'utf8')).toBe(ours);
+      expect(existsSync(join(dir, 'proposals'))).toBe(false);
+    });
+  }
+});
