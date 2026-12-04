@@ -441,6 +441,22 @@ async function previewBatch(
   };
 }
 
+/** The item `ref` and the proposal must be in the same project (`project` was not sent, or it agrees with both). */
+async function checkProposalProject(
+  roots: Roots,
+  resolved: ResolvedProposal,
+  ref: string | undefined,
+): Promise<void> {
+  const fromRef = projectOfRef(ref);
+  if (fromRef === undefined) return;
+  const byRef = await findProject(roots, fromRef);
+  if (byRef.dir === resolved.location.dir) return;
+  throw new ToolError(
+    'project-mismatch',
+    `the proposal is from project "${resolved.location.name}", but \`ref\` is from project "${byRef.name}"`,
+  );
+}
+
 export async function openPreview(
   roots: Roots,
   now: () => number,
@@ -449,10 +465,12 @@ export async function openPreview(
 ): Promise<Previewed> {
   const batch = await resolveOptionalOperations(roots, args);
   const name = await projectNameOf(roots, args);
+  // Only the `project` the caller sent goes to the proposal: a mismatch with `ref` is blamed on `ref` (below).
   const resolved =
     args.proposal === undefined
       ? undefined
-      : await resolveProposal(roots, args.proposal, name);
+      : await resolveProposal(roots, args.proposal, args.project);
+  if (resolved !== undefined) await checkProposalProject(roots, resolved, args.ref);
   if (resolved !== undefined && batch === undefined) {
     return previewProposal(roots, resolved);
   }

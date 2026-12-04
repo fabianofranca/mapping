@@ -16,7 +16,7 @@ import {
 } from '../src/model';
 import { batchReport, prepareBatch, readMapping, sha256 } from './changes';
 import { ToolError } from './errors';
-import { reviseOnDisk, type ReviseArgs } from './proposalRevise';
+import { refuseMergeProposal, reviseOnDisk, type ReviseArgs } from './proposalRevise';
 import { storedOperations } from './proposalOperations';
 import { Refs } from './items';
 import type { Operation } from './operations';
@@ -105,6 +105,7 @@ export class Proposals {
     const all = await listStored(this.roots, location);
     const previous =
       args.supersedes === undefined ? null : lookupStored(all, location, args.supersedes);
+    if (previous !== null) refuseMergeProposal(previous.proposal, location, 'superseded');
 
     // Files in `images/` and canvas space that other proposals can still apply: do not reuse them.
     // The open previous one counts as `superseded` (the state it will have): see `newProposalReserve`.
@@ -559,7 +560,7 @@ export class Proposals {
       awaitingUser: awaitingView(p, labels),
       notes: [...notes, ...otherChangeNotes],
       conflicts,
-      hint: reviewHint(p, progress, rejected.length + conflicts.length),
+      hint: reviewHint(p, progress, rejected.length + conflicts.length, location.dir),
     };
   }
 

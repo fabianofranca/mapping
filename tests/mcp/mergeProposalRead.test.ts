@@ -1,4 +1,11 @@
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -36,7 +43,7 @@ const proposalPath = (id: string) => join(dir(), proposalFilePath(id));
 const AT = '2026-11-29T12:00:00.000Z';
 
 /** Writes what the merge driver writes: the merged `mapping.json` and the merge proposal `id`. */
-function writeMerge(id: string, status: 'open' | 'rejected' = 'open'): void {
+function writeMerge(id: string, status: 'open' | 'rejected' | 'applied' = 'open'): void {
   const before: Project = readProject(dir());
   const marking = before.markings[0]!;
   const result = mergeProjects(
@@ -166,6 +173,79 @@ describe('a merge proposal over the MCP', () => {
       }),
     );
     expect(open.hint).toContain('wait for the review to finish');
+  });
+
+  it('the hints name the project folder: git add <absolute real path>, never git add mapping.json', async () => {
+    const folder = realpathSync(dir());
+    const hintOf = async (id: string) =>
+      ok(
+        await mcp.call<{ hint: string }>('get_proposal_review', {
+          project: 'loja',
+          ref: refOf(id),
+        }),
+      ).hint;
+    writeMerge('MERGEH1');
+    writeMerge('MERGEH2', 'applied');
+    writeMerge('MERGEH3');
+    ok(await mcp.call('withdraw_proposal', { project: 'loja', ref: refOf('MERGEH3') }));
+    for (const id of ['MERGEH1', 'MERGEH2', 'MERGEH3']) {
+      const hint = await hintOf(id);
+      expect(hint).toContain(`git add ${folder}`);
+      expect(hint).not.toContain('git add mapping.json');
+    }
+    const refused = errorOf(
+      await mcp.call('revise_proposal', {
+        project: 'loja',
+        ref: refOf('MERGEH1'),
+        drop: ['c1'],
+      }),
+    );
+    expect(refused.code).toBe('merge-proposal');
+    expect(refused.hint).toContain(`git add ${folder}`);
+    expect(refused.hint).not.toContain('git add mapping.json');
+  });
+
+  it('propose_changes with supersedes of a merge proposal answers merge-proposal and writes nothing', async () => {
+    const folder = realpathSync(dir());
+    const marking = readProject(dir()).markings[0]!;
+    const operations = [
+      {
+        op: 'update_marking',
+        marking: `m/${marking.id.replaceAll('-', '').slice(0, 8)}`,
+        name: 'Whatever',
+      },
+    ];
+    const proposalsDir = join(dir(), 'proposals');
+    const names = () => readdirSync(proposalsDir).sort();
+    writeMerge('MERGES1');
+    for (const withdraw of [false, true]) {
+      if (withdraw) {
+        ok(
+          await mcp.call('withdraw_proposal', { project: 'loja', ref: refOf('MERGES1') }),
+        );
+      }
+      const mapping = hashOf(join(dir(), 'mapping.json'));
+      const merge = hashOf(proposalPath('MERGES1'));
+      const folders = names();
+      const error = errorOf(
+        await mcp.call('propose_changes', {
+          project: 'loja',
+          title: 'Replace the merge',
+          supersedes: refOf('MERGES1'),
+          operations,
+        }),
+      );
+      expect(error.code).toBe('merge-proposal');
+      expect(error.message).toBe(
+        'a merge proposal is reviewed by the person; it is not superseded',
+      );
+      expect(error.hint).toContain(`git add ${folder}`);
+      expect(error.hint).toContain('without `supersedes`');
+      expect(hashOf(join(dir(), 'mapping.json'))).toBe(mapping);
+      expect(hashOf(proposalPath('MERGES1'))).toBe(merge);
+      expect(names()).toEqual(folders);
+      expect(readProposal(dir(), 'MERGES1').status).toBe(withdraw ? 'withdrawn' : 'open');
+    }
   });
 
   it('withdraw_proposal works as usual', async () => {
