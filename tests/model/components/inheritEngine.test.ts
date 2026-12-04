@@ -257,7 +257,7 @@ describe('inherit: the inherited value fits the field (decisions 7 and 8 of #240
     expect(misfits(drawn)).toEqual([]);
   });
 
-  it('the warning is given once per node and field, even with the value read many times', () => {
+  it('the engine does not repeat the warning: two nodes with the same field, type and value warn once', () => {
     const drawn = run(
       host(frame([node(), node()], { provide: { count: 'many', state: 'weird' } })),
     );

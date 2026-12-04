@@ -692,7 +692,7 @@ describe('component node: review findings of CC2', () => {
     expect(viaNode.messages).toEqual([]);
     // what the outer instance received (ancestor markings' slots) never reaches `inherit`
     const viaOuter = run(outer({}, sized), {}, { provided: { w: 80 } });
-    expect(inner(viaOuter.root).width).not.toBe(80);
+    expect(inner(viaOuter.root).width).toBe(inner(run(outer({}, sized)).root).width);
   });
 
   it('the node rotation adds to the inner root rotation', () => {
