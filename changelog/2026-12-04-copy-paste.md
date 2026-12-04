@@ -17,3 +17,11 @@
 
 - `dist/index.html` ceiling raised by 32 KiB, from 3,178,496 to 3,211,264, by the budget rule; above the limits, `bug` #4015 for the owner to review
 - Test script text fixed after the tester round: R89.3 now pastes a marking that fits **Settings** (and shows the refusal of **Name**, which does not), R89.7 says the floating note is centered on the paste point, R89.10 compares the copies with each other (the set is centered and clamped in the container), the R89.15 Action asks for a project that is not a copy of the example, and R5.1 says what `resolve` returns. A test pins how a set keeps its offsets when it changes scale.
+
+## Corrigido
+
+- Closing review of the whole epic (`/code-review high`): Ctrl+D on a selection whose markings are not all siblings now always lands the copies beside the selection, and no materialized copy joins the stored parent of the last marking (a copy of a root marking no longer lands in a slot it never had).
+- Ctrl+V after copying two or more items also works where the clipboard hands the text back with CRLF line ends (Windows).
+- In a project without a folder, Ctrl+C in a focused property or annotation field is left to the browser instead of copying the selected marking.
+- The "Copying images…" toast no longer stays on screen after the copy was placed.
+- The paste model looks ids up through maps built once instead of searching inside loops (no change in behavior).
