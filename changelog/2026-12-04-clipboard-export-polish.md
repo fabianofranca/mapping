@@ -1,4 +1,4 @@
-# Clipboard replace and image export fixes — [Não lançado] (épico `epic/clipboard-export-polish`, PR #3983, MCP unchanged, schema v29 unchanged)
+# Clipboard replace and image export fixes — 2026-12-04 (épico `epic/clipboard-export-polish`, PR #3983, MCP unchanged, schema v29 unchanged)
 
 ## Corrigido
 
