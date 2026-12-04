@@ -550,6 +550,7 @@ describe('scripts/testing/ listed in the repository', () => {
         'cloud-up.sh',
         'cloud.d.mts',
         'cloud.mjs',
+        'discovery-bench',
         'fiel.mjs',
         'fx.mjs',
         'gsub-font.mjs',

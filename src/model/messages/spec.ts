@@ -309,6 +309,8 @@ export const specMessages = {
   // Tokens and icons
   'spec.tokensShape': 'must be an object with modes and values',
   'spec.tokenKeyUnknown': 'unknown key: {key}',
+  'spec.tokenKeyDtcg':
+    'unknown key: {key}; this looks like a DTCG document: convert it with plan_tokens_import',
   'spec.tokenModesEmpty': 'must be a list with at least one mode',
   'spec.tokenModeInvalid': 'invalid mode; use [a-z0-9][a-z0-9-]*',
   'spec.tokenModeRepeated': 'mode "{mode}" repeated',
