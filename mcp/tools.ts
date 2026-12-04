@@ -1400,6 +1400,12 @@ export function registerTools(
       .describe(
         'Alternative to project + specId: the package folder or the specialization file inside it.',
       ),
+    reference: z
+      .string()
+      .optional()
+      .describe(
+        'Alternative to project + specId and to path: the id of a reference library embedded in the server (see list_reference_libraries), e.g. `material3-compose`.',
+      ),
   };
 
   server.registerTool(
@@ -1461,7 +1467,7 @@ export function registerTools(
     'list_components',
     {
       description:
-        'The components of a library (formatVersion 4): per annotation type with a component, `type`, `name`, `layer`, `size` and `minSize` (px), whether it has a document (`hasDoc`) and how many examples. Provide `project` + `specId` (the applied copy) or the package `path`. Read-only.',
+        'The components of a library (formatVersion 4): per annotation type with a component, `type`, `name`, `layer`, `size` and `minSize` (px), whether it has a document (`hasDoc`) and how many examples. Provide `project` + `specId` (the applied copy), the package `path` or a `reference` (a reference library, see list_reference_libraries); exactly one. Read-only.',
       inputSchema: packageArgs,
       annotations: READ_ONLY,
     },
@@ -1472,7 +1478,7 @@ export function registerTools(
     'get_component',
     {
       description:
-        "Everything about a library type for building screens with it: the markdown document (`doc`), the fields (key, label, type, required, options, default, description), the named examples (values, or system + file with the JSON of the external example when small), `code` (the instantiation code per platform: `symbol` and `definition`, with the `url` and `ref` of the specialization's `repo` and, with `project`, the `localFile` from the local clone), `sources` and the component JSON (`component`). `type` is the id (or the name) of the type. A type without a component or document: response with `hasComponent: false` and `hint`. Provide `project` + `specId` or the package `path`. A document in an external repository (`doc` object, formatVersion 11): with `project`, the server reads the `.md` from the repository clone (the project's `docRepos[<id>].localPath`, see set_doc_repo), inside the client's working directory, and returns the text in `doc`; without a clone, without the file or outside the working directory, `doc` is `null` and `docExternal` carries `{ repo, path, url, localFile, exists }` (the `url` comes from the repository's `urlTemplate`, or is `null`) plus a `hint`. Read-only.",
+        "Everything about a library type for building screens with it: the markdown document (`doc`), the fields (key, label, type, required, options, default, description), the named examples (values, or system + file with the JSON of the external example when small), `code` (the instantiation code per platform: `symbol` and `definition`, with the `url` and `ref` of the specialization's `repo` and, with `project`, the `localFile` from the local clone), `sources` and the component JSON (`component`). `type` is the id (or the name) of the type. A type without a component or document: response with `hasComponent: false` and `hint`. Provide `project` + `specId`, the package `path` or a `reference` (exactly one; a reference has no project, so no `localFile`). A document in an external repository (`doc` object, formatVersion 11): with `project`, the server reads the `.md` from the repository clone (the project's `docRepos[<id>].localPath`, see set_doc_repo), inside the client's working directory, and returns the text in `doc`; without a clone, without the file or outside the working directory, `doc` is `null` and `docExternal` carries `{ repo, path, url, localFile, exists }` (the `url` comes from the repository's `urlTemplate`, or is `null`) plus a `hint`. Read-only.",
       inputSchema: {
         ...packageArgs,
         type: z
@@ -1488,7 +1494,7 @@ export function registerTools(
     'get_library_document',
     {
       description:
-        "A general document of a library (formatVersion 21: `documents` at the root of the specialization, listed by get_specialization with `id`, `name` and `doc`): conventions, glossary, rules that belong to no single type. Read it before mapping with the library or extending it. `document` is the id. Returns `{ spec, id, name, doc, path }`: a package `.md` comes from the package (`path` is its path); a document in an external repository (`{ repo, path }`) is read, with `project`, from the repository clone (the project's `docRepos[<id>].localPath`, see set_doc_repo) inside the client's working directory, and then `repo`, `url` (from the `urlTemplate`, or `null`), `localFile` and `exists` come too. Without a clone, without the file or outside the working directory `doc` is `null` and the `hint` says what to do; a file above 1 MB is not read (`tooLarge: true`). An unknown id fails with `not-found` and the ids in `details.available`. Provide `project` + `specId` (the applied copy) or the package `path`. Read-only.",
+        "A general document of a library (formatVersion 21: `documents` at the root of the specialization, listed by get_specialization with `id`, `name` and `doc`): conventions, glossary, rules that belong to no single type. Read it before mapping with the library or extending it. `document` is the id. Returns `{ spec, id, name, doc, path }`: a package `.md` comes from the package (`path` is its path); a document in an external repository (`{ repo, path }`) is read, with `project`, from the repository clone (the project's `docRepos[<id>].localPath`, see set_doc_repo) inside the client's working directory, and then `repo`, `url` (from the `urlTemplate`, or `null`), `localFile` and `exists` come too. Without a clone, without the file or outside the working directory `doc` is `null` and the `hint` says what to do; a file above 1 MB is not read (`tooLarge: true`). An unknown id fails with `not-found` and the ids in `details.available`. Provide `project` + `specId` (the applied copy), the package `path` or a `reference` (exactly one). Read-only.",
       inputSchema: {
         ...packageArgs,
         document: z

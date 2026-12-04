@@ -1,7 +1,10 @@
 import { gunzipSync } from 'node:zlib';
 import archiveBytes from 'reference:archive';
 import { NOTES_FILES, NOTES_ID } from '../libraries/notes';
+import { parseSpecText } from '../src/model';
+import { resolvePath } from '../src/model/components/library';
 import { ToolError } from './errors';
+import type { PackageSource } from './library';
 import { REFERENCE_LIBRARIES } from './referenceLibraryFiles.mjs';
 import type { ReferenceArchive, ReferenceArchiveFile } from './referenceLibraryFiles.mjs';
 
@@ -202,7 +205,7 @@ function entryView(entry: ReferenceEntry): Json {
 }
 
 const LIST_HINT =
-  'These are examples to copy the style from, not libraries to apply as they are: read a file with get_reference_file (`id` and `path`, in pages of lines), the specialization first. The official libraries are the ones to follow; the examples each show one feature.';
+  'These are examples to copy the style from, not libraries to apply as they are: read a file with get_reference_file (`id` and `path`, in pages of lines), the specialization first, or pass `reference: "<id>"` to list_components, get_component and get_library_document to read its components and documents like a package. The official libraries are the ones to follow; the examples each show one feature.';
 
 /** `list_reference_libraries`: every reference, or one with its files (`id`). */
 export function listReferenceLibraries(args: { id?: string | undefined }): Json {
@@ -294,5 +297,42 @@ export function getReferenceFile(args: {
     lines: page.length,
     text: page.join(''),
     nextOffset: end < all.length ? end : null,
+  };
+}
+
+/** The specialization file of a reference: the `.spec.json` at the package root, or the one file of a single-file reference. */
+function specFileOf(entry: ReferenceEntry): ReferenceFile {
+  const file =
+    entry.files.find((f) => !f.path.includes('/') && f.path.endsWith('.spec.json')) ??
+    (entry.files.length === 1 ? entry.files[0] : undefined);
+  if (!file || file.text === null) {
+    throw new ToolError(
+      'invalid-spec',
+      `reference library without a specialization: ${entry.id}`,
+    );
+  }
+  return file;
+}
+
+/**
+ * A reference as an in-memory package (`reference: "<id>"` of the component tools, decision 12). `dir` is only a label
+ * and is never used on disk; `read` answers the text of a file, and `null` for a binary or a missing one, like a
+ * package read by `path`.
+ */
+export function referencePackage(id: string): PackageSource {
+  const entry = findEntry(id);
+  const file = specFileOf(entry);
+  const parsed = parseSpecText(file.text!);
+  if (!parsed.ok) {
+    throw new ToolError('invalid-spec', `invalid specialization in reference ${id}`, {
+      errors: parsed.errors.slice(0, 20),
+    });
+  }
+  return {
+    spec: parsed.spec,
+    dir: `mapping-reference://${entry.id}`,
+    specPath: file.path,
+    read: (path) => Promise.resolve(entry.byPath.get(path)?.text ?? null),
+    resolve: (ref) => resolvePath(file.path, ref),
   };
 }

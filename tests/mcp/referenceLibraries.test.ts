@@ -19,6 +19,12 @@ import {
 import type { ReferenceArchive } from '../../mcp/referenceLibraryFiles.mjs';
 import { getReferenceFile, listReferenceLibraries } from '../../mcp/referenceLibraries';
 import { ToolError } from '../../mcp/errors';
+import { Roots } from '../../mcp/paths';
+import {
+  getComponent,
+  getLibraryDocument,
+  listComponents,
+} from '../../mcp/componentTools';
 import { connect, type Connection } from './workspace';
 
 // Stage #2861, RL1: the reference libraries embedded in the server (decisions 5 to 11). The first group runs the
@@ -501,5 +507,89 @@ describe('over stdio, in a folder with no Mapping repository (acceptance)', () =
     expect(unknown.data).toMatchObject({ error: { code: 'not-found' } });
     const escape = await mcp.call('get_reference_file', { id: 'kotlin', path: '../x' });
     expect(escape.data).toMatchObject({ error: { code: 'invalid-arguments' } });
+  });
+});
+
+describe('the `reference` selector on the component tools (stage #2861, RL2, decision 12)', () => {
+  const roots = new Roots([resolve(ROOT)]);
+  const fail = async (run: () => Promise<unknown>): Promise<ToolError> => {
+    try {
+      await run();
+    } catch (error) {
+      if (error instanceof ToolError) return error;
+      throw error;
+    }
+    throw new Error('expected a ToolError');
+  };
+
+  it('list_components with reference gives the same list as `path` on the repository folder', async () => {
+    const byReference = await listComponents(roots, { reference: 'material3-compose' });
+    const byPath = await listComponents(roots, {
+      path: 'libraries/material3-compose',
+    });
+    expect(byReference).toEqual(byPath);
+    expect((byReference as { count: number }).count).toBeGreaterThan(0);
+  });
+
+  it('get_component with reference has the document and the examples and no localFile path', async () => {
+    const byReference = (await getComponent(roots, {
+      reference: 'material3-compose',
+      type: 'button',
+    })) as Record<string, unknown>;
+    const byPath = (await getComponent(roots, {
+      path: 'libraries/material3-compose',
+      type: 'button',
+    })) as Record<string, unknown>;
+    expect(byReference).toEqual(byPath);
+    expect(typeof byReference.doc).toBe('string');
+    expect((byReference.doc as string).length).toBeGreaterThan(0);
+    expect(JSON.stringify(byReference)).not.toMatch(/"localFile":"/);
+  });
+
+  it('get_library_document with reference reads a document of the package', async () => {
+    const answer = (await getLibraryDocument(roots, {
+      reference: 'analytics',
+      document: 'conventions',
+    })) as { id: string; doc: string | null; path: string };
+    expect(answer.id).toBe('conventions');
+    expect(answer.path).toBe('docs/conventions.md');
+    expect(answer.doc).toBe(
+      readFileSync(
+        join(ROOT, 'examples/libraries/analytics/docs/conventions.md'),
+        'utf8',
+      ),
+    );
+  });
+
+  it('answers the single-file reference `sdui` with count 0 and the hint', async () => {
+    const answer = (await listComponents(roots, { reference: 'sdui' })) as {
+      count: number;
+      hint?: string;
+    };
+    expect(answer.count).toBe(0);
+    expect(typeof answer.hint).toBe('string');
+  });
+
+  it('refuses reference with path or with project + specId, naming the three, and an unknown id', async () => {
+    for (const args of [
+      { reference: 'sdui', path: 'libraries/kotlin' },
+      { reference: 'sdui', project: 'x', specId: 'y' },
+      { reference: 'sdui', project: 'x' },
+    ]) {
+      const error = await fail(() => listComponents(roots, args));
+      expect(error.code).toBe('invalid-arguments');
+      expect(error.message).toContain('reference');
+      expect(error.message).toContain('project');
+      expect(error.message).toContain('path');
+    }
+    const unknown = await fail(() => listComponents(roots, { reference: 'nope' }));
+    expect(unknown.code).toBe('not-found');
+    expect((unknown.details as { available: string[] }).available).toContain(
+      'material3-compose',
+    );
+  });
+
+  it('names the selector in the hint of list_reference_libraries', () => {
+    expect(listed().hint).toContain('`reference: "<id>"`');
   });
 });
