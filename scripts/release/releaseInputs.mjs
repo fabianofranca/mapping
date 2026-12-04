@@ -3,6 +3,7 @@
 // uses the list to require a new MCP version. A test (`tests/tooling/releaseInputs.test.ts`)
 // runs esbuild with `metafile` and fails if anything bundled is left out of the list.
 // Node only, no dependencies. Ending in `/` = a whole folder; no trailing `/` = a file.
+import { REFERENCE_LIBRARIES } from '../../mcp/referenceLibraryFiles.mjs';
 import { WORKSPACE_SOURCES } from './workspaceAssets.mjs';
 
 export const RELEASE_INPUTS = [
@@ -21,8 +22,15 @@ export const RELEASE_INPUTS = [
   'docs/PLUGIN-FORMAT.md',
   'docs/SIGNATURE-FORMAT.md',
   'docs/SPEC-FORMAT.md',
-  // Embedded notes library.
+  'docs/TREE-FORMAT.md',
+  // Embedded notes library (also listed as a reference).
   'libraries/notes/',
+  // The reference libraries embedded in the server (`reference:archive`, stage #2861): the sources of `REFERENCE_LIBRARIES`
+  // (`libraries/kotlin/`, `libraries/material3-compose/`, `examples/libraries/<id>/` and `examples/specs/sdui.json`), with no
+  // copied list. The bundler plugin reads them outside esbuild's graph, so only this entry makes a change to them raise the version.
+  ...REFERENCE_LIBRARIES.map(({ source }) =>
+    source.endsWith('.json') ? source : `${source}/`,
+  ),
   // Sources of the workspace files: the list is that of `workspaceAssets.mjs`, with no copy here.
   ...WORKSPACE_SOURCES,
 ];

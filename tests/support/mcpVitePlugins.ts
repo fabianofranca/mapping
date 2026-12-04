@@ -1,11 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
 import type { Plugin } from 'vite';
 import { fontFiles } from '../../mcp/fontFiles.mjs';
 import { patchHarfBuzzSource } from '../../mcp/harfbuzzFiles.mjs';
+import { buildReferenceArchive } from '../../mcp/referenceLibraryFiles.mjs';
 import { wasmFiles } from '../../mcp/wasmFiles.mjs';
 
-// Vite plugins that resolve `wasm:` and `font:` of the MCP server in the tests (esbuild embeds them in the build) and patch `harfbuzzjs`.
+// Vite plugins that resolve `wasm:`, `font:` and `reference:archive` of the MCP server in the tests (esbuild embeds them in the build) and patch `harfbuzzjs`.
 // Shared by `vite.config.ts` (project `mcp`) and by `vitest.scale.config.ts` (project `scale-mcp`).
 
 /** In the `mcp` tests, `import bytes from 'wasm:png'` (image codecs) reads the package's `.wasm`, as esbuild does in the build. */
@@ -36,6 +38,21 @@ export function fontBytes(): Plugin {
       const base64 = readFileSync(new URL(`../../mcp/${file}`, import.meta.url)).toString(
         'base64',
       );
+      return `export default new Uint8Array(Buffer.from('${base64}', 'base64'));`;
+    },
+  };
+}
+
+/** In the `mcp` tests, `import bytes from 'reference:archive'` is the reference libraries archive, built from the repository as esbuild does in the build. */
+export function referenceArchiveBytes(): Plugin {
+  const id = '\0reference-archive';
+  return {
+    name: 'reference-archive',
+    resolveId: (source) => (source === 'reference:archive' ? id : null),
+    load(loaded) {
+      if (loaded !== id) return null;
+      const root = fileURLToPath(new URL('../../', import.meta.url));
+      const base64 = Buffer.from(buildReferenceArchive(root)).toString('base64');
       return `export default new Uint8Array(Buffer.from('${base64}', 'base64'));`;
     },
   };
