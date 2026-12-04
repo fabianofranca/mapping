@@ -1082,6 +1082,7 @@ describe('resources and instructions', () => {
       'get_proposal_review',
       'get_specialization',
       'get_thread',
+      'get_tree',
       'import_icons',
       'list_components',
       'list_markings',
