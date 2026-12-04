@@ -313,6 +313,12 @@ describe('implementar-fila: switch above the context limit and one active sessio
     expect(start).toContain('prefix "Fila — coordenador"');
   });
 
+  it('"1. Start" appends " · último da linhagem" to the title when `lineage.depth + 2 > lineage.limit` (#4000)', () => {
+    const start = section(skill, '## 1. Start');
+    expect(start).toContain('" · último da linhagem"');
+    expect(start).toContain('`lineage.depth + 2 > lineage.limit`');
+  });
+
   it('"Panel" describes the previous and the repeated registration; item 4 only asks to register when the roles lack this session (#1628)', () => {
     const panel = section(skill, '## Panel');
     expect(panel).toContain('previous');
@@ -329,6 +335,8 @@ describe('implementar-fila: switch above the context limit and one active sessio
     expect(switching).not.toContain('35%');
     expect(switching).not.toContain('60%');
     expect(switching).toContain('"Fila — coordenador <n> · linhagem <d>/<limit>"');
+    expect(switching).toContain('" · último da linhagem"');
+    expect(switching).toContain('`<d> + 2 > <limit>`');
     expect(switching).toMatch(/<d>[^\n]*`lineage\.depth`[^\n]*plus 1/);
     const newSession = switching.slice(switching.indexOf('**In the new session**'));
     expect(newSession).toContain('role');
