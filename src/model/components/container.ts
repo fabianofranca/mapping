@@ -1,5 +1,4 @@
 import type { ComponentFile, FieldValues } from './componentFormat';
-import type { SpecContainerClassSet } from '../containerClasses';
 import { CONTAINER_PREFIX, isContainerFieldName } from './expressions';
 import type { Screen } from './screen';
 
@@ -20,6 +19,21 @@ export interface InstanceContainer {
 }
 
 /**
+ * A container class set as the screen path reads it: the shape of `ContainerClassSet` (`containerClasses.ts`),
+ * declared here so the viewer's declarations do not reach the project modules (and their `zod` import).
+ */
+export interface ContainerClassSet {
+  readonly id: string;
+  readonly name: string;
+  readonly by?: 'width' | 'height';
+  readonly classes: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly below?: number;
+  }[];
+}
+
+/**
  * A screen is its own container (stage #2473, decisions 1 and 2): its size is already in component units, and
  * its classes are `screen.classes`. Every drawing of a screen reads the container here; nothing else builds it.
  */
@@ -35,7 +49,7 @@ export function screenContainer(
  * declared in the set. An undeclared set or class is dropped without a warning.
  */
 export function screenClasses(
-  sets: readonly SpecContainerClassSet[],
+  sets: readonly ContainerClassSet[],
   width: number,
   height: number,
   chosen: Readonly<Record<string, string>> | undefined,
@@ -55,7 +69,7 @@ export function screenClasses(
  * The class of a computed set for a size in units: what `computedClassOf` (`containerClasses.ts`) gives, written here so
  * the engine does not import the project modules (a cycle through `instantiate`).
  */
-function computedClassId(set: SpecContainerClassSet, units: number): string | undefined {
+function computedClassId(set: ContainerClassSet, units: number): string | undefined {
   return (
     set.classes.find((c) => c.below !== undefined && c.below > units) ??
     set.classes.at(-1)
@@ -63,7 +77,7 @@ function computedClassId(set: SpecContainerClassSet, units: number): string | un
 }
 
 function chosenClass(
-  set: SpecContainerClassSet,
+  set: ContainerClassSet,
   classId: string | undefined,
 ): string | undefined {
   return classId !== undefined && set.classes.some((c) => c.id === classId)
