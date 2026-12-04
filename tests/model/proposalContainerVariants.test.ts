@@ -153,16 +153,46 @@ describe('proposal with the variantGroup field', () => {
     if (!r.ok) expect(r.errors.join('\n')).toContain('formatVersion 14');
   });
 
-  it('an empty string or one above 64 characters is refused', () => {
+  it('a field change to 65 characters parses; an empty string is still refused', () => {
     const json = JSON.parse(
       serializeProposal(build(base, linkVariant(base, 'A', 'B'))),
     ) as { changes: { field?: string; to: unknown }[] };
-    for (const bad of ['', 'x'.repeat(65)]) {
-      const changes = json.changes.map((c) =>
-        c.field === 'variantGroup' ? { ...c, to: bad } : c,
-      );
-      expect(parseProposal({ ...json, changes }).ok).toBe(false);
-    }
+    const withTo = (to: unknown) => ({
+      ...json,
+      changes: json.changes.map((c) => (c.field === 'variantGroup' ? { ...c, to } : c)),
+    });
+    expect(parseProposal(withTo('x'.repeat(65))).ok).toBe(true);
+    expect(parseProposal(withTo('x'.repeat(1000))).ok).toBe(true);
+    expect(parseProposal(withTo('')).ok).toBe(false);
+  });
+
+  it('a created container whose whole value has an empty group parses and reads with no group', () => {
+    const after = addBackgroundContainer(base, {
+      id: 'D',
+      width: 100,
+      height: 100,
+      background: '#000000',
+    });
+    const json = JSON.parse(serializeProposal(build(base, after))) as {
+      formatVersion: number;
+      changes: { entity: string; kind: string; to: Record<string, unknown> }[];
+    };
+    const changes = json.changes.map((c) =>
+      c.entity === 'image' && c.kind === 'create'
+        ? { ...c, to: { ...c.to, variantGroup: '' } }
+        : c,
+    );
+    const parsed = parseProposal({
+      ...json,
+      formatVersion: PROPOSAL_VARIANT_GROUP_FORMAT_VERSION,
+      changes,
+    });
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    const applied = accept(base, parsed.proposal);
+    const created = applied.containers.find((c) => c.id === 'D')!;
+    expect(created.variantGroup ?? null).toBeNull();
+    expect('variantGroup' in created).toBe(false);
   });
 
   it('accepting both changes links the containers', () => {
