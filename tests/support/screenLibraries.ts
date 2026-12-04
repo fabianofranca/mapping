@@ -120,7 +120,7 @@ export function loadScreenLibrary(lib: ScreenLibrary): LoadedLibrary {
   const loaded = loadSpecComponents(
     parsed.spec,
     `specs/${lib.id}/${lib.specFile}`,
-    1,
+    parsed.spec.version,
     (path) => texts.get(path),
   );
   if (loaded.problems.length > 0) throw new Error(loaded.problems.join('\n'));

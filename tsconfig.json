@@ -22,6 +22,7 @@
     "tests",
     "pwa",
     "mcp/image/wasm.d.ts",
+    "mcp/raw.d.ts",
     "mcp/image/font.d.ts",
     "pwa/fontModules.d.mts",
     "mcp/image/harfbuzzjs.d.ts",

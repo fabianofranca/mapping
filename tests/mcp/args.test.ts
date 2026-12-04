@@ -75,4 +75,107 @@ describe('parseArgs', () => {
   it('documents --merge-driver in the usage text', () => {
     expect(USAGE).toContain('--merge-driver <base> <ours> <theirs> <path>');
   });
+
+  it('reads --install-library with its id, folder, registry and --replace, and needs no root', () => {
+    const options = parseArgs([
+      '--install-library',
+      'kotlin',
+      'specializations',
+      '--registry',
+      'tools/libraries.json',
+    ]);
+    expect(options.installLibrary).toEqual({
+      id: 'kotlin',
+      folder: 'specializations',
+      registry: 'tools/libraries.json',
+      replace: false,
+    });
+    expect(options.registeredLibraries).toBeNull();
+    expect(
+      parseArgs(['--registry', 'r.json', '--replace', '--install-library', 'kotlin', 'f'])
+        .installLibrary,
+    ).toEqual({ id: 'kotlin', folder: 'f', registry: 'r.json', replace: true });
+    expect(parseArgs(['--root', 'a']).installLibrary).toBeNull();
+  });
+
+  it('--install-library needs two values and --registry', () => {
+    expect(() => parseArgs(['--install-library'])).toThrow(UsageError);
+    expect(() => parseArgs(['--install-library', 'kotlin'])).toThrow(
+      '--install-library needs <id> <folder>',
+    );
+    expect(() => parseArgs(['--install-library', 'kotlin', '--registry', 'r'])).toThrow(
+      '--install-library needs <id> <folder>',
+    );
+    expect(() => parseArgs(['--install-library', 'kotlin', 'f'])).toThrow(
+      '--install-library needs --registry <file>',
+    );
+  });
+
+  it('--registry needs a file, and --registry and --replace only go with --install-library', () => {
+    expect(() => parseArgs(['--install-library', 'kotlin', 'f', '--registry'])).toThrow(
+      '--registry needs <file>',
+    );
+    expect(() =>
+      parseArgs(['--install-library', 'kotlin', 'f', '--registry', '--replace']),
+    ).toThrow('--registry needs <file>');
+    expect(() => parseArgs(['--registry', 'r.json'])).toThrow(
+      '--registry and --replace only go with --install-library',
+    );
+    expect(() => parseArgs(['--root', 'a', '--replace'])).toThrow(UsageError);
+  });
+
+  it('reads --registered-libraries with its file and needs no root', () => {
+    expect(parseArgs(['--registered-libraries', 'tools/libraries.json'])).toMatchObject({
+      registeredLibraries: 'tools/libraries.json',
+      installLibrary: null,
+      roots: [],
+    });
+    expect(parseArgs(['--root', 'a']).registeredLibraries).toBeNull();
+    expect(() => parseArgs(['--registered-libraries'])).toThrow(
+      '--registered-libraries needs <file>',
+    );
+    expect(() => parseArgs(['--registered-libraries', '--root', 'a'])).toThrow(
+      UsageError,
+    );
+  });
+
+  it('the two library modes cannot be mixed', () => {
+    expect(() =>
+      parseArgs([
+        '--install-library',
+        'kotlin',
+        'f',
+        '--registry',
+        'r',
+        '--registered-libraries',
+        'r',
+      ]),
+    ).toThrow('cannot be used together');
+  });
+
+  it('documents the two library options in the usage text', () => {
+    expect(USAGE).toContain(
+      '--install-library <id> <folder> --registry <file> [--replace]',
+    );
+    expect(USAGE).toContain('--registered-libraries <file>');
+  });
+
+  it('refuses a repeated library option and a root beside a library mode', () => {
+    const base = ['--install-library', 'kotlin', 'f', '--registry', 'r'];
+    expect(() => parseArgs([...base, '--install-library', 'kotlin', 'f'])).toThrow(
+      '--install-library can be given only once',
+    );
+    expect(() => parseArgs([...base, '--registry', 'r2'])).toThrow(
+      '--registry can be given only once',
+    );
+    expect(() =>
+      parseArgs(['--registered-libraries', 'a', '--registered-libraries', 'b']),
+    ).toThrow('--registered-libraries can be given only once');
+    expect(() => parseArgs([...base, '--root', 'a'])).toThrow(
+      'take no --root or --scratch',
+    );
+    expect(() => parseArgs(['--registered-libraries', 'a', '--scratch', 's'])).toThrow(
+      UsageError,
+    );
+  });
 });

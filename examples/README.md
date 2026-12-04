@@ -8,6 +8,8 @@ The examples live in three places:
 - `examples/`: only what the libraries do not cover, plus the projects and ready-made zips for the test scripts.
 - `tests/fixtures/`: files that only the tests read. They are not examples and are not in this guide.
 
+The packages of `examples/libraries/` and `examples/specs/sdui.json` are also served by the MCP as **references**, with no install and no repository: `list_reference_libraries` lists them (the id is the folder name, and `sdui` for the single file), `get_reference_file` reads a file and `reference: "<id>"` on `list_components`, `get_component` and `get_library_document` opens one like a package.
+
 The test `tests/examples/featureCoverage.test.ts` guarantees that every feature of the specialization and component formats has at least one example. The test `tests/examples/examplesReadme.test.ts` guarantees that every example on disk has a section here and that no section points to something that no longer exists.
 
 Button and menu names are the app's English texts. On the home screen: **Open folder**, **Open zip** and **Open library**. Under **Specializations**: **Apply specialization…**, **Apply folder…** (Chrome and Edge only), **Apply zip…** and **Update from folder…**. The **Catalog** opens with `Ctrl+Shift+9`. The `R…` scripts are in [`docs/TESTING.md`](../docs/TESTING.md).

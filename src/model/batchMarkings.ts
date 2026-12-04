@@ -208,6 +208,12 @@ export interface CreateMarkingArgs {
   readonly anchor?: AnchorArgs | undefined;
   readonly near?: string | undefined;
   readonly rect?: Rect | undefined;
+  /**
+   * The position of a component instance and nothing else: a root of an intent tree asks for no size, so it gets no
+   * note about an ignored one (`rect` always carries a width and a height). Ignored inside a component with a
+   * slot, whose layout decides. Not with `rect`.
+   */
+  readonly at?: { readonly x: number; readonly y: number } | undefined;
   readonly name?: string | null | undefined;
   readonly page?: string | undefined;
   readonly source?: Parameters<typeof toExternalSource>[0] | undefined;
@@ -393,6 +399,9 @@ function checkCreateArgs(args: CreateMarkingArgs): void {
     refuse(
       '`slot` only applies with `inside` (the component whose slot receives the child)',
     );
+  }
+  if (args.at !== undefined && args.rect !== undefined) {
+    refuse('`at` and `rect` both give the position: provide only one');
   }
 }
 
@@ -1080,6 +1089,35 @@ export function createBatchMarking(
 ): CreatedBatchMarking {
   checkCreateArgs(args);
   const target = resolveTarget(ctx, p, args);
+  const { ctx: placing, args: placed } = withPosition(ctx, args, target);
+  return createPlaced(placing, p, placed, target);
+}
+
+/**
+ * `at` is the position of a component instance: it becomes the `rect` the placement reads (only `x` and `y` count), and
+ * the note about an ignored size is not made, as none was asked for. Inside a component with a slot it is dropped.
+ */
+function withPosition(
+  ctx: MarkingContext,
+  args: CreateMarkingArgs,
+  target: Target,
+): { ctx: MarkingContext; args: CreateMarkingArgs } {
+  const { at, ...rest } = args;
+  if (at === undefined) return { ctx, args };
+  const slotChild = target.inside !== null && !target.inside.observation;
+  if (target.component === null || slotChild) return { ctx, args: rest };
+  return {
+    ctx: { ...ctx, fromFormat: true },
+    args: { ...rest, rect: { x: at.x, y: at.y, width: 1, height: 1 } },
+  };
+}
+
+function createPlaced(
+  ctx: MarkingContext,
+  p: Project,
+  args: CreateMarkingArgs,
+  target: Target,
+): CreatedBatchMarking {
   checkPlacement(p, args, target);
   const notes: string[] = [];
   const nearRect = nearRectOf(ctx, p, args, target, notes);
