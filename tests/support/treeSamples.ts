@@ -115,7 +115,10 @@ const BLOCKS: TreeSamples = {
                 type: 'blocks/strip',
                 children: [
                   { type: 'blocks/tag', values: { caption: 'Owner' } },
-                  { type: 'blocks/copy', values: { words: 'Amara Okafor', scale: 'big' } },
+                  {
+                    type: 'blocks/copy',
+                    values: { words: 'Amara Okafor', scale: 'big' },
+                  },
                 ],
               },
             ],

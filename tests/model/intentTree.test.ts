@@ -18,7 +18,8 @@ function problems(tree: unknown) {
 /** A chain of `levels` nested nodes (the root is the first level). */
 function chain(levels: number): Json {
   let node: Json = { type: 'ui/label' };
-  for (let level = 1; level < levels; level++) node = { type: 'ui/column', children: [node] };
+  for (let level = 1; level < levels; level++)
+    node = { type: 'ui/column', children: [node] };
   return node;
 }
 
@@ -91,7 +92,10 @@ describe('checkIntentTree: the shape', () => {
   });
 
   it('refuses a child that is not an object, at its own path', () => {
-    const found = problems({ type: 'ui/column', children: [{ type: 'ui/label' }, 'x', null] });
+    const found = problems({
+      type: 'ui/column',
+      children: [{ type: 'ui/label' }, 'x', null],
+    });
     expect(found.map((p) => [p.node, p.code])).toEqual([
       ['tree.children[1]', 'invalid-arguments'],
       ['tree.children[2]', 'invalid-arguments'],
@@ -104,7 +108,10 @@ describe('checkIntentTree: the shape', () => {
       children: [{ type: 'ui/label', rect: { x: 0, y: 0, width: 1, height: 1 } }],
     });
     expect(found).toHaveLength(1);
-    expect(found[0]).toMatchObject({ node: 'tree.children[0]', code: 'invalid-arguments' });
+    expect(found[0]).toMatchObject({
+      node: 'tree.children[0]',
+      code: 'invalid-arguments',
+    });
     expect(found[0]!.message).toContain('`rect`');
     expect(found[0]!.message).toContain('no geometry');
   });
@@ -143,7 +150,9 @@ describe('checkIntentTree: the shape', () => {
     expect(problems({ type: 'ui/label', [key]: value })).toEqual([
       expect.objectContaining({ node: 'tree', code: 'invalid-arguments' }),
     ]);
-    expect(problems({ type: 'ui/label', [key]: value })[0]!.message).toContain(`\`${key}\``);
+    expect(problems({ type: 'ui/label', [key]: value })[0]!.message).toContain(
+      `\`${key}\``,
+    );
   });
 
   it('lists every problem at once, each at its node', () => {
@@ -169,7 +178,10 @@ describe('checkIntentTree: the shape', () => {
     const tree = {
       type: 'ui/column',
       name: 3,
-      children: [{ type: 'ui/label', rect: {} }, { type: 'ui/label', children: [1] }],
+      children: [
+        { type: 'ui/label', rect: {} },
+        { type: 'ui/label', children: [1] },
+      ],
     };
     const fromFile = JSON.parse(JSON.stringify(tree)) as unknown;
     expect(checkIntentTree(fromFile)).toEqual(checkIntentTree(tree));

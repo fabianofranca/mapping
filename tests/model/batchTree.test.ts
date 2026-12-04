@@ -6,7 +6,6 @@ import {
   createBatchMarking,
   createMarking,
   projectIndex,
-  projectLayerFor,
   setBatchValues,
   addBatchTypedAnnotation,
   type AnnotationResolver,
@@ -26,7 +25,7 @@ import {
 import type { IntentNode } from '../../src/model/intentTree';
 import { loadScreenLibrary, SCREEN_LIBRARIES } from '../support/screenLibraries';
 import { libraryWith } from '../support/materializedSizeLibrary';
-import { NAMED_SLOT_LIBRARIES, treeSamples } from '../support/treeSamples';
+import { treeSamples } from '../support/treeSamples';
 import { slotsLibrary, slotsProject, SCREEN as SLOTS_SCREEN } from '../mcp/slotsProject';
 import { componentProject, testCatalog } from './componentFixtures';
 
@@ -192,18 +191,23 @@ describe.each(SCREEN_LIBRARIES)('createBatchTree on the shared library $id', (li
   const trees: [string, IntentNode][] = [
     ['team', samples.team],
     ['deep', samples.deep],
-    ...(samples.named === undefined ? [] : [['named', samples.named] as [string, IntentNode]]),
+    ...(samples.named === undefined
+      ? []
+      : [['named', samples.named] as [string, IntentNode]]),
   ];
 
-  it.each(trees)('the %s sample gives the project of its list of create_marking calls', (_n, tree) => {
-    const h = harness(catalog, base);
-    const outcome = created(createBatchTree(h.ctx, base, { container: 'I1', tree }));
-    const list = createList(harness(catalog, base), tree, { container: 'I1' });
-    expect(normalized(outcome.project)).toBe(normalized(list));
-    expect(outcome.project).not.toBe(base);
-  });
+  it.each(trees)(
+    'the %s sample gives the project of its list of create_marking calls',
+    (_n, tree) => {
+      const h = harness(catalog, base);
+      const outcome = created(createBatchTree(h.ctx, base, { container: 'I1', tree }));
+      const list = createList(harness(catalog, base), tree, { container: 'I1' });
+      expect(normalized(outcome.project)).toBe(normalized(list));
+      expect(outcome.project).not.toBe(base);
+    },
+  );
 
-  it('starts the root at `at` (the default is the container\'s corner)', () => {
+  it("starts the root at `at` (the default is the container's corner)", () => {
     const h = harness(catalog, base);
     const placed = created(
       createBatchTree(h.ctx, base, {
@@ -212,10 +216,14 @@ describe.each(SCREEN_LIBRARIES)('createBatchTree on the shared library $id', (li
         tree: { type: kinds.leaf },
       }),
     );
-    const list = createList(harness(catalog, base), { type: kinds.leaf }, {
-      container: 'I1',
-      at: { x: 40, y: 30 },
-    });
+    const list = createList(
+      harness(catalog, base),
+      { type: kinds.leaf },
+      {
+        container: 'I1',
+        at: { x: 40, y: 30 },
+      },
+    );
     expect(normalized(placed.project)).toBe(normalized(list));
     expect(placed.created[0]!.marking.rect).toMatchObject({ x: 40, y: 30 });
     const corner = created(
@@ -238,7 +246,7 @@ describe.each(SCREEN_LIBRARIES)('createBatchTree on the shared library $id', (li
     expect(outcome.created.flatMap((c) => c.notes)).toEqual([]);
   });
 
-  it('creates a root inside a component with a slot, after its last child, and in the slot the root names', () => {
+  it('creates a root inside a component with a slot, accepting the name of its only slot', () => {
     const h = harness(catalog, base);
     const holder = createBatchMarking(h.ctx, base, {
       container: 'I1',
@@ -265,7 +273,8 @@ describe.each(SCREEN_LIBRARIES)('createBatchTree on the shared library $id', (li
     expect(normalized(outcome.project)).toBe(normalized(list));
     const root = outcome.created[0]!.marking;
     expect(root.parentId).toBe(holder.markingId);
-    expect(root.slot).toBe(kinds.holderSlot);
+    // The holder has one slot, so none is stored; the `slots` fixture below stores the one the root names.
+    expect(root.slot).toBeUndefined();
   });
 
   it('ignores `at` inside a component with a slot', () => {
@@ -370,7 +379,10 @@ describe.each(SCREEN_LIBRARIES)('createBatchTree on the shared library $id', (li
       const outcome = refused(
         createBatchTree(h.ctx, base, {
           container: 'I1',
-          tree: { type: kinds.holder, children: [{ type: kinds.leaf }, { type: 'nothing/here' }] },
+          tree: {
+            type: kinds.holder,
+            children: [{ type: kinds.leaf }, { type: 'nothing/here' }],
+          },
         }),
       );
       expect(outcome.project).toBe(base);
@@ -392,7 +404,9 @@ describe.each(SCREEN_LIBRARIES)('createBatchTree on the shared library $id', (li
 
     it('refuses `slot` on a root without `inside`', () => {
       const found = run({ type: kinds.leaf, slot: kinds.holderSlot });
-      expect(found.problems.map((p) => [p.node, p.code])).toEqual([['tree', 'invalid-arguments']]);
+      expect(found.problems.map((p) => [p.node, p.code])).toEqual([
+        ['tree', 'invalid-arguments'],
+      ]);
       expect(found.problems[0]!.message).toContain('`inside`');
     });
 
@@ -401,11 +415,13 @@ describe.each(SCREEN_LIBRARIES)('createBatchTree on the shared library $id', (li
         type: kinds.leaf,
         children: [{ type: kinds.leaf, slot: 'x' }, { type: kinds.leaf }],
       });
-      expect(found.problems.map((p) => [p.node, p.code])).toEqual([['tree', 'invalid-parent']]);
+      expect(found.problems.map((p) => [p.node, p.code])).toEqual([
+        ['tree', 'invalid-parent'],
+      ]);
       expect(found.problems[0]!.details).toMatchObject({ children: 2 });
     });
 
-    it('refuses what the operation\'s own arguments get wrong, with no node', () => {
+    it("refuses what the operation's own arguments get wrong, with no node", () => {
       const none = run({ type: kinds.leaf }, { container: undefined });
       expect(none.problems).toEqual([
         expect.objectContaining({ code: 'invalid-arguments' }),
@@ -448,8 +464,16 @@ describe.each(SCREEN_LIBRARIES)('createBatchTree on the shared library $id', (li
       ['the type by its id alone', { type: kinds.leaf.split('/')[1] }, true],
       ['an unknown type', { type: 'nothing/here' }, false],
       ['an unknown field', { type: kinds.leaf, values: { nope: 'x' } }, false],
-      ['a value of the wrong kind', { type: kinds.leaf, values: { [kinds.text]: 7 } }, false],
-      ['an option the field lacks', { type: kinds.leaf, values: { [kinds.option]: 'huge' } }, false],
+      [
+        'a value of the wrong kind',
+        { type: kinds.leaf, values: { [kinds.text]: 7 } },
+        false,
+      ],
+      [
+        'an option the field lacks',
+        { type: kinds.leaf, values: { [kinds.option]: 'huge' } },
+        false,
+      ],
       ['an empty value', { type: kinds.leaf, values: { [kinds.text]: '' } }, true],
       ['a null value', { type: kinds.leaf, values: { [kinds.text]: null } }, true],
       ['a slot without `inside`', { type: kinds.leaf, slot: kinds.holderSlot }, false],
@@ -502,7 +526,9 @@ describe.each(SCREEN_LIBRARIES)('createBatchTree on the shared library $id', (li
       }
       expect(seen).toHaveLength(total);
       expect(seen[0]).toBe('tree');
-      const drained = created(createBatchTree(harness(catalog, base).ctx, base, { container: 'I1', tree }));
+      const drained = created(
+        createBatchTree(harness(catalog, base).ctx, base, { container: 'I1', tree }),
+      );
       expect(normalized(next.value.project)).toBe(normalized(drained.project));
     });
 
@@ -517,7 +543,10 @@ describe.each(SCREEN_LIBRARIES)('createBatchTree on the shared library $id', (li
 
     it('stops where the caller stops: nothing is returned for a tree not drained', () => {
       const h = harness(catalog, base);
-      const steps = createBatchTreeSteps(h.ctx, base, { container: 'I1', tree: samples.team });
+      const steps = createBatchTreeSteps(h.ctx, base, {
+        container: 'I1',
+        tree: samples.team,
+      });
       steps.next();
       steps.return(undefined as never);
       expect(base.markings).toHaveLength(0);
@@ -529,20 +558,29 @@ describe.each(SCREEN_LIBRARIES)('createBatchTree on the shared library $id', (li
       type: kinds.holder,
       as: '$box',
       annotationAs: '$boxData',
-      children: [{ type: kinds.leaf, as: '$first' }, { type: kinds.leaf, as: '$second' }],
+      children: [
+        { type: kinds.leaf, as: '$first' },
+        { type: kinds.leaf, as: '$second' },
+      ],
     };
 
     it('define the marking and annotation aliases of the nodes, in creation order', () => {
       const h = harness(catalog, base);
       const outcome = created(createBatchTree(h.ctx, base, { container: 'I1', tree }));
       expect([...h.aliases.keys()]).toEqual(['$box', '$boxData', '$first', '$second']);
-      expect(h.aliases.get('$box')).toEqual({ kind: 'marking', id: outcome.created[0]!.markingId });
+      expect(h.aliases.get('$box')).toEqual({
+        kind: 'marking',
+        id: outcome.created[0]!.markingId,
+      });
       expect(h.aliases.get('$boxData')).toEqual({
         kind: 'annotation',
         id: outcome.created[0]!.annotationId,
       });
       expect(outcome.created[1]).toMatchObject({ alias: '$first' });
-      expect(outcome.created[0]).toMatchObject({ alias: '$box', annotationAlias: '$boxData' });
+      expect(outcome.created[0]).toMatchObject({
+        alias: '$box',
+        annotationAlias: '$boxData',
+      });
     });
 
     it('a repeated alias in the tree is `duplicate-alias`, at the later node', () => {
@@ -551,7 +589,10 @@ describe.each(SCREEN_LIBRARIES)('createBatchTree on the shared library $id', (li
         tree: {
           type: kinds.holder,
           as: '$a',
-          children: [{ type: kinds.leaf, as: '$b' }, { type: kinds.leaf, annotationAs: '$a' }],
+          children: [
+            { type: kinds.leaf, as: '$b' },
+            { type: kinds.leaf, annotationAs: '$a' },
+          ],
         },
       });
       expect(found.problems.map((p) => [p.node, p.code])).toEqual([
@@ -566,7 +607,9 @@ describe.each(SCREEN_LIBRARIES)('createBatchTree on the shared library $id', (li
         container: 'I1',
         tree: { type: kinds.leaf, as: '$taken' },
       });
-      expect(found.problems.map((p) => [p.node, p.code])).toEqual([['tree', 'duplicate-alias']]);
+      expect(found.problems.map((p) => [p.node, p.code])).toEqual([
+        ['tree', 'duplicate-alias'],
+      ]);
     });
 
     it('a malformed alias is `invalid-alias`', () => {
@@ -595,14 +638,19 @@ describe('createBatchTree with references and refusals the model raises (the `te
           type: 'test/column',
           children: [
             { type: 'test/text', annotationAs: '$first', values: { label: 'One' } },
-            { type: 'test/text', values: { label: 'Two', target: { annotation: '$first' } } },
+            {
+              type: 'test/text',
+              values: { label: 'Two', target: { annotation: '$first', key: 'label' } },
+            },
           ],
         },
       }),
     );
     const annotations = projectIndex(outcome.project).annotations;
     const [, first, second] = outcome.created;
-    const cited = annotations.get(second!.annotationId!)!.values!.target as { annotationId: string };
+    const cited = annotations.get(second!.annotationId!)!.values!.target as {
+      annotationId: string;
+    };
     expect(cited.annotationId).toBe(first!.annotationId);
 
     const forward = refused(
@@ -611,7 +659,10 @@ describe('createBatchTree with references and refusals the model raises (the `te
         tree: {
           type: 'test/column',
           children: [
-            { type: 'test/text', values: { target: { annotation: '$later' } } },
+            {
+              type: 'test/text',
+              values: { target: { annotation: '$later', key: 'label' } },
+            },
             { type: 'test/text', annotationAs: '$later' },
           ],
         },
@@ -623,30 +674,45 @@ describe('createBatchTree with references and refusals the model raises (the `te
     expect(forward.project).toBe(base);
   });
 
-  it('goes on past a node the model refuses: its subtree is skipped, its siblings are checked', () => {
+  it('goes on past a node the context refuses: its subtree is skipped, its siblings are checked', () => {
     const h = harness(catalog, base);
+    // The caller's hooks may refuse what the first pass cannot see: this one refuses a value of the column.
+    const ctx: TreeContext = {
+      ...h.ctx,
+      annotate: {
+        ...h.ctx.annotate,
+        setValues: (p, annotationId, values) => {
+          if (values.spacing === 99) {
+            throw new BatchRuleError('invalid-ref-value', 'refused by the caller');
+          }
+          return h.ctx.annotate.setValues(p, annotationId, values);
+        },
+      },
+    };
     const outcome = refused(
-      createBatchTree(h.ctx, base, {
+      createBatchTree(ctx, base, {
         container: 'I1',
         tree: {
           type: 'test/column',
           children: [
             {
               type: 'test/column',
-              children: [{ type: 'test/text', values: { target: { annotation: '$none' } } }],
-              values: { target: { annotation: '$nope' } },
+              values: { spacing: 99 },
+              children: [{ type: 'test/text', values: { label: 'skipped' } }],
             },
-            { type: 'test/text', values: { target: { annotation: '$missing' } } },
+            {
+              type: 'test/text',
+              values: { target: { annotation: '$missing', key: 'label' } },
+            },
             { type: 'test/text', values: { label: 'fine' } },
           ],
         },
       }),
     );
     expect(outcome.project).toBe(base);
-    // The first column has no `target` field: `unknown-field` at creation is still the model's code, and its
-    // child is skipped (no entry for it). The second child is refused for its own reference.
+    // The grandchild is skipped: no entry for it. The second child is refused for its own reference.
     expect(outcome.problems.map((p) => [p.node, p.code])).toEqual([
-      ['tree.children[0]', 'unknown-field'],
+      ['tree.children[0]', 'invalid-ref-value'],
       ['tree.children[1]', 'unknown-alias'],
     ]);
     expect(outcome.problems[0]!.cause).toBeInstanceOf(Error);
@@ -657,7 +723,9 @@ describe('createBatchTree with references and refusals the model raises (the `te
       container: 'I1',
       tree: { type: 'test/plain' },
     });
-    expect(found.problems.map((p) => [p.node, p.code])).toEqual([['tree', 'invalid-arguments']]);
+    expect(found.problems.map((p) => [p.node, p.code])).toEqual([
+      ['tree', 'invalid-arguments'],
+    ]);
     expect(found.problems[0]!.message).toContain('create_marking');
     expect(found.problems[0]!.message).toContain('`rect`');
     let code: string | null = null;
@@ -677,7 +745,9 @@ describe('createBatchTree with references and refusals the model raises (the `te
       container: 'I1',
       tree: { type: 'test/text' },
     });
-    expect(found.problems.map((p) => [p.node, p.code])).toEqual([['tree', 'invalid-arguments']]);
+    expect(found.problems.map((p) => [p.node, p.code])).toEqual([
+      ['tree', 'invalid-arguments'],
+    ]);
   });
 
   it('a table value that is not a list is `invalid-value`, as in create_marking', () => {
@@ -685,7 +755,9 @@ describe('createBatchTree with references and refusals the model raises (the `te
       container: 'I1',
       tree: { type: 'test/text', values: { items: 'rows' } },
     });
-    expect(found.problems.map((p) => [p.node, p.code])).toEqual([['tree', 'invalid-value']]);
+    expect(found.problems.map((p) => [p.node, p.code])).toEqual([
+      ['tree', 'invalid-value'],
+    ]);
   });
 
   it('the tree of a project with two libraries mixes their types', () => {
@@ -693,7 +765,10 @@ describe('createBatchTree with references and refusals the model raises (the `te
     const outcome = created(
       createBatchTree(h.ctx, base, {
         container: 'I1',
-        tree: { type: 'test/column', children: [{ type: 'test/text' }, { type: 'test/wide' }] },
+        tree: {
+          type: 'test/column',
+          children: [{ type: 'test/text' }, { type: 'test/wide' }],
+        },
       }),
     );
     expect(outcome.created).toHaveLength(3);
@@ -714,7 +789,9 @@ describe('createBatchTree on the `slots` fixture (two slots that take the same t
       ],
     };
     const h = harness(catalog, base);
-    const outcome = created(createBatchTree(h.ctx, base, { container: SLOTS_SCREEN, tree }));
+    const outcome = created(
+      createBatchTree(h.ctx, base, { container: SLOTS_SCREEN, tree }),
+    );
     expect(outcome.created.map((c) => c.marking.slot)).toEqual([
       undefined,
       'navigationIcon',
@@ -731,7 +808,10 @@ describe('createBatchTree on the `slots` fixture (two slots that take the same t
       children: [{ type: 'slots/pin' }, { type: 'slots/pin' }],
     };
     const outcome = created(
-      createBatchTree(harness(catalog, base).ctx, base, { container: SLOTS_SCREEN, tree }),
+      createBatchTree(harness(catalog, base).ctx, base, {
+        container: SLOTS_SCREEN,
+        tree,
+      }),
     );
     expect(outcome.created.map((c) => c.marking.slot)).toEqual([
       undefined,
@@ -740,7 +820,7 @@ describe('createBatchTree on the `slots` fixture (two slots that take the same t
     ]);
   });
 
-  it('a `slot` the parent lacks lists the parent\'s slots in `detail.slots`', () => {
+  it("a `slot` the parent lacks lists the parent's slots in `detail.slots`", () => {
     const found = checkBatchTree(harness(catalog, base).ctx, base, {
       container: SLOTS_SCREEN,
       tree: { type: 'slots/bar', children: [{ type: 'slots/pin', slot: 'middle' }] },
@@ -761,7 +841,7 @@ describe('createBatchTree on the `slots` fixture (two slots that take the same t
     ]);
   });
 
-  it('a slot that is full is a note of the node (a pending item), not a problem', () => {
+  it('a slot that is full is no refusal: the child is created as create_marking creates it', () => {
     const tree: IntentNode = {
       type: 'slots/bar',
       children: [
@@ -770,17 +850,25 @@ describe('createBatchTree on the `slots` fixture (two slots that take the same t
       ],
     };
     const outcome = created(
-      createBatchTree(harness(catalog, base).ctx, base, { container: SLOTS_SCREEN, tree }),
+      createBatchTree(harness(catalog, base).ctx, base, {
+        container: SLOTS_SCREEN,
+        tree,
+      }),
     );
-    expect(outcome.created[2]!.notes.length).toBeGreaterThanOrEqual(0);
-    expect(outcome.created).toHaveLength(3);
+    expect(outcome.created.map((c) => c.marking.slot)).toEqual([
+      undefined,
+      'navigationIcon',
+      'navigationIcon',
+    ]);
+    const list = createList(harness(catalog, base), tree, { container: SLOTS_SCREEN });
+    expect(normalized(outcome.project)).toBe(normalized(list));
   });
 });
 
 describe('createBatchTree on the `materialized-size` fixture', () => {
   const { catalog, base } = libraryWith();
 
-  it('a root at the default `at` takes the room to the container\'s far edge, three levels deep', () => {
+  it("a root at the default `at` takes the room to the container's far edge, three levels deep", () => {
     const tree: IntentNode = {
       type: 'materialized-size/box',
       children: [

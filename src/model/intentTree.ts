@@ -111,7 +111,7 @@ const KEY_LIST = NODE_KEYS.map((key) => `\`${key}\``).join(', ');
 
 function unknownKeyMessage(key: string): string {
   return key === 'rect'
-    ? '`rect` is not a key of a node: a tree carries no geometry (the size comes from the type and the position from the parent\'s slot; only the root has a start point, `at`)'
+    ? "`rect` is not a key of a node: a tree carries no geometry (the size comes from the type and the position from the parent's slot; only the root has a start point, `at`)"
     : `unknown key \`${key}\` of a node (the keys are ${KEY_LIST})`;
 }
 
@@ -119,12 +119,21 @@ function unknownKeyMessage(key: string): string {
 const KEY_TYPES: Readonly<
   Record<(typeof NODE_KEYS)[number], { test: (value: unknown) => boolean; wants: string }>
 > = {
-  type: { test: (v) => typeof v === 'string' && v !== '', wants: 'a text (the annotation type)' },
-  values: { test: (v) => isRecord(v), wants: 'an object (the type\'s fields)' },
+  type: {
+    test: (v) => typeof v === 'string' && v !== '',
+    wants: 'a text (the annotation type)',
+  },
+  values: { test: (v) => isRecord(v), wants: "an object (the type's fields)" },
   name: { test: (v) => v === null || typeof v === 'string', wants: 'a text or `null`' },
-  slot: { test: (v) => typeof v === 'string', wants: 'a text (the id of the parent\'s slot)' },
+  slot: {
+    test: (v) => typeof v === 'string',
+    wants: "a text (the id of the parent's slot)",
+  },
   as: { test: (v) => typeof v === 'string', wants: 'a text (an alias like `$name`)' },
-  annotationAs: { test: (v) => typeof v === 'string', wants: 'a text (an alias like `$name`)' },
+  annotationAs: {
+    test: (v) => typeof v === 'string',
+    wants: 'a text (an alias like `$name`)',
+  },
   children: { test: (v) => Array.isArray(v), wants: 'a list of nodes' },
 };
 
@@ -132,13 +141,16 @@ const KEY_TYPES: Readonly<
 function keyProblems(path: string, node: Record<string, unknown>): TreeProblem[] {
   const found: TreeProblem[] = [];
   for (const key of Object.keys(node)) {
-    const kind = (KEY_TYPES as Record<string, (typeof KEY_TYPES)[keyof typeof KEY_TYPES]>)[key];
+    const kind = (
+      KEY_TYPES as Record<string, (typeof KEY_TYPES)[keyof typeof KEY_TYPES]>
+    )[key];
     if (kind === undefined) found.push(problem(path, unknownKeyMessage(key), { key }));
     else if (!kind.test(node[key])) {
       found.push(problem(path, `\`${key}\` of a node must be ${kind.wants}`, { key }));
     }
   }
-  if (!('type' in node)) found.push(problem(path, '`type` is required in a node', { key: 'type' }));
+  if (!('type' in node))
+    found.push(problem(path, '`type` is required in a node', { key: 'type' }));
   return found;
 }
 
@@ -224,7 +236,12 @@ export function scanIntentTree(tree: unknown): TreeScan {
   for (let next = stack.pop(); next !== undefined; next = stack.pop()) {
     const { value, path, parent, depth } = next;
     if (!isRecord(value)) {
-      problems.push(problem(path, `a node is an object (\`type\`, \`values\`, \`children\`, …); got ${describe(value)}`));
+      problems.push(
+        problem(
+          path,
+          `a node is an object (\`type\`, \`values\`, \`children\`, …); got ${describe(value)}`,
+        ),
+      );
       continue;
     }
     problems.push(...keyProblems(path, value));
@@ -233,7 +250,12 @@ export function scanIntentTree(tree: unknown): TreeScan {
     const children = typed<unknown[]>(value, 'children') ?? [];
     // Reversed, so the stack gives the children in order and a node still comes before its siblings' subtrees.
     for (let i = children.length - 1; i >= 0; i--) {
-      stack.push({ value: children[i], path: nodePath(path, i), parent: index, depth: depth + 1 });
+      stack.push({
+        value: children[i],
+        path: nodePath(path, i),
+        parent: index,
+        depth: depth + 1,
+      });
     }
   }
   return { nodes, problems };
