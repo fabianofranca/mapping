@@ -6,6 +6,7 @@ import {
   type Proposal,
   type ReviseError,
 } from '../src/model';
+import { MAX_WRITE_TREE_NODES } from './treeOps';
 import { batchReport, createdRefs, prepareBatch, readMapping, sha256 } from './changes';
 import { ToolError, type McpErrorCode } from './errors';
 import { Refs } from './items';
@@ -171,6 +172,7 @@ async function compute(
   const prepared = await prepareBatch(roots, location, operations, {
     now,
     signal,
+    treeNodeLimit: MAX_WRITE_TREE_NODES,
     ...(await revisionReserve(roots, location, current.id)),
     startFrom: (project, catalog) => {
       const prep = prepareRevision(project, current, drop, { catalog });

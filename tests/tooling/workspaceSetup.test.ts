@@ -22,7 +22,7 @@ import {
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
-import { join, relative } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { buildWorkspaceAssets } from '../../scripts/release/workspaceAssets.mjs';
 
@@ -82,6 +82,8 @@ interface Options {
   omit?: string[];
   /** Does not copy the local `setup.sh` to the workspace. */
   noLocalSetup?: boolean;
+  /** Source of the release's `mapping-mcp.js` (default: answers `--version` only). */
+  server?: string;
 }
 
 /** Builds a fake release, a fake raw and a copy of the skeleton as the workspace. */
@@ -105,7 +107,9 @@ function setup(options: Options = {}): Env {
   );
   const release = join(tmp('release'), 'rel');
   buildWorkspaceAssets(release, root);
-  const server = "if (process.argv.includes('--version')) console.log('0.0.0-test');\n";
+  const server =
+    options.server ??
+    "if (process.argv.includes('--version')) console.log('0.0.0-test');\n";
   writeFileSync(join(release, 'mapping-mcp.js'), server);
   writeFileSync(
     join(release, 'mapping-mcp.js.sha256'),
@@ -1403,5 +1407,248 @@ describe('$RAW_BASE/ fallback URLs (#3442, CL1)', () => {
         ).toBe(true);
       }
     }
+  });
+});
+
+describe('official libraries (stage #2861, phase RL4)', () => {
+  // A stub server: records the arguments of every library call in $STUB_LOG and answers with the outcomes of
+  // $STUB_OUTCOMES (id -> outcome, or "refuse"). It keeps the registry file like the real installer does.
+  const STUB = `
+const fs = require('node:fs');
+const args = process.argv.slice(2);
+if (args.includes('--version')) { console.log('0.0.0-test'); process.exit(0); }
+const log = (line) => fs.appendFileSync(process.env.STUB_LOG, JSON.stringify(line) + '\\n');
+const outcomes = JSON.parse(process.env.STUB_OUTCOMES || '{}');
+const file = (flag) => args[args.indexOf(flag) + 1];
+if (args[0] === '--registered-libraries') {
+  log(args);
+  const path = file('--registered-libraries');
+  if (fs.existsSync(path)) for (const id of Object.keys(JSON.parse(fs.readFileSync(path, 'utf8')).libraries)) console.log(id);
+  process.exit(0);
+}
+if (args[0] === '--install-library') {
+  log(args);
+  const [id, folder] = [args[1], args[2]];
+  const answer = outcomes[id] ?? 'installed';
+  if (answer === 'refuse') { console.error('not installable: ' + id + ' (installable: kotlin, material3-compose)'); process.exit(2); }
+  const registry = file('--registry');
+  const known = fs.existsSync(registry) ? JSON.parse(fs.readFileSync(registry, 'utf8')) : { libraries: {} };
+  known.libraries[id] = { version: 4 };
+  fs.mkdirSync(require('node:path').dirname(registry), { recursive: true });
+  fs.writeFileSync(registry, JSON.stringify(known));
+  fs.mkdirSync(folder + '/' + id, { recursive: true });
+  const line = { id, outcome: answer, version: 4 };
+  if (answer === 'kept-unregistered') line.outcome = 'kept-modified';
+  if (answer === 'kept-modified') line.changed = ['kotlin.json', 'components/a.json'];
+  if (answer === 'kept-newer') line.from = 9;
+  if (answer === 'replaced') line.backup = '.mapping-backup/' + id + '-20260101-000000';
+  console.log(JSON.stringify(line));
+  process.exit(0);
+}
+process.exit(0);
+`;
+  const stubEnv = (env: Env, outcomes: Record<string, string> = {}) => ({
+    STUB_LOG: join(dirname(env.count), 'stub.log'),
+    STUB_OUTCOMES: JSON.stringify(outcomes),
+  });
+  const calls = (env: Env): string[][] => {
+    const log = join(dirname(env.count), 'stub.log');
+    return existsSync(log)
+      ? readFileSync(log, 'utf8')
+          .split('\n')
+          .filter(Boolean)
+          .map((line) => JSON.parse(line) as string[])
+      : [];
+  };
+  const fresh = (): Env => {
+    const env = setup({ server: STUB });
+    rmSync(join(env.ws, 'specializations'), { recursive: true, force: true });
+    return env;
+  };
+
+  it('no flag and no registry: "Libraries: none" and no call to the server', () => {
+    const env = fresh();
+    const result = run(env, [], stubEnv(env));
+    expect(result.status, result.all).toBe(0);
+    expect(result.out).toContain('Libraries: none');
+    expect(calls(env)).toEqual([]);
+  });
+
+  it('--libraries all: one call per official library into specializations/, and the summary says so', () => {
+    const env = fresh();
+    const result = run(env, ['--libraries', 'all'], stubEnv(env));
+    expect(result.status, result.all).toBe(0);
+    expect(calls(env)).toEqual([
+      [
+        '--install-library',
+        'kotlin',
+        'specializations',
+        '--registry',
+        'tools/libraries.json',
+      ],
+      [
+        '--install-library',
+        'material3-compose',
+        'specializations',
+        '--registry',
+        'tools/libraries.json',
+      ],
+    ]);
+    expect(result.out).toContain(
+      'Libraries: kotlin installed (v4); material3-compose installed (v4)',
+    );
+    expect(existsSync(join(env.ws, 'specializations/kotlin'))).toBe(true);
+  });
+
+  it('--libraries takes a comma-separated list, once or repeated, and the tag still works', () => {
+    const env = fresh();
+    const result = run(
+      env,
+      ['mcp-v0.5.0', '--libraries', 'kotlin', '--libraries', 'kotlin'],
+      stubEnv(env),
+    );
+    expect(result.status, result.all).toBe(0);
+    expect(calls(env).map((call) => call[1])).toEqual(['kotlin']);
+  });
+
+  it('a later run with no flag calls the registered ids again', () => {
+    const env = fresh();
+    expect(run(env, ['--libraries', 'kotlin'], stubEnv(env)).status).toBe(0);
+    rmSync(join(dirname(env.count), 'stub.log'));
+    const again = run(env, [], stubEnv(env, { kotlin: 'no-change' }));
+    expect(again.status, again.all).toBe(0);
+    expect(calls(env)).toEqual([
+      ['--registered-libraries', 'tools/libraries.json'],
+      [
+        '--install-library',
+        'kotlin',
+        'specializations',
+        '--registry',
+        'tools/libraries.json',
+      ],
+    ]);
+    expect(again.out).toContain('Libraries: kotlin no-change (v4)');
+  });
+
+  it('--libraries-replace passes --replace to that id only, and implies installing it', () => {
+    const env = fresh();
+    const result = run(
+      env,
+      ['--libraries', 'material3-compose', '--libraries-replace', 'kotlin'],
+      stubEnv(env, { kotlin: 'replaced' }),
+    );
+    expect(result.status, result.all).toBe(0);
+    const installs = calls(env).filter((call) => call[0] === '--install-library');
+    expect(installs.find((call) => call[1] === 'kotlin')).toContain('--replace');
+    expect(installs.find((call) => call[1] === 'material3-compose')).not.toContain(
+      '--replace',
+    );
+    expect(result.out).toContain('kotlin replaced (v4)');
+    expect(result.out).toContain('.mapping-backup/kotlin-20260101-000000');
+  });
+
+  it('an old workspace with only especializacoes/ installs there', () => {
+    const env = fresh();
+    mkdirSync(join(env.ws, 'especializacoes'));
+    const result = run(env, ['--libraries', 'kotlin'], stubEnv(env));
+    expect(result.status, result.all).toBe(0);
+    expect(calls(env)[0]?.[2]).toBe('especializacoes');
+    expect(existsSync(join(env.ws, 'specializations'))).toBe(false);
+  });
+
+  it('kept-modified: the warning names the changed files and the --libraries-replace hint; the exit is 0', () => {
+    const env = fresh();
+    const result = run(
+      env,
+      ['--libraries', 'kotlin'],
+      stubEnv(env, { kotlin: 'kept-modified' }),
+    );
+    expect(result.status, result.all).toBe(0);
+    expect(result.out).toContain('Libraries: kotlin kept-modified (v4)');
+    expect(result.err).toContain('kotlin.json components/a.json');
+    expect(result.err).toContain('--libraries-replace kotlin');
+  });
+
+  it('kept-modified with no changed file (a folder that is not registered): the warning says so and still gives the hint', () => {
+    const env = fresh();
+    const result = run(
+      env,
+      ['--libraries', 'kotlin'],
+      stubEnv(env, { kotlin: 'kept-unregistered' }),
+    );
+    expect(result.status, result.all).toBe(0);
+    expect(result.err).toContain('not registered in tools/libraries.json');
+    expect(result.err).toContain('--libraries-replace kotlin');
+    expect(result.err).not.toContain('()');
+  });
+
+  it('--libraries-replace all replaces both official libraries', () => {
+    const env = fresh();
+    const result = run(
+      env,
+      ['--libraries-replace', 'all'],
+      stubEnv(env, { kotlin: 'replaced' }),
+    );
+    expect(result.status, result.all).toBe(0);
+    const installs = calls(env).filter((call) => call[0] === '--install-library');
+    expect(installs.map((call) => call[1])).toEqual(['kotlin', 'material3-compose']);
+    for (const call of installs) expect(call).toContain('--replace');
+  });
+
+  it('kept-newer warns too', () => {
+    const env = fresh();
+    const result = run(
+      env,
+      ['--libraries', 'kotlin'],
+      stubEnv(env, { kotlin: 'kept-newer' }),
+    );
+    expect(result.status, result.all).toBe(0);
+    expect(result.err).toContain('--libraries-replace kotlin');
+  });
+
+  it('a refused id: the rest is installed, the summary lists it, and the exit is 1', () => {
+    const env = fresh();
+    const result = run(
+      env,
+      ['--libraries', 'nope,kotlin'],
+      stubEnv(env, { nope: 'refuse' }),
+    );
+    expect(result.status).toBe(1);
+    expect(result.out).toContain('Libraries: nope refused; kotlin installed (v4)');
+    expect(result.err).toContain('not installable: nope');
+    expect(existsSync(join(env.ws, 'specializations/kotlin'))).toBe(true);
+    expect(result.out).not.toContain('Done.');
+  });
+
+  it('an unknown option exits 2 before anything is downloaded', () => {
+    const env = fresh();
+    const result = run(env, ['--bogus'], stubEnv(env));
+    expect(result.status).toBe(2);
+    expect(result.err).toContain('unknown option: --bogus');
+    expect(result.out).not.toContain('Downloading');
+    expect(leftovers(env)).toEqual([]);
+    expect(calls(env)).toEqual([]);
+  });
+
+  it('a flag without a value exits 2', () => {
+    const env = fresh();
+    expect(run(env, ['--libraries'], stubEnv(env)).status).toBe(2);
+    expect(run(env, ['--libraries', '--no-self-update'], stubEnv(env)).status).toBe(2);
+    expect(run(env, ['--libraries-replace'], stubEnv(env)).status).toBe(2);
+  });
+
+  it('the flags reach the self-updated run', () => {
+    const env = fresh();
+    // The local setup.sh differs from the release one, so it replaces itself and runs again with the same arguments.
+    const result = run(env, ['--libraries', 'kotlin'], stubEnv(env));
+    expect(result.status, result.all).toBe(0);
+    expect(result.out).toContain('setup.sh updated; running again.');
+    expect(executions(env)).toBeGreaterThanOrEqual(2);
+    expect(calls(env).map((call) => call[1])).toEqual(['kotlin']);
+  });
+
+  it('the header lists the libraries under "Touches" and in the usage', () => {
+    expect(REAL_SETUP).toContain('--libraries <ids|all>');
+    expect(REAL_SETUP).toMatch(/Touches:[\s\S]*tools\/libraries\.json/);
   });
 });

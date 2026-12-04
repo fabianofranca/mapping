@@ -14,6 +14,7 @@ import {
   type Proposal,
   type ProposalStatus,
 } from '../src/model';
+import { MAX_WRITE_TREE_NODES } from './treeOps';
 import { batchReport, prepareBatch, readMapping, sha256 } from './changes';
 import { ToolError } from './errors';
 import { refuseMergeProposal, reviseOnDisk, type ReviseArgs } from './proposalRevise';
@@ -112,6 +113,7 @@ export class Proposals {
     const prepared = await prepareBatch(this.roots, location, args.operations, {
       now: this.now,
       signal,
+      treeNodeLimit: MAX_WRITE_TREE_NODES,
       ...newProposalReserve(all.proposals, previous?.id ?? null),
     });
     const report = batchReport(prepared);
