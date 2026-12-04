@@ -455,9 +455,10 @@ describe('pasteItems: into a container', () => {
 
 describe('pasteItems: beside a marking', () => {
   it('goes to the right, at the gap, with the tops aligned', () => {
-    const { project } = paste(world(), [m('B')], { kind: 'marking', markingId: 'A' });
+    // `S` is a leaf: a paste on `A`, which contains `a1`, goes inside it (CP2, `pasteTargets.test.ts`).
+    const { project } = paste(world(), [m('B')], { kind: 'marking', markingId: 'S' });
     expect(copyOf(project)[0]).toMatchObject({ containerId: 'I1', parentId: null });
-    expect(copyOf(project)[0]?.rect).toEqual(rc(316, 100, 100, 100));
+    expect(copyOf(project)[0]?.rect).toEqual(rc(736, 300, 100, 100));
   });
 
   it('goes to the nearest free spot among the siblings', () => {

@@ -139,3 +139,48 @@ export function placeBeside(input: BesideInput): PastePoint {
   if (input.inContainer && area !== null) return clampedIn(size, wanted, area);
   return freeSpot(size, wanted, obstacles, null) ?? wanted;
 }
+
+/**
+ * Inside an observation marking that contains others (`area`, its rectangle, in the units of its space; `obstacles`
+ * its children and, on the canvas, the page's containers): B at the nearest free spot to B centered on `point` (when
+ * the point is inside `area`) or on the area's center. With no free spot B is centered and clamped inside, and the
+ * geometry decides who contains it. The box must fit (`fits`).
+ */
+export function placeInParent(
+  size: PasteSize,
+  point: PastePoint | null,
+  area: Rect,
+  obstacles: readonly Rect[],
+): PastePoint {
+  const inside =
+    point !== null &&
+    point.x >= area.x &&
+    point.x <= right(area) &&
+    point.y >= area.y &&
+    point.y <= bottom(area);
+  const center = inside
+    ? point
+    : { x: area.x + area.width / 2, y: area.y + area.height / 2 };
+  const wanted = centeredOn(size, center);
+  return freeSpot(size, wanted, obstacles, area) ?? clampedIn(size, wanted, area);
+}
+
+/**
+ * Inside a slot of a materialized marking: the layout places the roots afterwards, so this is only their provisional
+ * place at the slot's end, beside the slot's last child (`last`, or the host's corner when the slot is empty), kept
+ * inside the `host` rectangle, else inside `bounds` (the container's pixels, `null` on the canvas) so the paste never
+ * leaves its space.
+ */
+export function placeInSlot(
+  size: PasteSize,
+  last: Rect | null,
+  host: Rect,
+  bounds: Rect | null,
+): PastePoint {
+  const wanted =
+    last === null
+      ? { x: Math.ceil(host.x), y: Math.ceil(host.y) }
+      : { x: Math.ceil(right(last) + PASTE_GAP), y: Math.round(last.y) };
+  if (fits(size, host)) return clampedIn(size, wanted, host);
+  return bounds !== null && fits(size, bounds) ? clampedIn(size, wanted, bounds) : wanted;
+}
