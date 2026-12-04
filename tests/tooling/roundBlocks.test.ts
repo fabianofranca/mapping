@@ -30,7 +30,8 @@ import { describe, expect, it } from 'vitest';
 // SM4 of #3585 (merge of main into the epic of #3585) raised it by 4,000 (258,000 -> 262,000): R78 (from the epic) and R79 (from main) did not fit with R85 in block 7 or together in block 3; R79 moved to block 2, the roomiest, which measures about 260 thousand with it.
 // SM2 of #3088 (merge of main into the epic of #3088): R88 (from the epic, about 36 thousand characters) did not fit in blocks 2, 3, 4, 5 or 8 after main grew them; it went to block 7 and R85 moved to block 5, the roomiest.
 // PF4 of #2966 raised the ceiling by 3,000 (262,000 -> 265,000): R37.31 to R37.33 (3 steps, the fit with the package's fonts and the package images of a batch and of a proposal) took block 6 to 264,848.
-const MAX_BLOCK_GUIDE_CHARS = 265_000;
+// HR3 of #3742 raised it by 3,000 (265,000 -> 268,000): R84.20 to R84.22 (3 steps, about 3 thousand characters) took block 6 to 267,282; with R84 (about 19 thousand characters) no block fits under 265,000 (block 6 without it measures 247,868 and the others 256 to 260 thousand), so block 6, the roomiest, keeps R84.
+const MAX_BLOCK_GUIDE_CHARS = 268_000;
 
 /**
  * Stage #1533 (TE1, decisions 3 and 5): the limit above measures what the tester reads, the block's guide without the
@@ -154,7 +155,7 @@ describe('split of the full round into blocks (stages #424, #841, #2024 and #262
     expect(steps.filter((s) => s.startsWith('R74.'))).toHaveLength(12);
     expect(steps.filter((s) => s.startsWith('R75.'))).toHaveLength(10);
     expect(steps.filter((s) => s.startsWith('R79.'))).toHaveLength(9);
-    expect(steps.filter((s) => s.startsWith('R84.'))).toHaveLength(19);
+    expect(steps.filter((s) => s.startsWith('R84.'))).toHaveLength(22);
     expect(steps.filter((s) => s.startsWith('R85.'))).toHaveLength(6);
   });
 
