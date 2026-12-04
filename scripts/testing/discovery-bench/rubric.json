@@ -1,0 +1,50 @@
+{
+  "scale": { "min": 0, "max": 2 },
+  "criteria": [
+    {
+      "id": "size",
+      "name": "Size",
+      "anchors": {
+        "2": "every size matches the reference: the component and each of its parts, in both modes",
+        "1": "one part is off by a visible amount, or the component does not hug or fill as the reference does",
+        "0": "the component is clearly larger or smaller than the reference, or a part is missing"
+      }
+    },
+    {
+      "id": "layout",
+      "name": "Layout and spacing",
+      "anchors": {
+        "2": "the parts sit where the reference puts them: order, alignment, gaps, padding, wrapping and clipping",
+        "1": "one part is out of place, or one gap is visibly different",
+        "0": "the arrangement is not the reference's"
+      }
+    },
+    {
+      "id": "color",
+      "name": "Color and tokens",
+      "anchors": {
+        "2": "every fill, stroke and text color matches the reference in both modes",
+        "1": "one color differs, or one mode is wrong",
+        "0": "most colors differ, or the dark mode shows the light colors"
+      }
+    },
+    {
+      "id": "text",
+      "name": "Text",
+      "anchors": {
+        "2": "the content, size, weight, alignment and vertical position of every text match the reference",
+        "1": "one text differs in size, weight or position",
+        "0": "the texts are missing, wrong or clearly misplaced"
+      }
+    },
+    {
+      "id": "variants",
+      "name": "Variants",
+      "anchors": {
+        "2": "each variant the case draws looks like its reference",
+        "1": "one variant looks like the other's, or one is slightly off",
+        "0": "the variants are missing or both look the same when the reference shows two"
+      }
+    }
+  ]
+}
