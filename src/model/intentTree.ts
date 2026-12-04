@@ -46,10 +46,10 @@ export function nodePath(parent: string, index: number): string {
 }
 
 /**
- * The code of a problem: the one the same problem has in `create_marking` (no code of its own), either the batch's
- * or the model's.
+ * The code of a problem: the one the same problem has in `create_marking` (no code of its own), the batch's, the
+ * model's or, for a reference or an alias the caller resolves, the caller's own (the MCP's error codes).
  */
-export type TreeProblemCode = BatchRuleCode | ModelErrorCode;
+export type TreeProblemCode = BatchRuleCode | ModelErrorCode | (string & Record<never, never>);
 
 /** One problem of a tree: at a node (`node`), or at the operation's own arguments (no `node`). */
 export interface TreeProblem {
