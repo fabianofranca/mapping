@@ -1,0 +1,12 @@
+{
+  "color": {
+    "$type": "color",
+    "surface": { "$value": "#1b1b1f" },
+    "text": { "$value": "#e6e1e5" },
+    "outline": { "$value": "#79747e" },
+    "scrim": { "$value": "#000000" },
+    "brand": {
+      "primary": { "$value": "{color.brand}" }
+    }
+  }
+}
