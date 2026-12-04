@@ -1057,7 +1057,7 @@ describe('resources and instructions', () => {
     });
   });
 
-  it('lists the core model page first (stage #3088, FD4, decisions 25 and 26)', async () => {
+  it('lists the core model page first (stage #3088, FD4, decisions 24 to 26)', async () => {
     const { resources } = await mcp.client.listResources();
     expect(resources[0]).toMatchObject({
       uri: 'mapping-docs://MODEL.md',

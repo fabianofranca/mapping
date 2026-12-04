@@ -1,5 +1,5 @@
 // @vitest-environment node
-// `docs/MODEL.md` (stage #3088, FD4, decisions 24 and 26) is the page every agent reads first: the
+// `docs/MODEL.md` (stage #3088, FD4, decisions 24 to 26) is the page every agent reads first: the
 // whole model in generic terms, with where each detail is. It stays short, every resource it cites
 // is served, every section it names exists in that file, and the keys of its layout table are
 // rows of the standard vocabulary (`KEY_EQUIVALENTS`), so the page cannot drift from the format.
