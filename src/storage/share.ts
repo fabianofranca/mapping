@@ -109,7 +109,8 @@ function blobPickerType(
   mime: string,
 ): { accept: Record<string, readonly string[]> } {
   const dot = name.lastIndexOf('.');
-  return { accept: { [mime]: [dot > 0 ? name.slice(dot).toLowerCase() : ''] } };
+  // No extension: an empty list, never `['']` (the picker rejects an empty-string extension).
+  return { accept: { [mime]: dot > 0 ? [name.slice(dot).toLowerCase()] : [] } };
 }
 
 /**
