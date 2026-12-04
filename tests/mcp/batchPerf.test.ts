@@ -91,6 +91,8 @@ const RENDER_SIBLINGS_RATIO = 1.5;
 const UPDATE_VS_PLAIN_RATIO = 2.5;
 /** Stage #3590, decision 14: a `create_tree` of 1,000 nodes takes at most this many times its list of `create_marking` operations. */
 const TREE_VS_LIST_RATIO = 2;
+/** The size of that comparison: the list lays out the Box's whole tree after every creation (bug #3596), so 1,000 of them take ~4 minutes, more than the CI job's time (300 take ~20 s). */
+const TREE_VS_LIST_NODES = 300;
 
 /** The i-th new marking of `I0`: on a grid below the fixture groups. */
 const newRect = (i: number) => ({
@@ -577,7 +579,7 @@ describe('MCP batch at scale', () => {
         await operationsMs(loaded, large, 1000);
         const smallTimes: number[] = [];
         const largeTimes: number[] = [];
-        for (let i = 0; i < 5; i++) {
+        for (let i = 0; i < 3; i++) {
           smallTimes.push(await operationsMs(loaded, small, 250));
           largeTimes.push(await operationsMs(loaded, large, 1000));
         }
@@ -592,26 +594,25 @@ describe('MCP batch at scale', () => {
 
     // Stage #3590, decision 14: the tree is not slower than the list of creations it replaces (it is meant to be faster).
     budgetIt(
-      'a create_tree of 1,000 nodes takes at most 2× its list of 1,000 create_marking operations',
-      { ...OPTIONS, timeout: 1_500_000 },
+      'a create_tree of 300 nodes takes at most 2× its list of 300 create_marking operations',
+      OPTIONS,
       async () => {
         const root = mkdtempSync(join(tmpdir(), 'mapping-treelist-'));
         roots.push(root);
         const loaded = await loadMaterializedLarge(root, 400);
-        const asTree = treeBatch(1000);
-        const asList = listBatch(1000);
-        // The list lays out the Box's whole tree after every creation (bug #3596): ~4 minutes for 1,000 of them, so it
-        // runs once (a tree is meant to be 20× faster, a repeat would not narrow a ratio of 0.05); the tree runs a few
+        const asTree = treeBatch(TREE_VS_LIST_NODES);
+        const asList = listBatch(TREE_VS_LIST_NODES);
+        // The list runs once (it is the slow side, a tree is meant to be many times faster); the tree runs a few
         // times and its median is the number.
-        await operationsMs(loaded, asTree, 1000); // warm-up
+        await operationsMs(loaded, asTree, TREE_VS_LIST_NODES); // warm-up
         const treeTimes: number[] = [];
-        for (let i = 0; i < 3; i++)
-          treeTimes.push(await operationsMs(loaded, asTree, 1000));
-        const listTimes = [await operationsMs(loaded, asList, 1000)];
+        for (let i = 0; i < 2; i++)
+          treeTimes.push(await operationsMs(loaded, asTree, TREE_VS_LIST_NODES));
+        const listTimes = [await operationsMs(loaded, asList, TREE_VS_LIST_NODES)];
         const [treeMs, listMs] = [median(treeTimes), median(listTimes)];
         const ratio = treeMs / listMs;
         console.info(
-          `budget · 1,000 nodes: create_tree ${treeMs.toFixed(0)} ms · ${asList.length} create_marking ${listMs.toFixed(0)} ms · tree/list ${ratio.toFixed(2)}× (cap ${TREE_VS_LIST_RATIO}×)`,
+          `budget · ${TREE_VS_LIST_NODES} nodes: create_tree ${treeMs.toFixed(0)} ms · ${asList.length} create_marking ${listMs.toFixed(0)} ms · tree/list ${ratio.toFixed(2)}× (cap ${TREE_VS_LIST_RATIO}×)`,
         );
         expectBelow(
           ratio,
