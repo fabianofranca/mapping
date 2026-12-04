@@ -6,7 +6,12 @@ import {
   IMAGES_DIR,
   MAPPING_FILE,
 } from '../types';
-import { createLfsTracker, type LfsReport, type LfsTracker } from './lfs';
+import {
+  MAX_POINTER_BYTES,
+  createLfsTracker,
+  type LfsReport,
+  type LfsTracker,
+} from './lfs';
 import type { GitTreeEntry } from './objects';
 import type { GitRepo } from './repo';
 
@@ -30,6 +35,12 @@ export interface SnapshotFiles {
   readFile(path: string): Promise<Blob | null>;
   /** The files under `dir`, recursive, as paths from the project root, in alphabetical order. */
   listFiles(dir: string): Promise<string[]>;
+  /**
+   * The raw bytes (before LFS resolution) of every file under `dir` that is at most `maxBytes`, one
+   * per distinct blob. Only a version read from git has it; a working side does not, so it is
+   * skipped where this is the way in (the LFS notice).
+   */
+  smallFiles?(dir: string, maxBytes: number): Promise<Uint8Array[]>;
 }
 
 export interface SnapshotSide {
@@ -49,7 +60,8 @@ export interface SnapshotStorage extends ProjectStorage {
   readonly copyId: string;
   /**
    * Counts the images the snapshot keeps in Git LFS and the ones this clone does not have. It reads
-   * every file under `images/` of each side (the canvas reads them anyway, and the cache keeps them).
+   * the trees and only the blobs of 1 KB or less (a pointer is about 130 bytes), so a large image
+   * is never inflated for it; a side with no git tree (Uncommitted changes) is skipped.
    */
   lfsReport(): Promise<LfsReport>;
 }
@@ -96,11 +108,16 @@ export function gitTreeFiles(
     entries?.find((e) => e.name === name && e.type === 'blob' && e.mode !== '120000') ??
     null;
 
-  const walk = async (hash: string, prefix: string, out: string[]): Promise<void> => {
+  const walkEntries = async (
+    hash: string,
+    prefix: string,
+    out: { path: string; hash: string }[],
+  ): Promise<void> => {
     for (const entry of (await repo.readTree(hash)) ?? []) {
-      if (entry.type === 'tree') await walk(entry.hash, `${prefix}${entry.name}/`, out);
+      if (entry.type === 'tree')
+        await walkEntries(entry.hash, `${prefix}${entry.name}/`, out);
       else if (entry.type === 'blob' && entry.mode !== '120000')
-        out.push(`${prefix}${entry.name}`);
+        out.push({ path: `${prefix}${entry.name}`, hash: entry.hash });
     }
   };
 
@@ -123,9 +140,22 @@ export function gitTreeFiles(
       if (!parts) return [];
       const folder = await folderAt(parts);
       if (folder === null) return [];
-      const out: string[] = [];
-      await walk(folder, `${parts.join('/')}/`, out);
-      return sortedPaths(out);
+      const entries: { path: string; hash: string }[] = [];
+      await walkEntries(folder, `${parts.join('/')}/`, entries);
+      return sortedPaths(entries.map((entry) => entry.path));
+    },
+    async smallFiles(dir, maxBytes) {
+      const parts = segmentsOf(dir);
+      const folder = parts ? await folderAt(parts) : null;
+      if (parts === null || folder === null) return [];
+      const entries: { path: string; hash: string }[] = [];
+      await walkEntries(folder, `${parts.join('/')}/`, entries);
+      const out: Uint8Array[] = [];
+      for (const hash of new Set(entries.map((entry) => entry.hash))) {
+        const content = await repo.readSmallBlob(hash, maxBytes);
+        if (content !== null && content !== 'large') out.push(content);
+      }
+      return out;
     },
   };
 }
@@ -229,10 +259,8 @@ export function createSnapshotStorage(options: SnapshotOptions): SnapshotStorage
     readThread: async () => null,
     async lfsReport() {
       for (const side of [a, b]) {
-        if (!side) continue;
-        for (const file of await side.files.listFiles(IMAGES_DIR)) {
-          await side.files.readFile(file);
-        }
+        const small = await side?.files.smallFiles?.(IMAGES_DIR, MAX_POINTER_BYTES);
+        for (const bytes of small ?? []) await lfs.check(bytes);
       }
       return lfs.report();
     },
