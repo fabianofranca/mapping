@@ -19,6 +19,7 @@ import {
   type Size,
   type Viewport,
 } from './viewport';
+import type { ViewportStart } from './viewState';
 
 export class ViewportController {
   readonly viewport = signal<Viewport>({ x: 0, y: 0, scale: 1 });
@@ -32,6 +33,8 @@ export class ViewportController {
   private fitted = false;
   /** Last size with width and height above zero (the 0 of the small-window notice does not count). */
   private lastSize: Size | null = null;
+  /** Where the first measure puts the viewport instead of fitting (the History view's carry). */
+  private readonly start: ViewportStart | null;
   /** How many times it fitted; the canvas publishes it on the container for the e2e tests. */
   fits = 0;
 
@@ -40,9 +43,12 @@ export class ViewportController {
     content: () =>
       | (Pick<Project, 'containers' | 'markings'> & Partial<Pick<Project, 'arrivals'>>)
       | null,
+    start: ViewportStart | null = null,
   ) {
     this.container = container;
     this.content = content;
+    this.start =
+      start !== null && start.size.width > 0 && start.size.height > 0 ? start : null;
   }
 
   /** Tracks the container size. Returns the function that stops tracking. */
@@ -54,13 +60,22 @@ export class ViewportController {
     return () => observer.disconnect();
   }
 
-  /** Reads the container size; the first time it has a size, fits everything. */
+  /**
+   * Reads the container size; the first time it has a size, fits everything, or, with a start,
+   * keeps its zoom and center on this size (it counts as fitted but is not a fit: `fits` stays).
+   */
   measure(): void {
     const { width, height } = this.readSize();
-    if (!this.fitted && width > 0 && height > 0) {
-      this.fitted = true;
+    if (this.fitted || width <= 0 || height <= 0) return;
+    this.fitted = true;
+    if (this.start === null) {
       this.fitAll();
+      return;
     }
+    this.viewport.value = keepCenter(this.start.viewport, this.start.size, {
+      width,
+      height,
+    });
   }
 
   /**
