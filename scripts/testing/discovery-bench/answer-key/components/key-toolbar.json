@@ -10,7 +10,12 @@
   "template": {
     "type": "frame",
     "name": "toolbar",
-    "layout": { "type": "row", "align": "center", "justify": "space-between", "padding": [0, 16] },
+    "layout": {
+      "type": "row",
+      "align": "center",
+      "justify": "space-between",
+      "padding": [0, 16]
+    },
     "clip": true,
     "fill": { "$token": "color-toolbar-background" },
     "children": [

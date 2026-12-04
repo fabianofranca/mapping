@@ -5884,6 +5884,14 @@ Not a script (there is no step, no code in A1 to A18 and nothing to report in th
 - **Who runs it:** an agent session that has the `claude` CLI and credit, never the cloud tester and never CI. It is left out of every round guide (`round-guide.mjs`).
 - **How:** `scripts/testing/screen-bench/README.md` has the commands (`prepare`, `run`, `collect`, `review`, `report`, `compare`), how to resume, where the results go and the index of the measurements.
 
+### Discovery measurement (on demand)
+
+Not a script either: it scores how far an agent gets on its own when it brings a component from a design into a Mapping library. Four fixed cases are each given to a fresh agent that holds two servers (a design stand-in and the Mapping server under test) and nothing else; the library it writes is validated (`validate_library`) and drawn in both modes, and a fresh reviewer scores it against the reference. It also reports where the agent got stuck (the resources it read, the validation rounds, the paths that kept the same problem, the hints it received).
+
+- **When:** when the owner asks, or when a stage's plan lists a measurement. A measurement never blocks a merge.
+- **Who runs it:** an agent session that has the `claude` CLI and credit, never the cloud tester and never CI. The cloud tester only runs `--dry-run`, which `tests/tooling/discoveryBench.test.ts` also runs in `npm test`. It is left out of every round guide (`round-guide.mjs`).
+- **How:** `scripts/testing/discovery-bench/README.md` has the commands (`prepare`, `run`, `collect`, `review`, `report`, `compare`), the `--mcp` option that measures another build, how to resume, where the results go and the index of the measurements.
+
 ## 10. Templates
 
 ### Round report

@@ -18,13 +18,24 @@
   "sizing": { "horizontal": "fill", "vertical": "hug" },
   "minHeight": 64,
   "fills": [{ "type": "solid", "variable": "color.surface.base" }],
-  "strokes": [{ "type": "solid", "variable": "color.border.subtle", "weight": 1, "sides": ["bottom"] }],
+  "strokes": [
+    {
+      "type": "solid",
+      "variable": "color.border.subtle",
+      "weight": 1,
+      "sides": ["bottom"]
+    }
+  ],
   "children": [
     {
       "id": "2:2",
       "name": "leading",
       "type": "frame",
-      "layout": { "direction": "horizontal", "mainAlign": "center", "crossAlign": "center" },
+      "layout": {
+        "direction": "horizontal",
+        "mainAlign": "center",
+        "crossAlign": "center"
+      },
       "sizing": { "horizontal": "fixed", "vertical": "fixed" },
       "width": 40,
       "height": 40,
@@ -57,7 +68,12 @@
       "id": "2:4",
       "name": "texts",
       "type": "frame",
-      "layout": { "direction": "vertical", "gap": 2, "mainAlign": "start", "crossAlign": "start" },
+      "layout": {
+        "direction": "vertical",
+        "gap": 2,
+        "mainAlign": "start",
+        "crossAlign": "start"
+      },
       "sizing": { "horizontal": "fill", "vertical": "hug" },
       "children": [
         {
@@ -68,7 +84,12 @@
           "characters": "Title",
           "sizing": { "horizontal": "fill", "vertical": "hug" },
           "fills": [{ "type": "solid", "variable": "color.text.primary" }],
-          "textStyle": { "fontFamily": "Mapping Sans", "fontSize": 16, "fontWeight": 600, "lineHeight": 1.25 }
+          "textStyle": {
+            "fontFamily": "Mapping Sans",
+            "fontSize": 16,
+            "fontWeight": 600,
+            "lineHeight": 1.25
+          }
         },
         {
           "id": "2:6",
@@ -78,7 +99,12 @@
           "characters": "Subtitle",
           "sizing": { "horizontal": "fill", "vertical": "hug" },
           "fills": [{ "type": "solid", "variable": "color.text.secondary" }],
-          "textStyle": { "fontFamily": "Mapping Sans", "fontSize": 12, "fontWeight": 400, "lineHeight": 1.3 }
+          "textStyle": {
+            "fontFamily": "Mapping Sans",
+            "fontSize": 12,
+            "fontWeight": 400,
+            "lineHeight": 1.3
+          }
         }
       ]
     },
@@ -90,7 +116,13 @@
       "characters": "0",
       "sizing": { "horizontal": "hug", "vertical": "hug" },
       "fills": [{ "type": "solid", "variable": "color.text.primary" }],
-      "textStyle": { "fontFamily": "Mapping Sans", "fontSize": 14, "fontWeight": 600, "lineHeight": 1.25, "textAlign": "end" }
+      "textStyle": {
+        "fontFamily": "Mapping Sans",
+        "fontSize": 14,
+        "fontWeight": 600,
+        "lineHeight": 1.25,
+        "textAlign": "end"
+      }
     }
   ]
 }

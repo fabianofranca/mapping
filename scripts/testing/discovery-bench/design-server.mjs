@@ -50,7 +50,11 @@ export const TOOLS = [
       type: 'object',
       properties: {
         node: { type: 'string', description: 'The id of a component.' },
-        mode: { type: 'string', enum: MODES, description: 'The mode; `light` by default.' },
+        mode: {
+          type: 'string',
+          enum: MODES,
+          description: 'The mode; `light` by default.',
+        },
       },
       required: ['node'],
     },
@@ -59,7 +63,9 @@ export const TOOLS = [
 
 const errorResult = (code, message, extra = {}) => ({
   isError: true,
-  content: [{ type: 'text', text: JSON.stringify({ error: { code, message, ...extra } }) }],
+  content: [
+    { type: 'text', text: JSON.stringify({ error: { code, message, ...extra } }) },
+  ],
 });
 
 const textResult = (value) => ({
@@ -124,11 +130,16 @@ export function createDesignServer({ exportDir, imagesDir }) {
       );
     const name = tree.file.replace(/^case-(\d+)\.json$/, 'c$1');
     const file = path.join(imagesDir, `${name}-${mode}.png`);
-    if (!existsSync(file)) return errorResult('no-image', `the picture of "${id}" is missing`);
+    if (!existsSync(file))
+      return errorResult('no-image', `the picture of "${id}" is missing`);
     return {
       content: [
         { type: 'text', text: JSON.stringify({ node: id, mode, format: 'png' }) },
-        { type: 'image', mimeType: 'image/png', data: readFileSync(file).toString('base64') },
+        {
+          type: 'image',
+          mimeType: 'image/png',
+          data: readFileSync(file).toString('base64'),
+        },
       ],
     };
   }
@@ -196,9 +207,14 @@ function main(argv) {
     }
     if (msg.id === undefined || msg.method === undefined) return; // a notification, or not a request
     const answer = server.handle(msg.method, msg.params);
-    process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: msg.id, ...answer }) + '\n');
+    process.stdout.write(
+      JSON.stringify({ jsonrpc: '2.0', id: msg.id, ...answer }) + '\n',
+    );
   });
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename))
+if (
+  process.argv[1] &&
+  path.resolve(process.argv[1]) === path.resolve(import.meta.filename)
+)
   main(process.argv.slice(2));

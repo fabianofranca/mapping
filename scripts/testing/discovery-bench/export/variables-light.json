@@ -6,22 +6,14 @@
       "base": {
         "$value": {
           "colorSpace": "srgb",
-          "components": [
-            1,
-            1,
-            1
-          ],
+          "components": [1, 1, 1],
           "hex": "#ffffff"
         }
       },
       "raised": {
         "$value": {
           "colorSpace": "srgb",
-          "components": [
-            0.9451,
-            0.9529,
-            0.9647
-          ],
+          "components": [0.9451, 0.9529, 0.9647],
           "hex": "#f1f3f6"
         }
       }
@@ -30,22 +22,14 @@
       "primary": {
         "$value": {
           "colorSpace": "srgb",
-          "components": [
-            0.1059,
-            0.1137,
-            0.1333
-          ],
+          "components": [0.1059, 0.1137, 0.1333],
           "hex": "#1b1d22"
         }
       },
       "secondary": {
         "$value": {
           "colorSpace": "srgb",
-          "components": [
-            0.3569,
-            0.3765,
-            0.4392
-          ],
+          "components": [0.3569, 0.3765, 0.4392],
           "hex": "#5b6070"
         }
       }
@@ -54,11 +38,7 @@
       "subtle": {
         "$value": {
           "colorSpace": "srgb",
-          "components": [
-            0.8353,
-            0.8471,
-            0.8706
-          ],
+          "components": [0.8353, 0.8471, 0.8706],
           "hex": "#d5d8de"
         }
       }
@@ -67,22 +47,14 @@
       "background": {
         "$value": {
           "colorSpace": "srgb",
-          "components": [
-            0.8941,
-            0.9059,
-            0.9255
-          ],
+          "components": [0.8941, 0.9059, 0.9255],
           "hex": "#e4e7ec"
         }
       },
       "text": {
         "$value": {
           "colorSpace": "srgb",
-          "components": [
-            0.1216,
-            0.1412,
-            0.1882
-          ],
+          "components": [0.1216, 0.1412, 0.1882],
           "hex": "#1f2430"
         }
       }
@@ -91,22 +63,14 @@
       "background": {
         "$value": {
           "colorSpace": "srgb",
-          "components": [
-            0.8392,
-            0.8941,
-            1
-          ],
+          "components": [0.8392, 0.8941, 1],
           "hex": "#d6e4ff"
         }
       },
       "text": {
         "$value": {
           "colorSpace": "srgb",
-          "components": [
-            0.0431,
-            0.2314,
-            0.549
-          ],
+          "components": [0.0431, 0.2314, 0.549],
           "hex": "#0b3b8c"
         }
       }
@@ -115,11 +79,7 @@
       "background": {
         "$value": {
           "colorSpace": "srgb",
-          "components": [
-            0.851,
-            0.1882,
-            0.1451
-          ],
+          "components": [0.851, 0.1882, 0.1451],
           "hex": "#d93025"
         }
       }
@@ -128,11 +88,7 @@
       "background": {
         "$value": {
           "colorSpace": "srgb",
-          "components": [
-            0.9333,
-            0.9451,
-            0.9647
-          ],
+          "components": [0.9333, 0.9451, 0.9647],
           "hex": "#eef1f6"
         }
       }
@@ -141,22 +97,14 @@
       "background": {
         "$value": {
           "colorSpace": "srgb",
-          "components": [
-            0.9176,
-            0.9373,
-            0.9686
-          ],
+          "components": [0.9176, 0.9373, 0.9686],
           "hex": "#eaeff7"
         }
       },
       "text": {
         "$value": {
           "colorSpace": "srgb",
-          "components": [
-            0.1373,
-            0.1961,
-            0.302
-          ],
+          "components": [0.1373, 0.1961, 0.302],
           "hex": "#23324d"
         }
       }
@@ -214,10 +162,7 @@
     "$type": "typography",
     "title": {
       "$value": {
-        "fontFamily": [
-          "Mapping Sans",
-          "sans-serif"
-        ],
+        "fontFamily": ["Mapping Sans", "sans-serif"],
         "fontSize": {
           "value": 16,
           "unit": "px"
@@ -232,10 +177,7 @@
     },
     "caption": {
       "$value": {
-        "fontFamily": [
-          "Mapping Sans",
-          "sans-serif"
-        ],
+        "fontFamily": ["Mapping Sans", "sans-serif"],
         "fontSize": {
           "value": 12,
           "unit": "px"

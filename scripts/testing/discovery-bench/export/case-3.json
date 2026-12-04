@@ -26,7 +26,12 @@
       "characters": "Title",
       "sizing": { "horizontal": "hug", "vertical": "hug" },
       "fills": [{ "type": "solid", "variable": "color.text.primary" }],
-      "textStyle": { "fontFamily": "Mapping Sans", "fontSize": 18, "fontWeight": 600, "lineHeight": 1.25 }
+      "textStyle": {
+        "fontFamily": "Mapping Sans",
+        "fontSize": 18,
+        "fontWeight": 600,
+        "lineHeight": 1.25
+      }
     },
     {
       "id": "3:3",
@@ -46,7 +51,12 @@
       "characters": "Action",
       "sizing": { "horizontal": "hug", "vertical": "hug" },
       "fills": [{ "type": "solid", "variable": "color.accent.text" }],
-      "textStyle": { "fontFamily": "Mapping Sans", "fontSize": 14, "fontWeight": 600, "lineHeight": 1.25 }
+      "textStyle": {
+        "fontFamily": "Mapping Sans",
+        "fontSize": 14,
+        "fontWeight": 600,
+        "lineHeight": 1.25
+      }
     },
     {
       "id": "3:5",

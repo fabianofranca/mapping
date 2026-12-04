@@ -10,7 +10,13 @@
   "template": {
     "type": "frame",
     "name": "tag",
-    "layout": { "type": "row", "gap": 4, "align": "center", "justify": "center", "padding": [4, 10] },
+    "layout": {
+      "type": "row",
+      "gap": 4,
+      "align": "center",
+      "justify": "center",
+      "padding": [4, 10]
+    },
     "minHeight": 20,
     "cornerRadius": 10,
     "fill": {

@@ -32,7 +32,12 @@
           "characters": "Tag",
           "sizing": { "horizontal": "hug", "vertical": "hug" },
           "fills": [{ "type": "solid", "variable": "color.neutral.text" }],
-          "textStyle": { "fontFamily": "Mapping Sans", "fontSize": 12, "fontWeight": 600, "lineHeight": 1.25 }
+          "textStyle": {
+            "fontFamily": "Mapping Sans",
+            "fontSize": 12,
+            "fontWeight": 600,
+            "lineHeight": 1.25
+          }
         }
       ]
     },
@@ -61,7 +66,12 @@
           "characters": "Tag",
           "sizing": { "horizontal": "hug", "vertical": "hug" },
           "fills": [{ "type": "solid", "variable": "color.accent.text" }],
-          "textStyle": { "fontFamily": "Mapping Sans", "fontSize": 12, "fontWeight": 600, "lineHeight": 1.25 }
+          "textStyle": {
+            "fontFamily": "Mapping Sans",
+            "fontSize": 12,
+            "fontWeight": 600,
+            "lineHeight": 1.25
+          }
         }
       ]
     }

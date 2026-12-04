@@ -5,10 +5,7 @@
   "name": "Answer key",
   "version": 1,
   "tokens": {
-    "modes": [
-      "light",
-      "dark"
-    ],
+    "modes": ["light", "dark"],
     "values": {
       "color-surface-base": {
         "light": "#FFFFFF",
@@ -93,10 +90,7 @@
               "key": "tone",
               "label": "Tone",
               "type": "enum",
-              "options": [
-                "neutral",
-                "accent"
-              ],
+              "options": ["neutral", "accent"],
               "default": "neutral"
             }
           ]

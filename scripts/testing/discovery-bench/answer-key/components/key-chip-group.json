@@ -46,10 +46,7 @@
           "type": "row",
           "align": "center",
           "justify": "center",
-          "padding": [
-            6,
-            12
-          ]
+          "padding": [6, 12]
         },
         "cornerRadius": {
           "$token": "radius-chip"
@@ -84,10 +81,7 @@
           "type": "row",
           "align": "center",
           "justify": "center",
-          "padding": [
-            6,
-            12
-          ]
+          "padding": [6, 12]
         },
         "cornerRadius": {
           "$token": "radius-chip"
@@ -122,10 +116,7 @@
           "type": "row",
           "align": "center",
           "justify": "center",
-          "padding": [
-            6,
-            12
-          ]
+          "padding": [6, 12]
         },
         "cornerRadius": {
           "$token": "radius-chip"
@@ -160,10 +151,7 @@
           "type": "row",
           "align": "center",
           "justify": "center",
-          "padding": [
-            6,
-            12
-          ]
+          "padding": [6, 12]
         },
         "cornerRadius": {
           "$token": "radius-chip"
@@ -198,10 +186,7 @@
           "type": "row",
           "align": "center",
           "justify": "center",
-          "padding": [
-            6,
-            12
-          ]
+          "padding": [6, 12]
         },
         "cornerRadius": {
           "$token": "radius-chip"
@@ -236,10 +221,7 @@
           "type": "row",
           "align": "center",
           "justify": "center",
-          "padding": [
-            6,
-            12
-          ]
+          "padding": [6, 12]
         },
         "cornerRadius": {
           "$token": "radius-chip"

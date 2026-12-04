@@ -13,7 +13,11 @@
     "layout": { "type": "row", "gap": 12, "align": "center", "padding": [12, 16] },
     "minHeight": 64,
     "fill": { "$token": "color-surface-base" },
-    "stroke": { "color": { "$token": "color-border-subtle" }, "width": 1, "sides": ["bottom"] },
+    "stroke": {
+      "color": { "$token": "color-border-subtle" },
+      "width": 1,
+      "sides": ["bottom"]
+    },
     "children": [
       {
         "type": "frame",
@@ -29,7 +33,13 @@
             "name": "initial",
             "text": { "$field": "initial", "default": "A" },
             "color": { "$token": "color-text-primary" },
-            "font": { "size": 16, "weight": 600, "lineHeight": 1.25, "align": "center", "verticalAlign": "cap-middle" },
+            "font": {
+              "size": 16,
+              "weight": 600,
+              "lineHeight": 1.25,
+              "align": "center",
+              "verticalAlign": "cap-middle"
+            },
             "width": 40,
             "height": 40
           }
