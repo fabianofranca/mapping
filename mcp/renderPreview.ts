@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFile, stat } from 'node:fs/promises';
 import {
   layoutAfterOperation,
@@ -34,10 +35,13 @@ import type { Operation } from './operations';
 import { resolveProjectFile, type Roots } from './paths';
 import {
   MAX_FONT_BYTES,
+  fileStamp,
   findProject,
   loadCatalog,
   loadProject,
+  packageImageResolver,
   type LoadedProject,
+  type PackageImageLocator,
   type ProjectLocation,
 } from './projects';
 import { broughtFontSpecs, buildPreviewFonts, type FontReader } from './previewFonts';
@@ -207,6 +211,40 @@ function fontReaderOf(
 }
 
 /**
+ * Where a package image is found by the preview (stage #2966, decision 8), in this order: the batch's package
+ * files (in memory, by the final path), the proposal folder for the packages the proposal brings (`mapped`),
+ * then the project copy; the same order as the fonts (`fontReaderOf`).
+ */
+export function packageImageLocatorOf(
+  roots: Roots,
+  location: ProjectLocation,
+  packageFiles: ReadonlyMap<string, Uint8Array>,
+  mapped: ((path: string) => string) | undefined,
+): PackageImageLocator {
+  return async (path) => {
+    const given = packageFiles.get(path);
+    if (given !== undefined) {
+      const stamp = `mem:${createHash('sha256').update(given).digest('hex')}`;
+      return { key: `mem:${path}`, size: given.byteLength, stamp, bytes: given };
+    }
+    for (const candidate of mapped === undefined ? [path] : [mapped(path), path]) {
+      const found = await fileStamp(roots, location.dir, candidate);
+      if (found !== null) return found;
+    }
+    return null;
+  };
+}
+
+/** `loaded` with the package images of the preview: the locator over the batch, the proposal and the project copy. */
+function withPreviewImages(
+  roots: Roots,
+  base: LoadedProject,
+  locate: PackageImageLocator,
+): LoadedProject {
+  return { ...base, packageImages: packageImageResolver(roots, base, locate) };
+}
+
+/**
  * The loaded project the preview draws with: the font book of the previewed project (its libraries' `fonts`,
  * read through `read`) when a brought specialization declares fonts; otherwise `loaded` as it is (decision 2).
  */
@@ -267,6 +305,12 @@ async function previewProposal(
     proposed,
     read,
   );
+  const locate = packageImageLocatorOf(
+    roots,
+    location,
+    new Map(),
+    componentPath(stored.proposal),
+  );
   // The proposal's tree at its materialization, as the app's Proposed view shows it (decision 10 of #3136).
   const laid = layoutAfterOperation(
     loaded.project,
@@ -275,7 +319,7 @@ async function previewProposal(
     measurerFor(drawn.loaded.fonts ?? builtinFontBook()),
   ).project;
   return {
-    refs: new Refs({ ...drawn.loaded, project: laid }),
+    refs: new Refs(withPreviewImages(roots, { ...drawn.loaded, project: laid }, locate)),
     before: laid,
     aliases: new Map(),
     onDisk: loaded.project,
@@ -343,8 +387,14 @@ async function previewBatch(
     result.project,
     read,
   );
+  const locate = packageImageLocatorOf(
+    roots,
+    location,
+    result.packageFiles,
+    resolved === undefined ? undefined : componentPath(resolved.stored.proposal),
+  );
   return {
-    refs: drawn.loaded === prepared.refs.loaded ? prepared.refs : new Refs(drawn.loaded),
+    refs: new Refs(withPreviewImages(roots, drawn.loaded, locate)),
     before: result.before,
     aliases: result.aliases,
     onDisk: prepared.loaded.project,

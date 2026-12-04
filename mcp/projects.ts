@@ -24,6 +24,7 @@ import { ToolError } from './errors';
 import {
   loadPackageImages,
   type ImageNeed,
+  type PackageImageFile,
   type ImageResolver,
 } from './image/packageImages';
 import { createFontBook, type FontBook } from './image/textMeasurer';
@@ -71,6 +72,12 @@ export interface LoadedProject {
    * (also when the load skipped the fonts, as `list_projects` does).
    */
   readonly drawingKey?: string;
+  /**
+   * The resolver a drawing of this project reads its package images with, when they are not the project
+   * copy on disk: the preview of a batch or a proposal that brings a package (stage #2966). Absent = the
+   * project copy (`packageImageResolver(roots, loaded)`).
+   */
+  readonly packageImages?: ImageResolver;
 }
 
 async function isProjectDir(dir: string): Promise<boolean> {
@@ -244,7 +251,7 @@ const catalogCache = new StampCache<SpecComponents>();
 const fontCache = new StampCache<FontBook>();
 
 /** Real path, size and `mtime` of a project file; `null` if it does not exist or cannot be read. */
-async function fileStamp(
+export async function fileStamp(
   roots: Roots,
   dir: string,
   file: string,
@@ -384,14 +391,22 @@ async function loadFontBook(
   return book;
 }
 
+/** Finds the file of a package image by its project-relative path (`specs/<id>/images/…`); `null` = not there. */
+export type PackageImageLocator = (path: string) => Promise<PackageImageFile | null>;
+
 /**
- * Finds the package images of `loaded`'s applied specializations on disk (`specs/<id>/<path>`, with the
- * file stamps of `fileStamp`, like the fonts) and decodes them: cached by stamp, refused beyond the
- * limits of decision 12 of stage #1903 (`mcp/image/packageImages.ts`). The decoding is on demand, only for
- * the images a drawing cites; the drawing key does not count them because the instantiation never reads
- * the pixels.
+ * Finds the package images of `loaded`'s applied specializations (`specs/<id>/<path>`) and decodes them:
+ * cached by stamp, refused beyond the limits of decision 12 of stage #1903 (`mcp/image/packageImages.ts`).
+ * By default a file is the project copy on disk, with the file stamps of `fileStamp` (like the fonts);
+ * `locate` (the preview of a batch or a proposal, stage #2966) reads it elsewhere first. The decoding is on
+ * demand, only for the images a drawing cites; the drawing key does not count them because the
+ * instantiation never reads the pixels.
  */
-export function packageImageResolver(roots: Roots, loaded: LoadedProject): ImageResolver {
+export function packageImageResolver(
+  roots: Roots,
+  loaded: LoadedProject,
+  locate: PackageImageLocator = (path) => fileStamp(roots, loaded.location.dir, path),
+): ImageResolver {
   return async (refs) => {
     const needs: ImageNeed[] = [];
     const specs = projectIndex(loaded.project).specializations;
@@ -401,12 +416,16 @@ export function packageImageResolver(roots: Roots, loaded: LoadedProject): Image
       const found =
         applied === undefined || !hasLoadedPackage(applied)
           ? null
-          : await fileStamp(roots, loaded.location.dir, resolvePath(applied.file, asset));
-      const { real, size, stamp } = found ?? { real: '', size: 0, stamp: '' };
-      needs.push({ specId, asset, file: found === null ? null : { real, size, stamp } });
+          : await locate(resolvePath(applied.file, asset));
+      needs.push({ specId, asset, file: found });
     }
     return loadPackageImages(needs);
   };
+}
+
+/** The resolver a drawing of `loaded` reads its package images with: the preview's (`packageImages`) or the project copy. */
+export function drawingImageResolver(roots: Roots, loaded: LoadedProject): ImageResolver {
+  return loaded.packageImages ?? packageImageResolver(roots, loaded);
 }
 
 /** FNV-1a (32 bits) of a text, in hex: enough to tell a changed file apart. */

@@ -16,6 +16,7 @@ import {
   type ProjectSpecialization,
 } from '../../src/model';
 import { Roots } from '../../mcp/paths';
+import { packageImageLocatorOf } from '../../mcp/renderPreview';
 import {
   findProject,
   loadProject,
@@ -134,5 +135,86 @@ describe('packageImageResolver: only a package specialization draws an image', (
     expect(images.get('nobody', 'images/logo.png')).toBeUndefined();
     expect(images.get('drawing-extras', 'images/logo.png')).toBeDefined();
     expect(images.notes).toHaveLength(1);
+  });
+});
+
+// PF2 (stage #2966, decision 8): the preview gives the resolver a locator that reads the batch's package
+// files, then the proposal folder, then the project copy.
+describe('packageImageResolver: the preview locator', () => {
+  const LOGO = 'specs/drawing-extras/images/logo.png';
+  const proposalLogo = 'proposals/pp/specs/drawing-extras/images/logo.png';
+  const mapped = (path: string): string => `proposals/pp/${path}`;
+  const bytes = (n: number) => new Uint8Array([n, n, n]);
+
+  beforeAll(() => {
+    const dir = join(base, 'telas');
+    mkdirSync(join(dir, 'proposals', 'pp', 'specs', 'drawing-extras', 'images'), {
+      recursive: true,
+    });
+    writeFileSync(join(dir, proposalLogo), bytes(2));
+  });
+
+  async function locate(
+    files: ReadonlyMap<string, Uint8Array>,
+    map: ((path: string) => string) | undefined,
+    path: string,
+  ) {
+    return packageImageLocatorOf(roots, loaded.location, files, map)(path);
+  }
+
+  it('the batch comes first: an in-memory file keyed by its path, stamped by its SHA-256', async () => {
+    const found = await locate(new Map([[LOGO, bytes(1)]]), mapped, LOGO);
+    expect(found).not.toBeNull();
+    expect(found).toMatchObject({ key: `mem:${LOGO}`, size: 3 });
+    expect(found && 'stamp' in found && found.stamp).toMatch(/^mem:[0-9a-f]{64}$/);
+    expect(found && 'bytes' in found && [...found.bytes]).toEqual([1, 1, 1]);
+  });
+
+  it('then the proposal folder, then the project copy', async () => {
+    const proposal = await locate(new Map(), mapped, LOGO);
+    expect(proposal && 'real' in proposal && proposal.real).toContain(
+      join('proposals', 'pp', 'specs', 'drawing-extras'),
+    );
+    // With no mapping (no package of the proposal), the project copy.
+    const project = await locate(new Map(), undefined, LOGO);
+    expect(project && 'real' in project && project.real).toContain(
+      join('telas', 'specs', 'drawing-extras', 'images'),
+    );
+    // A path the proposal does not carry falls back to the project copy.
+    const fallback = await locate(
+      new Map(),
+      mapped,
+      'specs/drawing-extras/images/photo.jpg',
+    );
+    expect(fallback && 'real' in fallback && fallback.real).not.toContain('proposals');
+    expect(fallback).not.toBeNull();
+  });
+
+  it('a path nobody has is null', async () => {
+    expect(
+      await locate(new Map(), mapped, 'specs/drawing-extras/images/none.png'),
+    ).toBeNull();
+  });
+
+  it('the resolver reads through the locator and not the project copy; a null is the placeholder', async () => {
+    const asked: string[] = [];
+    const images = await packageImageResolver(roots, loaded, async (path) => {
+      asked.push(path);
+      return null;
+    })([{ specId: 'drawing-extras', asset: 'images/logo.png' }]);
+    expect(asked).toEqual([LOGO]);
+    expect(images.get('drawing-extras', 'images/logo.png')).toBeUndefined();
+    expect(images.notes).toHaveLength(1);
+    expect(images.notes[0]).toContain('images/logo.png');
+  });
+
+  it('the locator is not asked for a specialization that is not a package', async () => {
+    const plain = withExtra({ ...packaged, id: 'plain', file: 'specs/plain.json' });
+    const asked: string[] = [];
+    await packageImageResolver(roots, plain, async (path) => {
+      asked.push(path);
+      return null;
+    })([{ specId: 'plain', asset: 'images/logo.png' }]);
+    expect(asked).toEqual([]);
   });
 });
