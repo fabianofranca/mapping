@@ -8,15 +8,15 @@ A tree is an argument of the MCP, not a file the app reads: it carries no versio
 
 A tree is its root node. A node is an object with these keys and no others:
 
-| Key | Value | Meaning |
-| --- | ----- | ------- |
-| `type` | text, required | The annotation type, as in `create_marking`'s `annotation.type`: `specId/typeId`, a `typeId` or the type's name. It must have a component. |
-| `values` | object | The type's fields, as in `create_marking`'s `annotation.values`: simple values, table rows and references as `{ "annotation": "$alias", "key": "…" }`. A field left out is born as in `create_marking`. An empty value (`null` or `""`) is accepted and leaves the field empty. |
-| `name` | text or `null` | The marking's name. |
-| `slot` | text | The `id` of the parent's slot that receives this node. On the root it applies only when the tree goes `inside` a component with slots. |
-| `as` | text, `$name` | The alias of the marking. |
-| `annotationAs` | text, `$name` | The alias of the annotation. |
-| `children` | list of nodes | The children, in order. An empty list is the same as none. |
+| Key            | Value          | Meaning                                                                                                                                                                                                                                                                         |
+| -------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `type`         | text, required | The annotation type, as in `create_marking`'s `annotation.type`: `specId/typeId`, a `typeId` or the type's name. It must have a component.                                                                                                                                      |
+| `values`       | object         | The type's fields, as in `create_marking`'s `annotation.values`: simple values, table rows and references as `{ "annotation": "$alias", "key": "…" }`. A field left out is born as in `create_marking`. An empty value (`null` or `""`) is accepted and leaves the field empty. |
+| `name`         | text or `null` | The marking's name.                                                                                                                                                                                                                                                             |
+| `slot`         | text           | The `id` of the parent's slot that receives this node. On the root it applies only when the tree goes `inside` a component with slots.                                                                                                                                          |
+| `as`           | text, `$name`  | The alias of the marking.                                                                                                                                                                                                                                                       |
+| `annotationAs` | text, `$name`  | The alias of the annotation.                                                                                                                                                                                                                                                    |
+| `children`     | list of nodes  | The children, in order. An empty list is the same as none.                                                                                                                                                                                                                      |
 
 Only a type whose component has a slot takes `children` (a column, a row, a screen). A `slot` names one of the parent's slots; without it the child goes to the first slot of the parent that takes its type and is not full, as in `create_marking` with `inside`.
 
@@ -32,7 +32,11 @@ Only a type whose component has a slot takes `children` (a column, a row, a scre
         { "type": "ui/search-field", "values": { "placeholder": "Search members" } },
         {
           "type": "ui/list-item",
-          "values": { "title": "Amara Okafor", "subtitle": "Owner", "trailing": "chevron" }
+          "values": {
+            "title": "Amara Okafor",
+            "subtitle": "Owner",
+            "trailing": "chevron"
+          }
         },
         { "type": "ui/button", "values": { "label": "Invite member" } }
       ]
@@ -69,16 +73,16 @@ A tree is checked in two passes, and either way a tree with a problem leaves the
 
 Every problem has the node path (`node`), the code the same problem has in `create_marking` and a message. No new error code exists. A problem about the operation's own arguments (`container`, `inside`, `at`, the limits) has no `node`.
 
-| Problem | Code |
-| ------- | ---- |
-| A node that is not an object, an unknown key (`rect` included), a key of the wrong type, `children` that is not a list | `invalid-arguments` |
-| A `type` that no applied library has, or that more than one has | `unknown-type`, `ambiguous-type` |
-| A type without a component, or whose component the catalog lacks: the message says to create that marking with `create_marking` and a `rect` | `invalid-arguments` |
-| A field the type does not have, a value of the wrong kind, an option outside the field's `options` (each with `key`) | `unknown-field`, `invalid-value`, `unknown-option` |
-| A `slot` the parent does not have (`detail.slots` lists the parent's), or a `slot` on a root without `inside` | `invalid-arguments` |
-| `children` on a node whose component has no slot: one problem, at the parent, with the number of children | `invalid-parent` |
-| A malformed alias, or one repeated in the tree or already used in the batch | `invalid-alias`, `duplicate-alias` |
-| Whatever the model refuses when it creates the node (a reference value that does not resolve, an `inside` target that cannot hold the root, a `slot` under an observation marking) | the code and message of `create_marking` |
+| Problem                                                                                                                                                                            | Code                                               |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| A node that is not an object, an unknown key (`rect` included), a key of the wrong type, `children` that is not a list                                                             | `invalid-arguments`                                |
+| A `type` that no applied library has, or that more than one has                                                                                                                    | `unknown-type`, `ambiguous-type`                   |
+| A type without a component, or whose component the catalog lacks: the message says to create that marking with `create_marking` and a `rect`                                       | `invalid-arguments`                                |
+| A field the type does not have, a value of the wrong kind, an option outside the field's `options` (each with `key`)                                                               | `unknown-field`, `invalid-value`, `unknown-option` |
+| A `slot` the parent does not have (`detail.slots` lists the parent's), or a `slot` on a root without `inside`                                                                      | `invalid-arguments`                                |
+| `children` on a node whose component has no slot: one problem, at the parent, with the number of children                                                                          | `invalid-parent`                                   |
+| A malformed alias, or one repeated in the tree or already used in the batch                                                                                                        | `invalid-alias`, `duplicate-alias`                 |
+| Whatever the model refuses when it creates the node (a reference value that does not resolve, an `inside` target that cannot hold the root, a `slot` under an observation marking) | the code and message of `create_marking`           |
 
 At most 100 problems are listed per tree. Past that, one last `invalid-arguments` problem says how many were left out (`omitted`): fix these and run it again.
 

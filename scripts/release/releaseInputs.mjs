@@ -20,6 +20,7 @@ export const RELEASE_INPUTS = [
   'docs/PLUGIN-FORMAT.md',
   'docs/SIGNATURE-FORMAT.md',
   'docs/SPEC-FORMAT.md',
+  'docs/TREE-FORMAT.md',
   // Embedded notes library.
   'libraries/notes/',
   // Sources of the workspace files: the list is that of `workspaceAssets.mjs`, with no copy here.
