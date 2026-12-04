@@ -97,6 +97,35 @@ describe('sizeDifferences', () => {
     expect(diffs(withRect(withField, 'S', r(20, 150, 100, 61)))).not.toContain('S');
   });
 
+  it('tolerates up to 5% on a `hug` axis and keeps 1 px on a fixed, field or `fill` one (#3310)', () => {
+    // `L1` is `hug` × `hug`: a text-sized axis tolerates max(1 px, 5% of the layout's size).
+    const laid = laidOut(scene());
+    const l1 = rectOf(laid, 'L1');
+    const widen = (share: number): Project =>
+      withRect(laid, 'L1', { ...l1, width: l1.width * (1 + share) });
+    expect(l1.width * 0.04).toBeGreaterThan(1);
+    expect(diffs(widen(0.04))).toEqual([]);
+    expect(diffs(widen(0.06))).toEqual(['L1']);
+    const taller = (share: number): Project =>
+      withRect(laid, 'L1', { ...l1, height: l1.height * (1 + share) });
+    expect(l1.height * 0.04).toBeGreaterThan(0.5);
+    expect(diffs(taller(0.2))).toEqual(['L1']);
+    // A field axis keeps 1 px: `S` 2 px wider than its `w` is flagged, however wide it is.
+    let withField = setFieldValue(scene(), 'A_S', 'w', 100);
+    withField = setFieldValue(withField, 'A_S', 'h', 60);
+    expect(diffs(withRect(withField, 'S', r(20, 150, 102, 60)))).toContain('S');
+    // A `fill` axis keeps 1 px: `BAR` 2 px narrower than its row is flagged.
+    const bar = laidOut(addSized(std, std.base, 'BAR', 'bar', r(40, 700, 10, 10)));
+    const barRect = rectOf(bar, 'BAR');
+    expect(diffs(bar)).toEqual([]);
+    expect(diffs(withRect(bar, 'BAR', { ...barRect, width: barRect.width - 2 }))).toEqual(
+      ['BAR'],
+    );
+    expect(diffs(withRect(bar, 'BAR', { ...barRect, width: barRect.width - 1 }))).toEqual(
+      [],
+    );
+  });
+
   it('is empty for an empty catalog and for a project with no materialized marking', () => {
     expect(sizeDifferences(scene(), new Map(), approximateMeasurer).size).toBe(0);
     expect(sizeDifferences(std.base, std.catalog, approximateMeasurer).size).toBe(0);

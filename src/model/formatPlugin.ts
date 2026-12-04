@@ -230,9 +230,10 @@ export type FormatResultOperationName = (typeof FORMAT_RESULT_OPERATIONS)[number
 
 /**
  * The keys of each allowed operation (decision 14): those of the MCP operation of the same name,
- * minus what brings an image (`file`, `base64`, `fileName`), the legacy keys (`image`, `parent`,
- * `inherit`) and the route of an arrow (`points`, which belongs to the person). `op` is always
- * there.
+ * minus what brings an image (`file`, `base64`, `fileName`), the legacy keys (`image`, `inherit`,
+ * and `parent` on `create_marking`, which has `inside`) and the route of an arrow (`points`, which
+ * belongs to the person). `op` is always there. `parent` and `slot` of `update_marking` are the
+ * stored parent of a materialized marking (stage #3248), with the MCP's own errors.
  */
 export const FORMAT_OPERATION_KEYS: Readonly<
   Record<FormatResultOperationName, readonly string[]>
@@ -272,6 +273,8 @@ export const FORMAT_OPERATION_KEYS: Readonly<
     'anchor',
     'rect',
     'container',
+    'parent',
+    'slot',
     'floating',
     'move',
     'locked',

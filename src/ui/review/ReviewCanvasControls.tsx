@@ -20,7 +20,8 @@ import { imageLabel } from '../labels';
 import { ChangeKind } from './ChangeKind';
 import { DecisionControl, REVIEW_KEYS } from './DecisionControl';
 import { ImageCompare } from './ImageCompare';
-import { useDecidable, useDecide } from './useReview';
+import { reviewKey } from './mergeText';
+import { useDecidable, useDecide, useMergeReview } from './useReview';
 
 // Canvas controls in review (HANDOFF-PROPOSALS 4.6 and 5.2): Current / Proposed (P), the
 // mark legend (L) and "Compare" on the swapped image, which opens the ImageCompare.
@@ -97,6 +98,7 @@ function useComparable(): string | null {
 
 export function ReviewViewToggle() {
   const { review } = useEditor();
+  const merge = useMergeReview();
   return (
     <Segmented
       label={t('review.view.label')}
@@ -106,10 +108,14 @@ export function ReviewViewToggle() {
         { id: 'both', label: t('review.view.both') },
         {
           id: 'before',
-          label: t('review.view.before'),
+          label: t(reviewKey(merge, 'view.before')),
           shortcut: REVIEW_KEYS.toggleView,
         },
-        { id: 'after', label: t('review.view.after'), shortcut: REVIEW_KEYS.toggleView },
+        {
+          id: 'after',
+          label: t(reviewKey(merge, 'view.after')),
+          shortcut: REVIEW_KEYS.toggleView,
+        },
       ]}
     />
   );
@@ -299,6 +305,7 @@ export function CompareDialog() {
   const decide = useDecide();
   const decidable = useDecidable();
   const imageId = ui.compareImage.value;
+  const merge = useMergeReview();
   const p = review.derived.proposal.value;
   // The "before" image is the confirmed project's by definition (not the view's): it is the base
   // of the comparison with the proposed file.
@@ -348,6 +355,7 @@ export function CompareDialog() {
         after={bitmaps.get(afterPath)}
         beforeName={image?.file ?? ''}
         afterName={newFile}
+        merge={merge}
       />
     </Dialog>
   );

@@ -1,4 +1,5 @@
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -33,6 +34,7 @@ import {
   reservedImages,
   reviseStored,
   updateStored,
+  writeMergeProposal,
   writeNewProposal,
 } from '../../mcp/proposalStore';
 import type { ProjectLocation } from '../../mcp/projects';
@@ -518,5 +520,94 @@ describe('tolerant listStored (stage #942, phase 2)', () => {
     expect(listed.broken).toHaveLength(1);
     expect(listed.broken[0]).toMatchObject({ id: 'grande' });
     expect(listed.broken[0]!.error).toContain('file-too-large');
+  });
+});
+
+describe('writeMergeProposal with theirs files (stage #3231, MR3)', () => {
+  const bytes = (...values: number[]) => new Uint8Array(values);
+  const files = {
+    images: new Map([['images/theirs-I1.png', bytes(1, 2, 3)]]),
+    packages: new Map([
+      ['specs/lib/lib.spec.json', bytes(123, 125)],
+      ['specs/lib/components/a.json', bytes(91, 93)],
+    ]),
+  };
+
+  it('writes the images and the package files under the new folder, proposal.json last', async () => {
+    const { dir, proposal } = setup();
+    const id = await writeMergeProposal(
+      dir,
+      () => 'merge-1',
+      (proposalId) => ({ ...proposal, id: proposalId }),
+      files,
+    );
+    const folder = join(dir, 'proposals', id);
+    expect(readFileSync(join(folder, 'images', 'theirs-I1.png'))).toEqual(
+      Buffer.from([1, 2, 3]),
+    );
+    expect(readFileSync(join(folder, 'specs', 'lib', 'components', 'a.json'))).toEqual(
+      Buffer.from([91, 93]),
+    );
+    expect(read(dir, id).id).toBe('merge-1');
+    expect(readdirSync(folder).sort()).toEqual(['images', 'proposal.json', 'specs']);
+  });
+
+  it('a failure while writing a file removes the new folder whole, with proposals/ if it was the only one', async () => {
+    const { dir, proposal } = setup();
+    // A file path that leaves the folder is refused after the first file was already written.
+    const bad = {
+      images: files.images,
+      packages: new Map([['specs/../escape.json', bytes(1)]]),
+    };
+    await expect(
+      writeMergeProposal(
+        dir,
+        () => 'merge-1',
+        (proposalId) => ({ ...proposal, id: proposalId }),
+        bad,
+      ),
+    ).rejects.toThrow(/invalid path/);
+    expect(existsSync(join(dir, 'proposals'))).toBe(false);
+  });
+
+  it('a failing build removes the folder with the copies in it', async () => {
+    const { dir } = setup();
+    await expect(
+      writeMergeProposal(
+        dir,
+        () => 'merge-1',
+        () => {
+          throw new Error('build failed');
+        },
+        files,
+      ),
+    ).rejects.toThrow('build failed');
+    expect(existsSync(join(dir, 'proposals'))).toBe(false);
+  });
+
+  it('an image outside images/ is refused and leaves nothing behind', async () => {
+    const { dir, proposal } = setup();
+    await expect(
+      writeMergeProposal(
+        dir,
+        () => 'merge-1',
+        (proposalId) => ({ ...proposal, id: proposalId }),
+        { images: new Map([['elsewhere/x.png', bytes(1)]]), packages: new Map() },
+      ),
+    ).rejects.toThrow(/invalid path/);
+    expect(existsSync(join(dir, 'proposals'))).toBe(false);
+  });
+
+  it('a taken folder is never reused: another id is drawn, and its files stay untouched', async () => {
+    const { dir, proposal } = setup();
+    const build = (proposalId: string) => ({ ...proposal, id: proposalId });
+    mkdirSync(join(dir, 'proposals', 'merge-1', 'images'), { recursive: true });
+    writeFileSync(join(dir, 'proposals', 'merge-1', 'images', 'theirs-I1.png'), 'mine');
+    const ids = ['merge-1', 'merge-2'];
+    const id = await writeMergeProposal(dir, () => ids.shift()!, build, files);
+    expect(id).toBe('merge-2');
+    expect(
+      readFileSync(join(dir, 'proposals', 'merge-1', 'images', 'theirs-I1.png'), 'utf8'),
+    ).toBe('mine');
   });
 });

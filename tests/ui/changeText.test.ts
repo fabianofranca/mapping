@@ -31,6 +31,7 @@ import {
   changeSummary,
   changeTitle,
   droppedChangeSummary,
+  entityName,
   markingName,
 } from '../../src/ui/review/changeText';
 import { emptyProject, sampleProject } from '../model/fixtures';
@@ -799,6 +800,12 @@ describe('perspective changes', () => {
       'Mobile',
     );
     expect(changePerspectiveName(names, created({}))).toBeNull();
+  });
+
+  it('an item kept as ours names its perspective by name, not by id (R65.8)', () => {
+    const names = { current: base, preview: null, proposal: proposalOf([]) };
+    expect(entityName(names, 'V')).toBe('View');
+    expect(entityName(names, 'NOPE')).toBeNull();
   });
 });
 

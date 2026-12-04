@@ -192,6 +192,11 @@ export interface MarkingContext {
   readonly measurer: TextMeasurer;
   readonly refs: MarkingResolver;
   readonly annotate: AnnotateHooks;
+  /**
+   * The `rect` comes from a format plugin's result, whose size is the source file's, not an argument the user
+   * gave: the note about the ignored width and height is not made (CL1, R32.14).
+   */
+  readonly fromFormat?: boolean;
 }
 
 export interface CreateMarkingArgs {
@@ -989,6 +994,7 @@ function noteIgnoredCreateRect(
   // A child of a slot has its own note (`noteInsideFit`); `near` places a floating marking.
   const slotChild = target.inside !== null && !target.inside.observation;
   if (asked === undefined || slotChild || nearRect !== null) return;
+  if (ctx.fromFormat === true) return;
   const markingId = target.markingId;
   // The note quotes the size the layout gives (a `fill` or `hug` axis is not the one it was born at), CL1 5.6 and 5.13.
   const laid = laidOutRect(ctx, p, markingId);
