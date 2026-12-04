@@ -242,6 +242,15 @@ describe('the filters', () => {
     ).toEqual(['lib/narrow', 'lib/any']);
     // A set the library does not declare never fails and leaves everything in.
     expect(ids([classes], { containerClasses: { shape: 'round' } })).toHaveLength(4);
+    // A set id that is a property of every object is not a set a type names.
+    expect(ids([classes], { containerClasses: { constructor: 'x' } })).toHaveLength(4);
+    expect(ids([classes], { containerClasses: { toString: 'x' } })).toHaveLength(4);
+  });
+
+  it('an empty containerClasses is not a filter: without a query it answers nothing', () => {
+    const l = lib([{ id: 'any', name: 'Any' }]);
+    expect(ids([l], { containerClasses: {} })).toEqual([]);
+    expect(ids([l], { containerClasses: {}, layer: 'main' })).toEqual(['lib/any']);
   });
 });
 

@@ -110,9 +110,11 @@ function classesAllow(
   type: SpecAnnotationType,
   classes: Readonly<Record<string, string>> | undefined,
 ): boolean {
-  if (classes === undefined || type.appliesIn === undefined) return true;
+  const { appliesIn } = type;
+  if (classes === undefined || appliesIn === undefined) return true;
   return Object.entries(classes).every(([set, id]) => {
-    const allowed = type.appliesIn?.[set];
+    // Own keys only: a set id such as `constructor` is not a set the type names.
+    const allowed = Object.hasOwn(appliesIn, set) ? appliesIn[set] : undefined;
     return allowed === undefined || allowed.includes(id);
   });
 }
@@ -128,13 +130,20 @@ function passesFilters(entry: SearchEntry, request: SearchRequest): boolean {
   return checks.every(Boolean) && classesAllow(entry.type, request.containerClasses);
 }
 
+/** An empty `containerClasses` filters nothing, so it is not a filter. */
+export function hasClasses(
+  classes: Readonly<Record<string, string>> | undefined,
+): boolean {
+  return classes !== undefined && Object.keys(classes).length > 0;
+}
+
 function hasFilters(request: SearchRequest): boolean {
   return (
     request.role !== undefined ||
     request.kind !== undefined ||
     request.emphasis !== undefined ||
     request.layer !== undefined ||
-    request.containerClasses !== undefined
+    hasClasses(request.containerClasses)
   );
 }
 

@@ -8,6 +8,7 @@ import {
   MAX_QUERY_UNITS,
   MAX_SEARCH_LIMIT,
   VOCABULARY,
+  hasClasses,
   questionUnits,
   searchComponents,
   type ComponentFile,
@@ -88,8 +89,10 @@ function checkQuery(query: string | undefined): void {
 }
 
 function hasFilter(args: ComponentSearchArgs): boolean {
-  return [args.role, args.kind, args.emphasis, args.layer, args.containerClasses].some(
-    (value) => value !== undefined,
+  return (
+    [args.role, args.kind, args.emphasis, args.layer].some(
+      (value) => value !== undefined,
+    ) || hasClasses(args.containerClasses)
   );
 }
 

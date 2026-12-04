@@ -195,6 +195,21 @@ describe('the arguments (decision 13)', () => {
     expect(error.message).toBe(message);
   });
 
+  it('an empty containerClasses is no filter', async () => {
+    const error = await failure({ path: 'specializations/ui', containerClasses: {} });
+    expect(error.code).toBe('invalid-arguments');
+    expect(error.message).toContain('give a `query` or at least one filter');
+  });
+
+  it('a containerClasses set named like an object property filters nothing and does not crash', async () => {
+    const result = await search({
+      path: 'specializations/ui',
+      query: 'tag',
+      containerClasses: { constructor: 'compact' },
+    });
+    expect(typesOf(result)).toEqual(['ui/chip']);
+  });
+
   it.each(['role', 'kind', 'emphasis'])(
     'an unknown %s is invalid-arguments with the valid ones in details.available',
     async (name) => {
