@@ -53,7 +53,7 @@ describe('formatVersion 11: versions', () => {
     expect(issuesOf(v11Json(undefined, 31))).toContainEqual({
       path: 'formatVersion',
       message:
-        'must be 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 29 or 30',
+        'must be 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29 or 30',
     });
   });
 
