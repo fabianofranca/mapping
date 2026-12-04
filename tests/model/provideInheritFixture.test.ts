@@ -127,3 +127,80 @@ describe('provide-inherit test library', () => {
     expect(toggleBox(draw('list-item', { state: 'skeleton' })).width).toBe(24);
   });
 });
+
+// R67.11 to R67.13 (decision 12 of #2405): the three edited copies of the package that the script makes.
+describe('provide-inherit edited copies (R67.11 to R67.13)', () => {
+  type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+
+  /** The package with `edit` applied to the JSON of the given component files (the script's `node -e`). */
+  function copy(edits: Record<string, (json: Json) => void>): Map<string, string> {
+    const texts = new Map(PATHS.map((path) => [path, read(path)]));
+    for (const [path, edit] of Object.entries(edits)) {
+      const json = JSON.parse(texts.get(path) as string) as Json;
+      edit(json);
+      texts.set(path, JSON.stringify(json, null, 2));
+    }
+    return texts;
+  }
+  const validate = (texts: Map<string, string>) =>
+    validateLibrary({
+      files: PATHS.map((path) => ({ path, text: texts.get(path) as string })),
+    });
+  const drawFrom = (texts: Map<string, string>, type: string): SceneNode => {
+    const parsed = parseSpecText(texts.get(SPEC) as string);
+    if (!parsed.ok) throw new Error(parsed.errors.join('\n'));
+    const loaded = loadSpecComponents(parsed.spec, SPEC, 1, (path) => texts.get(path));
+    const c = loaded.byType.get(type);
+    if (c === undefined) throw new Error(`no component ${type}`);
+    return instantiate(
+      c,
+      { state: 'enabled' } as never,
+      { x: 0, y: 0, width: c.size.width, height: c.size.height },
+      { measure: approximateMeasurer },
+    ).root;
+  };
+
+  it('pi-sate: an inherit name no provide offers is the one warning', () => {
+    const report = validate(
+      copy({
+        'components/radio.json': (json) => {
+          json.inherit = { state: 'sate' };
+        },
+      }),
+    );
+    expect(report.errors).toEqual([]);
+    expect(report.warnings.map((i) => `${i.file} ${i.path}: ${i.message}`)).toEqual([
+      'components/radio.json inherit.state: no frame or component node of the library offers "sate"',
+    ]);
+  });
+
+  it('pi-enum: an offered value outside the enum warns and radio-b draws the default', () => {
+    const texts = copy({
+      'components/list-item.json': (json) => {
+        json.template.children[2].provide = { state: 'pressed' };
+      },
+      'components/radio.json': (json) => {
+        json.template.children[0].fill.default = '#000000';
+      },
+    });
+    const report = validate(texts);
+    expect(report.errors).toEqual([]);
+    expect(report.warnings.map((i) => i.message).join('\n')).toContain(
+      'inherited value does not fit',
+    );
+    const root = drawFrom(texts, 'list-item');
+    expect(discs(root)[1]).toBe('#2563EB');
+  });
+
+  it('pi-color: a text offered under a color name is no warning and the Glyph keeps its default', () => {
+    const texts = copy({
+      'components/list-item.json': (json) => {
+        json.template.provide['content-color'] = 'enabled';
+      },
+    });
+    const report = validate(texts);
+    expect(report.errors).toEqual([]);
+    expect(report.warnings).toEqual([]);
+    expect(fill(drawFrom(texts, 'list-item'), 'shape')).toBe('#111827');
+  });
+});
