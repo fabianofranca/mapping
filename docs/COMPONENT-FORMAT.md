@@ -116,8 +116,6 @@ The format's keys follow the vocabulary of CSS flexbox and grid where they can. 
 
 A key or value from another vocabulary is still an error, and the message says what to write: `unknown key: justifyContent; this format uses layout.justify` (the path is relative to the object where the key was written), or, for a value, today's message plus `; this format writes "flex-start" as start`. See "Validation".
 
-npm warn exec The following package was not found and will be installed: tsx@4.23.15
-
 | Key                           | Where        | CSS                                                          | Compose                                          | SwiftUI                                          | Flutter                                 | Auto layout                                |
 | ----------------------------- | ------------ | ------------------------------------------------------------ | ------------------------------------------------ | ------------------------------------------------ | --------------------------------------- | ------------------------------------------ |
 | `type`                        | `layout`     | `display: flex`, `flex-direction`, `display: grid`           | `Row`, `Column`, `Box`, `LazyVerticalGrid`       | `HStack`, `VStack`, `ZStack`, `LazyVGrid`        | `Row`, `Column`, `Stack`, `GridView`    | horizontal or vertical flow                |
