@@ -84,6 +84,13 @@ function validComponent(): Raw {
 }
 
 /** Each case changes the valid component to produce problems of a different group. */
+const FOREIGN_VALUE_CODES: ReadonlySet<string> = new Set([
+  'component.expectedOneOfUse',
+  'component.expectedLayoutFlowUse',
+  'component.expectedSizeUse',
+  'component.expectedSizingUse',
+]);
+
 const COMPONENT_CASES: readonly ((c: Raw) => void)[] = [
   (c) => {
     c.format = 'x';
@@ -224,7 +231,49 @@ const COMPONENT_CASES: readonly ((c: Raw) => void)[] = [
       children: [],
     };
   },
+  (c) => {
+    c.sizing = { width: '100%' };
+    c.template = {
+      type: 'frame',
+      width: 'wrap_content',
+      layout: { type: 'horizontal' },
+      children: [],
+    };
+  },
 ];
+
+describe('the hints on a foreign value', () => {
+  it('each hint code comes out of a case, with the check of the place (all four)', () => {
+    const codes = new Set<string>();
+    for (const fix of COMPONENT_CASES) {
+      const input = validComponent();
+      fix(input);
+      const parsed = parseComponent(input);
+      if (!parsed.ok) for (const issue of parsed.issues) codes.add(issue.code ?? '');
+    }
+    for (const code of FOREIGN_VALUE_CODES) expect(codes.has(code), code).toBe(true);
+    expect(codes.has('component.unknownKeyUse')).toBe(true);
+  });
+
+  it('the whole text comes out in Portuguese, the check message included', () => {
+    const input = validComponent();
+    input.template = {
+      type: 'frame',
+      layout: { type: 'row', justify: 'flex-start', rowGap: 4 },
+    };
+    const parsed = parseComponent(input);
+    expect(parsed.ok).toBe(false);
+    if (parsed.ok) return;
+    locale.value = 'pt-BR';
+    const shown = parsed.issues.map((issue) => messageText(asMessage(issue)));
+    expect(shown).toContain(
+      'esperava um de: start, center, end, space-between, space-around, space-evenly; este formato escreve "flex-start" como start',
+    );
+    expect(shown).toContain(
+      'chave desconhecida: rowGap; este formato usa gap ou lineGap',
+    );
+  });
+});
 
 describe('component messages', () => {
   it.each(COMPONENT_CASES.map((fix, i) => [i, fix] as const))(
@@ -700,6 +749,9 @@ describe('component, iconsFile and origins catalogs', () => {
       for (const [code, template] of Object.entries(catalog)) {
         // The parser builds this one with the `COMPONENT_FORMAT` constant; case 0 above produces it.
         if (code === 'component.formatInvalid') continue;
+        // The foreign-value hints are the check's message plus a suffix built apart in `withValueHint`;
+        // the cases above (hints from other vocabularies) produce each of them.
+        if (FOREIGN_VALUE_CODES.has(code)) continue;
         // The drawing warnings (`origins.draw.*`) come out of the catalog through `templateMessage` (MB5),
         // without the text in the code; `engineMessages.test.ts` produces them.
         // The translation errors (`origins.error.*`, MB6 guard) too.

@@ -2,6 +2,7 @@
 // and the message names the format's own key or value at the exact path.
 import { describe, expect, it } from 'vitest';
 import { COMPONENT_FORMAT } from '../../../src/model/components/componentFormat';
+import { KEY_EQUIVALENTS, keyUses } from '../../../src/model/components/keyEquivalents';
 import {
   parseComponent,
   type ComponentIssue,
@@ -75,7 +76,8 @@ describe('the hint on a foreign key', () => {
     );
     expect(issue.path).toBe('template.layout.rowGap');
     expect(issue.message).toBe('unknown key: rowGap; this format uses gap or lineGap');
-    expect(issue.params).toEqual({ key: 'rowGap', use: 'gap or lineGap' });
+    expect(issue.code).toBe('component.unknownKeyUseEither');
+    expect(issue.params).toEqual({ key: 'rowGap', use: 'gap', other: 'lineGap' });
   });
 
   it('rowGap on the frame itself is relative to the frame', () => {
@@ -156,7 +158,7 @@ describe('the hint on a foreign value', () => {
     expect(issue.message.endsWith('; this format writes "flex-start" as start')).toBe(
       true,
     );
-    expect(issue.code).toBe('component.foreignValue');
+    expect(issue.code).toBe('component.expectedOneOfUse');
     expect(issue.params).toMatchObject({ value: 'flex-start', use: 'start' });
   });
 
@@ -179,7 +181,7 @@ describe('the hint on a foreign value', () => {
   });
 
   it('fixed in a width is written as a number', () => {
-    expect(hinted(width, 'fixed').message.endsWith('as a number (px)')).toBe(true);
+    expect(hinted(width, 'fixed').message.endsWith('as <number>')).toBe(true);
   });
 
   it('layout.align and the sizing of the file root have their own places', () => {
@@ -209,5 +211,27 @@ describe('the hint on a foreign value', () => {
   it('a value no vocabulary uses keeps today message', () => {
     expect(plain(justify).message).toMatch(/^expected one of: /);
     expect(plain(justify).message).not.toContain('this format writes');
+  });
+});
+
+describe('the hint does not promise what the object refuses', () => {
+  it('a none layout is not told to use a key it does not take', () => {
+    const issues = issuesOf(frame({ layout: { type: 'none', spacing: 4 } }));
+    const issue = issues.find((i) => i.path === 'template.layout.spacing');
+    expect(issue?.message).toBe('unknown key: spacing');
+  });
+
+  it('a name with a row in the object keeps the hint in a layout that takes the key', () => {
+    const issue = only(frame({ layout: { type: 'row', spacing: 4 } }));
+    expect(issue.message).toBe('unknown key: spacing; this format uses gap');
+  });
+
+  it('no name points to more than two keys', () => {
+    for (const entry of KEY_EQUIVALENTS)
+      for (const name of entry.foreign)
+        for (const place of ['node', 'layout', 'font', 'stroke', 'shadow'] as const)
+          expect(keyUses(place, name, 'frame').length, `${place}: ${name}`).toBeLessThan(
+            3,
+          );
   });
 });

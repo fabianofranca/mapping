@@ -378,7 +378,7 @@ describe('the values', () => {
 
   it('what the format writes in place is accepted at the place', () => {
     for (const row of VALUE_EQUIVALENTS) {
-      if (row.use === 'a number (px)') continue;
+      if (row.use === '<number>') continue;
       const own = row.use.replace(/^layout\.type: /, '');
       const place: ValuePlace = row.use.startsWith('layout.type: ')
         ? 'layout.type'

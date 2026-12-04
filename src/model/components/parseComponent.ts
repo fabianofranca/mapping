@@ -60,7 +60,7 @@ import { isRecord } from '../isRecord';
 import { expandVariables, variableSyntaxPaths } from './variables';
 import type { ModelMessageTemplateCode } from '../messages';
 import { componentCodeForText } from '../messages/textLookup';
-import { keyUse, valueUse, type KeyPlace, type ValuePlace } from './keyEquivalents';
+import { keyUses, valueUse, type KeyPlace, type ValuePlace } from './keyEquivalents';
 
 /**
  * A problem in the file: JSON path (empty = whole file) and message (default text). `code` and
@@ -276,15 +276,15 @@ function addUnknownKey(
   key: string,
   place?: KeyPlace,
   nodeType?: string,
+  accepts?: readonly string[],
 ): void {
-  const use = place === undefined ? undefined : keyUse(place, key, nodeType);
-  add(
-    out,
-    join(path, key),
-    use === undefined
-      ? `unknown key: ${key}`
-      : `unknown key: ${key}; this format uses ${use}`,
-  );
+  const uses = place === undefined ? [] : keyUses(place, key, nodeType, accepts);
+  const [use, other] = uses;
+  const at = join(path, key);
+  if (use === undefined) add(out, at, `unknown key: ${key}`);
+  else if (other === undefined)
+    add(out, at, `unknown key: ${key}; this format uses ${use}`);
+  else add(out, at, `unknown key: ${key}; this format uses ${use} or ${other}`);
 }
 
 /** Adds "unknown key" for each key outside `allowed`. */
@@ -296,14 +296,25 @@ function checkKeys(
   place?: KeyPlace,
 ): void {
   for (const key of Object.keys(value)) {
-    if (!allowed.includes(key)) addUnknownKey(out, path, key, place);
+    if (!allowed.includes(key)) addUnknownKey(out, path, key, place, undefined, allowed);
   }
 }
+
+/** The code of each check's message once it carries the hint, in the catalog (`component.<check>Use`). */
+const FOREIGN_VALUE_CODES: Readonly<
+  Record<string, ModelMessageTemplateCode | undefined>
+> = {
+  'component.expectedOneOf': 'component.expectedOneOfUse',
+  'component.expectedLayoutFlow': 'component.expectedLayoutFlowUse',
+  'component.expectedSize': 'component.expectedSizeUse',
+  'component.expectedSizing': 'component.expectedSizingUse',
+};
 
 /**
  * Runs `check` on a text that sits at one of the places of `VALUE_EQUIVALENTS`: the problem it adds
  * at `path` keeps its message and, when the text is another vocabulary's value, gains what this
- * format writes in its place. An expression is not hinted (it is only known when drawn).
+ * format writes in its place (the check's code with its `Use` variant, the check's parameters plus
+ * `value` and `use`). An expression is not hinted (it is only known when drawn).
  */
 function withValueHint(
   out: Ctx,
@@ -316,12 +327,16 @@ function withValueHint(
   check();
   if (typeof value !== 'string') return;
   const use = valueUse(place, value);
-  const issue = out.issues[before];
-  if (use === undefined || issue?.path !== path) return;
-  out.issues[before] = issueOf(
+  const index = out.issues.findIndex((issue, i) => i >= before && issue.path === path);
+  const issue = out.issues[index];
+  const code = issue?.code === undefined ? undefined : FOREIGN_VALUE_CODES[issue.code];
+  if (use === undefined || issue === undefined || code === undefined) return;
+  out.issues[index] = {
     path,
-    `${issue.message}; this format writes "${value}" as ${use}`,
-  );
+    message: `${issue.message}; this format writes "${value}" as ${use}`,
+    code,
+    params: { ...issue.params, value, use },
+  };
 }
 
 /** A literal `direction` (`ltr`/`rtl` on a node, `row`/`column` on a `repeat`), with the hint on a foreign value. */

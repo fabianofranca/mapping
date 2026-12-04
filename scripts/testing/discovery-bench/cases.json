@@ -1,0 +1,108 @@
+[
+  {
+    "id": "c1",
+    "name": "Tag",
+    "node": "1:1",
+    "typeId": "tag",
+    "tree": "export/case-1.json",
+    "container": { "width": 160, "height": 100 },
+    "instances": [
+      {
+        "name": "neutral",
+        "values": { "label": "Draft", "tone": "neutral" },
+        "rect": { "x": 16, "y": 16, "width": 52, "height": 22 }
+      },
+      {
+        "name": "accent",
+        "values": { "label": "New", "tone": "accent" },
+        "rect": { "x": 16, "y": 58, "width": 52, "height": 22 }
+      }
+    ],
+    "keys": [
+      "sizing.width: hug",
+      "sizing.height: hug",
+      "layout.padding",
+      "layout.align",
+      "layout.justify",
+      "minHeight",
+      "cornerRadius",
+      "fill and color from tokens",
+      "$switch on an enum field"
+    ]
+  },
+  {
+    "id": "c2",
+    "name": "List row",
+    "node": "2:1",
+    "typeId": "list-row",
+    "tree": "export/case-2.json",
+    "container": { "width": 360, "height": 100 },
+    "instances": [
+      {
+        "name": "row",
+        "values": {
+          "initial": "M",
+          "title": "Maria Souza",
+          "subtitle": "Last seen today",
+          "value": "12"
+        },
+        "rect": { "x": 0, "y": 8, "width": 360, "height": 64 }
+      }
+    ],
+    "keys": [
+      "layout.gap",
+      "layout.align",
+      "width: fill",
+      "width and height: px",
+      "stroke.sides",
+      "font.verticalAlign: cap-middle",
+      "font.align"
+    ]
+  },
+  {
+    "id": "c3",
+    "name": "Toolbar",
+    "node": "3:1",
+    "typeId": "toolbar",
+    "tree": "export/case-3.json",
+    "container": { "width": 360, "height": 100 },
+    "instances": [
+      {
+        "name": "toolbar",
+        "values": { "title": "Inbox", "action": "Edit" },
+        "rect": { "x": 0, "y": 16, "width": 360, "height": 56 }
+      }
+    ],
+    "keys": [
+      "layout.justify: space-between",
+      "position: absolute",
+      "anchors",
+      "clip",
+      "weight",
+      "minWidth"
+    ]
+  },
+  {
+    "id": "c4",
+    "name": "Chip group",
+    "node": "4:1",
+    "typeId": "chip-group",
+    "tree": "export/case-4.json",
+    "container": { "width": 340, "height": 140 },
+    "instances": [
+      {
+        "name": "group",
+        "values": {
+          "chip1": "Design",
+          "chip2": "Code",
+          "chip3": "Review",
+          "chip4": "Ship",
+          "chip5": "Measure",
+          "chip6": "Learn"
+        },
+        "rect": { "x": 20, "y": 10, "width": 300, "height": 110 }
+      }
+    ],
+    "keys": ["layout.wrap", "layout.lineGap", "layout.maxPerLine", "sizing.height: hug"]
+  }
+]

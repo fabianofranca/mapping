@@ -718,6 +718,7 @@ export const KEY_EQUIVALENTS: readonly KeyEquivalent[] = [
     },
     names('distribution'),
   ),
+  // Reference only: no object is checked with the `expression` place and `$lines` has no foreign name.
   row('expression', '$lines', {
     compose: '`TextLayoutResult.lineCount`',
     flutter: '`TextPainter.computeLineMetrics()`',
@@ -814,7 +815,7 @@ export const VALUE_EQUIVALENTS: readonly ValueEquivalent[] = [
   ...values(SIZE_PLACES, 'hug', 'auto', 'fit-content', 'wrap_content', 'wrap-content'),
   ...values(SIZE_PLACES, 'fill', 'match_parent', 'match-parent', 'fill_parent'),
   ...values(SIZING_PLACES, 'fill', '100%'),
-  ...values(SIZE_PLACES, 'a number (px)', 'fixed'),
+  ...values(SIZE_PLACES, '<number>', 'fixed'),
 ];
 
 // ---------------------------------------------------------------------------------------
@@ -839,23 +840,39 @@ function reach(
 
 /**
  * The format's key for a foreign name written in an object: the path from that object
- * (`layout.justify` on a node, `justify` inside `layout`), both rows joined by " or " when two
- * rows have the name. `undefined` when the name is no row's foreign name there.
+ * (`layout.justify` on a node, `justify` inside `layout`), one entry per row when two
+ * rows have the name. Empty when the name is no row's foreign name there. `accepts` are
+ * the keys the written object takes (a `none` layout takes three): a key of that object that it
+ * would refuse is not suggested.
  */
-export function keyUse(
+export function keyUses(
   written: KeyPlace,
   key: string,
   nodeType?: string,
-): string | undefined {
+  accepts?: readonly string[],
+): readonly string[] {
   const places = reach(written, nodeType);
   const uses: string[] = [];
   for (const entry of KEY_EQUIVALENTS) {
     const prefix = places.get(entry.at);
     if (prefix === undefined || !entry.foreign.includes(key)) continue;
     if (entry.key === key && entry.at === written) continue;
+    // A key of the written object itself is only suggested when that object takes it.
+    if (prefix === '' && accepts !== undefined && !accepts.includes(entry.key)) continue;
     const use = `${prefix}${entry.key}`;
     if (!uses.includes(use)) uses.push(use);
   }
+  return uses;
+}
+
+/** `keyUses` as one text, the rows joined by " or "; `undefined` when the name is no row's foreign name. */
+export function keyUse(
+  written: KeyPlace,
+  key: string,
+  nodeType?: string,
+  accepts?: readonly string[],
+): string | undefined {
+  const uses = keyUses(written, key, nodeType, accepts);
   return uses.length === 0 ? undefined : uses.join(' or ');
 }
 
