@@ -1,4 +1,4 @@
-# Unattended sessions: allow tester scripts and delivery `gh api` writes — [Não lançado] (épico `epic/gh-tester-permissions`, MCP unchanged, schema v29 unchanged)
+# Unattended sessions: allow tester scripts and delivery `gh api` writes — [Não lançado] (épico `epic/gh-tester-permissions`, PR #4036, MCP unchanged, schema v29 unchanged)
 
 ## Alterado
 
