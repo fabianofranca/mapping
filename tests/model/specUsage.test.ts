@@ -208,9 +208,9 @@ describe('aliases', () => {
     expect(problems(usage({ aliases: ['Action', ' action '] }))).toEqual([
       `${TYPE}.usage.aliases[1]: alias "action" repeated`,
     ]);
-    expect(problems(usage({ aliases: ['Ação', 'acao', 'ACAO'] }))).toEqual([
-      `${TYPE}.usage.aliases[1]: alias "acao" repeated`,
-      `${TYPE}.usage.aliases[2]: alias "ACAO" repeated`,
+    expect(problems(usage({ aliases: ['Caf\u00e9', 'cafe', 'CAFE'] }))).toEqual([
+      `${TYPE}.usage.aliases[1]: alias "cafe" repeated`,
+      `${TYPE}.usage.aliases[2]: alias "CAFE" repeated`,
     ]);
   });
 
