@@ -4,4 +4,8 @@ Provisional version: `0.95.0` (the next free minor over `main` `0.93.0` and the 
 
 ## Adicionado
 
-- None yet.
+- A table of equivalents in `docs/COMPONENT-FORMAT.md` (`### Equivalents in other vocabularies`) that maps the keys and values other vocabularies use (CSS, flexbox, mobile layout) to the ones this format writes; it is generated from `src/model/components/keyEquivalents.ts` and a test keeps the two equal.
+
+## Alterado
+
+- The component validation names the equivalent: a key from another vocabulary now reads `unknown key: justifyContent; this format uses layout.justify` (`component.unknownKeyUse`), and a foreign value reads `…; this format writes "flex-start" as start` (`component.foreignValue`). The same texts come out in pt-BR.

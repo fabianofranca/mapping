@@ -209,6 +209,21 @@ const COMPONENT_CASES: readonly ((c: Raw) => void)[] = [
       ],
     };
   },
+  // Hints from other vocabularies (FD1 of #3088): a foreign key and a foreign value.
+  (c) => {
+    c.template = {
+      type: 'frame',
+      layout: { type: 'row', justifyContent: 'center' },
+      children: [{ type: 'text', text: 'a', fontSize: 12 }],
+    };
+  },
+  (c) => {
+    c.template = {
+      type: 'frame',
+      layout: { type: 'row', justify: 'flex-start', align: 'center' },
+      children: [],
+    };
+  },
 ];
 
 describe('component messages', () => {
