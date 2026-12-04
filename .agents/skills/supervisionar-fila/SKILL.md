@@ -67,7 +67,8 @@ The coordinator applies **type A** requests without asking the owner; the list i
 - reorder, pause, resume and drain ("Queue changes during the run");
 - a panel writing rule (`rule add`, with `origem=SUP-<n>`);
 - "confira X": a read-only check, with the answer in the evidence;
-- register the supervisor: `role supervisor <id> link=<handoff>` and the predecessor's cost, which the request carries (`cost <folder> <id> usd=… ctx=… model=… effort=… kind=supervisor`).
+- register the supervisor: `role supervisor <id> link=<handoff>` and the predecessor's cost, which the request carries (`cost <folder> <id> usd=… ctx=… model=… effort=… kind=supervisor`);
+- register the spawner: `role spawner <id> link=https://claude.ai/code/<id>`, sent by the spawner itself (`SPAWNER register <id>`) or by the supervisor.
 
 - **Sending:** `message-session` to `roles.coordenador`, in the format `SUP-<n> (tipo A): <pedido>. Supervisor: <id desta sessão>`, with `n` = the largest number in the table plus 1. The coordinator records, applies and logs the evidence in the panel.
 - **Type B**, everything else (merge, `mesclar=auto`, scope or product decision, deleting something, permissions, a rule that is not a panel writing rule): explain to the owner and recommend. The coordinator asks them through the picker in the queue chat (`Aprovar SUP-<k>` or `Negar SUP-<k>`), and they answer there; a written `aprovar SUP-<k>` or `negar SUP-<k>` also counts. Supervision never relays an owner's "yes": only their answer in the queue chat counts.
