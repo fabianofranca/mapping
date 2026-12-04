@@ -3,7 +3,7 @@ import { exportMarkingIds, exportMarkingsImage } from '../../src/app/imageExport
 import { t } from '../../src/i18n';
 import { locale } from '../../src/store/settings';
 import { selectItems } from '../../src/store/ui';
-import { reportedErrors } from '../../src/utils/report';
+import { clearReportedErrors, reportedErrors, reportError } from '../../src/utils/report';
 import { createHarness } from '../components/harness';
 import { sampleProject } from '../model/fixtures';
 
@@ -126,7 +126,42 @@ describe('exportMarkingsImage', () => {
     const file = share.downloadFile.mock.calls[0]?.[0] as File;
     expect(file.name).toBe('lateral-m2.png');
     expect(file.type).toBe('image/png');
-    expect(harness.ui.toast.value).toBe(t('export.image.done'));
+    expect(harness.ui.toast.value).toBe(t('export.image.downloaded'));
+  });
+
+  it('a failed crop gives one Diagnostics entry on the download path', async () => {
+    const { harness } = setup();
+    share.canSaveWithPicker.mockReturnValue(false);
+    crop.cropToPng.mockRejectedValue(new Error('crop'));
+    const errorLog = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    clearReportedErrors();
+    await exportMarkingsImage(harness.context, ['M2']);
+    expect(reportedErrors.value.map((e) => e.context)).toEqual(['export.image']);
+    expect(harness.ui.toast.value).toBe(t('export.image.failed'));
+    errorLog.mockRestore();
+  });
+
+  it('a failed crop gives one Diagnostics entry on the picker path', async () => {
+    const { harness } = setup();
+    crop.cropToPng.mockRejectedValue(new Error('crop'));
+    // Like the real picker: it reports the rejected data once, as `export.saveWrite`.
+    share.saveBlobWithPicker.mockImplementation(
+      async (_n: string, _m: string, data: Promise<Blob>) => {
+        try {
+          await data;
+          return 'saved';
+        } catch (e) {
+          reportError('export.saveWrite', e);
+          return 'failed';
+        }
+      },
+    );
+    const errorLog = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    clearReportedErrors();
+    await exportMarkingsImage(harness.context, ['M2']);
+    expect(reportedErrors.value.map((e) => e.context)).toEqual(['export.saveWrite']);
+    expect(harness.ui.toast.value).toBe(t('export.image.failed'));
+    errorLog.mockRestore();
   });
 
   it('a missing image file fails, with the error in Diagnostics', async () => {
