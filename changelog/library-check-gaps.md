@@ -3,6 +3,8 @@
 ## Adicionado
 
 - **`validate_library` warns about an `ignore` name the sheet does not have** (`ignore name not in the sheet: "<name>"`, stage #2405, decision 4): a `code` entry's `ignore`, a `variants` case's (its own sheet, else the base's) and a type source's next to `signature` are checked against the sheet's parameter `name` or call name, at the name's path; no sheet, nothing added. Script R26.21 covers it.
+- **`validate_library` warns about an `inherit` name that no `provide` offers** (`no frame or component node of the library offers "<name>"`, stage #2405, decision 11): level 2, at `inherit.<key>` of the component file; the names offered are the `provide` keys of every `frame` and `component` node of the package (`repeat` templates and slot fallbacks included; a slot's `provide` does not count). A warning: the field still falls back to its default.
+- **Script steps R67.11 to R67.13** (stage #2405, decision 12): `pi-sate` (the warning), `pi-enum` (the inherited value that does not fit, drawn with the default) and `pi-color` (a text under a color name leaves the Glyph with its default).
 
 ## Corrigido
 

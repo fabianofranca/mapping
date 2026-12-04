@@ -130,3 +130,137 @@ describe('inherit: level 2', () => {
     expect(build(undefined).errors).toEqual([]);
   });
 });
+
+// LC3 (decision 11 of #2405): an `inherit` name that no frame or `component` node of the package offers.
+describe('inherit: a name no `provide` offers (warning)', () => {
+  const NOT_OFFERED = 'library.inheritNotOffered';
+
+  /** The outer component's template, with `provide` placed by `wrap`; radio inherits `state` from `name`. */
+  function withOffer(name: string, template: Raw): ReturnType<typeof build> {
+    const radio = component('radio', [text('state'), text('label')], {
+      inherit: { state: name },
+    });
+    const outer = component('outer', [], { size: { width: 200, height: 80 }, template });
+    const types = [
+      {
+        id: 'outer',
+        name: 'Outer',
+        component: OUTER,
+        fields: [{ key: 't', type: 'string' }],
+      },
+      { id: 'radio', name: 'Radio', component: RADIO, fields: FIELDS },
+    ];
+    const spec = {
+      format: 'mapping-spec',
+      formatVersion: 15,
+      id: 'lib',
+      name: 'Lib',
+      version: 1,
+      layers: [{ id: 'l', name: 'L', color: '#112233', annotationTypes: types }],
+    };
+    return validateLibrary({
+      specPath: SPEC_PATH,
+      files: [
+        { path: SPEC_PATH, text: JSON.stringify(spec) },
+        { path: OUTER, text: JSON.stringify(outer) },
+        { path: RADIO, text: JSON.stringify(radio) },
+      ],
+    });
+  }
+  const node: Raw = { type: 'component', id: 'radio', values: { label: 'L' } };
+  const warned = (r: ReturnType<typeof build>) =>
+    r.warnings.filter((w) => w.code === NOT_OFFERED).map(brief);
+
+  it('a misspelled name warns at inherit.<key> of the component file', () => {
+    const r = withOffer('sate', {
+      type: 'frame',
+      layout: { type: 'column' },
+      provide: { state: 'enabled' },
+      children: [node],
+    });
+    expect(warned(r)).toEqual([
+      [RADIO, 'inherit.state', 'no frame or component node of the library offers "sate"'],
+    ]);
+    expect(r.errors).toEqual([]);
+  });
+
+  it('a name offered by a frame does not warn', () => {
+    const r = withOffer('state', {
+      type: 'frame',
+      layout: { type: 'column' },
+      provide: { state: 'enabled' },
+      children: [node],
+    });
+    expect(warned(r)).toEqual([]);
+  });
+
+  it('a name offered by a component node does not warn', () => {
+    const r = withOffer('state', {
+      type: 'frame',
+      layout: { type: 'column' },
+      children: [{ ...node, provide: { state: 'enabled' } }],
+    });
+    expect(warned(r)).toEqual([]);
+  });
+
+  it('a name offered inside a repeat template or a slot fallback does not warn', () => {
+    const inRepeat = withOffer('state', {
+      type: 'frame',
+      layout: { type: 'column' },
+      children: [
+        {
+          type: 'repeat',
+          field: 'rows',
+          template: {
+            type: 'frame',
+            layout: { type: 'row' },
+            provide: { state: 'enabled' },
+            children: [node],
+          },
+        },
+      ],
+    });
+    expect(warned(inRepeat)).toEqual([]);
+    const inFallback = withOffer('state', {
+      type: 'frame',
+      layout: { type: 'column' },
+      children: [
+        {
+          type: 'slot',
+          id: 's',
+          fallback: {
+            type: 'frame',
+            layout: { type: 'row' },
+            provide: { state: 'enabled' },
+            children: [],
+          },
+        },
+      ],
+    });
+    expect(warned(inFallback)).toEqual([]);
+  });
+
+  it('a name offered only by a slot warns', () => {
+    const r = withOffer('state', {
+      type: 'frame',
+      layout: { type: 'column' },
+      children: [{ type: 'slot', id: 's', provide: { state: 'enabled' } }, node],
+    });
+    expect(warned(r)).toHaveLength(1);
+  });
+
+  it('has a pt-BR text with the same parameter', () => {
+    const r = withOffer('sate', {
+      type: 'frame',
+      layout: { type: 'column' },
+      children: [node],
+    });
+    const issue = r.warnings.find((w) => w.code === NOT_OFFERED);
+    const template = (templatePtBR as Record<string, string>)[`model.${NOT_OFFERED}`];
+    expect(template).toBeTypeOf('string');
+    const filled = fillTemplate(template as string, issue?.params ?? {});
+    expect(filled).toContain('sate');
+    expect(filled).not.toMatch(/\{/);
+    expect(filled).not.toBe(issue?.message);
+  });
+});

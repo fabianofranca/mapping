@@ -51,6 +51,8 @@ export const templatePtBR: {
   'model.library.previewNotTable':
     '"{key}" não é uma table do tipo "{typeId}"; o preview dele deve ser um valor simples',
   'model.library.inheritNoField': 'o tipo "{typeId}" não tem o campo "{key}"',
+  'model.library.inheritNotOffered':
+    'nenhum frame ou nó component da biblioteca oferece "{name}"',
   'model.library.inheritFieldKind':
     'o campo "{key}" é uma tabela ou referência e não pode herdar',
   'model.library.previewTableNotList':
