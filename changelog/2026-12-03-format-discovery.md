@@ -10,4 +10,4 @@ Provisional version: `0.95.0` (the next free minor over `main` `0.93.0` and the 
 ## Alterado
 
 - The component validation names the equivalent: a key from another vocabulary now reads `unknown key: justifyContent; this format uses layout.justify` (`component.unknownKeyUse`), and a foreign value reads `…; this format writes "flex-start" as start` (`component.expectedOneOfUse` and its siblings). The same texts come out in pt-BR.
-- Teto do `dist/index.html` subiu 16 KiB, de 3145728 para 3162112, pela regra do orçamento; acima dos limites, `bug` #3944 para o dono revisar.
+- The `dist/index.html` ceiling went up 16 KiB, from 3145728 to 3162112, by the budget rule; above the limits, ceiling `bug` #3944 for the owner to review.
