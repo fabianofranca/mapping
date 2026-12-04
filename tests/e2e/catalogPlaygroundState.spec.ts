@@ -53,9 +53,6 @@ async function pixel(page: Page, x: number, y: number): Promise<string> {
   );
 }
 
-const source = (page: Page): Promise<string | null> =>
-  page.locator('.catalog-playground-stage img.catalog-image').getAttribute('src');
-
 test('List item and Radio: the Playground redraws with each State', async ({ page }) => {
   test.setTimeout(90000);
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -64,11 +61,9 @@ test('List item and Radio: the Playground redraws with each State', async ({ pag
   const stage = page.getByRole('region', { name: 'Playground' });
   await expect(stage.locator('img.catalog-image')).toBeVisible();
   const states = page.locator('.catalog-playground-form .segmented');
-  const enabled = await source(page);
   expect(await pixel(page, 60, 28)).toBe('2563EB');
   await states.getByRole('button', { name: 'disabled' }).click();
-  await expect.poll(() => source(page)).not.toBe(enabled);
-  expect(await pixel(page, 60, 28)).toBe('9CA3AF');
+  await expect.poll(() => pixel(page, 60, 28)).toBe('9CA3AF');
   expect(await pixel(page, 124, 28)).toBe('9CA3AF');
   await states.getByRole('button', { name: 'skeleton' }).click();
   await expect.poll(() => pixel(page, 60, 28)).toBe('E5E7EB');
@@ -82,12 +77,10 @@ test('Radio: the Playground redraws with each State', async ({ page }) => {
   await openLibrary(page, await fixtureZip());
   await page.locator('button[data-type-id="radio"]').click();
   await expect(page.locator('.catalog-playground-stage img.catalog-image')).toBeVisible();
-  const enabled = await source(page);
   expect(await pixel(page, 12, 12)).toBe('2563EB');
   await page
     .locator('.catalog-playground-form .segmented')
     .getByRole('button', { name: 'disabled' })
     .click();
-  await expect.poll(() => source(page)).not.toBe(enabled);
-  expect(await pixel(page, 12, 12)).toBe('9CA3AF');
+  await expect.poll(() => pixel(page, 12, 12)).toBe('9CA3AF');
 });
