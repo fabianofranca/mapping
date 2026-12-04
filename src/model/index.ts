@@ -157,6 +157,7 @@ export * from './batchAnnotations';
 export * from './batchRefs';
 // The intent tree: the node, its shape check and limits, and its creation (`docs/TREE-FORMAT.md`).
 export * from './intentTree';
+export * from './intentTreeRead';
 export * from './batchTree';
 export * from './formatApply';
 export * from './formatValues';
