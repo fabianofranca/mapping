@@ -30,13 +30,12 @@ const plain = (s: Structure) => ({
 /** What the settle asks for a version: the derived structure, with the full build as the reference. */
 function structures(p: Project): { derived: Structure; full: Structure } {
   const materialized = materializedIds(p);
+  // The derived one first: the full build reads the index, which would hide a derivation that reads it too soon.
+  const derived = derivedStructure(p.markings, materialized, p.specializations, () =>
+    markingsById(p),
+  );
   const byId = materialized.size === 0 ? null : markingsById(p);
-  return {
-    derived: derivedStructure(p.markings, materialized, p.specializations, () =>
-      markingsById(p),
-    ),
-    full: storedStructure(p.markings, materialized, byId),
-  };
+  return { derived, full: storedStructure(p.markings, materialized, byId) };
 }
 
 /** Reads the derived structure of `p` and checks it against the full build. */
@@ -90,6 +89,22 @@ describe('the derived stored structure equals the full build', () => {
     const next = check(append(base, raw('plain', r(500, 500, 20, 20))));
     expect(next.followers).toBe(first.followers);
     expect(next.invalid).toBe(first.invalid);
+  });
+
+  it('a plain creation does not read the markings by id', () => {
+    const base = chain(6);
+    check(base);
+    const next = append(base, raw('plain', r(500, 500, 20, 20)));
+    const byId = () => {
+      throw new Error('the markings by id were read');
+    };
+    const derived = derivedStructure(
+      next.markings,
+      materializedIds(next),
+      next.specializations,
+      byId,
+    );
+    expect(derived.followers.size).toBe(5);
   });
 
   it('a materialized creation with a stored parent', () => {

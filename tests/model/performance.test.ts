@@ -394,7 +394,7 @@ describe('editing: growth and budget', () => {
       batch(materialized);
       const plain: number[] = [];
       const typed: number[] = [];
-      for (let round = 0; round < 5; round++) {
+      for (let round = 0; round < 7; round++) {
         plain.push(batch(observation).ms);
         typed.push(batch(materialized).ms);
       }

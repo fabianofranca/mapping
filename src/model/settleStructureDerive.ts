@@ -201,10 +201,20 @@ class Reader {
     private readonly byIdOf: () => ReadonlyMap<string, Marking> | null,
   ) {}
 
+  private positions: Map<Marking, number> | undefined;
+
   /** The markings by id; `null` when an id repeats. */
   markings(): ReadonlyMap<string, Marking> | null {
     if (this.byId === undefined) this.byId = this.byIdOf();
     return this.byId;
+  }
+
+  /** The position of `m` in the list: one pass over the list the first time, not a scan per marking. */
+  positionOf(m: Marking): number {
+    if (this.positions === undefined) {
+      this.positions = new Map(this.list.map((item, at) => [item, at]));
+    }
+    return this.positions.get(m) ?? -1;
   }
 }
 
@@ -253,7 +263,7 @@ function readOne(
   } else if (was !== undefined) {
     return false;
   } else if (parent === undefined) {
-    found.invalidAdded.set(m.id, at >= 0 ? at : read.list.indexOf(m));
+    found.invalidAdded.set(m.id, at >= 0 ? at : read.positionOf(m));
   }
   return true;
 }
