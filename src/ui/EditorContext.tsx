@@ -1,7 +1,15 @@
 import { createContext, type ComponentChildren } from 'preact';
 import { signal, type Signal } from '@preact/signals';
 import { useContext, useEffect, useMemo } from 'preact/hooks';
-import type { OpenProject } from '../app/controller';
+import type { HistoryInfo, OpenProject } from '../app/controller';
+import {
+  applyViewState,
+  captureViewState,
+  registerViewSource,
+  type ApplyResult,
+  type HistoryViewState,
+  type MissingPiece,
+} from '../app/historyCarry';
 import type { CanvasController } from '../canvas/CanvasController';
 import type { PageAnchorCrossing, PageArrowCrossing } from '../model';
 import { createCanvasViewState, type CanvasViewState } from '../canvas/viewState';
@@ -15,7 +23,8 @@ import { createOpenPerspective } from '../store/perspectiveShown';
 import { createQuickReview, type QuickReviewState } from '../store/quickReview';
 import { createReviewState, type ReviewState } from '../store/review';
 import type { ProjectSession } from '../store/session';
-import { createEditorUi, type EditorUi } from '../store/ui';
+import { createEditorUi, showToast, type EditorUi } from '../store/ui';
+import { t } from '../i18n';
 import { attachCanvasFilterPersistence } from '../store/canvasFilter';
 
 /** Everything the editor components share, without going through props. */
@@ -52,6 +61,67 @@ export interface EditorContextValue {
   readonly moveRefusal: Signal<MoveRefusal | null>;
   /** Stops storing the view mode choice (when closing the editor). */
   readonly stopCanvasFilter: () => void;
+  /**
+   * What the History carry showed when this view opened (stage #3902): the baseline that tells what
+   * the person changed since. `null` for a project's own editor and for a view with no carry.
+   */
+  readonly applied: HistoryViewState | null;
+}
+
+/** One full sentence per piece the commit lacks (decision 8). */
+function carryNotice(missing: readonly MissingPiece[]): string {
+  return missing
+    .map((piece) =>
+      piece.kind === 'selection'
+        ? t('history.carry.selection')
+        : t(piece.kind === 'page' ? 'history.carry.page' : 'history.carry.perspective', {
+            name: piece.name,
+          }),
+    )
+    .join(' ');
+}
+
+/** "Changes in this commit" asks the review to open on the first item it changed (stage #3219, CL1). */
+function wantsFirstChanged(history: HistoryInfo): boolean {
+  return (
+    history.proposalId !== null &&
+    history.target.kind === 'compare' &&
+    history.target.selectFirst === true
+  );
+}
+
+/**
+ * Opens the History view's review and applies what the previous view handed over (stage #3902,
+ * decisions 5 and 7): the carry goes after `review.open`, so the carried perspective wins over the
+ * review's own, and around "Changes in this commit", which keeps CL1 (the first changed item, a
+ * fit) and carries only what it does not choose itself.
+ */
+function openHistoryReview(
+  open: OpenProject,
+  review: ReviewState,
+  ui: EditorUi,
+): ApplyResult | null {
+  const history = open.history;
+  if (!history) return null;
+  if (history.proposalId) review.open(history.proposalId);
+  const { session } = open;
+  const wanted = history.carry?.wanted;
+  const result = wanted
+    ? applyViewState(
+        { page: session.page, perspective: session.perspective, ui, review },
+        wanted,
+        { comparison: history.proposalId !== null },
+      )
+    : null;
+  // With no changed item found, "Changes in this commit" is a plain tap.
+  const first = wantsFirstChanged(history) && selectFirstChangedItem(review);
+  if (!result) return null;
+  // The first changed item is an explicit choice: its page and selection replace the carried ones.
+  const missing = first
+    ? result.missing.filter((piece) => piece.kind === 'perspective')
+    : result.missing;
+  if (missing.length > 0) showToast(ui, carryNotice(missing));
+  return { ...result, missing, start: first ? null : result.start };
 }
 
 /** Builds the context of an open project. `ui` can be injected (tests). */
@@ -64,14 +134,9 @@ export function createEditorContextValue(
   // The review comes before the editor's derived state: it reads the shown project (`shownProject`),
   // so List, Incomplete and the canvas follow the Current/Proposed view (phase 8.2).
   const review = createReviewState(session);
-  // A History view of two commits opens on its synthetic proposal at Both (stage #3219, decision 7).
-  if (open.history?.proposalId) {
-    review.open(open.history.proposalId);
-    // "Changes in this commit" opens on the first item it changed (stage #3219, CL1).
-    if (open.history.target.kind === 'compare' && open.history.target.selectFirst) {
-      selectFirstChangedItem(review);
-    }
-  }
+  // A History view of two commits opens on its synthetic proposal at Both (stage #3219, decision 7),
+  // and every History view opens on what the previous one handed over (stage #3902).
+  const carried = openHistoryReview(open, review, ui);
   // The open perspective: the shown project already comes cropped by it.
   const perspective = createOpenPerspective(store, session.perspective.id);
   return {
@@ -100,7 +165,7 @@ export function createEditorContextValue(
     review,
     quick: createQuickReview({ session, ui, reviewOpen: review.proposalId }),
     canvas: { current: null },
-    view: createCanvasViewState(),
+    view: createCanvasViewState(carried?.start ?? null),
     moveRefusal: signal<MoveRefusal | null>(null),
     // What the view mode shows is restored, from a copy of the project, in this browser.
     // A History view's session (`remember: false`) neither reads nor writes it.
@@ -108,6 +173,7 @@ export function createEditorContextValue(
       ui,
       session.remember ? session.storage.copyId : undefined,
     ),
+    applied: carried?.applied ?? null,
   };
 }
 
@@ -122,6 +188,21 @@ export function EditorProvider({
   readonly children: ComponentChildren;
 }) {
   const value = useMemo(() => createEditorContextValue(open), [open]);
+  // The History view reads the state of the view it replaces through this capture (stage #3902).
+  useEffect(
+    () =>
+      registerViewSource(open, () => ({
+        current: captureViewState({
+          page: value.session.page,
+          perspective: value.session.perspective,
+          ui: value.ui,
+          review: value.review,
+          view: value.view,
+        }),
+        applied: value.applied,
+      })),
+    [open, value],
+  );
   useEffect(
     () => () => {
       value.review.dispose();
