@@ -1438,6 +1438,7 @@ if (args[0] === '--install-library') {
   fs.writeFileSync(registry, JSON.stringify(known));
   fs.mkdirSync(folder + '/' + id, { recursive: true });
   const line = { id, outcome: answer, version: 4 };
+  if (answer === 'kept-unregistered') line.outcome = 'kept-modified';
   if (answer === 'kept-modified') line.changed = ['kotlin.json', 'components/a.json'];
   if (answer === 'kept-newer') line.from = 9;
   if (answer === 'replaced') line.backup = '.mapping-backup/' + id + '-20260101-000000';
@@ -1566,6 +1567,32 @@ process.exit(0);
     expect(result.out).toContain('Libraries: kotlin kept-modified (v4)');
     expect(result.err).toContain('kotlin.json components/a.json');
     expect(result.err).toContain('--libraries-replace kotlin');
+  });
+
+  it('kept-modified with no changed file (a folder that is not registered): the warning says so and still gives the hint', () => {
+    const env = fresh();
+    const result = run(
+      env,
+      ['--libraries', 'kotlin'],
+      stubEnv(env, { kotlin: 'kept-unregistered' }),
+    );
+    expect(result.status, result.all).toBe(0);
+    expect(result.err).toContain('not registered in tools/libraries.json');
+    expect(result.err).toContain('--libraries-replace kotlin');
+    expect(result.err).not.toContain('()');
+  });
+
+  it('--libraries-replace all replaces both official libraries', () => {
+    const env = fresh();
+    const result = run(
+      env,
+      ['--libraries-replace', 'all'],
+      stubEnv(env, { kotlin: 'replaced' }),
+    );
+    expect(result.status, result.all).toBe(0);
+    const installs = calls(env).filter((call) => call[0] === '--install-library');
+    expect(installs.map((call) => call[1])).toEqual(['kotlin', 'material3-compose']);
+    for (const call of installs) expect(call).toContain('--replace');
   });
 
   it('kept-newer warns too', () => {

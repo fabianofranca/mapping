@@ -69,7 +69,9 @@ for arg in "$@"; do
     esac
     case "$WANT_VALUE" in
       --libraries) LIBRARIES_ASKED="${LIBRARIES_ASKED:+$LIBRARIES_ASKED,}$arg" ;;
-      --libraries-replace) LIBRARIES_REPLACE="${LIBRARIES_REPLACE:+$LIBRARIES_REPLACE$'\n'}$arg" ;;
+      --libraries-replace)
+        [ "$arg" != all ] || arg=$'kotlin\nmaterial3-compose'
+        LIBRARIES_REPLACE="${LIBRARIES_REPLACE:+$LIBRARIES_REPLACE$'\n'}$arg" ;;
     esac
     WANT_VALUE=""
     continue
@@ -465,7 +467,11 @@ install_one_library() {
   LIBRARIES_PARTS="${LIBRARIES_PARTS:+$LIBRARIES_PARTS; }$id $outcome (v$version)"
   case "$outcome" in
     kept-modified)
-      warn "$folder/$id has local changes${changed:+ ($changed)} and was not updated. To replace it with the release's copy (the old one goes to .mapping-backup/): ./setup.sh --libraries-replace $id" ;;
+      if [ -n "$changed" ]; then
+        warn "$folder/$id has local changes ($changed) and was not updated. To replace it with the release's copy (the old one goes to .mapping-backup/): ./setup.sh --libraries-replace $id"
+      else
+        warn "$folder/$id is not registered in tools/libraries.json, so it is treated as yours and was not updated. To replace it with the release's copy (the old one goes to .mapping-backup/): ./setup.sh --libraries-replace $id"
+      fi ;;
     kept-newer)
       warn "$folder/$id is newer (v${from:-?}) than the one in this server (v$version) and was left alone. To go back to the server's copy: ./setup.sh --libraries-replace $id" ;;
     replaced)
