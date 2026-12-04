@@ -77,8 +77,8 @@ The owner wants to spend little of the most expensive model's quota: quality com
 
 ## Stages
 
-- **In progress:** the open `in-progress` issue and the open PR from `epic/*` to `main` (without an open `in-progress` issue, there is no stage in progress). **Ready:** the open `ready` ones. **Future:** the open `roadmap` ones, or `bug` without `ready`/`in-progress`; none is implemented before becoming `ready` with the phases, except the fast track.
+- **In progress:** the open `in-progress` issue and the open PR from `epic/*` to `main` (none open: no stage in progress). **Ready:** the open `ready` ones. **Future:** the open `roadmap` ones, or `bug` without `ready`/`in-progress`; none is implemented before it is `ready` with phases, except the fast track.
 - **Completed:** `changelog/` summarizes each delivery, one file per epic; the plan and the decisions stay in the closed `in-progress` issues; what came before (up to 2026-11-02) is in the git history.
-- **Principle:** the core is generic, with nothing specific to Figma or another origin; platforms, languages and code components enter only through specializations (no platform name in the core code).
-- **Format keys:** a stage whose plan creates a key of a format cites the gap of the discovery measurement (`scripts/testing/discovery-bench/`) that it closes, or says why that does not apply; the rule informs and never blocks.
+- **Principle:** the core is generic and names no origin (Figma or another); platforms, languages and code components enter only through specializations.
+- **Format keys:** a stage that creates a format key cites the gap of the discovery measurement (`scripts/testing/discovery-bench/`) it closes, or says why not; it informs, never blocks.
 - **Tests:** [`docs/TESTING.md`](TESTING.md); the cloud tester's prompt, in [`docs/TESTING-NUVEM.md`](TESTING-NUVEM.md).
