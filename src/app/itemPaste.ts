@@ -103,7 +103,11 @@ async function run(
 /**
  * Pastes the tab's copy (decision 3). `false` when nothing was pasted; another project's copy only gets its toast.
  */
-export async function pasteTabCopy(editor: EditorContextValue): Promise<boolean> {
+export async function pasteTabCopy(
+  editor: EditorContextValue,
+  /** The target of a menu paste; the keyboard leaves it out and the selection decides. */
+  menuTarget?: PasteTarget,
+): Promise<boolean> {
   const copy = tabCopy();
   const project = editor.store.project.peek();
   if (!copy || !project) return false;
@@ -112,7 +116,7 @@ export async function pasteTabCopy(editor: EditorContextValue): Promise<boolean>
     return false;
   }
   if (!canAct(editor, 'paste.editToPaste')) return false;
-  const target = pasteTargetOf(editor);
+  const target = menuTarget ?? pasteTargetOf(editor);
   if (!target) return false;
   return run(editor, (onProgress) =>
     editor.session.pasteItems(copy.snapshot, target, onProgress),
@@ -120,8 +124,22 @@ export async function pasteTabCopy(editor: EditorContextValue): Promise<boolean>
 }
 
 /** Duplicates the selection beside itself (decision 12), never touching the tab's copy or the clipboard. */
-export async function duplicateSelection(editor: EditorContextValue): Promise<boolean> {
-  const refs = copyableRefs(editor);
+export async function duplicateSelection(
+  editor: EditorContextValue,
+  /** The roots of a menu duplicate; the keyboard leaves it out and the selection decides. */
+  roots?: readonly CopyRef[],
+): Promise<boolean> {
+  const refs = roots ?? copyableRefs(editor);
   if (refs.length === 0 || !canAct(editor, 'copy.editToDuplicate')) return false;
   return run(editor, (onProgress) => editor.session.duplicateItems(refs, onProgress));
+}
+
+/** Why the menu's Paste is disabled, or `null` when the tab's copy can be pasted here (decision 16). */
+export function pasteBlockedKey(
+  editor: Pick<EditorContextValue, 'store'>,
+): TranslationKey | null {
+  const copy = tabCopy();
+  const project = editor.store.project.value;
+  if (!copy || !project) return 'paste.nothing';
+  return copy.projectId === project.project.id ? null : 'paste.otherProject';
 }
