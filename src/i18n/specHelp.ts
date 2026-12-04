@@ -1670,7 +1670,7 @@ const enUS: readonly HelpSection[] = [
           },
           {
             term: 'ignore',
-            text: 'In a type source: props the external node carries and the drawing does not use (no unknown-property warning).',
+            text: 'In a type source: props the external node carries and the drawing does not use (no unknown-property warning). Also valid next to signature (formatVersion 16), and in a code entry or a variants case: sheet parameters left out on purpose, with no unmapped notice. validate_library warns about a name the sheet does not have.',
           },
           {
             term: 'origins',
@@ -1902,7 +1902,7 @@ const enUS: readonly HelpSection[] = [
           },
           {
             term: 'warning',
-            text: 'Allows use: missing font, unused file, a field the drawing does not use (unless it is codeOnly) and a codeOnly field that the drawing uses, content larger than the box.',
+            text: 'Allows use: missing font, unused file, a field the drawing does not use (unless it is codeOnly) and a codeOnly field that the drawing uses, content larger than the box, an ignore name the signature sheet does not have.',
           },
         ],
       },
@@ -2731,7 +2731,7 @@ const ptBR: readonly HelpSection[] = [
           },
           {
             term: 'ignore',
-            text: 'Na origem de um tipo: props que o nó externo traz e o desenho não usa (sem aviso de propriedade desconhecida).',
+            text: 'Na origem de um tipo: props que o nó externo traz e o desenho não usa (sem aviso de propriedade desconhecida). Vale também junto de signature (formatVersion 16), e numa entrada de code ou num caso de variants: parâmetros da ficha deixados de fora de propósito, sem aviso de não mapeado. O validate_library avisa de um nome que a ficha não tem.',
           },
           {
             term: 'origins',
@@ -2963,7 +2963,7 @@ const ptBR: readonly HelpSection[] = [
           },
           {
             term: 'warning',
-            text: 'Deixa usar: fonte ausente, arquivo sem uso, campo que o desenho não usa (a menos que seja codeOnly) e campo codeOnly que o desenho usa, conteúdo maior que a caixa.',
+            text: 'Deixa usar: fonte ausente, arquivo sem uso, campo que o desenho não usa (a menos que seja codeOnly) e campo codeOnly que o desenho usa, conteúdo maior que a caixa, nome de ignore que a ficha de assinatura não tem.',
           },
         ],
       },
