@@ -560,7 +560,8 @@ describe('create_tree pending items stay pending', () => {
   beforeAll(async () => {
     slots = await slotsWorkspace(() => {});
     required = await slotsWorkspace(() => {}, {
-      // `pin.label` is required and has no default: a pin without a value is pending.
+      // `pin.label` is required and has no default: a pin whose value is empty is pending (the component's
+      // `preview` fills a field that the node leaves out, as the app's palette does).
       tweak: (spec) => {
         const type = spec.layers[0].annotationTypes.find(
           (t: { id: string }) => t.id === 'pin',
@@ -619,7 +620,11 @@ describe('create_tree pending items stay pending', () => {
 
   it('required-empty: a required field left empty is pending, not a problem', async () => {
     const reply = await call(required, [
-      { op: 'create_tree', container: SCREEN, tree: bar([pin()]) },
+      {
+        op: 'create_tree',
+        container: SCREEN,
+        tree: bar([pin({ values: { label: '' } })]),
+      },
     ]);
     expect(reply.errors).toBeUndefined();
     expect(reply.valid).toBe(true);

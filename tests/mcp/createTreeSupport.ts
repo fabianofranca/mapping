@@ -136,7 +136,10 @@ export async function serveRoots(
       name: string,
       args: Record<string, unknown> = {},
     ): Promise<Call<T>> {
-      const result = await client.callTool({ name, arguments: args });
+      // A tree of thousands of nodes takes longer than the SDK's 60 s default request timeout.
+      const result = await client.callTool({ name, arguments: args }, undefined, {
+        timeout: 600_000,
+      });
       const content = result.content as { type: string; text: string }[];
       return {
         isError: result.isError === true,

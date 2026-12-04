@@ -48,9 +48,7 @@ function* walkNodes(tree: unknown): Generator<Record<string, unknown>> {
 
 /** How many nodes the tree has (the objects of `children`, whatever else is wrong with them). */
 export function countTreeNodes(tree: unknown): number {
-  let count = 0;
-  for (const _node of walkNodes(tree)) count++;
-  return count;
+  return [...walkNodes(tree)].length;
 }
 
 /** Every alias the tree declares (`as` and `annotationAs`), in the order of the nodes. */

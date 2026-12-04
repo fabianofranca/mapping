@@ -277,7 +277,10 @@ describe.each(SCREEN_LIBRARIES)(
       const target = { container: '$c' };
       await compare(loaded, {
         before: [container],
-        tree: [treeOp({ ...first, as: '$n0' }, target), treeOp(second, { inside: '$n0' })],
+        tree: [
+          treeOp({ ...first, as: '$n0' }, target),
+          treeOp(second, { inside: '$n0' }),
+        ],
         list: [...listOf(first, target, 'n'), ...listOf(second, { inside: '$n0' }, 'm')],
         listRoots: [0],
       });

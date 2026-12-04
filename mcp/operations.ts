@@ -739,7 +739,7 @@ export const operationSchema = z.discriminatedUnion('op', [
       inside: item('Marking')
         .optional()
         .describe(
-          'The marking that receives the tree, with the rules of `create_marking`\'s `inside`: a component with a slot takes the root after its last child (the root node\'s `slot` picks the slot); an observation marking stores itself as the parent. Exactly one of `container` and `inside`.',
+          "The marking that receives the tree, with the rules of `create_marking`'s `inside`: a component with a slot takes the root after its last child (the root node's `slot` picks the slot); an observation marking stores itself as the parent. Exactly one of `container` and `inside`.",
         ),
       at: z
         .object({ x: z.number(), y: z.number() })
@@ -751,7 +751,7 @@ export const operationSchema = z.discriminatedUnion('op', [
         .record(z.string(), z.unknown())
         .optional()
         .describe(
-          'The root node, inline: `{ type, values?, name?, slot?, as?, annotationAs?, children? }`, with no geometry (see mapping-docs://TREE-FORMAT.md). A node is an instance of a type with a component: its size comes from the type and its position from the parent\'s slot. Every problem comes at once, by node (`errors[].node`), and a tree with a problem creates nothing. Use `tree` OR `file`, never both.',
+          "The root node, inline: `{ type, values?, name?, slot?, as?, annotationAs?, children? }`, with no geometry (see mapping-docs://TREE-FORMAT.md). A node is an instance of a type with a component: its size comes from the type and its position from the parent's slot. Every problem comes at once, by node (`errors[].node`), and a tree with a problem creates nothing. Use `tree` OR `file`, never both.",
         ),
       file: z
         .string()
