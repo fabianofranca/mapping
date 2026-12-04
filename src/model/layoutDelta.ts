@@ -226,8 +226,9 @@ function touchTokenReaders(
   touched: Set<string>,
   catalog: ComponentCatalog,
 ): void {
+  const materialized = materializedIds(after);
   for (const a of after.annotations) {
-    if (a.type === null) continue;
+    if (a.type === null || !materialized.has(a.markingId)) continue;
     const component = catalog.get(a.type.specId)?.byType.get(a.type.typeId);
     if (component === undefined || readsTokenByName(component)) touched.add(a.markingId);
   }
