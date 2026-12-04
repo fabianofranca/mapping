@@ -8,7 +8,6 @@ import {
   APP_ID,
   LEGACY_APP_ID,
   COORDINATE_SYSTEM,
-  MAX_VARIANT_GROUP_LENGTH,
   READING_DIRECTIONS,
   SCHEMA_VERSION,
   type JsonValue,
@@ -131,14 +130,15 @@ export const containerSchema = z.object({
     .transform((classes) =>
       classes == null || Object.keys(classes).length === 0 ? undefined : classes,
     ),
-  /** Variant group (v26): a non-empty string of at most 64 characters; `null` reads as absent. */
+  /**
+   * Variant group (v26): a string of any length (the app writes a `crypto.randomUUID()`); `null` and `""`
+   * read as absent and are never written, so a file edited by hand still opens and keeps its links.
+   */
   variantGroup: z
     .string()
-    .min(1)
-    .max(MAX_VARIANT_GROUP_LENGTH)
     .nullable()
     .optional()
-    .transform((group) => group ?? undefined),
+    .transform((group) => (group == null || group === '' ? undefined : group)),
 });
 
 export const markingSchema = z.object({

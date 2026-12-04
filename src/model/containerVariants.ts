@@ -2,12 +2,7 @@ import { fail } from './errors';
 import { containerClassIn } from './containerClasses';
 import { findById } from './project';
 import { projectIndex, typeKey } from './projectIndex';
-import {
-  MAX_VARIANT_GROUP_LENGTH,
-  type AnnotationTypeRef,
-  type Project,
-  type ProjectContainer,
-} from './types';
+import { type AnnotationTypeRef, type Project, type ProjectContainer } from './types';
 
 // Variants of a screen (schema v26, stage #2034 VR1, decisions 1 to 8): containers that are the same
 // screen in another size share `variantGroup`. The link is symmetric (no main container) and says nothing
@@ -15,9 +10,9 @@ import {
 // (a group of one) is not an error and means no link: it is read and kept, gives no variant, and the
 // operations below drop it whenever they leave one. No browser APIs: the MCP server reuses this.
 
-/** A group id checked: a non-empty string of at most `MAX_VARIANT_GROUP_LENGTH` characters (else `invalid-value`). */
+/** A group id checked: any non-empty string (the empty one reads as no group, so it is `invalid-value`). */
 export function checkVariantGroup(group: string): string {
-  if (group.length === 0 || group.length > MAX_VARIANT_GROUP_LENGTH) {
+  if (group.length === 0) {
     return fail('invalid-value', 'variantGroup');
   }
   return group;
