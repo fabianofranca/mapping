@@ -202,6 +202,8 @@ export const ptBR: Dictionary = {
   'image.pasteAdd': 'Adicionar como nova',
   'image.replaceFromClipboard': 'Trocar pela imagem da área de transferência',
   'image.clipboardEmpty': 'A área de transferência não tem imagem.',
+  'image.clipboardUnfocused':
+    'Clique na página e tente de novo. O navegador só lê a área de transferência enquanto a página tem foco.',
   'image.clipboardDenied':
     'Permita o acesso à área de transferência para esta página para colar a imagem.',
 
@@ -1218,6 +1220,7 @@ export const ptBR: Dictionary = {
     'Esta marcação ainda não está no projeto. Aplique a proposta antes.',
   'export.image.selectionWord': 'seleção',
   'export.image.done': 'Imagem salva',
+  'export.image.downloaded': 'Download iniciado. Veja a pasta de downloads.',
   'export.image.failed': 'Não foi possível exportar a imagem.',
   'copy.canvasMenu': 'Menu do item no canvas',
   'arrow.canvasMenu.straight': 'Reta',

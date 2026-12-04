@@ -83,6 +83,9 @@ export function useImageIntake({
   const askAspectChange = (change: AspectChange) =>
     new Promise<boolean>((resolve) => dialogs.show({ kind: 'aspect', change, resolve }));
 
+  const busyRef = useRef(busy);
+  busyRef.current = busy;
+
   const replaceWith = async (containerId: string, file: File) => {
     setMessage(null);
     setProgress(t('image.replacing'));
@@ -94,6 +97,8 @@ export function useImageIntake({
 
   /** The clipboard image replaces the container's file; the toast says what went wrong. */
   const replaceFromClipboard = async (containerId: string) => {
+    // Like paste and drop: an import in progress owns the notice, and no prompt opens for a click ignored.
+    if (busyRef.current) return;
     const result = await readClipboardImage();
     if (result.kind === 'image')
       return replaceWith(containerId, nameForPasted(result.blob));
@@ -102,7 +107,9 @@ export function useImageIntake({
         ? 'image.clipboardEmpty'
         : result.kind === 'denied'
           ? 'image.clipboardDenied'
-          : 'image.replaceFailed';
+          : result.kind === 'unfocused'
+            ? 'image.clipboardUnfocused'
+            : 'image.replaceFailed';
     showToast(ui, t(key));
   };
 
@@ -127,8 +134,6 @@ export function useImageIntake({
       },
     });
   };
-  const busyRef = useRef(busy);
-  busyRef.current = busy;
   const activeRef = useRef(active);
   activeRef.current = active;
   useEffect(() => {

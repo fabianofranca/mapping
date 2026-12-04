@@ -202,6 +202,8 @@ export const enUS = {
   'image.pasteAdd': 'Add as new',
   'image.replaceFromClipboard': 'Replace with clipboard image',
   'image.clipboardEmpty': 'The clipboard has no image.',
+  'image.clipboardUnfocused':
+    'Click the page and try again. The browser reads the clipboard only while the page has focus.',
   'image.clipboardDenied': 'Allow clipboard access for this page to paste the image.',
 
   'tree.locate': 'Locate the selection in the tree',
@@ -1216,6 +1218,7 @@ export const enUS = {
     'This marking is not in the project yet. Apply the proposal first.',
   'export.image.selectionWord': 'selection',
   'export.image.done': 'Image saved',
+  'export.image.downloaded': 'Download started. Check your downloads folder.',
   'export.image.failed': 'Could not export the image.',
   'copy.canvasMenu': 'Canvas item menu',
   'arrow.canvasMenu.straight': 'Straight',
