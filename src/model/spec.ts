@@ -46,6 +46,7 @@ import {
   type SpecContainerClassSet,
 } from './containerClasses';
 import { checkDesign, checkDocumentTopics, type SpecDesign } from './specDesign';
+import { checkUsage, type SpecUsage } from './specUsage';
 import type { ModelMessageTemplateCode } from './messages';
 import {
   addSpecIssue,
@@ -161,7 +162,10 @@ const PLAIN_SOURCES_VERSION = 22;
 // before the cursor, with a linear-time pattern; see `specCompletion.ts`), outside the version contract too;
 // version 29 is 28 plus `design` at the root (stage #3585: the library's design rules, its spacing scale,
 // screen margins, type roles, primary actions and changes to the generic rules) and `topics` on a library
-// document, kept as written and outside the version contract too (see `specDesign.ts`).
+// document, kept as written and outside the version contract too (see `specDesign.ts`);
+// version 30 is 29 plus `usage` on the type (stage #3588: when to use it, when not, the other names
+// people ask for it by, its emphasis and the types it is confused with), kept as written and outside
+// the version contract too (see `specUsage.ts`).
 // The zod here is the source of truth; `docs/spec.schema.json` mirrors it for those who do not
 // use TypeScript. No browser APIs: reusable by the MCP server.
 //
@@ -174,11 +178,11 @@ export const SPEC_FORMAT = 'mapping-spec';
 /** Value used before the product rename: import still accepts it. */
 export const LEGACY_SPEC_FORMAT = 'mapeador-spec';
 /** Current format version (the one that the documentation and new examples use). */
-export const SPEC_FORMAT_VERSION = 29;
+export const SPEC_FORMAT_VERSION = 30;
 /** Versions accepted on import. */
 export const SPEC_FORMAT_VERSIONS = [
   1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24,
-  25, 26, 27, 28, 29,
+  25, 26, 27, 28, 29, 30,
 ] as const;
 export type SpecFormatVersion = (typeof SPEC_FORMAT_VERSIONS)[number];
 
@@ -599,6 +603,8 @@ export interface SpecAnnotationType {
    * An arrow-only type has no `component` or `floating`: the arrow has no component drawing.
    */
   appliesTo?: SpecAppliesTo[];
+  /** When to use the type, as written (`formatVersion` 30 only; checked by `checkUsage`). */
+  usage?: SpecUsage;
   /** Notices of the type (`formatVersion` 10 only). */
   notices?: SpecNotice[];
   /**
@@ -1705,6 +1711,8 @@ const annotationTypeShape = z
     structural: z.boolean({ error: 'must be true or false' }).optional(),
     // `formatVersion` 21 only: validated by `checkContainerClasses`, which knows the sets.
     appliesIn: z.unknown().optional(),
+    // `formatVersion` 30 only: validated by `checkUsage` (the version, the shape and the cross checks).
+    usage: z.unknown().optional(),
   })
   .strict()
   .superRefine((type, ctx) => {
@@ -3249,6 +3257,7 @@ export const specSchema = z
     checkTokenSuggestions(spec, ctx);
     checkCompletion(spec, ctx);
     checkDesign(spec, ctx);
+    checkUsage(spec, ctx);
     checkIcons(spec, ctx);
     checkSignatureKeys(spec, ctx);
   });
