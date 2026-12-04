@@ -2,11 +2,15 @@
 # Brings the mappings folder to the version of an MCP release (mcp-v*): the server, the spec-author,
 # watch-conversations and screen-builder skills (in .agents/ and in the link under .claude/), the AGENTS.md rules
 # block, the conversation watcher (watch-comments.mjs) and this script.
-# Usage: ./setup.sh [tag] [--no-self-update]     (the flag may come before or after the tag)
+# Usage: ./setup.sh [tag] [--no-self-update] [--libraries <ids|all>] [--libraries-replace <id>]
+#        (the flags may come before or after the tag; any other --option exits 2 before anything is downloaded)
 #        ./setup.sh                      latest stable release
 #        ./setup.sh mcp-v0.5.0           a specific release
 #        ./setup.sh mcp-v0.5.0-rc.1      release candidate of the epic
 #        ./setup.sh mcp-snapshot-pr172   test build of a PR; goes away when the PR closes
+#        ./setup.sh --libraries all      also install the official libraries (kotlin, material3-compose) into specializations/<id>/
+#        ./setup.sh --libraries kotlin,material3-compose    the same, by id
+#        ./setup.sh --libraries-replace kotlin    replace a copy you changed (the old one goes to .mapping-backup/); repeatable
 # The "latest release" (releases/latest) is always the stable one: GitHub never picks a
 # pre-release (rc or snapshot) as latest, so those only come in by explicit tag.
 #
@@ -14,6 +18,9 @@
 # only then changes anything. If a hash differs, it exits with an error and nothing changes. If the
 # release's setup.sh differs from this one, it replaces itself and runs again (once only);
 # --no-self-update turns that off.
+# --libraries and --libraries-replace ask the server just installed to copy its official libraries into
+# specializations/<id>/ (especializacoes/ in an old workspace) and to record them in tools/libraries.json. Every later run
+# updates the registered libraries whose files are still as installed and leaves a copy you changed alone, with a warning.
 # A file the release does not publish (old release) is skipped with a warning; without the server,
 # it is an error.
 # If GitHub fails when downloading (5xx, 429 or no response), it retries twice and then uses the
@@ -29,6 +36,8 @@
 # Touches: tools/mapping-mcp.js(.sha256), tools/mapping-signature.mjs(.sha256), .agents/skills/spec-author, .claude/skills/spec-author,
 # .agents/skills/watch-conversations, .claude/skills/watch-conversations,
 # .agents/skills/screen-builder, .claude/skills/screen-builder,
+# tools/libraries.json and the official libraries under specializations/<id>/ (only the ones asked for, or already registered; a copy you
+# changed is never overwritten without --libraries-replace, which keeps the old one in .mapping-backup/),
 # watch-comments.mjs (in the root; overwritten by the release's version, no backup), setup.sh itself and the block between the mapping:begin/end markers of AGENTS.md (with a copy
 # AGENTS.md.bak-YYYYMMDD-HHMMSS when the file changes), and, inside a git work tree only, the root .gitattributes
 # (creates it or appends the line `mapping.json merge=mapping` once; no other line is rewritten) and the local git config
@@ -46,14 +55,33 @@ BEGIN='<!-- mapping:begin (gerenciado pelo setup.sh; não edite entre estas linh
 END='<!-- mapping:end -->'
 SELF="$PWD/$(basename "$0")"
 
+usage_error() { echo "Error: $*" >&2; exit 2; }
+
 TAG=""
 SELF_UPDATE=1
+LIBRARIES_ASKED=""     # comma-separated ids from --libraries (may repeat)
+LIBRARIES_REPLACE=""   # ids from --libraries-replace, one per line
+WANT_VALUE=""          # the option waiting for its value
 for arg in "$@"; do
+  if [ -n "$WANT_VALUE" ]; then
+    case "$arg" in
+      --*) usage_error "$WANT_VALUE needs a value" ;;
+    esac
+    case "$WANT_VALUE" in
+      --libraries) LIBRARIES_ASKED="${LIBRARIES_ASKED:+$LIBRARIES_ASKED,}$arg" ;;
+      --libraries-replace) LIBRARIES_REPLACE="${LIBRARIES_REPLACE:+$LIBRARIES_REPLACE$'\n'}$arg" ;;
+    esac
+    WANT_VALUE=""
+    continue
+  fi
   case "$arg" in
     --no-self-update) SELF_UPDATE=0 ;;
+    --libraries | --libraries-replace) WANT_VALUE="$arg" ;;
+    --*) usage_error "unknown option: $arg (usage: ./setup.sh [tag] [--no-self-update] [--libraries <ids|all>] [--libraries-replace <id>])" ;;
     *) TAG="$arg" ;;
   esac
 done
+[ -z "$WANT_VALUE" ] || usage_error "$WANT_VALUE needs a value"
 
 # The second path (assets API) only applies when the base is GitHub: with MAPPING_RELEASE_BASE it is turned off.
 SECOND_PATH=0
@@ -396,6 +424,83 @@ install_extractor() {
   cp "$TMP/mapping-signature.mjs.sha256" tools/mapping-signature.mjs.sha256
 }
 
+# --- official libraries ------------------------------------------------------------------------
+
+# Adds the ids of $1 (one per line) to LIBRARIES_WANTED, without repeats; the token "all" stands for kotlin and material3-compose.
+want_libraries() {
+  local id
+  while IFS= read -r id; do
+    case "$id" in
+      "") continue ;;
+      all) want_libraries $'kotlin\nmaterial3-compose'; continue ;;
+    esac
+    case "$LIBRARIES_WANTED" in *$'\n'"$id"$'\n'*) continue ;; esac
+    LIBRARIES_WANTED="$LIBRARIES_WANTED$id"$'\n'
+  done <<<"$1"
+}
+
+# Prints "outcome|version|from|backup|changed..." for the JSON line the server printed.
+library_fields() {
+  printf '%s' "$1" | node -e '
+    let s = ""; process.stdin.on("data", (d) => (s += d)).on("end", () => {
+      const r = JSON.parse(s);
+      console.log([r.outcome, r.version, r.from ?? "", r.backup ?? "", (r.changed ?? []).join(" ")].join("|"));
+    });'
+}
+
+# Asks the server just installed to install (or update) one library; adds to LIBRARIES_PARTS.
+install_one_library() {
+  local id="$1" folder="$2" args line fields outcome version from backup changed err
+  args=(--install-library "$id" "$folder" --registry tools/libraries.json)
+  case $'\n'"$LIBRARIES_REPLACE"$'\n' in *$'\n'"$id"$'\n'*) args+=(--replace) ;; esac
+  if ! line="$(node tools/mapping-mcp.js "${args[@]}" 2>"$TMP/library.err")"; then
+    err="$(tr '\n' ' ' <"$TMP/library.err")"
+    warn "library $id not installed: ${err:-the server refused it}"
+    LIBRARIES_PARTS="${LIBRARIES_PARTS:+$LIBRARIES_PARTS; }$id refused"
+    LIBRARIES_FAILED=1
+    return 0
+  fi
+  fields="$(library_fields "$line")" || { warn "library $id: unexpected answer from the server."; LIBRARIES_FAILED=1; return 0; }
+  IFS='|' read -r outcome version from backup changed <<<"$fields"
+  LIBRARIES_PARTS="${LIBRARIES_PARTS:+$LIBRARIES_PARTS; }$id $outcome (v$version)"
+  case "$outcome" in
+    kept-modified)
+      warn "$folder/$id has local changes${changed:+ ($changed)} and was not updated. To replace it with the release's copy (the old one goes to .mapping-backup/): ./setup.sh --libraries-replace $id" ;;
+    kept-newer)
+      warn "$folder/$id is newer (v${from:-?}) than the one in this server (v$version) and was left alone. To go back to the server's copy: ./setup.sh --libraries-replace $id" ;;
+    replaced)
+      [ -z "$backup" ] || echo "Library $id: the old copy is in $backup" ;;
+  esac
+}
+
+# Runs after the server and the extractor (it needs the checked server). The folder follows the rule of ensure_folders.
+install_libraries() {
+  local folder=specializations id registered=""
+  [ ! -e especializacoes ] || [ -e specializations ] || folder=especializacoes
+  LIBRARIES_PARTS=""
+  LIBRARIES_WANTED=$'\n'
+  if [ -f tools/libraries.json ]; then
+    if registered="$(node tools/mapping-mcp.js --registered-libraries tools/libraries.json)"; then
+      want_libraries "$registered"
+    else
+      warn "tools/libraries.json could not be read; the registered libraries were not updated."
+      LIBRARIES_FAILED=1
+    fi
+  fi
+  want_libraries "${LIBRARIES_ASKED//,/$'\n'}"
+  want_libraries "$LIBRARIES_REPLACE"
+  if [ "$LIBRARIES_WANTED" = $'\n' ]; then
+    LIBRARIES_SUMMARY="none"
+    [ "$LIBRARIES_FAILED" = 0 ] || LIBRARIES_SUMMARY="not updated"
+    return 0
+  fi
+  mkdir -p "$folder"
+  while IFS= read -r id; do
+    [ -z "$id" ] || install_one_library "$id" "$folder"
+  done <<<"$LIBRARIES_WANTED"
+  LIBRARIES_SUMMARY="$LIBRARIES_PARTS"
+}
+
 # --- AGENTS.md block -------------------------------------------------------------------------
 
 # Number of the first line of AGENTS.md that is exactly $1 (empty if there is none).
@@ -565,6 +670,7 @@ install_merge_driver() {
 # --- main ----------------------------------------------------------------------------------
 
 main() {
+  LIBRARIES_FAILED=0
   TMP="$(mktemp -d ./.mapping-setup.XXXXXX)"
   trap cleanup EXIT
   download_all
@@ -577,6 +683,7 @@ main() {
   install_screen_skill
   install_watcher
   install_extractor
+  install_libraries
   install_merge_driver
   update_agents
   echo "Server: $(node tools/mapping-mcp.js --version)"
@@ -586,7 +693,9 @@ main() {
   echo "AGENTS.md: $AGENTS_SUMMARY"
   echo "Watcher: $WATCHER_SUMMARY"
   echo "Extractor: $EXTRACTOR_SUMMARY"
+  echo "Libraries: $LIBRARIES_SUMMARY"
   echo "Merge driver: $MERGE_SUMMARY"
+  [ "$LIBRARIES_FAILED" = 0 ] || die "some libraries were not installed or updated (see the warnings above); everything else was done."
   echo "Done. Open this folder in the agent and approve the 'mapping' server; fill in 'What these mappings are for' in AGENTS.md."
 }
 
