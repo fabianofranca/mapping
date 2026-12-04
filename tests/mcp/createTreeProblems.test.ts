@@ -404,7 +404,6 @@ describe('create_tree limits of the whole batch', () => {
 describe.each(SCREEN_LIBRARIES)(
   'create_tree: proposals and previews on the shared library $id',
   (lib: ScreenLibrary) => {
-    const kit = kitOf(lib);
     const team = treeSamples(lib).team;
     let ws: Served;
 
