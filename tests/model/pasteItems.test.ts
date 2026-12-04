@@ -693,8 +693,15 @@ describe('pasteItems: what the copies keep', () => {
   });
 });
 
-describe('pasteItems: the kinds that wait for CP3', () => {
-  it('a canvas or mixed copy is invalid-arguments', () => {
+describe('pasteItems: the kinds CP3 pastes', () => {
+  it('a canvas or mixed copy is no longer invalid-arguments', () => {
+    const target: PasteTarget = { kind: 'container', containerId: 'I1', point: null };
+    const mixed = copySnapshot(world(), [m('B'), m('C')]);
+    expect(mixed.kind).not.toBe('one-space');
+    expect(code(() => pasteItems(world(), mixed, target, ids(), new Map()))).toBeNull();
+  });
+
+  it('a container copy without its file in the map is invalid-arguments', () => {
     const target: PasteTarget = { kind: 'container', containerId: 'I1', point: null };
     expect(
       code(() =>
@@ -707,9 +714,6 @@ describe('pasteItems: the kinds that wait for CP3', () => {
         ),
       ),
     ).toBe('invalid-arguments');
-    expect(code(() => paste(world(), [m('B'), m('C')], target))).toBe(
-      'invalid-arguments',
-    );
   });
 });
 

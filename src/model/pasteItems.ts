@@ -1,33 +1,44 @@
 import type { CopyIds, CopyOptions } from './clipboard';
 import {
   boundingBox,
+  clamp,
   containsRect,
   fromCanvasPoint,
   imageCanvasRect,
   imagePixelRect,
+  right,
+  bottom,
   translateRect,
 } from './geometry';
+import { copiedContainer } from './containerCopy';
 import { slotForPlacement, type PlacementSlot } from './components/slots';
 import { creationParents } from './creationRule';
 import { fail } from './errors';
-import { relocatedMarkings, settleFrom } from './hierarchySettle';
+import { markingCanvasRectOf, relocatedMarkings, settleFrom } from './hierarchySettle';
 import { addLayer } from './layers';
 import { materializedIds } from './nature';
 import { projectIndex } from './projectIndex';
 import { withoutSlot } from './settleStructure';
 import {
+  copySet,
+  copySnapshot,
+  duplicateSnapshot,
   spaceKey,
   type CopyRef,
   type CopySnapshot,
   type CopySpace,
 } from './copySnapshot';
 import {
+  centeredOn,
+  clearOfContainers,
   fits,
   placeBeside,
   placeInContainer,
+  placeInFrame,
   placeInParent,
   placeInSlot,
   placeOnCanvas,
+  placeRightOf,
   type PastePoint,
 } from './pastePlacement';
 import { containersOfPage, requirePage } from './spaces';
@@ -91,6 +102,10 @@ export type KeepRule = 'materialized' | 'any';
 interface Copies {
   readonly blocks: readonly { readonly rootId: string; readonly markings: Marking[] }[];
   readonly annotations: readonly Annotation[];
+  /** The containers a canvas or mixed copy makes (decision 10). */
+  readonly containers: readonly ProjectContainer[];
+  /** The copied markings of those containers: they belong to no root's block. */
+  readonly extra: readonly Marking[];
 }
 
 /** The table rows of typed values get new ids (references to the originals stay as they are). */
@@ -182,7 +197,10 @@ function blocksOf(snapshot: CopySnapshot): Map<string, Marking[]> {
   return blocks;
 }
 
-/** The copies of the converted markings and of the annotations, with new ids. */
+/**
+ * The copies of the converted markings and of the annotations, with new ids: `placed` holds every copied marking in
+ * the place it lands (the root markings' blocks, and the markings of the carried containers as `extra`).
+ */
 function copiesOf(
   placed: readonly Marking[],
   snapshot: CopySnapshot,
@@ -195,14 +213,26 @@ function copiesOf(
   );
   const byId = new Map(placed.map((m) => [m.id, m] as const));
   const members = blocksOf(snapshot);
-  const blocks = snapshot.roots.map((r) => ({
-    rootId: marking.get(r.id) as string,
-    markings: (members.get(r.id) ?? []).map((m) =>
-      copiedMarking(byId.get(m.id) as Marking, rootIds, marking),
-    ),
-  }));
+  const inBlock = new Set<string>();
+  const blocks = snapshot.roots
+    .filter((r) => r.kind === 'm')
+    .map((r) => {
+      const list = members.get(r.id) ?? [];
+      for (const m of list) inBlock.add(m.id);
+      return {
+        rootId: marking.get(r.id) as string,
+        markings: list.map((m) =>
+          copiedMarking(byId.get(m.id) as Marking, rootIds, marking),
+        ),
+      };
+    });
+  const extra = placed
+    .filter((m) => !inBlock.has(m.id))
+    .map((m) => copiedMarking(m, rootIds, marking));
   return {
     blocks,
+    extra,
+    containers: [],
     annotations: snapshot.annotations.map((a) =>
       copiedAnnotation(a, marking, annotation, ids),
     ),
@@ -452,6 +482,14 @@ function containsOthers(p: Project, marking: Marking): boolean {
   );
 }
 
+/**
+ * Does a copy box have room inside `area`: it fits and is smaller in both sizes? A copy as big as the target (the
+ * usual copy and paste with the original still selected) has one spot, on top of the original, where the geometry
+ * would give the original's children to the copy.
+ */
+const hasRoomIn = (box: Rect, area: Rect): boolean =>
+  fits(box, area) && box.width < area.width && box.height < area.height;
+
 /** What a marking target makes of a copy whose box (in the target's space) is `box`. */
 function receiving(
   p: Project,
@@ -465,7 +503,7 @@ function receiving(
     const entries = slotEntries(p, snapshot, target, options);
     return entries === null ? BESIDE : { kind: 'slot', entries };
   }
-  return containsOthers(p, target) && fits(box, target.rect)
+  return containsOthers(p, target) && hasRoomIn(box, target.rect)
     ? { kind: 'inside' }
     : BESIDE;
 }
@@ -704,7 +742,7 @@ function arranged(p: Project, copies: Copies, joining: Joining): Marking[] {
     list.splice(at < 0 ? list.length : at + 1, 0, ...group);
   }
   const rest = copies.blocks.filter((b) => !joining.has(b.rootId));
-  return [...list, ...rest.flatMap((b) => b.markings)];
+  return [...list, ...rest.flatMap((b) => b.markings), ...copies.extra];
 }
 
 /** The project with the copies inserted, structured and settled. */
@@ -720,7 +758,12 @@ function inserted(
   const layered = withLayers(p, snapshot);
   const provisional = {
     ...layered,
-    markings: [...layered.markings, ...copies.blocks.flatMap((b) => b.markings)],
+    containers: [...layered.containers, ...copies.containers],
+    markings: [
+      ...layered.markings,
+      ...copies.blocks.flatMap((b) => b.markings),
+      ...copies.extra,
+    ],
     annotations: [...layered.annotations, ...copies.annotations],
   };
   const joining = joiningOf(
@@ -745,8 +788,8 @@ function inserted(
 /**
  * Pastes the copy: new markings with new ids, with everything the originals have (names, locks, `needsReview`,
  * layers, types and values), `source` cleared and an anchor kept only inside the copy. `files` maps each original
- * container file to its copy's new name (container copies come with the canvas kind). Only the `one-space` kind is
- * pasted for now; the others fail with `invalid-arguments`. One project change.
+ * container file to its copy's new name (the model never reads a file). A `one-space` copy lands by decisions 6 and 7;
+ * a `canvas` or `mixed` one, which carries containers or notes, by decisions 8 to 10. One project change.
  */
 export function pasteItems(
   p: Project,
@@ -756,9 +799,10 @@ export function pasteItems(
   files: ReadonlyMap<string, string>,
   options: PasteOptions = {},
 ): PasteResult {
-  void files;
-  if (snapshot.kind !== 'one-space')
-    fail('invalid-arguments', `a ${snapshot.kind} copy is not pasted yet`);
+  if (snapshot.kind !== 'one-space') {
+    const where = groupWhere(p, snapshot, target);
+    return pastedGroup(p, snapshot, where, ids, files, options);
+  }
   return landed(p, snapshot, target, ids, 'materialized', options);
 }
 
@@ -773,6 +817,7 @@ export function duplicateBeside(
   return landed(p, snapshot, { kind: 'marking', markingId }, ids, 'any', options);
 }
 
+/** `besideAs` stands for the target marking as the one the copy goes beside (a duplicated group's box). */
 function landed(
   p: Project,
   snapshot: CopySnapshot,
@@ -780,8 +825,10 @@ function landed(
   ids: CopyIds,
   rule: KeepRule,
   options: PasteOptions,
+  besideAs?: Marking,
 ): PasteResult {
-  const { landing, beside } = landingOf(p, target);
+  const { landing, beside: found } = landingOf(p, target);
+  const beside = besideAs ?? found;
   const converted = convertedMarkings(p, snapshot, landing, options);
   const box = boundingBox(converted.map((m) => m.rect)) as Rect;
   // A duplicate sits beside its original, whatever the original holds (decision 4 is about a paste).
@@ -792,4 +839,392 @@ function landed(
     project: inserted(p, snapshot, copies, beside, receive, rule, options),
     roots: copies.blocks.map((b) => ({ kind: 'm', id: b.rootId })),
   };
+}
+
+// ---------------------------------------------------------------------------------------
+// Canvas and mixed copies (decisions 8, 9 and 10)
+
+/** Where a canvas or mixed copy lands: the page, and the corner of its box B (the roots' canvas footprints). */
+interface GroupWhere {
+  readonly pageId: string;
+  readonly corner: (box: Rect) => PastePoint;
+}
+
+const centerOf = (r: Rect): PastePoint => ({
+  x: r.x + r.width / 2,
+  y: r.y + r.height / 2,
+});
+
+/** What a paste target says about a canvas or mixed copy: its page, the container it is in and the point. */
+interface TargetFacts {
+  readonly pageId: string;
+  readonly container: ProjectContainer | null;
+  readonly marking: Marking | null;
+  readonly point: PastePoint | null;
+}
+
+function targetFacts(p: Project, target: PasteTarget): TargetFacts {
+  const index = projectIndex(p);
+  if (target.kind === 'canvas') {
+    requirePage(p, target.pageId);
+    return { pageId: target.pageId, container: null, marking: null, point: target.point };
+  }
+  if (target.kind === 'container') {
+    const container =
+      index.containers.get(target.containerId) ?? fail('not-found', target.containerId);
+    return { pageId: container.pageId, container, marking: null, point: target.point };
+  }
+  const marking =
+    index.markings.get(target.markingId) ?? fail('not-found', target.markingId);
+  const container = containerOfMarking(p, marking);
+  return {
+    pageId: pageOfMarking(marking, container),
+    container,
+    marking,
+    point: target.point ?? null,
+  };
+}
+
+const containerOfMarking = (p: Project, m: Marking): ProjectContainer | null =>
+  m.containerId === null ? null : (projectIndex(p).containers.get(m.containerId) ?? null);
+
+const pageOfMarking = (m: Marking, container: ProjectContainer | null): string =>
+  container?.pageId ?? m.pageId ?? fail('not-found', m.id);
+
+/** Is the marking an observation canvas marking that contains others and in which a box of `box`'s size fits (decision 8)? */
+function receivesCanvasCopy(p: Project, marking: Marking | null, box: Rect): boolean {
+  return (
+    marking !== null &&
+    marking.containerId === null &&
+    !marking.floating &&
+    !marking.decorative &&
+    !materializedIds(p).has(marking.id) &&
+    containsOthers(p, marking) &&
+    hasRoomIn(box, marking.rect)
+  );
+}
+
+/** The corner of a canvas copy's box B for the target (decision 8). */
+function canvasCorner(p: Project, facts: TargetFacts, box: Rect): PastePoint {
+  const { container, marking, point } = facts;
+  if (container !== null)
+    return placeRightOf(imageCanvasRect(container, container.placement));
+  if (marking !== null && receivesCanvasCopy(p, marking, box)) {
+    const inside = placeInFrame(box, point, marking.rect, insideObstacles(p, marking));
+    if (inside !== null) return inside;
+  }
+  return centeredOn(box, point ?? centerOf(marking?.rect ?? box));
+}
+
+/** The corner of a mixed copy's box B: centered on the point; the target counts only for the page (decision 9). */
+function mixedCorner(p: Project, facts: TargetFacts, box: Rect): PastePoint {
+  const { container, marking, point } = facts;
+  const own = marking ? markingCanvasRectOf(p, marking) : null;
+  const fallback = container ? imageCanvasRect(container, container.placement) : own;
+  return centeredOn(box, point ?? centerOf(fallback ?? box));
+}
+
+function groupWhere(p: Project, snapshot: CopySnapshot, target: PasteTarget): GroupWhere {
+  const facts = targetFacts(p, target);
+  return {
+    pageId: facts.pageId,
+    corner: (box) =>
+      snapshot.kind === 'canvas'
+        ? canvasCorner(p, facts, box)
+        : mixedCorner(p, facts, box),
+  };
+}
+
+/** The project the group reads: the containers as the copy saw them (and the live others), the copied markings. */
+function snapshotProject(p: Project, snapshot: CopySnapshot): Project {
+  const records = new Map(p.containers.map((c) => [c.id, c] as const));
+  for (const s of snapshot.spaces)
+    if (s.container) records.set(s.container.id, s.container);
+  for (const c of snapshot.containers) records.set(c.id, c);
+  return { ...p, containers: [...records.values()], markings: snapshot.markings };
+}
+
+/** The canvas footprint of a root: a container's rectangle on the canvas, a marking's rectangle in canvas units. */
+function footprintOf(src: Project, root: CopyRef): Rect {
+  const index = projectIndex(src);
+  if (root.kind === 'i') {
+    const c = index.containers.get(root.id) ?? fail('not-found', root.id);
+    return imageCanvasRect(c, c.placement);
+  }
+  return markingCanvasRectOf(
+    src,
+    index.markings.get(root.id) ?? fail('not-found', root.id),
+  );
+}
+
+/** The box of what must stay off the page's containers: the carried containers and the non-floating canvas markings. */
+function clearanceBox(snapshot: CopySnapshot): Rect | null {
+  const containers = snapshot.containers.map((c) => imageCanvasRect(c, c.placement));
+  const markings = snapshot.markings
+    .filter((m) => m.containerId === null && !m.floating)
+    .map((m) => m.rect);
+  return boundingBox([...containers, ...markings]);
+}
+
+/** The shift of the whole block, in canvas units: to the corner, then off the page's containers (decision 8). */
+function blockShift(
+  p: Project,
+  snapshot: CopySnapshot,
+  pageId: string,
+  box: Rect,
+  corner: PastePoint,
+): PastePoint {
+  const dx = Math.round(corner.x - box.x);
+  const dy = Math.round(corner.y - box.y);
+  const clearance = clearanceBox(snapshot);
+  const screens = containersOfPage(p, pageId).map((c) => imageCanvasRect(c, c.placement));
+  const move = clearOfContainers(
+    clearance === null ? null : translateRect(clearance, dx, dy),
+    screens,
+  );
+  return { x: dx + move.x, y: dy + move.y };
+}
+
+/** The container (a pasted one first, then one of the page) whose canvas rectangle holds the point. */
+function containerAt(
+  p: Project,
+  pasted: readonly ProjectContainer[],
+  pageId: string,
+  point: PastePoint,
+): ProjectContainer | null {
+  const holds = (c: ProjectContainer): boolean => {
+    const r = imageCanvasRect(c, c.placement);
+    return (
+      point.x >= r.x && point.x <= right(r) && point.y >= r.y && point.y <= bottom(r)
+    );
+  };
+  return pasted.find(holds) ?? containersOfPage(p, pageId).find(holds) ?? null;
+}
+
+/** The markings, moved on the canvas as little as it takes for their box to lie inside `area`. */
+function insideArea(markings: readonly Marking[], area: Rect): Marking[] {
+  const box = boundingBox(markings.map((m) => m.rect)) as Rect;
+  const dx = clamp(0, area.x - box.x, right(area) - right(box));
+  const dy = clamp(0, area.y - box.y, bottom(area) - bottom(box));
+  return markings.map((m) => ({ ...m, rect: translateRect(m.rect, dx, dy) }));
+}
+
+/** What a group needs to place a root that lived in a container. */
+interface RootContext {
+  readonly src: Project;
+  readonly pageId: string;
+  readonly shift: PastePoint;
+  readonly pasted: readonly ProjectContainer[];
+  readonly members: ReadonlyMap<string, Marking[]>;
+  readonly options: PasteOptions;
+}
+
+/**
+ * A root that lived in a container (mixed copy, decision 9): it lands in the container under the center of its
+ * footprint after the shift (a pasted one or one of the page), converted as the settle converts, else on the canvas.
+ */
+function landedRoot(p: Project, root: CopyRef, cx: RootContext): Marking[] {
+  const ids = new Set((cx.members.get(root.id) ?? []).map((m) => m.id));
+  const canvas = { containerId: null, pageId: cx.pageId };
+  const onCanvas = relocatedMarkings(cx.src, ids, canvas, cx.options).map((m) => ({
+    ...m,
+    rect: translateRect(m.rect, cx.shift.x, cx.shift.y),
+  }));
+  const foot = footprintOf(cx.src, root);
+  const center = centerOf(translateRect(foot, cx.shift.x, cx.shift.y));
+  const host = containerAt(p, cx.pasted, cx.pageId, center);
+  const area = host === null ? null : imageCanvasRect(host, host.placement);
+  const box = boundingBox(onCanvas.map((m) => m.rect)) as Rect;
+  if (host === null || area === null || !fits(box, area)) return onCanvas;
+  const base = {
+    ...p,
+    containers: [...p.containers, ...cx.pasted],
+    markings: insideArea(onCanvas, area),
+  };
+  return relocatedMarkings(base, ids, { containerId: host.id, pageId: null }, cx.options);
+}
+
+/** Every copied marking in the place it lands: canvas ones shifted, a carried container's in its copy, the others by root. */
+function placedGroup(
+  p: Project,
+  snapshot: CopySnapshot,
+  cx: RootContext,
+  newContainers: ReadonlyMap<string, string>,
+): Marking[] {
+  const moved = new Map<string, Marking>();
+  for (const root of snapshot.roots) {
+    if (root.kind === 'i') continue;
+    const m = snapshot.markings.find((x) => x.id === root.id) as Marking;
+    if (m.containerId === null) continue;
+    for (const placed of landedRoot(p, root, cx)) moved.set(placed.id, placed);
+  }
+  return snapshot.markings.map((m) => {
+    const known = moved.get(m.id);
+    if (known) return known;
+    if (m.containerId === null) {
+      return {
+        ...m,
+        rect: translateRect(m.rect, cx.shift.x, cx.shift.y),
+        pageId: cx.pageId,
+      };
+    }
+    return { ...m, containerId: newContainers.get(m.containerId) ?? m.containerId };
+  });
+}
+
+/** The pasted roots, in the order of the copy: a container's copy is `i`, a marking's `m`. */
+function pastedRoots(
+  snapshot: CopySnapshot,
+  copies: Copies,
+  newContainers: ReadonlyMap<string, string>,
+): CopyRef[] {
+  const markings = copies.blocks.map((b) => b.rootId);
+  let next = 0;
+  return snapshot.roots.map((r) =>
+    r.kind === 'i'
+      ? { kind: 'i', id: newContainers.get(r.id) as string }
+      : { kind: 'm', id: markings[next++] as string },
+  );
+}
+
+/** Pastes a canvas or mixed copy where `where` says (decisions 8 to 10): containers with their files, the shift and the roots. */
+function pastedGroup(
+  p: Project,
+  snapshot: CopySnapshot,
+  where: GroupWhere,
+  ids: CopyIds,
+  files: ReadonlyMap<string, string>,
+  options: PasteOptions,
+): PasteResult {
+  const src = snapshotProject(p, snapshot);
+  const box = boundingBox(snapshot.roots.map((r) => footprintOf(src, r))) as Rect;
+  const shift = blockShift(p, snapshot, where.pageId, box, where.corner(box));
+  const newContainers = new Map(
+    snapshot.containers.map((c) => [c.id, ids.newId()] as const),
+  );
+  const pasted = snapshot.containers.map((c) =>
+    copiedContainer(c, {
+      id: newContainers.get(c.id) as string,
+      pageId: where.pageId,
+      files,
+      dx: shift.x,
+      dy: shift.y,
+    }),
+  );
+  const cx: RootContext = {
+    src,
+    pageId: where.pageId,
+    shift,
+    pasted,
+    members: blocksOf(snapshot),
+    options,
+  };
+  const placed = placedGroup(p, snapshot, cx, newContainers);
+  const copies = { ...copiesOf(placed, snapshot, ids), containers: pasted };
+  return {
+    project: inserted(p, snapshot, copies, null, BESIDE, 'materialized', options),
+    roots: pastedRoots(snapshot, copies, newContainers),
+  };
+}
+
+// ---------------------------------------------------------------------------------------
+// Duplicate (decision 12)
+
+/** The roots grouped by the space they live in: a container's markings, or the canvas of a page (containers too). */
+function rootGroups(p: Project, roots: readonly CopyRef[]): CopyRef[][] {
+  const index = projectIndex(p);
+  const groups = new Map<string, CopyRef[]>();
+  for (const r of roots) {
+    const key =
+      r.kind === 'i'
+        ? spaceKey({
+            containerId: null,
+            pageId: (index.containers.get(r.id) as ProjectContainer).pageId,
+          })
+        : spaceKey(index.markings.get(r.id) as Marking);
+    groups.set(key, [...(groups.get(key) ?? []), r]);
+  }
+  return [...groups.values()];
+}
+
+/** A group of markings of one container, duplicated beside its own box; siblings of one stored parent stay in it. */
+function duplicatedBeside(
+  p: Project,
+  group: readonly CopyRef[],
+  ids: CopyIds,
+  options: PasteOptions,
+): PasteResult {
+  const index = projectIndex(p);
+  const markings = group.map((r) => index.markings.get(r.id) as Marking);
+  const last = markings[markings.length - 1] as Marking;
+  const box = boundingBox(markings.map((m) => m.rect)) as Rect;
+  const nature = materializedIds(p);
+  const siblings = markings.every(
+    (m) => nature.has(m.id) && m.parentId === last.parentId && m.slot === last.slot,
+  );
+  const target: PasteTarget = { kind: 'marking', markingId: last.id };
+  return landed(
+    p,
+    copySnapshot(p, group),
+    target,
+    ids,
+    siblings ? 'any' : 'materialized',
+    options,
+    { ...last, rect: box },
+  );
+}
+
+/** One group, duplicated in its own space: a single marking by `duplicateMarking`'s rule, a container group by its box. */
+function duplicatedGroup(
+  p: Project,
+  group: readonly CopyRef[],
+  ids: CopyIds,
+  files: ReadonlyMap<string, string>,
+  options: PasteOptions,
+): PasteResult {
+  const index = projectIndex(p);
+  const first = group[0] as CopyRef;
+  if (group.length === 1 && first.kind === 'm') {
+    return duplicateBeside(p, duplicateSnapshot(p, first.id), first.id, ids, options);
+  }
+  const inContainer =
+    first.kind === 'm' && (index.markings.get(first.id) as Marking).containerId !== null;
+  if (inContainer) return duplicatedBeside(p, group, ids, options);
+  const snapshot = copySnapshot(p, group);
+  const page =
+    first.kind === 'i'
+      ? (index.containers.get(first.id) as ProjectContainer).pageId
+      : ((index.markings.get(first.id) as Marking).pageId as string);
+  return pastedGroup(
+    p,
+    snapshot,
+    { pageId: page, corner: (box) => placeRightOf(box) },
+    ids,
+    files,
+    options,
+  );
+}
+
+/**
+ * Duplicates the selection (stage #3249, decision 12): the roots grouped by space, each group copied beside itself in
+ * its own space. A single marking (and a group of materialized siblings) keeps its stored parent and slot right after
+ * the original; a group of markings goes beside its own box (decision 6); a canvas-level group, containers and notes
+ * included, to the right of its own box at `IMAGE_GAP`, then off the page's containers (decision 8). `files` maps
+ * each original container file to its copy's new name. One project change; the copies are the new roots.
+ */
+export function duplicateItems(
+  p: Project,
+  refs: readonly CopyRef[],
+  ids: CopyIds,
+  files: ReadonlyMap<string, string>,
+  options: PasteOptions = {},
+): PasteResult {
+  let project = p;
+  const roots: CopyRef[] = [];
+  for (const group of rootGroups(p, copySet(p, refs).roots)) {
+    const done = duplicatedGroup(project, group, ids, files, options);
+    project = done.project;
+    roots.push(...done.roots);
+  }
+  return { project, roots };
 }
