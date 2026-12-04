@@ -453,14 +453,14 @@ describe('implementar-fila/SKILL.md: effort and cost (FM3, decisions 5 and 6)', 
   });
 });
 
-describe('docs: the effort of create_session (FM3, decision 6)', () => {
+describe('docs: the effort of spawn-session (FM3, decision 6)', () => {
   it('docs/PROCESS.md no longer says "chooses the model and not the effort"', () => {
     const process = readFileSync('docs/PROCESS.md', 'utf8');
     expect(process).not.toMatch(/chooses the model and not the effort/);
-    expect(process).toMatch(/`effort` of `create_session`/);
+    expect(process).toMatch(/`effort` of `spawn-session`/);
   });
 
-  it("docs/FLOW.md sends the table's effort in create_session", () => {
+  it("docs/FLOW.md sends the table's effort in spawn-session", () => {
     const flow = readFileSync('docs/FLOW.md', 'utf8');
     const step = section(flow, '## Orchestrator — step by step');
     expect(step).toMatch(/`effort`[^\n]*table/);

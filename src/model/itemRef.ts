@@ -1,7 +1,7 @@
 import { fail } from './errors';
 import { diffItems } from './indexDerive';
 import { layered } from './layeredMap';
-import { projectIndex } from './projectIndex';
+import { projectIndex, sharedIds } from './projectIndex';
 import type { Project } from './types';
 
 // Copyable reference to a project item (stage 3a): `mapping://<project>/<m|i|a>/<code>`,
@@ -29,7 +29,9 @@ export function normalizeId(id: string): string {
   return id.replaceAll('-', '').toLowerCase();
 }
 
-function itemLists(p: Project, kind: ItemKind): readonly (readonly { id: string }[])[] {
+type ItemLists = readonly (readonly { readonly id: string }[])[];
+
+function itemLists(p: Project, kind: ItemKind): ItemLists {
   if (kind === 'm') return [p.markings, p.arrows];
   return [kind === 'i' ? p.containers : p.annotations];
 }
@@ -45,9 +47,13 @@ function commonPrefix(a: string, b: string): number {
   return n;
 }
 
-/** The short codes of one kind of a project, with what a later version needs to derive its own from them. */
+/**
+ * The short codes of one kind of a project, with what a later version needs to derive its own from them. It holds no
+ * reference to the project's lists: the per-version `cache` entry lives in a `WeakMap`, whose values a scavenge keeps
+ * alive with everything they reference, so a set that held its marking list would keep every version of a batch (an
+ * 80 KB list each) until the next full collection. The lists a derivation compares come from the recent project.
+ */
 interface CodeSet {
-  readonly lists: readonly (readonly { readonly id: string }[])[];
   readonly codes: ReadonlyMap<string, string>;
   /** How many ids start (normalized) with each 8-character prefix. */
   readonly prefixes: ReadonlyMap<string, number>;
@@ -82,7 +88,7 @@ export function shortCodesFor(ids: readonly string[]): ReadonlyMap<string, strin
   return codes;
 }
 
-function prefixCounts(lists: CodeSet['lists']): Map<string, number> {
+function prefixCounts(lists: ItemLists): Map<string, number> {
   const counts = new Map<string, number>();
   for (const list of lists) {
     for (const item of list) {
@@ -98,18 +104,27 @@ function prefixCounts(lists: CodeSet['lists']): Map<string, number> {
  * appended ones, none of which shares its first 8 characters with another id: the other codes cannot change and each
  * new one is its 8-character prefix. `null` for any other change (the caller computes them in full).
  */
-function deriveCodes(base: CodeSet, lists: CodeSet['lists']): CodeSet | null {
-  if (lists.length !== base.lists.length) return null;
+function deriveCodes(
+  base: CodeSet,
+  baseLists: ItemLists,
+  lists: ItemLists,
+): CodeSet | null {
+  if (lists.length !== baseLists.length) return null;
   const added: string[] = [];
   for (let i = 0; i < lists.length; i++) {
     const delta = diffItems(
-      base.lists[i] as readonly { id: string }[],
+      baseLists[i] as readonly { id: string }[],
       lists[i] as readonly { id: string }[],
       Infinity,
     );
     if (delta === null) return null;
     for (const item of delta.added) added.push(item.id);
   }
+  return withAdded(base, added);
+}
+
+/** The codes of `base` plus the ids `added`; `null` when one of them shares its first 8 characters with another id. */
+function withAdded(base: CodeSet, added: readonly string[]): CodeSet | null {
   const codes = new Map<string, string>();
   const prefixes = new Map<string, number>();
   for (const id of added) {
@@ -125,7 +140,6 @@ function deriveCodes(base: CodeSet, lists: CodeSet['lists']): CodeSet | null {
     codes.set(id, prefix);
   }
   return {
-    lists,
     codes: layered(base.codes, codes),
     prefixes: layered(base.prefixes, prefixes),
   };
@@ -140,17 +154,55 @@ function codeSet(p: Project, kind: ItemKind): CodeSet {
   let set: CodeSet | null = null;
   for (const base of recent[kind]) {
     const baseSet = cache.get(base)?.[kind];
-    if (baseSet !== undefined) set = deriveCodes(baseSet, lists);
+    if (baseSet !== undefined) set = deriveCodes(baseSet, itemLists(base, kind), lists);
     if (set !== null) break;
   }
   set ??= {
-    lists,
     codes: shortCodesFor(idsOf(p, kind)),
     prefixes: prefixCounts(lists),
   };
   slot[kind] = set;
   recent[kind] = [p, ...recent[kind]].slice(0, RECENT_CODES);
   return set;
+}
+
+/**
+ * Short code of the marking `id` that `project` added to `before`, which must be what a creation returns: `before`'s
+ * markings plus that one marking, and the same arrows. The codes derive from `before`'s without comparing the marking
+ * lists item by item (O(1) instead of O(project) for each creation of a batch); any other pair of versions, or an id that
+ * shares its first 8 characters with another, takes the general path of `shortCode`.
+ */
+export function shortCodeAfterAppend(
+  before: Project,
+  project: Project,
+  id: string,
+): string {
+  const set = appendedCodeSet(before, project, id);
+  if (set === null) return shortCode(project, 'm', id);
+  const slot = cache.get(project) ?? {};
+  slot.m = set;
+  cache.set(project, slot);
+  recent.m = [project, ...recent.m].slice(0, RECENT_CODES);
+  return set.codes.get(id) as string;
+}
+
+/** Whether `project` is `before` plus the marking `id` added last: the arrays are checked at their ends, which stand for the rest (a creation copies the list). */
+function isAppendOf(before: Project, project: Project, id: string): boolean {
+  const n = before.markings.length;
+  return (
+    project.arrows === before.arrows &&
+    project.markings.length === n + 1 &&
+    project.markings[n]?.id === id &&
+    project.markings[0] === before.markings[0] &&
+    project.markings[n - 1] === before.markings[n - 1]
+  );
+}
+
+/** The marking codes of `project` derived from `before`'s, or `null` when the pair is not the append of `id` or `id` has no code of its own. */
+function appendedCodeSet(before: Project, project: Project, id: string): CodeSet | null {
+  const base = cache.get(before)?.m;
+  if (base === undefined || cache.get(project)?.m !== undefined) return null;
+  return isAppendOf(before, project, id) ? withAdded(base, [id]) : null;
 }
 
 /**
@@ -172,11 +224,14 @@ const UUID_FORM = /^(.{8})(.{4})(.{4})(.{4})(.{12})$/;
 
 /** The id of the kind that `code` (normalized) is exactly, as it is, or in the form of an uuid; `undefined` if none. */
 function exactId(p: Project, kind: ItemKind, code: string): string | undefined {
-  const index = projectIndex(p);
+  // The containers are shared by every version of a batch of plain creations: no index per version for them.
+  const index = kind === 'i' ? null : projectIndex(p);
   const has = (id: string) =>
-    kind === 'm'
-      ? index.markings.has(id) || index.arrows.has(id)
-      : (kind === 'i' ? index.containers : index.annotations).has(id);
+    index === null
+      ? sharedIds(p.containers).has(id)
+      : kind === 'm'
+        ? index.markings.has(id) || index.arrows.has(id)
+        : index.annotations.has(id);
   if (has(code)) return code;
   const uuid = code.length === 32 ? UUID_FORM.exec(code)?.slice(1).join('-') : undefined;
   return uuid !== undefined && has(uuid) ? uuid : undefined;
