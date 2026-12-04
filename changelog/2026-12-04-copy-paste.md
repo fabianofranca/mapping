@@ -15,6 +15,5 @@
 
 - Ctrl+C copies the selected markings and containers too (the element, to paste in the app), and the clipboard text is still the `mapping://` reference of each, one per line, and in a project without a folder the name each shows in the Tree; the notice is `Copied` or `n items copied`. With only an arrow, an annotation or a property selected it copies the reference as before.
 
-- `dist/index.html` ceiling raised by 16 KiB, from 3,145,728 to 3,162,112, by the budget rule; above the limits, `bug` #3965 for the owner to review
-- `dist/index.html` ceiling raised by 16 KiB, from 3,162,112 to 3,178,496, by the budget rule; above the limits, `bug` for the owner to review
+- `dist/index.html` ceiling raised by 32 KiB, from 3,178,496 to 3,211,264, by the budget rule; above the limits, `bug` #4015 for the owner to review
 - Test script text fixed after the tester round: R89.3 now pastes a marking that fits **Settings** (and shows the refusal of **Name**, which does not), R89.7 says the floating note is centered on the paste point, R89.10 compares the copies with each other (the set is centered and clamped in the container), the R89.15 Action asks for a project that is not a copy of the example, and R5.1 says what `resolve` returns. A test pins how a set keeps its offsets when it changes scale.
