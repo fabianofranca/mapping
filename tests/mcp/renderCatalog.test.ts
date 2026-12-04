@@ -239,11 +239,12 @@ describe('the drawing mode (decision 19)', () => {
   });
 
   it('an entry or an axis the library does not declare lists its axes', async () => {
-    for (const drawingMode of [
+    const undeclared: DrawingModeInput[] = [
       'sepia',
       { theme: 'sepia' },
       { contrast: 'high' },
-    ] as const) {
+    ];
+    for (const drawingMode of undeclared) {
       const error = await failure({ path: 'specializations/ui', drawingMode });
       expect(error.code).toBe('invalid-arguments');
       expect(error.details.drawingAxes).toEqual({ theme: ['light', 'dark'] });
