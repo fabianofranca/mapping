@@ -35,6 +35,8 @@ describe('formatScreens with the real SDUI plugin', () => {
     const screen = result.screen!;
     expect([screen.width, screen.height]).toEqual([412, 917]);
     expect(screen.name).toBe('Home');
+    // The screen carries the classes its container has in the library's own specialization (stage #2473, SC1).
+    expect(screen.classes).toEqual({ window: 'compact' });
     const byId = new Map(screen.instances.map((i) => [i.id, i]));
     const columns = screen.instances.filter((i) => i.typeId === 'sdui-column');
     const [content, bottomBar] = columns;

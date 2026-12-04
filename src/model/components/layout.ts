@@ -59,6 +59,12 @@ import {
   resolveWeight,
   resolveWeightLimits,
 } from './sizing';
+import {
+  type InstanceContainer,
+  screenClasses,
+  screenContainer,
+  withContainer,
+} from './container';
 import { flowExtent, shareByWeight } from './flexShare';
 import type { Library } from './library';
 import type { Instance, Screen } from './screen';
@@ -128,6 +134,16 @@ export interface LayoutScreen {
    * content area (the `padding` stays physical), as in the component engine.
    */
   readonly direction?: Direction;
+  /**
+   * The chosen container classes of the screen (set id → class id, stage #2473): a computed set takes its class from
+   * the size, a chosen one takes it from here when the library declares it (`screenClasses`).
+   */
+  readonly classes?: Readonly<Record<string, string>>;
+  /**
+   * `screen` (default): the screen is its own container and `$container.*` reads its size and classes; `none`: no
+   * container is passed (the Catalog preview and the drawing proof, decision 17 of #1901) and `Screen.classes` is absent.
+   */
+  readonly container?: 'screen' | 'none';
   readonly width: number;
   readonly height: number;
   readonly background: string;
@@ -360,6 +376,40 @@ function rtlKey(direction: Direction): { direction?: 'rtl' } {
   return direction === 'rtl' ? { direction } : {};
 }
 
+/**
+ * The screen as its own container (decisions 1 and 6 of #2473), computed once per screen: its classes in the library's
+ * sets and the `InstanceContainer` every call receives. With `container: 'none'` there is neither.
+ */
+function containerOf(
+  input: LayoutScreen,
+  library: Library,
+): {
+  readonly container: InstanceContainer | undefined;
+  /** `{ container }` for the engine options; empty without a container. */
+  readonly engineKey: { container?: InstanceContainer };
+  /** `{ classes }` for the resulting `Screen`, only when non-empty. */
+  readonly screenKey: { classes?: Readonly<Record<string, string>> };
+} {
+  if (input.container === 'none')
+    return { container: undefined, engineKey: {}, screenKey: {} };
+  const classes = screenClasses(
+    library.containerClasses ?? [],
+    input.width,
+    input.height,
+    input.classes,
+  );
+  const container = screenContainer({
+    width: input.width,
+    height: input.height,
+    classes,
+  });
+  return {
+    container,
+    engineKey: { container },
+    screenKey: Object.keys(classes).length === 0 ? {} : { classes },
+  };
+}
+
 export function layoutScreen(
   input: LayoutScreen,
   library: Library,
@@ -370,8 +420,13 @@ export function layoutScreen(
     messageSet.add(code, params);
   const types = new Map(library.types.map((t) => [t.id, t]));
   const direction: Direction = input.direction ?? 'ltr';
-  /** The engine options common to every instance of this screen (the direction, above all). */
-  const engine = { measure, ...rtlKey(direction) } as const;
+  const { container, engineKey, screenKey } = containerOf(input, library);
+  /** The engine options common to every instance of this screen (the direction and the container). */
+  const engine = {
+    measure,
+    ...rtlKey(direction),
+    ...engineKey,
+  } as const;
 
   // --- preparation: type, component, slot and layout of each node --------------------------
 
@@ -394,12 +449,13 @@ export function layoutScreen(
    * fixes its own); no anchor: the screen has no geometry between the instances (decision 6 of #1893).
    */
   const resolveRoot = (component: ComponentFile, node: LayoutNode) => {
-    const sizing = resolveSizing(component, node.values, undefined, { direction });
-    const resolved = resolveWeight(component, node.values, undefined, { direction });
+    const reserved = { direction, container };
+    const sizing = resolveSizing(component, node.values, undefined, reserved);
+    const resolved = resolveWeight(component, node.values, undefined, reserved);
     for (const m of [...sizing.messages, ...resolved.messages])
       warn(m.code as ModelMessageTemplateCode, m.params);
     const limitsOf = (axis: Axis) =>
-      resolveWeightLimits(component, node.values, axis, undefined, { direction });
+      resolveWeightLimits(component, node.values, axis, undefined, reserved);
     const limits =
       resolved.weight === undefined
         ? undefined
@@ -432,7 +488,11 @@ export function layoutScreen(
       groups: slots.map((slot) => ({
         slot,
         key: slotKey(slot),
-        layout: resolveSlotLayout(slot, node.values, component.formatVersion),
+        layout: resolveSlotLayout(
+          slot,
+          withContainer(node.values, container),
+          component.formatVersion,
+        ),
         kids: kidsOf.get(slotKey(slot)) ?? [],
       })),
       sizing,
@@ -1226,6 +1286,7 @@ export function layoutScreen(
       height: input.height,
       background: input.background,
       ...rtlKey(direction),
+      ...screenKey,
       instances,
     },
     warnings: textsOf(messages),
