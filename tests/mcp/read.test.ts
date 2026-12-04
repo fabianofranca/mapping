@@ -1098,6 +1098,7 @@ describe('resources and instructions', () => {
       'get_project',
       'get_proposal',
       'get_proposal_review',
+      'get_reference_file',
       'get_specialization',
       'get_thread',
       'get_tree',
@@ -1106,6 +1107,7 @@ describe('resources and instructions', () => {
       'list_markings',
       'list_projects',
       'list_proposals',
+      'list_reference_libraries',
       'list_threads',
       'measure_component',
       'open_thread',
@@ -1158,6 +1160,8 @@ describe('resources and instructions', () => {
         'get_proposal',
         'get_proposal_review',
         'get_design_guidance',
+        'list_reference_libraries',
+        'get_reference_file',
       ]),
     );
     expect(mcp.client.getInstructions()).toContain('mapping-docs://AGENT-GUIDE.md');

@@ -6,6 +6,7 @@ import { resolve } from 'node:path';
 import { transform } from 'esbuild';
 import { fontFiles } from './fontFiles.mjs';
 import { harfbuzzSourceFilter, patchHarfBuzzSource } from './harfbuzzFiles.mjs';
+import { buildReferenceArchive, referenceSourceFiles } from './referenceLibraryFiles.mjs';
 import { wasmFiles } from './wasmFiles.mjs';
 
 // `import bytes from 'wasm:<codec>'` embeds the bytes of the image codec's WebAssembly module
@@ -42,6 +43,25 @@ const fontModules = {
       contents: await readFile(args.path),
       loader: 'binary',
       watchFiles: [args.path],
+    }));
+  },
+};
+
+// `import bytes from 'reference:archive'` embeds the gzip archive of the reference libraries (stage #2861,
+// `mcp/referenceLibraryFiles.mjs`): the official libraries and the examples, read through `list_reference_libraries`
+// and `get_reference_file`. It is built here from the sources of the repository and never stored.
+const repositoryRoot = resolve(import.meta.dirname, '..');
+const referenceArchive = {
+  name: 'reference-archive',
+  setup(esbuild) {
+    esbuild.onResolve({ filter: /^reference:archive$/ }, (args) => ({
+      path: args.path,
+      namespace: 'reference-archive',
+    }));
+    esbuild.onLoad({ filter: /.*/, namespace: 'reference-archive' }, () => ({
+      contents: buildReferenceArchive(repositoryRoot),
+      loader: 'binary',
+      watchFiles: referenceSourceFiles(repositoryRoot),
     }));
   },
 };
@@ -101,6 +121,7 @@ export const mcpPlugins = [
   rawText,
   wasmModules,
   fontModules,
+  referenceArchive,
   quickJsVariant,
   harfbuzzModule,
 ];

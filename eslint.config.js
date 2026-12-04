@@ -246,7 +246,7 @@ const mcpWriterImports = ['node:fs', 'node:fs/promises', 'fs', 'fs/promises'].ma
     name,
     importNames: [...fsWriters, ...fsWriters.map((fn) => `${fn}Sync`)],
     message:
-      'mcp/ only writes in paths.ts, createProject.ts, proposalStore.ts and threadStore.ts (the mapping.json belongs to the app).',
+      'mcp/ only writes in paths.ts, createProject.ts, proposalStore.ts, threadStore.ts and libraryInstall.ts (the mapping.json belongs to the app).',
   }),
 );
 
@@ -510,6 +510,7 @@ export default tseslint.config(
       'mcp/createProject.ts',
       'mcp/proposalStore.ts',
       'mcp/threadStore.ts',
+      'mcp/libraryInstall.ts',
       'mcp/build.mjs',
     ],
     rules: {

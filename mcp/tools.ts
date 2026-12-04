@@ -48,6 +48,12 @@ import { measureComponent } from './measureComponent';
 import { importIcons } from './iconImport';
 import { listPackageFiles, validateLibraryTool } from './library';
 import { exportFormat } from './formatTools';
+import {
+  DEFAULT_PAGE_LINES,
+  MAX_PAGE_LINES,
+  getReferenceFile,
+  listReferenceLibraries,
+} from './referenceLibraries';
 import { pluginIssues } from './pluginChecks';
 import { planLibraryUpdate } from './libraryUpdate';
 import { planSignatureImportTool } from './signatureImport';
@@ -1478,13 +1484,74 @@ export function registerTools(
       .describe(
         'Alternative to project + specId: the package folder or the specialization file inside it.',
       ),
+    reference: z
+      .string()
+      .optional()
+      .describe(
+        'Alternative to project + specId and to path: the id of a reference library embedded in the server (see list_reference_libraries), e.g. `material3-compose`.',
+      ),
   };
+
+  server.registerTool(
+    'list_reference_libraries',
+    {
+      description:
+        "The reference libraries embedded in the server, to read as examples when you write a specialization (no project, no install, no repository needed): `notes`, `kotlin` and `material3-compose` (`kind` `official`) and the example libraries (`kind` `example`, one feature each; `sdui` is a single-file specialization). Per library: `id`, `kind`, `name`, `version`, `formatVersion`, `description`, `shows` (what it demonstrates), `installable` (only `kotlin` and `material3-compose` can be installed in a workspace by `setup.sh --libraries`), `fileCount` and `bytes`. With `id`, that library with its `files` (`path`, `bytes`, `binary`). Read a file with get_reference_file. They are examples to copy the style from; versions are the release's. Read-only.",
+      inputSchema: {
+        id: z
+          .string()
+          .optional()
+          .describe(
+            'Id of a reference library (e.g. `material3-compose`): answers with its files. Omit it to list them all.',
+          ),
+      },
+      annotations: READ_ONLY,
+    },
+    (args) => respond(async () => listReferenceLibraries(args)),
+  );
+
+  server.registerTool(
+    'get_reference_file',
+    {
+      description:
+        'The raw text of a file of a reference library (see list_reference_libraries), in pages of lines: `offset` (line index, default 0) and `limit` (default 400, at most 2000). Answers `id`, `version`, `path`, `bytes`, `totalLines`, `offset`, `lines` (in this page), `text` and `nextOffset` (`null` on the last page; an `offset` past the end gives an empty `text`): the pages put back together are the file, byte for byte. A binary file (a font or an image) is not served: it answers `binary: true`, `mediaType`, `bytes` and `text: null`. A `path` with `..`, a leading `/`, `\\` or NUL is `invalid-arguments`; one that is not in the library is `not-found`. Read-only.',
+      inputSchema: {
+        id: z
+          .string()
+          .min(1)
+          .describe('Id of the reference library, see list_reference_libraries.'),
+        path: z
+          .string()
+          .min(1)
+          .describe(
+            'Path of the file inside the library, with `/` (e.g. `material3-compose.spec.json` or `docs/button.md`).',
+          ),
+        offset: z
+          .number()
+          .int()
+          .min(0)
+          .optional()
+          .describe('Index of the first line to return (default 0).'),
+        limit: z
+          .number()
+          .int()
+          .min(1)
+          .max(MAX_PAGE_LINES)
+          .optional()
+          .describe(
+            `Lines per page (default ${DEFAULT_PAGE_LINES}, at most ${MAX_PAGE_LINES}).`,
+          ),
+      },
+      annotations: READ_ONLY,
+    },
+    (args) => respond(async () => getReferenceFile(args)),
+  );
 
   server.registerTool(
     'list_components',
     {
       description:
-        'The components of a library (formatVersion 4): per annotation type with a component, `type`, `name`, `layer`, `size` and `minSize` (px), whether it has a document (`hasDoc`) and how many examples. Provide `project` + `specId` (the applied copy) or the package `path`. Read-only.',
+        'The components of a library (formatVersion 4): per annotation type with a component, `type`, `name`, `layer`, `size` and `minSize` (px), whether it has a document (`hasDoc`) and how many examples. Provide `project` + `specId` (the applied copy), the package `path` or a `reference` (a reference library, see list_reference_libraries); exactly one. Read-only.',
       inputSchema: packageArgs,
       annotations: READ_ONLY,
     },
@@ -1495,7 +1562,7 @@ export function registerTools(
     'get_component',
     {
       description:
-        "Everything about a library type for building screens with it: the markdown document (`doc`), the fields (key, label, type, required, options, default, description), the named examples (values, or system + file with the JSON of the external example when small), `code` (the instantiation code per platform: `symbol` and `definition`, with the `url` and `ref` of the specialization's `repo` and, with `project`, the `localFile` from the local clone), `sources` and the component JSON (`component`). `type` is the id (or the name) of the type. A type without a component or document: response with `hasComponent: false` and `hint`. Provide `project` + `specId` or the package `path`. A document in an external repository (`doc` object, formatVersion 11): with `project`, the server reads the `.md` from the repository clone (the project's `docRepos[<id>].localPath`, see set_doc_repo), inside the client's working directory, and returns the text in `doc`; without a clone, without the file or outside the working directory, `doc` is `null` and `docExternal` carries `{ repo, path, url, localFile, exists }` (the `url` comes from the repository's `urlTemplate`, or is `null`) plus a `hint`. Read-only.",
+        "Everything about a library type for building screens with it: the markdown document (`doc`), the fields (key, label, type, required, options, default, description), the named examples (values, or system + file with the JSON of the external example when small), `code` (the instantiation code per platform: `symbol` and `definition`, with the `url` and `ref` of the specialization's `repo` and, with `project`, the `localFile` from the local clone), `sources` and the component JSON (`component`). `type` is the id (or the name) of the type. A type without a component or document: response with `hasComponent: false` and `hint`. Provide `project` + `specId`, the package `path` or a `reference` (exactly one; a reference has no project, so no `localFile`). A document in an external repository (`doc` object, formatVersion 11): with `project`, the server reads the `.md` from the repository clone (the project's `docRepos[<id>].localPath`, see set_doc_repo), inside the client's working directory, and returns the text in `doc`; without a clone, without the file or outside the working directory, `doc` is `null` and `docExternal` carries `{ repo, path, url, localFile, exists }` (the `url` comes from the repository's `urlTemplate`, or is `null`) plus a `hint`. Read-only.",
       inputSchema: {
         ...packageArgs,
         type: z
@@ -1511,7 +1578,7 @@ export function registerTools(
     'get_library_document',
     {
       description:
-        "A general document of a library (formatVersion 21: `documents` at the root of the specialization, listed by get_specialization with `id`, `name` and `doc`): conventions, glossary, rules that belong to no single type. Read it before mapping with the library or extending it. `document` is the id. Returns `{ spec, id, name, doc, path }`: a package `.md` comes from the package (`path` is its path); a document in an external repository (`{ repo, path }`) is read, with `project`, from the repository clone (the project's `docRepos[<id>].localPath`, see set_doc_repo) inside the client's working directory, and then `repo`, `url` (from the `urlTemplate`, or `null`), `localFile` and `exists` come too. Without a clone, without the file or outside the working directory `doc` is `null` and the `hint` says what to do; a file above 1 MB is not read (`tooLarge: true`). An unknown id fails with `not-found` and the ids in `details.available`. Provide `project` + `specId` (the applied copy) or the package `path`. Read-only.",
+        "A general document of a library (formatVersion 21: `documents` at the root of the specialization, listed by get_specialization with `id`, `name` and `doc`): conventions, glossary, rules that belong to no single type. Read it before mapping with the library or extending it. `document` is the id. Returns `{ spec, id, name, doc, path }`: a package `.md` comes from the package (`path` is its path); a document in an external repository (`{ repo, path }`) is read, with `project`, from the repository clone (the project's `docRepos[<id>].localPath`, see set_doc_repo) inside the client's working directory, and then `repo`, `url` (from the `urlTemplate`, or `null`), `localFile` and `exists` come too. Without a clone, without the file or outside the working directory `doc` is `null` and the `hint` says what to do; a file above 1 MB is not read (`tooLarge: true`). An unknown id fails with `not-found` and the ids in `details.available`. Provide `project` + `specId` (the applied copy), the package `path` or a `reference` (exactly one). Read-only.",
       inputSchema: {
         ...packageArgs,
         document: z

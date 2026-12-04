@@ -8,3 +8,6 @@ Thumbs.db
 
 # Read-only scratch folder for temporary batches (operationsFile) and exported images.
 scratch/
+
+# Copies `setup.sh --libraries-replace` sets aside when it replaces an official library you changed.
+.mapping-backup/
