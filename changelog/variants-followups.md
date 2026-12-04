@@ -1,0 +1,5 @@
+# Variants follow-ups: load, review text, CSS roles — [Não lançado] (épico `epic/variants-followups`, PR #0, MCP 0.97.1, schema unchanged)
+
+## Adicionado
+
+- Records opened with the epic; each phase adds its own item.
