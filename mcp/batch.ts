@@ -68,6 +68,7 @@ import {
   EMPTY_CATALOG,
   fitToMaterialization,
   layoutAfterOperationSteps,
+  layoutAllAfterOperationSteps,
   snapToAnchor,
   markingAnchorDefaults,
   componentTypes,
@@ -165,7 +166,14 @@ import {
   type SpecInput,
 } from './library';
 import { MAX_BASE64_LENGTH, MIME, detectFormat } from './image/formats';
-import { builtinFontBook, measurerFor } from './image/textMeasurer';
+import { builtinFontBook, measurerFor, type FontBook } from './image/textMeasurer';
+import {
+  buildPreviewFonts,
+  carriedPackageDirs,
+  declaresFonts,
+  inCarriedPackage,
+  type FontReader,
+} from './previewFonts';
 import { prepareImage } from './imagePrepare';
 import { isBlindOperation } from './batchLayoutFlush';
 import { Refs } from './items';
@@ -183,7 +191,7 @@ import {
 } from './formatTools';
 import { containerClassIssueView } from './views';
 import type { Operation } from './operations';
-import type { LoadedProject } from './projects';
+import { MAX_FONT_BYTES, type LoadedProject } from './projects';
 
 // The `plan_changes` batch: applies the operations in order on a copy of the project, always through
 // the pure functions of `src/model/` (which enforce invariants, locks, specializations and links).
@@ -205,6 +213,12 @@ export interface BatchIo {
    * fails with `plugin-failed`); the files a batch itself brings are looked up first.
    */
   readProjectText?(path: string): Promise<string | null>;
+  /**
+   * Reads a font file of a library by its path in the project (`specs/<id>/fonts/a.woff`): where the package is read
+   * when the batch itself does not carry it (stage #2966, decision 5). `prepareBatch` reads the proposal folder
+   * (`PrepareOptions.packagePath`) and then the project copy. Absent = only the files the batch carries.
+   */
+  readPackageBytes?(path: string): Promise<Uint8Array | null>;
   /** Files that already exist in `images/` on disk (`images/…`), so they are not overwritten. */
   readonly takenImageFiles: ReadonlySet<string>;
   /**
@@ -281,6 +295,11 @@ export interface BatchResult {
   readonly invariantIssues: readonly string[];
   /** Component catalog after the batch (with the specializations it applied, updated or removed). */
   readonly catalog: ComponentCatalog;
+  /**
+   * The font book the batch ends with when a library step changed it (stage #2966, decision 7): the report measures
+   * with it. Absent = the book the batch started with.
+   */
+  readonly fonts?: FontBook;
 }
 
 /** What an `import_format` step updated and the warnings of its plugin. */
@@ -457,6 +476,12 @@ function previousCopy(
   return getSpecialization(p, spec.id)?.spec ?? undefined;
 }
 
+/** Whether the library `specId` of `project` declares a non-empty `fonts`. */
+function libraryDeclaresFonts(project: Project, specId: string): boolean {
+  const applied = getSpecialization(project, specId);
+  return applied !== null && declaresFonts(applied);
+}
+
 class Batch {
   private p: Project;
   /**
@@ -502,8 +527,20 @@ class Batch {
    * specializations that the batch itself applies, updates or removes.
    */
   private catalog: ComponentCatalog;
-  /** Measures text like the server's drawing: embedded font and, if any, the library's `fonts`. */
-  private readonly measurer: TextMeasurer;
+  /**
+   * Measures text like the server's drawing: embedded font and, if any, the library's `fonts`. A library step that changes
+   * what the text measures replaces it (stage #2966, decision 5).
+   */
+  private measurer: TextMeasurer;
+  /**
+   * The measurer `laidOut` was laid out with (stage #2966, decision 6): the start one, and `measurer` whenever a flush
+   * sets `laidOut`. A flush with another measurer lays out every tree: the delta compares projects, not font books.
+   */
+  private laidOutMeasurer: TextMeasurer;
+  /** The font book the batch ends with, set by the library step that changed it (`BatchResult.fonts`). */
+  private fonts: FontBook | undefined;
+  /** The content key of the book `measurer` was built from; computed from the start project at the first library step with fonts. */
+  private fontsKey: string | undefined;
 
   constructor(
     private readonly loaded: LoadedProject,
@@ -514,6 +551,7 @@ class Batch {
     this.catalog = loaded.catalog ?? EMPTY_CATALOG;
     this.laidOutCatalog = this.catalog;
     this.measurer = measurerFor(loaded.fonts ?? builtinFontBook());
+    this.laidOutMeasurer = this.measurer;
   }
 
   private refs(p: Project = this.p): Refs {
@@ -545,6 +583,7 @@ class Batch {
         // An operation that may read the geometry of a materialized tree finds the pending trees laid out.
         if (!isBlindOperation(op, (ref) => this.isObservationMarking(ref)))
           await this.layOutPending();
+        const projectBefore = this.p;
         const step = await this.apply(op);
         this.checkRowAliases(step, [alias, secondAlias]);
         this.p = step.project;
@@ -593,6 +632,7 @@ class Batch {
         for (const [file, data] of step.imageFiles ?? []) this.imageFiles.set(file, data);
         this.takePackage(index, step);
         this.refreshCatalog(op, step);
+        await this.refreshFonts(op, projectBefore, step);
         // The continuous layout (stage #3136, decision 10) at the batch's flushes (stage #3560): the trees this
         // operation touched wait for the next flush, or are laid out now in the test-only `layoutEach` mode.
         if (this.io.layoutEach === true) await this.layOutPending();
@@ -636,6 +676,7 @@ class Batch {
       formatImports: this.formatImports,
       invariantIssues,
       catalog: this.catalog,
+      ...(this.fonts === undefined ? {} : { fonts: this.fonts }),
     };
   }
 
@@ -660,19 +701,30 @@ class Batch {
    * flush, with the batch's current catalog, through the same function as the per-operation layout (a delta of the
    * two projects by identity). The same project when nothing is pending. It passes the catalog of the last flush
    * (`laidOutCatalog`), so a library the batch updated lays out only the trees whose inputs changed (stage #3883).
+   * When the measurer changed since the last flush (a library step changed the fonts), every tree is laid out (stage #2966).
    */
   private async layOutPending(): Promise<void> {
-    if (this.p === this.laidOut) return;
+    const measurerChanged = this.measurer !== this.laidOutMeasurer;
+    if (this.p === this.laidOut && !measurerChanged) return;
     try {
       // One tree at a time: between two of them the batch gives the event loop back and checks for a cancellation.
-      const steps = layoutAfterOperationSteps(
-        this.laidOut,
-        this.p,
-        this.catalog,
-        this.measurer,
-        true,
-        this.laidOutCatalog,
-      );
+      const steps = measurerChanged
+        ? layoutAllAfterOperationSteps(
+            this.laidOut,
+            this.p,
+            this.catalog,
+            this.measurer,
+            true,
+            this.laidOutMeasurer,
+          )
+        : layoutAfterOperationSteps(
+            this.laidOut,
+            this.p,
+            this.catalog,
+            this.measurer,
+            true,
+            this.laidOutCatalog,
+          );
       for (;;) {
         await checkpoint(this.io.signal);
         const next = steps.next();
@@ -689,6 +741,7 @@ class Batch {
     }
     this.laidOut = this.p;
     this.laidOutCatalog = this.catalog;
+    this.laidOutMeasurer = this.measurer;
   }
 
   /**
@@ -759,6 +812,51 @@ class Batch {
         this.packageFiles,
       );
     }
+  }
+
+  /** Reads a font of a library: the batch's package files (by the final path) first, then the io's reader. */
+  private readonly readFont: FontReader = async (path) => {
+    const given = this.packageFiles.get(path);
+    if (given !== undefined) return given.byteLength > MAX_FONT_BYTES ? null : given;
+    // A package the batch carries is read only from the batch: a font its new version dropped is not there.
+    if (inCarriedPackage(carriedPackageDirs(this.packageFiles.keys()), path)) return null;
+    return (await this.io.readPackageBytes?.(path)) ?? null;
+  };
+
+  /**
+   * After an `apply_specialization`, `update_specialization` or `remove_specialization` of a library that declares
+   * `fonts` before or after the step (stage #2966, decision 5): builds the font book of the project at that step and,
+   * when its content key differs from the current one, replaces the measurer, so the operations that follow
+   * (`fit_marking`, `arrange_marking`, a `create_marking` without `rect`) measure with the library's fonts. A step that
+   * leaves the font files as they were keeps the measurer, and with it the delta layout of the flush.
+   */
+  private async refreshFonts(op: Operation, before: Project, step: Step): Promise<void> {
+    if (
+      op.op !== 'apply_specialization' &&
+      op.op !== 'update_specialization' &&
+      op.op !== 'remove_specialization'
+    ) {
+      return;
+    }
+    const specId = op.op === 'remove_specialization' ? op.specId : step.specId;
+    if (specId === undefined) return;
+    if (
+      !libraryDeclaresFonts(before, specId) &&
+      !libraryDeclaresFonts(step.project, specId)
+    )
+      return;
+    // The start key reads the project as it was when the batch began (never the files this batch carries).
+    this.fontsKey ??= (
+      await buildPreviewFonts(
+        this.loaded.project,
+        async (path) => (await this.io.readPackageBytes?.(path)) ?? null,
+      )
+    ).key;
+    const next = await buildPreviewFonts(step.project, this.readFont);
+    if (next.key === this.fontsKey) return;
+    this.fontsKey = next.key;
+    this.fonts = next.book;
+    this.measurer = measurerFor(next.book);
   }
 
   /**

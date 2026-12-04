@@ -13,7 +13,7 @@ import {
 } from '../model';
 import { canFitMarking, fitMarking } from './fit';
 import { CiteItem } from './CiteMenuItems';
-import { CopyMenuItems } from './CopyActions';
+import { CopyMenuItems, PasteMenuItem } from './CopyActions';
 import { canReadClipboard } from '../utils/clipboard';
 import { Button } from './controls';
 import { useEditor } from './EditorContext';
@@ -322,7 +322,8 @@ export function CanvasContextMenu({
       selectable ||
       arrowId !== null ||
       wrappable ||
-      commentable
+      commentable ||
+      (menu.target === null && structural)
     )
   ) {
     return null;
@@ -336,6 +337,21 @@ export function CanvasContextMenu({
       onKeyDown={moveFocus}
       onContextMenu={(e) => e.preventDefault()}
     >
+      {menu.target === null && (
+        <div class="menu-items">
+          <PasteMenuItem
+            target={() => ({
+              kind: 'canvas',
+              pageId: editor.session.page.openId(),
+              point: editor.canvas.current?.canvasPointAt(menu.x, menu.y) ?? {
+                x: 0,
+                y: 0,
+              },
+            })}
+            close={close}
+          />
+        </div>
+      )}
       {copyTarget && (
         <CopyMenuItems
           target={copyTarget}
