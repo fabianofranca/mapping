@@ -492,9 +492,13 @@ describe('skill supervisionar-fila: the switch through the spawner (stage #4010,
 
   it('`SPAWNED supervisor` cancels the wake-up and goes to steps 4 and 5 (decision 18)', () => {
     expect(spawnerBlock()).toContain('`SPAWNED supervisor <n>: <id>`');
-    expect(spawnerBlock()).toContain('registered spawner');
-    expect(spawnerBlock()).toContain('`cancel-wakeup`');
-    expect(spawnerBlock()).toContain('steps 4 (the `effort_level` check) and 5');
+    expect(spawnerBlock()).toContain('from the registered spawner');
+    expect(spawnerBlock()).toContain(
+      'a `SPAWNED` from another sender, or for another `<n>`',
+    );
+    expect(spawnerBlock()).toContain('`cancel-wakeup` and go to steps 4');
+    expect(spawnerBlock()).toContain('`model` is `claude-opus-5-5`');
+    expect(spawnerBlock()).toContain('steps 4 (the `effort_level` check');
   });
 
   it('a refusal or 15 min without an answer take steps 1 and 3, the lineage check only there (decision 18)', () => {
@@ -505,6 +509,21 @@ describe('skill supervisionar-fila: the switch through the spawner (stage #4010,
     );
     expect(oldSession()).toContain('1. Check the lineage limit');
     expect(oldSession()).toContain('only on the fallback');
+  });
+
+  it('no repeated request, no late answer, no spawner path without `schedule-wakeup` (review of SP3)', () => {
+    expect(spawnerBlock()).toContain('is not repeated by the next measure');
+    expect(spawnerBlock()).toContain(
+      'arrives after the fallback created a successor is not acted on',
+    );
+    expect(spawnerBlock()).toContain(
+      'no `schedule-wakeup` (there would be no 15-min limit)',
+    );
+  });
+
+  it('the `message-session` row names the registered spawner (review of SP3)', () => {
+    const row = SKILL.split('\n').find((l) => l.startsWith('| `message-session`')) ?? '';
+    expect(row).toContain('`roles.spawner`');
   });
 
   it('keeps the switch on return and the existing old-path text unchanged (decisions 18 and 25)', () => {
@@ -519,12 +538,17 @@ describe('skill supervisionar-fila: the switch through the spawner (stage #4010,
   });
 
   it("relays the spawner's context notice to the owner with /session-spawner (decision 19)", () => {
-    expect(switching()).toContain('Spawner <id> above its context limit');
-    expect(switching()).toContain('`notify-owner`');
-    expect(switching()).toContain('Haiku, effort low, Auto');
-    expect(switching()).toContain('`/session-spawner`');
-    expect(switching()).toContain('`spawner` `n` + 1');
-    expect(switching()).toContain('archives the old chat');
+    const notice = between(
+      switching(),
+      "**The spawner's context notice**",
+      '**In the old session**',
+    );
+    expect(notice).toContain('Spawner <id> above its context limit');
+    expect(notice).toContain('with `notify-owner`');
+    expect(notice).toContain('Haiku, effort low, Auto');
+    expect(notice).toContain('`/session-spawner`');
+    expect(notice).toContain('`spawner` `n` + 1');
+    expect(notice).toContain('the owner archives the old chat');
   });
 
   it('the `schedule-wakeup` row of the harness mapping names the 15-min wait (decision 20)', () => {
