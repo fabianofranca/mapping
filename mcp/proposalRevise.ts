@@ -4,7 +4,6 @@ import {
   reviseProposal,
   type Change,
   type Proposal,
-  type ProjectContainer,
   type ReviseError,
 } from '../src/model';
 import { batchReport, createdRefs, prepareBatch, readMapping, sha256 } from './changes';
