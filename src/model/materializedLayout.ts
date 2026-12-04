@@ -105,11 +105,7 @@ export function* layoutChangedSteps(
   beforeCatalog?: ComponentCatalog,
 ): LayoutSteps {
   const roots = [
-    ...layoutDelta(
-      before,
-      after,
-      beforeCatalog === undefined ? undefined : { before: beforeCatalog, after: catalog },
-    ),
+    ...layoutDelta(before, after, { before: beforeCatalog, after: catalog }),
   ];
   if (roots.length === 0) return { project: after, warnings: [] };
   const noneOffsets = plainNoneOffsets(before, after, catalog, measure, roots);
@@ -123,7 +119,8 @@ export function* layoutChangedSteps(
  * Lays out only the trees whose inputs changed between `before` (laid out) and `after`, in full: the result
  * equals `layoutTrees(after)` of those trees. With `beforeCatalog` (the catalog `before` was laid out with), a library
  * whose specialization changed lays out only the trees of the types its new version changes (stage #3883); without it,
- * every tree of that library. A child of a plain `none` slot keeps its offset from the slot box
+ * every tree of that library. Either way, a change to a library's `tokens` or `fonts` also lays out the trees of the
+ * other libraries that read them (stage #2966). A child of a plain `none` slot keeps its offset from the slot box
  * (decision 16), read from `before`. The same `Project` when no tree changed.
  */
 export function layoutChanged(
@@ -170,6 +167,31 @@ export function* layoutAfterOperationSteps(
     operationOptions(before, after, catalog, settle),
     beforeCatalog,
   );
+}
+
+/**
+ * The steps of a layout of **every** tree after an operation, for a flush whose measurer changed (stage #2966, decision
+ * 6): the delta (`layoutDelta`) compares projects and catalogs, and a font book is neither, so a batch whose fonts
+ * changed lays out every tree of `after` with the settle options of an operation and the `none` offsets read from
+ * `before` (with `beforeMeasure`, the measurer `before` was laid out with), as `layoutAfterOperationSteps` gives them. One step per tree; the result is the one of `layoutTrees`.
+ */
+export function* layoutAllAfterOperationSteps(
+  before: Project,
+  after: Project,
+  catalog: ComponentCatalog,
+  measure: TextMeasurer,
+  settle = true,
+  beforeMeasure: TextMeasurer = measure,
+): LayoutSteps {
+  if (catalog.size === 0) return { project: after, warnings: [] };
+  const roots = treeRoots(after);
+  if (roots.length === 0) return { project: after, warnings: [] };
+  // The slots of `before` are drawn with the measurer `before` was laid out with, not the new one.
+  const noneOffsets = plainNoneOffsets(before, after, catalog, beforeMeasure, roots);
+  return yield* layoutTreeSteps(after, catalog, measure, roots, {
+    ...operationOptions(before, after, catalog, settle),
+    noneOffsets,
+  });
 }
 
 /**

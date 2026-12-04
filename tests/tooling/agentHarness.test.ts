@@ -212,6 +212,10 @@ function findLeakedTools(text: string): string[] {
   const sanitized = text
     .replaceAll('--fonte get_session', '--fonte <source>')
     .replaceAll(
+      'SPAWN recusado: create_session <short reason>',
+      'SPAWN recusado: <source> <short reason>',
+    )
+    .replaceAll(
       'medida de contexto divergente (aviso <n> mil, get_session <ctx> mil)',
       'medida de contexto divergente (aviso <n> mil, <source> <ctx> mil)',
     );
@@ -297,6 +301,17 @@ describe('portable actions vocabulary and skill mappings (#3442, H3)', () => {
         '`send_message`',
         '`Artifact`',
         '`ArtifactData`',
+      ],
+    },
+    {
+      skillName: 'session-spawner',
+      claudeTools: [
+        '`get_session`',
+        '`set_session_title`',
+        '`create_session`',
+        '`send_message`',
+        '`PushNotification`',
+        '`ToolSearch`',
       ],
     },
     {

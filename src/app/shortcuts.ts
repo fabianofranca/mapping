@@ -25,8 +25,13 @@ export type Shortcut =
   | { readonly kind: 'settings' }
   /** Alt+L: locks or unlocks the selected item. */
   | { readonly kind: 'toggle-lock' }
-  /** Ctrl/Cmd+C: copies the item's reference (outside text fields and with no selected text). */
-  | { readonly kind: 'copy-reference' }
+  /**
+   * Ctrl/Cmd+C: copies the selected markings and containers (and writes their references) or, with an arrow, an
+   * annotation or a property, the reference (outside text fields and with no selected text).
+   */
+  | { readonly kind: 'copy' }
+  /** Ctrl/Cmd+D: duplicates the selection beside itself, without touching the clipboard. */
+  | { readonly kind: 'duplicate' }
   /** Ctrl+Alt+C: copies the selected marking's crop as PNG. */
   | { readonly kind: 'copy-crop' }
   /** Ctrl/Cmd+G: wraps the selection in a new marking (Wrap stage). */
@@ -47,6 +52,9 @@ export const SHORTCUT_LABELS = {
   toggleLock: 'Alt+L',
   newRow: 'Alt+Enter',
   pickRef: 'Ctrl+B',
+  copy: 'Ctrl+C',
+  paste: 'Ctrl+V',
+  duplicate: 'Ctrl+D',
   copyReference: 'Ctrl+C',
   copyCrop: 'Ctrl+Alt+C',
   wrap: 'Ctrl+G',
@@ -155,7 +163,8 @@ function numberOf(e: KeyInfo): number | null {
 /** Ctrl/Cmd keys (without Shift or Alt) that always give the same shortcut. */
 const MOD_KEYS: Readonly<Record<string, Shortcut>> = {
   z: { kind: 'undo' },
-  c: { kind: 'copy-reference' },
+  c: { kind: 'copy' },
+  d: { kind: 'duplicate' },
   e: { kind: 'export' },
   g: { kind: 'wrap' },
   ',': { kind: 'settings' },
@@ -178,7 +187,7 @@ function modShortcut(e: KeyInfo, key: string): Shortcut | null {
  * focused window. Ctrl+Shift+number opens and closes the windows (Alt+number is the extra,
  * turned on by `altNumbers`), Ctrl+Shift+arrows resize them, Alt+↑/↓ moves through the
  * selection, Alt+N creates an annotation in the active layer, Alt+L locks/unlocks the
- * selected item, Ctrl/Cmd+C copies the item's reference, Ctrl/Cmd+G wraps the
+ * selected item, Ctrl/Cmd+C copies the selection and its reference, Ctrl/Cmd+D duplicates it, Ctrl/Cmd+G wraps the
  * selection, Ctrl+Alt+C copies the marking crop and Ctrl+=/−/0 control the zoom.
  */
 export function shortcutFor(e: KeyInfo, altNumbers = true): Shortcut | null {

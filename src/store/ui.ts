@@ -370,6 +370,13 @@ export function showToast(ui: EditorUi, text: string, duration = TOAST_MS): void
   );
 }
 
+/** Hides the short notice on screen now (a progress line whose work is done). */
+export function hideToast(ui: EditorUi): void {
+  clearTimeout(toastTimers.get(ui));
+  toastTimers.delete(ui);
+  ui.toast.value = null;
+}
+
 /** Collapsible sections of Details. */
 export type DetailsSection =
   | {

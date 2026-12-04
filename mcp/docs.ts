@@ -5,6 +5,7 @@ import agentGuide from '../docs/AGENT-GUIDE.md?raw';
 import commentFormat from '../docs/COMMENT-FORMAT.md?raw';
 import componentFormat from '../docs/COMPONENT-FORMAT.md?raw';
 import format from '../docs/FORMAT.md?raw';
+import model from '../docs/MODEL.md?raw';
 import pluginFormat from '../docs/PLUGIN-FORMAT.md?raw';
 import signatureFormat from '../docs/SIGNATURE-FORMAT.md?raw';
 import specFormat from '../docs/SPEC-FORMAT.md?raw';
@@ -20,6 +21,14 @@ export interface DocResource {
 }
 
 export const DOC_RESOURCES: readonly DocResource[] = [
+  {
+    name: 'model',
+    uri: 'mapping-docs://MODEL.md',
+    title: 'Core model',
+    description:
+      'The whole Mapping model on one page, in generic terms: project, container, marking, layer, annotation, proposal; component, instance, property, variant, slot; token and mode; layout; how validation helps; and where each detail is. Read it first.',
+    text: model,
+  },
   {
     name: 'agent-guide',
     uri: 'mapping-docs://AGENT-GUIDE.md',

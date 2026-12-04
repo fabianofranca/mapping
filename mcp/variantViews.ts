@@ -16,8 +16,9 @@ type Json = Record<string, unknown>;
 /** The other containers of the group: reference, name, page and the classes each one has. */
 export function variantRows(refs: Refs, container: ProjectContainer): Json[] {
   const p = refs.project;
+  const { pages } = projectIndex(p);
   return variantsOf(p, container.id).map((v) => {
-    const page = p.pages.find((g) => g.id === v.pageId);
+    const page = pages.get(v.pageId);
     return {
       ref: refs.ref('i', v.id),
       name: v.name,

@@ -233,11 +233,27 @@ describe('editor shortcuts', () => {
 });
 
 describe('copy shortcuts (stage 3a.2)', () => {
-  it('Ctrl+C and Cmd+C copy the reference', () => {
-    expect(shortcutFor(key('c', { ctrl: true }))).toEqual({ kind: 'copy-reference' });
-    expect(shortcutFor(key('c', { meta: true }))).toEqual({ kind: 'copy-reference' });
-    expect(shortcutFor(key('C', { ctrl: true }))).toEqual({ kind: 'copy-reference' });
+  it('Ctrl+C and Cmd+C copy', () => {
+    expect(shortcutFor(key('c', { ctrl: true }))).toEqual({ kind: 'copy' });
+    expect(shortcutFor(key('c', { meta: true }))).toEqual({ kind: 'copy' });
+    expect(shortcutFor(key('C', { ctrl: true }))).toEqual({ kind: 'copy' });
     expect(shortcutFor(key('c'))).toBeNull();
+  });
+
+  it('Ctrl+D and Cmd+D duplicate; Ctrl+V has no shortcut kind (it is the paste event)', () => {
+    expect(shortcutFor(key('d', { ctrl: true }))).toEqual({ kind: 'duplicate' });
+    expect(shortcutFor(key('d', { meta: true }))).toEqual({ kind: 'duplicate' });
+    expect(shortcutFor(key('d'))).toBeNull();
+    expect(shortcutFor(key('v', { ctrl: true }))).toBeNull();
+  });
+
+  it('labels the copy, paste and duplicate keys and keeps the reference one', () => {
+    expect(SHORTCUT_LABELS).toMatchObject({
+      copy: 'Ctrl+C',
+      paste: 'Ctrl+V',
+      duplicate: 'Ctrl+D',
+      copyReference: 'Ctrl+C',
+    });
   });
 
   it('Ctrl+Alt+C copies the crop (by the physical key, because of Option on macOS)', () => {

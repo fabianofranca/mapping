@@ -339,7 +339,7 @@
 .markdown {
   min-width: 0;
   color: var(--color-text);
-  font: var(--t-body);
+  font: var(--t-text);
   overflow-wrap: anywhere;
 }
 
@@ -361,7 +361,7 @@
 .markdown h5,
 .markdown h6 {
   margin: 0;
-  font: var(--t-heading);
+  font: var(--t-text-heading);
 }
 
 .markdown h1 {
@@ -369,7 +369,7 @@
 }
 
 .markdown h2 {
-  font: var(--t-title);
+  font: var(--t-text-title);
 }
 
 .markdown :is(h1, h2, h3, h4, h5, h6):not(:first-child) {
@@ -499,7 +499,7 @@
 
 .perspective-table thead th {
   color: var(--color-text-muted);
-  font: var(--t-small);
+  font: var(--t-text-small);
 }
 
 .perspective-name {
@@ -562,7 +562,7 @@
 
 .page-table thead th {
   color: var(--color-text-muted);
-  font: var(--t-small);
+  font: var(--t-text-small);
 }
 
 .page-name {

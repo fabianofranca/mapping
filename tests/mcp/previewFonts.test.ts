@@ -335,6 +335,20 @@ describe('buildPreviewFonts', () => {
     expect(other.book).not.toBe(same.book);
   });
 
+  it('PreviewFonts.key: the same files give the same key, another font file another one', async () => {
+    const p = await project();
+    const first = await buildPreviewFonts(p, async () => bytes());
+    const again = await buildPreviewFonts(p, async () => bytes());
+    expect(first.key).not.toBe('');
+    expect(again.key).toBe(first.key);
+    const other = await buildPreviewFonts(p, async () =>
+      readFileSync('tests/fixtures/fonts/roboto-latin-400-normal.woff'),
+    );
+    expect(other.key).not.toBe(first.key);
+    // No font read at all: the empty key.
+    expect((await buildPreviewFonts(p, async () => null)).key).toBe('');
+  });
+
   it('keeps at most 8 books (the least recently used goes out)', async () => {
     const p = await project();
     const books = [];

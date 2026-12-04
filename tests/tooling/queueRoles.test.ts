@@ -1,6 +1,6 @@
 // @vitest-environment node
 // Stage #1532, phase FM4 (decisions 7 and 8): the panel records the current session of each role
-// (coordinator and supervisor), the coordinator switch happens above an absolute context limit and only registered ids are
+// (coordinator, supervisor and, since #4010, spawner), the coordinator switch happens above an absolute context limit and only registered ids are
 // archived.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -78,14 +78,54 @@ describe('painel.py role / roles (decision 7)', () => {
     expect(bad.status).toBe(2);
   });
 
-  it('roles prints coordenador and supervisor, or —', () => {
-    expect(run('roles', dir)).toBe('coordenador —\nsupervisor —\n');
+  it('roles prints coordenador, supervisor and spawner, or —', () => {
+    expect(run('roles', dir)).toBe('coordenador —\nsupervisor —\nspawner —\n');
     run('role', dir, 'coordenador', 'session_a');
     run('role', dir, 'coordenador', 'session_b');
     run('role', dir, 'supervisor', 'session_s', 'link=https://x/s');
     expect(run('roles', dir)).toBe(
-      'coordenador 2: session_b\nsupervisor 1: session_s (https://x/s)\n',
+      'coordenador 2: session_b\nsupervisor 1: session_s (https://x/s)\nspawner —\n',
     );
+  });
+
+  it('role spawner writes id, n, at, link and previous; another id adds 1 and keeps previous; the same id changes nothing (#4010)', () => {
+    run('role', dir, 'spawner', 'session_p1', 'link=https://claude.ai/code/session_p1');
+    expect((meta().roles as Record<string, unknown>).spawner).toEqual({
+      id: 'session_p1',
+      n: 1,
+      at: NOW,
+      link: 'https://claude.ai/code/session_p1',
+      previous: '',
+    });
+    expect(run('roles', dir)).toBe(
+      'coordenador —\nsupervisor —\nspawner 1: session_p1 (https://claude.ai/code/session_p1)\n',
+    );
+    const before = readFileSync(path.join(dir, 'meta.json'), 'utf8');
+    const same = run('role', dir, 'spawner', 'session_p1');
+    expect(same).toContain('já é o registrado');
+    expect(readFileSync(path.join(dir, 'meta.json'), 'utf8')).toBe(before);
+    run('role', dir, 'spawner', 'session_p2');
+    expect(
+      (meta().roles as Record<string, Record<string, unknown>>).spawner,
+    ).toMatchObject({ id: 'session_p2', n: 2, link: '', previous: 'session_p1' });
+    expect(run('roles', dir)).toContain('spawner 2: session_p2\n');
+  });
+
+  it('role spawner inside the apply is accepted and written (#4010)', () => {
+    const batch = path.join(dir, 'batch.txt');
+    writeFileSync(batch, 'role spawner session_p1 link=https://x/p\n');
+    const r = runRaw('apply', dir, batch);
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain('alterados: meta.json');
+    expect(
+      (meta().roles as Record<string, Record<string, unknown>>).spawner,
+    ).toMatchObject({ id: 'session_p1', n: 1, link: 'https://x/p' });
+  });
+
+  it('an invalid role exits with code 2 and the message lists the three roles (#4010)', () => {
+    const bad = runRaw('role', dir, 'testador', 'session_x');
+    expect(bad.status).toBe(2);
+    expect(bad.stderr).toContain('coordenador, supervisor, spawner');
   });
 
   it('two consecutive role coordenador give "coordenador 2" in roles', () => {
@@ -155,7 +195,7 @@ describe('painel.py role / roles (decision 7)', () => {
 });
 
 describe('painel.py roles --sessao (stage #1643, SV1, decisions 3 and 4)', () => {
-  const BASE_LINES = 'coordenador 2: session_c2\nsupervisor 2: session_s2\n';
+  const BASE_LINES = 'coordenador 2: session_c2\nsupervisor 2: session_s2\nspawner —\n';
 
   function setMeta(patch: Record<string, unknown>) {
     const file = path.join(dir, 'meta.json');
@@ -205,11 +245,11 @@ describe('painel.py roles --sessao (stage #1643, SV1, decisions 3 and 4)', () =>
 
   it('nova: without roles.supervisor, and also with a panel without roles', () => {
     expect(forSession('session_x')).toBe(
-      'coordenador —\nsupervisor —\nesta sessão: nova (nenhum supervisor registrado)\n',
+      'coordenador —\nsupervisor —\nspawner —\nesta sessão: nova (nenhum supervisor registrado)\n',
     );
     run('role', dir, 'coordenador', 'session_c1');
     expect(forSession('session_x')).toBe(
-      'coordenador 1: session_c1\nsupervisor —\nesta sessão: nova (nenhum supervisor registrado)\n',
+      'coordenador 1: session_c1\nsupervisor —\nspawner —\nesta sessão: nova (nenhum supervisor registrado)\n',
     );
     expect(forSession('session_c1')).toContain('coordenador (não supervisiona)');
     const file = path.join(dir, 'meta.json');
@@ -251,9 +291,25 @@ describe('painel.py roles --sessao (stage #1643, SV1, decisions 3 and 4)', () =>
     }
   });
 
-  it("without --sessao the output is today's, byte by byte", () => {
+  it('without --sessao the output is the three lines, byte by byte', () => {
     registerBoth();
     expect(run('roles', dir)).toBe(BASE_LINES);
+  });
+
+  it('the verdicts stay the same with a registered spawner (#4010)', () => {
+    registerBoth();
+    run('role', dir, 'spawner', 'session_p1', 'link=https://x/p');
+    const lines = `${BASE_LINES.replace('spawner —', 'spawner 1: session_p1 (https://x/p)')}`;
+    expect(forSession('session_s2')).toBe(`${lines}esta sessão: registrada\n`);
+    expect(forSession('session_c2')).toBe(
+      `${lines}esta sessão: coordenador (não supervisiona)\n`,
+    );
+    expect(forSession('session_s1')).toBe(
+      `${lines}esta sessão: antiga (atual: session_s2)\n`,
+    );
+    expect(forSession('session_p1')).toBe(
+      `${lines}esta sessão: sucessora (antecessor: session_s2)\n`,
+    );
   });
 
   it('roles --sessao does not enter the apply and writes nothing', () => {
@@ -313,6 +369,13 @@ describe('implementar-fila: switch above the context limit and one active sessio
     expect(start).toContain('prefix "Fila — coordenador"');
   });
 
+  it('"1. Start" appends " · último da linhagem" to the title when `lineage.depth + 2 > lineage.limit` (#4000)', () => {
+    const start = section(skill, '## 1. Start');
+    expect(start).toMatch(
+      /when `lineage\.depth \+ 2 > lineage\.limit`[^\n]*append " · último da linhagem" to the title/,
+    );
+  });
+
   it('"Panel" describes the previous and the repeated registration; item 4 only asks to register when the roles lack this session (#1628)', () => {
     const panel = section(skill, '## Panel');
     expect(panel).toContain('previous');
@@ -329,6 +392,9 @@ describe('implementar-fila: switch above the context limit and one active sessio
     expect(switching).not.toContain('35%');
     expect(switching).not.toContain('60%');
     expect(switching).toContain('"Fila — coordenador <n> · linhagem <d>/<limit>"');
+    expect(switching).toMatch(
+      /append " · último da linhagem" to the title when `<d> \+ 2 > <limit>`/,
+    );
     expect(switching).toMatch(/<d>[^\n]*`lineage\.depth`[^\n]*plus 1/);
     const newSession = switching.slice(switching.indexOf('**In the new session**'));
     expect(newSession).toContain('role');

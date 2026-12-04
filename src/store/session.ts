@@ -21,6 +21,8 @@ import {
   type FlushResult,
   type SaveStatus,
 } from '../storage/autosave';
+import type { CopyRef, CopySnapshot } from '../model/copySnapshot';
+import type { PasteTarget } from '../model/pasteItems';
 import type { PreparedImage } from '../storage/imageImport';
 import type { LocalPerspectiveStore } from '../storage/localPerspectives';
 import { type FolderCalls, type FolderOp } from '../storage/folderCalls';
@@ -49,7 +51,12 @@ import { libraryInputFiles } from './packageValidation';
 import { createProjectCatalogs, type ProjectCatalogs } from './projectCatalogs';
 import { createLayoutHook } from './layoutHook';
 import { memoizedTextMeasurer, textMeasurer } from './textMeasure';
-import { createProjectStore, type ActionResult, type ProjectStore } from './history';
+import {
+  createProjectStore,
+  type ActionResult,
+  type ProjectStore,
+  type StoreErrorCode,
+} from './history';
 import {
   attachLocalSync,
   carryLocalPerspectives,
@@ -173,6 +180,24 @@ export interface AddImagesResult {
   /** Names of the files that could not be read or written. */
   readonly failed: readonly string[];
 }
+
+/** The progress line of a paste that copies image files (`paste.progress`: "Copying images {current} of {total}…"). */
+export interface PasteProgress {
+  readonly current: number;
+  readonly total: number;
+}
+
+/**
+ * Why a paste or a duplicate pasted nothing: the store's refusal (`read-only`, `principal-only`, or the model's
+ * `locked`, `rect-out-of-image`, `image-overlap`, `spec-missing`…), `image-missing` (a file of the copy could not be
+ * read) or `failed` (a file could not be written; the cause is in Diagnostics).
+ */
+export type PasteError = StoreErrorCode | 'image-missing' | 'failed';
+
+/** The roots a paste or a duplicate created, or why nothing was pasted. */
+export type PasteOutcome =
+  | { readonly ok: true; readonly value: readonly CopyRef[] }
+  | { readonly ok: false; readonly error: PasteError };
 
 export interface AspectChange {
   readonly from: { readonly width: number; readonly height: number };
@@ -336,6 +361,22 @@ export interface ProjectSession {
     file: File,
     confirmAspectChange: (change: AspectChange) => Promise<boolean>,
   ): Promise<ReplaceImageResult>;
+  /**
+   * Pastes the copy (stage #3249, decision 15): for each container it carries, reads the original file (also a deleted
+   * container's, while the session keeps it), reserves a new unique name and writes the copy, reporting
+   * `onProgress`; then the single store action pastes and the session saves at once. Any failure pastes nothing and
+   * removes the files already written. The undo of a paste leaves its files to the orphan cleanup.
+   */
+  pasteItems(
+    snapshot: CopySnapshot,
+    target: PasteTarget,
+    onProgress?: (progress: PasteProgress) => void,
+  ): Promise<PasteOutcome>;
+  /** Duplicates the items beside themselves (decision 12), copying the image files of the containers like `pasteItems`. */
+  duplicateItems(
+    refs: readonly CopyRef[],
+    onProgress?: (progress: PasteProgress) => void,
+  ): Promise<PasteOutcome>;
   readImage(path: string): Promise<Blob | null>;
   /**
    * Writes now whatever is pending (also serves as "try again") and says whether it wrote.
@@ -381,6 +422,11 @@ function safeFileName(name: string): string {
 }
 
 const reportCleanupFailure = (e: unknown) => reportError('session.cleanup', e);
+
+/** The distinct image files of the containers, in order: the ones a paste copies once each. */
+const distinctFiles = (
+  containers: readonly { readonly file: string | null }[],
+): string[] => [...new Set(containers.flatMap((c) => (c.file === null ? [] : [c.file])))];
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
@@ -734,6 +780,85 @@ export function openSession(options: SessionOptions): ProjectSession {
     );
     reservedFiles.add(path);
     return path;
+  };
+  /** An image file's bytes: a deleted container's file is still in the trash while undo can bring it back. */
+  const readStoredImage = async (path: string): Promise<Blob | null> =>
+    trash.get(path) ?? storage.readImage(path);
+  /** Removes the files a failed paste wrote (or started to write), as `addImages` does. */
+  const removeWritten = async (paths: readonly string[]): Promise<void> => {
+    for (const path of paths) {
+      stored.delete(path);
+      pendingFiles.delete(path);
+      await storage.removeImage(path).catch(reportCleanupFailure);
+    }
+  };
+  /**
+   * Copies one original file under a new reserved name: `null` when it cannot be read. The path goes into `written`
+   * before the write, so a write that fails half way is removed too. The copy is not in `stored` yet: a save that
+   * finishes while the paste goes on would delete it, as nothing cites it until the single store action.
+   */
+  const copyImageFile = async (
+    original: string,
+    written: string[],
+  ): Promise<string | null> => {
+    const blob = await readStoredImage(original).catch((e: unknown) => {
+      reportError('session.pasteItems', e);
+      return null;
+    });
+    if (blob === null) return null;
+    const path = await reserveImageFile(original.slice(original.lastIndexOf('/') + 1));
+    try {
+      written.push(path);
+      await putImage(path, blob);
+      return path;
+    } finally {
+      reservedFiles.delete(path);
+    }
+  };
+  /** Why the project cannot be edited now, as the store would say it (`null`: it can). */
+  const editBlock = (): PasteOutcome | null => {
+    if (!store.project.value) return { ok: false, error: 'no-project' };
+    if (store.readOnly.value) return { ok: false, error: 'read-only' };
+    if (store.reviewing.value) return { ok: false, error: 'reviewing' };
+    return null;
+  };
+  /**
+   * The paste's files and then its single store action (`apply`, given the map from each original file to its copy).
+   * One at a time, like an import. Nothing is left on a failure: the copies written so far are removed. A copy joins
+   * `stored` only right before `apply` (nothing awaits in between); one that a reload of the project removed while the
+   * paste went on (`adopt` clears `pendingFiles`) fails the paste.
+   */
+  const pasteWithFiles = async (
+    originalsOf: () => readonly string[],
+    apply: (files: ReadonlyMap<string, string>) => ActionResult<readonly CopyRef[]>,
+    onProgress: ((progress: PasteProgress) => void) | undefined,
+  ): Promise<PasteOutcome> => {
+    const blocked = editBlock();
+    if (blocked) return blocked;
+    const written: string[] = [];
+    const files = new Map<string, string>();
+    try {
+      const originals = originalsOf();
+      for (const [i, original] of originals.entries()) {
+        onProgress?.({ current: i + 1, total: originals.length });
+        const copy = await copyImageFile(original, written);
+        if (copy === null) {
+          await removeWritten(written);
+          return { ok: false, error: 'image-missing' };
+        }
+        files.set(original, copy);
+      }
+      if (written.some((path) => !pendingFiles.has(path))) throw new Error('copy lost');
+      for (const path of written) stored.add(path);
+      const result = apply(files);
+      if (!result.ok) await removeWritten(written);
+      else if (written.length > 0) await saver.flush();
+      return result;
+    } catch (e) {
+      reportError('session.pasteItems', e);
+      await removeWritten(written);
+      return { ok: false, error: 'failed' };
+    }
   };
   const statMapping = (): Promise<number | null> =>
     storage.statMapping ? storage.statMapping().catch(() => null) : Promise.resolve(null);
@@ -1549,9 +1674,21 @@ export function openSession(options: SessionOptions): ProjectSession {
       }
     },
 
-    async readImage(path) {
-      return trash.get(path) ?? storage.readImage(path);
-    },
+    pasteItems: (snapshot, target, onProgress) =>
+      pasteWithFiles(
+        () => distinctFiles(snapshot.containers),
+        (files) => actions.pasteItems(snapshot, target, files),
+        onProgress,
+      ),
+
+    duplicateItems: (refs, onProgress) =>
+      pasteWithFiles(
+        () => actions.filesOfDuplicate(refs),
+        (files) => actions.duplicateItems(refs, files),
+        onProgress,
+      ),
+
+    readImage: readStoredImage,
 
     flush: () => saver.flush(),
 
