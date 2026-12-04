@@ -1,4 +1,4 @@
-# Copy, paste and duplicate — [Não lançado] (épico `epic/copy-paste`)
+# Copy, paste and duplicate — 2026-12-04 (épico `epic/copy-paste`)
 
 ## Pendências
 
