@@ -399,10 +399,9 @@ export function entityName(names: ReviewNames, id: string): string | null {
     if (index.containers.has(id)) return imageName(names, id);
     if (index.layers.has(id)) return layerName(names, id);
     if (index.annotations.has(id)) return annotationName(names, id);
-    const page = p.pages.find((g) => g.id === id);
-    if (page) return page.name;
-    const perspective = p.perspectives.find((x) => x.id === id);
-    if (perspective) return perspective.name;
+    const named =
+      p.pages.find((g) => g.id === id) ?? p.perspectives.find((x) => x.id === id);
+    if (named) return named.name;
     // Without the copy in `specs/` (`spec: null`), the name may be in the proposal itself.
     const spec = index.specializations.get(id)?.spec;
     if (spec) return spec.name;

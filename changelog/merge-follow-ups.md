@@ -3,6 +3,7 @@
 ## Alterado
 
 - The `dist/index.html` ceiling went up 16 KiB, from 3096576 to 3112960, by the budget rule; above the limits, `bug` #3852 for the owner to review.
+- The `dist/index.html` ceiling went up 16 KiB, from 3145728 to 3162112, by the budget rule; above the limits, `bug` for the owner to review.
 - Records opened with the epic; each phase adds its own item.
 - The review of a merge proposal speaks of Ours and Theirs: the views, Take theirs / Keep ours, and What changes shows base, ours and theirs.
 
