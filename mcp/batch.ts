@@ -464,6 +464,12 @@ class Batch {
    * operations of the blind list, whose trees wait for the next flush (`layOutPending`).
    */
   private laidOut: Project;
+  /**
+   * The catalog `laidOut` was laid out with (stage #3883, decision 5): the one loaded at the start, and `catalog` whenever a
+   * flush sets `laidOut`. A flush passes it to the layout, so an `update_specialization` lays out only the trees of the
+   * types its new version changes (`layoutDelta` compares the two catalogs), not every tree of the library.
+   */
+  private laidOutCatalog: ComponentCatalog;
   /** Aliases of the batch; an `import_format` step swaps in its own while its operations run. */
   private aliases = new Map<string, AliasTarget>();
   /** Index of the operation being applied (the paths of an `import_format` error). */
@@ -506,6 +512,7 @@ class Batch {
     this.p = loaded.project;
     this.laidOut = loaded.project;
     this.catalog = loaded.catalog ?? EMPTY_CATALOG;
+    this.laidOutCatalog = this.catalog;
     this.measurer = measurerFor(loaded.fonts ?? builtinFontBook());
   }
 
@@ -651,7 +658,8 @@ class Batch {
   /**
    * A flush of the continuous layout (stage #3560, decision 6): lays out the trees that changed since the last
    * flush, with the batch's current catalog, through the same function as the per-operation layout (a delta of the
-   * two projects by identity). The same project when nothing is pending.
+   * two projects by identity). The same project when nothing is pending. It passes the catalog of the last flush
+   * (`laidOutCatalog`), so a library the batch updated lays out only the trees whose inputs changed (stage #3883).
    */
   private async layOutPending(): Promise<void> {
     if (this.p === this.laidOut) return;
@@ -662,6 +670,8 @@ class Batch {
         this.p,
         this.catalog,
         this.measurer,
+        true,
+        this.laidOutCatalog,
       );
       for (;;) {
         await checkpoint(this.io.signal);
@@ -678,6 +688,7 @@ class Batch {
       this.errors.push(this.describeError(this.current, 'layout', error));
     }
     this.laidOut = this.p;
+    this.laidOutCatalog = this.catalog;
   }
 
   /**
