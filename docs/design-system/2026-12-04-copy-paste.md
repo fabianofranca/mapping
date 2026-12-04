@@ -7,4 +7,9 @@
 
 ## Sincronização
 
+Gravado no artefato **Mapping** em 2026-12-04: versões 138 (conteúdo) e 139 (índice). Guias atualizados (pt-BR, só texto, sem token, controle, estilo ou ícone novo): `Menu` (entradas Copiar, Colar e Duplicar dos menus do item, com o chip de atalho e `aria-keyshortcuts`, antes de Copiar referência; Colar no menu do lugar vazio, desabilitado com o motivo no `title`; estados de Ver, somente leitura e revisão; contraste do chip e do texto nos dois temas) e `Atalhos.md` (linha "Copiar a seleção e a sua referência", novas linhas "Colar os itens copiados" Ctrl+V e "Duplicar a seleção" Ctrl+D). A lista de atalhos da prévia de `HelpDialog` segue as mesmas três linhas. Índice `project/design-system.json` enviado por último, com `lastChange`.
+
 ## Ficou sem gravar
+
+- **`Menu` preview**: not redrawn. Motivo: the pending item named only the component's page (guide); new cards with the three entries and the View, read-only and review states could not be checked in a browser in both themes from this session.
+- **Rest of the `HelpDialog` preview list**: only the Copy, Paste and Duplicate rows changed. Motivo: the rest of the static list was already behind the code (for example "Arrumar o container selecionado", "Alternar Atual / Proposto no canvas") and is not part of this epic.
