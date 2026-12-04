@@ -21,7 +21,9 @@ import type {
   SpecRemovalMode,
   TextMeasurer,
 } from '../model';
+import type { CopyRef, CopySnapshot } from '../model/copySnapshot';
 import { ModelError } from '../model/errors';
+import * as paste from '../model/pasteItems';
 import type { ActionResult, Operation, ProjectStore, StoreErrorCode } from './history';
 import * as view from './perspectiveGestures';
 import { openPerspectiveIn, type ArrivalInfo } from './perspectives';
@@ -476,6 +478,36 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
       return result;
     });
 
+  /** The slots of a materialized parent as the paste reads them (every slot visible); `null` when it draws no component. */
+  const slotsOfParent = (p: Project, parentId: string) => {
+    const drawn = model.markingComponent(p, catalog(), parentId);
+    return drawn === null
+      ? null
+      : model.typeSlots(p, drawn.specId, drawn.typeId, drawn.component);
+  };
+  /** The options of a paste or a duplicate (stage #3249): the settle, the nature of what changes type, and the slots. */
+  const pasteOptions = (p: Project): paste.PasteOptions => ({
+    ...settleOptions(p),
+    ...natureOptions(),
+    slotsFor: slotsOfParent,
+    slotsOf: (q, parentId) => slotsOfParent(q, parentId)?.map((slot) => slot.id) ?? null,
+  });
+  /**
+   * One creation that returns the new roots: `applyCreating` with the paste's result kept (the operation may run
+   * again, so only its last run's roots count). A refusal is the store's error code.
+   */
+  const createRoots = (
+    run: (p: Project) => paste.PasteResult,
+  ): ActionResult<readonly CopyRef[]> => {
+    let roots: readonly CopyRef[] = [];
+    const result = applyCreating((p) => {
+      const done = run(p);
+      roots = done.roots;
+      return done.project;
+    });
+    return result.ok ? { ok: true, value: roots } : result;
+  };
+
   const create = (op: (id: string) => (p: Project) => Project): ActionResult<string> => {
     const id = newId();
     const result = applyCreating(op(id));
@@ -494,6 +526,57 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
     },
     /** Applies an operation that creates roots (see `applyCreating`): the session uses it for those that create containers. */
     applyCreating,
+    /**
+     * Pastes the copy (stage #3249, decisions 13 and 14): new roots with new ids from the store's generator, placed by
+     * `target` and structured by the paste's rules, in one undo entry through `applyCreating`: a perspective takes the
+     * new roots like any creation and refuses a new canvas marking that is not floating (`principal-only`). `files`
+     * maps each carried container's file to its copy's new name (the session writes them first). Returns the new roots.
+     */
+    pasteItems: (
+      snapshot: CopySnapshot,
+      target: paste.PasteTarget,
+      files: ReadonlyMap<string, string>,
+    ): ActionResult<readonly CopyRef[]> =>
+      createRoots((p) =>
+        paste.pasteItems(p, snapshot, target, { newId }, files, pasteOptions(p)),
+      ),
+    /**
+     * The original container files a duplicate of `refs` would copy, in the order the model asks for them (the session
+     * copies them before the action). A dry run on the current project that changes nothing: a refusal gives none, and
+     * the action itself then refuses the same way.
+     */
+    filesOfDuplicate: (refs: readonly CopyRef[]): readonly string[] => {
+      const current = store.project.peek();
+      if (current === null) return [];
+      const wanted = new Set<string>();
+      const recording: ReadonlyMap<string, string> = Object.assign(
+        new Map<string, string>(),
+        {
+          get: (original: string) => {
+            wanted.add(original);
+            return original;
+          },
+        },
+      );
+      try {
+        paste.duplicateItems(current, refs, { newId: () => 'probe' }, recording, {
+          ...pasteOptions(current),
+          settle: false,
+        });
+      } catch (e) {
+        if (!(e instanceof ModelError)) throw e;
+        return [];
+      }
+      return [...wanted];
+    },
+    /** Duplicates the items beside themselves (decision 12), in one undo entry; returns the new roots. */
+    duplicateItems: (
+      refs: readonly CopyRef[],
+      files: ReadonlyMap<string, string>,
+    ): ActionResult<readonly CopyRef[]> =>
+      createRoots((p) =>
+        paste.duplicateItems(p, refs, { newId }, files, pasteOptions(p)),
+      ),
     renameProject: (name: string) => store.apply((p) => model.renameProject(p, name)),
     setContainerMarkingColor: (containerId: string, color: string | null) =>
       store.apply((p) => model.setContainerMarkingColor(p, containerId, color)),
