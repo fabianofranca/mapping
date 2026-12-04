@@ -513,8 +513,8 @@ Applies to every image that enters through the app (file, camera, paste, drag an
   measured ceilings until the owner decides #3596 (blind creation or an incremental layout).
   A whole tree (`create_tree`, stage #3590) pays that cost once per node and lays out once, at its end: 1,000 nodes in a
   project of 10,000 markings take ~10 s, against ~229 s for the same 1,000 `create_marking` operations (tree/list 0.05×,
-  budget 2×; the list is measured once because it takes four minutes). The growth budget (250 → 1,000 nodes, cap 6×)
-  measures 6.7 to 7.0× (~1.4 s and ~9.1 to 9.7 s): half of the node's time is the free-spot search among the siblings
+  budget 2×; the list is measured once because it takes four minutes). The growth budget (250 → 1,000 nodes, target 6×, ceiling 8×
+  pending #3596 and #4018) measures 6.7 to 7.0× (~1.4 s and ~9.1 to 9.7 s): half of the node's time is the free-spot search among the siblings
   inside the parent's slot (`componentRect`, `nearestFreeSpotIn`) and half the structure settle of the Box's tree
   (`addComponentMarking`), both in `src/model/` and the same core as #3596.
 - **Index and derived state** (`model/projectIndex.ts`, `store/derived.ts`): `projectIndex(p)` is memoized in a
