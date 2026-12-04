@@ -103,6 +103,16 @@ function axisEntries(documents: readonly ImportDocument[]): Map<string, string[]
   return axes;
 }
 
+/** The document axes (in the documents' order) with the entries in the order the result declares them. */
+function inPlanOrder(
+  axes: ReadonlyMap<string, readonly string[]>,
+  declared: ReadonlyMap<string, readonly string[]>,
+): Map<string, readonly string[]> {
+  return new Map(
+    [...axes].map(([axis, entries]) => [axis, declared.get(axis) ?? entries]),
+  );
+}
+
 interface Read {
   readonly located: Located[];
   readonly dropped: DroppedToken[];
@@ -306,7 +316,9 @@ function targetOf(
   if (live.has(path)) return { token: path, field: undefined };
   const segments = path.split('.');
   const written = segments.pop() ?? '';
-  const field = COMPOSITE_FIELD_NAMES[written] ?? written;
+  const field = Object.hasOwn(COMPOSITE_FIELD_NAMES, written)
+    ? (COMPOSITE_FIELD_NAMES[written] as string)
+    : written;
   const head = segments.join('.');
   const owner = live.get(head);
   const hasField = owner?.values.some(
@@ -325,7 +337,7 @@ function aliasProblem(
     for (const path of aliasPaths(value)) {
       if (targetOf(path, live) !== undefined) continue;
       const head = path.split('.').slice(0, -1).join('.');
-      return known.has(path) || known.has(head)
+      return known.has(path) || (known.has(head) && !live.has(head))
         ? `alias to a dropped token: ${path}`
         : `alias target not found: ${path}`;
     }
@@ -454,7 +466,10 @@ export function importTokens(
   const axes = axisEntries(documents);
   const plan = planAxes(current, axes);
   if (!plan.ok) return invalidArguments(plan.message);
-  const { live, dropped, overridden } = assemble(read.located, axes);
+  const { live, dropped, overridden } = assemble(
+    read.located,
+    inPlanOrder(axes, plan.plan.entries),
+  );
   const names = assignNames([...live.values()], options.names ?? 'leaf');
   const emit = emitter(live, names);
   const candidates = new Map<string, Imported>();

@@ -255,6 +255,16 @@ describe('merging into the library', () => {
     expect(report.axes).toEqual({ added: [], rewritten: false });
   });
 
+  it('writes the entries in the order the library declares, whatever the order of the documents', () => {
+    const current = { axes: { theme: ['light', 'dark'] }, values: {} };
+    const { values } = done(importTokens(current, [DARK, LIGHT]));
+    expect(Object.keys(valueOf(values, 'surface') as Json)).toEqual([
+      '$axis',
+      'light',
+      'dark',
+    ]);
+  });
+
   it('rewrites modes as axes when another axis arrives, and the per-mode values with them', () => {
     const current = {
       modes: ['light', 'dark'],
@@ -413,6 +423,40 @@ describe('the reader', () => {
     );
     expect(valueOf(values, 'size')).toEqual({ $token: 'body.size' });
     expect(valueOf(values, 'same')).toEqual({ $token: 'body.size' });
+  });
+
+  it('reports a failing $extends once, even when another group extends that group', () => {
+    const { report } = done(
+      importTokens(undefined, [
+        doc({
+          a: { $extends: '{zz}', t: { $type: 'number', $value: 1 } },
+          b: { $extends: '{a}', u: { $type: 'number', $value: 2 } },
+        }),
+      ]),
+    );
+    expect(report.dropped).toEqual([
+      { path: 'a', reason: 'the $extends does not point to a group' },
+    ]);
+  });
+
+  it('does not take a name of Object.prototype for a weight or a composite field', () => {
+    const { values, report } = done(
+      importTokens(undefined, [
+        doc({
+          weight: { $type: 'fontWeight', $value: 'constructor' },
+          body: {
+            $type: 'typography',
+            $value: { fontFamily: 'Inter', fontSize: { value: 16, unit: 'px' } },
+          },
+          odd: { $type: 'number', $value: '{body.constructor}' },
+        }),
+      ]),
+    );
+    expect(Object.keys(values)).toEqual(['body']);
+    expect(report.dropped).toEqual([
+      { path: 'weight', reason: 'the font weight is not a number or a known name' },
+      { path: 'odd', reason: 'the token "body" has no field "constructor"' },
+    ]);
   });
 
   it('drops an alias to a dropped token, and one that points nowhere', () => {

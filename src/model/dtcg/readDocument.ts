@@ -182,7 +182,11 @@ function extendedGroup(
 ): GroupNode | undefined {
   if (raw.$extends === undefined) return undefined;
   const drop = (reason: string): undefined => {
-    env.dropped.push({ path: dotted(path), reason });
+    // A group is resolved once in the walk and again for each group that extends it: report it once.
+    const at = dotted(path);
+    if (!env.dropped.some((d) => d.path === at && d.reason === reason)) {
+      env.dropped.push({ path: at, reason });
+    }
     return undefined;
   };
   const target = referenceSegments(raw.$extends);

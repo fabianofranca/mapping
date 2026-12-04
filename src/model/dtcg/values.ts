@@ -60,6 +60,8 @@ function objectColor(raw: Record<string, unknown>): Conversion<string> {
     return ok(hexOf(rgb[0] * 255, rgb[1] * 255, rgb[2] * 255, alpha));
   }
   if (typeof raw.hex === 'string') return draftColor(raw.hex);
+  if (raw.colorSpace === 'srgb')
+    return fail('the srgb color has invalid components or alpha');
   const space = typeof raw.colorSpace === 'string' ? raw.colorSpace : 'unknown';
   return fail(`color space "${space}" has no hex`);
 }
@@ -159,7 +161,7 @@ export function weightFromDtcg(value: unknown): Conversion<number> {
           .toLowerCase()
           .replace(/[\s_]+/g, '-')
       : '';
-  const weight = WEIGHT_NAMES[name];
+  const weight = Object.hasOwn(WEIGHT_NAMES, name) ? WEIGHT_NAMES[name] : undefined;
   return weight === undefined
     ? fail('the font weight is not a number or a known name')
     : ok(weight);

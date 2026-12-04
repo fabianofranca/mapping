@@ -56,6 +56,12 @@ describe('colors', () => {
     expect(okValue(colorFromDtcg('rgba(0, 0, 0, 0.5)'))).toBe('#00000080');
   });
 
+  it('says an srgb color with a bad alpha has invalid components, not that it lacks a hex', () => {
+    expect(
+      colorFromDtcg({ colorSpace: 'srgb', components: [1, 0, 0], alpha: '0.5' }),
+    ).toEqual({ ok: false, reason: 'the srgb color has invalid components or alpha' });
+  });
+
   it('refuses a string that is not a color form and a value that is neither string nor object', () => {
     expect(colorFromDtcg('red').ok).toBe(false);
     expect(colorFromDtcg(7)).toEqual({
@@ -138,6 +144,8 @@ describe('font weights', () => {
     });
     expect(weightFromDtcg(1001).ok).toBe(false);
     expect(weightFromDtcg('chunky').ok).toBe(false);
+    expect(weightFromDtcg('constructor').ok).toBe(false);
+    expect(weightFromDtcg('__proto__').ok).toBe(false);
     expect(weightFromDtcg(null).ok).toBe(false);
   });
 
