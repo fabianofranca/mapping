@@ -1035,7 +1035,7 @@ function typeCoherence(
       });
     }
   }
-  inheritChecks(type, path, component.inherit, out);
+  inheritChecks(type, path, component.inherit, out, offeredNames(pkg));
   const drawn = new Set([...used2, ...innerUsed]);
   const coded = fieldsUsedByCode(type);
   type.fields.forEach((field, index) => {
@@ -1104,17 +1104,47 @@ function fieldsUsedByCode(type: SpecAnnotationType): Set<string> {
   return used;
 }
 
+const offeredCache = new WeakMap<Package, ReadonlySet<string>>();
+
+/** Collects the `provide` names of every `frame` and `component` node under `node` (a slot's own `provide` does not count). */
+function collectOffered(node: unknown, into: Set<string>): void {
+  if (Array.isArray(node)) {
+    for (const item of node) collectOffered(item, into);
+    return;
+  }
+  if (!isRecord(node)) return;
+  if ((node.type === 'frame' || node.type === 'component') && isRecord(node.provide))
+    for (const name of Object.keys(node.provide)) into.add(name);
+  for (const value of Object.values(node)) collectOffered(value, into);
+}
+
+/**
+ * The names that the frames and `component` nodes of the whole package offer (decision 11 of #2405): every
+ * template, `repeat` templates and slot fallbacks included. A slot's `provide` never reaches `inherit`.
+ */
+function offeredNames(pkg: Package): ReadonlySet<string> {
+  const cached = offeredCache.get(pkg);
+  if (cached !== undefined) return cached;
+  const names = new Set<string>();
+  for (const json of pkg.componentJson.values())
+    if (isRecord(json)) collectOffered(json.template, names);
+  offeredCache.set(pkg, names);
+  return names;
+}
+
 /**
  * The `inherit` of the component file (decision 4 of #3286): each key is a field of the type, and not a `table`
  * or `ref` one. At `inherit.<key>` of the file. It does not relax `required`: that is the node's `values` check.
+ * A name that no frame or `component` node of the package offers is a warning (decision 11 of #2405).
  */
 function inheritChecks(
   type: SpecAnnotationType,
   path: string,
   inherit: Readonly<Record<string, string>> | undefined,
   out: Collector,
+  offered: ReadonlySet<string>,
 ): void {
-  for (const key of Object.keys(inherit ?? {})) {
+  for (const [key, name] of Object.entries(inherit ?? {})) {
     const field = type.fields.find((f) => f.key === key);
     if (field === undefined)
       out.error(path, `inherit.${key}`, 'library.inheritNoField', {
@@ -1123,6 +1153,8 @@ function inheritChecks(
       });
     else if (field.type === 'table' || field.type === 'ref')
       out.error(path, `inherit.${key}`, 'library.inheritFieldKind', { key });
+    else if (!offered.has(name))
+      out.warning(path, `inherit.${key}`, 'library.inheritNotOffered', { name });
   }
 }
 

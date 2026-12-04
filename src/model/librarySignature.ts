@@ -6,6 +6,7 @@ import {
   type ExpandModels,
   type Signature,
 } from './signatures';
+import { callName } from './signatures/codeLink';
 import { templateMessage, type ModelMessageTemplateCode } from './messages';
 
 // The `mapping-signature` sheet in the library package (formatVersion 16; stage #1079): the one
@@ -154,6 +155,27 @@ class Checker {
     }
   }
 
+  /** Each `ignore` name that is neither a parameter's `name` nor its call name becomes a warning. */
+  ignore(signature: Signature, at: string, ignore: readonly string[] | undefined): void {
+    const known = new Set<string>();
+    for (const param of signature.params) {
+      known.add(param.name);
+      known.add(callName(param));
+    }
+    (ignore ?? []).forEach((name, i) => {
+      if (known.has(name)) return;
+      this.add(
+        'warning',
+        this.reader.specPath,
+        `${at}.ignore[${i}]`,
+        'library.ignoreOutsideSignature',
+        {
+          name,
+        },
+      );
+    });
+  }
+
   /** The sheet's symbol and file are the `code`'s (or the case's); `where` says where errors point. */
   identity(
     source: Extract<Signature['source'], { kind: 'code' }>,
@@ -230,6 +252,7 @@ function checkCase(
     }
     if (kase.params !== undefined) checker.params(inherited, at, kase.params, models);
     checker.slots(inherited, at, kase.slots);
+    checker.ignore(inherited, at, kase.ignore);
     return;
   }
   const signature = checker.open(kase.signature, `${at}.signature`);
@@ -247,6 +270,7 @@ function checkCase(
   );
   // Only the case's own `slots`: the base's the sheet lacks are not inherited (`resolveCode`).
   checker.slots(signature, at, kase.slots);
+  checker.ignore(signature, at, kase.ignore);
 }
 
 /** Checks the sheets the specialization cites (in `code`, `variants` cases and `sources`). */
@@ -271,6 +295,7 @@ export function checkSignatures(spec: Spec, reader: Reader): SignatureCheck {
               models,
             );
             checker.slots(signature, at, entry.slots);
+            checker.ignore(signature, at, entry.ignore);
           }
         }
         for (const [value, kase] of Object.entries(entry.variants?.cases ?? {})) {
@@ -296,7 +321,9 @@ export function checkSignatures(spec: Spec, reader: Reader): SignatureCheck {
           checker.fail(`${at}.signature`, 'library.signatureNotDesign', {
             system: source.system,
           });
+          return;
         }
+        checker.ignore(signature, at, source.ignore);
       });
     });
   });

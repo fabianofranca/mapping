@@ -362,3 +362,126 @@ describe('signature platform and problem codes (CL1: S5-b and S5-d)', () => {
     }
   });
 });
+
+describe('`ignore` names against the sheet (LC1, decision 4 of #2405)', () => {
+  const IGNORE = 'ignore name not in the sheet';
+  const ignoreWarnings = (list: LibraryFile[]) =>
+    issues(list).filter((i) => i.message.startsWith(IGNORE));
+  const FIGMA_SIG = 'signatures/button.figma.json';
+  const figmaSheet = {
+    format: 'mapping-signature',
+    formatVersion: 1,
+    source: {
+      kind: 'design',
+      system: 'figma',
+      id: '1:2',
+      name: 'Button',
+      extractor: 'agent',
+    },
+    params: [{ name: 'Icon', id: '1:3', role: 'value', type: 'BOOLEAN' }],
+  };
+  const withSources = (ignore: string[], signature = true) =>
+    spec((_code, s) => {
+      s.layers[0].annotationTypes[0].sources = [
+        {
+          system: 'figma',
+          name: 'Button',
+          ...(signature ? { signature: FIGMA_SIG } : {}),
+          ignore,
+        },
+      ];
+    });
+
+  it('a `code.ignore` typo warns at its own path; correct names and call names do not', () => {
+    const found = ignoreWarnings(
+      files(
+        spec((code) => {
+          code.ignore = ['onClick', 'shap'];
+        }),
+      ),
+    );
+    expect(found).toEqual([
+      {
+        file: SPEC,
+        path: 'layers[0].annotationTypes[0].code.compose.ignore[1]',
+        severity: 'warning',
+        message: `${IGNORE}: "shap"`,
+      },
+    ]);
+    expect(ignoreWarnings(files(spec()))).toEqual([]);
+  });
+
+  it('a name equal to a parameter call name (Swift label) passes', () => {
+    const sheet = buttonSignature((s) => {
+      s.params[1] = { ...s.params[1], name: 'mod', label: 'modifier' };
+    });
+    const found = ignoreWarnings(
+      files(
+        spec((code) => {
+          code.ignore = ['modifier', 'mod', 'nope'];
+        }),
+        sheet,
+      ),
+    );
+    expect(found.map((i) => i.message)).toEqual([`${IGNORE}: "nope"`]);
+  });
+
+  it('a case `ignore` is checked against its own sheet, and without one against the base sheet', () => {
+    const withCase = (kase: Json) =>
+      spec((code, s) => {
+        s.layers[0].annotationTypes[0].fields[0] = {
+          key: 'label',
+          type: 'enum',
+          options: ['enabled', 'off'],
+        };
+        code.variants = { field: 'label', cases: { enabled: kase } };
+      });
+    const own = ignoreWarnings(files(withCase({ ignore: ['nope'] })));
+    expect(own.map((i) => i.path)).toEqual([
+      'layers[0].annotationTypes[0].code.compose.variants.cases.enabled.ignore[0]',
+    ]);
+    const ownSheet = ignoreWarnings([
+      ...files(withCase({ ignore: ['onClick'], signature: 'signatures/other.json' })),
+      {
+        path: 'signatures/other.json',
+        text: JSON.stringify(buttonSignature((s) => (s.params = [s.params[2]]))),
+      },
+    ]);
+    expect(ownSheet.map((i) => i.message)).toEqual([`${IGNORE}: "onClick"`]);
+  });
+
+  it('a source `ignore` next to a figma sheet warns for `Icn` and not for `Icon`', () => {
+    const list = (ignore: string[]) => [
+      ...files(withSources(ignore)),
+      { path: FIGMA_SIG, text: JSON.stringify(figmaSheet) },
+    ];
+    expect(ignoreWarnings(list(['Icon']))).toEqual([]);
+    expect(ignoreWarnings(list(['Icn']))).toEqual([
+      {
+        file: SPEC,
+        path: 'layers[0].annotationTypes[0].sources[0].ignore[0]',
+        severity: 'warning',
+        message: `${IGNORE}: "Icn"`,
+      },
+    ]);
+  });
+
+  it('a source `ignore` without a signature, or with a missing sheet, adds no warning', () => {
+    expect(ignoreWarnings(files(withSources(['Icn'], false)))).toEqual([]);
+    expect(ignoreWarnings(files(withSources(['Icn'])))).toEqual([]);
+  });
+
+  it('the warning has its catalog code', () => {
+    const result = validateLibrary({
+      files: files(
+        spec((code) => {
+          code.ignore = ['nope'];
+        }),
+      ),
+      level: 2,
+    });
+    const issue = result.issues.find((i) => i.message.startsWith(IGNORE));
+    expect(issue?.code).toBe('library.ignoreOutsideSignature');
+    expect(isModelMessageTemplateCode(issue?.code ?? '')).toBe(true);
+  });
+});
