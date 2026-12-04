@@ -1,0 +1,243 @@
+{
+  "label": "baseline",
+  "date": "2026-12-04T05:47:29.554Z",
+  "commit": "84cd79bf6234ce31a035190825e5e4a385437b50",
+  "dirty": false,
+  "mcp": {
+    "source": "/tmp/fd6/base/dist-mcp/mapping-mcp.js",
+    "sha256": "0a563db93624d2f37cc5c2caf680b3356e7f0e03c07fb079001acf50f921a948"
+  },
+  "dryRun": false,
+  "caseIds": ["c1", "c2", "c3", "c4"],
+  "agent": {
+    "command": "claude -p --model sonnet --effort medium --output-format json --mcp-config {mcpConfig} --strict-mcp-config --setting-sources project --tools Read,Write,Edit,Glob,Grep,ListMcpResourcesTool,ReadMcpResourceTool --allowedTools mcp__mapping,mcp__design --permission-mode acceptEdits --no-session-persistence"
+  },
+  "reviewer": {
+    "command": "claude -p --model opus --effort high --output-format json --setting-sources project --tools Read --permission-mode dontAsk --no-session-persistence"
+  },
+  "totals": {
+    "valid": {
+      "score": 8,
+      "max": 8
+    },
+    "fidelity": {
+      "score": 0,
+      "max": 40
+    },
+    "criteria": {
+      "size": {
+        "score": 0,
+        "max": 8
+      },
+      "layout": {
+        "score": 0,
+        "max": 8
+      },
+      "color": {
+        "score": 0,
+        "max": 8
+      },
+      "text": {
+        "score": 0,
+        "max": 8
+      },
+      "variants": {
+        "score": 0,
+        "max": 8
+      }
+    },
+    "total": {
+      "score": 8,
+      "max": 48
+    }
+  },
+  "cases": [
+    {
+      "case": "c1",
+      "name": "Tag",
+      "outcome": "library",
+      "valid": {
+        "score": 2,
+        "max": 2
+      },
+      "fidelity": {
+        "scores": {
+          "size": 0,
+          "layout": 0,
+          "color": 0,
+          "text": 0,
+          "variants": 0
+        },
+        "score": 0,
+        "max": 10
+      },
+      "total": {
+        "score": 2,
+        "max": 12
+      },
+      "reasons": {},
+      "skipped": true,
+      "process": {
+        "mappingCalls": 10,
+        "designCalls": 3,
+        "resources": [
+          "mapping-docs://AGENT-GUIDE.md",
+          "mapping-docs://COMPONENT-FORMAT.md"
+        ],
+        "modelPageFirst": false,
+        "validationRounds": 9,
+        "stuckPaths": [],
+        "hints": {},
+        "errorsByCode": {
+          "unknown": 42
+        },
+        "planTokensImportUsed": false,
+        "durationMs": 72107,
+        "costUsd": 1.52467
+      }
+    },
+    {
+      "case": "c2",
+      "name": "List row",
+      "outcome": "library",
+      "valid": {
+        "score": 2,
+        "max": 2
+      },
+      "fidelity": {
+        "scores": {
+          "size": 0,
+          "layout": 0,
+          "color": 0,
+          "text": 0,
+          "variants": 0
+        },
+        "score": 0,
+        "max": 10
+      },
+      "total": {
+        "score": 2,
+        "max": 12
+      },
+      "reasons": {},
+      "skipped": true,
+      "process": {
+        "mappingCalls": 4,
+        "designCalls": 3,
+        "resources": [
+          "mapping-docs://AGENT-GUIDE.md",
+          "mapping-docs://COMPONENT-FORMAT.md",
+          "mapping-docs://SPEC-FORMAT.md"
+        ],
+        "modelPageFirst": false,
+        "validationRounds": 3,
+        "stuckPaths": [],
+        "hints": {},
+        "errorsByCode": {
+          "unknown": 2
+        },
+        "planTokensImportUsed": false,
+        "durationMs": 132820,
+        "costUsd": 1.9586194000000001
+      }
+    },
+    {
+      "case": "c3",
+      "name": "Toolbar",
+      "outcome": "library",
+      "valid": {
+        "score": 2,
+        "max": 2
+      },
+      "fidelity": {
+        "scores": {
+          "size": 0,
+          "layout": 0,
+          "color": 0,
+          "text": 0,
+          "variants": 0
+        },
+        "score": 0,
+        "max": 10
+      },
+      "total": {
+        "score": 2,
+        "max": 12
+      },
+      "reasons": {},
+      "skipped": true,
+      "process": {
+        "mappingCalls": 10,
+        "designCalls": 3,
+        "resources": [
+          "mapping-docs://AGENT-GUIDE.md",
+          "mapping-docs://COMPONENT-FORMAT.md"
+        ],
+        "modelPageFirst": false,
+        "validationRounds": 8,
+        "stuckPaths": [],
+        "hints": {},
+        "errorsByCode": {
+          "unknown": 44,
+          "project-not-found": 1
+        },
+        "planTokensImportUsed": false,
+        "durationMs": 66606,
+        "costUsd": 0.6529264
+      }
+    },
+    {
+      "case": "c4",
+      "name": "Chip group",
+      "outcome": "library",
+      "valid": {
+        "score": 2,
+        "max": 2
+      },
+      "fidelity": {
+        "scores": {
+          "size": 0,
+          "layout": 0,
+          "color": 0,
+          "text": 0,
+          "variants": 0
+        },
+        "score": 0,
+        "max": 10
+      },
+      "total": {
+        "score": 2,
+        "max": 12
+      },
+      "reasons": {},
+      "skipped": true,
+      "process": {
+        "mappingCalls": 11,
+        "designCalls": 3,
+        "resources": [
+          "mapping-docs://AGENT-GUIDE.md",
+          "mapping-docs://COMPONENT-FORMAT.md"
+        ],
+        "modelPageFirst": false,
+        "validationRounds": 10,
+        "stuckPaths": [],
+        "hints": {},
+        "errorsByCode": {
+          "unknown": 43
+        },
+        "planTokensImportUsed": false,
+        "durationMs": 89613,
+        "costUsd": 0.9326663000000001
+      }
+    }
+  ],
+  "cost": {
+    "agentUsd": 5.068882100000001,
+    "reviewerUsd": 0,
+    "totalUsd": 5.068882100000001,
+    "agentCostMissing": 0
+  },
+  "durationMs": {
+    "agents": 361146
+  }
+}

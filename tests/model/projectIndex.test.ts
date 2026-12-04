@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import {
   addAnnotation,
+  addBackgroundContainer,
   createArrow,
   getBacklinks,
+  linkVariant,
   projectIndex,
   projectIssues,
   typeKey,
   type Project,
 } from '../../src/model';
+import { emptyProject } from './fixtures';
 import { withArrow } from './arrowFixtures';
 import { mk, multiProjectAnnotated, rect } from './multiSelectionFixtures';
 import { cadastroProject } from './specFixtures';
@@ -172,5 +175,82 @@ describe('projectIndex: roots by position', () => {
     expect(index.annotationRoots[p.annotations.findIndex((a) => a.id === 'nx')]).toBe(
       index.rootOf.get('x2'),
     );
+  });
+});
+
+describe('projectIndex: pages and variant groups (decision 8 of #3113)', () => {
+  const base = ['c1', 'c2', 'c3'].reduce(
+    (p, id) =>
+      addBackgroundContainer(p, {
+        id,
+        name: id,
+        width: 400,
+        height: 300,
+        background: '#FFFFFF',
+      }),
+    emptyProject(),
+  );
+  const linked = linkVariant(base, 'c1', 'c2');
+
+  it('pages gives each page by id', () => {
+    const index = projectIndex(linked);
+    expect([...index.pages.keys()]).toEqual(linked.pages.map((g) => g.id));
+    for (const g of linked.pages) expect(index.pages.get(g.id)).toBe(g);
+  });
+
+  it('variantGroups gives the members in project order, a group of one included', () => {
+    const group = linked.containers[0]?.variantGroup ?? '';
+    const alone = linkVariant(linked, 'c3', 'c1');
+    const solo: Project = {
+      ...linked,
+      containers: linked.containers.map((c) =>
+        c.id === 'c3' ? { ...c, variantGroup: 'solo' } : c,
+      ),
+    };
+    const groups = projectIndex(solo).variantGroups;
+    expect(groups.get(group)?.map((c) => c.id)).toEqual(['c1', 'c2']);
+    expect(groups.get('solo')?.map((c) => c.id)).toEqual(['c3']);
+    expect(groups.size).toBe(2);
+    expect(
+      projectIndex(alone)
+        .variantGroups.get(group)
+        ?.map((c) => c.id),
+    ).toEqual(['c1', 'c2', 'c3']);
+  });
+
+  it('variantsOf lists the other members and leaves a group of one out', () => {
+    const solo: Project = {
+      ...linked,
+      containers: linked.containers.map((c) =>
+        c.id === 'c3' ? { ...c, variantGroup: 'solo' } : c,
+      ),
+    };
+    const variantsOf = projectIndex(solo).variantsOf;
+    expect(variantsOf.get('c1')?.map((c) => c.id)).toEqual(['c2']);
+    expect(variantsOf.get('c2')?.map((c) => c.id)).toEqual(['c1']);
+    expect(variantsOf.has('c3')).toBe(false);
+  });
+
+  it('each entry is shared by a following version that keeps its array', () => {
+    const before = projectIndex(linked);
+    const pages = before.pages;
+    const groups = before.variantGroups;
+    const variantsOf = before.variantsOf;
+    const renamedPage: Project = {
+      ...linked,
+      containers: linked.containers.map((c) => ({ ...c })),
+    };
+    const afterContainers = projectIndex(renamedPage);
+    expect(afterContainers.pages).toBe(pages);
+    expect(afterContainers.variantGroups).not.toBe(groups);
+    expect(afterContainers.variantsOf).not.toBe(variantsOf);
+    const sameContainers: Project = {
+      ...linked,
+      pages: linked.pages.map((g) => ({ ...g })),
+    };
+    const afterPages = projectIndex(sameContainers);
+    expect(afterPages.variantGroups).toBe(groups);
+    expect(afterPages.variantsOf).toBe(variantsOf);
+    expect(afterPages.pages).not.toBe(pages);
   });
 });

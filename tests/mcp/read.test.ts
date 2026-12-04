@@ -1020,6 +1020,7 @@ describe('resources and instructions', () => {
       'mapping-docs://COMPONENT-FORMAT.md',
       'mapping-docs://DESIGN-GUIDE.md',
       'mapping-docs://FORMAT.md',
+      'mapping-docs://MODEL.md',
       'mapping-docs://PLUGIN-FORMAT.md',
       'mapping-docs://SIGNATURE-FORMAT.md',
       'mapping-docs://SPEC-FORMAT.md',
@@ -1029,6 +1030,7 @@ describe('resources and instructions', () => {
       'COMMENT-FORMAT.md',
       'COMPONENT-FORMAT.md',
       'FORMAT.md',
+      'MODEL.md',
       'PLUGIN-FORMAT.md',
       'SIGNATURE-FORMAT.md',
       'SPEC-FORMAT.md',
@@ -1055,11 +1057,27 @@ describe('resources and instructions', () => {
     });
   });
 
+  it('lists the core model page first (stage #3088, FD4, decisions 24 to 26)', async () => {
+    const { resources } = await mcp.client.listResources();
+    expect(resources[0]).toMatchObject({
+      uri: 'mapping-docs://MODEL.md',
+      name: 'model',
+      title: 'Core model',
+      mimeType: 'text/markdown',
+    });
+    const read = await mcp.client.readResource({ uri: 'mapping-docs://MODEL.md' });
+    expect(read.contents[0]).toMatchObject({
+      mimeType: 'text/markdown',
+      text: readFileSync(join('docs', 'MODEL.md'), 'utf8'),
+    });
+  });
+
   it('announces the read, image and write tools and the instructions point to the guide', async () => {
     const { tools } = await mcp.client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual([
       'create_project',
       'export_format',
+      'export_tokens',
       'find_by_code',
       'find_by_source',
       'find_types_by_source',
@@ -1093,6 +1111,7 @@ describe('resources and instructions', () => {
       'plan_changes',
       'plan_library_update',
       'plan_signature_import',
+      'plan_tokens_import',
       'post_message',
       'propose_changes',
       'render_container',
@@ -1130,6 +1149,8 @@ describe('resources and instructions', () => {
         'validate_library',
         'plan_library_update',
         'plan_signature_import',
+        'plan_tokens_import',
+        'export_tokens',
         'list_components',
         'get_component',
         'list_proposals',
@@ -1141,6 +1162,10 @@ describe('resources and instructions', () => {
       ]),
     );
     expect(mcp.client.getInstructions()).toContain('mapping-docs://AGENT-GUIDE.md');
+    // Stage #3088, FD4 (decision 25): the core model page comes first, right after list_projects.
+    expect(mcp.client.getInstructions()).toContain(
+      'Start with list_projects. Read the resource mapping-docs://MODEL.md first: the whole model on one page, with where each detail is.',
+    );
     // Stage #3585, DG5 (decision 21): read the design guidance before building or reviewing a screen.
     expect(mcp.client.getInstructions()).toContain(
       'Before building or reviewing a screen, read get_design_guidance',
