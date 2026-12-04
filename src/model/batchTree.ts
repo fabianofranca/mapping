@@ -27,6 +27,8 @@ export interface TreeAliases {
   taken(alias: string): boolean;
   /** Defines the alias of a node's marking or annotation, once the node is created. */
   define(alias: string, kind: 'marking' | 'annotation', id: string): void;
+  /** Takes back an alias the tree defined, when the tree fails: a tree with a problem leaves no alias behind. */
+  forget(alias: string): void;
 }
 
 export interface TreeContext extends MarkingContext {
@@ -120,6 +122,12 @@ function problemOf(node: string | undefined, error: unknown): TreeProblem {
   throw error;
 }
 
+function isPosition(value: unknown): value is { x: number; y: number } {
+  if (typeof value !== 'object' || value === null) return false;
+  const { x, y } = value as { x?: unknown; y?: unknown };
+  return Number.isFinite(x) && Number.isFinite(y);
+}
+
 /** The problems of the operation's own arguments: no node. */
 function argumentProblems(args: CreateTreeArgs): TreeProblem[] {
   const found: TreeProblem[] = [];
@@ -133,7 +141,8 @@ function argumentProblems(args: CreateTreeArgs): TreeProblem[] {
     );
   }
   const { at } = args;
-  if (at !== undefined && !(Number.isFinite(at.x) && Number.isFinite(at.y))) {
+  const position = at as unknown;
+  if (position !== undefined && !isPosition(position)) {
     found.push(
       problemAt(
         undefined,
@@ -424,6 +433,8 @@ interface Progress {
   /** The nodes created, by their index in the pre-order list; a node that failed has none, and neither has its subtree. */
   readonly made: Map<number, CreatedTreeNode>;
   readonly problems: TreeProblem[];
+  /** The aliases the tree defined so far, taken back if the tree fails. */
+  readonly defined: string[];
 }
 
 function defineAliases(
@@ -431,10 +442,15 @@ function defineAliases(
   node: TreeNode,
   markingId: string,
   annotationId: string | null,
+  defined: string[],
 ) {
-  if (node.as !== undefined) ctx.aliases.define(node.as, 'marking', markingId);
+  if (node.as !== undefined) {
+    ctx.aliases.define(node.as, 'marking', markingId);
+    defined.push(node.as);
+  }
   if (node.annotationAs !== undefined && annotationId !== null) {
     ctx.aliases.define(node.annotationAs, 'annotation', annotationId);
+    defined.push(node.annotationAs);
   }
 }
 
@@ -456,7 +472,7 @@ function createNode(
       nodeArgs(args, node, parent?.markingId ?? null),
     );
     progress.project = made.project;
-    defineAliases(ctx, node, made.markingId, made.annotationId);
+    defineAliases(ctx, node, made.markingId, made.annotationId, progress.defined);
     progress.made.set(index, {
       node: node.path,
       markingId: made.markingId,
@@ -505,12 +521,13 @@ export function* createBatchTreeSteps(
     };
   }
   const nodes = checked.nodes;
-  const progress: Progress = { project: p, made: new Map(), problems: [] };
+  const progress: Progress = { project: p, made: new Map(), problems: [], defined: [] };
   for (let index = 0; index < nodes.length; index++) {
     createNode(ctx, args, nodes, index, progress);
     yield { node: nodes[index]!.path, done: index + 1, total: nodes.length };
   }
   if (progress.problems.length > 0) {
+    for (const alias of progress.defined) ctx.aliases.forget(alias);
     return { ok: false, project: p, ...capProblems(progress.problems) };
   }
   return { ok: true, project: progress.project, created: withStoredMarkings(progress) };

@@ -101,6 +101,7 @@ function harness(catalog: ComponentCatalog, base: Project): Harness {
     aliases: {
       taken: (alias) => aliases.has(alias),
       define: (alias, kind, id) => void aliases.set(alias, { kind, id }),
+      forget: (alias) => void aliases.delete(alias),
     },
   };
   return { ctx, base, aliases };
@@ -716,6 +717,55 @@ describe('createBatchTree with references and refusals the model raises (the `te
       ['tree.children[1]', 'unknown-alias'],
     ]);
     expect(outcome.problems[0]!.cause).toBeInstanceOf(Error);
+  });
+
+  it('a tree that fails in the creation pass leaves no alias in the caller table', () => {
+    const h = harness(catalog, base);
+    const ctx: TreeContext = {
+      ...h.ctx,
+      annotate: {
+        ...h.ctx.annotate,
+        setValues: (p, annotationId, values) => {
+          if (values.label === 'refused') {
+            throw new BatchRuleError('invalid-ref-value', 'refused by the caller');
+          }
+          return h.ctx.annotate.setValues(p, annotationId, values);
+        },
+      },
+    };
+    const tree = {
+      type: 'test/column',
+      as: '$a',
+      annotationAs: '$aData',
+      children: [
+        { type: 'test/text', as: '$b', values: { label: 'fine' } },
+        { type: 'test/text', values: { label: 'refused' } },
+      ],
+    };
+    const outcome = refused(createBatchTree(ctx, base, { container: 'I1', tree }));
+    expect(outcome.project).toBe(base);
+    expect(h.aliases.size).toBe(0);
+    // The corrected tree can use the same aliases.
+    const again = created(
+      createBatchTree(ctx, base, {
+        container: 'I1',
+        tree: { ...tree, children: [tree.children[0]!] },
+      }),
+    );
+    expect([...h.aliases.keys()]).toEqual(['$a', '$aData', '$b']);
+    expect(again.created).toHaveLength(2);
+  });
+
+  it('refuses an `at` that is not a position without throwing', () => {
+    const h = harness(catalog, base);
+    const found = checkBatchTree(h.ctx, base, {
+      container: 'I1',
+      at: null as unknown as { x: number; y: number },
+      tree: { type: 'test/column' },
+    });
+    expect(found.problems.map((p) => [p.node, p.code])).toEqual([
+      [undefined, 'invalid-arguments'],
+    ]);
   });
 
   it('a type without a component stays with create_marking and a `rect`', () => {

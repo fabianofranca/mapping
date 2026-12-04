@@ -137,13 +137,18 @@ const KEY_TYPES: Readonly<
   children: { test: (v) => Array.isArray(v), wants: 'a list of nodes' },
 };
 
+/** The type rule of a key, for the node keys only: `constructor` and the like are unknown keys. */
+function keyType(key: string): (typeof KEY_TYPES)[keyof typeof KEY_TYPES] | undefined {
+  return Object.hasOwn(KEY_TYPES, key)
+    ? KEY_TYPES[key as keyof typeof KEY_TYPES]
+    : undefined;
+}
+
 /** The problems of the keys of one node object. */
 function keyProblems(path: string, node: Record<string, unknown>): TreeProblem[] {
   const found: TreeProblem[] = [];
   for (const key of Object.keys(node)) {
-    const kind = (
-      KEY_TYPES as Record<string, (typeof KEY_TYPES)[keyof typeof KEY_TYPES]>
-    )[key];
+    const kind = keyType(key);
     if (kind === undefined) found.push(problem(path, unknownKeyMessage(key), { key }));
     else if (!kind.test(node[key])) {
       found.push(problem(path, `\`${key}\` of a node must be ${kind.wants}`, { key }));
@@ -155,7 +160,7 @@ function keyProblems(path: string, node: Record<string, unknown>): TreeProblem[]
 }
 
 function typed<T>(node: Record<string, unknown>, key: string): T | undefined {
-  const kind = (KEY_TYPES as Record<string, { test: (value: unknown) => boolean }>)[key];
+  const kind = keyType(key);
   return kind !== undefined && kind.test(node[key]) ? (node[key] as T) : undefined;
 }
 

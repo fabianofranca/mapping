@@ -116,6 +116,16 @@ describe('checkIntentTree: the shape', () => {
     expect(found[0]!.message).toContain('no geometry');
   });
 
+  it.each(['constructor', 'toString', 'hasOwnProperty', '__proto__'])(
+    'an inherited object member (%s) is an unknown key, not a crash',
+    (key) => {
+      const node = JSON.parse(`{"type":"ui/label","${key}":1}`) as unknown;
+      const [found] = problems(node);
+      expect(found).toMatchObject({ node: 'tree', code: 'invalid-arguments' });
+      expect(found!.message).toContain(`\`${key}\``);
+    },
+  );
+
   it('lists the keys of a node in the message of any other unknown key', () => {
     const [found] = problems({ type: 'ui/label', width: 10 });
     expect(found).toMatchObject({ node: 'tree', code: 'invalid-arguments' });
