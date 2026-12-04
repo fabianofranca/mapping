@@ -490,6 +490,18 @@ interface TableHolder {
 }
 
 /**
+ * The stored structure of the project's materialized markings. Only a materialized marking has a stored parent to
+ * resolve by id, so a project with none never builds the index here (a plain creation settles without it).
+ */
+function structureOf(p: Project, materialized: ReadonlySet<string>): Structure {
+  return storedStructure(
+    p.markings,
+    materialized,
+    materialized.size === 0 ? null : markingsById(p),
+  );
+}
+
+/**
  * The settle of geometry and containment, without the perspectives. With `delta` (`settleFrom`),
  * only what the operation touched: the whole spaces that `delta.full` lists and, in the others,
  * the markings that fit in a rectangle that changed (`settleLocal`); the rest keeps the same
@@ -516,7 +528,7 @@ function settleGeometry(
     table,
     touched: [],
     materialized,
-    structure: storedStructure(p.markings, materialized, markingsById(p)),
+    structure: structureOf(p, materialized),
     wasMaterialized: delta?.wasMaterialized ?? materialized,
   };
   dropInvalidParents(w);

@@ -629,6 +629,61 @@ const COMPLETION_EXCERPT = `"completion": {
   ]
 }`;
 
+/** Excerpt of the `design` section at the root (`formatVersion` 29). */
+const DESIGN_EXCERPT = `{
+  "design": {
+    "spacing": {
+      "scale": { "$tokens": "space" },
+      "screenMargin": {
+        "by": "window",
+        "values": {
+          "compact": { "$token": "space-16" },
+          "medium": { "$token": "space-16" },
+          "expanded": { "$token": "space-24" }
+        }
+      }
+    },
+    "typography": { "roles": { "$tokens": "type" } },
+    "actions": {
+      "primary": [
+        { "type": "button", "where": { "variant": "primary" } },
+        { "type": "floating-action" }
+      ]
+    },
+    "rules": [
+      {
+        "id": "lib.list-gap",
+        "topic": "spacing",
+        "text": "The members of a list are 8 apart and the sections around it are 24 apart.",
+        "why": "The space inside a group stays smaller than the space between groups."
+      },
+      {
+        "overrides": "typography.max-sizes",
+        "params": { "max": 5 },
+        "reason": "An overview screen adds a display size to the four of a regular screen."
+      },
+      {
+        "overrides": "alignment.center-short-only",
+        "off": true,
+        "reason": "An empty state centers its whole block, whatever its length."
+      }
+    ]
+  }
+}`;
+
+/** Excerpt of `topics` on a library document (`formatVersion` 29). */
+const DOCUMENT_TOPICS_EXCERPT = `{
+  "documents": [
+    {
+      "id": "conventions",
+      "name": "Conventions",
+      "doc": "guides/ui-conventions.md",
+      "topics": ["spacing", "layout", "components"]
+    },
+    { "id": "content", "name": "Content", "doc": "guides/ui-content.md", "topics": ["content"] }
+  ]
+}`;
+
 const ICONS_EXCERPT = `{
   "format": "mapping-icons",
   "formatVersion": 3,
@@ -908,6 +963,7 @@ const enUS: readonly HelpSection[] = [
           'formatVersion 25 adds decorative: true on the annotation type, whose instance is a decorative marking: it draws something in its own space (a frame, a bracket, a divider) and is a child like any marking, never a parent (section "Decorative type"). Versions 1 to 24 are still accepted unchanged; adding or removing decorative is additive in the version contract.',
           'formatVersion 26 adds except in a clause of a slot’s accepts: { "layer": "actions", "except": ["scroll"] } takes the types of the layer (or of its groups) minus the ones listed, so a slot can accept a whole layer except some types (section "Children by layer and group"). It changes only what the slot accepts: another item of the same accepts list can still name an excluded type, and allowedChildren and accepts.annotations still refuse the key. Versions 1 to 25 are still accepted unchanged; except is outside the version contract. A type can also declare fieldGroups, a field can cite one with group, and a field or a group can take visibleWhen: the three change only what the Details panel shows (section "File format"). Raising to 26 is only needed when a library declares them; they are outside the version contract.',
           'formatVersion 28 adds completion on a string field or column: rules that pick the suggestion list from the text before the cursor, with a pattern (a safe subset of regular expressions) whose last capture group is the typed prefix, an items list or a map of lists, and an insert template (section "Text suggestions"). It never restricts the value. Versions 1 to 27 are still accepted unchanged; only a specialization that declares completion needs 28, and the key is outside the version contract.',
+          'formatVersion 29 adds the design section at the root (the library’s design rules: spacing scale and screen margin, typography roles, primary actions and rules, own or changing a generic one with a reason) and topics on a library document (the design topics it covers), section "Library: the package". Both are kept as written and are outside the version contract. Versions 1 to 28 are still accepted unchanged; only a specialization that declares them needs 29, and an app or MCP from before 29 reads it as a newer version and does not apply it.',
           'formatVersion 27 adds touchTarget.spacing, at the root and on the type: the WCAG 2.5.8 spacing opt-in. With spacing: true, an undersized visual touch target passes when a circle of the minimum’s side, centered on it, touches no neighbor (section "Accessibility (accessibility)"). spacing needs mode visual and a width equal to the height; false is the same as no key. Versions 1 to 26 are still accepted unchanged; only a specialization that declares spacing needs 27, and the key is outside the version contract.',
           'formatVersion 24 also adds the add-field migration step: a field that a library had removed and brings back (with a new meaning) is declared with remove-field in one migration and add-field in a later one, so each version is checked against its own fields. It covers no break and moves no value. Versions 1 to 23 are still accepted unchanged.',
           'formatVersion 4 adds the library: components that draw the types, documents, examples, fonts, executable origins and the version contract (sections "Library: the package", "Version contract" and "Library validation").',
@@ -928,7 +984,7 @@ const enUS: readonly HelpSection[] = [
     blocks: [
       {
         kind: 'p',
-        text: 'At the root: format (always "mapping-spec"), formatVersion (1 to 28), id, name and version (integer ≥ 1) are required; description, platforms (with repo in version 5), containers (from version 6), containerClasses and documents (from version 21), docRepos (from version 11) and, from version 4 on, fonts, origins and migrations are optional. Each layer has id (unique), name, color (#RRGGBB) and annotationTypes and, from version 11, optional groups.',
+        text: 'At the root: format (always "mapping-spec"), formatVersion (1 to 29), id, name and version (integer ≥ 1) are required; description, platforms (with repo in version 5), containers (from version 6), containerClasses and documents (from version 21; topics on a document from version 29), design (from version 29), docRepos (from version 11) and, from version 4 on, fonts, origins and migrations are optional. Each layer has id (unique), name, color (#RRGGBB) and annotationTypes and, from version 11, optional groups.',
       },
       { kind: 'p', text: 'Annotation type (annotationTypes):' },
       {
@@ -1614,7 +1670,7 @@ const enUS: readonly HelpSection[] = [
           },
           {
             term: 'ignore',
-            text: 'In a type source: props the external node carries and the drawing does not use (no unknown-property warning).',
+            text: 'In a type source: props the external node carries and the drawing does not use (no unknown-property warning). Also valid next to signature (formatVersion 16), and in a code entry or a variants case: sheet parameters left out on purpose, with no unmapped notice. validate_library warns about a name the sheet does not have.',
           },
           {
             term: 'origins',
@@ -1676,6 +1732,23 @@ const enUS: readonly HelpSection[] = [
       {
         kind: 'p',
         text: 'In the app, Specializations › Apply folder… (Chrome and Edge) or Apply zip… checks the package through the three levels: errors block, warnings let you apply. Applying copies the whole folder to specs/<id>/ in the project; Update from folder… or from zip… rewrites the copy and Remove deletes it. A v4 or v5 specialization that cites no package file (no component, doc, examples, fonts or origins) works as a lone .json file; one that does is refused as a .json: the library needs the whole folder. The repository ships complete libraries in libraries/ (for example material3-compose, with 50 Material 3 types for Jetpack Compose and the Roboto font) and, in examples/libraries/sdui-backend/, the example of the executable origin.',
+      },
+      {
+        kind: 'p',
+        text: 'formatVersion 29 adds design at the root: the library’s own design rules, which the design guidance reads next to the generic ones. spacing gives the scale (a { "$tokens": "<group>" } or a list of numbers and { "$token" }) and the screen margin (one value, or one per class of a class set); typography.roles names the type roles; actions.primary lists the types (and the enum options) that are the primary action of a screen; rules holds own rules (id lib.<name>, topic, text, severity must or should, why) and changes to a generic rule (overrides, a required reason and off, params or check: false). A library may change or turn off any rule, a must one included, with its reason; nothing blocks it. The section is kept as written, outside the version contract.',
+      },
+      { kind: 'code', code: DESIGN_EXCERPT },
+      {
+        kind: 'p',
+        text: 'topics on an entry of documents (formatVersion 29) lists the design topics that document covers: at least one distinct id among spacing, alignment, hierarchy, typography, color, layout, components, forms, states, navigation, content and accessibility.',
+      },
+      { kind: 'code', code: DOCUMENT_TOPICS_EXCERPT },
+      {
+        kind: 'list',
+        items: [
+          'Before 29, design and topics are the error only allowed with formatVersion 29. An app or MCP from before 29 reads the file as a newer version and does not apply it.',
+          'Two warnings in a valid file: design-unknown-rule (an overrides with no such rule in the design guide catalog) and design-unknown-param (a params name the rule does not have). The catalog grows with the MCP version, and the guidance tool ignores an entry that has either.',
+        ],
       },
     ],
   },
@@ -1829,7 +1902,7 @@ const enUS: readonly HelpSection[] = [
           },
           {
             term: 'warning',
-            text: 'Allows use: missing font, unused file, a field the drawing does not use (unless it is codeOnly) and a codeOnly field that the drawing uses, content larger than the box.',
+            text: 'Allows use: missing font, unused file, a field the drawing does not use (unless it is codeOnly) and a codeOnly field that the drawing uses, content larger than the box, an ignore name the signature sheet does not have, an inherit name that no frame or component node of the library offers.',
           },
         ],
       },
@@ -1851,7 +1924,7 @@ const enUS: readonly HelpSection[] = [
       {
         kind: 'list',
         items: [
-          'format, formatVersion (1 to 28), id, name and version required; version an integer ≥ 1;',
+          'format, formatVersion (1 to 29), id, name and version required; version an integer ≥ 1;',
           'unique layer ids; type ids unique across the whole specialization; key unique in the type and in the columns; no key starting with _;',
           'allowedChildren only references existing types, in another layer (from formatVersion 13, also in the owner’s own layer);',
           'every type with requiresOwner: true appears in the allowedChildren of some type (in formatVersion 11, in the resolved set of children of some owner: by id, by whole layer or by group);',
@@ -1875,6 +1948,7 @@ const enUS: readonly HelpSection[] = [
           'formatVersion 26, except in a slot’s accepts clause: version 26 only (before it the error is only allowed with formatVersion 26, at the except path of the clause); a non-empty list of unique type ids, each one a type that the clause covers (its layer and, with groups, one of its groups), otherwise the type "<id>" is not covered by this clause, at except[e]; allowedChildren and accepts.annotations still refuse except as an unknown property;',
           'formatVersion 26, fieldGroups, group and visibleWhen: version 26 only (before it the error is only allowed with formatVersion 26, at the path of the key); group and visibleWhen only on a top-level field (on a table column the error is only valid on a field, not on a table column); a fieldGroups id is [a-z0-9-]+ and unique, a group that no field cites is the field group "<id>" has no field, and a group that is not declared is the field group "<id>" is not declared in fieldGroups; a visibleWhen is a non-empty object whose keys are top-level enum, string or number fields of the type (the field "<key>" does not exist in the type, or visibleWhen only cites enum, string or number fields), never the field itself and, in a group, never a field of that group; required: true on a field with visibleWhen or in a group with visibleWhen is a required field cannot be hidden: remove required or visibleWhen;',
           'formatVersion 28, completion: version 28 only (before it the error is only allowed with formatVersion 28, at completion) and only on a string field or column; rules a list of 1 to 32 rules (cannot be empty, at most 32 rules), a rule with only after, items, itemsBy and insert; after of 1 to 200 characters (at most 200 characters) in the supported subset (not supported in a completion pattern: backreference, lookahead, lookbehind or another construct; invalid pattern: <reason>; repeat count above 100) with a capture group (a rule needs a capture group for the typed text); items a list under the rules of suggestions or a map of lists (an items map needs itemsBy; itemsBy needs an items map; "<name>" is not a named group of after); insert with $item, $0 at most once and $$ (unknown placeholder: $<x>, $0 more than once, insert cannot have a line break).',
+          'formatVersion 29, design and topics: version 29 only (before it the error is only allowed with formatVersion 29, at design and at documents[n].topics); design is a strict object with at least one of spacing, typography, actions and rules, and each object inside it is strict; spacing.scale is { "$tokens": "<group>" } of a group of number tokens or a list of at least 2 numbers above 0 or { "$token": "<name>" }; spacing.screenMargin is a number from 0, a { "$token" } or { by, values } with by a class set of the specialization and a value for any of its classes (a class left out uses the default by width); typography.roles is { "$tokens": "<group>" } or a list of token names, each a composite with a number size or a number token; actions.primary is a list of { type, where? } with a type of the specialization and where naming enum fields of the type and their options; rules is a list of own rules { id, topic, text, severity?, why? } (id lib.<name> and unique, topic one of spacing, alignment, hierarchy, typography, color, layout, components, forms, states, navigation, content and accessibility, text of 1 to 500 characters, severity must or should) and changes { overrides, reason, off?, params?, check? } (overrides a generic rule id, once; reason of 1 to 500 characters, required; at least one of off, params and check; off true excludes the other two; params numbers from 0; check only false), and a library may change or turn off any rule, a must one included, with its reason; topics on a document is a list of at least one distinct topic id of the twelve above. Two warnings, in a valid file: design-unknown-rule (an overrides that no rule of the design guide catalog has) and design-unknown-param (a params name the rule does not have); the catalog grows with the MCP version and the guidance ignores an entry that has either.',
           'formatVersion 27, touchTarget.spacing at the root and on the type: version 27 only (before it the error is only allowed with formatVersion 27, at the path touchTarget.spacing, even for false); a value that is not true or false is must be true or false; true with mode "expanded" is spacing: only valid with mode "visual"; true with a width different from the height is spacing: needs width equal to height.',
           'formatVersion 24, codeOnly on a field: version 24 only (before it the error is only allowed with formatVersion 24); a boolean; on a table column the error is only valid on a field, not on a table column;',
           'formatVersion 24, add-field step in migrations: version 24 only (before it the error is only allowed with formatVersion 24, at migrations[i].steps[j].op); strict keys type, field; type is a type of this version and field is a field or a table.column of it; each version is checked against its own fields (rebuilt from the file by undoing the later migrations), so a remove-field of a field that a later add-field brings back is valid; a remove-field of X followed by add-field of X in the same migration is valid; warning: an add-field of a field that the previous version already had (library.fieldAlreadyInVersion);',
@@ -1953,6 +2027,7 @@ const ptBR: readonly HelpSection[] = [
           'A formatVersion 25 acrescenta decorative: true no tipo de anotação, cuja instância é uma marcação decorativa: ela desenha algo no próprio espaço (uma moldura, um colchete, um divisor) e é filha como qualquer marcação, nunca pai (seção "Tipo decorativo"). As versões 1 a 24 continuam aceitas sem mudança; acrescentar ou remover decorative é aditivo no contrato de versão.',
           'A formatVersion 26 acrescenta except numa cláusula do accepts de um slot: { "layer": "actions", "except": ["scroll"] } pega os tipos da camada (ou dos seus grupos) menos os listados, e assim um slot aceita uma camada inteira menos alguns tipos (seção "Filhos por camada e grupo"). Muda só o que o slot aceita: outro item da mesma lista accepts ainda pode citar um tipo excluído, e allowedChildren e accepts.annotations continuam recusando a chave. As versões 1 a 25 continuam aceitas sem mudança; except fica fora do contrato de versão. Um tipo também pode declarar fieldGroups, um campo pode citar um com group, e um campo ou um grupo pode ter visibleWhen: as três chaves mudam só o que o painel de Detalhes mostra (seção "Formato do arquivo"). Só é preciso subir para 26 quando a biblioteca as declara; elas ficam fora do contrato de versão.',
           'A formatVersion 28 acrescenta completion em campo ou coluna string: regras que escolhem a lista de sugestões pelo texto antes do cursor, com um padrão (um subconjunto seguro de expressões regulares) cujo último grupo de captura é o prefixo digitado, uma lista items ou um mapa de listas e um modelo insert (seção "Sugestões de texto"). Ele nunca restringe o valor. As versões 1 a 27 continuam aceitas sem mudança; só a especialização que declara completion precisa da 28, e a chave fica fora do contrato de versões.',
+          'A formatVersion 29 acrescenta a seção design na raiz (as regras de design da biblioteca: escala de espaçamento e margem da tela, papéis de tipografia, ações primárias e regras, próprias ou que mudam uma regra genérica com um motivo) e topics em um documento da biblioteca (os tópicos de design que ele cobre), seção "Biblioteca: o pacote". As duas ficam como escritas e fora do contrato de versões. As versões 1 a 28 continuam aceitas sem mudança; só a especialização que as declara precisa da 29, e um app ou MCP anterior à 29 a lê como uma versão mais nova e não a aplica.',
           'A formatVersion 27 acrescenta touchTarget.spacing, na raiz e no tipo: a adesão ao espaçamento da WCAG 2.5.8. Com spacing: true, uma área de toque visual menor que o mínimo passa quando um círculo do lado do mínimo, centrado nela, não toca nenhum vizinho (seção "Acessibilidade (accessibility)"). spacing exige mode visual e width igual a height; false é o mesmo que não ter a chave. As versões 1 a 26 continuam aceitas sem mudança; só uma especialização que declara spacing precisa da 27, e a chave fica fora do contrato de versões.',
           'A formatVersion 24 também acrescenta o passo de migração add-field: um campo que a biblioteca tinha removido e traz de volta (com outro significado) é declarado com remove-field em uma migração e add-field em outra posterior, e cada versão é conferida com os seus próprios campos. Ele não cobre nenhuma quebra e não move valor. As versões 1 a 23 continuam aceitas.',
           'A formatVersion 4 acrescenta a biblioteca: componentes que desenham os tipos, documentos, exemplos, fontes, origens executáveis e o contrato de versão (seções "Biblioteca: o pacote", "Contrato de versão" e "Validação da biblioteca").',
@@ -1973,7 +2048,7 @@ const ptBR: readonly HelpSection[] = [
     blocks: [
       {
         kind: 'p',
-        text: 'Na raiz: format (sempre "mapping-spec"), formatVersion (1 a 28), id, name e version (inteiro ≥ 1) são obrigatórios; description, platforms (com repo na versão 5), containers (a partir da versão 6), containerClasses e documents (a partir da versão 21), docRepos (a partir da versão 11) e, a partir da versão 4, fonts, origins e migrations são opcionais. Cada camada tem id (único), name, color (#RRGGBB) e annotationTypes, e, a partir da versão 11, groups opcional.',
+        text: 'Na raiz: format (sempre "mapping-spec"), formatVersion (1 a 29), id, name e version (inteiro ≥ 1) são obrigatórios; description, platforms (com repo na versão 5), containers (a partir da versão 6), containerClasses e documents (a partir da versão 21; topics em um documento a partir da versão 29), design (a partir da versão 29), docRepos (a partir da versão 11) e, a partir da versão 4, fonts, origins e migrations são opcionais. Cada camada tem id (único), name, color (#RRGGBB) e annotationTypes, e, a partir da versão 11, groups opcional.',
       },
       { kind: 'p', text: 'Tipo de anotação (annotationTypes):' },
       {
@@ -2656,7 +2731,7 @@ const ptBR: readonly HelpSection[] = [
           },
           {
             term: 'ignore',
-            text: 'Na origem de um tipo: props que o nó externo traz e o desenho não usa (sem aviso de propriedade desconhecida).',
+            text: 'Na origem de um tipo: props que o nó externo traz e o desenho não usa (sem aviso de propriedade desconhecida). Vale também junto de signature (formatVersion 16), e numa entrada de code ou num caso de variants: parâmetros da ficha deixados de fora de propósito, sem aviso de não mapeado. O validate_library avisa de um nome que a ficha não tem.',
           },
           {
             term: 'origins',
@@ -2718,6 +2793,23 @@ const ptBR: readonly HelpSection[] = [
       {
         kind: 'p',
         text: 'No app, Especializações › Aplicar pasta… (Chrome e Edge) ou Aplicar zip… confere o pacote pelos três níveis: erros bloqueiam, avisos deixam aplicar. Aplicar copia a pasta inteira para specs/<id>/ no projeto; Atualizar de pasta… ou de zip… regrava a cópia e Remover a apaga. Uma especialização v4 ou v5 que não cita nenhum arquivo do pacote (sem component, doc, examples, fonts nem origins) vale como arquivo .json isolado; a que cita é recusada em .json: a biblioteca precisa da pasta inteira. O repositório traz bibliotecas completas em libraries/ (por exemplo, a material3-compose, com 50 tipos do Material 3 para Jetpack Compose e a fonte Roboto) e, em examples/libraries/sdui-backend/, o exemplo da origem executável.',
+      },
+      {
+        kind: 'p',
+        text: 'A formatVersion 29 acrescenta design na raiz: as regras de design da própria biblioteca, que a orientação de design lê junto das genéricas. spacing dá a escala (um { "$tokens": "<grupo>" } ou uma lista de números e { "$token" }) e a margem da tela (um valor, ou um por classe de um conjunto de classes); typography.roles nomeia os papéis de tipografia; actions.primary lista os tipos (e as opções de enum) que são a ação primária de uma tela; rules guarda regras próprias (id lib.<nome>, topic, text, severity must ou should, why) e mudanças em uma regra genérica (overrides, um reason obrigatório e off, params ou check: false). Uma biblioteca pode mudar ou desligar qualquer regra, as must inclusive, com o seu motivo; nada a impede. A seção fica como escrita, fora do contrato de versões.',
+      },
+      { kind: 'code', code: DESIGN_EXCERPT },
+      {
+        kind: 'p',
+        text: 'topics em uma entrada de documents (formatVersion 29) lista os tópicos de design que o documento cobre: ao menos um id distinto entre spacing, alignment, hierarchy, typography, color, layout, components, forms, states, navigation, content e accessibility.',
+      },
+      { kind: 'code', code: DOCUMENT_TOPICS_EXCERPT },
+      {
+        kind: 'list',
+        items: [
+          'Antes da 29, design e topics são o erro só é permitido com formatVersion 29. Um app ou MCP anterior à 29 lê o arquivo como uma versão mais nova e não o aplica.',
+          'Dois avisos em um arquivo válido: design-unknown-rule (um overrides sem essa regra no catálogo do guia de design) e design-unknown-param (um nome em params que a regra não tem). O catálogo cresce com a versão do MCP, e a ferramenta de orientação ignora uma entrada que tenha um dos dois.',
+        ],
       },
     ],
   },
@@ -2871,7 +2963,7 @@ const ptBR: readonly HelpSection[] = [
           },
           {
             term: 'warning',
-            text: 'Deixa usar: fonte ausente, arquivo sem uso, campo que o desenho não usa (a menos que seja codeOnly) e campo codeOnly que o desenho usa, conteúdo maior que a caixa.',
+            text: 'Deixa usar: fonte ausente, arquivo sem uso, campo que o desenho não usa (a menos que seja codeOnly) e campo codeOnly que o desenho usa, conteúdo maior que a caixa, nome de ignore que a ficha de assinatura não tem, nome de inherit que nenhum frame ou nó component da biblioteca oferece.',
           },
         ],
       },
@@ -2893,7 +2985,7 @@ const ptBR: readonly HelpSection[] = [
       {
         kind: 'list',
         items: [
-          'format, formatVersion (1 a 28), id, name e version obrigatórios; version inteiro ≥ 1;',
+          'format, formatVersion (1 a 29), id, name e version obrigatórios; version inteiro ≥ 1;',
           'ids de camada únicos; ids de tipo únicos na especialização inteira; key única no tipo e nas colunas; nenhuma key começando com _;',
           'allowedChildren só referencia tipos existentes, em outra camada (a partir da formatVersion 13, também na camada do próprio dono);',
           'todo tipo com requiresOwner: true aparece no allowedChildren de algum tipo (na formatVersion 11, no conjunto resolvido dos filhos de algum dono: por id, por camada inteira ou por grupo);',
@@ -2917,6 +3009,7 @@ const ptBR: readonly HelpSection[] = [
           'formatVersion 26, except na cláusula do accepts de um slot: só na versão 26 (antes dela o erro é só é permitido com formatVersion 26, no caminho except da cláusula); uma lista não vazia de ids de tipo sem repetição, cada um um tipo que a cláusula cobre (a camada dela e, com groups, um dos seus grupos), senão o tipo "<id>" não é coberto por esta cláusula, em except[e]; allowedChildren e accepts.annotations continuam recusando except como propriedade desconhecida;',
           'formatVersion 26, fieldGroups, group e visibleWhen: só na versão 26 (antes dela o erro é só é permitido com formatVersion 26, no caminho da chave); group e visibleWhen só em um campo do tipo (em coluna de table o erro é só é válido em um campo, não em uma coluna de table); o id de fieldGroups é [a-z0-9-]+ e único, um grupo que nenhum campo cita é o grupo de campos "<id>" não tem campo, e um grupo não declarado é o grupo de campos "<id>" não está declarado em fieldGroups; visibleWhen é um objeto não vazio cujas chaves são campos enum, string ou number do tipo (o campo "<key>" não existe no tipo, ou visibleWhen só cita campos enum, string ou number), nunca o próprio campo e, em um grupo, nunca um campo desse grupo; required: true em um campo com visibleWhen ou em um grupo com visibleWhen é um campo obrigatório não pode ficar oculto: tire required ou visibleWhen;',
           'formatVersion 28, completion: só na versão 28 (antes dela o erro é only allowed with formatVersion 28, em completion) e só em campo ou coluna string; rules uma lista de 1 a 32 regras (cannot be empty, at most 32 rules), uma regra só com after, items, itemsBy e insert; after de 1 a 200 caracteres (at most 200 characters) no subconjunto aceito (not supported in a completion pattern: backreference, lookahead, lookbehind ou outra construção; invalid pattern: <motivo>; repeat count above 100) com um grupo de captura (a rule needs a capture group for the typed text); items uma lista sob as regras de suggestions ou um mapa de listas (an items map needs itemsBy; itemsBy needs an items map; "<nome>" is not a named group of after); insert com $item, $0 no máximo uma vez e $$ (unknown placeholder: $<x>, $0 more than once, insert cannot have a line break).',
+          'formatVersion 29, design e topics: só na versão 29 (antes dela o erro é só é permitido com formatVersion 29, em design e em documents[n].topics); design é um objeto estrito com ao menos uma de spacing, typography, actions e rules, e cada objeto dentro dele é estrito; spacing.scale é { "$tokens": "<grupo>" } de um grupo de tokens numéricos ou uma lista de ao menos 2 números acima de 0 ou { "$token": "<nome>" }; spacing.screenMargin é um número a partir de 0, um { "$token" } ou { by, values } com by um conjunto de classes da especialização e um valor para qualquer uma das suas classes (uma classe omitida usa o padrão por largura); typography.roles é { "$tokens": "<grupo>" } ou uma lista de nomes de token, cada um composto com um size numérico ou um token numérico; actions.primary é uma lista de { type, where? } com um tipo da especialização e where citando campos enum do tipo e suas opções; rules é uma lista de regras próprias { id, topic, text, severity?, why? } (id lib.<nome> e único, topic um de spacing, alignment, hierarchy, typography, color, layout, components, forms, states, navigation, content e accessibility, text de 1 a 500 caracteres, severity must ou should) e de mudanças { overrides, reason, off?, params?, check? } (overrides o id de uma regra genérica, uma vez; reason de 1 a 500 caracteres, obrigatório; ao menos um de off, params e check; off true exclui os outros dois; params números a partir de 0; check só false), e uma biblioteca pode mudar ou desligar qualquer regra, as must inclusive, com o seu motivo; topics em um documento é uma lista de ao menos um id de tópico distinto dos doze acima. Dois avisos, em um arquivo válido: design-unknown-rule (um overrides que nenhuma regra do catálogo do guia de design tem) e design-unknown-param (um nome em params que a regra não tem); o catálogo cresce com a versão do MCP e a orientação ignora uma entrada que tenha um dos dois.',
           'formatVersion 27, touchTarget.spacing na raiz e no tipo: só na versão 27 (antes dela o erro é só é permitido com formatVersion 27, no caminho touchTarget.spacing, mesmo com false); um valor que não é true nem false é deve ser true ou false; true com mode "expanded" é spacing: só é válido com mode "visual"; true com width diferente de height é spacing: exige width igual a height.',
           'formatVersion 24, codeOnly em um campo: só na versão 24 (antes dela o erro é só é permitido com formatVersion 24); um booleano; em coluna de table o erro é só é válido em um campo, não em uma coluna de table;',
           'formatVersion 24, passo add-field em migrations: só na versão 24 (antes dela o erro é só é permitido com formatVersion 24, em migrations[i].steps[j].op); chaves estritas type e field; type é tipo desta versão e field é campo ou table.coluna dele; cada versão é conferida com os seus próprios campos (reconstruídos a partir do arquivo desfazendo as migrações seguintes), então um remove-field de um campo que um add-field posterior traz de volta é válido; um remove-field de X seguido de add-field de X na mesma migração é válido; aviso: um add-field de um campo que a versão anterior já tinha (library.fieldAlreadyInVersion);',

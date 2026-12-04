@@ -13,6 +13,7 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
+import { DESIGN_RULES, designRule } from '../../src/model/design/rules';
 
 const tmp = mkdtempSync(path.join(tmpdir(), 'screen-bench-'));
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
@@ -246,6 +247,23 @@ describe('wrong-component share', () => {
       inside: '$s',
     })),
   ];
+
+  it('typesOf reads the nodes of a create_tree, leaving its root out', async () => {
+    const m = await import('../../scripts/testing/screen-bench/metrics.mjs');
+    const tree = {
+      op: 'create_tree',
+      container: '$a',
+      tree: {
+        type: 'ui/screen',
+        children: [
+          { type: 'ui/button' },
+          { type: 'ui/column', children: [{ type: 'ui/text' }] },
+        ],
+      },
+    };
+    expect(m.typesOf([tree])).toEqual(['ui/button', 'ui/column', 'ui/text']);
+    expect(m.typesOf([tree], { roots: true })).toHaveLength(4);
+  });
 
   it('typesOf leaves the root out and counts the markings that sit inside one', async () => {
     const m = await metricsPromise;
@@ -539,7 +557,7 @@ describe('cases.json and rubric.json', () => {
     }
   });
 
-  it('has the nine criteria of decision 22 with the anchors for 2, 1 and 0 and an empty rules list', () => {
+  it('has the nine criteria of decision 22 with the anchors for 2, 1 and 0 and the rules of decision 31', () => {
     expect(rubric.scale).toEqual({ min: 0, max: 2 });
     expect(rubric.criteria.map((c: { id: string }) => c.id)).toEqual([
       'component',
@@ -557,13 +575,52 @@ describe('cases.json and rubric.json', () => {
       expect(
         Object.values(c.anchors).every((a) => typeof a === 'string' && a.length > 0),
       ).toBe(true);
-      expect(c.rules).toEqual([]);
     }
     expect(
       rubric.criteria
         .filter((c: { computed: boolean }) => c.computed)
         .map((c: { id: string }) => c.id),
     ).toEqual(['overflow']);
+  });
+
+  it('gives each criterion the rule ids of decision 31, all live rules of DESIGN_RULES', () => {
+    const live = (prefix: string) =>
+      DESIGN_RULES.filter((r) => r.id.startsWith(prefix) && r.retired !== true).map(
+        (r) => r.id,
+      );
+    const expected: Record<string, string[]> = {
+      component: [
+        'components.right-type',
+        'components.destructive-apart',
+        'components.one-icon-set',
+        'components.max-actions-in-bar',
+      ],
+      hierarchy: [...live('hierarchy.'), 'typography.roles-only', 'typography.max-sizes'],
+      spacing: live('spacing.'),
+      alignment: live('alignment.'),
+      contrast: [
+        'color.text-contrast',
+        'color.non-text-contrast',
+        'color.not-only-signal',
+      ],
+      states: live('states.'),
+      content: live('content.'),
+      overflow: [],
+      rationale: [],
+    };
+    expect(
+      Object.fromEntries(
+        rubric.criteria.map((c: { id: string; rules: string[] }) => [c.id, c.rules]),
+      ),
+    ).toEqual(expected);
+    expect(live('spacing.')).toHaveLength(7);
+    for (const c of rubric.criteria) {
+      for (const id of c.rules as string[]) {
+        const rule = designRule(id);
+        expect(rule, id).toBeDefined();
+        expect(rule?.retired, id).toBeUndefined();
+      }
+    }
   });
 
   it('the references use only the type prefix of their library', () => {

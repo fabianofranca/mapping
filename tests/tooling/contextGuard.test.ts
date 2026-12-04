@@ -22,6 +22,7 @@ import {
   GATILHO,
   GATILHO_COORDENADOR,
   GATILHO_TESTADOR,
+  HANDOVER_LIMIT,
   MARCADOR,
   MARCADOR_COORDENADOR,
   MARCADOR_RETOMADA,
@@ -38,6 +39,7 @@ import {
 import { AUTOCOMPACT_MARGIN } from '../../scripts/ci/contextUsage.mjs';
 
 const TRIGGER = GATILHO as number;
+const HANDOVER = HANDOVER_LIMIT as number;
 const COORD_TRIGGER = GATILHO_COORDENADOR as number;
 const COORD_MARK = MARCADOR_COORDENADOR as RegExp;
 const TESTER_TRIGGER = GATILHO_TESTADOR as number;
@@ -49,6 +51,7 @@ const warns = shouldWarn as (
   contexto: number,
   ultimoAviso: number | null,
   gatilho?: number,
+  handover?: number | null,
 ) => boolean;
 const stepCommand = testerStepCommand as (
   toolName: unknown,
@@ -185,8 +188,9 @@ const warningOf = (r: Result): Warning => {
 };
 
 describe('GC1 — contextGuard.mjs: the constants (decisions 1 and 4)', () => {
-  it('the trigger is 270,000 and the marker is the first sentence of the phase message', () => {
-    expect(TRIGGER).toBe(270_000);
+  it('the trigger is 240,000, the hand-over limit 270,000 and the marker is the first sentence of the phase message', () => {
+    expect(TRIGGER).toBe(240_000);
+    expect(HANDOVER).toBe(270_000);
     expect(MARK).toBe('Você é o agente da fase ');
   });
 });
@@ -247,9 +251,9 @@ describe('GC1 — contextGuard.mjs: the silent outputs (decision 4)', () => {
 });
 
 describe('CH1 — contextGuard.mjs: the constants (decisions 1 and 3)', () => {
-  it('the coordinator trigger is 320,000 and the phase one is still 270,000', () => {
+  it('the coordinator trigger is 320,000 and the phase one is 240,000', () => {
     expect(COORD_TRIGGER).toBe(320_000);
-    expect(TRIGGER).toBe(270_000);
+    expect(TRIGGER).toBe(240_000);
   });
 });
 
@@ -398,7 +402,7 @@ describe('GC1 — contextGuard.mjs: the state and the trigger (decisions 5, 6 an
     });
   });
 
-  it('270,000 does not warn; 270,001 warns, with the JSON of decision 8', () => {
+  it('240,000 does not warn; 240,001 warns, with the JSON of decision 8', () => {
     const a = sandbox([userLine(phasePrompt), measure(TRIGGER)]);
     silent(hook(a));
     expect(stateOf(a).ultimoAviso).toBeNull();
@@ -408,8 +412,9 @@ describe('GC1 — contextGuard.mjs: the state and the trigger (decisions 5, 6 an
     expect(Object.keys(out)).toEqual(['hookSpecificOutput']);
     expect(out.hookSpecificOutput.hookEventName).toBe('PostToolUse');
     const text = out.hookSpecificOutput.additionalContext;
-    expect(text).toContain('271 thousand');
-    expect(text).toContain('270 thousand');
+    expect(text).toContain('241 thousand');
+    expect(text).toContain('240 thousand');
+    expect(text).toContain('300 thousand');
     expect(text).toContain('hand over');
     expect(text).toContain('5 of 5');
     expect(text).toContain('Subagent: ignore this notice');
@@ -417,18 +422,18 @@ describe('GC1 — contextGuard.mjs: the state and the trigger (decisions 5, 6 an
     expect(stateOf(b).ultimoAviso).toBe(TRIGGER + 1);
   });
 
-  it('the repetition: after the warning at 270,001, 279,999 does not repeat and 280,001 does', () => {
+  it('the repetition: after the warning at 240,001, 249,999 does not repeat and 250,001 does', () => {
     const box = sandbox([userLine(phasePrompt), measure(TRIGGER + 1)]);
     warningOf(hook(box));
 
-    appendFileSync(box.transcript, measure(279_999) + '\n');
+    appendFileSync(box.transcript, measure(249_999) + '\n');
     silent(hook(box));
     expect(stateOf(box).ultimoAviso).toBe(TRIGGER + 1);
 
-    appendFileSync(box.transcript, measure(280_001) + '\n');
+    appendFileSync(box.transcript, measure(250_001) + '\n');
     const out = warningOf(hook(box));
-    expect(out.hookSpecificOutput.additionalContext).toContain('281 thousand');
-    expect(stateOf(box).ultimoAviso).toBe(280_001);
+    expect(out.hookSpecificOutput.additionalContext).toContain('251 thousand');
+    expect(stateOf(box).ultimoAviso).toBe(250_001);
   });
 });
 
@@ -463,7 +468,7 @@ describe('CH1 — contextGuard.mjs: the trigger of the coordinator (decision 3)'
     const phase = sandbox([userLine(phasePrompt), measure(300_000)]);
     const phaseText = warningOf(hook(phase)).hookSpecificOutput.additionalContext;
     expect(phaseText).toContain(
-      'this session is at 300 thousand, above the trigger of 270 thousand',
+      'this session is at 300 thousand, above the trigger of 240 thousand',
     );
     expect(phaseText).not.toContain('coordinator');
   });
@@ -977,10 +982,10 @@ describe('GC1 — .claude/settings.json (decision 10)', () => {
     ]);
   });
 
-  it('CG1 — PreToolUse has one entry: matcher Bash|mcp__github__create_pull_request, the same command, timeout 10', () => {
+  it('GH1 — PreToolUse has one entry: matcher Bash (the retired GitHub MCP tool is gone), the same command, timeout 10', () => {
     expect(settings.hooks.PreToolUse).toEqual([
       {
-        matcher: 'Bash|mcp__github__create_pull_request',
+        matcher: 'Bash',
         hooks: [
           {
             type: 'command',
@@ -1042,7 +1047,7 @@ describe('GC2 — docs/FLOW.md: the hook rule in the phase session (decisions 9 
     const checks = between(
       ceiling,
       'Check at two points',
-      'Between the trigger of 270 thousand',
+      'Between the trigger of 240 thousand',
     );
     expect(checks).toContain(`--teto ${TRIGGER}`);
     expect(checks.indexOf('(a)')).toBeGreaterThan(checks.indexOf('--teto'));
@@ -1121,56 +1126,96 @@ describe("CC1 — the notice exempts only the phase's last PR (#1949)", () => {
   });
 });
 
-describe('CX2 — the notice above 300 thousand hands over even with the last PR open (decisions 4 to 7 of #2783)', () => {
+describe('CT1 — the notice above the 270 thousand hand-over limit hands over even with the last PR open (decisions 1 and 2 of #3015)', () => {
   /** The notice the hook writes when the context reads `n` tokens. */
   const noticeAt = (n: number): string => {
     const box = sandbox([userLine(phasePrompt), measure(n)]);
     return warningOf(hook(box)).hookSpecificOutput.additionalContext;
   };
 
-  it('at 290 thousand the notice keeps "carry on" with the last PR open', () => {
-    const text = noticeAt(290_000);
+  it('at 260 thousand the notice keeps "carry on" with the last PR open', () => {
+    const text = noticeAt(260_000);
     expect(text).toContain(
       "With the phase's last PR open, or in session 5 of 5, carry on.",
     );
     expect(text).not.toContain('even with the phase');
   });
 
-  it('at 310 thousand the notice says to hand over even with the last PR open, except in session 5 of 5', () => {
-    const text = noticeAt(310_000);
+  it('at 280 thousand the notice says to hand over even with the last PR open, except in session 5 of 5, and still names the 300 thousand ceiling', () => {
+    const text = noticeAt(280_000);
     expect(text).toContain(
-      "above the ceiling of 300 thousand: hand over now even with the phase's last PR open (not in session 5 of 5)",
+      "above the handover limit of 270 thousand: hand over now even with the phase's last PR open (not in session 5 of 5)",
     );
+    expect(text).toContain('ceiling 300 thousand');
     expect(text).not.toContain(
       "With the phase's last PR open, or in session 5 of 5, carry on.",
     );
-    // session 5 of 5 never hands over: the no-new-work line does not apply to it
     expect(text).toContain(
       'In session 5 of 5, carry on to the end and ignore the line about no new work.',
     );
-    expect(text).toContain('with <n> = 310');
+    expect(text).toContain('with <n> = 280');
     expect(text).toContain('`PR aberto:`');
   });
 
-  it('the cut is at 300 thousand: 300,000 keeps the old text, 300,001 gets the new one', () => {
-    expect(noticeAt(300_000)).toContain('carry on');
-    expect(noticeAt(300_001)).toContain('hand over now even with the phase');
+  it('the cut is at the hand-over limit: 270,000 keeps the old text, 270,001 gets the new one', () => {
+    expect(noticeAt(HANDOVER)).toContain('carry on');
+    expect(noticeAt(HANDOVER + 1)).toContain('hand over now even with the phase');
   });
 
-  it('the notice above 300 thousand is one line and keeps the subagent line', () => {
-    const text = noticeAt(310_000);
+  it('the notice above the hand-over limit is one line and keeps the subagent line', () => {
+    const text = noticeAt(280_000);
     expect(text).not.toContain('\n');
     expect(text).toContain('Largest jumps (approximate)');
     expect(text).toContain('Subagent: ignore this notice');
   });
+
+  it('shouldWarn: crossing the hand-over limit warns whatever PASSO; 241 to 249 thousand does not', () => {
+    expect(warns(HANDOVER + 1, 265_000)).toBe(true);
+    expect(warns(HANDOVER + 1, HANDOVER + 1000)).toBe(false);
+    expect(warns(249_000, 241_000)).toBe(false);
+    expect(warns(HANDOVER, 265_000)).toBe(false);
+    expect(warns(HANDOVER + 1, HANDOVER - 5000)).toBe(true);
+    // another role (handover null) keeps only PASSO, even with a trigger equal to 240,000
+    expect(warns(HANDOVER + 1, 265_000, TRIGGER, null)).toBe(false);
+  });
+
+  it('a notice at 265 thousand followed by a call at 271 thousand warns again', () => {
+    const box = sandbox([userLine(phasePrompt), measure(265_000)]);
+    warningOf(hook(box));
+    appendFileSync(box.transcript, measure(271_000) + '\n');
+    const text = warningOf(hook(box)).hookSpecificOutput.additionalContext;
+    expect(text).toContain('271 thousand');
+    expect(text).toContain('hand over now even with the phase');
+    expect(stateOf(box).ultimoAviso).toBe(271_000);
+  });
+
+  it('a notice at 241 thousand followed by a call at 249 thousand stays silent', () => {
+    const box = sandbox([userLine(phasePrompt), measure(241_000)]);
+    warningOf(hook(box));
+    appendFileSync(box.transcript, measure(249_000) + '\n');
+    silent(hook(box));
+  });
+
+  it('the PR gate refuses above 240 thousand and passes at it; session 5 of 5 is exempt', () => {
+    denialOf(hook(sandbox([userLine(phasePrompt), measure(TRIGGER + 1)]), CREATE_PR));
+    silent(hook(sandbox([userLine(phasePrompt), measure(TRIGGER)]), CREATE_PR));
+    silent(
+      hook(
+        sandbox([userLine(phasePrompt + resumeLine(5, 5)), measure(HANDOVER + 1)]),
+        CREATE_PR,
+      ),
+    );
+  });
 });
 
 // Stage #2474, phase CG1 (decisions 1 to 7 and 11): the `PreToolUse` gate on opening a PR, and the tester role.
-const PR_TOOL = 'mcp__github__create_pull_request';
+// Stage #3365, phase GH1 (decision 3): the cases that used the retired `create_pull_request` tool are the same
+// cases with a `Bash` `gh pr create` call.
+const PR_COMMAND = 'gh pr create --base epic/x --title t';
 const CREATE_PR: Call = {
   hook_event_name: 'PreToolUse',
-  tool_name: PR_TOOL,
-  tool_input: { owner: 'o', repo: 'r', title: 't', head: 'h', base: 'b' },
+  tool_name: 'Bash',
+  tool_input: { command: PR_COMMAND },
 };
 const preCall = (command: string): Call => ({
   hook_event_name: 'PreToolUse',
@@ -1194,8 +1239,15 @@ const denialOf = (r: Result): Denial => {
 };
 
 describe('CG1 — opensPullRequest (decision 2)', () => {
-  it('the create_pull_request tool opens a PR', () => {
-    expect(opensPr(PR_TOOL, {})).toBe(true);
+  it('the retired create_pull_request tool no longer opens a PR (GH1, decision 3)', () => {
+    expect(opensPr('mcp__github__create_pull_request', {})).toBe(false);
+    expect(opensPr('mcp__github__create_pull_request', { command: 'gh pr create' })).toBe(
+      false,
+    );
+  });
+
+  it('a Bash gh pr create call opens a PR', () => {
+    expect(opensPr('Bash', { command: PR_COMMAND })).toBe(true);
   });
 
   it.each([
@@ -1558,7 +1610,7 @@ describe('CT1 — opensPullRequest: inert text, wrappers, curl and GraphQL (deci
 });
 
 describe('CG1 — the PR gate (decisions 1, 3, 4 and 5)', () => {
-  it('create_pull_request above 270,000 in a phase is refused, with the JSON and the text of decision 4', () => {
+  it('gh pr create above 240,000 in a phase is refused, with the JSON and the text of decision 4', () => {
     const box = sandbox([userLine(phasePrompt), measure(TRIGGER + 1)]);
     const out = denialOf(hook(box, CREATE_PR));
     expect(Object.keys(out)).toEqual(['hookSpecificOutput']);
@@ -1566,12 +1618,12 @@ describe('CG1 — the PR gate (decisions 1, 3, 4 and 5)', () => {
     expect(out.hookSpecificOutput.permissionDecision).toBe('deny');
     const text = out.hookSpecificOutput.permissionDecisionReason;
     expect(text).toContain(
-      'Context gate: this phase session is at 271 thousand, above the trigger of 270 thousand',
+      'Context gate: this phase session is at 241 thousand, above the trigger of 240 thousand',
     );
     expect(text).toContain('Phase context ceiling');
     expect(text).toContain('docs/FLOW.md');
     expect(text).toContain('steps 1 to 5 of the handover');
-    expect(text).toContain('<n> = 271');
+    expect(text).toContain('<n> = 241');
     expect(text).toContain('the successor opens the PR');
     expect(text).toContain('/code-review');
     expect(text).toContain('not "the PR open"');
@@ -1581,7 +1633,7 @@ describe('CG1 — the PR gate (decisions 1, 3, 4 and 5)', () => {
     expect(text).not.toContain('\n');
   });
 
-  it('at 270,000 exactly it passes', () => {
+  it('at 240,000 exactly it passes', () => {
     const box = sandbox([userLine(phasePrompt), measure(TRIGGER)]);
     silent(hook(box, CREATE_PR));
   });
@@ -1689,7 +1741,7 @@ describe('CG1 — the PR gate (decisions 1, 3, 4 and 5)', () => {
   });
 
   it('the gate does not change contexto, ferramenta, ultimoAviso or saltos in the state', () => {
-    const box = sandbox([userLine(phasePrompt), measure(260_000)]);
+    const box = sandbox([userLine(phasePrompt), measure(230_000)]);
     silent(hook(box, { tool_name: 'Read', tool_input: { file_path: 'a.ts' } }));
     appendFileSync(box.transcript, measure(TRIGGER + 5_000) + '\n');
     warningOf(hook(box, { tool_name: 'Bash', tool_input: { command: 'npm test' } }));
@@ -1712,7 +1764,7 @@ describe('CG1 — the PR gate (decisions 1, 3, 4 and 5)', () => {
     expect(out.hookSpecificOutput.hookEventName).toBe('PostToolUse');
   });
 
-  it('PostToolUse, or no hook_event_name, runs today path; a PostToolUse of create_pull_request is not gated', () => {
+  it('PostToolUse, or no hook_event_name, runs today path; a PostToolUse of gh pr create is not gated', () => {
     const a = sandbox([userLine(phasePrompt), measure(TRIGGER + 1)]);
     expect(
       warningOf(hook(a, { ...CREATE_PR, hook_event_name: 'PostToolUse' }))
@@ -1720,7 +1772,8 @@ describe('CG1 — the PR gate (decisions 1, 3, 4 and 5)', () => {
     ).toBe('PostToolUse');
     const b = sandbox([userLine(phasePrompt), measure(TRIGGER + 1)]);
     expect(
-      warningOf(hook(b, { tool_name: PR_TOOL })).hookSpecificOutput.hookEventName,
+      warningOf(hook(b, { tool_name: 'Bash', tool_input: { command: PR_COMMAND } }))
+        .hookSpecificOutput.hookEventName,
     ).toBe('PostToolUse');
   });
 
@@ -1860,7 +1913,7 @@ describe('CG1 — the tester role (decision 7)', () => {
   it('the phase trigger does not apply to the tester, and the tester trigger does not apply to a phase', () => {
     const t = sandbox([userLine(tester), measure(260_000)]);
     warningOf(hook(t));
-    const f = sandbox([userLine(phasePrompt), measure(260_000)]);
+    const f = sandbox([userLine(phasePrompt), measure(230_000)]);
     silent(hook(f));
   });
 });
@@ -1878,7 +1931,7 @@ describe('CG2 — docs/FLOW.md: the PR gate in the phase session (decision 8)', 
   const checks = between(
     ceiling,
     'Check at two points',
-    'Between the trigger of 270 thousand',
+    'Between the trigger of 240 thousand',
   );
 
   it('the Hook sentence describes the PreToolUse gate and its exemption', () => {
@@ -1908,7 +1961,7 @@ describe('CG2 — docs/FLOW.md: the PR gate in the phase session (decision 8)', 
 
   it('the /code-review and the fixes of its findings never count as the PR open', () => {
     expect(ceiling).toMatch(
-      /Between the trigger of 270 thousand and 300 thousand, once the phase's last PR is open[^.]*there is no switch/,
+      /Between the trigger of 240 thousand and 270 thousand, once the phase's last PR is open[^.]*there is no switch/,
     );
     expect(ceiling).toContain(
       'The `/code-review` and the fixes of its findings come before the PR and never count as the PR open',

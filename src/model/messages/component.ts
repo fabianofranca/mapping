@@ -5,6 +5,19 @@
 export const componentMessages = {
   // Literals
   'component.unknownKey': 'unknown key: {key}',
+  // A key another vocabulary writes by habit (FD1 of #3088): with the one key this format uses, or with the two it can mean.
+  'component.unknownKeyUse': 'unknown key: {key}; this format uses {use}',
+  'component.unknownKeyUseEither':
+    'unknown key: {key}; this format uses {use} or {other}',
+  // A value another vocabulary writes by habit: the message of the check it failed plus what this format writes.
+  'component.expectedOneOfUse':
+    'expected one of: {options}; this format writes "{value}" as {use}',
+  'component.expectedLayoutFlowUse':
+    'expected "none", "row", "column" or "grid"; this format writes "{value}" as {use}',
+  'component.expectedSizeUse':
+    'expected a number greater than or equal to 0, "fill", "hug", "min-content", "max-content" or "<number>%"; this format writes "{value}" as {use}',
+  'component.expectedSizingUse':
+    'expected a number greater than or equal to 0, "fill", "hug", "min-content" or "max-content"; this format writes "{value}" as {use}',
   'component.expectedBoolean': 'expected a boolean',
   'component.expectedNumber': 'expected a number',
   'component.expectedNumberOrPercentage': 'expected a number or a percentage ("2%")',
@@ -164,6 +177,14 @@ export const componentMessages = {
   'component.variableUndefined': 'undefined variable: {name}',
   'component.variableCycle': 'variable cycle: {cycle}',
   'component.variablesTooBig': 'variable expansion too large (more than {max} nodes)',
+  // `drawingMode` of a component node and of a frame (stage #3438)
+  'component.drawingModeNotObject':
+    'drawingMode: expected an object of axis names to entries',
+  'component.drawingModeEmpty': 'drawingMode: expected at least one axis',
+  'component.drawingModeAxisInvalid': 'invalid axis name; use [a-z0-9][a-z0-9-]*',
+  'component.drawingModeEntryInvalid': 'invalid entry name; use [a-z0-9][a-z0-9-]*',
+  'component.drawingModeFrameLiteral':
+    'a frame pins a literal entry; choose the entry by a field on a component node',
   // Dimensions, screen and file
   'component.expectedSizeObject': 'expected an object { width, height }',
   'component.expectedPositive': 'expected a positive number',

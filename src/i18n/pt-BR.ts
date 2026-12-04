@@ -202,6 +202,8 @@ export const ptBR: Dictionary = {
   'image.pasteAdd': 'Adicionar como nova',
   'image.replaceFromClipboard': 'Trocar pela imagem da área de transferência',
   'image.clipboardEmpty': 'A área de transferência não tem imagem.',
+  'image.clipboardUnfocused':
+    'Clique na página e tente de novo. O navegador só lê a área de transferência enquanto a página tem foco.',
   'image.clipboardDenied':
     'Permita o acesso à área de transferência para esta página para colar a imagem.',
 
@@ -1209,6 +1211,21 @@ export const ptBR: Dictionary = {
   'copy.cropDone': 'Recorte copiado',
   'copy.failed': 'Não foi possível copiar.',
   'copy.cropFailed': 'Não foi possível copiar o recorte.',
+  'copy.item': 'Copiar',
+  'copy.paste': 'Colar',
+  'copy.duplicate': 'Duplicar',
+  'paste.nothing': 'Copie algo primeiro.',
+  'copy.itemDone': 'Copiado',
+  'copy.itemsDone': '{n} itens copiados',
+  'copy.editToDuplicate': 'Escolha Editar para duplicar.',
+  'paste.otherProject': 'Cole no projeto de onde foi copiado.',
+  'paste.tooBig': 'A cópia não cabe neste contêiner.',
+  'paste.editToPaste': 'Escolha Editar para colar.',
+  'paste.principalOnly': 'Abra a perspectiva Principal para colar no canvas.',
+  'paste.specMissing': 'A cópia usa uma especialização que não está mais aplicada.',
+  'paste.imageMissing': 'Não foi possível ler um arquivo de imagem da cópia.',
+  'paste.failed': 'Não foi possível colar.',
+  'paste.progress': 'Copiando imagens {current} de {total}…',
   'copy.itemActions': 'Ações de {name}',
   'export.image.action': 'Exportar imagem…',
   'export.image.differentImages':
@@ -1218,6 +1235,7 @@ export const ptBR: Dictionary = {
     'Esta marcação ainda não está no projeto. Aplique a proposta antes.',
   'export.image.selectionWord': 'seleção',
   'export.image.done': 'Imagem salva',
+  'export.image.downloaded': 'Download iniciado. Veja a pasta de downloads.',
   'export.image.failed': 'Não foi possível exportar a imagem.',
   'copy.canvasMenu': 'Menu do item no canvas',
   'arrow.canvasMenu.straight': 'Reta',
@@ -1225,8 +1243,9 @@ export const ptBR: Dictionary = {
   'arrow.canvasMenu.elbow': 'Canto',
   'arrow.canvasMenu.delete': 'Excluir seta',
   'arrow.canvasMenu.useFull': 'Usar o layout da Completa',
-  'shortcuts.copyReference':
-    'Copiar a referência do item selecionado ou da propriedade em foco',
+  'shortcuts.copy': 'Copiar a seleção e a sua referência',
+  'shortcuts.paste': 'Colar os itens copiados',
+  'shortcuts.duplicate': 'Duplicar a seleção',
   'shortcuts.copyCrop': 'Copiar o recorte da marcação selecionada',
   'code.definition': 'Definição',
   'code.definitionHint':

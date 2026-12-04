@@ -5,6 +5,7 @@ import {
   readRevision,
   serialize,
   serializeProposal,
+  variantsOf,
   type Project,
 } from '../../src/model';
 import { AUTOSAVE_DELAY_MS } from '../../src/storage/autosave';
@@ -226,6 +227,25 @@ describe('external changes', () => {
     session.actions.renameProject('After');
     await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
     expect((await diskProject(root)).revision).toBe(2);
+  });
+
+  it('an external write of `variantGroup` reloads and the containers read as variants (R53 finding 8)', async () => {
+    const { root, text, project } = projectOnDisk(sampleProject());
+    const [first, second] = project.containers;
+    session = open(root, project, text);
+    expect(variantsOf(session.store.project.value!, first!.id)).toHaveLength(0);
+
+    const linked = {
+      ...project,
+      revision: 1,
+      containers: project.containers.map((c) => ({ ...c, variantGroup: 'g-shared' })),
+    };
+    root.put('mapping.json', serialize(linked));
+
+    expect(await session.sync()).toBe('reloaded');
+    const reloaded = session.store.project.value!;
+    expect(reloaded.containers.every((c) => c.variantGroup === 'g-shared')).toBe(true);
+    expect(variantsOf(reloaded, first!.id).map((c) => c.id)).toEqual([second!.id]);
   });
 
   it('does not reload again when nothing changed (not even its own write counts)', async () => {

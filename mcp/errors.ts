@@ -22,6 +22,7 @@ export const MCP_ERROR_CODES = [
   'change-frozen',
   'change-not-found',
   'container-without-file',
+  'dtcg-invalid',
   'duplicate-alias',
   'empty-message',
   'encode-failed',

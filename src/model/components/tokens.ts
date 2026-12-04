@@ -9,6 +9,7 @@
  * token is valid anywhere an expression is valid (including as the result of `$switch` and `$if`).
  */
 import type { ComponentFile } from './componentFormat';
+import { literalFramePin } from './drawingPins';
 
 /** Value of a token: color or family (text) or number. */
 export type TokenValue = string | number;
@@ -371,6 +372,7 @@ function spreadComposite(
   key: WholeObject,
   node: unknown,
   tokens: ResolvedTokens,
+  tables?: TokenTables,
 ): Record<string, unknown> | undefined {
   if (!isObj(node) || typeof node.$token !== 'string') return undefined;
   const name = node.$token;
@@ -388,39 +390,68 @@ function spreadComposite(
   const explicit = Object.fromEntries(
     Object.entries(node).filter(([k]) => k !== '$token'),
   );
-  return { ...fields, ...(substitute(explicit, tokens) as Record<string, unknown>) };
+  return {
+    ...fields,
+    ...(substitute(explicit, tokens, tables) as Record<string, unknown>),
+  };
 }
 
 /** The value of `font` or `shadow` (an object or a list of shadows) when it reads a whole composite. */
-function wholeComposite(key: string, value: unknown, tokens: ResolvedTokens): unknown {
-  if (key === 'font') return spreadComposite('font', value, tokens);
+function wholeComposite(
+  key: string,
+  value: unknown,
+  tokens: ResolvedTokens,
+  tables?: TokenTables,
+): unknown {
+  if (key === 'font') return spreadComposite('font', value, tokens, tables);
   if (key !== 'shadow') return undefined;
-  if (!Array.isArray(value)) return spreadComposite('shadow', value, tokens);
+  if (!Array.isArray(value)) return spreadComposite('shadow', value, tokens, tables);
   return value.map(
     (item) =>
-      spreadComposite('shadow', item, tokens) ??
-      (isTokenRef(item) ? (resolveRef(item, tokens) ?? item) : substitute(item, tokens)),
+      spreadComposite('shadow', item, tokens, tables) ??
+      (isTokenRef(item)
+        ? (resolveRef(item, tokens) ?? item)
+        : substitute(item, tokens, tables)),
   );
 }
 
-function substitute(node: unknown, tokens: ResolvedTokens): unknown {
+/**
+ * The table a frame's own keys and subtree resolve in: `tokens` with the frame's literal `drawingMode` on top
+ * (stage #3438, decision 5), nested pins merging per axis. Any other node, or a frame whose `drawingMode` is not
+ * a literal pin, or a drawing with no `tables` to pin with, keeps `tokens`.
+ */
+function pinnedFor(
+  node: Obj,
+  tokens: ResolvedTokens,
+  tables: TokenTables | undefined,
+): ResolvedTokens {
+  if (tables === undefined || node.type !== 'frame') return tokens;
+  const pin = literalFramePin(node);
+  return pin === undefined ? tokens : tables.pinned(tokens, pin);
+}
+
+function substitute(node: unknown, outer: ResolvedTokens, tables?: TokenTables): unknown {
   if (Array.isArray(node)) {
     // A list item (`cornerRadius`, `dash`) does not vanish: a `$token` with no value stays as it is.
     return node.map((item) =>
-      isTokenRef(item) ? (resolveRef(item, tokens) ?? item) : substitute(item, tokens),
+      isTokenRef(item)
+        ? (resolveRef(item, outer) ?? item)
+        : substitute(item, outer, tables),
     );
   }
   if (typeof node !== 'object' || node === null) return node;
+  // A frame with a literal `drawingMode` reads its own keys and its whole subtree in the pinned table.
+  const tokens = pinnedFor(node as Obj, outer, tables);
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(node)) {
-    const whole = wholeComposite(key, value, tokens);
+    const whole = wholeComposite(key, value, tokens, tables);
     if (whole !== undefined) {
       out[key] = whole;
     } else if (isTokenRef(value)) {
       const resolved = resolveRef(value, tokens);
       if (resolved !== undefined) out[key] = resolved;
     } else {
-      out[key] = substitute(value, tokens);
+      out[key] = substitute(value, tokens, tables);
     }
   }
   return out;
@@ -453,7 +484,11 @@ export function applyTokens(
   const result = hasTokenRef(component.template)
     ? {
         ...component,
-        template: substitute(component.template, tokens) as ComponentFile['template'],
+        template: substitute(
+          component.template,
+          tokens,
+          component.tokenTables,
+        ) as ComponentFile['template'],
       }
     : component;
   byTokens.set(tokens, result);
@@ -589,6 +624,22 @@ function leafOf(raw: unknown, pick: Picker): unknown {
   return node;
 }
 
+/**
+ * What a raw token entry leads to in `selection` (a wrapper and a per-axis value stepped through): a literal, an
+ * alias or a composite. The export reads each token of an entry of an axis with it; call it once per selection
+ * and use the returned function for every entry and every field.
+ */
+export function leafReader(
+  tokens: SpecTokens,
+  selection: string | TokenSelection | undefined,
+): (raw: unknown) => unknown {
+  const pick: Picker = {
+    chosen: chosenEntries(tokens, selection),
+    modes: tokens.axes === undefined ? tokens.modes : undefined,
+  };
+  return (raw) => leafOf(raw, pick);
+}
+
 interface Evaluation {
   readonly values: Readonly<Record<string, unknown>>;
   readonly pick: Picker;
@@ -708,6 +759,12 @@ export interface TokenTables {
   readonly get: (selection: string | TokenSelection | undefined) => ResolvedTokens;
   /** Does the library itself declare the token `name` (its `tokens.values`), as opposed to a built-in? */
   readonly declared: (name: string) => boolean;
+  /**
+   * The shared table of `table`'s selection with `pin` (axis → entry) on top: an axis the pin names takes its
+   * entry (an entry the axis does not declare uses the axis default), the others keep `table`'s. A table these
+   * tables did not build counts as the default selection; an axis the library does not declare is ignored.
+   */
+  readonly pinned: (table: ResolvedTokens, pin: TokenSelection) => ResolvedTokens;
 }
 
 /**
@@ -719,17 +776,22 @@ export function createTokenTables(
   host: HostFonts,
 ): TokenTables {
   const tables = new Map<string, ResolvedTokens>();
+  // The effective selection each table was built for, so a pin can go on top of it (`pinned`).
+  const selections = new WeakMap<ResolvedTokens, TokenSelection>();
+  const get = (selection: string | TokenSelection | undefined): ResolvedTokens => {
+    const key = selectionKey(tokens, selection);
+    let table = tables.get(key);
+    if (table === undefined) {
+      table = resolveTokens(tokens, host, selection);
+      tables.set(key, table);
+      if (tokens !== undefined) selections.set(table, chosenEntries(tokens, selection));
+    }
+    return table;
+  };
   return {
     declared: (name) => tokens !== undefined && Object.hasOwn(tokens.values, name),
-    get: (selection) => {
-      const key = selectionKey(tokens, selection);
-      let table = tables.get(key);
-      if (table === undefined) {
-        table = resolveTokens(tokens, host, selection);
-        tables.set(key, table);
-      }
-      return table;
-    },
+    get,
+    pinned: (table, pin) => get({ ...selections.get(table), ...pin }),
   };
 }
 
@@ -738,10 +800,14 @@ export function createTokenTables(
 /** The kinds of position that read a token by name: a color or a font family. */
 export type NamedPositionKind = 'color' | 'family';
 
-/** The value of the token `name` of that kind, or none. Each library and the built-ins are tried in order by the chain. */
+/**
+ * The value of the token `name` of that kind, or none. Each library and the built-ins are tried in order by the
+ * chain. `pin` (axis → entry, stage #3438) goes on top of the selection each library is read in; absent = none.
+ */
 export type NamedTokenLookup = (
   name: string,
   kind: NamedPositionKind,
+  pin?: TokenSelection,
 ) => string | undefined;
 
 /** A token value that has the position's kind (a number or the other kind is skipped). */
@@ -756,9 +822,9 @@ export function valueOfKind(
 export function chainNamedLookups(
   lookups: readonly NamedTokenLookup[],
 ): NamedTokenLookup {
-  return (name, kind) => {
+  return (name, kind, pin) => {
     for (const lookup of lookups) {
-      const value = lookup(name, kind);
+      const value = lookup(name, kind, pin);
       if (value !== undefined) return value;
     }
     return undefined;
@@ -773,12 +839,23 @@ export function declaredNamedLookup(
   table: ResolvedTokens,
   tables: TokenTables | undefined,
 ): NamedTokenLookup {
-  return (name, kind) =>
-    TOKEN_NAME_PATTERN.test(name) &&
-    Object.hasOwn(table, name) &&
-    (tables === undefined || tables.declared(name))
-      ? valueOfKind(table[name], kind)
+  return (name, kind, pin) => {
+    const read = pinnedTable(table, tables, pin);
+    return TOKEN_NAME_PATTERN.test(name) &&
+      Object.hasOwn(read, name) &&
+      (tables === undefined || tables.declared(name))
+      ? valueOfKind(read[name], kind)
       : undefined;
+  };
+}
+
+/** `table` with the lookup's pin on top: the library's own table when there is no pin or no tables to pin with. */
+function pinnedTable(
+  table: ResolvedTokens,
+  tables: TokenTables | undefined,
+  pin: TokenSelection | undefined,
+): ResolvedTokens {
+  return pin === undefined || tables === undefined ? table : tables.pinned(table, pin);
 }
 
 /** The built-ins (`font-sans`, `font-mono`) with their default stacks, the last place of every lookup. */
@@ -809,10 +886,12 @@ export function ownNamedLookup(
   table: ResolvedTokens,
   tables: TokenTables | undefined,
 ): NamedTokenLookup {
-  const builtinsOfTable: NamedTokenLookup = (name, kind) =>
-    BUILTIN_TOKENS.includes(name) && Object.hasOwn(table, name)
-      ? valueOfKind(table[name], kind)
+  const builtinsOfTable: NamedTokenLookup = (name, kind, pin) => {
+    const read = pinnedTable(table, tables, pin);
+    return BUILTIN_TOKENS.includes(name) && Object.hasOwn(read, name)
+      ? valueOfKind(read[name], kind)
       : undefined;
+  };
   return chainNamedLookups([
     declaredNamedLookup(table, tables),
     builtinsOfTable,

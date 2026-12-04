@@ -12,8 +12,10 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { afterAll, describe, expect, it } from 'vitest';
 import { runBatch } from '../../mcp/batch';
+import { prepareBatch } from '../../mcp/changes';
 import { Roots } from '../../mcp/paths';
 import { findProject, loadProject, type LoadedProject } from '../../mcp/projects';
+import type { Operation } from '../../mcp/operations';
 import { createServer } from '../../mcp/server';
 import {
   applySpecialization,
@@ -23,6 +25,7 @@ import {
 } from '../../src/model';
 import { buildLargeProject } from '../model/largeProject';
 import { GROWTH_LIMIT, GROWTH_OPTIONS } from '../support/growth';
+import { expectBelow } from '../support/perfReport';
 import { NOW } from '../model/fixtures';
 import { projectWithLayer } from '../support/projectWithLayer';
 
@@ -35,14 +38,17 @@ const budgetIt = it.skipIf(process.env.PERF_BUDGETS === 'off');
 const OPTIONS = { ...GROWTH_OPTIONS, timeout: 300_000 };
 /** Absolute budgets (measured in the cloud: see the PR; ~0.3 s and ~0.5 s), with headroom for the runner. */
 /**
- * Raised from 1,000 ms to 2,000 ms with the owner's authorization (BL3 of stage #3560): since BL2 a plain creation costs
- * ~0.7 to 1.1 s here (it was ~0.36 s on BL1's code), so the old cap had no headroom and the epic's own base failed it.
+ * Back at 1,000 ms (PC1 of stage #3697, after the stop-gap of 2,000 ms of BL3 of stage #3560): a plain creation costs
+ * about 1.15× BL1's code again (batch of 1,000 in a project of 10,000 markings: median ~0.22 s against ~0.19 s on the same
+ * machine; BL1's CI took 364 ms), so the cap keeps its headroom.
  */
-const BUDGET_1000_MS = 2000;
+const BUDGET_1000_MS = 1000;
 const BUDGET_TOOL_1000_MS = 2000;
-/** `plan_changes` of 5,000 creations by `operationsFile` (AR3, decision 12): measured in the cloud at ~1.7 s, cap with ~3× headroom (as the 1,000 budget). */
-/** Raised from 5,000 ms to 8,000 ms with the owner's authorization, for the same reason (CI measured 5.6 to 6.4 s). */
-const BUDGET_TOOL_5000_MS = 8000;
+/**
+ * `plan_changes` of 5,000 creations by `operationsFile` (AR3, decision 12): BL1's CI took 2.3 s. Back at 5,000 ms (PC1 of
+ * stage #3697, after the stop-gap of 8,000 ms of BL3 of stage #3560): 1.8 s here, with the cloud's own measurement in the PR.
+ */
+const BUDGET_TOOL_5000_MS = 5000;
 /** Stage #3560: the deferred layout against the per-operation one on 250 renames in one Box (measured in the cloud at ~15×; cap = a third). */
 const RENAME_SPEEDUP_FLOOR = 5;
 /**
@@ -66,12 +72,27 @@ const BUDGET_TOOL_4000_BOXES_MS = 225_000;
  */
 const PENDING_GROWTH_40_BOXES = 20;
 const PENDING_GROWTH_ONE_BOX = 40;
+/** `create_tree` 250 → 1,000 nodes: measured 6.7 to 7.0× (target 6×, ceiling pending #3596 and #4018: the free-spot search and the structure settle of the Box's tree). */
+const PENDING_GROWTH_TREE = 8;
 /**
  * Stage #3560, decision 10 (BL3): `render_container` of the same container with 1 and with 8 equal sibling containers (about
  * 200 materialized markings each). The render builds only the drawings of its container, so its time does not grow with the
  * siblings. Before the change it grew with them (see the PR for the measured ratio); the ceiling is the stage's.
  */
 const RENDER_SIBLINGS_RATIO = 1.5;
+
+/**
+ * Stage #3883, decision 7 (LU2): `prepareBatch` of an `update_specialization` over the siblings project of 20 containers (4,000
+ * markings), against `prepareBatch` of an `update_project` over the same project. The update lays out only the trees of the
+ * types the new version changes; here none, so its extra cost is the package validation and the catalog, not a tree per
+ * marking. Before the change it laid out every tree of the library (6.6× the plain batch, see the PR); the target is 1.5×, and
+ * the budget leaves headroom for the runner.
+ */
+const UPDATE_VS_PLAIN_RATIO = 2.5;
+/** Stage #3590, decision 14: a `create_tree` of 1,000 nodes takes at most this many times its list of `create_marking` operations. */
+const TREE_VS_LIST_RATIO = 2;
+/** The size of that comparison: the list lays out the Box's whole tree after every creation (bug #3596), so 1,000 of them take ~4 minutes, more than the CI job's time (300 take ~20 s). */
+const TREE_VS_LIST_NODES = 300;
 
 /** The i-th new marking of `I0`: on a grid below the fixture groups. */
 const newRect = (i: number) => ({
@@ -269,6 +290,92 @@ async function medianInsideBatchMs(
   return median(times);
 }
 
+/** The shape of a tree of `count` nodes in three levels: a root box, `boxes` boxes under it and the labels spread over them. */
+const treeShape = (count: number) => {
+  const boxes = Math.round((count - 1) / 10);
+  return { boxes, labels: count - 1 - boxes };
+};
+
+interface TreeNode {
+  type: string;
+  as?: string;
+  values?: Record<string, string>;
+  children?: TreeNode[];
+}
+
+/** A tree of exactly `count` nodes (stage #3590): `materialized-size/box` root, boxes of labels (root, level 2 boxes, level 3 labels). */
+function buildTree(count: number): TreeNode {
+  const { boxes, labels } = treeShape(count);
+  const groups: TreeNode[] = Array.from({ length: boxes }, () => ({
+    type: 'materialized-size/box',
+    children: [],
+  }));
+  for (let i = 0; i < labels; i++) {
+    groups[i % boxes]!.children!.push({
+      type: 'materialized-size/label',
+      values: { text: 'Ok' },
+    });
+  }
+  return { type: 'materialized-size/box', children: groups };
+}
+
+const TREE_AT = { x: 5, y: 2750 };
+
+const treeBatch = (count: number) => [
+  {
+    op: 'create_tree',
+    container: 'mapping://grande/i/i0',
+    at: TREE_AT,
+    tree: buildTree(count),
+  },
+];
+
+/** The list of `create_marking` operations a tree equals (decision 9): pre-order, `inside` the parent's alias, no `rect`. */
+function listBatch(count: number) {
+  const { boxes, labels } = treeShape(count);
+  const operations: Record<string, unknown>[] = [
+    {
+      op: 'create_marking',
+      as: '$root',
+      container: 'mapping://grande/i/i0',
+      annotation: { type: 'materialized-size/box' },
+      rect: { x: TREE_AT.x, y: TREE_AT.y, width: 20, height: 20 },
+    },
+  ];
+  const perBox = Array.from({ length: boxes }, () => 0);
+  for (let i = 0; i < labels; i++) perBox[i % boxes]!++;
+  for (let b = 0; b < boxes; b++) {
+    operations.push({
+      op: 'create_marking',
+      as: `$b${b}`,
+      inside: '$root',
+      annotation: { type: 'materialized-size/box' },
+    });
+    for (let l = 0; l < perBox[b]!; l++) {
+      operations.push({
+        op: 'create_marking',
+        inside: `$b${b}`,
+        annotation: { type: 'materialized-size/label', values: { text: 'Ok' } },
+      });
+    }
+  }
+  return operations;
+}
+
+async function operationsMs(
+  loaded: LoadedProject,
+  operations: unknown[],
+  markings: number,
+): Promise<number> {
+  const start = performance.now();
+  const result = await runBatch(loaded, operations as never, BATCH_IO as never);
+  const ms = performance.now() - start;
+  // A short message: a failing batch must not make the runner format a huge value.
+  expect(result.errors.length, JSON.stringify(result.errors).slice(0, 300)).toBe(0);
+  expect(result.created.filter((c) => c.kind === 'm')).toHaveLength(markings);
+  return ms;
+}
+
 /** A folder project of `count` equal containers (a background, no file), each with `BOXES_PER_CONTAINER` Boxes of `LABELS_PER_BOX` labels. */
 const BOXES_PER_CONTAINER = 20;
 const LABELS_PER_BOX = 9;
@@ -335,6 +442,18 @@ async function writeSiblingsProject(root: string, count: number): Promise<string
     (_, c) =>
       `mapping://siblings/i/${(built.aliases.get(`$c${c}`) as { id: string }).id}`,
   );
+}
+
+/** A copy of the library at version 2 that changes only the `fill` of `components/sized.json`, which no marking uses. */
+function writeLibraryV2(root: string): string {
+  const v2 = join(root, 'materialized-size-v2');
+  cpSync(MATERIALIZED_LIBRARY, v2, { recursive: true });
+  const specFile = join(v2, 'materialized-size.spec.json');
+  const spec = JSON.parse(readFileSync(specFile, 'utf8')) as object;
+  writeFileSync(specFile, JSON.stringify({ ...spec, version: 2 }));
+  const sized = join(v2, 'components', 'sized.json');
+  writeFileSync(sized, readFileSync(sized, 'utf8').replace('#EADDFF', '#FFDDEE'));
+  return v2;
 }
 
 async function renderContainerMs(client: Client, ref: string): Promise<number> {
@@ -445,6 +564,63 @@ describe('MCP batch at scale', () => {
         expect(ms).toBeLessThan(BUDGET_1000_BOXES_MS);
       },
     );
+
+    // Stage #3590, decision 14: a tree costs what its nodes cost, not more per node when it is larger.
+    budgetIt(
+      'a create_tree in a project of 10,000 markings: 250 → 1,000 nodes, ratio under the measured ceiling (6× pending #3596 and #4018)',
+      OPTIONS,
+      async () => {
+        const root = mkdtempSync(join(tmpdir(), 'mapping-treegrow-'));
+        roots.push(root);
+        const loaded = await loadMaterializedLarge(root, 400);
+        const small = treeBatch(250);
+        const large = treeBatch(1000);
+        await operationsMs(loaded, small, 250); // warm-up
+        await operationsMs(loaded, large, 1000);
+        const smallTimes: number[] = [];
+        const largeTimes: number[] = [];
+        for (let i = 0; i < 3; i++) {
+          smallTimes.push(await operationsMs(loaded, small, 250));
+          largeTimes.push(await operationsMs(loaded, large, 1000));
+        }
+        const [s250, s1000] = [median(smallTimes), median(largeTimes)];
+        const ratio = s1000 / s250;
+        console.info(
+          `growth · create_tree: 250 nodes ${s250.toFixed(0)} ms · 1000 nodes ${s1000.toFixed(0)} ms · ratio ${ratio.toFixed(2)}× (ceiling ${PENDING_GROWTH_TREE}×, target ${GROWTH_LIMIT}× pending #3596/#4018)`,
+        );
+        expect(ratio, 'ratio 1000/250').toBeLessThan(PENDING_GROWTH_TREE);
+      },
+    );
+
+    // Stage #3590, decision 14: the tree is not slower than the list of creations it replaces (it is meant to be faster).
+    budgetIt(
+      'a create_tree of 300 nodes takes at most 2× its list of 300 create_marking operations',
+      OPTIONS,
+      async () => {
+        const root = mkdtempSync(join(tmpdir(), 'mapping-treelist-'));
+        roots.push(root);
+        const loaded = await loadMaterializedLarge(root, 400);
+        const asTree = treeBatch(TREE_VS_LIST_NODES);
+        const asList = listBatch(TREE_VS_LIST_NODES);
+        // The list runs once (it is the slow side, a tree is meant to be many times faster); the tree runs a few
+        // times and its median is the number.
+        await operationsMs(loaded, asTree, TREE_VS_LIST_NODES); // warm-up
+        const treeTimes: number[] = [];
+        for (let i = 0; i < 2; i++)
+          treeTimes.push(await operationsMs(loaded, asTree, TREE_VS_LIST_NODES));
+        const listTimes = [await operationsMs(loaded, asList, TREE_VS_LIST_NODES)];
+        const [treeMs, listMs] = [median(treeTimes), median(listTimes)];
+        const ratio = treeMs / listMs;
+        console.info(
+          `budget · ${TREE_VS_LIST_NODES} nodes: create_tree ${treeMs.toFixed(0)} ms · ${asList.length} create_marking ${listMs.toFixed(0)} ms · tree/list ${ratio.toFixed(2)}× (cap ${TREE_VS_LIST_RATIO}×)`,
+        );
+        expectBelow(
+          ratio,
+          TREE_VS_LIST_RATIO,
+          'tree/list ratio (the value is a ratio, not ms)',
+        );
+      },
+    );
   });
 
   budgetIt(
@@ -463,7 +639,7 @@ describe('MCP batch at scale', () => {
   );
 
   budgetIt(
-    '1,000 creations in a project of 10,000 markings under budget (2 s)',
+    '1,000 creations in a project of 10,000 markings under budget (1 s)',
     OPTIONS,
     async () => {
       const project = buildLargeProject({ images: 400 });
@@ -609,6 +785,54 @@ describe('MCP batch at scale', () => {
           `growth · render_container: 1 container ${median(one).toFixed(0)} ms · 8 containers ${median(eight).toFixed(0)} ms · ratio ${ratio.toFixed(2)}× (cap ${RENDER_SIBLINGS_RATIO}×)`,
         );
         expect(ratio, 'ratio 8 containers / 1').toBeLessThan(RENDER_SIBLINGS_RATIO);
+      },
+    );
+  });
+
+  describe('update_specialization', () => {
+    const roots: string[] = [];
+    afterAll(() => {
+      for (const root of roots) rmSync(root, { recursive: true, force: true });
+    });
+
+    // Stage #3883, decision 7: an update that changes no used component lays out no tree, so it costs a small multiple of a
+    // plain batch on the same project. Before the change every tree of the library was laid out again (the ratio between
+    // project sizes cannot tell it apart: a linear re-layout grows like the plain batch).
+    budgetIt(
+      'a library update that changes no used component costs under 2.5× a plain batch on 4,000 markings',
+      OPTIONS,
+      async () => {
+        const root = mkdtempSync(join(tmpdir(), 'mapping-update-'));
+        roots.push(root);
+        await writeSiblingsProject(root, 20);
+        const v2 = writeLibraryV2(root);
+        const workspace = new Roots([root]);
+        const location = await findProject(workspace, 'siblings');
+        const batchMs = async (operations: readonly Operation[]): Promise<number> => {
+          const start = performance.now();
+          const prepared = await prepareBatch(workspace, location, operations, {
+            now: () => Date.now(),
+          });
+          const ms = performance.now() - start;
+          expect(prepared.result.errors).toEqual([]);
+          return ms;
+        };
+        const plain = [{ op: 'update_project' }] as Operation[];
+        const update = [{ op: 'update_specialization', file: v2 }] as Operation[];
+        // 1 warm-up, then 7 interleaved rounds, so both see the same heap and cache state.
+        await batchMs(plain);
+        await batchMs(update);
+        const plainTimes: number[] = [];
+        const updateTimes: number[] = [];
+        for (let i = 0; i < 7; i++) {
+          plainTimes.push(await batchMs(plain));
+          updateTimes.push(await batchMs(update));
+        }
+        const ratio = median(updateTimes) / median(plainTimes);
+        console.info(
+          `growth · library update vs plain batch: update ${median(updateTimes).toFixed(0)} ms · plain ${median(plainTimes).toFixed(0)} ms · ratio ${ratio.toFixed(2)}× (cap ${UPDATE_VS_PLAIN_RATIO}×)`,
+        );
+        expect(ratio, 'ratio update / plain').toBeLessThan(UPDATE_VS_PLAIN_RATIO);
       },
     );
   });

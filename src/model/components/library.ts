@@ -28,6 +28,7 @@ import {
   type SpecTokens,
   type TokenSelection,
 } from './tokens';
+import type { ContainerClassSet } from './container';
 import { isRecord } from '../isRecord';
 
 import { isImagePath } from './imagePath';
@@ -123,6 +124,11 @@ export interface Library {
   readonly origins: readonly Origin[];
   /** The file formats of the specialization (`fileFormats`) with the plugin text, read without validating. */
   readonly fileFormats: readonly LibraryFileFormat[];
+  /**
+   * The container class sets of the specialization (`containerClasses`), read leniently: a malformed set is skipped
+   * (the library validator reports it). `layoutScreen` resolves a screen's classes against these.
+   */
+  readonly containerClasses?: readonly ContainerClassSet[];
   /** The specialization's JSON as read (the model validates it with `parseSpec` when it needs the `Spec`). */
   readonly specJson: unknown;
   /** `tokens` of the specialization (read without validating; the library validator checks them). */
@@ -402,12 +408,46 @@ export function loadLibrary(
       origins,
       fileFormats: readFileFormats(spec.fileFormats, specPath, files, problems, resolve),
       specJson,
+      containerClasses: readContainerClasses(spec.containerClasses),
       tokens: readTokens(spec.tokens),
       icons: readIcons(spec.icons, specPath, parsed, problems, resolve),
       problems,
     },
     {},
   );
+}
+
+/** One class of a container set: a string `id` and an optional numeric `below` (anything else skips the class). */
+function readContainerClass(
+  raw: unknown,
+): ContainerClassSet['classes'][number] | undefined {
+  if (!isRecord(raw) || typeof raw.id !== 'string') return undefined;
+  return {
+    id: raw.id,
+    name: typeof raw.name === 'string' ? raw.name : raw.id,
+    ...(typeof raw.below === 'number' ? { below: raw.below } : {}),
+  };
+}
+
+/** `containerClasses` read without validating: a set needs a string `id`; `by` is `width` or `height`. */
+function readContainerClasses(raw: unknown): ContainerClassSet[] {
+  if (!Array.isArray(raw)) return [];
+  const sets: ContainerClassSet[] = [];
+  for (const item of raw as unknown[]) {
+    if (!isRecord(item) || typeof item.id !== 'string') continue;
+    const classes = Array.isArray(item.classes)
+      ? (item.classes as unknown[])
+          .map(readContainerClass)
+          .filter((c): c is ContainerClassSet['classes'][number] => c !== undefined)
+      : [];
+    sets.push({
+      id: item.id,
+      name: typeof item.name === 'string' ? item.name : item.id,
+      ...(item.by === 'width' || item.by === 'height' ? { by: item.by } : {}),
+      classes,
+    });
+  }
+  return sets;
 }
 
 /** The text of the file at `path`, or `null` when it did not come. */

@@ -23,13 +23,14 @@ library is one entry.
 
 ## The reuse contract
 
-1. **Both libraries are at specialization `formatVersion` 28 and `version` 1**, one package folder each, and every
+1. **`ui` is at specialization `formatVersion` 29 and `version` 2, and `blocks` at `formatVersion` 28 and `version` 1**
+   (a library of an older version must keep working), one package folder each, and every
    component and document file carries the library prefix (`components/ui-button.json`, `docs/ui-button.md`), so a
    phase can cite a file by its prefix.
 2. **Ids, field keys, options and slot ids are the contract.** The tables are in
    `tests/model/screenLibraries.test.ts`; a test of a later stage can rely on them. Sizes, drawings and token
    values are not part of the contract.
-3. **`ui` is the library that declares the roadmap's new optional metadata** (`design`, `usage`, patterns), each
+3. **`ui` is the library that declares the roadmap's new optional metadata** (`design` and `topics` on its documents, `usage`, patterns), each
    added by the stage that creates it. **`blocks` never declares any of it**: it is the proof that every tool
    works on a library as it is today (its deny list is in `tests/model/screenLibraries.test.ts`).
 4. **Extending `ui`:** raise its `version`, keep every existing id and key, add the new metadata, and update the
@@ -52,7 +53,7 @@ library is one entry.
 **The rule:** `ui` declares the new optional metadata of the roadmap, `blocks` never does. `blocks` is the proof
 that every tool works on a library as it is today. The deny list (`description`, `doc`, `documents`, `examples`,
 `tokens`, `accessibility`, `containers`, `containerClasses`, `appliesIn`, `icons`, `fonts` and the future keys
-`design`, `usage` and `patterns`) is walked over every level of `blocks.spec.json`; a later stage that names its
+`topics`, `design`, `usage` and `patterns`) is walked over every level of `blocks.spec.json`; a later stage that names its
 key differently adds it to the list in the same PR.
 
 **No shared vocabulary.** No type id, field key, slot id or option of `blocks` is the same as one of `ui` for the

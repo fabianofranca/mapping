@@ -38,6 +38,12 @@ import {
   toExternalSource as toSource,
   updateBatchMarking,
   type MarkingContext,
+  type CreatedTreeNode,
+  type TreeContext,
+  type TreeOutcome,
+  type TreeProblem,
+  createBatchTreeSteps,
+  hasComponentSlot,
   NOTICE_KINDS,
   createPage,
   deletePage,
@@ -62,12 +68,13 @@ import {
   annotationShortLabel,
   applySpecialization,
   checkSpecApply,
-  shortCode,
+  shortCodeAfterAppend,
   effectiveDensity,
   componentMinSize,
   EMPTY_CATALOG,
   fitToMaterialization,
   layoutAfterOperationSteps,
+  layoutAllAfterOperationSteps,
   snapToAnchor,
   markingAnchorDefaults,
   componentTypes,
@@ -165,13 +172,31 @@ import {
   type SpecInput,
 } from './library';
 import { MAX_BASE64_LENGTH, MIME, detectFormat } from './image/formats';
-import { builtinFontBook, measurerFor } from './image/textMeasurer';
+import { builtinFontBook, measurerFor, type FontBook } from './image/textMeasurer';
+import {
+  buildPreviewFonts,
+  carriedPackageDirs,
+  declaresFonts,
+  inCarriedPackage,
+  type FontReader,
+} from './previewFonts';
 import { prepareImage } from './imagePrepare';
 import { isBlindOperation } from './batchLayoutFlush';
 import { Refs } from './items';
 import { containersNamed } from './markingList';
 import { describeModelError, modelErrorMessage } from './modelErrors';
 import { measuredTree, planMeasured } from './importMeasured';
+import {
+  MAX_BATCH_TREE_NODES,
+  TreeFailure,
+  checkBatchBudget,
+  countTreeNodes,
+  declaredAliases,
+  ignoredAtNote,
+  levelsOf,
+  requireTreePlace,
+  type CreateTreeOp,
+} from './treeOps';
 import { applyPerspectiveOp, type PerspectiveContext } from './perspectiveOps';
 import { resolvePerspective } from './perspectives';
 import { importText, pluginOperations } from './formatImport';
@@ -183,7 +208,7 @@ import {
 } from './formatTools';
 import { containerClassIssueView } from './views';
 import type { Operation } from './operations';
-import type { LoadedProject } from './projects';
+import { MAX_FONT_BYTES, type LoadedProject } from './projects';
 
 // The `plan_changes` batch: applies the operations in order on a copy of the project, always through
 // the pure functions of `src/model/` (which enforce invariants, locks, specializations and links).
@@ -205,6 +230,12 @@ export interface BatchIo {
    * fails with `plugin-failed`); the files a batch itself brings are looked up first.
    */
   readProjectText?(path: string): Promise<string | null>;
+  /**
+   * Reads a font file of a library by its path in the project (`specs/<id>/fonts/a.woff`): where the package is read
+   * when the batch itself does not carry it (stage #2966, decision 5). `prepareBatch` reads the proposal folder
+   * (`PrepareOptions.packagePath`) and then the project copy. Absent = only the files the batch carries.
+   */
+  readPackageBytes?(path: string): Promise<Uint8Array | null>;
   /** Files that already exist in `images/` on disk (`images/…`), so they are not overwritten. */
   readonly takenImageFiles: ReadonlySet<string>;
   /**
@@ -224,6 +255,11 @@ export interface BatchIo {
    * a flush, and throws `Cancelled` when it is aborted. Absent = the batch cannot be cancelled.
    */
   readonly signal?: AbortSignal | undefined;
+  /**
+   * The most nodes the `create_tree` operations of the batch have together (stage #3590, decision 12). Absent = the
+   * read-only tools' limit (`MAX_BATCH_TREE_NODES`); the tools that write pass the smaller one.
+   */
+  readonly maxTreeNodes?: number | undefined;
   now(): Date;
 }
 
@@ -238,11 +274,15 @@ export interface CreatedItem {
   readonly kind: CreatedKind;
   readonly id: string;
   readonly alias?: string;
+  /** The node path of a `create_tree` item (`tree.children[1]`). */
+  readonly node?: string;
 }
 
 export interface OperationError {
   readonly index: number;
   readonly op: string;
+  /** The node of a `create_tree` problem. */
+  readonly node?: string;
   readonly code: string;
   readonly message: string;
   readonly [key: string]: unknown;
@@ -265,10 +305,14 @@ export interface BatchResult {
   readonly packageFiles: ReadonlyMap<string, Uint8Array>;
   /** Warnings from the package validation (they block nothing). */
   readonly libraryWarnings: readonly LibraryWarning[];
+  /** The nodes of the trees the batch created, in all: the report's `hint` compares them with a proposal's limit. */
+  readonly treeNodes: number;
   /** Old operations accepted with a warning (e.g. `add_blank_image` → `add_container`). */
   readonly deprecations: readonly {
     readonly index: number;
     readonly op: string;
+    /** The node of a `create_tree` warning. */
+    readonly node?: string;
     readonly message: string;
     /** Code of the warning in the report; absent = `deprecated-op`. */
     readonly code?: string;
@@ -281,6 +325,11 @@ export interface BatchResult {
   readonly invariantIssues: readonly string[];
   /** Component catalog after the batch (with the specializations it applied, updated or removed). */
   readonly catalog: ComponentCatalog;
+  /**
+   * The font book the batch ends with when a library step changed it (stage #2966, decision 7): the report measures
+   * with it. Absent = the book the batch started with.
+   */
+  readonly fonts?: FontBook;
 }
 
 /** What an `import_format` step updated and the warnings of its plugin. */
@@ -332,7 +381,15 @@ interface Step {
   readonly warnings?: readonly LibraryIssue[];
   readonly specId?: string;
   readonly description: string;
-  readonly created?: readonly { kind: CreatedKind; id: string }[];
+  /** The items the step created; a `create_tree` step names each one's alias and node. */
+  readonly created?: readonly {
+    kind: CreatedKind;
+    id: string;
+    alias?: string;
+    node?: string;
+  }[];
+  /** Warnings of a tree's nodes: they go to the response's `warnings` with the node. */
+  readonly treeNotes?: readonly { node: string; message: string }[];
   readonly rowAliases?: readonly [string, RowAliasTarget][];
   readonly imageFiles?: readonly [string, Uint8Array][];
   /** The `import_format` step: what it updated and the warnings of the plugin. */
@@ -457,6 +514,12 @@ function previousCopy(
   return getSpecialization(p, spec.id)?.spec ?? undefined;
 }
 
+/** Whether the library `specId` of `project` declares a non-empty `fonts`. */
+function libraryDeclaresFonts(project: Project, specId: string): boolean {
+  const applied = getSpecialization(project, specId);
+  return applied !== null && declaresFonts(applied);
+}
+
 class Batch {
   private p: Project;
   /**
@@ -464,6 +527,12 @@ class Batch {
    * operations of the blind list, whose trees wait for the next flush (`layOutPending`).
    */
   private laidOut: Project;
+  /**
+   * The catalog `laidOut` was laid out with (stage #3883, decision 5): the one loaded at the start, and `catalog` whenever a
+   * flush sets `laidOut`. A flush passes it to the layout, so an `update_specialization` lays out only the trees of the
+   * types its new version changes (`layoutDelta` compares the two catalogs), not every tree of the library.
+   */
+  private laidOutCatalog: ComponentCatalog;
   /** Aliases of the batch; an `import_format` step swaps in its own while its operations run. */
   private aliases = new Map<string, AliasTarget>();
   /** Index of the operation being applied (the paths of an `import_format` error). */
@@ -478,12 +547,15 @@ class Batch {
 
   /** Aliases of operations that failed: the ones that depend on them say why. */
   private failedAliases = new Map<string, number>();
+  /** The nodes of the trees created so far (the batch's sum limit). */
+  private treeNodes = 0;
   private readonly imageFiles = new Map<string, Uint8Array>();
   private readonly packageFiles = new Map<string, Uint8Array>();
   private readonly libraryWarnings: LibraryWarning[] = [];
   private readonly deprecations: {
     index: number;
     op: string;
+    node?: string;
     message: string;
     code?: string;
   }[] = [];
@@ -496,8 +568,20 @@ class Batch {
    * specializations that the batch itself applies, updates or removes.
    */
   private catalog: ComponentCatalog;
-  /** Measures text like the server's drawing: embedded font and, if any, the library's `fonts`. */
-  private readonly measurer: TextMeasurer;
+  /**
+   * Measures text like the server's drawing: embedded font and, if any, the library's `fonts`. A library step that changes
+   * what the text measures replaces it (stage #2966, decision 5).
+   */
+  private measurer: TextMeasurer;
+  /**
+   * The measurer `laidOut` was laid out with (stage #2966, decision 6): the start one, and `measurer` whenever a flush
+   * sets `laidOut`. A flush with another measurer lays out every tree: the delta compares projects, not font books.
+   */
+  private laidOutMeasurer: TextMeasurer;
+  /** The font book the batch ends with, set by the library step that changed it (`BatchResult.fonts`). */
+  private fonts: FontBook | undefined;
+  /** The content key of the book `measurer` was built from; computed from the start project at the first library step with fonts. */
+  private fontsKey: string | undefined;
 
   constructor(
     private readonly loaded: LoadedProject,
@@ -506,7 +590,9 @@ class Batch {
     this.p = loaded.project;
     this.laidOut = loaded.project;
     this.catalog = loaded.catalog ?? EMPTY_CATALOG;
+    this.laidOutCatalog = this.catalog;
     this.measurer = measurerFor(loaded.fonts ?? builtinFontBook());
+    this.laidOutMeasurer = this.measurer;
   }
 
   private refs(p: Project = this.p): Refs {
@@ -538,6 +624,7 @@ class Batch {
         // An operation that may read the geometry of a materialized tree finds the pending trees laid out.
         if (!isBlindOperation(op, (ref) => this.isObservationMarking(ref)))
           await this.layOutPending();
+        const projectBefore = this.p;
         const step = await this.apply(op);
         this.checkRowAliases(step, [alias, secondAlias]);
         this.p = step.project;
@@ -583,9 +670,19 @@ class Batch {
             code: 'ignored-argument',
           });
         }
+        for (const { node, message } of step.treeNotes ?? []) {
+          this.deprecations.push({
+            index,
+            op: op.op,
+            node,
+            message,
+            code: 'ignored-argument',
+          });
+        }
         for (const [file, data] of step.imageFiles ?? []) this.imageFiles.set(file, data);
         this.takePackage(index, step);
         this.refreshCatalog(op, step);
+        await this.refreshFonts(op, projectBefore, step);
         // The continuous layout (stage #3136, decision 10) at the batch's flushes (stage #3560): the trees this
         // operation touched wait for the next flush, or are laid out now in the test-only `layoutEach` mode.
         if (this.io.layoutEach === true) await this.layOutPending();
@@ -606,7 +703,8 @@ class Batch {
             this.failedAliases.set(name, index);
           }
         }
-        this.errors.push(this.describeError(index, op.op, error));
+        if (error instanceof TreeFailure) this.errors.push(...error.errors);
+        else this.errors.push(this.describeError(index, op.op, error));
       }
     }
     await this.layOutPending();
@@ -625,10 +723,12 @@ class Batch {
       packageFiles: this.packageFiles,
       libraryWarnings: this.libraryWarnings,
       deprecations: this.deprecations,
+      treeNodes: this.treeNodes,
       rolesCleared: this.rolesCleared,
       formatImports: this.formatImports,
       invariantIssues,
       catalog: this.catalog,
+      ...(this.fonts === undefined ? {} : { fonts: this.fonts }),
     };
   }
 
@@ -651,18 +751,32 @@ class Batch {
   /**
    * A flush of the continuous layout (stage #3560, decision 6): lays out the trees that changed since the last
    * flush, with the batch's current catalog, through the same function as the per-operation layout (a delta of the
-   * two projects by identity). The same project when nothing is pending.
+   * two projects by identity). The same project when nothing is pending. It passes the catalog of the last flush
+   * (`laidOutCatalog`), so a library the batch updated lays out only the trees whose inputs changed (stage #3883).
+   * When the measurer changed since the last flush (a library step changed the fonts), every tree is laid out (stage #2966).
    */
   private async layOutPending(): Promise<void> {
-    if (this.p === this.laidOut) return;
+    const measurerChanged = this.measurer !== this.laidOutMeasurer;
+    if (this.p === this.laidOut && !measurerChanged) return;
     try {
       // One tree at a time: between two of them the batch gives the event loop back and checks for a cancellation.
-      const steps = layoutAfterOperationSteps(
-        this.laidOut,
-        this.p,
-        this.catalog,
-        this.measurer,
-      );
+      const steps = measurerChanged
+        ? layoutAllAfterOperationSteps(
+            this.laidOut,
+            this.p,
+            this.catalog,
+            this.measurer,
+            true,
+            this.laidOutMeasurer,
+          )
+        : layoutAfterOperationSteps(
+            this.laidOut,
+            this.p,
+            this.catalog,
+            this.measurer,
+            true,
+            this.laidOutCatalog,
+          );
       for (;;) {
         await checkpoint(this.io.signal);
         const next = steps.next();
@@ -678,6 +792,8 @@ class Batch {
       this.errors.push(this.describeError(this.current, 'layout', error));
     }
     this.laidOut = this.p;
+    this.laidOutCatalog = this.catalog;
+    this.laidOutMeasurer = this.measurer;
   }
 
   /**
@@ -748,6 +864,51 @@ class Batch {
         this.packageFiles,
       );
     }
+  }
+
+  /** Reads a font of a library: the batch's package files (by the final path) first, then the io's reader. */
+  private readonly readFont: FontReader = async (path) => {
+    const given = this.packageFiles.get(path);
+    if (given !== undefined) return given.byteLength > MAX_FONT_BYTES ? null : given;
+    // A package the batch carries is read only from the batch: a font its new version dropped is not there.
+    if (inCarriedPackage(carriedPackageDirs(this.packageFiles.keys()), path)) return null;
+    return (await this.io.readPackageBytes?.(path)) ?? null;
+  };
+
+  /**
+   * After an `apply_specialization`, `update_specialization` or `remove_specialization` of a library that declares
+   * `fonts` before or after the step (stage #2966, decision 5): builds the font book of the project at that step and,
+   * when its content key differs from the current one, replaces the measurer, so the operations that follow
+   * (`fit_marking`, `arrange_marking`, a `create_marking` without `rect`) measure with the library's fonts. A step that
+   * leaves the font files as they were keeps the measurer, and with it the delta layout of the flush.
+   */
+  private async refreshFonts(op: Operation, before: Project, step: Step): Promise<void> {
+    if (
+      op.op !== 'apply_specialization' &&
+      op.op !== 'update_specialization' &&
+      op.op !== 'remove_specialization'
+    ) {
+      return;
+    }
+    const specId = op.op === 'remove_specialization' ? op.specId : step.specId;
+    if (specId === undefined) return;
+    if (
+      !libraryDeclaresFonts(before, specId) &&
+      !libraryDeclaresFonts(step.project, specId)
+    )
+      return;
+    // The start key reads the project as it was when the batch began (never the files this batch carries).
+    this.fontsKey ??= (
+      await buildPreviewFonts(
+        this.loaded.project,
+        async (path) => (await this.io.readPackageBytes?.(path)) ?? null,
+      )
+    ).key;
+    const next = await buildPreviewFonts(step.project, this.readFont);
+    if (next.key === this.fontsKey) return;
+    this.fontsKey = next.key;
+    this.fonts = next.book;
+    this.measurer = measurerFor(next.book);
   }
 
   /**
@@ -1070,17 +1231,18 @@ class Batch {
   /**
    * Label of the newly created marking (`Container › Name`), the same as `markingLabel`'s, without building
    * the index: a marking with no parent and a code of its own (no other id starts the same) is labeled from its
-   * 8-character code, which `shortCodes` derives from the version before in O(change); in the other cases it falls
+   * 8-character code, which `shortCodeAfterAppend` derives from the version before in O(1); in the other cases it falls
    * back to `markingLabel` (which decides the name and code from the whole project).
    * `typeName` comes from `componentTypeName` (the same rule as `markingName`, with no catalog).
    */
   private createdMarkingLabel(
+    before: Project,
     project: Project,
     marking: Marking,
     typeName: string | null,
   ): string {
     if (marking.parentId !== null) return this.markingLabel(project, marking.id);
-    const code = shortCode(project, 'm', marking.id);
+    const code = shortCodeAfterAppend(before, project, marking.id);
     const name = marking.name ?? `${typeName ?? 'Marking'} ${code}`;
     return [this.refs(project).imageLabelNoIndex(marking.containerId), name].join(' › ');
   }
@@ -1323,6 +1485,8 @@ class Batch {
         return this.wrapItemsOp(op);
       case 'import_measured':
         return this.importMeasuredOp(op);
+      case 'create_tree':
+        return this.createTreeOp(op);
       case 'import_format':
         return this.importFormatOp(op);
       case 'move_marking': {
@@ -2078,6 +2242,219 @@ class Batch {
     };
   }
 
+  /**
+   * `create_tree` (stage #3590, decisions 7 to 14): the whole tree as the model creates it (`createBatchTreeSteps`), with
+   * the batch's references and aliases. Every problem of the tree is one error of the batch, by node, and a tree with a
+   * problem creates nothing; its aliases become unavailable for the following operations, like a failed operation's.
+   */
+  private async createTreeOp(op: CreateTreeOp): Promise<Step> {
+    const index = this.current;
+    const rowAliases = this.definingRowAliases();
+    const budget = this.treeNodes;
+    // What the tree declares, as far as it could be read: an operation refused before that fails its inline aliases too.
+    let tree: unknown = op.tree;
+    try {
+      requireTreePlace(op);
+      tree = await measuredTree(op, this.io);
+      return await this.growTree(op, tree, rowAliases);
+    } catch (error) {
+      if (isCancelled(error)) throw error;
+      // A tree that creates nothing leaves the batch's budget of nodes as it found it.
+      this.treeNodes = budget;
+      const names = [...declaredAliases(tree), ...rowAliases.map(([name]) => name)];
+      for (const [name] of rowAliases) this.aliases.delete(name);
+      for (const name of names) {
+        if (!this.aliases.has(name)) this.failedAliases.set(name, index);
+      }
+      throw error;
+    }
+  }
+
+  /** The row aliases of a tree join the batch's at once: a later node of the tree can cite an earlier one's. */
+  private definingRowAliases(): RowAliases {
+    const rowAliases: RowAliases = [];
+    rowAliases.push = (...items) => {
+      for (const [name, target] of items) this.aliases.set(name, target);
+      return Array.prototype.push.apply(rowAliases, items);
+    };
+    return rowAliases;
+  }
+
+  private async growTree(
+    op: CreateTreeOp,
+    tree: unknown,
+    rowAliases: RowAliases,
+  ): Promise<Step> {
+    this.containerOrInside(op);
+    this.takeTreeBudget(countTreeNodes(tree));
+    const atNote = this.ignoredAt(op);
+    const outcome = await this.driveTree(
+      createBatchTreeSteps(this.treeContext(rowAliases), this.p, {
+        container: op.container,
+        inside: op.inside,
+        at: op.at,
+        tree,
+      }),
+    );
+    if (!outcome.ok) throw this.treeFailure(outcome.problems, outcome.omitted);
+    return this.treeStep(op, outcome, atNote, rowAliases);
+  }
+
+  /** The place of the root must resolve (a container or a marking); its errors are the operation's, without a node. */
+  private containerOrInside(op: CreateTreeOp): void {
+    if (op.container !== undefined) this.containerItem(op.container);
+    else this.item(op.inside!, 'm');
+  }
+
+  /** The trees of the batch have a sum limit; this tree's nodes count once it is within it. */
+  private takeTreeBudget(count: number): void {
+    checkBatchBudget(count, this.treeNodes, this.io.maxTreeNodes ?? MAX_BATCH_TREE_NODES);
+    this.treeNodes += count;
+  }
+
+  /** The warning of an `at` given to a root `inside` a component with a slot: the slot's layout decides. */
+  private ignoredAt(op: CreateTreeOp): string | null {
+    if (op.at === undefined || op.inside === undefined) return null;
+    const id = this.item(op.inside, 'm');
+    if (natureOf(this.p, id) === 'observation') return null;
+    if (!hasComponentSlot(this.p, this.catalog, id, this.measurer)) return null;
+    return ignoredAtNote(this.markingLabel(this.p, id));
+  }
+
+  /** Runs the model's creation to its end, giving the event loop back and honoring a cancellation between the nodes. */
+  private async driveTree(
+    steps: Generator<unknown, TreeOutcome, undefined>,
+  ): Promise<TreeOutcome> {
+    for (let next = steps.next(); ; next = steps.next()) {
+      if (next.done === true) return next.value;
+      await checkpoint(this.io.signal);
+    }
+  }
+
+  /**
+   * What the tree creation needs from the batch: the `create_marking` context, the batch's alias table and the
+   * caller's own errors (a reference or an alias that does not resolve) as problems of the node. A node's marking is
+   * not in `this.p` yet when its children are created, so the tree's own ids resolve without looking there.
+   */
+  private treeContext(rowAliases: RowAliases): TreeContext {
+    const base = this.markingContext(rowAliases);
+    const made = new Set<string>();
+    return {
+      ...base,
+      refs: {
+        ...base.refs,
+        marking: (ref) => (made.has(ref) ? ref : base.refs.marking(ref)),
+      },
+      created: (markingId) => void made.add(markingId),
+      aliases: {
+        taken: (name) => this.aliases.has(name) || this.failedAliases.has(name),
+        define: (name, kind, id) =>
+          this.aliases.set(name, { kind: kind === 'marking' ? 'm' : 'a', id }),
+        forget: (name) => void this.aliases.delete(name),
+      },
+      foreign: (error) =>
+        error instanceof ToolError
+          ? { code: error.code, message: error.message, details: error.details }
+          : null,
+    };
+  }
+
+  /** One error of the batch per problem of the tree, the way each would be reported for `create_marking`. */
+  private treeFailure(problems: readonly TreeProblem[], omitted: number): TreeFailure {
+    const index = this.current;
+    const errors = problems.map((problem) => this.treeProblemError(index, problem));
+    if (omitted > 0) {
+      const last = errors[errors.length - 1];
+      if (last !== undefined) errors[errors.length - 1] = { ...last, omitted };
+    }
+    return new TreeFailure(errors);
+  }
+
+  private treeProblemError(index: number, problem: TreeProblem): OperationError {
+    const { cause, node } = problem;
+    const placed = node === undefined ? {} : { node };
+    if (cause instanceof BatchRuleError) {
+      return {
+        index,
+        op: 'create_tree',
+        ...placed,
+        code: cause.code,
+        message: cause.message,
+        ...cause.details,
+      };
+    }
+    if (cause instanceof ModelError || cause instanceof ToolError) {
+      return { ...this.describeError(index, 'create_tree', cause), ...placed };
+    }
+    return {
+      index,
+      op: 'create_tree',
+      ...placed,
+      code: problem.code,
+      message: problem.message,
+      ...problem.details,
+    };
+  }
+
+  /**
+   * The root's label for the summary: where it is (its container, or the marking that holds it) and its name, or the
+   * type's name when it has none: the same on every run of the batch (a short code is born with the ids).
+   */
+  private treeRootLabel(project: Project, root: CreatedTreeNode): string {
+    const { marking } = root;
+    const name = marking.name ?? root.componentName ?? 'Marking';
+    const place =
+      marking.parentId === null
+        ? this.refs(project).imageLabelNoIndex(marking.containerId)
+        : this.markingLabel(project, marking.parentId);
+    return `${place} › ${name}`;
+  }
+
+  /** The step of a tree created: one line, the items with their aliases and nodes, and the notes of each node. */
+  private treeStep(
+    op: CreateTreeOp,
+    outcome: Extract<TreeOutcome, { ok: true }>,
+    atNote: string | null,
+    rowAliases: RowAliases,
+  ): Step {
+    const { project, created } = outcome;
+    const root = created[0]!;
+    const treeNotes = [
+      ...(atNote === null ? [] : [{ node: root.node, message: atNote }]),
+      ...created.flatMap((made) =>
+        made.notes.map((message) => ({ node: made.node, message })),
+      ),
+    ];
+    const label = this.treeRootLabel(project, root);
+    const levels = levelsOf(created.map((made) => made.node));
+    return {
+      project,
+      ...(treeNotes.length > 0 ? { treeNotes } : {}),
+      description: `Create the tree "${label}" (${created.length} instance${created.length === 1 ? '' : 's'}, ${levels} level${levels === 1 ? '' : 's'})`,
+      created: created.flatMap((made) => [
+        {
+          kind: 'm' as const,
+          id: made.markingId,
+          node: made.node,
+          ...(made.alias === undefined ? {} : { alias: made.alias }),
+        },
+        ...(made.annotationId === null
+          ? []
+          : [
+              {
+                kind: 'a' as const,
+                id: made.annotationId,
+                node: made.node,
+                ...(made.annotationAlias === undefined
+                  ? {}
+                  : { alias: made.annotationAlias }),
+              },
+            ]),
+      ]),
+      rowAliases,
+    };
+  }
+
   /** The plugin text: a file the batch itself brings (a specialization applied in it) or the project's copy. */
   private readonly readPlugin: PluginReader = async (path) => {
     const staged = this.packageFiles.get(path);
@@ -2235,7 +2612,7 @@ class Batch {
     const rect =
       laidOutRect(this.markingContext(rowAliases), project, made.markingId) ??
       created.rect;
-    const label = this.createdMarkingLabel(project, created, made.componentName);
+    const label = this.createdMarkingLabel(p, project, created, made.componentName);
     return {
       project,
       ...(notes.length > 0 ? { notes: [...notes] } : {}),

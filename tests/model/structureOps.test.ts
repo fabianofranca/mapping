@@ -30,8 +30,6 @@ import {
   adjustMarkingRect,
   creationParent,
   duplicateMarking,
-  itemClipboardData,
-  pasteMarking,
   type ComponentCatalog,
   type NewComponentArgs,
   type Project,
@@ -710,7 +708,7 @@ describe('Wrap (decision 9)', () => {
   });
 });
 
-describe('Duplicate and paste (decision 10)', () => {
+describe('Duplicate (decision 10; stage #3249, decision 12)', () => {
   const ids = () => {
     let n = 0;
     return { newId: () => `copy${++n}` };
@@ -730,9 +728,10 @@ describe('Duplicate and paste (decision 10)', () => {
     let p = inActions();
     p = add(p, 'P3', 'pin', { rect: rc(800, 700, 24, 24) });
     p = set(p, 'P3', { parentId: 'B', slot: 'actions' });
-    const next = duplicateMarking(p, 'P1', ids(), { dx: 40, dy: 0 });
+    const next = duplicateMarking(p, 'P1', ids());
     const copy = copyOf(next);
     expect(copy).toMatchObject({ parentId: 'B', slot: 'actions' });
+    // Beside the original: its right edge (154) + the gap (16), tops aligned.
     expect(copy?.rect).toEqual(rc(170, 110, 24, 24));
     expect(childrenOfB(next)).toEqual(['P1', copy?.id, 'P3']);
     // The annotation is copied with its own id.
@@ -742,103 +741,45 @@ describe('Duplicate and paste (decision 10)', () => {
     expect(own[0]?.type).toEqual({ specId: SPEC_ID, typeId: 'pin' });
   });
 
-  it('a duplicate keeps the stored parent even far from it', () => {
-    const next = duplicateMarking(inActions(), 'P1', ids(), { dx: 700, dy: 500 });
-    expect(copyOf(next)).toMatchObject({ parentId: 'B', slot: 'actions' });
+  it('a duplicate keeps the stored parent when a sibling is in the way, at the nearest free spot', () => {
+    let p = inActions();
+    p = add(p, 'P3', 'pin', { rect: rc(170, 110, 24, 24) });
+    p = set(p, 'P3', { parentId: 'B', slot: 'actions' }, { rect: rc(170, 110, 24, 24) });
+    const next = duplicateMarking(p, 'P1', ids());
+    const copy = copyOf(next);
+    expect(copy).toMatchObject({ parentId: 'B', slot: 'actions' });
+    const at = copy?.rect as Rect;
+    const taken = [get(p, 'P1').rect, get(p, 'P3').rect];
+    for (const o of taken) {
+      expect(
+        at.x >= o.x + o.width ||
+          o.x >= at.x + at.width ||
+          at.y >= o.y + o.height ||
+          o.y >= at.y + at.height,
+      ).toBe(true);
+    }
     expect(copyOf(settleHierarchy(next))?.parentId).toBe('B');
   });
 
   it('a duplicate carries the stored subtree, with the structure between the copies', () => {
     let p = add(scene(), 'R', 'rounded-bar', { rect: rc(100, 400, 200, 80) });
     p = set(p, 'P1', { parentId: 'R' }, { rect: rc(120, 420, 24, 24) });
-    const next = duplicateMarking(p, 'R', ids(), { dx: 300, dy: 0 });
+    const next = duplicateMarking(p, 'R', ids());
     const copies = next.markings.filter((m) => m.id.startsWith('copy'));
     expect(copies).toHaveLength(2);
-    const [root, kid] = copies.sort((a) => (a.parentId === null ? -1 : 1));
+    const root = copies.find((m) => m.parentId === 'O');
+    const kid = copies.find((m) => m.parentId === root?.id);
+    expect(root?.rect).toEqual(rc(316, 400, 200, 80));
     expect(kid?.parentId).toBe(root?.id);
-    expect(kid?.rect).toEqual(rc(420, 420, 24, 24));
-  });
-
-  it('a paste in the same space keeps the parent and the slot', () => {
-    const p = inActions();
-    const data = itemClipboardData(p, 'm', 'P1', {
-      project: 'x',
-      ref: 'mapping://x/m/P1',
-    });
-    const next = pasteMarking(
-      p,
-      data,
-      { containerId: 'I1', at: { x: 400, y: 600 } },
-      ids(),
-    );
-    expect(copyOf(next)).toMatchObject({ parentId: 'B', slot: 'actions' });
-    expect(copyOf(next)?.rect).toEqual(rc(400, 600, 24, 24));
-    // After its siblings: it is the last child of the bar.
-    expect(childrenOfB(next)).toEqual(['P1', copyOf(next)?.id]);
-  });
-
-  it('a paste into another space uses the creation rule', () => {
-    const p = twoSpaces();
-    const data = itemClipboardData(inActionsOf(p), 'm', 'P1', {
-      project: 'x',
-      ref: 'mapping://x/m/P1',
-    });
-    // Inside the bar `B2` of the other container: the smallest marking that contains it, of either nature.
-    const inside = pasteMarking(
-      inActionsOf(p),
-      data,
-      { containerId: 'I2', at: { x: 110, y: 110 } },
-      ids(),
-      { slotOf: slotReader(catalog, approximateMeasurer) },
-    );
-    expect(copyOf(inside)).toMatchObject({ containerId: 'I2', parentId: 'B2' });
-    expect(copyOf(inside)?.slot).toBe('navigationIcon');
-    // Outside every marking: loose.
-    const outside = pasteMarking(
-      inActionsOf(p),
-      data,
-      { containerId: 'I2', at: { x: 700, y: 600 } },
-      ids(),
-    );
-    expect(copyOf(outside)).toMatchObject({ containerId: 'I2', parentId: null });
-    expect(copyOf(outside)?.slot).toBeUndefined();
-  });
-
-  function inActionsOf(p: Project): Project {
-    return set(
-      p,
-      'P1',
-      { parentId: 'B', slot: 'actions' },
-      { rect: rc(130, 110, 24, 24) },
-    );
-  }
-
-  it('a paste whose parent is gone uses the creation rule too', () => {
-    const p = inActions();
-    const data = itemClipboardData(p, 'm', 'P1', {
-      project: 'x',
-      ref: 'mapping://x/m/P1',
-    });
-    const without = {
-      ...p,
-      markings: p.markings.filter((m) => m.id !== 'B' && m.id !== 'P1'),
-    };
-    const next = pasteMarking(
-      without,
-      data,
-      { containerId: 'I1', at: { x: 400, y: 600 } },
-      ids(),
-    );
-    expect(copyOf(next)?.parentId).toBeNull();
+    expect(kid?.rect).toEqual(rc(336, 420, 24, 24));
   });
 
   it('an observation marking is copied and its parent comes from the geometry', () => {
     const p = bare(scene(), 'Q', rc(60, 320, 20, 20));
     expect(get(p, 'Q').parentId).toBe('O');
-    const next = duplicateMarking(p, 'Q', ids(), { dx: 30, dy: 0 });
+    const next = duplicateMarking(p, 'Q', ids());
     expect(copyOf(next)).toMatchObject({ parentId: 'O' });
-    const away = duplicateMarking(p, 'Q', ids(), { dx: 700, dy: 400 });
-    expect(copyOf(away)?.parentId).toBeNull();
+    expect(copyOf(next)?.rect).toEqual(rc(96, 320, 20, 20));
   });
 });
 
@@ -887,17 +828,12 @@ describe('review findings', () => {
         m.id === 'P1' ? { ...m, anchor: { to: 'R' } } : m,
       ),
     };
-    const next = duplicateMarking(
-      p,
-      'R',
-      {
-        newId: (() => {
-          let n = 0;
-          return () => `copy${++n}`;
-        })(),
-      },
-      { dx: 300, dy: 0 },
-    );
+    const next = duplicateMarking(p, 'R', {
+      newId: (() => {
+        let n = 0;
+        return () => `copy${++n}`;
+      })(),
+    });
     const copies = next.markings.filter((m) => m.id.startsWith('copy'));
     const root = copies.find((m) => m.parentId === 'O');
     const kid = copies.find((m) => m.parentId === root?.id);
@@ -909,17 +845,12 @@ describe('review findings', () => {
         m.id === 'P1' ? { ...m, anchor: { to: 'O' } } : m,
       ),
     };
-    const dup = duplicateMarking(
-      outside,
-      'R',
-      {
-        newId: (() => {
-          let n = 0;
-          return () => `copy${++n}`;
-        })(),
-      },
-      { dx: 300, dy: 0 },
-    );
+    const dup = duplicateMarking(outside, 'R', {
+      newId: (() => {
+        let n = 0;
+        return () => `copy${++n}`;
+      })(),
+    });
     expect(
       dup.markings.find((m) => m.id.startsWith('copy') && m.parentId !== 'O')?.anchor,
     ).toBeUndefined();

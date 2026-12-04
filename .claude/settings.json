@@ -26,6 +26,16 @@
       "Bash(git branch:*)",
       "Bash(git merge:*)",
       "Bash(git push -u origin:*)",
+      "Bash(node scripts/testing/cloud.mjs:*)",
+      "Bash(node scripts/testing/round-guide.mjs:*)",
+      "Bash(node scripts/testing/fiel.mjs:*)",
+      "Bash(scripts/testing/cloud-up.sh:*)",
+      "Bash(gh api -X POST repos/fabianofranca/mapping/issues:*)",
+      "Bash(gh api -X PUT repos/fabianofranca/mapping/issues/:*)",
+      "Bash(gh api -X PATCH repos/fabianofranca/mapping/issues/:*)",
+      "Bash(gh api -X POST repos/fabianofranca/mapping/pulls -f:*)",
+      "Bash(gh api -X PATCH repos/fabianofranca/mapping/pulls/:*)",
+      "Bash(gh api -X POST repos/fabianofranca/mapping/actions/runs/*/rerun-failed-jobs)",
       "Artifact",
       "mcp__claude-code-remote__archive_session"
     ],
@@ -48,7 +58,7 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "Bash|mcp__github__create_pull_request",
+        "matcher": "Bash",
         "hooks": [
           {
             "type": "command",

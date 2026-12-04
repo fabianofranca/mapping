@@ -504,7 +504,7 @@ describe('docs/TESTING-NUVEM.md (modes, scripts and report flow)', () => {
     });
 
     it('the cloud prompt lists the scripts up to R71', () => {
-      expect(prompt).toContain('R0 to R84');
+      expect(prompt).toContain('R0 to R90');
     });
   });
 
@@ -573,7 +573,7 @@ describe('docs/TESTING-NUVEM.md (modes, scripts and report flow)', () => {
     });
 
     it('the cloud prompt lists the scripts up to R71', () => {
-      expect(prompt).toContain('R0 to R84');
+      expect(prompt).toContain('R0 to R90');
     });
   });
 
@@ -649,11 +649,11 @@ describe('docs/TESTING-NUVEM.md (modes, scripts and report flow)', () => {
     });
 
     it('the cloud prompt lists the scripts up to R71', () => {
-      expect(prompt).toContain('R0 to R84');
+      expect(prompt).toContain('R0 to R90');
     });
 
     it('the full-round order enumeration ends at R71, like the heading', () => {
-      expect(prompt).toContain('R5, R8 and R9 to R84.');
+      expect(prompt).toContain('R5, R8 and R9 to R90.');
       expect(prompt).not.toContain('R9 to R27');
     });
   });
@@ -774,8 +774,8 @@ describe('docs/FLOW.md (automated flow messages)', () => {
 
   it('the phase message points to the coordinator and the PR follow-up', () => {
     expect(flow).toContain('Coordenador: `<id da sessão do orquestrador>`');
-    expect(flow).toContain('subscribe_pr_activity');
-    expect(flow).toContain('send_message');
+    expect(flow).toContain('`watch-pr`');
+    expect(flow).toContain('`message-session`');
     expect(flow).toContain('Parte de #');
   });
 
@@ -784,20 +784,20 @@ describe('docs/FLOW.md (automated flow messages)', () => {
     expect(flow).toContain('`test first` rule of `docs/PROCESS.md`');
   });
 
-  it('the tester message follows the TESTING-NUVEM format and the notification cites PushNotification', () => {
+  it('the tester message follows the TESTING-NUVEM format and the notification cites notify-owner', () => {
     expect(flow).toMatch(
       /Read `docs\/TESTING-NUVEM\.md` and run in modo dirigido: [^\n]+\. Branch `[^`]+`, commit `[^`]+`\. Relato na sub-issue #[^\n]+\. Coordenador: `/,
     );
-    expect(flow).toContain('PushNotification');
+    expect(flow).toContain('`notify-owner`');
   });
 
   it('docs/PROCESS.md describes the flow and no longer has the old section', () => {
     const claude = read('docs/PROCESS.md');
     for (const term of [
       'Orquestrador',
-      'PushNotification',
+      '`notify-owner`',
       'pode mesclar',
-      'send_later',
+      '`schedule-wakeup`',
     ]) {
       expect(claude, term).toContain(term);
     }
@@ -1692,3 +1692,26 @@ function perspectiveMenuHeading(): string {
   const src = read('src/i18n/perspectives.ts');
   return /'perspective\.menu\.sendHeading': '([^']+)'/.exec(src)?.[1] ?? '';
 }
+
+describe('CL1 of #3750 — R85 fixture fits `propose_changes` (#3801)', () => {
+  const guide = read('docs/TESTING.md');
+  // Each container of the `tree` helper is 1 container + 10 Boxes + 40 labels = 51 operations.
+  const OPERATIONS_PER_CONTAINER = 51;
+  const MAX_OPERATIONS_FROM_A_FILE = 1000;
+
+  it('large85.json stays within the 1,000 operations that propose_changes takes from a file', () => {
+    const containers = Number(/tree '\[\]' N (\d+) > large85\.json/.exec(guide)?.[1]);
+    expect(containers).toBeGreaterThan(0);
+    expect(containers * OPERATIONS_PER_CONTAINER).toBeLessThanOrEqual(
+      MAX_OPERATIONS_FROM_A_FILE,
+    );
+  });
+
+  it('the R85 expectations follow the 19 containers', () => {
+    expect(guide).toContain('19 containers N0..N18');
+    expect(guide).toContain('950 created markings and 19 containers');
+    expect(guide).toContain('about 1,919 undecided');
+    expect(guide).toContain('lists 29 containers');
+    expect(guide).toContain('is `1450`');
+  });
+});

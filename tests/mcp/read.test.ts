@@ -9,6 +9,7 @@ import {
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { deserialize } from '../../src/model';
+import { renderDesignGuide } from '../../src/model/design/guideText';
 import { loadLegacySdui } from '../model/specFixtures';
 import {
   codeOf,
@@ -1017,19 +1018,24 @@ describe('resources and instructions', () => {
       'mapping-docs://AGENT-GUIDE.md',
       'mapping-docs://COMMENT-FORMAT.md',
       'mapping-docs://COMPONENT-FORMAT.md',
+      'mapping-docs://DESIGN-GUIDE.md',
       'mapping-docs://FORMAT.md',
+      'mapping-docs://MODEL.md',
       'mapping-docs://PLUGIN-FORMAT.md',
       'mapping-docs://SIGNATURE-FORMAT.md',
       'mapping-docs://SPEC-FORMAT.md',
+      'mapping-docs://TREE-FORMAT.md',
     ]);
     for (const file of [
       'AGENT-GUIDE.md',
       'COMMENT-FORMAT.md',
       'COMPONENT-FORMAT.md',
       'FORMAT.md',
+      'MODEL.md',
       'PLUGIN-FORMAT.md',
       'SIGNATURE-FORMAT.md',
       'SPEC-FORMAT.md',
+      'TREE-FORMAT.md',
     ]) {
       const read = await mcp.client.readResource({ uri: `mapping-docs://${file}` });
       expect(read.contents[0]).toMatchObject({
@@ -1037,6 +1043,35 @@ describe('resources and instructions', () => {
         text: readFileSync(join('docs', file), 'utf8'),
       });
     }
+    const guide = await mcp.client.readResource({
+      uri: 'mapping-docs://DESIGN-GUIDE.md',
+    });
+    expect(guide.contents[0]).toMatchObject({
+      mimeType: 'text/markdown',
+      text: renderDesignGuide(),
+    });
+    expect(
+      resources.find((r) => r.uri === 'mapping-docs://DESIGN-GUIDE.md'),
+    ).toMatchObject({
+      name: 'design-guide',
+      title: 'Design guide',
+      mimeType: 'text/markdown',
+    });
+  });
+
+  it('lists the core model page first (stage #3088, FD4, decisions 24 to 26)', async () => {
+    const { resources } = await mcp.client.listResources();
+    expect(resources[0]).toMatchObject({
+      uri: 'mapping-docs://MODEL.md',
+      name: 'model',
+      title: 'Core model',
+      mimeType: 'text/markdown',
+    });
+    const read = await mcp.client.readResource({ uri: 'mapping-docs://MODEL.md' });
+    expect(read.contents[0]).toMatchObject({
+      mimeType: 'text/markdown',
+      text: readFileSync(join('docs', 'MODEL.md'), 'utf8'),
+    });
   });
 
   it('announces the read, image and write tools and the instructions point to the guide', async () => {
@@ -1044,6 +1079,7 @@ describe('resources and instructions', () => {
     expect(tools.map((t) => t.name).sort()).toEqual([
       'create_project',
       'export_format',
+      'export_tokens',
       'find_by_code',
       'find_by_source',
       'find_types_by_source',
@@ -1052,6 +1088,7 @@ describe('resources and instructions', () => {
       'get_component',
       'get_container',
       'get_container_file',
+      'get_design_guidance',
       'get_image',
       'get_image_file',
       'get_library_document',
@@ -1061,19 +1098,23 @@ describe('resources and instructions', () => {
       'get_project',
       'get_proposal',
       'get_proposal_review',
+      'get_reference_file',
       'get_specialization',
       'get_thread',
+      'get_tree',
       'import_icons',
       'list_components',
       'list_markings',
       'list_projects',
       'list_proposals',
+      'list_reference_libraries',
       'list_threads',
       'measure_component',
       'open_thread',
       'plan_changes',
       'plan_library_update',
       'plan_signature_import',
+      'plan_tokens_import',
       'post_message',
       'propose_changes',
       'render_container',
@@ -1111,14 +1152,27 @@ describe('resources and instructions', () => {
         'validate_library',
         'plan_library_update',
         'plan_signature_import',
+        'plan_tokens_import',
+        'export_tokens',
         'list_components',
         'get_component',
         'list_proposals',
         'get_proposal',
         'get_proposal_review',
+        'get_design_guidance',
+        'list_reference_libraries',
+        'get_reference_file',
       ]),
     );
     expect(mcp.client.getInstructions()).toContain('mapping-docs://AGENT-GUIDE.md');
+    // Stage #3088, FD4 (decision 25): the core model page comes first, right after list_projects.
+    expect(mcp.client.getInstructions()).toContain(
+      'Start with list_projects. Read the resource mapping-docs://MODEL.md first: the whole model on one page, with where each detail is.',
+    );
+    // Stage #3585, DG5 (decision 21): read the design guidance before building or reviewing a screen.
+    expect(mcp.client.getInstructions()).toContain(
+      'Before building or reviewing a screen, read get_design_guidance',
+    );
     // Stage #3584, SB4: building a screen points to its section of the guide.
     expect(mcp.client.getInstructions()).toContain(
       'To build a screen from a written request or a reference image, follow "Building a screen" in the guide.',

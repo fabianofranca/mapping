@@ -131,6 +131,38 @@ const labelIn = (as: string, inside: string, text = 'Ok', annotationAs?: string)
   });
 const LONG = 'A much longer label that makes its box and its sibling move';
 
+/** A `create_tree` operation (stage #3590): a tree equals its `create_marking` operations in pre-order. */
+const tree = (value: Record<string, unknown>): Operation =>
+  op({ op: 'create_tree', ...value });
+const TREE_A = {
+  type: 'materialized-size/box',
+  as: '$root',
+  children: [
+    { type: 'materialized-size/label', values: { text: 'First' } },
+    {
+      type: 'materialized-size/box',
+      as: '$inner',
+      children: [
+        {
+          type: 'materialized-size/label',
+          as: '$innerLabel',
+          annotationAs: '$innerLabelType',
+          values: { text: 'Inner' },
+        },
+        { type: 'materialized-size/label', values: { text: LONG } },
+      ],
+    },
+  ],
+};
+const TREE_B = {
+  type: 'materialized-size/box',
+  values: { padding: 4 },
+  children: [
+    { type: 'materialized-size/label', values: { text: 'Second tree' } },
+    { type: 'materialized-size/label', name: 'Named', values: { text: 'Leaf' } },
+  ],
+};
+
 /** The batch of `materializedLayout.test.ts`: a box with two labels and a bar loose at x 40. */
 const creation = (firstText = 'Ok'): Operation[] => [
   SCREEN,
@@ -707,6 +739,54 @@ const CASES: Case[] = [
         annotation: m3('m3-switch', { label: 'Switch' }),
       }),
       op({ op: 'update_marking', marking: '$row', move: { dx: 5, dy: 5 } }),
+    ],
+  },
+  // Batches with trees (stage #3590, decision 14): `create_tree` is not on the blind list.
+  {
+    name: 'a tree after blind operations on existing instances',
+    library: 'materialized-size',
+    operations: [
+      ...creation(),
+      op({ op: 'update_annotation', annotation: '$aText', values: { text: LONG } }),
+      op({ op: 'update_marking', marking: '$a', name: 'Renamed' }),
+      op({ op: 'move_marking', marking: '$b', index: 0 }),
+      op({ op: 'create_layer', as: '$layer', name: 'Notes', color: '#1976D2' }),
+      op({ op: 'update_layer', layer: '$layer', name: 'Notes 2' }),
+      tree({ container: '$screen', at: { x: 20, y: 120 }, tree: TREE_A }),
+      op({ op: 'update_annotation', annotation: '$aText', values: { text: 'Ok' } }),
+    ],
+  },
+  {
+    name: 'a tree inside an instance the same batch created',
+    library: 'materialized-size',
+    operations: [
+      SCREEN,
+      box('$col'),
+      tree({ inside: '$col', tree: TREE_A }),
+      op({ op: 'update_annotation', annotation: '$colType', values: { padding: 12 } }),
+    ],
+  },
+  {
+    name: 'two trees in one container at different places',
+    library: 'materialized-size',
+    operations: [
+      SCREEN,
+      tree({ container: '$screen', at: { x: 20, y: 20 }, tree: TREE_A }),
+      tree({ container: '$screen', at: { x: 500, y: 100 }, tree: TREE_B }),
+    ],
+  },
+  {
+    name: 'a second tree inside a node of the first',
+    library: 'materialized-size',
+    operations: [
+      SCREEN,
+      tree({ container: '$screen', at: { x: 20, y: 20 }, tree: TREE_A }),
+      tree({ inside: '$inner', tree: TREE_B }),
+      op({
+        op: 'update_annotation',
+        annotation: '$innerLabelType',
+        values: { text: LONG },
+      }),
     ],
   },
 ];

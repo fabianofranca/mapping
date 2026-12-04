@@ -1,22 +1,83 @@
 {
   "format": "mapping-spec",
-  "formatVersion": 28,
+  "formatVersion": 29,
   "id": "ui",
   "name": "UI",
-  "version": 1,
+  "version": 2,
   "description": "A neutral, touch-first product library: layout, content and control types for building the screens of an app, with design tokens in a light and a dark theme, ready-made container sizes, window size classes, accessibility rules and its own icon set. Start a screen with `screen` and fill its slots; read the two library documents, `conventions` and `content`, before choosing components.",
   "documents": [
     {
       "id": "conventions",
       "name": "Conventions",
-      "doc": "guides/ui-conventions.md"
+      "doc": "guides/ui-conventions.md",
+      "topics": ["spacing", "layout", "components"]
     },
     {
       "id": "content",
       "name": "Content",
-      "doc": "guides/ui-content.md"
+      "doc": "guides/ui-content.md",
+      "topics": ["content"]
     }
   ],
+  "design": {
+    "spacing": {
+      "scale": {
+        "$tokens": "space"
+      },
+      "screenMargin": {
+        "by": "window",
+        "values": {
+          "compact": {
+            "$token": "space-16"
+          },
+          "medium": {
+            "$token": "space-16"
+          },
+          "expanded": {
+            "$token": "space-24"
+          }
+        }
+      }
+    },
+    "typography": {
+      "roles": {
+        "$tokens": "type"
+      }
+    },
+    "actions": {
+      "primary": [
+        {
+          "type": "button",
+          "where": {
+            "variant": "primary"
+          }
+        },
+        {
+          "type": "floating-action"
+        }
+      ]
+    },
+    "rules": [
+      {
+        "id": "lib.list-gap",
+        "topic": "spacing",
+        "text": "The members of a list are 8 apart and the sections around it are 24 apart.",
+        "why": "The space inside a group stays smaller than the space between groups."
+      },
+      {
+        "overrides": "typography.max-sizes",
+        "params": {
+          "max": 5
+        },
+        "reason": "An overview screen adds a display size to the four of a regular screen."
+      },
+      {
+        "overrides": "alignment.center-short-only",
+        "off": true,
+        "reason": "An empty state centers its whole block, whatever its length."
+      }
+    ]
+  },
   "tokens": {
     "axes": {
       "theme": ["light", "dark"]
@@ -602,7 +663,7 @@
               "key": "ratio",
               "label": "Ratio",
               "type": "enum",
-              "description": "The shape: square (200 \u00d7 200) or wide (the full width, 140 high).",
+              "description": "The shape: square (200 × 200) or wide (the full width, 140 high).",
               "options": ["square", "wide"],
               "default": "wide"
             }

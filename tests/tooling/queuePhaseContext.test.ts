@@ -43,11 +43,11 @@ describe('CX1 — "For the phase session" of docs/FLOW.md, sub-item of item 3', 
     expect(phase).toContain('\n9. A defect found along the way');
   });
 
-  it('the ceiling is 300 thousand, measured by scripts/ci/contextUsage.mjs (not by the used_tokens of get_session)', () => {
+  it('the ceiling is 300 thousand, measured by scripts/ci/contextUsage.mjs (not by the used_tokens of read-session)', () => {
     expect(ceiling).toContain('300 thousand');
     expect(ceiling).toContain('300,000');
     expect(ceiling).toContain('`acima=true`');
-    expect(ceiling).toContain('`get_session` without `session_id`');
+    expect(ceiling).toContain('`read-session` without `session_id`');
     // Finding CL1.5: the script as an instruction and `used_tokens` only as a prohibition.
     expect(scriptMeasureProblems(ceiling)).toEqual([]);
     expect(ceiling).toMatch(/only changes at the end of a turn/);
@@ -69,7 +69,7 @@ describe('CX1 — "For the phase session" of docs/FLOW.md, sub-item of item 3', 
 
   it('after the PR is open there is no switch: the phase ends in the same session', () => {
     expect(ceiling).toMatch(
-      /Between the trigger of 270 thousand and 300 thousand, once the phase's last PR is open[^.]*there is no switch/,
+      /Between the trigger of 240 thousand and 270 thousand, once the phase's last PR is open[^.]*there is no switch/,
     );
     expect(ceiling).toContain('ends in the same session');
   });
@@ -164,9 +164,9 @@ describe('CX1 — "For the phase session" of docs/FLOW.md, sub-item of item 3', 
     expect(step2).toContain('the squash of item 6 takes the WIP out of the epic history');
   });
 
-  it('it also holds for the fix phase and does not cite send_later, ci-rerun.yml or distBudget.mjs', () => {
+  it('it also holds for the fix phase and does not cite schedule-wakeup, ci-rerun.yml or distBudget.mjs', () => {
     expect(ceiling).toContain('fix phase');
-    expect(ceiling).not.toContain('send_later');
+    expect(ceiling).not.toContain('schedule-wakeup');
     expect(ceiling).not.toContain('ci-rerun.yml');
     expect(ceiling).not.toContain('distBudget.mjs');
   });
@@ -176,8 +176,10 @@ describe('PP2 — item 6 of "For the phase session": squash of the PR with a WIP
   it('the phase or fix PR with the WIP commit is merged with merge_method squash; the others with merge', () => {
     expect(item6).toContain('`WIP <código>: passagem por contexto`');
     expect(item6).toContain('`git log --format=%s origin/epic/<name>..HEAD`');
-    expect(item6).toContain('`merge_pull_request` `merge_method: squash`');
-    expect(item6).toMatch(/The other PRs stay with `merge`/);
+    expect(item6).toContain(
+      '`gh api -X PUT repos/fabianofranca/mapping/pulls/<n>/merge -f merge_method=squash`',
+    );
+    expect(item6).toMatch(/The other PRs stay with `-f merge_method=merge`/);
     expect(item6).toMatch(/the red commit does not enter the epic history/);
     expect(item6).toMatch(/fix/);
     // The merge-into-the-epic sentence stays.
@@ -209,7 +211,7 @@ describe('CX1 — "Orchestrator — step by step" of docs/FLOW.md, "Limits" para
   it('PP2: at most 4 switches, the fifth session does not switch and the owner notice goes on the 4th and 5th', () => {
     expect(limits).toContain('at most 4 switches per phase');
     expect(limits).toContain('the fifth session does not switch');
-    expect(limits).toMatch(/(4th|fourth)[^.]*(5th|fifth)[^.]*`PushNotification`/);
+    expect(limits).toMatch(/(4th|fourth)[^.]*(5th|fifth)[^.]*`notify-owner`/);
     expect(limits).toContain('Fase <código> da #<n> na sessão <k> de 5 por contexto');
     for (const old of ['2 switches', 'third session', '<k> de 3'])
       expect(limits).not.toContain(old);
@@ -526,16 +528,16 @@ describe('PP3 — skill panel commands run on a temporary panel (decision 8)', (
   );
 });
 
-describe('CG2 — implementar-fila skill, "Phase above 300 thousand" (decision 8 of #2474)', () => {
+describe('CG2 — implementar-fila skill, "Phase above 270 thousand" (decision 8 of #2474)', () => {
   const fallback = between(
     perStage,
-    '- **Phase above 300 thousand:**',
+    '- **Phase above 270 thousand:**',
     '- Then check whether the skill changed',
   );
 
-  it('keeps the condition: above 300 thousand, no switch request, `5 de 5` exempt; no PR condition (CX2)', () => {
+  it('keeps the condition: above 270 thousand, no switch request, `5 de 5` exempt; no PR condition (CX2)', () => {
     expect(fallback).toContain('`used_tokens`');
-    expect(fallback).toContain('above 300 thousand');
+    expect(fallback).toContain('above 270 thousand');
     expect(fallback).toContain('with no `Troca de sessão da fase` request');
     expect(fallback).not.toContain('without its last PR open');
     expect(fallback).not.toContain('how many PRs the phase has');
@@ -544,7 +546,7 @@ describe('CG2 — implementar-fila skill, "Phase above 300 thousand" (decision 8
 
   it('the message says to hand over even with the PR open, and no longer says only a PR already open goes on', () => {
     expect(fallback).toContain(
-      '"Context above 300 thousand: hand over now even with the phase\'s last PR open (sub-item \\"Phase context ceiling\\" of item 3 of \\"For the phase session\\"); do not open the PR if it is not open yet, and start no new work."',
+      '"Context above 270 thousand: hand over now even with the phase\'s last PR open (sub-item \\"Phase context ceiling\\" of item 3 of \\"For the phase session\\"); do not open the PR if it is not open yet, and start no new work."',
     );
     expect(fallback).not.toContain('only a PR already open goes on');
   });
@@ -555,7 +557,7 @@ describe('CG2 — implementar-fila skill, "Phase above 300 thousand" (decision 8
   });
 });
 
-describe('CX2 — the phase hands over above 300 thousand with its PR open (decisions 4 to 9 of #2783)', () => {
+describe('CX2 — the phase hands over above 270 thousand with its PR open (decisions 4 to 9 of #2783, thresholds of #3015)', () => {
   const handoverSteps = between(
     ceiling,
     'the phase hands over:',
@@ -568,17 +570,17 @@ describe('CX2 — the phase hands over above 300 thousand with its PR open (deci
   );
   const SENTENCE = 'O PR <link> já está aberto: não abra outro; siga do item 6 nele.';
 
-  it('decision 4: above 300 thousand the phase hands over even with its last PR open, except in `5 de 5`', () => {
+  it('decision 4: above 270 thousand the phase hands over even with its last PR open, except in `5 de 5`', () => {
     expect(ceiling).toMatch(
-      /Above 300 thousand[^.]*the phase hands over even with its last PR open, except in the `5 de 5` session/,
+      /Above 270 thousand[^.]*the phase hands over even with its last PR open, except in the `5 de 5` session/,
     );
     expect(ceiling).toContain('`acima=true`');
-    expect(ceiling).toMatch(/hook notice[^.]*more than 300 thousand/);
+    expect(ceiling).toMatch(/hook notice[^.]*more than 270 thousand/);
   });
 
-  it('decision 4: between the trigger and 300 thousand the phase with its last PR open still carries on', () => {
+  it('decision 4: between the trigger and 270 thousand the phase with its last PR open still carries on', () => {
     expect(ceiling).toMatch(
-      /Between the trigger of 270 thousand and 300 thousand, once the phase's last PR is open[^.]*there is no switch/,
+      /Between the trigger of 240 thousand and 270 thousand, once the phase's last PR is open[^.]*there is no switch/,
     );
   });
 
@@ -621,7 +623,7 @@ describe('CX2 — the phase hands over above 300 thousand with its PR open (deci
   });
 
   it('decision 5: the squash rule for a WIP commit holds for the open PR', () => {
-    expect(item6).toContain('`merge_method: squash`');
+    expect(item6).toContain('-f merge_method=squash');
     expect(ceiling).toContain(
       'the squash of item 6 takes the WIP out of the epic history',
     );
@@ -631,11 +633,11 @@ describe('CX2 — the phase hands over above 300 thousand with its PR open (deci
     const rule = between(
       ceiling,
       '**No new work after the notice:**',
-      'Above the trigger of 270 thousand',
+      'Above the trigger of 240 thousand',
     );
     expect(rule).toContain('applies to the phase that hands over');
     expect(rule).toContain(
-      'A phase that carries on (its last PR open up to 300 thousand, or the `5 de 5` session) keeps its gates, subagents and CI fixes until the merge',
+      'A phase that carries on (its last PR open up to 270 thousand, or the `5 de 5` session) keeps its gates, subagents and CI fixes until the merge',
     );
   });
 
@@ -647,7 +649,7 @@ describe('CX2 — the phase hands over above 300 thousand with its PR open (deci
   it('review: the skill hourly check skips a phase whose PR is already merged', () => {
     const check = between(
       perStage,
-      '- **Phase above 300 thousand:**',
+      '- **Phase above 270 thousand:**',
       '- Then check whether the skill changed',
     );
     expect(check).toContain('whose PR is not merged yet');
@@ -664,9 +666,9 @@ describe('CX2 — the phase hands over above 300 thousand with its PR open (deci
     expect(ceiling).toContain('the successor reruns it');
   });
 
-  it('decision 4: the hook sentence says the notice above 300 thousand hands over with the last PR open', () => {
+  it('decision 4: the hook sentence says the notice above 270 thousand hands over with the last PR open', () => {
     expect(ceiling).toContain(
-      "the notice that reads more than 300 thousand hands over even with the phase's last PR open",
+      "the notice that reads more than 270 thousand hands over even with the phase's last PR open",
     );
   });
 
@@ -678,7 +680,7 @@ describe('CX2 — the phase hands over above 300 thousand with its PR open (deci
   it('decision 8: the skill hourly check hands over even with the PR open, still without the `5 de 5` session', () => {
     const check = between(
       perStage,
-      '- **Phase above 300 thousand:**',
+      '- **Phase above 270 thousand:**',
       '- Then check whether the skill changed',
     );
     expect(check).toContain("even with the phase's last PR open");

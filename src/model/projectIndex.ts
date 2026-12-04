@@ -15,6 +15,7 @@ import type {
   Entry,
   Layer,
   Marking,
+  Page,
   Perspective,
   Project,
   ProjectContainer,
@@ -97,6 +98,10 @@ export interface ProjectIndex {
   readonly pageOf: ReadonlyMap<string, string>;
   /** The ids of `roots` on each page, in `roots` order. Every page of the project has an entry. */
   readonly rootsByPage: ReadonlyMap<string, readonly string[]>;
+  /** Pages by id. */
+  readonly pages: ReadonlyMap<string, Page>;
+  /** Variant groups by group id (v26): the members in project order, a group of one included. */
+  readonly variantGroups: ReadonlyMap<string, readonly ProjectContainer[]>;
   /**
    * The other members of each container's variant group (v26), in project order; only containers whose
    * group has two or more members have an entry (a group of one gives nothing).
@@ -304,11 +309,18 @@ function rootsOnPages(
   return rootsByPage;
 }
 
-/** The other members of each variant group, by container id (a group of one has no entry). */
-function variantGroups(p: Project): Map<string, readonly ProjectContainer[]> {
+/** The members of each variant group, by group id, in project order (a group of one included). */
+function groupVariants(p: Project): Map<string, readonly ProjectContainer[]> {
   const groups = new Map<string, ProjectContainer[]>();
   for (const c of p.containers)
     if (c.variantGroup != null) push(groups, c.variantGroup, c);
+  return groups;
+}
+
+/** The other members of each variant group, by container id (a group of one has no entry). */
+function variantsOfGroups(
+  groups: ReadonlyMap<string, readonly ProjectContainer[]>,
+): Map<string, readonly ProjectContainer[]> {
   const variantsOf = new Map<string, readonly ProjectContainer[]>();
   for (const members of groups.values()) {
     if (members.length < 2) continue;
@@ -398,6 +410,8 @@ const SHARED_PARTS: readonly (readonly [string, (p: Project) => unknown])[] = [
   ['specializations', (p) => p.specializations],
   ['containersByParent', (p) => p.containers],
   ['arrowsByMarking', (p) => p.arrows],
+  ['pages', (p) => p.pages],
+  ['variantGroups', (p) => p.containers],
   ['variantsOf', (p) => p.containers],
   ['specTables', (p) => p.specializations],
   ['layersBySpecLayer', (p) => p.layers],
@@ -516,8 +530,14 @@ class LazyIndex implements ProjectIndex {
   get rootsByPage() {
     return this.memo('rootsByPage', () => rootsOnPages(this.p, this.roots, this.pageOf));
   }
+  get pages() {
+    return this.memo('pages', () => new Map(this.p.pages.map((g) => [g.id, g])));
+  }
+  get variantGroups() {
+    return this.memo('variantGroups', () => groupVariants(this.p));
+  }
   get variantsOf() {
-    return this.memo('variantsOf', () => variantGroups(this.p));
+    return this.memo('variantsOf', () => variantsOfGroups(this.variantGroups));
   }
   get perspectivesByRoot() {
     return this.rootGroup().perspectivesByRoot;
@@ -618,6 +638,27 @@ export function memoByProject<T>(fn: (p: Project) => T): (p: Project) => T {
     cache.set(p, value);
     return value;
   };
+}
+
+const sharedIdSets = new WeakMap<
+  readonly { readonly id: string }[],
+  ReadonlySet<string>
+>();
+
+/**
+ * The ids of a list that the versions of a project share (the containers while a batch creates markings), memoized by
+ * the list and not by the version: a lookup by id that needs nothing else builds no index of its own for each version.
+ * An entry of `indexes` per version keeps the version and its marking list alive until the next full collection (a
+ * scavenge keeps the value of a `WeakMap` entry in the old generation with all it references), and a batch of a thousand
+ * creations pays for that in collections. The set holds ids only; it is rebuilt when the list is replaced.
+ */
+export function sharedIds(list: readonly { readonly id: string }[]): ReadonlySet<string> {
+  let ids = sharedIdSets.get(list);
+  if (ids === undefined) {
+    ids = new Set(list.map((item) => item.id));
+    sharedIdSets.set(list, ids);
+  }
+  return ids;
 }
 
 /**

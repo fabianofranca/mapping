@@ -93,6 +93,23 @@ export interface ViewerInput {
    * and this option, if given, wins.
    */
   readonly direction: Direction | undefined;
+  /**
+   * The chosen container classes of the screen computed from `source` (set id → class id): a chosen set of the
+   * specialization's `containerClasses` takes its class from here, a computed set from the screen's size
+   * (`$container.<set>`, stage #2473). Compared by content: a new object with the same entries does nothing. A
+   * ready-made `screen` (without `source`) ignores it and is drawn with its own `Screen.classes`.
+   */
+  readonly classes: Readonly<Record<string, string>> | undefined;
+}
+
+/** The same chosen classes by content (an absent value equals an empty one). */
+function sameClasses(
+  a: Readonly<Record<string, string>> | undefined,
+  b: Readonly<Record<string, string>> | undefined,
+): boolean {
+  const x = Object.entries(a ?? {});
+  const y = b ?? {};
+  return x.length === Object.keys(y).length && x.every(([k, v]) => y[k] === v);
 }
 
 /** A drawing mode: an entry name, or a map axis → entry. */
@@ -108,6 +125,8 @@ export interface ViewerOptions {
   readonly drawingMode?: DrawingModeInput;
   /** Initial reading direction (see `ViewerInput.direction`); changed through `update`. */
   readonly direction?: Direction;
+  /** Initial chosen container classes (see `ViewerInput.classes`); changed through `update`. */
+  readonly classes?: Readonly<Record<string, string>>;
   /** Result of each computation of the screen from `source` (screen, warnings and `error`). */
   readonly onSource?: (result: SourceResult) => void;
   /** The pointer entered/left an instance (`undefined` = none). */
@@ -335,6 +354,7 @@ export function createViewer(
   let source: unknown = options.source;
   let sourceSystem: string | undefined = options.sourceSystem;
   let direction: Direction | undefined = options.direction;
+  let classes: Readonly<Record<string, string>> | undefined = options.classes;
   /** The effective screen: the one computed from `source` (if defined) or `passedScreen`. */
   let screen: Screen | undefined = passedScreen;
   let selection: readonly string[] = [];
@@ -443,6 +463,7 @@ export function createViewer(
     const result = screenFromSource(withFonts(library) ?? library, source, {
       system: sourceSystem,
       ...(direction !== undefined ? { direction } : {}),
+      ...(classes !== undefined ? { classes } : {}),
       measure,
       ...(drawingMode !== undefined
         ? { selection: selectionOf(library.tokens, drawingMode) }
@@ -581,6 +602,10 @@ export function createViewer(
       if ('direction' in input && input.direction !== direction) {
         direction = input.direction;
         if (source !== undefined) recompute = true;
+      }
+      if ('classes' in input && !sameClasses(input.classes, classes)) {
+        classes = input.classes;
+        if (source !== undefined) recompute = true; // a ready-made `screen` has its own classes
       }
       if ('drawingMode' in input && input.drawingMode !== drawingMode) {
         const changed =

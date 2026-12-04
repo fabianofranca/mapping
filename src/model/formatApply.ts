@@ -359,6 +359,7 @@ class ResultApplier {
         setValues: (p, annotationId, values) =>
           setBatchValues(res, p, annotationId, values, rowAliases),
       },
+      fromFormat: true,
     };
   }
 

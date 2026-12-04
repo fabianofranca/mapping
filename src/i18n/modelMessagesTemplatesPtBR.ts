@@ -19,6 +19,7 @@ export const templatePtBR: {
   'model.library.specAmbiguous':
     'há {count} especializações no pacote ({files}): indique qual validar',
   'model.library.paramOutsideSignature': 'parâmetro fora da ficha: "{name}"',
+  'model.library.ignoreOutsideSignature': 'nome de ignore fora da ficha: "{name}"',
   'model.library.slotNotInComponent': 'slot não existe no componente: {id}',
   'model.library.slotParameterRepeated':
     'dois slots mapeiam para o mesmo parâmetro "{parameter}": {first} e {second}',
@@ -50,6 +51,8 @@ export const templatePtBR: {
   'model.library.previewNotTable':
     '"{key}" não é uma table do tipo "{typeId}"; o preview dele deve ser um valor simples',
   'model.library.inheritNoField': 'o tipo "{typeId}" não tem o campo "{key}"',
+  'model.library.inheritNotOffered':
+    'nenhum frame ou nó component da biblioteca oferece "{name}"',
   'model.library.inheritFieldKind':
     'o campo "{key}" é uma tabela ou referência e não pode herdar',
   'model.library.previewTableNotList':
@@ -133,6 +136,11 @@ export const templatePtBR: {
   'model.library.componentNodeCycle': 'ciclo de componentes: {cycle}',
   'model.library.componentNodeIdOpen':
     'o id de um nó component deve resolver para uma lista conhecida de tipos: um literal, $field de um campo enum, ou $switch/$if com resultados literais',
+  'model.library.drawingModeAxis':
+    'o eixo "{axis}" não é declarado nos tokens da especialização',
+  'model.library.drawingModeEntry': 'o eixo "{axis}" não tem a entrada "{entry}"',
+  'model.library.drawingModeOpen':
+    'o modo de desenho de um nó component deve resolver para uma lista conhecida de entradas: um literal, $field de um campo enum, ou $switch/$if com resultados literais',
   'model.library.componentNodeNoFieldAny':
     'nenhum tipo que este nó pode desenhar tem o campo "{key}"',
   'model.library.componentNodeRequiredOf':
@@ -384,6 +392,39 @@ export const templatePtBR: {
   'model.spec.containerClassSetsShape':
     'deve ser uma lista de conjuntos de classes de contêiner',
   'model.spec.containerClassListShape': 'deve ser uma lista de classes',
+  // O `design` e os `topics` de um documento (`formatVersion` 29)
+  'model.spec.designKeyUnknown': 'chave desconhecida: {key}',
+  'model.spec.designShape': 'valor inválido; use {expected}',
+  'model.spec.designListMin': 'precisa de pelo menos {min} itens',
+  'model.spec.designGroupEmpty': 'o grupo de tokens "{group}" não tem nenhum token',
+  'model.spec.designGroupNotNumber':
+    'o token "{name}" do grupo "{group}" não é um número',
+  'model.spec.designGroupNotRole':
+    'o token "{name}" do grupo "{group}" não é um papel de tipografia (um composto com tamanho numérico, ou um número)',
+  'model.spec.tokenColorNotNumber':
+    'o token "{name}" é uma cor, mas aqui se espera um número',
+  'model.spec.tokenFamilyNotNumber':
+    'o token "{name}" é uma família de fonte, mas aqui se espera um número',
+  'model.spec.tokenCompositeNotNumber':
+    'o token "{name}" é um composto, mas aqui se espera um número',
+  'model.spec.designNotRole':
+    'o token "{name}" não é um papel de tipografia (um composto com tamanho numérico, ou um número)',
+  'model.spec.designMustBeNonNegative': 'deve ser um número de 0 ou mais',
+  'model.spec.designClassSetUndeclared':
+    'o conjunto de classes de contêiner "{set}" não está declarado',
+  'model.spec.designClassUndeclared': 'o conjunto "{set}" não tem a classe "{class}"',
+  'model.spec.designTypeMissing': 'o tipo "{type}" não existe',
+  'model.spec.designFieldNotEnum': 'o tipo "{type}" não tem um campo enum "{key}"',
+  'model.spec.designOptionMissing': 'o campo "{key}" não tem a opção "{option}"',
+  'model.spec.designRuleIdInvalid': 'id de regra inválido; use lib.[a-z0-9][a-z0-9-]*',
+  'model.spec.designTopicUnknown': 'tópico desconhecido "{topic}"',
+  'model.spec.designTopicRepeated': 'tópico "{topic}" repetido',
+  'model.spec.designRuleChanged': 'a regra "{id}" já é alterada por outra entrada',
+  'model.spec.designChangeNeeds': 'uma alteração precisa de off, params ou check',
+  'model.spec.designOffExcludes': 'off exclui params e check',
+  'model.spec.designMustBeFalse': 'deve ser false',
+  'model.spec.designTextMax': 'no máximo {max} caracteres',
+  'model.spec.designSeverity': 'deve ser "must" ou "should"',
   'model.spec.containerClassKeyUnknown': 'chave desconhecida: {key}',
   'model.spec.containerClassIdInvalid': 'id inválido; use [a-z0-9-]+',
   'model.spec.containerClassIdReserved':
@@ -471,6 +512,8 @@ export const templatePtBR: {
     '"{typeId}" exige dono, mas nenhum outro tipo o aceita como filho (só ele mesmo o lista em allowedChildren)',
   'model.spec.tokensShape': 'deve ser um objeto com modes e values',
   'model.spec.tokenKeyUnknown': 'chave desconhecida: {key}',
+  'model.spec.tokenKeyDtcg':
+    'chave desconhecida: {key}; isto parece um documento DTCG: converta com plan_tokens_import',
   'model.spec.tokenModesEmpty': 'deve ser uma lista com ao menos um modo',
   'model.spec.tokenModeInvalid': 'modo inválido; use [a-z0-9][a-z0-9-]*',
   'model.spec.tokenModeRepeated': 'modo "{mode}" repetido',
@@ -536,6 +579,8 @@ export const templatePtBR: {
     'a plataforma "{id}" é declarada, mas nenhum tipo a usa em `code`',
   'model.versions.pathWithoutRepo':
     'a plataforma "{id}" tem tipos com `path` ({count}), mas não declara `repo`: o agente não sabe em que repositório estão esses arquivos; declare `repo` (formatVersion 5)',
+  'model.versions.designUnknownRule': 'o guia de design não tem a regra "{id}"',
+  'model.versions.designUnknownParam': 'a regra "{id}" não tem o parâmetro "{name}"',
   'model.versions.fieldNew': 'o campo "{key}" do tipo "{typeId}" é novo',
   'model.versions.columnNew':
     'a coluna "{key}" do campo "{table}" do tipo "{typeId}" é nova',
@@ -580,6 +625,17 @@ export const templatePtBR: {
   'model.versions.typeRemoved':
     'o tipo "{typeId}" foi removido; declare um passo "remove-type" ou "rename-type" em migrations',
   'model.component.unknownKey': 'chave desconhecida: {key}',
+  'model.component.unknownKeyUse': 'chave desconhecida: {key}; este formato usa {use}',
+  'model.component.unknownKeyUseEither':
+    'chave desconhecida: {key}; este formato usa {use} ou {other}',
+  'model.component.expectedOneOfUse':
+    'esperava um de: {options}; este formato escreve "{value}" como {use}',
+  'model.component.expectedLayoutFlowUse':
+    'esperava "none", "row", "column" ou "grid"; este formato escreve "{value}" como {use}',
+  'model.component.expectedSizeUse':
+    'esperava número maior ou igual a 0, "fill", "hug", "min-content", "max-content" ou "<número>%"; este formato escreve "{value}" como {use}',
+  'model.component.expectedSizingUse':
+    'esperava número maior ou igual a 0, "fill", "hug", "min-content" ou "max-content"; este formato escreve "{value}" como {use}',
   'model.component.expectedBoolean': 'esperava booleano',
   'model.component.expectedNumber': 'esperava número',
   'model.component.expectedNumberOrPercentage':
@@ -738,6 +794,15 @@ export const templatePtBR: {
   'model.component.variableCycle': 'ciclo de variáveis: {cycle}',
   'model.component.variablesTooBig':
     'expansão das variáveis grande demais (mais de {max} nós)',
+  'model.component.drawingModeNotObject':
+    'drawingMode: esperava objeto de nomes de eixo para entradas',
+  'model.component.drawingModeEmpty': 'drawingMode: esperava pelo menos um eixo',
+  'model.component.drawingModeAxisInvalid':
+    'nome de eixo inválido; use [a-z0-9][a-z0-9-]*',
+  'model.component.drawingModeEntryInvalid':
+    'nome de entrada inválido; use [a-z0-9][a-z0-9-]*',
+  'model.component.drawingModeFrameLiteral':
+    'um frame fixa uma entrada literal; escolha a entrada por campo em um nó component',
   'model.component.expectedSizeObject': 'esperava objeto { width, height }',
   'model.component.expectedPositive': 'esperava número positivo',
   'model.component.expectedSizingObject': 'esperava objeto { width?, height? }',
@@ -861,6 +926,8 @@ export const templatePtBR: {
   'model.engine.iconStretched': 'ícone esticado: escala diferente nos dois eixos',
   'model.engine.iconUnknown': 'ícone desconhecido: {name}',
   'model.engine.componentUnavailable': 'componente indisponível: {id}',
+  'model.engine.inheritedMismatch':
+    'valor herdado não cabe no campo "{key}" ({kind}) de "{typeId}": {value}',
   'model.engine.contentTooBig': 'conteúdo maior que a caixa: {name}',
   'model.engine.overflowIntended': 'estouro intencional: {name}',
   'model.engine.textTooBig': 'texto maior que a caixa: {name}',

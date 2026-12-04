@@ -785,7 +785,11 @@ export class CanvasController {
       this.newComponentLayer(parent, onLoaded),
     );
 
-    this.view = new ViewportController(container, () => this.drawnProject.peek());
+    this.view = new ViewportController(
+      container,
+      () => this.drawnProject.peek(),
+      options.view.start,
+    );
     const space = watchSpaceKey(() => this.pointer.updateCursor(null));
     this.pointer = new PointerInput({
       container,

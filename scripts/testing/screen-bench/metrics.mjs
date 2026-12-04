@@ -232,10 +232,21 @@ export function overflowScore(proposal) {
   return count === 0 ? 2 : count === 1 ? 1 : 0;
 }
 
-/** The types of the markings a batch creates, as `[type, ...]` (roots, the markings with no `inside`, are left out). */
+/** The types of the nodes below the root of an intent tree, plus the root's when `roots` is set. */
+function treeTypes(node, roots, out) {
+  if (typeof node?.type === 'string' && roots) out.push(node.type);
+  for (const child of Array.isArray(node?.children) ? node.children : [])
+    treeTypes(child, true, out);
+}
+
+/** The types of the markings a batch creates (a `create_marking` or the nodes of a `create_tree`), as `[type, ...]` (roots, the markings with no `inside`, and a tree's root, are left out). */
 export function typesOf(operations, { roots = false } = {}) {
   const out = [];
   for (const op of Array.isArray(operations) ? operations : []) {
+    if (op?.op === 'create_tree') {
+      treeTypes(op.tree, roots, out);
+      continue;
+    }
     if (op?.op !== 'create_marking') continue;
     const type = op.annotation?.type;
     if (typeof type !== 'string') continue;

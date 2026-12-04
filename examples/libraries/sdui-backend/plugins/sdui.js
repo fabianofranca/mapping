@@ -407,7 +407,14 @@ function parse(text, input) {
     state.nextRect = function () {
       return rect;
     };
-    emitNode({ type: node.type, props: node.props }, state, where, null, oldFloating[i]);
+    var old = oldFloating[i];
+    var alias = emitNode({ type: node.type, props: node.props }, state, where, null, old);
+    // A floating node is an overlay: it stays loose (`parent: null`), so the creation rule does not adopt
+    // it into the content column when the column reaches it, and `rect` gives only its position.
+    // `emitNode` reuses `old` only with the same type; otherwise it creates a marking (an alias that starts with `$`).
+    if (alias && (alias.charAt(0) === '$' || old.parent !== null)) {
+      operations.push({ op: 'update_marking', marking: alias, parent: null, rect: rect });
+    }
   });
   if (json.modal) {
     warnings.push('modal: the modal and its scrim are not mapped and were left out');

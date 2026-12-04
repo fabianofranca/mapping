@@ -60,7 +60,7 @@ The detailing of a unit runs at `effort: high` when the plan depends on fine jud
 
 As for the **phases** of the models and effort table (decision 11 of #1324): a phase that touches the flow infrastructure or something critical gets a **high** coordinator **with `/code-review high`**, whatever its size. Risk triggers:
 
-- the skills `implementar-fila`, `detalhar-backlog`, `supervisionar-fila`, `via-rapida` and `queue-runner`, the `painel.py`, or a rule (not just the text) of `docs/FLOW.md` or `docs/PROCESS.md`;
+- the skills `implementar-fila`, `detalhar-backlog`, `supervisionar-fila`, `via-rapida`, `queue-runner` and `session-spawner`, the `painel.py`, or a rule (not just the text) of `docs/FLOW.md` or `docs/PROCESS.md`;
 - the runner protocol and its security checks: `docs/WORKER-PROTOCOL.md`, `scripts/ci/runnerAudit.mjs` and `scripts/ci/runnerSteps.mjs`;
 - `.github/workflows/`, `scripts/release/`, `scripts/ci/distBudget.mjs` (the ceiling guards; `scripts/ci/dist-budget.json`, which the raise writes, does not count) or `mcp/version.ts`;
 - the schema or format version (`formatVersion`);

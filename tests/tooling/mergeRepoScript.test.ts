@@ -1,6 +1,8 @@
 // @vitest-environment node
 // Stage #3220, phase MG5: the fixture of script R65 (`tests/fixtures/git-merge/`) and the script that
 // builds its git repository (`scripts/testing/merge-repo.sh`), run with the real merge driver.
+// Stage #3231, phase MR6: the second project `projects/files` (an image and the `structure` library)
+// and its branches `files-slot`, `files-theirs` and `files-image`.
 import { spawnSync } from 'node:child_process';
 import {
   existsSync,
@@ -19,6 +21,8 @@ const SCRIPT = resolve('scripts/testing/merge-repo.sh');
 const FIXTURES = resolve('tests/fixtures/git-merge');
 const BUNDLE = resolve('dist-mcp/mapping-mcp.js');
 const PROJECT = 'projects/demo/mapping.json';
+const FILES = 'projects/files/mapping.json';
+const STRUCTURE = resolve('tests/fixtures/structure');
 
 const folders: string[] = [];
 afterEach(() => {
@@ -162,7 +166,15 @@ describe('scripts/testing/merge-repo.sh', () => {
       .stdout.split('\n')
       .filter(Boolean)
       .sort();
-    expect(branches).toEqual(['clean', 'main', 'newer', 'theirs']);
+    expect(branches).toEqual([
+      'clean',
+      'files-image',
+      'files-slot',
+      'files-theirs',
+      'main',
+      'newer',
+      'theirs',
+    ]);
     expect(git(dir, 'rev-parse', '--abbrev-ref', 'HEAD').stdout.trim()).toBe('main');
     const base = git(dir, 'rev-list', '--max-parents=0', 'main').stdout.trim();
     for (const branch of ['theirs', 'clean', 'newer']) {
@@ -181,7 +193,7 @@ describe('scripts/testing/merge-repo.sh', () => {
         readFileSync(`${FIXTURES}/${file}.json`, 'utf8'),
       );
     }
-    expect(git(dir, 'show', `main~1:${PROJECT}`).stdout).toBe(
+    expect(git(dir, 'show', `ours~1:${PROJECT}`).stdout).toBe(
       readFileSync(`${FIXTURES}/base.json`, 'utf8'),
     );
     expect(git(dir, 'show', 'main:.gitattributes').stdout).toBe(
@@ -259,5 +271,326 @@ describe('scripts/testing/merge-repo.sh', () => {
     expect(rebase.status).toBe(1);
     expect(readFileSync(join(dir, PROJECT), 'utf8')).not.toContain('<<<<<<<');
     expect(proposalIds(dir)).toHaveLength(1);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// The second project, `projects/files` (stage #3231, MR6).
+
+const SPEC = 'specs/structure/structure.spec.json';
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+const text = (path: string): string => readFileSync(path, 'utf8');
+
+/** The `files` project at `text`, with the `structure` library of `version`. */
+function readFiles(source: string, version: number): Project {
+  const specs = new Map([
+    [SPEC, text(`${FIXTURES}/files-structure-${version}.spec.json`)],
+  ]);
+  const result = deserialize(source, undefined, specs);
+  if (!result.ok) throw new Error(JSON.stringify(result.error));
+  return result.project;
+}
+
+/** The files a branch changed from where it left `main`, as `git diff --name-status` prints them. */
+const changedOn = (dir: string, branch: string): string[] => {
+  const base = git(dir, 'merge-base', 'main', branch).stdout.trim();
+  return git(dir, 'diff', '--name-status', '--no-renames', base, branch)
+    .stdout.split('\n')
+    .filter(Boolean)
+    .sort();
+};
+
+const filesIn = (dir: string, prefix = ''): string[] =>
+  readdirSync(join(dir, prefix), { withFileTypes: true }).flatMap((entry) =>
+    entry.isDirectory()
+      ? filesIn(dir, `${prefix}${entry.name}/`)
+      : [`${prefix}${entry.name}`],
+  );
+
+const container = (p: Project) => p.containers.find((c) => c.id === 'I1');
+
+describe('the fixture of the files project (tests/fixtures/git-merge/files-*)', () => {
+  const versions: Record<string, number> = {
+    base: 1,
+    lib: 2,
+    ours: 2,
+    slot: 1,
+    theirs: 3,
+    image: 2,
+  };
+  const projects = Object.fromEntries(
+    Object.entries(versions).map(([name, version]) => [
+      name,
+      readFiles(text(`${FIXTURES}/files-${name}.json`), version),
+    ]),
+  ) as Record<keyof typeof versions, Project>;
+
+  it('deserializes with its library, from one project, each at its library version', () => {
+    for (const [name, p] of Object.entries(projects)) {
+      expect(p.project.id, name).toBe(projects.base!.project.id);
+      expect(
+        p.specializations.map((s) => s.version),
+        name,
+      ).toEqual([versions[name]]);
+    }
+    expect(projects.base!.project.id).not.toBe(read(`${FIXTURES}/base.json`).project.id);
+  });
+
+  it('holds the cases: a panel with a tile in a slot, and each branch changes what it should', () => {
+    const slotOf = (p: Project, id: string) => {
+      const m = p.markings.find((x) => x.id === id);
+      return m === undefined ? null : `${m.parentId}/${m.slot}`;
+    };
+    expect(slotOf(projects.base!, 'T1')).toBe('P1/left');
+    expect(projects.base!.markings.some((m) => m.id === 'T2')).toBe(false);
+    expect(slotOf(projects.slot!, 'T2')).toBe('P1/right');
+    expect(slotOf(projects.slot!, 'T1')).toBe('P1/left');
+    expect(container(projects.base!)?.file).toBe('images/screen.png');
+    expect(container(projects.lib!)?.file).toBe('images/screen.png');
+    expect(container(projects.slot!)?.file).toBe('images/screen.png');
+    expect(container(projects.ours!)?.file).toBe('images/screen-ours.png');
+    expect(container(projects.theirs!)?.file).toBe('images/screen-theirs.png');
+    expect(container(projects.image!)?.file).toBe('images/screen-theirs.png');
+    // The same size everywhere: replacing the image moves no marking.
+    for (const p of Object.values(projects)) {
+      expect([container(p)?.width, container(p)?.height]).toEqual([1000, 800]);
+    }
+  });
+
+  it('the three library variants are the structure library with only the version and one type label changed', () => {
+    const original = text(`${STRUCTURE}/structure.spec.json`);
+    for (const version of [1, 2, 3]) {
+      const variant = text(`${FIXTURES}/files-structure-${version}.spec.json`);
+      const expected = original
+        .replace('"version": 1,', `"version": ${version},`)
+        .replace(
+          version === 3 ? '"name": "Tile"' : '',
+          version === 3 ? '"name": "Chip"' : '',
+        );
+      expect(variant).toBe(expected);
+    }
+    expect(text(`${FIXTURES}/files-structure-3.spec.json`)).not.toBe(
+      text(`${FIXTURES}/files-structure-2.spec.json`),
+    );
+  });
+
+  it('the three screens are small real PNGs of the container size and of different byte sizes', () => {
+    const sizes = new Set<number>();
+    for (const name of ['screen', 'screen-ours', 'screen-theirs']) {
+      const bytes = readFileSync(`${FIXTURES}/files-${name}.png`);
+      expect(bytes.subarray(0, 8).equals(PNG_SIGNATURE), name).toBe(true);
+      expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)], name).toEqual([1000, 800]);
+      expect(bytes.length, name).toBeLessThan(20_000);
+      sizes.add(bytes.length);
+    }
+    expect(sizes.size).toBe(3);
+  });
+});
+
+describe('scripts/testing/merge-repo.sh: the files project', () => {
+  it('puts it in the base commit, with the structure library copied from tests/fixtures/structure', () => {
+    const dir = makeRepo(false);
+    const base = git(dir, 'rev-list', '--max-parents=0', 'main').stdout.trim();
+    const tracked = git(dir, 'ls-tree', '-r', '--name-only', base)
+      .stdout.split('\n')
+      .filter(Boolean)
+      .sort();
+    expect(tracked).toEqual([
+      '.gitattributes',
+      'projects/demo/mapping.json',
+      'projects/files/images/screen.png',
+      'projects/files/mapping.json',
+      'projects/files/specs/structure/components/panel.json',
+      'projects/files/specs/structure/components/strip.json',
+      'projects/files/specs/structure/components/tile.json',
+      'projects/files/specs/structure/structure.spec.json',
+    ]);
+    const at = (path: string) => git(dir, 'show', `${base}:${path}`).stdout;
+    expect(at(FILES)).toBe(text(`${FIXTURES}/files-base.json`));
+    expect(at(`projects/files/${SPEC}`)).toBe(
+      text(`${FIXTURES}/files-structure-1.spec.json`),
+    );
+    for (const id of ['panel', 'strip', 'tile']) {
+      expect(at(`projects/files/specs/structure/components/${id}.json`)).toBe(
+        text(`${STRUCTURE}/components/${id}.json`),
+      );
+    }
+    expect(git(dir, 'rev-parse', `${base}:projects/files/images/screen.png`).stdout).toBe(
+      git(dir, 'hash-object', `${FIXTURES}/files-screen.png`).stdout,
+    );
+  });
+
+  it('ours changes the image and raises the library; the three files branches start where they should', () => {
+    const dir = makeRepo(false);
+    const base = git(dir, 'rev-list', '--max-parents=0', 'main').stdout.trim();
+    expect(git(dir, 'show', `main:${FILES}`).stdout).toBe(
+      text(`${FIXTURES}/files-ours.json`),
+    );
+    expect(git(dir, 'show', `main:projects/files/${SPEC}`).stdout).toBe(
+      text(`${FIXTURES}/files-structure-2.spec.json`),
+    );
+    expect(
+      git(dir, 'ls-tree', '-r', '--name-only', 'main', 'projects/files/images').stdout,
+    ).toBe('projects/files/images/screen-ours.png\n');
+    // `files-slot` and `files-theirs` start at the base commit; `files-image` at the commit that raised the library.
+    for (const branch of ['files-slot', 'files-theirs']) {
+      expect(git(dir, 'merge-base', 'main', branch).stdout.trim(), branch).toBe(base);
+    }
+    const lib = git(dir, 'merge-base', 'main', 'files-image').stdout.trim();
+    expect(git(dir, 'log', '-1', '--format=%s', lib).stdout.trim()).toBe('files-lib');
+    expect(git(dir, 'rev-parse', `${lib}^`).stdout.trim()).toBe(base);
+    expect(git(dir, 'show', `${lib}:${PROJECT}`).stdout).toBe(
+      text(`${FIXTURES}/base.json`),
+    );
+  });
+
+  it('each branch touches only what it should', () => {
+    const dir = makeRepo(false);
+    const f = 'projects/files';
+    expect(changedOn(dir, 'files-slot')).toEqual([`M\t${FILES}`]);
+    expect(changedOn(dir, 'files-theirs')).toEqual(
+      [
+        `D\t${f}/images/screen.png`,
+        `A\t${f}/images/screen-theirs.png`,
+        `M\t${FILES}`,
+        `M\t${f}/${SPEC}`,
+      ].sort(),
+    );
+    expect(changedOn(dir, 'files-image')).toEqual(
+      [
+        `D\t${f}/images/screen.png`,
+        `A\t${f}/images/screen-theirs.png`,
+        `M\t${FILES}`,
+      ].sort(),
+    );
+    // The existing branches do not touch the files project, so R65.1 to R65.12 keep their results.
+    for (const branch of ['theirs', 'clean', 'newer']) {
+      expect(changedOn(dir, branch), branch).toEqual([`M\t${PROJECT}`]);
+    }
+    // Theirs' screen is the same blob on both branches that carry it.
+    expect(
+      git(dir, 'rev-parse', 'files-theirs:projects/files/images/screen-theirs.png')
+        .stdout,
+    ).toBe(
+      git(dir, 'rev-parse', 'files-image:projects/files/images/screen-theirs.png').stdout,
+    );
+  });
+
+  it('builds the same trees in a new folder, reads the library without changing it, and the files fixture is required', () => {
+    const before = readdirSync(STRUCTURE, { recursive: true }).map(String).sort();
+    const sums = before.map((f) => statSync(join(STRUCTURE, f)).mtimeMs);
+    const first = makeRepo(false);
+    const second = makeRepo(false);
+    for (const ref of ['main', 'theirs', 'files-slot', 'files-theirs', 'files-image']) {
+      expect(git(first, 'rev-parse', `${ref}^{tree}`).stdout, ref).toBe(
+        git(second, 'rev-parse', `${ref}^{tree}`).stdout,
+      );
+    }
+    expect(readdirSync(STRUCTURE, { recursive: true }).map(String).sort()).toEqual(
+      before,
+    );
+    expect(before.map((f) => statSync(join(STRUCTURE, f)).mtimeMs)).toEqual(sums);
+    // A fixture folder without the files project stops the script before it writes anything.
+    const bare = join(newFolder(), 'fixtures');
+    run('cp', ['-r', FIXTURES, bare]);
+    rmSync(join(bare, 'files-ours.json'));
+    const target = join(newFolder(), 'repo');
+    const stopped = run('bash', [SCRIPT, target, bare]);
+    expect(stopped.status).toBe(1);
+    expect(stopped.stderr).toContain('missing fixture');
+    expect(existsSync(target)).toBe(false);
+  });
+});
+
+describe('the merges of the files project, with the real merge driver', () => {
+  const projectDir = (dir: string) => join(dir, 'projects/files');
+  const proposals = (dir: string): string[] =>
+    existsSync(join(projectDir(dir), 'proposals'))
+      ? readdirSync(join(projectDir(dir), 'proposals')).filter((n) =>
+          n.startsWith('merge-'),
+        )
+      : [];
+
+  it('files-slot merges alone, with the library: exit 0, one line, the new tile keeps its slot', () => {
+    const dir = makeRepo();
+    const merge = git(dir, 'merge', 'files-slot', '--no-edit');
+    expect(merge.status, merge.stderr).toBe(0);
+    const lines = merge.stderr.split('\n').filter((l) => l.startsWith('mapping-merge:'));
+    expect(lines).toEqual([
+      'mapping-merge: projects/files/mapping.json: merged 2 changes from theirs',
+    ]);
+    expect(proposals(dir)).toEqual([]);
+    expect(git(dir, 'status', '--porcelain').stdout).toBe('');
+    const merged = readFiles(text(join(dir, FILES)), 2);
+    const tile = merged.markings.find((m) => m.id === 'T2');
+    expect([tile?.parentId, tile?.slot]).toEqual(['P1', 'right']);
+    expect(container(merged)?.file).toBe('images/screen-ours.png');
+    expect(merged.specializations[0]?.version).toBe(2);
+  });
+
+  it('files-theirs: exit 1, one line to git add the folder, a proposal with the image and the library, theirs files copied', () => {
+    const dir = makeRepo();
+    const merge = git(dir, 'merge', 'files-theirs', '--no-edit');
+    expect(merge.status).toBe(1);
+    const lines = merge.stderr.split('\n').filter((l) => l.startsWith('mapping-merge:'));
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatch(
+      /^mapping-merge: projects\/files\/mapping\.json: 2 conflicts in projects\/files\/proposals\/merge-\d{8}-\d{6}-[0-9a-f]{4}\/ \(review them in the app, then git add projects\/files\)$/,
+    );
+    expect(git(dir, 'status', '--porcelain').stdout).toContain(`UU ${FILES}`);
+    const [id] = proposals(dir);
+    expect(proposals(dir)).toHaveLength(1);
+    const folder = join(projectDir(dir), 'proposals', id!);
+    const parsed = parseProposalText(text(join(folder, 'proposal.json')));
+    if (!parsed.ok) throw new Error(parsed.errors.join('; '));
+    expect(parsed.proposal.merge).toEqual({ kept: [] });
+    const changes = parsed.proposal.changes
+      .map((c) => `${c.entity}:${c.entityId}`)
+      .sort();
+    expect(changes).toEqual(['image:I1', 'specialization:structure']);
+    // Theirs' image is a byte-for-byte copy of its blob, under the name the change points to.
+    const blob = readFileSync(`${FIXTURES}/files-screen-theirs.png`);
+    expect(
+      readFileSync(join(folder, 'images', 'screen-theirs-I1.png')).equals(blob),
+    ).toBe(true);
+    // And theirs' package (library version 3) is under `specs/structure/`.
+    expect(filesIn(join(folder, 'specs', 'structure')).sort()).toEqual([
+      'components/panel.json',
+      'components/strip.json',
+      'components/tile.json',
+      'structure.spec.json',
+    ]);
+    expect(text(join(folder, 'specs/structure/structure.spec.json'))).toBe(
+      text(`${FIXTURES}/files-structure-3.spec.json`),
+    );
+    // Ours stays in `%A`: its image and library version.
+    const merged = readFiles(text(join(dir, FILES)), 2);
+    expect(container(merged)?.file).toBe('images/screen-ours.png');
+  });
+
+  it('merge-tree from the tag ours with files-image: the image stays kept from ours and nothing is copied', () => {
+    const dir = makeRepo();
+    // The driver reads ours from HEAD, so HEAD must be the tag (R65.17 detaches it first).
+    expect(git(dir, 'switch', '-q', '--detach', 'ours').status).toBe(0);
+    const tree = git(dir, 'merge-tree', '--write-tree', 'ours', 'files-image');
+    expect(tree.status).toBe(1);
+    const lines = tree.stderr.split('\n').filter((l) => l.startsWith('mapping-merge:'));
+    expect(lines).toEqual([
+      'mapping-merge: projects/files/mapping.json: 1 kept from ours: image I1 (file) (review the kept items, then git add projects/files)',
+    ]);
+    expect(proposals(dir)).toEqual([]);
+    expect(git(dir, 'status', '--porcelain').stdout).toBe('');
+    // Nothing was copied: the merged tree has no proposal and no `-I1` copy of theirs' image.
+    const files = git(
+      dir,
+      'ls-tree',
+      '-r',
+      '--name-only',
+      tree.stdout.split('\n')[0]!,
+      'projects/files',
+    ).stdout;
+    expect(files).not.toContain('proposals');
+    expect(files).not.toContain('-I1.png');
   });
 });

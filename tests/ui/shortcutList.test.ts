@@ -21,6 +21,14 @@ describe('Help shortcut list (P10)', () => {
     }
   });
 
+  it('lists copy, paste and duplicate with their keys', () => {
+    const rows = groups.flatMap((g) => g.rows);
+    const texts = rows.flatMap((r) => r.combos.map(comboText));
+    expect(texts).toContain('Ctrl + C');
+    expect(texts).toContain('Ctrl + V');
+    expect(texts).toContain('Ctrl + D');
+  });
+
   it('the listed Ctrl+Shift+N really triggers the window', () => {
     for (const id of TOOL_WINDOWS) {
       const n = WINDOW_NUMBER[id];

@@ -209,6 +209,29 @@ describe('readClipboardImage', () => {
 
   it('NotAllowedError is denied and reports nothing', async () => {
     readable(() => Promise.reject(new DOMException('no', 'NotAllowedError')));
+    vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+    expect(await readClipboardImage()).toEqual({ kind: 'denied' });
+    expect(reportedErrors.value).toHaveLength(0);
+  });
+
+  it('NotAllowedError with the page unfocused is unfocused and reports nothing', async () => {
+    readable(() => Promise.reject(new DOMException('no', 'NotAllowedError')));
+    vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+    expect(await readClipboardImage()).toEqual({ kind: 'unfocused' });
+    expect(reportedErrors.value).toHaveLength(0);
+  });
+
+  it('NotAllowedError with the page focused is denied', async () => {
+    readable(() => Promise.reject(new DOMException('no', 'NotAllowedError')));
+    vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+    expect(await readClipboardImage()).toEqual({ kind: 'denied' });
+  });
+
+  it('NotAllowedError with a throwing hasFocus is denied', async () => {
+    readable(() => Promise.reject(new DOMException('no', 'NotAllowedError')));
+    vi.spyOn(document, 'hasFocus').mockImplementation(() => {
+      throw new Error('boom');
+    });
     expect(await readClipboardImage()).toEqual({ kind: 'denied' });
     expect(reportedErrors.value).toHaveLength(0);
   });

@@ -387,7 +387,7 @@ export function entityKindOf(names: ReviewNames, id: string): Change['entity'] |
 
 /**
  * Name of an entity cited only by id (the problems of the accepted set): looked up in the
- * preview and in the current project (marking, image, layer, annotation, specialization) and, lastly,
+ * preview and in the current project (marking, image, layer, annotation, page, perspective, specialization) and, lastly,
  * in the record of its creation or removal in the proposal. `null` if it is nowhere:
  * the target no longer exists.
  */
@@ -399,8 +399,9 @@ export function entityName(names: ReviewNames, id: string): string | null {
     if (index.containers.has(id)) return imageName(names, id);
     if (index.layers.has(id)) return layerName(names, id);
     if (index.annotations.has(id)) return annotationName(names, id);
-    const page = p.pages.find((g) => g.id === id);
-    if (page) return page.name;
+    const named =
+      p.pages.find((g) => g.id === id) ?? p.perspectives.find((x) => x.id === id);
+    if (named) return named.name;
     // Without the copy in `specs/` (`spec: null`), the name may be in the proposal itself.
     const spec = index.specializations.get(id)?.spec;
     if (spec) return spec.name;
@@ -726,8 +727,8 @@ function classesText(names: ReviewNames, value: JsonValue): string {
 
 /** The ids of the containers other than `exceptId` that are in `group` in the project. */
 function groupMembersIn(p: Project | null, group: string, exceptId: string): string[] {
-  return (p?.containers ?? [])
-    .filter((m) => m.variantGroup === group && m.id !== exceptId)
+  return (p ? (projectIndex(p).variantGroups.get(group) ?? []) : [])
+    .filter((m) => m.id !== exceptId)
     .map((m) => m.id);
 }
 
@@ -742,7 +743,7 @@ function proposedMemberOf(other: Change, group: string, exceptId: string): strin
   }
   const value =
     other.field === 'variantGroup' ? other.to : entityRecord(other)?.variantGroup;
-  return value === group ? other.entityId : null;
+  return group !== '' && value === group ? other.entityId : null;
 }
 
 /** Does this change of the proposal take the container out of `group` (another group, none, or removed)? */
@@ -755,7 +756,8 @@ function leavesGroup(other: Change, group: string): boolean {
 /**
  * Who is in `group` after the proposal, besides `exceptId`: the "as it would be" project (the current one
  * when there is no preview) plus the containers the proposal's own changes put in it, minus the ones its
- * changes take out.
+ * changes take out. Only the changes that are not rejected and not applied count (an applied one is
+ * already in the current project).
  */
 function groupMembersAfter(
   names: ReviewNames,
@@ -763,7 +765,12 @@ function groupMembersAfter(
   exceptId: string,
 ): Set<string> {
   const ids = new Set(groupMembersIn(names.preview ?? names.current, group, exceptId));
+  const { decisions, applied } = names.proposal;
   for (const other of names.proposal.changes) {
+    // The same filter as `previewProject`: a rejected change is not carried out and an applied one already is.
+    if (decisions[other.id]?.state === 'rejected' || Object.hasOwn(applied, other.id)) {
+      continue;
+    }
     const joined = proposedMemberOf(other, group, exceptId);
     if (joined !== null) ids.add(joined);
     else if (leavesGroup(other, group)) ids.delete(other.entityId);
@@ -799,7 +806,7 @@ function createdVariantText(
   value: Record<string, JsonValue>,
 ): string {
   const group = value.variantGroup;
-  if (c.kind !== 'create' || typeof group !== 'string') return '';
+  if (c.kind !== 'create' || typeof group !== 'string' || group === '') return '';
   const ids = groupMembersAfter(names, group, c.entityId);
   return ids.size === 0 ? '' : variantGroupText(names, { ...c, to: group }, group);
 }

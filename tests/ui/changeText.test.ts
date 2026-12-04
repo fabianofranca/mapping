@@ -31,6 +31,7 @@ import {
   changeSummary,
   changeTitle,
   droppedChangeSummary,
+  entityName,
   markingName,
 } from '../../src/ui/review/changeText';
 import { emptyProject, sampleProject } from '../model/fixtures';
@@ -616,6 +617,94 @@ describe('changeTitle and changeSummary: the variants (decision 9 of #2034)', ()
     });
   });
 
+  describe('the rejected changes of the proposal do not count (decision 7 of #3113)', () => {
+    const reject = (proposal: Proposal, changeId: string): Proposal => ({
+      ...proposal,
+      decisions: { ...proposal.decisions, [changeId]: { state: 'rejected', at: 'now' } },
+    });
+
+    describe('a rejected unlink', () => {
+      // c1 and c2 share a group; the proposal links c3 to it and unlinks c2, and the unlink is rejected.
+      const linked = linkVariant(named, 'c1', 'c2');
+      const group = linked.containers[0]?.variantGroup ?? '';
+      const after: Project = {
+        ...linked,
+        containers: linked.containers.map((c) => {
+          if (c.id === 'c2') return { ...c, variantGroup: undefined };
+          return c.id === 'c3' ? { ...c, variantGroup: group } : c;
+        }),
+      };
+      const accepted: Project = {
+        ...linked,
+        containers: linked.containers.map((c) =>
+          c.id === 'c3' ? { ...c, variantGroup: group } : c,
+        ),
+      };
+      it.each([
+        ['without the preview', null],
+        ['with the preview', accepted],
+      ])('the new container still lists the member, %s', (_label, preview) => {
+        const proposal = propose(linked, after);
+        const unlink = proposal.changes.find(
+          (c) => c.entityId === 'c2' && c.field === 'variantGroup',
+        );
+        const join = proposal.changes.find(
+          (c) => c.entityId === 'c3' && c.field === 'variantGroup',
+        );
+        if (!unlink || !join) throw new Error('missing change');
+        const names = { current: linked, preview, proposal: reject(proposal, unlink.id) };
+        expect(changeSummary(names, join)).toBe(
+          'No variants → Variant of: Compact, Expanded',
+        );
+      });
+    });
+
+    describe('a rejected linked creation', () => {
+      const base = addBackgroundContainer(emptyProject(), {
+        id: 'n1',
+        name: 'Compact',
+        width: 400,
+        height: 300,
+        background: '#FFFFFF',
+      });
+      const withNew = (ids: readonly string[]): Project =>
+        ids.reduce(
+          (p, id) =>
+            linkVariant(
+              addBackgroundContainer(p, {
+                id,
+                name: id === 'n2' ? 'Medium' : 'Wide',
+                width: 400,
+                height: 300,
+                background: '#FFFFFF',
+              }),
+              id,
+              'n1',
+            ),
+          base,
+        );
+      const both = withNew(['n2', 'n3']);
+      const only = withNew(['n2']);
+      it.each([
+        ['without the preview', null],
+        ['with the preview', only],
+      ])('the rejected container leaves the list, %s', (_label, preview) => {
+        const proposal = propose(base, both);
+        const rejected = proposal.changes.find(
+          (c) => c.entityId === 'n3' && c.kind === 'create',
+        );
+        const kept = proposal.changes.find(
+          (c) => c.entityId === 'n2' && c.kind === 'create',
+        );
+        if (!rejected || !kept) throw new Error('missing change');
+        const names = { current: base, preview, proposal: reject(proposal, rejected.id) };
+        expect(changeSummary(names, kept)).toBe(
+          'Medium · 400 × 300 px · Variant of: Compact',
+        );
+      });
+    });
+  });
+
   describe('containers created already linked (add_container with variantOf)', () => {
     const created = (() => {
       const first = addBackgroundContainer(emptyProject(), {
@@ -650,6 +739,34 @@ describe('changeTitle and changeSummary: the variants (decision 9 of #2034)', ()
         'n1|Compact · 400 × 300 px · Variant of: Expanded',
         'n2|Expanded · 400 × 300 px · Variant of: Compact',
       ]);
+    });
+
+    it('two created containers with an empty group (a hand-edited proposal) name no variant', () => {
+      const two = addBackgroundContainer(
+        addBackgroundContainer(emptyProject(), {
+          id: 'e1',
+          name: 'Compact',
+          width: 400,
+          height: 300,
+          background: '#FFFFFF',
+        }),
+        { id: 'e2', name: 'Expanded', width: 400, height: 300, background: '#FFFFFF' },
+      );
+      const proposal = propose(emptyProject(), two);
+      const edited = {
+        ...proposal,
+        changes: proposal.changes.map((c) =>
+          c.entity === 'image' && c.kind === 'create'
+            ? { ...c, to: { ...(c.to as Record<string, JsonValue>), variantGroup: '' } }
+            : c,
+        ),
+      } as Proposal;
+      const names = { current: emptyProject(), preview: null, proposal: edited };
+      const texts = edited.changes
+        .filter((c) => c.entity === 'image' && c.kind === 'create')
+        .map((c) => changeSummary(names, c));
+      expect(texts).toHaveLength(2);
+      for (const text of texts) expect(text).not.toContain('Variant of');
     });
   });
 
@@ -799,6 +916,12 @@ describe('perspective changes', () => {
       'Mobile',
     );
     expect(changePerspectiveName(names, created({}))).toBeNull();
+  });
+
+  it('an item kept as ours names its perspective by name, not by id (R65.8)', () => {
+    const names = { current: base, preview: null, proposal: proposalOf([]) };
+    expect(entityName(names, 'V')).toBe('View');
+    expect(entityName(names, 'NOPE')).toBeNull();
   });
 });
 

@@ -212,6 +212,10 @@ function findLeakedTools(text: string): string[] {
   const sanitized = text
     .replaceAll('--fonte get_session', '--fonte <source>')
     .replaceAll(
+      'SPAWN recusado: create_session <short reason>',
+      'SPAWN recusado: <source> <short reason>',
+    )
+    .replaceAll(
       'medida de contexto divergente (aviso <n> mil, get_session <ctx> mil)',
       'medida de contexto divergente (aviso <n> mil, <source> <ctx> mil)',
     );
@@ -237,6 +241,7 @@ describe('portable actions vocabulary and skill mappings (#3442, H3)', () => {
       'schedule-recurring',
       'publish-page',
       'load-tool',
+      'watch-pr',
     ]) {
       expect(vocab.has(action), `missing action "${action}" in docs/HARNESSES.md`).toBe(
         true,
@@ -296,6 +301,17 @@ describe('portable actions vocabulary and skill mappings (#3442, H3)', () => {
         '`send_message`',
         '`Artifact`',
         '`ArtifactData`',
+      ],
+    },
+    {
+      skillName: 'session-spawner',
+      claudeTools: [
+        '`get_session`',
+        '`set_session_title`',
+        '`create_session`',
+        '`send_message`',
+        '`PushNotification`',
+        '`ToolSearch`',
       ],
     },
     {
@@ -455,5 +471,119 @@ describe('portable actions vocabulary and skill mappings (#3442, H3)', () => {
     ]) {
       expect(mapping, `implementar-fila mapping missing ${tool}`).toContain(tool);
     }
+  });
+});
+
+/** Every action a document uses in backticks, among the portable vocabulary. */
+function usedActions(text: string, vocab: Set<string>): string[] {
+  return [...vocab].filter((action) => text.includes(`\`${action}\``));
+}
+
+describe('docs/FLOW.md and docs/PROCESS.md name portable actions (#3365, PA2)', () => {
+  const flowText = readFileSync('docs/FLOW.md', 'utf8');
+  const processText = readFileSync('docs/PROCESS.md', 'utf8');
+  const { mapping, outsideMapping, actions } = splitMapping(flowText);
+
+  it('docs/FLOW.md has a valid Harness mapping in its intro, linked to the vocabulary', () => {
+    const vocab = extractPortableVocabulary();
+    expect(mapping).toContain('### Harness mapping');
+    expect(mapping).toContain('docs/HARNESSES.md');
+    expect(mapping).toContain('#portable-actions');
+    expect(mapping).toContain('| Action ');
+    expect(mapping).toContain('| Claude Code ');
+    expect(mapping).toContain('| Fallback ');
+    expect(actions.length).toBeGreaterThan(0);
+    for (const action of actions) {
+      expect(vocab.has(action), `unknown action "${action}" in docs/FLOW.md`).toBe(true);
+    }
+    const mapped = new Set(actions);
+    for (const action of usedActions(outsideMapping, vocab)) {
+      expect(
+        mapped.has(action),
+        `action "${action}" used in docs/FLOW.md is missing from ### Harness mapping`,
+      ).toBe(true);
+    }
+  });
+
+  it('docs/FLOW.md maps exactly the actions of decision 5 and names GitHub calls as gh api REST', () => {
+    expect([...actions].sort()).toEqual(
+      [
+        'ask-owner',
+        'notify-owner',
+        'load-tool',
+        'spawn-subagent',
+        'message-subagent',
+        'spawn-session',
+        'message-session',
+        'read-session',
+        'archive-session',
+        'schedule-wakeup',
+        'schedule-recurring',
+        'watch-pr',
+      ].sort(),
+    );
+    expect(mapping).toContain('`gh api`');
+    expect(mapping).toContain('no GraphQL');
+  });
+
+  it('docs/FLOW.md keeps the exact Claude Code names and parameters in the mapping only', () => {
+    for (const tool of [
+      '`AskUserQuestion`',
+      '`ToolSearch`',
+      '`PushNotification`',
+      '`Agent`',
+      '`model`',
+      '`run_in_background`',
+      '`SendMessage`',
+      '`create_session`',
+      '`source_url`',
+      '`source_revision`',
+      '`effort`',
+      '`environment_id`',
+      '`permission_mode: plan`',
+      '`send_message`',
+      '`claude-code-remote`',
+      '`session_id`',
+      'never `SendMessage`',
+      '`get_session`',
+      '`session_context.model`',
+      '`list_events`',
+      '`list_environments`',
+      '`archive_session`',
+      '`send_later`',
+      '`create_trigger`',
+      '`initiation`',
+      '`get_trigger`',
+      '`update_trigger`',
+      '`subscribe_pr_activity`',
+    ]) {
+      expect(mapping, `docs/FLOW.md mapping missing ${tool}`).toContain(tool);
+    }
+    expect(findLeakedTools(outsideMapping)).toEqual([]);
+    expect(outsideMapping).not.toMatch(/\bsubscribe_pr_activity\b/);
+  });
+
+  it('docs/PROCESS.md names no harness tool and uses only actions that docs/FLOW.md maps', () => {
+    const vocab = extractPortableVocabulary();
+    expect(findLeakedTools(processText)).toEqual([]);
+    expect(processText).not.toMatch(/\bsubscribe_pr_activity\b/);
+    const mapped = new Set(actions);
+    for (const action of usedActions(processText, vocab)) {
+      expect(
+        mapped.has(action),
+        `action "${action}" used in docs/PROCESS.md is missing from docs/FLOW.md's Harness mapping`,
+      ).toBe(true);
+    }
+    expect(processText).toContain('Harness mapping');
+    expect(processText).toContain('FLOW.md');
+  });
+
+  it('docs/HARNESSES.md defines watch-pr and names the workflow documents in the gh api sentence', () => {
+    const doc = readFileSync('docs/HARNESSES.md', 'utf8');
+    expect(doc).toMatch(/\|\s*`watch-pr`\s*\|/);
+    expect(doc).toContain('Subscribe the current session to a pull request');
+    expect(doc).toMatch(
+      /GitHub operations in workflow skills and in `docs\/FLOW\.md` and `docs\/PROCESS\.md` always use `gh api` REST/,
+    );
   });
 });

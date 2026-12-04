@@ -7,6 +7,9 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { describe, expect, it } from 'vitest';
 import { operationSchema } from '../../mcp/operations';
 import { createServer } from '../../mcp/server';
+import { SCREEN_LIBRARIES } from '../support/screenLibraries';
+import { treeSamples } from '../support/treeSamples';
+import { libraryWorkspace, plan } from '../mcp/createTreeSupport';
 
 const read = (path: string) => readFileSync(path, 'utf8');
 const SKILL_PATH = 'examples/workspace/.agents/skills/screen-builder/SKILL.md';
@@ -133,7 +136,7 @@ describe('screen-builder skill', () => {
     expect(titles).toEqual(SECTIONS);
   });
 
-  it('has the eight steps of the flow, in order, and one line on what a later tool replaces in each', () => {
+  it('has the eight steps of the flow, in order, and one line on what a later tool replaces in step 4', () => {
     const flow = skillSection('The flow');
     const steps = [...flow.matchAll(/^### (\d+)\. (.+)$/gm)];
     expect(steps.map((match) => match[1])).toEqual([
@@ -148,11 +151,11 @@ describe('screen-builder skill', () => {
     ]);
     expect(steps.map((match) => match[2])).toEqual(STEPS);
     const bodies = flow.split(/^### /m).slice(1);
-    // The steps that a later tool replaces say so in one line (a "Later:" line), the others do not need it.
+    // The step that a later tool replaces says so in one line (a "Later:" line); step 5 is built with one tree.
     const withLater = bodies
       .map((body, index) => (/^Later: .+\.$/m.test(body) ? index + 1 : 0))
       .filter((n) => n > 0);
-    expect(withLater).toEqual([2, 4, 5, 6]);
+    expect(withLater).toEqual([4]);
   });
 
   it('has the design checklist of version 1', () => {
@@ -256,21 +259,66 @@ describe('screen-builder skill', () => {
     expect(SKILL).toContain('Team');
   });
 
-  it('shows only excerpts of the Team fixture in its json blocks', () => {
-    const fixture = JSON.parse(
-      read('tests/fixtures/screen-libraries/screens/ui-team.operations.json'),
-    ) as Record<string, unknown>[];
+  it('builds with one tree: step 5 names `create_tree`, step 6 reads the node and step 7 reads `get_tree`', () => {
+    const flow = skillSection('The flow');
+    const step = (n: number) =>
+      flow.split(/^### /m).find((body) => body.startsWith(`${n}. `)) ?? '';
+    expect(step(5)).toContain('`create_tree`');
+    expect(step(5)).not.toMatch(/Later:/);
+    expect(step(6)).toContain('`errors[].node`');
+    expect(step(6)).toContain('`issues.new[].node`');
+    expect(step(7)).toContain('`get_tree`');
+    expect(step(7)).toContain('`variantOf`');
+    expect(SKILL).not.toMatch(/intent tree will/i);
+  });
+
+  it('shows the Team screen as a tree, valid on the `ui` library and with no geometry', async () => {
     const blocks = [...SKILL.matchAll(/```json\n([\s\S]*?)\n```/g)].map(
       (match) => match[1]!,
     );
     expect(blocks.length).toBeGreaterThan(0);
-    for (const block of blocks) {
-      for (const op of JSON.parse(block) as Record<string, unknown>[]) {
-        expect(fixture, JSON.stringify(op)).toContainEqual(op);
-      }
-    }
+    await expectExamplesAreTheFixture(blocks);
   });
 });
+
+/** The fixture's `add_container` operations, by their `as`. */
+function fixtureContainers(): Map<unknown, Record<string, unknown>> {
+  const fixture = JSON.parse(
+    read('tests/fixtures/screen-libraries/screens/ui-team.operations.json'),
+  ) as Record<string, unknown>[];
+  return new Map(
+    fixture.filter((op) => op.op === 'add_container').map((op) => [op.as, op]),
+  );
+}
+
+/**
+ * Every json block of an example is a batch of `add_container` (as in the fixture) and `create_tree` operations;
+ * the first tree is the Team sample of the `ui` library, no node has geometry, and the whole batch is valid.
+ */
+async function expectExamplesAreTheFixture(blocks: string[]): Promise<void> {
+  const containers = fixtureContainers();
+  const ui = SCREEN_LIBRARIES.find((lib) => lib.id === 'ui')!;
+  const ws = await libraryWorkspace([ui]);
+  try {
+    for (const block of blocks) {
+      const ops = JSON.parse(block) as Record<string, unknown>[];
+      expect(
+        ops.every((op) => op.op === 'add_container' || op.op === 'create_tree'),
+      ).toBe(true);
+      for (const op of ops.filter((o) => o.op === 'add_container'))
+        expect(containers.get(op.as), JSON.stringify(op)).toEqual(op);
+      const trees = ops.filter((o) => o.op === 'create_tree');
+      expect(trees.length).toBeGreaterThan(0);
+      expect(trees[0]!.tree).toEqual(treeSamples(ui).team);
+      expect(JSON.stringify(trees)).not.toMatch(/"(rect|at)"/);
+      const planned = await plan(ws.mcp, ops);
+      expect(planned.valid, JSON.stringify(planned.errors)).toBe(true);
+      expect(planned.issues.new).toEqual([]);
+    }
+  } finally {
+    await ws.close();
+  }
+}
 
 describe('guide section "Building a screen"', () => {
   it('sits inside "Changing a project", right after "Assembling a container with components"', () => {
@@ -306,21 +354,39 @@ describe('guide section "Building a screen"', () => {
     expect(section).toMatch(/resources/i);
   });
 
-  it('shows the Team example as an excerpt of the fixture, with its states', () => {
+  it('shows the Team example as trees, with its empty state linked by `variantOf`', async () => {
     const section = guideSection();
     const block = /```json\n([\s\S]*?)\n```/.exec(section)?.[1];
     expect(block, 'a json block').toBeDefined();
     const shown = JSON.parse(block!) as Record<string, unknown>[];
-    const fixture = JSON.parse(
-      read('tests/fixtures/screen-libraries/screens/ui-team.operations.json'),
-    ) as Record<string, unknown>[];
-    expect(shown.length).toBeGreaterThan(4);
-    for (const op of shown) {
-      expect(fixture, JSON.stringify(op)).toContainEqual(op);
-    }
+    expect(shown.filter((op) => op.op === 'create_tree')).toHaveLength(2);
     expect(
       shown.some((op) => op.op === 'add_container' && op.variantOf === '$team'),
     ).toBe(true);
+    await expectExamplesAreTheFixture([block!]);
+  });
+
+  it('builds with one tree and revises with `get_tree`, in steps 1, 5, 6 and 7 and in the best practices', () => {
+    const section = guideSection();
+    const step = (n: number) =>
+      section.split('\n').find((line) => line.startsWith(`${n}. `)) ?? '';
+    expect(step(1)).toContain('`get_tree`');
+    expect(step(5)).toContain('`create_tree`');
+    expect(step(6)).toContain('`errors[].node`');
+    expect(step(7)).toContain('`get_tree`');
+    expect(step(7)).toContain('`create_tree`');
+    const best = GUIDE.slice(GUIDE.indexOf('\n## Best practices\n'));
+    expect(best).toContain('`create_tree`');
+    expect(best).toContain('`get_tree`');
+  });
+
+  it('assembles a container with one tree and an example in `ui`, naming no other library', () => {
+    const start = GUIDE.indexOf('\n### Assembling a container with components\n');
+    const end = GUIDE.indexOf(`\n${GUIDE_SECTION_TITLE}\n`);
+    const assembling = GUIDE.slice(start, end);
+    expect(assembling).toContain('`create_tree`');
+    expect(assembling).toContain('"type": "ui/screen"');
+    expect(assembling).not.toMatch(/material3\/m3-column/);
   });
 });
 

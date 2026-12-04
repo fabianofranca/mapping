@@ -140,12 +140,19 @@ import {
   mirrorMain,
   parseSizeSpec,
 } from './layoutValues';
-import { enclosingProvides, extendProvided, providingSlot } from './provided';
+import {
+  colorOffers,
+  enclosingProvides,
+  extendProvided,
+  fitInherited,
+  providingSlot,
+} from './provided';
 import { resolveSizing } from './sizingResolve';
 import { slotKey } from './slots';
 import { anchorFieldValues, type InstanceAnchor } from './anchor';
 import { containerFieldValues, type InstanceContainer } from './container';
 import { ownDirection, resolveDirections } from './direction';
+import { collectFramePins, pinAt, type FramePins } from './drawingPins';
 import { createMessageSet, textsOf, type Params } from '../messages/collector';
 import type { ModelMessageTemplateCode } from '../messages';
 import type { ModelMessage } from '../modelMessage';
@@ -156,6 +163,7 @@ import { applyGaps } from './strokeGaps';
 import { approximateExtents, lineBaseline, type CapMetrics } from './baseline';
 import { withMeasureMemo } from './measureCache';
 import { WRAP_SLACK } from './textWrap';
+import { TEXT_MIN_TOLERANCE, textTolerance } from './textTolerance';
 import {
   applyTokens,
   defaultFontFamily,
@@ -163,6 +171,7 @@ import {
   resolveTokens,
   type NamedTokenLookup,
   type ResolvedTokens,
+  type TokenSelection,
 } from './tokens';
 import {
   alignInCell,
@@ -335,6 +344,13 @@ export interface InstantiateOptions {
    */
   readonly tokenNamed?: NamedTokenLookup;
   /**
+   * The drawing mode pinned where this instance is drawn (stage #3438): the merged `drawingMode` of the `component`
+   * nodes above it, axis → entry, the nearest wins per axis. `tokens` is already the table of the pinned selection;
+   * the pin goes on top of the selection of each library that `$tokenNamed` reads (`tokenNamed`'s third argument).
+   * Absent = nothing pinned.
+   */
+  readonly drawingPin?: TokenSelection;
+  /**
    * Reading direction of the instance (v4; default `ltr`): in `rtl` the rows, the grids, the
    * `start`/`end` positions and the default `font.align` mirror, and the `mirror` nodes flip. The
    * final position stays physical (x from the left): see "Reading direction" in `docs/COMPONENT-FORMAT.md`.
@@ -420,6 +436,7 @@ const nestedKey = (
     nestingDepthOf(options),
     options.direction ?? 'ltr',
     memoId(memo, options.tokenNamed),
+    JSON.stringify(options.drawingPin ?? null),
     JSON.stringify(options.provided ?? null),
     JSON.stringify(options.inDrawing ?? null),
     JSON.stringify(options.container ?? null),
@@ -692,8 +709,6 @@ function whole(size: number): AxisSpace {
 }
 
 const EPS = 0.001;
-/** Tolerance (px) of the overflow that comes from text: the DOM and the canvas differ by fractions of a pixel. */
-const TEXT_TOLERANCE = 1;
 const FLEX_EPS = 1e-9;
 const NO_SIZE_LIMIT: SizeLimit = { min: 0, max: Infinity };
 const NO_LIMITS: Limits = { w: null, h: null };
@@ -747,16 +762,45 @@ interface ResolvedAnchors {
 // Instantiation
 // ---------------------------------------------------------------------------------------
 
+/** The pins of the frames of `template`: none for a drawing with no token tables, which has nothing to pin with. */
+function templatePins(original: ComponentFile, template: unknown): FramePins {
+  return collectFramePins(original.tokenTables === undefined ? undefined : template);
+}
+
+/** The pin a frame gives each `$tokenNamed` expression under it; none when no frame pins anything. */
+function pinLookup(
+  pins: FramePins,
+): ((expr: object) => TokenSelection | undefined) | undefined {
+  return pins.size === 0 ? undefined : (expr) => pins.get(expr);
+}
+
 /** What `evaluate` needs to read a `$tokenNamed` in a color position and in a font-family one. */
 function namedContexts(
   options: InstantiateOptions,
   original: ComponentFile,
   tokens: ResolvedTokens,
+  pinOf?: (expr: object) => TokenSelection | undefined,
 ): { colorContext: EvalContext; familyContext: EvalContext } {
-  const tokenNamed = options.tokenNamed ?? ownNamedLookup(tokens, original.tokenTables);
+  const lookup = options.tokenNamed ?? ownNamedLookup(tokens, original.tokenTables);
+  const pin = options.drawingPin;
+  // A `drawingMode` above this instance, and the one of a frame around the `$tokenNamed` (the expression's own
+  // pin, `pinOf`), go on top of the selection each library is read in; the frame's wins per axis.
+  const tokenNamed: NamedTokenLookup =
+    pin === undefined && pinOf === undefined
+      ? lookup
+      : (name, kind, own) =>
+          lookup(name, kind, own === undefined ? pin : { ...pin, ...own });
   return {
-    colorContext: { kind: 'color', tokenNamed },
-    familyContext: { kind: 'family', tokenNamed },
+    colorContext: {
+      kind: 'color',
+      tokenNamed,
+      ...(pinOf === undefined ? {} : { pinOf }),
+    },
+    familyContext: {
+      kind: 'family',
+      tokenNamed,
+      ...(pinOf === undefined ? {} : { pinOf }),
+    },
   };
 }
 
@@ -871,7 +915,15 @@ function createEngine(
   // --- expression evaluation ------------------------------------------------------------
 
   // `$tokenNamed`: the project's lookup, or the own library's declared tokens and then the built-ins.
-  const { colorContext, familyContext } = namedContexts(options, original, tokens);
+  // The drawing mode each frame pins around a node or `$tokenNamed` (decision 10 of #3438), like `dirOf`.
+  // A drawing with no token tables has nothing to pin with: its frames' pins are ignored as a whole.
+  const framePins = templatePins(original, component.template);
+  const { colorContext, familyContext } = namedContexts(
+    options,
+    original,
+    tokens,
+    pinLookup(framePins),
+  );
 
   const ev = <T>(expr: Expr<T> | undefined, fallback: T): T =>
     expr === undefined ? fallback : evaluate(expr, values, fallback, colorContext);
@@ -1015,7 +1067,11 @@ function createEngine(
     const lh = num(font.lineHeight, 1.2);
     return {
       ...textWrapping(font),
-      family: str(font.family, defaultFontFamily(tokens), familyContext),
+      family: str(
+        font.family,
+        defaultFontFamily(tablesFor(pinHere(node))),
+        familyContext,
+      ),
       size,
       weight: num(font.weight, 400),
       italic: bool(font.italic, false),
@@ -1872,7 +1928,16 @@ function createEngine(
     };
     delete rest.slotContent;
     delete rest.filledSlots;
-    return { ...rest, idPrefix: `${prefix}/${idPath}/fallback`, direction: dirOf(node) };
+    const pin = pinHere(node);
+    return {
+      ...rest,
+      idPrefix: `${prefix}/${idPath}/fallback`,
+      direction: dirOf(node),
+      // The `fallback` sits inside the frames pinned around the slot: it draws in their selection.
+      ...(pin === undefined || pin === options.drawingPin
+        ? {}
+        : { drawingPin: pin, tokens: tablesFor(pin) }),
+    };
   };
 
   const fallbackMeasures = new Map<SlotTemplate, Map<string, number>>();
@@ -1971,7 +2036,7 @@ function createEngine(
       offeredBy(node.provide),
     ];
     for (const values of offered) {
-      provided = extendProvided(provided, values);
+      provided = extendProvided(provided, colorOffers(values));
       drawing = extendProvided(drawing, values);
     }
     const scopes = { provided, drawing };
@@ -1984,7 +2049,9 @@ function createEngine(
 
   /**
    * The field's value from the in-drawing scope (`inherit`, decision 5 of #3286): when the inner component maps
-   * the field to a name that the scope has. Text or a number, as is; a `table` or `ref` field never inherits.
+   * the field to a name that the scope has. The value must fit the field's type (`fitInherited`, decision 7 of
+   * #2405); one that does not is not taken (the field goes on to its default) and the engine warns. A `table`
+   * or `ref` field never inherits.
    */
   const inheritedValue = (
     node: ComponentNodeTemplate,
@@ -1997,7 +2064,17 @@ function createEngine(
     if (!Object.hasOwn(mapped, spec.key)) return undefined;
     const scope = scopesOf(node).drawing;
     const name = mapped[spec.key] as string;
-    return Object.hasOwn(scope, name) ? scope[name] : undefined;
+    if (!Object.hasOwn(scope, name)) return undefined;
+    const offered = scope[name] as string | number;
+    const fitted = fitInherited(spec, offered);
+    if (fitted === undefined)
+      warn('engine.inheritedMismatch', {
+        key: spec.key,
+        kind: spec.type,
+        typeId: entry.component.id,
+        value: offered,
+      });
+    return fitted;
   };
 
   /**
@@ -2078,16 +2155,59 @@ function createEngine(
 
   const { nestedMemo } = withNestedMemo(options);
 
+  /**
+   * The drawing mode the node pins on its inner drawing: each axis of `drawingMode` with the entry it evaluates to
+   * in the node's scope (the row's inside a `repeat`). An empty or non-text result pins nothing on that axis.
+   */
+  const pinsOf = new Map<ComponentNodeTemplate, TokenSelection | undefined>();
+  const nodePin = (node: ComponentNodeTemplate): TokenSelection | undefined => {
+    if (node.drawingMode === undefined) return undefined;
+    if (pinsOf.has(node)) return pinsOf.get(node);
+    const pin: Record<string, string> = {};
+    for (const [axis, expr] of Object.entries(node.drawingMode)) {
+      const entry = typeof expr === 'string' ? expr : ev<unknown>(expr, null);
+      if (typeof entry === 'string' && entry !== '') pin[axis] = entry;
+    }
+    const result = Object.keys(pin).length === 0 ? undefined : pin;
+    pinsOf.set(node, result);
+    return result;
+  };
+
+  /** The shared table of the space's selection with `pin` on top (the space's own when nothing is pinned). */
+  const tablesFor = (pin: TokenSelection | undefined): ResolvedTokens =>
+    pin === undefined ? tokens : (original.tokenTables?.pinned(tokens, pin) ?? tokens);
+
+  /** The pin where a node sits: the frames pinned around it, on top of the instance's (none = nothing pinned). */
+  const pinHere = (node: object): TokenSelection | undefined =>
+    pinAt(framePins, node, options.drawingPin);
+
+  /** The pin the node's inner drawing draws in: the pin where the node sits, with the node's own on top. */
+  const innerPins = new Map<ComponentNodeTemplate, TokenSelection | undefined>();
+  const innerPin = (node: ComponentNodeTemplate): TokenSelection | undefined => {
+    if (innerPins.has(node)) return innerPins.get(node);
+    const own = nodePin(node);
+    const here = pinHere(node);
+    const pin = own === undefined ? here : { ...here, ...own };
+    innerPins.set(node, pin);
+    return pin;
+  };
+
+  /** The tokens the node's inner drawing reads: the ones of the space's selection with `innerPin` on top. */
+  const innerTokens = (node: ComponentNodeTemplate): ResolvedTokens =>
+    tablesFor(innerPin(node));
+
   /** The options the inner component is instantiated with: the outer's scope, one level deeper, in its own ids. */
   const componentOptions = (
     node: ComponentNodeTemplate,
     idPath: string,
   ): InstantiateOptions => {
     const icons = options.icons ?? original.resolvedIcons;
+    const drawingPin = innerPin(node);
     return {
       measure: options.measure,
       idPrefix: `${prefix}/${idPath}/component`,
-      tokens,
+      tokens: innerTokens(node),
+      ...(drawingPin === undefined ? {} : { drawingPin }),
       ...(icons === undefined ? {} : { icons }),
       provided: innerScope(node),
       inDrawing: scopesOf(node).drawing,
@@ -2113,7 +2233,7 @@ function createEngine(
         ...containerFieldValues(options.container),
         ...providedFields(innerScope(node)),
       },
-      tokens,
+      innerTokens(node),
     );
     for (const message of resolved.messages)
       warn(message.code as ModelMessageTemplateCode, message.params);
@@ -2720,6 +2840,13 @@ function createEngine(
       ? noneExtent(kids, axis, numbers, layout.dir)
       : Math.max(...numbers);
 
+  /**
+   * The excess a frame's children tolerate against its content on an axis: a text among them tolerates
+   * `max(1, 5%)` of the content (decision 13 of #3248), the rest only `EPS`.
+   */
+  const kidsTolerance = (kids: readonly Kid[], content: number | null): number =>
+    kids.some((kid) => kid.node.type === 'text') ? textTolerance(content ?? 0) : EPS;
+
   /** Children's sizes on an axis; null `space.content` = the parent is being measured (hug). */
   const resolveAxis = (
     frame: FrameTemplate,
@@ -2736,13 +2863,13 @@ function createEngine(
       const size = kidSize(kid, axis, kidSpace, others?.[i], layout);
       return size === 'fill' ? size : clampTo(limits[i] ?? NO_SIZE_LIMIT, size);
     });
-    const tolerance = kids.some((kid) => kid.node.type === 'text') ? TEXT_TOLERANCE : EPS;
+    const tolerance = kidsTolerance(kids, space.content);
     if (layout.main === axis && space.content === null)
       return measureMain(layout, kids, axis, space, others, sizes, limits);
     if (layout.main === axis) {
       const fitted =
         axis === 'w' && space.content !== null
-          ? shrinkEllipsis(kids, sizes, layout, space.content, tolerance)
+          ? shrinkEllipsis(kids, sizes, layout, space.content, TEXT_MIN_TOLERANCE)
           : sizes;
       return resolveMain(
         frame,
@@ -3112,7 +3239,7 @@ function createEngine(
         count: broken.dropped,
         name: nodeName(frame),
       });
-    const tolerance = kids.some((kid) => kid.node.type === 'text') ? TEXT_TOLERANCE : EPS;
+    const tolerance = kidsTolerance(kids, space.mainContent);
     // `ignorePadding`: the ends of each line lose their padding on the main axis.
     const lineLayouts = broken.lines.map((indices) =>
       withMainBleed(
@@ -3321,14 +3448,12 @@ function createEngine(
     return clampSize(kid.node, axis, size === 'fill' ? 0 : size);
   };
 
-  const gridTolerance = (space: GridSpace): number =>
-    space.kids.some((kid) => kid.node.type === 'text') ? TEXT_TOLERANCE : EPS;
-
   /** The cells' check: a child larger than its cell, without the flagged children for the usual warning. */
   const warnGridExcess = (
     space: GridSpace,
     sizes: readonly number[],
     extents: readonly number[],
+    content: number,
   ): void => {
     const excess = (skip: boolean): number =>
       maxOf(
@@ -3336,7 +3461,12 @@ function createEngine(
           skip && isIntended(space.kids[i] as Kid) ? 0 : size - (extents[i] ?? 0),
         ),
       );
-    warnFit(nodeName(space.frame), excess(false), excess(true), gridTolerance(space));
+    warnFit(
+      nodeName(space.frame),
+      excess(false),
+      excess(true),
+      kidsTolerance(space.kids, content),
+    );
   };
 
   /**
@@ -3364,7 +3494,7 @@ function createEngine(
     const sizes = kids.map((_, i) =>
       gridKidSize(space, i, axis, extents[i] ?? 0, others),
     );
-    if (known !== null) warnGridExcess(space, sizes, extents);
+    if (known !== null) warnGridExcess(space, sizes, extents, known);
     const start = axis === 'w' ? layout.pad.left : layout.pad.top;
     const align = gridAlign(space, axis);
     return {
@@ -3407,7 +3537,7 @@ function createEngine(
     const sizes = kids.map((_, i) =>
       gridKidSize(space, i, axis, extents[i] ?? 0, others),
     );
-    if (known !== null) warnGridExcess(space, sizes, extents);
+    if (known !== null) warnGridExcess(space, sizes, extents, known);
     const start = axis === 'w' ? layout.pad.left : layout.pad.top;
     const align = gridAlign(space, axis);
     return {
@@ -3461,7 +3591,7 @@ function createEngine(
         nodeName(space.frame),
         stacked.total - content,
         kept - content,
-        gridTolerance(space),
+        kidsTolerance(kids, content),
       );
     }
     const extentOf = (i: number): number => extents[cells[i]?.line ?? 0] ?? 0;
@@ -4427,7 +4557,7 @@ function createEngine(
   ): void => {
     if (!checksOverflow(font, w)) return;
     const measured = typeof height === 'number' ? height : height();
-    if (measured > h + TEXT_TOLERANCE)
+    if (measured > h + textTolerance(h))
       warnShort('engine.textTooBig', nodeName(node), measured - h);
   };
 
@@ -4466,7 +4596,7 @@ function createEngine(
   ): void => {
     if (!checksOverflow(font, w)) return;
     const measured = typeof widest === 'number' ? widest : widest();
-    if (measured > w + TEXT_TOLERANCE)
+    if (measured > w + textTolerance(w))
       warnShort('engine.textTooBig', nodeName(node), measured - w);
   };
 
@@ -4836,9 +4966,9 @@ function createEngine(
       : { ...drawn.root, ...innerBlendOf(node, drawn.root) };
   };
 
-  /** What the slot offers to its children: each `provide` evaluated with this instance's values. */
+  /** What the slot offers to its children: each `provide` evaluated with this instance's values; only a color reaches `$provided`. */
   const provides = (): ProvidedValues | undefined =>
-    offeredBy(providingSlot(component)?.provide);
+    colorOffers(offeredBy(providingSlot(component)?.provide));
 
   const buildRoot = (box: Box): FrameNode =>
     filtered(

@@ -37,8 +37,10 @@ import {
   previewContainer,
   previewMarking,
 } from './renderPreview';
+import { treeResponse } from './treeViews';
 import { Proposals } from './proposals';
 import { Threads, resolveExtended } from './threads';
+import { registerDesignTools } from './designTools';
 import { registerThreadTools } from './threadTools';
 import { findBySourceResult, findTypesBySourceResult } from './sourceTools';
 import { getComponent, getLibraryDocument, listComponents } from './componentTools';
@@ -46,9 +48,16 @@ import { measureComponent } from './measureComponent';
 import { importIcons } from './iconImport';
 import { listPackageFiles, validateLibraryTool } from './library';
 import { exportFormat } from './formatTools';
+import {
+  DEFAULT_PAGE_LINES,
+  MAX_PAGE_LINES,
+  getReferenceFile,
+  listReferenceLibraries,
+} from './referenceLibraries';
 import { pluginIssues } from './pluginChecks';
 import { planLibraryUpdate } from './libraryUpdate';
 import { planSignatureImportTool } from './signatureImport';
+import { exportTokensTool, planTokensImportTool } from './tokenTools';
 import { summary as specSummary, validateSpecialization } from './specValidation';
 import type { Roots } from './paths';
 import { discoverProjects, findProject, loadProject } from './projects';
@@ -403,6 +412,37 @@ export function registerTools(
   );
 
   server.registerTool(
+    'get_tree',
+    {
+      description:
+        "The way back of `create_tree`: the materialized trees of a screen, each as the `create_tree` entry that creates it again. `ref` is a container (every tree in it, in the order of the markings), a materialized marking (the subtree rooted at it, whether or not it is the root of its tree) or an observation marking (the trees whose root is inside it); a marking on the canvas is `canvas-marking` and an arrow is `arrow`. `trees` has one entry per tree: `root` (the root marking), `container`, `at` (the root's top-left corner, for a root with no stored parent or one inside an observation marking), `inside` (the marking that holds a root or subtree whose stored parent is a marking), `nodes`, `tree` (only the keys `create_tree` takes, with no aliases: a node has its `type`, and `name`, `values`, `slot` and `children` only when there is something to say) and `omitted`. With `refs: true` each entry also has `refs`, a map from each node path (`tree`, `tree.children[0]`, ...) to its marking's reference, to change an instance with the other operations. A node's `values` holds the smallest set that creates the same instance (a field appears only when a creation without it would give another value; a stored empty value that a creation would fill is `null`; a table comes as its rows without `_id`; a reference as `{ annotation: \"mapping://...\", key?, row?, entry? }`); a child carries `slot` unless the placement `create_tree` uses would pick it. What a tree does not carry is never dropped in silence: `omitted` lists `{ reason, ref, node?, keys? }` (at most 50, then `omittedMore` counts the rest) with the reasons `observation` (an observation marking under a member), `outside-slot` (a materialized child that is in no slot of its parent: its rectangle places it, and neither it nor its subtree is in the tree), `position` (a child of a plain `none` slot keeps an offset of its own), `annotations` (other annotations besides the one that draws the marking), `properties` (`keys`: `source`, `anchor`, `locked`, `needsReview`, `decorative`, `annotationName`) and `reference` (`keys`: a field whose reference points at an annotation of this same tree, which a copy would still point at). Arrows and conversations are not listed. For a tree with an empty `omitted`, the `create_tree` of its entry in an empty container of the same size gives every node the same rectangle, and `get_tree` of the result returns the same `tree`: its output is `create_tree`'s input. A tree above 1,000 nodes comes whole, with a `warning` that it must be split to be created. With `operations` or `operationsFile` (the plan_changes batch) the tree is read as the batch would leave it; with `proposal` as an open proposal would; with both, the batch applied over the proposal; `ref` may be the `$alias` of an item the batch creates, the response carries `preview` (and `alias` and `provisional: true`), an invalid batch is `invalid-batch`, and nothing is written. See docs/TREE-FORMAT.md.",
+      inputSchema: {
+        ref: refArg,
+        project: optionalProjectArg,
+        refs: z
+          .boolean()
+          .optional()
+          .describe(
+            'Adds `refs` to each entry: the marking reference of every node, by node path.',
+          ),
+        ...previewArgs,
+      },
+      annotations: READ_ONLY,
+    },
+    ({ ref, project, refs, proposal, operations, operationsFile }) =>
+      respond(() =>
+        treeResponse(roots, Date.now, {
+          ref,
+          project,
+          refs,
+          proposal,
+          operations,
+          operationsFile,
+        }),
+      ),
+  );
+
+  server.registerTool(
     'list_markings',
     {
       description:
@@ -681,7 +721,7 @@ export function registerTools(
     'get_specialization',
     {
       description:
-        "The full JSON of a specialization applied to the project (layers, types, fields, descriptions and guidance, and the code platforms with each one's `repo`; with platforms, `codeHint` says what the `code` of the types is (the instantiation code: `symbol` is what you call to create an instance, `path` the file that defines it, to read the signature)), to learn the annotation types before reading or writing typed annotations. In formatVersion 4 it also carries `component`, `doc`, `examples`, `fonts`, `origins` and `migrations` and, when the copy is a package, `package: { dir, files }` (see list_components and get_component to read the components). In formatVersion 10 the `table` types, fields and columns may carry `notices` (notices `{ kind, message, since?, ref? }`, with `kind` `removed`, `deprecated`, `diverges` or `pending`): read them before creating an annotation or saving a value; a notice only informs and blocks nothing, but do not use anything `removed` or `deprecated` without telling the user. In formatVersion 11 the JSON comes as it is: `allowedChildren` may mix type ids and CLAUSES `{ layer, groups? }` (the whole layer, or only the types of the listed groups; the types an owner accepts are the union, in order; the server already resolves this for you in the views and in validation, so do not build the list by hand), layers declare `groups` and types say which ones they belong to, `childRoles` (+ `childRolesLabel`) on the owner list the ROLES in which a child links to it (use `role` in create_annotation/update_annotation) and `docRepos` + the `doc` object `{ repo, path }` point to the type's document in an external repository (get_component reads it through the project's clone). In formatVersion 12 `migrations` gains the role steps `rename-role` (`type`, `from`, `to`), `remove-role` (`type`, `role`, `mode`: `clear` or `unlink`) and `set-role` (`type`, `role`, `childType`?): renaming or removing a role from `childRoles`, or giving roles to a type that had none, is a BREAKING change of the version contract and requires the step; a role step in a version before 12 is an error (`only allowed with formatVersion 12`). In formatVersion 20 `fileFormats` (at the root) lists the file formats the specialization handles through a plugin of its package (`id`, `name`, `extension`, `plugin`, `contract`, `scope`, `examples`): the plugin text is in `package.files` (`plugins/*.js`), and export_format and `import_format` run it isolated; read `mapping-docs://PLUGIN-FORMAT.md` for the contract. In formatVersion 21 the JSON may carry `documents` at the root (`[{ id, name, doc }]`, the library's general documents: `doc` is a package `.md` or `{ repo, path }` of `docRepos`; read one with get_library_document) and `containerClasses` at the root (sets `{ id, name, by?, classes: [{ id, name, below? }] }`: computed from the container's size when `by` is `width` or `height`, chosen per container otherwise), `classes` on a ready-made size of `containers` (`{ <chosen set>: <class> }`) and `appliesIn` on a type (`{ <set>: [<class>, …] }`, the classes the type is meant for); a marking in a container outside them is a pending item. The JSON is followed by `tokens` (when the specialization declares `tokens`), the index of its named values in the default selection: per token name `{ kind (color, number, family or composite), value (a scalar) or fields (a composite: field → value), aliasOf (the target name, for an alias), varies (the axes it varies by), description, group, notices }`, so you can pick a `$token` without walking the raw `tokens`. In formatVersion 22 `sources` are plain data: there is no `origins` (the plugin of a file format, `fileFormats`, replaces it) and `path`, `slot` and `ignore` of `sources` stand for any `system`, as data the plugins read.",
+        "The full JSON of a specialization applied to the project (layers, types, fields, descriptions and guidance, and the code platforms with each one's `repo`; with platforms, `codeHint` says what the `code` of the types is (the instantiation code: `symbol` is what you call to create an instance, `path` the file that defines it, to read the signature)), to learn the annotation types before reading or writing typed annotations. In formatVersion 4 it also carries `component`, `doc`, `examples`, `fonts`, `origins` and `migrations` and, when the copy is a package, `package: { dir, files }` (see list_components and get_component to read the components). In formatVersion 10 the `table` types, fields and columns may carry `notices` (notices `{ kind, message, since?, ref? }`, with `kind` `removed`, `deprecated`, `diverges` or `pending`): read them before creating an annotation or saving a value; a notice only informs and blocks nothing, but do not use anything `removed` or `deprecated` without telling the user. In formatVersion 11 the JSON comes as it is: `allowedChildren` may mix type ids and CLAUSES `{ layer, groups? }` (the whole layer, or only the types of the listed groups; the types an owner accepts are the union, in order; the server already resolves this for you in the views and in validation, so do not build the list by hand), layers declare `groups` and types say which ones they belong to, `childRoles` (+ `childRolesLabel`) on the owner list the ROLES in which a child links to it (use `role` in create_annotation/update_annotation) and `docRepos` + the `doc` object `{ repo, path }` point to the type's document in an external repository (get_component reads it through the project's clone). In formatVersion 12 `migrations` gains the role steps `rename-role` (`type`, `from`, `to`), `remove-role` (`type`, `role`, `mode`: `clear` or `unlink`) and `set-role` (`type`, `role`, `childType`?): renaming or removing a role from `childRoles`, or giving roles to a type that had none, is a BREAKING change of the version contract and requires the step; a role step in a version before 12 is an error (`only allowed with formatVersion 12`). In formatVersion 20 `fileFormats` (at the root) lists the file formats the specialization handles through a plugin of its package (`id`, `name`, `extension`, `plugin`, `contract`, `scope`, `examples`): the plugin text is in `package.files` (`plugins/*.js`), and export_format and `import_format` run it isolated; read `mapping-docs://PLUGIN-FORMAT.md` for the contract. In formatVersion 21 the JSON may carry `documents` at the root (`[{ id, name, doc }]`, the library's general documents: `doc` is a package `.md` or `{ repo, path }` of `docRepos`; read one with get_library_document) and `containerClasses` at the root (sets `{ id, name, by?, classes: [{ id, name, below? }] }`: computed from the container's size when `by` is `width` or `height`, chosen per container otherwise), `classes` on a ready-made size of `containers` (`{ <chosen set>: <class> }`) and `appliesIn` on a type (`{ <set>: [<class>, …] }`, the classes the type is meant for); a marking in a container outside them is a pending item. The JSON is followed by `tokens` (when the specialization declares `tokens`), the index of its named values in the default selection: per token name `{ kind (color, number, family or composite), value (a scalar) or fields (a composite: field → value), aliasOf (the target name, for an alias), varies (the axes it varies by), description, group, notices }`, so you can pick a `$token` without walking the raw `tokens`. In formatVersion 22 `sources` are plain data: there is no `origins` (the plugin of a file format, `fileFormats`, replaces it) and `path`, `slot` and `ignore` of `sources` stand for any `system`, as data the plugins read. In formatVersion 29 the JSON may carry `design` at the root and `topics` on an entry of `documents`. `design` (formatVersion 29) and `topics` on a library document come as they are in the file; for the design rules, with the values the server inferred and their `source`, use get_design_guidance.",
       inputSchema: {
         project: projectArg,
         specId: z
@@ -816,7 +856,7 @@ export function registerTools(
       '"image" (default): paints the container\'s file underneath (without a file, its background color); "none": transparent background, only the drawing of the components (png or webp).',
     );
   const PREVIEW_NOTE =
-    'With `operations` or `operationsFile` (the plan_changes batch) it draws the result of the batch; with `proposal` an open proposal as it would be; with both, the batch applied over the proposal (see your fix before revise_proposal). Nothing is written. The items the batch creates are cited by their `$alias` (`as`; with `project`, which a `$alias` does not carry) and come back with `alias` and `provisional: true`; the response carries `preview`. An invalid batch is `invalid-batch` (nothing drawn: fix it with plan_changes). The fonts of a package that the batch or proposal applies or updates measure and draw the text (a declared font the package does not carry is a `warning`); the package images are still the placeholder. ';
+    'With `operations` or `operationsFile` (the plan_changes batch) it draws the result of the batch; with `proposal` an open proposal as it would be; with both, the batch applied over the proposal (see your fix before revise_proposal). Nothing is written. The items the batch creates are cited by their `$alias` (`as`; with `project`, which a `$alias` does not carry) and come back with `alias` and `provisional: true`; the response carries `preview`. An invalid batch is `invalid-batch` (nothing drawn: fix it with plan_changes). The fonts of a package that the batch or proposal applies or updates measure and draw the text (a declared font the package does not carry is a `warning`), and so do its package images (read from the package files of the batch, then the proposal folder, then the project copy). ';
   const RENDER_NOTE =
     "The drawing is the server's, with real text (bundled free font, or the library's `fonts` when declared), stroke with `align`/`cap`/`join`/`sides`/dashes, blurred shadow, gradients (linear, radial and angular), icons and the images of the library package; the remote image becomes a placeholder. It is not a capture of the app. The response carries `url` (local HTTP, only on this computer, valid while this server runs) and `markdown`: paste the `markdown` in the reply when the client does not show the `image` content in the chat.";
 
@@ -950,7 +990,7 @@ export function registerTools(
     {
       description:
         'Preview of a batch of changes: validates against the Mapping rules and returns whether it is valid, the errors per operation, a readable summary, the counts, the new pending items (`issues`), the new specialization notices (`notices.new`: one entry per notice that the created or changed annotations come to have, `{ type, kind, message, key?, column?, annotations }`, with `annotations` the number of annotations of the batch it affects; a notice blocks nothing), the references of the items that will be created and how many changes the user would have to review. It does NOT write anything (not even a proposal). ' +
-        'The operations are applied in order; a created item can be cited in the following ones by its `as` alias (e.g. "$door"). Locked items cannot be moved, resized or deleted. The size of a materialized marking (an instance of a type with a component) is always the one its materialization gives, laid out after every operation, so there is nothing to fit or arrange after a value, a child or a parent changes: the `rect` of `create_marking` and `update_marking` gives only the position (the warning `ignored-argument` names the size it ignored), and to resize an axis write the number field its `sizing` reads (`get_marking.sizeFields` says which). `fit_marking` only corrects a marking whose size differs from its materialization (the pending item `size-differs`; a project that came from outside), `arrange_marking` is accepted and does nothing (it warns). A marking with `anchor` (`create_marking`/`update_marking`) is only linked to the target: to snap it against the target (after anchoring it or changing its size) include `snap_to_anchor`; moving the target already carries the anchored ones along. `op` (in `created` and `warnings`), `index` (in `errors`) and the numbers of `summary` are the 0-based position of the operation in the batch. Each created marking or container comes in `created` with its final place (`parent`, and `container` for a marking), and `membership` is always present (`[]` when nothing that existed changes place). The "For everyone" perspectives are changed in the same batch (`add_perspective`, `rename_perspective`, `delete_perspective`, `send_to_perspective`, `remove_from_perspective`, `move_in_perspective`); a root the batch creates enters no perspective unless it is sent, and `changes.perspectives` counts the perspectives created, changed and deleted. A free layer lives only while it has annotations: the batch checks it once, at its end, so `create_layer` goes with its first `create_annotation` in the same batch (a layer created and left with no annotation is not created, with the warning `layer-without-annotation`; one whose last annotation the batch deletes is removed with it), and `move_layer` is accepted and changes nothing (the order follows the creation order). To send the change to the user, use propose_changes (the agent never writes the project directly).',
+        'The operations are applied in order; a created item can be cited in the following ones by its `as` alias (e.g. "$door"). Locked items cannot be moved, resized or deleted. The size of a materialized marking (an instance of a type with a component) is always the one its materialization gives, laid out after every operation, so there is nothing to fit or arrange after a value, a child or a parent changes: the `rect` of `create_marking` and `update_marking` gives only the position (the warning `ignored-argument` names the size it ignored), and to resize an axis write the number field its `sizing` reads (`get_marking.sizeFields` says which). `fit_marking` only corrects a marking whose size differs from its materialization (the pending item `size-differs`; a project that came from outside), `arrange_marking` is accepted and does nothing (it warns). A marking with `anchor` (`create_marking`/`update_marking`) is only linked to the target: to snap it against the target (after anchoring it or changing its size) include `snap_to_anchor`; moving the target already carries the anchored ones along. `op` (in `created` and `warnings`), `index` (in `errors`) and the numbers of `summary` are the 0-based position of the operation in the batch. Each created marking or container comes in `created` with its final place (`parent`, and `container` for a marking), and `membership` is always present (`[]` when nothing that existed changes place). The "For everyone" perspectives are changed in the same batch (`add_perspective`, `rename_perspective`, `delete_perspective`, `send_to_perspective`, `remove_from_perspective`, `move_in_perspective`); a root the batch creates enters no perspective unless it is sent, and `changes.perspectives` counts the perspectives created, changed and deleted. A free layer lives only while it has annotations: the batch checks it once, at its end, so `create_layer` goes with its first `create_annotation` in the same batch (a layer created and left with no annotation is not created, with the warning `layer-without-annotation`; one whose last annotation the batch deletes is removed with it), and `move_layer` is accepted and changes nothing (the order follows the creation order). A whole screen (or any tree of instances) is one `create_tree` operation: the `tree` (inline, or a `file` in the roots or the scratch folder) gives each node its `type`, `values`, `slot`, `name` and `children`, and the server places and lays it out as the same `create_marking` operations in pre-order would (up to 1,000 nodes and 32 levels per tree, 5,000 nodes per batch here and 1,000 in propose_changes). Every problem of the tree comes at once in `errors`, each with its `node` path (`tree.children[2]`) and nothing is created; `created`, `issues.new` and `warnings` carry the `node` of each item, a full or refusing slot is a pending item, never a problem, and a later operation cites a node by its `as` alias (a failed tree defines none: `alias-unavailable`). See docs/TREE-FORMAT.md. To send the change to the user, use propose_changes (the agent never writes the project directly).',
       inputSchema: {
         project: projectArg,
         ...batchOperationsArgs,
@@ -978,13 +1018,14 @@ export function registerTools(
     projectArg,
     optionalProjectArg,
   });
+  registerDesignTools(server, { roots, respond });
 
   server.registerTool(
     'propose_changes',
     {
       description:
         'Sends a change to the user as a PROPOSAL for review: validates the batch like plan_changes, computes the changes (creations, field-by-field alterations, removals) and writes `proposals/<id>/proposal.json` (new images in `proposals/<id>/images/`). The `mapping.json` is NOT changed: the user reviews in the app, accepts or rejects at any level (proposal, container, item, change), leaves notes and applies what they accepted. ' +
-        'Returns the reference `mapping://<project>/p/<code>`, a summary per level and the final references of the created items, with the new pending items (`issues`) and the new specialization notices (`notices.new`, grouped per notice with `annotations`, as in plan_changes; a notice does not block the proposal). Then, tell the user and wait for the review to finish (get_proposal: nothing pending or accepted without being applied); read the result with get_proposal_review and, to correct it, use revise_proposal on the same proposal (while nothing has been applied) or, afterwards, send another proposal with `supersedes` containing only the corrections. The proposal carries the rectangles the layout gave (the size of a materialized marking is never the one asked in `rect`). Re-exports: use `source` on containers and markings and find_by_source to propose only what changed.',
+        'Returns the reference `mapping://<project>/p/<code>`, a summary per level and the final references of the created items, with the new pending items (`issues`) and the new specialization notices (`notices.new`, grouped per notice with `annotations`, as in plan_changes; a notice does not block the proposal). Then, tell the user and wait for the review to finish (get_proposal: nothing pending or accepted without being applied); read the result with get_proposal_review and, to correct it, use revise_proposal on the same proposal (while nothing has been applied) or, afterwards, send another proposal with `supersedes` containing only the corrections. The proposal carries the rectangles the layout gave (the size of a materialized marking is never the one asked in `rect`). A `create_tree` operation travels whole: the proposal keeps the tree, the batch takes at most 1,000 nodes in all (plan_changes accepts 5,000; split the trees into several proposals above 1,000). Re-exports: use `source` on containers and markings and find_by_source to propose only what changed.',
       inputSchema: {
         project: projectArg,
         title: z
@@ -1197,7 +1238,7 @@ export function registerTools(
     'validate_specialization',
     {
       description:
-        "Validates a specialization file (`path`, inside the roots) or a JSON text (`text`), without applying it to any project (formatVersion 12 accepts the role steps `rename-role`, `remove-role` and `set-role` in `migrations`). Accepts any formatVersion from 1 to 22 (22 makes `sources` plain data and refuses `origins` and the `system` + `file` example with `only allowed up to formatVersion 21`; 21 adds `containerClasses` at the root, `classes` on a ready-made size of `containers`, `appliesIn` on a type and `accessibility.variants` (role and label per case of an enum field), validated with the path of each problem), but validates only the FILE (for the whole package use validate_library). Returns the SAME errors as the app's import, each with the exact path (e.g. `layers[0].annotationTypes[2].fields[1].sources[0].values.Primary: …`), and warnings that do not prevent the import (`unused-platform`: platform declared and not used; `type-without-code`: type without `code`; `path-without-repo`: `path` on a platform without `repo`; `legacy-format`: old `format`; `ignored-field`: field that left the format; `many-children-ids`: `allowedChildren` with many ids in text; `unused-group`: group that no type of the layer uses; `unused-doc-repo`: `docRepos` repository that no `doc` uses; `label-without-role`: `accessibility.label` on a type with no role or with `none`, or the `label` of a case of `accessibility.variants` whose role is absent or `none` (at `…variants.cases.<option>.label`), which has no effect). It is the generate, validate, fix cycle.",
+        "Validates a specialization file (`path`, inside the roots) or a JSON text (`text`), without applying it to any project (formatVersion 12 accepts the role steps `rename-role`, `remove-role` and `set-role` in `migrations`). Accepts any formatVersion from 1 to 29 (22 makes `sources` plain data and refuses `origins` and the `system` + `file` example with `only allowed up to formatVersion 21`; 21 adds `containerClasses` at the root, `classes` on a ready-made size of `containers`, `appliesIn` on a type and `accessibility.variants` (role and label per case of an enum field), validated with the path of each problem), but validates only the FILE (for the whole package use validate_library). Returns the SAME errors as the app's import, each with the exact path (e.g. `layers[0].annotationTypes[2].fields[1].sources[0].values.Primary: …`), and warnings that do not prevent the import (`unused-platform`: platform declared and not used; `type-without-code`: type without `code`; `path-without-repo`: `path` on a platform without `repo`; `legacy-format`: old `format`; `ignored-field`: field that left the format; `many-children-ids`: `allowedChildren` with many ids in text; `unused-group`: group that no type of the layer uses; `unused-doc-repo`: `docRepos` repository that no `doc` uses; `label-without-role`: `accessibility.label` on a type with no role or with `none`, or the `label` of a case of `accessibility.variants` whose role is absent or `none` (at `…variants.cases.<option>.label`), which has no effect; `design-unknown-rule`: `design.rules[].overrides` names a rule that the design guide does not have; `design-unknown-param`: `design.rules[].params` names a parameter that the rule does not have; in both the entry is ignored by the design guidance). It is the generate, validate, fix cycle.",
       inputSchema: {
         path: z
           .string()
@@ -1375,6 +1416,57 @@ export function registerTools(
     (args) => respond(() => planSignatureImportTool(roots, args)),
   );
 
+  server.registerTool(
+    'plan_tokens_import',
+    {
+      description:
+        'Preview, WITHOUT writing anything, of importing DTCG (Design Tokens Community Group) documents as the `tokens` of a library: returns `tokens` (the whole merged `tokens` object: the imported tokens added, one with a name the library already has replaced, the others kept), `spec` (the whole specialization with it, only `tokens` changed and every other key as written, ready to write), `report` and `problems` (always empty when the call succeeds: a token the library\'s own check refuses is dropped and reported). The report says `converted` (how many), `renamed` (each `{ path, name }` whose name differs from the token\'s key), `dropped` (each `{ path, reason }` left out: a list of shadows, `inset`, `duration`, `cubicBezier`, `strokeStyle`, `border`, `transition`, `gradient`, an unknown `$type`, a color space with no hex, an alias to a dropped token, a token the check refused), `replaced`, `kept`, `overridden` (a later document or an axis document that won), `ignored` (`$extensions`, `$deprecated` and group descriptions, counted), `axes` (`added` and `rewritten`) and `notes` (a `rem` multiplied by 16). It reads DTCG 2025.10 and the draft forms still common in exports: `color` (the `srgb` object, its `hex` or a draft string), `dimension` (`px`; `rem` x 16), `number`, `fontWeight`, `fontFamily`, `typography` (a composite `font`), a single `shadow`, both alias forms (`{a.b}` and `{ "$ref": "#/a/b" }`), `$root`, `$extends` and an inherited `$type`. `path` is the package folder (or the specialization file inside it), inside the roots, of a specialization of `formatVersion` 23 or more (a lower one is `invalid-spec`; raise it, nothing else changes). `documents` are 1 to 20 items `{ file?, content?, axis?, entry? }`: exactly one of `file` (a `.json` inside the roots; another extension is refused without being read) and `content` (the DTCG object inline, for what another MCP returned); the documents with no `axis` are the base, and the ones with the same `axis` are its entries (`axis` and `entry` go together): a token whose values differ across the entries becomes a `$axis` value, one whose entries agree a plain value, and a token missing from an entry takes the base value. `names`: `"leaf"` (the default: the token\'s own key, and the joined path for a key that repeats) or `"path"` (always the joined path); a name is normalized to the format\'s pattern and the token\'s `$group` is its parent group\'s path. Errors: `dtcg-invalid` (a document that is not a DTCG object, a `file` that is not `.json` or not JSON, or a token with no `$value`; with the `path` of the first problem and the `document`), `invalid-arguments` (no document, more than 20, `file` and `content` together, `axis` without `entry`, an existing axis with other entries, the same `axis` and `entry` twice), `invalid-spec` and the usual reading errors. Afterwards: write the `spec` to the package\'s specialization file and run validate_library.',
+      inputSchema: {
+        path: z
+          .string()
+          .describe(
+            'Folder of the library package or specialization file inside it, relative to a root or absolute inside them.',
+          ),
+        documents: z
+          .array(
+            z.object({
+              file: z
+                .string()
+                .optional()
+                .describe('A DTCG `.json` file inside the roots. Use this OR `content`.'),
+              content: z
+                .record(z.string(), z.unknown())
+                .optional()
+                .describe('The DTCG document, inline. Use this OR `file`.'),
+              axis: z
+                .string()
+                .optional()
+                .describe(
+                  'The axis this document is an entry of (e.g. `theme`). With `entry`; without both, the document is the base.',
+                ),
+              entry: z
+                .string()
+                .optional()
+                .describe(
+                  'The entry of the axis this document is (e.g. `dark`). With `axis`.',
+                ),
+            }),
+          )
+          .min(1)
+          .max(20)
+          .describe('The DTCG documents: 1 to 20.'),
+        names: z
+          .enum(['leaf', 'path'])
+          .optional()
+          .describe(
+            'How a token is named: `leaf` (its own key; the joined path when the key repeats; the default) or `path` (always the joined path).',
+          ),
+      },
+      annotations: READ_ONLY,
+    },
+    (args) => respond(() => planTokensImportTool(roots, args)),
+  );
+
   const packageArgs = {
     project: z
       .string()
@@ -1392,13 +1484,74 @@ export function registerTools(
       .describe(
         'Alternative to project + specId: the package folder or the specialization file inside it.',
       ),
+    reference: z
+      .string()
+      .optional()
+      .describe(
+        'Alternative to project + specId and to path: the id of a reference library embedded in the server (see list_reference_libraries), e.g. `material3-compose`.',
+      ),
   };
+
+  server.registerTool(
+    'list_reference_libraries',
+    {
+      description:
+        "The reference libraries embedded in the server, to read as examples when you write a specialization (no project, no install, no repository needed): `notes`, `kotlin` and `material3-compose` (`kind` `official`) and the example libraries (`kind` `example`, one feature each; `sdui` is a single-file specialization). Per library: `id`, `kind`, `name`, `version`, `formatVersion`, `description`, `shows` (what it demonstrates), `installable` (only `kotlin` and `material3-compose` can be installed in a workspace by `setup.sh --libraries`), `fileCount` and `bytes`. With `id`, that library with its `files` (`path`, `bytes`, `binary`). Read a file with get_reference_file. They are examples to copy the style from; versions are the release's. Read-only.",
+      inputSchema: {
+        id: z
+          .string()
+          .optional()
+          .describe(
+            'Id of a reference library (e.g. `material3-compose`): answers with its files. Omit it to list them all.',
+          ),
+      },
+      annotations: READ_ONLY,
+    },
+    (args) => respond(async () => listReferenceLibraries(args)),
+  );
+
+  server.registerTool(
+    'get_reference_file',
+    {
+      description:
+        'The raw text of a file of a reference library (see list_reference_libraries), in pages of lines: `offset` (line index, default 0) and `limit` (default 400, at most 2000). Answers `id`, `version`, `path`, `bytes`, `totalLines`, `offset`, `lines` (in this page), `text` and `nextOffset` (`null` on the last page; an `offset` past the end gives an empty `text`): the pages put back together are the file, byte for byte. A binary file (a font or an image) is not served: it answers `binary: true`, `mediaType`, `bytes` and `text: null`. A `path` with `..`, a leading `/`, `\\` or NUL is `invalid-arguments`; one that is not in the library is `not-found`. Read-only.',
+      inputSchema: {
+        id: z
+          .string()
+          .min(1)
+          .describe('Id of the reference library, see list_reference_libraries.'),
+        path: z
+          .string()
+          .min(1)
+          .describe(
+            'Path of the file inside the library, with `/` (e.g. `material3-compose.spec.json` or `docs/button.md`).',
+          ),
+        offset: z
+          .number()
+          .int()
+          .min(0)
+          .optional()
+          .describe('Index of the first line to return (default 0).'),
+        limit: z
+          .number()
+          .int()
+          .min(1)
+          .max(MAX_PAGE_LINES)
+          .optional()
+          .describe(
+            `Lines per page (default ${DEFAULT_PAGE_LINES}, at most ${MAX_PAGE_LINES}).`,
+          ),
+      },
+      annotations: READ_ONLY,
+    },
+    (args) => respond(async () => getReferenceFile(args)),
+  );
 
   server.registerTool(
     'list_components',
     {
       description:
-        'The components of a library (formatVersion 4): per annotation type with a component, `type`, `name`, `layer`, `size` and `minSize` (px), whether it has a document (`hasDoc`) and how many examples. Provide `project` + `specId` (the applied copy) or the package `path`. Read-only.',
+        'The components of a library (formatVersion 4): per annotation type with a component, `type`, `name`, `layer`, `size` and `minSize` (px), whether it has a document (`hasDoc`) and how many examples. Provide `project` + `specId` (the applied copy), the package `path` or a `reference` (a reference library, see list_reference_libraries); exactly one. Read-only.',
       inputSchema: packageArgs,
       annotations: READ_ONLY,
     },
@@ -1409,7 +1562,7 @@ export function registerTools(
     'get_component',
     {
       description:
-        "Everything about a library type for building screens with it: the markdown document (`doc`), the fields (key, label, type, required, options, default, description), the named examples (values, or system + file with the JSON of the external example when small), `code` (the instantiation code per platform: `symbol` and `definition`, with the `url` and `ref` of the specialization's `repo` and, with `project`, the `localFile` from the local clone), `sources` and the component JSON (`component`). `type` is the id (or the name) of the type. A type without a component or document: response with `hasComponent: false` and `hint`. Provide `project` + `specId` or the package `path`. A document in an external repository (`doc` object, formatVersion 11): with `project`, the server reads the `.md` from the repository clone (the project's `docRepos[<id>].localPath`, see set_doc_repo), inside the client's working directory, and returns the text in `doc`; without a clone, without the file or outside the working directory, `doc` is `null` and `docExternal` carries `{ repo, path, url, localFile, exists }` (the `url` comes from the repository's `urlTemplate`, or is `null`) plus a `hint`. Read-only.",
+        "Everything about a library type for building screens with it: the markdown document (`doc`), the fields (key, label, type, required, options, default, description), the named examples (values, or system + file with the JSON of the external example when small), `code` (the instantiation code per platform: `symbol` and `definition`, with the `url` and `ref` of the specialization's `repo` and, with `project`, the `localFile` from the local clone), `sources` and the component JSON (`component`). `type` is the id (or the name) of the type. A type without a component or document: response with `hasComponent: false` and `hint`. Provide `project` + `specId`, the package `path` or a `reference` (exactly one; a reference has no project, so no `localFile`). A document in an external repository (`doc` object, formatVersion 11): with `project`, the server reads the `.md` from the repository clone (the project's `docRepos[<id>].localPath`, see set_doc_repo), inside the client's working directory, and returns the text in `doc`; without a clone, without the file or outside the working directory, `doc` is `null` and `docExternal` carries `{ repo, path, url, localFile, exists }` (the `url` comes from the repository's `urlTemplate`, or is `null`) plus a `hint`. Read-only.",
       inputSchema: {
         ...packageArgs,
         type: z
@@ -1425,7 +1578,7 @@ export function registerTools(
     'get_library_document',
     {
       description:
-        "A general document of a library (formatVersion 21: `documents` at the root of the specialization, listed by get_specialization with `id`, `name` and `doc`): conventions, glossary, rules that belong to no single type. Read it before mapping with the library or extending it. `document` is the id. Returns `{ spec, id, name, doc, path }`: a package `.md` comes from the package (`path` is its path); a document in an external repository (`{ repo, path }`) is read, with `project`, from the repository clone (the project's `docRepos[<id>].localPath`, see set_doc_repo) inside the client's working directory, and then `repo`, `url` (from the `urlTemplate`, or `null`), `localFile` and `exists` come too. Without a clone, without the file or outside the working directory `doc` is `null` and the `hint` says what to do; a file above 1 MB is not read (`tooLarge: true`). An unknown id fails with `not-found` and the ids in `details.available`. Provide `project` + `specId` (the applied copy) or the package `path`. Read-only.",
+        "A general document of a library (formatVersion 21: `documents` at the root of the specialization, listed by get_specialization with `id`, `name` and `doc`): conventions, glossary, rules that belong to no single type. Read it before mapping with the library or extending it. `document` is the id. Returns `{ spec, id, name, doc, path }`: a package `.md` comes from the package (`path` is its path); a document in an external repository (`{ repo, path }`) is read, with `project`, from the repository clone (the project's `docRepos[<id>].localPath`, see set_doc_repo) inside the client's working directory, and then `repo`, `url` (from the `urlTemplate`, or `null`), `localFile` and `exists` come too. Without a clone, without the file or outside the working directory `doc` is `null` and the `hint` says what to do; a file above 1 MB is not read (`tooLarge: true`). An unknown id fails with `not-found` and the ids in `details.available`. Provide `project` + `specId` (the applied copy), the package `path` or a `reference` (exactly one). Read-only.",
       inputSchema: {
         ...packageArgs,
         document: z
@@ -1435,6 +1588,31 @@ export function registerTools(
       annotations: READ_ONLY,
     },
     (args) => respond(() => getLibraryDocument(roots, args)),
+  );
+
+  server.registerTool(
+    'export_tokens',
+    {
+      description:
+        'The library\'s `tokens` as DTCG (Design Tokens Community Group) documents, the way back of plan_tokens_import, for a design tool or any system that reads the standard. Returns `files` (each `{ name, axis?, entry?, document }`: with `axis`, one per entry of that axis named `<specId>.<entry>.tokens.json`; without it, one named `<specId>.tokens.json` at the selection) and `report` (`{ exported, resolved, leftOut, notes }`, each item `{ name, reason }`). It writes nothing: save each `document` as JSON yourself. A color is a `color` with the 2025.10 object (`colorSpace` `srgb`, `components`, `alpha` when not 1, `hex`; `rgb()`, `hsl()` and `transparent` converted; `none` is `transparent`, reported), a number is a `number` (never a `dimension`: the library keeps no unit), any other text is a `fontFamily` (a list for a stack), the five `font` fields are a `typography` (`fontSize` and `letterSpacing` in px; a `lineHeight` above 3 is px in this format, so it is divided by the size and reported) and the five `shadow` fields a `shadow`; any other composite becomes a group with one token per field (reported). A token with `$group` goes in the group of that name, keyed by its whole name (so plan_tokens_import of the files gives the same names); `$description` is kept and `$notices` are left out (`leftOut`). A whole-token alias is `{group.name}`; an alias with `alpha` or `over`, an alias to a field of a composite, an alias to a built-in (`font-sans`, `font-mono`) the library does not redefine and an alias to a number inside a composite are written as the value (`resolved`). With `axis`, each file takes that entry\'s branch of every per-axis value; any other axis a token varies on is resolved at `selection` (an axis left out uses its first entry) and reported once (`axis:<name>`). A library with no tokens gives one empty document and says so in `notes`. Errors: `invalid-arguments` (an axis or entry the library does not declare, with the declared ones; `selection` naming the exported `axis`; or `project` + `specId` and `path` together or neither) and the usual reading errors. Round trip: export with the axis, then plan_tokens_import of the files (same axis, `names: "leaf"`) into a library with no `tokens` gives the same `values` and `axes` for literals, whole-token aliases, per-axis values on one axis, `$description` and `$group`; a color comes back as lower-case hex. Provide `project` + `specId` (the applied copy) or the package `path`. Read-only.',
+      inputSchema: {
+        ...packageArgs,
+        axis: z
+          .string()
+          .optional()
+          .describe(
+            'The axis to export (e.g. `theme`): one file per entry. Without it, one file at `selection`.',
+          ),
+        selection: z
+          .record(z.string(), z.string())
+          .optional()
+          .describe(
+            'The entry of each other axis, `{ "<axis>": "<entry>" }`; an axis left out uses its first entry.',
+          ),
+      },
+      annotations: READ_ONLY,
+    },
+    (args) => respond(() => exportTokensTool(roots, args)),
   );
 
   server.registerTool(

@@ -27,7 +27,9 @@ import { Refs } from './items';
 import { membershipView, placeView } from './membership';
 import type { Operation } from './operations';
 import { Roots, resolveProjectFile } from './paths';
+import { buildPreviewFonts, readProjectBytes, type FontReader } from './previewFonts';
 import { newProposalReserveAt } from './proposalStore';
+import { MAX_WRITE_TREE_NODES, treeHint } from './treeOps';
 import { readSpecInput } from './library';
 import {
   loadProject,
@@ -133,7 +135,11 @@ export function createdRefs(refs: Refs, result: BatchResult): Record<string, unk
         (item.kind === 'm' && index.arrows.has(item.id)),
     )
     .map((item) => {
-      const base = { op: item.index, ...(item.alias ? { alias: item.alias } : {}) };
+      const base = {
+        op: item.index,
+        ...(item.alias ? { alias: item.alias } : {}),
+        ...(item.node === undefined ? {} : { node: item.node }),
+      };
       if (item.kind === 'layer') {
         const layer = index.layers.get(item.id)!;
         return { ...base, kind: 'layer', id: layer.id, name: layer.name };
@@ -202,6 +208,34 @@ export interface PrepareOptions {
    * a layout flush, and stops with `Cancelled` when it is aborted.
    */
   readonly signal?: AbortSignal | undefined;
+  /**
+   * The most nodes the trees of the batch have together (`create_tree`, stage #3590, decision 12). Absent = the
+   * read-only tools' limit; `propose_changes` and `revise_proposal` pass `MAX_WRITE_TREE_NODES`.
+   */
+  readonly treeNodeLimit?: number | undefined;
+  /**
+   * Where a package path (`specs/<id>/…`) is read first when the batch starts from a proposal that brings packages
+   * (stage #2966, decision 7): the proposal folder, then the project copy. With it the batch's start font book is the
+   * project's at that start, so a batch over a proposal that brings a font library measures with those fonts.
+   */
+  readonly packagePath?: ((path: string) => string) | undefined;
+}
+
+/** Reads a library file as bytes: `packagePath`'s place first (a proposal folder), then the project copy. */
+function packageBytesReader(
+  roots: Roots,
+  dir: string,
+  packagePath: PrepareOptions['packagePath'],
+): FontReader {
+  return async (path) => {
+    for (const candidate of packagePath === undefined
+      ? [path]
+      : [packagePath(path), path]) {
+      const bytes = await readProjectBytes(roots, dir, candidate);
+      if (bytes !== null) return bytes;
+    }
+    return null;
+  };
 }
 
 /**
@@ -232,14 +266,16 @@ export async function prepareBatch(
     readSource: (path) => readSource(roots, location.dir, path),
     readSpecInput: (path) => readSpec(roots, location.dir, path),
     readProjectText: (path) => readText(roots, location.dir, path),
+    readPackageBytes: packageBytesReader(roots, location.dir, options.packagePath),
     takenImageFiles: taken,
     diskProject: loaded.project,
     now: () => new Date(options.now()),
     signal: options.signal,
+    maxTreeNodes: options.treeNodeLimit,
   };
   const base = options.startFrom?.(loaded.project, loaded.catalog) ?? loaded.project;
   const { start, held } = withReserved(base, options.reservedContainers ?? []);
-  const startLoaded = await loadedAt(loaded, start, base, options.catalogFor);
+  const startLoaded = await loadedAt(loaded, start, base, options, io);
   const ran = await runBatch(startLoaded, operations, io);
   await checkpoint(options.signal);
   const result = held.length === 0 ? ran : withoutContainers(ran, held);
@@ -250,7 +286,7 @@ export async function prepareBatch(
     baseHash: sha256(baseText),
     result,
     operations,
-    refs: new Refs({ ...loaded, project: result.project, catalog: result.catalog }),
+    refs: refsOf(startLoaded, result),
     changes: () =>
       (changes ??= computeChanges(result.before, result.project, {
         catalog: loaded.catalog,
@@ -259,15 +295,37 @@ export async function prepareBatch(
   };
 }
 
-/** The project the batch starts from, with the catalog that `catalogFor` gives (or the one read with it). */
+/**
+ * The references of the project after the batch: the loaded project with the batch's final project and catalog, and the
+ * font book the batch ended with (stage #2966, decision 7), so the drawing proof and the audits measure as it fitted.
+ */
+function refsOf(startLoaded: LoadedProject, result: BatchResult): Refs {
+  return new Refs({
+    ...startLoaded,
+    project: result.project,
+    catalog: result.catalog,
+    ...(result.fonts === undefined ? {} : { fonts: result.fonts }),
+  });
+}
+
+/**
+ * The project the batch starts from, with the catalog that `catalogFor` gives (or the one read with it) and, over a
+ * proposal that brings packages (`packagePath`), the font book of that project read from the proposal folder.
+ */
 async function loadedAt(
   loaded: LoadedProject,
   start: Project,
   base: Project,
-  catalogFor: PrepareOptions['catalogFor'],
+  options: PrepareOptions,
+  io: BatchIo,
 ): Promise<LoadedProject> {
+  const { catalogFor, packagePath } = options;
   const catalog = catalogFor === undefined ? loaded.catalog : await catalogFor(base);
-  return { ...loaded, project: start, catalog };
+  if (packagePath === undefined || io.readPackageBytes === undefined) {
+    return { ...loaded, project: start, catalog };
+  }
+  const { book } = await buildPreviewFonts(base, io.readPackageBytes);
+  return { ...loaded, project: start, catalog, fonts: book };
 }
 
 /** The project plus the reserved containers (the ones already in it are skipped), and the ones added. */
@@ -345,6 +403,26 @@ function formatImportViews(
   }));
 }
 
+/** The operation and node that created each annotation of a tree: `issues.new` names them (stage #3590, decision 13). */
+function withTreeOrigins(
+  issues: Record<string, unknown>,
+  refs: Refs,
+  result: BatchResult,
+): Record<string, unknown> {
+  const origins = new Map<string, { op: number; node: string }>();
+  for (const item of result.created) {
+    if (item.kind === 'a' && item.node !== undefined) {
+      origins.set(refs.ref('a', item.id), { op: item.index, node: item.node });
+    }
+  }
+  if (origins.size === 0) return issues;
+  const entries = (issues.new as { annotation: string }[] | undefined) ?? [];
+  return {
+    ...issues,
+    new: entries.map((entry) => ({ ...entry, ...origins.get(entry.annotation) })),
+  };
+}
+
 /** Common part of the `plan_changes` and `propose_changes` responses: the batch result. */
 export function batchReport(prepared: PreparedBatch): Record<string, unknown> {
   const { result, location, loaded, refs } = prepared;
@@ -355,6 +433,7 @@ export function batchReport(prepared: PreparedBatch): Record<string, unknown> {
     ...result.deprecations.map((d) => ({
       code: d.code ?? 'deprecated-op',
       op: d.index,
+      ...(d.node === undefined ? {} : { node: d.node }),
       message: d.message,
     })),
     ...result.rolesCleared.map((c) => ({
@@ -384,11 +463,10 @@ export function batchReport(prepared: PreparedBatch): Record<string, unknown> {
       : {}),
     summary: result.steps.map((s) => `${s.index}. ${s.description}`),
     changes: changeCounts(result.before, result.project),
-    issues: withDrawingIssues(
-      issueChanges(refs, result.before),
+    issues: withTreeOrigins(
+      withDrawingIssues(issueChanges(refs, result.before), refs, result.before, audits),
       refs,
-      result.before,
-      audits,
+      result,
     ),
     notices: noticeChanges(refs, prepared.changes()),
     membership,
@@ -401,15 +479,16 @@ export function batchReport(prepared: PreparedBatch): Record<string, unknown> {
 }
 
 /** The `hint` of a valid plan; a batch of more than 1,000 operations (a file) cannot be proposed whole. */
-function planHint(changes: number, operations: number): string {
+function planHint(changes: number, operations: number, treeNodes: number): string {
   if (changes === 0) {
     return 'the operations change nothing in the project: there is nothing to propose';
   }
   const sent =
     'nothing was written; for the user to review and apply it, send the same batch with propose_changes';
-  return operations > 1000
-    ? `${sent}, which takes at most 1,000 operations (this batch has ${operations.toLocaleString('en-US')}): split the batch and propose each part on its own`
-    : sent;
+  if (operations > 1000) {
+    return `${sent}, which takes at most 1,000 operations (this batch has ${operations.toLocaleString('en-US')}): split the batch and propose each part on its own`;
+  }
+  return treeNodes > MAX_WRITE_TREE_NODES ? `${sent}; ${treeHint(treeNodes)}` : sent;
 }
 
 /** `plan_changes`: validates and summarizes the batch without writing anything (not even a proposal). */
@@ -439,6 +518,6 @@ export async function planChanges(
   return {
     ...report,
     reviewChanges: proposed.length,
-    hint: planHint(proposed.length, operations.length),
+    hint: planHint(proposed.length, operations.length, prepared.result.treeNodes),
   };
 }

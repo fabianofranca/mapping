@@ -14,6 +14,7 @@ import {
   getAnnotationIssues,
   getBacklinks,
   itemsDeletionImpact,
+  layoutAfterOperation,
   layoutChanged,
   layoutTrees,
   layerDotsByMarking,
@@ -45,7 +46,7 @@ import { expectBelow } from '../support/perfReport';
 import { withAccessibility } from './accessibilityFixtures';
 import { SPEC_ID, componentProject, testCatalog } from './componentFixtures';
 import { buildLargeProject } from './largeProject';
-import { buildLayoutProject, layoutCatalog } from './layoutProject';
+import { buildLayoutProject, layoutCatalog, withEveryTreeText } from './layoutProject';
 import { buildLargeTypedProject } from './largeTypedProject';
 
 // Loose limits (CI and the phone are slower than the desktop): the goal is
@@ -326,9 +327,10 @@ describe('editing: growth and budget', () => {
 
   it(
     'creating markings one by one in a container: 250 → 1,000 creations, ratio < 6×',
-    // 120 s since BL3 of stage #3560 (owner's authorization): under coverage the case took 20 s on BL1's code, 50 s
-    // after BL2 and 75 s on a slow runner, so 60 s had no headroom; the 6× ratio is unchanged.
-    { ...GROWTH_OPTIONS, timeout: 120_000 },
+    // 60 s again (PC1 of stage #3697, after the stop-gap of 120 s of BL3 of stage #3560): under coverage the case took
+    // 20 s on BL1's code, 50 s and more with the settle reading the index (BL2), and PC1 brought it back to BL1's cost;
+    // the 6× ratio is unchanged.
+    { ...GROWTH_OPTIONS, timeout: 60_000 },
     () => {
       // In a project of 20,000 markings: each creation always copies the array and checks the id (cost of the
       // operation, linear in the project), and that cost barely grows when the container gets another thousand.
@@ -457,6 +459,38 @@ describe('layoutChanged: budget', () => {
         ),
       );
       expectBelow(ms, 16, 'layoutChanged');
+    },
+  );
+});
+
+// Review speed (stage #3750, RS1): a pass over many changed trees settles once, not once per tree.
+describe('layoutAfterOperation: budget of 200 changed trees', () => {
+  const trees = 200;
+  const { project } = buildLayoutProject(trees, 4, 0);
+
+  it('the fixture is 1,000 markings, 200 trees, and already laid out', () => {
+    expect(project.markings).toHaveLength(1000);
+    expect(validateProject(project)).toEqual([]);
+  });
+
+  budgetIt(
+    'a text changed in each of 200 trees (1,000 markings) lays out in under 470 ms',
+    BUDGET_OPTIONS,
+    () => {
+      // Measured in the cloud (median of 9 rounds after a warm-up, each on a new version of the project): ~157 ms with
+      // the one settle per pass, ~295 ms with the settle per tree. The cap is 3× the measurement; the growth case of
+      // `tests/scale/model/modelGrowth.scale.ts` is what pins the shape of the cost.
+      const texts = ['Ok', 'A somewhat longer label text'];
+      const round = (i: number): number => {
+        const before = { ...project };
+        const after = withEveryTreeText(before, trees, texts[i % 2] as string);
+        return time(() =>
+          layoutAfterOperation(before, after, layoutCatalog, approximateMeasurer),
+        ).ms;
+      };
+      for (let i = 0; i < 6; i++) round(i);
+      const ms = median(Array.from({ length: 9 }, (_, i) => round(i)));
+      expectBelow(ms, 470, 'layoutAfterOperation of 200 changed trees');
     },
   );
 });

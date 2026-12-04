@@ -1,0 +1,70 @@
+{
+  "format": "mapping-spec",
+  "formatVersion": 29,
+  "id": "pinned-mode",
+  "name": "Pinned drawing mode",
+  "version": 1,
+  "description": "The test library of the pinned-drawing-mode stage (script R86). Two axes, `theme` and `contrast`. The Carousel pins its Page indicator's `theme` with a field (`indicatorMode`) and its Badge to `dark`; the Panel pins a dark zone whose slot offers `content-color` to the Label.",
+  "tokens": {
+    "axes": {
+      "theme": ["light", "dark"],
+      "contrast": ["standard", "high"]
+    },
+    "values": {
+      "surface": { "$axis": "theme", "light": "#FFFFFF", "dark": "#1F2937" },
+      "on-surface": { "$axis": "theme", "light": "#111827", "dark": "#F9FAFB" },
+      "accent": {
+        "$axis": "theme",
+        "light": { "$axis": "contrast", "standard": "#2563EB", "high": "#1E3A8A" },
+        "dark": { "$axis": "contrast", "standard": "#93C5FD", "high": "#DBEAFE" }
+      }
+    }
+  },
+  "layers": [
+    {
+      "id": "pinned",
+      "name": "Pinned",
+      "color": "#2563EB",
+      "annotationTypes": [
+        {
+          "id": "carousel",
+          "name": "Carousel",
+          "component": "components/carousel.json",
+          "fields": [
+            {
+              "key": "indicatorMode",
+              "type": "enum",
+              "options": ["light", "dark"],
+              "default": "light"
+            }
+          ]
+        },
+        {
+          "id": "page-indicator",
+          "name": "Page indicator",
+          "component": "components/page-indicator.json",
+          "fields": []
+        },
+        {
+          "id": "panel",
+          "name": "Panel",
+          "component": "components/panel.json",
+          "fields": [],
+          "slots": [
+            {
+              "id": "content",
+              "name": "Content",
+              "accepts": ["label"]
+            }
+          ]
+        },
+        {
+          "id": "label",
+          "name": "Label",
+          "component": "components/label.json",
+          "fields": []
+        }
+      ]
+    }
+  ]
+}
