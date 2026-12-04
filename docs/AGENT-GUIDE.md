@@ -1627,7 +1627,7 @@ Failures come back as `isError` with a JSON `{"error": {"code", "message", …}}
 | `proposal-applied`        | `revise_proposal`: the proposal already has something applied; use `propose_changes` with `supersedes`.                                                                                                                                             |
 | `proposal-not-applicable` | `revise_proposal`: the proposal no longer applies to the current project (`entity-missing`, `entity-exists`, `field-mismatch` or invariant); the response brings the problems and the change ids. Remove them in `drop` or send a new proposal.     |
 | `revise-unsupported`      | `revise_proposal`: a new or replaced library package (a specialization in a folder); it goes in a new proposal.                                                                                                                                     |
-| `merge-proposal`          | `revise_proposal` or `propose_changes` with `supersedes`: the proposal is a merge proposal (it has `merge`): the person reviews it, the agent never revises or supersedes it. `withdraw_proposal` still works.                                                                                           |
+| `merge-proposal`          | `revise_proposal` or `propose_changes` with `supersedes`: the proposal is a merge proposal (it has `merge`): the person reviews it, the agent never revises or supersedes it. `withdraw_proposal` still works.                                      |
 
 **Conversations**
 
