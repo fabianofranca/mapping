@@ -101,16 +101,17 @@ function issuesOf(call) {
   ];
 }
 
-/** The hints the server put in its answers: per code and per text, how many answers carried one. */
+/** The hints the server put in its answers: per code and per text, in how many answers (calls) one appeared. */
 export function hintsReceived(calls) {
   const counts = {};
-  const bump = (key) => (counts[key] = (counts[key] ?? 0) + 1);
   for (const call of calls) {
+    const seen = new Set();
     for (const issue of issuesOf(call)) {
       const text = String(issue.message ?? '');
-      if (HINT_CODES.includes(issue.code)) bump(issue.code);
-      for (const hint of HINT_TEXTS) if (text.includes(hint)) bump(hint);
+      if (HINT_CODES.includes(issue.code)) seen.add(issue.code);
+      for (const hint of HINT_TEXTS) if (text.includes(hint)) seen.add(hint);
     }
+    for (const key of seen) counts[key] = (counts[key] ?? 0) + 1;
   }
   return counts;
 }

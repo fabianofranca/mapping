@@ -7,7 +7,7 @@ the library's drawing is to the reference. A change to the format's pages, hints
 again and comparing.
 
 It is run **on demand by an agent session**, when the owner asks or when a stage's plan lists a measurement. Never by
-CI, never by the cloud tester, who only runs `--dry-run` (`docs/TESTING.md`, "Discovery measurement (on demand)"). A
+CI and never by the cloud tester, except for `--dry-run` (`docs/TESTING.md`, "Discovery measurement (on demand)"). A
 measurement **never blocks a merge**: its numbers go as a comment on the stage issue.
 
 ## What it measures
@@ -43,6 +43,11 @@ nodes (`case-<n>.json`) and DTCG variables (`variables-light.json`, `variables-d
 `answer-key/` is a valid library with the four expected components: it draws the references at `prepare`, and the
 scripted agent of `--dry-run` writes it.
 
+`--work` must be outside the repository (the harness refuses otherwise): the agent starts there and would read the
+repository's `CLAUDE.md` and skills. Run it from an account whose user-level memory (`~/.claude/CLAUDE.md`) holds nothing
+about the format, or the agent reads that too. A `--dry-run` writes its results into `<work>/results`, never into the
+committed folder.
+
 ## The two servers
 
 The agent's `.mcp.json` has only these, each behind `../screen-bench/recorder.mjs` (the logs stay outside the agent's
@@ -72,7 +77,7 @@ $B compare baseline after       # the difference per part, with the process side
 ```
 
 `--help` lists the commands and options. Options: `--work <dir>` (default `<tmp>/discovery-bench`), `--results <dir>`,
-`--case <id>` to run one case, `--parallel <n>` (agents and reviewers at once, default 2), `--timeout-minutes <n>`,
+`--case <id>` to run one case (a partial run cannot be compared with a full one: `compare` refuses it), `--parallel <n>` (agents and reviewers at once, default 2), `--timeout-minutes <n>`,
 `--agent-cmd` and `--reviewer-cmd` (templates, below), `--mcp <file>` and `--dry-run`.
 
 To measure a server from another commit (the baseline of a stage), build it there and pass it with `--mcp`; the

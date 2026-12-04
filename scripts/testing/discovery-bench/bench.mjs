@@ -27,6 +27,7 @@ import {
   readFileSync,
   readdirSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -83,6 +84,7 @@ const writeJson = (file, value) => {
   mkdirSync(path.dirname(file), { recursive: true });
   writeFileSync(file, JSON.stringify(value, null, 2) + '\n');
 };
+const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const slug = (text) =>
   String(text)
     .toLowerCase()
@@ -97,9 +99,25 @@ function loadData() {
   };
 }
 
+/** A numeric option: a finite number of at least `min`, else a usage error. */
+function numberOption(options, name, fallback, min) {
+  const value = Number(options[name] ?? fallback);
+  if (!Number.isFinite(value) || value < min)
+    throw new UsageError(`--${name} must be a number of ${min} or more`);
+  return value;
+}
+
 function context(options) {
   const work = path.resolve(options.work ?? path.join(tmpdir(), 'discovery-bench'));
+  if (!path.relative(REPO, work).startsWith('..'))
+    throw new UsageError(
+      `--work must be outside the repository (${work}): the agent would read its CLAUDE.md and skills`,
+    );
   const dry = options['dry-run'] === true;
+  const seconds =
+    options['timeout-seconds'] === undefined
+      ? numberOption(options, 'timeout-minutes', DEFAULT_TIMEOUT_MINUTES, 0.1) * 60
+      : numberOption(options, 'timeout-seconds', 0, 1);
   return {
     options,
     dry,
@@ -109,16 +127,15 @@ function context(options) {
     candRoot: path.join(work, 'cand-root'),
     runs: path.join(work, 'runs'),
     mcpFile: path.join(work, 'mapping-mcp.js'),
-    results: path.resolve(options.results ?? path.join(HERE, 'results')),
+    // a dry run never writes into the committed results
+    results: path.resolve(
+      options.results ?? (dry ? path.join(work, 'results') : path.join(HERE, 'results')),
+    ),
     agentTemplate: options['agent-cmd'] ?? (dry ? DRY_AGENT_TEMPLATE : AGENT_TEMPLATE),
     reviewerTemplate:
       options['reviewer-cmd'] ?? (dry ? DRY_REVIEWER_TEMPLATE : REVIEWER_TEMPLATE),
-    timeoutMs:
-      Number(
-        options['timeout-seconds'] ??
-          Number(options['timeout-minutes'] ?? DEFAULT_TIMEOUT_MINUTES) * 60,
-      ) * 1000,
-    parallel: Math.max(1, Number(options.parallel ?? 2)),
+    timeoutMs: seconds * 1000,
+    parallel: Math.floor(numberOption(options, 'parallel', 2, 1)),
   };
 }
 
@@ -513,6 +530,8 @@ async function collectCase(ctx, item) {
     metrics.parseLog(fileOrNull(path.join(item.dir, 'mapping.jsonl'))),
   );
   const outcome = outcomeOf(specId, run);
+  // a review belongs to the drawings it saw: a new collection asks for a new one
+  rmSync(path.join(item.dir, 'review.json'), { force: true });
   writeJson(file, {
     case: item.case.id,
     outcome,
@@ -710,6 +729,7 @@ async function report(ctx) {
     dirty: info.dirty,
     mcp: info.mcp,
     dryRun: info.dryRun,
+    caseIds: graded.map((g) => g.case),
     agent: { command: ctx.agentTemplate },
     reviewer: { command: ctx.reviewerTemplate },
     totals: metrics.totals(
@@ -736,16 +756,17 @@ async function report(ctx) {
   );
 }
 
+const isFile = (file) => existsSync(file) && statSync(file).isFile();
+
 function resolveResult(ctx, name) {
-  if (existsSync(name)) return name;
+  if (isFile(name)) return name;
   const direct = path.join(ctx.results, name.endsWith('.json') ? name : `${name}.json`);
-  if (existsSync(direct)) return direct;
+  if (isFile(direct)) return direct;
   const found = existsSync(ctx.results)
     ? readdirSync(ctx.results).filter(
         (f) =>
-          f.startsWith(`run-${name}-`) ||
           f === `run-${name}.json` ||
-          f.endsWith(`-${name}.json`),
+          new RegExp(`^run-(\\d+-)?${escapeRegExp(name)}\\.json$`).test(f),
       )
     : [];
   if (found.length === 1) return path.join(ctx.results, found[0]);
@@ -757,6 +778,10 @@ function compareResults(ctx) {
   if (!a || !b) throw new UsageError('compare needs two results: compare <a> <b>');
   const left = readJson(resolveResult(ctx, a));
   const right = readJson(resolveResult(ctx, b));
+  if (JSON.stringify(left.caseIds) !== JSON.stringify(right.caseIds))
+    throw new UsageError(
+      `the two results cover different cases (${left.caseIds?.join(', ')} and ${right.caseIds?.join(', ')}): report all four cases to compare`,
+    );
   console.log(metrics.renderComparison(metrics.compare(left, right)));
 }
 

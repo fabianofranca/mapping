@@ -552,6 +552,33 @@ describe('bench.mjs --dry-run (the whole pipeline, no model and no built server)
     expect(compared.stdout).toContain('Dropped');
   });
 
+  it('refuses a numeric option that is not a number and a work folder inside the repository', () => {
+    const parallel = bench(['run'], ['--parallel', 'two']);
+    expect(parallel.status).toBe(2);
+    expect(parallel.stderr).toContain('--parallel');
+    const inside = spawnSync(
+      process.execPath,
+      [BENCH_JS, 'prepare', '--dry-run', '--work', path.join(BENCH, 'work-inside')],
+      { encoding: 'utf8' },
+    );
+    expect(inside.status).toBe(2);
+    expect(inside.stderr).toContain('outside the repository');
+  });
+
+  it('compare refuses two results that cover different cases', () => {
+    const partial = bench(['report'], ['--case', 'c1', '--label', 'partial']);
+    expect(partial.status, partial.stderr).toBe(0);
+    const out = bench(['compare', 'baseline', 'partial']);
+    expect(out.status).toBe(2);
+    expect(out.stderr).toContain('different cases');
+  });
+
+  it('a new collection drops the review of the drawings it replaces', () => {
+    rmSync(path.join(runDir('c1'), 'collect.json'));
+    expect(bench(['collect']).status).toBe(0);
+    expect(existsSync(path.join(runDir('c1'), 'review.json'))).toBe(false);
+  });
+
   it('report refuses to write while a case has no valid review', () => {
     rmSync(path.join(runDir('c2'), 'review.json'));
     const out = bench(['report'], ['--label', 'incomplete']);
