@@ -1,7 +1,7 @@
 import { useEffect } from 'preact/hooks';
 import { t } from '../../i18n';
 import type { GitHistory, HistorySelection } from '../../store/gitHistory';
-import { Button } from '../controls';
+import { Button, IconButton } from '../controls';
 import { CommitRow, UncommittedRow } from './CommitRow';
 import { ConnectRepository } from './ConnectRepository';
 import { commitSummary } from './commitSummary';
@@ -13,6 +13,7 @@ import { commitSummary } from './commitSummary';
 // Uncommitted changes row) for the tests and the tester.
 
 const WORKING = 'working';
+const RETURN_DEBOUNCE_MS = 250;
 
 /** Is the row part of the selection (a commit, or the commit of "Changes in this commit")? */
 function isSelected(selection: HistorySelection, key: string): boolean {
@@ -66,12 +67,49 @@ function HistoryRows({ history }: { readonly history: GitHistory }) {
   );
 }
 
+/**
+ * **Refresh** (stage #3742, decision 5): only while the repository is connected; a forced reload,
+ * disabled while one runs. It lives in the window's header (`HistoryHeaderActions`).
+ */
+export function HistoryRefreshButton({ history }: { readonly history: GitHistory }) {
+  if (history.connection.value.status !== 'ready') return null;
+  return (
+    <IconButton
+      icon="refresh"
+      label={t('history.refresh')}
+      disabled={history.refreshing.value}
+      data-history-refresh
+      onClick={() => void history.refresh({ force: true })}
+    />
+  );
+}
+
 export function HistoryWindow({ history }: { readonly history: GitHistory }) {
   const state = history.connection.value;
-  // The first time the window opens: looks for the repository (the project folder, then the
-  // connected folder). It never opens a picker by itself.
+  // The window opens: `idle` looks for the repository (the project folder, then the connected
+  // folder; it never opens a picker by itself) and `ready` checks it against the disk. While it is
+  // mounted, the browser window coming back also checks it (stage #3742, decision 4).
   useEffect(() => {
-    if (history.connection.peek().status === 'idle') void history.connect();
+    const status = history.connection.peek().status;
+    if (status === 'idle') void history.connect();
+    else if (status === 'ready') void history.refresh();
+    // Coming back to the window fires `focus` and `visibilitychange` together: one refresh.
+    let last = 0;
+    const onReturn = (): void => {
+      const now = Date.now();
+      if (now - last < RETURN_DEBOUNCE_MS) return;
+      last = now;
+      if (history.connection.peek().status === 'ready') void history.refresh();
+    };
+    const onVisible = (): void => {
+      if (document.visibilityState === 'visible') onReturn();
+    };
+    window.addEventListener('focus', onReturn);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.removeEventListener('focus', onReturn);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   }, [history]);
   const ready = state.status === 'ready';
   return (

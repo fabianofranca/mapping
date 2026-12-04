@@ -794,3 +794,70 @@ describe('readSmallBlob', () => {
     expect(reader.stats.cacheBytes).toBe(0);
   });
 });
+
+describe('stamp', () => {
+  async function opened() {
+    const repo = newRepo();
+    seed(repo);
+    const memory = await repo.toMemory();
+    return { repo, memory, reader: await open(memory) };
+  }
+
+  it('is the same while nothing changes, and reading objects does not change it', async () => {
+    const { repo, reader } = await opened();
+    const before = await reader.stamp();
+    expect(await reader.stamp()).toBe(before);
+    const { hash } = await reader.readHead();
+    await reader.readCommit(hash as string);
+    await reader.readObject(hash as string);
+    expect(await reader.stamp()).toBe(before);
+    expect(repo.git('status', '--short')).toBe('');
+  });
+
+  it('changes after a new commit', async () => {
+    const { repo, memory, reader } = await opened();
+    const before = await reader.stamp();
+    repo.commit('One more', { 'projeto/mapping.json': '{"schemaVersion":1,"y":2}\n' });
+    await repo.syncInto(memory);
+    expect(await reader.stamp()).not.toBe(before);
+  });
+
+  it('changes after a branch switch', async () => {
+    const { repo, memory, reader } = await opened();
+    repo.git('branch', 'other', 'HEAD~2');
+    await repo.syncInto(memory);
+    const before = await reader.stamp();
+    repo.git('checkout', '-q', 'other');
+    await repo.syncInto(memory);
+    expect(await reader.stamp()).not.toBe(before);
+  });
+
+  it('changes after git gc, which packs the objects and the refs', async () => {
+    const { repo, memory, reader } = await opened();
+    const before = await reader.stamp();
+    repo.gc();
+    await repo.syncInto(memory);
+    expect(await reader.stamp()).not.toBe(before);
+  });
+
+  it('changes after git pack-refs even though HEAD resolves to the same commit', async () => {
+    const { repo, memory, reader } = await opened();
+    const before = await reader.stamp();
+    repo.git('pack-refs', '--all', '--prune');
+    await repo.syncInto(memory);
+    expect(await reader.stamp()).not.toBe(before);
+  });
+
+  it('reads the hash HEAD resolves to fresh, not from the memoized packed-refs', async () => {
+    const repo = newRepo();
+    seed(repo);
+    repo.git('pack-refs', '--all', '--prune');
+    const memory = await repo.toMemory();
+    const reader = await open(memory);
+    await reader.readHead(); // memoizes packed-refs
+    const before = await reader.stamp();
+    repo.commit('After pack', { 'projeto/mapping.json': '{"schemaVersion":1,"z":3}\n' });
+    await repo.syncInto(memory);
+    expect(await reader.stamp()).not.toBe(before);
+  });
+});

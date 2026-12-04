@@ -2,7 +2,7 @@
 
 ## Adicionado
 
-- Records opened with the epic; each phase adds its own item.
+- The History window follows the repository: a new commit, a branch switch or a `git gc` repack is picked up when the window opens, when the browser window regains focus and on the new **Refresh** button in the window header, without closing the open view. The error state now offers **Try again**.
 
 ## Alterado
 
