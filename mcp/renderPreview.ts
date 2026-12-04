@@ -44,7 +44,13 @@ import {
   type PackageImageLocator,
   type ProjectLocation,
 } from './projects';
-import { broughtFontSpecs, buildPreviewFonts, type FontReader } from './previewFonts';
+import {
+  broughtFontSpecs,
+  buildPreviewFonts,
+  carriedPackageDirs,
+  inCarriedPackage,
+  type FontReader,
+} from './previewFonts';
 import { revisionReserve, toToolError } from './proposalRevise';
 import { newProposalReserveAt } from './proposalStore';
 import { resolveProposal, type ResolvedProposal } from './proposalRefs';
@@ -193,9 +199,12 @@ function fontReaderOf(
   packageFiles: ReadonlyMap<string, Uint8Array>,
   mapped: ((path: string) => string) | undefined,
 ): FontReader {
+  const carried = carriedPackageDirs(packageFiles.keys());
   return async (path) => {
     const given = packageFiles.get(path);
     if (given !== undefined) return given.byteLength > MAX_FONT_BYTES ? null : given;
+    // A package the batch carries is read only from the batch: a font its new version dropped is not there.
+    if (inCarriedPackage(carried, path)) return null;
     for (const candidate of mapped === undefined ? [path] : [mapped(path), path]) {
       const real = await resolveProjectFile(roots, location.dir, candidate);
       if (real === null) continue;

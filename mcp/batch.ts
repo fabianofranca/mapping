@@ -167,7 +167,13 @@ import {
 } from './library';
 import { MAX_BASE64_LENGTH, MIME, detectFormat } from './image/formats';
 import { builtinFontBook, measurerFor, type FontBook } from './image/textMeasurer';
-import { buildPreviewFonts, declaresFonts, type FontReader } from './previewFonts';
+import {
+  buildPreviewFonts,
+  carriedPackageDirs,
+  declaresFonts,
+  inCarriedPackage,
+  type FontReader,
+} from './previewFonts';
 import { prepareImage } from './imagePrepare';
 import { isBlindOperation } from './batchLayoutFlush';
 import { Refs } from './items';
@@ -812,6 +818,8 @@ class Batch {
   private readonly readFont: FontReader = async (path) => {
     const given = this.packageFiles.get(path);
     if (given !== undefined) return given.byteLength > MAX_FONT_BYTES ? null : given;
+    // A package the batch carries is read only from the batch: a font its new version dropped is not there.
+    if (inCarriedPackage(carriedPackageDirs(this.packageFiles.keys()), path)) return null;
     return (await this.io.readPackageBytes?.(path)) ?? null;
   };
 

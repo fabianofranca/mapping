@@ -188,6 +188,10 @@ beforeAll(async () => {
   copyPackage('pf400-v2', ROBOTO_400, (s) => {
     s.version = 2;
   });
+  // v2 still declares the font but its package no longer carries the file.
+  copyPackage('pf-dropped-v2', null, (s) => {
+    s.version = 2;
+  });
   copyPackage('pf-nofonts', ROBOTO_500, (s) => {
     delete s.fonts;
   });
@@ -279,6 +283,16 @@ describe('the batch measures with the fonts of the library it applies', () => {
       measured.width,
     );
     expect(result.fonts?.hasLibraryFonts).toBe(true);
+  });
+
+  it('(e2) a v2 whose package dropped a declared font file never measures with the old copy on disk', async () => {
+    const fallback = await prepare('withfont-tagged', [update('pf-dropped-v2')]);
+    const tag = fallback.result.before.markings.find((m) => m.rect.width > 0)!;
+    const reference = await prepare('nofonts-tagged', []);
+    // The tag is laid out with the built-in font, as in a project that never had the Roboto file.
+    expect(
+      fallback.result.project.markings.find((m) => m.id === tag.id)!.rect.width,
+    ).toBe(reference.result.project.markings.find((m) => m.rect.width > 0)!.rect.width);
   });
 
   it('(f) render_container with proposal + operations over a proposal that brings the library fits with its fonts', async () => {

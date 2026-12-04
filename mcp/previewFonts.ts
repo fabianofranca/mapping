@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFile, realpath, stat } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { Project, ProjectSpecialization } from '../src/model';
+import { packageDirOf, type Project, type ProjectSpecialization } from '../src/model';
 import { resolvePath, type LoadedFont } from '../src/model/components/library';
 import { MAX_FONT_BYTES } from './projects';
 import { createFontBook, type FontBook } from './image/textMeasurer';
@@ -176,4 +176,24 @@ export async function readProjectBytes(
   } catch {
     return null;
   }
+}
+
+/**
+ * The package folders the batch carries (`specs/<name>`), from the final paths of its package files: a font of one
+ * of them is read only from the batch, never from the older copy of the folder on disk, so a font file that a new
+ * version dropped is not measured (the same rule as the package images of the preview).
+ */
+export function carriedPackageDirs(paths: Iterable<string>): ReadonlySet<string> {
+  const dirs = new Set<string>();
+  for (const path of paths) {
+    const dir = packageDirOf(path);
+    if (dir !== null) dirs.add(dir);
+  }
+  return dirs;
+}
+
+/** Whether `path` is inside one of the carried package folders. */
+export function inCarriedPackage(dirs: ReadonlySet<string>, path: string): boolean {
+  const dir = packageDirOf(path);
+  return dir !== null && dirs.has(dir);
 }
