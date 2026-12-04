@@ -2,7 +2,14 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { imageCanvasRect, rectsOverlap, type ProjectContainer } from '../../src/model';
+import {
+  imageCanvasRect,
+  rectsOverlap,
+  serialize,
+  type Project,
+  type ProjectContainer,
+  type Rect,
+} from '../../src/model';
 import { Roots } from '../../mcp/paths';
 import { openPreview } from '../../mcp/renderPreview';
 import {
@@ -237,5 +244,179 @@ describe('an open proposal that creates a page and a container on it (#3004)', (
     for (const item of [other, open]) {
       ok(await mcp.call('withdraw_proposal', { ref: item.proposal.ref }));
     }
+  });
+});
+
+// Stage #3283 (PE2, decisions 6 and 7): the reserve of an open proposal that replaces a container
+// reads the space the replaced container holds from the project on disk now, and an `images-overlap`
+// it causes names the creation, never a `<id>~<n>` piece.
+describe('the reserve of an open proposal that replaces a container (#3283)', () => {
+  interface Replacement {
+    dir: string;
+    project: string;
+    /** The replaced container (on disk) and its canvas rectangle. */
+    a: ProjectContainer;
+    aRect: Rect;
+    /** The creation (the proposal's `to`) and its canvas rectangle. */
+    bId: string;
+    bRect: Rect;
+  }
+
+  interface Planned {
+    valid: boolean;
+    invariantIssues?: string[];
+    errors?: { code: string; detail?: string }[];
+  }
+
+  /** P1 deletes A (360×800, on disk) and creates B (1440×1400) centered on it: B's stand-in is split in pieces. */
+  async function openReplacement(path: string): Promise<Replacement> {
+    ok(await mcp.call('create_project', { path, name: path }));
+    const dir = join(root, path);
+    const first = await propose(mcp, path, [
+      { op: 'add_container', name: 'A', width: 360, height: 800, background: '#FFFFFF' },
+    ]);
+    acceptAllAndApply(dir, first.proposal.id);
+    const a = readProject(dir).containers.find((c) => c.name === 'A')!;
+    const aRect = imageCanvasRect(a, a.placement);
+    const swap = await propose(mcp, path, [
+      { op: 'delete_container', container: first.created[0]!.ref },
+      {
+        op: 'add_container',
+        name: 'B',
+        width: 1440,
+        height: 1400,
+        background: '#FFFFFF',
+        as: '$b',
+      },
+      // A new container's scale fits it in about 1000 canvas units: scale 1 makes B larger than A.
+      {
+        op: 'update_container',
+        container: '$b',
+        x: aRect.x + aRect.width / 2 - 720,
+        y: aRect.y + aRect.height / 2 - 700,
+        scale: 1,
+      },
+    ]);
+    const created = readProposal(dir, swap.proposal.id).changes.find(
+      (c) => c.entity === 'image' && c.kind === 'create',
+    )!.to as unknown as ProjectContainer;
+    return {
+      dir,
+      project: path,
+      a,
+      aRect,
+      bId: created.id,
+      bRect: imageCanvasRect(created, created.placement),
+    };
+  }
+
+  /** What another applied proposal would do: rewrite `mapping.json` with `revision + 1`. */
+  function rewriteDisk(dir: string, edit: (project: Project) => Project): void {
+    const project = readProject(dir);
+    writeFileSync(
+      join(dir, 'mapping.json'),
+      serialize({ ...edit(project), revision: project.revision + 1 }),
+    );
+  }
+
+  /** A new 50×50 container moved onto the canvas point (`x`, `y`). */
+  const placeAt = (x: number, y: number): unknown[] => [
+    { op: 'add_container', width: 50, height: 50, background: '#FFFFFF', as: '$d' },
+    { op: 'update_container', container: '$d', x, y, scale: 1 },
+  ];
+
+  const planOn = async (project: string, operations: unknown[]): Promise<Planned> =>
+    ok(await mcp.call<Planned>('plan_changes', { project, operations }));
+
+  /** How a reference to the container starts (`mapping://<project>/i/<code>`): the id without dashes, 8 characters or more. */
+  const compact = (id: string): string => id.replaceAll('-', '').slice(0, 8);
+
+  /** Everything a refusal says: the details of the failed operations and the invariant issues. */
+  const said = (planned: Planned): string =>
+    [
+      ...(planned.errors ?? []).map((e) => e.detail ?? ''),
+      ...(planned.invariantIssues ?? []),
+    ].join('\n');
+
+  it('an operation that lands on a piece names the creation, never `<id>~<n>`', async () => {
+    const r = await openReplacement('piece-error');
+    const planned = await planOn(
+      r.project,
+      placeAt(r.bRect.x + 10, r.aRect.y + r.aRect.height + 10),
+    );
+    expect(planned.valid).toBe(false);
+    expect(planned.errors?.[0]?.code).toBe('image-overlap');
+    expect(said(planned)).toContain(`/i/${compact(r.bId)}`);
+    expect(said(planned)).not.toContain('~');
+  });
+
+  describe('the space the replaced container frees is read from the disk', () => {
+    const moveA = (r: Replacement, dx: number) =>
+      rewriteDisk(r.dir, (p) => ({
+        ...p,
+        containers: p.containers.map((c) =>
+          c.id === r.a.id
+            ? { ...c, placement: { ...c.placement, x: c.placement.x + dx } }
+            : c,
+        ),
+      }));
+
+    it('A moved away from B: its old spot is B again, and a container planned on it is refused', async () => {
+      const r = await openReplacement('disk-away');
+      moveA(r, 3000);
+      const onOldSpot = await planOn(r.project, placeAt(r.aRect.x + 10, r.aRect.y + 10));
+      expect(onOldSpot.valid).toBe(false);
+      expect(onOldSpot.errors?.[0]?.code).toBe('image-overlap');
+      expect(said(onOldSpot)).toContain(`/i/${compact(r.bId)}`);
+      expect(said(onOldSpot)).not.toContain('~');
+    });
+
+    it('A moved to another spot inside B: B holds the old spot, and A is not overlapped', async () => {
+      const r = await openReplacement('disk-inside');
+      moveA(r, 400);
+      const addPage = await planOn(r.project, [{ op: 'add_page', name: 'Extra' }]);
+      expect(addPage.invariantIssues).toBeUndefined();
+      expect(addPage.valid).toBe(true);
+      const onOldSpot = await planOn(r.project, placeAt(r.aRect.x + 10, r.aRect.y + 10));
+      expect(said(onOldSpot)).toContain(`/i/${compact(r.bId)}`);
+    });
+
+    it('A gone from the disk: B holds its whole rectangle', async () => {
+      const r = await openReplacement('disk-gone');
+      rewriteDisk(r.dir, (p) => ({
+        ...p,
+        containers: p.containers.filter((c) => c.id !== r.a.id),
+      }));
+      const onOldSpot = await planOn(r.project, placeAt(r.aRect.x + 10, r.aRect.y + 10));
+      expect(onOldSpot.valid).toBe(false);
+      expect(said(onOldSpot)).toContain(`/i/${compact(r.bId)}`);
+      expect(said(onOldSpot)).not.toContain('~');
+    });
+  });
+
+  it('a creation already on disk (its id is a container of the base) holds no piece', async () => {
+    const r = await openReplacement('on-disk');
+    // The creation's id exists on disk, small and beside A (where the right piece of its stand-in would be).
+    rewriteDisk(r.dir, (p) => ({
+      ...p,
+      containers: [
+        ...p.containers,
+        {
+          ...r.a,
+          id: r.bId,
+          name: 'B',
+          width: 100,
+          height: 100,
+          placement: {
+            x: r.aRect.x + r.aRect.width + 20,
+            y: r.aRect.y + 20,
+            scale: 1,
+          },
+        },
+      ],
+    }));
+    const planned = await planOn(r.project, [{ op: 'add_page', name: 'Extra' }]);
+    expect(planned.invariantIssues).toBeUndefined();
+    expect(planned.valid).toBe(true);
   });
 });

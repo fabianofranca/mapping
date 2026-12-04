@@ -30,7 +30,8 @@ import { describe, expect, it } from 'vitest';
 // SM4 of #3585 (merge of main into the epic of #3585) raised it by 4,000 (258,000 -> 262,000): R78 (from the epic) and R79 (from main) did not fit with R85 in block 7 or together in block 3; R79 moved to block 2, the roomiest, which measures about 260 thousand with it.
 // SM2 of #3088 (merge of main into the epic of #3088): R88 (from the epic, about 36 thousand characters) did not fit in blocks 2, 3, 4, 5 or 8 after main grew them; it went to block 7 and R85 moved to block 5, the roomiest.
 // PF4 of #2966 raised the ceiling by 3,000 (262,000 -> 265,000): R37.31 to R37.33 (3 steps, the fit with the package's fonts and the package images of a batch and of a proposal) took block 6 to 264,848.
-const MAX_BLOCK_GUIDE_CHARS = 265_000;
+// PE2 of #3283 raised the ceiling by 7,000 (265,000 -> 272,000): R37.34 to R37.37 (4 steps, the reserve of a replaced container read from the disk, `ambiguous-path` and the preview's `project-mismatch`) took block 6 to 270,740; R37 (about 39 thousand characters) fits no other block (the roomiest, block 3, measures 255,790).
+const MAX_BLOCK_GUIDE_CHARS = 272_000;
 
 /**
  * Stage #1533 (TE1, decisions 3 and 5): the limit above measures what the tester reads, the block's guide without the

@@ -4,7 +4,6 @@ import {
   reviseProposal,
   type Change,
   type Proposal,
-  type ProjectContainer,
   type ReviseError,
 } from '../src/model';
 import { batchReport, createdRefs, prepareBatch, readMapping, sha256 } from './changes';
@@ -20,6 +19,7 @@ import {
   reservedImages,
   reviseStored,
   type RevisionPlan,
+  type ReservedCreation,
   type RevisionStop,
   type StoredProposal,
 } from './proposalStore';
@@ -121,7 +121,7 @@ async function reservedFor(
 function reservedSpaceFor(
   proposalId: string,
   stored: readonly StoredProposal[],
-): ProjectContainer[] {
+): ReservedCreation[] {
   return stored
     .filter((s) => s.id !== proposalId)
     .flatMap((s) => reservedContainers(s.proposal));
@@ -138,7 +138,7 @@ export async function revisionReserve(
   proposalId: string,
 ): Promise<{
   readonly reservedImages: Set<string>;
-  readonly reservedContainers: ProjectContainer[];
+  readonly reservedContainers: ReservedCreation[];
 }> {
   const { proposals } = await listStored(roots, location);
   return {
