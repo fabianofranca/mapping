@@ -85,7 +85,10 @@ const dotted = (segments: readonly string[]): string => segments.join('.');
 /** Is the object a group with nothing in it but a `$type` (a token that lost its `$value`)? */
 function lostValue(node: Json): boolean {
   const keys = Object.keys(node);
-  return typeof node.$type === 'string' && keys.every((key) => key === '$type' || key === '$description');
+  return (
+    typeof node.$type === 'string' &&
+    keys.every((key) => key === '$type' || key === '$description')
+  );
 }
 
 /** The group or token a member is; an invalid member is the document's problem. */
@@ -136,7 +139,8 @@ function ownMembers(
   const members = new Map<string, GroupNode | TokenNode>();
   for (const [key, member] of Object.entries(raw)) {
     if (key === '$root') {
-      if (!isToken(member)) throw new DtcgProblem(dotted(path), 'has a $root with no $value');
+      if (!isToken(member))
+        throw new DtcgProblem(dotted(path), 'has a $root with no $value');
       members.set(key, tokenNode(member, type));
     } else if (!key.startsWith('$')) {
       const at = [...path, key];
@@ -183,7 +187,8 @@ function extendedGroup(
   };
   const target = referenceSegments(raw.$extends);
   const node = target === undefined ? undefined : nodeAt(env.root, target);
-  if (target === undefined || node === undefined) return drop('the $extends does not point to a group');
+  if (target === undefined || node === undefined)
+    return drop('the $extends does not point to a group');
   const here = [...chain, dotted(path)];
   if (here.includes(dotted(target))) return drop('$extends makes a cycle');
   return resolveGroup(node, target, typeAt(env.root, target), here, env);
@@ -199,7 +204,10 @@ function resolveGroup(
 ): GroupNode {
   const members = ownMembers(raw, path, typeOf(raw, inherited), chain, env);
   const base = extendedGroup(raw, path, chain, env);
-  return { kind: 'group', members: base === undefined ? members : mergeMembers(base.members, members) };
+  return {
+    kind: 'group',
+    members: base === undefined ? members : mergeMembers(base.members, members),
+  };
 }
 
 // ---- tokens ----------------------------------------------------------------------------------------
@@ -226,7 +234,8 @@ function instanceOf(
     path,
     segments,
     key: segments[segments.length - 1] ?? '',
-    description: typeof node.raw.$description === 'string' ? node.raw.$description : undefined,
+    description:
+      typeof node.raw.$description === 'string' ? node.raw.$description : undefined,
     value: outcome.ok ? outcome.value : undefined,
     reason: outcome.ok ? undefined : outcome.reason,
   };
@@ -242,7 +251,11 @@ function flatten(
   for (const [key, member] of group.members) {
     const at = key === '$root' ? path : [...path, key];
     if (member.kind === 'group') flatten(member, at, env, out);
-    else if (at.length === 0) env.dropped.push({ path: '$root', reason: 'a $root outside any group has no name' });
+    else if (at.length === 0)
+      env.dropped.push({
+        path: '$root',
+        reason: 'a $root outside any group has no name',
+      });
     else out.tokens.push(instanceOf(member, at, env, out));
   }
 }
@@ -250,30 +263,45 @@ function flatten(
 // ---- what is ignored ---------------------------------------------------------------------------------
 
 /** Counts `$extensions`, `$deprecated` and the descriptions of groups, in the groups and tokens (not in values). */
-function countIgnored(node: Json, counts: { -readonly [K in keyof IgnoredCounts]: number }): void {
+function countIgnored(
+  node: Json,
+  counts: { -readonly [K in keyof IgnoredCounts]: number },
+): void {
   if ('$extensions' in node) counts.$extensions += 1;
   if ('$deprecated' in node) counts.$deprecated += 1;
-  if (!isToken(node) && typeof node.$description === 'string') counts.groupDescriptions += 1;
-  if (isToken(node)) return;
+  if ('$value' in node) return;
+  if (typeof node.$description === 'string') counts.groupDescriptions += 1;
   for (const [key, member] of Object.entries(node)) {
-    if ((key === '$root' || !key.startsWith('$')) && isObject(member)) countIgnored(member, counts);
+    if ((key === '$root' || !key.startsWith('$')) && isObject(member))
+      countIgnored(member, counts);
   }
 }
 
 /** The tokens of a DTCG document, or the path and message of the first problem that makes it invalid. */
 export function readDocument(content: unknown): ReadResult {
   if (!isObject(content) || isToken(content)) {
-    return { ok: false, path: '', message: 'the document is not a DTCG object (a group of tokens)' };
+    return {
+      ok: false,
+      path: '',
+      message: 'the document is not a DTCG object (a group of tokens)',
+    };
   }
   const env: Env = { root: content, dropped: [] };
   const out: Collected = { tokens: [], notes: [] };
   try {
     flatten(resolveGroup(content, [], undefined, [], env), [], env, out);
   } catch (error) {
-    if (error instanceof DtcgProblem) return { ok: false, path: error.path, message: `${error.path} ${error.message}` };
+    if (error instanceof DtcgProblem)
+      return { ok: false, path: error.path, message: `${error.path} ${error.message}` };
     throw error;
   }
   const ignored = { $extensions: 0, $deprecated: 0, groupDescriptions: 0 };
   countIgnored(content, ignored);
-  return { ok: true, tokens: out.tokens, dropped: env.dropped, notes: out.notes, ignored };
+  return {
+    ok: true,
+    tokens: out.tokens,
+    dropped: env.dropped,
+    notes: out.notes,
+    ignored,
+  };
 }

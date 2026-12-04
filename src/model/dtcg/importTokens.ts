@@ -86,7 +86,8 @@ function documentProblem(documents: readonly ImportDocument[]): string | undefin
     if (!TOKEN_NAME_PATTERN.test(axis) || !TOKEN_NAME_PATTERN.test(entry)) {
       return `${label}: the axis and the entry are names like [a-z0-9][a-z0-9-]*`;
     }
-    if (seen.has(`${axis}/${entry}`)) return `${label}: the entry ${entry} of the axis ${axis} has another document`;
+    if (seen.has(`${axis}/${entry}`))
+      return `${label}: the entry ${entry} of the axis ${axis} has another document`;
     seen.add(`${axis}/${entry}`);
   }
   return undefined;
@@ -192,10 +193,14 @@ function entryValues(
 ): { values: Resolved['values']; missing: string | undefined; silent: boolean } {
   const values: { entry: string | undefined; value: Converted }[] = [];
   for (const entry of entries) {
-    const own = tokens.find((t) => t.document.axis === axis && t.document.entry === entry);
-    if (own?.value !== undefined && base !== undefined) overridden.push({ path, by: own.document.label });
+    const own = tokens.find(
+      (t) => t.document.axis === axis && t.document.entry === entry,
+    );
+    if (own?.value !== undefined && base !== undefined)
+      overridden.push({ path, by: own.document.label });
     const value = own?.value ?? base;
-    if (value === undefined) return { values, missing: entry, silent: own?.reason !== undefined };
+    if (value === undefined)
+      return { values, missing: entry, silent: own?.reason !== undefined };
     values.push({ entry, value });
   }
   return { values, missing: undefined, silent: false };
@@ -216,6 +221,48 @@ function reportOtherAxes(
   if (others.size > 0) overridden.push({ path, by: `axis ${axis}` });
 }
 
+type Made = { values: Resolved['values']; missing: string | undefined; silent: boolean };
+
+/** The values of a token: the base's alone, or one per entry of the chosen axis. */
+function madeValues(
+  path: string,
+  tokens: readonly Located[],
+  axes: ReadonlyMap<string, readonly string[]>,
+  axis: string | undefined,
+  base: Converted | undefined,
+  overridden: { path: string; by: string }[],
+): Made {
+  if (axis === undefined) {
+    const values = base === undefined ? [] : [{ entry: undefined, value: base }];
+    return { values, missing: undefined, silent: false };
+  }
+  reportOtherAxes(path, tokens, axis, overridden);
+  return entryValues(path, tokens, axis, axes.get(axis) ?? [], base, overridden);
+}
+
+/** The token with its name parts, description and group, from the first document that has it. */
+function resolvedOf(
+  path: string,
+  tokens: readonly Located[],
+  first: Located,
+  axis: string | undefined,
+  values: Resolved['values'],
+): Resolved {
+  const parent = first.segments.slice(0, -1);
+  const description = tokens.find(
+    (t) => isOk(t) && t.description !== undefined,
+  )?.description;
+  return {
+    path,
+    key: first.key,
+    segments: first.segments,
+    description,
+    group: parent.length === 0 ? undefined : pathName(parent),
+    axis,
+    values,
+  };
+}
+
 function putToken(
   path: string,
   tokens: readonly Located[],
@@ -226,34 +273,17 @@ function putToken(
   const axis = chosenAxis(tokens, axes);
   const first = tokens.find(isOk) ?? tokens[0];
   if (first === undefined) return { resolved: undefined, dropped: undefined, overridden };
-  const entries = axis === undefined ? undefined : (axes.get(axis) ?? []);
-  if (axis !== undefined) reportOtherAxes(path, tokens, axis, overridden);
-  const made =
-    axis === undefined || entries === undefined
-      ? { values: base === undefined ? [] : [{ entry: undefined, value: base }], missing: undefined, silent: false }
-      : entryValues(path, tokens, axis, entries, base, overridden);
-  if (made.values.length === 0 && made.missing === undefined) {
-    return { resolved: undefined, dropped: undefined, overridden };
-  }
+  const made = madeValues(path, tokens, axes, axis, base, overridden);
   if (made.missing !== undefined) {
-    const dropped = made.silent ? undefined : { path, reason: `missing in entry ${made.missing}` };
+    const dropped = made.silent
+      ? undefined
+      : { path, reason: `missing in entry ${made.missing}` };
     return { resolved: undefined, dropped, overridden };
   }
-  const parent = first.segments.slice(0, -1);
-  const description = tokens.find((t) => isOk(t) && t.description !== undefined)?.description;
-  return {
-    resolved: {
-      path,
-      key: first.key,
-      segments: first.segments,
-      description,
-      group: parent.length === 0 ? undefined : pathName(parent),
-      axis,
-      values: made.values,
-    },
-    dropped: undefined,
-    overridden,
-  };
+  if (made.values.length === 0)
+    return { resolved: undefined, dropped: undefined, overridden };
+  const resolved = resolvedOf(path, tokens, first, axis, made.values);
+  return { resolved, dropped: undefined, overridden };
 }
 
 // ---- aliases -----------------------------------------------------------------------------------------
@@ -261,7 +291,11 @@ function putToken(
 /** The paths the aliases of a converted value name. */
 function aliasPaths(value: Converted): string[] {
   if (isAlias(value)) return [value.$alias];
-  return typeof value === 'object' ? Object.values(value).filter(isAlias).map((a) => a.$alias) : [];
+  return typeof value === 'object'
+    ? Object.values(value)
+        .filter(isAlias)
+        .map((a) => a.$alias)
+    : [];
 }
 
 /** Where an alias points: a token, or a field of a composite token (`a.b.fontSize` is `a.b` and `size`). */
@@ -332,7 +366,8 @@ function emitter(
     const name = names.get(target.token) as string;
     return { $token: target.field === undefined ? name : `${name}.${target.field}` };
   };
-  const scalar = (value: Scalar): unknown => (isAlias(value) ? alias(value.$alias) : value);
+  const scalar = (value: Scalar): unknown =>
+    isAlias(value) ? alias(value.$alias) : value;
   return (value) =>
     typeof value === 'object' && !isAlias(value)
       ? Object.fromEntries(Object.entries(value).map(([field, v]) => [field, scalar(v)]))
@@ -354,7 +389,10 @@ function valueOf(token: Resolved, emit: (value: Converted) => unknown): unknown 
   if (first === undefined) return undefined;
   const agree = written.every(({ json }) => stable(json) === stable(first.json));
   if (token.axis === undefined || agree) return first.json;
-  return { $axis: token.axis, ...Object.fromEntries(written.map(({ entry, json }) => [entry as string, json])) };
+  return {
+    $axis: token.axis,
+    ...Object.fromEntries(written.map(({ entry, json }) => [entry as string, json])),
+  };
 }
 
 /** The entry of `values`: the value, with a wrapper when it has a description or a group. */
@@ -373,7 +411,8 @@ function entryOf(token: Resolved, emit: (value: Converted) => unknown): unknown 
 /** The tokens of each path, in the order the paths first appear. */
 function groupByPath(located: readonly Located[]): Map<string, Located[]> {
   const byPath = new Map<string, Located[]>();
-  for (const token of located) byPath.set(token.path, [...(byPath.get(token.path) ?? []), token]);
+  for (const token of located)
+    byPath.set(token.path, [...(byPath.get(token.path) ?? []), token]);
   return byPath;
 }
 
@@ -424,7 +463,9 @@ export function importTokens(
   }
   const merged = mergeTokens(current, plan.plan, candidates);
   if (!merged.ok) return invalidArguments(merged.message);
-  const finalNames = new Map([...merged.imported].map(([name, { path }]) => [path, name]));
+  const finalNames = new Map(
+    [...merged.imported].map(([name, { path }]) => [path, name]),
+  );
   return {
     ok: true,
     tokens: merged.tokens,

@@ -136,8 +136,12 @@ const SHADOW_FIELDS: Readonly<Record<string, FieldRule>> = {
 
 /** The DTCG name of each field of a composite the format has (to read `{a.b.fontSize}` as `a-b.size`). */
 export const COMPOSITE_FIELD_NAMES: Readonly<Record<string, string>> = {
-  ...Object.fromEntries(Object.entries(FONT_FIELDS).map(([dtcg, rule]) => [dtcg, rule.field])),
-  ...Object.fromEntries(Object.entries(SHADOW_FIELDS).map(([dtcg, rule]) => [dtcg, rule.field])),
+  ...Object.fromEntries(
+    Object.entries(FONT_FIELDS).map(([dtcg, rule]) => [dtcg, rule.field]),
+  ),
+  ...Object.fromEntries(
+    Object.entries(SHADOW_FIELDS).map(([dtcg, rule]) => [dtcg, rule.field]),
+  ),
 };
 
 /** One field of a composite: an alias stays a marker, anything else is read by the rule. */
@@ -187,7 +191,8 @@ function typography(raw: unknown, ctx: ConvertContext): Outcome {
   if (!isObject(raw)) return fail('the typography is not an object');
   const read = readFields(raw, FONT_FIELDS, ctx);
   if ('reason' in read) return fail(read.reason);
-  if (Object.keys(read.fields).length === 0) return fail('the typography has no known field');
+  if (Object.keys(read.fields).length === 0)
+    return fail('the typography has no known field');
   reportExtras(raw, FONT_FIELDS, [], ctx, 'a font');
   return ok(read.fields);
 }
@@ -200,7 +205,11 @@ function shadow(raw: unknown, ctx: ConvertContext): Outcome {
   if (raw.inset === true) return fail('an inset shadow is not supported');
   const missing = SHADOW_REQUIRED.find((name) => raw[name] === undefined);
   if (missing !== undefined) return fail(`the shadow has no ${missing}`);
-  const read = readFields({ spread: { value: 0, unit: 'px' }, ...raw }, SHADOW_FIELDS, ctx);
+  const read = readFields(
+    { spread: { value: 0, unit: 'px' }, ...raw },
+    SHADOW_FIELDS,
+    ctx,
+  );
   if ('reason' in read) return fail(read.reason);
   reportExtras(raw, SHADOW_FIELDS, ['inset'], ctx, 'a shadow');
   return ok(read.fields);
@@ -237,7 +246,8 @@ export function convertToken(
   value: unknown,
   ctx: ConvertContext,
 ): Outcome {
-  if (type !== undefined && !has(READERS, type)) return fail(`type "${type}" is not supported`);
+  if (type !== undefined && !has(READERS, type))
+    return fail(`type "${type}" is not supported`);
   const alias = readAlias(value);
   if (alias !== undefined) {
     return 'path' in alias ? ok({ $alias: alias.path }) : fail(alias.reason);

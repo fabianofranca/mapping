@@ -39,11 +39,16 @@ const isObject = (value: unknown): value is Json =>
 // ---- building ----------------------------------------------------------------------------------------
 
 /** The library's values, read under `axes` when its `modes` were rewritten. */
-function currentValues(current: CurrentTokens | undefined, plan: AxisPlan): Record<string, unknown> {
+function currentValues(
+  current: CurrentTokens | undefined,
+  plan: AxisPlan,
+): Record<string, unknown> {
   const values = { ...(current?.values ?? {}) };
   if (!plan.rewritten || current?.modes === undefined) return values;
   const modes = current.modes;
-  return Object.fromEntries(Object.entries(values).map(([name, entry]) => [name, entryAsAxes(entry, modes)]));
+  return Object.fromEntries(
+    Object.entries(values).map(([name, entry]) => [name, entryAsAxes(entry, modes)]),
+  );
 }
 
 /** The result's `tokens`: the declared modes or axes, then the library's values with the import over them. */
@@ -82,7 +87,10 @@ function attribute(
 ): { bad: Map<string, string> } | { outside: Issue } {
   const bad = new Map<string, string>();
   for (const issue of issues) {
-    const name = issue.path[0] === 'tokens' && issue.path[1] === 'values' ? issue.path[2] : undefined;
+    const name =
+      issue.path[0] === 'tokens' && issue.path[1] === 'values'
+        ? issue.path[2]
+        : undefined;
     if (typeof name !== 'string' || !imported.has(name)) return { outside: issue };
     if (!bad.has(name)) bad.set(name, issue.message);
   }
@@ -93,7 +101,8 @@ function attribute(
 function referencesOf(value: unknown): string[] {
   if (Array.isArray(value)) return value.flatMap(referencesOf);
   if (!isObject(value)) return [];
-  const own = typeof value.$token === 'string' ? [value.$token.split('.')[0] as string] : [];
+  const own =
+    typeof value.$token === 'string' ? [value.$token.split('.')[0] as string] : [];
   return [...own, ...Object.values(value).flatMap(referencesOf)];
 }
 
@@ -129,7 +138,9 @@ function dropDangling(state: State, gone: ReadonlyMap<string, string>): void {
   while (changed) {
     changed = false;
     for (const [name, { entry }] of [...state.imported]) {
-      const target = referencesOf(entry).find((ref) => gone.has(ref) && !exists(state, ref));
+      const target = referencesOf(entry).find(
+        (ref) => gone.has(ref) && !exists(state, ref),
+      );
       if (target === undefined) continue;
       gone = new Map(gone).set(name, state.imported.get(name)?.path ?? name);
       drop(state, name, `alias to a dropped token: ${gone.get(target)}`);
@@ -164,7 +175,10 @@ export function mergeTokens(
     const result = round(state);
     if ('outside' in result) {
       const { path, message } = result.outside;
-      return { ok: false, message: `the import breaks a token the library already has (${path.join('.')}): ${message}` };
+      return {
+        ok: false,
+        message: `the import breaks a token the library already has (${path.join('.')}): ${message}`,
+      };
     }
     if (!result.more) return finish(state);
   }

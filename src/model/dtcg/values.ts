@@ -45,7 +45,9 @@ const channel = (value: unknown): number | undefined =>
   typeof value === 'number' && Number.isFinite(value) ? value : undefined;
 
 /** The sRGB components of a 2025.10 color object (`[r, g, b]`, 0 to 1), when it has them. */
-function srgbComponents(raw: Record<string, unknown>): [number, number, number] | undefined {
+function srgbComponents(
+  raw: Record<string, unknown>,
+): [number, number, number] | undefined {
   if (raw.colorSpace !== 'srgb' || !Array.isArray(raw.components)) return undefined;
   const [r, g, b] = (raw.components as unknown[]).map(channel);
   return r === undefined || g === undefined || b === undefined ? undefined : [r, g, b];
@@ -65,7 +67,9 @@ function objectColor(raw: Record<string, unknown>): Conversion<string> {
 /** A DTCG color (the 2025.10 object or a draft string) as `#rrggbb` or `#rrggbbaa`. */
 export function colorFromDtcg(value: unknown): Conversion<string> {
   if (typeof value === 'string') return draftColor(value);
-  return isObject(value) ? objectColor(value) : fail('the color is not a string or an object');
+  return isObject(value)
+    ? objectColor(value)
+    : fail('the color is not a string or an object');
 }
 
 /** A literal color of the format as a 2025.10 `srgb` object (with its `hex`); `undefined` if it is not a color. */
@@ -101,7 +105,8 @@ function pixels(value: unknown, unit: unknown): Conversion<number> {
 export function dimensionFromDtcg(value: unknown): Conversion<number> {
   if (isObject(value)) return pixels(value.value, value.unit);
   const match = typeof value === 'string' ? DIMENSION_TEXT.exec(value.trim()) : null;
-  if (match === null) return fail('the dimension is not a { value, unit } object or a text like 16px');
+  if (match === null)
+    return fail('the dimension is not a { value, unit } object or a text like 16px');
   return pixels(Number(match[1]), match[2]);
 }
 
@@ -143,11 +148,21 @@ export const WEIGHT_NAMES: Readonly<Record<string, number>> = {
 /** A DTCG font weight (a number from 1 to 1000 or a name of the table) as a number. */
 export function weightFromDtcg(value: unknown): Conversion<number> {
   if (typeof value === 'number') {
-    return value >= 1 && value <= 1000 ? ok(value) : fail(`font weight ${value} is not from 1 to 1000`);
+    return value >= 1 && value <= 1000
+      ? ok(value)
+      : fail(`font weight ${value} is not from 1 to 1000`);
   }
-  const name = typeof value === 'string' ? value.trim().toLowerCase().replace(/[\s_]+/g, '-') : '';
+  const name =
+    typeof value === 'string'
+      ? value
+          .trim()
+          .toLowerCase()
+          .replace(/[\s_]+/g, '-')
+      : '';
   const weight = WEIGHT_NAMES[name];
-  return weight === undefined ? fail('the font weight is not a number or a known name') : ok(weight);
+  return weight === undefined
+    ? fail('the font weight is not a number or a known name')
+    : ok(weight);
 }
 
 /** A weight of the format as a DTCG font weight: the number itself (every name of the table is a number). */

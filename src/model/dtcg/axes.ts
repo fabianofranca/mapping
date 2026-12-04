@@ -27,7 +27,9 @@ export type AxisPlanResult =
   | { readonly ok: true; readonly plan: AxisPlan }
   | { readonly ok: false; readonly message: string };
 
-function existingAxes(current: CurrentTokens | undefined): Map<string, readonly string[]> {
+function existingAxes(
+  current: CurrentTokens | undefined,
+): Map<string, readonly string[]> {
   if (current?.modes !== undefined) return new Map([[MODE_AXIS, current.modes]]);
   return new Map(Object.entries(current?.axes ?? {}));
 }
@@ -65,7 +67,10 @@ export function planAxes(
   }
   const usesModes = current?.modes !== undefined;
   const rewritten = usesModes && added.length > 0;
-  return { ok: true, plan: { entries, declared: declaredOf(usesModes, entries, added), added, rewritten } };
+  return {
+    ok: true,
+    plan: { entries, declared: declaredOf(usesModes, entries, added), added, rewritten },
+  };
 }
 
 type Json = Record<string, unknown>;
@@ -76,9 +81,13 @@ const isObject = (value: unknown): value is Json =>
 /** A value of a `modes` library as the library reads it under `axes`: a per-mode object becomes `$axis: mode`. */
 function asAxisValue(value: unknown, modes: readonly string[]): unknown {
   if (!isObject(value) || '$token' in value) return value;
-  if ('$axis' in value) return mapFields(value, modes, (branch) => asAxisValue(branch, modes), ['$axis']);
+  if ('$axis' in value)
+    return mapFields(value, modes, (branch) => asAxisValue(branch, modes), ['$axis']);
   if (isPerModeValue(value, modes)) {
-    return { $axis: MODE_AXIS, ...mapFields(value, modes, (branch) => asAxisValue(branch, modes), []) };
+    return {
+      $axis: MODE_AXIS,
+      ...mapFields(value, modes, (branch) => asAxisValue(branch, modes), []),
+    };
   }
   return mapFields(value, modes, (field) => asAxisValue(field, modes), []);
 }
@@ -90,7 +99,10 @@ function mapFields(
   keep: readonly string[],
 ): Json {
   return Object.fromEntries(
-    Object.entries(object).map(([key, value]) => [key, keep.includes(key) ? value : map(value)]),
+    Object.entries(object).map(([key, value]) => [
+      key,
+      keep.includes(key) ? value : map(value),
+    ]),
   );
 }
 

@@ -5,11 +5,18 @@
     "$description": "Brand and state colors.",
     "brand": {
       "$root": {
-        "$value": { "colorSpace": "srgb", "components": [0.2, 0.4, 0.9], "alpha": 1, "hex": "#3366e6" },
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.2, 0.4, 0.9],
+          "alpha": 1,
+          "hex": "#3366e6"
+        },
         "$description": "The main brand color."
       },
       "accent": { "$value": "#ff8000" },
-      "veil": { "$value": { "colorSpace": "srgb", "components": [0, 0, 0], "alpha": 0.5 } },
+      "veil": {
+        "$value": { "colorSpace": "srgb", "components": [0, 0, 0], "alpha": 0.5 }
+      },
       "wide": { "$value": { "colorSpace": "display-p3", "components": [0.1, 0.8, 0.3] } },
       "onBrand": { "$value": "#ffffff" },
       "on-brand": { "$value": "#fafafa" }
@@ -75,8 +82,20 @@
     "stack": {
       "$type": "shadow",
       "$value": [
-        { "color": "#00000033", "offsetX": "0px", "offsetY": "1px", "blur": "2px", "spread": "0px" },
-        { "color": "#00000022", "offsetX": "0px", "offsetY": "4px", "blur": "8px", "spread": "0px" }
+        {
+          "color": "#00000033",
+          "offsetX": "0px",
+          "offsetY": "1px",
+          "blur": "2px",
+          "spread": "0px"
+        },
+        {
+          "color": "#00000022",
+          "offsetX": "0px",
+          "offsetY": "4px",
+          "blur": "8px",
+          "spread": "0px"
+        }
       ]
     },
     "sunken": {

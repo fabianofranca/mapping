@@ -30,11 +30,15 @@ const DARK: ImportDocument = {
   entry: 'dark',
 };
 
-function done(result: ImportResult): { tokens: Json; values: Json; report: ImportReport } {
+function done(result: ImportResult): {
+  tokens: Json;
+  values: Json;
+  report: ImportReport;
+} {
   if (!result.ok) throw new Error(`${result.code}: ${result.message}`);
   return {
-    tokens: result.tokens as Json,
-    values: result.tokens.values as Json,
+    tokens: result.tokens as unknown as Json,
+    values: result.tokens.values as unknown as Json,
     report: result.report,
   };
 }
@@ -79,7 +83,9 @@ describe('the base fixture alone, with no tokens in the library', () => {
   });
 
   it('converts families, weights and numbers (an inferred number included)', () => {
-    expect(valueOf(values, 'font-family-body')).toBe('"Lumen Sans", Helvetica, sans-serif');
+    expect(valueOf(values, 'font-family-body')).toBe(
+      '"Lumen Sans", Helvetica, sans-serif',
+    );
     expect(valueOf(values, 'code')).toBe('"Lumen Mono"');
     expect(valueOf(values, 'regular')).toBe(400);
     expect(valueOf(values, 'strong')).toBe(700);
@@ -217,7 +223,9 @@ describe('merging into the library', () => {
       values: { accent: '#000000', other: 7 },
     };
     const { tokens, values, report } = done(
-      importTokens(current, [doc({ color: { accent: { $type: 'color', $value: '#ff8000' } } })]),
+      importTokens(current, [
+        doc({ color: { accent: { $type: 'color', $value: '#ff8000' } } }),
+      ]),
     );
     expect(tokens.modes).toEqual(['light', 'dark']);
     expect(Object.keys(values)).toEqual(['accent', 'other']);
@@ -228,11 +236,10 @@ describe('merging into the library', () => {
   });
 
   it('refuses an axis the library declares with other entries', () => {
-    const result = importTokens({ axes: { theme: ['light', 'dark', 'sepia'] }, values: {} }, [
-      BASE,
-      LIGHT,
-      DARK,
-    ]);
+    const result = importTokens(
+      { axes: { theme: ['light', 'dark', 'sepia'] }, values: {} },
+      [BASE, LIGHT, DARK],
+    );
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(result.code).toBe('invalid-arguments');
@@ -255,14 +262,20 @@ describe('merging into the library', () => {
     };
     const { tokens, values, report } = done(
       importTokens(current, [
-        doc({ color: { $type: 'color', tone: { $value: '#101010' } } }, {
-          axis: 'contrast',
-          entry: 'standard',
-        }),
-        doc({ color: { $type: 'color', tone: { $value: '#000000' } } }, {
-          axis: 'contrast',
-          entry: 'high',
-        }),
+        doc(
+          { color: { $type: 'color', tone: { $value: '#101010' } } },
+          {
+            axis: 'contrast',
+            entry: 'standard',
+          },
+        ),
+        doc(
+          { color: { $type: 'color', tone: { $value: '#000000' } } },
+          {
+            axis: 'contrast',
+            entry: 'high',
+          },
+        ),
       ]),
     );
     expect(tokens.modes).toBeUndefined();
@@ -314,7 +327,10 @@ describe('axes from several documents', () => {
         { label: 'b2', content: number(4), axis: 'density', entry: 'roomy' },
       ]),
     );
-    expect(tokens.axes).toEqual({ theme: ['light', 'dark'], density: ['compact', 'roomy'] });
+    expect(tokens.axes).toEqual({
+      theme: ['light', 'dark'],
+      density: ['compact', 'roomy'],
+    });
     expect(valueOf(values, 'n')).toEqual({ $axis: 'theme', light: 1, dark: 2 });
     expect(report.overridden).toEqual([{ path: 'n', by: 'axis theme' }]);
   });
@@ -352,7 +368,9 @@ describe('the reader', () => {
   it('takes the type of the group, and the $type of the token over it', () => {
     const { values } = done(
       importTokens(undefined, [
-        doc({ g: { $type: 'color', a: { $value: '#fff' }, b: { $type: 'number', $value: 3 } } }),
+        doc({
+          g: { $type: 'color', a: { $value: '#fff' }, b: { $type: 'number', $value: 3 } },
+        }),
       ]),
     );
     expect(valueOf(values, 'a')).toBe('#ffffff');
@@ -453,9 +471,18 @@ describe('the reader', () => {
 
   it('uses the whole path for every name with names: "path"', () => {
     const { values, report } = done(
-      importTokens(undefined, [doc({ g: { $type: 'number', a: { $value: 1 } }, top: { $type: 'number', $value: 2 } })], {
-        names: 'path',
-      }),
+      importTokens(
+        undefined,
+        [
+          doc({
+            g: { $type: 'number', a: { $value: 1 } },
+            top: { $type: 'number', $value: 2 },
+          }),
+        ],
+        {
+          names: 'path',
+        },
+      ),
     );
     expect(Object.keys(values)).toEqual(['g-a', 'top']);
     expect(report.renamed).toEqual([{ path: 'g.a', name: 'g-a' }]);
