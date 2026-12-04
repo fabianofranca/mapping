@@ -110,11 +110,13 @@ export function isEmphasisField(key: string): boolean {
   return readsAs(key, 'field') !== undefined;
 }
 
-/** The one-word terms of every group that has `word` as a term, in table order, without repeats. */
+/** The one-word terms of every group (but the component kinds) that has `word` as a term, in table order, without repeats. */
 export function synonymsOf(word: string): string[] {
   const term = nameWords(word).join(' ') || singular(fold(word));
   const out = new Set<string>();
   for (const group of VOCABULARY) {
+    // The component kinds name types; they do not widen a question about the design rules.
+    if (group.kind === 'component') continue;
     if (!group.terms.some((t) => normalized(t).join(' ') === term)) continue;
     for (const t of group.terms) if (!t.includes(' ')) out.add(normalized(t).join(' '));
   }

@@ -300,3 +300,18 @@ describe('nameReading: one reading per name', () => {
     expect(readsAs('card', 'component')).toBe('card');
   });
 });
+
+describe('synonymsOf and the kind component', () => {
+  it('does not widen the design search with component terms', () => {
+    // The kind `component` is for naming types (`nameReading`); the search of the design rules
+    // (#3585) keeps the synonyms of the roles, emphasis, field and token groups only.
+    expect(synonymsOf('rule')).toEqual([]);
+    expect(synonymsOf('group')).toEqual([]);
+    expect(synonymsOf('select')).toEqual([]);
+    expect(synonymsOf('tag')).toEqual([]);
+    expect(synonymsOf('list')).toEqual([]);
+    // `text` is still a term of the token group `type`.
+    expect(synonymsOf('text')).not.toContain('copy');
+    expect(synonymsOf('text')).toContain('title');
+  });
+});
