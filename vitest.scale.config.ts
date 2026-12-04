@@ -1,6 +1,11 @@
 import { defineConfig } from 'vitest/config';
 import { drawingFontModules } from './pwa/fontModules.mjs';
-import { fontBytes, harfbuzzModule, wasmBytes } from './tests/support/mcpVitePlugins';
+import {
+  fontBytes,
+  harfbuzzModule,
+  referenceArchiveBytes,
+  wasmBytes,
+} from './tests/support/mcpVitePlugins';
 
 /**
  * Scale tests (#881): they prove that the large project grows linearly (n and 4n markings, ratio < 6×, n and 4n interleaved; the same helper and the same ceiling apply to the growth cases of `npm run test:perf`).
@@ -40,7 +45,7 @@ export default defineConfig({
       },
       {
         // The MCP read tools in process (createServer + InMemoryTransport), in Node.
-        plugins: [wasmBytes(), fontBytes(), harfbuzzModule()],
+        plugins: [wasmBytes(), fontBytes(), referenceArchiveBytes(), harfbuzzModule()],
         test: {
           name: 'scale-mcp',
           environment: 'node',

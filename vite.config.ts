@@ -8,7 +8,12 @@ import { contentSecurityPolicy, serviceWorker } from './pwa/buildPlugins';
 import { drawingFontModules } from './pwa/fontModules.mjs';
 import { tokensCss } from './pwa/tokensCss';
 import { resolveBuildId } from './src/utils/build';
-import { fontBytes, harfbuzzModule, wasmBytes } from './tests/support/mcpVitePlugins';
+import {
+  fontBytes,
+  harfbuzzModule,
+  referenceArchiveBytes,
+  wasmBytes,
+} from './tests/support/mcpVitePlugins';
 import TimedSequencer from './tests/support/timedSequencer';
 
 /** `VITE_CHANNEL=preview` in the build of the branch published at /preview/ (deploy.yml). */
@@ -123,7 +128,7 @@ export default defineConfig({
       },
       {
         // MCP batch budget, on its own and last (see `perfModelFiles`): the same environment as the `mcp` project.
-        plugins: [wasmBytes(), fontBytes(), harfbuzzModule()],
+        plugins: [wasmBytes(), fontBytes(), referenceArchiveBytes(), harfbuzzModule()],
         test: {
           name: 'perf-mcp',
           environment: 'node',
@@ -146,7 +151,7 @@ export default defineConfig({
         },
       },
       {
-        plugins: [wasmBytes(), fontBytes(), harfbuzzModule()],
+        plugins: [wasmBytes(), fontBytes(), referenceArchiveBytes(), harfbuzzModule()],
         // MCP server (stage 3a): also on pure Node.
         test: {
           name: 'mcp',
