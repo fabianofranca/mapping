@@ -278,7 +278,7 @@ describe('session paste and duplicate of containers', () => {
     const root = new MemoryDirectory('p');
     const { s, login } = await withTwoContainers(root);
     const snapshot = copySnapshot(project(), [ct(login)]);
-    s.store.readOnly.value = true;
+    s.store.load(project(), { readOnly: true });
 
     expect(await s.pasteItems(snapshot, canvasTarget())).toEqual({
       ok: false,

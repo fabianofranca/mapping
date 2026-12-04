@@ -119,7 +119,7 @@ describe('pasteItems', () => {
     const { store, actions } = setup(library());
     const snapshot = copySnapshot(current(store), [mk('O1')]);
     const before = current(store);
-    store.readOnly.value = true;
+    store.load(before, { readOnly: true });
 
     expect(
       actions.pasteItems(
