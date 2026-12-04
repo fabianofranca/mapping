@@ -1,4 +1,4 @@
-# Palette drag shows a component chip, not a Palette block — [Não lançado] (épico `epic/palette-drag-image`, PR #0, MCP unchanged, schema v29 unchanged)
+# Palette drag shows a component chip, not a Palette block — [Não lançado] (épico `epic/palette-drag-image`, PR #4078, MCP unchanged, schema v29 unchanged)
 
 ## Corrigido
 
