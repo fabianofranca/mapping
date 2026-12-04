@@ -5,8 +5,6 @@ import type { Spec } from './spec';
 // the operations always return a new project.
 
 export const SCHEMA_VERSION = 29;
-/** Longest `containers[].variantGroup` the file accepts (v26). */
-export const MAX_VARIANT_GROUP_LENGTH = 64;
 /** Drawing mode (v24): axis → entry of the specializations' `tokens` (the same shape as a token selection). */
 export type DrawingModeMap = TokenSelection;
 
@@ -133,8 +131,8 @@ export interface ProjectContainer {
   readonly classes?: Readonly<Record<string, string>> | null;
   /**
    * Variant group (v26): the containers with the same value are variants of each other (the same
-   * screen in another size). A non-empty string of at most `MAX_VARIANT_GROUP_LENGTH` characters; absent
-   * or `null` = no link, and `null` is never written. A group no other container shares is a group of
+   * screen in another size). A string of any length; absent, `null` or `""` = no link, and neither `null` nor
+   * `""` is ever written (the load reads them as absent). A group no other container shares is a group of
    * one: it is kept, gives no variant and is not an error.
    */
   readonly variantGroup?: string | null;

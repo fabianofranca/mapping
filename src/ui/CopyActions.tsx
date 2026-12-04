@@ -12,9 +12,13 @@ import {
   canCopyCrop,
   canCopyItems,
   copyCrop,
+  copyItemsToTab,
   copyReference,
+  menuCopyRefs,
   type ItemCopyTarget,
 } from '../app/itemClipboard';
+import { duplicateSelection, pasteBlockedKey, pasteTabCopy } from '../app/itemPaste';
+import type { PasteTarget } from '../model/pasteItems';
 import {
   exportMarkingIds,
   exportMarkingsImage,
@@ -147,6 +151,98 @@ export function ExportImageItem({
   );
 }
 
+/**
+ * "Paste": the tab's copy (never the system clipboard, so no permission prompt) on `target`. Hidden in View, disabled
+ * in read-only and review, and with the reason in `title` while there is nothing to paste here (decision 16).
+ */
+export function PasteMenuItem({
+  target,
+  close,
+}: {
+  /** Where to paste, read when the item is chosen; `undefined` pastes where the selection says. */
+  readonly target?: () => PasteTarget | undefined;
+  readonly close: () => void;
+}) {
+  const editor = useEditor();
+  if (!editor.ui.editing.value) return null;
+  const blocked = pasteBlockedKey(editor);
+  const disabled = blocked !== null || editor.store.locked.value;
+  return (
+    <Button
+      role="menuitem"
+      disabled={disabled}
+      title={blocked === null ? undefined : t(blocked)}
+      aria-keyshortcuts={ariaKeys(SHORTCUT_LABELS.paste)}
+      onClick={() => {
+        close();
+        void pasteTabCopy(editor, target?.());
+      }}
+    >
+      {t('copy.paste')}
+      <kbd class="kbd menu-shortcut" aria-hidden="true">
+        {SHORTCUT_LABELS.paste}
+      </kbd>
+    </Button>
+  );
+}
+
+/** The menu target's paste: the item itself, pasted where the selection rules say (decision 4). */
+function itemPasteTarget(
+  editor: ReturnType<typeof useEditor>,
+  target: ItemCopyTarget,
+): PasteTarget | undefined {
+  const point = editor.canvas.current?.viewportCenter() ?? { x: 0, y: 0 };
+  if (target.kind === 'i') return { kind: 'container', containerId: target.id, point };
+  if (target.kind === 'm') return { kind: 'marking', markingId: target.id, point };
+  return undefined;
+}
+
+/** Copy, Paste and Duplicate of an item menu (decision 16), before Copy reference. */
+function ItemCopyItems({
+  target,
+  close,
+}: {
+  readonly target: ItemCopyTarget;
+  readonly close: () => void;
+}) {
+  const editor = useEditor();
+  const editing = editor.ui.editing.value;
+  return (
+    <>
+      <Button
+        role="menuitem"
+        aria-keyshortcuts={ariaKeys(SHORTCUT_LABELS.copy)}
+        onClick={() => {
+          close();
+          void copyItemsToTab(editor, menuCopyRefs(editor, target));
+        }}
+      >
+        {t('copy.item')}
+        <kbd class="kbd menu-shortcut" aria-hidden="true">
+          {SHORTCUT_LABELS.copy}
+        </kbd>
+      </Button>
+      <PasteMenuItem target={() => itemPasteTarget(editor, target)} close={close} />
+      {editing && (
+        <Button
+          role="menuitem"
+          disabled={editor.store.locked.value}
+          aria-keyshortcuts={ariaKeys(SHORTCUT_LABELS.duplicate)}
+          onClick={() => {
+            close();
+            void duplicateSelection(editor, menuCopyRefs(editor, target));
+          }}
+        >
+          {t('copy.duplicate')}
+          <kbd class="kbd menu-shortcut" aria-hidden="true">
+            {SHORTCUT_LABELS.duplicate}
+          </kbd>
+        </Button>
+      )}
+    </>
+  );
+}
+
 /** The thread anchor of an item (marking, container or annotation). */
 function anchorOf(target: ItemCopyTarget): ThreadAnchor {
   const kind =
@@ -175,6 +271,7 @@ export function CopyMenuItems({
   const selectable = target.kind === 'm';
   return (
     <div class="menu-items">
+      {target.kind !== 'a' && <ItemCopyItems target={target} close={close} />}
       {copyable && (
         <>
           <Button

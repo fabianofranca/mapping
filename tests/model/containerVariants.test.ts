@@ -7,6 +7,7 @@ import {
   addContainer,
   addTypedAnnotation,
   applySpecialization,
+  checkVariantGroup,
   createMarking,
   createPage,
   deletePage,
@@ -48,6 +49,17 @@ function four(): Project {
 const groupOf = (p: Project, id: string) =>
   p.containers.find((c) => c.id === id)?.variantGroup;
 const idsOf = (list: readonly { id: string }[]) => list.map((c) => c.id);
+
+describe('checkVariantGroup', () => {
+  it('refuses only the empty string, with invalid-value', () => {
+    expect(codeOf(() => checkVariantGroup(''))).toBe('invalid-value');
+  });
+
+  it('accepts 65 characters and longer (a hand-edited file can hold them)', () => {
+    expect(checkVariantGroup('x'.repeat(65))).toBe('x'.repeat(65));
+    expect(checkVariantGroup('x'.repeat(1000))).toHaveLength(1000);
+  });
+});
 
 describe('linkVariant', () => {
   it('two containers without a group get a new one, the same for both', () => {

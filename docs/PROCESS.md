@@ -77,7 +77,8 @@ The owner wants to spend little of the most expensive model's quota: quality com
 
 ## Stages
 
-- **In progress:** the open `in-progress` issue and the open PR from `epic/*` to `main` (without an open `in-progress` issue, there is no stage in progress). **Ready:** the open `ready` ones. **Future:** the open `roadmap` ones, or `bug` without `ready`/`in-progress`; none is implemented before becoming `ready` with the phases, except the fast track.
-- **Completed:** `changelog/` summarizes each delivery, one file per epic; the plan and the decisions stay in the closed `in-progress` issues; what came before (up to 2026-11-02) is in the git history.
-- **Principle:** the core is generic, with nothing specific to Figma or another origin; platforms, languages and code components enter only through specializations (no platform name in the core code).
+- **In progress:** the open `in-progress` issue and the open PR from `epic/*` to `main` (none open: none in progress). **Ready:** the open `ready` ones. **Future:** the open `roadmap` ones, or `bug` not `ready`/`in-progress`; none runs before it is `ready` with phases, except the fast track.
+- **Completed:** `changelog/` summarizes each delivery, a file per epic; plans and decisions stay in the closed `in-progress` issues; what came before (up to 2026-11-02) is in git history.
+- **Principle:** the core is generic and names no origin; platforms, languages and code components enter only through specializations.
+- **Format keys:** a stage that creates one cites the gap it closes in `scripts/testing/discovery-bench/` or says why not; it never blocks.
 - **Tests:** [`docs/TESTING.md`](TESTING.md); the cloud tester's prompt, in [`docs/TESTING-NUVEM.md`](TESTING-NUVEM.md).

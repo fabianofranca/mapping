@@ -1,0 +1,254 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "chip-group",
+  "name": "Chip group",
+  "size": {
+    "width": 300,
+    "height": 100
+  },
+  "minSize": {
+    "width": 120,
+    "height": 36
+  },
+  "sizing": {
+    "width": 300,
+    "height": "hug"
+  },
+  "preview": {
+    "chip1": "Chip",
+    "chip2": "Chip",
+    "chip3": "Chip",
+    "chip4": "Chip",
+    "chip5": "Chip",
+    "chip6": "Chip"
+  },
+  "template": {
+    "type": "frame",
+    "name": "chip-group",
+    "layout": {
+      "type": "row",
+      "gap": 8,
+      "lineGap": 10,
+      "wrap": "wrap",
+      "maxPerLine": 3,
+      "align": "center",
+      "padding": 12
+    },
+    "fill": {
+      "$token": "color-surface-base"
+    },
+    "children": [
+      {
+        "type": "frame",
+        "name": "chip1",
+        "layout": {
+          "type": "row",
+          "align": "center",
+          "justify": "center",
+          "padding": [6, 12]
+        },
+        "cornerRadius": {
+          "$token": "radius-chip"
+        },
+        "fill": {
+          "$token": "color-chip-background"
+        },
+        "children": [
+          {
+            "type": "text",
+            "name": "label",
+            "text": {
+              "$field": "chip1",
+              "default": "Chip"
+            },
+            "color": {
+              "$token": "color-chip-text"
+            },
+            "font": {
+              "size": 13,
+              "weight": 500,
+              "lineHeight": 1.25
+            },
+            "width": "hug"
+          }
+        ]
+      },
+      {
+        "type": "frame",
+        "name": "chip2",
+        "layout": {
+          "type": "row",
+          "align": "center",
+          "justify": "center",
+          "padding": [6, 12]
+        },
+        "cornerRadius": {
+          "$token": "radius-chip"
+        },
+        "fill": {
+          "$token": "color-chip-background"
+        },
+        "children": [
+          {
+            "type": "text",
+            "name": "label",
+            "text": {
+              "$field": "chip2",
+              "default": "Chip"
+            },
+            "color": {
+              "$token": "color-chip-text"
+            },
+            "font": {
+              "size": 13,
+              "weight": 500,
+              "lineHeight": 1.25
+            },
+            "width": "hug"
+          }
+        ]
+      },
+      {
+        "type": "frame",
+        "name": "chip3",
+        "layout": {
+          "type": "row",
+          "align": "center",
+          "justify": "center",
+          "padding": [6, 12]
+        },
+        "cornerRadius": {
+          "$token": "radius-chip"
+        },
+        "fill": {
+          "$token": "color-chip-background"
+        },
+        "children": [
+          {
+            "type": "text",
+            "name": "label",
+            "text": {
+              "$field": "chip3",
+              "default": "Chip"
+            },
+            "color": {
+              "$token": "color-chip-text"
+            },
+            "font": {
+              "size": 13,
+              "weight": 500,
+              "lineHeight": 1.25
+            },
+            "width": "hug"
+          }
+        ]
+      },
+      {
+        "type": "frame",
+        "name": "chip4",
+        "layout": {
+          "type": "row",
+          "align": "center",
+          "justify": "center",
+          "padding": [6, 12]
+        },
+        "cornerRadius": {
+          "$token": "radius-chip"
+        },
+        "fill": {
+          "$token": "color-chip-background"
+        },
+        "children": [
+          {
+            "type": "text",
+            "name": "label",
+            "text": {
+              "$field": "chip4",
+              "default": "Chip"
+            },
+            "color": {
+              "$token": "color-chip-text"
+            },
+            "font": {
+              "size": 13,
+              "weight": 500,
+              "lineHeight": 1.25
+            },
+            "width": "hug"
+          }
+        ]
+      },
+      {
+        "type": "frame",
+        "name": "chip5",
+        "layout": {
+          "type": "row",
+          "align": "center",
+          "justify": "center",
+          "padding": [6, 12]
+        },
+        "cornerRadius": {
+          "$token": "radius-chip"
+        },
+        "fill": {
+          "$token": "color-chip-background"
+        },
+        "children": [
+          {
+            "type": "text",
+            "name": "label",
+            "text": {
+              "$field": "chip5",
+              "default": "Chip"
+            },
+            "color": {
+              "$token": "color-chip-text"
+            },
+            "font": {
+              "size": 13,
+              "weight": 500,
+              "lineHeight": 1.25
+            },
+            "width": "hug"
+          }
+        ]
+      },
+      {
+        "type": "frame",
+        "name": "chip6",
+        "layout": {
+          "type": "row",
+          "align": "center",
+          "justify": "center",
+          "padding": [6, 12]
+        },
+        "cornerRadius": {
+          "$token": "radius-chip"
+        },
+        "fill": {
+          "$token": "color-chip-background"
+        },
+        "children": [
+          {
+            "type": "text",
+            "name": "label",
+            "text": {
+              "$field": "chip6",
+              "default": "Chip"
+            },
+            "color": {
+              "$token": "color-chip-text"
+            },
+            "font": {
+              "size": 13,
+              "weight": 500,
+              "lineHeight": 1.25
+            },
+            "width": "hug"
+          }
+        ]
+      }
+    ]
+  }
+}

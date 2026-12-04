@@ -996,6 +996,11 @@ export const PROTOCOL_TERMS: readonly ProtocolTerm[] = [
     group: 'session-notices',
   },
   {
+    term: 'último da linhagem',
+    source: '.agents/skills/implementar-fila/SKILL.md',
+    group: 'session-notices',
+  },
+  {
     term: 'O coordenador mudou:',
     source: '.agents/skills/implementar-fila/SKILL.md',
     group: 'session-notices',

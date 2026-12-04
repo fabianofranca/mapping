@@ -472,3 +472,88 @@ describe('custo.py (decision 19)', () => {
     expect(bad.stderr).toContain('line 1');
   });
 });
+
+describe('skill supervisionar-fila: the switch through the spawner (stage #4010, SP3)', () => {
+  const switching = () => section(SKILL, '## Session switch');
+  const oldSession = () =>
+    between(switching(), '**In the old session**', '**In the new session**');
+  const spawnerBlock = () =>
+    between(oldSession(), '**Through the spawner**', '1. Check the lineage limit');
+
+  it('"In the old session" asks the registered spawner for the successor (decision 18)', () => {
+    expect(spawnerBlock()).toContain('`roles.spawner`');
+    expect(spawnerBlock()).toContain(
+      "`SPAWN supervisor <n> anterior=<this session's id>`",
+    );
+    expect(spawnerBlock()).toContain('`roles` plus 1');
+    expect(spawnerBlock()).toContain('`schedule-wakeup` of 15 min');
+    expect(spawnerBlock()).toContain('an exception to "only when the owner asks"');
+  });
+
+  it('`SPAWNED supervisor` cancels the wake-up and goes to steps 4 and 5 (decision 18)', () => {
+    expect(spawnerBlock()).toContain('`SPAWNED supervisor <n>: <id>`');
+    expect(spawnerBlock()).toContain('from the registered spawner');
+    expect(spawnerBlock()).toContain(
+      'a `SPAWNED` from another sender, or for another `<n>`',
+    );
+    expect(spawnerBlock()).toContain('`cancel-wakeup` and go to steps 4');
+    expect(spawnerBlock()).toContain('`model` is `claude-opus-5-5`');
+    expect(spawnerBlock()).toContain('steps 4 (the `effort_level` check');
+  });
+
+  it('a refusal or 15 min without an answer take steps 1 and 3, the lineage check only there (decision 18)', () => {
+    expect(spawnerBlock()).toContain('`SPAWN recusado: …`');
+    expect(spawnerBlock()).toContain('15 min with no answer');
+    expect(spawnerBlock()).toContain(
+      'steps 1 (the lineage check, now only on this fallback) and 3',
+    );
+    expect(oldSession()).toContain('1. Check the lineage limit');
+    expect(oldSession()).toContain('only on the fallback');
+  });
+
+  it('no repeated request, no late answer, no spawner path without `schedule-wakeup` (review of SP3)', () => {
+    expect(spawnerBlock()).toContain('is not repeated by the next measure');
+    expect(spawnerBlock()).toContain(
+      'arrives after the fallback created a successor is not acted on',
+    );
+    expect(spawnerBlock()).toContain(
+      'no `schedule-wakeup` (there would be no 15-min limit)',
+    );
+  });
+
+  it('the `message-session` row names the registered spawner (review of SP3)', () => {
+    const row = SKILL.split('\n').find((l) => l.startsWith('| `message-session`')) ?? '';
+    expect(row).toContain('`roles.spawner`');
+  });
+
+  it('keeps the switch on return and the existing old-path text unchanged (decisions 18 and 25)', () => {
+    expect(switching()).toContain('**Switch on return (the normal one).**');
+    expect(switching()).toContain(
+      'The session the owner opens starts at lineage level 0: this switch does not spend a slot.',
+    );
+    expect(oldSession()).toContain("`spawn-session` with the repository's `source_url`");
+    expect(oldSession()).toContain(
+      'Supervisão acima do limite de contexto e sem vaga na linhagem',
+    );
+  });
+
+  it("relays the spawner's context notice to the owner with /session-spawner (decision 19)", () => {
+    const notice = between(
+      switching(),
+      "**The spawner's context notice**",
+      '**In the old session**',
+    );
+    expect(notice).toContain('Spawner <id> above its context limit');
+    expect(notice).toContain('with `notify-owner`');
+    expect(notice).toContain('Haiku, effort low, Auto');
+    expect(notice).toContain('`/session-spawner`');
+    expect(notice).toContain('`spawner` `n` + 1');
+    expect(notice).toContain('the owner archives the old chat');
+  });
+
+  it('the `schedule-wakeup` row of the harness mapping names the 15-min wait (decision 20)', () => {
+    const row = SKILL.split('\n').find((l) => l.startsWith('| `schedule-wakeup`')) ?? '';
+    expect(row).toContain('15-min wait');
+    expect(row).toContain('only when the owner asks');
+  });
+});
