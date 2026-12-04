@@ -151,7 +151,37 @@ function engineCases() {
     { x: 0, y: 0, width: 220, height: 100 },
     { measure: approximateMeasurer },
   );
-  return [...results, expanded, unstable, outside];
+  // An inherited value that does not fit the inner field (#2405): the text `weird` in a number field.
+  const inner = {
+    ...component({ children: [] }, { id: 'dot', name: 'dot', formatVersion: 4 }),
+    inherit: { n: 'count' },
+  };
+  const mismatch = instantiate(
+    {
+      ...component(
+        {
+          children: [
+            {
+              type: 'frame',
+              provide: { count: 'weird' },
+              children: [{ type: 'component', id: 'dot', width: 10, height: 10 }],
+            },
+          ],
+        },
+        { formatVersion: 4 },
+      ),
+      resolvedComponents: {
+        dot: {
+          component: inner,
+          fields: [{ key: 'n', type: 'number', required: false }],
+        },
+      },
+    } as ComponentFile,
+    {},
+    box,
+    { measure: approximateMeasurer },
+  );
+  return [...results, expanded, unstable, outside, mismatch];
 }
 
 // --- layoutScreen -----------------------------------------------------------------------------
@@ -443,6 +473,7 @@ describe('drawing engine warnings: messages next to warnings', () => {
     ['limited repeat', 'engine.repeatLimited'],
     ['unstable $lines', 'engine.linesUnstable'],
     ['children outside maxLines', 'engine.childrenOutsideMaxLines'],
+    ['inherited value outside the field', 'engine.inheritedMismatch'],
     ['invalid node (origin and measured)', 'origins.draw.nodeInvalid'],
     ['missing type', 'origins.draw.typeMissing'],
     ['external type without annotation type', 'origins.draw.typeUnknown'],
