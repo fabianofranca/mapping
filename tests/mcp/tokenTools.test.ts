@@ -156,7 +156,7 @@ describe('plan_tokens_import: the import', () => {
   });
 
   it('changes only `tokens`: the other keys stay as written, in their place', async () => {
-    const spec = {
+    const spec: Record<string, unknown> = {
       ...library(23, { values: { old: '#112233' } }),
       description: 'kept as written',
     };
