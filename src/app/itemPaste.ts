@@ -5,7 +5,7 @@ import { t, type TranslationKey } from '../i18n';
 import type { CopyRef } from '../model/copySnapshot';
 import type { PasteTarget } from '../model/pasteItems';
 import type { PasteError, PasteOutcome, PasteProgress } from '../store/session';
-import { selectItems, showToast, type SelectionItem } from '../store/ui';
+import { hideToast, selectItems, showToast, type SelectionItem } from '../store/ui';
 import type { EditorContextValue } from '../ui/EditorContext';
 import { reportError } from '../utils/report';
 import { copyableRefs, tabCopy } from './itemClipboard';
@@ -86,10 +86,14 @@ async function run(
   start: (onProgress: (progress: PasteProgress) => void) => Promise<PasteOutcome>,
 ): Promise<boolean> {
   running = true;
+  let reported = false;
   try {
-    const outcome = await start((progress) =>
-      showToast(editor.ui, t('paste.progress', { ...progress })),
-    );
+    const outcome = await start((progress) => {
+      reported = true;
+      showToast(editor.ui, t('paste.progress', { ...progress }));
+    });
+    // The progress line is done once the copy is placed; a refusal replaces it with its own toast.
+    if (outcome.ok && reported) hideToast(editor.ui);
     return finish(editor, outcome);
   } catch (e) {
     reportError('paste', e);

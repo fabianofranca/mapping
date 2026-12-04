@@ -360,12 +360,20 @@ export type CopyAction =
   | { readonly kind: 'items' }
   | { readonly kind: 'reference'; readonly target: CopyTarget };
 
+/** Text selected on the page, or (with no folder, so no reference) a property or annotation in focus. */
+function keyLeftToBrowser(editor: EditorContextValue): boolean {
+  if (globalThis.getSelection?.()?.toString()) return true;
+  if (canCopyItems(editor)) return false;
+  return (focusedPropertyTarget() ?? focusedAnnotationTarget()) !== null;
+}
+
 /**
  * What Ctrl+C would do now, or `null` when the key goes on to the browser (text selected on the page, nothing to
- * copy). A property or annotation in focus keeps its reference; markings and containers copy with or without a folder.
+ * copy). A property or annotation in focus keeps its reference, and without a folder (no reference) leaves the key to
+ * the browser; otherwise markings and containers copy with or without a folder.
  */
 export function copyActionOf(editor: EditorContextValue): CopyAction | null {
-  if (globalThis.getSelection?.()?.toString()) return null;
+  if (keyLeftToBrowser(editor)) return null;
   const target = canCopyItems(editor) ? copyShortcutTarget(editor) : null;
   if (target && target.kind !== 'm' && target.kind !== 'i') {
     return { kind: 'reference', target };

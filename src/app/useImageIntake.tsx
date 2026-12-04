@@ -13,7 +13,7 @@ import {
   pasteTarget,
   splitImageFiles,
 } from './imageIntake';
-import { tabCopy } from './itemClipboard';
+import { tabCopy, type TabCopy } from './itemClipboard';
 import { pasteTabCopy } from './itemPaste';
 import { isTextInput } from './shortcuts';
 import type { EditorDialogs } from './useEditorDialogs';
@@ -41,6 +41,17 @@ export interface ImageIntake {
     readonly onDragLeave: (e: DragEvent) => void;
     readonly onDrop: (e: DragEvent) => void;
   };
+}
+
+/** The same text, whatever the line ends: on Windows the clipboard may give back CRLF where the copy wrote LF. */
+const sameLines = (a: string, b: string): boolean =>
+  a.replace(/\r\n/g, '\n') === b.replace(/\r\n/g, '\n');
+
+/** The tab's copy when the pasted `text/plain` is its text, else `null`. */
+function pastedTabCopy(e: ClipboardEvent): TabCopy | null {
+  const copy = tabCopy();
+  const text = e.clipboardData?.getData('text/plain');
+  return copy && text !== undefined && sameLines(text, copy.text) ? copy : null;
 }
 
 /** Image intake: pick, paste, drag and drop, and replace an image's file. */
@@ -137,8 +148,8 @@ export function useImageIntake({
   useEffect(() => {
     /** `text/plain` equal to the tab's copy pastes it; any other text is the browser's. */
     const pasteItems = (e: ClipboardEvent) => {
-      const copy = tabCopy();
-      if (!copy || e.clipboardData?.getData('text/plain') !== copy.text) return;
+      const copy = pastedTabCopy(e);
+      if (!copy) return;
       if (!store.project.peek() || store.locked.peek() || busyRef.current) return;
       // View and another project's copy only get their toast, which `pasteTabCopy` shows.
       if (ui.editing.peek() && copy.projectId === store.project.peek()?.project.id) {

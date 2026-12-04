@@ -25,6 +25,7 @@ import {
 import { copySnapshot, type CopyRef } from '../../src/model/copySnapshot';
 import {
   duplicateBeside,
+  duplicateItems,
   pasteItems,
   type PasteOptions,
   type PasteTarget,
@@ -464,5 +465,38 @@ describe('duplicate is always beside the original', () => {
       options,
     );
     expect(copyOf(project)[0]?.parentId).toBeNull();
+  });
+});
+
+describe('duplicate of a group that is not of one parent (closing review of #3249)', () => {
+  const groupOf = (...refs: string[]): CopyRef[] =>
+    refs.map((id) => ({ kind: 'm', id }) as const);
+
+  it('lands beside the group, never in the slot of its last marking', () => {
+    // `P1` is in a slot of `B`, `R` is at the root: not one parent. `R`'s single slot declares nothing, so it would
+    // accept both roots' types as a paste target.
+    const p = fillSlot(scene(), 'actions', 1, 'P');
+    const { project, roots } = duplicateItems(
+      p,
+      groupOf('P1', 'R'),
+      ids(),
+      new Map(),
+      options,
+    );
+    expect(roots).toHaveLength(2);
+    for (const r of roots) expect(getMarking(project, r.id).parentId).not.toBe('R');
+  });
+
+  it('a root of the canvas level does not join the stored parent of the last marking', () => {
+    // `P2` is a pin at the root; `P1` is in the `actions` slot of the bar `B`.
+    const p = fillSlot(scene(), 'actions', 1, 'P');
+    const { project, roots } = duplicateItems(
+      p,
+      groupOf('P2', 'P1'),
+      ids(),
+      new Map(),
+      options,
+    );
+    expect(getMarking(project, roots[0]?.id as string).parentId).toBeNull();
   });
 });

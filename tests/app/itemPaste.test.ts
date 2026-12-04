@@ -131,3 +131,31 @@ describe('duplicateSelection', () => {
     expect(harness.ui.toast.peek()).toBeNull();
   });
 });
+
+describe('the progress toast (closing review of #3249)', () => {
+  it('a paste that reported progress clears the toast once the copy is placed', async () => {
+    const { harness } = setup();
+    select(harness, 'M3');
+    vi.spyOn(harness.context.session, 'duplicateItems').mockImplementation(
+      (_refs, onProgress) => {
+        onProgress?.({ current: 1, total: 1 });
+        return Promise.resolve({ ok: true, value: [{ kind: 'm', id: 'M3' }] });
+      },
+    );
+    expect(await duplicateSelection(harness.context)).toBe(true);
+    expect(harness.ui.toast.peek()).toBeNull();
+  });
+
+  it('a refusal after progress shows its own toast', async () => {
+    const { harness } = setup();
+    select(harness, 'M3');
+    vi.spyOn(harness.context.session, 'duplicateItems').mockImplementation(
+      (_refs, onProgress) => {
+        onProgress?.({ current: 1, total: 1 });
+        return Promise.resolve({ ok: false, error: 'image-missing' });
+      },
+    );
+    expect(await duplicateSelection(harness.context)).toBe(false);
+    expect(harness.ui.toast.peek()).toBe(t('paste.imageMissing'));
+  });
+});

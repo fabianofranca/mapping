@@ -1051,6 +1051,29 @@ describe('useEditorShortcuts: copy reference and crop', () => {
       expect(writeText.mock.calls[0]?.[0]).toBe(`${t('marking.unnamed')}\nPorta`);
     });
 
+    it('without a folder, a property or annotation in focus leaves the key to the browser', async () => {
+      const { writeText } = mockClipboard();
+      const s = setup();
+      Object.defineProperty(s.harness.context.session.storage, 'folderName', {
+        value: undefined,
+        configurable: true,
+      });
+      s.harness.ui.selection.value = { kind: 'marking', id: 'M1' };
+      const card = document.body.appendChild(document.createElement('div'));
+      card.setAttribute('data-annotation', 'A1');
+      const field = card.appendChild(document.createElement('div'));
+      field.setAttribute('data-field', 'name');
+      const input = field.appendChild(document.createElement('input'));
+      input.focus();
+      expect(pressOn(input, 'c', { ctrl: true }).defaultPrevented).toBe(false);
+      const button = card.appendChild(document.createElement('button'));
+      button.focus();
+      expect(pressOn(button, 'c', { ctrl: true }).defaultPrevented).toBe(false);
+      await Promise.resolve();
+      expect(writeText).not.toHaveBeenCalled();
+      expect(tabCopy()).toBeNull();
+    });
+
     it('only an arrow copies the reference and leaves the tab copy unchanged', async () => {
       const { writeText } = mockClipboard();
       const s = setup({

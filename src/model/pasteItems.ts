@@ -95,8 +95,13 @@ export interface PasteResult {
   readonly roots: readonly CopyRef[];
 }
 
-/** Which stored parents a copy placed beside a marking may take from it. */
-export type KeepRule = 'materialized' | 'any';
+/**
+ * Which stored parents a copy placed beside a marking may take from it: `materialized` (a paste: the sibling rule, and
+ * the target decides what receives it), `any` (a duplicate of one marking or of siblings: the original's parent and
+ * slot, of any nature) or `none` (a duplicate of a group that is not of one parent: no stored parent, the creation
+ * rule gives it). A duplicate (`any`, `none`) always lands beside, whatever the target holds.
+ */
+export type KeepRule = 'materialized' | 'any' | 'none';
 
 /** The copies, ready to insert: the markings grouped by root, with new ids. */
 interface Copies {
@@ -132,10 +137,12 @@ function withLayers(p: Project, snapshot: CopySnapshot): Project {
   for (const a of snapshot.annotations) {
     if (a.type !== null && findSpecType(p, a.type) === null) fail('spec-missing', a.id);
   }
+  const live = new Set(p.layers.map((l) => l.id));
   for (const layer of snapshot.layers) {
-    if (next.layers.some((l) => l.id === layer.id)) continue;
+    if (live.has(layer.id)) continue;
     if (layer.spec !== null) fail('spec-missing', layer.id);
     next = addLayer(next, { id: layer.id, name: layer.name, color: layer.color });
+    live.add(layer.id);
   }
   return next;
 }
@@ -383,18 +390,18 @@ const BESIDE: Receive = { kind: 'beside' };
 function rootTypes(p: Project, snapshot: CopySnapshot): string[] | null {
   const own = { ...p, annotations: snapshot.annotations };
   const materialized = materializedIds(own);
+  const drawnType = new Map<string, string>();
+  for (const a of snapshot.annotations) {
+    if (drawnType.has(a.markingId) || a.type === null || a.values === null) continue;
+    if (findSpecType(own, a.type)?.type.component !== undefined) {
+      drawnType.set(a.markingId, a.type.typeId);
+    }
+  }
   const types: string[] = [];
   for (const root of snapshot.roots) {
-    if (!materialized.has(root.id)) return null;
-    const drawn = snapshot.annotations.find(
-      (a) =>
-        a.markingId === root.id &&
-        a.type !== null &&
-        a.values !== null &&
-        findSpecType(own, a.type)?.type.component !== undefined,
-    );
-    if (!drawn?.type) return null;
-    types.push(drawn.type.typeId);
+    const typeId = materialized.has(root.id) ? drawnType.get(root.id) : undefined;
+    if (typeId === undefined) return null;
+    types.push(typeId);
   }
   return types;
 }
@@ -680,7 +687,7 @@ function joinsParent(
   rule: KeepRule,
   options: PasteOptions,
 ): boolean {
-  if (rule === 'any') return true;
+  if (rule !== 'materialized') return rule === 'any';
   if (target.parentId === null) return false;
   const parent = projectIndex(p).markings.get(target.parentId);
   if (!parent || parent.floating || parent.decorative) return false;
@@ -731,16 +738,18 @@ function joiningOf(
 
 /** The markings of the project with the copies in: the ones that join a parent right after the marking they go after, the rest at the end. */
 function arranged(p: Project, copies: Copies, joining: Joining): Marking[] {
-  const list = [...p.markings];
   const after = new Map<string, Marking[]>();
   for (const b of copies.blocks) {
     const home = joining.get(b.rootId);
     if (home) after.set(home.after, [...(after.get(home.after) ?? []), ...b.markings]);
   }
-  for (const [anchor, group] of after) {
-    const at = list.findIndex((m) => m.id === anchor);
-    list.splice(at < 0 ? list.length : at + 1, 0, ...group);
+  const list: Marking[] = [];
+  for (const m of p.markings) {
+    list.push(m, ...(after.get(m.id) ?? []));
+    after.delete(m.id);
   }
+  // A group whose marking is gone goes at the end, in its order.
+  for (const group of after.values()) list.push(...group);
   const rest = copies.blocks.filter((b) => !joining.has(b.rootId));
   return [...list, ...rest.flatMap((b) => b.markings), ...copies.extra];
 }
@@ -832,7 +841,8 @@ function landed(
   const converted = convertedMarkings(p, snapshot, landing, options);
   const box = boundingBox(converted.map((m) => m.rect)) as Rect;
   // A duplicate sits beside its original, whatever the original holds (decision 4 is about a paste).
-  const receive = rule === 'any' ? BESIDE : receiving(p, snapshot, beside, box, options);
+  const receive =
+    rule === 'materialized' ? receiving(p, snapshot, beside, box, options) : BESIDE;
   const placed = placedMarkings(p, target, beside, receive, landing, converted);
   const copies = copiesOf(placed, snapshot, ids);
   return {
@@ -1052,9 +1062,10 @@ function placedGroup(
   newContainers: ReadonlyMap<string, string>,
 ): Marking[] {
   const moved = new Map<string, Marking>();
+  const byId = new Map(snapshot.markings.map((m) => [m.id, m] as const));
   for (const root of snapshot.roots) {
     if (root.kind === 'i') continue;
-    const m = snapshot.markings.find((x) => x.id === root.id) as Marking;
+    const m = byId.get(root.id) as Marking;
     if (m.containerId === null) continue;
     for (const placed of landedRoot(p, root, cx)) moved.set(placed.id, placed);
   }
@@ -1168,7 +1179,7 @@ function duplicatedBeside(
     copySnapshot(p, group),
     target,
     ids,
-    siblings ? 'any' : 'materialized',
+    siblings ? 'any' : 'none',
     options,
     { ...last, rect: box },
   );

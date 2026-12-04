@@ -308,6 +308,17 @@ describe('useImageIntake: paste of the tab copy (#3249, CP5)', () => {
     expect(s.addImages).not.toHaveBeenCalled();
   });
 
+  it('the tab copy read back with CRLF line ends (Windows) still pastes', async () => {
+    const s = setup();
+    const text = await copied(s, 'M3', 'M4');
+    expect(text).toContain('\n');
+    const before = markingCount(s);
+    const event = textPaste(text.replace(/\n/g, '\r\n'));
+    window.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    await vi.waitFor(() => expect(markingCount(s)).toBe(before + 2));
+  });
+
   it('other text pastes nothing and leaves the event to the browser', async () => {
     const s = setup();
     await copied(s, 'M3');
