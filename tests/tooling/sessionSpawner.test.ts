@@ -1,0 +1,195 @@
+// @vitest-environment node
+// Phase SP4 (stage #4010, decisions 1 to 8, 21 and 23): the `session-spawner` skill, the formats it
+// shares with `implementar-fila` and `supervisionar-fila` (a cross-file check, so the three never
+// drift) and the owner's paragraph of `docs/FLOW.md`.
+import { lstatSync, readFileSync, readlinkSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { section } from '../support/textSlice';
+
+const SKILL = readFileSync('.agents/skills/session-spawner/SKILL.md', 'utf8');
+const QUEUE = readFileSync('.agents/skills/implementar-fila/SKILL.md', 'utf8');
+const SUPERVISOR = readFileSync('.agents/skills/supervisionar-fila/SKILL.md', 'utf8');
+const FLOW = readFileSync('docs/FLOW.md', 'utf8');
+
+/** The requester writes its own id as `<this session's id>`; the spawner reads it as `anterior=<id>`. */
+function normalized(text: string): string {
+  return text.replaceAll("<this session's id>", '<id>').replaceAll('<anterior>', '<id>');
+}
+
+const COORDINATOR_REQUEST = 'SPAWN coordenador <n> anterior=<id> args=<args>';
+const SUPERVISOR_REQUEST = 'SPAWN supervisor <n> anterior=<id>';
+const COORDINATOR_ANSWER = 'SPAWNED coordenador <n>: <id>';
+const SUPERVISOR_ANSWER = 'SPAWNED supervisor <n>: <id>';
+const CONTEXT_NOTICE =
+  'Spawner <id> above its context limit (<k> thousand): open a new chat (Haiku, effort low) and run /session-spawner.';
+const WHITELIST = [
+  'store=fabianofranca/mapping-queue',
+  'paralelo=<1-20>',
+  'phase-slots=<1-4>',
+  'sem-confirmar',
+  'mesclar=auto',
+];
+
+describe('skill session-spawner: frontmatter and layout (decision 1)', () => {
+  it('has name, a description and the compatibility note', () => {
+    const m = SKILL.match(
+      /^---\nname: session-spawner\ndescription: (.+)\ncompatibility: (.+)\n---\n/,
+    );
+    expect(m).not.toBeNull();
+    expect(m![1]!.length).toBeGreaterThan(40);
+    expect(m![2]!.length).toBeLessThanOrEqual(500);
+    expect(m![2]).toContain(
+      'A harness without session actions or scheduled wake-ups can run a stage pinned to it, but cannot coordinate the queue.',
+    );
+  });
+
+  it('is a relative symlink under .claude/skills', () => {
+    expect(lstatSync('.claude/skills/session-spawner').isSymbolicLink()).toBe(true);
+    expect(readlinkSync('.claude/skills/session-spawner')).toBe(
+      '../../.agents/skills/session-spawner',
+    );
+  });
+
+  it('maps only the six actions it uses', () => {
+    const mapping = section(SKILL, '### Harness mapping');
+    const actions = [...mapping.matchAll(/^\| `([a-z-]+)`/gm)].map((m) => m[1]);
+    expect(actions.sort()).toEqual(
+      [
+        'load-tool',
+        'message-session',
+        'name-session',
+        'notify-owner',
+        'read-session',
+        'spawn-session',
+      ].sort(),
+    );
+  });
+
+  it('has no Agent tool and no subagent (decision 7)', () => {
+    expect(SKILL).not.toContain('spawn-subagent');
+    expect(SKILL).not.toContain('`Agent`');
+    expect(SKILL).toMatch(/no subagents/);
+  });
+});
+
+describe('skill session-spawner: start and registration (decisions 2 and 3)', () => {
+  it('names the chat and registers only at depth 0', () => {
+    expect(SKILL).toContain('`Queue — spawner · lineage <depth>/<limit>`');
+    expect(SKILL).toMatch(/`lineage\.depth > 0`/);
+    expect(SKILL).toMatch(/does not register/);
+    expect(SKILL).toContain('open it from the app');
+  });
+
+  it('registers with the coordinator by SPAWNER register and never writes the store', () => {
+    expect(SKILL).toContain('`SPAWNER register <id>`');
+    expect(SKILL).toContain('`roles.coordenador`');
+    expect(SKILL).toContain('painel.py roles');
+    expect(SKILL).toContain('`Spawner ready: <id> at <depth>/<limit>`');
+    expect(SKILL).toContain('never writes the store');
+    expect(SKILL).toContain('no queue coordinator to register with');
+  });
+
+  it('the registration line is the one implementar-fila applies', () => {
+    expect(QUEUE).toContain('`SPAWNER register <id>`');
+    expect(SUPERVISOR).toContain('`SPAWNER register <id>`');
+  });
+});
+
+describe('skill session-spawner: formats equal the two requesters (decisions 4 and 6)', () => {
+  const skill = normalized(SKILL);
+
+  it.each([
+    [COORDINATOR_REQUEST, normalized(QUEUE)],
+    [SUPERVISOR_REQUEST, normalized(SUPERVISOR)],
+    [COORDINATOR_ANSWER, normalized(QUEUE)],
+    [SUPERVISOR_ANSWER, normalized(SUPERVISOR)],
+    ['SPAWN recusado:', normalized(QUEUE)],
+    ['SPAWN recusado:', normalized(SUPERVISOR)],
+    [CONTEXT_NOTICE, normalized(SUPERVISOR)],
+  ])('"%s" is in the spawner and in the requester', (format, requester) => {
+    expect(skill).toContain(format);
+    expect(requester).toContain(format);
+  });
+
+  it('accepts only a message from the session named in anterior=', () => {
+    const accepted = section(SKILL, '## Accepted messages');
+    expect(accepted).toContain('first line is exactly');
+    expect(accepted).toContain('sender session id equals `anterior=`');
+    expect(accepted).toMatch(/no reply, no action/);
+    expect(accepted).toMatch(/positive integer/);
+  });
+
+  it('whitelists the five tokens and nothing else, as the coordinator does', () => {
+    const list = section(SKILL, '## Args whitelist');
+    const tokens = [...list.matchAll(/^- `([^`]+)`/gm)].map((m) => m[1]);
+    expect(tokens).toEqual(WHITELIST);
+    expect(list).toContain('`SPAWN recusado: <token>`');
+    expect(list).toMatch(/nothing is created/);
+    expect(list).toMatch(/match the list exactly/);
+    expect(list).toMatch(/outside its range/);
+    expect(list).toMatch(/repeated/);
+    const paragraph = QUEUE.split('\n').find((l) =>
+      l.startsWith('**Through the spawner**'),
+    )!;
+    for (const token of WHITELIST) expect(paragraph).toContain(`\`${token}\``);
+  });
+
+  it('creates the coordinator and the supervisor with the old path messages', () => {
+    const creation = section(SKILL, '## Creation');
+    expect(creation).toContain('https://github.com/fabianofranca/mapping');
+    expect(creation).toContain('`source_revision` `main`');
+    expect(creation).toContain('`/implementar-fila retomar anterior=<anterior> <args>`');
+    expect(creation).toContain('`/supervisionar-fila retomar anterior=<anterior>`');
+    expect(creation).toContain('`Fila — coordenador <n> · linhagem <depth + 1>/<limit>`');
+    expect(creation).toContain('` · último da linhagem`');
+    expect(creation).toContain('`depth + 1 + 2 > limit`');
+    expect(creation).toContain('`sonnet`');
+    expect(creation).toContain('`claude-opus-5-5`');
+    expect(creation).toContain('`high`');
+    expect(creation).toContain('`Supervisor <n>`');
+    // the old path's messages (the requesters' own checks)
+    expect(normalized(QUEUE)).toContain('/implementar-fila retomar anterior=<id> <args>');
+    expect(normalized(SUPERVISOR)).toContain('/supervisionar-fila retomar anterior=<id>');
+    expect(QUEUE).toContain('"Fila — coordenador <n> · linhagem <d>/<limit>"');
+    expect(QUEUE).toContain('" · último da linhagem"');
+    expect(SUPERVISOR).toContain('title "Supervisor <n>"');
+  });
+
+  it('is idempotent by kind and n, and refuses with the reason when creation fails', () => {
+    const creation = section(SKILL, '## Creation');
+    expect(creation).toMatch(/at most one session per request/i);
+    expect(creation).toMatch(/repeated kind and `<n>`/);
+    expect(creation).toContain('the id already created');
+    expect(creation).toContain('`SPAWN recusado: create_session <short reason>`');
+  });
+});
+
+describe('skill session-spawner: small context and the notice (decisions 7 and 8)', () => {
+  it('keeps the context small', () => {
+    const small = section(SKILL, '## Small context');
+    expect(small).toMatch(/no file reads/i);
+    expect(small).toMatch(/no subagents/);
+  });
+
+  it('notifies once above min(300000, threshold − 80000)', () => {
+    const notice = section(SKILL, '## Context notice');
+    expect(notice).toContain('`min(300000, threshold − 80000)`');
+    expect(notice).toContain('`autocompact_state.threshold`');
+    expect(notice).toContain('**once**');
+    expect(notice).toContain(CONTEXT_NOTICE);
+    expect(notice).toContain('`roles.supervisor`');
+    expect(notice).toMatch(/keeps serving/);
+  });
+});
+
+describe('docs/FLOW.md owner paragraph (decision 21)', () => {
+  it('"Queue supervision" tells the owner how to open the spawner', () => {
+    const text = section(FLOW, '## Queue supervision');
+    expect(text).toContain('/session-spawner');
+    expect(text).toContain('Haiku');
+    expect(text).toContain('effort low');
+    expect(text).toContain('Auto');
+    expect(text).toContain('`SPAWN`');
+    expect(text).toMatch(/context notice/);
+  });
+});
