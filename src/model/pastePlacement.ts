@@ -1,4 +1,4 @@
-import { nearestFreeSpotIn } from './containers';
+import { IMAGE_GAP, nearestFreeSpotIn } from './containers';
 import { bottom, clamp, rectsOverlap, right } from './geometry';
 import type { Rect } from './types';
 
@@ -28,7 +28,7 @@ const boxAt = (size: PasteSize, at: PastePoint): Rect => ({
 });
 
 /** The corner that centers a box of `size` on `point`, in whole units. */
-function centeredOn(size: PasteSize, point: PastePoint): PastePoint {
+export function centeredOn(size: PasteSize, point: PastePoint): PastePoint {
   return {
     x: Math.round(point.x - size.width / 2),
     y: Math.round(point.y - size.height / 2),
@@ -152,6 +152,12 @@ export function placeInParent(
   area: Rect,
   obstacles: readonly Rect[],
 ): PastePoint {
+  const wanted = frameWanted(size, point, area);
+  return freeSpot(size, wanted, obstacles, area) ?? clampedIn(size, wanted, area);
+}
+
+/** B centered on `point` when it is inside `area`, otherwise on the area's center. */
+function frameWanted(size: PasteSize, point: PastePoint | null, area: Rect): PastePoint {
   const inside =
     point !== null &&
     point.x >= area.x &&
@@ -161,8 +167,43 @@ export function placeInParent(
   const center = inside
     ? point
     : { x: area.x + area.width / 2, y: area.y + area.height / 2 };
-  const wanted = centeredOn(size, center);
-  return freeSpot(size, wanted, obstacles, area) ?? clampedIn(size, wanted, area);
+  return centeredOn(size, center);
+}
+
+/**
+ * Inside a canvas marking that contains others (stage #3249, decision 8): the nearest free spot to B centered on the
+ * point (or on the area's center) that overlaps none of the `obstacles` and stays in `area`; `null` with no spot, and
+ * the caller centers B on the point instead.
+ */
+export function placeInFrame(
+  size: PasteSize,
+  point: PastePoint | null,
+  area: Rect,
+  obstacles: readonly Rect[],
+): PastePoint | null {
+  return freeSpot(size, frameWanted(size, point, area), obstacles, area);
+}
+
+/** To the right of a container's footprint (or of a box) at `IMAGE_GAP`, tops aligned: where a canvas copy lands beside it. */
+export function placeRightOf(footprint: Rect): PastePoint {
+  return { x: Math.ceil(right(footprint) + IMAGE_GAP), y: Math.round(footprint.y) };
+}
+
+/**
+ * The shift that takes a canvas block's clearance box (its containers and its non-floating canvas markings) off the
+ * page's containers (decision 8): none when it overlaps none, otherwise to the nearest free spot of the canvas, whole
+ * units, `IMAGE_GAP` away from every container.
+ */
+export function clearOfContainers(
+  box: Rect | null,
+  containers: readonly Rect[],
+): PastePoint {
+  if (box === null || !containers.some((c) => rectsOverlap(box, c)))
+    return { x: 0, y: 0 };
+  const spot = nearestFreeSpotIn(containers, box.width, box.height, box, null, IMAGE_GAP);
+  return spot === null
+    ? { x: 0, y: 0 }
+    : { x: Math.round(spot.x - box.x), y: Math.round(spot.y - box.y) };
 }
 
 /**
