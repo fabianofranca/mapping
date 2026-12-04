@@ -366,7 +366,8 @@ async function operationsMs(
   const start = performance.now();
   const result = await runBatch(loaded, operations as never, BATCH_IO as never);
   const ms = performance.now() - start;
-  expect(result.errors).toEqual([]);
+  // A short message: a failing batch must not make the runner format a huge value.
+  expect(result.errors.length, JSON.stringify(result.errors).slice(0, 300)).toBe(0);
   expect(result.created.filter((c) => c.kind === 'm')).toHaveLength(markings);
   return ms;
 }
