@@ -299,6 +299,49 @@ describe('update_marking `parent` and `slot`', () => {
     expect(warned(5)).toHaveLength(1);
   });
 
+  it('plan_changes and propose_changes report the same two warnings for the clipping strip of R57.10 (CL1)', async () => {
+    const tile = (alias: string, name: string): Operation =>
+      ({
+        op: 'create_marking',
+        as: alias,
+        container: '$screen',
+        inside: '$s',
+        name,
+        annotation: type('tile'),
+      }) as Operation;
+    const operations: Operation[] = [
+      { ...SCREEN, width: 400, height: 300 } as Operation,
+      {
+        op: 'create_marking',
+        container: '$screen',
+        name: 'Area',
+        rect: { x: 10, y: 10, width: 380, height: 200 },
+      } as Operation,
+      {
+        op: 'create_marking',
+        as: '$s',
+        container: '$screen',
+        name: 'Strip',
+        annotation: type('strip'),
+        rect: { x: 20, y: 230, width: 200, height: 60 },
+      } as Operation,
+      tile('$t1', 'S1'),
+      tile('$t2', 'S2'),
+      tile('$t3', 'S3'),
+      tile('$t4', 'S4'),
+    ];
+    const ignored = (
+      warnings: readonly { code?: string; [key: string]: unknown }[] | undefined,
+    ) => (warnings ?? []).filter((w) => w.code === 'ignored-argument').map((w) => w.op);
+    const plan = await planChanges(roots, loaded.location, operations, () =>
+      Date.parse(NOW),
+    );
+    expect(plan.valid, JSON.stringify(plan)).toBe(true);
+    expect(ignored(plan.warnings as never)).toEqual([5, 6]);
+    const proposed = await propose(mcp, 'estrutura', operations);
+    expect(ignored(proposed.warnings)).toEqual([5, 6]);
+  });
+
   it('is no longer an ignored argument', async () => {
     const result = await run([
       ...LOOSE,

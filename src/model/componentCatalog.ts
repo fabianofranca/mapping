@@ -6,7 +6,7 @@ import { attachResolvedComponents, resolvedFields } from './components/nesting';
 import { parseComponentText } from './components/parseComponent';
 import { createTokenTables, type HostFonts } from './components/tokens';
 import { drawingValues } from './componentValues';
-import { resolveWeightLimits } from './components/sizingResolve';
+import { resolveSizing, resolveWeightLimits } from './components/sizingResolve';
 import { effectiveDensity, unitsToPixels } from './density';
 import { componentForDrawing, measuringAnchor } from './drawingMode';
 import { MIN_STORED_MARKING_SIZE } from './geometry';
@@ -375,6 +375,35 @@ export function componentMinSize(
       MIN_STORED_MARKING_SIZE,
     );
   return { width: floor('width'), height: floor('height') };
+}
+
+/**
+ * The axes on which the marking's `sizing` is `hug` (stage #3248, decision 12), evaluated with its values and the same
+ * reserved values the layout reads: a size that follows the content (text) and so depends on the text measurer. A
+ * fixed, field, `fill` or intrinsic axis is not. `null` on a marking that draws no component.
+ */
+export function markingHugAxes(
+  p: Project,
+  catalog: ComponentCatalog,
+  markingId: string,
+): { width: boolean; height: boolean } | null {
+  const drawn = markingComponent(p, catalog, markingId);
+  if (drawn === null) return null;
+  const marking = projectIndex(p).markings.get(markingId);
+  const { values } = drawingValues(p, drawn.annotation, drawn.type);
+  const space = componentForDrawing(
+    p,
+    drawn.component,
+    marking?.containerId ?? null,
+    drawn.specId,
+  );
+  const sizing = resolveSizing(drawn.component, values, space.tokens, {
+    anchor:
+      marking === undefined ? undefined : measuringAnchor(p, marking, drawn.component),
+    direction: space.direction,
+    container: space.container,
+  });
+  return { width: sizing.width.spec === 'hug', height: sizing.height.spec === 'hug' };
 }
 
 /** The minimum size of an instance of the component: its `minSize` or the smallest storable. */

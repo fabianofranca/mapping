@@ -13,7 +13,8 @@ import {
   type PreviewSide,
 } from './previewPlan';
 import { replaceChangeOf } from './ReviewCanvasControls';
-import { useReviewNames } from './useReview';
+import { isMergeProposal, reviewKey } from './mergeText';
+import { useMergeReview, useReviewNames } from './useReview';
 
 // The preview in the Details of an item in the review (decision 10 of stage #3206, RV6): Before and
 // After at the same scale (the two thumbnails share one `frame`), one crop with both rectangles for a
@@ -82,7 +83,7 @@ function ReplacedCompare({
   if (afterName === null) return null;
   return (
     <div class="review-preview review-preview-compare">
-      <ImageCompare {...files} afterName={afterName} />
+      <ImageCompare {...files} afterName={afterName} merge={isMergeProposal(proposal)} />
     </div>
   );
 }
@@ -131,11 +132,12 @@ function PlanView({
   readonly id: string;
   readonly name: string;
 }) {
+  const merge = useMergeReview();
   if (plan.kind === 'crop') {
     return (
       <Crop
-        caption={t('review.preview.cropCaption')}
-        name={t('review.preview.cropName', { name })}
+        caption={t(reviewKey(merge, 'preview.cropCaption'))}
+        name={t(reviewKey(merge, 'preview.cropName'), { name })}
         itemId={id}
         project={plan.project}
         frame={plan.frame}
@@ -148,8 +150,8 @@ function PlanView({
     <div class="review-preview">
       {plan.before && (
         <Thumb
-          caption={t('review.preview.before')}
-          name={t('review.preview.beforeName', { name })}
+          caption={t(reviewKey(merge, 'preview.before'))}
+          name={t(reviewKey(merge, 'preview.beforeName'), { name })}
           itemId={id}
           side={plan.before}
           frame={frame}
@@ -157,8 +159,8 @@ function PlanView({
       )}
       {plan.after && (
         <Thumb
-          caption={t('review.preview.after')}
-          name={t('review.preview.afterName', { name })}
+          caption={t(reviewKey(merge, 'preview.after'))}
+          name={t(reviewKey(merge, 'preview.afterName'), { name })}
           itemId={id}
           side={plan.after}
           frame={frame}

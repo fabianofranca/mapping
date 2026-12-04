@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   addAnnotation,
+  buildMergeProposal,
   createMarking,
+  mergeProjects,
   removeMarking,
   renameAnnotation,
   renameMarking,
@@ -15,6 +17,7 @@ import {
   whatChangesCount,
   whatChangesGroups,
   whatChangesLocate,
+  whatChangesRow,
 } from '../../src/ui/review/whatChangesRows';
 import { locale } from '../../src/store/settings';
 import { sampleProject } from '../model/fixtures';
@@ -124,5 +127,60 @@ describe('whatChangesGroups', () => {
       row: groups[0]?.rows.findIndex((r) => r.id === rect?.id),
     });
     expect(whatChangesLocate(groups, 'nope')).toBeNull();
+  });
+});
+
+describe('a merge proposal', () => {
+  /** Ours and theirs rename M1 differently: one conflict; the merged project is ours. */
+  function mergeSetup() {
+    const base = sampleProject();
+    const result = mergeProjects(
+      base,
+      renameMarking(base, 'M1', 'Ours M1'),
+      renameMarking(base, 'M1', 'Theirs M1'),
+    );
+    if ('refused' in result) throw new Error('merge refused');
+    const proposal = buildMergeProposal(result, {
+      id: 'MERGE',
+      createdAt: '2026-11-29T12:00:00.000Z',
+    });
+    const names: ReviewNames = { current: result.project, preview: null, proposal };
+    return { names, proposal, index: fieldChangeIndex(proposal.changes) };
+  }
+
+  it('its rows carry Base, Ours (the current value) and Theirs', () => {
+    const { names, proposal, index } = mergeSetup();
+    const change = proposal.changes[0];
+    const situation = new Map([
+      [change?.id ?? '', { conflict: true, current: 'Ours M1' } as never],
+    ]);
+    const groups = whatChangesGroups({
+      names,
+      index,
+      kind: 'marking',
+      id: 'M1',
+      situation,
+    });
+    const row = groups[0]?.rows[0];
+    expect(row?.merge).not.toBeNull();
+    expect(partsText(row?.merge?.base ?? [])).toBe('Porta');
+    expect(partsText(row?.merge?.ours ?? [])).toBe('Ours M1');
+    expect(partsText(row?.merge?.theirs ?? [])).toBe('Theirs M1');
+  });
+
+  it('a value that does not exist reads "(doesn\'t exist)"', () => {
+    const { names, proposal } = mergeSetup();
+    const change = proposal.changes[0];
+    const created = { ...change, kind: 'create', from: null, to: 'Theirs M1' } as never;
+    const row = whatChangesRow(names, created, undefined);
+    expect(partsText(row.merge?.base ?? [])).toBe("(doesn't exist)");
+    expect(partsText(row.merge?.theirs ?? [])).toBe('Theirs M1');
+  });
+
+  it('an ordinary proposal keeps old and new, with no merge values', () => {
+    const base = sampleProject();
+    const { names, index } = setup(base, renameMarking(base, 'M1', 'X'));
+    const groups = whatChangesGroups({ names, index, kind: 'marking', id: 'M1' });
+    expect(groups[0]?.rows[0]?.merge).toBeNull();
   });
 });

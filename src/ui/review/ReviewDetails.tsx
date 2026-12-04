@@ -1,14 +1,26 @@
 import { useLayoutEffect, useMemo } from 'preact/hooks';
 import { t } from '../../i18n';
-import { proposalIndex, type ReviewTarget } from '../../model';
+import {
+  proposalIndex,
+  type Proposal,
+  type ProposalMergeKept,
+  type ReviewTarget,
+} from '../../model';
 import { expandSections } from '../../store/ui';
 import { locale } from '../../store/settings';
 import { DetailsIdentity } from '../DetailsIdentity';
 import { useEditor } from '../EditorContext';
 import { createOpenMark, OpenMarkContext } from './ChangeMark';
-import { targetName } from './changeText';
+import {
+  entityFieldLabel,
+  entityLabel,
+  entityName,
+  targetName,
+  type ReviewNames,
+} from './changeText';
 import { formatFullDate, joinParts } from './format';
 import { ImagesSection, OtherChangesSection } from './OtherChanges';
+import { isMergeProposal } from './mergeText';
 import { IdentityFlags, ReviewHeader } from './ReviewHeader';
 import { useReviewNames } from './useReview';
 
@@ -37,6 +49,54 @@ function plan(
     return { header: project, others: project, images: false };
   }
   return { header: target, others: target, images: false };
+}
+
+/** The kind of a kept item in words (the two kinds a change does not have come from the merge keys). */
+function keptKind(k: ProposalMergeKept): string {
+  if (k.entity === 'arrival') return t('review.merge.kept.kind.arrival');
+  if (k.entity === 'projectInfo') return t('review.merge.kept.kind.projectInfo');
+  return entityLabel(k.entity);
+}
+
+/** The field of a kept item in words; the key itself for the kinds a change does not have. */
+function keptField(k: ProposalMergeKept): string | null {
+  if (k.field === null) return null;
+  if (k.entity === 'arrival' || k.entity === 'projectInfo') return k.field;
+  return entityFieldLabel(k.entity, k.field);
+}
+
+/** "Kept as ours (N)" (decision 21): what the merge left as ours with no review, read-only. */
+function KeptList({
+  proposal,
+  names,
+}: {
+  readonly proposal: Proposal;
+  readonly names: ReviewNames;
+}) {
+  const kept = proposal.merge?.kept ?? [];
+  if (kept.length === 0) return null;
+  return (
+    <section class="review-kept">
+      <h3 class="review-kept-title" id="review-kept-title">
+        {t('review.merge.kept.title', { count: kept.length })}
+      </h3>
+      <ul
+        class="review-kept-list"
+        aria-label={t('review.merge.kept.title', { count: kept.length })}
+      >
+        {kept.map((k) => {
+          const field = keptField(k);
+          return (
+            <li key={`${k.entity}|${k.id}|${k.field ?? ''}`} class="review-kept-row">
+              <span class="muted">{keptKind(k)}</span>
+              <b>{entityName(names, k.id) ?? k.id}</b>
+              {field && <span class="muted">{field}</span>}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
 }
 
 /** A review level without a normal panel. */
@@ -102,7 +162,10 @@ export function ReviewLevelPanel({ target }: { readonly target: ReviewTarget }) 
         <div class="review-panel">
           <div class="panel-details">
             {identity}
-            {header.level === 'proposal' && p.description && (
+            {header.level === 'proposal' && isMergeProposal(p) && (
+              <KeptList proposal={p} names={names} />
+            )}
+            {header.level === 'proposal' && !isMergeProposal(p) && p.description && (
               <p class="review-description">{p.description}</p>
             )}
             <ReviewHeader target={header} />

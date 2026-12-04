@@ -10,7 +10,7 @@ import {
   type Change,
   type Project,
 } from '../../model';
-import type { FieldChangeIndex } from '../../store/derived';
+import type { ChangeSituation, FieldChangeIndex } from '../../store/derived';
 import {
   changeTitle,
   entityFieldLabel,
@@ -20,12 +20,23 @@ import {
   type ReviewNames,
   type ValuePart,
 } from './changeText';
+import { isMergeProposal } from './mergeText';
 import { PANEL_FIELDS } from './reviewExtension';
 
 // The rows of "What changes" in the Details of an item (decision 8 of stage #3206, RV5): every
 // change of the item, in groups: the item's own changes, one group per annotation (type and layer)
 // and "Other changes". Pure: labels and values come from `changeText.ts`; the decisions and notes
 // belong to the components.
+
+/** The three values of a row of a merge proposal (stage #3231, decision 20). */
+export interface MergeValues {
+  /** The common ancestor's value (`from`). */
+  readonly base: readonly ValuePart[];
+  /** Ours: the current value, as the popover reads it. */
+  readonly ours: readonly ValuePart[];
+  /** Theirs (`to`). */
+  readonly theirs: readonly ValuePart[];
+}
 
 /** One change as a row: the old value (struck) and the new one, side by side. */
 export interface WhatChangesRow {
@@ -36,6 +47,8 @@ export interface WhatChangesRow {
   readonly old: readonly ValuePart[] | null;
   /** The value after; `null` on a removal. */
   readonly new: readonly ValuePart[] | null;
+  /** Base, Ours and Theirs on a merge proposal; `null` on any other. */
+  readonly merge: MergeValues | null;
 }
 
 export interface WhatChangesGroup {
@@ -59,14 +72,52 @@ function rowLabel(names: ReviewNames, c: Change): string {
   return entityFieldLabel(c.entity, c.field);
 }
 
+/** Base, Ours and Theirs of a change; a value that does not exist reads "(doesn't exist)". */
+function mergeValues(
+  names: ReviewNames,
+  c: Change,
+  situation: ChangeSituation | undefined,
+): MergeValues {
+  const missing = (): readonly ValuePart[] => [{ text: t('review.pop.notThere') }];
+  const base = c.kind === 'create' ? missing() : valueParts(names, c, c.from, c.to);
+  const theirs = c.kind === 'remove' ? missing() : valueParts(names, c, c.to, c.from);
+  let ours: readonly ValuePart[];
+  if (situation?.current !== undefined) {
+    ours = valueParts(names, c, situation.current, c.to);
+  } else {
+    // Without a situation ours is the base, but a creation has no ours to speak of.
+    ours = c.kind === 'create' ? missing() : base;
+  }
+  return { base, ours, theirs };
+}
+
 /** A change as a row: a creation shows only the new value, a removal only the old one. */
-export function whatChangesRow(names: ReviewNames, c: Change): WhatChangesRow {
+export function whatChangesRow(
+  names: ReviewNames,
+  c: Change,
+  situation?: ChangeSituation,
+): WhatChangesRow {
   const label = rowLabel(names, c);
+  const merge = isMergeProposal(names.proposal) ? mergeValues(names, c, situation) : null;
   if (c.kind === 'create') {
-    return { id: c.id, change: c, label, old: null, new: valueParts(names, c, c.to) };
+    return {
+      id: c.id,
+      change: c,
+      label,
+      old: null,
+      new: valueParts(names, c, c.to),
+      merge,
+    };
   }
   if (c.kind === 'remove') {
-    return { id: c.id, change: c, label, old: valueParts(names, c, c.from), new: null };
+    return {
+      id: c.id,
+      change: c,
+      label,
+      old: valueParts(names, c, c.from),
+      new: null,
+      merge,
+    };
   }
   return {
     id: c.id,
@@ -74,6 +125,7 @@ export function whatChangesRow(names: ReviewNames, c: Change): WhatChangesRow {
     label,
     old: valueParts(names, c, c.from, c.to),
     new: valueParts(names, c, c.to, c.from),
+    merge,
   };
 }
 
@@ -121,6 +173,8 @@ interface WhatChangesArgs {
   readonly index: FieldChangeIndex;
   readonly kind: 'marking' | 'image';
   readonly id: string;
+  /** What each change is in the current project: ours, on a merge proposal. */
+  readonly situation?: ReadonlyMap<string, ChangeSituation>;
 }
 
 /** The item's changes: the creation or removal first, then the fields. */
@@ -158,7 +212,7 @@ function annotationGroups(args: WhatChangesArgs): WhatChangesGroup[] {
       // A creation or removal first, then the fields.
       rows: [...changes]
         .sort((a, b) => Number(b.kind !== 'update') - Number(a.kind !== 'update'))
-        .map((c) => whatChangesRow(args.names, c)),
+        .map((c) => whatChangesRow(args.names, c, args.situation?.get(c.id))),
     });
   }
   return groups;
@@ -173,7 +227,7 @@ export function whatChangesGroups(args: WhatChangesArgs): WhatChangesGroup[] {
       key: 'item',
       kind: 'item',
       title: entityName(args.names, args.id) ?? '',
-      rows: own.map((c) => whatChangesRow(args.names, c)),
+      rows: own.map((c) => whatChangesRow(args.names, c, args.situation?.get(c.id))),
     });
   }
   groups.push(...annotationGroups(args));
@@ -182,7 +236,7 @@ export function whatChangesGroups(args: WhatChangesArgs): WhatChangesGroup[] {
       key: 'others',
       kind: 'others',
       title: t('review.panel.otherChanges'),
-      rows: others.map((c) => whatChangesRow(args.names, c)),
+      rows: others.map((c) => whatChangesRow(args.names, c, args.situation?.get(c.id))),
     });
   }
   return groups;
