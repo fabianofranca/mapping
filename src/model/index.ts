@@ -162,3 +162,4 @@ export * from './imageExport';
 export * from './vocabulary';
 export * from './typeProfile';
 export * from './design';
+export * from './componentSearch';
