@@ -1,5 +1,5 @@
 import type { ComponentFile, FieldValues } from './componentFormat';
-import { computedClassOf, type SpecContainerClassSet } from '../containerClasses';
+import type { SpecContainerClassSet } from '../containerClasses';
 import { CONTAINER_PREFIX, isContainerFieldName } from './expressions';
 import type { Screen } from './screen';
 
@@ -45,10 +45,21 @@ export function screenClasses(
     const id =
       set.by === undefined
         ? chosenClass(set, chosen?.[set.id])
-        : computedClassOf(set, set.by === 'height' ? height : width)?.id;
+        : computedClassId(set, set.by === 'height' ? height : width);
     if (id !== undefined) result[set.id] = id;
   }
   return result;
+}
+
+/**
+ * The class of a computed set for a size in units: what `computedClassOf` (`containerClasses.ts`) gives, written here so
+ * the engine does not import the project modules (a cycle through `instantiate`).
+ */
+function computedClassId(set: SpecContainerClassSet, units: number): string | undefined {
+  return (
+    set.classes.find((c) => c.below !== undefined && c.below > units) ??
+    set.classes.at(-1)
+  )?.id;
 }
 
 function chosenClass(
