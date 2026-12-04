@@ -6,6 +6,7 @@ import { showToast } from '../../store/ui';
 import { EditorContext, useEditor } from '../EditorContext';
 import type { ReviewNames } from './changeText';
 import type { DecisionValue } from './DecisionControl';
+import { isMergeProposal } from './mergeText';
 import { askReplacementApply } from './replacementUi';
 import { useReviewCommands } from './useReviewCommands';
 import { openToolWindow } from '../toolWindowLayout';
@@ -20,6 +21,11 @@ export function useReviewNames(): ReviewNames | null {
   const current = store.committed.value;
   if (!proposal || !current) return null;
   return { current, preview: review.derived.preview.value?.project ?? null, proposal };
+}
+
+/** Is the proposal under review a git merge? Components ask `reviewKey` for the words, never `merge`. */
+export function useMergeReview(): boolean {
+  return isMergeProposal(useContext(EditorContext)?.review.derived.proposal.value);
 }
 
 /**

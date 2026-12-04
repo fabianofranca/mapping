@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  EMPTY_CATALOG,
+  applySpecialization,
   approximateMeasurer,
   createMarking,
   layoutChanged,
@@ -12,13 +14,16 @@ import {
   setFieldValue,
   setProjectDirection,
   setProjectDrawingAxis,
+  type ComponentCatalog,
   type Project,
   type Rect,
 } from '../../src/model';
 import { int, pick, rng } from './proposalFuzzSupport';
 import {
+  SPEC_ID,
   addSized,
   libraryWith,
+  withoutTexts,
   rectOf,
   sizeBase,
   sizeCatalog,
@@ -239,5 +244,212 @@ describe('laying out a laid-out project is the identity, on random sequences of 
 describe('a library with another version', () => {
   it('keeps the helper honest', () => {
     expect(libraryWith().base.containers).toHaveLength(1);
+  });
+});
+
+// An update of the library with the catalog it had and the one it has (stage #3883, LU1, decisions 1 to 3 and 6):
+// only the trees of the types the new version changes are laid out again, and the result is the same.
+describe('layoutDelta with the two catalogs', () => {
+  type Json = Record<string, unknown>;
+  const before = scene();
+  const wide = (c: Json): Json => ({ ...c, size: { width: 140, height: 60 } });
+  const bigText = (c: Json): Json => ({
+    ...c,
+    template: {
+      ...(c.template as Json),
+      children: [
+        {
+          type: 'text',
+          name: 'text',
+          text: { $field: 'text', default: '' },
+          width: 'fill',
+          height: 'hug',
+          font: { size: 16, lineHeight: 24 },
+        },
+      ],
+    },
+  });
+  /** `before` with the library variant put in its place: the project of the update. */
+  const updated = (lib: SizeLibrary, p: Project = before): Project => ({
+    ...p,
+    specializations: p.specializations.map((s) =>
+      s.id === SPEC_ID ? (lib.base.specializations[0] ?? s) : s,
+    ),
+  });
+  const deltaOf = (lib: SizeLibrary): string[] =>
+    [
+      ...layoutDelta(before, updated(lib), {
+        before: std.catalog,
+        after: lib.catalog,
+      }),
+    ].sort();
+  /** `layoutChanged` with the catalog before gives the layout of every tree with the new catalog. */
+  const sameResults = (lib: SizeLibrary): void => {
+    const after = updated(lib);
+    const lazy = layoutChanged(
+      before,
+      after,
+      lib.catalog,
+      approximateMeasurer,
+      undefined,
+      std.catalog,
+    ).project;
+    const whole = layoutTrees(after, lib.catalog, approximateMeasurer).project;
+    expect(lazy.markings.map((m) => [m.id, m.rect])).toEqual(
+      whole.markings.map((m) => [m.id, m.rect]),
+    );
+  };
+
+  it('a version-only bump marks no tree', () => {
+    const v2 = libraryWith({}, { version: 2 });
+    const after = updated(v2);
+    expect(deltaOf(v2)).toEqual([]);
+    expect(
+      layoutChanged(
+        before,
+        after,
+        v2.catalog,
+        approximateMeasurer,
+        undefined,
+        std.catalog,
+      ).project,
+    ).toBe(after);
+  });
+
+  it('an update that changes only `sized` (and the version) marks no tree', () => {
+    const v2 = libraryWith(
+      {
+        sized: (c) => ({ ...c, template: { ...(c.template as Json), fill: '#000000' } }),
+      },
+      { version: 2 },
+    );
+    expect(deltaOf(v2)).toEqual([]);
+    sameResults(v2);
+  });
+
+  it('a new label component marks the trees that hold a label', () => {
+    const v2 = libraryWith({ label: bigText }, { version: 2 });
+    expect(deltaOf(v2)).toEqual(['B1', 'B2', 'F', 'IN']);
+    sameResults(v2);
+  });
+
+  it('a new box component marks only the Boxes trees', () => {
+    const v2 = libraryWith({ box: wide }, { version: 2 });
+    expect(deltaOf(v2)).toEqual(['B1', 'B2']);
+    sameResults(v2);
+  });
+
+  it('a field default of a type marks the trees of that type', () => {
+    const v2 = libraryWith(
+      {},
+      {
+        version: 2,
+        spec: (spec) => ({
+          ...spec,
+          layers: (spec.layers as Json[]).map((layer) => ({
+            ...layer,
+            annotationTypes: (layer.annotationTypes as Json[]).map((t) =>
+              t.id === 'box'
+                ? {
+                    ...t,
+                    fields: [
+                      { key: 'padding', type: 'number', default: 12 },
+                      { key: 'spacing', type: 'number', default: 8 },
+                    ],
+                  }
+                : t,
+            ),
+          })),
+        }),
+      },
+    );
+    expect(deltaOf(v2)).toEqual(['B1', 'B2']);
+    sameResults(v2);
+  });
+
+  it('a change to a library key (tokens) marks every tree of the library', () => {
+    const v2 = libraryWith(
+      {},
+      {
+        version: 2,
+        spec: (spec) => ({
+          ...spec,
+          tokens: { modes: ['light'], values: { unused: '#123456' } },
+        }),
+      },
+    );
+    expect(deltaOf(v2)).toEqual(['B1', 'B2', 'F', 'IN']);
+    sameResults(v2);
+  });
+
+  it('a missing catalog entry, or one without the component texts, marks every tree', () => {
+    const v2 = libraryWith({}, { version: 2 });
+    const after = updated(v2);
+    const everything = ['B1', 'B2', 'F', 'IN'];
+    const roots = (catalogs: { before: ComponentCatalog; after: ComponentCatalog }) =>
+      [...layoutDelta(before, after, catalogs)].sort();
+    expect(roots({ before: std.catalog, after: EMPTY_CATALOG })).toEqual(everything);
+    expect(roots({ before: EMPTY_CATALOG, after: v2.catalog })).toEqual(everything);
+    expect(roots({ before: withoutTexts(std.catalog), after: v2.catalog })).toEqual(
+      everything,
+    );
+    expect(roots({ before: std.catalog, after: withoutTexts(v2.catalog) })).toEqual(
+      everything,
+    );
+  });
+
+  it('a catalog entry of another version than the specialization marks every tree', () => {
+    // The project says v2 but the catalog it was laid out with is the v1 one: it drew nothing (`markingComponent`).
+    const v2 = libraryWith({}, { version: 2 });
+    const after = updated(v2);
+    const stale = { before: std.catalog, after: libraryWith().catalog };
+    const everything = ['B1', 'B2', 'F', 'IN'];
+    expect([...layoutDelta(before, after, stale)].sort()).toEqual(everything);
+    const wasStale: Project = {
+      ...before,
+      specializations: before.specializations.map((s) => ({ ...s, version: 7 })),
+    };
+    expect(
+      [
+        ...layoutDelta(wasStale, after, { before: std.catalog, after: v2.catalog }),
+      ].sort(),
+    ).toEqual(everything);
+  });
+
+  it('with no catalogs the rule is the whole library, as before', () => {
+    const v2 = libraryWith({}, { version: 2 });
+    expect([...layoutDelta(before, updated(v2))].sort()).toEqual(['B1', 'B2', 'F', 'IN']);
+  });
+
+  it('the trees of another library are not touched by the update of this one', () => {
+    const second = libraryWith(
+      {},
+      { spec: (spec) => ({ ...spec, id: 'second', name: 'Second' }) },
+    );
+    const secondSpec = second.base.specializations[0]?.spec;
+    if (secondSpec === null || secondSpec === undefined) throw new Error('no spec');
+    let n = 0;
+    let p = applySpecialization(before, secondSpec, { newId: () => `SL${++n}` });
+    const merged: ComponentCatalog = new Map([
+      ...std.catalog,
+      ['second', second.catalog.get(SPEC_ID) as never],
+    ]);
+    const other = { ...std, catalog: merged };
+    p = addSized(other, p, 'X', 'label', r(20, 500, 5, 5), { specId: 'second' });
+    p = layoutTrees(p, merged, approximateMeasurer).project;
+    const v2 = libraryWith({ label: bigText }, { version: 2 });
+    const after: Project = {
+      ...p,
+      specializations: p.specializations.map((s) =>
+        s.id === SPEC_ID ? (v2.base.specializations[0] ?? s) : s,
+      ),
+    };
+    const afterCatalog: ComponentCatalog = new Map([
+      ...merged,
+      [SPEC_ID, v2.catalog.get(SPEC_ID) as never],
+    ]);
+    const got = [...layoutDelta(p, after, { before: merged, after: afterCatalog })];
+    expect(got.sort()).toEqual(['B1', 'B2', 'F', 'IN']);
+    expect(got).not.toContain('X');
   });
 });

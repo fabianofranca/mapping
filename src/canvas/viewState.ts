@@ -13,6 +13,16 @@ export interface CanvasCursor {
   readonly y: number;
 }
 
+/**
+ * Where the viewport starts instead of fitting everything: the History view carries the one the
+ * person left (stage #3902), with the canvas size it was read at, so the center survives a canvas
+ * of another size.
+ */
+export interface ViewportStart {
+  readonly viewport: Viewport;
+  readonly size: Size;
+}
+
 export interface CanvasViewState {
   readonly viewport: Signal<Viewport>;
   readonly size: Signal<Size>;
@@ -25,10 +35,15 @@ export interface CanvasViewState {
    * and the card); `null` without a ghost on screen.
    */
   readonly quickReviewBox: Signal<Rect | null>;
+  /** Where the first measure puts the viewport instead of fitting; `null` fits (read once, on mount). */
+  readonly start: ViewportStart | null;
 }
 
-export function createCanvasViewState(): CanvasViewState {
+export function createCanvasViewState(
+  start: ViewportStart | null = null,
+): CanvasViewState {
   return {
+    start,
     viewport: signal<Viewport>({ x: 0, y: 0, scale: 1 }),
     size: signal<Size>({ width: 0, height: 0 }),
     bounds: signal<Rect | null>(null),

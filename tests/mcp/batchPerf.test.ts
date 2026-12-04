@@ -12,8 +12,10 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { afterAll, describe, expect, it } from 'vitest';
 import { runBatch } from '../../mcp/batch';
+import { prepareBatch } from '../../mcp/changes';
 import { Roots } from '../../mcp/paths';
 import { findProject, loadProject, type LoadedProject } from '../../mcp/projects';
+import type { Operation } from '../../mcp/operations';
 import { createServer } from '../../mcp/server';
 import {
   applySpecialization,
@@ -35,14 +37,17 @@ const budgetIt = it.skipIf(process.env.PERF_BUDGETS === 'off');
 const OPTIONS = { ...GROWTH_OPTIONS, timeout: 300_000 };
 /** Absolute budgets (measured in the cloud: see the PR; ~0.3 s and ~0.5 s), with headroom for the runner. */
 /**
- * Raised from 1,000 ms to 2,000 ms with the owner's authorization (BL3 of stage #3560): since BL2 a plain creation costs
- * ~0.7 to 1.1 s here (it was ~0.36 s on BL1's code), so the old cap had no headroom and the epic's own base failed it.
+ * Back at 1,000 ms (PC1 of stage #3697, after the stop-gap of 2,000 ms of BL3 of stage #3560): a plain creation costs
+ * about 1.15× BL1's code again (batch of 1,000 in a project of 10,000 markings: median ~0.22 s against ~0.19 s on the same
+ * machine; BL1's CI took 364 ms), so the cap keeps its headroom.
  */
-const BUDGET_1000_MS = 2000;
+const BUDGET_1000_MS = 1000;
 const BUDGET_TOOL_1000_MS = 2000;
-/** `plan_changes` of 5,000 creations by `operationsFile` (AR3, decision 12): measured in the cloud at ~1.7 s, cap with ~3× headroom (as the 1,000 budget). */
-/** Raised from 5,000 ms to 8,000 ms with the owner's authorization, for the same reason (CI measured 5.6 to 6.4 s). */
-const BUDGET_TOOL_5000_MS = 8000;
+/**
+ * `plan_changes` of 5,000 creations by `operationsFile` (AR3, decision 12): BL1's CI took 2.3 s. Back at 5,000 ms (PC1 of
+ * stage #3697, after the stop-gap of 8,000 ms of BL3 of stage #3560): 1.8 s here, with the cloud's own measurement in the PR.
+ */
+const BUDGET_TOOL_5000_MS = 5000;
 /** Stage #3560: the deferred layout against the per-operation one on 250 renames in one Box (measured in the cloud at ~15×; cap = a third). */
 const RENAME_SPEEDUP_FLOOR = 5;
 /**
@@ -72,6 +77,15 @@ const PENDING_GROWTH_ONE_BOX = 40;
  * siblings. Before the change it grew with them (see the PR for the measured ratio); the ceiling is the stage's.
  */
 const RENDER_SIBLINGS_RATIO = 1.5;
+
+/**
+ * Stage #3883, decision 7 (LU2): `prepareBatch` of an `update_specialization` over the siblings project of 20 containers (4,000
+ * markings), against `prepareBatch` of an `update_project` over the same project. The update lays out only the trees of the
+ * types the new version changes; here none, so its extra cost is the package validation and the catalog, not a tree per
+ * marking. Before the change it laid out every tree of the library (6.6× the plain batch, see the PR); the target is 1.5×, and
+ * the budget leaves headroom for the runner.
+ */
+const UPDATE_VS_PLAIN_RATIO = 2.5;
 
 /** The i-th new marking of `I0`: on a grid below the fixture groups. */
 const newRect = (i: number) => ({
@@ -337,6 +351,18 @@ async function writeSiblingsProject(root: string, count: number): Promise<string
   );
 }
 
+/** A copy of the library at version 2 that changes only the `fill` of `components/sized.json`, which no marking uses. */
+function writeLibraryV2(root: string): string {
+  const v2 = join(root, 'materialized-size-v2');
+  cpSync(MATERIALIZED_LIBRARY, v2, { recursive: true });
+  const specFile = join(v2, 'materialized-size.spec.json');
+  const spec = JSON.parse(readFileSync(specFile, 'utf8')) as object;
+  writeFileSync(specFile, JSON.stringify({ ...spec, version: 2 }));
+  const sized = join(v2, 'components', 'sized.json');
+  writeFileSync(sized, readFileSync(sized, 'utf8').replace('#EADDFF', '#FFDDEE'));
+  return v2;
+}
+
 async function renderContainerMs(client: Client, ref: string): Promise<number> {
   const start = performance.now();
   const result = await client.callTool({
@@ -463,7 +489,7 @@ describe('MCP batch at scale', () => {
   );
 
   budgetIt(
-    '1,000 creations in a project of 10,000 markings under budget (2 s)',
+    '1,000 creations in a project of 10,000 markings under budget (1 s)',
     OPTIONS,
     async () => {
       const project = buildLargeProject({ images: 400 });
@@ -609,6 +635,54 @@ describe('MCP batch at scale', () => {
           `growth · render_container: 1 container ${median(one).toFixed(0)} ms · 8 containers ${median(eight).toFixed(0)} ms · ratio ${ratio.toFixed(2)}× (cap ${RENDER_SIBLINGS_RATIO}×)`,
         );
         expect(ratio, 'ratio 8 containers / 1').toBeLessThan(RENDER_SIBLINGS_RATIO);
+      },
+    );
+  });
+
+  describe('update_specialization', () => {
+    const roots: string[] = [];
+    afterAll(() => {
+      for (const root of roots) rmSync(root, { recursive: true, force: true });
+    });
+
+    // Stage #3883, decision 7: an update that changes no used component lays out no tree, so it costs a small multiple of a
+    // plain batch on the same project. Before the change every tree of the library was laid out again (the ratio between
+    // project sizes cannot tell it apart: a linear re-layout grows like the plain batch).
+    budgetIt(
+      'a library update that changes no used component costs under 2.5× a plain batch on 4,000 markings',
+      OPTIONS,
+      async () => {
+        const root = mkdtempSync(join(tmpdir(), 'mapping-update-'));
+        roots.push(root);
+        await writeSiblingsProject(root, 20);
+        const v2 = writeLibraryV2(root);
+        const workspace = new Roots([root]);
+        const location = await findProject(workspace, 'siblings');
+        const batchMs = async (operations: readonly Operation[]): Promise<number> => {
+          const start = performance.now();
+          const prepared = await prepareBatch(workspace, location, operations, {
+            now: () => Date.now(),
+          });
+          const ms = performance.now() - start;
+          expect(prepared.result.errors).toEqual([]);
+          return ms;
+        };
+        const plain = [{ op: 'update_project' }] as Operation[];
+        const update = [{ op: 'update_specialization', file: v2 }] as Operation[];
+        // 1 warm-up, then 7 interleaved rounds, so both see the same heap and cache state.
+        await batchMs(plain);
+        await batchMs(update);
+        const plainTimes: number[] = [];
+        const updateTimes: number[] = [];
+        for (let i = 0; i < 7; i++) {
+          plainTimes.push(await batchMs(plain));
+          updateTimes.push(await batchMs(update));
+        }
+        const ratio = median(updateTimes) / median(plainTimes);
+        console.info(
+          `growth · library update vs plain batch: update ${median(updateTimes).toFixed(0)} ms · plain ${median(plainTimes).toFixed(0)} ms · ratio ${ratio.toFixed(2)}× (cap ${UPDATE_VS_PLAIN_RATIO}×)`,
+        );
+        expect(ratio, 'ratio update / plain').toBeLessThan(UPDATE_VS_PLAIN_RATIO);
       },
     );
   });

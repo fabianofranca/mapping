@@ -64,6 +64,7 @@ import { displayImagesOf } from './displayImagesOf';
 import { closeHistoryView, forgetProjectHistory } from './historyView';
 import { err, guarded, inconsistentResult, ok, type AppResult } from './appResult';
 import { runFormat } from './formatRunner';
+import type { HistoryViewState } from './historyCarry';
 import { bindPageLifecycle } from './pageLifecycle';
 import * as recents from './recents';
 import { localLibrary, touchFolder } from './recents';
@@ -122,6 +123,12 @@ export interface HistoryInfo {
   /** The synthetic proposal's id; `null` for one commit. */
   readonly proposalId: string | null;
   readonly storage: SnapshotStorage;
+  /**
+   * The state the view opens on (stage #3902): the wanted page, perspective, viewport, selection,
+   * review side and filter, handed over from the view it replaces. Absent on the first open of a
+   * project that is not mounted yet.
+   */
+  readonly carry?: { readonly wanted: HistoryViewState };
 }
 
 export const features = signal<Features | null>(null);

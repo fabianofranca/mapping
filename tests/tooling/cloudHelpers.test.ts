@@ -559,6 +559,7 @@ describe('scripts/testing/ listed in the repository', () => {
         'justificado.mjs',
         'large-project.mjs',
         'let.mjs',
+        'library-update-project.mjs',
         'mcp-stdio-client.mjs',
         'merge-repo.sh',
         'mock-github-release.mjs',

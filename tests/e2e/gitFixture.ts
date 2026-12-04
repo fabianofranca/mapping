@@ -13,6 +13,7 @@ import type { Page } from '@playwright/test';
 import {
   addContainer,
   createMarking,
+  createPage,
   removeMarking,
   renameMarking,
   serialize,
@@ -97,8 +98,14 @@ function walk(dir: string, root: string, out: FixtureFile[]): void {
   }
 }
 
-/** Builds the repository in a temporary folder with the system `git`, and reads it back. */
-export function buildGitFixture(): GitFixture {
+/** A commit of a fixture: its message and the project it holds (the README one holds none). */
+interface CommitStep {
+  readonly message: string;
+  readonly project: Project | null;
+}
+
+/** Builds a repository in a temporary folder with the system `git`, and reads it back. */
+function buildRepo(steps: readonly CommitStep[], working: Project): GitFixture {
   const root = mkdtempSync(join(tmpdir(), 'mapping-git-'));
   const project = join(root, PROJECT_FOLDER);
   mkdirSync(join(project, 'images'), { recursive: true });
@@ -121,35 +128,88 @@ export function buildGitFixture(): GitFixture {
     }).trim();
   };
   try {
-    const [c1, c2, c4] = projectsOfFixture();
     git('init', '-q', '-b', 'main');
     writeFileSync(
       join(project, 'images', 'home.png'),
       blocksPng(800, 600, [240, 240, 240], []),
     );
+    writeFileSync(
+      join(project, 'images', 'other.png'),
+      blocksPng(600, 400, [230, 236, 245], []),
+    );
     const hashes: string[] = [];
-    const commit = (message: string): void => {
+    for (const step of steps) {
+      if (step.project)
+        writeFileSync(join(project, 'mapping.json'), serialize(step.project));
+      else writeFileSync(join(root, 'README.md'), '# Readme\n');
       tick++;
       git('add', '-A');
-      git('commit', '-q', '-m', message);
+      git('commit', '-q', '-m', step.message);
       hashes.push(git('rev-parse', 'HEAD'));
-    };
-    writeFileSync(join(project, 'mapping.json'), serialize(c1 as Project));
-    commit('First version');
-    writeFileSync(join(project, 'mapping.json'), serialize(c2 as Project));
-    commit('Rename and delete');
-    writeFileSync(join(root, 'README.md'), '# Readme\n');
-    commit('Readme only');
-    writeFileSync(join(project, 'mapping.json'), serialize(c4 as Project));
-    commit('Add banner');
+    }
     git('gc', '-q');
     const files: FixtureFile[] = [];
     walk(root, root, files);
-    const working = serialize(projectsOfFixture()[3] as Project);
-    return { files, hashes, working };
+    return { files, hashes, working: serialize(working) };
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+}
+
+export function buildGitFixture(): GitFixture {
+  const [c1, c2, c4, working] = projectsOfFixture() as [
+    Project,
+    Project,
+    Project,
+    Project,
+  ];
+  return buildRepo(
+    [
+      { message: 'First version', project: c1 },
+      { message: 'Rename and delete', project: c2 },
+      { message: 'Readme only', project: null },
+      { message: 'Add banner', project: c4 },
+    ],
+    working,
+  );
+}
+
+/**
+ * The same repository shape with two pages (stage #3902, HK2). Commits, oldest first:
+ *   P1 "First version": one page with Door
+ *   P2 "Second page": a page `Second` with its own image and a `Banner` marking
+ *   P3 "Rename banner": Banner → Banner 2
+ * The open project is P3 as committed (no uncommitted change).
+ */
+export function projectsOfPagesFixture(): readonly Project[] {
+  const p1 = baseProject();
+  let p2 = createPage(p1, { id: 'PG2', name: 'Second' });
+  p2 = addContainer(p2, {
+    id: 'I2',
+    file: 'images/other.png',
+    width: 600,
+    height: 400,
+    pageId: 'PG2',
+  });
+  p2 = createMarking(p2, {
+    id: 'M3',
+    containerId: 'I2',
+    name: 'Banner',
+    rect: { x: 50, y: 50, width: 500, height: 300 },
+  });
+  return [p1, p2, renameMarking(p2, 'M3', 'Banner 2')];
+}
+
+export function buildPagesFixture(): GitFixture {
+  const [p1, p2, p3] = projectsOfPagesFixture() as [Project, Project, Project];
+  return buildRepo(
+    [
+      { message: 'First version', project: p1 },
+      { message: 'Second page', project: p2 },
+      { message: 'Rename banner', project: p3 },
+    ],
+    p3,
+  );
 }
 
 /**

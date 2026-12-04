@@ -343,6 +343,16 @@ describe('applyFormatResult: the types of the values', () => {
       'operations[0].locked',
     ],
     [
+      'a number for the slot of update_marking',
+      op('update_marking', { marking: 'm2', parent: 'm1', slot: 5 }),
+      'operations[0].slot',
+    ],
+    [
+      'a number for the parent of update_marking',
+      op('update_marking', { marking: 'm2', parent: 5 }),
+      'operations[0].parent',
+    ],
+    [
       'a number for a name',
       op('update_marking', { marking: 'm2', name: 5 }),
       'operations[0].name',

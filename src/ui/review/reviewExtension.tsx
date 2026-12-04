@@ -36,7 +36,9 @@ import { ChangeBelow } from './ChangeBelow';
 import { ChangeMark } from './ChangeMark';
 import { useEditor } from '../EditorContext';
 import { Flag } from './Flag';
+import { reviewKey } from './mergeText';
 import { removalFlag } from './removalState';
+import { useMergeReview } from './useReview';
 import { OtherChangesSection } from './OtherChanges';
 import { WholeDecision } from './ReviewHeader';
 
@@ -202,6 +204,7 @@ function RemovedAnnotationCard({
     review.derived.proposal.value,
     review.derived.situation.value,
   );
+  const merge = useMergeReview();
   const rejectedCreation = change.kind === 'create';
   const field = change.kind === 'update' ? 'markingId' : '';
   return (
@@ -225,7 +228,7 @@ function RemovedAnnotationCard({
       <p class="annotation-summary">{annotationSummary(project, annotation)}</p>
       {onShowCurrent && (
         <Button size="sm" class="button-link" onClick={onShowCurrent}>
-          {t('review.panel.seeBefore')}
+          {t(reviewKey(merge, 'panel.seeBefore'))}
         </Button>
       )}
     </div>
