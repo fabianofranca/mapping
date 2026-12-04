@@ -30,7 +30,7 @@ The tools appear as `mcp__mapping__…` (or `mapping/…`, depending on the clie
 node tools/mapping-mcp.js --root projects --root specializations --scratch scratch
 ```
 
-Start with `list_projects`. The server describes its usage in its own instructions and in the `mapping-docs://AGENT-GUIDE.md` resource; read the guide before the first change. Items are cited by reference `mapping://<project>/<m|i|a|p>/<code>`, URL only (no readable path and with the project encoded: `My%20Project`); a reference in the old format gives `invalid-ref` and must be copied again from the app.
+Start with `list_projects`. Read the resource `mapping-docs://MODEL.md` first: the whole model on one page, with where each detail is. The server describes its usage in its own instructions and in the `mapping-docs://AGENT-GUIDE.md` resource; read the guide, after the model page, before the first change. Items are cited by reference `mapping://<project>/<m|i|a|p>/<code>`, URL only (no readable path and with the project encoded: `My%20Project`); a reference in the old format gives `invalid-ref` and must be copied again from the app.
 
 **Scratch folder.** Temporary batches (`operationsFile`) and exported images go in `scratch/`, never in `projects/` or `specializations/`; the server only reads it; delete what you no longer need. If `list_projects` returns `scratch: []`, ask the person to add `--scratch scratch` to the client configuration and `scratch/` to the `.gitignore`.
 

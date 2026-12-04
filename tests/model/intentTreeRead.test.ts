@@ -380,6 +380,35 @@ describe('readTrees on the slots fixture', () => {
     expect(entry!.tree.children!.map((c) => c.slot)).toEqual(['actions', 'actions']);
   });
 
+  it('round-trips: the entry creates the same rectangles and reads back as the same tree', () => {
+    const tree = bar([
+      { type: 'slots/pin', slot: 'actions' },
+      { type: 'slots/pin', slot: 'actions' },
+    ]);
+    const first = build1(tree);
+    const [entry] = read(first.p, catalog, container(SLOTS_SCREEN));
+    expect(entry!.omitted).toEqual([]);
+    const again = build1(entry!.tree);
+    expect(read(again.p, catalog, container(SLOTS_SCREEN))[0]!.tree).toEqual(entry!.tree);
+    const rects = (b: { p: Project; ids: readonly string[] }) =>
+      b.ids.map((id) => projectIndex(b.p).markings.get(id)!.rect);
+    expect(rects(again)).toEqual(rects(first));
+  });
+
+  it('lists a child of a plain `none` slot as a position the tree does not carry', () => {
+    const tree = bar([
+      { type: 'slots/pin', slot: 'actions' },
+      { type: 'slots/pin', slot: 'actions' },
+      { type: 'slots/pin' },
+    ]);
+    const { p, ids } = build1(tree);
+    const [entry] = read(p, catalog, container(SLOTS_SCREEN));
+    expect(entry!.omitted).toEqual([
+      { reason: 'position', markingId: ids[3], node: 'tree.children[2]' },
+    ]);
+    expect(entry!.tree.children).toHaveLength(3);
+  });
+
   it('leaves `slot` out when placement picks it', () => {
     const tree = bar([{ type: 'slots/pin' }, { type: 'slots/pin' }]);
     const { p } = build1(tree);

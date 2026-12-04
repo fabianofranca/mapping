@@ -499,6 +499,27 @@ function targetOf(preview: Previewed, ref: string, kind: ItemKind): Target {
     : { id: citedItem(preview, ref, kind), alias: undefined };
 }
 
+/**
+ * The container or marking a preview call (`get_tree`) names, by reference or `$alias`: an alias knows its kind, a
+ * reference carries it, and a bare code is a container when one has it and a marking otherwise.
+ */
+export function containerOrMarkingOf(
+  preview: Previewed,
+  ref: string,
+): { readonly kind: 'i' | 'm'; readonly target: Target } {
+  const parsed = ref.startsWith('$') ? null : parseRef(ref);
+  const kind: 'i' | 'm' = ref.startsWith('$')
+    ? preview.aliases.get(ref)?.kind === 'i'
+      ? 'i'
+      : 'm'
+    : parsed?.kind === 'i' ||
+        (parsed?.kind === null &&
+          matchShortCode(preview.refs.project, 'i', parsed.code).length > 0)
+      ? 'i'
+      : 'm';
+  return { kind, target: targetOf(preview, ref, kind) };
+}
+
 /** The `alias`, `provisional` and `preview` fields of a previewed item, as the response carries them. */
 export function previewFields(
   preview: Previewed,
