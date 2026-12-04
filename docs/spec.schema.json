@@ -632,7 +632,7 @@
           "type": "object",
           "minProperties": 1,
           "additionalProperties": false,
-          "description": "formatVersion 30: when to use the type. Optional, outside the version contract. A type without it is never an error. In an earlier version it is an error (checked by the app validator, which also checks that emphasis names an enum field of the type and its options, and that related names other types of the specialization).",
+          "description": "formatVersion 30: when to use the type. Optional, outside the version contract. A type without it is never an error. In an earlier version it is an error (checked by the app validator, which trims every text before it checks it, and which also checks that emphasis names an enum field of the type and its options, and that related names other types of the specialization).",
           "properties": {
             "when": {
               "type": "string",
