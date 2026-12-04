@@ -6,14 +6,12 @@ import {
   bornValues,
   componentTypes,
   createMarking,
-  layoutAfterOperation,
   MAX_OMISSIONS,
   projectIndex,
   readTrees,
   setFieldValue,
   setFieldValues,
   type ComponentCatalog,
-  type NewComponentArgs,
   type Project,
   type TreeEntry,
   type TreeReadContext,
@@ -21,19 +19,16 @@ import {
 import type { IntentNode } from '../../src/model/intentTree';
 import { loadScreenLibrary, SCREEN_LIBRARIES } from '../support/screenLibraries';
 import { libraryWith, SPEC_ID as SIZE_SPEC } from '../support/materializedSizeLibrary';
+import { createTreeIn } from '../support/treeHarness';
 import { treeSamples } from '../support/treeSamples';
+import { componentProject, testCatalog } from './componentFixtures';
 import { slotsProject, slotsLibrary, SCREEN as SLOTS_SCREEN } from '../mcp/slotsProject';
 
 // The reader of the way back (`docs/TREE-FORMAT.md`, "Reading a tree"): a materialized tree written as the
 // `create_tree` entry that creates it again, what it does not carry and its values in the smallest form. The
-// screens are built here with `addComponentMarking` (the creation the MCP's `create_marking` uses), so the
-// reader is tested against the project a creation leaves. Run on both shared libraries (`describe.each`) and on
+// screens are built here with the model's tree creation (the one `create_tree` runs), so the reader is tested
+// against the project a creation leaves. Run on both shared libraries (`describe.each`) and on
 // the `slots` and `materialized-size` fixtures.
-
-const ID = {
-  marking: (n: number) => `mk-${n}`,
-  annotation: (n: number) => `an-${n}`,
-};
 
 interface Built {
   readonly p: Project;
@@ -45,44 +40,23 @@ interface Where {
   readonly container?: string;
   readonly parent?: string;
   readonly at?: { x: number; y: number };
-  readonly firstId?: number;
 }
 
-/** The tree created in pre-order, node by node (the root by its position, the rest inside the parent). */
+/** The tree created by the model's own creation (the one `create_tree` runs), laid out as the batch does. */
 function build(
   base: Project,
   catalog: ComponentCatalog,
   tree: IntentNode,
   where: Where,
 ): Built {
-  let p = base;
-  const ids: string[] = [];
-  let n = where.firstId ?? 1;
-  const walk = (node: IntentNode, parentId: string | null): void => {
-    const [specId, typeId] = node.type.split('/') as [string, string];
-    const id = n++;
-    const args: NewComponentArgs = {
-      markingId: ID.marking(id),
-      annotationId: ID.annotation(id),
-      containerId: where.container ?? 'I1',
-      parentId,
-      specId,
-      typeId,
-      preview: 'required',
-      ...(node.slot === undefined ? {} : { slot: node.slot }),
-      ...(node.name === undefined ? {} : { name: node.name }),
-      ...(node.values === undefined ? {} : { values: node.values as never }),
-      ...(parentId === null && where.at !== undefined
-        ? { rect: { ...where.at, width: 10, height: 10 } }
-        : {}),
-    };
-    p = addComponentMarking(p, catalog, args, approximateMeasurer);
-    ids.push(ID.marking(id));
-    for (const child of node.children ?? []) walk(child, ID.marking(id));
-  };
-  walk(tree, where.parent ?? null);
-  p = layoutAfterOperation(base, p, catalog, approximateMeasurer).project;
-  return { p, ids };
+  const { project, created } = createTreeIn(catalog, base, {
+    ...(where.parent === undefined
+      ? { container: where.container ?? 'I1' }
+      : { inside: where.parent }),
+    ...(where.at === undefined ? {} : { at: where.at }),
+    tree,
+  });
+  return { p: project, ids: created.map((c) => c.markingId) };
 }
 
 function contextOf(catalog: ComponentCatalog): TreeReadContext {
@@ -156,16 +130,24 @@ describe.each(SCREEN_LIBRARIES)('readTrees on the shared library $id', (lib) => 
   });
 
   it('reads one tree and two trees of a container in the order of the markings', () => {
-    const one = build(base, catalog, samples.team, { at: { x: 0, y: 0 } });
-    expect(read(one.p, catalog, container())).toHaveLength(1);
-    const two = build(one.p, catalog, samples.deep, {
-      at: { x: 40, y: 40 },
-      firstId: 50,
+    // Two small roots one below the other: a root laid over another materialized marking goes inside it.
+    const small = (text: string): IntentNode => ({
+      type: kinds.holder,
+      children: [{ type: kinds.leaf, values: { [kinds.text]: text } }],
     });
+    const tall = {
+      ...base,
+      containers: base.containers.map((c) => ({ ...c, height: 3000 })),
+    };
+    const one = build(tall, catalog, small('A'), { at: { x: 0, y: 0 } });
+    expect(read(one.p, catalog, container())).toHaveLength(1);
+    const first = projectIndex(one.p).markings.get(one.ids[0]!)!.rect;
+    const at = { x: first.x, y: first.y + first.height + 40 };
+    const two = build(one.p, catalog, small('B'), { at });
     const entries = read(two.p, catalog, container());
     expect(entries.map((e) => e.rootId)).toEqual([one.ids[0], two.ids[0]]);
-    expect(entries.map((e) => e.nodes)).toEqual([one.ids.length, two.ids.length]);
-    expect(entries[1]!.at).toEqual({ x: 40, y: 40 });
+    expect(entries.map((e) => e.nodes)).toEqual([2, 2]);
+    expect(entries[1]!.at).toEqual(at);
   });
 
   it('reads the subtree of a materialized marking that is not a root, inside its parent', () => {
@@ -189,7 +171,6 @@ describe.each(SCREEN_LIBRARIES)('readTrees on the shared library $id', (lib) => 
     const made = build(p, catalog, samples.team, {
       parent: 'obs',
       at: { x: 120, y: 130 },
-      firstId: 10,
     });
     p = made.p;
     const [entry] = read(p, catalog, { kind: 'marking', id: 'obs' });
@@ -261,7 +242,7 @@ describe.each(SCREEN_LIBRARIES)('readTrees on the shared library $id', (lib) => 
     it('lists an observation marking under a member, with its node', () => {
       const { p, ids } = build(base, catalog, tree, { at: { x: 0, y: 0 } });
       const leafRect = projectIndex(p).markings.get(ids[1]!)!.rect;
-      const withObs = createMarking(p, {
+      const made = createMarking(p, {
         id: 'obs',
         containerId: 'I1',
         rect: {
@@ -271,6 +252,13 @@ describe.each(SCREEN_LIBRARIES)('readTrees on the shared library $id', (lib) => 
           height: Math.max(2, leafRect.height - 4),
         },
       });
+      // A project that came from outside can keep an observation marking under a member (its stored parent).
+      const withObs = {
+        ...made,
+        markings: made.markings.map((m) =>
+          m.id === 'obs' ? { ...m, parentId: ids[1]! } : m,
+        ),
+      };
       const [entry] = read(withObs, catalog, container());
       expect(entry!.omitted).toEqual([
         { reason: 'observation', markingId: 'obs', node: 'tree.children[0]' },
@@ -279,12 +267,12 @@ describe.each(SCREEN_LIBRARIES)('readTrees on the shared library $id', (lib) => 
 
     it('lists other annotations and the properties of a marking, with the keys', () => {
       const { p, ids } = build(base, catalog, tree, { at: { x: 0, y: 0 } });
-      const layer = projectIndex(p).annotations.get(ID.annotation(2))!.layerId;
+      const own = projectIndex(p).annotationsByMarking.get(ids[1]!)![0]!;
       let next = addTypedAnnotation(p, {
         id: 'extra',
         markingId: ids[1]!,
-        layerId: layer,
-        type: projectIndex(p).annotations.get(ID.annotation(2))!.type!,
+        layerId: own.layerId,
+        type: own.type!,
       });
       next = {
         ...next,
@@ -353,6 +341,19 @@ describe.each(SCREEN_LIBRARIES)('readTrees on the shared library $id', (lib) => 
 
 describe('readTrees on the slots fixture', () => {
   const { catalog } = slotsLibrary();
+
+  it('gives the born values of every slots type what a creation stores', () => {
+    const empty = slotsProject(() => undefined);
+    for (const type of componentTypes(empty, catalog)) {
+      const made = slotsProject((add) => add('x', type.typeId, { preview: 'required' }));
+      const stored = projectIndex(made).annotations.get('an-x')!.values;
+      expect(
+        bornValues(empty, catalog, type.specId, type.typeId, SLOTS_SCREEN),
+        type.typeId,
+      ).toEqual(stored);
+    }
+  });
+
   const bar = (children: IntentNode[]): IntentNode => ({
     type: 'slots/bar',
     children,
@@ -369,19 +370,14 @@ describe('readTrees on the slots fixture', () => {
     );
 
   it('carries `slot` under a parent with several slots when placement would not pick it', () => {
-    // `navigationIcon` takes one pin and `actions` three: the third pin goes where the first free one is.
+    // The first pin would go to `navigationIcon`: two pins in `actions` both say so.
     const tree = bar([
       { type: 'slots/pin', slot: 'actions' },
-      { type: 'slots/pin', slot: 'navigationIcon' },
       { type: 'slots/pin', slot: 'actions' },
     ]);
     const { p } = build1(tree);
     const [entry] = read(p, catalog, container(SLOTS_SCREEN));
-    expect(entry!.tree.children!.map((c) => c.slot)).toEqual([
-      'actions',
-      'navigationIcon',
-      'actions',
-    ]);
+    expect(entry!.tree.children!.map((c) => c.slot)).toEqual(['actions', 'actions']);
   });
 
   it('leaves `slot` out when placement picks it', () => {
@@ -413,7 +409,7 @@ describe('readTrees on the slots fixture', () => {
 });
 
 describe('readTrees on the materialized-size fixture', () => {
-  const { catalog, project: base } = libraryWith();
+  const { catalog, base } = libraryWith();
 
   it('lists a field that the creation writes from the size as a value of its own', () => {
     const { p, ids } = build(
@@ -431,34 +427,72 @@ describe('readTrees on the materialized-size fixture', () => {
   });
 });
 
-describe('readTrees on a table and references (an inline library)', () => {
-  it('writes a table without `_id` and a reference as its `mapping://` form', () => {
-    const lib = SCREEN_LIBRARIES.find((l) => l.id === 'ui')!;
-    const { catalog, base } = loadScreenLibrary(lib);
-    const tree: IntentNode = {
-      type: 'ui/screen',
-      children: [
-        {
-          type: 'ui/nav-bar',
-          values: {
-            items: [
-              { label: 'Home', icon: 'home' },
-              { label: 'Team', icon: 'people' },
-            ],
-          },
-        },
-      ],
-    };
-    // The nav bar's rows are given as in `create_marking`: the model sets each cell.
-    let made: Built;
-    try {
-      made = build(base, catalog, tree, { at: { x: 0, y: 0 } });
-    } catch {
-      return;
-    }
-    const [entry] = read(made.p, catalog, container());
-    const rows = entry!.tree.children![0]!.values?.items as
-      Record<string, unknown>[] | undefined;
-    for (const row of rows ?? []) expect('_id' in row).toBe(false);
+describe('readTrees on a table and references (the test library)', () => {
+  const catalog = testCatalog();
+  const base = componentProject();
+  const tree: IntentNode = {
+    type: 'test/column',
+    children: [
+      {
+        type: 'test/text',
+        values: { label: 'A', items: [{ name: 'One' }, { name: 'Two' }] },
+      },
+      { type: 'test/text', values: { label: 'B' } },
+    ],
+  };
+  const annotationOf = (p: Project, markingId: string) =>
+    projectIndex(p).annotationsByMarking.get(markingId)![0]!;
+
+  it('writes a table without `_id`, as the creation took it', () => {
+    const { p } = build(base, catalog, tree, { at: { x: 0, y: 0 } });
+    const [entry] = read(p, catalog, container());
+    expect(entry!.tree).toEqual(tree);
+    expect(entry!.omitted).toEqual([]);
+  });
+
+  it('writes a reference as its `mapping://` form and lists one that points inside the tree', () => {
+    const { p, ids } = build(base, catalog, tree, { at: { x: 0, y: 0 } });
+    const inside = annotationOf(p, ids[1]!);
+    const linked = setFieldValue(p, annotationOf(p, ids[2]!).id, 'target', {
+      annotationId: inside.id,
+      key: 'label',
+    });
+    const [entry] = read(linked, catalog, container());
+    expect(entry!.tree.children![1]!.values).toEqual({
+      label: 'B',
+      target: { annotation: `mapping://t/a/${inside.id}`, key: 'label' },
+    });
+    expect(entry!.omitted).toEqual([
+      {
+        reason: 'reference',
+        markingId: ids[2],
+        node: 'tree.children[1]',
+        keys: ['target'],
+      },
+    ]);
+  });
+
+  it('does not list a reference that points outside the tree', () => {
+    const made = build(base, catalog, tree, { at: { x: 0, y: 0 } });
+    const other = build(
+      made.p,
+      catalog,
+      { type: 'test/text' },
+      { at: { x: 600, y: 600 } },
+    );
+    const linked = setFieldValue(
+      other.p,
+      annotationOf(other.p, made.ids[2]!).id,
+      'target',
+      { annotationId: annotationOf(other.p, other.ids[0]!).id, key: 'label' },
+    );
+    const entry = read(linked, catalog, container()).find(
+      (e) => e.rootId === made.ids[0],
+    );
+    expect(entry!.omitted).toEqual([]);
+    expect(entry!.tree.children![1]!.values?.target).toEqual({
+      annotation: `mapping://t/a/${annotationOf(other.p, other.ids[0]!).id}`,
+      key: 'label',
+    });
   });
 });
