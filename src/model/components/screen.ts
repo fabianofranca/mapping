@@ -290,11 +290,12 @@ function roundBox(box: Box): Box {
 
 /** Screen serialization (the lab's `*.screen.json` file). */
 export function serializeScreen(screen: Screen): string {
-  const { classes, ...rest } = screen;
+  const { classes, instances, ...rest } = screen;
+  // Same key order as `parseScreen` (`classes` just before `instances`), so a round trip does not move keys.
   const withClasses =
     classes !== undefined && Object.keys(classes).length > 0
-      ? { ...rest, classes }
-      : rest;
+      ? { ...rest, classes, instances }
+      : { ...rest, instances };
   return JSON.stringify(
     { format: SCREEN_FORMAT, formatVersion: 1, ...withClasses },
     null,

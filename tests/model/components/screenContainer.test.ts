@@ -3,7 +3,11 @@
 // of the library's sets, and `Screen.classes` is read and written by the screen JSON.
 import { describe, expect, it } from 'vitest';
 import type { ComponentFile } from '../../../src/model/components/componentFormat';
-import { screenClasses, screenContainer } from '../../../src/model/components/container';
+import {
+  containerFieldValues,
+  screenClasses,
+  screenContainer,
+} from '../../../src/model/components/container';
 import { approximateMeasurer } from '../../../src/model/components/instantiate';
 import {
   type LayoutNode,
@@ -17,7 +21,10 @@ import {
   parseScreen,
   serializeScreen,
 } from '../../../src/model/components/screen';
-import type { SpecContainerClassSet } from '../../../src/model/containerClasses';
+import {
+  type SpecContainerClassSet,
+  computedClassOf,
+} from '../../../src/model/containerClasses';
 
 const WINDOW_SET: SpecContainerClassSet = {
   id: 'window',
@@ -304,6 +311,23 @@ describe('Screen.classes in the screen JSON', () => {
     expect(written.formatVersion).toBe(1);
   });
 
+  it('writes classes before instances, so serialize and parse round-trip with the same key order', () => {
+    const screen: Screen = { ...base, classes: { window: 'compact' } };
+    const text = serializeScreen(screen);
+    expect(Object.keys(JSON.parse(text))).toEqual([
+      'format',
+      'formatVersion',
+      'id',
+      'name',
+      'width',
+      'height',
+      'background',
+      'classes',
+      'instances',
+    ]);
+    expect(serializeScreen(parseScreen(JSON.parse(text)))).toBe(text);
+  });
+
   it('keeps only string to string entries and ignores the rest', () => {
     const raw = JSON.parse(serializeScreen(base));
     const mixed = {
@@ -313,5 +337,24 @@ describe('Screen.classes in the screen JSON', () => {
     expect(parseScreen(mixed).classes).toEqual({ window: 'compact' });
     expect(parseScreen({ ...raw, classes: ['compact'] }).classes).toBeUndefined();
     expect(parseScreen({ ...raw, classes: { bad: 3 } })).not.toHaveProperty('classes');
+  });
+});
+
+describe('the engine container (SC1 review)', () => {
+  it('a class set named like a reserved field never overwrites $container.width or .height', () => {
+    const fields = containerFieldValues({
+      width: 100,
+      height: 200,
+      classes: { width: 'compact', height: 'tall' },
+    });
+    expect(fields['$container.width']).toBe(100);
+    expect(fields['$container.height']).toBe(200);
+  });
+
+  it('the screen resolves a computed class exactly as computedClassOf does', () => {
+    for (const units of [0, 359, 360, 599, 600, 839, 840, 5000]) {
+      const resolved = screenClasses([WINDOW_SET], units, units, undefined);
+      expect(resolved.window).toBe(computedClassOf(WINDOW_SET, units)?.id);
+    }
   });
 });

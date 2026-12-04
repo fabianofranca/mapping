@@ -96,11 +96,13 @@ export function containerFieldValues(
 ): FieldValues {
   if (container === undefined) return {};
   const out: Record<string, string | number> = {};
-  if (container.width !== undefined) out[`${CONTAINER_PREFIX}width`] = container.width;
-  if (container.height !== undefined) out[`${CONTAINER_PREFIX}height`] = container.height;
   for (const [set, classId] of Object.entries(container.classes)) {
     out[`${CONTAINER_PREFIX}${set}`] = classId;
   }
+  // Written after the classes: a set named `width` or `height` (the spec validator rejects it, the lenient
+  // reader does not) never shadows the container's size.
+  if (container.width !== undefined) out[`${CONTAINER_PREFIX}width`] = container.width;
+  if (container.height !== undefined) out[`${CONTAINER_PREFIX}height`] = container.height;
   return out;
 }
 
