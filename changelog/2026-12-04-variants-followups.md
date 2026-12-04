@@ -1,4 +1,4 @@
-# Variants follow-ups: load, review text, CSS roles — [Não lançado] (épico `epic/variants-followups`, PR #3947, MCP 0.97.1, schema v29 unchanged)
+# Variants follow-ups: load, review text, CSS roles — 2026-12-04 (épico `epic/variants-followups`, PR #3947, MCP 0.97.1, schema v29 unchanged)
 
 ## Adicionado
 
