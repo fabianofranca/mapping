@@ -495,7 +495,7 @@ Applies to every image that enters through the app (file, camera, paste, drag an
   their versions by **strong** reference, bounded to 4–8: a `WeakRef` keeps its target alive until the end of the job,
   and a batch is one job of microtasks, so weak rings kept every intermediate version of a 1,000-creation batch (several
   GB) alive until the batch ended. The short codes (`itemRef.ts`), the materialized ids (`nature.ts`), the stored
-  structure (`settleStructure.ts`, read by id from the materialized ids), the layout and settle deltas (`layoutDelta.ts`,
+  structure (`settleStructure.ts`, read by id from the materialized ids; see "Stored structure" below), the layout and settle deltas (`layoutDelta.ts`,
   `settleDelta.ts`) and the exact-id lookup of a reference work from the same delta instead of scanning the lists.
   **A plain creation (no materialized marking, no component) never builds the index** (stage #3697, PC1): the settle reads
   `projectIndex` only when the project has materialized markings (`settleGeometry` passes the stored structure no `byId`
@@ -513,6 +513,20 @@ Applies to every image that enters through the app (file, camera, paste, drag an
   the Box's whole tree after every creation (a creation inside a component is not blind, bug #3596), so the cost grows
   with the tree (250 → 1,000 creations: 6.5× in 40 Boxes, 13.6× for 100 → 400 in one Box; target 6×). The tests guard the
   measured ceilings until the owner decides #3596 (blind creation or an incremental layout).
+  **Stored structure** (stage #3596, CS1): the settle of every operation reads the stored parents of the materialized
+  markings (`structureOf`, `src/model/hierarchySettle.ts`), and building them in full walks every materialized marking
+  of the project (84% of a plain creation in a project of 10,000 materialized markings: 9.8 s for 1,000 creations
+  against 0.24 s in one of observation markings). `settleStructureDerive.ts` derives a version's `Structure` from a
+  recent one (a ring of 8, held by strong reference) when the two marking lists differ only by replaced and appended
+  markings (`diffItems`, at most 64) and share the materialized set and the specializations: it reads again the
+  materialized markings that changed and those whose stored parent changed (a parent → children map kept with the
+  entry), reuses everything else through `layeredMap.ts`, and reads the markings by id (the project index) only when a
+  materialized marking has to be read again, so a plain creation builds no index. A removal, a reorder, another
+  materialized set, a stored parent that stops being valid, a repeated id or a cycle builds in full, as before; the
+  full build (`storedStructure`) stays the reference the derivation is tested against
+  (`tests/model/settleStructureDerive.test.ts`, deep equal on random sequences). 1,000 plain creations in a project of
+  10,000 materialized markings cost at most 2× the same batch in 10,000 observation markings
+  (`tests/model/performance.test.ts`, medians, interleaved).
   A whole tree (`create_tree`, stage #3590) pays that cost once per node and lays out once, at its end: 300 nodes in a
   project of 10,000 markings take ~1.8 s, against ~22 s for the same 300 `create_marking` operations (tree/list 0.08×,
   budget 2×; the list grows with the square of the tree, 1,000 of them take ~4 minutes, more than the CI job's time, so the

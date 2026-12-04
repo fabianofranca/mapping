@@ -377,6 +377,35 @@ describe('editing: growth and budget', () => {
     expectBelow(created.ms, 2000);
   });
 
+  // The stored structure follows what changed (stage #3596, CS1): a plain creation reads the stored parents of the
+  // markings it touches, not those of every materialized marking of the project (it took 41× the time of the same
+  // creations in a project of observation markings, 9.8 s against 0.24 s for 1,000 of them).
+  budgetIt(
+    '1,000 plain creations in 10,000 materialized markings cost at most 2× those in 10,000 observation markings',
+    { ...BUDGET_OPTIONS, timeout: 180_000 },
+    () => {
+      const observation = buildLargeProject({ images: 400 });
+      const materialized = buildLargeProject({ images: 400, materialized: true });
+      expect(materialized.markings).toHaveLength(10000);
+      expect(materialized.markings.filter((m) => m.parentId !== null)).toHaveLength(4800);
+      const batch = (p: Project) => time(() => createMany({ ...p }, 1000));
+      // One warm-up of each, then interleaved rounds so both see the same heap and cache state; medians.
+      batch(observation);
+      batch(materialized);
+      const plain: number[] = [];
+      const typed: number[] = [];
+      for (let round = 0; round < 5; round++) {
+        plain.push(batch(observation).ms);
+        typed.push(batch(materialized).ms);
+      }
+      const ratio = median(typed) / median(plain);
+      console.info(
+        `[perf] plain creation: materialized ${median(typed).toFixed(0)} ms · observation ${median(plain).toFixed(0)} ms · ratio ${ratio.toFixed(2)}× (limit 2×)`,
+      );
+      expect(ratio, 'ratio materialized / observation').toBeLessThan(2);
+    },
+  );
+
   /** Median of an edit over new project versions whose index is already built (the app reads it every frame). */
   const medianEditMs = (project: Project, edit: (p: Project) => unknown): number => {
     const run = () => {

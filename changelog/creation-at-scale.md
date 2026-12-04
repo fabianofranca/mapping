@@ -3,3 +3,7 @@
 ## Adicionado
 
 - Records opened with the epic; each phase adds its own item.
+
+## Corrigido
+
+- Plain markings created through the MCP in a project with many materialized markings no longer slow down with the project.
