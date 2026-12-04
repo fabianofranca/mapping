@@ -2,4 +2,4 @@
 
 ## Corrigido
 
-- Records opened with the epic; each phase adds its own item.
+- Dragging a type from the Palette shows a chip with the type's name under the cursor, not a block of the Palette.

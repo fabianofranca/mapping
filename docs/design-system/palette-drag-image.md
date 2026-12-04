@@ -2,7 +2,7 @@
 
 ## Pendências
 
-None yet.
+- `CatalogWindow`: the Palette's drag chip (`.palette-drag-ghost` in `src/theme/catalog.css`, built by `src/ui/PaletteDragGhost.tsx`); proved by `tests/components/LibraryPalette.test.tsx` and `tests/e2e/container.spec.ts`.
 
 ## Sincronização
 
