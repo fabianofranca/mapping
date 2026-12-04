@@ -482,6 +482,14 @@ function containsOthers(p: Project, marking: Marking): boolean {
   );
 }
 
+/**
+ * Does a copy box have room inside `area`: it fits and is smaller in both sizes? A copy as big as the target (the
+ * usual copy and paste with the original still selected) has one spot, on top of the original, where the geometry
+ * would give the original's children to the copy.
+ */
+const hasRoomIn = (box: Rect, area: Rect): boolean =>
+  fits(box, area) && box.width < area.width && box.height < area.height;
+
 /** What a marking target makes of a copy whose box (in the target's space) is `box`. */
 function receiving(
   p: Project,
@@ -495,7 +503,7 @@ function receiving(
     const entries = slotEntries(p, snapshot, target, options);
     return entries === null ? BESIDE : { kind: 'slot', entries };
   }
-  return containsOthers(p, target) && fits(box, target.rect)
+  return containsOthers(p, target) && hasRoomIn(box, target.rect)
     ? { kind: 'inside' }
     : BESIDE;
 }
@@ -892,7 +900,7 @@ function receivesCanvasCopy(p: Project, marking: Marking | null, box: Rect): boo
     !marking.decorative &&
     !materializedIds(p).has(marking.id) &&
     containsOthers(p, marking) &&
-    fits(box, marking.rect)
+    hasRoomIn(box, marking.rect)
   );
 }
 

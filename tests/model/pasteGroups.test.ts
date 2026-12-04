@@ -435,3 +435,18 @@ describe('duplicateItems: materialized siblings keep their parent and slot', () 
     expect((copies[1] as Marking).rect.x - (copies[0] as Marking).rect.x).toBe(40);
   });
 });
+
+describe('pasting a marking that contains others onto itself (review of CP3)', () => {
+  it('goes beside it: the copy does not steal the original’s children', () => {
+    const p = world();
+    const a = getMarking(p, 'A');
+    expect(getMarking(p, 'a1').parentId).toBe('A');
+    const snap = copySnapshot(p, [M('A')]);
+    const target: PasteTarget = { kind: 'marking', markingId: 'A', point: null };
+    const { project, roots } = pasteItems(p, snap, target, ids(), FILES);
+    const copy = getMarking(project, roots[0]?.id as string);
+    expect(getMarking(project, 'a1').parentId).toBe('A');
+    expect(copy.parentId).not.toBe('A');
+    expect(overlaps(copy.rect, a.rect)).toBe(false);
+  });
+});
