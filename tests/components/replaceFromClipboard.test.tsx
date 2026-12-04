@@ -34,14 +34,17 @@ const imageItem = (type = 'image/png') => ({
   getType: () => Promise.resolve(new Blob([new Uint8Array([1])], { type })),
 });
 
-function mount(harness: Harness, { prop = true }: { prop?: boolean } = {}) {
+function mount(
+  harness: Harness,
+  { prop = true, busy = false }: { prop?: boolean; busy?: boolean } = {},
+) {
   const replaceImage = vi
     .spyOn(harness.context.session, 'replaceImage')
     .mockResolvedValue('replaced' as never);
   const notices: EditorNotices = {
     progress: null,
     message: null,
-    busy: false,
+    busy,
     setProgress: vi.fn(),
     setMessage: vi.fn(),
   };
@@ -172,6 +175,34 @@ describe('Replace with clipboard image: the click', () => {
     const menu = await openMenu(harness);
     await userEvent.click(within(menu).getByRole('menuitem', { name: itemName() }));
     await waitFor(() => expect(harness.ui.toast.value).toBe(t('image.replaceFailed')));
+    expect(replaceImage).not.toHaveBeenCalled();
+  });
+});
+
+describe('Replace with clipboard image: busy and focus (#2795)', () => {
+  it('while an import runs, reads no clipboard, replaces nothing and shows no toast', async () => {
+    const read = vi.fn(() => Promise.resolve([imageItem()]));
+    setClipboard(read);
+    const harness = createHarness(sampleProject());
+    const { replaceImage, notices } = mount(harness, { busy: true });
+    const menu = await openMenu(harness);
+    await userEvent.click(within(menu).getByRole('menuitem', { name: itemName() }));
+    expect(read).not.toHaveBeenCalled();
+    expect(replaceImage).not.toHaveBeenCalled();
+    expect(notices.setProgress).not.toHaveBeenCalled();
+    expect(harness.ui.toast.value).toBeNull();
+  });
+
+  it('with the page unfocused, toasts to click the page', async () => {
+    setClipboard(() => Promise.reject(new DOMException('no focus', 'NotAllowedError')));
+    vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+    const harness = createHarness(sampleProject());
+    const { replaceImage } = mount(harness);
+    const menu = await openMenu(harness);
+    await userEvent.click(within(menu).getByRole('menuitem', { name: itemName() }));
+    await waitFor(() =>
+      expect(harness.ui.toast.value).toBe(t('image.clipboardUnfocused')),
+    );
     expect(replaceImage).not.toHaveBeenCalled();
   });
 });
