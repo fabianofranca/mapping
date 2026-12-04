@@ -1,4 +1,7 @@
 import { cleanup, render } from '@testing-library/preact';
+import { clearTabCopy, copyItemsToTab, tabCopy } from '../../src/app/itemClipboard';
+import { modalOpen } from '../../src/ui/focus';
+import { selectItems } from '../../src/store/ui';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useImageIntake, type ImageIntake } from '../../src/app/useImageIntake';
 import type { EditorDialogs } from '../../src/app/useEditorDialogs';
@@ -15,8 +18,12 @@ const png = (name: string) =>
   new File([new Uint8Array([1])], name, { type: 'image/png' });
 const text = (name: string) => new File(['x'], name, { type: 'text/plain' });
 
-function setup(busy = false, active = true) {
-  const harness = createHarness(sampleProject());
+function setup(busy = false, active = true, readOnly = false, projectId?: string) {
+  const base = sampleProject();
+  const harness = createHarness(
+    projectId ? { ...base, project: { ...base.project, id: projectId } } : base,
+    readOnly,
+  );
   const addImages = vi.spyOn(harness.context.session, 'addImages').mockResolvedValue({
     added: [],
     failed: [],
@@ -30,6 +37,8 @@ function setup(busy = false, active = true) {
     viewportCenter: vi.fn(() => ({ x: 3, y: 4 })),
     setDropTarget: vi.fn(),
     fitAll: vi.fn(),
+    isInteracting: vi.fn(() => false),
+    revealSelection: vi.fn(),
   };
   harness.context.canvas.current = canvas as unknown as CanvasController;
   const setMessage = vi.fn();
@@ -52,7 +61,15 @@ function setup(busy = false, active = true) {
       <Probe />
     </EditorContext.Provider>,
   );
-  return { intake: () => intake, addImages, replaceImage, setMessage, show, harness };
+  return {
+    intake: () => intake,
+    addImages,
+    replaceImage,
+    setMessage,
+    show,
+    harness,
+    canvas,
+  };
 }
 
 function dropEvent(files: File[]): DragEvent {
@@ -71,6 +88,8 @@ function pasteEvent(files: File[]): ClipboardEvent {
 
 afterEach(() => {
   cleanup();
+  clearTabCopy();
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
@@ -240,5 +259,161 @@ describe('useImageIntake: View (editing off)', () => {
     s.harness.context.ui.editing.value = false;
     window.dispatchEvent(pasteEvent([]));
     expect(s.harness.context.ui.toast.value).toBeNull();
+  });
+});
+
+// Stage #3249, phase CP5, decision 3: the `paste` event also takes the tab's copy of markings and containers.
+describe('useImageIntake: paste of the tab copy (#3249, CP5)', () => {
+  const textPaste = (text: string): ClipboardEvent => {
+    const event = new Event('paste', {
+      cancelable: true,
+      bubbles: true,
+    }) as ClipboardEvent;
+    Object.defineProperty(event, 'clipboardData', {
+      value: {
+        files: [],
+        getData: (type: string) => (type === 'text/plain' ? text : ''),
+      },
+    });
+    return event;
+  };
+
+  /** Ctrl+C of `ids` in the harness, so the tab holds a copy. */
+  async function copied(s: ReturnType<typeof setup>, ...ids: string[]) {
+    vi.stubGlobal('navigator', {
+      clipboard: { writeText: vi.fn(() => Promise.resolve()) },
+    });
+    selectItems(
+      s.harness.ui,
+      ids.map((id) => ({ kind: id.startsWith('I') ? 'image' : 'marking', id })),
+    );
+    await copyItemsToTab(s.harness.context);
+    return tabText();
+  }
+  const tabText = () => {
+    return tabCopy()?.text ?? '';
+  };
+  const markingCount = (s: ReturnType<typeof setup>) =>
+    s.harness.project().markings.length;
+
+  it('pastes the text equal to the tab copy, takes the event and selects the new marking', async () => {
+    const s = setup();
+    const text = await copied(s, 'M3');
+    const before = markingCount(s);
+    const event = textPaste(text);
+    window.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    await vi.waitFor(() => expect(markingCount(s)).toBe(before + 1));
+    expect(s.canvas.revealSelection).toHaveBeenCalled();
+    expect(s.addImages).not.toHaveBeenCalled();
+  });
+
+  it('other text pastes nothing and leaves the event to the browser', async () => {
+    const s = setup();
+    await copied(s, 'M3');
+    const before = markingCount(s);
+    const event = textPaste('something else');
+    window.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(false);
+    await Promise.resolve();
+    expect(markingCount(s)).toBe(before);
+  });
+
+  it('an image on the clipboard still goes first', async () => {
+    const s = setup();
+    const text = await copied(s, 'M3');
+    const event = new Event('paste', {
+      cancelable: true,
+      bubbles: true,
+    }) as ClipboardEvent;
+    Object.defineProperty(event, 'clipboardData', {
+      value: { files: [png('a.png')], getData: () => text },
+    });
+    window.dispatchEvent(event);
+    expect(s.addImages).toHaveBeenCalledTimes(1);
+  });
+
+  it('nothing selected pastes on the canvas of the open page', async () => {
+    const s = setup();
+    const text = await copied(s, 'M3');
+    selectItems(s.harness.ui, []);
+    window.dispatchEvent(textPaste(text));
+    await vi.waitFor(() =>
+      expect(s.harness.project().markings.at(-1)?.containerId).toBeNull(),
+    );
+  });
+
+  it('a container selected receives the paste inside it', async () => {
+    const s = setup();
+    const text = await copied(s, 'M4');
+    selectItems(s.harness.ui, [{ kind: 'image', id: 'I1' }]);
+    window.dispatchEvent(textPaste(text));
+    await vi.waitFor(() =>
+      expect(s.harness.project().markings.at(-1)?.containerId).toBe('I1'),
+    );
+  });
+
+  it('a marking selected receives the paste beside it, as its sibling', async () => {
+    const s = setup();
+    const text = await copied(s, 'M3');
+    window.dispatchEvent(textPaste(text));
+    await vi.waitFor(() => {
+      const last = s.harness.project().markings.at(-1);
+      expect(last?.id).not.toBe('M3');
+      expect(last?.parentId).toBe(
+        s.harness.project().markings.find((m) => m.id === 'M3')?.parentId,
+      );
+    });
+  });
+
+  it('another project: the toast and nothing pasted', async () => {
+    const first = setup();
+    const text = await copied(first, 'M3');
+    cleanup();
+    const s = setup(false, true, false, 'another-project');
+    const before = markingCount(s);
+    window.dispatchEvent(textPaste(text));
+    expect(s.harness.ui.toast.value).toBe(t('paste.otherProject'));
+    expect(markingCount(s)).toBe(before);
+  });
+
+  it('View shows the edit toast; read-only, a modal, an import and a gesture ignore it', async () => {
+    const s = setup();
+    const text = await copied(s, 'M3');
+    const before = markingCount(s);
+    s.harness.ui.editing.value = false;
+    window.dispatchEvent(textPaste(text));
+    expect(s.harness.ui.toast.value).toBe(t('paste.editToPaste'));
+    s.harness.ui.editing.value = true;
+    s.harness.ui.toast.value = null;
+
+    modalOpen.value += 1;
+    window.dispatchEvent(textPaste(text));
+    modalOpen.value -= 1;
+
+    s.canvas.isInteracting.mockReturnValue(true);
+    window.dispatchEvent(textPaste(text));
+    s.canvas.isInteracting.mockReturnValue(false);
+    await Promise.resolve();
+    expect(markingCount(s)).toBe(before);
+    expect(s.harness.ui.toast.value).toBeNull();
+  });
+
+  it('read-only and an import in progress ignore it', async () => {
+    const readOnly = setup(false, true, true);
+    const text = await copied(readOnly, 'M3');
+    const before = markingCount(readOnly);
+    const event = textPaste(text);
+    window.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(false);
+    expect(markingCount(readOnly)).toBe(before);
+    cleanup();
+
+    const busy = setup(true);
+    const busyText = await copied(busy, 'M3');
+    const busyBefore = markingCount(busy);
+    window.dispatchEvent(textPaste(busyText));
+    await Promise.resolve();
+    expect(markingCount(busy)).toBe(busyBefore);
   });
 });

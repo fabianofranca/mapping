@@ -13,6 +13,8 @@ import {
   pasteTarget,
   splitImageFiles,
 } from './imageIntake';
+import { tabCopy } from './itemClipboard';
+import { pasteTabCopy } from './itemPaste';
 import { isTextInput } from './shortcuts';
 import type { EditorDialogs } from './useEditorDialogs';
 import type { EditorNotices } from './useEditorNotices';
@@ -47,7 +49,8 @@ export function useImageIntake({
   notices,
   active = true,
 }: ImageIntakeOptions): ImageIntake {
-  const { session, store, ui, canvas } = useEditor();
+  const editor = useEditor();
+  const { session, store, ui, canvas } = editor;
   const { busy, setProgress, setMessage } = notices;
   const readOnly = store.locked.value;
   const imageInput = useRef<HTMLInputElement>(null);
@@ -132,10 +135,23 @@ export function useImageIntake({
   const activeRef = useRef(active);
   activeRef.current = active;
   useEffect(() => {
+    /** `text/plain` equal to the tab's copy pastes it; any other text is the browser's. */
+    const pasteItems = (e: ClipboardEvent) => {
+      const copy = tabCopy();
+      if (!copy || e.clipboardData?.getData('text/plain') !== copy.text) return;
+      if (!store.project.peek() || store.locked.peek() || busyRef.current) return;
+      // View and another project's copy only get their toast, which `pasteTabCopy` shows.
+      if (ui.editing.peek() && copy.projectId === store.project.peek()?.project.id) {
+        e.preventDefault();
+      }
+      void pasteTabCopy(editor);
+    };
     const onPaste = (e: ClipboardEvent) => {
       if (!activeRef.current || isTextInput(e.target) || modalOpen.peek() > 0) return;
       const files = imagesFromPaste(e.clipboardData);
-      if (files.length === 0 || !store.project.peek() || store.locked.peek()) return;
+      // No image: the tab's copy of markings and containers (stage #3249, decision 3).
+      if (files.length === 0) return pasteItems(e);
+      if (!store.project.peek() || store.locked.peek()) return;
       // View (stage #3181, decision 14): the image is not taken; the toast says how to add it.
       if (!ui.editing.peek()) return void showToast(ui, t('editor.editToAddImages'));
       e.preventDefault();
@@ -145,7 +161,7 @@ export function useImageIntake({
     };
     window.addEventListener('paste', onPaste);
     return () => window.removeEventListener('paste', onPaste);
-  }, [store, ui]);
+  }, [store, ui, editor]);
 
   // ---- Arrastar e soltar arquivos ----
 

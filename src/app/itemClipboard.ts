@@ -8,15 +8,25 @@ import {
   formatRef,
   isBackgroundContainer,
   itemClipboardData,
+  projectIndex,
   shortCodes,
   type CitationTarget,
   type ItemKind,
+  type Marking,
   type Project,
+  type ProjectContainer,
   type Thread,
 } from '../model';
+import { copySnapshot, type CopyRef, type CopySnapshot } from '../model/copySnapshot';
 import { cropToPng } from '../storage/imageCrop';
-import { resolveSelection, showToast, type Selection } from '../store/ui';
+import {
+  peekSelectedItems,
+  resolveSelection,
+  showToast,
+  type Selection,
+} from '../store/ui';
 import type { EditorContextValue } from '../ui/EditorContext';
+import { imageLabel, markingLabel } from '../ui/labels';
 import { writeClipboardPng, writeClipboardText } from '../utils/clipboard';
 import { reportError } from '../utils/report';
 
@@ -217,4 +227,118 @@ export function copyShortcutTarget(editor: EditorContextValue): CopyTarget | nul
   const selection = editor.ui.selection.peek();
   const exists = resolveSelection(editor.store.committed.peek(), selection) !== null;
   return exists ? targetOfSelection(selection) : null;
+}
+
+// ---------------------------------------------------------------------------
+// The tab's copy (stage #3249, decisions 1 and 2): what Ctrl+C takes besides the reference.
+
+/** What Ctrl+C copied in this tab: the project, the clipboard text it wrote and the frozen copy. */
+export interface TabCopy {
+  readonly projectId: string;
+  readonly text: string;
+  readonly snapshot: CopySnapshot;
+}
+
+// Module level: it survives switching projects in the tab; a reload loses it.
+let currentCopy: TabCopy | null = null;
+
+/** The tab's copy, or `null` before the first Ctrl+C. */
+export function tabCopy(): TabCopy | null {
+  return currentCopy;
+}
+
+/** Forgets the tab's copy (tests). */
+export function clearTabCopy(): void {
+  currentCopy = null;
+}
+
+/**
+ * The markings and containers of the selection that exist in the committed project, the primary first (arrows are
+ * skipped; in review an item that only exists in the proposal is skipped too).
+ */
+export function copyableRefs(editor: EditorContextValue): readonly CopyRef[] {
+  const { store, ui } = editor;
+  const project = store.committed.peek();
+  if (!project) return [];
+  const index = projectIndex(project);
+  const items = peekSelectedItems(ui);
+  const refs: CopyRef[] = [];
+  for (const item of [...items.slice(-1), ...items.slice(0, -1)]) {
+    if (item.kind === 'image' && index.containers.has(item.id)) {
+      refs.push({ kind: 'i', id: item.id });
+    } else if (item.kind === 'marking' && index.markings.has(item.id)) {
+      refs.push({ kind: 'm', id: item.id });
+    }
+  }
+  return refs;
+}
+
+/** The text Ctrl+C writes for the copied roots: references with a folder, the Tree's labels without one. */
+function copyText(
+  editor: EditorContextValue,
+  project: Project,
+  roots: readonly CopyRef[],
+): { readonly text: string; readonly data: string | null } {
+  const folderName = editor.session.storage.folderName;
+  const index = projectIndex(project);
+  if (folderName === undefined) {
+    const labels = roots.map((r) =>
+      r.kind === 'i'
+        ? imageLabel(index.containers.get(r.id) as ProjectContainer)
+        : markingLabel(project, index.markings.get(r.id) as Marking),
+    );
+    return { text: labels.join('\n'), data: null };
+  }
+  const references = roots.flatMap((r) => {
+    const reference = buildReference(project, folderName, r);
+    return reference ? [reference] : [];
+  });
+  return {
+    text: references.map((r) => r.text).join('\n'),
+    // One item keeps today's custom format; several carry only the text.
+    data: references.length === 1 ? (references[0]?.data ?? null) : null,
+  };
+}
+
+/**
+ * Ctrl+C on markings and containers: takes the tab's copy from the committed project and writes the text.
+ * `false` when there was nothing to copy or the clipboard refused.
+ */
+export async function copyItemsToTab(editor: EditorContextValue): Promise<boolean> {
+  const { store, ui } = editor;
+  const project = store.committed.peek();
+  const refs = copyableRefs(editor);
+  if (!project || refs.length === 0) return false;
+  const snapshot = copySnapshot(project, refs);
+  const { text, data } = copyText(editor, project, snapshot.roots);
+  currentCopy = { projectId: project.project.id, text, snapshot };
+  const ok = await writeClipboardText(
+    text,
+    data === null ? undefined : { mime: ITEM_CLIPBOARD_MIME, data },
+  );
+  const n = snapshot.roots.length;
+  showToast(
+    ui,
+    t(ok ? (n === 1 ? 'copy.itemDone' : 'copy.itemsDone') : 'copy.failed', { n }),
+  );
+  return ok;
+}
+
+/** What the `copy` shortcut does now: the markings and containers selected, or the reference as before. */
+export type CopyAction =
+  | { readonly kind: 'items' }
+  | { readonly kind: 'reference'; readonly target: CopyTarget };
+
+/**
+ * What Ctrl+C would do now, or `null` when the key goes on to the browser (text selected on the page, nothing to
+ * copy). A property or annotation in focus keeps its reference; markings and containers copy with or without a folder.
+ */
+export function copyActionOf(editor: EditorContextValue): CopyAction | null {
+  if (globalThis.getSelection?.()?.toString()) return null;
+  const target = canCopyItems(editor) ? copyShortcutTarget(editor) : null;
+  if (target && target.kind !== 'm' && target.kind !== 'i') {
+    return { kind: 'reference', target };
+  }
+  if (copyableRefs(editor).length > 0) return { kind: 'items' };
+  return target ? { kind: 'reference', target } : null;
 }
