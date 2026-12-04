@@ -3,8 +3,9 @@ import {
   PROJECT_FOLDER,
   REPO_FOLDER,
   buildGitFixture,
-  buildPagesFixture,
+  buildPagesFixtureWithLater,
   installGitFixture,
+  replaceGitFolder,
   type GitFixture,
 } from './gitFixture';
 
@@ -16,7 +17,7 @@ let fixture: GitFixture;
 let pagesFixture: GitFixture;
 test.beforeAll(() => {
   fixture = buildGitFixture();
-  pagesFixture = buildPagesFixture();
+  pagesFixture = buildPagesFixtureWithLater();
 });
 
 const view = (page: Page) => page.locator('[data-history-view]').first();
@@ -239,4 +240,36 @@ test('a plain tap keeps the page, zoom and selection; a commit without them fall
   // Back to the project: nothing was written to its folder.
   await page.getByRole('button', { name: 'Back to the project' }).click();
   await expect(page.locator('[data-history-view]')).toHaveCount(0);
+});
+
+// Stage #3742, HR2: a commit and a `git gc` made in a shell while a snapshot is open. Refresh lists
+// the new commit on top and the open snapshot still reads (it reopens on the new repository).
+test('Refresh lists a new commit after a repack and keeps the open snapshot', async ({
+  page,
+}) => {
+  await openHistory(page, pagesFixture);
+  await row(page, 'Rename banner').locator('[data-history-key]').click();
+  await expect(view(page)).toHaveAttribute('data-history-view', 'snapshot');
+  await expect(page.locator('[data-history-bar]')).toContainText('Rename banner');
+  const before = await diskMapping(page);
+
+  await replaceGitFolder(page, pagesFixture.later as GitFixture);
+  await page.locator('[data-history-refresh]').click();
+
+  await expect(page.locator('[data-history-commits]')).toHaveAttribute(
+    'data-history-commits',
+    '4',
+  );
+  await expect(page.locator('[data-history-row]').first()).toContainText(
+    'Rename banner again',
+  );
+  // No row reads unreadable, and the view stays on the snapshot it was showing.
+  await expect(page.locator('[data-history-list]')).not.toContainText('unreadable');
+  await expect(view(page)).toHaveAttribute('data-history-view', 'snapshot');
+  await expect(page.locator('[data-history-bar]')).toContainText('Rename banner');
+  // A row of the new repository opens too.
+  await row(page, 'Second page').locator('[data-history-key]').click();
+  await expect(page.locator('[data-history-bar]')).toContainText('Second page');
+  await expect(view(page)).toHaveAttribute('data-history-view', 'snapshot');
+  expect(await diskMapping(page)).toBe(before);
 });

@@ -87,6 +87,13 @@ export interface GitRepo {
    */
   readSmallBlob(hash: string, maxBytes: number): Promise<Uint8Array | 'large' | null>;
   /**
+   * A string that changes when the repository this reader opened is no longer the one on disk: it
+   * joins `HEAD`, the hash `HEAD` resolves to (read fresh, not from the memoized `packed-refs`),
+   * the sorted `.idx` names of `objects/pack`, `packed-refs` and `shallow`. It reads only those
+   * small files and one directory listing, never an object. A read that throws is the caller's.
+   */
+  stamp(): Promise<string>;
+  /**
    * A file under `.git` by its path segments (`lfs`, `objects`, `aa`, `bb`, `<oid>`); `null` if it
    * is not there or the path has an empty, `.` or `..` segment. Nothing in `.git` is ever written.
    */
@@ -306,11 +313,32 @@ class Repo implements GitRepo {
   }
 
   async resolveRef(name: string): Promise<string | null> {
+    return this.resolveWith(name, () => this.loadPackedRefs());
+  }
+
+  async stamp(): Promise<string> {
+    const head = ((await readText(this.git, 'HEAD')) ?? '').trim();
+    const packedText = (await readText(this.git, 'packed-refs')) ?? '';
+    const packed = parsePackedRefs(packedText);
+    const hash = head.startsWith('ref: ')
+      ? await this.resolveWith(head.slice(5).trim(), () => Promise.resolve(packed))
+      : HASH_RE.test(head)
+        ? head
+        : null;
+    const packs = await listPackNames(await tryDir(this.git, 'objects', 'pack'));
+    const shallow = (await readText(this.git, 'shallow')) ?? '';
+    return JSON.stringify([head, hash, packs, packedText, shallow]);
+  }
+
+  private async resolveWith(
+    name: string,
+    packedRefs: () => Promise<Map<string, string>>,
+  ): Promise<string | null> {
     let current = name;
     for (let hop = 0; hop < MAX_REF_HOPS; hop++) {
       if (!isSafeRefName(current)) return null;
       const text = (await readText(this.git, ...current.split('/')))?.trim();
-      if (text === undefined) return (await this.loadPackedRefs()).get(current) ?? null;
+      if (text === undefined) return (await packedRefs()).get(current) ?? null;
       if (!text.startsWith('ref: ')) return HASH_RE.test(text) ? text : null;
       current = text.slice(5).trim();
     }
