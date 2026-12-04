@@ -119,5 +119,7 @@ server. Its numbers mean nothing; a result written with `--dry-run` carries `dry
 
 ## Index of the measurements
 
-| File | Label | Commit | What it measured |
-| ---- | ----- | ------ | ---------------- |
+| File                                   | Label              | Commit                                                                      | What it measured                                                                                                                                                            |
+| -------------------------------------- | ------------------ | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `results/run-01-baseline.json`         | `baseline`         | `84cd79bf` (server built from `f06e410`, the epic's merge base with `main`) | First measurement, stage #3088 (FD6): valid 8/8, fidelity 0/40 because no case could be drawn (`drawing mode not declared`: no agent declared the `light` and `dark` modes) |
+| `results/run-02-format-discovery.json` | `format-discovery` | `84cd79bf` (the epic with FD1 to FD5)                                       | Same cases on the epic's build: valid 8/8, fidelity 0/40 for the same reason; the model page was read first in 4 of 4 cases (0 of 4 in the baseline)                        |
