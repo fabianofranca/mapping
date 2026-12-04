@@ -31,8 +31,25 @@ export interface TreeAliases {
   forget(alias: string): void;
 }
 
+/** An error of the caller's own (the MCP's `ToolError`) that a node's creation raised, as a problem of that node. */
+export interface ForeignProblem {
+  readonly code: TreeProblem['code'];
+  readonly message: string;
+  readonly details?: Readonly<Record<string, unknown>>;
+}
+
 export interface TreeContext extends MarkingContext {
   readonly aliases: TreeAliases;
+  /**
+   * Reads an error that is neither the model's nor the batch's rule (the caller's references and aliases raise their
+   * own): a problem of the node it came from, or `null` when the error is not the tree's and must go on.
+   */
+  readonly foreign?: (error: unknown) => ForeignProblem | null;
+  /**
+   * Told of each marking the tree creates, before its children are: the caller's references resolve against the
+   * project it knows, which does not have the tree's own markings yet, so it learns their ids here.
+   */
+  readonly created?: (markingId: string) => void;
 }
 
 /** The arguments of the operation: where the tree goes and the tree itself, as it came (checked, not trusted). */
@@ -112,14 +129,20 @@ function problemAt(
 }
 
 /** The problem a rule of the batch or of the model raised; any other error is not the tree's and goes on. */
-function problemOf(node: string | undefined, error: unknown): TreeProblem {
+function problemOf(
+  ctx: TreeContext,
+  node: string | undefined,
+  error: unknown,
+): TreeProblem {
   if (error instanceof BatchRuleError) {
     return problemAt(node, error.code, error.message, error.details, error);
   }
   if (error instanceof ModelError) {
     return problemAt(node, error.code, error.message, error.data, error);
   }
-  throw error;
+  const foreign = ctx.foreign?.(error) ?? null;
+  if (foreign === null || !(error instanceof Error)) throw error;
+  return problemAt(node, foreign.code, foreign.message, foreign.details, error);
 }
 
 function isPosition(value: unknown): value is { x: number; y: number } {
@@ -170,7 +193,7 @@ function resolveNode(
   try {
     typeRef = ctx.refs.type(node.type);
   } catch (error) {
-    return { problem: problemOf(node.path, error) };
+    return { problem: problemOf(ctx, node.path, error) };
   }
   const component = ctx.refs.componentType(p, typeRef);
   if (component !== null) return { resolved: { typeRef, component } };
@@ -472,6 +495,7 @@ function createNode(
       nodeArgs(args, node, parent?.markingId ?? null),
     );
     progress.project = made.project;
+    ctx.created?.(made.markingId);
     defineAliases(ctx, node, made.markingId, made.annotationId, progress.defined);
     progress.made.set(index, {
       node: node.path,
@@ -485,7 +509,7 @@ function createNode(
       ...(node.annotationAs === undefined ? {} : { annotationAlias: node.annotationAs }),
     });
   } catch (error) {
-    progress.problems.push(problemOf(node.path, error));
+    progress.problems.push(problemOf(ctx, node.path, error));
   }
 }
 
@@ -522,15 +546,21 @@ export function* createBatchTreeSteps(
   }
   const nodes = checked.nodes;
   const progress: Progress = { project: p, made: new Map(), problems: [], defined: [] };
-  for (let index = 0; index < nodes.length; index++) {
-    createNode(ctx, args, nodes, index, progress);
-    yield { node: nodes[index]!.path, done: index + 1, total: nodes.length };
+  let kept = false;
+  try {
+    for (let index = 0; index < nodes.length; index++) {
+      createNode(ctx, args, nodes, index, progress);
+      yield { node: nodes[index]!.path, done: index + 1, total: nodes.length };
+    }
+    if (progress.problems.length > 0) {
+      return { ok: false, project: p, ...capProblems(progress.problems) };
+    }
+    kept = true;
+    return { ok: true, project: progress.project, created: withStoredMarkings(progress) };
+  } finally {
+    // Any exit but success (a problem, a cancel that stops the generator, an unexpected throw) takes the aliases back.
+    if (!kept) for (const alias of progress.defined) ctx.aliases.forget(alias);
   }
-  if (progress.problems.length > 0) {
-    for (const alias of progress.defined) ctx.aliases.forget(alias);
-    return { ok: false, project: p, ...capProblems(progress.problems) };
-  }
-  return { ok: true, project: progress.project, created: withStoredMarkings(progress) };
 }
 
 /** `createBatchTreeSteps` run to its end. */

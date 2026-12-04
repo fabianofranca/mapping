@@ -25,6 +25,7 @@ import {
 } from '../../src/model';
 import { buildLargeProject } from '../model/largeProject';
 import { GROWTH_LIMIT, GROWTH_OPTIONS } from '../support/growth';
+import { expectBelow } from '../support/perfReport';
 import { NOW } from '../model/fixtures';
 import { projectWithLayer } from '../support/projectWithLayer';
 
@@ -71,6 +72,8 @@ const BUDGET_TOOL_4000_BOXES_MS = 225_000;
  */
 const PENDING_GROWTH_40_BOXES = 20;
 const PENDING_GROWTH_ONE_BOX = 40;
+/** `create_tree` 250 → 1,000 nodes: measured 6.7 to 7.0× (target 6×, ceiling pending #3596 and #4018: the free-spot search and the structure settle of the Box's tree). */
+const PENDING_GROWTH_TREE = 8;
 /**
  * Stage #3560, decision 10 (BL3): `render_container` of the same container with 1 and with 8 equal sibling containers (about
  * 200 materialized markings each). The render builds only the drawings of its container, so its time does not grow with the
@@ -86,6 +89,10 @@ const RENDER_SIBLINGS_RATIO = 1.5;
  * the budget leaves headroom for the runner.
  */
 const UPDATE_VS_PLAIN_RATIO = 2.5;
+/** Stage #3590, decision 14: a `create_tree` of 1,000 nodes takes at most this many times its list of `create_marking` operations. */
+const TREE_VS_LIST_RATIO = 2;
+/** The size of that comparison: the list lays out the Box's whole tree after every creation (bug #3596), so 1,000 of them take ~4 minutes, more than the CI job's time (300 take ~20 s). */
+const TREE_VS_LIST_NODES = 300;
 
 /** The i-th new marking of `I0`: on a grid below the fixture groups. */
 const newRect = (i: number) => ({
@@ -283,6 +290,92 @@ async function medianInsideBatchMs(
   return median(times);
 }
 
+/** The shape of a tree of `count` nodes in three levels: a root box, `boxes` boxes under it and the labels spread over them. */
+const treeShape = (count: number) => {
+  const boxes = Math.round((count - 1) / 10);
+  return { boxes, labels: count - 1 - boxes };
+};
+
+interface TreeNode {
+  type: string;
+  as?: string;
+  values?: Record<string, string>;
+  children?: TreeNode[];
+}
+
+/** A tree of exactly `count` nodes (stage #3590): `materialized-size/box` root, boxes of labels (root, level 2 boxes, level 3 labels). */
+function buildTree(count: number): TreeNode {
+  const { boxes, labels } = treeShape(count);
+  const groups: TreeNode[] = Array.from({ length: boxes }, () => ({
+    type: 'materialized-size/box',
+    children: [],
+  }));
+  for (let i = 0; i < labels; i++) {
+    groups[i % boxes]!.children!.push({
+      type: 'materialized-size/label',
+      values: { text: 'Ok' },
+    });
+  }
+  return { type: 'materialized-size/box', children: groups };
+}
+
+const TREE_AT = { x: 5, y: 2750 };
+
+const treeBatch = (count: number) => [
+  {
+    op: 'create_tree',
+    container: 'mapping://grande/i/i0',
+    at: TREE_AT,
+    tree: buildTree(count),
+  },
+];
+
+/** The list of `create_marking` operations a tree equals (decision 9): pre-order, `inside` the parent's alias, no `rect`. */
+function listBatch(count: number) {
+  const { boxes, labels } = treeShape(count);
+  const operations: Record<string, unknown>[] = [
+    {
+      op: 'create_marking',
+      as: '$root',
+      container: 'mapping://grande/i/i0',
+      annotation: { type: 'materialized-size/box' },
+      rect: { x: TREE_AT.x, y: TREE_AT.y, width: 20, height: 20 },
+    },
+  ];
+  const perBox = Array.from({ length: boxes }, () => 0);
+  for (let i = 0; i < labels; i++) perBox[i % boxes]!++;
+  for (let b = 0; b < boxes; b++) {
+    operations.push({
+      op: 'create_marking',
+      as: `$b${b}`,
+      inside: '$root',
+      annotation: { type: 'materialized-size/box' },
+    });
+    for (let l = 0; l < perBox[b]!; l++) {
+      operations.push({
+        op: 'create_marking',
+        inside: `$b${b}`,
+        annotation: { type: 'materialized-size/label', values: { text: 'Ok' } },
+      });
+    }
+  }
+  return operations;
+}
+
+async function operationsMs(
+  loaded: LoadedProject,
+  operations: unknown[],
+  markings: number,
+): Promise<number> {
+  const start = performance.now();
+  const result = await runBatch(loaded, operations as never, BATCH_IO as never);
+  const ms = performance.now() - start;
+  // A short message: a failing batch must not make the runner format a huge value.
+  expect(result.errors.length, JSON.stringify(result.errors).slice(0, 300)).toBe(0);
+  expect(result.created.filter((c) => c.kind === 'm')).toHaveLength(markings);
+  return ms;
+}
+
 /** A folder project of `count` equal containers (a background, no file), each with `BOXES_PER_CONTAINER` Boxes of `LABELS_PER_BOX` labels. */
 const BOXES_PER_CONTAINER = 20;
 const LABELS_PER_BOX = 9;
@@ -469,6 +562,63 @@ describe('MCP batch at scale', () => {
           `budget · 1,000 creations inside 40 Boxes: ${ms.toFixed(0)} ms (cap ${BUDGET_1000_BOXES_MS} ms)`,
         );
         expect(ms).toBeLessThan(BUDGET_1000_BOXES_MS);
+      },
+    );
+
+    // Stage #3590, decision 14: a tree costs what its nodes cost, not more per node when it is larger.
+    budgetIt(
+      'a create_tree in a project of 10,000 markings: 250 → 1,000 nodes, ratio under the measured ceiling (6× pending #3596 and #4018)',
+      OPTIONS,
+      async () => {
+        const root = mkdtempSync(join(tmpdir(), 'mapping-treegrow-'));
+        roots.push(root);
+        const loaded = await loadMaterializedLarge(root, 400);
+        const small = treeBatch(250);
+        const large = treeBatch(1000);
+        await operationsMs(loaded, small, 250); // warm-up
+        await operationsMs(loaded, large, 1000);
+        const smallTimes: number[] = [];
+        const largeTimes: number[] = [];
+        for (let i = 0; i < 3; i++) {
+          smallTimes.push(await operationsMs(loaded, small, 250));
+          largeTimes.push(await operationsMs(loaded, large, 1000));
+        }
+        const [s250, s1000] = [median(smallTimes), median(largeTimes)];
+        const ratio = s1000 / s250;
+        console.info(
+          `growth · create_tree: 250 nodes ${s250.toFixed(0)} ms · 1000 nodes ${s1000.toFixed(0)} ms · ratio ${ratio.toFixed(2)}× (ceiling ${PENDING_GROWTH_TREE}×, target ${GROWTH_LIMIT}× pending #3596/#4018)`,
+        );
+        expect(ratio, 'ratio 1000/250').toBeLessThan(PENDING_GROWTH_TREE);
+      },
+    );
+
+    // Stage #3590, decision 14: the tree is not slower than the list of creations it replaces (it is meant to be faster).
+    budgetIt(
+      'a create_tree of 300 nodes takes at most 2× its list of 300 create_marking operations',
+      OPTIONS,
+      async () => {
+        const root = mkdtempSync(join(tmpdir(), 'mapping-treelist-'));
+        roots.push(root);
+        const loaded = await loadMaterializedLarge(root, 400);
+        const asTree = treeBatch(TREE_VS_LIST_NODES);
+        const asList = listBatch(TREE_VS_LIST_NODES);
+        // The list runs once (it is the slow side, a tree is meant to be many times faster); the tree runs a few
+        // times and its median is the number.
+        await operationsMs(loaded, asTree, TREE_VS_LIST_NODES); // warm-up
+        const treeTimes: number[] = [];
+        for (let i = 0; i < 2; i++)
+          treeTimes.push(await operationsMs(loaded, asTree, TREE_VS_LIST_NODES));
+        const listTimes = [await operationsMs(loaded, asList, TREE_VS_LIST_NODES)];
+        const [treeMs, listMs] = [median(treeTimes), median(listTimes)];
+        const ratio = treeMs / listMs;
+        console.info(
+          `budget · ${TREE_VS_LIST_NODES} nodes: create_tree ${treeMs.toFixed(0)} ms · ${asList.length} create_marking ${listMs.toFixed(0)} ms · tree/list ${ratio.toFixed(2)}× (cap ${TREE_VS_LIST_RATIO}×)`,
+        );
+        expectBelow(
+          ratio,
+          TREE_VS_LIST_RATIO,
+          'tree/list ratio (the value is a ratio, not ms)',
+        );
       },
     );
   });
