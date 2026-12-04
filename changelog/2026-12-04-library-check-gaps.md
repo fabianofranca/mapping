@@ -1,4 +1,4 @@
-# Library check gaps (ignore, inherit, provide) — [Não lançado] (épico `epic/library-check-gaps`, stage #2405, PR #3989, MCP 0.99.4, schema v29 unchanged)
+# Library check gaps (ignore, inherit, provide) — 2026-12-04 (épico `epic/library-check-gaps`, stage #2405, PR #3989, MCP 0.99.4, schema v29 unchanged)
 
 ## Adicionado
 
