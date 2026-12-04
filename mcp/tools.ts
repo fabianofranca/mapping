@@ -47,6 +47,12 @@ import { measureComponent } from './measureComponent';
 import { importIcons } from './iconImport';
 import { listPackageFiles, validateLibraryTool } from './library';
 import { exportFormat } from './formatTools';
+import {
+  DEFAULT_PAGE_LINES,
+  MAX_PAGE_LINES,
+  getReferenceFile,
+  listReferenceLibraries,
+} from './referenceLibraries';
 import { pluginIssues } from './pluginChecks';
 import { planLibraryUpdate } from './libraryUpdate';
 import { planSignatureImportTool } from './signatureImport';
@@ -1395,6 +1401,61 @@ export function registerTools(
         'Alternative to project + specId: the package folder or the specialization file inside it.',
       ),
   };
+
+  server.registerTool(
+    'list_reference_libraries',
+    {
+      description:
+        "The reference libraries embedded in the server, to read as examples when you write a specialization (no project, no install, no repository needed): `notes`, `kotlin` and `material3-compose` (`kind` `official`) and the example libraries (`kind` `example`, one feature each; `sdui` is a single-file specialization). Per library: `id`, `kind`, `name`, `version`, `formatVersion`, `description`, `shows` (what it demonstrates), `installable` (only `kotlin` and `material3-compose` can be installed in a workspace by `setup.sh --libraries`), `fileCount` and `bytes`. With `id`, that library with its `files` (`path`, `bytes`, `binary`). Read a file with get_reference_file. They are examples to copy the style from; versions are the release's. Read-only.",
+      inputSchema: {
+        id: z
+          .string()
+          .optional()
+          .describe(
+            'Id of a reference library (e.g. `material3-compose`): answers with its files. Omit it to list them all.',
+          ),
+      },
+      annotations: READ_ONLY,
+    },
+    (args) => respond(async () => listReferenceLibraries(args)),
+  );
+
+  server.registerTool(
+    'get_reference_file',
+    {
+      description:
+        'The raw text of a file of a reference library (see list_reference_libraries), in pages of lines: `offset` (line index, default 0) and `limit` (default 400, at most 2000). Answers `id`, `version`, `path`, `bytes`, `totalLines`, `offset`, `lines` (in this page), `text` and `nextOffset` (`null` on the last page; an `offset` past the end gives an empty `text`): the pages put back together are the file, byte for byte. A binary file (a font or an image) is not served: it answers `binary: true`, `mediaType`, `bytes` and `text: null`. A `path` with `..`, a leading `/`, `\\` or NUL is `invalid-arguments`; one that is not in the library is `not-found`. Read-only.',
+      inputSchema: {
+        id: z
+          .string()
+          .min(1)
+          .describe('Id of the reference library, see list_reference_libraries.'),
+        path: z
+          .string()
+          .min(1)
+          .describe(
+            'Path of the file inside the library, with `/` (e.g. `material3-compose.spec.json` or `docs/button.md`).',
+          ),
+        offset: z
+          .number()
+          .int()
+          .min(0)
+          .optional()
+          .describe('Index of the first line to return (default 0).'),
+        limit: z
+          .number()
+          .int()
+          .min(1)
+          .max(MAX_PAGE_LINES)
+          .optional()
+          .describe(
+            `Lines per page (default ${DEFAULT_PAGE_LINES}, at most ${MAX_PAGE_LINES}).`,
+          ),
+      },
+      annotations: READ_ONLY,
+    },
+    (args) => respond(async () => getReferenceFile(args)),
+  );
 
   server.registerTool(
     'list_components',
