@@ -830,7 +830,8 @@ describe('no workflow interpolates PR, input or event data in run:', () => {
 
 // Stage #1325, phase CA1 (decision 2): every ci.yml job has a timeout, close to double the longest
 // time measured on 2026-11-09, so the required check finishes instead of staying pending. The test
-// job was measured again on 2026-12-01 (shards up to 7.9 min): 15 min. The build job on 2026-12-03 (stage #3560): 12 min, and 20 min on 2026-12-04 (bug #4007).
+// job was measured again on 2026-12-01 (shards up to 7.9 min): 15 min. The build job: 12 min on
+// 2026-12-03 (stage #3560), 20 min on 2026-12-04 (bug #4007); the reasoning is in the ci.yml header.
 describe('timeout-minutes on every ci.yml job', () => {
   const table: Record<string, number> = {
     epic: 3,
