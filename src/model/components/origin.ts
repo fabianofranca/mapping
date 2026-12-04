@@ -207,6 +207,16 @@ export interface SourceOptions {
    * `tokens`; absent = each axis at its default.
    */
   readonly selection?: TokenSelection;
+  /**
+   * The chosen container classes of the screen (set id → class id): a chosen set takes its class from here; a computed
+   * set comes from the screen's size. Copied into `LayoutScreen.classes`.
+   */
+  readonly classes?: Readonly<Record<string, string>>;
+  /**
+   * `screen` (default): the screen is its own container (`$container.*`); `none`: nothing is passed, as in the Catalog
+   * preview and the drawing proof (decision 17 of #1901).
+   */
+  readonly container?: 'screen' | 'none';
 }
 
 // ---------------------------------------------------------------------------------------
@@ -1347,6 +1357,8 @@ function translate(
     ...((options.direction ?? origin.screen.direction) === 'rtl'
       ? { direction: 'rtl' as const }
       : {}),
+    ...(options.classes === undefined ? {} : { classes: options.classes }),
+    ...(options.container === 'none' ? { container: 'none' as const } : {}),
     roots,
   };
   return result(messages, { layout });

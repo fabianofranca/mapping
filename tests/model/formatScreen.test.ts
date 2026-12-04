@@ -154,6 +154,34 @@ describe('formatScreens', () => {
     expect(ltr.screens[0]).not.toHaveProperty('direction');
   });
 
+  it('carries the container classes of the library specialization, only when there are some', async () => {
+    const withClasses = libraryOf((spec) => {
+      spec['containerClasses'] = [
+        {
+          id: 'window',
+          name: 'Window',
+          by: 'width',
+          classes: [
+            { id: 'compact', name: 'Compact', below: 600 },
+            { id: 'expanded', name: 'Expanded' },
+          ],
+        },
+      ];
+    });
+    const narrow = await screensOf(
+      [container('$a', { width: 300 }), bar('$b', '$a')],
+      withClasses,
+    );
+    expect(narrow.screens[0]!.classes).toEqual({ window: 'compact' });
+    const wide = await screensOf(
+      [container('$a', { width: 2400 }), bar('$b', '$a')],
+      withClasses,
+    );
+    expect(wide.screens[0]!.classes).toEqual({ window: 'expanded' });
+    const none = await screensOf([container('$a'), bar('$b', '$a')]);
+    expect(none.screens[0]).not.toHaveProperty('classes');
+  });
+
   it('sets parentId on a slot child, and slot only when the parent has more than one slot', async () => {
     const result = await screensOf([
       container('$home'),

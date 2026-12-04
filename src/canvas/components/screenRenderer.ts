@@ -28,6 +28,12 @@ import { componentSlots, slotForPlacement, slotKey } from '../../model/component
 import { type Box, intersectClips } from '../../model/components/box';
 import type { Direction, FieldValues } from '../../model/components/componentFormat';
 import type { FrameNode } from '../../model/components/scene';
+import {
+  type InstanceContainer,
+  readContainer,
+  sameContainer,
+  screenContainer,
+} from '../../model/components/container';
 import { type TextMeasurer, instantiate } from '../../model/components/instantiate';
 import {
   type Library,
@@ -125,6 +131,8 @@ interface Mounted {
   packageKeys: readonly string[];
   /** Inherited color: the values offered by the ancestors that the last drawing read. */
   provided: ProvidedValues;
+  /** The part of the screen's container the last drawing read (`readContainer`); `undefined` = it read none. */
+  read: InstanceContainer | undefined;
   /** What the instance's slot offers its children in the last drawing (`provide`). */
   offers: ProvidedValues | undefined;
   /** Box (on the screen) of each slot (by `slotKey`) that has `clip`: its children only appear inside it. */
@@ -165,6 +173,8 @@ export class ScreenRenderer {
   private direction: Direction = 'ltr';
   private library: Library | undefined;
   private typesById: ReadonlyMap<string, TypeDef> = new Map();
+  /** The screen's container (`$container.*`, stage #2473): every instance is drawn with it. */
+  private container: InstanceContainer = { classes: {} };
 
   constructor(
     private readonly group: Konva.Group,
@@ -191,6 +201,7 @@ export class ScreenRenderer {
       this.direction = direction;
       force = true;
     }
+    this.container = screenContainer(screen);
     if (library !== this.library) {
       this.library = library;
       this.typesById = new Map((library?.types ?? []).map((type) => [type.id, type]));
@@ -284,7 +295,7 @@ export class ScreenRenderer {
     const current = this.mounted.get(instance.id);
     const inherited = scopes.get(instance.parentId ?? '') ?? NO_PROVIDED;
     const provided = this.readProvided(instance, inherited);
-    if (current && !force && isUpToDate(current, instance, provided, filled)) {
+    if (current && !force && this.isFresh(current, instance, provided, filled)) {
       scopes.set(instance.id, extendProvided(inherited, current.offers));
       const clipped = this.clipByParent(current);
       return this.setZ(current.node, z) || clipped;
@@ -297,6 +308,21 @@ export class ScreenRenderer {
     this.clipByParent(entry);
     this.setZ(entry.node, z);
     return true;
+  }
+
+  /** Nothing the last drawing read changed: the object, the inherited color, the filled slots and the container. */
+  private isFresh(
+    entry: Mounted,
+    instance: Instance,
+    provided: ProvidedValues,
+    filled: ReadonlySet<string>,
+  ): boolean {
+    if (!isUpToDate(entry, instance, provided, filled)) return false;
+    const component = this.typesById.get(instance.typeId)?.component;
+    return (
+      component === undefined ||
+      sameContainer(entry.read, readContainer(component, this.container))
+    );
   }
 
   /**
@@ -335,6 +361,7 @@ export class ScreenRenderer {
       imageUrls: [],
       packageKeys: [],
       provided: NO_PROVIDED,
+      read: undefined,
       offers: undefined,
       slotClips: new Map(),
       childClips: new Map(),
@@ -560,9 +587,11 @@ export class ScreenRenderer {
       this.drawMissing(entry, instance, type, local);
       return;
     }
+    entry.read = readContainer(type.component, this.container);
     const result = instantiate(type.component, instance.values as FieldValues, local, {
       measure: this.measure,
       idPrefix: instance.id,
+      container: this.container,
       ...(this.direction === 'rtl' ? { direction: 'rtl' as const } : {}),
       ...(provided === NO_PROVIDED ? {} : { provided }),
       ...filledOption(entry.filled),
