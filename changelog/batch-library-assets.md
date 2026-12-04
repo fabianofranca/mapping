@@ -6,6 +6,7 @@
 
 ## Corrigido
 
+- A batch that applies, updates or removes a library with `fonts` fits, arranges and checks the drawing with that library's fonts (`plan_changes`, `propose_changes`, `revise_proposal`), so a proposal's rectangles match the drawing after applying.
 - `render_container` and `render_marking` over a batch or a proposal draw the package images of the library it brings, instead of the placeholder.
 
 ## Alterado

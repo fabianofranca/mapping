@@ -19,9 +19,15 @@ export type FontReader = (path: string) => Promise<Uint8Array | null>;
 export interface PreviewFonts {
   readonly book: FontBook;
   readonly warnings: readonly string[];
+  /**
+   * The content key of the book: the (path, SHA-256, family, weight, style) of every font it holds, joined. Two books
+   * with the same key measure alike (stage #2966, decision 5): the batch compares it to know whether a library step
+   * changed what the text measures. Empty when no font could be read.
+   */
+  readonly key: string;
 }
 
-const declaresFonts = (s: ProjectSpecialization): boolean =>
+export const declaresFonts = (s: ProjectSpecialization): boolean =>
   (s.spec?.fonts?.length ?? 0) > 0;
 
 /** The specializations the preview brings (new or changed) that declare `fonts`. */
@@ -121,10 +127,10 @@ export async function buildPreviewFonts(
   }
   const key = files.map((r) => r.key).join('\n');
   const cached = recall(key);
-  if (cached !== undefined) return { book: cached, warnings };
+  if (cached !== undefined) return { book: cached, warnings, key };
   const book = createFontBook(files.map((r) => r.font));
   remember(key, book);
-  return { book, warnings };
+  return { book, warnings, key };
 }
 
 /**

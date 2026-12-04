@@ -170,6 +170,31 @@ export function* layoutAfterOperationSteps(
 }
 
 /**
+ * The steps of a layout of **every** tree after an operation, for a flush whose measurer changed (stage #2966, decision
+ * 6): the delta (`layoutDelta`) compares projects and catalogs, and a font book is neither, so a batch whose fonts
+ * changed lays out every tree of `after` with the settle options of an operation and the `none` offsets read from
+ * `before` (with `beforeMeasure`, the measurer `before` was laid out with), as `layoutAfterOperationSteps` gives them. One step per tree; the result is the one of `layoutTrees`.
+ */
+export function* layoutAllAfterOperationSteps(
+  before: Project,
+  after: Project,
+  catalog: ComponentCatalog,
+  measure: TextMeasurer,
+  settle = true,
+  beforeMeasure: TextMeasurer = measure,
+): LayoutSteps {
+  if (catalog.size === 0) return { project: after, warnings: [] };
+  const roots = treeRoots(after);
+  if (roots.length === 0) return { project: after, warnings: [] };
+  // The slots of `before` are drawn with the measurer `before` was laid out with, not the new one.
+  const noneOffsets = plainNoneOffsets(before, after, catalog, beforeMeasure, roots);
+  return yield* layoutTreeSteps(after, catalog, measure, roots, {
+    ...operationOptions(before, after, catalog, settle),
+    noneOffsets,
+  });
+}
+
+/**
  * The layout that follows an operation (decision 10): the trees whose inputs changed between `before` (the project the
  * operation started from) and `after` (its result), with the settle options of an operation (`before` for the
  * perspectives, the components' minimum sizes). The store's hook, the MCP batch and the previews all lay out
