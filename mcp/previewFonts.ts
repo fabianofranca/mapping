@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFile, realpath, stat } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { Project, ProjectSpecialization } from '../src/model';
+import { packageDirOf, type Project, type ProjectSpecialization } from '../src/model';
 import { resolvePath, type LoadedFont } from '../src/model/components/library';
 import { MAX_FONT_BYTES } from './projects';
 import { createFontBook, type FontBook } from './image/textMeasurer';
@@ -19,9 +19,15 @@ export type FontReader = (path: string) => Promise<Uint8Array | null>;
 export interface PreviewFonts {
   readonly book: FontBook;
   readonly warnings: readonly string[];
+  /**
+   * The content key of the book: the (path, SHA-256, family, weight, style) of every font it holds, joined. Two books
+   * with the same key measure alike (stage #2966, decision 5): the batch compares it to know whether a library step
+   * changed what the text measures. Empty when no font could be read.
+   */
+  readonly key: string;
 }
 
-const declaresFonts = (s: ProjectSpecialization): boolean =>
+export const declaresFonts = (s: ProjectSpecialization): boolean =>
   (s.spec?.fonts?.length ?? 0) > 0;
 
 /** The specializations the preview brings (new or changed) that declare `fonts`. */
@@ -121,10 +127,10 @@ export async function buildPreviewFonts(
   }
   const key = files.map((r) => r.key).join('\n');
   const cached = recall(key);
-  if (cached !== undefined) return { book: cached, warnings };
+  if (cached !== undefined) return { book: cached, warnings, key };
   const book = createFontBook(files.map((r) => r.font));
   remember(key, book);
-  return { book, warnings };
+  return { book, warnings, key };
 }
 
 /**
@@ -170,4 +176,24 @@ export async function readProjectBytes(
   } catch {
     return null;
   }
+}
+
+/**
+ * The package folders the batch carries (`specs/<name>`), from the final paths of its package files: a font of one
+ * of them is read only from the batch, never from the older copy of the folder on disk, so a font file that a new
+ * version dropped is not measured (the same rule as the package images of the preview).
+ */
+export function carriedPackageDirs(paths: Iterable<string>): ReadonlySet<string> {
+  const dirs = new Set<string>();
+  for (const path of paths) {
+    const dir = packageDirOf(path);
+    if (dir !== null) dirs.add(dir);
+  }
+  return dirs;
+}
+
+/** Whether `path` is inside one of the carried package folders. */
+export function inCarriedPackage(dirs: ReadonlySet<string>, path: string): boolean {
+  const dir = packageDirOf(path);
+  return dir !== null && dirs.has(dir);
 }

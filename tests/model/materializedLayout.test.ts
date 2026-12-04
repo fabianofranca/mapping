@@ -7,6 +7,7 @@ import {
   fitToMaterialization,
   layoutChanged,
   layoutAfterOperation,
+  layoutAllAfterOperationSteps,
   layoutChangedSteps,
   layoutDelta,
   layoutTrees,
@@ -542,6 +543,102 @@ describe('layoutChangedSteps: the layout one tree at a time (stage #3560, decisi
     const first = steps.next();
     expect(first.done).toBe(true);
     expect(first.value).toEqual({ project: before, warnings: [] });
+  });
+});
+
+describe('layoutAllAfterOperationSteps: every tree, for a measurer that changed (stage #2966, decision 6)', () => {
+  /** The wide measurer a font change gives: the same text measures wider. */
+  const wider: typeof approximateMeasurer = (text, font) => {
+    const size = approximateMeasurer(text, font);
+    return { ...size, width: size.width * 1.5 };
+  };
+
+  it('gives layoutTrees of every tree of `after`, also for the trees that no input of the delta touches', () => {
+    let p = addSized(std, std.base, 'B1', 'box', r(20, 20, 10, 10));
+    p = addSized(std, p, 'L1', 'label', r(28, 28, 5, 5), { parentId: 'B1' });
+    p = addSized(std, p, 'B2', 'box', r(20, 200, 10, 10));
+    p = addSized(std, p, 'L2', 'label', r(28, 208, 5, 5), { parentId: 'B2' });
+    const before = layoutTrees(p, std.catalog, approximateMeasurer).project;
+    // Nothing changed between `before` and `after`: the delta lays out no tree, the measurer is the input.
+    expect(layoutChanged(before, before, std.catalog, wider).project).toBe(before);
+    const steps = layoutAllAfterOperationSteps(before, before, std.catalog, wider);
+    const seen: Project[] = [];
+    let next = steps.next();
+    while (!next.done) {
+      seen.push(next.value.project);
+      next = steps.next();
+    }
+    expect(seen).toHaveLength(2);
+    const whole = layoutTrees(before, std.catalog, wider);
+    expect(next.value.project).toEqual(whole.project);
+    expect(next.value.warnings).toEqual(whole.warnings);
+    expect(rectOf(next.value.project, 'B1')).not.toEqual(rectOf(before, 'B1'));
+  });
+
+  it('reads the offsets of a plain none slot with the measurer `before` was laid out with', () => {
+    const lib = libraryWith({
+      box: (c) => ({
+        ...c,
+        template: {
+          type: 'frame',
+          layout: { type: 'column', padding: 8 },
+          fill: '#F3EDF7',
+          children: [
+            {
+              type: 'text',
+              text: 'Title',
+              font: { family: 'Mapping Sans', size: 16, weight: 400, lineHeight: 20 },
+              color: '#000000',
+            },
+            {
+              type: 'slot',
+              id: 'items',
+              name: 'items',
+              width: 'fill',
+              height: 'fill',
+              layout: { type: 'none' },
+            },
+          ],
+        },
+      }),
+    });
+    let p = addSized(lib, lib.base, 'B', 'box', r(20, 20, 200, 100));
+    p = addSized(lib, p, 'L1', 'label', r(60, 60, 5, 5), { parentId: 'B' });
+    const before = layoutTrees(p, lib.catalog, approximateMeasurer).project;
+    const offset = {
+      x: rectOf(before, 'L1').x - rectOf(before, 'B').x,
+      y: rectOf(before, 'L1').y - rectOf(before, 'B').y,
+    };
+    // A font whose lines are taller: the header above the slot grows, the slot box moves down.
+    const taller: typeof approximateMeasurer = (text, font) => ({
+      ...approximateMeasurer(text, font),
+      height: approximateMeasurer(text, font).height + 10,
+    });
+    const next = layoutAllAfterOperationSteps(
+      before,
+      before,
+      lib.catalog,
+      taller,
+      true,
+      approximateMeasurer,
+    );
+    let step = next.next();
+    while (!step.done) step = next.next();
+    const result = step.value.project;
+    // The child keeps its offset from the slot box as it was drawn with the old measurer.
+    expect(rectOf(result, 'L1').x - rectOf(result, 'B').x).toBe(offset.x);
+    expect(rectOf(result, 'L1').y - rectOf(result, 'B').y).toBe(offset.y + 10);
+  });
+
+  it('yields nothing with an empty catalog', () => {
+    const first = layoutAllAfterOperationSteps(
+      std.base,
+      std.base,
+      EMPTY_CATALOG,
+      approximateMeasurer,
+    ).next();
+    expect(first.done).toBe(true);
+    expect(first.value).toEqual({ project: std.base, warnings: [] });
   });
 });
 

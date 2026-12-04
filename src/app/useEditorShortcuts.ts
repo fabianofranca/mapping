@@ -52,12 +52,16 @@ import {
   canCopyItems,
   canCopyCrop,
   copyCrop,
+  copyActionOf,
+  copyableRefs,
+  copyItemsToTab,
   copyKeyBelongsToProperty,
   copyReference,
   copyShortcutTarget,
   focusedPropertyTarget,
   type CopyTarget,
 } from './itemClipboard';
+import { duplicateSelection } from './itemPaste';
 
 /** The shortcuts that change the project: in View they are not consumed (nudge has its own test). */
 const EDIT_ONLY_SHORTCUTS: ReadonlySet<Shortcut['kind']> = new Set([
@@ -93,7 +97,7 @@ function fieldOwnsKey(shortcut: Shortcut, target: EventTarget | null): boolean {
     return false;
   if (!isTextInput(target)) return false;
   const property =
-    shortcut.kind === 'copy-reference' &&
+    shortcut.kind === 'copy' &&
     copyKeyBelongsToProperty(target) &&
     focusedPropertyTarget() !== null;
   return !property;
@@ -195,20 +199,13 @@ export function useEditorShortcuts(
     };
 
     /**
-     * Item that Ctrl+C / Ctrl+Alt+C would copy now, or `null` when copying is left to the
-     * browser: project outside a folder, nothing selected, or text selected on the page.
+     * Marking that Ctrl+Alt+C would copy the crop of now, or `null` when the key is left to the browser: project
+     * outside a folder, nothing selected, or a container without a file.
      */
-    const copyTarget = (shortcut: Shortcut): CopyTarget | null => {
+    const cropTarget = (): CopyTarget | null => {
       if (!canCopyItems(editor)) return null;
-      if (shortcut.kind === 'copy-crop') {
-        const target = copyShortcutTarget(editor);
-        // Container without a file has no crop: the shortcut does not take the key.
-        return target?.kind === 'm' && canCopyCrop(shown.peek(), target.id)
-          ? target
-          : null;
-      }
-      if (globalThis.getSelection?.()?.toString()) return null;
-      return copyShortcutTarget(editor);
+      const target = copyShortcutTarget(editor);
+      return target?.kind === 'm' && canCopyCrop(shown.peek(), target.id) ? target : null;
     };
 
     /**
@@ -217,9 +214,10 @@ export function useEditorShortcuts(
      * enter a parent marking (read-only, review, no selection, only notes and arrows).
      */
     const applies = (shortcut: Shortcut): boolean => {
-      if (shortcut.kind === 'copy-reference' || shortcut.kind === 'copy-crop') {
-        return copyTarget(shortcut) !== null;
-      }
+      if (shortcut.kind === 'copy-crop') return cropTarget() !== null;
+      if (shortcut.kind === 'copy') return copyActionOf(editor) !== null;
+      // The key is taken (the bookmark dialog stays closed) whenever there is something to duplicate.
+      if (shortcut.kind === 'duplicate') return copyableRefs(editor).length > 0;
       // View (stage #3181, decision 13): Delete, Wrap and the lock are not taken; the event goes on to the browser.
       if (EDIT_ONLY_SHORTCUTS.has(shortcut.kind) && !ui.editing.peek()) return false;
       if (shortcut.kind === 'wrap') return canWrapNow(editor, currentWrapItems(editor));
@@ -232,22 +230,27 @@ export function useEditorShortcuts(
     /**
      * Wrap does not act on a repeated key (holding Ctrl+G would nest one parent per repeat) nor
      * with a pointer gesture in progress (the store would refuse and the notice would appear in the middle of the
-     * drag). `preventDefault` was already called: the browser's "find next" stays out.
+     * drag). `preventDefault` was already called: the browser's "find next" stays out. Duplicate follows the same
+     * rule: holding Ctrl+D would pile up one copy per repeat.
      */
     const wrapIgnored = (shortcut: Shortcut, e: KeyboardEvent): boolean =>
-      shortcut.kind === 'wrap' && (e.repeat || canvas.current?.isInteracting() === true);
+      (shortcut.kind === 'wrap' || shortcut.kind === 'duplicate') &&
+      (e.repeat || canvas.current?.isInteracting() === true);
 
     const run = (shortcut: Shortcut) => {
       switch (shortcut.kind) {
         case 'wrap':
           return void wrapItemsNow(editor, currentWrapItems(editor));
-        case 'copy-reference': {
-          const target = copyTarget(shortcut);
-          if (target) void copyReference(editor, target);
+        case 'copy': {
+          const action = copyActionOf(editor);
+          if (action?.kind === 'items') void copyItemsToTab(editor);
+          else if (action) void copyReference(editor, action.target);
           return;
         }
+        case 'duplicate':
+          return void duplicateSelection(editor);
         case 'copy-crop': {
-          const target = copyTarget(shortcut);
+          const target = cropTarget();
           if (target?.kind === 'm') void copyCrop(editor, target.id);
           return;
         }
