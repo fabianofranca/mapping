@@ -1,4 +1,4 @@
-# Batch library assets: fonts and package images in the preview — [Não lançado] (épico `epic/batch-library-assets`, PR #3972, MCP 0.98.3, schema v29, unchanged)
+# Batch library assets: fonts and package images in the preview — 2026-12-04 (épico `epic/batch-library-assets`, PR #3972, MCP 0.98.3, schema v29, unchanged)
 
 ## Adicionado
 
