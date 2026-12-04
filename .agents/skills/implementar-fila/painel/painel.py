@@ -88,9 +88,9 @@ with no `ended` is left out; the ones above the ceiling that ended earlier are c
 output does not change.
 Tester ceiling (decision 9 of #1639): a `cost` of a `testador` or `reteste` session with `ctx` above TESTER_CONTEXT_LIMIT
 is written as always, exits with 0 and prints `acima do teto do testador (300 mil): <id> <ctx>`; `show` brings `testador acima do teto: <stage> <label> <ctx in thousands>k; …` (or `nenhum`), only for the stages not `concluída` or `recusada` and outside `meta.merged`.
-Current session of each role (decision 7 of #1532): `role DIR <coordenador|supervisor> <id> [link=<url>]` writes
+Current session of each role (decision 7 of #1532, decision 9 of #4010): `role DIR <coordenador|supervisor|spawner> <id> [link=<url>]` writes
 `meta.roles.<role> = {id, n, at, link, previous}` (`previous` = the id registered before) with `n` = the previous one + 1 (or 1); `roles DIR` reads only the `meta` and prints
-`coordenador <n>: <id>` and `supervisor <n>: <id> (<link>)`, or `—`. A session that is not the registered one does not act.
+`coordenador <n>: <id>`, `supervisor <n>: <id> (<link>)` and `spawner <n>: <id> (<link>)`, or `—`. A session that is not the registered one does not act.
 `roles --sessao <id> DIR` (decisions 3 and 4 of #1643) adds the `esta sessão: …` line, the first that matches: `registrada` (the
 `roles.supervisor.id`), `coordenador (não supervisiona)` (the `roles.coordenador.id` or `.previous`, or `kind: coordenador` in
 `meta.sessions`), `antiga (atual: <id>)` (the `roles.supervisor.previous`, or `kind: supervisor` in `meta.sessions`),
@@ -282,7 +282,7 @@ CONTEXT_MEASURE_TIMEOUT = 30  # seconds for `contextUsage.mjs` to answer
 MEASURE_HINT = "meça com context --medir"
 TESTER_CONTEXT_LIMIT = 300000  # tester final-context ceiling (decisions 8 and 9 of #1639): only recorded, it does not hold
 TESTER_KINDS = ["testador", "reteste"]
-ROLES = ["coordenador", "supervisor"]
+ROLES = ["coordenador", "supervisor", "spawner"]
 HOLD_EMPTY_QUEUE = "ordem do dono (só com a fila vazia)"  # becomes exclusive=sim (decisions 12, 17 and 25)
 HOLD_PAUSED = "pausada pelo dono"  # the transition's drain: `import` erases it, `upgrade` leaves it
 IMPORT_STATUS = ["aguardando", "em andamento", "esperando dono", "falhou", "esperando entrega"]
@@ -7451,7 +7451,7 @@ def build_parser():
     sp.add_argument("--threshold", help="autocompact_state.threshold of get_session without session_id, or its max_tokens when it has none; the limit is min(350000, n - 80000)")
     sp.add_argument("--max", help="the same value as --threshold (kept for old calls)")
     sp.add_argument("--fonte", help="get_session: the tokens come from the used_tokens of get_session (only with <tokens>)")
-    sp = add("role", cmd_role, "records the current session of a role (coordenador|supervisor) [link=<url>]; n adds 1; an id already registered changes nothing")
+    sp = add("role", cmd_role, "records the current session of a role (coordenador|supervisor|spawner) [link=<url>]; n adds 1; an id already registered changes nothing")
     sp.add_argument("role")
     sp.add_argument("session")
     sp.add_argument("pairs", nargs="*")
