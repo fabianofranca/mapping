@@ -1116,6 +1116,7 @@ describe('resources and instructions', () => {
       'render_marking',
       'resolve',
       'revise_proposal',
+      'search_components',
       'validate_library',
       'validate_specialization',
       'wait_for_comment',
@@ -1155,6 +1156,7 @@ describe('resources and instructions', () => {
         'get_proposal',
         'get_proposal_review',
         'get_design_guidance',
+        'search_components',
       ]),
     );
     expect(mcp.client.getInstructions()).toContain('mapping-docs://AGENT-GUIDE.md');
@@ -1165,6 +1167,10 @@ describe('resources and instructions', () => {
     // Stage #3585, DG5 (decision 21): read the design guidance before building or reviewing a screen.
     expect(mcp.client.getInstructions()).toContain(
       'Before building or reviewing a screen, read get_design_guidance',
+    );
+    // Stage #3588, FC3 (decision 14): choosing a component for a job points to search_components.
+    expect(mcp.client.getInstructions()).toContain(
+      'To choose a component for a job, call search_components before reading the components one by one.',
     );
     // Stage #3584, SB4: building a screen points to its section of the guide.
     expect(mcp.client.getInstructions()).toContain(

@@ -8,6 +8,8 @@
 - The neutral vocabulary gains the kind `component` (24 groups: `screen`, `app-bar`, `list-item`, `card`, `empty-state`…) and new terms in six `role` groups (`fab`, `text entry`, `segmented control`, `bottom sheet`, `bottom navigation`, `loading indicator`…), with `nameReading` and `componentKindOf`, and the stop words in one shared list.
 - `typeProfile(type)` says what a type is: its role (declared, else inferred from its id and name), its component kind and its emphasis (declared in `usage`, else inferred from its enum fields), each with its source.
 
+- `search_components`: the types of a library for a purpose, in one read-only call. The question is split into units and each type is scored by where the words match (name, aliases, role, kind, `usage.when`, emphasis, description, fields, options, slots, document, examples), with the weights in `docs/MCP.md`; the answer lists each match with `why`, `when`, `whenNot`, `related`, the `values` that answer the question and what it takes to instantiate the type (`slots`, `required`, `examples`, `hasDoc`), and `libraries[].usage` counts the types that declare `usage`. Filters by `role`, `kind`, `emphasis`, `containerClasses` and `layer`; a library with no `usage`, description or document still answers. `list_components` and the server instructions point to it.
+
 ## Alterado
 
 - The `dist/index.html` ceiling rose 16 KiB, from 3211264 to 3227648, by the budget rule; above the limits, `bug` #4054 for the owner to review.
