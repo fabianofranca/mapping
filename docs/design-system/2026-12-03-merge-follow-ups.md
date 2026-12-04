@@ -10,7 +10,7 @@
 
 ## Sincronização
 
-Gravado no artefato **Mapping** on 2026-12-03: version 137. Guides updated (pt-BR, text only, tokens that already exist): `ReviewViewToggle` (Ambos | Nosso | Deles), `WhatChanges` (Base / Nosso / Deles row, `.what-changes-three`, contrast of the muted text in both themes), `ChangePopover` and `DecisionControl` (Usar o deles / Manter o nosso, Nosso / Base / Deles value rows), `ProposalRow` (Mesclagem tag, contrast of text and border in both themes) and the new section "Revisão de uma mesclagem (etapa #3231)" in `Revisao.md`, which also records the `ReviewLevelPanel` "Mantidos como o nosso (N)" list (`.review-kept`). Index `project/design-system.json` sent last, in the same call, read right before, with `lastChange`. No DS file deleted.
+Gravado no artefato **Mapping** on 2026-12-03: version 137. Guides updated (pt-BR, text only, tokens that already exist): `ReviewViewToggle` (`Ambos` / `Nosso` / `Deles`), `WhatChanges` (`Base` / `Nosso` / `Deles` row, `.what-changes-three`, contrast of the muted text in both themes), `ChangePopover` and `DecisionControl` (`Usar o deles` / `Manter o nosso`, value rows Ours / Base / Theirs), `ProposalRow` (`Mesclagem` tag, contrast of text and border in both themes) and a new merge-review section in `Revisao.md`, which also records the `ReviewLevelPanel` kept-as-ours list (`.review-kept`). Index `project/design-system.json` sent last, in the same call, read right before, with `lastChange`. No DS file deleted.
 
 ## Ficou sem gravar
 
