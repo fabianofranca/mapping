@@ -20,6 +20,7 @@ import {
 import { copySnapshot, type CopyRef, type CopySnapshot } from '../model/copySnapshot';
 import { cropToPng } from '../storage/imageCrop';
 import {
+  isItemSelected,
   peekSelectedItems,
   resolveSelection,
   showToast,
@@ -273,6 +274,32 @@ export function copyableRefs(editor: EditorContextValue): readonly CopyRef[] {
   return refs;
 }
 
+/**
+ * What an item menu copies or duplicates (decision 16): the selection when the item is in it, otherwise the item alone
+ * (like Wrap). Empty for an item the committed project does not have.
+ */
+export function menuCopyRefs(
+  editor: EditorContextValue,
+  target: ItemCopyTarget,
+): readonly CopyRef[] {
+  if (target.kind === 'a') return [];
+  const ref: CopyRef = { kind: target.kind, id: target.id };
+  const inSelection = isItemSelected(peekSelectedItems(editor.ui), {
+    kind: ref.kind === 'i' ? 'image' : 'marking',
+    id: ref.id,
+  });
+  if (inSelection) {
+    const refs = copyableRefs(editor);
+    if (refs.length > 0) return refs;
+  }
+  const project = editor.store.committed.peek();
+  if (!project) return [];
+  const index = projectIndex(project);
+  const exists =
+    ref.kind === 'i' ? index.containers.has(ref.id) : index.markings.has(ref.id);
+  return exists ? [ref] : [];
+}
+
 /** The text Ctrl+C writes for the copied roots: references with a folder, the Tree's labels without one. */
 function copyText(
   editor: EditorContextValue,
@@ -304,10 +331,14 @@ function copyText(
  * Ctrl+C on markings and containers: takes the tab's copy from the committed project and writes the text.
  * `false` when there was nothing to copy or the clipboard refused.
  */
-export async function copyItemsToTab(editor: EditorContextValue): Promise<boolean> {
+export async function copyItemsToTab(
+  editor: EditorContextValue,
+  /** The roots to copy; the item menus pass the item (or the selection it belongs to). Default: the selection. */
+  roots: readonly CopyRef[] = copyableRefs(editor),
+): Promise<boolean> {
   const { store, ui } = editor;
   const project = store.committed.peek();
-  const refs = copyableRefs(editor);
+  const refs = roots;
   if (!project || refs.length === 0) return false;
   const snapshot = copySnapshot(project, refs);
   const { text, data } = copyText(editor, project, snapshot.roots);

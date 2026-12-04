@@ -1,6 +1,8 @@
-import { cleanup, render, screen, waitFor, within } from '@testing-library/preact';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/preact';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { clearTabCopy, copyItemsToTab } from '../../src/app/itemClipboard';
+import type { CanvasController } from '../../src/canvas/CanvasController';
 import { parseRef } from '../../src/model';
 import { t } from '../../src/i18n';
 import { locale } from '../../src/store/settings';
@@ -97,7 +99,7 @@ describe('Tree row menu', () => {
     expect(copied(writeText)).toMatchObject({ kind: 'i', code: 'i2' });
   });
 
-  it('outside a folder, the Tree does not copy: the image only has Wrap and the marking, select and Wrap', async () => {
+  it('outside a folder, the Tree has no reference: the image has Copy, Paste, Duplicate and Wrap', async () => {
     const harness = createHarness(sampleProject());
     makeNotAFolder(harness);
     renderTree(harness);
@@ -112,7 +114,14 @@ describe('Tree row menu', () => {
       within(imageMenu)
         .getAllByRole('menuitem')
         .map((i) => i.textContent),
-    ).toEqual([t('cite.insert'), t('comments.comment'), `${t('multi.wrap')}Ctrl+G`]);
+    ).toEqual([
+      `${t('copy.item')}Ctrl+C`,
+      `${t('copy.paste')}Ctrl+V`,
+      `${t('copy.duplicate')}Ctrl+D`,
+      t('cite.insert'),
+      t('comments.comment'),
+      `${t('multi.wrap')}Ctrl+G`,
+    ]);
     await userEvent.keyboard('{Escape}');
     await userEvent.click(
       screen.getByRole('button', { name: t('copy.itemActions', { name: 'Maçaneta' }) }),
@@ -256,7 +265,7 @@ describe('canvas context menu', () => {
     expect(harness.ui.canvasMenu.value).toBeNull();
   });
 
-  it('outside a folder, the image only has "Wrap" (no copy) and the marking "select" and "Wrap"', async () => {
+  it('outside a folder, the menus keep Copy, Paste and Duplicate but not the reference', async () => {
     const harness = createHarness(sampleProject());
     makeNotAFolder(harness);
     renderMenu(harness);
@@ -264,6 +273,9 @@ describe('canvas context menu', () => {
     const imageItems = await screen.findAllByRole('menuitem');
     // Citing in the thread also works outside a folder (Comment belongs to the canvas comment menu).
     expect(imageItems.map((i) => i.textContent)).toEqual([
+      `${t('copy.item')}Ctrl+C`,
+      `${t('copy.paste')}Ctrl+V`,
+      `${t('copy.duplicate')}Ctrl+D`,
       t('cite.insert'),
       `${t('multi.wrap')}Ctrl+G`,
       // Move to page (PG2): a root with a single page shows it disabled, with the hint.
@@ -274,6 +286,9 @@ describe('canvas context menu', () => {
     harness.ui.canvasMenu.value = { x: 5, y: 5, target: { kind: 'm', id: 'M1' } };
     const items = await screen.findAllByRole('menuitem');
     expect(items.map((i) => i.textContent)).toEqual([
+      `${t('copy.item')}Ctrl+C`,
+      `${t('copy.paste')}Ctrl+V`,
+      `${t('copy.duplicate')}Ctrl+D`,
       // "Export image…" needs no folder (it saves a file, not a reference).
       t('export.image.action'),
       t('cite.insert'),
@@ -371,5 +386,144 @@ describe('"Export image…" in the canvas menu', () => {
     await user.click(exportItem(await openOn(harness, 'M2')));
     expect(harness.ui.canvasMenu.value).toBeNull();
     await waitFor(() => expect(readImage).toHaveBeenCalledWith('images/lateral.jpg'));
+  });
+});
+
+// Stage #3249, phase CP6 (decision 16): Copy, Paste and Duplicate in the item menus and Paste in the empty-place menu.
+describe('copy, paste and duplicate menu items', () => {
+  const names = (menu: HTMLElement) =>
+    within(menu)
+      .getAllByRole('menuitem')
+      .map((b) => b.textContent ?? '');
+
+  function setup(options: { readOnly?: boolean; editing?: boolean } = {}) {
+    clearTabCopy();
+    const harness = createHarness(sampleProject(), options.readOnly ?? false, {
+      editing: options.editing ?? true,
+    });
+    const canvas = {
+      canvasPointAt: vi.fn(() => ({ x: 4000, y: 3000 })),
+      viewportCenter: vi.fn(() => ({ x: 3000, y: 2500 })),
+      revealSelection: vi.fn(),
+      isInteracting: vi.fn(() => false),
+    };
+    harness.context.canvas.current = canvas as unknown as CanvasController;
+    return { harness, canvas };
+  }
+
+  const openMenu = (
+    harness: Harness,
+    target: { kind: 'i' | 'm' | 'arrow'; id: string } | null,
+  ) =>
+    act(() => {
+      harness.ui.canvasMenu.value = { x: 120, y: 80, target };
+    });
+  const renderMenu = (harness: Harness) =>
+    render(
+      <EditorContext.Provider value={harness.context}>
+        <CanvasContextMenu />
+      </EditorContext.Provider>,
+    );
+
+  it('puts Copy, Paste and Duplicate before Copy reference, with or without a folder', () => {
+    const { harness } = setup();
+    renderMenu(harness);
+    openMenu(harness, { kind: 'm', id: 'M3' });
+    const list = names(screen.getByRole('menu'));
+    const at = (label: string) => list.findIndex((n) => n.startsWith(label));
+    expect(at(t('copy.item'))).toBe(0);
+    expect(at(t('copy.paste'))).toBe(1);
+    expect(at(t('copy.duplicate'))).toBe(2);
+    expect(at(t('copy.reference'))).toBe(3);
+    cleanup();
+
+    const bare = setup();
+    makeNotAFolder(bare.harness);
+    renderMenu(bare.harness);
+    openMenu(bare.harness, { kind: 'i', id: 'I1' });
+    const bareList = names(screen.getByRole('menu'));
+    expect(bareList.slice(0, 3).map((n) => n.replace(/Ctrl\+\w$/, ''))).toEqual([
+      t('copy.item'),
+      t('copy.paste'),
+      t('copy.duplicate'),
+    ]);
+    expect(bareList.some((n) => n.startsWith(t('copy.reference')))).toBe(false);
+  });
+
+  it('has none of them on an arrow', () => {
+    const { harness } = setup();
+    renderMenu(harness);
+    openMenu(harness, { kind: 'arrow', id: 'S1' });
+    expect(
+      screen.queryByRole('menuitem', { name: new RegExp(t('copy.paste')) }),
+    ).toBeNull();
+  });
+
+  it('offers Paste in the empty-place menu, disabled with its reason until something is copied', () => {
+    const { harness } = setup();
+    renderMenu(harness);
+    openMenu(harness, null);
+    const paste = screen.getByRole('menuitem', { name: new RegExp(t('copy.paste')) });
+    expect((paste as HTMLButtonElement).disabled).toBe(true);
+    expect(paste.getAttribute('title')).toBe(t('paste.nothing'));
+  });
+
+  it('pastes at the click point from the empty-place menu', async () => {
+    const { harness, canvas } = setup();
+    const user = userEvent.setup();
+    selectItems(harness.ui, [{ kind: 'marking', id: 'M3' }]);
+    await copyItemsToTab(harness.context);
+    selectItems(harness.ui, []);
+    const before = harness.project().markings.length;
+    renderMenu(harness);
+    openMenu(harness, null);
+
+    await user.click(screen.getByRole('menuitem', { name: new RegExp(t('copy.paste')) }));
+
+    expect(canvas.canvasPointAt).toHaveBeenCalledWith(120, 80);
+    await waitFor(() => expect(harness.project().markings).toHaveLength(before + 1));
+    expect(harness.ui.canvasMenu.value).toBeNull();
+  });
+
+  it('Duplicate acts on the item alone when it is outside the selection', async () => {
+    const { harness } = setup();
+    const user = userEvent.setup();
+    selectItems(harness.ui, [{ kind: 'marking', id: 'M1' }]);
+    const before = harness.project().markings.length;
+    renderMenu(harness);
+    openMenu(harness, { kind: 'm', id: 'M3' });
+
+    await user.click(
+      screen.getByRole('menuitem', { name: new RegExp(t('copy.duplicate')) }),
+    );
+
+    await waitFor(() => expect(harness.project().markings).toHaveLength(before + 1));
+    expect(harness.project().markings.filter((m) => m.name === 'Fechadura')).toHaveLength(
+      2,
+    );
+  });
+
+  it('hides Paste and Duplicate in View and disables them when read-only', () => {
+    const view = setup({ editing: false });
+    renderMenu(view.harness);
+    openMenu(view.harness, { kind: 'm', id: 'M3' });
+    expect(
+      screen.getByRole('menuitem', { name: new RegExp(`^${t('copy.item')}(Ctrl|$)`) }),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole('menuitem', { name: new RegExp(t('copy.paste')) }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole('menuitem', { name: new RegExp(t('copy.duplicate')) }),
+    ).toBeNull();
+    cleanup();
+
+    const locked = setup({ readOnly: true });
+    renderMenu(locked.harness);
+    openMenu(locked.harness, { kind: 'm', id: 'M3' });
+    for (const key of ['copy.paste', 'copy.duplicate'] as const) {
+      const item = screen.getByRole('menuitem', { name: new RegExp(t(key)) });
+      expect((item as HTMLButtonElement).disabled).toBe(true);
+    }
   });
 });
