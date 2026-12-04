@@ -1,0 +1,7 @@
+# Batch library assets: fonts and package images in the preview — [Não lançado] (épico `epic/batch-library-assets`, PR #0, MCP 0.97.2, schema unchanged)
+
+## Adicionado
+
+- Records opened with the epic; each phase adds its own item.
+
+## Alterado
