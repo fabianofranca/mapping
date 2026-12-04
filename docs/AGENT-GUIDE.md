@@ -470,6 +470,8 @@ Where an operation asks for an item (`container`, `marking`, `parent`, `annotati
 
 To build a screen, use one `create_tree` instead of a list of `create_marking`. The tree is checked as a whole and its errors come all at once, each with the `node` that has the problem; the report maps each node to its `ref` and, when it has one, its alias, so the later operations can cite them. Its format (the node, the arguments and the limits) is in `mapping-docs://TREE-FORMAT.md`.
 
+To change a screen that exists, read it back with `get_tree`: it returns each tree as the `create_tree` entry that creates it again (`tree`, `at` or `inside`), so you can edit the tree and propose it. `refs: true` maps each node path to its marking's reference, to change one instance with the other operations. `omitted` lists what a tree does not carry (an observation marking, a child outside a slot, an offset, other annotations, the properties of a marking, a reference to the same tree): read it before you copy a tree, because creating the entry again does not bring those back.
+
 **Typed values** (`values`): by the field's `key` (see `get_specialization`); `null` clears.
 
 - `table` field: the list of rows, which **replaces** the table. `{"_id": "…"}` keeps an existing row (with the given cells changed); `"_as": "$row"` gives the row an alias, for a reference in the same batch. The cell of a `ref` column takes the same value as a `ref` field (see below), with the batch's aliases; the stored format (`{"annotationId": "…", "key": "…"}`) is also accepted.

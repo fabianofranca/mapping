@@ -1,19 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   BatchRuleError,
-  approximateMeasurer,
-  componentTypes,
   createBatchMarking,
   createMarking,
   projectIndex,
-  setBatchValues,
-  addBatchTypedAnnotation,
-  type AnnotationResolver,
-  type ComponentCatalog,
   type CreateMarkingArgs,
   type Project,
 } from '../../src/model';
-import { resolveType } from '../../src/model/batchRefs';
 import {
   checkBatchTree,
   createBatchTree,
@@ -34,78 +27,7 @@ import { componentProject, testCatalog } from './componentFixtures';
 // operations leaves (decision 9). Run on both shared libraries (`describe.each`) and, for the edge cases, on the
 // `slots` and `materialized-size` fixtures and on the small `test` library written in the fixtures.
 
-type Alias = { readonly kind: 'marking' | 'annotation'; readonly id: string };
-
-interface Harness {
-  readonly ctx: TreeContext;
-  readonly base: Project;
-  readonly aliases: Map<string, Alias>;
-}
-
-/** The hooks a caller gives the rules: references, aliases (the tree's own go through `aliases`) and values. */
-function harness(catalog: ComponentCatalog, base: Project): Harness {
-  const aliases = new Map<string, Alias>();
-  const named = (ref: string, kind: Alias['kind']): string => {
-    if (!ref.startsWith('$')) return ref;
-    const found = aliases.get(ref);
-    if (found === undefined) {
-      throw new BatchRuleError('unknown-alias', `unknown alias: ${ref}`, { alias: ref });
-    }
-    if (found.kind !== kind) {
-      throw new BatchRuleError('wrong-kind', `the alias ${ref} is not a ${kind}`);
-    }
-    return found.id;
-  };
-  const res: AnnotationResolver = {
-    marking: (ref) => named(ref, 'marking'),
-    annotation: (ref) => named(ref, 'annotation'),
-    layer: (ref, p) => {
-      const layer = projectIndex(p).layers.get(ref);
-      if (layer === undefined) throw new BatchRuleError('not-found', `no layer ${ref}`);
-      return layer;
-    },
-    type: (ref, p) => resolveType(p, ref),
-    rowAlias: (name) => {
-      throw new BatchRuleError('unknown-alias', `unknown alias: ${name}`);
-    },
-    aliasTaken: (name) => aliases.has(name),
-    markingLabel: (_p, id) => id,
-  };
-  const ctx: TreeContext = {
-    catalog,
-    measurer: approximateMeasurer,
-    refs: {
-      marking: (ref) => named(ref, 'marking'),
-      container: (ref) => named(ref, 'marking'),
-      layer: (ref) => res.layer(ref, base),
-      type: (ref) => resolveType(base, ref),
-      nearTarget: (ref) => ({
-        kind: projectIndex(base).containers.has(ref) ? 'container' : 'marking',
-        id: ref,
-      }),
-      pageFor: () => undefined,
-      componentType: (p, type) =>
-        componentTypes(p, catalog).find(
-          (t) => t.specId === type.specId && t.typeId === type.typeId,
-        ) ?? null,
-      markingLabel: (_p, id) => id,
-      containerLabel: (_p, id) => id,
-      guardMinSize: (_minSize, _what, run) => run(),
-    },
-    annotate: {
-      typed: (p, id, markingId, args) =>
-        addBatchTypedAnnotation(res, p, id, markingId, { ...args, ownerId: null }, []),
-      setValues: (p, annotationId, values) =>
-        setBatchValues(res, p, annotationId, values, []),
-    },
-    aliases: {
-      taken: (alias) => aliases.has(alias),
-      define: (alias, kind, id) => void aliases.set(alias, { kind, id }),
-      forget: (alias) => void aliases.delete(alias),
-    },
-  };
-  return { ctx, base, aliases };
-}
+import { harness, type Harness } from '../support/treeHarness';
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
 

@@ -120,6 +120,38 @@ So the parents, the slots, the order among siblings, the values, the names, the 
 - **A tree with a problem creates nothing:** the project comes back as it was and no alias is defined for the tree.
 - **Pending items are not problems.** A slot that does not take the child's type or is full, a required field left empty and a component that overflows are the same pending items as for `create_marking`.
 
+## Reading a tree
+
+`get_tree` is the way back of `create_tree`: it reads the materialized trees of a screen and gives each one as the `create_tree` entry that creates it again, so a tree that was read can be edited and written back. It is read-only and takes `ref`, `project?`, `refs?` and the preview arguments of `get_perspective` (`proposal?`, `operations?`, `operationsFile?`).
+
+- **What `ref` names.** A container: every tree in it, in the order of the markings. A materialized marking: the subtree rooted at it, whether or not it is the root of its tree. An observation marking: the trees whose root is inside it. A marking on the canvas is `canvas-marking` (a tree lives in a container) and an arrow is `arrow`.
+- **The response.** `container` (the container the target is in) and `trees`, one entry per tree: `root` (the root marking), `container`, `nodes`, `tree`, `omitted`, and:
+  - `at`: the root's top-left corner, for a root with no stored parent, or one inside an observation marking;
+  - `inside`: the marking that holds the root, for a root or subtree whose stored parent is a marking;
+  - `refs` (only with `refs: true`): each node path (`tree`, `tree.children[0]`) mapped to its marking's reference, to change an instance with the other operations;
+  - `omittedMore`: how many omissions the cap of 50 left out (see "What a tree does not carry");
+  - `warning`: a tree above 1,000 nodes comes whole (a screen built with several trees `inside` one another can be bigger than one tree holds), with a warning that it must be split to be created again.
+- **The tree is valid input.** `tree` uses only the keys of "The node" and never carries aliases: a node has its `type`, and `name`, `values`, `slot` and `children` only when there is something to say. A node with no value to list has no `values` key, and a node without a name has no `name`. The children come in the stored order among siblings.
+- **`slot`.** A child carries `slot` only when its parent has more than one slot and the placement a creation uses would not pick the child's own slot (the first slot that takes the child's type and still has room, counting the siblings before it). That is the smallest form that creates the same placement, so a tree written without `slot` reads back without it. The root of a subtree read from inside a parent with several slots always carries its `slot`, because there is no earlier sibling to count.
+- **`values` are the smallest set that creates the same instance.** A field appears only when a creation without it would give another value: a creation gives a field its `default`, or the component's `preview` for a required field without a `default`, or leaves it empty. The creation and the reader share one function for "the values an instance is born with" (`bornValues`, `src/model/componentMarkings.ts`), so they cannot drift. A stored empty value that a creation would fill appears as `null`. A table comes as its rows without `_id`. A reference comes as `{ "annotation": "<mapping:// reference>", "key"?, "row"?, "entry"? }` of its stored target.
+- **Preview.** With `operations` or `operationsFile` the tree is read as the batch would leave it, with `proposal` as an open proposal would, and with both, the batch over the proposal (the rules of `get_perspective`). `ref` may be the `$alias` of a container or marking the batch creates; the response carries `preview` (and `alias`, `provisional: true`), an invalid batch is `invalid-batch`, and nothing is written.
+- **Round trip.** For every tree `get_tree` returns with an empty `omitted`, the `create_tree` of its entry in an empty container of the same size is valid, gives every node the same rectangle, and `get_tree` of the result returns the same `tree`.
+
+## What a tree does not carry
+
+`get_tree` says what it leaves out instead of dropping it in silence: each entry's `omitted` lists `{ reason, ref, node?, keys? }` (`ref` is the marking; `node` the tree node it is attached to, when there is one), at most 50, then `omittedMore` counts the rest.
+
+| `reason`       | What it is                                                                                                                                                                                                                                           | In the tree?                   |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
+| `observation`  | An observation marking under a member of the tree (it needs a `rect`).                                                                                                                                                                               | No.                            |
+| `outside-slot` | A materialized child that is in no slot of its parent: the parent's component has no slot, or the stored slot does not exist. Its rectangle places it.                                                                                               | No, nor its subtree.           |
+| `position`     | A child of a plain `none` slot, which keeps an offset of its own.                                                                                                                                                                                    | Yes, without the offset.       |
+| `annotations`  | The marking has other annotations besides the one that draws it.                                                                                                                                                                                     | The node, without them.        |
+| `properties`   | The marking has a `source`, an `anchor`, a lock, a "needs review" mark, a `decorative` that differs from its type's, or its annotation has a name (`keys` lists which: `source`, `anchor`, `locked`, `needsReview`, `decorative`, `annotationName`). | The node, without them.        |
+| `reference`    | A reference value points at an annotation of this same tree: a copy would still point at the original (`keys` lists the fields).                                                                                                                     | Yes, pointing at the original. |
+
+Arrows and conversations are not part of a marking and are not listed.
+
 ## Problems
 
 A tree is checked in two passes, and either way a tree with a problem leaves the project as it found it.

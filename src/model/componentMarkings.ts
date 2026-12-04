@@ -751,6 +751,48 @@ function initialValues(
 }
 
 /**
+ * The values an instance of the type is born with when the creation gives no `values` (the MCP's creation:
+ * `preview: 'required'`): each field's `default` and, for a required field without one, the component's
+ * `preview`; the other fields stay empty. The creation (`addComponentMarking`) and the intent tree reader
+ * (`intentTreeRead.ts`) share this rule, so a field the reader leaves out is the one a creation fills in.
+ * The numeric fields a `sizing` axis reads are not here: the creation writes them from the instance's size,
+ * which only exists once it is laid out. `undefined` when the type or its layer is not in the project.
+ */
+export function bornValues(
+  p: Project,
+  catalog: ComponentCatalog,
+  specId: string,
+  typeId: string,
+  containerId: string | null,
+): TypedValues | undefined {
+  const { component, type, layerId } = resolveType(p, catalog, specId, typeId);
+  const layer = projectLayerFor(p, specId, layerId);
+  if (layer === null) return undefined;
+  const scratch: Marking = {
+    id: SCRATCH_MARKING,
+    containerId,
+    parentId: null,
+    pageId: containerId === null ? firstPageId(p) : null,
+    name: null,
+    rect: { x: 0, y: 0, width: MIN_STORED_MARKING_SIZE, height: MIN_STORED_MARKING_SIZE },
+    needsReview: false,
+    locked: false,
+    floating: false,
+    decorative: false,
+    source: null,
+  };
+  let next: Project = { ...p, markings: [...p.markings, scratch] };
+  next = withTypedAnnotation(next, {
+    id: SCRATCH_ANNOTATION,
+    markingId: SCRATCH_MARKING,
+    layerId: layer.id,
+    type: { specId, typeId },
+  });
+  next = applyPreview(next, SCRATCH_ANNOTATION, type, component, undefined, 'required');
+  return annotationOf(next, SCRATCH_ANNOTATION).values ?? {};
+}
+
+/**
  * The size the new instance wants (decision 16 of #898): the component's `size` and, on the axes where the
  * `sizing` depends on the content (`hug` or expression), the size measured with the initial values
  * (`preview` plus the given ones). Whoever gives the size (`args.size`) rules, without measuring; a component without `sizing`
