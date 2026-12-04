@@ -255,12 +255,33 @@ export async function readPreviousSpec(roots: Roots, path: string): Promise<Spec
  * Reads only JSON: another extension is refused before opening (the server does not read code; decision 1 of #1079).
  */
 export async function readJsonFile(roots: Roots, path: string): Promise<string> {
-  const refuse = (): never => {
+  return readJsonText(roots, path, () => {
     throw new ToolError('signature-invalid', `the sheet must be a .json file: ${path}`, {
       path,
       hint: 'the server does not read code: extract the sheet with tools/mapping-signature.mjs (or write it by hand) and pass the .json',
     });
-  };
+  });
+}
+
+/** The text of a DTCG `.json` file inside the roots (`plan_tokens_import`); another extension is `dtcg-invalid`, unread. */
+export async function readDtcgFile(roots: Roots, path: string): Promise<string> {
+  return readJsonText(roots, path, () => {
+    throw new ToolError(
+      'dtcg-invalid',
+      `the DTCG document must be a .json file: ${path}`,
+      {
+        path,
+        hint: 'pass the document as a .json file inside the roots, or inline in `content`',
+      },
+    );
+  });
+}
+
+async function readJsonText(
+  roots: Roots,
+  path: string,
+  refuse: () => never,
+): Promise<string> {
   if (!isJsonPath(path)) refuse();
   const { real } = await roots.resolveExisting(path);
   // A `.json` symbolic link to code: also check the real path, before reading.
