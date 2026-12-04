@@ -99,6 +99,18 @@ describe('implementar-fila: the spawner (stage #4010, SP2)', () => {
     ).not.toBeNull();
   });
 
+  it('decision 12 (review): every fallback exit cancels the pending 15 min and a late `SPAWNED` is best effort', () => {
+    expect(spawnerBranch()).toMatch(
+      /Every exit to the fallback \([^)]*\) `cancel-wakeup`s the pending 15 min and writes the fallback `log` line/,
+    );
+    expect(spawnerBranch()).toMatch(
+      /the wake-up does nothing when a fallback line or a `SPAWNED` already follows the `SPAWN` line/,
+    );
+    expect(spawnerBranch()).toMatch(
+      /best effort: an old session already archived loses it/,
+    );
+  });
+
   it('decision 13: the successor is checked (model and first user message) before it is registered', () => {
     expect(spawnerBranch()).toMatch(/`read-session` of the new session/);
     expect(spawnerBranch()).toMatch(/the metadata `model` is Sonnet/);
@@ -135,7 +147,15 @@ describe('implementar-fila: the spawner (stage #4010, SP2)', () => {
     expect(newSession()).toMatch(
       /when another session is registered, it does not act: one line in its chat with the link of the registered coordinator, and it finishes/,
     );
-    // it reads roles before step 3 writes anything
+    // it reads roles in step 1, before any owner question and before step 3 writes anything
+    const step1 = newSession().slice(
+      newSession().indexOf('1. Read the panel'),
+      newSession().indexOf('2. Do not reread'),
+    );
+    expect(step1).toMatch(/\*\*Late successor guard\*\*/);
+    expect(step1.indexOf('Late successor guard')).toBeLessThan(
+      step1.indexOf('perguntas ao dono:'),
+    );
     expect(newSession()).toMatch(/before the writes of step 3/);
   });
 
