@@ -22,6 +22,7 @@ export const RELEASE_INPUTS = [
   'docs/PLUGIN-FORMAT.md',
   'docs/SIGNATURE-FORMAT.md',
   'docs/SPEC-FORMAT.md',
+  'docs/TREE-FORMAT.md',
   // Embedded notes library (also listed as a reference).
   'libraries/notes/',
   // The reference libraries embedded in the server (`reference:archive`, stage #2861): the sources of `REFERENCE_LIBRARIES`

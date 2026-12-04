@@ -9,6 +9,7 @@ import model from '../docs/MODEL.md?raw';
 import pluginFormat from '../docs/PLUGIN-FORMAT.md?raw';
 import signatureFormat from '../docs/SIGNATURE-FORMAT.md?raw';
 import specFormat from '../docs/SPEC-FORMAT.md?raw';
+import treeFormat from '../docs/TREE-FORMAT.md?raw';
 
 /** Documentation served as MCP resources. The text is embedded in the single file at build time. */
 export interface DocResource {
@@ -81,6 +82,14 @@ export const DOC_RESOURCES: readonly DocResource[] = [
     description:
       'Format of the anchored conversation (mapping-thread, formatVersion 1 and 2): the file in comments/, the messages, the nine anchors, what is derived (awaiting, subject, orphan), who writes what, the reference grammar and the citation.',
     text: commentFormat,
+  },
+  {
+    name: 'tree-format',
+    uri: 'mapping-docs://TREE-FORMAT.md',
+    title: 'Intent tree format',
+    description:
+      'Format of the intent tree: a screen as a type, its values and its children with no geometry: the node and its keys, what a tree creates (the same project as a list of create_marking operations), the problems by node and their codes, the limits and the compatibility rule.',
+    text: treeFormat,
   },
   {
     name: 'design-guide',
