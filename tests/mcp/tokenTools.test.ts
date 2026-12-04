@@ -167,7 +167,8 @@ describe('plan_tokens_import: the import', () => {
     });
     expect(r.isError, JSON.stringify(r.data)).toBe(false);
     const { tokens: written, ...rest } = r.data.spec;
-    const { tokens: _old, ...before } = spec;
+    const { tokens: ignoredOld, ...before } = spec;
+    expect(ignoredOld).toBeDefined();
     expect(rest).toEqual(before);
     expect(Object.keys(r.data.spec)).toEqual(Object.keys(spec));
     expect(Object.keys(written.values)[0]).toBe('old');
