@@ -165,7 +165,7 @@ async function checkAppliedPackage(
   }
 }
 
-async function open(
+async function openLibrary(
   roots: Roots,
   args: CatalogSheetArgs,
   read: typeof readPackage,
@@ -439,7 +439,7 @@ export async function renderCatalog(
 ): Promise<ImageResult> {
   checkArguments(args);
   await checkpoint(args.signal);
-  const opened = await open(roots, args, deps.readPackage ?? readPackage);
+  const opened = await openLibrary(roots, args, deps.readPackage ?? readPackage);
   const { source, catalog } = opened;
   const { spec } = source;
   const library = { id: spec.id, file: source.specPath, spec };
