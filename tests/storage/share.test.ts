@@ -86,6 +86,16 @@ describe('saveBlobWithPicker', () => {
     });
   });
 
+  it.each([
+    ['image', { 'image/png': [] }],
+    ['.png', { 'image/png': [] }],
+    ['a.png', { 'image/png': ['.png'] }],
+  ])('offers the right extensions for the name %j', async (name, accept) => {
+    const picker = pickerSpy();
+    await saveBlobWithPicker(name, 'image/png', Promise.resolve(new Blob(['x'])));
+    expect(picker.mock.calls[0]?.[0]).toMatchObject({ types: [{ accept }] });
+  });
+
   it('a cancelled picker gives cancelled and never asks for the data result', async () => {
     Reflect.set(
       globalThis,

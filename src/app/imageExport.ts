@@ -91,20 +91,30 @@ export async function exportMarkingsImage(
     if (!data) throw new Error(`image file missing: ${plan.file}`);
     return cropToPng(data, plan.rect, null);
   })();
-  // Handled below: without this a failure would leave the promise unhandled while "Save as" opens.
-  png.catch((e: unknown) => reportError('export.image', e));
-  let ok = true;
+  // Only marks the promise as handled while "Save as" opens; the consumer below reports once.
+  png.catch(() => undefined);
+  const outcome = await runExport(plan.name, png);
+  if (outcome !== 'cancelled') showToast(ui, t(OUTCOME_TOAST[outcome]));
+}
+
+type ExportOutcome = 'saved' | 'downloaded' | 'failed' | 'cancelled';
+
+const OUTCOME_TOAST = {
+  saved: 'export.image.done',
+  downloaded: 'export.image.downloaded',
+  failed: 'export.image.failed',
+} as const;
+
+/** Writes the PNG through the picker (it reports its own failures) or a download (reported here). */
+async function runExport(name: string, png: Promise<Blob>): Promise<ExportOutcome> {
+  if (canSaveWithPicker()) {
+    return saveBlobWithPicker(name, PNG, png);
+  }
   try {
-    if (canSaveWithPicker()) {
-      const result = await saveBlobWithPicker(plan.name, PNG, png);
-      if (result === 'cancelled') return;
-      ok = result === 'saved';
-    } else {
-      downloadFile(new File([await png], plan.name, { type: PNG }));
-    }
+    downloadFile(new File([await png], name, { type: PNG }));
+    return 'downloaded';
   } catch (e) {
     reportError('export.image', e);
-    ok = false;
+    return 'failed';
   }
-  showToast(ui, t(ok ? 'export.image.done' : 'export.image.failed'));
 }
