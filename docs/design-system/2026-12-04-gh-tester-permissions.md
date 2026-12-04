@@ -1,4 +1,4 @@
-# Unattended sessions: allow tester scripts and delivery `gh api` writes — [Não lançado] (épico `epic/gh-tester-permissions`)
+# Unattended sessions: allow tester scripts and delivery `gh api` writes — 2026-12-04 (épico `epic/gh-tester-permissions`)
 
 ## Pendências
 
