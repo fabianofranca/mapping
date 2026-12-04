@@ -727,8 +727,8 @@ function classesText(names: ReviewNames, value: JsonValue): string {
 
 /** The ids of the containers other than `exceptId` that are in `group` in the project. */
 function groupMembersIn(p: Project | null, group: string, exceptId: string): string[] {
-  return (p?.containers ?? [])
-    .filter((m) => m.variantGroup === group && m.id !== exceptId)
+  return (p ? (projectIndex(p).variantGroups.get(group) ?? []) : [])
+    .filter((m) => m.id !== exceptId)
     .map((m) => m.id);
 }
 
@@ -756,7 +756,8 @@ function leavesGroup(other: Change, group: string): boolean {
 /**
  * Who is in `group` after the proposal, besides `exceptId`: the "as it would be" project (the current one
  * when there is no preview) plus the containers the proposal's own changes put in it, minus the ones its
- * changes take out.
+ * changes take out. Only the changes that are not rejected and not applied count (an applied one is
+ * already in the current project).
  */
 function groupMembersAfter(
   names: ReviewNames,
@@ -764,7 +765,12 @@ function groupMembersAfter(
   exceptId: string,
 ): Set<string> {
   const ids = new Set(groupMembersIn(names.preview ?? names.current, group, exceptId));
+  const { decisions, applied } = names.proposal;
   for (const other of names.proposal.changes) {
+    // The same filter as `previewProject`: a rejected change is not carried out and an applied one already is.
+    if (decisions[other.id]?.state === 'rejected' || Object.hasOwn(applied, other.id)) {
+      continue;
+    }
     const joined = proposedMemberOf(other, group, exceptId);
     if (joined !== null) ids.add(joined);
     else if (leavesGroup(other, group)) ids.delete(other.entityId);

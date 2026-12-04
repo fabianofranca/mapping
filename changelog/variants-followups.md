@@ -3,3 +3,7 @@
 ## Adicionado
 
 - Records opened with the epic; each phase adds its own item.
+
+## Corrigido
+
+- In the review, the "Variant of" line of a container follows the rejected changes of the proposal: a rejected unlink keeps the member in the list and a rejected linked creation takes the container out of it (#3112).
