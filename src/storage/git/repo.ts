@@ -81,6 +81,9 @@ export interface GitRepo {
    * A blob's content when it is at most `maxBytes`, `'large'` when it is bigger and `null` when it
    * is missing. A large blob is never inflated (the size comes from the stored size, the pack entry
    * header or the delta's result size) and never cached: it costs the repository no object read.
+   * Two limits: a loose blob is judged by its stored (compressed) size, so a very compressible large
+   * one is inflated once and then answered `'large'`; and the object's type is checked only when it
+   * is read (a large non-blob answers `'large'`), so call it with the hash of a tree entry of type blob.
    */
   readSmallBlob(hash: string, maxBytes: number): Promise<Uint8Array | 'large' | null>;
   /**

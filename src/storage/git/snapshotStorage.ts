@@ -121,12 +121,6 @@ export function gitTreeFiles(
     }
   };
 
-  const walk = async (hash: string, prefix: string, out: string[]): Promise<void> => {
-    const entries: { path: string; hash: string }[] = [];
-    await walkEntries(hash, prefix, entries);
-    for (const entry of entries) out.push(entry.path);
-  };
-
   return {
     async readFile(path) {
       const parts = segmentsOf(path);
@@ -146,9 +140,9 @@ export function gitTreeFiles(
       if (!parts) return [];
       const folder = await folderAt(parts);
       if (folder === null) return [];
-      const out: string[] = [];
-      await walk(folder, `${parts.join('/')}/`, out);
-      return sortedPaths(out);
+      const entries: { path: string; hash: string }[] = [];
+      await walkEntries(folder, `${parts.join('/')}/`, entries);
+      return sortedPaths(entries.map((entry) => entry.path));
     },
     async smallFiles(dir, maxBytes) {
       const parts = segmentsOf(dir);
