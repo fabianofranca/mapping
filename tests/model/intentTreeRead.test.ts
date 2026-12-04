@@ -233,6 +233,27 @@ describe.each(SCREEN_LIBRARIES)('readTrees on the shared library $id', (lib) => 
     expect(read(p, catalog, container())[0]!.tree.name).toBe('Home');
   });
 
+  it('records the paths and the omissions in pre-order, the descendants of a node before its next sibling', () => {
+    const tree: IntentNode = {
+      type: kinds.holder,
+      children: [
+        { type: kinds.holder, children: [{ type: kinds.leaf }] },
+        { type: kinds.leaf },
+      ],
+    };
+    const { p, ids } = build(base, catalog, tree, { at: { x: 0, y: 0 } });
+    // ids in pre-order: root, first holder, its leaf, the second child. Lock the last two: each is an omission.
+    const locked = {
+      ...p,
+      markings: p.markings.map((m) =>
+        m.id === ids[2] || m.id === ids[3] ? { ...m, locked: true } : m,
+      ),
+    };
+    const [entry] = read(locked, catalog, container());
+    expect(Object.values(entry!.paths)).toEqual(ids);
+    expect(entry!.omitted.map((o) => o.markingId)).toEqual([ids[2], ids[3]]);
+  });
+
   describe('what a tree does not carry', () => {
     const tree: IntentNode = {
       type: samples.team.type,

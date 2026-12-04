@@ -1,4 +1,10 @@
-import { MAX_TREE_NODES, projectIndex, readTrees, type TreeEntry } from '../src/model';
+import {
+  MAX_TREE_DEPTH,
+  MAX_TREE_NODES,
+  projectIndex,
+  readTrees,
+  type TreeEntry,
+} from '../src/model';
 import { ToolError } from './errors';
 import { builtinFontBook, measurerFor } from './image/textMeasurer';
 import { resolveItem, type Refs } from './items';
@@ -21,6 +27,22 @@ export interface TreeArgs extends OpenArgs {
   readonly ref: string;
   /** Each node path's marking reference, in every entry. */
   readonly refs?: boolean | undefined;
+}
+
+/** What stops the entry from being created again as one tree: more nodes or more levels than a tree holds. */
+function limitWarning(entry: TreeEntry): string | null {
+  const warnings: string[] = [];
+  if (entry.nodes > MAX_TREE_NODES) {
+    warnings.push(
+      `the tree has ${entry.nodes} nodes: split it into trees of at most ${MAX_TREE_NODES.toLocaleString('en-US')} nodes to create it again`,
+    );
+  }
+  if (entry.levels > MAX_TREE_DEPTH) {
+    warnings.push(
+      `the tree has ${entry.levels} levels: a tree has at most ${MAX_TREE_DEPTH}, so split it into trees of its own (each with \`inside\`) to create it again`,
+    );
+  }
+  return warnings.length === 0 ? null : warnings.join('; ');
 }
 
 function entryView(refs: Refs, entry: TreeEntry, withRefs: boolean) {
@@ -46,11 +68,7 @@ function entryView(refs: Refs, entry: TreeEntry, withRefs: boolean) {
           ),
         }
       : {}),
-    ...(entry.nodes > MAX_TREE_NODES
-      ? {
-          warning: `the tree has ${entry.nodes} nodes: split it into trees of at most ${MAX_TREE_NODES.toLocaleString('en-US')} nodes to create it again`,
-        }
-      : {}),
+    ...(limitWarning(entry) === null ? {} : { warning: limitWarning(entry) }),
   };
 }
 

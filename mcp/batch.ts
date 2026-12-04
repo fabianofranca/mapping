@@ -2248,14 +2248,19 @@ class Batch {
    * problem creates nothing; its aliases become unavailable for the following operations, like a failed operation's.
    */
   private async createTreeOp(op: CreateTreeOp): Promise<Step> {
-    requireTreePlace(op);
-    const tree = await measuredTree(op, this.io);
     const index = this.current;
     const rowAliases = this.definingRowAliases();
+    const budget = this.treeNodes;
+    // What the tree declares, as far as it could be read: an operation refused before that fails its inline aliases too.
+    let tree: unknown = op.tree;
     try {
+      requireTreePlace(op);
+      tree = await measuredTree(op, this.io);
       return await this.growTree(op, tree, rowAliases);
     } catch (error) {
       if (isCancelled(error)) throw error;
+      // A tree that creates nothing leaves the batch's budget of nodes as it found it.
+      this.treeNodes = budget;
       const names = [...declaredAliases(tree), ...rowAliases.map(([name]) => name)];
       for (const [name] of rowAliases) this.aliases.delete(name);
       for (const name of names) {

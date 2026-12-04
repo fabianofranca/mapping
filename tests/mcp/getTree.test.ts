@@ -16,6 +16,7 @@ import {
   readProject,
   tree_,
   wideTree,
+  chainTree,
   type Created,
   type Served,
 } from './createTreeSupport';
@@ -359,6 +360,23 @@ describe.each(SCREEN_LIBRARIES)(
       expect(result.trees).toHaveLength(1);
       expect(result.trees[0]!.nodes).toBe(2 + 3 * 400);
       expect(result.trees[0]!.warning).toMatch(/1,000/);
+    }, 120_000);
+
+    it('warns that a tree deeper than 32 levels cannot be created again as one tree', async () => {
+      // 32 levels is the most one `create_tree` takes; a second tree inside the deepest node goes further.
+      let node: IntentNode = { type: kit.stack, as: '$deep' };
+      for (let level = 1; level < 32; level += 1)
+        node = { type: kit.stack, children: [node] };
+      const result = await read({
+        ref: '$c',
+        operations: [
+          ADD_CONTAINER,
+          tree_('$c', node),
+          { op: 'create_tree', inside: '$deep', tree: chainTree(kit, 3) },
+        ],
+      });
+      expect(result.trees).toHaveLength(1);
+      expect(result.trees[0]!.warning).toMatch(/35 levels/);
     }, 120_000);
   },
 );

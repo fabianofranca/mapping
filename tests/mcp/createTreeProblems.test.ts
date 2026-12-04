@@ -203,6 +203,18 @@ describe.each(SCREEN_LIBRARIES)(
         expect(later).toMatchObject({ index: 2, code: 'alias-unavailable' });
       });
 
+      it('a tree refused before it is read (both container and inside) still makes its aliases unavailable', async () => {
+        const reply = await plan(ws.mcp, [
+          ADD_CONTAINER,
+          tree_('$c', { type: kit.root, as: '$refused' }, { inside: '$nowhere' }),
+          { op: 'update_marking', marking: '$refused', name: 'Later' },
+        ]);
+        expect(reply.errors!.map((e) => e.code)).toEqual([
+          'invalid-arguments',
+          'alias-unavailable',
+        ]);
+      });
+
       it('a plain unknown alias is still unknown-alias', async () => {
         const reply = await plan(ws.mcp, [
           ...withTree(bad),
@@ -357,6 +369,25 @@ describe('create_tree limits of the whole batch', () => {
     expect(reply.hint).toContain('1,000');
     expect(reply.hint).toContain('split');
     expect(reply.hint).toContain('propose_changes');
+  }, 120_000);
+
+  it('a tree that fails does not use up the batch budget of the next one', async () => {
+    const broken = wideTree(kit, 600);
+    broken.children = [...broken.children!.slice(1), { type: `${lib.id}/nope` }];
+    const reply = ok(
+      await ws.mcp.call<TreePlan>('propose_changes', {
+        project: PROJECT,
+        title: 'One bad tree',
+        operations: [
+          ...containers(2),
+          tree_('$c0', broken),
+          tree_('$c1', wideTree(kit, 600)),
+        ],
+      }),
+    );
+    expect(reply.valid).toBe(false);
+    // Only the broken tree is an error: the second one is within the 1,000 nodes of the trees that were created.
+    expect(reply.errors!.map((e) => [e.index, e.code])).toEqual([[2, 'unknown-type']]);
   }, 120_000);
 
   it('propose_changes takes 1,000 nodes in all: two trees of 600 are an error on the second', async () => {

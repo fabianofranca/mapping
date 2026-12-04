@@ -64,6 +64,8 @@ export interface TreeEntry {
   readonly inside?: string;
   readonly tree: IntentNode;
   readonly nodes: number;
+  /** How many levels the tree has (the root is the first). */
+  readonly levels: number;
   /** Each node path's marking, in pre-order. */
   readonly paths: Readonly<Record<string, string>>;
   /** At most `MAX_OMISSIONS`, in the order of the nodes. */
@@ -412,6 +414,30 @@ function placeOf(p: Project, root: Marking): Pick<TreeEntry, 'at' | 'inside'> {
   return materializedIds(p).has(parent) ? { inside: parent } : { inside: parent, at };
 }
 
+/** The child indexes of a node path (`tree.children[2].children[0]` → 2, 0): the root has none. */
+function pathIndexes(path: string | undefined): number[] {
+  return [...(path ?? '').matchAll(/\[(\d+)\]/g)].map((m) => Number(m[1]));
+}
+
+/**
+ * The items in the order of their node paths, a node before its children and the children in order (the walk notes a
+ * node's own omissions and path before it descends into its earlier siblings). The sort is stable: what one node
+ * noted keeps its order; an item with no node comes first.
+ */
+function inPreOrder<T>(
+  items: readonly T[],
+  pathOf: (item: T) => string | undefined,
+): T[] {
+  const keyed = items.map((item) => ({ item, key: pathIndexes(pathOf(item)) }));
+  const compare = (a: number[], b: number[]): number => {
+    for (let i = 0; i < Math.min(a.length, b.length); i++) {
+      if (a[i] !== b[i]) return a[i]! - b[i]!;
+    }
+    return a.length - b.length;
+  };
+  return keyed.sort((x, y) => compare(x.key, y.key)).map((k) => k.item);
+}
+
 /** The tree rooted at one materialized marking, as the `create_tree` entry that creates it again. */
 function entryOf(p: Project, ctx: TreeReadContext, root: Marking): TreeEntry | null {
   if (root.containerId === null) return null;
@@ -427,15 +453,18 @@ function entryOf(p: Project, ctx: TreeReadContext, root: Marking): TreeEntry | n
   };
   const read = readFrom(walk, root);
   if (read === null) return null;
+  const omitted = inPreOrder(walk.omitted, (o) => o.node);
   return {
     rootId: root.id,
     containerId: root.containerId,
     ...placeOf(p, root),
     tree: read.tree,
     nodes: walk.nodes,
-    paths: walk.paths,
-    omitted: walk.omitted.slice(0, MAX_OMISSIONS),
-    omittedMore: Math.max(0, walk.omitted.length - MAX_OMISSIONS),
+    levels:
+      Math.max(...Object.keys(walk.paths).map((path) => pathIndexes(path).length)) + 1,
+    paths: Object.fromEntries(inPreOrder(Object.entries(walk.paths), ([path]) => path)),
+    omitted: omitted.slice(0, MAX_OMISSIONS),
+    omittedMore: Math.max(0, omitted.length - MAX_OMISSIONS),
   };
 }
 
