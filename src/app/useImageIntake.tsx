@@ -50,8 +50,9 @@ const sameLines = (a: string, b: string): boolean =>
 /** The tab's copy when the pasted `text/plain` is its text, else `null`. */
 function pastedTabCopy(e: ClipboardEvent): TabCopy | null {
   const copy = tabCopy();
+  if (!copy) return null;
   const text = e.clipboardData?.getData('text/plain');
-  return copy && text !== undefined && sameLines(text, copy.text) ? copy : null;
+  return text !== undefined && sameLines(text, copy.text) ? copy : null;
 }
 
 /** Image intake: pick, paste, drag and drop, and replace an image's file. */
