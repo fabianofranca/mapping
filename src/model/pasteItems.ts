@@ -769,7 +769,8 @@ function landed(
   const { landing, beside } = landingOf(p, target);
   const converted = convertedMarkings(p, snapshot, landing, options);
   const box = boundingBox(converted.map((m) => m.rect)) as Rect;
-  const receive = receiving(p, snapshot, beside, box, options);
+  // A duplicate sits beside its original, whatever the original holds (decision 4 is about a paste).
+  const receive = rule === 'any' ? BESIDE : receiving(p, snapshot, beside, box, options);
   const placed = placedMarkings(p, target, beside, receive, landing, converted);
   const copies = copiesOf(placed, snapshot, ids);
   return {

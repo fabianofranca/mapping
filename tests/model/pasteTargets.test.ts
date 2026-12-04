@@ -24,6 +24,7 @@ import {
 } from '../../src/model';
 import { copySnapshot, type CopyRef } from '../../src/model/copySnapshot';
 import {
+  duplicateBeside,
   pasteItems,
   type PasteOptions,
   type PasteTarget,
@@ -422,5 +423,31 @@ describe('paste inside a marking of another space', () => {
     // 580 px of `I1` are 290 px of `I2`: taller than the 280 of `M`, though it fits the image.
     expect(copy?.rect.height).toBe(290);
     expect(copy?.parentId).not.toBe('M');
+  });
+});
+
+describe('duplicate is always beside the original', () => {
+  it('a marking that contains others is duplicated beside itself, not inside', () => {
+    let p = parentScene();
+    p = createMarking(p, { id: 'PP', containerId: 'I1', rect: rc(600, 650, 100, 100) });
+    p = createMarking(p, { id: 'PC', containerId: 'I1', rect: rc(610, 660, 20, 20) });
+    p = settleHierarchy(p);
+    const snapshot = copySnapshot(p, [{ kind: 'm', id: 'PP' }]);
+    const { project } = duplicateBeside(p, snapshot, 'PP', ids(), options);
+    const root = copyOf(project).find((m) => m.rect.width === 100);
+    expect(root?.rect).toEqual(rc(716, 650, 100, 100));
+    expect(root?.parentId).toBeNull();
+  });
+
+  it('a component whose slot accepts its own type is duplicated beside itself, not into its slot', () => {
+    const p = add(scene(), 'P4', 'pin', { rect: rc(700, 600, 24, 24) });
+    const { project } = duplicateBeside(
+      p,
+      copySnapshot(p, [{ kind: 'm', id: 'R' }]),
+      'R',
+      ids(),
+      options,
+    );
+    expect(copyOf(project)[0]?.parentId).toBeNull();
   });
 });
