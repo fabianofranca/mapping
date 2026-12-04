@@ -1,6 +1,6 @@
-# A format an agent maps to on its own — 2026-12-03 (épico `epic/format-discovery`, stage #3088, PR #3898, MCP 0.99.0, schema v29 unchanged; MCP minor, schema unchanged)
+# A format an agent maps to on its own — 2026-12-04 (épico `epic/format-discovery`, stage #3088, PR #3898, MCP 0.99.0, schema v29 unchanged; MCP minor, schema unchanged)
 
-Provisional version: `0.99.0` (the next free minor over `main` `0.98.0`); the closing sets the final one.
+Final version: `0.99.0` (the next free minor over `main` `0.98.0`; no other open epic claims it).
 
 ## Adicionado
 
