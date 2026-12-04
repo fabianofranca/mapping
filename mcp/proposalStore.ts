@@ -388,15 +388,52 @@ export async function writeNewFile(
 const MERGE_ID_ATTEMPTS = 5;
 
 /**
+ * The files a merge proposal carries besides `proposal.json` (stage #3231, MR3): theirs' images
+ * (`images/<name>`) and library package files (`specs/<folder>/<relative>`), by the final path
+ * they have in the project; they wait under `proposals/<id>/` plus that path.
+ */
+export interface MergeProposalFiles {
+  readonly images: ReadonlyMap<string, Uint8Array>;
+  readonly packages: ReadonlyMap<string, Uint8Array>;
+}
+
+const NO_MERGE_FILES: MergeProposalFiles = { images: new Map(), packages: new Map() };
+
+/** Path of an image of a merge proposal: `images/<name>` under the proposal folder, never leaving it. */
+function mergeImagePath(proposalId: string, file: string): string {
+  if (
+    !file.startsWith('images/') ||
+    file.includes('\0') ||
+    file.includes('\\') ||
+    hasParentSegment(file)
+  ) {
+    throw new Error(`merge image with an invalid path: ${file}`);
+  }
+  return proposalImagePath(proposalId, file);
+}
+
+/** Writes a file under the project folder, creating its folders, and never replaces one that exists. */
+async function putNewFile(
+  projectDir: string,
+  relative: string,
+  data: Uint8Array,
+): Promise<void> {
+  await mkdir(dirname(join(projectDir, relative)), { recursive: true });
+  await writeNewFile(join(projectDir, relative), data);
+}
+
+/**
  * The git merge driver's proposal (stage #3220): creates a NEW `proposals/<id>/` folder under
- * `projectDir` and writes its `proposal.json` without overwriting. An existing folder is never
- * reused (`mkdir` without `recursive` fails on it, and `newId` draws another id). On a failure the
- * new folder is removed whole. Returns the id.
+ * `projectDir`, copies theirs' `files` into it without overwriting and, last, writes its
+ * `proposal.json` without overwriting. An existing folder is never reused (`mkdir` without
+ * `recursive` fails on it, and `newId` draws another id). On a failure the new folder is removed
+ * whole. Returns the id.
  */
 export async function writeMergeProposal(
   projectDir: string,
   newId: () => string,
   build: (id: string) => Proposal,
+  files: MergeProposalFiles = NO_MERGE_FILES,
 ): Promise<string> {
   await mkdir(join(projectDir, PROPOSALS_DIR), { recursive: true });
   for (let attempt = 0; attempt < MERGE_ID_ATTEMPTS; attempt++) {
@@ -409,6 +446,12 @@ export async function writeMergeProposal(
       throw error;
     }
     try {
+      for (const [file, data] of files.images) {
+        await putNewFile(projectDir, mergeImagePath(id, file), data);
+      }
+      for (const [file, data] of files.packages) {
+        await putNewFile(projectDir, packageFilePath(id, file), data);
+      }
       await writeNewFile(join(dir, PROPOSAL_FILE), serializeProposal(build(id)));
     } catch (error) {
       await rm(dir, { recursive: true, force: true });

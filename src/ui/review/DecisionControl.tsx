@@ -4,7 +4,8 @@ import { ariaKeys } from '../../app/shortcuts';
 import { Button, IconButton } from '../controls';
 import { Icon } from '../icons';
 import { useClickSource } from './clickSource';
-import { useDecidable } from './useReview';
+import { reviewKey } from './mergeText';
+import { useDecidable, useMergeReview } from './useReview';
 
 // ✓ ✕ pair that decides a level (HANDOFF-PROPOSALS 2.1): none checked means "no decision";
 // pressing the checked one clears the decision. Deciding saves immediately, without confirmation (it is
@@ -71,6 +72,7 @@ export function DecisionControl({
   describedBy,
 }: DecisionControlProps) {
   const decidable = useDecidable();
+  const merge = useMergeReview();
   const reason = disabled ? describedBy : undefined;
   const rejectClick = useClickSource();
   const acceptClick = useClickSource();
@@ -92,12 +94,12 @@ export function DecisionControl({
   // Icon version: the name states the action and the state. Text version: the name is "<visible
   // text>: <target>" (WCAG 2.5.3), the state stays in `aria-pressed` and the conflict in the description.
   const acceptLabel = conflict
-    ? t('review.decide.acceptConflict', { name })
+    ? t(reviewKey(merge, 'decide.acceptConflict'), { name })
     : value === 'accepted'
       ? t('review.decide.accepted', { name })
       : t('review.decide.accept', { name });
   const rejectLabel = conflict
-    ? t('review.decide.rejectConflict', { name })
+    ? t(reviewKey(merge, 'decide.rejectConflict'), { name })
     : value === 'rejected'
       ? t('review.decide.rejected', { name })
       : t('review.decide.reject', { name });
@@ -150,10 +152,10 @@ export function DecisionControl({
         {conflict && (
           <>
             <span class="visually-hidden" id={`${conflictId}-accept`}>
-              {t('review.decide.acceptConflictHint')}
+              {t(reviewKey(merge, 'decide.acceptConflictHint'))}
             </span>
             <span class="visually-hidden" id={`${conflictId}-reject`}>
-              {t('review.decide.rejectConflictHint')}
+              {t(reviewKey(merge, 'decide.rejectConflictHint'))}
             </span>
           </>
         )}

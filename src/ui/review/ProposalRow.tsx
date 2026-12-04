@@ -14,6 +14,7 @@ import { Icon } from '../icons';
 import { DecisionMark } from './DecisionMark';
 import { Flag, type FlagTone } from './Flag';
 import { formatFullDate, formatWhen, joinParts } from './format';
+import { isMergeProposal } from './mergeText';
 import { ProposalThreadLink } from './ProposalThreadLink';
 import { useDecidable } from './useReview';
 
@@ -221,6 +222,7 @@ export function ProposalRow({
           <div class="proposal-row-title">
             <b title={p.title}>{p.title}</b>
             {status.flag && <Flag tone={status.flag.tone}>{status.flag.text}</Flag>}
+            {isMergeProposal(p) && <span class="tag">{t('review.merge.tag')}</span>}
             {newer && p.status !== 'superseded' && (
               <span class="muted proposal-row-newer" title={newer.title}>
                 {t('proposals.supersededBy', { title: newer.title })}

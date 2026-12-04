@@ -3,16 +3,24 @@ import {
   addAnnotation,
   addLayer,
   addPerspective,
+  applyAccepted,
+  buildMergeProposal,
+  changeImageFile,
   createMarking,
   createPage,
+  decide,
   patchProject,
   removeMarking,
+  removeSpecialization,
   renameLayer,
   renameMarking,
   renamePage,
   renamePerspective,
+  removeContainer,
+  renameProject,
   replaceContainer,
   requiredChanges,
+  reviewTree,
   setMarkingRect,
   validateProject,
   mergeProjects,
@@ -22,6 +30,14 @@ import {
 } from '../../src/model';
 import { deserialize, serialize } from '../../src/model';
 import { expectValid, moveLayerForTest, sampleProject } from './fixtures';
+import {
+  PLAIN_LAYER,
+  find as markingById,
+  plainTyped,
+  r as rectOf,
+  raw,
+  structureProject,
+} from '../support/structureFixtures';
 
 // The three-way merge of two versions of a project (stage #3220, MG1): `mergeProjects(base, ours,
 // theirs)` merges by entity and field what does not conflict and turns the rest into the changes
@@ -30,6 +46,18 @@ import { expectValid, moveLayerForTest, sampleProject } from './fixtures';
 /** The merge of three projects that are the same project: never refused. */
 function merge(base: Project, ours: Project, theirs: Project): MergeResult {
   const result = mergeProjects(base, ours, theirs);
+  if ('refused' in result) throw new Error(`merge refused: ${result.refused}`);
+  return result;
+}
+
+/** The merge with the options of stage #3231 (MR3): `files: true` when the driver can bring theirs' files. */
+function mergeWith(
+  base: Project,
+  ours: Project,
+  theirs: Project,
+  options?: { files?: boolean },
+): MergeResult {
+  const result = mergeProjects(base, ours, theirs, options);
   if ('refused' in result) throw new Error(`merge refused: ${result.refused}`);
   return result;
 }
@@ -435,28 +463,40 @@ describe('mergeProjects: conflicts that cannot be reviewed stay as ours', () => 
     expect(r.project.specializations[0]?.version).toBe(2);
   });
 
-  it('a docRepo changed on both: in kept', () => {
+  it('a docRepo changed on both: a conflict in the proposal, ours on disk', () => {
     const b: Project = { ...base(), docRepos: { D1: { localPath: '../docs' } } };
     const path = (localPath: string): Project => ({
       ...b,
       docRepos: { D1: { localPath } },
     });
-    const r = merge(b, path('../ours'), path('../theirs'));
-    expect(r.kept).toEqual([{ entity: 'docRepo', id: 'D1', field: null }]);
-    expect(r.conflicts).toEqual([]);
-    expect(r.project.docRepos.D1?.localPath).toBe('../ours');
+    for (const options of [undefined, { files: true }]) {
+      const r = mergeWith(b, path('../ours'), path('../theirs'), options);
+      expect(r.kept).toEqual([]);
+      expect(r.conflicts).toHaveLength(1);
+      expect(r.conflicts[0]).toMatchObject({ entity: 'docRepo', entityId: 'D1' });
+      expect(r.project.docRepos.D1?.localPath).toBe('../ours');
+      const applied = patchProject(r.project, r.conflicts);
+      expect(applied.problems).toEqual([]);
+      expect(applied.project.docRepos.D1?.localPath).toBe('../theirs');
+    }
   });
 
-  it('a platformRepo changed on both: in kept', () => {
+  it('a platformRepo changed on both: a conflict in the proposal, ours on disk', () => {
     const b: Project = { ...base(), platformRepos: { android: { localPath: '../app' } } };
     const path = (localPath: string): Project => ({
       ...b,
       platformRepos: { android: { localPath } },
     });
-    const r = merge(b, path('../ours'), path('../theirs'));
-    expect(r.kept).toEqual([{ entity: 'platformRepo', id: 'android', field: null }]);
-    expect(r.conflicts).toEqual([]);
-    expect(r.project.platformRepos.android?.localPath).toBe('../ours');
+    for (const options of [undefined, { files: true }]) {
+      const r = mergeWith(b, path('../ours'), path('../theirs'), options);
+      expect(r.kept).toEqual([]);
+      expect(r.conflicts).toHaveLength(1);
+      expect(r.conflicts[0]).toMatchObject({
+        entity: 'platformRepo',
+        entityId: 'android',
+      });
+      expect(r.project.platformRepos.android?.localPath).toBe('../ours');
+    }
   });
 
   it("a container's file changed on both: in kept", () => {
@@ -609,5 +649,253 @@ describe('mergeProjects: guarantees (decision 8)', () => {
     const read = deserialize(serialize(r.project));
     expect(read.ok).toBe(true);
     if (read.ok) expect(read.project).toEqual(r.project);
+  });
+});
+
+describe('mergeProjects: the gaps of the closing review (stage #3231, MR1)', () => {
+  const AT = '2026-10-01T00:00:00.000Z';
+
+  /** Accepts the changes of the merge proposal (all, or those `only` picks) over the merged project. */
+  function accept(r: MergeResult, only: (c: Change) => boolean = () => true) {
+    let proposal = buildMergeProposal(r, { id: 'merge-test', createdAt: AT });
+    for (const c of proposal.changes.filter(only)) {
+      const decided = decide(
+        proposal,
+        reviewTree(proposal, r.project),
+        { level: 'change', id: c.id },
+        'accepted',
+        AT,
+      );
+      if (!decided.ok) throw new Error(decided.reason);
+      proposal = { ...proposal, decisions: decided.decisions };
+    }
+    return applyAccepted(r.project, proposal, AT);
+  }
+  const acceptAll = (r: MergeResult) => accept(r);
+
+  describe.each([
+    ['without a slot', undefined],
+    ['in a slot', 'content'],
+  ])('a materialized child created under a parent ours removed (%s)', (_name, slot) => {
+    const parent = () => raw('P', rectOf(0, 0, 400, 400));
+    const child = () =>
+      raw('C', rectOf(10, 10, 100, 40), {
+        parentId: 'P',
+        ...(slot === undefined ? {} : { slot }),
+      });
+
+    it("C's creation is a conflict and P comes back whole in the proposal", () => {
+      const b = structureProject([parent()], ['P']);
+      const ours = removeMarking(b, 'P');
+      const theirs = structureProject([parent(), child()], ['P', 'C']);
+      const r = merge(b, ours, theirs);
+      expect(r.fallback).toBe(false);
+      expect(marking(r.project, 'C')).toBeUndefined();
+      expect(marking(r.project, 'P')).toBeUndefined();
+      expect(
+        find(r.conflicts, { kind: 'create', entity: 'marking', entityId: 'C' }),
+      ).toBeDefined();
+      expect(
+        find(r.conflicts, { kind: 'create', entity: 'marking', entityId: 'P' }),
+      ).toBeDefined();
+      expect(validateProject(r.project)).toEqual([]);
+      const accepted = acceptAll(r);
+      expect(accepted.ok).toBe(true);
+      if (accepted.ok) {
+        expect(markingById(accepted.project, 'C').parentId).toBe('P');
+        expect(markingById(accepted.project, 'C').slot).toBe(slot);
+      }
+    });
+  });
+
+  it('an observation child created under a parent ours removed still merges (the settle gives it a parent)', () => {
+    const b = structureProject([raw('P', rectOf(0, 0, 400, 400))]);
+    const ours = removeMarking(b, 'P');
+    const theirs = structureProject([
+      raw('P', rectOf(0, 0, 400, 400)),
+      raw('C', rectOf(10, 10, 100, 40), { parentId: 'P' }),
+    ]);
+    const r = merge(b, ours, theirs);
+    expect(r.fallback).toBe(false);
+    expect(r.conflicts).toEqual([]);
+    expect(marking(r.project, 'C')).toBeDefined();
+    expect(marking(r.project, 'C')?.parentId).not.toBe('P');
+    expect(validateProject(r.project)).toEqual([]);
+  });
+
+  it('theirs removes a specialization ours added an annotation typed with: it is kept and its cascade is not merged halfway', () => {
+    const b = plainTyped(
+      structureProject([
+        raw('A', rectOf(0, 0, 100, 100)),
+        raw('B', rectOf(200, 0, 100, 100)),
+      ]),
+      'A',
+    );
+    const ours = plainTyped(b, 'B');
+    const theirs = removeSpecialization(b, 'test', 'convert');
+    const r = merge(b, ours, theirs);
+    expect(r.fallback).toBe(false);
+    expect(r.kept).toContainEqual({ entity: 'specialization', id: 'test', field: null });
+    // Nothing of the removal is applied: the layer stays attached and the base annotation stays typed.
+    expect(r.project.specializations.map((s) => s.id)).toEqual(['test']);
+    expect(r.project.layers.find((l) => l.id === PLAIN_LAYER)?.spec).not.toBeNull();
+    expect(annotation(r.project, 'A_A_plain')?.type).not.toBeNull();
+    // The detachment and the type loss are conflicts in the proposal.
+    expect(
+      r.conflicts.some((c) => c.entity === 'layer' && c.entityId === PLAIN_LAYER),
+    ).toBe(true);
+    expect(
+      r.conflicts.some((c) => c.entity === 'annotation' && c.entityId === 'A_A_plain'),
+    ).toBe(true);
+    expect(validateProject(r.project)).toEqual([]);
+  });
+
+  it('theirs only renames the project: merged is 1, nothing kept, no conflict', () => {
+    const b = base();
+    const r = merge(b, b, renameProject(b, 'Renamed by theirs'));
+    expect(r.project.project.name).toBe('Renamed by theirs');
+    expect(r.merged).toBe(1);
+    expect(r.kept).toEqual([]);
+    expect(r.conflicts).toEqual([]);
+  });
+
+  it('the fallback brings back what ours removed: the changes of the proposal can be accepted', () => {
+    const b = expectValid(createPage(base(), { id: 'PG2', name: 'Second' }));
+    // The page names collide (`page-duplicate-name`): the merge falls back. Ours also removed M4.
+    const ours = removeMarking(renamePage(b, 'PG1', 'Same'), 'M4');
+    const theirs = renameMarking(renamePage(b, 'PG2', 'same'), 'M4', 'Theirs');
+    const r = merge(b, ours, theirs);
+    expect(r.fallback).toBe(true);
+    expect(marking(r.project, 'M4')).toBeUndefined();
+    // M4 comes back whole: its creation and its annotation, with no update of a missing entity.
+    expect(
+      find(r.conflicts, { kind: 'create', entity: 'marking', entityId: 'M4' }),
+    ).toBeDefined();
+    expect(
+      find(r.conflicts, { kind: 'create', entity: 'annotation', entityId: 'A4' }),
+    ).toBeDefined();
+    expect(
+      find(r.conflicts, { kind: 'update', entity: 'marking', entityId: 'M4' }),
+    ).toBeUndefined();
+    const accepted = accept(r, (c) => c.entity !== 'page');
+    expect(accepted.ok).toBe(true);
+    if (accepted.ok) {
+      expect(marking(accepted.project, 'M4')?.name).toBe('Theirs');
+      expect(annotation(accepted.project, 'A4')).toBeDefined();
+    }
+    // Accepting the page rename too is the collision that made the merge fall back, not a missing entity.
+    const all = acceptAll(r);
+    expect(all.ok).toBe(false);
+    if (!all.ok) expect(all.issues.map((i) => i.code)).not.toContain('entity-missing');
+  });
+});
+
+describe('mergeProjects: images and libraries in the proposal (stage #3231, MR3)', () => {
+  const AT = '2026-10-01T00:00:00.000Z';
+  const SPEC = { id: 'S1', version: 1, file: 'specs/s1/s1.spec.json', spec: null };
+
+  const withSpec = (version: number): Project => ({
+    ...base(),
+    specializations: [{ ...SPEC, version }],
+  });
+
+  function imageBranches(): { b: Project; ours: Project; theirs: Project } {
+    const b = base();
+    return {
+      b,
+      ours: replaceContainer(b, 'I2', {
+        file: 'images/ours.jpg',
+        width: 1000,
+        height: 1000,
+      }),
+      theirs: replaceContainer(b, 'I2', {
+        file: 'images/theirs.jpg',
+        width: 1000,
+        height: 1000,
+      }),
+    };
+  }
+
+  it("without the option, a container's file changed on both is kept (today's result)", () => {
+    const { b, ours, theirs } = imageBranches();
+    for (const options of [undefined, { files: false }]) {
+      const r = mergeWith(b, ours, theirs, options);
+      expect(r.kept).toEqual([{ entity: 'image', id: 'I2', field: 'file' }]);
+      expect(r.conflicts).toEqual([]);
+    }
+  });
+
+  it("with files: true, a container's file changed on both is a conflict, ours on disk", () => {
+    const { b, ours, theirs } = imageBranches();
+    const r = mergeWith(b, ours, theirs, { files: true });
+    expect(r.kept).toEqual([]);
+    const change = find(r.conflicts, { entity: 'image', entityId: 'I2', field: 'file' });
+    expect(change).toMatchObject({
+      kind: 'update',
+      from: { file: 'images/frente.jpg' },
+      to: { file: 'images/theirs.jpg' },
+    });
+    expect(changeImageFile(change as Change)).toBe('images/theirs.jpg');
+    expect(r.project.containers.find((c) => c.id === 'I2')?.file).toBe('images/ours.jpg');
+  });
+
+  it('a specialization changed on both: kept without the option, one conflict with it', () => {
+    const b = withSpec(1);
+    const without = mergeWith(b, withSpec(2), withSpec(3));
+    expect(without.kept).toEqual([{ entity: 'specialization', id: 'S1', field: null }]);
+    expect(without.conflicts).toEqual([]);
+    const withFiles = mergeWith(b, withSpec(2), withSpec(3), { files: true });
+    expect(withFiles.kept).toEqual([]);
+    expect(withFiles.conflicts).toHaveLength(1);
+    expect(withFiles.conflicts[0]).toMatchObject({
+      entity: 'specialization',
+      entityId: 'S1',
+    });
+    expect(withFiles.project.specializations[0]?.version).toBe(2);
+  });
+
+  describe('a container ours removed that theirs changed (the resurrection brings its creation)', () => {
+    // Ours removes the container I2 and its marking; theirs renames the marking.
+    function branches(): { b: Project; ours: Project; theirs: Project } {
+      const b = base();
+      const ours = expectValid(removeContainer(b, 'I2'));
+      return { b, ours, theirs: renameMarking(b, 'M4', 'Theirs') };
+    }
+
+    it('without the option the creation goes to kept with what depends on it, and nothing is left to fail', () => {
+      const { b, ours, theirs } = branches();
+      const r = mergeWith(b, ours, theirs);
+      expect(r.fallback).toBe(false);
+      expect(r.kept).toContainEqual({ entity: 'image', id: 'I2', field: null });
+      expect(r.kept).toContainEqual({ entity: 'marking', id: 'M4', field: null });
+      expect(r.conflicts.some((c) => c.entity === 'image')).toBe(false);
+      // What stays in the proposal can be accepted whole.
+      let proposal = buildMergeProposal(r, { id: 'merge-test', createdAt: AT });
+      for (const c of proposal.changes) {
+        const decided = decide(
+          proposal,
+          reviewTree(proposal, r.project),
+          { level: 'change', id: c.id },
+          'accepted',
+          AT,
+        );
+        if (!decided.ok) throw new Error(decided.reason);
+        proposal = { ...proposal, decisions: decided.decisions };
+      }
+      expect(applyAccepted(r.project, proposal, AT).ok).toBe(true);
+    });
+
+    it('with files: true the creation is in the proposal with its image file', () => {
+      const { b, ours, theirs } = branches();
+      const r = mergeWith(b, ours, theirs, { files: true });
+      expect(r.kept).toEqual([]);
+      const created = find(r.conflicts, {
+        kind: 'create',
+        entity: 'image',
+        entityId: 'I2',
+      });
+      expect(created).toBeDefined();
+      expect(changeImageFile(created as Change)).toBe('images/frente.jpg');
+    });
   });
 });

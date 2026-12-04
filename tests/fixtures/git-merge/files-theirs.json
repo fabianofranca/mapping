@@ -1,0 +1,134 @@
+{
+  "schemaVersion": 29,
+  "revision": 5,
+  "app": "mapping",
+  "coordinateSystem": "image-pixels-exif-oriented",
+  "project": {
+    "id": "00000000-0000-4000-8000-0000000065b1",
+    "name": "Files",
+    "createdAt": "2026-11-01T12:00:00.000Z",
+    "updatedAt": "2026-11-02T11:00:00.000Z"
+  },
+  "specializations": [
+    {
+      "id": "structure",
+      "version": 3,
+      "file": "specs/structure/structure.spec.json"
+    }
+  ],
+  "platformRepos": {},
+  "docRepos": {},
+  "pages": [
+    {
+      "id": "PG1",
+      "name": "Page 1"
+    }
+  ],
+  "layers": [
+    {
+      "id": "L1",
+      "name": "Body",
+      "color": "#D32F2F",
+      "spec": null
+    },
+    {
+      "id": "LS1",
+      "name": "Structure",
+      "color": "#6750A4",
+      "spec": {
+        "specId": "structure",
+        "layerId": "structure"
+      }
+    }
+  ],
+  "containers": [
+    {
+      "id": "I1",
+      "name": null,
+      "file": "images/screen-theirs.png",
+      "width": 1000,
+      "height": 800,
+      "placement": {
+        "x": 0,
+        "y": 0,
+        "scale": 1
+      },
+      "parentId": null,
+      "pageId": "PG1",
+      "markingColor": null,
+      "locked": false,
+      "source": null,
+      "background": null
+    }
+  ],
+  "markings": [
+    {
+      "id": "P1",
+      "containerId": "I1",
+      "parentId": null,
+      "pageId": null,
+      "name": null,
+      "rect": {
+        "x": 40,
+        "y": 40,
+        "width": 400,
+        "height": 300
+      },
+      "needsReview": false,
+      "locked": false,
+      "floating": false,
+      "source": null
+    },
+    {
+      "id": "T1",
+      "containerId": "I1",
+      "parentId": "P1",
+      "slot": "left",
+      "pageId": null,
+      "name": null,
+      "rect": {
+        "x": 50,
+        "y": 70,
+        "width": 80,
+        "height": 40
+      },
+      "needsReview": false,
+      "locked": false,
+      "floating": false,
+      "source": null
+    }
+  ],
+  "arrows": [],
+  "perspectives": [],
+  "arrivals": [],
+  "annotations": [
+    {
+      "id": "A_P1",
+      "markingId": "P1",
+      "layerId": "LS1",
+      "name": null,
+      "parentAnnotationId": null,
+      "parentRole": null,
+      "type": {
+        "specId": "structure",
+        "typeId": "panel"
+      },
+      "values": {},
+      "entries": []
+    },
+    {
+      "id": "A_T1",
+      "markingId": "T1",
+      "layerId": "LS1",
+      "name": null,
+      "parentAnnotationId": null,
+      "parentRole": null,
+      "type": {
+        "specId": "structure",
+        "typeId": "tile"
+      },
+      "values": {},
+      "entries": []
+    }
+  ]
+}
