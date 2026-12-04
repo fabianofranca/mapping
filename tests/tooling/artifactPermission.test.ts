@@ -36,7 +36,6 @@ describe('.claude/settings.json', () => {
       'node scripts/testing/cloud.mjs:*',
       'node scripts/testing/round-guide.mjs:*',
       'node scripts/testing/fiel.mjs:*',
-      'node */scripts/testing/fiel.mjs:*',
       'scripts/testing/cloud-up.sh:*',
       `${repo.replace('%s', 'POST')}issues:*`,
       `${repo.replace('%s', 'PUT')}issues/:*`,
@@ -46,8 +45,11 @@ describe('.claude/settings.json', () => {
       `${repo.replace('%s', 'POST')}actions/runs/*/rerun-failed-jobs`,
     ].map((e) => `Bash(${e})`);
     expect(allow()).toEqual(expect.arrayContaining(entries));
+    const merge =
+      'gh api -X PUT repos/fabianofranca/mapping/pulls/12/merge -f merge_method=merge';
     for (const e of allow().filter((x) => x.startsWith('Bash(gh '))) {
-      expect(e, e).not.toMatch(/merge|-X PUT repos\/fabianofranca\/mapping\/pulls/);
+      const rule = e.slice('Bash('.length, -1).replace(/:\*$/, '').replace(/\*/g, '.*');
+      expect(merge, e).not.toMatch(new RegExp(`^${rule}`));
     }
   });
 
@@ -59,7 +61,7 @@ describe('.claude/settings.json', () => {
     ]
       .map((f) => readFileSync(f, 'utf8'))
       .join('\n');
-    expect(docs).not.toMatch(/APOIO=\S+ (?:node|bash) /);
+    expect(docs).not.toMatch(/APOIO=\S+ (?:node|bash|\S*scripts\/testing\/)/);
     const flow = readFileSync('docs/FLOW.md', 'utf8');
     const limits = flow.slice(flow.indexOf('**Limits:**')).split('\n')[0] ?? '';
     for (const s of ['scripts/testing/', 'gh api', 'merge endpoint'])

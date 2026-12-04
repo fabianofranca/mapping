@@ -29,7 +29,6 @@
       "Bash(node scripts/testing/cloud.mjs:*)",
       "Bash(node scripts/testing/round-guide.mjs:*)",
       "Bash(node scripts/testing/fiel.mjs:*)",
-      "Bash(node */scripts/testing/fiel.mjs:*)",
       "Bash(scripts/testing/cloud-up.sh:*)",
       "Bash(gh api -X POST repos/fabianofranca/mapping/issues:*)",
       "Bash(gh api -X PUT repos/fabianofranca/mapping/issues/:*)",
