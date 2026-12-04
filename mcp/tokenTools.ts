@@ -6,6 +6,8 @@ import {
   type ImportFailure,
   type NameMode,
 } from '../src/model/dtcg/importTokens';
+import { exportTokens } from '../src/model/dtcg/exportTokens';
+import { openPackage, type ComponentArgs } from './componentTools';
 import { ToolError } from './errors';
 import { packageByPath, readDtcgFile } from './library';
 import { mergeOrdered } from './mergeOrdered';
@@ -145,5 +147,39 @@ export async function planTokensImportTool(
     report: result.report,
     problems: [],
     hint: HINT,
+  };
+}
+
+// `export_tokens` (stage #3088, FD3, decision 20): the library's tokens as DTCG documents, one per entry of an
+// axis (or one at a selection). Read-only: it writes nothing (whoever writes the files is the agent). The
+// conversion is `src/model/dtcg/exportTokens.ts`.
+
+export interface ExportTokensArgs extends ComponentArgs {
+  readonly axis?: string | undefined;
+  readonly selection?: Readonly<Record<string, string>> | undefined;
+}
+
+const EXPORT_HINT =
+  'nothing was written. Save each `files[].document` as JSON in a file named `files[].name`; read `report.resolved` and `report.leftOut` first, because they are what the documents hold in another form or do not hold.';
+
+export async function exportTokensTool(
+  roots: Roots,
+  args: ExportTokensArgs,
+): Promise<Json> {
+  const { source } = await openPackage(roots, args);
+  const result = exportTokens(source.spec.id, source.spec.tokens, {
+    axis: args.axis,
+    selection: args.selection,
+  });
+  if (!result.ok) {
+    throw new ToolError(result.code, result.message, {
+      hint: 'use an axis and entries the library declares (get_specialization lists them) and call again',
+    });
+  }
+  return {
+    spec: source.spec.id,
+    files: result.files,
+    report: result.report,
+    hint: EXPORT_HINT,
   };
 }

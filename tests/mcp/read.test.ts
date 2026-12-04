@@ -1060,6 +1060,7 @@ describe('resources and instructions', () => {
     expect(tools.map((t) => t.name).sort()).toEqual([
       'create_project',
       'export_format',
+      'export_tokens',
       'find_by_code',
       'find_by_source',
       'find_types_by_source',
@@ -1130,6 +1131,7 @@ describe('resources and instructions', () => {
         'plan_library_update',
         'plan_signature_import',
         'plan_tokens_import',
+        'export_tokens',
         'list_components',
         'get_component',
         'list_proposals',

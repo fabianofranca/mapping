@@ -50,7 +50,7 @@ import { exportFormat } from './formatTools';
 import { pluginIssues } from './pluginChecks';
 import { planLibraryUpdate } from './libraryUpdate';
 import { planSignatureImportTool } from './signatureImport';
-import { planTokensImportTool } from './tokenTools';
+import { exportTokensTool, planTokensImportTool } from './tokenTools';
 import { summary as specSummary, validateSpecialization } from './specValidation';
 import type { Roots } from './paths';
 import { discoverProjects, findProject, loadProject } from './projects';
@@ -1489,6 +1489,31 @@ export function registerTools(
       annotations: READ_ONLY,
     },
     (args) => respond(() => getLibraryDocument(roots, args)),
+  );
+
+  server.registerTool(
+    'export_tokens',
+    {
+      description:
+        'The library\'s `tokens` as DTCG (Design Tokens Community Group) documents, the way back of plan_tokens_import, for a design tool or any system that reads the standard. Returns `files` (each `{ name, axis?, entry?, document }`: with `axis`, one per entry of that axis named `<specId>.<entry>.tokens.json`; without it, one named `<specId>.tokens.json` at the selection) and `report` (`{ exported, resolved, leftOut, notes }`, each item `{ name, reason }`). It writes nothing: save each `document` as JSON yourself. A color is a `color` with the 2025.10 object (`colorSpace` `srgb`, `components`, `alpha` when not 1, `hex`; `rgb()`, `hsl()` and `transparent` converted; `none` is `transparent`, reported), a number is a `number` (never a `dimension`: the library keeps no unit), any other text is a `fontFamily` (a list for a stack), the five `font` fields are a `typography` (`fontSize` and `letterSpacing` in px; a `lineHeight` above 3 is px in this format, so it is divided by the size and reported) and the five `shadow` fields a `shadow`; any other composite becomes a group with one token per field (reported). A token with `$group` goes in the group of that name, keyed by its whole name (so plan_tokens_import of the files gives the same names); `$description` is kept and `$notices` are left out (`leftOut`). A whole-token alias is `{group.name}`; an alias with `alpha` or `over`, an alias to a field of a composite, an alias to a built-in (`font-sans`, `font-mono`) the library does not redefine and an alias to a number inside a composite are written as the value (`resolved`). With `axis`, each file takes that entry\'s branch of every per-axis value; any other axis a token varies on is resolved at `selection` (an axis left out uses its first entry) and reported once (`axis:<name>`). A library with no tokens gives one empty document and says so in `notes`. Errors: `invalid-arguments` (an axis or entry the library does not declare, with the declared ones; `selection` naming the exported `axis`; or `project` + `specId` and `path` together or neither) and the usual reading errors. Round trip: export with the axis, then plan_tokens_import of the files (same axis, `names: "leaf"`) into a library with no `tokens` gives the same `values` and `axes` for literals, whole-token aliases, per-axis values on one axis, `$description` and `$group`; a color comes back as lower-case hex. Provide `project` + `specId` (the applied copy) or the package `path`. Read-only.',
+      inputSchema: {
+        ...packageArgs,
+        axis: z
+          .string()
+          .optional()
+          .describe(
+            'The axis to export (e.g. `theme`): one file per entry. Without it, one file at `selection`.',
+          ),
+        selection: z
+          .record(z.string(), z.string())
+          .optional()
+          .describe(
+            'The entry of each other axis, `{ "<axis>": "<entry>" }`; an axis left out uses its first entry.',
+          ),
+      },
+      annotations: READ_ONLY,
+    },
+    (args) => respond(() => exportTokensTool(roots, args)),
   );
 
   server.registerTool(
