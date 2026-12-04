@@ -1,5 +1,5 @@
 {
-  "indexHtmlMaxBytes": 3162112,
+  "indexHtmlMaxBytes": 3178496,
   "history": [
     "Budget of dist/index.html (self-contained; 1,376,757 bytes, ~1.38 MB on 2026-10-19, with the example embedded: ~80 KB in base64).",
     "Raised to 1,703,936 (1.625 MiB) at stage #559 (owner decision, 2026-11-05): the epic was 151 bytes from the ceiling and PD5 adds ~7.4 KB of real code.",
@@ -70,7 +70,9 @@
     "Raised to 3,080,192 (3,008 KiB) by the budget rule (2026-12-03, epic `git-history`): excess of 54402 bytes, growth of 50780 bytes over `main`. Above the limits: excess above 14 KiB; growth above 32 KiB over `main`; raises since the owner review above 64 KiB.",
     "Raised to 3,096,576 (3,024 KiB) by the budget rule (2026-12-03, epic `git-history`): excess of 8973 bytes, growth of 60307 bytes over `main`. Above the limits: growth above 32 KiB over `main`; raises since the owner review above 64 KiB.",
     "Raised to 3,112,960 (3,040 KiB) by the budget rule (2026-12-03, epic `review-speed`): excess of 354 bytes, growth of 1761 bytes over `main`. Above the limits: raises since the owner review above 64 KiB.",
+    "Raised to 3,112,960 (3,040 KiB) by the budget rule (2026-12-03, epic `merge-follow-ups`): excess of 5226 bytes, growth of 6633 bytes over `main`. Above the limits: raises since the owner review above 64 KiB.",
     "Raised to 3,145,728 (3,072 KiB) by the budget rule (2026-12-03, epic `design-guidance`): excess of 23199 bytes, growth of 39229 bytes over `main`. Above the limits: excess above 14 KiB; growth above 32 KiB over `main`; raises since the owner review above 64 KiB.",
-    "Raised to 3,162,112 (3,088 KiB) by the budget rule (2026-12-04, epic `format-discovery`): excess of 6752 bytes, growth of 14046 bytes over `main`. Above the limits: raises since the owner review above 64 KiB."
+    "Raised to 3,162,112 (3,088 KiB) by the budget rule (2026-12-03, epic `merge-follow-ups`): excess of 57 bytes, growth of 9225 bytes over `main`. Above the limits: raises since the owner review above 64 KiB.",
+    "Raised to 3,178,496 (3,104 KiB) by the budget rule (2026-12-04, epic `format-discovery`): excess of 10308 bytes, growth of 16624 bytes over `main`. Above the limits: raises since the owner review above 64 KiB."
   ]
 }

@@ -2,7 +2,7 @@ import { signal, type ReadonlySignal } from '@preact/signals';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { CanvasController } from '../../src/canvas/CanvasController';
 import type { CommentPinRenderer } from '../../src/canvas/renderers/commentPins';
-import { createCanvasViewState } from '../../src/canvas/viewState';
+import { createCanvasViewState, type ViewportStart } from '../../src/canvas/viewState';
 import {
   approximateMeasurer,
   renameMarking,
@@ -70,6 +70,7 @@ describe('CanvasController: pages', () => {
   async function setup(
     threads: readonly Thread[] = [],
     options: Parameters<typeof openHarness>[0] = {},
+    start?: ViewportStart,
   ) {
     const harness = await openHarness({ project: pagesProject(), ...options });
     const { store, actions, perspective, page } = harness.session;
@@ -93,7 +94,7 @@ describe('CanvasController: pages', () => {
     Object.defineProperty(container, 'clientWidth', { value: 1200 });
     Object.defineProperty(container, 'clientHeight', { value: 900 });
     document.body.append(container);
-    const view = createCanvasViewState();
+    const view = createCanvasViewState(start);
     const controller = new CanvasController({
       container,
       store,
@@ -172,6 +173,23 @@ describe('CanvasController: pages', () => {
     page.open('PG3');
     flush();
     expect(container.dataset.page).toBe('PG3');
+    controller.destroy();
+  });
+
+  it('with a start, the first page shows the start viewport and does not fit; a later page change fits', async () => {
+    const start: ViewportStart = {
+      viewport: { x: -50, y: 30, scale: 1.5 },
+      size: { width: 1200, height: 900 },
+    };
+    const { controller, page, container, view } = await setup([], {}, start);
+    expect(container.dataset.page).toBe('PG1');
+    expect(container.dataset.fits).toBe('0');
+    expect(container.dataset.viewport).toBe('-50 30 1.5');
+    expect(view.viewport.value).toEqual(start.viewport);
+    page.open('PG2');
+    flush();
+    expect(container.dataset.fits).toBe('1');
+    expect(container.dataset.viewport).not.toBe('-50 30 1.5');
     controller.destroy();
   });
 

@@ -7,6 +7,7 @@ import { useEditor } from '../EditorContext';
 import { ChangeKind } from './ChangeKind';
 import { ChangeMark } from './ChangeMark';
 import { markType } from './ChangePopover';
+import { isMergeProposal, specializationUsage } from './mergeText';
 import { changeSummary, changeTitle, targetName } from './changeText';
 import { LevelCounts } from './ProposalRow';
 import { useReviewNames, useReviewNavigate } from './useReview';
@@ -24,12 +25,25 @@ export function OtherChangeRow({ change }: { readonly change: Change }) {
   if (!names) return null;
   const field = change.field ?? '';
   const type = markType({ change, field, part: false });
+  // A library change of a merge proposal says how many markings of the current project use it
+  // (decision 22); the count is memoized on the project, not computed per row.
+  const usage =
+    change.entity === 'specialization' && isMergeProposal(names.proposal)
+      ? specializationUsage(names.current, change.entityId)
+      : null;
   return (
     <li class="other-change-row">
       <ChangeKind type={type} size="sm" />
       <span class="other-change-text">
         <span class="other-change-title">{changeTitle(names, change)}</span>
         <span class="other-change-summary muted">{changeSummary(names, change)}</span>
+        {usage !== null && (
+          <span class="other-change-usage muted">
+            {usage === 1
+              ? t('review.merge.usedByOne')
+              : t('review.merge.usedBy', { count: usage })}
+          </span>
+        )}
       </span>
       <ChangeMark change={change} field={field} part={false} />
     </li>

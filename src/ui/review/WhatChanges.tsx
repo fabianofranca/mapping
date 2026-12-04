@@ -13,6 +13,7 @@ import { useDecidable, useDecide, useReviewNames } from './useReview';
 import {
   whatChangesCount,
   whatChangesGroups,
+  type MergeValues,
   whatChangesLocate,
   type WhatChangesGroup,
   type WhatChangesRow,
@@ -40,8 +41,30 @@ function Parts({ parts }: { readonly parts: readonly ValuePart[] }) {
   );
 }
 
+/** A merge proposal's row: Base (muted), Ours and Theirs, one under the other (decision 20 of #3231). */
+function MergeRowValues({ merge }: { readonly merge: MergeValues }) {
+  const sides = [
+    { key: 'base', label: t('review.merge.what.base'), parts: merge.base },
+    { key: 'ours', label: t('review.merge.what.ours'), parts: merge.ours },
+    { key: 'theirs', label: t('review.merge.what.theirs'), parts: merge.theirs },
+  ] as const;
+  return (
+    <dl class="what-changes-values what-changes-three">
+      {sides.map((side) => (
+        <div key={side.key} class={`what-changes-side what-changes-${side.key}`}>
+          <dt class="what-changes-side-label">{side.label}</dt>
+          <dd class="what-changes-side-value">
+            <Parts parts={side.parts} />
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 /** The old value struck and the new one beside it. */
 function RowValues({ row }: { readonly row: WhatChangesRow }) {
+  if (row.merge) return <MergeRowValues merge={row.merge} />;
   return (
     <span class="what-changes-values">
       {row.old && (
@@ -265,6 +288,7 @@ export function WhatChanges({ kind, id, takesFocus }: WhatChangesProps) {
   const { review } = useEditor();
   const names = useReviewNames();
   const index = review.derived.fieldIndex.value;
+  const situation = review.derived.situation.value;
   const host = useRef<HTMLElement>(null);
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   const [limits, setLimits] = useState<Readonly<Record<string, number>>>({});
@@ -279,9 +303,10 @@ export function WhatChanges({ kind, id, takesFocus }: WhatChangesProps) {
             index,
             kind,
             id,
+            situation,
           })
         : [],
-    [current, preview, proposal, index, kind, id],
+    [current, preview, proposal, index, kind, id, situation],
   );
   useRevealSelectedChange({
     groups,

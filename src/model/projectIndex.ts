@@ -620,6 +620,27 @@ export function memoByProject<T>(fn: (p: Project) => T): (p: Project) => T {
   };
 }
 
+const sharedIdSets = new WeakMap<
+  readonly { readonly id: string }[],
+  ReadonlySet<string>
+>();
+
+/**
+ * The ids of a list that the versions of a project share (the containers while a batch creates markings), memoized by
+ * the list and not by the version: a lookup by id that needs nothing else builds no index of its own for each version.
+ * An entry of `indexes` per version keeps the version and its marking list alive until the next full collection (a
+ * scavenge keeps the value of a `WeakMap` entry in the old generation with all it references), and a batch of a thousand
+ * creations pays for that in collections. The set holds ids only; it is rebuilt when the list is replaced.
+ */
+export function sharedIds(list: readonly { readonly id: string }[]): ReadonlySet<string> {
+  let ids = sharedIdSets.get(list);
+  if (ids === undefined) {
+    ids = new Set(list.map((item) => item.id));
+    sharedIdSets.set(list, ids);
+  }
+  return ids;
+}
+
 /**
  * Project index, built on the first query of each version. A version that differs from a recent one by a few items
  * shares its parts instead of building them again (`indexDerive.ts`).
