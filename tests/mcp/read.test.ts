@@ -1023,6 +1023,7 @@ describe('resources and instructions', () => {
       'mapping-docs://PLUGIN-FORMAT.md',
       'mapping-docs://SIGNATURE-FORMAT.md',
       'mapping-docs://SPEC-FORMAT.md',
+      'mapping-docs://TREE-FORMAT.md',
     ]);
     for (const file of [
       'AGENT-GUIDE.md',
@@ -1032,6 +1033,7 @@ describe('resources and instructions', () => {
       'PLUGIN-FORMAT.md',
       'SIGNATURE-FORMAT.md',
       'SPEC-FORMAT.md',
+      'TREE-FORMAT.md',
     ]) {
       const read = await mcp.client.readResource({ uri: `mapping-docs://${file}` });
       expect(read.contents[0]).toMatchObject({

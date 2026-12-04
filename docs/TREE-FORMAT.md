@@ -1,0 +1,100 @@
+# Intent tree format
+
+An **intent tree** describes a screen by what it is made of, not by where things go: each node is an annotation type of an applied library, its values and its children, with no geometry. The model creates every node as an instance of the type's component, exactly as a list of `create_marking` operations would, and the library's layout decides the sizes and the positions.
+
+A tree is an argument of the MCP, not a file the app reads: it carries no version number, and the MCP version governs it (see "Compatibility"). Everything on this page is generic: the examples use the types of a library called `ui`, but any library with components works the same way, and a tree can mix the types of several applied libraries.
+
+## The node
+
+A tree is its root node. A node is an object with these keys and no others:
+
+| Key            | Value          | Meaning                                                                                                                                                                                                                                                                         |
+| -------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `type`         | text, required | The annotation type, as in `create_marking`'s `annotation.type`: `specId/typeId`, a `typeId` or the type's name. It must have a component.                                                                                                                                      |
+| `values`       | object         | The type's fields, as in `create_marking`'s `annotation.values`: simple values, table rows and references as `{ "annotation": "$alias", "key": "…" }`. A field left out is born as in `create_marking`. An empty value (`null` or `""`) is accepted and leaves the field empty. |
+| `name`         | text or `null` | The marking's name.                                                                                                                                                                                                                                                             |
+| `slot`         | text           | The `id` of the parent's slot that receives this node. On the root it applies only when the tree goes `inside` a component with slots.                                                                                                                                          |
+| `as`           | text, `$name`  | The alias of the marking.                                                                                                                                                                                                                                                       |
+| `annotationAs` | text, `$name`  | The alias of the annotation.                                                                                                                                                                                                                                                    |
+| `children`     | list of nodes  | The children, in order. An empty list is the same as none.                                                                                                                                                                                                                      |
+
+Only a type whose component has a slot takes `children` (a column, a row, a screen). A `slot` names one of the parent's slots; without it the child goes to the first slot of the parent that takes its type and is not full, as in `create_marking` with `inside`.
+
+```json
+{
+  "type": "ui/screen",
+  "as": "$root",
+  "children": [
+    { "type": "ui/app-bar", "slot": "top", "values": { "title": "Team" } },
+    {
+      "type": "ui/column",
+      "children": [
+        { "type": "ui/search-field", "values": { "placeholder": "Search members" } },
+        {
+          "type": "ui/list-item",
+          "values": {
+            "title": "Amara Okafor",
+            "subtitle": "Owner",
+            "trailing": "chevron"
+          }
+        },
+        { "type": "ui/button", "values": { "label": "Invite member" } }
+      ]
+    }
+  ]
+}
+```
+
+A key a node does not have is a problem of that node. The message of `rect` says that a tree carries no geometry: the size comes from the type and the position from the parent's slot. Only the root has a start point, the operation's `at`.
+
+**The node path** names a node in every message: `tree` is the root and `tree.children[1].children[0]` is the first child of the root's second child.
+
+## What a tree creates
+
+The project a valid tree leaves equals the one left by this list of `create_marking` operations, in pre-order (a node before its children, the children in the order of `children`):
+
+- the root: a `create_marking` with the type, the values, the name and its position: `container` and `at`, or `inside` and the root's `slot`;
+- each other node: a `create_marking` with `inside` its parent, its `slot` and no `rect`.
+
+So the parents, the slots, the order among siblings, the values, the names, the layers and the notes are those of `create_marking`: the model creates each node through the same rule, so the equality holds by construction.
+
+- **Where the root goes.** With `container`, the root starts at `at` (`{ "x", "y" }`, container pixels), by default the container's corner `{ "x": 0, "y": 0 }`, so a root with a `fill` axis takes the room to the container's far edge. With `inside` an observation marking, `at` is optional: without it the root is born centered in the target. With `inside` a component with a slot, `at` is ignored: the slot's layout decides.
+- **The root asks for no size,** so it gets no note about an ignored one.
+- **Aliases.** A node's `as` and `annotationAs` become aliases of the batch once the node is created. A later node cites an earlier one in a reference value; a node cannot cite a later one (`unknown-alias`). An alias is a name like `$name` (letters, digits, `_` and `-`), free in the batch and in the tree.
+- **A tree with a problem creates nothing:** the project comes back as it was and no alias is defined for the tree.
+- **Pending items are not problems.** A slot that does not take the child's type or is full, a required field left empty and a component that overflows are the same pending items as for `create_marking`.
+
+## Problems
+
+A tree is checked in two passes, and either way a tree with a problem leaves the project as it found it.
+
+1. **The first pass** checks every node without creating anything: the shape, the type, the simple values, the slots and the aliases. It uses the model's own checks, so it never refuses what `create_marking` accepts.
+2. **The second pass** creates the nodes. It goes on past a node the model refuses: that node's subtree is skipped and its siblings continue, so every refusal of one run comes at once.
+
+Every problem has the node path (`node`), the code the same problem has in `create_marking` and a message. No new error code exists. A problem about the operation's own arguments (`container`, `inside`, `at`, the limits) has no `node`.
+
+| Problem                                                                                                                                                                            | Code                                               |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| A node that is not an object, an unknown key (`rect` included), a key of the wrong type, `children` that is not a list                                                             | `invalid-arguments`                                |
+| A `type` that no applied library has, or that more than one has                                                                                                                    | `unknown-type`, `ambiguous-type`                   |
+| A type without a component, or whose component the catalog lacks: the message says to create that marking with `create_marking` and a `rect`                                       | `invalid-arguments`                                |
+| A field the type does not have, a value of the wrong kind, an option outside the field's `options` (each with `key`)                                                               | `unknown-field`, `invalid-value`, `unknown-option` |
+| A `slot` the parent does not have (`detail.slots` lists the parent's), or a `slot` on a root without `inside`                                                                      | `invalid-arguments`                                |
+| `children` on a node whose component has no slot: one problem, at the parent, with the number of children                                                                          | `invalid-parent`                                   |
+| A malformed alias, or one repeated in the tree or already used in the batch                                                                                                        | `invalid-alias`, `duplicate-alias`                 |
+| Whatever the model refuses when it creates the node (a reference value that does not resolve, an `inside` target that cannot hold the root, a `slot` under an observation marking) | the code and message of `create_marking`           |
+
+At most 100 problems are listed per tree. Past that, one last `invalid-arguments` problem says how many were left out (`omitted`): fix these and run it again.
+
+## Limits
+
+- A tree has at most **1,000 nodes** and **32 levels** (the root is the first).
+- Over a limit is the operation's `invalid-arguments`, with the count and the limit, and nothing of that tree is created. A tree over both limits lists both.
+- A tree counts as one operation in the operation limits of a batch.
+- To build more than a tree holds, split it into trees of its own, each with `inside` the marking that receives it.
+
+## Compatibility
+
+The tree carries no version number, as the tree of `import_measured` does not: it is an argument of the MCP, so the MCP version governs it. Keys are only added, and an unknown key is refused, so an older server refuses a tree with a newer key instead of dropping the key in silence. A file read as a tree holds the root node itself, with no wrapper.
+
+A stage that needs a new key adds it here, in the table of "The node".

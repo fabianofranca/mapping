@@ -2,4 +2,4 @@
 
 ## Adicionado
 
-- Provisional entry: the epic's items are written here as the phases land. The MCP version goes from 0.100.0 to 0.101.0 (minor); the schema stays v29.
+- Intent tree format (`docs/TREE-FORMAT.md`, served as the resource `mapping-docs://TREE-FORMAT.md` and a release input): a screen described as a tree of nodes (`type`, `values`, `name`, `slot`, `as`, `annotationAs`, `children`) with no geometry. Phase IT1 puts the rule in the model: the shape check by node path (`src/model/intentTree.ts`, at most 1,000 nodes and 32 levels) and the creation in two passes (`src/model/batchTree.ts`): a first pass that lists every problem by node, with the code each problem has in `create_marking`, and the creation of the nodes in pre-order through `createBatchMarking`, so the project equals the one a list of `create_marking` operations leaves. `create_marking` takes `at` inside the model (a position with no size) for the root of a tree. The MCP version goes from 0.98.0 to 0.101.0 (minor, provisional); the schema stays v29.
