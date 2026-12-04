@@ -40,13 +40,14 @@ Write down, before choosing any component: the sections in reading order, the on
 
 ### 4. Choose the components
 
-`list_components` and `get_component`: the description, the document, the fields, the `values` examples and `appliesIn`. A library with no documents still gives the type names, the fields and their options: choose by those, and say in the rationale what the choice rests on.
+For each part of the plan, ask `search_components({ project, query })` with the purpose in words ("a field to type an email"). Each match says why it matched (`why`), when to use it and when not (`when`, `whenNot`, `related`), the `values` that give what you asked and what it takes to instantiate it (`slots`, `required`, `examples`, `hasDoc`). Take the first candidate whose `when` fits and whose `whenNot` does not apply; a `role`, `kind` or `emphasis` marked `inferred` is a guess, so say so in the rationale. Then `get_component` on the ones you picked: the description, the document, the fields, the `values` examples and `appliesIn`. A library with no documents still gives the type names, the fields and their options: choose by those, and say in the rationale what the choice rests on.
 
 - Prefer the type whose document says it is meant for the job.
 - Never style a generic type to look like another.
 - `measure_component` only to choose between two components that could do the same job.
+- A search with no match (`matches: []`) is not an answer to build around: read `list_components` before you decide the library has nothing.
 
-Later: a component search and a sheet of candidates will replace choosing by reading the list.
+Later: a sheet of candidates drawn side by side will replace comparing them by reading.
 
 ### 5. Build without geometry
 
@@ -151,7 +152,7 @@ Resources:
 - **Pointing from one marking to another.** `create_arrow` links two markings, also of two containers of the same page, with an optional `name`. `get_marking` lists the arrows that leave and reach a marking, and removing either end removes the arrow.
 - **Seeing where two drawings differ.** `render_container` with `compare` draws two sides and returns the regions whose pixels differ; `compare.ref` takes another container of the same project as the other side. It is an exact pixel difference at the call's `zoom`: it says where the pixels differ, not whether the structure is the same.
 
-Later: a component search with a sheet of candidates drawn side by side, and a screen built from an intent tree (with the tree of an existing screen as a read), will each add a resource here.
+Later: a sheet of candidates drawn side by side, and a screen built from an intent tree (with the tree of an existing screen as a read), will each add a resource here.
 
 Tips:
 
@@ -173,6 +174,8 @@ Neutral defaults, version 1:
 - Spacing in multiples of 4: 8 between related items, 16 as the screen margin, 24 between sections.
 - A 360 x 800 container for a phone request and 1280 x 800 otherwise, with a `#FFFFFF` background.
 - The three text levels by the sizes the library's text type offers.
+
+`search_components` says in `libraries[].usage` how many types the library describes with `usage`: when it is low, the answers rest on names and descriptions, so say so in the rationale and name `usage` (when, aliases, emphasis) as what the library could declare.
 
 No component for a job: assemble it from what the library has. When that is not possible, a plain marking with a free annotation that says what it stands for, and a conversation (`open_thread`) on it.
 

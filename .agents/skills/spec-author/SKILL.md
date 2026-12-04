@@ -608,6 +608,8 @@ Declare `usage` on a type when the origin's own documentation says when to use i
 }
 ```
 
+Check what you declared with the tool an agent will use: call `search_components` with `path` on the library and ask three purposes the library serves (in words a person would use, never the type's own name), and see that the right type comes first. When it does not, the fault is in the `usage` (a missing `alias`, a `when` that does not say the job) or in a name that reads as another kind: fix that and ask again; do not tune the question.
+
 ### 13. Version
 
 `formatVersion` is the **minimum** for what the specialization uses. What each version adds:

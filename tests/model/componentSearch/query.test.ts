@@ -60,7 +60,7 @@ describe('questionUnits', () => {
 
   it('reads a word of the question in the singular, folded', () => {
     expect(shape('Toggles')).toEqual([{ words: 'toggle', reads: ['role:switch'] }]);
-    expect(shape('Séparateur')).toEqual([{ words: 'separateur', reads: [] }]);
+    expect(shape('S\u00e9parateur')).toEqual([{ words: 'separateur', reads: [] }]);
   });
 
   it('reads a camelCase word as its words', () => {
