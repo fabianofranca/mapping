@@ -681,13 +681,18 @@ describe('component node: the value types of a table field', () => {
 });
 
 describe('component node: review findings of CC2', () => {
-  it('an inner sizing that reads $provided sees the node `provide` and the outer scope', () => {
-    const sized = chip({ sizing: { width: { $provided: 'w' }, height: 24 } });
+  it('an inner sizing that reads an inherited field sees the node `provide`, and not the color scope', () => {
+    // `$provided` only applies to a color (decision 9 of #2405): a number reaches the sizing through `inherit`.
+    const sized = chip({
+      sizing: { width: { $field: 'n' }, height: 24 },
+      inherit: { n: 'w' },
+    });
     const viaNode = run(outer({ provide: { w: 70 } }, sized));
     expect(inner(viaNode.root).width).toBe(70);
     expect(viaNode.messages).toEqual([]);
+    // what the outer instance received (ancestor markings' slots) never reaches `inherit`
     const viaOuter = run(outer({}, sized), {}, { provided: { w: 80 } });
-    expect(inner(viaOuter.root).width).toBe(80);
+    expect(inner(viaOuter.root).width).not.toBe(80);
   });
 
   it('the node rotation adds to the inner root rotation', () => {

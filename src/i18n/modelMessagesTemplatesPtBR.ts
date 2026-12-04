@@ -911,6 +911,8 @@ export const templatePtBR: {
   'model.engine.iconStretched': 'ícone esticado: escala diferente nos dois eixos',
   'model.engine.iconUnknown': 'ícone desconhecido: {name}',
   'model.engine.componentUnavailable': 'componente indisponível: {id}',
+  'model.engine.inheritedMismatch':
+    'valor herdado não cabe no campo "{key}" ({kind}) de "{typeId}": {value}',
   'model.engine.contentTooBig': 'conteúdo maior que a caixa: {name}',
   'model.engine.overflowIntended': 'estouro intencional: {name}',
   'model.engine.textTooBig': 'texto maior que a caixa: {name}',
