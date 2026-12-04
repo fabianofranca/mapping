@@ -30,6 +30,77 @@ describe('ViewportController', () => {
     stop();
   });
 
+  describe('with a start (the History view carries the viewport over)', () => {
+    const START = {
+      viewport: { x: -120, y: 40, scale: 2 },
+      size: { width: 380, height: 700 },
+    };
+
+    it('uses the start on the first measure instead of fitting, and `fits` stays 0', () => {
+      const view = new ViewportController(
+        container(380, 700),
+        () => canvasProject(),
+        START,
+      );
+      const stop = view.observe();
+      expect(view.viewport.value).toEqual(START.viewport);
+      expect(view.fits).toBe(0);
+      // It counts as fitted: a later measure does not fit either.
+      view.measure();
+      expect(view.viewport.value).toEqual(START.viewport);
+      expect(view.fits).toBe(0);
+      stop();
+    });
+
+    it('keeps the scale and the center when the size differs from the start size', () => {
+      const view = new ViewportController(
+        container(380, 640),
+        () => canvasProject(),
+        START,
+      );
+      view.measure();
+      expect(view.viewport.value).toEqual({ x: -120, y: 10, scale: 2 });
+      expect(view.fits).toBe(0);
+    });
+
+    it('does not use the start while the container has no size', () => {
+      const el = container(0, 0);
+      const view = new ViewportController(el, () => canvasProject(), START);
+      view.measure();
+      expect(view.viewport.value).toEqual({ x: 0, y: 0, scale: 1 });
+      Object.defineProperty(el, 'clientWidth', { value: 380 });
+      Object.defineProperty(el, 'clientHeight', { value: 700 });
+      view.measure();
+      expect(view.viewport.value).toEqual(START.viewport);
+      expect(view.fits).toBe(0);
+    });
+
+    it('a start measured on an empty size falls back to the fit', () => {
+      const zero = { viewport: START.viewport, size: { width: 0, height: 0 } };
+      const view = new ViewportController(
+        container(380, 700),
+        () => canvasProject(),
+        zero,
+      );
+      view.measure();
+      expect(view.fits).toBe(1);
+    });
+
+    it('fit all still fits after the start', () => {
+      const view = new ViewportController(
+        container(380, 700),
+        () => canvasProject(),
+        START,
+      );
+      view.measure();
+      view.fitAll();
+      expect(view.fits).toBe(1);
+      expect(view.viewport.value).toEqual(
+        fitRect({ x: 0, y: 0, width: 1600, height: 800 }, SIZE),
+      );
+    });
+  });
+
   it('measure() without a size change does not rewrite the `size` signal', () => {
     const view = new ViewportController(container(380, 700), () => canvasProject());
     view.measure();

@@ -1,0 +1,383 @@
+{
+  "id": "4:1",
+  "name": "Chip group",
+  "type": "component",
+  "properties": {
+    "chip1": {
+      "type": "text",
+      "default": "Chip"
+    },
+    "chip2": {
+      "type": "text",
+      "default": "Chip"
+    },
+    "chip3": {
+      "type": "text",
+      "default": "Chip"
+    },
+    "chip4": {
+      "type": "text",
+      "default": "Chip"
+    },
+    "chip5": {
+      "type": "text",
+      "default": "Chip"
+    },
+    "chip6": {
+      "type": "text",
+      "default": "Chip"
+    }
+  },
+  "layout": {
+    "direction": "horizontal",
+    "gap": 8,
+    "padding": {
+      "top": 12,
+      "right": 12,
+      "bottom": 12,
+      "left": 12
+    },
+    "mainAlign": "start",
+    "crossAlign": "center",
+    "wrap": true,
+    "lineGap": 10,
+    "maxItemsPerLine": 3
+  },
+  "sizing": {
+    "horizontal": "fixed",
+    "vertical": "hug"
+  },
+  "width": 300,
+  "fills": [
+    {
+      "type": "solid",
+      "variable": "color.surface.base"
+    }
+  ],
+  "children": [
+    {
+      "id": "4:2",
+      "name": "chip1",
+      "type": "frame",
+      "layout": {
+        "direction": "horizontal",
+        "padding": {
+          "top": 6,
+          "right": 12,
+          "bottom": 6,
+          "left": 12
+        },
+        "mainAlign": "center",
+        "crossAlign": "center"
+      },
+      "sizing": {
+        "horizontal": "hug",
+        "vertical": "hug"
+      },
+      "cornerRadius": 16,
+      "fills": [
+        {
+          "type": "solid",
+          "variable": "color.chip.background"
+        }
+      ],
+      "children": [
+        {
+          "id": "4:3",
+          "name": "label",
+          "type": "text",
+          "bind": {
+            "characters": "chip1"
+          },
+          "characters": "Chip",
+          "sizing": {
+            "horizontal": "hug",
+            "vertical": "hug"
+          },
+          "fills": [
+            {
+              "type": "solid",
+              "variable": "color.chip.text"
+            }
+          ],
+          "textStyle": {
+            "fontFamily": "Mapping Sans",
+            "fontSize": 13,
+            "fontWeight": 500,
+            "lineHeight": 1.25
+          }
+        }
+      ]
+    },
+    {
+      "id": "4:4",
+      "name": "chip2",
+      "type": "frame",
+      "layout": {
+        "direction": "horizontal",
+        "padding": {
+          "top": 6,
+          "right": 12,
+          "bottom": 6,
+          "left": 12
+        },
+        "mainAlign": "center",
+        "crossAlign": "center"
+      },
+      "sizing": {
+        "horizontal": "hug",
+        "vertical": "hug"
+      },
+      "cornerRadius": 16,
+      "fills": [
+        {
+          "type": "solid",
+          "variable": "color.chip.background"
+        }
+      ],
+      "children": [
+        {
+          "id": "4:5",
+          "name": "label",
+          "type": "text",
+          "bind": {
+            "characters": "chip2"
+          },
+          "characters": "Chip",
+          "sizing": {
+            "horizontal": "hug",
+            "vertical": "hug"
+          },
+          "fills": [
+            {
+              "type": "solid",
+              "variable": "color.chip.text"
+            }
+          ],
+          "textStyle": {
+            "fontFamily": "Mapping Sans",
+            "fontSize": 13,
+            "fontWeight": 500,
+            "lineHeight": 1.25
+          }
+        }
+      ]
+    },
+    {
+      "id": "4:6",
+      "name": "chip3",
+      "type": "frame",
+      "layout": {
+        "direction": "horizontal",
+        "padding": {
+          "top": 6,
+          "right": 12,
+          "bottom": 6,
+          "left": 12
+        },
+        "mainAlign": "center",
+        "crossAlign": "center"
+      },
+      "sizing": {
+        "horizontal": "hug",
+        "vertical": "hug"
+      },
+      "cornerRadius": 16,
+      "fills": [
+        {
+          "type": "solid",
+          "variable": "color.chip.background"
+        }
+      ],
+      "children": [
+        {
+          "id": "4:7",
+          "name": "label",
+          "type": "text",
+          "bind": {
+            "characters": "chip3"
+          },
+          "characters": "Chip",
+          "sizing": {
+            "horizontal": "hug",
+            "vertical": "hug"
+          },
+          "fills": [
+            {
+              "type": "solid",
+              "variable": "color.chip.text"
+            }
+          ],
+          "textStyle": {
+            "fontFamily": "Mapping Sans",
+            "fontSize": 13,
+            "fontWeight": 500,
+            "lineHeight": 1.25
+          }
+        }
+      ]
+    },
+    {
+      "id": "4:8",
+      "name": "chip4",
+      "type": "frame",
+      "layout": {
+        "direction": "horizontal",
+        "padding": {
+          "top": 6,
+          "right": 12,
+          "bottom": 6,
+          "left": 12
+        },
+        "mainAlign": "center",
+        "crossAlign": "center"
+      },
+      "sizing": {
+        "horizontal": "hug",
+        "vertical": "hug"
+      },
+      "cornerRadius": 16,
+      "fills": [
+        {
+          "type": "solid",
+          "variable": "color.chip.background"
+        }
+      ],
+      "children": [
+        {
+          "id": "4:9",
+          "name": "label",
+          "type": "text",
+          "bind": {
+            "characters": "chip4"
+          },
+          "characters": "Chip",
+          "sizing": {
+            "horizontal": "hug",
+            "vertical": "hug"
+          },
+          "fills": [
+            {
+              "type": "solid",
+              "variable": "color.chip.text"
+            }
+          ],
+          "textStyle": {
+            "fontFamily": "Mapping Sans",
+            "fontSize": 13,
+            "fontWeight": 500,
+            "lineHeight": 1.25
+          }
+        }
+      ]
+    },
+    {
+      "id": "4:10",
+      "name": "chip5",
+      "type": "frame",
+      "layout": {
+        "direction": "horizontal",
+        "padding": {
+          "top": 6,
+          "right": 12,
+          "bottom": 6,
+          "left": 12
+        },
+        "mainAlign": "center",
+        "crossAlign": "center"
+      },
+      "sizing": {
+        "horizontal": "hug",
+        "vertical": "hug"
+      },
+      "cornerRadius": 16,
+      "fills": [
+        {
+          "type": "solid",
+          "variable": "color.chip.background"
+        }
+      ],
+      "children": [
+        {
+          "id": "4:11",
+          "name": "label",
+          "type": "text",
+          "bind": {
+            "characters": "chip5"
+          },
+          "characters": "Chip",
+          "sizing": {
+            "horizontal": "hug",
+            "vertical": "hug"
+          },
+          "fills": [
+            {
+              "type": "solid",
+              "variable": "color.chip.text"
+            }
+          ],
+          "textStyle": {
+            "fontFamily": "Mapping Sans",
+            "fontSize": 13,
+            "fontWeight": 500,
+            "lineHeight": 1.25
+          }
+        }
+      ]
+    },
+    {
+      "id": "4:12",
+      "name": "chip6",
+      "type": "frame",
+      "layout": {
+        "direction": "horizontal",
+        "padding": {
+          "top": 6,
+          "right": 12,
+          "bottom": 6,
+          "left": 12
+        },
+        "mainAlign": "center",
+        "crossAlign": "center"
+      },
+      "sizing": {
+        "horizontal": "hug",
+        "vertical": "hug"
+      },
+      "cornerRadius": 16,
+      "fills": [
+        {
+          "type": "solid",
+          "variable": "color.chip.background"
+        }
+      ],
+      "children": [
+        {
+          "id": "4:13",
+          "name": "label",
+          "type": "text",
+          "bind": {
+            "characters": "chip6"
+          },
+          "characters": "Chip",
+          "sizing": {
+            "horizontal": "hug",
+            "vertical": "hug"
+          },
+          "fills": [
+            {
+              "type": "solid",
+              "variable": "color.chip.text"
+            }
+          ],
+          "textStyle": {
+            "fontFamily": "Mapping Sans",
+            "fontSize": 13,
+            "fontWeight": 500,
+            "lineHeight": 1.25
+          }
+        }
+      ]
+    }
+  ]
+}

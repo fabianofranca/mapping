@@ -30,6 +30,7 @@ import { entityName, partsText, type ReviewNames } from './changeText';
 import { REVIEW_KEYS } from './DecisionControl';
 import { DecisionMark } from './DecisionMark';
 import { belowReviewBar } from './reviewBarRef';
+import { proposalKey } from './mergeText';
 import { useDecidable, useReviewNames } from './useReview';
 
 // Marker of the changed field (HANDOFF-REVIEW-DETAILS 2.1 and 4, phase 9.5): an 18 px piece
@@ -84,8 +85,8 @@ function markLabel(
     const value = subject.change.kind === 'create' ? extra.proposed : extra.current;
     const side =
       subject.change.kind === 'create'
-        ? t('review.pop.proposed')
-        : t('review.diff.current');
+        ? t(proposalKey(names.proposal, 'pop.proposed'))
+        : t(proposalKey(names.proposal, 'diff.current'));
     return `${head}. ${side}: ${value}`;
   }
   const facts = [

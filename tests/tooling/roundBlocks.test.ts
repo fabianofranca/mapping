@@ -28,6 +28,7 @@ import { describe, expect, it } from 'vitest';
 // SM2 of #3219 (second merge of main into the epic of #3219, after epic/screen-playbook) raised it by 3,000 (255,000 -> 258,000): R79 and R75 from main took the blocks that had room, and with R84 the roomiest, block 6, measures 256,218; R84 moved to block 6.
 // RS4 of #3750 added R85 (6 steps, about 8 thousand characters) to block 7, the roomiest that keeps its base under the base ceiling (block 3 has more room but its base goes to 47,071 with R85); the ceiling stays at 258,000.
 // SM4 of #3585 (merge of main into the epic of #3585) raised it by 4,000 (258,000 -> 262,000): R78 (from the epic) and R79 (from main) did not fit with R85 in block 7 or together in block 3; R79 moved to block 2, the roomiest, which measures about 260 thousand with it.
+// SM2 of #3088 (merge of main into the epic of #3088): R88 (from the epic, about 36 thousand characters) did not fit in blocks 2, 3, 4, 5 or 8 after main grew them; it went to block 7 and R85 moved to block 5, the roomiest.
 const MAX_BLOCK_GUIDE_CHARS = 262_000;
 
 /**
@@ -150,9 +151,9 @@ describe('split of the full round into blocks (stages #424, #841, #2024 and #262
     expect(steps.filter((s) => s.startsWith('R60.'))).toHaveLength(9);
     expect(steps.filter((s) => s.startsWith('R59.'))).toHaveLength(13);
     expect(steps.filter((s) => s.startsWith('R74.'))).toHaveLength(12);
-    expect(steps.filter((s) => s.startsWith('R75.'))).toHaveLength(7);
+    expect(steps.filter((s) => s.startsWith('R75.'))).toHaveLength(10);
     expect(steps.filter((s) => s.startsWith('R79.'))).toHaveLength(9);
-    expect(steps.filter((s) => s.startsWith('R84.'))).toHaveLength(14);
+    expect(steps.filter((s) => s.startsWith('R84.'))).toHaveLength(19);
     expect(steps.filter((s) => s.startsWith('R85.'))).toHaveLength(6);
   });
 

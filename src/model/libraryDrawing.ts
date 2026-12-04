@@ -681,7 +681,7 @@ export function drawingIssues(ctx: DrawingContext): LibraryIssue[] {
         const result = screenFromSource(
           probe,
           { node: json },
-          { system: origin.system, measure: approximateMeasurer },
+          { system: origin.system, measure: approximateMeasurer, container: 'none' },
         );
         const params = { name: example.name, system: origin.system };
         const systemIssue = (severity: 'error' | 'warning', detail: ModelMessage) =>
@@ -716,6 +716,7 @@ export function drawingIssues(ctx: DrawingContext): LibraryIssue[] {
       const result = screenFromSource(lib, json, {
         system: origin.system,
         measure: approximateMeasurer,
+        container: 'none',
       });
       const params = { name: example.name, system: origin.system };
       const screenIssue = (severity: 'error' | 'warning', detail: ModelMessage) =>

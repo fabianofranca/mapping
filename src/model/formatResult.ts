@@ -79,6 +79,9 @@ const CITES: Readonly<Record<FormatResultOperationName, readonly CiteRule[]>> = 
   update_marking: [
     { key: 'marking', kinds: ['m'] },
     { key: 'container', kinds: ['i'], nullable: true },
+    // The stored parent of a materialized marking (`null` leaves it loose); the batch applies the
+    // MCP rules (`parent-by-geometry`, `slot-missing`, `invalid-parent`, `invalid-arguments`).
+    { key: 'parent', kinds: ['m'], nullable: true },
   ],
   create_annotation: [
     { key: 'marking', kinds: ['m'] },

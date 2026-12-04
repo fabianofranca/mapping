@@ -50,6 +50,7 @@ import { exportFormat } from './formatTools';
 import { pluginIssues } from './pluginChecks';
 import { planLibraryUpdate } from './libraryUpdate';
 import { planSignatureImportTool } from './signatureImport';
+import { exportTokensTool, planTokensImportTool } from './tokenTools';
 import { summary as specSummary, validateSpecialization } from './specValidation';
 import type { Roots } from './paths';
 import { discoverProjects, findProject, loadProject } from './projects';
@@ -1377,6 +1378,57 @@ export function registerTools(
     (args) => respond(() => planSignatureImportTool(roots, args)),
   );
 
+  server.registerTool(
+    'plan_tokens_import',
+    {
+      description:
+        'Preview, WITHOUT writing anything, of importing DTCG (Design Tokens Community Group) documents as the `tokens` of a library: returns `tokens` (the whole merged `tokens` object: the imported tokens added, one with a name the library already has replaced, the others kept), `spec` (the whole specialization with it, only `tokens` changed and every other key as written, ready to write), `report` and `problems` (always empty when the call succeeds: a token the library\'s own check refuses is dropped and reported). The report says `converted` (how many), `renamed` (each `{ path, name }` whose name differs from the token\'s key), `dropped` (each `{ path, reason }` left out: a list of shadows, `inset`, `duration`, `cubicBezier`, `strokeStyle`, `border`, `transition`, `gradient`, an unknown `$type`, a color space with no hex, an alias to a dropped token, a token the check refused), `replaced`, `kept`, `overridden` (a later document or an axis document that won), `ignored` (`$extensions`, `$deprecated` and group descriptions, counted), `axes` (`added` and `rewritten`) and `notes` (a `rem` multiplied by 16). It reads DTCG 2025.10 and the draft forms still common in exports: `color` (the `srgb` object, its `hex` or a draft string), `dimension` (`px`; `rem` x 16), `number`, `fontWeight`, `fontFamily`, `typography` (a composite `font`), a single `shadow`, both alias forms (`{a.b}` and `{ "$ref": "#/a/b" }`), `$root`, `$extends` and an inherited `$type`. `path` is the package folder (or the specialization file inside it), inside the roots, of a specialization of `formatVersion` 23 or more (a lower one is `invalid-spec`; raise it, nothing else changes). `documents` are 1 to 20 items `{ file?, content?, axis?, entry? }`: exactly one of `file` (a `.json` inside the roots; another extension is refused without being read) and `content` (the DTCG object inline, for what another MCP returned); the documents with no `axis` are the base, and the ones with the same `axis` are its entries (`axis` and `entry` go together): a token whose values differ across the entries becomes a `$axis` value, one whose entries agree a plain value, and a token missing from an entry takes the base value. `names`: `"leaf"` (the default: the token\'s own key, and the joined path for a key that repeats) or `"path"` (always the joined path); a name is normalized to the format\'s pattern and the token\'s `$group` is its parent group\'s path. Errors: `dtcg-invalid` (a document that is not a DTCG object, a `file` that is not `.json` or not JSON, or a token with no `$value`; with the `path` of the first problem and the `document`), `invalid-arguments` (no document, more than 20, `file` and `content` together, `axis` without `entry`, an existing axis with other entries, the same `axis` and `entry` twice), `invalid-spec` and the usual reading errors. Afterwards: write the `spec` to the package\'s specialization file and run validate_library.',
+      inputSchema: {
+        path: z
+          .string()
+          .describe(
+            'Folder of the library package or specialization file inside it, relative to a root or absolute inside them.',
+          ),
+        documents: z
+          .array(
+            z.object({
+              file: z
+                .string()
+                .optional()
+                .describe('A DTCG `.json` file inside the roots. Use this OR `content`.'),
+              content: z
+                .record(z.string(), z.unknown())
+                .optional()
+                .describe('The DTCG document, inline. Use this OR `file`.'),
+              axis: z
+                .string()
+                .optional()
+                .describe(
+                  'The axis this document is an entry of (e.g. `theme`). With `entry`; without both, the document is the base.',
+                ),
+              entry: z
+                .string()
+                .optional()
+                .describe(
+                  'The entry of the axis this document is (e.g. `dark`). With `axis`.',
+                ),
+            }),
+          )
+          .min(1)
+          .max(20)
+          .describe('The DTCG documents: 1 to 20.'),
+        names: z
+          .enum(['leaf', 'path'])
+          .optional()
+          .describe(
+            'How a token is named: `leaf` (its own key; the joined path when the key repeats; the default) or `path` (always the joined path).',
+          ),
+      },
+      annotations: READ_ONLY,
+    },
+    (args) => respond(() => planTokensImportTool(roots, args)),
+  );
+
   const packageArgs = {
     project: z
       .string()
@@ -1437,6 +1489,31 @@ export function registerTools(
       annotations: READ_ONLY,
     },
     (args) => respond(() => getLibraryDocument(roots, args)),
+  );
+
+  server.registerTool(
+    'export_tokens',
+    {
+      description:
+        'The library\'s `tokens` as DTCG (Design Tokens Community Group) documents, the way back of plan_tokens_import, for a design tool or any system that reads the standard. Returns `files` (each `{ name, axis?, entry?, document }`: with `axis`, one per entry of that axis named `<specId>.<entry>.tokens.json`; without it, one named `<specId>.tokens.json` at the selection) and `report` (`{ exported, resolved, leftOut, notes }`, each item `{ name, reason }`). It writes nothing: save each `document` as JSON yourself. A color is a `color` with the 2025.10 object (`colorSpace` `srgb`, `components`, `alpha` when not 1, `hex`; `rgb()`, `hsl()` and `transparent` converted; `none` is `transparent`, reported), a number is a `number` (never a `dimension`: the library keeps no unit), any other text is a `fontFamily` (a list for a stack), the five `font` fields are a `typography` (`fontSize` and `letterSpacing` in px; a `lineHeight` above 3 is px in this format, so it is divided by the size and reported) and the five `shadow` fields a `shadow`; any other composite becomes a group with one token per field (reported). A token with `$group` goes in the group of that name, keyed by its whole name (so plan_tokens_import of the files gives the same names); `$description` is kept and `$notices` are left out (`leftOut`). A whole-token alias is `{group.name}`; an alias with `alpha` or `over`, an alias to a field of a composite, an alias to a built-in (`font-sans`, `font-mono`) the library does not redefine and an alias to a number inside a composite are written as the value (`resolved`). With `axis`, each file takes that entry\'s branch of every per-axis value; any other axis a token varies on is resolved at `selection` (an axis left out uses its first entry) and reported once (`axis:<name>`). A library with no tokens gives one empty document and says so in `notes`. Errors: `invalid-arguments` (an axis or entry the library does not declare, with the declared ones; `selection` naming the exported `axis`; or `project` + `specId` and `path` together or neither) and the usual reading errors. Round trip: export with the axis, then plan_tokens_import of the files (same axis, `names: "leaf"`) into a library with no `tokens` gives the same `values` and `axes` for literals, whole-token aliases, per-axis values on one axis, `$description` and `$group`; a color comes back as lower-case hex. Provide `project` + `specId` (the applied copy) or the package `path`. Read-only.',
+      inputSchema: {
+        ...packageArgs,
+        axis: z
+          .string()
+          .optional()
+          .describe(
+            'The axis to export (e.g. `theme`): one file per entry. Without it, one file at `selection`.',
+          ),
+        selection: z
+          .record(z.string(), z.string())
+          .optional()
+          .describe(
+            'The entry of each other axis, `{ "<axis>": "<entry>" }`; an axis left out uses its first entry.',
+          ),
+      },
+      annotations: READ_ONLY,
+    },
+    (args) => respond(() => exportTokensTool(roots, args)),
   );
 
   server.registerTool(

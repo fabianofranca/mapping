@@ -3,6 +3,7 @@ import {
   PROJECT_FOLDER,
   REPO_FOLDER,
   buildGitFixture,
+  buildPagesFixture,
   installGitFixture,
   type GitFixture,
 } from './gitFixture';
@@ -12,8 +13,10 @@ import {
 // Uncommitted changes, and "Back to the project" with `mapping.json` untouched on disk.
 
 let fixture: GitFixture;
+let pagesFixture: GitFixture;
 test.beforeAll(() => {
   fixture = buildGitFixture();
+  pagesFixture = buildPagesFixture();
 });
 
 const view = (page: Page) => page.locator('[data-history-view]').first();
@@ -37,15 +40,19 @@ async function diskMapping(page: Page): Promise<string> {
   );
 }
 
-async function openHistory(page: Page): Promise<void> {
-  await installGitFixture(page, fixture);
+async function openHistory(
+  page: Page,
+  repo: GitFixture = fixture,
+  commits = 3,
+): Promise<void> {
+  await installGitFixture(page, repo);
   await page.getByRole('button', { name: /Open folder/ }).click();
   await expect(page.getByRole('main', { name: 'Project canvas' })).toBeVisible();
   await page.locator('[data-strip-window="history"]').click();
   await page.getByRole('button', { name: 'Connect repository…' }).click();
   await expect(page.locator('[data-history-commits]')).toHaveAttribute(
     'data-history-commits',
-    '3',
+    String(commits),
   );
 }
 
@@ -158,3 +165,78 @@ for (const theme of ['light', 'dark'] as const) {
     });
   }
 }
+
+// Stage #3902, HK2: the History view keeps the page, zoom/pan and selection from one commit to the
+// next, falls back (with a toast) where a commit lacks them, and comes back when a later one has them.
+test('a plain tap keeps the page, zoom and selection; a commit without them falls back and the next tap comes back', async ({
+  page,
+}) => {
+  await openHistory(page, pagesFixture);
+  const host = page
+    .getByRole('main', { name: 'Project canvas' })
+    .locator('[data-history-view] .canvas-host, .canvas-host');
+  const reading = async (): Promise<string> => {
+    // The view after it stops changing: two equal readings in a row.
+    let last = '';
+    await expect
+      .poll(
+        async () => {
+          const now = (await host.first().getAttribute('data-viewport')) ?? '';
+          const same = now !== '' && now === last;
+          last = now;
+          return same;
+        },
+        { intervals: [150], timeout: 10_000 },
+      )
+      .toBe(true);
+    return last;
+  };
+
+  // Rename banner: open the second page, select the banner and zoom in twice.
+  await row(page, 'Rename banner').locator('[data-history-key]').click();
+  await expect(view(page)).toHaveAttribute('data-history-view', 'snapshot');
+  await page.getByRole('button', { name: /^Page:/ }).click();
+  await page
+    .getByRole('listbox', { name: 'Pages' })
+    .getByRole('option', { name: /Second/ })
+    .click();
+  await expect(host.first()).toHaveAttribute('data-page', 'PG2');
+  const canvas = page.getByRole('main', { name: 'Project canvas' });
+  const box = await canvas.boundingBox();
+  if (!box) throw new Error('canvas has no size');
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(host.first()).toHaveAttribute('data-selection', 'marking M3');
+  await page.keyboard.press('Control+=');
+  await page.keyboard.press('Control+=');
+  const zoomed = await reading();
+
+  // A plain tap on the commit before it: the same page, view and selection, with no notice.
+  await row(page, 'Second page').locator('[data-history-key]').click();
+  await expect(page.locator('[data-history-bar]')).toContainText('Second page');
+  await expect(host.first()).toHaveAttribute('data-page', 'PG2');
+  await expect(host.first()).toHaveAttribute('data-selection', 'marking M3');
+  await expect.poll(reading).toBe(zoomed);
+  await expect(page.getByText('is not in this version')).toHaveCount(0);
+
+  // The first commit has no second page: the first page opens, and the toast says so.
+  await row(page, 'First version').locator('[data-history-key]').click();
+  await expect(page.locator('[data-history-bar]')).toContainText('First version');
+  await expect(host.first()).not.toHaveAttribute('data-page', 'PG2');
+  await expect(
+    page.getByText('The page Second is not in this version. The first page is open.'),
+  ).toBeVisible();
+  await expect(
+    page.getByText('The selected item is not on this page in this version.'),
+  ).toBeVisible();
+
+  // The next tap on a commit that has them comes back to the page, the view and the selection.
+  await row(page, 'Rename banner').locator('[data-history-key]').click();
+  await expect(page.locator('[data-history-bar]')).toContainText('Rename banner');
+  await expect(host.first()).toHaveAttribute('data-page', 'PG2');
+  await expect(host.first()).toHaveAttribute('data-selection', 'marking M3');
+  await expect.poll(reading).toBe(zoomed);
+
+  // Back to the project: nothing was written to its folder.
+  await page.getByRole('button', { name: 'Back to the project' }).click();
+  await expect(page.locator('[data-history-view]')).toHaveCount(0);
+});
