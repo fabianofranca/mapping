@@ -199,6 +199,7 @@ describe('file format sdui (stage #1923, FP6)', () => {
   interface Planned {
     valid: boolean;
     errors?: { code: string; message: string }[];
+    warnings?: { code: string; op: number; message: string }[];
     created: { kind: string }[];
     imports?: { created: string[]; updated: string[]; warnings: string[] }[];
     issues?: { new?: { issues: { code: string; node?: string }[] }[] };
@@ -260,6 +261,8 @@ describe('file format sdui (stage #1923, FP6)', () => {
     // content + 2 buttons, bottom bar + 1 button, the FAB.
     expect(planned.created.filter((c) => c.kind === 'marking')).toHaveLength(6);
     expect(planned.imports![0]!.warnings).toEqual([]);
+    // The batch's own `warnings` carry no `ignored-argument` about a `rect` size the import never asked to give (CL1 R32.14).
+    expect(planned.warnings ?? []).toEqual([]);
   });
 
   it('the imported screen draws with no component-overflow under the server measurer (R32-F3)', async () => {
@@ -310,6 +313,67 @@ describe('file format sdui (stage #1923, FP6)', () => {
     expect(exported.text).toBe(HOME);
     expect(exported.fileName).toBe('Home.json');
     expect(exported.warnings).toEqual([]);
+  });
+
+  it('exports the FAB with its own anchor on a tall screen whose content reaches it (stage #3248, decision 11)', async () => {
+    // The column holds 16 buttons, so it reaches the FAB's corner: the plugin must leave the FAB loose
+    // (`update_marking` `parent: null`), or the creation rule adopts it into the column's slot.
+    const home = JSON.parse(HOME) as {
+      screen: { id: string };
+      content: { children: unknown[] };
+    };
+    const first = home.content.children[0];
+    home.screen.id = 'home-tall';
+    home.content.children = Array.from({ length: 16 }, () => structuredClone(first));
+    const body = JSON.stringify(home, null, 2) + '\n';
+    const dir = await makeProject('tall');
+    const project = await importHome('tall', dir, body);
+    const container = project.containers[0]!;
+    const fab = project.markings.find(
+      (m) =>
+        m.containerId === container.id && m.rect.width === 56 && m.rect.height === 56,
+    );
+    expect(fab?.parentId).toBeNull();
+    const exported = ok(
+      await mcp.call<{ text: string }>('export_format', {
+        project: 'tall',
+        format: SDUI,
+        container: containerRef('tall', container.id),
+      }),
+    );
+    const floating = (JSON.parse(exported.text) as { floating: unknown[] }).floating;
+    expect(floating).toMatchObject([{ type: 'FAB', anchor: 'bottom-end', margin: 16 }]);
+  });
+
+  it('a floating node of another type than the one it replaces is also left loose (stage #3248)', async () => {
+    // `floating[0]` was a FAB (loose) and becomes a Button: `emitNode` creates a new marking, which the creation
+    // rule would adopt into the tall column unless the plugin follows it with `parent: null`.
+    const home = JSON.parse(HOME) as {
+      screen: { id: string };
+      content: { children: unknown[] };
+      floating: Record<string, unknown>[];
+    };
+    const first = home.content.children[0];
+    home.screen.id = 'home-swap';
+    home.content.children = Array.from({ length: 16 }, () => structuredClone(first));
+    const dir = await makeProject('swap');
+    await importHome('swap', dir, JSON.stringify(home));
+    home.floating = [
+      {
+        type: 'Button',
+        anchor: 'bottom-start',
+        margin: 16,
+        props: { text: 'Help', style: 'filled', mode: 'normal', disabled: false },
+      },
+    ];
+    const project = await importHome('swap', dir, JSON.stringify(home));
+    const container = project.containers[0]!;
+    const help = project.annotations.find(
+      (a) => a.values !== null && JSON.stringify(a.values).includes('Help'),
+    );
+    const marking = project.markings.find((m) => m.id === help?.markingId);
+    expect(marking?.containerId).toBe(container.id);
+    expect(marking?.parentId).toBeNull();
   });
 
   it('a document with a modal warns and creates no scrim and no sheet', async () => {

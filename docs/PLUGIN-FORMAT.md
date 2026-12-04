@@ -117,20 +117,22 @@ The order is the project's, so the output is deterministic. The serialized proje
 
 `parse` returns `{ operations, warnings? }`. `operations` is a list of operations from a **fixed subset of the batch operations** (the ones of `propose_changes`, see [`AGENT-GUIDE.md`](AGENT-GUIDE.md)), without deleting:
 
-| Operation           | Keys (besides `op`)                                                                                                        |
-| ------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `add_container`     | `as`, `name`, `width`, `height`, `background`, `source`, `drawingMode`, `direction`, `density`, `center`, `beside`, `page` |
-| `create_marking`    | `as`, `annotationAs`, `container`, `near`, `inside`, `slot`, `page`, `rect`, `name`, `source`, `anchor`, `annotation`      |
-| `update_marking`    | `marking`, `name`, `source`, `anchor`, `rect`, `container`, `floating`, `move`, `locked`, `confirmReview`                  |
-| `create_annotation` | `as`, `marking`, `type`, `layer`, `name`, `entries`, `values`, `owner`, `role`                                             |
-| `update_annotation` | `annotation`, `name`, `entries`, `values`, `owner`, `role`                                                                 |
-| `create_arrow`      | `as`, `from`, `to`, `style`, `name`                                                                                        |
+| Operation           | Keys (besides `op`)                                                                                                         |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `add_container`     | `as`, `name`, `width`, `height`, `background`, `source`, `drawingMode`, `direction`, `density`, `center`, `beside`, `page`  |
+| `create_marking`    | `as`, `annotationAs`, `container`, `near`, `inside`, `slot`, `page`, `rect`, `name`, `source`, `anchor`, `annotation`       |
+| `update_marking`    | `marking`, `name`, `source`, `anchor`, `rect`, `container`, `parent`, `slot`, `floating`, `move`, `locked`, `confirmReview` |
+| `create_annotation` | `as`, `marking`, `type`, `layer`, `name`, `entries`, `values`, `owner`, `role`                                              |
+| `update_annotation` | `annotation`, `name`, `entries`, `values`, `owner`, `role`                                                                  |
+| `create_arrow`      | `as`, `from`, `to`, `style`, `name`                                                                                         |
 
 Each operation has the keys of the MCP operation of the same name (their meaning and values are in the guide), **minus**:
 
 - what brings an image: `file`, `base64` and `fileName`. `add_container` creates a **background-only** container, so `width`, `height` and `background` are required;
-- the legacy keys: `image` and `parent` (the parent always comes from the geometry) and `inherit`;
+- the legacy keys: `image` and `inherit`, and `parent` on `create_marking` (it has `inside`);
 - the route of an arrow (`points`), which belongs to the person.
+
+`update_marking` takes `parent` and `slot` with the meaning and the errors they have in the MCP's `update_marking`: `parent` is a marking of the input (or an alias created earlier) and sets the **stored parent** of a materialized marking, and `null` leaves it **loose**, so a plugin can keep an overlay (a floating button) out of the container that holds its position; `slot` names the slot of that parent and needs `parent`. The batch applies the MCP rules (`parent-by-geometry`, `slot-missing`, `invalid-parent`, `invalid-arguments`) with no second check in the plugin core. The contract number stays `1`: an MCP or an app from before this version refuses a result that uses `parent` or `slot` in `update_marking` with `plugin-output-invalid` (`operations[n].parent: not allowed in a plugin result`).
 
 There is **no** `delete_*`, no `add_image` and no layer or specialization operation: a plugin never deletes anything. Any of them is refused, with the path of the operation.
 
