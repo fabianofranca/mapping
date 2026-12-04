@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -11,6 +12,7 @@ import { encodeImage } from '../../mcp/image/codecs';
 import {
   PackageImageCache,
   loadPackageImages,
+  type DiskImageFile,
   type PackageImageFile,
 } from '../../mcp/image/packageImages';
 import { createRaster, type Raster } from '../../mcp/image/raster';
@@ -30,7 +32,7 @@ afterAll(() => rmSync(dir, { recursive: true, force: true }));
 beforeEach(() => stamps.clear());
 
 /** Writes `bytes` to `name` and returns its file stamp as the loader of the project builds it. */
-function put(name: string, bytes: Uint8Array, size = bytes.length): PackageImageFile {
+function put(name: string, bytes: Uint8Array, size = bytes.length): DiskImageFile {
   const real = join(dir, name);
   writeFileSync(real, bytes);
   const version = (stamps.get(real) ?? 0) + 1;
@@ -255,6 +257,91 @@ describe('loadPackageImages', () => {
       file,
     }));
     const images = await loadPackageImages(needs, cache);
+    expect(images.notes).toEqual([]);
+    expect(images.get('lib', 'images/alias8.png')).toBeDefined();
+  });
+});
+
+/** An image that exists only in memory (a package file of a batch): the key, size and SHA-256 stamp. */
+function mem(path: string, bytes: Uint8Array): PackageImageFile {
+  const stamp = `mem:${createHash('sha256').update(bytes).digest('hex')}`;
+  return { key: `mem:${path}`, size: bytes.length, stamp, bytes };
+}
+
+// PF2 (stage #2966, decision 8): a package image that lives only in memory, as the batch's package
+// files do. It decodes with no file read, is cached by its `key` (replaced when its stamp changes) and
+// has the same limits as a disk file.
+describe('PackageImageCache: an in-memory file', () => {
+  it('decodes the bytes with no file on disk', async () => {
+    const bytes = await encodePng(quadrants(16, 8));
+    const result = await new PackageImageCache().load(
+      mem('specs/lib/images/a.png', bytes),
+      'images/a.png',
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect([result.raster.width, result.raster.height]).toEqual([16, 8]);
+    expect(pixelAt(result.raster, 2, 2)).toEqual([255, 0, 0]);
+  });
+
+  it('is cached by its key and stamp, and replaced when the bytes change', async () => {
+    const cache = new PackageImageCache();
+    const red = mem('specs/lib/images/a.png', await encodePng(solid(4, 4, [255, 0, 0])));
+    const first = cache.load(red, 'images/a.png');
+    expect(cache.load(red, 'images/a.png')).toBe(first);
+    expect(cache.entries).toBe(1);
+    const green = mem(
+      'specs/lib/images/a.png',
+      await encodePng(solid(4, 4, [0, 255, 0])),
+    );
+    expect(green.stamp).not.toBe(red.stamp);
+    const second = await cache.load(green, 'images/a.png');
+    expect(cache.entries).toBe(1);
+    expect(second.ok && pixelAt(second.raster, 1, 1)).toEqual([0, 255, 0]);
+  });
+
+  it('keeps an in-memory file and a disk file with the same name apart', async () => {
+    const cache = new PackageImageCache();
+    const bytes = await encodePng(solid(2, 2, [9, 9, 9]));
+    await cache.load(put('same.png', bytes), 'same.png');
+    await cache.load(mem('specs/lib/images/same.png', bytes), 'same.png');
+    expect(cache.entries).toBe(2);
+  });
+
+  it('refuses a file over 1 MB by its size, before decoding', async () => {
+    const tiny = await encodePng(solid(1, 1, [1, 2, 3]));
+    const heavy = { ...mem('specs/lib/images/big.png', tiny), size: MAX_IMAGE_BYTES + 1 };
+    const result = await new PackageImageCache().load(heavy, 'images/big.png');
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.reason).toContain('images/big.png');
+  });
+
+  it('checks the limits again on the bytes it holds', async () => {
+    const fat = new Uint8Array(MAX_IMAGE_BYTES + 10);
+    // The size it declares is small, but the bytes are over 1 MB: refused.
+    const lying = { ...mem('specs/lib/images/fat.png', fat), size: 10 };
+    const result = await new PackageImageCache().load(lying, 'images/fat.png');
+    expect(result.ok).toBe(false);
+  });
+
+  it('refuses an image over 2048 px', async () => {
+    const wide = await encodePng(solid(MAX_IMAGE_SIDE + 1, 2, [0, 0, 0]));
+    const result = await new PackageImageCache().load(
+      mem('specs/lib/images/wide.png', wide),
+      'images/wide.png',
+    );
+    expect(result.ok).toBe(false);
+  });
+
+  it('counts the in-memory files in the 8 MB total, once per stamp', async () => {
+    const tiny = await encodePng(solid(1, 1, [1, 2, 3]));
+    const file = { ...mem('specs/lib/images/once.png', tiny), size: 1_000_000 };
+    const needs = Array.from({ length: 9 }, (_, i) => ({
+      specId: 'lib',
+      asset: `images/alias${i}.png`,
+      file,
+    }));
+    const images = await loadPackageImages(needs, new PackageImageCache());
     expect(images.notes).toEqual([]);
     expect(images.get('lib', 'images/alias8.png')).toBeDefined();
   });

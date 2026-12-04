@@ -624,6 +624,22 @@ function leafOf(raw: unknown, pick: Picker): unknown {
   return node;
 }
 
+/**
+ * What a raw token entry leads to in `selection` (a wrapper and a per-axis value stepped through): a literal, an
+ * alias or a composite. The export reads each token of an entry of an axis with it; call it once per selection
+ * and use the returned function for every entry and every field.
+ */
+export function leafReader(
+  tokens: SpecTokens,
+  selection: string | TokenSelection | undefined,
+): (raw: unknown) => unknown {
+  const pick: Picker = {
+    chosen: chosenEntries(tokens, selection),
+    modes: tokens.axes === undefined ? tokens.modes : undefined,
+  };
+  return (raw) => leafOf(raw, pick);
+}
+
 interface Evaluation {
   readonly values: Readonly<Record<string, unknown>>;
   readonly pick: Picker;

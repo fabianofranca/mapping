@@ -3,7 +3,7 @@ import { diffItems } from './indexDerive';
 import { materializedIds } from './nature';
 import { treeRootOf } from './materializedTrees';
 import { projectIndex } from './projectIndex';
-import { specLayoutChanges } from './specLayoutChanges';
+import { readsTokenByName, specLayoutChanges } from './specLayoutChanges';
 import type { Marking, Project, ProjectSpecialization } from './types';
 
 // The materialized trees whose inputs changed between `before` and `after` (stage #3136, decision 9), by identity of
@@ -20,13 +20,23 @@ import type { Marking, Project, ProjectSpecialization } from './types';
 // reads: its `tokens`, `fonts`, `icons` (and the icon set text), `containerClasses`, `format`, `formatVersion` and
 // `id`. Its `version`, name, description, platforms, origins and the like are not inputs, so a new version of a
 // library lays out only the trees of what it changed. `specLayoutChanges.ts` has the rule, key by key. With no
-// catalogs every tree of a changed library is laid out. A library's change never touches another library's trees:
-// the tokens or fonts another library names through `$tokenNamed` are #3888. Both catalogs are taken as loaded with the
-// same host fonts and mode, and a catalog entry of another version than its specialization counts as a whole-library change.
+// catalogs every tree of a changed library is laid out. Both catalogs are taken as loaded with the same host fonts and
+// mode, and a catalog entry of another version than its specialization counts as a whole-library change.
+//
+// The inputs across libraries (stage #2966, decision 2): a library's `tokens` and `fonts` are also inputs of the trees
+// of the other libraries. A token named by a field value (`$tokenNamed`) resolves through the tokens of every applied
+// library, in the order of `specializations`, and a font family measures with the faces of every library. So, on top
+// of the rule above, a change to the `fonts` of any library (an update, an apply or a removal) touches every
+// materialized marking, and a change to the `tokens` of any library, or to the order of the libraries that declare
+// them, touches the markings whose component reads a token by name (`readsTokenByName`, in the `after` catalog; with no
+// catalog, every one). A change to neither costs nothing more than the rule above.
 
-/** The catalog the project `before` was laid out with and the one `after` is laid out with. */
+/**
+ * The catalog the project `before` was laid out with (absent: a library's own change touches the whole library) and the
+ * one `after` is laid out with.
+ */
 export interface LayoutCatalogs {
-  readonly before: ComponentCatalog;
+  readonly before?: ComponentCatalog;
   readonly after: ComponentCatalog;
 }
 
@@ -46,6 +56,7 @@ export function layoutDelta(
   touchProjectSettings(before, after, touched);
   touchContainers(before, after, touched);
   touchSpecializations(before, after, touched, catalogs);
+  touchAcrossLibraries(before, after, touched, catalogs);
   touchAnnotations(before, after, touched);
   touchMarkings(before, after, touched);
   for (const id of touched) {
@@ -112,9 +123,9 @@ function specializationChanges(
     const old = was.get(s.id);
     if (old === s) continue;
     const change =
-      catalogs === undefined || old === undefined
+      catalogs?.before === undefined || old === undefined
         ? 'library'
-        : changeOf(old, s, catalogs);
+        : changeOf(old, s, { before: catalogs.before, after: catalogs.after });
     if (change === 'library') whole.add(s.id);
     else if (change.size > 0) types.set(s.id, change);
   }
@@ -128,12 +139,99 @@ function specializationChanges(
 function changeOf(
   old: ProjectSpecialization,
   now: ProjectSpecialization,
-  catalogs: LayoutCatalogs,
+  catalogs: { readonly before: ComponentCatalog; readonly after: ComponentCatalog },
 ): 'library' | ReadonlySet<string> {
   const was = catalogs.before.get(now.id);
   const next = catalogs.after.get(now.id);
   if (was?.version !== old.version || next?.version !== now.version) return 'library';
   return specLayoutChanges(old.spec, now.spec, was, next);
+}
+
+/** The text of a library's `fonts` (empty when it declares none), to compare two versions by value. */
+function fontsText(s: ProjectSpecialization | undefined): string {
+  const fonts = s?.spec?.fonts;
+  return fonts === undefined || fonts.length === 0 ? '' : JSON.stringify(fonts);
+}
+
+/** The text of a library's `tokens` (empty when it declares none). */
+function tokensText(s: ProjectSpecialization | undefined): string {
+  const tokens = s?.spec?.tokens;
+  return tokens === undefined ? '' : JSON.stringify(tokens);
+}
+
+/** The ids of the libraries that declare `tokens`, in the order the `$tokenNamed` lookup reads them. */
+function tokenOrder(p: Project): string[] {
+  return p.specializations.filter((s) => s.spec?.tokens !== undefined).map((s) => s.id);
+}
+
+/** The specializations of the two projects that are a new object, or that only one has, as (old, new) pairs. */
+function changedPairs(
+  before: Project,
+  after: Project,
+): [ProjectSpecialization | undefined, ProjectSpecialization | undefined][] {
+  const was = new Map(before.specializations.map((s) => [s.id, s]));
+  const now = new Set(after.specializations.map((s) => s.id));
+  const pairs: [ProjectSpecialization | undefined, ProjectSpecialization | undefined][] =
+    after.specializations.map((s) => [was.get(s.id), s]);
+  for (const old of was.values()) if (!now.has(old.id)) pairs.push([old, undefined]);
+  return pairs.filter(([old, now]) => old !== now);
+}
+
+/**
+ * Whether a font or a token that another library's trees read changed between the projects: a specialization that
+ * both have, as a new object, with other `fonts` or `tokens`; one that only one has and declares them; or another
+ * order of the libraries that declare `tokens`. Compared by text, as `specLayoutChanges` compares the `library` keys.
+ */
+function inputsAcrossLibraries(
+  before: Project,
+  after: Project,
+): { fonts: boolean; tokens: boolean } {
+  const pairs = changedPairs(before, after);
+  return {
+    fonts: pairs.some(
+      ([old, now]) =>
+        old?.spec?.fonts !== now?.spec?.fonts && fontsText(old) !== fontsText(now),
+    ),
+    tokens:
+      !sameList(tokenOrder(before), tokenOrder(after)) ||
+      pairs.some(
+        ([old, now]) =>
+          old?.spec?.tokens !== now?.spec?.tokens && tokensText(old) !== tokensText(now),
+      ),
+  };
+}
+
+/**
+ * The markings of the other libraries' trees that read a font or token that changed (decision 2 of #2966): every
+ * materialized marking for a font change; for a token change those whose type's component reads a token by name, and
+ * those whose type has no component in the `after` catalog to rule that out (with no catalogs, every one).
+ */
+function touchAcrossLibraries(
+  before: Project,
+  after: Project,
+  touched: Set<string>,
+  catalogs: LayoutCatalogs | undefined,
+): void {
+  if (before.specializations === after.specializations) return;
+  const changed = inputsAcrossLibraries(before, after);
+  if (!changed.fonts && !changed.tokens) return;
+  if (changed.fonts || catalogs === undefined) {
+    for (const id of materializedIds(after)) touched.add(id);
+  } else touchTokenReaders(after, touched, catalogs.after);
+}
+
+/** The markings whose type's component reads a token by name, or has none in the catalog to rule that out. */
+function touchTokenReaders(
+  after: Project,
+  touched: Set<string>,
+  catalog: ComponentCatalog,
+): void {
+  const materialized = materializedIds(after);
+  for (const a of after.annotations) {
+    if (a.type === null || !materialized.has(a.markingId)) continue;
+    const component = catalog.get(a.type.specId)?.byType.get(a.type.typeId);
+    if (component === undefined || readsTokenByName(component)) touched.add(a.markingId);
+  }
 }
 
 /** The owner of each annotation that is new, different or gone. */

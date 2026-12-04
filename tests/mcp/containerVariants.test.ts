@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -279,5 +279,43 @@ describe('variants and missingTypes in the reads', () => {
     expect(byName.get('a')!.variants).toEqual([refOf(made.proposed, '$b')]);
     expect(byName.get('b')!.variants).toEqual([refOf(made.proposed, '$a')]);
     expect('variants' in byName.get('c')!).toBe(false);
+  });
+});
+
+describe('a variant group edited by hand', () => {
+  it('a 65-character group on two containers links them in the reads and in a plan', async () => {
+    const { name, dir } = newProject();
+    const made = await apply(name, dir, [
+      box('$a', 390),
+      box('$b', 900),
+      box('$c', 1200),
+    ]);
+    const group = 'g'.repeat(65);
+    const file = join(dir, 'mapping.json');
+    const raw = JSON.parse(readFileSync(file, 'utf8')) as {
+      containers: { id: string; variantGroup?: string }[];
+    };
+    for (const c of raw.containers.slice(0, 2)) c.variantGroup = group;
+    writeFileSync(file, JSON.stringify(raw));
+    const a = refOf(made.proposed, '$a');
+    const b = refOf(made.proposed, '$b');
+    const c = refOf(made.proposed, '$c');
+
+    const view = ok(
+      await mcp.call<{ variants: { ref: string }[] }>('get_container', { ref: a }),
+    );
+    expect(view.variants.map((v) => v.ref)).toEqual([b]);
+
+    const operations = [{ op: 'update_container', container: c, variantOf: a }];
+    const planned = ok(
+      await mcp.call<{ valid: boolean }>('plan_changes', { project: name, operations }),
+    );
+    expect(planned.valid).toBe(true);
+
+    const proposed = await propose(mcp, name, operations);
+    expect(proposed.proposal).toBeDefined();
+    const proposal = readProposal(dir, proposed.proposal!.id);
+    const change = proposal.changes.find((x) => x.field === 'variantGroup');
+    expect(change?.to).toBe(group);
   });
 });

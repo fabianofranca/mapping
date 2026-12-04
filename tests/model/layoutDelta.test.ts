@@ -17,8 +17,27 @@ import {
   type ComponentCatalog,
   type Project,
   type Rect,
+  type TextMeasurer,
 } from '../../src/model';
 import { int, pick, rng } from './proposalFuzzSupport';
+import {
+  A_ID,
+  B_ID,
+  C_ID,
+  FAMILY_ONE,
+  FAMILY_TWO,
+  TREE_IDS,
+  catalogWith,
+  catalogWithout,
+  crossMeasurer,
+  crossState,
+  libraryA,
+  reordered,
+  rectsOf,
+  tokenLibrary,
+  withLibrary,
+  withoutLibrary,
+} from '../support/crossLibraryTokens';
 import {
   SPEC_ID,
   addSized,
@@ -451,5 +470,183 @@ describe('layoutDelta with the two catalogs', () => {
     const got = [...layoutDelta(p, after, { before: merged, after: afterCatalog })];
     expect(got.sort()).toEqual(['B1', 'B2', 'F', 'IN']);
     expect(got).not.toContain('X');
+  });
+});
+
+// The inputs across libraries (stage #2966, PF1, decisions 1 to 4 and 10): one library's `tokens` and `fonts` are inputs
+// of the trees of the other libraries that read them (a token named through `$tokenNamed`, a font family).
+describe('layoutDelta: the tokens and fonts of another library', () => {
+  const A = libraryA();
+  const sorted = (ids: ReadonlySet<string>): string[] => [...ids].sort();
+
+  /**
+   * What the continuous layout leaves after `change` is made to the laid out project, against the layout of every tree
+   * of the project that results.
+   */
+  function lazyAndWhole(
+    was: { project: Project; catalog: ComponentCatalog },
+    change: (laid: Project) => Project,
+    catalogAfter: ComponentCatalog,
+    measures: { before: TextMeasurer; after: TextMeasurer },
+  ) {
+    const laidBefore = layoutTrees(was.project, was.catalog, measures.before).project;
+    const after = change(laidBefore);
+    const lazy = layoutChanged(
+      laidBefore,
+      after,
+      catalogAfter,
+      measures.after,
+      undefined,
+      was.catalog,
+    ).project;
+    const whole = layoutTrees(after, catalogAfter, measures.after).project;
+    return { laidBefore, after, lazy, whole };
+  }
+
+  it('(i) a change to the font token another library names lays out the trees that name it', () => {
+    const v1 = tokenLibrary(B_ID, { brand: FAMILY_ONE });
+    const v2 = tokenLibrary(B_ID, { version: 2, brand: FAMILY_TWO });
+    const was = crossState([A, v1]);
+    const measure = crossMeasurer();
+    const { laidBefore, lazy, whole } = lazyAndWhole(
+      was,
+      (laid) => withLibrary(laid, v2),
+      catalogWith(was.catalog, v2),
+      { before: measure, after: measure },
+    );
+    // The token is a real input: the trees that name it measure differently with v2.
+    expect(rectsOf(whole)).not.toEqual(rectsOf(laidBefore));
+    expect(rectsOf(lazy)).toEqual(rectsOf(whole));
+  });
+
+  it('(ii) a change to the fonts of another library lays out the trees that use a literal family', () => {
+    const v1 = tokenLibrary(B_ID, { brand: FAMILY_ONE });
+    const v2 = tokenLibrary(B_ID, { version: 2, brand: FAMILY_ONE, fonts: ['Brand'] });
+    const was = crossState([A, v1]);
+    const { laidBefore, lazy, whole } = lazyAndWhole(
+      was,
+      (laid) => withLibrary(laid, v2),
+      catalogWith(was.catalog, v2),
+      { before: crossMeasurer(false), after: crossMeasurer(true) },
+    );
+    expect(rectsOf(whole)).not.toEqual(rectsOf(laidBefore));
+    expect(rectsOf(lazy)).toEqual(rectsOf(whole));
+  });
+
+  describe('which trees an update, an apply or a removal of another library touches', () => {
+    const READERS = ['N1', 'N2', 'N3'];
+    const everyTree = [...TREE_IDS].sort();
+    const withB = (options: Parameters<typeof tokenLibrary>[1]) => {
+      const lib = tokenLibrary(B_ID, options);
+      return { lib, ...crossState([A, lib]) };
+    };
+    const delta = (
+      before: Project,
+      after: Project,
+      catalogs?: { before?: ComponentCatalog; after: ComponentCatalog },
+    ) => sorted(layoutDelta(before, after, catalogs as never));
+
+    it("an update of B that changes neither `tokens` nor `fonts` touches none of A's trees", () => {
+      const was = withB({ brand: FAMILY_ONE, fonts: ['Brand'] });
+      const v2 = tokenLibrary(B_ID, { version: 2, brand: FAMILY_ONE, fonts: ['Brand'] });
+      const after = withLibrary(was.project, v2);
+      const catalogs = { before: was.catalog, after: catalogWith(was.catalog, v2) };
+      expect(delta(was.project, after, catalogs)).toEqual([]);
+    });
+
+    it('a change to the `tokens` of B touches the trees whose component reads a token by name', () => {
+      const was = withB({ brand: FAMILY_ONE });
+      // Any token: the rule looks at what the component reads, not at the token it names.
+      const v2 = tokenLibrary(B_ID, { version: 2, brand: FAMILY_ONE, other: '#101010' });
+      const catalogs = { before: was.catalog, after: catalogWith(was.catalog, v2) };
+      expect(delta(was.project, withLibrary(was.project, v2), catalogs)).toEqual(READERS);
+    });
+
+    it('a change to the `fonts` of B touches every tree', () => {
+      const was = withB({ brand: FAMILY_ONE });
+      const v2 = tokenLibrary(B_ID, { version: 2, brand: FAMILY_ONE, fonts: ['Brand'] });
+      const catalogs = { before: was.catalog, after: catalogWith(was.catalog, v2) };
+      expect(delta(was.project, withLibrary(was.project, v2), catalogs)).toEqual(
+        everyTree,
+      );
+    });
+
+    it('applying and removing a B that declares `tokens` touches the reading trees only', () => {
+      const alone = crossState([A]);
+      const b = tokenLibrary(B_ID, { brand: FAMILY_ONE });
+      const applied = withLibrary(alone.project, b);
+      const catalogs = { before: alone.catalog, after: catalogWith(alone.catalog, b) };
+      expect(delta(alone.project, applied, catalogs)).toEqual(READERS);
+      const back = { before: catalogs.after, after: alone.catalog };
+      expect(delta(applied, withoutLibrary(applied, B_ID), back)).toEqual(READERS);
+    });
+
+    it('applying and removing a B that declares `fonts` touches every tree', () => {
+      const alone = crossState([A]);
+      const b = tokenLibrary(B_ID, { fonts: ['Brand'] });
+      const applied = withLibrary(alone.project, b);
+      const catalogs = { before: alone.catalog, after: catalogWith(alone.catalog, b) };
+      expect(delta(alone.project, applied, catalogs)).toEqual(everyTree);
+      const back = { before: catalogs.after, after: alone.catalog };
+      expect(delta(applied, withoutLibrary(applied, B_ID), back)).toEqual(everyTree);
+    });
+
+    it("applying a B that declares neither `tokens` nor `fonts` touches none of A's trees", () => {
+      const alone = crossState([A]);
+      const b = tokenLibrary(B_ID);
+      const catalogs = { before: alone.catalog, after: catalogWith(alone.catalog, b) };
+      expect(delta(alone.project, withLibrary(alone.project, b), catalogs)).toEqual([]);
+    });
+
+    it('two token libraries in the other order touch the reading trees', () => {
+      const b = tokenLibrary(B_ID, { brand: FAMILY_ONE });
+      const c = tokenLibrary(C_ID, { brand: FAMILY_TWO });
+      const was = crossState([A, b, c]);
+      const swapped = reordered(was.project, [A_ID, C_ID, B_ID]);
+      const catalogs = { before: was.catalog, after: was.catalog };
+      expect(delta(was.project, swapped, catalogs)).toEqual(READERS);
+      const measure = crossMeasurer();
+      const { laidBefore, lazy, whole } = lazyAndWhole(
+        was,
+        (laid) => reordered(laid, [A_ID, C_ID, B_ID]),
+        was.catalog,
+        { before: measure, after: measure },
+      );
+      expect(rectsOf(whole)).not.toEqual(rectsOf(laidBefore));
+      expect(rectsOf(lazy)).toEqual(rectsOf(whole));
+    });
+
+    it('two libraries that declare no tokens in the other order touch no tree', () => {
+      const b = tokenLibrary(B_ID);
+      const c = tokenLibrary(C_ID);
+      const was = crossState([A, b, c]);
+      const catalogs = { before: was.catalog, after: was.catalog };
+      const swapped = reordered(was.project, [A_ID, C_ID, B_ID]);
+      expect(delta(was.project, swapped, catalogs)).toEqual([]);
+    });
+
+    it('with no catalogs a token or font change touches every materialized marking', () => {
+      const was = withB({ brand: FAMILY_ONE });
+      const v2 = tokenLibrary(B_ID, { version: 2, brand: FAMILY_TWO });
+      expect(delta(was.project, withLibrary(was.project, v2))).toEqual(everyTree);
+    });
+
+    it('without `before` the cross-library rule reads the `after` catalog', () => {
+      const was = withB({ brand: FAMILY_ONE });
+      const v2 = tokenLibrary(B_ID, { version: 2, brand: FAMILY_TWO });
+      const after = catalogWith(was.catalog, v2);
+      expect(delta(was.project, withLibrary(was.project, v2), { after })).toEqual(
+        READERS,
+      );
+    });
+
+    it('a type whose library has no catalog entry cannot be ruled out', () => {
+      const was = withB({ brand: FAMILY_ONE });
+      const v2 = tokenLibrary(B_ID, { version: 2, brand: FAMILY_TWO });
+      const after = catalogWithout(catalogWith(was.catalog, v2), A_ID);
+      expect(delta(was.project, withLibrary(was.project, v2), { after })).toEqual(
+        everyTree,
+      );
+    });
   });
 });

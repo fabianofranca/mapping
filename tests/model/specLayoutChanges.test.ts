@@ -8,7 +8,13 @@ import {
   type Spec,
 } from '../../src/model';
 import type { SpecComponents } from '../../src/model/componentCatalog';
-import { SPEC_KEY_CLASS, specLayoutChanges } from '../../src/model/specLayoutChanges';
+import type { ComponentFile } from '../../src/model/components/componentFormat';
+import {
+  SPEC_KEY_CLASS,
+  readsTokenByName,
+  specLayoutChanges,
+} from '../../src/model/specLayoutChanges';
+import { A_ID, libraryA } from '../support/crossLibraryTokens';
 import {
   SPEC_ID,
   libraryWith,
@@ -446,5 +452,101 @@ describe('loadSpecComponents records the texts (decision 4)', () => {
   it('a catalog of the library has the texts in its entry', () => {
     const catalog: ComponentCatalog = std.catalog;
     expect(catalog.get(SPEC_ID)?.componentTexts?.size).toBe(4);
+  });
+});
+
+// Whether a component reads a token by name (stage #2966, PF1, decision 3): a change to the tokens of another library is
+// an input of the trees that do.
+describe('readsTokenByName', () => {
+  const A = libraryA();
+  const typeOf = (id: string): ComponentFile => {
+    const component = A.entry.byType.get(id);
+    if (component === undefined) throw new Error(`no ${id}`);
+    return component;
+  };
+  /** A component by hand: a frame with `children`, and the components its `component` nodes draw. */
+  const handmade = (
+    id: string,
+    children: unknown[],
+    draws: Record<string, ComponentFile> = {},
+  ): ComponentFile =>
+    ({
+      format: 'mapping-component',
+      formatVersion: 4,
+      id,
+      name: id,
+      size: { width: 10, height: 10 },
+      template: { type: 'frame', children },
+      resolvedComponents: Object.fromEntries(
+        Object.entries(draws).map(([key, component]) => [key, { component, fields: [] }]),
+      ),
+    }) as unknown as ComponentFile;
+  const named = {
+    type: 'rect',
+    fill: { $tokenNamed: { $field: 'c' }, default: '#000000' },
+  };
+
+  it('is true for a `$tokenNamed` in a font family', () => {
+    expect(readsTokenByName(typeOf('named'))).toBe(true);
+  });
+
+  it('is false for a component with none', () => {
+    expect(readsTokenByName(typeOf('literal'))).toBe(false);
+    expect(A_ID).toBe(A.spec.id);
+  });
+
+  it('is true for a `$tokenNamed` in a color, however deep', () => {
+    const deep = handmade('deep', [{ type: 'frame', children: [named] }]);
+    expect(readsTokenByName(deep)).toBe(true);
+  });
+
+  it('is true for one inside the component a `component` node draws, transitively', () => {
+    const inner = handmade('inner', [named]);
+    const middle = handmade('middle', [{ type: 'component', id: 'inner' }], { inner });
+    const outer = handmade('outer', [{ type: 'component', id: 'middle' }], { middle });
+    expect(readsTokenByName(middle)).toBe(true);
+    expect(readsTokenByName(outer)).toBe(true);
+    const plain = handmade('plain', [{ type: 'rect', fill: '#000000' }]);
+    expect(readsTokenByName(handmade('holder', [], { plain }))).toBe(false);
+  });
+
+  it('ends on a cycle of `component` nodes, with or without a reader in it', () => {
+    const a = handmade('a', [{ type: 'component', id: 'b' }]);
+    const b = handmade('b', [{ type: 'component', id: 'a' }]);
+    (a as { resolvedComponents?: unknown }).resolvedComponents = {
+      b: { component: b, fields: [] },
+    };
+    (b as { resolvedComponents?: unknown }).resolvedComponents = {
+      a: { component: a, fields: [] },
+    };
+    expect(readsTokenByName(a)).toBe(false);
+    expect(readsTokenByName(b)).toBe(false);
+    // A cycle with a reader hanging off one of its members: memoized per object, so built again.
+    const first = handmade('first', [{ type: 'component', id: 'second' }]);
+    const second = handmade('second', [{ type: 'component', id: 'first' }]);
+    const reader = handmade('reader', [named]);
+    const link = (target: ComponentFile) => ({ component: target, fields: [] });
+    (first as { resolvedComponents?: unknown }).resolvedComponents = {
+      second: link(second),
+    };
+    (second as { resolvedComponents?: unknown }).resolvedComponents = {
+      first: link(first),
+      reader: link(reader),
+    };
+    expect(readsTokenByName(first)).toBe(true);
+  });
+
+  it('does not read the tables the catalog sets on the component', () => {
+    const tables = handmade('tables', []) as unknown as Record<string, unknown>;
+    const withTables = {
+      ...tables,
+      resolvedTokens: { x: { $tokenNamed: 'y' } },
+    } as unknown as ComponentFile;
+    expect(readsTokenByName(withTables)).toBe(false);
+  });
+
+  it('answers once per component object', () => {
+    const component = typeOf('named');
+    expect(readsTokenByName(component)).toBe(readsTokenByName(component));
   });
 });

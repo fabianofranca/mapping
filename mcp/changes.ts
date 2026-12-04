@@ -27,6 +27,7 @@ import { Refs } from './items';
 import { membershipView, placeView } from './membership';
 import type { Operation } from './operations';
 import { Roots, resolveProjectFile } from './paths';
+import { buildPreviewFonts, readProjectBytes, type FontReader } from './previewFonts';
 import { newProposalReserveAt } from './proposalStore';
 import { readSpecInput } from './library';
 import {
@@ -202,6 +203,29 @@ export interface PrepareOptions {
    * a layout flush, and stops with `Cancelled` when it is aborted.
    */
   readonly signal?: AbortSignal | undefined;
+  /**
+   * Where a package path (`specs/<id>/…`) is read first when the batch starts from a proposal that brings packages
+   * (stage #2966, decision 7): the proposal folder, then the project copy. With it the batch's start font book is the
+   * project's at that start, so a batch over a proposal that brings a font library measures with those fonts.
+   */
+  readonly packagePath?: ((path: string) => string) | undefined;
+}
+
+/** Reads a library file as bytes: `packagePath`'s place first (a proposal folder), then the project copy. */
+function packageBytesReader(
+  roots: Roots,
+  dir: string,
+  packagePath: PrepareOptions['packagePath'],
+): FontReader {
+  return async (path) => {
+    for (const candidate of packagePath === undefined
+      ? [path]
+      : [packagePath(path), path]) {
+      const bytes = await readProjectBytes(roots, dir, candidate);
+      if (bytes !== null) return bytes;
+    }
+    return null;
+  };
 }
 
 /**
@@ -232,6 +256,7 @@ export async function prepareBatch(
     readSource: (path) => readSource(roots, location.dir, path),
     readSpecInput: (path) => readSpec(roots, location.dir, path),
     readProjectText: (path) => readText(roots, location.dir, path),
+    readPackageBytes: packageBytesReader(roots, location.dir, options.packagePath),
     takenImageFiles: taken,
     diskProject: loaded.project,
     now: () => new Date(options.now()),
@@ -239,7 +264,7 @@ export async function prepareBatch(
   };
   const base = options.startFrom?.(loaded.project, loaded.catalog) ?? loaded.project;
   const { start, held } = withReserved(base, options.reservedContainers ?? []);
-  const startLoaded = await loadedAt(loaded, start, base, options.catalogFor);
+  const startLoaded = await loadedAt(loaded, start, base, options, io);
   const ran = await runBatch(startLoaded, operations, io);
   await checkpoint(options.signal);
   const result = held.length === 0 ? ran : withoutContainers(ran, held);
@@ -250,7 +275,7 @@ export async function prepareBatch(
     baseHash: sha256(baseText),
     result,
     operations,
-    refs: new Refs({ ...loaded, project: result.project, catalog: result.catalog }),
+    refs: refsOf(startLoaded, result),
     changes: () =>
       (changes ??= computeChanges(result.before, result.project, {
         catalog: loaded.catalog,
@@ -259,15 +284,37 @@ export async function prepareBatch(
   };
 }
 
-/** The project the batch starts from, with the catalog that `catalogFor` gives (or the one read with it). */
+/**
+ * The references of the project after the batch: the loaded project with the batch's final project and catalog, and the
+ * font book the batch ended with (stage #2966, decision 7), so the drawing proof and the audits measure as it fitted.
+ */
+function refsOf(startLoaded: LoadedProject, result: BatchResult): Refs {
+  return new Refs({
+    ...startLoaded,
+    project: result.project,
+    catalog: result.catalog,
+    ...(result.fonts === undefined ? {} : { fonts: result.fonts }),
+  });
+}
+
+/**
+ * The project the batch starts from, with the catalog that `catalogFor` gives (or the one read with it) and, over a
+ * proposal that brings packages (`packagePath`), the font book of that project read from the proposal folder.
+ */
 async function loadedAt(
   loaded: LoadedProject,
   start: Project,
   base: Project,
-  catalogFor: PrepareOptions['catalogFor'],
+  options: PrepareOptions,
+  io: BatchIo,
 ): Promise<LoadedProject> {
+  const { catalogFor, packagePath } = options;
   const catalog = catalogFor === undefined ? loaded.catalog : await catalogFor(base);
-  return { ...loaded, project: start, catalog };
+  if (packagePath === undefined || io.readPackageBytes === undefined) {
+    return { ...loaded, project: start, catalog };
+  }
+  const { book } = await buildPreviewFonts(base, io.readPackageBytes);
+  return { ...loaded, project: start, catalog, fonts: book };
 }
 
 /** The project plus the reserved containers (the ones already in it are skipped), and the ones added. */

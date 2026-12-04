@@ -123,7 +123,7 @@ test('Ctrl+C copies the reference of the selected item, with the item data along
   const marking = (await readMapping(page)).markings[0]!;
 
   await page.keyboard.press('Control+c');
-  await expect(toast(page, 'Reference copied')).toBeVisible();
+  await expect(toast(page, 'Copied')).toBeVisible();
 
   const code = marking.id.replaceAll('-', '').slice(0, 8);
   // Only the URL, without the readable path.
@@ -249,12 +249,12 @@ test('right click on the canvas selects the item and opens the copy menu', async
   expect(await clipboardText(page)).toMatch(/^mapping:\/\/[^/]+\/m\/[0-9a-f]{8}$/);
 });
 
-test('Help → Shortcuts lists the two copy shortcuts', async ({ page }) => {
+test('Help → Shortcuts lists the copy shortcuts', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByRole('button', { name: 'View keyboard shortcuts' }).click();
   const help = page.getByRole('dialog');
-  await expect(help.getByText('Copy the reference of the selected item')).toBeVisible();
+  await expect(help.getByText('Copy the selection and its reference')).toBeVisible();
   await expect(help.getByText('Copy the crop of the selected marking')).toBeVisible();
 });
 
