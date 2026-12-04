@@ -259,7 +259,7 @@ The server lets an agent (Claude Code) read projects in a folder and **propose**
 4. Open Claude Code at the root of that repository and approve the `mapping` server. The tools appear as `mcp__mapping__…`. If they do not appear, see "Troubleshooting" in `docs/MCP.md`.
 5. Only when a script asks for it (its **Setup** says so, e.g. R9, R31, R43 and R45 name `design/mapeamentos/`), create or open that script's test project **as a folder** inside `design/mapeamentos/`. The directed scripts that create their own projects (for example R63 and R84) need nothing here.
 
-**Timing (cloud agent):** mark this section with `mark(apoioDir, 'secao6', 'start')` at the start and `mark(apoioDir, 'secao6', 'end')` at the end (or, from the shell, `APOIO=<folder>/apoio node scripts/testing/cloud.mjs mark secao6 start|end`), like the scripts.
+**Timing (cloud agent):** mark this section with `mark(apoioDir, 'secao6', 'start')` at the start and `mark(apoioDir, 'secao6', 'end')` at the end (or, from the shell, `node scripts/testing/cloud.mjs mark secao6 start|end`, which reads the folder from `APOIO` exported by `cloud-up.sh`; never put an `APOIO` assignment in front of it, because the command would no longer match the allow rule of `.claude/settings.json`), like the scripts.
 
 **Repository with `"type": "module"` in `package.json`** (your real repository, not the test one, which starts empty): the `mapping-mcp.js` needs a `package.json` with `{"type":"commonjs"}` in the `tools/` folder. Details in `docs/MCP.md`.
 
