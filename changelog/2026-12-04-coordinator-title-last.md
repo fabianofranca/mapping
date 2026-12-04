@@ -1,4 +1,4 @@
-# Coordinator chat title marks the last of the lineage — [Não lançado] (épico `epic/coordinator-title-last`, PR #0, MCP unchanged, schema v29 unchanged)
+# Coordinator chat title marks the last of the lineage — 2026-12-04 (épico `epic/coordinator-title-last`, PR #4005, MCP unchanged, schema v29 unchanged)
 
 ## Alterado
 

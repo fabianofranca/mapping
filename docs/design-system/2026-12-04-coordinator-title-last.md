@@ -1,4 +1,4 @@
-# Coordinator chat title marks the last of the lineage — [Não lançado] (épico `epic/coordinator-title-last`)
+# Coordinator chat title marks the last of the lineage — 2026-12-04 (épico `epic/coordinator-title-last`)
 
 ## Pendências
 
