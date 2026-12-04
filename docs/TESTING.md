@@ -680,7 +680,7 @@ Also counted as a finding: noticeable slowness (more than a second to respond), 
 <!-- /roteiros -->
 <!-- roteiros: R77 -->
 
-- R77 uses its own project `tree-demo` in `ROOT`, copies of `REPO/tests/fixtures/materialized-size/`, `slots/` and `screen-libraries/ui/` and `blocks/` (the same copies as R75's, R79's and R78's, when they made them), the trees and batches that the shell writes in `S/scratch/` and in `W77`, a work folder `W77`, the shell, `python3`, ImageMagick (`compare`), the MCP client over stdio, Playwright over CDP and the app (R77.8 to R77.10). The steps follow in sequence (R77.1 to R77.7 only plan and draw; R77.8 applies the proposal that R77.9 and R77.10 read) and depend on no other script. Without the MCP, mark the whole script "not executed (no MCP)"; without the app, mark R77.8 to R77.10 "not executed (no app)".
+- R77 uses its own project `tree-demo` in `ROOT`, copies of the `materialized-size`, `slots`, `ui` and `blocks` libraries (shared with R75, R79 and R78 when they made them), trees and batches that the shell writes in `S/scratch/` and `W77`, the shell, `python3`, ImageMagick, the MCP client over stdio and, for R77.8 to R77.10, Playwright over CDP and the app. The steps follow in sequence and depend on no other script. Without the MCP, mark the whole script "not executed (no MCP)"; without the app, R77.8 to R77.10 "not executed (no app)".
 
 <!-- /roteiros -->
 <!-- roteiros: R62 -->
