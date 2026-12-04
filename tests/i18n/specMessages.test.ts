@@ -219,6 +219,13 @@ const rulesOf =
   (...rules: Raw[]) =>
   (s: Raw) =>
     dz(s, { rules });
+/** `usage` on the type (formatVersion 30) next to an enum field for the emphasis to point at. */
+const uz = (s: Raw, usage: unknown): void => {
+  s.formatVersion = 30;
+  type(s).fields = [{ key: 'e', type: 'enum', options: ['one', 'two'] }];
+  type(s).usage = usage;
+};
+const many = (n: number): string[] => Array.from({ length: n }, (_v, i) => `v${i}`);
 const own = { id: 'lib.x', topic: 'spacing', text: 'T.' };
 const change = { overrides: 'spacing.scale', reason: 'R.' };
 
@@ -1353,6 +1360,18 @@ const CASES: readonly (readonly [string, (s: Raw) => void])[] = [
   ['spec.designMustBeFalse', rulesOf({ ...change, check: true })],
   ['spec.designTextMax', rulesOf({ ...own, text: 'x'.repeat(501) })],
   ['spec.designSeverity', rulesOf({ ...own, severity: 'never' })],
+  ['spec.usageAliasesShape', (s) => uz(s, { aliases: 'x' })],
+  ['spec.usageLevelShape', (s) => uz(s, { emphasis: { field: 'e', high: 'one' } })],
+  ['spec.usageAliasesMax', (s) => uz(s, { aliases: many(17) })],
+  ['spec.usageAliasRepeated', (s) => uz(s, { aliases: ['a', 'A'] })],
+  ['spec.usageEmphasisShape', (s) => uz(s, { emphasis: 'urgent' })],
+  ['spec.usageEmphasisNeedsLevel', (s) => uz(s, { emphasis: { field: 'e' } })],
+  [
+    'spec.usageOptionRepeated',
+    (s) => uz(s, { emphasis: { field: 'e', high: ['one'], low: ['one'] } }),
+  ],
+  ['spec.usageRelatedMax', (s) => uz(s, { related: many(13) })],
+  ['spec.usageRelatedSelf', (s) => uz(s, { related: [type(s).id] })],
 ];
 
 const ZOD_CODES = [

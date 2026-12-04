@@ -1,9 +1,9 @@
 {
   "format": "mapping-spec",
-  "formatVersion": 29,
+  "formatVersion": 30,
   "id": "ui",
   "name": "UI",
-  "version": 2,
+  "version": 3,
   "description": "A neutral, touch-first product library: layout, content and control types for building the screens of an app, with design tokens in a light and a dark theme, ready-made container sizes, window size classes, accessibility rules and its own icon set. Start a screen with `screen` and fill its slots; read the two library documents, `conventions` and `content`, before choosing components.",
   "documents": [
     {
@@ -341,6 +341,12 @@
           "description": "The root of a screen. It covers the whole container and lays out three slots from top to bottom: an app bar, the content and a navigation bar.",
           "component": "components/ui-screen.json",
           "doc": "docs/ui-screen.md",
+          "usage": {
+            "when": "The root of every screen: it covers the container and holds the app bar, the content and the navigation bar in its slots.",
+            "whenNot": "Do not nest a screen inside another one or use it for a part of a screen; use a column, a section or a card.",
+            "aliases": ["page", "scaffold"],
+            "related": ["app-bar", "column", "nav-bar"]
+          },
           "fields": [],
           "slots": [
             {
@@ -389,6 +395,12 @@
           "description": "Stacks its items from top to bottom, with a gap between them.",
           "component": "components/ui-column.json",
           "doc": "docs/ui-column.md",
+          "usage": {
+            "when": "Stack items from top to bottom, such as a form, a group of buttons or a block of text.",
+            "whenNot": "Do not use it to place items side by side (use a row) or to group items under a heading (use a section).",
+            "aliases": ["stack", "vertical stack"],
+            "related": ["card", "row", "section"]
+          },
           "fields": [
             {
               "key": "gap",
@@ -427,6 +439,12 @@
           "description": "Places its items side by side, centered vertically, with a gap between them.",
           "component": "components/ui-row.json",
           "doc": "docs/ui-row.md",
+          "usage": {
+            "when": "Put a few small items side by side, such as two buttons, an icon and a text, or a row of chips.",
+            "whenNot": "Do not use it for a list of records (use a list) or when the items will not fit across the width.",
+            "aliases": ["horizontal stack"],
+            "related": ["button", "chip", "column"]
+          },
           "fields": [
             {
               "key": "gap",
@@ -466,6 +484,12 @@
           "labelField": "title",
           "component": "components/ui-section.json",
           "doc": "docs/ui-section.md",
+          "usage": {
+            "when": "Group content that belongs together under one heading, such as the fields of a form or the rows of a settings page.",
+            "whenNot": "Do not use it for a single control or nest sections; split the screen instead.",
+            "aliases": ["group"],
+            "related": ["card", "column", "list"]
+          },
           "fields": [
             {
               "key": "title",
@@ -497,6 +521,12 @@
           "description": "A raised, rounded area that holds content that belongs together.",
           "component": "components/ui-card.json",
           "doc": "docs/ui-card.md",
+          "usage": {
+            "when": "Set one self-contained piece of content apart from the rest, such as a summary, a record or a message.",
+            "whenNot": "Do not put a card inside a card or use it only to add a background to a list (use a list).",
+            "aliases": ["tile", "panel"],
+            "related": ["banner", "list", "section"]
+          },
           "fields": [],
           "slots": [
             {
@@ -518,6 +548,12 @@
           "description": "A vertical list of rows, optionally separated by dividers.",
           "component": "components/ui-list.json",
           "doc": "docs/ui-list.md",
+          "usage": {
+            "when": "Show several records of the same kind, one row each, such as people, messages or settings.",
+            "whenNot": "Do not put anything but list items and dividers in it; for mixed content use a column.",
+            "aliases": ["collection"],
+            "related": ["column", "divider", "list-item"]
+          },
           "fields": [],
           "slots": [
             {
@@ -540,6 +576,12 @@
           "description": "A thin line that separates two groups of content.",
           "component": "components/ui-divider.json",
           "doc": "docs/ui-divider.md",
+          "usage": {
+            "when": "Separate two rows of a list or two blocks that would otherwise run together.",
+            "whenNot": "Do not use it where a gap or a section heading already separates the content.",
+            "aliases": ["separator", "rule"],
+            "related": ["list", "section"]
+          },
           "fields": [],
           "examples": [
             {
@@ -562,6 +604,12 @@
           "labelField": "text",
           "component": "components/ui-text.json",
           "doc": "docs/ui-text.md",
+          "usage": {
+            "when": "Any words that are not the label of a control, such as a title, a paragraph or a note.",
+            "whenNot": "Do not use text as a button or a link, or use more than three roles on one screen.",
+            "aliases": ["paragraph", "copy"],
+            "related": ["banner", "link", "list-item"]
+          },
           "fields": [
             {
               "key": "text",
@@ -609,6 +657,12 @@
           "description": "A decorative icon from the library set.",
           "component": "components/ui-icon.json",
           "doc": "docs/ui-icon.md",
+          "usage": {
+            "when": "Add a small decorative visual cue next to text that already carries the meaning.",
+            "whenNot": "Do not use an icon alone as a control (use an icon button with a label) or to say something the text does not.",
+            "aliases": ["glyph", "symbol"],
+            "related": ["banner", "icon-button", "text"]
+          },
           "fields": [
             {
               "key": "name",
@@ -651,6 +705,12 @@
           "labelField": "label",
           "component": "components/ui-image.json",
           "doc": "docs/ui-image.md",
+          "usage": {
+            "when": "Stand in for a photo or an illustration where one will go, saying what it shows in the description.",
+            "whenNot": "Do not use it for an avatar (use an avatar) or for decoration that carries no meaning.",
+            "aliases": ["picture", "photo", "illustration"],
+            "related": ["avatar", "card", "icon"]
+          },
           "fields": [
             {
               "key": "label",
@@ -699,6 +759,12 @@
           "labelField": "initials",
           "component": "components/ui-avatar.json",
           "doc": "docs/ui-avatar.md",
+          "usage": {
+            "when": "Identify a person next to their name, in a row of people, a comment or a header.",
+            "whenNot": "Do not use it for a logo or a photo of a thing (use an image).",
+            "aliases": ["profile picture"],
+            "related": ["image", "list-item"]
+          },
           "fields": [
             {
               "key": "initials",
@@ -731,6 +797,12 @@
           "labelField": "title",
           "component": "components/ui-list-item.json",
           "doc": "docs/ui-list-item.md",
+          "usage": {
+            "when": "Show one record in a list, such as a person, a message or a setting, with the main words in the title.",
+            "whenNot": "Do not use it outside a list for a single piece of content (use a card or text) or pack several facts in the subtitle.",
+            "aliases": ["row", "cell", "list row"],
+            "related": ["avatar", "divider", "list"]
+          },
           "fields": [
             {
               "key": "title",
@@ -791,6 +863,12 @@
           "labelField": "message",
           "component": "components/ui-banner.json",
           "doc": "docs/ui-banner.md",
+          "usage": {
+            "when": "Tell the person something about the whole screen, such as a failure to load, a saved change or a warning.",
+            "whenNot": "Do not use it for a message about one field (use the helper or error text of the field) or for decoration.",
+            "aliases": ["alert", "notice", "inline message"],
+            "related": ["button", "empty-state", "text-field"]
+          },
           "fields": [
             {
               "key": "message",
@@ -831,6 +909,12 @@
           "description": "An indicator that something is loading: a bar or a spinner.",
           "component": "components/ui-progress.json",
           "doc": "docs/ui-progress.md",
+          "usage": {
+            "when": "Show that a request is in progress, as a bar at the top of a block or a spinner in an empty area.",
+            "whenNot": "Do not use it when a skeleton can draw the known shape of the content, or show it forever without an error state.",
+            "aliases": ["loader", "spinner", "loading indicator"],
+            "related": ["banner", "empty-state", "skeleton"]
+          },
           "fields": [
             {
               "key": "kind",
@@ -865,6 +949,12 @@
           "description": "The loading placeholder of text: gray lines where the words will be.",
           "component": "components/ui-skeleton.json",
           "doc": "docs/ui-skeleton.md",
+          "usage": {
+            "when": "Hold the place of text and rows while they load, in the loading state of a screen.",
+            "whenNot": "Do not use it for a loading that has no layout to preview, or for content that is already there.",
+            "aliases": ["placeholder", "shimmer"],
+            "related": ["empty-state", "list-item", "progress"]
+          },
           "fields": [
             {
               "key": "lines",
@@ -896,6 +986,12 @@
           "labelField": "title",
           "component": "components/ui-empty-state.json",
           "doc": "docs/ui-empty-state.md",
+          "usage": {
+            "when": "Fill a list or a page that has nothing to show yet, and offer the one action that fills it.",
+            "whenNot": "Do not use it for an error (use a banner) or while data loads (use a skeleton or a progress).",
+            "aliases": ["zero state", "no results"],
+            "related": ["banner", "button", "skeleton"]
+          },
           "fields": [
             {
               "key": "title",
@@ -944,6 +1040,12 @@
           "labelField": "title",
           "component": "components/ui-app-bar.json",
           "doc": "docs/ui-app-bar.md",
+          "usage": {
+            "when": "Name the screen and offer its most important actions, in the top slot of a screen.",
+            "whenNot": "Do not put more than two or three actions in it or use it in the middle of a screen (use a section).",
+            "aliases": ["top bar", "toolbar", "header", "title bar"],
+            "related": ["icon-button", "nav-bar", "screen"]
+          },
           "fields": [
             {
               "key": "title",
@@ -982,6 +1084,12 @@
           "description": "The bar at the bottom of a compact screen: the main places of the app, one of them active.",
           "component": "components/ui-nav-bar.json",
           "doc": "docs/ui-nav-bar.md",
+          "usage": {
+            "when": "Switch between the three to five main places of the app, in the bottom slot of a compact screen.",
+            "whenNot": "Do not use it on a wide screen or for the steps of a flow.",
+            "aliases": ["bottom navigation", "tab bar"],
+            "related": ["app-bar", "screen"]
+          },
           "fields": [
             {
               "key": "items",
@@ -1039,6 +1147,18 @@
           "labelField": "label",
           "component": "components/ui-button.json",
           "doc": "docs/ui-button.md",
+          "usage": {
+            "when": "Do the main thing of a view with one primary button, and use secondary or ghost for the other actions.",
+            "whenNot": "Do not put two primary buttons in one view or use a button to go to another page when a list item or a link fits.",
+            "aliases": ["action", "call to action"],
+            "emphasis": {
+              "field": "variant",
+              "high": ["primary"],
+              "medium": ["secondary"],
+              "low": ["ghost"]
+            },
+            "related": ["floating-action", "icon-button", "link"]
+          },
           "fields": [
             {
               "key": "label",
@@ -1101,6 +1221,13 @@
           "description": "A round button that shows only an icon.",
           "component": "components/ui-icon-button.json",
           "doc": "docs/ui-icon-button.md",
+          "usage": {
+            "when": "Offer a common action that an icon says well, such as add, search or close, always with a label for screen readers.",
+            "whenNot": "Do not use it for an action that needs words to be understood (use a button).",
+            "aliases": ["icon action", "toolbar action"],
+            "emphasis": "low",
+            "related": ["app-bar", "button", "floating-action"]
+          },
           "fields": [
             {
               "key": "icon",
@@ -1153,6 +1280,13 @@
           "description": "A round button that floats over the content for the main action of a compact screen.",
           "component": "components/ui-floating-action.json",
           "doc": "docs/ui-floating-action.md",
+          "usage": {
+            "when": "Offer the one action that a compact or medium screen is mostly about, such as create a record or start a task.",
+            "whenNot": "Do not use it on an expanded window or together with a primary button for the same action.",
+            "aliases": ["fab", "floating action button"],
+            "emphasis": "high",
+            "related": ["button", "icon-button"]
+          },
           "fields": [
             {
               "key": "icon",
@@ -1209,6 +1343,13 @@
           "labelField": "label",
           "component": "components/ui-link.json",
           "doc": "docs/ui-link.md",
+          "usage": {
+            "when": "Offer a secondary way out inside or after text, such as terms, help or forgot password.",
+            "whenNot": "Do not stack links with no gap or use a link for the main action (use a button).",
+            "aliases": ["hyperlink", "text link"],
+            "emphasis": "low",
+            "related": ["button", "text"]
+          },
           "fields": [
             {
               "key": "label",
@@ -1240,6 +1381,12 @@
           "labelField": "label",
           "component": "components/ui-text-field.json",
           "doc": "docs/ui-text-field.md",
+          "usage": {
+            "when": "Ask for one line of text, such as a name, an email or a title, always with a label.",
+            "whenNot": "Do not use the placeholder instead of a label or use it for a search (use a search field).",
+            "aliases": ["input", "text input", "form field"],
+            "related": ["button", "checkbox", "search-field"]
+          },
           "fields": [
             {
               "key": "label",
@@ -1312,6 +1459,12 @@
           "labelField": "placeholder",
           "component": "components/ui-search-field.json",
           "doc": "docs/ui-search-field.md",
+          "usage": {
+            "when": "Filter a list or find content on the screen, at the top of the content.",
+            "whenNot": "Do not use it to type a value into a form (use a text field).",
+            "aliases": ["search", "search bar", "search box"],
+            "related": ["chip", "list", "text-field"]
+          },
           "fields": [
             {
               "key": "placeholder",
@@ -1356,6 +1509,12 @@
           "labelField": "label",
           "component": "components/ui-checkbox.json",
           "doc": "docs/ui-checkbox.md",
+          "usage": {
+            "when": "Let the person choose any number of options, or confirm one statement.",
+            "whenNot": "Do not use it for an action that applies at once (use a switch) or to choose exactly one of several (use chips).",
+            "aliases": ["check", "tick box"],
+            "related": ["chip", "switch"]
+          },
           "fields": [
             {
               "key": "label",
@@ -1403,6 +1562,12 @@
           "labelField": "label",
           "component": "components/ui-switch.json",
           "doc": "docs/ui-switch.md",
+          "usage": {
+            "when": "Turn on or off a setting that takes effect the moment it changes, such as notifications or dark mode.",
+            "whenNot": "Do not use it in a form that needs a submit button (use a checkbox).",
+            "aliases": ["toggle"],
+            "related": ["checkbox", "list-item"]
+          },
           "fields": [
             {
               "key": "label",
@@ -1450,6 +1615,12 @@
           "labelField": "label",
           "component": "components/ui-chip.json",
           "doc": "docs/ui-chip.md",
+          "usage": {
+            "when": "Filter a list or pick one of a few options, usually in a row above the content.",
+            "whenNot": "Do not use it as a button for an action or for more than a handful of options.",
+            "aliases": ["tag", "pill", "filter chip"],
+            "related": ["checkbox", "row", "search-field"]
+          },
           "fields": [
             {
               "key": "label",

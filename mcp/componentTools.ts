@@ -431,6 +431,7 @@ export async function getComponent(
     layer: layerId,
     layerName,
     ...(type.description === undefined ? {} : { description: type.description }),
+    ...(type.usage === undefined ? {} : { usage: type.usage }),
     hasComponent: loaded?.component !== undefined,
     ...(loaded === null
       ? { componentPath: null, component: null }
