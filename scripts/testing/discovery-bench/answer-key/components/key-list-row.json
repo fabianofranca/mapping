@@ -1,0 +1,83 @@
+{
+  "format": "mapping-component",
+  "formatVersion": 4,
+  "id": "list-row",
+  "name": "List row",
+  "size": { "width": 360, "height": 64 },
+  "minSize": { "width": 200, "height": 64 },
+  "sizing": { "width": "fill", "height": "hug" },
+  "preview": { "initial": "A", "title": "Title", "subtitle": "Subtitle", "value": "0" },
+  "template": {
+    "type": "frame",
+    "name": "list-row",
+    "layout": { "type": "row", "gap": 12, "align": "center", "padding": [12, 16] },
+    "minHeight": 64,
+    "fill": { "$token": "color-surface-base" },
+    "stroke": {
+      "color": { "$token": "color-border-subtle" },
+      "width": 1,
+      "sides": ["bottom"]
+    },
+    "children": [
+      {
+        "type": "frame",
+        "name": "leading",
+        "width": 40,
+        "height": 40,
+        "layout": { "type": "row", "align": "center", "justify": "center" },
+        "cornerRadius": { "$token": "radius-small" },
+        "fill": { "$token": "color-surface-raised" },
+        "children": [
+          {
+            "type": "text",
+            "name": "initial",
+            "text": { "$field": "initial", "default": "A" },
+            "color": { "$token": "color-text-primary" },
+            "font": {
+              "size": 16,
+              "weight": 600,
+              "lineHeight": 1.25,
+              "align": "center",
+              "verticalAlign": "cap-middle"
+            },
+            "width": 40,
+            "height": 40
+          }
+        ]
+      },
+      {
+        "type": "frame",
+        "name": "texts",
+        "width": "fill",
+        "height": "hug",
+        "layout": { "type": "column", "gap": 2, "align": "start" },
+        "children": [
+          {
+            "type": "text",
+            "name": "title",
+            "text": { "$field": "title", "default": "Title" },
+            "color": { "$token": "color-text-primary" },
+            "font": { "size": 16, "weight": 600, "lineHeight": 1.25 },
+            "width": "fill"
+          },
+          {
+            "type": "text",
+            "name": "subtitle",
+            "text": { "$field": "subtitle", "default": "Subtitle" },
+            "color": { "$token": "color-text-secondary" },
+            "font": { "size": 12, "weight": 400, "lineHeight": 1.3 },
+            "width": "fill"
+          }
+        ]
+      },
+      {
+        "type": "text",
+        "name": "value",
+        "text": { "$field": "value", "default": "0" },
+        "color": { "$token": "color-text-primary" },
+        "font": { "size": 14, "weight": 600, "lineHeight": 1.25, "align": "end" },
+        "width": "hug"
+      }
+    ]
+  }
+}

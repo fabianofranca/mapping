@@ -1,0 +1,79 @@
+{
+  "id": "1:1",
+  "name": "Tag",
+  "type": "component-set",
+  "properties": {
+    "label": { "type": "text", "default": "Tag" },
+    "tone": { "type": "variant", "options": ["neutral", "accent"], "default": "neutral" }
+  },
+  "children": [
+    {
+      "id": "1:2",
+      "name": "tone=neutral",
+      "type": "component",
+      "variant": { "tone": "neutral" },
+      "layout": {
+        "direction": "horizontal",
+        "gap": 4,
+        "padding": { "top": 4, "right": 10, "bottom": 4, "left": 10 },
+        "mainAlign": "center",
+        "crossAlign": "center"
+      },
+      "sizing": { "horizontal": "hug", "vertical": "hug" },
+      "minHeight": 20,
+      "cornerRadius": 10,
+      "fills": [{ "type": "solid", "variable": "color.neutral.background" }],
+      "children": [
+        {
+          "id": "1:3",
+          "name": "label",
+          "type": "text",
+          "bind": { "characters": "label" },
+          "characters": "Tag",
+          "sizing": { "horizontal": "hug", "vertical": "hug" },
+          "fills": [{ "type": "solid", "variable": "color.neutral.text" }],
+          "textStyle": {
+            "fontFamily": "Mapping Sans",
+            "fontSize": 12,
+            "fontWeight": 600,
+            "lineHeight": 1.25
+          }
+        }
+      ]
+    },
+    {
+      "id": "1:4",
+      "name": "tone=accent",
+      "type": "component",
+      "variant": { "tone": "accent" },
+      "layout": {
+        "direction": "horizontal",
+        "gap": 4,
+        "padding": { "top": 4, "right": 10, "bottom": 4, "left": 10 },
+        "mainAlign": "center",
+        "crossAlign": "center"
+      },
+      "sizing": { "horizontal": "hug", "vertical": "hug" },
+      "minHeight": 20,
+      "cornerRadius": 10,
+      "fills": [{ "type": "solid", "variable": "color.accent.background" }],
+      "children": [
+        {
+          "id": "1:5",
+          "name": "label",
+          "type": "text",
+          "bind": { "characters": "label" },
+          "characters": "Tag",
+          "sizing": { "horizontal": "hug", "vertical": "hug" },
+          "fills": [{ "type": "solid", "variable": "color.accent.text" }],
+          "textStyle": {
+            "fontFamily": "Mapping Sans",
+            "fontSize": 12,
+            "fontWeight": 600,
+            "lineHeight": 1.25
+          }
+        }
+      ]
+    }
+  ]
+}
