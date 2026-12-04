@@ -372,8 +372,11 @@ describe('create_tree limits of the whole batch', () => {
   }, 120_000);
 
   it('a tree that fails does not use up the batch budget of the next one', async () => {
-    const broken = wideTree(kit, 600);
-    broken.children = [...broken.children!.slice(1), { type: `${lib.id}/nope` }];
+    const wide = wideTree(kit, 600);
+    const broken: IntentNode = {
+      ...wide,
+      children: [...wide.children!.slice(1), { type: `${lib.id}/nope` }],
+    };
     const reply = ok(
       await ws.mcp.call<TreePlan>('propose_changes', {
         project: PROJECT,
