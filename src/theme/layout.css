@@ -199,7 +199,7 @@ a.home-nav-item {
 }
 
 .project-table thead th {
-  font: var(--t-small);
+  font: var(--t-text-small);
   color: var(--color-text-muted);
 }
 

@@ -9,6 +9,7 @@ import {
   variantsOf,
   type Project,
   type ProjectContainer,
+  type SpecContainerClassSet,
 } from '../model';
 import { Button } from './controls';
 import { Section } from './DetailsSection';
@@ -22,9 +23,13 @@ import { navigateTo } from './pageNavigation';
 // variants map that this one does not (informative only).
 
 /** "Window: Expanded, Platform: Android": the classes the container has, set name then class name. */
-function classesText(p: Project, containerId: string): string {
+function classesText(
+  p: Project,
+  sets: readonly SpecContainerClassSet[],
+  containerId: string,
+): string {
   const has = effectiveContainerClasses(p, containerId);
-  return containerClassSets(p)
+  return sets
     .flatMap((set) => {
       const found = set.classes.find((c) => c.id === has[set.id]);
       return found
@@ -35,9 +40,14 @@ function classesText(p: Project, containerId: string): string {
 }
 
 /** The row text: name, its classes and, on another page, the page name. */
-function rowText(p: Project, image: ProjectContainer, variant: ProjectContainer): string {
-  const classes = classesText(p, variant.id);
-  const page = p.pages.find((g) => g.id === variant.pageId);
+function rowText(
+  p: Project,
+  sets: readonly SpecContainerClassSet[],
+  image: ProjectContainer,
+  variant: ProjectContainer,
+): string {
+  const classes = classesText(p, sets, variant.id);
+  const page = projectIndex(p).pages.get(variant.pageId);
   const name = imageLabel(variant);
   const where =
     page !== undefined && variant.pageId !== image.pageId
@@ -80,6 +90,7 @@ function LinkMenu({
   const editor = useEditor();
   const hintId = useId();
   const candidates = linkCandidates(project, image, editor.session.page.openId());
+  const sets = containerClassSets(project);
   const label = t('variants.link');
   if (readOnly || candidates.length === 0) {
     return (
@@ -103,7 +114,7 @@ function LinkMenu({
           role="menuitem"
           onClick={() => editor.actions.linkVariant(image.id, c.id)}
         >
-          <span class="menu-item-name">{rowText(project, image, c)}</span>
+          <span class="menu-item-name">{rowText(project, sets, image, c)}</span>
         </Button>
       ))}
     </MenuPopover>
@@ -157,6 +168,7 @@ export function ContainerVariantsSection({
   const project = editor.store.committed.value;
   if (!project) return null;
   const variants = variantsOf(project, image.id);
+  const sets = containerClassSets(project);
   return (
     <Section
       section={{ kind: 'variants' }}
@@ -175,7 +187,9 @@ export function ContainerVariantsSection({
                   variant="ghost"
                   onClick={() => goToVariant(editor, v.id)}
                 >
-                  <span class="variants-row-text">{rowText(project, image, v)}</span>
+                  <span class="variants-row-text">
+                    {rowText(project, sets, image, v)}
+                  </span>
                 </Button>
               </li>
             ))}
