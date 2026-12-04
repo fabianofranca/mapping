@@ -344,6 +344,16 @@ describe('get_reference_file (decision 10)', () => {
     expect(font.bytes).toBe(statSync(`libraries/material3-compose/${font.path}`).size);
   });
 
+  it('tells an example image is not installable, instead of pointing to an installed folder', () => {
+    const answer = getReferenceFile({
+      id: 'drawing-extras',
+      path: 'images/logo.png',
+    }) as Json;
+    expect(answer).toMatchObject({ binary: true, mediaType: 'image/png', text: null });
+    expect(answer.hint).toMatch(/does not install/);
+    expect(answer.hint).not.toMatch(/installed folder/);
+  });
+
   it('reads the notes library through NOTES_FILES', () => {
     const answer = page({ id: 'notes', path: 'components/note.json' });
     expect(answer.text).toBe(

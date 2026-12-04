@@ -152,6 +152,10 @@ function filesUnder(dir, prefix = '') {
     const rel = prefix === '' ? entry.name : `${prefix}/${entry.name}`;
     if (entry.isDirectory()) found.push(...filesUnder(join(dir, entry.name), rel));
     else if (entry.isFile()) found.push(rel);
+    else
+      throw new Error(
+        `reference library: ${rel} is not a regular file or folder (symlinks are not embedded)`,
+      );
   }
   return found;
 }

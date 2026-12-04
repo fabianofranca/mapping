@@ -86,7 +86,12 @@ function specSummary(files: readonly ReferenceFile[]): {
   const spec =
     files.find((file) => !file.path.includes('/') && file.path.endsWith('.spec.json')) ??
     (files.length === 1 ? files[0] : undefined);
-  const parsed: unknown = spec?.text ? JSON.parse(spec.text) : null;
+  let parsed: unknown = null;
+  try {
+    parsed = spec?.text ? JSON.parse(spec.text) : null;
+  } catch {
+    // A malformed spec must not break the index of every other library: list it with no summary.
+  }
   const doc = (parsed && typeof parsed === 'object' ? parsed : {}) as Json;
   const number = (value: unknown) => (typeof value === 'number' ? value : null);
   return {
@@ -269,7 +274,9 @@ export function getReferenceFile(args: {
       binary: true,
       mediaType: MEDIA_TYPES[extensionOf(file.path)] ?? 'application/octet-stream',
       text: null,
-      hint: 'Fonts and images are not served here: read them in the installed folder (only `kotlin` and `material3-compose` install, with `setup.sh --libraries`).',
+      hint: entry.installable
+        ? 'Fonts and images are not served here: read them in the installed folder (only `kotlin` and `material3-compose` install, with `setup.sh --libraries`).'
+        : 'Fonts and images are not served here, and this example does not install: only its size and media type are known.',
     };
   }
   const offset = args.offset ?? 0;
