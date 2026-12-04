@@ -125,6 +125,9 @@ describe('skill session-spawner: formats equal the two requesters (decisions 4 a
     expect(tokens).toEqual(WHITELIST);
     expect(list).toContain('`SPAWN recusado: <token>`');
     expect(list).toMatch(/nothing is created/);
+    expect(list).toMatch(/match the list exactly/);
+    expect(list).toMatch(/outside its range/);
+    expect(list).toMatch(/repeated/);
     const paragraph = QUEUE.split('\n').find((l) =>
       l.startsWith('**Through the spawner**'),
     )!;

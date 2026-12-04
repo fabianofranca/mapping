@@ -53,7 +53,7 @@ For the coordinator, `<args>` may hold only these tokens, space-separated, each 
 - `sem-confirmar`
 - `mesclar=auto`
 
-The first token outside the list gets the reply `SPAWN recusado: <token>` and nothing is created. The supervisor's request carries no `args`.
+A token must match the list exactly, with its value inside the range shown. The first token that does not (outside the list, a value outside its range such as `paralelo=21`, a different `store=` value, or a repeated token) gets the reply `SPAWN recusado: <token>` and nothing is created. The supervisor's request carries no `args`.
 
 ## Creation
 
