@@ -28,7 +28,8 @@ import { describe, expect, it } from 'vitest';
 // SM2 of #3219 (second merge of main into the epic of #3219, after epic/screen-playbook) raised it by 3,000 (255,000 -> 258,000): R79 and R75 from main took the blocks that had room, and with R84 the roomiest, block 6, measures 256,218; R84 moved to block 6.
 // RS4 of #3750 added R85 (6 steps, about 8 thousand characters) to block 7, the roomiest that keeps its base under the base ceiling (block 3 has more room but its base goes to 47,071 with R85); the ceiling stays at 258,000.
 // SM4 of #3585 (merge of main into the epic of #3585) raised it by 4,000 (258,000 -> 262,000): R78 (from the epic) and R79 (from main) did not fit with R85 in block 7 or together in block 3; R79 moved to block 2, the roomiest, which measures about 260 thousand with it.
-const MAX_BLOCK_GUIDE_CHARS = 262_000;
+// PF4 of #2966 raised the ceiling by 3,000 (262,000 -> 265,000): R37.31 to R37.33 (3 steps, the fit with the package's fonts and the package images of a batch and of a proposal) took block 6 to 264,848.
+const MAX_BLOCK_GUIDE_CHARS = 265_000;
 
 /**
  * Stage #1533 (TE1, decisions 3 and 5): the limit above measures what the tester reads, the block's guide without the
