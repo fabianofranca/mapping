@@ -1,4 +1,4 @@
-# CI build job timeout raised to 20 minutes — [Não lançado] (épico `epic/ci-build-timeout`, PR #0, MCP unchanged, schema v29 unchanged)
+# CI build job timeout raised to 20 minutes — 2026-12-04 (épico `epic/ci-build-timeout`, PR #4033, MCP unchanged, schema v29 unchanged)
 
 ## Alterado
 
