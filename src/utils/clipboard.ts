@@ -91,12 +91,23 @@ export type ClipboardImageResult =
   | { readonly kind: 'image'; readonly blob: Blob }
   | { readonly kind: 'empty' }
   | { readonly kind: 'denied' }
+  | { readonly kind: 'unfocused' }
   | { readonly kind: 'failed' };
+
+/** Is the page unfocused right now? Chrome refuses `clipboard.read()` then, whatever the permission. */
+function pageUnfocused(): boolean {
+  try {
+    return !document.hasFocus();
+  } catch {
+    return false;
+  }
+}
 
 /**
  * Reads the image on the clipboard: the first `image/*` type of the first item that has one.
  * Call it from a user gesture (on Chrome it may open a permission prompt). `denied` is the
- * refused permission (`NotAllowedError`); any other error goes to the Diagnostics as `failed`.
+ * refused permission (`NotAllowedError`), `unfocused` the same error while the page has no focus;
+ * any other error goes to the Diagnostics as `failed`.
  */
 export async function readClipboardImage(): Promise<ClipboardImageResult> {
   try {
@@ -108,7 +119,7 @@ export async function readClipboardImage(): Promise<ClipboardImageResult> {
     return { kind: 'empty' };
   } catch (e) {
     if (e instanceof DOMException && e.name === 'NotAllowedError')
-      return { kind: 'denied' };
+      return { kind: pageUnfocused() ? 'unfocused' : 'denied' };
     reportError('image.clipboardRead', e);
     return { kind: 'failed' };
   }
