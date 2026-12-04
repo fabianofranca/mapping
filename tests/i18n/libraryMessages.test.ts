@@ -14,7 +14,7 @@ import { parseSpecText } from '../../src/model/spec';
 import { buildCatalog } from '../../src/model/catalog';
 import { loadSpecComponents } from '../../src/model/componentCatalog';
 import { COMPONENTS, SPEC_FILE, testSpec } from '../model/componentFixtures';
-import type { ModelMessage } from '../../src/model/modelMessage';
+import { modelMessage, type ModelMessage } from '../../src/model/modelMessage';
 import { modelMessagesEnUS } from '../../src/i18n/modelMessages';
 import { templatePtBR } from '../../src/i18n/modelMessagesTemplatesPtBR';
 import { ptBRText } from '../support/modelText';
@@ -345,6 +345,17 @@ describe('library validator messages', () => {
       locale.value = 'en-US';
       expect(issueText(issue), issue.message).toBe(issue.message);
     }
+  });
+
+  it('LC1: `library.ignoreOutsideSignature` has its en-US and pt-BR texts', () => {
+    const code = 'library.ignoreOutsideSignature';
+    expect(isModelMessageTemplateCode(code)).toBe(true);
+    expect(templateMessage(code, { name: 'shap' }).text).toBe(
+      'ignore name not in the sheet: "shap"',
+    );
+    expect(ptBRText(modelMessage(code, { name: 'shap' }, 'x'))).toBe(
+      'nome de ignore fora da ficha: "shap"',
+    );
   });
 
   it('en-US: no Portuguese word outside the parameters', () => {

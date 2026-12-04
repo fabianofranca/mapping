@@ -17,6 +17,7 @@ export const libraryMessages = {
   'library.specAmbiguous':
     'there are {count} specializations in the package ({files}): say which one to validate',
   'library.paramOutsideSignature': 'parameter outside the signature: "{name}"',
+  'library.ignoreOutsideSignature': 'ignore name not in the sheet: "{name}"',
   'library.slotNotInComponent': 'slot does not exist in the component: {id}',
   'library.slotParameterRepeated':
     'two slots map to the same parameter "{parameter}": {first} and {second}',
@@ -50,6 +51,8 @@ export const libraryMessages = {
   'library.previewNotTable':
     '"{key}" is not a table of the type "{typeId}"; its preview must be a simple value',
   'library.inheritNoField': 'the type "{typeId}" has no field "{key}"',
+  'library.inheritNotOffered':
+    'no frame or component node of the library offers "{name}"',
   'library.inheritFieldKind':
     'the field "{key}" is a table or ref field and cannot inherit',
   'library.previewTableNotList':

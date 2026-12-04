@@ -594,6 +594,44 @@ describe('gallery', () => {
 describe('playground', () => {
   const stage = () => screen.getByRole('region', { name: t('catalog.playground.title') });
 
+  // F1 of #4038: a State change of the List item (a `provide`/`inherit` library) must redraw.
+  it('a State change redraws the List item with the new values', async () => {
+    const dir = 'tests/fixtures/provide-inherit';
+    const names = [
+      'provide-inherit.spec.json',
+      ...['surface', 'list-item', 'radio', 'toggle', 'glyph'].map(
+        (n) => `components/${n}.json`,
+      ),
+    ];
+    const catalog = buildCatalog(
+      names.map((path) => ({ path, text: readFileSync(join(dir, path), 'utf8') })),
+    );
+    const roots: unknown[] = [];
+    const urls: string[] = [];
+    const recording = createCatalogRenderer(approximateMeasurer, (root) => {
+      roots.push(JSON.stringify(root));
+      const url = `data:image/png;base64,state${urls.length}`;
+      urls.push(url);
+      return url;
+    });
+    const { user } = view({ initialTypeId: 'list-item', renderer: recording }, catalog);
+    await waitFor(() => expect(within(stage()).getByRole('img')).toBeTruthy());
+    const settled = () => roots.length;
+    const seen = new Set<unknown>([roots.at(-1)]);
+    for (const state of ['disabled', 'skeleton']) {
+      const before = within(stage()).getByRole('img').getAttribute('src');
+      const calls = settled();
+      await user.click(within(stage()).getByRole('button', { name: state }));
+      await waitFor(() => expect(settled()).toBeGreaterThan(calls));
+      await waitFor(() =>
+        expect(within(stage()).getByRole('img').getAttribute('src')).not.toBe(before),
+      );
+      const drawn = roots.at(-1);
+      expect(seen.has(drawn)).toBe(false);
+      seen.add(drawn);
+    }
+  });
+
   it('editing a field redraws', async () => {
     const { user } = view({ initialTypeId: 'm3-button' });
     await waitFor(() => expect(within(stage()).getByRole('img')).toBeTruthy());

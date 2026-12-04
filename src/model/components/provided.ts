@@ -10,8 +10,9 @@ import type {
   SlotTemplate,
   TemplateNode,
 } from './componentFormat';
-import type { ProvidedValues } from './expressions';
+import { formatNumber, toNumber, type ProvidedValues } from './expressions';
 import { componentSlots } from './slots';
+import { isFormatColor } from './tokens';
 
 export type { ProvidedValues };
 
@@ -65,6 +66,48 @@ export function providingSlot(component: ComponentFile): SlotTemplate | undefine
   return componentSlots(component).find(
     (slot) => slot.provide !== undefined && Object.keys(slot.provide).length > 0,
   );
+}
+
+/**
+ * What of an offer reaches the color scope (`$provided`): only the texts the format reads as a color
+ * (`isFormatColor`: `#hex`, `rgb()`, `hsl()`, `transparent`, `none`). A text or a number offered by a slot,
+ * a frame or a node goes only to `inherit` (decision 9 of #2405). Nothing left: `undefined`; nothing
+ * dropped: the same object.
+ */
+export function colorOffers(
+  offered: ProvidedValues | undefined,
+): ProvidedValues | undefined {
+  if (offered === undefined) return undefined;
+  const entries = Object.entries(offered);
+  const colors = entries.filter(
+    ([, value]) => typeof value === 'string' && isFormatColor(value),
+  );
+  if (colors.length === entries.length) return offered;
+  return colors.length === 0 ? undefined : Object.fromEntries(colors);
+}
+
+/** What `fitInherited` needs of a field: its type and, for an `enum`, its options. */
+interface FieldShape {
+  readonly type: 'string' | 'number' | 'date' | 'enum' | 'table' | 'ref';
+  readonly options?: readonly string[];
+}
+
+/**
+ * An inherited value (text or a number from the in-drawing scope) as the inner field's value, or `undefined`
+ * when it does not fit the field's type (decision 7 of #2405): `number` takes a number or a numeric text
+ * (as a number); `enum` takes one of its options, or a number whose text is one; `string` and `date` take a
+ * text, and a number becomes its text. A `table` or `ref` field never inherits.
+ */
+export function fitInherited(
+  field: FieldShape,
+  value: string | number,
+): string | number | undefined {
+  if (field.type === 'number') return toNumber(value);
+  const text = typeof value === 'number' ? formatNumber(value) : value;
+  if (field.type === 'enum') return field.options?.includes(text) ? text : undefined;
+  if (field.type === 'string' || field.type === 'date')
+    return typeof value === 'number' && !Number.isFinite(value) ? undefined : text;
+  return undefined;
 }
 
 /** The part of `scope` that the component reads; `NO_PROVIDED` if it reads nothing (the common case). */

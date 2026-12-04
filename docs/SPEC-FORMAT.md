@@ -845,6 +845,8 @@ In `validate_library` (which reads the package files), in addition:
 
 - the cited sheet that does not exist (`file not found`) or is invalid (the sheet's errors, with the path inside it);
 - the sheet's `source.symbol` or `source.path` different from the `code`'s `symbol` or `path`;
+- **warning** `no frame or component node of the library offers "<name>"` (level 2, at `inherit.<key>` of the component file): an `inherit` value that no `frame` or `component` node of the library offers in its `provide`; a slot's `provide` does not count. The field still falls back to its default.
+- **warning** `ignore name not in the sheet: "<name>"`: a name in a `code` entry's `ignore`, in a `variants` case's `ignore` (against the case's own sheet, else the base's) or in a type source's `ignore` next to `signature` (against the design sheet) that is neither a sheet parameter's `name` nor its call name (`label`); a typo leaves the parameter in `unmapped`. With no sheet (or a missing or invalid one) nothing is added.
 - **warning** `parameter not in the sheet: "<name>"`: the `params` maps a parameter (name, factory argument or positional) that the sheet does not have; the parameter left the code or the name is wrong.
 
 ### What is left: `unmapped`

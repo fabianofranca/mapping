@@ -339,7 +339,7 @@ node tools/mapping-signature.mjs --help
 - **Output.** `files`: with `axis`, one per entry of that axis (`<specId>.<entry>.tokens.json`, with `axis` and `entry`); without it, one (`<specId>.tokens.json`) at the selection. `report`: `exported` (the tokens that are in a document), `resolved` (`{ name, reason }`: a value written in another form, such as an alias with `alpha` or `over`, an alias to a field of a composite or to a built-in, a `lineHeight` above 3 divided by the size, a composite that became a group, and each other axis a token varies on as `axis:<name>`), `leftOut` (`{ name, reason }`: `$notices`, a value the standard cannot hold, a name that collides with a group) and `notes` (a library with no tokens gives one empty document and says so).
 - **Errors.** `invalid-arguments`: an `axis` or an entry of `selection` the library does not declare (the message lists the declared axes and entries), a `selection` that names the exported `axis`, or `project` + `specId` and `path` together or neither; and the usual reading codes (`not-found`, `spec-unavailable`, `path-not-found`, `outside-roots`).
 - **Round trip.** Export with the axis, then `plan_tokens_import` of the files (the same `axis` and `entry`, `names: "leaf"`) into a library with no `tokens` gives the same `values` and `axes` for literals, whole-token aliases, per-axis values on one axis, `$description` and `$group`.
-- Read-only, in the minor version of the stage (0.99.1).
+- Read-only, in the minor version of the stage (0.99.4).
 
 ### Preview and catalog in the batch (0.25.1)
 

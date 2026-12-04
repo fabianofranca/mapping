@@ -44,10 +44,10 @@ const reading = (extra: Json = {}): ComponentFile =>
     extra,
   );
 
-const entry = (component: ComponentFile): ResolvedComponent => ({
-  component,
-  fields: [],
-});
+const entry = (
+  component: ComponentFile,
+  fields: ResolvedComponent['fields'] = [],
+): ResolvedComponent => ({ component, fields });
 
 const node = (extra: Json = {}): Json => ({
   type: 'component',
@@ -62,10 +62,11 @@ function host(
   template: Json,
   inner: ComponentFile = reading(),
   extra: Json = {},
+  innerFields: ResolvedComponent['fields'] = [],
 ): ComponentFile {
   return {
     ...file('host', template, { size: { width: 200, height: 160 }, ...extra }),
-    resolvedComponents: { dot: entry(inner) },
+    resolvedComponents: { dot: entry(inner, innerFields) },
   };
 }
 
@@ -274,12 +275,21 @@ describe('provide on a frame: what it does not reach (decision 7)', () => {
 });
 
 describe('provide on a frame: the inner sizing and the cache', () => {
-  const sized = reading({ sizing: { width: { $provided: 'w' }, height: 24 } });
+  // `$provided` only applies to a color (decision 9 of #2405): a number reaches the sizing through `inherit`.
+  const sized = reading({
+    sizing: { width: { $field: 'w' }, height: 24 },
+    inherit: { w: 'w' },
+  });
+  const wField: ResolvedComponent['fields'] = [
+    { key: 'w', type: 'number', required: false },
+  ];
 
   it('the inner sizing sees the same scope as the inner drawing', () => {
     const outer = host(
       frame([{ type: 'component', id: 'dot', height: 24 }], { provide: { w: 70 } }),
       sized,
+      {},
+      wField,
     );
     const drawn = run(outer);
     const inner = drawn.root.children[0] as SceneNode;
@@ -299,6 +309,8 @@ describe('provide on a frame: the inner sizing and the cache', () => {
         { provide: { w: 90 } },
       ),
       sized,
+      {},
+      wField,
     );
     const widths = [...walk(run(outer).root)]
       .filter((n) => n.type === 'frame' && n.name === 'dot')
@@ -321,6 +333,8 @@ describe('provide on a frame: the inner sizing and the cache', () => {
         { layout: { type: 'none' } },
       ),
       sized,
+      {},
+      wField,
     );
     const widthOf = (wide: number): number | undefined => {
       const hugger = [...walk(run(outer, { wide }).root)].find(
