@@ -379,6 +379,7 @@ async function batchOptions(
       proposedState(project, proposal, catalog),
     catalogFor: (base: Project) =>
       loadCatalog(roots, location.dir, base, componentPath(proposal)),
+    packagePath: componentPath(proposal),
   };
 }
 

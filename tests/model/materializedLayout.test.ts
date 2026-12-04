@@ -7,6 +7,7 @@ import {
   fitToMaterialization,
   layoutChanged,
   layoutAfterOperation,
+  layoutAllAfterOperationSteps,
   layoutChangedSteps,
   layoutDelta,
   layoutTrees,
@@ -542,6 +543,47 @@ describe('layoutChangedSteps: the layout one tree at a time (stage #3560, decisi
     const first = steps.next();
     expect(first.done).toBe(true);
     expect(first.value).toEqual({ project: before, warnings: [] });
+  });
+});
+
+describe('layoutAllAfterOperationSteps: every tree, for a measurer that changed (stage #2966, decision 6)', () => {
+  /** The wide measurer a font change gives: the same text measures wider. */
+  const wider: typeof approximateMeasurer = (text, font) => {
+    const size = approximateMeasurer(text, font);
+    return { ...size, width: size.width * 1.5 };
+  };
+
+  it('gives layoutTrees of every tree of `after`, also for the trees that no input of the delta touches', () => {
+    let p = addSized(std, std.base, 'B1', 'box', r(20, 20, 10, 10));
+    p = addSized(std, p, 'L1', 'label', r(28, 28, 5, 5), { parentId: 'B1' });
+    p = addSized(std, p, 'B2', 'box', r(20, 200, 10, 10));
+    p = addSized(std, p, 'L2', 'label', r(28, 208, 5, 5), { parentId: 'B2' });
+    const before = layoutTrees(p, std.catalog, approximateMeasurer).project;
+    // Nothing changed between `before` and `after`: the delta lays out no tree, the measurer is the input.
+    expect(layoutChanged(before, before, std.catalog, wider).project).toBe(before);
+    const steps = layoutAllAfterOperationSteps(before, before, std.catalog, wider);
+    const seen: Project[] = [];
+    let next = steps.next();
+    while (!next.done) {
+      seen.push(next.value.project);
+      next = steps.next();
+    }
+    expect(seen).toHaveLength(2);
+    const whole = layoutTrees(before, std.catalog, wider);
+    expect(next.value.project).toEqual(whole.project);
+    expect(next.value.warnings).toEqual(whole.warnings);
+    expect(rectOf(next.value.project, 'B1')).not.toEqual(rectOf(before, 'B1'));
+  });
+
+  it('yields nothing with an empty catalog', () => {
+    const first = layoutAllAfterOperationSteps(
+      std.base,
+      std.base,
+      EMPTY_CATALOG,
+      approximateMeasurer,
+    ).next();
+    expect(first.done).toBe(true);
+    expect(first.value).toEqual({ project: std.base, warnings: [] });
   });
 });
 
