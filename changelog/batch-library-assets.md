@@ -4,4 +4,8 @@
 
 - Records opened with the epic; each phase adds its own item.
 
+## Corrigido
+
+- `render_container` and `render_marking` over a batch or a proposal draw the package images of the library it brings, instead of the placeholder.
+
 ## Alterado

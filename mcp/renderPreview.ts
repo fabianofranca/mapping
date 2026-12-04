@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFile, stat } from 'node:fs/promises';
 import {
   layoutAfterOperation,
@@ -34,10 +35,13 @@ import type { Operation } from './operations';
 import { resolveProjectFile, type Roots } from './paths';
 import {
   MAX_FONT_BYTES,
+  fileStamp,
   findProject,
   loadCatalog,
   loadProject,
+  packageImageResolver,
   type LoadedProject,
+  type PackageImageLocator,
   type ProjectLocation,
 } from './projects';
 import { broughtFontSpecs, buildPreviewFonts, type FontReader } from './previewFonts';
@@ -207,6 +211,65 @@ function fontReaderOf(
 }
 
 /**
+ * Where a package image is found by the preview (stage #2966, decision 8), in this order: the batch's package
+ * files (in memory, by the final path), the proposal folder for the packages the proposal brings (`mapped`),
+ * then the project copy; the same order as the fonts (`fontReaderOf`).
+ */
+export function packageImageLocatorOf(
+  roots: Roots,
+  location: ProjectLocation,
+  packageFiles: ReadonlyMap<string, Uint8Array>,
+  mapped: ((path: string) => string) | undefined,
+): PackageImageLocator {
+  const brought = new Set<string>();
+  for (const path of packageFiles.keys()) {
+    const dir = packageDirOf(path);
+    if (dir !== null) brought.add(dir);
+  }
+  return async (path) => {
+    const given = packageFiles.get(path);
+    if (given !== undefined) {
+      return {
+        key: `mem:${location.dir}:${path}`,
+        size: given.byteLength,
+        stamp: memoryStamp(given),
+        bytes: given,
+      };
+    }
+    // A package the batch carries is read only from the batch: an image its new version dropped is not there.
+    const dir = packageDirOf(path);
+    if (dir !== null && brought.has(dir)) return null;
+    const inProposal = mapped?.(path);
+    // The same for a package the proposal brings: only its folder.
+    if (inProposal !== undefined && inProposal !== path) {
+      return fileStamp(roots, location.dir, inProposal);
+    }
+    return fileStamp(roots, location.dir, path);
+  };
+}
+
+const memoryStamps = new WeakMap<Uint8Array, string>();
+
+/** `mem:<SHA-256>` of the bytes, computed once per buffer (a preview asks again on every drawing). */
+function memoryStamp(bytes: Uint8Array): string {
+  let stamp = memoryStamps.get(bytes);
+  if (stamp === undefined) {
+    stamp = `mem:${createHash('sha256').update(bytes).digest('hex')}`;
+    memoryStamps.set(bytes, stamp);
+  }
+  return stamp;
+}
+
+/** `loaded` with the package images of the preview: the locator over the batch, the proposal and the project copy. */
+function withPreviewImages(
+  roots: Roots,
+  base: LoadedProject,
+  locate: PackageImageLocator,
+): LoadedProject {
+  return { ...base, packageImages: packageImageResolver(roots, base, locate) };
+}
+
+/**
  * The loaded project the preview draws with: the font book of the previewed project (its libraries' `fonts`,
  * read through `read`) when a brought specialization declares fonts; otherwise `loaded` as it is (decision 2).
  */
@@ -267,6 +330,12 @@ async function previewProposal(
     proposed,
     read,
   );
+  const locate = packageImageLocatorOf(
+    roots,
+    location,
+    new Map(),
+    componentPath(stored.proposal),
+  );
   // The proposal's tree at its materialization, as the app's Proposed view shows it (decision 10 of #3136).
   const laid = layoutAfterOperation(
     loaded.project,
@@ -275,7 +344,7 @@ async function previewProposal(
     measurerFor(drawn.loaded.fonts ?? builtinFontBook()),
   ).project;
   return {
-    refs: new Refs({ ...drawn.loaded, project: laid }),
+    refs: new Refs(withPreviewImages(roots, { ...drawn.loaded, project: laid }, locate)),
     before: laid,
     aliases: new Map(),
     onDisk: loaded.project,
@@ -343,8 +412,14 @@ async function previewBatch(
     result.project,
     read,
   );
+  const locate = packageImageLocatorOf(
+    roots,
+    location,
+    result.packageFiles,
+    resolved === undefined ? undefined : componentPath(resolved.stored.proposal),
+  );
   return {
-    refs: drawn.loaded === prepared.refs.loaded ? prepared.refs : new Refs(drawn.loaded),
+    refs: new Refs(withPreviewImages(roots, drawn.loaded, locate)),
     before: result.before,
     aliases: result.aliases,
     onDisk: prepared.loaded.project,

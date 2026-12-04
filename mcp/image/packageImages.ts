@@ -13,11 +13,28 @@ import type { Raster } from './raster';
 // placeholder in the drawing and a note for the tool's warning, never an exception.
 
 /** A package file on disk: where it is, what `stat` said and the key that tells it changed. */
-export interface PackageImageFile {
+export interface DiskImageFile {
   readonly real: string;
   readonly size: number;
   readonly stamp: string;
 }
+
+/**
+ * A package file that exists only in memory (a file the batch of a preview carries, stage #2966): its
+ * `key` names it in the cache (the cache replaces the entry when the `stamp`, `mem:<SHA-256>`, changes).
+ */
+export interface MemoryImageFile {
+  readonly key: string;
+  readonly size: number;
+  readonly stamp: string;
+  readonly bytes: Uint8Array;
+}
+
+/** A package file: on disk or in memory. */
+export type PackageImageFile = DiskImageFile | MemoryImageFile;
+
+const cacheKeyOf = (file: PackageImageFile): string =>
+  'bytes' in file ? file.key : file.real;
 
 /** The decoded image, or why it is not drawn. */
 export type PackageImageResult =
@@ -38,11 +55,15 @@ async function decodeFile(
   // A file over 1 MB is refused by its size, before anything is read.
   const heavy = imageProblems(path, { size: file.size });
   if (heavy.length > 0) return { ok: false, reason: problemsText(path, heavy) };
-  let bytes: Buffer;
-  try {
-    bytes = await readFile(file.real);
-  } catch {
-    return { ok: false, reason: `could not read the package image: ${path}` };
+  let bytes: Uint8Array;
+  if ('bytes' in file) {
+    bytes = file.bytes;
+  } else {
+    try {
+      bytes = await readFile(file.real);
+    } catch {
+      return { ok: false, reason: `could not read the package image: ${path}` };
+    }
   }
   // The checks again on what was read: the file may have changed since `stat`.
   const problems = imageProblems(path, { bytes });
@@ -61,7 +82,7 @@ interface Entry {
 }
 
 /**
- * Decoded package images by file: one entry per real path, replaced when its stamp changes, with
+ * Decoded package images by file: one entry per real path (or in-memory `key`), replaced when its stamp changes, with
  * the decoded bytes bounded (the oldest leaves first). A refusal is cached too (it costs no
  * memory), so a corrupt file is not decoded on every render.
  */
@@ -84,15 +105,16 @@ export class PackageImageCache {
 
   /** The image of `file`; `path` is the package path as cited (its extension names the format). */
   load(file: PackageImageFile, path: string): Promise<PackageImageResult> {
-    const hit = this.byPath.get(file.real);
+    const key = cacheKeyOf(file);
+    const hit = this.byPath.get(key);
     if (hit?.stamp === file.stamp) {
-      this.byPath.delete(file.real);
-      this.byPath.set(file.real, hit);
+      this.byPath.delete(key);
+      this.byPath.set(key, hit);
       return hit.promise;
     }
     const entry: Entry = { stamp: file.stamp, promise: decodeFile(file, path), bytes: 0 };
-    this.byPath.delete(file.real);
-    this.byPath.set(file.real, entry);
+    this.byPath.delete(key);
+    this.byPath.set(key, entry);
     void entry.promise.then((result) => {
       if (!result.ok) return;
       entry.bytes = result.raster.width * result.raster.height * 4;
