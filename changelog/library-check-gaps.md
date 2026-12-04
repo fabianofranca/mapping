@@ -1,4 +1,4 @@
-# Library check gaps (ignore, inherit, provide) — [Não lançado] (épico `epic/library-check-gaps`, stage #2405, PR #3989, MCP 0.98.2, schema v29 unchanged)
+# Library check gaps (ignore, inherit, provide) — [Não lançado] (épico `epic/library-check-gaps`, stage #2405, PR #3989, MCP 0.99.4, schema v29 unchanged)
 
 ## Adicionado
 
@@ -15,4 +15,4 @@
 
 - **The color scope (`$provided`) takes only colors** (stage #2405, decision 9): a value offered by a slot, a frame or a `component` node reaches `$provided` only when it is a color (`#hex`, `rgb()`, `hsl()`, `transparent`, `none`, or a `$token` that resolves to one). A text or a number never changes a `$provided` color (a frame offering `{ "content-color": "enabled" }` leaves the inner read with its `default`, or the outer color), and `inherit` still gets every offered value. No warning: sharing a name is legal.
 - **The inherited value fits the inner field** (stage #2405, decisions 7 and 8): an `inherit` takes the offered value only when it fits the field's type (`number`: a number or numeric text; `enum`: one of its options, or a number whose text is one; `string` and `date`: a text, a number becomes its text). A value that does not fit is not used: the field takes its `default`, else empty, and the drawing warns `inherited value does not fit the field "<key>" (<kind>) of "<type>": <value>` (`engine.inheritedMismatch`); the engine does not repeat a warning, so the same field, type and value warn once. It replaces decision 5.2 of #3286 (an `enum` value outside the options was not refused).
-- **MCP 0.98.2 (provisional):** patch version for the library check gaps of stage #2405. No tool or argument changes; the drawing warns `inherited value does not fit the field` and a text or number offer no longer reaches a `$provided` color (stage #2405, LC2); the schema stays v29.
+- **MCP 0.99.4 (provisional):** patch version for the library check gaps of stage #2405. No tool or argument changes; the drawing warns `inherited value does not fit the field` and a text or number offer no longer reaches a `$provided` color (stage #2405, LC2); the schema stays v29.

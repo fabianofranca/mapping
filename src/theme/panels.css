@@ -1246,7 +1246,7 @@ button.tree-toggle:hover {
 
 .menu-heading {
   padding: var(--space-1) var(--space-2);
-  font: var(--t-small);
+  font: var(--t-text-small);
   color: var(--color-text-muted);
 }
 
@@ -1259,13 +1259,13 @@ button.tree-toggle:hover {
 .menu-items .menu-note {
   margin-inline-start: auto;
   padding-inline-start: var(--space-4);
-  font: var(--t-small);
+  font: var(--t-text-small);
   color: var(--color-text-muted);
 }
 
 .menu-hint {
   padding: 0 var(--space-2) var(--space-1);
-  font: var(--t-small);
+  font: var(--t-text-small);
   color: var(--color-text-muted);
 }
 
@@ -1342,7 +1342,7 @@ button.tree-toggle:hover {
 }
 
 .page-move-hint {
-  font: var(--t-small);
+  font: var(--t-text-small);
 }
 
 /* The History window (stage #3219, GH4): rows of commits, Uncommitted changes on top, notices. */

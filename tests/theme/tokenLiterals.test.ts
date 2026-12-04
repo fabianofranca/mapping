@@ -124,6 +124,32 @@ describe('literals outside the tokens', () => {
   });
 });
 
+describe('text roles', () => {
+  // The `t-text*` roles whose value is `var(--<scale>)`: the scale tokens they point to.
+  const scaleOfRoles = Object.entries(TOKENS)
+    .filter(([name]) => name.startsWith('t-text'))
+    .flatMap(([, value]) => {
+      const match = typeof value === 'string' ? /^var\((--[\w-]+)\)$/.exec(value) : null;
+      return match ? [match[1]!] : [];
+    });
+
+  it('has role tokens that point to the scale', () => {
+    expect(scaleOfRoles.length).toBeGreaterThan(0);
+  });
+
+  it('the component CSS uses the role, never the scale token it points to', () => {
+    const bad = files
+      .flatMap(declarations)
+      .filter((d) =>
+        [...d.value.matchAll(/var\((--[\w-]+)\)/g)].some((m) =>
+          scaleOfRoles.includes(m[1]!),
+        ),
+      )
+      .map((d) => `${d.file}: ${d.property}: ${d.value}`);
+    expect(bad).toEqual([]);
+  });
+});
+
 describe('media queries', () => {
   const known = new Set<number>(Object.values(BREAKPOINTS));
 
