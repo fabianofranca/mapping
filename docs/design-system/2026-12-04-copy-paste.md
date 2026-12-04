@@ -7,7 +7,7 @@
 
 ## Sincronização
 
-Gravado no artefato **Mapping** em 2026-12-04: versões 138 (conteúdo) e 139 (índice). Guias atualizados (pt-BR, só texto, sem token, controle, estilo ou ícone novo): `Menu` (entradas Copiar, Colar e Duplicar dos menus do item, com o chip de atalho e `aria-keyshortcuts`, antes de Copiar referência; Colar no menu do lugar vazio, desabilitado com o motivo no `title`; estados de Ver, somente leitura e revisão; contraste do chip e do texto nos dois temas) e `Atalhos.md` (linha "Copiar a seleção e a sua referência", novas linhas "Colar os itens copiados" Ctrl+V e "Duplicar a seleção" Ctrl+D). A lista de atalhos da prévia de `HelpDialog` segue as mesmas três linhas. Índice `project/design-system.json` enviado por último, com `lastChange`.
+Gravado no artefato **Mapping** on 2026-12-04: versions 138 (content) and 139 (index). Guides updated (pt-BR, text only, no new token, control, style or icon): `Menu` (the Copy, Paste and Duplicate entries of the item menus, with the shortcut chip and `aria-keyshortcuts`, before Copy reference; Paste in the empty-place menu, disabled with its reason as the `title`; the View, read-only and review states; contrast of the chip and the text in both themes) and `Atalhos.md` (the row "Copy the selection and its reference", the new rows "Paste the copied items" Ctrl+V and "Duplicate the selection" Ctrl+D). The shortcut list of the `HelpDialog` preview follows the same three rows. The index `project/design-system.json` was sent last, with `lastChange`.
 
 ## Ficou sem gravar
 
