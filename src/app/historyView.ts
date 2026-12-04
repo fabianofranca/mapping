@@ -15,6 +15,7 @@ import { err, guarded, ok, type AppResult } from './appResult';
 import { displayImagesOf } from './displayImagesOf';
 import { reportError } from '../utils/report';
 import type { OpenProject } from './controller';
+import { nextWanted, viewSourceOf, type HistoryViewState } from './historyCarry';
 
 // The History view (stage #3219, GH3, decision 9): a read-only session over a commit or a pair,
 // next to the open project, whose session stays alive and keeps saving.
@@ -27,6 +28,31 @@ export const historyView = signal<OpenProject | null>(null);
 
 const histories = new WeakMap<OpenProject, GitHistory>();
 const stoppers = new WeakMap<OpenProject, () => void>();
+
+// What the History views carry from one target to the next (stage #3902): the WANTED state per open
+// project, in memory only (nothing is written to this browser). It is seeded from the project's
+// editor on the first open, follows what the person does in each view, and is dropped on "Back to
+// the project" and when the project closes.
+const wantedStates = new WeakMap<OpenProject, HistoryViewState>();
+/** The project a History view belongs to, so closing the view can drop that project's memory. */
+const baseOfView = new WeakMap<OpenProject, OpenProject>();
+
+/**
+ * The wanted state for the view that is about to replace `previous` (or open for the first time):
+ * the state of the view being replaced (or of the project's editor, the seed) against what the carry
+ * applied there. `null` when nothing can be read (no editor mounted yet and no memory).
+ */
+function wantedFor(
+  base: OpenProject,
+  previous: OpenProject | null,
+): HistoryViewState | null {
+  const remembered = wantedStates.get(base) ?? null;
+  const capture = (previous ? viewSourceOf(previous) : viewSourceOf(base))?.();
+  if (!capture) return remembered;
+  const wanted = nextWanted(remembered, capture.applied, capture.current);
+  wantedStates.set(base, wanted);
+  return wanted;
+}
 
 /** The files of the open project's folder as a snapshot reads them (Uncommitted changes, decision 11). */
 export function workingFilesOf(
@@ -136,6 +162,7 @@ let repoCount = 0;
 
 /** Closing the project drops its History state. */
 export function forgetProjectHistory(open: OpenProject): void {
+  wantedStates.delete(open);
   stoppers.get(open)?.();
   stoppers.delete(open);
   histories.get(open)?.dispose();
@@ -172,13 +199,14 @@ export function openHistoryView(
       target,
     );
     if (!opened.ok) return ok({ unreadable: opened.reason });
+    const info = { target, proposalId: opened.proposalId, storage: opened.storage };
     const next: OpenProject = {
       kind: 'folder',
       session: opened.session,
       display: displayImagesOf(opened.session),
       localId: null,
       unexported: signal(false),
-      history: { target, proposalId: opened.proposalId, storage: opened.storage },
+      history: info,
     };
     // A newer selection (or "Back to the project") came in while this one opened: it wins.
     if (mine !== opens) {
@@ -186,7 +214,12 @@ export function openHistoryView(
       return ok({});
     }
     const previous = historyView.peek();
-    historyView.value = next;
+    // The view's state is read right before it is replaced, so the person's last change counts.
+    const wanted = wantedFor(base, previous);
+    const shown: OpenProject =
+      wanted === null ? next : { ...next, history: { ...info, carry: { wanted } } };
+    baseOfView.set(shown, base);
+    historyView.value = shown;
     if (previous) await release(previous);
     return ok({});
   });
@@ -198,5 +231,7 @@ export async function closeHistoryView(): Promise<void> {
   const view = historyView.peek();
   if (!view) return;
   historyView.value = null;
+  const base = baseOfView.get(view);
+  if (base) wantedStates.delete(base);
   await release(view);
 }
