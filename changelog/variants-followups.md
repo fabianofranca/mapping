@@ -3,3 +3,7 @@
 ## Adicionado
 
 - Records opened with the epic; each phase adds its own item.
+
+## Corrigido
+
+- A project whose variant group was edited by hand (empty, or longer than 64 characters) opens again in the app and the MCP and keeps its links.

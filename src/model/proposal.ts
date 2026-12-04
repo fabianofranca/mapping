@@ -29,12 +29,7 @@ import {
   perspectiveWholeSchema,
   usesPerspectives,
 } from './proposalPerspectives';
-import {
-  MAX_VARIANT_GROUP_LENGTH,
-  READING_DIRECTIONS,
-  type JsonValue,
-  type Project,
-} from './types';
+import { READING_DIRECTIONS, type JsonValue, type Project } from './types';
 
 // Format of the change proposal (stage 4): `proposals/<id>/proposal.json`, `formatVersion` 4 on
 // creation, 5 with `revisions`, 6 with the drawing mode and 7 with the container density (only
@@ -942,7 +937,7 @@ const imageFieldSchemas: Record<(typeof IMAGE_FIELDS)[number], z.ZodType> = {
   density: z.number().min(0.5).max(8).nullable(),
   direction: readingDirection.nullable(),
   classes: z.record(containerClassName, containerClassName).nullable(),
-  variantGroup: z.string().min(1).max(MAX_VARIANT_GROUP_LENGTH).nullable(),
+  variantGroup: z.string().min(1).nullable(),
   page: z.object({ pageId: id, position: placementSchema }),
 };
 
