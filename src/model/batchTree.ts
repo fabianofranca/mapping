@@ -45,6 +45,11 @@ export interface TreeContext extends MarkingContext {
    * own): a problem of the node it came from, or `null` when the error is not the tree's and must go on.
    */
   readonly foreign?: (error: unknown) => ForeignProblem | null;
+  /**
+   * Told of each marking the tree creates, before its children are: the caller's references resolve against the
+   * project it knows, which does not have the tree's own markings yet, so it learns their ids here.
+   */
+  readonly created?: (markingId: string) => void;
 }
 
 /** The arguments of the operation: where the tree goes and the tree itself, as it came (checked, not trusted). */
@@ -490,6 +495,7 @@ function createNode(
       nodeArgs(args, node, parent?.markingId ?? null),
     );
     progress.project = made.project;
+    ctx.created?.(made.markingId);
     defineAliases(ctx, node, made.markingId, made.annotationId, progress.defined);
     progress.made.set(index, {
       node: node.path,

@@ -148,13 +148,15 @@ function keyType(key: string): (typeof KEY_TYPES)[keyof typeof KEY_TYPES] | unde
 function keyProblems(path: string, node: Record<string, unknown>): TreeProblem[] {
   const found: TreeProblem[] = [];
   for (const key of Object.keys(node)) {
+    // A key set to `undefined` is no key (JSON cannot carry it): an in-process caller may build the node that way.
+    if (node[key] === undefined) continue;
     const kind = keyType(key);
     if (kind === undefined) found.push(problem(path, unknownKeyMessage(key), { key }));
     else if (!kind.test(node[key])) {
       found.push(problem(path, `\`${key}\` of a node must be ${kind.wants}`, { key }));
     }
   }
-  if (!('type' in node))
+  if (node.type === undefined)
     found.push(problem(path, '`type` is required in a node', { key: 'type' }));
   return found;
 }

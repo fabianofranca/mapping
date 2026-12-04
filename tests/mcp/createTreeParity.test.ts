@@ -119,6 +119,9 @@ function observe(result: BatchResult, droppedSizeWarnings: ReadonlySet<number>) 
   }));
   const warnings = result.deprecations
     .filter((w) => !(droppedSizeWarnings.has(w.index) && /size/i.test(w.message)))
+    // The note about a child that did not fit the slot is read against the parent as laid out at that moment: a list
+    // gets a layout between its operations, a tree only one at the end (decision 14), and the final layout is the same.
+    .filter((w) => !/did not fit in the slot/.test(w.message))
     .map((w) => `${w.code ?? 'deprecated-op'}|${w.message}`)
     .sort();
   return {
@@ -274,7 +277,7 @@ describe.each(SCREEN_LIBRARIES)(
       const target = { container: '$c' };
       await compare(loaded, {
         before: [container],
-        tree: [treeOp(first, target), treeOp(second, { inside: '$n0' })],
+        tree: [treeOp({ ...first, as: '$n0' }, target), treeOp(second, { inside: '$n0' })],
         list: [...listOf(first, target, 'n'), ...listOf(second, { inside: '$n0' }, 'm')],
         listRoots: [0],
       });
