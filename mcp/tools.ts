@@ -39,6 +39,7 @@ import {
 } from './renderPreview';
 import { Proposals } from './proposals';
 import { Threads, resolveExtended } from './threads';
+import { registerCatalogSheetTool } from './catalogSheet';
 import { registerComponentSearchTools } from './componentSearch';
 import { registerDesignTools } from './designTools';
 import { registerThreadTools } from './threadTools';
@@ -983,6 +984,7 @@ export function registerTools(
   });
   registerDesignTools(server, { roots, respond });
   registerComponentSearchTools(server, { roots, respond });
+  registerCatalogSheetTool(server, { roots, respondWithImage, images });
 
   server.registerTool(
     'propose_changes',
