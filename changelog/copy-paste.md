@@ -16,3 +16,4 @@
 - Ctrl+C copies the selected markings and containers too (the element, to paste in the app), and the clipboard text is still the `mapping://` reference of each, one per line, and in a project without a folder the name each shows in the Tree; the notice is `Copied` or `n items copied`. With only an arrow, an annotation or a property selected it copies the reference as before.
 
 - `dist/index.html` ceiling raised by 16 KiB, from 3,145,728 to 3,162,112, by the budget rule; above the limits, `bug` #3965 for the owner to review
+- `dist/index.html` ceiling raised by 16 KiB, from 3,162,112 to 3,178,496, by the budget rule; above the limits, `bug` for the owner to review
