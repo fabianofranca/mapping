@@ -195,6 +195,25 @@ describe('proposal with the variantGroup field', () => {
     expect('variantGroup' in created).toBe(false);
   });
 
+  it('an earlier version accepts a created container with an empty group (it reads as no group)', () => {
+    const after = addBackgroundContainer(base, {
+      id: 'D',
+      width: 100,
+      height: 100,
+      background: '#000000',
+    });
+    const json = JSON.parse(serializeProposal(build(base, after))) as {
+      formatVersion: number;
+      changes: { entity: string; kind: string; to: Record<string, unknown> }[];
+    };
+    const changes = json.changes.map((c) =>
+      c.entity === 'image' && c.kind === 'create'
+        ? { ...c, to: { ...c.to, variantGroup: '' } }
+        : c,
+    );
+    expect(parseProposal({ ...json, formatVersion: 13, changes }).ok).toBe(true);
+  });
+
   it('accepting both changes links the containers', () => {
     const proposal = build(base, linkVariant(base, 'A', 'B'));
     const applied = accept(base, proposal);

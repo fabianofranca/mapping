@@ -743,7 +743,7 @@ function proposedMemberOf(other: Change, group: string, exceptId: string): strin
   }
   const value =
     other.field === 'variantGroup' ? other.to : entityRecord(other)?.variantGroup;
-  return value === group ? other.entityId : null;
+  return group !== '' && value === group ? other.entityId : null;
 }
 
 /** Does this change of the proposal take the container out of `group` (another group, none, or removed)? */
@@ -806,7 +806,7 @@ function createdVariantText(
   value: Record<string, JsonValue>,
 ): string {
   const group = value.variantGroup;
-  if (c.kind !== 'create' || typeof group !== 'string') return '';
+  if (c.kind !== 'create' || typeof group !== 'string' || group === '') return '';
   const ids = groupMembersAfter(names, group, c.entityId);
   return ids.size === 0 ? '' : variantGroupText(names, { ...c, to: group }, group);
 }

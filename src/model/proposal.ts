@@ -277,7 +277,8 @@ function hasVariantGroup(value: JsonValue): boolean {
     typeof value === 'object' &&
     value !== null &&
     !Array.isArray(value) &&
-    typeof (value as { readonly variantGroup?: JsonValue }).variantGroup === 'string'
+    typeof (value as { readonly variantGroup?: JsonValue }).variantGroup === 'string' &&
+    (value as { readonly variantGroup?: string }).variantGroup !== ''
   );
 }
 

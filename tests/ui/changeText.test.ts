@@ -740,6 +740,34 @@ describe('changeTitle and changeSummary: the variants (decision 9 of #2034)', ()
         'n2|Expanded · 400 × 300 px · Variant of: Compact',
       ]);
     });
+
+    it('two created containers with an empty group (a hand-edited proposal) name no variant', () => {
+      const two = addBackgroundContainer(
+        addBackgroundContainer(emptyProject(), {
+          id: 'e1',
+          name: 'Compact',
+          width: 400,
+          height: 300,
+          background: '#FFFFFF',
+        }),
+        { id: 'e2', name: 'Expanded', width: 400, height: 300, background: '#FFFFFF' },
+      );
+      const proposal = propose(emptyProject(), two);
+      const edited = {
+        ...proposal,
+        changes: proposal.changes.map((c) =>
+          c.entity === 'image' && c.kind === 'create'
+            ? { ...c, to: { ...(c.to as Record<string, JsonValue>), variantGroup: '' } }
+            : c,
+        ),
+      } as Proposal;
+      const names = { current: emptyProject(), preview: null, proposal: edited };
+      const texts = edited.changes
+        .filter((c) => c.entity === 'image' && c.kind === 'create')
+        .map((c) => changeSummary(names, c));
+      expect(texts).toHaveLength(2);
+      for (const text of texts) expect(text).not.toContain('Variant of');
+    });
   });
 
   it('the pt-BR text uses the pt-BR labels', () => {
