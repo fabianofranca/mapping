@@ -1632,7 +1632,7 @@ button.layer-group-label:hover {
 }
 
 .variants-missing-title {
-  font: var(--t-small);
+  font: var(--t-text-small);
 }
 
 /* Field groups (stage #2918, FG3): the subheading is a full-width row of the PropertyGrid; the
