@@ -6,6 +6,9 @@ import type { Spec, SpecAnnotationType } from './spec';
 // What a library update changes for the layout (stage #3883, decision 2): given the two versions of one library, the
 // whole library or the ids of the types whose trees must be laid out again. It costs O(library), never O(project):
 // `layoutDelta` reads it once per changed specialization. Pure and with no browser or Node API.
+//
+// `readsTokenByName` (stage #2966, decision 3) answers the other question `layoutDelta` asks across libraries: whether a
+// component's drawing depends on the `tokens` of the applied libraries by a name only the data gives.
 
 /** How a difference in a key of `Spec` reaches the layout. */
 export type KeyClass = 'library' | 'types' | 'none';
@@ -167,4 +170,57 @@ export function specLayoutChanges(
     addDrawers(now.byType, direct, changed);
   }
   return changed;
+}
+
+/** The keys the catalog sets on a loaded component; never part of the file, so never a `$tokenNamed` of the library. */
+const CATALOG_KEYS: ReadonlySet<string> = new Set([
+  'resolvedTokens',
+  'tokenTables',
+  'resolvedIcons',
+  'resolvedComponents',
+  'preview',
+]);
+
+/** A `$tokenNamed` expression anywhere in a parsed value (an object with that key, in any array or object). */
+function holdsTokenNamed(value: unknown): boolean {
+  if (typeof value !== 'object' || value === null) return false;
+  if (Array.isArray(value)) return value.some(holdsTokenNamed);
+  const record = value as Record<string, unknown>;
+  return '$tokenNamed' in record || Object.values(record).some(holdsTokenNamed);
+}
+
+/** Whether the file itself, not the components its `component` nodes draw, holds a `$tokenNamed`. */
+function namesTokenItself(component: ComponentFile): boolean {
+  return Object.entries(component).some(
+    ([key, value]) => !CATALOG_KEYS.has(key) && holdsTokenNamed(value),
+  );
+}
+
+function readsThrough(component: ComponentFile, seen: Set<ComponentFile>): boolean {
+  if (seen.has(component)) return false;
+  seen.add(component);
+  if (namesTokenItself(component)) return true;
+  return Object.values(component.resolvedComponents ?? {}).some((inner) =>
+    readsThrough(inner.component, seen),
+  );
+}
+
+const readsTokenByNameMemo = new WeakMap<ComponentFile, boolean>();
+
+/**
+ * Whether the drawing of a component depends on a token that a field value names (stage #2966, decision 3): its parsed
+ * file holds a `$tokenNamed` expression, or it draws, through a `component` node (`resolvedComponents`, transitively),
+ * a component that does. The parser accepts a `$tokenNamed` only where a color or a font family is expected
+ * (`checkTokenNamedExpr`, `parseComponent.ts`: a node's `color`, `fill`, `stroke`, a border, a shadow or a gradient
+ * stop, and a `font`'s `family`), and the walk finds it in any of them, in every branch of an `if`, `cases` or `default`;
+ * the `let` variables of the file are already replaced when it is read. The tables the catalog sets on the component
+ * (tokens, icons, the components it draws) are not part of the file and are read only through `resolvedComponents`.
+ * Memoized per `ComponentFile`; a cycle of `component` nodes ends on the seen set.
+ */
+export function readsTokenByName(component: ComponentFile): boolean {
+  const known = readsTokenByNameMemo.get(component);
+  if (known !== undefined) return known;
+  const reads = readsThrough(component, new Set());
+  readsTokenByNameMemo.set(component, reads);
+  return reads;
 }
