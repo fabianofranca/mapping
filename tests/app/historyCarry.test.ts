@@ -139,6 +139,17 @@ describe('applyViewState', () => {
     expect(result.applied.selection).toEqual([{ kind: 'marking', id: 'M5' }]);
   });
 
+  it('a wanted Full opens Full, even when the target had a perspective open', async () => {
+    const { target, session } = await setup();
+    session.perspective.open('V');
+    const result = applyViewState(target, state({ perspective: null }), {
+      comparison: false,
+    });
+    expect(session.perspective.id.peek()).toBeNull();
+    expect(result.applied.perspective).toBeNull();
+    expect(result.missing).toEqual([]);
+  });
+
   it('applies the perspective before the page (the page is then checked against what it shows)', async () => {
     const { target } = await setup();
     const order: string[] = [];

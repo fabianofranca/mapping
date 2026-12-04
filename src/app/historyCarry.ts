@@ -147,7 +147,7 @@ export function applyViewState(
     page.setProposed(proposed);
     perspective.setProposed(proposed);
   }
-  if (wanted.perspective !== null) perspective.open(wanted.perspective.id);
+  perspective.open(wanted.perspective?.id ?? null);
   page.open(wanted.page.id);
   if (options.comparison && wanted.reviewView !== null) review.setView(wanted.reviewView);
   ui.canvasFilter.value = wanted.canvasFilter;
