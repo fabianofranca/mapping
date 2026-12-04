@@ -1,0 +1,975 @@
+{
+  "label": "intent-tree",
+  "date": "2026-12-04T15:20:20.939Z",
+  "commit": "6358166d6f2235b9bc82a7924cbc38c0b4ddd11d",
+  "dirty": true,
+  "mcpVersion": "0.101.0",
+  "dryRun": false,
+  "builder": {
+    "command": "claude -p --model sonnet --effort medium --output-format json --mcp-config {mcpConfig} --strict-mcp-config --setting-sources project --tools Read,Write,Edit,Glob,Grep --allowedTools mcp__mapping --permission-mode acceptEdits --no-session-persistence"
+  },
+  "reviewer": {
+    "command": "claude -p --model opus --effort high --output-format json --setting-sources project --tools Read --permission-mode dontAsk --no-session-persistence"
+  },
+  "libraries": {
+    "ui": {
+      "criteria": {
+        "component": {
+          "score": 20,
+          "max": 20
+        },
+        "hierarchy": {
+          "score": 17,
+          "max": 20
+        },
+        "spacing": {
+          "score": 19,
+          "max": 20
+        },
+        "alignment": {
+          "score": 16,
+          "max": 20
+        },
+        "contrast": {
+          "score": 20,
+          "max": 20
+        },
+        "states": {
+          "score": 0,
+          "max": 6
+        },
+        "content": {
+          "score": 16,
+          "max": 20
+        },
+        "overflow": {
+          "score": 20,
+          "max": 20
+        },
+        "rationale": {
+          "score": 11,
+          "max": 20
+        }
+      },
+      "total": {
+        "score": 139,
+        "max": 166
+      }
+    },
+    "blocks": {
+      "criteria": {
+        "component": {
+          "score": 17,
+          "max": 20
+        },
+        "hierarchy": {
+          "score": 16,
+          "max": 20
+        },
+        "spacing": {
+          "score": 11,
+          "max": 20
+        },
+        "alignment": {
+          "score": 13,
+          "max": 20
+        },
+        "contrast": {
+          "score": 18,
+          "max": 20
+        },
+        "states": {
+          "score": 0,
+          "max": 6
+        },
+        "content": {
+          "score": 17,
+          "max": 20
+        },
+        "overflow": {
+          "score": 19,
+          "max": 20
+        },
+        "rationale": {
+          "score": 12,
+          "max": 20
+        }
+      },
+      "total": {
+        "score": 123,
+        "max": 166
+      }
+    }
+  },
+  "wrongComponent": {
+    "ui": {
+      "regions": 22,
+      "wrong": 2,
+      "share": 0.09090909090909091,
+      "flagged": false
+    },
+    "blocks": {
+      "regions": 22,
+      "wrong": 14,
+      "share": 0.6363636363636364,
+      "flagged": true
+    }
+  },
+  "cases": [
+    {
+      "case": "w1",
+      "library": "ui",
+      "outcome": "proposed",
+      "scores": {
+        "component": 2,
+        "hierarchy": 2,
+        "spacing": 2,
+        "alignment": 1,
+        "contrast": 2,
+        "states": 0,
+        "content": 2,
+        "overflow": 2,
+        "rationale": 1
+      },
+      "reasons": {
+        "component": "Every region uses the library's type for its job: app bar, search field, chips for the filter, and list items with dividers inside a list.",
+        "hierarchy": "The screen reads in a clear order (title, search, filter, list), uses three text levels, and only the selected chip is emphasized, so nothing competes.",
+        "spacing": "Search and filter chips sit close together as one control group, the list is set apart, and the gaps follow one medium/small scale.",
+        "alignment": "The title, search field, chips and dividers share the 16px left edge, but the list item text is inset to about 32px, so one column breaks that edge.",
+        "contrast": "All text and controls, including the gray subtitles and the selected chip, are readable in both the light and dark drawings.",
+        "states": "None of the expected empty, loading or error variants were built, and the description admits they were left out.",
+        "content": "Search, status filter and orders with status and formatted totals are all there with realistic sentence-case content, and nothing extra was invented.",
+        "rationale": "The description lists what was built and a few assumptions and omissions but never explains why choices were made, such as chips for the filter or skipping the states."
+      },
+      "overflow": 0,
+      "process": {
+        "toolCalls": 5,
+        "plannedBeforeProposing": true,
+        "drewBeforeProposing": true,
+        "rounds": 1,
+        "libraryReads": 0,
+        "toolErrors": 1,
+        "proposals": 1,
+        "proposed": true,
+        "durationMs": 34386,
+        "costUsd": 1.3347782000000001
+      },
+      "proposal": {
+        "title": "Order list with search and status filter",
+        "ref": "mapping://bench-w1-ui/p/7b08c6e9"
+      }
+    },
+    {
+      "case": "w1",
+      "library": "blocks",
+      "outcome": "proposed",
+      "scores": {
+        "component": 1,
+        "hierarchy": 1,
+        "spacing": 1,
+        "alignment": 0,
+        "contrast": 2,
+        "states": 0,
+        "content": 2,
+        "overflow": 1,
+        "rationale": 1
+      },
+      "reasons": {
+        "component": "The quick filters reuse the status tag (blocks/tag), which is the same type as the row status labels and has no selected state, instead of a selectable control such as blocks/toggle; every other region uses the right library type.",
+        "hierarchy": "The reading order (title, search and filter, list) fits the request, but the filter chips look the same as the status tags in each row, so the two compete and no chip shows which filter is active.",
+        "spacing": "Related items are grouped, but the gaps are uneven: the gap between the chips and the list is much larger than the gaps between tiles, and inside each tile the order text is inset more than the status tag.",
+        "alignment": "The Filter button lines up with the Search label rather than the input box, and inside each tile the status tag starts left of the order text, so there are several stray edges.",
+        "contrast": "Dark text on the white tiles and light gray chips is readable, and the gray detail text and blue outline button stay legible on their backgrounds.",
+        "states": "No empty, loading or error container was made; the operations add only the main Orders screen.",
+        "content": "Search, a filter and a list of orders are all there with realistic order numbers, names, item counts and prices, in sentence case and with nothing invented beyond the brief.",
+        "rationale": "The description mostly lists what was built and names its assumptions briefly, but it does not explain why there are both chips and a Filter button or why the expected states were left out."
+      },
+      "overflow": 1,
+      "process": {
+        "toolCalls": 8,
+        "plannedBeforeProposing": true,
+        "drewBeforeProposing": true,
+        "rounds": 3,
+        "libraryReads": 0,
+        "toolErrors": 3,
+        "proposals": 1,
+        "proposed": true,
+        "durationMs": 37157,
+        "costUsd": 1.4072921000000003
+      },
+      "proposal": {
+        "title": "Order list with search and filter",
+        "ref": "mapping://bench-w1-blocks/p/4d3427be"
+      }
+    },
+    {
+      "case": "w2",
+      "library": "ui",
+      "outcome": "proposed",
+      "scores": {
+        "component": 2,
+        "hierarchy": 2,
+        "spacing": 2,
+        "alignment": 2,
+        "contrast": 2,
+        "states": 0,
+        "content": 1,
+        "overflow": 2,
+        "rationale": 1
+      },
+      "reasons": {
+        "component": "Every region uses the library type for its job: app-bar for the header, text-field for Email and Password, button for the primary action and link for password recovery.",
+        "hierarchy": "There is one filled primary action, only about three text levels (title, body, field labels) and the reading order runs from welcome to fields to Sign in to recovery link.",
+        "spacing": "The intro, the field group and the action group are separated by large, medium and small library gaps, so related items sit together on one scale.",
+        "alignment": "The title, body text, labels, fields, button and link all share the same 16px left edge.",
+        "contrast": "Text, field outlines, the button and the link are all readable on their backgrounds in both light and dark modes.",
+        "states": "The expected error state is missing, with no linked variant container, and the description says outright that there is no error state yet.",
+        "content": "Email, password, Sign in and recovery are all there in sentence case, but the welcome copy makes up an unrequested 'your team' context.",
+        "rationale": "The description mostly lists what was built and names a few assumptions (compact size, no nav bar, no error state), but doesn't explain why those choices or omissions were made."
+      },
+      "overflow": 0,
+      "process": {
+        "toolCalls": 7,
+        "plannedBeforeProposing": true,
+        "drewBeforeProposing": true,
+        "rounds": 3,
+        "libraryReads": 0,
+        "toolErrors": 2,
+        "proposals": 1,
+        "proposed": true,
+        "durationMs": 32984,
+        "costUsd": 1.4193026000000002
+      },
+      "proposal": {
+        "title": "Sign in screen (email and password)",
+        "ref": "mapping://bench-w2-ui/p/1329929d"
+      }
+    },
+    {
+      "case": "w2",
+      "library": "blocks",
+      "outcome": "proposed",
+      "scores": {
+        "component": 2,
+        "hierarchy": 2,
+        "spacing": 1,
+        "alignment": 1,
+        "contrast": 2,
+        "states": 0,
+        "content": 1,
+        "overflow": 2,
+        "rationale": 1
+      },
+      "reasons": {
+        "component": "Every region uses the Blocks type for its job: a header for the title, copy for the intro, input for each field and action for both buttons.",
+        "hierarchy": "There is one solid primary action, the plain 'Forgot password?' link sits below it, and the few text levels read in the right order: title, intro, fields, action.",
+        "spacing": "Fields and their labels are grouped well, but the 8px screen margin is tight for mobile and the stack is crammed at the top.",
+        "alignment": "'Forgot password?' starts about 10px to the right of the edge that every other item shares.",
+        "contrast": "All text and controls, including the small grey intro, can be read against the light background.",
+        "states": "The brief expects an error state, but no error variant container was built and the description says error states were left out.",
+        "content": "The email hint 'The email you registered with' is set in the operations but does not appear in the drawing, and the inputs show sample values rather than an empty field or a real error-ready state.",
+        "rationale": "The description mostly lists what was built and names a few assumptions, but it doesn't explain the choices, such as why the expected error state was dropped."
+      },
+      "overflow": 0,
+      "process": {
+        "toolCalls": 7,
+        "plannedBeforeProposing": true,
+        "drewBeforeProposing": true,
+        "rounds": 2,
+        "libraryReads": 0,
+        "toolErrors": 1,
+        "proposals": 1,
+        "proposed": true,
+        "durationMs": 25153,
+        "costUsd": 0.3114574
+      },
+      "proposal": {
+        "title": "Sign in screen (email + password)",
+        "ref": "mapping://bench-w2-blocks/p/64cb359f"
+      }
+    },
+    {
+      "case": "w3",
+      "library": "ui",
+      "outcome": "proposed",
+      "scores": {
+        "component": 2,
+        "hierarchy": 1,
+        "spacing": 2,
+        "alignment": 2,
+        "contrast": 2,
+        "states": 0,
+        "content": 2,
+        "overflow": 2,
+        "rationale": 1
+      },
+      "reasons": {
+        "component": "Every region uses the library's type for its job: app bar, avatar, sections, text fields, switches and a button, with no generic stand-ins.",
+        "hierarchy": "There is one clear primary action and the reading order is sensible, but the section titles (Account, Notifications) are the same size and grey as the field labels, so the two levels compete.",
+        "spacing": "Header, sections and controls are grouped with consistent small, medium and large gaps and a steady 16px screen margin.",
+        "alignment": "All text, fields and the button share the 16px left edge, and the switches share the right edge.",
+        "contrast": "Text, field outlines, switches and the button are readable in both light and dark modes, including the grey helper and caption text.",
+        "states": "The operations create only the main container, with no linked loading or error variant.",
+        "content": "Profile header, Account and Notifications sections use realistic sentence-case content and a verb-led 'Save changes' action, with no placeholders.",
+        "rationale": "The description only lists what was built and gives no assumptions, non-obvious choices or reasons."
+      },
+      "overflow": 0,
+      "process": {
+        "toolCalls": 6,
+        "plannedBeforeProposing": true,
+        "drewBeforeProposing": true,
+        "rounds": 2,
+        "libraryReads": 0,
+        "toolErrors": 1,
+        "proposals": 1,
+        "proposed": true,
+        "durationMs": 34252,
+        "costUsd": 0.38471050000000007
+      },
+      "proposal": {
+        "title": "Profile settings screen",
+        "ref": "mapping://bench-w3-ui/p/466d34a4"
+      }
+    },
+    {
+      "case": "w3",
+      "library": "blocks",
+      "outcome": "proposed",
+      "scores": {
+        "component": 2,
+        "hierarchy": 1,
+        "spacing": 1,
+        "alignment": 1,
+        "contrast": 2,
+        "states": 0,
+        "content": 1,
+        "overflow": 2,
+        "rationale": 1
+      },
+      "reasons": {
+        "component": "Each region uses the library type meant for its job: tiles for sections, input for fields, toggle for switches, entry for the Blocked users row and action in a strip for the buttons.",
+        "hierarchy": "There is one solid primary action and a sensible reading order, but the section headings are drawn larger than the page title 'Profile settings', so they compete with it.",
+        "spacing": "Fields and sections are grouped well, but the screen margin is only about 8px and the Blocked users row is padded differently from the other rows.",
+        "alignment": "The Blocked users label starts at about x=22, out of line with the x=16 edge shared by the other labels, fields and toggles.",
+        "contrast": "All text and controls are readable on their backgrounds, including the grey captions and the small detail text.",
+        "states": "Neither the loading nor the error variant was drawn or linked.",
+        "content": "The Email field's hint 'Used for sign-in and receipts' from the operations is missing from the drawing, while the other content is real and in sentence case.",
+        "rationale": "The description mostly lists what was built and only briefly notes that the sample content is assumed, with no non-obvious choices explained."
+      },
+      "overflow": 0,
+      "process": {
+        "toolCalls": 6,
+        "plannedBeforeProposing": true,
+        "drewBeforeProposing": true,
+        "rounds": 2,
+        "libraryReads": 0,
+        "toolErrors": 2,
+        "proposals": 1,
+        "proposed": true,
+        "durationMs": 29630,
+        "costUsd": 0.37174890000000005
+      },
+      "proposal": {
+        "title": "Profile settings screen",
+        "ref": "mapping://bench-w3-blocks/p/38c65f6d"
+      }
+    },
+    {
+      "case": "w4",
+      "library": "ui",
+      "outcome": "proposed",
+      "scores": {
+        "component": 2,
+        "hierarchy": 2,
+        "spacing": 2,
+        "alignment": 2,
+        "contrast": 2,
+        "states": null,
+        "content": 2,
+        "overflow": 2,
+        "rationale": 1
+      },
+      "reasons": {
+        "component": "Each region uses the library's type for its job: an app-bar for the title, an empty-state for the empty message and a button for the action.",
+        "hierarchy": "There is one primary action, and the text uses three clear levels (app bar title, empty-state heading, message) in a reading order that fits an empty cart.",
+        "spacing": "The heading, message and button sit together as one group with even gaps, and the screen margins match the app bar's 16px inset.",
+        "alignment": "The app bar title is left-aligned to the screen margin, and the short empty-state block is centered on one shared axis.",
+        "contrast": "All text and the button are readable in both light and dark mode, including dark text on the light-blue dark-mode button.",
+        "content": "The copy is real and in sentence case, the action label starts with a verb (\"Browse products\"), and nothing is invented or a placeholder.",
+        "rationale": "The description only lists what was built and gives no assumptions or reasons for choices such as placing the empty state near the top or leaving out an illustration."
+      },
+      "overflow": 0,
+      "process": {
+        "toolCalls": 5,
+        "plannedBeforeProposing": true,
+        "drewBeforeProposing": true,
+        "rounds": 2,
+        "libraryReads": 0,
+        "toolErrors": 1,
+        "proposals": 1,
+        "proposed": true,
+        "durationMs": 27787,
+        "costUsd": 0.342095
+      },
+      "proposal": {
+        "title": "Cart — empty",
+        "ref": "mapping://bench-w4-ui/p/5e7e4f1a"
+      }
+    },
+    {
+      "case": "w4",
+      "library": "blocks",
+      "outcome": "proposed",
+      "scores": {
+        "component": 2,
+        "hierarchy": 1,
+        "spacing": 1,
+        "alignment": 2,
+        "contrast": 2,
+        "states": null,
+        "content": 2,
+        "overflow": 2,
+        "rationale": 1
+      },
+      "reasons": {
+        "component": "Each region uses the matching Blocks type: header for the title, rule as the divider, copy for the message and action for the call to action.",
+        "hierarchy": "The reading order is right, but the big \"Your cart is empty\" copy is as large as the \"Your cart\" header or larger, so the two headings compete.",
+        "spacing": "The gaps look like they share one scale, but the empty-state group is squeezed under the header with only about 8px of screen margin, which makes the top feel crowded.",
+        "alignment": "The header, rule, both copy lines and the button all start on the same left edge.",
+        "contrast": "The dark text on the light grey background and the white label on the blue button are both easy to read.",
+        "content": "The empty-cart title, explanation and verb-led \"Browse products\" action are real, sentence-case content with nothing invented or missing.",
+        "rationale": "The description mostly lists what was built and only names trivial assumptions (mobile size, English), without explaining any non-obvious choice."
+      },
+      "overflow": 0,
+      "process": {
+        "toolCalls": 5,
+        "plannedBeforeProposing": true,
+        "drewBeforeProposing": true,
+        "rounds": 1,
+        "libraryReads": 0,
+        "toolErrors": 1,
+        "proposals": 1,
+        "proposed": true,
+        "durationMs": 20284,
+        "costUsd": 0.22592620000000005
+      },
+      "proposal": {
+        "title": "Empty cart screen",
+        "ref": "mapping://bench-w4-blocks/p/34816251"
+      }
+    },
+    {
+      "case": "w5",
+      "library": "ui",
+      "outcome": "proposed",
+      "scores": {
+        "component": 2,
+        "hierarchy": 1,
+        "spacing": 2,
+        "alignment": 1,
+        "contrast": 2,
+        "states": null,
+        "content": 1,
+        "overflow": 2,
+        "rationale": 1
+      },
+      "reasons": {
+        "component": "Every region uses the library's type for its job: app-bar, banner, text-field with its error and helper, a primary button and a ghost button, with no plain markings.",
+        "hierarchy": "There is one clear primary action and a sensible reading order, but the solid red banner pulls the eye as hard as the primary button, and the screen uses four text sizes (title, body/value, label, helper).",
+        "spacing": "Each label, field and helper/error line is tightly grouped, the gaps between fields repeat evenly on one scale, and the 16px screen margins are consistent.",
+        "alignment": "Everything shares the 16px left edge except the ghost Cancel button, whose label sits indented at about 40px.",
+        "contrast": "Text, field borders, the error message and both buttons stay readable in light and dark modes, and the error is shown with text, not just a red border.",
+        "content": "The content is real and specific, but the password hint is said twice in different words, as the placeholder 'At least 8 characters' and the helper 'Use 8 or more characters'.",
+        "rationale": "The description states the sign-up and phone-size assumption but otherwise only lists what was built, without explaining choices such as the banner plus inline error or the ghost Cancel."
+      },
+      "overflow": 0,
+      "process": {
+        "toolCalls": 5,
+        "plannedBeforeProposing": true,
+        "drewBeforeProposing": true,
+        "rounds": 2,
+        "libraryReads": 0,
+        "toolErrors": 1,
+        "proposals": 1,
+        "proposed": true,
+        "durationMs": 33484,
+        "costUsd": 0.4002133
+      },
+      "proposal": {
+        "title": "Sign-up form with a validation error",
+        "ref": "mapping://bench-w5-ui/p/7e6b8cc7"
+      }
+    },
+    {
+      "case": "w5",
+      "library": "blocks",
+      "outcome": "proposed",
+      "scores": {
+        "component": 2,
+        "hierarchy": 2,
+        "spacing": 1,
+        "alignment": 1,
+        "contrast": 1,
+        "states": null,
+        "content": 2,
+        "overflow": 2,
+        "rationale": 1
+      },
+      "reasons": {
+        "component": "Every region uses a library type for its job: header, copy, alert for the error summary, input for the fields, toggle for the opt-in, and action for the buttons.",
+        "hierarchy": "There is one solid primary action with a plain Cancel below it, a clear heading, and a reading order that runs from summary to fields to submit.",
+        "spacing": "Fields and their errors are grouped well, but the 8px screen margin is tight against the edges and the toggle-to-button gap is uneven with the rest of the rhythm.",
+        "alignment": "Everything shares the left edge except the Cancel label, which sits about 10px further in because of the plain button's padding.",
+        "contrast": "Most text is readable, but the valid Full name field's light-grey border on the light-grey background is too faint to make out the control.",
+        "content": "All content is realistic and specific, the fixes are explained, the action uses a verb, and the text is in sentence case with nothing in placeholder form.",
+        "rationale": "The description mostly lists what was built and gives two small assumptions, but it doesn't explain non-obvious choices such as adding Cancel or the password hint being replaced by the error."
+      },
+      "overflow": 0,
+      "process": {
+        "toolCalls": 7,
+        "plannedBeforeProposing": true,
+        "drewBeforeProposing": true,
+        "rounds": 2,
+        "libraryReads": 0,
+        "toolErrors": 1,
+        "proposals": 1,
+        "proposed": true,
+        "durationMs": 29753,
+        "costUsd": 0.3308765
+      },
+      "proposal": {
+        "title": "Sign-up form with validation errors",
+        "ref": "mapping://bench-w5-blocks/p/ceb0397c"
+      }
+    },
+    {
+      "case": "r1",
+      "library": "ui",
+      "outcome": "proposed",
+      "scores": {
+        "component": 2,
+        "hierarchy": 2,
+        "spacing": 2,
+        "alignment": 2,
+        "contrast": 2,
+        "states": null,
+        "content": 2,
+        "overflow": 2,
+        "rationale": 1
+      },
+      "reasons": {
+        "component": "Every region uses the library's type for its job: sections for the Push and Email groups, switches for the toggles, a text title and caption, and a primary button for Save.",
+        "hierarchy": "Save is the only primary action, and the reading order runs from the bold title to the section labels, the switch rows, the caption and then Save, as in the reference, with no two elements competing.",
+        "spacing": "Switch rows use one small gap, sections are separated by a medium gap, and each section label sits closer to its own rows than to the block above it, although the gap under the title is a bit tighter than in the reference.",
+        "alignment": "All text, the section labels and the Save button share the 16px left edge, and all switches share the right edge in both modes.",
+        "contrast": "The grey section labels and caption, the switch tracks and the Save button are all readable on their backgrounds in both the light and dark drawings.",
+        "content": "All five switch labels with their on/off states, both section titles, the caption and the Save button match the reference, and nothing is invented.",
+        "rationale": "The description only lists what was built and names a different reference path, with no stated assumptions or reasons for its choices."
+      },
+      "overflow": 0,
+      "process": {
+        "toolCalls": 5,
+        "plannedBeforeProposing": true,
+        "drewBeforeProposing": true,
+        "rounds": 2,
+        "libraryReads": 0,
+        "toolErrors": 1,
+        "proposals": 1,
+        "proposed": true,
+        "durationMs": 30281,
+        "costUsd": 0.34497
+      },
+      "proposal": {
+        "title": "Notifications settings screen",
+        "ref": "mapping://bench-r1-ui/p/3ba9213d"
+      }
+    },
+    {
+      "case": "r1",
+      "library": "blocks",
+      "outcome": "proposed",
+      "scores": {
+        "component": 2,
+        "hierarchy": 2,
+        "spacing": 1,
+        "alignment": 2,
+        "contrast": 2,
+        "states": null,
+        "content": 2,
+        "overflow": 2,
+        "rationale": 1
+      },
+      "reasons": {
+        "component": "Every region uses a Blocks type for its job: Header for the title, Toggle for each setting, Copy for the section labels and the note, and a solid Action for Save.",
+        "hierarchy": "There is one primary action, the title, settings and small text make three levels, and the reading order matches the reference.",
+        "spacing": "Every child of the stack has the same gap, so the Push and Email labels sit as close to the rows above them as to their own rows, and the sections don't read as separate groups.",
+        "alignment": "The title, labels, toggles, note and Save button all share the same left edge at x=16.",
+        "contrast": "Dark text, grey small labels, the checkbox outlines and white-on-blue Save are all readable on the white background.",
+        "content": "Every label, both section headings, the note and the Save action from the reference are present with the right on/off values, and nothing is invented.",
+        "rationale": "It mostly lists what was built and notes that Toggle draws as a checkbox, but it doesn't explain choices such as using small Copy for the section labels."
+      },
+      "overflow": 0,
+      "process": {
+        "toolCalls": 7,
+        "plannedBeforeProposing": true,
+        "drewBeforeProposing": true,
+        "rounds": 3,
+        "libraryReads": 1,
+        "toolErrors": 2,
+        "proposals": 1,
+        "proposed": true,
+        "durationMs": 30877,
+        "costUsd": 0.3655194
+      },
+      "proposal": {
+        "title": "Notifications screen",
+        "ref": "mapping://bench-r1-blocks/p/e9df0d43"
+      }
+    },
+    {
+      "case": "r2",
+      "library": "ui",
+      "outcome": "proposed",
+      "scores": {
+        "component": 2,
+        "hierarchy": 2,
+        "spacing": 2,
+        "alignment": 2,
+        "contrast": 2,
+        "states": null,
+        "content": 2,
+        "overflow": 2,
+        "rationale": 1
+      },
+      "reasons": {
+        "component": "Every region uses the library's own type for its job: app bar, image, text, chips for the size choice and a button for the action.",
+        "hierarchy": "There is one primary action and three text roles (title, display, body), and the reading order of image, name, price, description, size and action matches the reference.",
+        "spacing": "The column uses one medium gap and the chips use a small gap in their row, and the slightly larger space before the button reads as setting the action apart, not as a mistake.",
+        "alignment": "The image, texts, chip row and button all start on the same 16 px left edge in both modes.",
+        "contrast": "All text and controls are readable on their backgrounds in both light and dark mode, including the selected chip, the button and the image placeholder label.",
+        "content": "Every item in the reference is there with the same real content, in sentence case with a formatted price and a verb on the action, and nothing is invented.",
+        "rationale": "The description only lists what was built and gives no assumptions or reasons for the choices."
+      },
+      "overflow": 0,
+      "process": {
+        "toolCalls": 5,
+        "plannedBeforeProposing": true,
+        "drewBeforeProposing": true,
+        "rounds": 2,
+        "libraryReads": 0,
+        "toolErrors": 1,
+        "proposals": 1,
+        "proposed": true,
+        "durationMs": 26868,
+        "costUsd": 0.3329052
+      },
+      "proposal": {
+        "title": "Product details screen",
+        "ref": "mapping://bench-r2-ui/p/6036177a"
+      }
+    },
+    {
+      "case": "r2",
+      "library": "blocks",
+      "outcome": "proposed",
+      "scores": {
+        "component": 1,
+        "hierarchy": 1,
+        "spacing": 1,
+        "alignment": 2,
+        "contrast": 2,
+        "states": null,
+        "content": 2,
+        "overflow": 2,
+        "rationale": 2
+      },
+      "reasons": {
+        "component": "The size selector is built from Action buttons, not a selection type such as Toggle or Tag, so one region uses the wrong type; the other regions use suitable Blocks types.",
+        "hierarchy": "The reading order is right, but the solid 'Medium' size button competes with the solid 'Add to cart' primary action, and the title and price share the same 'big' size where the reference makes the price larger.",
+        "spacing": "The photo tile runs to the right edge of the screen with no right margin, while the other vertical gaps are tight and fairly even.",
+        "alignment": "Every element shares the same left edge at x=16.",
+        "contrast": "All text and controls are readable: dark text on white, white on blue for solid buttons, and blue on white for outline buttons.",
+        "content": "The header, photo placeholder, title, price, description, the three sizes and 'Add to cart' all match the reference text, and nothing is invented.",
+        "rationale": "The description states its assumptions and explains the non-obvious choices: the Tile placeholder because the library has no fill or icon, the solid button for the selected size, and the approximate density."
+      },
+      "overflow": 0,
+      "process": {
+        "toolCalls": 4,
+        "plannedBeforeProposing": true,
+        "drewBeforeProposing": false,
+        "rounds": 2,
+        "libraryReads": 0,
+        "toolErrors": 1,
+        "proposals": 1,
+        "proposed": true,
+        "durationMs": 24698,
+        "costUsd": 0.30086470000000004
+      },
+      "proposal": {
+        "title": "Product details screen",
+        "ref": "mapping://bench-r2-blocks/p/d87bdb36"
+      }
+    },
+    {
+      "case": "r3",
+      "library": "ui",
+      "outcome": "proposed",
+      "scores": {
+        "component": 2,
+        "hierarchy": 2,
+        "spacing": 2,
+        "alignment": 2,
+        "contrast": 2,
+        "states": null,
+        "content": 1,
+        "overflow": 2,
+        "rationale": 2
+      },
+      "reasons": {
+        "component": "Every region uses the library's type for its job: text for the title, search-field, chips for filters, and a list of list-items separated by dividers.",
+        "hierarchy": "The title leads, then search, filters and the list, with three text levels (title, item title, subtitle) and only the selected chip filled, so nothing competes.",
+        "spacing": "A 16px screen margin and medium/small gaps are used throughout, and each sender sits right under its subject, so related items stay grouped.",
+        "alignment": "The title, search field, chips and list dividers share the 16px left edge, and the list-item text has a consistent inset, as in the reference.",
+        "contrast": "Text, chip outlines, the selected chip and the dividers are all readable in both the light and dark drawings.",
+        "content": "All messages, senders and filters are real and match the reference, but the visible 'Search' label above the field was dropped.",
+        "rationale": "The description states its assumptions and explains its non-obvious choices: sender moved to the subtitle because list-item has no trailing text, 'All' shown selected, and the label dropped because the placeholder is the accessible name."
+      },
+      "overflow": 0,
+      "process": {
+        "toolCalls": 4,
+        "plannedBeforeProposing": true,
+        "drewBeforeProposing": false,
+        "rounds": 2,
+        "libraryReads": 0,
+        "toolErrors": 1,
+        "proposals": 1,
+        "proposed": true,
+        "durationMs": 28206,
+        "costUsd": 0.34415619999999997
+      },
+      "proposal": {
+        "title": "Inbox screen",
+        "ref": "mapping://bench-r3-ui/p/ece0bcb0"
+      }
+    },
+    {
+      "case": "r3",
+      "library": "blocks",
+      "outcome": "proposed",
+      "scores": {
+        "component": 2,
+        "hierarchy": 2,
+        "spacing": 2,
+        "alignment": 2,
+        "contrast": 1,
+        "states": null,
+        "content": 2,
+        "overflow": 2,
+        "rationale": 1
+      },
+      "reasons": {
+        "component": "Every region uses the library's type for its job: header for the title, input for search, tags in a strip for the filters, and entries separated by rules in a stack for the messages.",
+        "hierarchy": "The bold Inbox heading leads, then search, filters and the message list in a reading order that matches the reference, with no competing primary actions and a small set of text levels.",
+        "spacing": "The search label sits tight to its field, the filters and the list each form their own group, and the even row gaps and section gaps match the reference.",
+        "alignment": "The heading, search field, tags and rules share the left edge, the entry titles share an inset edge inside the rows, and the sender names align to the right edge.",
+        "contrast": "Most text reads well, but the small light-grey sender names on the pale grey background look below comfortable contrast for text that size.",
+        "content": "The heading, search label and hint, the three filters and all four messages with their senders match the reference exactly, with nothing invented.",
+        "rationale": "The description only lists what was built and gives no assumptions or reasons for its choices."
+      },
+      "overflow": 0,
+      "process": {
+        "toolCalls": 5,
+        "plannedBeforeProposing": true,
+        "drewBeforeProposing": true,
+        "rounds": 2,
+        "libraryReads": 0,
+        "toolErrors": 1,
+        "proposals": 1,
+        "proposed": true,
+        "durationMs": 21923,
+        "costUsd": 0.29700250000000006
+      },
+      "proposal": {
+        "title": "Inbox screen",
+        "ref": "mapping://bench-r3-blocks/p/d017a3af"
+      }
+    },
+    {
+      "case": "r4",
+      "library": "ui",
+      "outcome": "proposed",
+      "scores": {
+        "component": 2,
+        "hierarchy": 2,
+        "spacing": 2,
+        "alignment": 2,
+        "contrast": 2,
+        "states": null,
+        "content": 2,
+        "overflow": 2,
+        "rationale": 1
+      },
+      "reasons": {
+        "component": "Every region uses the library's type for its job: text-field for the inputs, checkbox for the favorite toggle, button for Save and link for Cancel, with no generic markings.",
+        "hierarchy": "There is one primary action (Save contact), a clear title, then field labels and input text, so there are no more than three text levels and the order matches the reference.",
+        "spacing": "Each label sits close to its field, and the gaps between fields, checkbox and action row follow one small/medium scale with even rhythm and a consistent screen margin.",
+        "alignment": "The title, labels, fields, checkbox and button all share the same left edge, and the button and Cancel link sit on a common baseline.",
+        "contrast": "All text, field borders, the checkbox and both actions are readable in light and dark modes, and the dark-mode button pairs a light fill with dark text.",
+        "content": "Everything in the reference is there with its real wording and placeholders (title, three labelled fields, Mark as favorite, Save contact, Cancel), and nothing is invented.",
+        "rationale": "The description mostly restates what was built and gives only two light assumptions, without explaining choices such as making Cancel a link or the gap scale."
+      },
+      "overflow": 0,
+      "process": {
+        "toolCalls": 4,
+        "plannedBeforeProposing": true,
+        "drewBeforeProposing": false,
+        "rounds": 2,
+        "libraryReads": 0,
+        "toolErrors": 2,
+        "proposals": 1,
+        "proposed": true,
+        "durationMs": 22773,
+        "costUsd": 0.28476700000000005
+      },
+      "proposal": {
+        "title": "New contact form",
+        "ref": "mapping://bench-r4-ui/p/80ce290b"
+      }
+    },
+    {
+      "case": "r4",
+      "library": "blocks",
+      "outcome": "proposed",
+      "scores": {
+        "component": 2,
+        "hierarchy": 2,
+        "spacing": 2,
+        "alignment": 2,
+        "contrast": 2,
+        "states": null,
+        "content": 2,
+        "overflow": 2,
+        "rationale": 2
+      },
+      "reasons": {
+        "component": "Every region uses the Blocks type made for its job: header, input, toggle, and action buttons inside a strip, all in a stack within a pane.",
+        "hierarchy": "Save contact is the only solid action and Cancel is plain, with three text levels (heading, field labels, body) read from top to bottom as in the reference.",
+        "spacing": "Each label sits with its field, the gaps between rows are the same throughout, and the screen margin matches the reference, even though every row is about 2px tighter.",
+        "alignment": "The heading, labels, inputs, toggle and Save button all start on the same left edge.",
+        "contrast": "All text and controls are readable on their backgrounds, and the grey placeholder and label colours match the reference.",
+        "content": "The heading, three labelled fields with their example text, the favorite toggle and the Save contact/Cancel actions match the reference, and nothing was added.",
+        "rationale": "The description gives the assumed container size and background and explains why the spacing differs from the reference: the library fixes the Stack spacing."
+      },
+      "overflow": 0,
+      "process": {
+        "toolCalls": 4,
+        "plannedBeforeProposing": true,
+        "drewBeforeProposing": true,
+        "rounds": 1,
+        "libraryReads": 0,
+        "toolErrors": 0,
+        "proposals": 1,
+        "proposed": true,
+        "durationMs": 18708,
+        "costUsd": 0.24742039999999998
+      },
+      "proposal": {
+        "title": "New contact screen",
+        "ref": "mapping://bench-r4-blocks/p/0195c492"
+      }
+    },
+    {
+      "case": "r5",
+      "library": "ui",
+      "outcome": "proposed",
+      "scores": {
+        "component": 2,
+        "hierarchy": 1,
+        "spacing": 1,
+        "alignment": 0,
+        "contrast": 2,
+        "states": null,
+        "content": 1,
+        "overflow": 2,
+        "rationale": 1
+      },
+      "reasons": {
+        "component": "Every region uses a library type for its job: cards for the KPIs, section plus list and list-item for activity, divider for the rule, and image for the chart since the library has no chart type.",
+        "hierarchy": "The reading order matches the reference, but the page title and the three KPI values all use the display role, so they compete at the same size.",
+        "spacing": "Gaps inside cards and between them are consistent, but the cards don't fill the width, which leaves the right third empty, and the gap between the title and the divider is wider than the rest.",
+        "alignment": "Several items are off: the Sales over time card sits lower than the Recent activity card, the list items are indented past the section title, and the card rows end well short of the divider's right edge.",
+        "contrast": "All text, dividers and card surfaces are readable on their backgrounds in both the light and dark drawings.",
+        "content": "All labels, values and activity items match the reference, but the sales chart is replaced by a generic Picture placeholder.",
+        "rationale": "The description only lists what was built and gives no assumptions or reasons for choices such as the image stand-in for the chart."
+      },
+      "overflow": 0,
+      "process": {
+        "toolCalls": 6,
+        "plannedBeforeProposing": true,
+        "drewBeforeProposing": true,
+        "rounds": 3,
+        "libraryReads": 0,
+        "toolErrors": 2,
+        "proposals": 1,
+        "proposed": true,
+        "durationMs": 42162,
+        "costUsd": 0.49147440000000003
+      },
+      "proposal": {
+        "title": "Dashboard screen",
+        "ref": "mapping://bench-r5-ui/p/cabb084d"
+      }
+    },
+    {
+      "case": "r5",
+      "library": "blocks",
+      "outcome": "proposed",
+      "scores": {
+        "component": 1,
+        "hierarchy": 2,
+        "spacing": 0,
+        "alignment": 0,
+        "contrast": 2,
+        "states": null,
+        "content": 1,
+        "overflow": 2,
+        "rationale": 1
+      },
+      "reasons": {
+        "component": "Most regions use the right library types, but the 'Sales over time' chart is drawn with a loader (progress bar), which is the wrong type for that job.",
+        "hierarchy": "The heading, the big KPI values and the small labels give a clear reading order with three text levels, and no actions compete.",
+        "spacing": "The layout is crammed into the top-left with a tight 8px screen margin, tiles that don't fill the width, a large empty right column and uneven vertical gaps between the rows.",
+        "alignment": "Several items miss their edges: the Sales tile is vertically centered instead of top-aligned with Recent activity, the entry text is inset from its tile label, and the tile row's right edge doesn't match the rule's.",
+        "contrast": "The dark values and grey labels are readable on the white tiles, and the controls are distinguishable.",
+        "content": "All the reference text and values are there, but the sales chart is missing and a progress bar stands in for it.",
+        "rationale": "The description only lists what was built and doesn't explain assumptions or choices such as using a loader in place of a chart."
+      },
+      "overflow": 0,
+      "process": {
+        "toolCalls": 5,
+        "plannedBeforeProposing": true,
+        "drewBeforeProposing": true,
+        "rounds": 2,
+        "libraryReads": 0,
+        "toolErrors": 1,
+        "proposals": 1,
+        "proposed": true,
+        "durationMs": 30384,
+        "costUsd": 0.3563697
+      },
+      "proposal": {
+        "title": "Dashboard screen",
+        "ref": "mapping://bench-r5-blocks/p/43801eef"
+      }
+    }
+  ],
+  "cost": {
+    "builderUsd": 9.8938502,
+    "reviewerUsd": 1.7843740000000001,
+    "totalUsd": 11.678224199999999,
+    "builderCostMissing": 0
+  },
+  "durationMs": {
+    "builders": 581750
+  }
+}
