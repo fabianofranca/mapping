@@ -34,7 +34,8 @@ import { describe, expect, it } from 'vitest';
 // RL5 of #2861 raised the ceiling by 9,000 (265,000 -> 274,000): R90 (12 steps, about 17.7 thousand characters) did not fit any of the 8 blocks of 265,000 (block 7 and block 3, the roomiest, measured 273,405 and 273,500 with it); R90 went to block 7.
 // SM1 of #3590 (merge of main into the epic of #3590) raised it by 10,000 (265,000 -> 275,000): R77 (from the epic, 10 steps, about 19 thousand characters) did not fit any block of 265,000 after R88, R89 and R37.31 to R37.33 from main grew them; it went to block 3, the roomiest, which measures 274,890 with it (block 8 would measure 276,241).
 // Closing of #3590 reconciled the two: the epic needs the larger one (275,000), which also fits what RL5 needs.
-const MAX_BLOCK_GUIDE_CHARS = 275_000;
+// SM1 of #3283 (merge of main into the epic of #3283) raised the ceiling by 2,000 (275,000 -> 277,000): R90 (from main) joined block 7 with the epic's growth of R88 and took it to 276,443; block 7 now has 196 steps.
+const MAX_BLOCK_GUIDE_CHARS = 277_000;
 
 /**
  * Stage #1533 (TE1, decisions 3 and 5): the limit above measures what the tester reads, the block's guide without the
