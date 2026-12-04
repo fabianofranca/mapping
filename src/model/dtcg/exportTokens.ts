@@ -159,6 +159,12 @@ interface Ctx {
   readonly table: ResolvedTokens;
   readonly leaf: (raw: unknown) => unknown;
   readonly sink: Sink;
+  /** The tokens an alias was kept to, in the pass in course. */
+  readonly used: Set<string>;
+  /** The tokens placed in the document of the pass in course. */
+  readonly here: Set<string>;
+  /** The tokens a previous pass left out: an alias to them is exported as its value. */
+  readonly unplaced: Set<string>;
 }
 
 /** A value: its literal, and the alias text (`{group.name}`) when it stays an alias in the document. */
@@ -193,6 +199,9 @@ function aliasState(ctx: Ctx, alias: { ref: string; derived: boolean }): string 
   if (!Object.hasOwn(ctx.tokens.values, alias.ref)) {
     return `an alias to the built-in ${alias.ref}, which the library does not redefine: exported as its value`;
   }
+  if (ctx.unplaced.has(alias.ref)) {
+    return `an alias to ${alias.ref}, which is left out of the document: exported as its value`;
+  }
   return '';
 }
 
@@ -220,6 +229,7 @@ function readValue(
   }
   const reason = aliasState(ctx, alias);
   if (reason === '' && keep(literal)) {
+    ctx.used.add(alias.ref);
     return { literal, alias: aliasText(ctx, alias.ref) };
   }
   ctx.sink.resolve(
@@ -466,15 +476,24 @@ function place(
     const into = (doc[group] ??= {}) as Json;
     into[name] = node;
   }
+  ctx.here.add(name);
   ctx.sink.placed(name);
 }
 
-function documentOf(tokens: SpecTokens, selection: TokenSelection, sink: Sink): Json {
+function buildPass(
+  tokens: SpecTokens,
+  selection: TokenSelection,
+  sink: Sink,
+  unplaced: Set<string>,
+): { doc: Json; dangling: string[] } {
   const ctx: Ctx = {
     tokens,
     table: resolveTokens(tokens, {}, selection),
     leaf: leafReader(tokens, selection),
     sink,
+    used: new Set(),
+    here: new Set(),
+    unplaced,
   };
   const doc: Json = {};
   const groups = new Set<string>();
@@ -482,7 +501,20 @@ function documentOf(tokens: SpecTokens, selection: TokenSelection, sink: Sink): 
     const node = tokenNode(ctx, name, entry);
     if (node !== undefined) place(ctx, doc, groups, name, entry, node);
   }
-  return doc;
+  return { doc, dangling: [...ctx.used].filter((ref) => !ctx.here.has(ref)) };
+}
+
+/**
+ * The document of a selection. An alias is kept only when its target is in the document: when it is not (it was
+ * left out), the pass is repeated with that alias exported as its value, until none is left pointing nowhere.
+ */
+function documentOf(tokens: SpecTokens, selection: TokenSelection, sink: Sink): Json {
+  const unplaced = new Set<string>();
+  for (;;) {
+    const { doc, dangling } = buildPass(tokens, selection, sink, unplaced);
+    if (dangling.length === 0) return doc;
+    for (const ref of dangling) unplaced.add(ref);
+  }
 }
 
 // ---- the other axes ----------------------------------------------------------------------------------------
@@ -535,7 +567,10 @@ export function exportTokens(
   if (tokens === undefined || Object.keys(tokens.values).length === 0) {
     return {
       ok: true,
-      files: [{ name: `${specId}.tokens.json`, document: {} }],
+      files: targetsOf(specId, axes, options.axis).map((target) => ({
+        ...target,
+        document: {},
+      })),
       report: report(['the library declares no tokens: the document is empty']),
     };
   }

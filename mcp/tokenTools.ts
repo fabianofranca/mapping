@@ -176,10 +176,17 @@ export async function exportTokensTool(
       hint: 'use an axis and entries the library declares (get_specialization lists them) and call again',
     });
   }
+  const old = source.spec.formatVersion < NAMED_VALUES_VERSION;
+  const notes = old
+    ? [
+        ...result.report.notes,
+        `the library is at formatVersion ${source.spec.formatVersion}: the files are exported, but plan_tokens_import needs ${NAMED_VALUES_VERSION} to read them back`,
+      ]
+    : result.report.notes;
   return {
     spec: source.spec.id,
     files: result.files,
-    report: result.report,
+    report: { ...result.report, notes },
     hint: EXPORT_HINT,
   };
 }

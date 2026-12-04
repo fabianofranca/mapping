@@ -335,3 +335,43 @@ describe('the axes and the files (decisions 20 and 22)', () => {
     expect(exportTokens('lib', undefined, { axis: 'theme' }).ok).toBe(false);
   });
 });
+
+describe('the review of the phase', () => {
+  it('an alias whose target is left out is written as its value, and reported', () => {
+    const { files, report } = run({
+      values: {
+        bad: 'hsl(abc)',
+        ref: { $token: 'bad' },
+        ok: '#ffffff',
+        fine: { $token: 'ok' },
+      },
+    });
+    const out = files[0]!.document;
+    expect(out.bad).toBeUndefined();
+    expect(out.fine).toEqual({ $type: 'color', $value: '{ok}' });
+    expect(JSON.stringify(out)).not.toContain('{bad}');
+    expect(names(report.leftOut)).toContain('bad');
+    expect(names(report.leftOut)).toContain('ref');
+  });
+
+  it('a channel or an alpha outside 0 to 1 is clamped, like the hex', () => {
+    const out = doc({ values: { big: 'rgb(300, 0, 0)', neg: 'rgba(0, 0, 0, -1)' } });
+    expect((out.big as Json).$value).toMatchObject({
+      components: [1, 0, 0],
+      hex: '#ff0000',
+    });
+    expect(((out.neg as Json).$value as Json).alpha).toBe(0);
+  });
+
+  it('with an axis and no values there is one empty file per entry', () => {
+    const result = exportTokens(
+      'lib',
+      { axes: { theme: ['light', 'dark'] }, values: {} },
+      { axis: 'theme' },
+    );
+    expect(result.ok && result.files.map((f) => f.name)).toEqual([
+      'lib.light.tokens.json',
+      'lib.dark.tokens.json',
+    ]);
+  });
+});

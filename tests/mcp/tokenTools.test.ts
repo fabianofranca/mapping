@@ -402,6 +402,13 @@ describe('export_tokens: the export', () => {
     expect(r.data.report.notes[0]).toContain('no tokens');
   });
 
+  it('a library below formatVersion 23 says plan_tokens_import cannot read the files back', async () => {
+    makeLibrary('old', library(16));
+    const r = await call('export_tokens', { path: 'old' });
+    expect(r.isError).toBe(false);
+    expect(r.data.report.notes.join(' ')).toContain('formatVersion 16');
+  });
+
   it('the files, written as the agent does, import back as the same tokens', async () => {
     makeLibrary('lib', library(23, LUMEN_TOKENS));
     makeLibrary('empty', library(23));

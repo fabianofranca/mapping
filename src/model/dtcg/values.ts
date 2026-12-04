@@ -78,11 +78,12 @@ export function colorFromDtcg(value: unknown): Conversion<string> {
 export function colorToDtcg(color: string): Record<string, unknown> | undefined {
   const rgba = parseFormatColor(color);
   if (rgba === undefined) return undefined;
-  const round = (n: number): number => Math.round((n / 255) * 1e4) / 1e4;
+  const unit = (n: number): number => Math.min(1, Math.max(0, n));
+  const round = (n: number): number => Math.round(unit(n / 255) * 1e4) / 1e4;
   return {
     colorSpace: 'srgb',
     components: [round(rgba.r), round(rgba.g), round(rgba.b)],
-    ...(rgba.a < 1 ? { alpha: Math.round(rgba.a * 1e4) / 1e4 } : {}),
+    ...(rgba.a < 1 ? { alpha: Math.round(unit(rgba.a) * 1e4) / 1e4 } : {}),
     hex: hexOf(rgba.r, rgba.g, rgba.b),
   };
 }
