@@ -544,35 +544,37 @@ A library (a `formatVersion` 4 specialization, applied by the app or by a propos
 1. **Choose the components.** `list_components({ project, specId })` lists the types with a component (`type`, `name`, `size`, `minSize`, `hasDoc` and the number of `examples`; to know whether there is a slot, read the `component` in `get_component`) and `get_component({ project, specId, type })` brings the document, the `fields` and the `values` examples. Use the examples' `values` as a starting point. `measure_component({ project, specId, type, values, container })` gives the size those values need, in `units` and in `pixels`, to know it before creating (the marking is born at that size: `rect` gives only the position, see "The size of a materialized marking"). For a component with a slot, that size is the one with the slots empty (the `hint` says so): the instance is born at the component's `size`, and the layout follows the children afterwards.
 2. **Create the container.** `add_container` with the size (e.g. 390 × 844 for a phone screen; the specialization may bring ready-made sizes in `containers`, see `get_specialization`) and the `background` (`"#FFFFFF"`, or `{ "$token": "surface" }` to follow the library's theme; a ready-made size's `background` goes through as written); give it the alias `as` (`"$screen"`). The container only accepts markings inside it.
 3. **Create the instances.** `create_marking` with `annotation: { type: "specId/typeId", values: { … } }`. The marking is born at the size its materialization gives (a `rect` gives only the position: its `width` and `height` are ignored with an `ignored-argument` warning). Without `rect`, the marking is born at that size, **in the free spot nearest the container's center**, without covering or coinciding with other markings, **inside the smallest marking that contains the rectangle centered at that point (and is different from it), when there is one**; with no free spot in that marking, the piece **goes up a level** (the marking that contains it, and so on up to the container) and takes the nearest free spot there, outside the marking that was full, with the stored parent at that level; with no spot at any level it is born **over the others**, never inside or equal to a sibling, with the `ignored-argument` warning "no free space: the marking was born over other markings (give `rect` or make room in the container)"; on the canvas (without `container`), it is born centered at 0,0 and in the free spot nearest there (a floating type, like the Note, does not look for a spot: it is born centered at 0,0); unless it carries `inside` (step 4). Only the **required fields without a `default`** that `values` does not give start with the component's `preview` (the app's palette, unlike this, uses the whole `preview`), so partial `values` do not leave a required field empty when the `preview` has it. The other fields keep the type's `default` or stay empty: media, icons, actions and the like are not filled with sample content, so **give those in `values`** when you want them. This also holds after `apply_specialization` or `update_specialization` in the **same batch**: the batch rebuilds the specialization's component catalog with the package it just read, and the following operations see the `preview` (of the required fields), the `minSize` and the optional `rect` of the new version (and, after `remove_specialization`, the type ceases to exist). If the type declares a component and the batch does not find it (file missing, unreadable or with a problem), the step brings the `ignored-argument` warning "the type … declares a component, but …: the annotation was created without the preview and without the minimum size": read it and fix the package. `create_annotation` with `type` on an already existing marking does **not** apply the `preview`: the fields start only with the `default`s, and you give the `values`. Use `annotationAs` to cite the annotation later (for example in a `ref` field).
-4. **Component with a slot and children.** Create the component with a slot first (the marking whose component has a `slot`, such as `Column` or `Card`) and give it an alias; then create each child with `inside` = the alias of the component with a slot, **without `rect`**: it is born in the slot, after the last created child, with the slot's `gap` and `padding` (like the app's **Add inside X**), in batch order. With more than one named slot, `slot: "<id>"` says which one receives the child (the ids are in `slots` of `get_component` and of the component's `get_marking`; without it, the first slot that takes the type and is not full). A `rect` on a child of a slot is ignored whole (`ignored-argument`): the slot's layout gives its position and its size, so do not compute them. `inside` stores the parent (and the `slot`), whatever the rectangle; to move a child to another slot or another parent later, `update_marking` with `parent` and `slot`, never a new rectangle; check with `membership` in `plan_changes`. A child of a plain marking (an observation parent, such as a card drawn by hand) also takes `inside`, without `slot`. Full slot: the child is accepted, attached to the component, with the `ignored-argument` warning "did not fit in the slot of …" (enlarge the component). **Nothing to arrange afterwards.** After each step the layout gives the children the rectangles the person would get (`justify`, `wrap`, grid, the root `weight`), and a `hug` parent grows with them, nested components included: do not end the batch with `arrange_marking` (it does nothing). A parent that is anchored (`anchor`) still needs `snap_to_anchor` after its size changes.
+4. **Component with a slot and children.** To build a whole container, use one `create_tree` (the next paragraph); the steps below are for one component with its children, or for a container that already has a part. Create the component with a slot first (the marking whose component has a `slot`, such as `Column` or `Card`) and give it an alias; then create each child with `inside` = the alias of the component with a slot, **without `rect`**: it is born in the slot, after the last created child, with the slot's `gap` and `padding` (like the app's **Add inside X**), in batch order. With more than one named slot, `slot: "<id>"` says which one receives the child (the ids are in `slots` of `get_component` and of the component's `get_marking`; without it, the first slot that takes the type and is not full). A `rect` on a child of a slot is ignored whole (`ignored-argument`): the slot's layout gives its position and its size, so do not compute them. `inside` stores the parent (and the `slot`), whatever the rectangle; to move a child to another slot or another parent later, `update_marking` with `parent` and `slot`, never a new rectangle; check with `membership` in `plan_changes`. A child of a plain marking (an observation parent, such as a card drawn by hand) also takes `inside`, without `slot`. Full slot: the child is accepted, attached to the component, with the `ignored-argument` warning "did not fit in the slot of …" (enlarge the component). **Nothing to arrange afterwards.** After each step the layout gives the children the rectangles the person would get (`justify`, `wrap`, grid, the root `weight`), and a `hug` parent grows with them, nested components included: do not end the batch with `arrange_marking` (it does nothing). A parent that is anchored (`anchor`) still needs `snap_to_anchor` after its size changes.
+
+   **A whole container in one operation.** `create_tree` takes the container (`container`, or `inside` a marking) and a tree: each node is a type, its `values`, a `slot` when needed and its `children`, with no geometry, in reading order. The tree is checked as a whole, and every problem comes at once with the `node` that has it; a tree with a problem creates nothing. The example builds a screen with a bar and a column of parts in the `ui` library:
 
    ```json
    [
      {
-       "op": "create_marking",
-       "as": "$col",
+       "op": "add_container",
+       "as": "$screen",
+       "width": 360,
+       "height": 800,
+       "background": { "$token": "surface" }
+     },
+     {
+       "op": "create_tree",
        "container": "$screen",
-       "annotation": { "type": "material3/m3-column" }
-     },
-     {
-       "op": "create_marking",
-       "inside": "$col",
-       "annotation": { "type": "material3/m3-button", "values": { "label": "Sign in" } }
-     },
-     {
-       "op": "create_marking",
-       "inside": "$col",
-       "annotation": {
-         "type": "material3/m3-button",
-         "values": { "label": "Create account" }
-       }
-     },
-     {
-       "op": "create_marking",
-       "inside": "$col",
-       "annotation": {
-         "type": "material3/m3-button",
-         "values": { "label": "Forgot password" }
+       "tree": {
+         "type": "ui/screen",
+         "children": [
+           { "type": "ui/app-bar", "values": { "title": "Team" } },
+           {
+             "type": "ui/column",
+             "children": [
+               {
+                 "type": "ui/search-field",
+                 "values": { "placeholder": "Search members" }
+               },
+               { "type": "ui/button", "values": { "label": "Invite member" } }
+             ]
+           }
+         ]
        }
      }
    ]
@@ -596,13 +598,13 @@ Rules:
 
 To build a screen from a written request or a reference image, use the library the project already has and check your own work before proposing. The workspace skill `screen-builder` has the full version of this section; the steps below are the short form.
 
-1. **Understand the input.** Classify it: a written request, a reference in the same library, a reference in another design system, or a change to an existing screen (`get_container`, `get_marking`). Ask at most three questions, only for what is missing and changes the screen (the container class or size, the main task, the real content); with nobody to answer, assume and state the assumptions in the rationale.
+1. **Understand the input.** Classify it: a written request, a reference in the same library, a reference in another design system, or a change to an existing screen (`get_container`, `get_marking`, and `get_tree` to read it as the tree that creates it again). Ask at most three questions, only for what is missing and changes the screen (the container class or size, the main task, the real content); with nobody to answer, assume and state the assumptions in the rationale.
 2. **Read the library.** `get_specialization` (tokens, ready-made `containers`, `containerClasses`), `list_components` and `get_library_document`. A library that is not applied yet is read by `path` (absolute, or relative to a root of the server: `list_projects` lists the roots) with `list_components`, `get_component` and `get_library_document`, and `apply_specialization` goes first in the batch. With several libraries, pick the one meant for screens and ask only when two fit. Then read the design guidance: `get_design_guidance({ project })` gives the spacing scale, the screen margin, the type roles and the primary action of each library, each with its `source` (`declared`, `tokens`, `components`, `types`, `default` or `unknown`), and the rules the library added or changed. A value that is not `declared` was inferred by the server: use it and say so in the rationale.
 3. **Plan in words before building.** The sections in reading order, the one primary action, the text hierarchy (at most three levels) and the states the screen needs; check the plan against the rules you read in `get_design_guidance` (and the checklist below).
 4. **Choose the components.** `list_components` and `get_component` (the description, the document, the fields, the `values` examples, `appliesIn`). Prefer the type whose document says it is meant for the job, and never style a generic type to look like another; `measure_component` only to choose between two.
-5. **Build without geometry.** `add_container` with a ready-made size and a token background, `create_marking` for the root component that covers the container, then `create_marking` for each part with `inside` (and `slot`), in reading order, with no `rect`. Real content, never placeholder text.
-6. **Check and fix, at most three rounds.** `plan_changes` until there is no error and `issues.new` is empty (`component-overflow`, `slot-not-accepted`, `slot-full`, `accessible-label-missing`); read the `warnings` (`touch-target-small`, `touch-target-overlap`); `render_container` with the same batch, in each drawing mode the library declares (the axes of its `tokens`), and look at the image; go through the checklist. After the third round, propose with what is still open, listed in the rationale.
-7. **States.** When the screen shows data, build its empty, loading and error states, each a container named `<Screen> — <state>` created with `variantOf` (see "Linking variants"), or say in the rationale why the screen needs none.
+5. **Build without geometry.** `add_container` with a ready-made size and a token background, then one `create_tree` with `container` = its alias and `tree` = the screen: the root component that covers the container, and each part as a node under the part that holds it (`children`, and `slot` when the first slot that takes the child is not the one you want), in reading order, with no `rect`. `file` takes a large tree from a `.json` in the scratch folder. A tree with a problem creates nothing and reports every problem at once, each with its `node`. Real content, never placeholder text. A part that is not a component goes with `create_marking` and a `rect`, after the tree.
+6. **Check and fix, at most three rounds.** `plan_changes` until there is no error and `issues.new` is empty (`component-overflow`, `slot-not-accepted`, `slot-full`, `accessible-label-missing`); each error and each issue of the tree has the `node` that has it (`tree.children[1]`): read `errors[].node` and `issues.new[].node` and fix those nodes; read the `warnings` (`touch-target-small`, `touch-target-overlap`); `render_container` with the same batch, in each drawing mode the library declares (the axes of its `tokens`), and look at the image; go through the checklist. After the third round, propose with what is still open, listed in the rationale.
+7. **States.** When the screen shows data, build its empty, loading and error states, each a container named `<Screen> — <state>` created with `variantOf` (see "Linking variants") and filled with its own `create_tree`, or say in the rationale why the screen needs none. To start from the main screen, `get_tree` with its container (or the batch's `operations` and `ref` = its `$alias`) returns the tree as the `create_tree` entry that creates it again: copy it, change the nodes that differ and create it in the new state's container; read `omitted` first, because what it lists is not in the copy.
 8. **Propose with a rationale.** `propose_changes` with a `title` and, in `description`, the structure chosen and why, the assumptions, the choices that were not obvious, what the checks found and what was kept and why, what was not converted from the reference and what the library lacked, which values were inferred and from where (their `source`), and the ids of the design rules that shaped the screen (`spacing.proximity`, `lib.list-gap`); `thread` when the request came from a conversation. Then wait for the review (`get_proposal`, `get_proposal_review`) and fix the same proposal with `revise_proposal`.
 
 **Design checklist (version 1).** The rules come from `get_design_guidance`, each with an id you can cite in the rationale; this list stays as the short form for a server that lacks the tool.
@@ -635,76 +637,48 @@ To build a screen from a written request or a reference image, use the library t
     "name": "Team",
     "width": 360,
     "height": 800,
-    "background": {
-      "$token": "surface"
-    }
+    "background": { "$token": "surface" }
   },
   {
-    "op": "create_marking",
-    "as": "$t_screen",
+    "op": "create_tree",
     "container": "$team",
-    "annotation": {
-      "type": "ui/screen"
+    "tree": {
+      "type": "ui/screen",
+      "children": [
+        { "type": "ui/app-bar", "values": { "title": "Team" } },
+        {
+          "type": "ui/column",
+          "children": [
+            { "type": "ui/search-field", "values": { "placeholder": "Search members" } },
+            {
+              "type": "ui/list-item",
+              "values": {
+                "title": "Amara Okafor",
+                "subtitle": "Owner",
+                "trailing": "chevron"
+              }
+            },
+            {
+              "type": "ui/list-item",
+              "values": {
+                "title": "Jonas Berg",
+                "subtitle": "Designer",
+                "trailing": "chevron"
+              }
+            },
+            {
+              "type": "ui/list-item",
+              "values": {
+                "title": "Lucia Torres",
+                "subtitle": "Engineer",
+                "trailing": "chevron"
+              }
+            },
+            { "type": "ui/button", "values": { "label": "Invite member" } }
+          ]
+        }
+      ]
     }
-  },
-  {
-    "op": "create_marking",
-    "as": "$t_bar",
-    "annotation": {
-      "type": "ui/app-bar",
-      "values": {
-        "title": "Team"
-      }
-    },
-    "inside": "$t_screen",
-    "slot": "top"
-  },
-  {
-    "op": "create_marking",
-    "as": "$t_search",
-    "annotation": {
-      "type": "ui/search-field",
-      "values": {
-        "placeholder": "Search members"
-      }
-    },
-    "inside": "$t_screen",
-    "slot": "content"
-  },
-  {
-    "op": "create_marking",
-    "as": "$t_list",
-    "annotation": {
-      "type": "ui/list"
-    },
-    "inside": "$t_screen",
-    "slot": "content"
-  },
-  {
-    "op": "create_marking",
-    "as": "$t_row0",
-    "annotation": {
-      "type": "ui/list-item",
-      "values": {
-        "title": "Amara Okafor",
-        "subtitle": "Owner",
-        "trailing": "chevron"
-      }
-    },
-    "inside": "$t_list"
-  },
-  {
-    "op": "create_marking",
-    "as": "$t_invite",
-    "annotation": {
-      "type": "ui/button",
-      "values": {
-        "label": "Invite member",
-        "variant": "primary"
-      }
-    },
-    "inside": "$t_screen",
-    "slot": "content"
   },
   {
     "op": "add_container",
@@ -712,43 +686,25 @@ To build a screen from a written request or a reference image, use the library t
     "name": "Team \u2014 empty",
     "width": 360,
     "height": 800,
-    "background": {
-      "$token": "surface"
-    },
+    "background": { "$token": "surface" },
     "variantOf": "$team"
   },
   {
-    "op": "create_marking",
-    "as": "$e_screen",
+    "op": "create_tree",
     "container": "$empty",
-    "annotation": {
-      "type": "ui/screen"
+    "tree": {
+      "type": "ui/screen",
+      "children": [
+        { "type": "ui/app-bar", "values": { "title": "Team" } },
+        {
+          "type": "ui/empty-state",
+          "values": {
+            "title": "No members yet",
+            "message": "Invite people to start working together."
+          }
+        }
+      ]
     }
-  },
-  {
-    "op": "create_marking",
-    "as": "$e_bar",
-    "annotation": {
-      "type": "ui/app-bar",
-      "values": {
-        "title": "Team"
-      }
-    },
-    "inside": "$e_screen",
-    "slot": "top"
-  },
-  {
-    "op": "create_marking",
-    "as": "$e_empty",
-    "annotation": {
-      "type": "ui/empty-state",
-      "values": {
-        "title": "No members yet",
-        "message": "Invite people to start working together."
-      }
-    },
-    "inside": "$e_screen",
-    "slot": "content"
   }
 ]
 ```
@@ -1671,6 +1627,7 @@ Concurrent writing of a conversation uses the usual `revision-conflict` (call ag
 ## Best practices
 
 - Prefer `list_markings` with filters over opening marking by marking; use `incomplete: true` to find what is left to fill in.
+- Build a screen with one `create_tree`, not a list of `create_marking`: it is checked as a whole, reports every problem with its `node`, and needs no rectangle. Read a screen back with `get_tree` to change it or to make a state of it.
 - The responses are compact on purpose. For a large project, paginate instead of asking for everything.
 - To see a marking, use `get_marking_image`: the tool already crops from the original file, with the same pixels as the `rect`. A small `padding` (10 to 40 px) gives context; `mode: "context"` shows the marking's place in the container. Start with the default `maxSize`: larger images spend more of your context.
 - Do not edit the `mapping.json`, the `specs/` folder (derived copies of the specializations) nor the `proposals/` files by hand: propose through the batch (`propose_changes`). The rules (child containment, lock, references) live in the model, and an outside edit can leave the project invalid. The user's decision (accept, reject, notes) is theirs: you only read it (`get_proposal`, `get_proposal_review`).
