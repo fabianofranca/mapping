@@ -52,6 +52,8 @@ const ALLOWLIST = [
   'src/app/historyView.ts',
   // `mapping://` references and crops point to the real project.
   'src/app/itemClipboard.ts',
+  // Paste and duplicate (CP5): act on the real project; refused in the review and in View.
+  'src/app/itemPaste.ts',
   // "Export image…" crops the real image of the committed project, like `copyCrop`; a marking only in the proposal gets the `notInProject` reason.
   'src/app/imageExport.ts',
   // `ExportImageItem` reads the committed project for the enabled state of "Export image…" (same rule as `exportMarkingsImage`).
