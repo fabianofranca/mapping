@@ -2,6 +2,7 @@ import type { SpecComponents } from './componentCatalog';
 import { createDrawingCache, type ComponentDrawing } from './componentDrawings';
 import { drawingValues } from './componentValues';
 import { resolveBackground } from './containerBackground';
+import { specContainerClasses } from './containerClasses';
 import { effectiveDensity } from './density';
 import { effectiveDirection } from './direction';
 import { applyFormatExample, type FormatExampleInput } from './formatChecks';
@@ -262,12 +263,14 @@ function screenOf(
   order: number,
   drawn: Drawn,
   density: number,
+  specId: string,
 ): Screen {
   const background =
     container.background === null
       ? '#FFFFFF'
       : resolveBackground(project, container.background);
   const direction = effectiveDirection(project, container.id);
+  const classes = specContainerClasses(project, container.id, specId);
   return {
     id: `s${order}`,
     name: container.name ?? `Container ${order}`,
@@ -275,6 +278,7 @@ function screenOf(
     height: container.height / density,
     background,
     ...(direction === 'rtl' ? { direction } : {}),
+    ...(Object.keys(classes).length === 0 ? {} : { classes }),
     instances: drawn.instances,
   };
 }
@@ -282,6 +286,7 @@ function screenOf(
 function screensOf(
   project: Project,
   drawings: ReadonlyMap<string, ComponentDrawing>,
+  specId: string,
 ): { readonly screens: Screen[]; readonly warnings: string[] } {
   const screens: Screen[] = [];
   const warnings: string[] = [];
@@ -291,7 +296,9 @@ function screensOf(
     if (own === undefined) continue;
     const density = effectiveDensity(project, container.id);
     const drawn = instancesOf(project, own, drawings, density);
-    screens.push(screenOf(project, container, screens.length + 1, drawn, density));
+    screens.push(
+      screenOf(project, container, screens.length + 1, drawn, density, specId),
+    );
     warnings.push(...drawn.warnings);
   }
   return { screens, warnings };
@@ -339,7 +346,7 @@ async function build(
     options.measure,
     0,
   );
-  const { screens, warnings } = screensOf(applied.project, drawings);
+  const { screens, warnings } = screensOf(applied.project, drawings, library.specId);
   if (screens.length === 0) {
     return failed(
       'nothing-to-draw',

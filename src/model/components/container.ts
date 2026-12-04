@@ -1,5 +1,7 @@
 import type { ComponentFile, FieldValues } from './componentFormat';
+import { computedClassOf, type SpecContainerClassSet } from '../containerClasses';
 import { CONTAINER_PREFIX, isContainerFieldName } from './expressions';
+import type { Screen } from './screen';
 
 // The container in the component engine (stage #1901, CX4, decisions 17 and 18): the `$container.*`
 // pseudo-fields that the instance receives, and whether a component reads them (the drawing cache
@@ -15,6 +17,47 @@ export interface InstanceContainer {
   readonly width?: number;
   readonly height?: number;
   readonly classes: Readonly<Record<string, string>>;
+}
+
+/**
+ * A screen is its own container (stage #2473, decisions 1 and 2): its size is already in component units, and
+ * its classes are `screen.classes`. Every drawing of a screen reads the container here; nothing else builds it.
+ */
+export function screenContainer(
+  screen: Pick<Screen, 'width' | 'height' | 'classes'>,
+): InstanceContainer {
+  return { width: screen.width, height: screen.height, classes: screen.classes ?? {} };
+}
+
+/**
+ * The classes a screen of `width` x `height` units has in the sets a library declares (decision 3): a computed
+ * set (`by`) takes its class from the axis, a chosen set takes `chosen[set.id]` only when that class is
+ * declared in the set. An undeclared set or class is dropped without a warning.
+ */
+export function screenClasses(
+  sets: readonly SpecContainerClassSet[],
+  width: number,
+  height: number,
+  chosen: Readonly<Record<string, string>> | undefined,
+): Record<string, string> {
+  const result: Record<string, string> = {};
+  for (const set of sets) {
+    const id =
+      set.by === undefined
+        ? chosenClass(set, chosen?.[set.id])
+        : computedClassOf(set, set.by === 'height' ? height : width)?.id;
+    if (id !== undefined) result[set.id] = id;
+  }
+  return result;
+}
+
+function chosenClass(
+  set: SpecContainerClassSet,
+  classId: string | undefined,
+): string | undefined {
+  return classId !== undefined && set.classes.some((c) => c.id === classId)
+    ? classId
+    : undefined;
 }
 
 /**

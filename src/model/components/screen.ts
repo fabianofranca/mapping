@@ -41,6 +41,11 @@ export interface Screen {
    * instantiating the inside of each component.
    */
   readonly direction?: Direction;
+  /**
+   * The classes the screen has as a container (`$container.<set>`, stage #2473): set id → class id. Written only
+   * when non-empty; a ready-made screen is drawn with these as given (they are not re-resolved against a library).
+   */
+  readonly classes?: Readonly<Record<string, string>>;
   readonly instances: readonly Instance[];
 }
 
@@ -285,7 +290,16 @@ function roundBox(box: Box): Box {
 
 /** Screen serialization (the lab's `*.screen.json` file). */
 export function serializeScreen(screen: Screen): string {
-  return JSON.stringify({ format: SCREEN_FORMAT, formatVersion: 1, ...screen }, null, 2);
+  const { classes, ...rest } = screen;
+  const withClasses =
+    classes !== undefined && Object.keys(classes).length > 0
+      ? { ...rest, classes }
+      : rest;
+  return JSON.stringify(
+    { format: SCREEN_FORMAT, formatVersion: 1, ...withClasses },
+    null,
+    2,
+  );
 }
 
 function isCell(v: unknown): v is string | number | null {
@@ -396,6 +410,16 @@ export function parseScreen(input: unknown): Screen {
     background: typeof r.background === 'string' ? r.background : '#FFFFFF',
     // Only `rtl` becomes a key (absent = `ltr`); an invalid value is ignored, like `name`/`background`.
     ...(r.direction === 'rtl' ? { direction: 'rtl' as const } : {}),
+    ...classesKey(r.classes),
     instances,
   };
+}
+
+/** `classes`: only string → string entries (anything else is ignored, like `direction`); a key only when non-empty. */
+function classesKey(raw: unknown): { classes?: Record<string, string> } {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return {};
+  const entries = Object.entries(raw).filter(
+    (entry): entry is [string, string] => typeof entry[1] === 'string',
+  );
+  return entries.length === 0 ? {} : { classes: Object.fromEntries(entries) };
 }
