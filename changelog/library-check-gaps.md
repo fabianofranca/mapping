@@ -10,6 +10,7 @@
 
 - The `sources` messages `only allowed in a system declared in origins`, `required in a system declared in origins` and `required in a system that is not in origins` now carry their catalog codes, so a v15 specification validated in pt-BR reads them in Portuguese.
 - The Help glossary's `ignore` term says where `ignore` is valid (a type source, next to `signature`, a `code` entry, a `variants` case) and that `validate_library` checks the names; the `warning` term of the library validation lists it.
+- **Test script rows R25.86, R67.3, R67.9 and R67.10 fixed** (stage #2405, fix CL1): R25.86 checks the green box in `he2.png` only (the `hb.png` crop ends above it); R67.3 and R67.10 pick the markings by their rect, since the batch gives them no `name`; R67.9 names the Playground's image (`.catalog-playground-stage img.catalog-image`), because the page's first `img.catalog-image` is the Gallery's and does not follow **State**. A test (unit and Chromium) keeps the Playground redrawing the List item and the Radio on each **State** change; no `src/` change.
 
 ## Alterado
 
