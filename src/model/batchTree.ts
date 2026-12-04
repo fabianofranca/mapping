@@ -546,15 +546,21 @@ export function* createBatchTreeSteps(
   }
   const nodes = checked.nodes;
   const progress: Progress = { project: p, made: new Map(), problems: [], defined: [] };
-  for (let index = 0; index < nodes.length; index++) {
-    createNode(ctx, args, nodes, index, progress);
-    yield { node: nodes[index]!.path, done: index + 1, total: nodes.length };
+  let kept = false;
+  try {
+    for (let index = 0; index < nodes.length; index++) {
+      createNode(ctx, args, nodes, index, progress);
+      yield { node: nodes[index]!.path, done: index + 1, total: nodes.length };
+    }
+    if (progress.problems.length > 0) {
+      return { ok: false, project: p, ...capProblems(progress.problems) };
+    }
+    kept = true;
+    return { ok: true, project: progress.project, created: withStoredMarkings(progress) };
+  } finally {
+    // Any exit but success (a problem, a cancel that stops the generator, an unexpected throw) takes the aliases back.
+    if (!kept) for (const alias of progress.defined) ctx.aliases.forget(alias);
   }
-  if (progress.problems.length > 0) {
-    for (const alias of progress.defined) ctx.aliases.forget(alias);
-    return { ok: false, project: p, ...capProblems(progress.problems) };
-  }
-  return { ok: true, project: progress.project, created: withStoredMarkings(progress) };
 }
 
 /** `createBatchTreeSteps` run to its end. */

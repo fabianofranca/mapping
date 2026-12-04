@@ -591,22 +591,21 @@ describe('MCP batch at scale', () => {
     // Stage #3590, decision 14: the tree is not slower than the list of creations it replaces (it is meant to be faster).
     budgetIt(
       'a create_tree of 1,000 nodes takes at most 2× its list of 1,000 create_marking operations',
-      OPTIONS,
+      { ...OPTIONS, timeout: 1_500_000 },
       async () => {
         const root = mkdtempSync(join(tmpdir(), 'mapping-treelist-'));
         roots.push(root);
         const loaded = await loadMaterializedLarge(root, 400);
         const asTree = treeBatch(1000);
         const asList = listBatch(1000);
-        await operationsMs(loaded, asList, 1000); // warm-up
-        await operationsMs(loaded, asTree, 1000);
+        // The list lays out the Box's whole tree after every creation (bug #3596): ~4 minutes for 1,000 of them, so it
+        // runs once (a tree is meant to be 20× faster, a repeat would not narrow a ratio of 0.05); the tree runs a few
+        // times and its median is the number.
+        await operationsMs(loaded, asTree, 1000); // warm-up
         const treeTimes: number[] = [];
-        const listTimes: number[] = [];
-        // Interleaved rounds, so both see the same heap and cache state.
-        for (let i = 0; i < 5; i++) {
-          listTimes.push(await operationsMs(loaded, asList, 1000));
+        for (let i = 0; i < 3; i++)
           treeTimes.push(await operationsMs(loaded, asTree, 1000));
-        }
+        const listTimes = [await operationsMs(loaded, asList, 1000)];
         const [treeMs, listMs] = [median(treeTimes), median(listTimes)];
         const ratio = treeMs / listMs;
         console.info(
