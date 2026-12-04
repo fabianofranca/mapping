@@ -821,7 +821,7 @@ function systemDrawing(
   const result = screenFromSource(
     nodeProbeLibrary(catalog.library, origin),
     { node: example.json },
-    { system: origin.system, measure },
+    { system: origin.system, measure, container: 'none' },
   );
   const warnings: ModelMessage[] = result.messages.map(withoutNodePrefixMessage);
   if (result.error !== undefined) {

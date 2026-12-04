@@ -1,5 +1,6 @@
 import type { ComponentFile, FieldValues } from './componentFormat';
 import { CONTAINER_PREFIX, isContainerFieldName } from './expressions';
+import type { Screen } from './screen';
 
 // The container in the component engine (stage #1901, CX4, decisions 17 and 18): the `$container.*`
 // pseudo-fields that the instance receives, and whether a component reads them (the drawing cache
@@ -15,6 +16,73 @@ export interface InstanceContainer {
   readonly width?: number;
   readonly height?: number;
   readonly classes: Readonly<Record<string, string>>;
+}
+
+/**
+ * A container class set as the screen path reads it: the shape of `ContainerClassSet` (`containerClasses.ts`),
+ * declared here so the viewer's declarations do not reach the project modules (and their `zod` import).
+ */
+export interface ContainerClassSet {
+  readonly id: string;
+  readonly name: string;
+  readonly by?: 'width' | 'height';
+  readonly classes: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly below?: number;
+  }[];
+}
+
+/**
+ * A screen is its own container (stage #2473, decisions 1 and 2): its size is already in component units, and
+ * its classes are `screen.classes`. Every drawing of a screen reads the container here; nothing else builds it.
+ */
+export function screenContainer(
+  screen: Pick<Screen, 'width' | 'height' | 'classes'>,
+): InstanceContainer {
+  return { width: screen.width, height: screen.height, classes: screen.classes ?? {} };
+}
+
+/**
+ * The classes a screen of `width` x `height` units has in the sets a library declares (decision 3): a computed
+ * set (`by`) takes its class from the axis, a chosen set takes `chosen[set.id]` only when that class is
+ * declared in the set. An undeclared set or class is dropped without a warning.
+ */
+export function screenClasses(
+  sets: readonly ContainerClassSet[],
+  width: number,
+  height: number,
+  chosen: Readonly<Record<string, string>> | undefined,
+): Record<string, string> {
+  const result: Record<string, string> = {};
+  for (const set of sets) {
+    const id =
+      set.by === undefined
+        ? chosenClass(set, chosen?.[set.id])
+        : computedClassId(set, set.by === 'height' ? height : width);
+    if (id !== undefined) result[set.id] = id;
+  }
+  return result;
+}
+
+/**
+ * The class of a computed set for a size in units: what `computedClassOf` (`containerClasses.ts`) gives, written here so
+ * the engine does not import the project modules (a cycle through `instantiate`).
+ */
+function computedClassId(set: ContainerClassSet, units: number): string | undefined {
+  return (
+    set.classes.find((c) => c.below !== undefined && c.below > units) ??
+    set.classes.at(-1)
+  )?.id;
+}
+
+function chosenClass(
+  set: ContainerClassSet,
+  classId: string | undefined,
+): string | undefined {
+  return classId !== undefined && set.classes.some((c) => c.id === classId)
+    ? classId
+    : undefined;
 }
 
 /**
