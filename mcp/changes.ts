@@ -126,6 +126,12 @@ function createdPlace(
   return {};
 }
 
+const NAMED_KINDS = ['layer', 'page', 'perspective', 'style', 'iconPack'] as const;
+
+/** A created kind that has no reference: it is known by its id and name. */
+const isNamedKind = (kind: string): kind is (typeof NAMED_KINDS)[number] =>
+  (NAMED_KINDS as readonly string[]).includes(kind);
+
 /** References of the created items, with the alias of each one and the place of markings and containers. */
 export function createdRefs(refs: Refs, result: BatchResult): Record<string, unknown>[] {
   const index = projectIndex(refs.project);
@@ -151,30 +157,10 @@ export function createdRefs(refs: Refs, result: BatchResult): Record<string, unk
         ...(item.alias ? { alias: item.alias } : {}),
         ...(item.node === undefined ? {} : { node: item.node }),
       };
-      if (item.kind === 'layer') {
-        const layer = index.layers.get(item.id)!;
-        return { ...base, kind: 'layer', id: layer.id, name: layer.name };
-      }
-      if (item.kind === 'page') {
-        const page = refs.project.pages.find((g) => g.id === item.id)!;
-        return { ...base, kind: 'page', id: page.id, name: page.name };
-      }
-      if (item.kind === 'style') {
-        const made = index.styles.get(item.id)!;
-        return { ...base, kind: 'style', id: made.id, name: made.name };
-      }
-      if (item.kind === 'perspective') {
-        const perspective = refs.project.perspectives.find((x) => x.id === item.id)!;
-        return {
-          ...base,
-          kind: 'perspective',
-          id: perspective.id,
-          name: perspective.name,
-        };
-      }
-      if (item.kind === 'iconPack') {
-        const pack = (refs.project.iconPacks ?? []).find((x) => x.id === item.id)!;
-        return { ...base, kind: 'iconPack', id: pack.id, name: pack.name };
+      if (isNamedKind(item.kind)) {
+        // Layers, pages, perspectives, styles and icon packs: the id and the name, no reference.
+        const named = byKind[item.kind].get(item.id)!;
+        return { ...base, kind: item.kind, id: named.id, name: named.name };
       }
       const kind = item.kind;
       const isArrow = index.arrows.has(item.id);

@@ -36,7 +36,7 @@ const styleRef = z
 
 /** `style` of the typed annotation of `create_marking` and `create_annotation`. */
 const annotationStyle = styleRef.describe(
-  "Type style the new annotation uses: its id or the alias `$name` of a `create_style` earlier in the batch. It applies after the annotation has its values: a linked field the style sets starts empty and follows the style (so it wins over the same field in `values`), a copied field the style sets is written unless `values` gives it. A style of another type fails with `style-type-mismatch`, an unknown one with `unknown-style`.",
+  'Type style the new annotation uses: its id or the alias `$name` of a `create_style` earlier in the batch. It applies after the annotation has its values: a linked field the style sets starts empty and follows the style (so it wins over the same field in `values`), a copied field the style sets is written unless `values` gives it. A style of another type fails with `style-type-mismatch`, an unknown one with `unknown-style`.',
 );
 
 const layer = z
@@ -444,11 +444,15 @@ export const operationSchema = z.discriminatedUnion('op', [
     mirror: z
       .boolean()
       .optional()
-      .describe('Mark the `svg` icons to flip horizontally in `rtl`, as in `import_icons`.'),
+      .describe(
+        'Mark the `svg` icons to flip horizontally in `rtl`, as in `import_icons`.',
+      ),
     ignoreFilters: z
       .boolean()
       .optional()
-      .describe('Drop the `filter` of the `svg` files with a warning, as in `import_icons`.'),
+      .describe(
+        'Drop the `filter` of the `svg` files with a warning, as in `import_icons`.',
+      ),
   }),
   z.object({
     op: z.literal('update_icon_pack'),
@@ -474,11 +478,15 @@ export const operationSchema = z.discriminatedUnion('op', [
     mirror: z
       .boolean()
       .optional()
-      .describe('Mark the `svg` icons to flip horizontally in `rtl`, as in `import_icons`.'),
+      .describe(
+        'Mark the `svg` icons to flip horizontally in `rtl`, as in `import_icons`.',
+      ),
     ignoreFilters: z
       .boolean()
       .optional()
-      .describe('Drop the `filter` of the `svg` files with a warning, as in `import_icons`.'),
+      .describe(
+        'Drop the `filter` of the `svg` files with a warning, as in `import_icons`.',
+      ),
     remove: z
       .array(z.string())
       .optional()
@@ -581,7 +589,7 @@ export const operationSchema = z.discriminatedUnion('op', [
     values: values
       .optional()
       .describe(
-        'What the style sets, by field `key` of the type (only the type\'s own fields; a `ref` field fails with `style-ref-field`, a key that is not a field with `unknown-field`, a value the field refuses with `invalid-value`). An empty value is not kept. Absent: the style sets nothing yet. A linked field (`enum`, `number`, `color`, `icon`, or `appearance: true`) of an annotation that uses the style follows it until the annotation stores a value of its own.',
+        "What the style sets, by field `key` of the type (only the type's own fields; a `ref` field fails with `style-ref-field`, a key that is not a field with `unknown-field`, a value the field refuses with `invalid-value`). An empty value is not kept. Absent: the style sets nothing yet. A linked field (`enum`, `number`, `color`, `icon`, or `appearance: true`) of an annotation that uses the style follows it until the annotation stores a value of its own.",
       ),
   }),
   z.object({
@@ -1099,7 +1107,7 @@ export const operationSchema = z.discriminatedUnion('op', [
       .nullable()
       .optional()
       .describe(
-        'Type style: its id or the alias `$name` of a `create_style` earlier in the batch applies it (the linked fields it sets are cleared so the annotation follows it, a copied field it sets is written where the annotation has none; one that already used another style leaves it first); `null` detaches (the style\'s linked values are written into the annotation\'s empty fields, so its look does not change); absent leaves the style as it is. With `values` in the same step the values apply first and the style change after, so a linked field the new style sets ends up following the style. A style of another type fails with `style-type-mismatch`, an unknown one with `unknown-style`, an untyped annotation with `not-typed`.',
+        "Type style: its id or the alias `$name` of a `create_style` earlier in the batch applies it (the linked fields it sets are cleared so the annotation follows it, a copied field it sets is written where the annotation has none; one that already used another style leaves it first); `null` detaches (the style's linked values are written into the annotation's empty fields, so its look does not change); absent leaves the style as it is. With `values` in the same step the values apply first and the style change after, so a linked field the new style sets ends up following the style. A style of another type fails with `style-type-mismatch`, an unknown one with `unknown-style`, an untyped annotation with `not-typed`.",
       ),
     owner,
     role: z

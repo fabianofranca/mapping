@@ -19,12 +19,7 @@ import {
 import { parseIconsText, type IconSet } from '../../src/model/components/icons';
 import { NOW } from '../model/fixtures';
 import { projectWithLayer } from '../support/projectWithLayer';
-import {
-  ok,
-  propose as proposeWith,
-  readProject,
-  readProposal,
-} from './proposalSupport';
+import { ok, propose as proposeWith, readProject, readProposal } from './proposalSupport';
 import { connect, type Connection } from './workspace';
 
 // TS6 (#4147, decision 26): `create_icon_pack`, `update_icon_pack` and `delete_icon_pack` in the batch. A pack is
@@ -70,7 +65,11 @@ function fresh(existing: Record<string, string> = {}): string {
   let p: Project = projectWithLayer({
     name,
     now: NOW,
-    firstLayer: { id: 'cccccccc-0000-4000-8000-000000000001', name: 'L', color: '#D32F2F' },
+    firstLayer: {
+      id: 'cccccccc-0000-4000-8000-000000000001',
+      name: 'L',
+      color: '#D32F2F',
+    },
   });
   for (const [id, packName] of Object.entries(existing)) {
     p = createIconPack(p, { id, name: packName, icons: brandSet });
@@ -134,8 +133,18 @@ describe('create_icon_pack', () => {
     const result = await plan(project, [
       { op: 'create_icon_pack', id: 'one', name: 'One', svg: 'one.svg' },
       { op: 'create_icon_pack', id: 'scr', name: 'Scr', svg: 'svgs/icon-shapes.svg' },
-      { op: 'create_icon_pack', id: 'fromroot', name: 'FromRoot', file: 'sets/brand.json' },
-      { op: 'create_icon_pack', id: 'fromscratch', name: 'FromScratch', file: 'brand.json' },
+      {
+        op: 'create_icon_pack',
+        id: 'fromroot',
+        name: 'FromRoot',
+        file: 'sets/brand.json',
+      },
+      {
+        op: 'create_icon_pack',
+        id: 'fromscratch',
+        name: 'FromScratch',
+        file: 'brand.json',
+      },
     ]);
     expect(result.errors ?? []).toEqual([]);
     expect(result.valid).toBe(true);
@@ -155,7 +164,7 @@ describe('create_icon_pack', () => {
         op: 'create_icon_pack',
         id: 'both',
         name: 'Both',
-        svg: 'one.svg',
+        svg: 'svgs/icon-flag.svg',
         file: 'merge/clash.json',
       },
     ]);
@@ -235,7 +244,9 @@ describe('propose_changes with an icon pack', () => {
     ]);
     const file = packFile(project, proposed.proposal.id, 'brand');
     expect(iconNames(file)).toEqual(['icon-flag', 'icon-stroked']);
-    expect(proposed.files).toMatchObject({ iconPacks: [expect.stringContaining('brand')] });
+    expect(proposed.files).toMatchObject({
+      iconPacks: [expect.stringContaining('brand')],
+    });
     const stored = readProposal(dirOf(project), proposed.proposal.id);
     expect(
       stored.changes.some((c) => c.entity === 'iconPack' && c.kind === 'create'),
@@ -317,13 +328,19 @@ describe('update_icon_pack', () => {
   it('adds and replaces icons from `svg`, and removes icons by name', async () => {
     const project = fresh(brand);
     const proposed = await propose(project, [
-      { op: 'update_icon_pack', pack: 'brand', svg: 'one.svg', remove: ['star'] },
+      {
+        op: 'update_icon_pack',
+        pack: 'brand',
+        svg: 'svgs/icon-flag.svg',
+        remove: ['star'],
+      },
     ]);
     const stored = readProposal(dirOf(project), proposed.proposal.id);
-    const change = stored.changes.find((c) => c.entity === 'iconPack');
-    expect(change).toBeDefined();
-    const to = change?.to as { icons?: { icons?: Record<string, unknown> } } | null;
-    expect(Object.keys(to?.icons?.icons ?? {}).sort()).toEqual(['home', 'icon-flag']);
+    const fields = stored.changes
+      .filter((c) => c.entity === 'iconPack')
+      .map((c) => `${c.kind}:${c.field}`)
+      .sort();
+    expect(fields).toEqual(['update:icons.icon-flag', 'update:icons.star']);
   });
 
   it('refuses an unknown pack: unknown-icon-pack', async () => {

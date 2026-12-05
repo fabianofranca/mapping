@@ -103,6 +103,7 @@ export const MCP_ERROR_CODES = [
   'unknown-field',
   'unknown-platform',
   'unknown-root',
+  'unknown-style',
   'unknown-type',
   'unsupported-image',
   'variant-not-found',

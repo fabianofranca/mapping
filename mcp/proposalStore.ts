@@ -840,7 +840,8 @@ async function writeRevisionIconPacks(
       if (!existed) created.push(relative);
     }
   } catch (error) {
-    for (const relative of created) await rm(join(location.dir, relative), { force: true });
+    for (const relative of created)
+      await rm(join(location.dir, relative), { force: true });
     throw error;
   }
   return created;
@@ -918,7 +919,12 @@ export async function reviseStored<R>(
     await trackWrite(async () => {
       const written = await writeRevisionImages(roots, location, next, plan.images);
       written.push(
-        ...(await writeRevisionIconPacks(roots, location, next, plan.iconPacks ?? new Map())),
+        ...(await writeRevisionIconPacks(
+          roots,
+          location,
+          next,
+          plan.iconPacks ?? new Map(),
+        )),
       );
       try {
         await writeFileAtomic(read.real, serializeProposal(next));

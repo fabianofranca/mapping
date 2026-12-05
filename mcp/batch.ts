@@ -2746,12 +2746,12 @@ class Batch {
       createBatchMarking(this.markingContext(rowAliases), p, op),
     );
     const { marking: created, typeRef, notes } = made;
-    const styled = this.withStyle(made.project, made.annotationId, op.annotation?.style);
+    const styled = this.withStyle(made.project, made.annotationId, op.annotation);
     const { project } = styled;
     const label = this.createdMarkingLabel(p, project, created, made.componentName);
     const tail = `${op.rect === undefined ? ', initial size of the component' : ''}${
       op.source ? `, ${sourceLabel(toSource(op.source))}` : ''
-    })${typeRef ? ` with the annotation ${typeRef.specId}/${typeRef.typeId}` : ''}${styled.change ? ` and ${styled.change}` : ''}`;
+    })${typeRef ? ` with the annotation ${typeRef.specId}/${typeRef.typeId}` : ''}${styled.tail}`;
     // A child of a slot cites only its size, read once the batch is laid out (stage #3596, decision 2): its position
     // depends on the siblings the layout has not placed yet, and reading it here would lay out the target's whole tree.
     const slotLine = (size: Size) =>
@@ -2844,12 +2844,13 @@ class Batch {
   private withStyle(
     p: Project,
     annotationId: string | null | undefined,
-    style: string | null | undefined,
-  ): { project: Project; change: string } {
-    if (!annotationId) {
-      return { project: p, change: '' };
+    arg: { readonly style?: string | null | undefined } | undefined,
+  ): { project: Project; change: string; tail: string } {
+    if (!annotationId || arg?.style === undefined) {
+      return { project: p, change: '', tail: '' };
     }
-    return withAnnotationStyle(p, annotationId, style, this.styleContext(p));
+    const styled = withAnnotationStyle(p, annotationId, arg.style, this.styleContext(p));
+    return { ...styled, tail: ` and ${styled.change}` };
   }
 
   private createAnnotation(op: Extract<Operation, { op: 'create_annotation' }>): Step {
@@ -2859,7 +2860,7 @@ class Batch {
       ownerId,
       rowAliases,
     } = this.rules(() => createBatchAnnotation(this.annotationRefs(), this.p, op));
-    const styled = this.withStyle(built, id, op.style);
+    const styled = this.withStyle(built, id, op);
     const { project } = styled;
     const ownerAnnotation = ownerId
       ? projectIndex(project).annotations.get(ownerId)
@@ -2882,10 +2883,12 @@ class Batch {
 
   private updateAnnotation(op: Extract<Operation, { op: 'update_annotation' }>): Step {
     const label = this.annotationLabel(this.p, this.item(op.annotation, 'a'));
-    const made = this.rules(() => updateBatchAnnotation(this.annotationRefs(), this.p, op));
+    const made = this.rules(() =>
+      updateBatchAnnotation(this.annotationRefs(), this.p, op),
+    );
     const { changes, rowAliases, roleCleared } = made;
     // The values of the step are in the project already: the style applies after them (see `style` in update_annotation).
-    const styled = this.withStyle(made.project, made.annotationId, op.style);
+    const styled = this.withStyle(made.project, made.annotationId, op);
     const { project } = styled;
     if (styled.change) changes.push(styled.change);
     return {
