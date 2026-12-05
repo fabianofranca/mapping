@@ -183,7 +183,7 @@ import {
   type FontReader,
 } from './previewFonts';
 import { prepareImage } from './imagePrepare';
-import { isBlindOperation } from './batchLayoutFlush';
+import { isBlindOperation, isPlainCreation } from './batchLayoutFlush';
 import { Refs } from './items';
 import { containersNamed } from './markingList';
 import { describeModelError, modelErrorMessage } from './modelErrors';
@@ -546,6 +546,8 @@ class Batch {
    * operations of the blind list, whose trees wait for the next flush (`layOutPending`).
    */
   private laidOut: Project;
+  /** Whether a marking of the project is anchored; `undefined` after an operation that may have changed it (`hasNoAnchoredMarking`). */
+  private anchored: boolean | undefined;
   /**
    * The catalog `laidOut` was laid out with (stage #3883, decision 5): the one loaded at the start, and `catalog` whenever a
    * flush sets `laidOut`. A flush passes it to the layout, so an `update_specialization` lays out only the trees of the
@@ -653,6 +655,7 @@ class Batch {
           await this.layOutPending();
         const projectBefore = this.p;
         const step = await this.apply(op);
+        if (!isPlainCreation(op)) this.anchored = undefined;
         this.checkRowAliases(step, [alias, secondAlias]);
         this.p = step.project;
         this.steps.push({ index, description: step.description });
@@ -783,8 +786,11 @@ class Batch {
    * without one is the rectangle a plain creation settles against already final (stage #3596, CS3).
    */
   private hasNoAnchoredMarking(): boolean {
-    // A scan, not the index: this runs before every creation, and a version's index is not built for it.
-    return !this.p.markings.some((m) => m.anchor != null);
+    // One scan after an operation that may have anchored a marking, not one per creation: a plain creation anchors none,
+    // so a run of them reads the answer of the scan before it. The scan is a pass over the list, not the index, which a
+    // version of the project does not build for it.
+    this.anchored ??= this.p.markings.some((m) => m.anchor != null);
+    return !this.anchored;
   }
 
   /**

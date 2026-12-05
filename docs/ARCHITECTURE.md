@@ -510,7 +510,7 @@ Applies to every image that enters through the app (file, camera, paste, drag an
   identity). Budgets (`tests/mcp/batchPerf.test.ts`, cap = 3× the measurement; stage #3596, CS3, measured locally):
   1,000 creations in 40 Boxes in a project of 10,000 markings ~6.3 s (cap 20 s; ~13 s before the stage); `plan_changes` of
   4,000 creations in 80 Boxes in a project of 2,500 markings ~27 s (cap 80 s; ~75 s before). **A creation inside a slot is
-  blind** (stage #3596, CS2): the batch does not lay out its target's tree after it; the step line cites only the child's
+  blind** (stage #3596, CS2, on the batch's blind list): the batch does not lay out its target's tree around it; the step line cites only the child's
   size and the "did not fit" warning is decided at the batch's end, from the laid-out project. It reads its slot's
   siblings once: the slot's scene (the probe of the component and the assignment of the children) is built without the
   children when only the boxes are read (`hasComponentSlot`), without the children's types when no slot lists what it

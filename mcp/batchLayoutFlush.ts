@@ -6,10 +6,9 @@ import type { Operation } from './operations';
 // `tests/mcp/batchLayoutParity.test.ts` that differs between the deferred and the per-operation layout takes that operation
 // (or that argument condition) off it.
 //
-// Off the list by the parity suite: `create_marking` with `inside` a marking that draws a component (a slot). The step's
-// description cites the rectangle the child was placed at (`x`, `y`), which depends on the laid-out geometry of the
-// slot's siblings, so only the per-operation layout reproduces that text. A creation `inside` an observation marking
-// stays blind (its rectangle comes from the parent's own, which the layout moves only when the parent is anchored).
+// A `create_marking` with `inside` a marking of either nature that has no `anchor` is blind too (stage #3596, CS2): the step's
+// line cites only the child's size and its "did not fit" warning is decided at the batch's end, from the laid-out project.
+// An anchored target is snapped again by the layout, so its rectangle may be pending: that creation still flushes first.
 //
 // A plain creation (a `rect` and nothing else that places it: no `inside`, `slot`, `anchor`, `near` or component annotation) is on
 // it while no marking of the project is anchored (stage #3596, CS3): it settles among the observation markings, whose
@@ -46,8 +45,9 @@ const BLIND_UPDATE_MARKING_KEYS: ReadonlySet<string> = new Set([
  * A creation with a `rect` and nothing else that places it (no `inside`, `slot`, `anchor`, `near` or component
  * annotation): an observation marking whose parent the hierarchy settle decides among the observation markings.
  */
-function isPlainCreation(op: Extract<Operation, { op: 'create_marking' }>): boolean {
+export function isPlainCreation(op: Operation): boolean {
   return (
+    op.op === 'create_marking' &&
     op.rect !== undefined &&
     op.inside === undefined &&
     op.slot === undefined &&

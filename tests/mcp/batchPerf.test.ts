@@ -739,78 +739,88 @@ describe('MCP batch at scale', () => {
   });
 
   // The 10,000-materialized project of the siblings fixture (50 containers of 200 materialized markings), written once.
-  describe('a project of 10,000 materialized markings', () => {
-    const root = mkdtempSync(join(tmpdir(), 'mapping-ten-k-'));
-    let loaded: LoadedProject;
-    beforeAll(async () => {
-      await writeSiblingsProject(root, 50);
-      const roots = new Roots([root]);
-      loaded = await loadProject(roots, await findProject(roots, 'siblings'));
-    }, 900_000);
-    afterAll(async () => {
-      rmSync(root, { recursive: true, force: true });
-    });
+  describe.skipIf(process.env.PERF_BUDGETS === 'off')(
+    'a project of 10,000 materialized markings',
+    () => {
+      let root = '';
+      let loaded: LoadedProject;
+      beforeAll(async () => {
+        root = mkdtempSync(join(tmpdir(), 'mapping-ten-k-'));
+        await writeSiblingsProject(root, 50);
+        const roots = new Roots([root]);
+        loaded = await loadProject(roots, await findProject(roots, 'siblings'));
+      }, 900_000);
+      afterAll(async () => {
+        if (root !== '') rmSync(root, { recursive: true, force: true });
+      });
 
-    /**
-     * `count` plain creations in a container the batch adds (empty in both projects), 8 × 8 on a 10 px pitch: the same
-     * batch runs on either project, so only what the project holds differs.
-     */
-    const plainCreations = (count: number) => [
-      { op: 'add_container', as: '$c', width: 1200, height: 900, background: '#FFFFFF' },
-      ...Array.from({ length: count }, (_, i) => ({
-        op: 'create_marking',
-        container: '$c',
-        rect: {
-          x: (i % 100) * 10 + 5,
-          y: 5 + Math.floor(i / 100) * 10,
-          width: 8,
-          height: 8,
+      /**
+       * `count` plain creations in a container the batch adds (empty in both projects), 8 × 8 on a 10 px pitch: the same
+       * batch runs on either project, so only what the project holds differs.
+       */
+      const plainCreations = (count: number) => [
+        {
+          op: 'add_container',
+          as: '$c',
+          width: 1200,
+          height: 900,
+          background: '#FFFFFF',
         },
-      })),
-    ];
+        ...Array.from({ length: count }, (_, i) => ({
+          op: 'create_marking',
+          container: '$c',
+          rect: {
+            x: (i % 100) * 10 + 5,
+            y: 5 + Math.floor(i / 100) * 10,
+            width: 8,
+            height: 8,
+          },
+        })),
+      ];
 
-    async function plainMs(project: LoadedProject): Promise<number> {
-      const start = performance.now();
-      const result = await runBatch(
-        project,
-        plainCreations(1000) as never,
-        BATCH_IO as never,
+      async function plainMs(project: LoadedProject): Promise<number> {
+        const start = performance.now();
+        const result = await runBatch(
+          project,
+          plainCreations(1000) as never,
+          BATCH_IO as never,
+        );
+        const ms = performance.now() - start;
+        expect(result.errors).toEqual([]);
+        expect(result.created.filter((c) => c.kind === 'm')).toHaveLength(1000);
+        return ms;
+      }
+
+      budgetIt(
+        '1,000 plain creations cost at most 2× the same batch in a project of 10,000 observation markings',
+        OPTIONS,
+        async () => {
+          const observation = {
+            project: buildLargeProject({ images: 400 }),
+            location: { name: 'grande' },
+          } as never as LoadedProject;
+          await plainMs(observation); // warm-up
+          await plainMs(loaded);
+          const materialized: number[] = [];
+          const plain: number[] = [];
+          for (let i = 0; i < 3; i++) {
+            plain.push(await plainMs(observation));
+            materialized.push(await plainMs(loaded));
+          }
+          const [m, o] = [median(materialized), median(plain)];
+          const ratio = m / o;
+          console.info(
+            `budget · 1,000 plain creations: 10,000 materialized ${m.toFixed(0)} ms · 10,000 observation ${o.toFixed(0)} ms · ratio ${ratio.toFixed(2)}× (cap ${PLAIN_MATERIALIZED_RATIO}×)`,
+          );
+          expectBelow(
+            ratio,
+            PLAIN_MATERIALIZED_RATIO,
+            'plain materialized/observation ratio (the value is a ratio, not ms)',
+          );
+        },
       );
-      const ms = performance.now() - start;
-      expect(result.errors).toEqual([]);
-      expect(result.created.filter((c) => c.kind === 'm')).toHaveLength(1000);
-      return ms;
-    }
-
-    budgetIt(
-      '1,000 plain creations cost at most 2× the same batch in a project of 10,000 observation markings',
-      OPTIONS,
-      async () => {
-        const observation = {
-          project: buildLargeProject({ images: 400 }),
-          location: { name: 'grande' },
-        } as never as LoadedProject;
-        await plainMs(observation); // warm-up
-        await plainMs(loaded);
-        const materialized: number[] = [];
-        const plain: number[] = [];
-        for (let i = 0; i < 3; i++) {
-          plain.push(await plainMs(observation));
-          materialized.push(await plainMs(loaded));
-        }
-        const [m, o] = [median(materialized), median(plain)];
-        const ratio = m / o;
-        console.info(
-          `budget · 1,000 plain creations: 10,000 materialized ${m.toFixed(0)} ms · 10,000 observation ${o.toFixed(0)} ms · ratio ${ratio.toFixed(2)}× (cap ${PLAIN_MATERIALIZED_RATIO}×)`,
-        );
-        expectBelow(
-          ratio,
-          PLAIN_MATERIALIZED_RATIO,
-          'plain materialized/observation ratio (the value is a ratio, not ms)',
-        );
-      },
-    );
-  });
+    },
+  );
 
   describe('render_container', () => {
     const roots: string[] = [];
