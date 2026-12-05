@@ -9,7 +9,7 @@ export const COLOR_GUIDE: TopicGuide = {
     'color.text-contrast': {
       why: 'Text that is too close in color to its background is hard or impossible to read for people with weak sight, and for anyone in bright light. The text needs a contrast of at least 4.5:1 against the surface it sits on. Large text is easier to read, so it needs at least 3:1; text is large from 24 units, or from 18.66 units when it is bold.',
       check:
-        'For each text, read its color token and the token of the surface it sits on (the card, the screen or the button), resolving both in the same theme, because the library has a light and a dark theme. Compute the contrast ratio of the two colors. Normal text must reach 4.5:1; text of 24 units or more, or 18.66 units or more in bold, must reach 3:1. Do this for both themes and fix the pair that fails, usually by taking the paired `on-` token (such as `on-surface` on `surface`).',
+        'For each text, read its color token and the token of the surface it sits on (the card, the screen or the button), resolving both in the same theme, because the library has a light and a dark theme. Compute the contrast ratio of the two colors. Normal text must reach 4.5:1; text of 24 units or more, or 18.66 units or more in bold, must reach 3:1. Do this for both themes and fix the pair that fails, usually by taking the paired `on-` token (such as `on-surface` on `surface`). The server checks this: `audit_container` reports it as `contrast-low`.',
       good: lines(
         'ui/card (surface-variant)',
         '  ui/text "Amara Okafor" (role body; on-surface on surface-variant, contrast 15.0:1)',
