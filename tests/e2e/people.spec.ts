@@ -157,12 +157,16 @@ test('the person menu opens the People dialog, edits a profile and removes it', 
   await page.getByRole('button', { name: 'Signing as Ana Souza' }).click();
   await page.getByRole('menuitem', { name: 'People of the project…' }).click();
   const people = page.getByRole('dialog', { name: 'People of the project' });
-  await expect(people.getByText('Ana Souza')).toBeVisible();
+  await expect(
+    people.locator('.people-row-name', { hasText: 'Ana Souza' }),
+  ).toBeVisible();
   await people.getByRole('button', { name: 'Actions for Ana Souza' }).click();
   await page.getByRole('menuitem', { name: 'Edit…' }).click();
   await page.getByLabel('Name', { exact: true }).fill('Ana Costa');
   await page.getByRole('button', { name: 'Save' }).click();
-  await expect(people.getByText('Ana Costa')).toBeVisible();
+  await expect(
+    people.locator('.people-row-name', { hasText: 'Ana Costa' }),
+  ).toBeVisible();
   await people.getByRole('button', { name: 'Actions for Ana Costa' }).click();
   await page.getByRole('menuitem', { name: 'Remove from project…' }).click();
   await expect(
