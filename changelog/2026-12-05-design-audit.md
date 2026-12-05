@@ -1,4 +1,4 @@
-# Design audit — [Não lançado] (épico `epic/design-audit`, PR #4156, MCP 0.102.0 (minor, provisional; specialization formatVersion, component format, app and viewer unchanged), schema v29 unchanged)
+# Design audit — 2026-12-05 (épico `epic/design-audit`, PR #4156, MCP 0.104.0 (minor; specialization formatVersion, component format, app and viewer unchanged), schema v29 unchanged)
 
 ## Adicionado
 
@@ -13,4 +13,4 @@
 
 ## Alterado
 
-- The `dist/index.html` ceiling rose 16 KiB, from 3,260,416 to 3,276,800, by the budget rule; above the limits, a `bug` for the owner to review.
+- The `dist/index.html` ceiling rose 16 KiB, from 3,260,416 to 3,276,800, by the budget rule; above the limits, `bug` #4281 for the owner to review.
