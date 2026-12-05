@@ -45,8 +45,8 @@ function selectionFor(project: Project, anchor: ThreadAnchor): Selection {
 /**
  * Chooses a conversation (from the list, the pin or a chip): shows it in the Conversation window,
  * selects its item, opens the Conversations section and, on an annotation, field, pair or row,
- * moves focus there (a row of a `table` field opens the Table window at the row instead). A conversation without an item (layer, point, orphan) leaves the selection
- * empty.
+ * moves focus there (a row of a `table` field opens the Table window at the row instead). A
+ * conversation without an item (layer, point, orphan) leaves the selection empty.
  */
 export function selectThread(ui: EditorUi, project: Project, thread: Thread): void {
   const anchor = thread.anchor;

@@ -124,6 +124,14 @@ describe('the count and the names', () => {
     expect(icon.getAttribute('aria-label')).toMatch(/Name/);
   });
 
+  it('a pending item on a row past the 8 names shows on "and N more"', () => {
+    setup({ items: [...names('n', 9), ''] });
+    const more = screen
+      .getByRole('button', { name: t('tableWindow.moreRows', { count: 2 }) })
+      .closest('li') as HTMLElement;
+    expect(within(more).getByRole('img').getAttribute('aria-label')).toMatch(/Name/);
+  });
+
   it('has no cell editor', () => {
     setup({ items: ['alpha', 'beta'] });
     expect(screen.queryAllByRole('textbox')).toHaveLength(0);

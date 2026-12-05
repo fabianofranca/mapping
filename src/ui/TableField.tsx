@@ -115,6 +115,32 @@ function SummaryRow({ name, rowId, added, reasons, open }: SummaryRowProps) {
   );
 }
 
+/** "and N more": opens the window at the field; a pending item on a hidden row shows here. */
+function MoreRow({
+  count,
+  reasons,
+  open,
+}: {
+  readonly count: number;
+  readonly reasons: readonly string[];
+  readonly open: (rowId: string | null) => void;
+}) {
+  if (count <= 0) return null;
+  const reason = reasons.join('; ');
+  return (
+    <li class="table-summary-item">
+      <Button size="sm" class="button-link" onClick={() => open(null)}>
+        {t('tableWindow.moreRows', { count })}
+      </Button>
+      {reason !== '' && (
+        <span class="table-summary-warning" role="img" aria-label={reason} title={reason}>
+          <Icon name="warning" />
+        </span>
+      )}
+    </li>
+  );
+}
+
 /**
  * `table` field of the Details (decision 13 of #4118): a summary, no cell editing. The label row
  * (label, help, review mark), the row count and **Edit table**; the row names, each a button that
@@ -142,7 +168,7 @@ export function TableField({
     );
   const shown = rows.slice(0, SUMMARY_ROWS);
   const more = rows.length - shown.length;
-
+  const hidden = new Set(rows.slice(SUMMARY_ROWS).map((r) => r._id));
   return (
     <div
       class={classes(
@@ -168,13 +194,13 @@ export function TableField({
               open={open}
             />
           ))}
-          {more > 0 && (
-            <li class="table-summary-item">
-              <Button size="sm" class="button-link" onClick={() => open(null)}>
-                {t('tableWindow.moreRows', { count: more })}
-              </Button>
-            </li>
-          )}
+          <MoreRow
+            count={more}
+            reasons={issues
+              .filter((i) => hidden.has(i.rowId ?? ''))
+              .map((i) => issueMessage(project, annotation, i))}
+            open={open}
+          />
         </ul>
       )}
       {extra?.note && <p class="muted table-field-note">{extra.note}</p>}
