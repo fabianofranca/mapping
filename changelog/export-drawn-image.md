@@ -5,3 +5,7 @@ Stage #4056.
 ## Adicionado
 
 - None yet.
+
+## Alterado
+
+- MCP patch 0.101.2: `src/model/imageExport.ts` (the export targets of the model) enters the bundle with no change in behavior.
