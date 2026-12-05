@@ -629,6 +629,54 @@ const CASES: Case[] = [
     ],
   },
   {
+    name: 'plain creations next to a tree that grows, with no anchored marking',
+    library: 'materialized-size',
+    operations: [
+      ...creation(),
+      op({
+        op: 'create_marking',
+        as: '$outer',
+        container: '$screen',
+        rect: { x: 20, y: 60, width: 500, height: 200 },
+      }),
+      op({ op: 'update_annotation', annotation: '$aText', values: { text: LONG } }),
+      op({
+        op: 'create_marking',
+        as: '$inner',
+        container: '$screen',
+        rect: { x: 40, y: 80, width: 100, height: 50 },
+      }),
+      op({
+        op: 'create_marking',
+        as: '$beside',
+        container: '$screen',
+        rect: { x: 600, y: 80, width: 40, height: 40 },
+      }),
+    ],
+  },
+  {
+    name: 'a plain creation where an anchored observation marking moves while the layout is pending',
+    library: 'materialized-size',
+    operations: [
+      ...creation(),
+      op({
+        op: 'create_marking',
+        as: '$obs',
+        container: '$screen',
+        rect: { x: 600, y: 100, width: 200, height: 100 },
+      }),
+      op({ op: 'update_marking', marking: '$obs', anchor: { to: '$box' } }),
+      op({ op: 'update_annotation', annotation: '$aText', values: { text: LONG } }),
+      // Inside the anchored marking's rectangle only once the layout moved it: it settles against the final one.
+      op({
+        op: 'create_marking',
+        as: '$inside',
+        container: '$screen',
+        rect: { x: 610, y: 110, width: 20, height: 20 },
+      }),
+    ],
+  },
+  {
     name: 'delete_annotation of the component type of a parent',
     library: 'materialized-size',
     operations: [...creation(), op({ op: 'delete_annotation', annotation: '$aText' })],

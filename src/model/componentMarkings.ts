@@ -306,15 +306,20 @@ function sceneOfSlots(
   drawn: ReturnType<typeof componentForDrawing>,
   measure: TextMeasurer,
   drawings: ComponentDrawings | undefined,
+  /** `false`: the caller reads only the boxes, so the children are not assigned (`kids` comes back empty). */
+  withKids = true,
 ): SlotScene {
   // A `screen` component takes its children whole (the drawing has no slot plan for it): no slot box.
   if (drawn.component.screen !== undefined)
     return { boxes: new Map(), revealed: new Map(), kids: new Map() };
-  const kids = childrenOf(p, container.id);
-  const byId = new Map(kids.map((kid) => [kid.id, kid]));
   const known = drawings?.get(container.id);
-  const own = (ids: readonly string[]): readonly Marking[] =>
-    ids.flatMap((id) => byId.get(id) ?? []);
+  let byId: ReadonlyMap<string, Marking> | undefined;
+  const own = (ids: readonly string[]): readonly Marking[] => {
+    const index = (byId ??= new Map(
+      childrenOf(p, container.id).map((kid) => [kid.id, kid]),
+    ));
+    return ids.flatMap((id) => index.get(id) ?? []);
+  };
   // A hidden slot with no child is not listed in `known`: with fewer listed slots than the template has, the
   // revealed boxes come from the probe below.
   const listsAll = known?.slots.length === componentSlots(drawn.component).length;
@@ -360,19 +365,35 @@ function sceneOfSlots(
       revealed: new Map([...revealed].map(([id, slot]) => [id, slot.box])),
       kids: new Map(known.slots.map((s) => [s.id, own(s.children)])),
     };
+  if (!withKids) {
+    return {
+      boxes,
+      revealed: new Map([...revealed].map(([id, slot]) => [id, slot.box])),
+      kids: new Map(),
+    };
+  }
+  const kids = childrenOf(p, container.id);
+  // A child's type only matters to a slot that lists what it `accepts`: without one, no child's type is looked up.
+  const typed = inputs.some((input) => input.accepts !== undefined);
   const assignment = assignSlots(
     inputs,
     kids.map((kid) => ({
       id: kid.id,
       rect: kid.rect,
-      typeId: markingComponent(p, catalog, kid.id)?.type.id,
+      typeId: typed ? markingComponent(p, catalog, kid.id)?.type.id : undefined,
       slot: kid.slot,
     })),
   );
+  const kidById = new Map(kids.map((kid) => [kid.id, kid]));
   return {
     boxes,
     revealed: new Map([...revealed].map(([id, slot]) => [id, slot.box])),
-    kids: new Map([...assignment.children].map(([id, ids]) => [id, own(ids)])),
+    kids: new Map(
+      [...assignment.children].map(([id, ids]) => [
+        id,
+        ids.flatMap((kidId) => kidById.get(kidId) ?? []),
+      ]),
+    ),
   };
 }
 
@@ -424,6 +445,8 @@ function slotArea(
   slotId?: string,
   drawings?: ComponentDrawings,
   typeId?: string,
+  /** `false`: only the area and `hasSlot` are read, not `kids` (the children are not assigned). */
+  withKids = true,
 ): SlotBox {
   const container = markingOf(p, containerId);
   const none = { left: 0, top: 0, right: 0, bottom: 0 };
@@ -446,15 +469,37 @@ function slotArea(
   const mc = markingComponent(p, catalog, containerId);
   const drawn = drawnWithSlots(p, mc, container.containerId);
   if (mc === null || drawn === null) return whole;
-  const scene = sceneOfSlots(p, catalog, container, mc, drawn, measure, drawings);
+  const scene = sceneOfSlots(
+    p,
+    catalog,
+    container,
+    mc,
+    drawn,
+    measure,
+    drawings,
+    withKids,
+  );
   const key = slotToUse(p, mc, scene, slotId, typeId);
   const slot = componentSlots(drawn.component).find((s) => slotKey(s) === key);
   const box =
     key === undefined ? undefined : (scene.boxes.get(key) ?? scene.revealed.get(key));
   if (slot === undefined || box === undefined) return whole;
+  return slotBoxOf(p, container, mc, drawn, slot, box, scene) ?? whole;
+}
+
+/** The `SlotBox` of one slot of a drawn component (`null` when less than a pixel of it is left). */
+function slotBoxOf(
+  p: Project,
+  container: Marking,
+  mc: MarkingComponent,
+  drawn: NonNullable<ReturnType<typeof drawnWithSlots>>,
+  slot: ReturnType<typeof componentSlots>[number],
+  box: Rect,
+  scene: SlotScene,
+): SlotBox | null {
   const hug = slotHugAxes(slot);
   const area = wholePixels(hugged(box, hug, container.rect), container.rect);
-  if (area === null) return whole;
+  if (area === null) return null;
   const values = withContainer(
     drawingValues(p, mc.annotation, mc.type).values,
     drawn.container,
@@ -664,7 +709,15 @@ export function hasComponentSlot(
   measure: TextMeasurer,
   slotId?: string,
 ): boolean {
-  return slotArea(p, catalog, targetId, measure, slotId).hasSlot;
+  // The children only matter to a slot with a `max` (the count of a full slot): without one they are not assigned.
+  const mc = markingComponent(p, catalog, targetId);
+  const counted =
+    mc !== null &&
+    typeSlots(p, mc.specId, mc.typeId, mc.component).some(
+      (slot) => slot.max !== undefined,
+    );
+  return slotArea(p, catalog, targetId, measure, slotId, undefined, undefined, counted)
+    .hasSlot;
 }
 
 type PlacementArgs = Pick<
