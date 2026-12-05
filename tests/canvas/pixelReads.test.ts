@@ -26,6 +26,8 @@ const AUDITED: Readonly<Record<string, string>> = {
     '`toBlob` of the crop of a project image (local `blob:`), with no component layer',
   'src/storage/imageImport.ts':
     '`toBlob` of the optimization of an imported image (user file), with no component layer',
+  'src/storage/personPhoto.ts':
+    '`toBlob` of the square crop of a profile photo chosen by the user (a local file decoded with `createImageBitmap`), with no component layer and no remote image',
   'src/canvas/viewportController.ts':
     '`toCanvas` of the viewport (converts a screen point into a canvas point), not the Konva one; it reads no pixel',
   'viewer/viewer.ts':
