@@ -1,10 +1,18 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   addAnnotation,
   addLayer,
+  addBackgroundContainer,
   applySpecialization,
   createIconPack,
   createMarking,
@@ -15,6 +23,10 @@ import {
   type Project,
 } from '../../src/model';
 import { LocalFileChecker } from '../../mcp/codeFiles';
+import { decodeImage } from '../../mcp/image/codecs';
+import type { Raster } from '../../mcp/image/raster';
+import type { Operation } from '../../mcp/operations';
+import { openPreview, previewContainer, previewMarking } from '../../mcp/renderPreview';
 import { Refs } from '../../mcp/items';
 import { Roots } from '../../mcp/paths';
 import { findProject, loadProject, type LoadedProject } from '../../mcp/projects';
@@ -239,5 +251,259 @@ describe('get_project: styles and iconPacks', () => {
     const detail = projectDetail(new Refs(await open('project-none', (p) => p))) as Doc;
     expect(detail.styles).toEqual([]);
     expect(detail.iconPacks).toEqual([]);
+  });
+});
+
+// TS6 (#4147, decision 27): `render_marking` and `render_container` preview a style through their batch argument,
+// before any proposal exists: the batch creates the style (`create_style` with `as`), the marking that applies it and,
+// for the icon, a pack; nothing is written.
+
+const CHIP = {
+  format: 'mapping-component',
+  formatVersion: 4,
+  id: 'chip',
+  name: 'chip',
+  size: { width: 100, height: 50 },
+  template: {
+    type: 'frame',
+    layout: { type: 'column', align: 'center', justify: 'start' },
+    children: [
+      { type: 'rect', name: 'bar', width: 100, height: 10, fill: { $field: 'tint' } },
+      {
+        type: 'icon',
+        name: { $field: 'glyph' },
+        width: 20,
+        height: 20,
+        color: '#000000',
+      },
+    ],
+  },
+};
+// A hugging text: the linked `caption` the style sets decides the size of the materialized marking.
+const HUG = {
+  ...CHIP,
+  size: { width: 80, height: 24 },
+  sizing: { width: 'hug', height: 'hug' },
+  template: {
+    type: 'frame',
+    layout: { type: 'column' },
+    fill: '#E8DEF8',
+    children: [
+      {
+        type: 'text',
+        name: 'text',
+        text: { $field: 'caption', default: '' },
+        width: 'fill',
+        height: 'hug',
+        font: { family: 'Mapping Sans', size: 14, lineHeight: 20 },
+      },
+    ],
+  },
+};
+
+/** A project folder with a library whose type `chip` is drawn by `component`, one container I1 and no marking. */
+async function library(name: string, component: object): Promise<string> {
+  const dir = join(base, name);
+  const lib = join(dir, 'specs', 'styles');
+  mkdirSync(join(lib, 'components'), { recursive: true });
+  mkdirSync(join(dir, 'icons'), { recursive: true });
+  const text = specText((s) => {
+    s.icons = 'icons.json';
+    s.layers[0].annotationTypes[0].component = 'components/chip.json';
+  });
+  writeFileSync(join(lib, 'styles.spec.json'), text);
+  writeFileSync(join(lib, 'components', 'chip.json'), JSON.stringify(component));
+  writeFileSync(join(lib, 'icons.json'), JSON.stringify(iconFile(['star'])));
+  const parsed = parseSpecText(text);
+  if (!parsed.ok) throw new Error(parsed.errors.join('\n'));
+  const p = addBackgroundContainer(
+    applySpecialization(emptyProject(), parsed.spec, {
+      newId: () => 'LSTYLE',
+      packageSpecName: 'styles.spec.json',
+    }),
+    { id: 'I1', width: 400, height: 200, background: '#FFFFFF' },
+  );
+  writeFileSync(join(dir, 'mapping.json'), serialize(p));
+  return name;
+}
+
+const disk = (name: string) => ({
+  json: readFileSync(join(base, name, 'mapping.json'), 'utf8'),
+  proposals: existsSync(join(base, name, 'proposals')),
+});
+
+const pixel = (raster: Raster, x: number, y: number): number[] => {
+  const i = (y * raster.width + x) * 4;
+  return [...raster.data.subarray(i, i + 4)];
+};
+
+interface Drawn {
+  raster: Raster;
+  warning: string | undefined;
+}
+
+async function drawBatch(name: string, operations: unknown[]): Promise<Drawn> {
+  const out = await previewMarking(
+    roots,
+    () => 0,
+    { ref: '$m', project: name, operations: operations as Operation[] },
+    { background: 'none' },
+    null,
+  );
+  return {
+    raster: (await decodeImage(out.image.bytes)).raster,
+    warning: out.json.warning as string | undefined,
+  };
+}
+
+const MARKING = (annotation: Record<string, unknown>) => ({
+  op: 'create_marking',
+  as: '$m',
+  container: 'I1',
+  rect: { x: 0, y: 0, width: 100, height: 50 },
+  annotation: { type: 'styles/chip', ...annotation },
+});
+const STYLE = (values: Record<string, unknown>, extra: object = {}) => ({
+  op: 'create_style',
+  type: 'chip',
+  name: 'Warm',
+  as: '$s',
+  values,
+  ...extra,
+});
+
+describe('render_marking previews a style created in the batch', () => {
+  it('draws the style color and icon, differs from the batch without it, and writes nothing', async () => {
+    const name = await library('render-style', CHIP);
+    const before = disk(name);
+    const styled = await drawBatch(name, [
+      STYLE({ tint: '#00AA00', glyph: 'star' }),
+      MARKING({ style: '$s' }),
+    ]);
+    expect(pixel(styled.raster, 50, 5)).toEqual([0, 170, 0, 255]);
+    expect(pixel(styled.raster, 50, 20)).toEqual([0, 0, 0, 255]);
+
+    const plain = await drawBatch(name, [MARKING({})]);
+    expect(pixel(plain.raster, 50, 5)).not.toEqual([0, 170, 0, 255]);
+    expect(pixel(plain.raster, 50, 20)).not.toEqual([0, 0, 0, 255]);
+
+    // an own value stored after the style is an override and wins (in the same step the style wins over `values`).
+    const overridden = await drawBatch(name, [
+      STYLE({ tint: '#00AA00', glyph: 'star' }),
+      { ...MARKING({ style: '$s' }), annotationAs: '$a' },
+      { op: 'update_annotation', annotation: '$a', values: { tint: '#0000AA' } },
+    ]);
+    expect(pixel(overridden.raster, 50, 5)).toEqual([0, 0, 170, 255]);
+
+    expect(disk(name)).toEqual(before);
+    expect(before.proposals).toBe(false);
+  });
+
+  it('render_container draws the same style preview', async () => {
+    const name = await library('render-style-container', CHIP);
+    const out = await previewContainer(
+      roots,
+      () => 0,
+      {
+        ref: 'I1',
+        project: name,
+        operations: [STYLE({ tint: '#00AA00' }), MARKING({ style: '$s' })] as Operation[],
+      },
+      { background: 'none' },
+      null,
+    );
+    const raster = (await decodeImage(out.image.bytes)).raster;
+    expect(pixel(raster, 50, 5)).toEqual([0, 170, 0, 255]);
+    expect(disk(name).proposals).toBe(false);
+  });
+
+  it('update_style after the annotation uses the style changes the drawing', async () => {
+    const name = await library('render-update', CHIP);
+    const ops = [STYLE({ tint: '#00AA00' }), MARKING({ style: '$s' })];
+    const without = await drawBatch(name, ops);
+    const withUpdate = await drawBatch(name, [
+      ...ops,
+      { op: 'update_style', style: '$s', values: { tint: '#AA0000' } },
+    ]);
+    expect(pixel(without.raster, 50, 5)).toEqual([0, 170, 0, 255]);
+    expect(pixel(withUpdate.raster, 50, 5)).toEqual([170, 0, 0, 255]);
+  });
+
+  it('update_style that sets a field the size depends on lays the marking out again', async () => {
+    const name = await library('render-layout', HUG);
+    const ops = [STYLE({ caption: 'ok' }), MARKING({ style: '$s' })];
+    const widthOf = async (more: unknown[]) => {
+      const out = await openPreviewOf(name, [...ops, ...more]);
+      return out.refs.project.markings.find((m) => m.containerId === 'I1')!.rect.width;
+    };
+    const short = await widthOf([]);
+    const long = await widthOf([
+      {
+        op: 'update_style',
+        style: '$s',
+        values: { caption: 'a much longer label that makes the hugging chip wider' },
+      },
+    ]);
+    expect(long).toBeGreaterThan(short);
+  });
+});
+
+async function openPreviewOf(name: string, operations: unknown[]) {
+  return openPreview(roots, () => 0, {
+    ref: '$m',
+    project: name,
+    operations: operations as Operation[],
+  });
+}
+
+describe('icon packs created in the batch draw in the preview', () => {
+  const packOp = {
+    op: 'create_icon_pack',
+    id: 'brand',
+    name: 'Brand',
+    file: 'sets/brand.json',
+  };
+
+  it('a style icon <pack>:<name> draws the pack icon with no unknown-icon warning', async () => {
+    mkdirSync(join(base, 'sets'), { recursive: true });
+    writeFileSync(join(base, 'sets', 'brand.json'), JSON.stringify(iconFile(['logo'])));
+    const name = await library('render-pack', CHIP);
+    const before = disk(name);
+    const drawn = await drawBatch(name, [
+      packOp,
+      STYLE({ glyph: 'brand:logo' }),
+      MARKING({ style: '$s' }),
+    ]);
+    expect(pixel(drawn.raster, 50, 20)).toEqual([0, 0, 0, 255]);
+
+    // without the pack the same name is the placeholder.
+    const missing = await drawBatch(name, [
+      STYLE({ glyph: 'brand:logo' }),
+      MARKING({ style: '$s' }),
+    ]);
+    expect(pixel(missing.raster, 50, 20)).not.toEqual([0, 0, 0, 255]);
+    expect(disk(name)).toEqual(before);
+    expect(existsSync(join(base, name, 'icons', 'brand.json'))).toBe(false);
+  });
+
+  it('a pack-less name warns `unknown icon`, the pack one does not', async () => {
+    const name = await library('render-pack-warn', CHIP);
+    const withPack = await drawBatch(name, [
+      packOp,
+      STYLE({ glyph: 'brand:logo' }),
+      MARKING({ style: '$s' }),
+    ]);
+    expect(withPack.warning ?? '').not.toContain('unknown icon');
+    const without = await drawBatch(name, [
+      STYLE({ glyph: 'brand:logo' }),
+      MARKING({ style: '$s' }),
+    ]);
+    expect(without.warning ?? '').toContain('unknown icon: brand:logo');
+    const nothing = await drawBatch(name, [
+      packOp,
+      STYLE({ glyph: 'brand:nothing' }),
+      MARKING({ style: '$s' }),
+    ]);
+    expect(nothing.warning ?? '').toContain('unknown icon: brand:nothing');
   });
 });

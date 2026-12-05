@@ -13,6 +13,7 @@ import {
   layoutDelta,
   layoutTrees,
   loadSpecComponents,
+  sizeDifferences,
   updateStyle,
   type ComponentCatalog,
   type Project,
@@ -21,7 +22,7 @@ import { emptyProject } from './fixtures';
 import { addStyle, chipSpec, LAYER, SPEC_ID } from './styleFixtures';
 
 const SPEC_FILE = 'specs/styles/styles.spec.json';
-// A hugging text whose content is the `label` field: a style that sets `label` decides the size of the tree.
+// A hugging text whose content is the linked `caption` field: a style that sets `caption` decides the size of the tree.
 const CHIP = {
   format: 'mapping-component',
   formatVersion: 4,
@@ -37,7 +38,7 @@ const CHIP = {
       {
         type: 'text',
         name: 'text',
-        text: { $field: 'label', default: '' },
+        text: { $field: 'caption', default: '' },
         width: 'fill',
         height: 'hug',
         font: { family: 'Mapping Sans', size: 14, lineHeight: 20 },
@@ -65,7 +66,7 @@ const catalog = catalogOf();
 const SHORT = 'ok';
 const LONG = 'a much longer label that makes the hugging chip wider';
 
-/** A laid-out project with one materialized chip `M1`/`A1` that follows the style `S1`, which sets the label. */
+/** A laid-out project with one materialized chip `M1`/`A1` that follows the style `S1`, which sets the caption. */
 function laidOut(): Project {
   let p = applySpecialization(emptyProject(), specWithComponent(), {
     newId: () => LAYER,
@@ -86,28 +87,28 @@ function laidOut(): Project {
     },
     approximateMeasurer,
   );
-  p = addStyle(p, 'S1', { label: SHORT });
+  p = addStyle(p, 'S1', { caption: SHORT });
   p = applyStyle(p, 'A1', 'S1');
   return layoutTrees(p, catalog, approximateMeasurer, ['M1']).project;
 }
-const widthOf = (p: Project): number | undefined =>
-  p.markings.find((m) => m.id === 'M1')?.rect.width;
 
 describe('a style is an input of the layout delta', () => {
   it('a style edit names the tree of its users and lays it out like a full layout', () => {
     const laid = laidOut();
-    const after = updateStyle(laid, 'S1', { values: { label: LONG } });
+    const after = updateStyle(laid, 'S1', { values: { caption: LONG } });
     expect([...layoutDelta(laid, after)]).toEqual(['M1']);
     const changed = layoutChanged(laid, after, catalog, approximateMeasurer).project;
-    expect(widthOf(changed)).toBeGreaterThan(widthOf(laid) ?? 0);
+    // The style moved what the tree draws: the stored size now differs from its materialization.
+    expect(sizeDifferences(laid, catalog, approximateMeasurer).size).toBe(0);
+    expect(sizeDifferences(after, catalog, approximateMeasurer).size).toBe(1);
     expect(changed).toEqual(
       layoutTrees(after, catalog, approximateMeasurer, ['M1']).project,
     );
   });
 
   it('touches nothing when the style changed has no user', () => {
-    const laid = addStyle(laidOut(), 'S2', { label: SHORT });
-    const after = updateStyle(laid, 'S2', { values: { label: LONG } });
+    const laid = addStyle(laidOut(), 'S2', { caption: SHORT });
+    const after = updateStyle(laid, 'S2', { values: { caption: LONG } });
     expect(layoutDelta(laid, after).size).toBe(0);
   });
 
