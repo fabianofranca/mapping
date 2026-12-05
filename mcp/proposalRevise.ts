@@ -4,7 +4,6 @@ import {
   reviseProposal,
   type Change,
   type Proposal,
-  type ProjectContainer,
   type ReviseError,
 } from '../src/model';
 import { MAX_WRITE_TREE_NODES } from './treeOps';
@@ -21,10 +20,11 @@ import {
   reservedImages,
   reviseStored,
   type RevisionPlan,
+  type ReservedCreation,
   type RevisionStop,
   type StoredProposal,
 } from './proposalStore';
-import { ProposalLabels } from './proposalViews';
+import { ProposalLabels, mergeAddText } from './proposalViews';
 import { storedOperations } from './proposalOperations';
 import type { Roots } from './paths';
 
@@ -122,7 +122,7 @@ async function reservedFor(
 function reservedSpaceFor(
   proposalId: string,
   stored: readonly StoredProposal[],
-): ProjectContainer[] {
+): ReservedCreation[] {
   return stored
     .filter((s) => s.id !== proposalId)
     .flatMap((s) => reservedContainers(s.proposal));
@@ -139,7 +139,7 @@ export async function revisionReserve(
   proposalId: string,
 ): Promise<{
   readonly reservedImages: Set<string>;
-  readonly reservedContainers: ProjectContainer[];
+  readonly reservedContainers: ReservedCreation[];
 }> {
   const { proposals } = await listStored(roots, location);
   return {
@@ -166,7 +166,7 @@ async function compute(
   signal: AbortSignal | undefined,
 ): Promise<RevisionPlan<Computed> | RevisionStop<Computed>> {
   // Checked again on the proposal that `reviseStored` read under its lock, not only on the earlier snapshot.
-  refuseMergeProposal(current);
+  refuseMergeProposal(current, location);
   const drop = args.drop ?? [];
   const operations = args.operations ?? [];
   const prepared = await prepareBatch(roots, location, operations, {
@@ -244,14 +244,25 @@ async function compute(
   };
 }
 
-/** A merge proposal is reviewed by the person, never revised by the agent (`merge-proposal`). */
-function refuseMergeProposal(p: Proposal): void {
+/**
+ * A merge proposal is reviewed by the person, never revised or superseded by the agent (`merge-proposal`).
+ * `superseded` is the `propose_changes` call with `supersedes`: it would close the person's pending review.
+ */
+export function refuseMergeProposal(
+  p: Proposal,
+  location: ProjectLocation,
+  action: 'revised' | 'superseded' = 'revised',
+): void {
   if (p.merge === undefined) return;
+  const finish = `after the review, ${mergeAddText(location.dir)}`;
   throw new ToolError(
     'merge-proposal',
-    'a merge proposal is reviewed by the person; it is not revised',
+    `a merge proposal is reviewed by the person; it is not ${action}`,
     {
-      hint: 'tell the person to review it in the app; after the review, git add mapping.json and commit. To drop it, use withdraw_proposal',
+      hint:
+        action === 'revised'
+          ? `tell the person to review it in the app; ${finish}. To drop it, use withdraw_proposal`
+          : `tell the person to review it in the app; ${finish}. To propose something else, send a proposal without \`supersedes\``,
     },
   );
 }
@@ -264,7 +275,7 @@ export async function reviseOnDisk(
   args: ReviseArgs,
   signal?: AbortSignal,
 ): Promise<Json> {
-  refuseMergeProposal(resolved.stored.proposal);
+  refuseMergeProposal(resolved.stored.proposal, resolved.location);
   if ((args.drop?.length ?? 0) === 0 && (args.operations?.length ?? 0) === 0) {
     throw new ToolError(
       'invalid-arguments',

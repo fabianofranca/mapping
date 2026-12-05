@@ -1,6 +1,6 @@
-import type { SpecAnnotationType, SpecField } from '../spec';
+import type { SpecAnnotationType } from '../spec';
 import type { SpecDesign, SpecDesignAction } from '../specDesign';
-import { emphasisOf, isEmphasisField, roleOfName } from '../vocabulary';
+import { typeProfile } from '../typeProfile';
 import type { DesignSpec, PrimaryAction, ResolvedActions } from './resolveTypes';
 
 // `actions.primary` (stage #3585, decision 16): which types are the primary action, and the field values
@@ -22,48 +22,21 @@ function declaredActions(design: SpecDesign | undefined): ResolvedActions | unde
   return { source: 'declared', primary: declared.map(normalized) };
 }
 
-/** The role of a type: the declared one, else what its id reads as, else what its name reads as. */
-function roleOfType(type: SpecAnnotationType): string | undefined {
-  return type.accessibility?.role ?? roleOfName(type.id) ?? roleOfName(type.name);
-}
-
-interface EnumField {
-  readonly key: string;
-  readonly options: readonly string[];
-}
-
-/** The top-level enum fields: the ones whose key reads as an emphasis field first, then the others. */
-function enumFields(fields: readonly SpecField[]): EnumField[] {
-  const keyed: EnumField[] = [];
-  const others: EnumField[] = [];
-  for (const field of fields) {
-    if (field.type !== 'enum') continue;
-    const entry = { key: field.key, options: field.options ?? [] };
-    (isEmphasisField(field.key) ? keyed : others).push(entry);
-  }
-  return [...keyed, ...others];
-}
-
-/** Has an option that reads as high emphasis and one that reads as medium or low. */
-function highOptions(field: EnumField): readonly string[] {
-  const levels = field.options.map((option) => emphasisOf(option));
-  if (!levels.some((level) => level === 'medium' || level === 'low')) return [];
-  return field.options.filter((_, index) => levels[index] === 'high');
-}
-
+/** The primary action of a type with the button role, read from its profile (decision 8 of #3588). */
 function primaryOf(type: SpecAnnotationType): PrimaryAction | undefined {
-  for (const field of enumFields(type.fields)) {
-    const high = highOptions(field);
-    if (high.length > 0) return { type: type.id, where: { [field.key]: high } };
-  }
-  return undefined;
+  const { role, emphasis } = typeProfile(type);
+  if (role?.id !== 'button' || emphasis === undefined) return undefined;
+  if ('level' in emphasis)
+    return emphasis.level === 'high' ? { type: type.id } : undefined;
+  return emphasis.high.length > 0
+    ? { type: type.id, where: { [emphasis.field]: [...emphasis.high] } }
+    : undefined;
 }
 
 function typeActions(spec: DesignSpec): ResolvedActions | undefined {
   const primary: PrimaryAction[] = [];
   for (const layer of spec.layers) {
     for (const type of layer.annotationTypes) {
-      if (roleOfType(type) !== 'button') continue;
       const action = primaryOf(type);
       if (action !== undefined) primary.push(action);
     }

@@ -6,6 +6,7 @@ import {
   IMAGES_DIR,
   MAPPING_FILE,
   computeChanges,
+  imageCanvasRect,
   projectIndex,
   type Change,
   type ComponentCatalog,
@@ -20,6 +21,7 @@ import {
   runBatch,
   type BatchIo,
   type BatchResult,
+  type OperationError,
 } from './batch';
 import { batchAudits, touchWarnings, withDrawingIssues } from './drawingProof';
 import { ToolError } from './errors';
@@ -28,7 +30,13 @@ import { membershipView, placeView } from './membership';
 import type { Operation } from './operations';
 import { Roots, resolveProjectFile } from './paths';
 import { buildPreviewFonts, readProjectBytes, type FontReader } from './previewFonts';
-import { newProposalReserveAt } from './proposalStore';
+import {
+  newProposalReserveAt,
+  placeHolder,
+  standInOwner,
+  type DeletedSpace,
+  type ReservedCreation,
+} from './proposalStore';
 import { MAX_WRITE_TREE_NODES, treeHint } from './treeOps';
 import { readSpecInput } from './library';
 import {
@@ -199,10 +207,11 @@ export interface PrepareOptions {
    */
   readonly catalogFor?: (base: Project) => Promise<ComponentCatalog>;
   /**
-   * Containers that other open proposals still bring (`reservedContainers`): they take space on the
-   * canvas during the batch, so a new container does not get their place, and leave the result.
+   * Containers that open proposals still bring (`reservedContainers`): they take space on the
+   * canvas during the batch, so a new container does not get their place, and leave the result. Each
+   * one is carved against the project the batch starts from (`withReserved`).
    */
-  readonly reservedContainers?: readonly ProjectContainer[];
+  readonly reservedContainers?: readonly ReservedCreation[];
   /**
    * The request's signal (stage #3560, decision 11): the batch checks it before each operation and between the trees of
    * a layout flush, and stops with `Cancelled` when it is aborted.
@@ -328,26 +337,54 @@ async function loadedAt(
   return { ...loaded, project: start, catalog, fonts: book };
 }
 
-/** The project plus the reserved containers (the ones already in it are skipped), and the ones added. */
-function withReserved(
+/**
+ * The project plus the reserved containers, and the ones added. A creation that is already a
+ * container of the base holds nothing (its own id would repeat, and its pieces would overlap it). A
+ * creation that replaces containers holds its rectangle minus the **current** canvas rectangle,
+ * on its page, of each deleted container that is still on the base; one that is gone carves nothing
+ * (stage #3283, decision 6). Exported for the tests of the reserve (`tests/mcp/changesReserve.test.ts`).
+ */
+export function withReserved(
   base: Project,
-  reserved: readonly ProjectContainer[],
+  reserved: readonly ReservedCreation[],
 ): { start: Project; held: ProjectContainer[] } {
   const first = firstPageId(base);
   const pages = new Set(base.pages.map((page) => page.id));
+  const onDisk = projectIndex(base).containers;
   // A stand-in on a page the base does not have yet (the open proposal creates the page too, #3004)
   // holds no space of any container of the base, and would raise `page-missing` in every batch.
   const held = reserved
-    .filter((c) => !base.containers.some((other) => other.id === c.id))
-    .filter((c) => c.pageId === '' || pages.has(c.pageId))
-    .map((c) => (c.pageId === '' ? { ...c, pageId: first } : c));
+    .filter(({ standIn }) => !onDisk.has(standIn.id))
+    .filter(({ standIn }) => standIn.pageId === '' || pages.has(standIn.pageId))
+    .flatMap(({ standIn, deletes }) =>
+      placeHolder(
+        standIn.pageId === '' ? { ...standIn, pageId: first } : standIn,
+        deletedSpaceIn(base, deletes),
+      ),
+    );
   const start =
     held.length === 0 ? base : { ...base, containers: [...base.containers, ...held] };
   return { start, held };
 }
 
-/** The batch result without the containers that only held space (`PrepareOptions.reservedContainers`). */
-function withoutContainers(
+/** The canvas rectangle, on its page, of each of the containers `ids` that the base still holds. */
+function deletedSpaceIn(base: Project, ids: readonly string[]): DeletedSpace[] {
+  const containers = projectIndex(base).containers;
+  return ids.flatMap((id) => {
+    const c = containers.get(id);
+    return c === undefined
+      ? []
+      : [{ pageId: c.pageId, rect: imageCanvasRect(c, c.placement) }];
+  });
+}
+
+/**
+ * The batch result without the containers that only held space (`PrepareOptions.reservedContainers`).
+ * What the result says about them names the creation they stand for, never a piece `<id>~<n>`
+ * (`standInOwner`): the invariant issues (`<code>: <id>`, each once) and the text of the errors.
+ * Exported for the tests of the reserve (`tests/mcp/changesReserve.test.ts`).
+ */
+export function withoutContainers(
   result: BatchResult,
   held: readonly ProjectContainer[],
 ): BatchResult {
@@ -356,8 +393,49 @@ function withoutContainers(
     ...p,
     containers: p.containers.filter((c) => !ids.has(c.id)),
   });
-  return { ...result, project: strip(result.project), before: strip(result.before) };
+  const pieces = held.filter((c) => standInOwner(c.id) !== c.id);
+  return {
+    ...result,
+    project: strip(result.project),
+    before: strip(result.before),
+    invariantIssues: namedByOwner(result.invariantIssues, ids),
+    errors:
+      pieces.length === 0 ? result.errors : result.errors.map(errorNamingOwners(pieces)),
+  };
 }
+
+/** `<code>: <id>` lines, each id that is a held piece replaced by its creation, without repeats. */
+function namedByOwner(issues: readonly string[], held: ReadonlySet<string>): string[] {
+  const named = issues.map((issue) => {
+    const at = issue.indexOf(': ');
+    const id = issue.slice(at + 2);
+    return at < 0 || !held.has(id) ? issue : `${issue.slice(0, at)}: ${standInOwner(id)}`;
+  });
+  return [...new Set(named)];
+}
+
+/**
+ * An error whose text names a piece (`<id>~<n>`, or `<id without dashes>~<n>` in a reference)
+ * names the creation, in the form the text had.
+ */
+function errorNamingOwners(
+  pieces: readonly ProjectContainer[],
+): (error: OperationError) => OperationError {
+  const owners = new Set(
+    pieces.flatMap((c) => [standInOwner(c.id), standInOwner(c.id).replaceAll('-', '')]),
+  );
+  const pattern = new RegExp(`(${[...owners].map(escapeRegExp).join('|')})~\\d+`, 'g');
+  return (error) =>
+    Object.fromEntries(
+      Object.entries(error).map(([key, value]) => [
+        key,
+        typeof value === 'string' ? value.replace(pattern, '$1') : value,
+      ]),
+    ) as OperationError;
+}
+
+const escapeRegExp = (text: string): string =>
+  text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** Warnings from the validation of the library packages (`apply_specialization`/`update_specialization`). */
 const MAX_LIBRARY_WARNINGS = 20;

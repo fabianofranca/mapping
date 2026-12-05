@@ -198,6 +198,19 @@ export class GitFixture {
     return root;
   }
 
+  /**
+   * Brings the `.git` of a `toMemory()` copy up to this repository's current one, in place (the
+   * folder handles a reader already holds stay valid, as on disk): what a commit, a branch switch
+   * or a `git gc` did shows up, and a file that is gone (a repacked loose object, an old pack)
+   * is missing from the copy.
+   */
+  async syncInto(root: MemoryDirectory): Promise<void> {
+    const git = (await root.getDirectoryHandle('.git', {
+      create: true,
+    })) as MemoryDirectory;
+    await mirror(join(this.dir, '.git'), git);
+  }
+
   remove(): void {
     rmSync(this.dir, { recursive: true, force: true });
   }
@@ -223,4 +236,25 @@ export function bigText(lines: number, edits: Record<number, string> = {}): stri
     );
   }
   return out.join('\n') + '\n';
+}
+
+async function mirror(source: string, target: MemoryDirectory): Promise<void> {
+  const names = new Set(readdirSync(source));
+  for (const name of [...target.files.keys()])
+    if (!names.has(name)) target.files.delete(name);
+  for (const name of [...target.dirs.keys()])
+    if (!names.has(name)) target.dirs.delete(name);
+  for (const name of names) {
+    const full = join(source, name);
+    if (statSync(full).isDirectory()) {
+      target.files.delete(name);
+      await mirror(
+        full,
+        (await target.getDirectoryHandle(name, { create: true })) as MemoryDirectory,
+      );
+    } else {
+      target.dirs.delete(name);
+      target.files.set(name, new Blob([readFileSync(full)]));
+    }
+  }
 }
