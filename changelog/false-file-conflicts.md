@@ -5,3 +5,4 @@ Stage #4097.
 ## Alterado
 
 - FC1 (`painel.py`): the `(append)` marker after a citation of `toca=` (`tests/x.test.ts (append)`) frees a shared pair when either side marks it, in `vagas:`, `começar agora:`, the early start, the graph and `conflito`; pairs with a common or unknown format and pairs that both change the schema ignore it.
+- FC2 (`painel.py`): `pair <folder> '#E' '#N' (free=<citations> | real=<citations> | --checking) [evidence="…"]` records a pair verdict in `meta.conflictPairs`; a `free` citation frees exactly that pair in `vagas:`, `começar agora:`, the early start, the graph and `conflito --pasta` (a third stage that shares it still holds), and a change of a ficha's `toca=` voids the verdicts of its row.

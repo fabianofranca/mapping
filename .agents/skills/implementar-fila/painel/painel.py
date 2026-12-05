@@ -42,6 +42,17 @@ stage reader goes through `side_conflict` (`vagas:`, `começar agora:`, the earl
 checked `toca` counts as raising no format family and no schema change, and a `--com` stage as unknown. `toca` accepts the marker as a note; `phase-plan` does not
 read it (two phases that share a marked citation still need an `**After:**` path) and a standalone `(append)` item is a loose note, listed in
 `fichas a refazer:`.
+The pair verdict (decisions 7 and 8 of #4097): `pair <folder> '#E' '#N' (free=<citations> | real=<citations> | --checking) [evidence="..."]` (allowed in
+`apply`) records, in `meta.conflictPairs` (a dict keyed `#lo #hi`, one entry per unordered pair: `free`, `real`, `checkingAt`, `at`, `evidence`), whether a
+citation that the two stages share is a real conflict. A `free` citation (either side, normalized) is skipped by `side_conflict` for **that pair only**, so
+every reader of decision 6 honors it (`vagas:`, `começar agora:`, the early start, the graph's waves and arrows; `conflito --pasta` through the stages that
+now start) while a third stage that shares the citation still holds; `real` changes nothing in the comparison and the latest verdict on a citation wins
+(`free` and `real` take it from each other, `free` accumulates); `--checking` stamps `checkingAt` and a verdict clears it. One `log` line per write
+(`pair #E #N free: <citations> — <evidence>`, `pair #E #N real: ...`, `pair #E #N checking`). Refused with exit 2 and nothing written: a stage that is not
+a row, a `concluída` or `recusada` row, the same stage twice, a citation `toca` calls invalid, none or more than one of `free=`, `real=`, `--checking`.
+A `row '#X' plan=` whose `toca=` changes drops every entry of `#X` (log `pairs of #X dropped: ficha changed`; another field changed keeps them); every
+write prunes the entries with a `concluída` or `recusada` row, one in `meta.merged` or one that left the queue; `import` carries the entries whose two rows
+it imports. A verdict does not hold what the schema rule (`schema com #N`) or the exclusive stage hold.
 `exclusive=sim` on the row (`exclusive=` clears it) makes the stage start only with the queue
 free of any started and not merged stage (`exclusiva (espera a fila esvaziar)`). Once started and not yet merged, it holds all
 the others in any state (`em andamento`, `aguardando` with `started`, `esperando dono`, `falhou`), and the reason says the
@@ -456,6 +467,7 @@ class Sessao:
             # The ficha completed phases: the change goes into the publication, even on a `context`, which alone is quiet.
             self.touch("queue")
             self.loud = True
+        prune_pairs(self.get("queue"), meta[0])
         text, _, items, reasons, _ = slots_plan(self.get("queue"), meta[0])
         meta[0]["vagas"] = text
         meta[0]["vagasItens"] = items
@@ -755,6 +767,7 @@ def cmd_row(a):
         q.append(row)
     if pairs.get("status", "aguardando") != "aguardando" and "hold" not in pairs:
         pairs["hold"] = ""  # the hold only applies while the stage has not started
+    drop_stale_pairs(s, issue, row, pairs)
     row.update(pairs)
     if "phases" in pairs:
         row["phasesTotal"], row["phasesDone"] = count_phases(row["phases"])
@@ -2084,6 +2097,105 @@ def cmd_merged(a):
         print_starting(s)
 
 
+PAIR_FIELDS = ("free", "real", "evidence")
+PAIR_HELP = ("pair verdict of two stages that share a citation (decisions 7 and 8 of #4097): '#E' '#N' (free=<citations> | real=<citations> | --checking) "
+             "[evidence=\"...\"]. free= frees exactly that pair for the citations (a third stage that shares them still holds); real= records the "
+             "citation as a real conflict (nothing changes in vagas:); --checking stamps checkingAt (a classifier is reading the pair). "
+             "Written to meta.conflictPairs, one entry per unordered pair; allowed in apply; a ficha change of either stage voids it")
+
+
+def pair_cites(raw, field):
+    """The normalized citations of a `free=` or `real=` value, each valid for `toca`; anything else is an `Erro`."""
+    cites = norm_toca(raw)
+    if not cites or cites == ["?"]:
+        raise Erro(f"{field}= needs citations of the toca= (got '{raw}')")
+    bad, why = first_invalid(cites)
+    if bad:
+        raise Erro(f"{field}=: citation '{bad}' is not valid for toca ({why})")
+    return cites
+
+
+def pair_rows(q, issues):
+    """Both rows of a pair verdict must be in the queue and open (not `concluída` or `recusada`)."""
+    for issue in issues:
+        row = find_row(q, issue)
+        if row is None:
+            raise Erro(f"{issue} is not in the queue")
+        if row["status"] in ("concluída", "recusada"):
+            raise Erro(f"{issue} is '{row['status']}': a pair verdict needs two open rows")
+
+
+def cmd_pair(a):
+    """Decisions 7 and 8 of #4097: records `free`, `real` or `checking` for a pair of stages in `meta.conflictPairs`; nothing is written on an `Erro`."""
+    first, second = norm_issue(a.issue), norm_issue(a.other)
+    if first == second:
+        raise Erro(f"a pair needs two different stages (got {first} twice)")
+    given = parse_pairs(list(a.pairs) + list(a.checking or []))
+    for k in given:
+        if k not in PAIR_FIELDS:
+            raise Erro(f"unknown field '{k}'; valid: " + ", ".join(PAIR_FIELDS))
+    verdicts = [k for k in ("free", "real") if k in given]
+    if len(verdicts) + (a.checking is not None) != 1:
+        raise Erro("pair needs exactly one of free=<citations>, real=<citations> or --checking")
+    s = open_session(a.dir)
+    pair_rows(s.get("queue"), (first, second))
+    cites = pair_cites(given[verdicts[0]], verdicts[0]) if verdicts else []
+    entry = s.get("meta")[0].setdefault("conflictPairs", {}).setdefault(pair_key(first, second), {})
+    entry.setdefault("free", [])
+    entry.setdefault("real", [])
+    evidence = given.get("evidence", "").strip()
+    if verdicts:
+        kind = verdicts[0]
+        opposite = "real" if kind == "free" else "free"
+        entry[opposite] = [c for c in entry[opposite] if c not in cites]  # the latest verdict on a citation wins
+        entry[kind] = entry[kind] + [c for c in cites if c not in entry[kind]]
+        entry.pop("checkingAt", None)
+        entry["evidence"] = evidence
+        text = f"pair {first} {second} {kind}: {', '.join(cites)}" + (f" \u2014 {evidence}" if evidence else "")
+    else:
+        entry["checkingAt"] = now()
+        entry["evidence"] = evidence or entry.get("evidence", "")
+        text = f"pair {first} {second} checking"
+    entry["at"] = now()
+    s.get("log").append({"at": now(), "text": text})
+    s.touch("meta")
+    s.touch("log")
+    s.commit()
+    if BATCH is None:
+        print_starting(s)
+
+
+def drop_stale_pairs(s, issue, row, pairs):
+    """Decision 8 of #4097: a `plan=` with another `toca=` voids every pair verdict of the row (the `log` says so); the same `toca=` keeps them."""
+    if row is None or "plan" not in pairs:
+        return
+    old, new = (" ".join((plan_field(p or "", "toca") or "").split()) for p in (row.get("plan"), pairs["plan"]))
+    meta = s.get("meta")
+    entries = meta[0].get("conflictPairs") if meta else None
+    gone = [k for k in entries or {} if issue in k.split()]
+    if old == new or not gone:
+        return
+    for k in gone:
+        del entries[k]
+    s.get("log").append({"at": now(), "text": f"pairs of {issue} dropped: ficha changed"})
+    s.touch("meta")
+    s.touch("log")
+
+
+def prune_pairs(q, meta):
+    """Decision 8 of #4097, on every write: drops the pair entries with a row that is not open any more (`concluída`, `recusada`, in
+    `meta.merged`, or gone from the queue)."""
+    entries = meta.get("conflictPairs")
+    if not entries:
+        meta.pop("conflictPairs", None)
+        return
+    live = {r["issue"] for r in q if r["status"] not in ("concluída", "recusada")} - set(meta.get("merged") or [])
+    for k in [k for k in entries if any(i not in live for i in k.split())]:
+        del entries[k]
+    if not entries:
+        del meta["conflictPairs"]
+
+
 def parse_key_values(text):
     """The `key=value` lines of an output."""
     values = {}
@@ -2576,6 +2688,10 @@ def cmd_import(a):
             merged.append(r["issue"])
     if merged:
         meta["merged"] = merged
+    imported = {r["issue"] for r in rows}
+    carried = {k: v for k, v in (old_m.get("conflictPairs") or {}).items() if all(i in imported for i in k.split())}
+    if carried:
+        meta["conflictPairs"] = carried  # the pair verdicts of two imported rows (decision 8 of #4097)
     rules = [r for r in old_m.get("rules") or [] if not r.get("endedAt")]
     if rules:
         meta["rules"] = rules
@@ -6434,14 +6550,28 @@ def plan_side(plan):
     return toca_list(plan), append_cites(plan_field(plan, "toca")), format_families(plan), changes_schema(plan)
 
 
-def side_conflict(a, b):
+def pair_key(a, b):
+    """The `meta.conflictPairs` key of the unordered pair of issues: `#lo #hi`, the smaller number first (decision 7 of #4097)."""
+    lo, hi = sorted((a, b), key=lambda i: int(i[1:]))
+    return f"{lo} {hi}"
+
+
+def released_pairs(meta):
+    """`{pair key: free citations}` of `meta.conflictPairs` (decision 8 of #4097): what every reader of the stage comparison skips for that pair.
+    Only the pairs with a `free` citation are in it."""
+    return {k: frozenset(e["free"]) for k, e in (meta.get("conflictPairs") or {}).items() if e.get("free")}
+
+
+def side_conflict(a, b, free=()):
     """The one comparison of every stage reader (decision 6 of #4097): `first_conflict` of two `plan_side`s, where a shared pair of citations
-    does not count when either side marks its citation as an addition (decision 4). The markers are ignored for a pair that both change
-    the schema or whose formats are unknown or share a family (`format_pair_excluded`, decision 5)."""
+    does not count when either side marks its citation as an addition (decision 4) or when either citation is one the pair's verdict freed
+    (`free`, decision 8: the citations of `meta.conflictPairs` for these two stages, `released_pairs`). The markers are ignored for a pair
+    that both change the schema or whose formats are unknown or share a family (`format_pair_excluded`, decision 5); a verdict is not."""
     (cites_a, adds_a, fams_a, schema_a), (cites_b, adds_b, fams_b, schema_b) = a, b
-    if (schema_a and schema_b) or families_excluded(fams_a, fams_b):
+    marked = not ((schema_a and schema_b) or families_excluded(fams_a, fams_b))
+    if not marked and not free:
         return first_conflict(cites_a, cites_b)
-    return first_conflict(cites_a, cites_b, skip=lambda x, y: x in adds_a or y in adds_b)
+    return first_conflict(cites_a, cites_b, skip=lambda x, y: x in free or y in free or (marked and (x in adds_a or y in adds_b)))
 
 
 def dep_state(plan):
@@ -6710,13 +6840,13 @@ def refused_issues(q):
     return {r["issue"] for r in q if r["status"] == "recusada"}
 
 
-def file_conflicts(plan, taking):
-    """`[(started row, citation)]` of every stage of `taking` that the ficha `plan` touches the same place as (decision 2 of #2373: all of
-    them, not only the first), by `side_conflict` (the `(append)` marker, decision 6 of #4097)."""
-    mine = plan_side(plan)
+def file_conflicts(r, taking, released):
+    """`[(started row, citation)]` of every stage of `taking` that the ficha of row `r` touches the same place as (decision 2 of #2373: all of
+    them, not only the first), by `side_conflict` (the `(append)` marker and the pair verdicts `released`, decisions 6 and 8 of #4097)."""
+    mine = plan_side(r.get("plan", ""))
     out = []
     for o in taking:
-        c = side_conflict(mine, plan_side(o.get("plan", "")))
+        c = side_conflict(mine, plan_side(o.get("plan", "")), released.get(pair_key(r["issue"], o["issue"]), ()))
         if c:
             out.append((o, c))
     return out
@@ -6782,6 +6912,7 @@ def slots_plan(q, meta, exclude_busy=()):
     now_list = []
     reasons = {}
     taking = list(started)
+    released = released_pairs(meta)
     front, decided = "", False
     for r in cands:
         plan = r.get("plan", "")
@@ -6795,7 +6926,7 @@ def slots_plan(q, meta, exclude_busy=()):
             why = exclusive_block(r, taking, front)
             if why == EXCLUSIVE_WAITS and not decided:
                 front = r["issue"]
-        conflicts = file_conflicts(plan, taking) if not why else []
+        conflicts = file_conflicts(r, taking, released) if not why else []
         if conflicts:
             why, holder, early = file_block(r, conflicts)
         if not why:
@@ -6895,29 +7026,30 @@ def unplannable(r):
 
 
 def wave_key(r):
-    """What the wave check reads from a row, computed once per round: (skips the check, its `plan_side`)."""
-    return unplannable(r), plan_side(r.get("plan", ""))
+    """What the wave check reads from a row, computed once per round: (skips the check, its `plan_side`, its issue)."""
+    return unplannable(r), plan_side(r.get("plan", "")), r["issue"]
 
 
-def wave_conflict(a, b):
-    """Two `wave_key`s that cannot share a wave: a file in common (`side_conflict`) or both change the schema (decision 1 of #2293)."""
+def wave_conflict(a, b, released):
+    """Two `wave_key`s that cannot share a wave: a file in common (`side_conflict`, with the pair verdicts `released`) or both change the
+    schema (decision 1 of #2293)."""
     if a[0] or b[0]:
         return False
-    return side_conflict(a[1], b[1]) is not None or (a[1][3] and b[1][3])
+    return side_conflict(a[1], b[1], released.get(pair_key(a[2], b[2]), ())) is not None or (a[1][3] and b[1][3])
 
 
-def pack_round(rows):
+def pack_round(rows, released):
     """The rows of `rows` (taken in `order`) that fit in one round: each one with no conflict with those already placed."""
     placed, keys = [], []
     for r in sorted(rows, key=lambda x: x["order"]):
         key = wave_key(r)
-        if not any(wave_conflict(key, k) for k in keys):
+        if not any(wave_conflict(key, k, released) for k in keys):
             placed.append(r)
             keys.append(key)
     return placed
 
 
-def wave_round(pending, ready):
+def wave_round(pending, ready, released):
     """The rows of a round of the waves; `E` is the first eligible exclusive stage among the ready ones (decision 6 of #1813).
 
     Candidates are the ordinary ones that come before `E` in `order`, plus the ordinary ones with `hold` or an incomplete ficha (in any
@@ -6928,10 +7060,10 @@ def wave_round(pending, ready):
     front = next((r for r in ready if eligible_exclusive(r)), None)
     plain = [r for r in ready if r.get("exclusive") != "sim"]
     before = [r for r in plain if front is None or r["order"] < front["order"] or unplannable(r)]
-    return pack_round(before) or ([front] if front else ready[:1]) or pending
+    return pack_round(before, released) or ([front] if front else ready[:1]) or pending
 
 
-def assign_waves(rows, wave, deps):
+def assign_waves(rows, wave, deps, released):
     """Decisions 6 of #1761 and of #1813: simulation in rounds; `wave` already carries wave 0 and receives the others."""
     w = 0
     total = len({r["issue"] for r in rows})  # an issue repeated on two rows counts once
@@ -6941,22 +7073,23 @@ def assign_waves(rows, wave, deps):
         if not pending:
             break
         ready = [r for r in pending if all(d in wave for d in deps[r["issue"]])]
-        for r in wave_round(pending, ready):
+        for r in wave_round(pending, ready, released):
             wave[r["issue"]] = w
 
 
-def file_blockers(mine, earlier):
+def file_blockers(mine, earlier, released):
     """`(files, schemas)` of the earlier nodes that `mine` (a `wave_key`) shares a file or the schema with (decision 4 of #2293).
 
     `files` is `[(#N, "arquivo <citation> com #N")]`, the citation being the one `side_conflict` returns; `schemas` is
     `[(#N, "schema com #N")]` of the nodes that share only the schema (a pair with a file in common is listed once, as in `schema_block`,
     which runs only without a file conflict). `earlier` is `[(#N, wave_key, wave)]` by wave, then `order`. A wave 0 node always counts (the
-    slots read the started ones whatever their ficha); a later one counts only when plannable (decision 2 of #2293)."""
+    slots read the started ones whatever their ficha); a later one counts only when plannable (decision 2 of #2293). `released` holds the
+    pair verdicts (`released_pairs`)."""
     files, schemas = [], []
-    for issue, (skip, side), w in earlier:
+    for issue, (skip, side, _), w in earlier:
         if skip and w:
             continue
-        cite = side_conflict(mine[1], side)
+        cite = side_conflict(mine[1], side, released.get(pair_key(mine[2], issue), ()))
         if cite:
             files.append((issue, f"arquivo {cite} com {issue}"))
         elif mine[1][3] and side[3]:
@@ -6964,21 +7097,21 @@ def file_blockers(mine, earlier):
     return files, schemas
 
 
-def node_blockers(r, placed, wave, ctx):
+def node_blockers(r, placed, wave, ctx, released):
     """`(reason parts, holders)` of a node of decision 4 of #2293, from the waves already assigned: the `dep` part (`dep_reason`), then the
     `arquivo` items, then the `schema` ones. `holders` are the file and schema blockers (the `arquivo` arrows). `placed` is
     `[(#N, wave_key, wave)]` of every node by wave, then `order` (computed once); `ctx` is `(merged, done, refused)`."""
     w = wave[r["issue"]]
-    files, schemas = file_blockers(wave_key(r), [t for t in placed if t[2] < w])
+    files, schemas = file_blockers(wave_key(r), [t for t in placed if t[2] < w], released)
     held = files + schemas
     parts = [dep_reason(r, *ctx)] + [text for _, text in held]
     return [p for p in parts if p], [h for h, _ in held]
 
 
-def blocker_graph(r, why, placed, wave, ctx):
+def blocker_graph(r, why, placed, wave, ctx, released):
     """`(motivo, holders)` of a node of decision 4: the blockers joined by `; `; the `exclusiva` state keeps the `slots_plan` reason
     first (`dep` parts that it already carries are not repeated); with no blocker the `slots_plan` reason stays (`vagas cheias`)."""
-    parts, holders = node_blockers(r, placed, wave, ctx)
+    parts, holders = node_blockers(r, placed, wave, ctx, released)
     if candidate_state(r, why) == "exclusiva":
         parts = [why] + [p for p in parts if not (why.startswith("dep ") and p.startswith("dep "))]
     return ("; ".join(parts) if parts else why), holders
@@ -6988,7 +7121,8 @@ def graph_blockers(nodes, state, wave, q, meta):
     """`{issue: (motivo, holders)}` of every node of decision 4 of #2293: not started, outside wave 0, not `segurada` or `ficha`."""
     ctx = (set(meta.get("merged", [])), {r["issue"] for r in q if r["status"] == "concluída"}, refused_issues(q))
     placed = [(k, wave_key(nodes[k]), wave[k]) for k in sorted(nodes, key=lambda k: (wave[k], nodes[k]["order"]))]
-    return {k: blocker_graph(r, state[k][1], placed, wave, ctx) for k, r in nodes.items()
+    released = released_pairs(meta)
+    return {k: blocker_graph(r, state[k][1], placed, wave, ctx, released) for k, r in nodes.items()
             if not is_started(r) and wave[k] and state[k][0] not in ("segurada", "ficha")}
 
 
@@ -7013,7 +7147,7 @@ def queue_graph(q, meta, reasons):
         state[r["issue"]] = started_state(r) if is_started(r) else (candidate_state(r, why), why)
     wave = {r["issue"]: 0 for r in rows
             if is_started(r) or reasons.get(r["issue"], ("", ""))[0].startswith(STARTS_NOW)}
-    assign_waves(rows, wave, deps)
+    assign_waves(rows, wave, deps, released_pairs(meta))
     blocked = graph_blockers(nodes, state, wave, q, meta)
     ranked = sorted((r for r in rows if not is_started(r) and state[r["issue"]][0] not in ("segurada", "ficha")),
                     key=lambda r: (wave[r["issue"]], r["order"]))
@@ -7522,6 +7656,13 @@ def build_parser():
     sp.add_argument("--nenhuma", action="store_true", help="base: there is no baseline (the verdict stays `sem base` without asking again)")
     sp = add("merged", cmd_merged, "records a stage merged into main (without repeating)")
     sp.add_argument("issue")
+    sp = add("pair", cmd_pair, PAIR_HELP)
+    sp.description = PAIR_HELP
+    sp.add_argument("issue", metavar="#E")
+    sp.add_argument("other", metavar="#N")
+    sp.add_argument("pairs", nargs="*", metavar="campo=valor", help="free=<citations> or real=<citations>, and evidence=\"...\"")
+    sp.add_argument("--checking", nargs="*", default=None, metavar="evidence=...",
+                    help="a classifier is reading the pair: stamps checkingAt (it takes the pairs itself: the positionals after it come out empty)")
     sp = add("context", cmd_context, "records the coordinator's context in tokens with its limit: --medir --threshold <n> (measures with scripts/ci/contextUsage.mjs and writes the source) or <tokens> --threshold <n> [--fonte get_session] (by hand, source manual)")
     sp.add_argument("tokens", nargs="?", help="the used_tokens of get_session without session_id (by hand, without --medir)")
     sp.add_argument("--medir", action="store_true", help="measures the session's own context with contextUsage.mjs")
