@@ -50,7 +50,6 @@ import {
   type MarkingComponent,
 } from './componentCatalog';
 import { drawingValues } from './componentValues';
-import { styleOf } from './styleResolve';
 import {
   withContainer,
   sameContainer,
@@ -65,6 +64,7 @@ import { effectiveDirection } from './direction';
 import {
   effectiveDrawingMode,
   instanceAnchorOf,
+  instanceStyleOf,
   readContainerOf,
   sameDrawingMode,
   type DrawingModeSelection,
@@ -280,6 +280,8 @@ interface Entry {
    * `withIconPacks` memoizes it, so it compares by identity). `undefined` when the component has none.
    */
   readonly icons: IconSet | undefined;
+  /** The `$style.name` the drawing reads (`undefined` without a style); compared by name. */
+  readonly style: InstanceStyle | undefined;
   /**
    * The marking's anchor (side and target rectangle); `undefined` without an anchor (decision
    * 15).
@@ -1367,8 +1369,7 @@ export function createDrawingCache(): DrawingCache {
       const direction = effectiveDirection(p, marking.containerId);
       const anchor = anchorOfMarking(marking, markingsById);
       const container = readContainerOf(p, mc.component, marking.containerId, mc.specId);
-      const styleName = styleOf(p, mc.annotation)?.name;
-      const style = styleName === undefined ? undefined : { name: styleName };
+      const style = instanceStyleOf(p, mc.annotation);
       const icons = withIconPacks(mc.component.resolvedIcons, packSources);
       const specTokens = readsTokenNamed(mc.component) ? allSpecTokens : NO_SPEC_TOKENS;
       const before = entries.get(marking.id);
@@ -1387,6 +1388,7 @@ export function createDrawingCache(): DrawingCache {
         before.direction === direction &&
         sameContainer(before.container, container) &&
         before.icons === icons &&
+        before.style?.name === style?.name &&
         sameAnchor(before.anchor, anchor) &&
         shallowEqual(before.values, values) &&
         before.valueWarnings.length === valueWarnings.length &&
@@ -1464,6 +1466,7 @@ export function createDrawingCache(): DrawingCache {
         direction,
         container,
         icons,
+        style,
         anchor,
         kids,
         slotDefs,

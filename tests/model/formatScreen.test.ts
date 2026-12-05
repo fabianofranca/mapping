@@ -8,7 +8,13 @@ import {
   type FormatRunner,
 } from '../../src/model';
 import { loadLibrary, type Library } from '../../src/model/components/library';
-import { formatScreens, sandboxFailureCode } from '../../src/model/formatScreen';
+import {
+  formatScreens,
+  instancesOf,
+  sandboxFailureCode,
+} from '../../src/model/formatScreen';
+import { createDrawingCache, loadSpecComponents } from '../../src/model';
+import { addChip, addStyle, chipProject, chipSpec, SPEC_ID } from './styleFixtures';
 import { FIXTURE, COMPONENTS } from '../mcp/slotsProject';
 
 // The model turns a format plugin's result into the screens the viewer draws (stage #2059, VF1,
@@ -446,5 +452,46 @@ describe('formatScreens', () => {
         'plugin-failed',
       );
     });
+  });
+});
+
+describe('the values a plugin gets (type styles, stage #4147)', () => {
+  const CHIP = {
+    format: 'mapping-component',
+    formatVersion: 4,
+    id: 'chip',
+    name: 'chip',
+    size: { width: 100, height: 50 },
+    template: {
+      type: 'frame',
+      layout: { type: 'none' },
+      children: [{ type: 'rect', width: 100, height: 10, fill: '#ffffff' }],
+    },
+  };
+
+  function valuesOf(styled: boolean): Record<string, unknown> {
+    const spec = chipSpec((s) => {
+      s.layers[0].annotationTypes[0].component = 'components/chip.json';
+    });
+    const loaded = loadSpecComponents(spec, 'specs/styles/styles.spec.json', 1, (path) =>
+      path === 'specs/styles/components/chip.json' ? JSON.stringify(CHIP) : undefined,
+    );
+    const catalog = new Map([[SPEC_ID, loaded]]);
+    let p = chipProject(spec);
+    if (styled) p = addStyle(p, 'S1', { tint: '#AABBCC' }, 'Primary');
+    p = addChip(p, 'A1', styled ? { style: 'S1' } : {});
+    const drawings = createDrawingCache()(p, catalog, approximateMeasurer, 0);
+    const { instances } = instancesOf(p, p.markings, drawings, 1);
+    return instances[0]!.values as Record<string, unknown>;
+  }
+
+  it('an annotation with a style gives the plugin its fields only, never `$style.name`', () => {
+    const values = valuesOf(true);
+    expect(Object.keys(values).filter((key) => key.startsWith('$'))).toEqual([]);
+    expect(values['tint']).toBe('#AABBCC');
+  });
+
+  it('an annotation without a style gives the same fields', () => {
+    expect(Object.keys(valuesOf(false)).filter((key) => key.startsWith('$'))).toEqual([]);
   });
 });

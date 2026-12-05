@@ -48,7 +48,13 @@ function ceilingUnits(
   const marking = projectIndex(p).markings.get(markingId);
   if (mc === null || marking === undefined) return Infinity;
   // The same component, tokens and reserved values as the layout reads the ceiling with (and `sizeFieldsOf` the axes).
-  const drawn = componentForDrawing(p, mc.component, marking.containerId, mc.specId);
+  const drawn = componentForDrawing(
+    p,
+    mc.component,
+    marking.containerId,
+    mc.specId,
+    mc.annotation,
+  );
   const { values } = drawingValues(p, mc.annotation, mc.type);
   return resolveWeightLimits(mc.component, values, axis, drawn.tokens, {
     anchor: measuringAnchor(p, marking, mc.component),

@@ -15,6 +15,8 @@ import { slotInputsOf } from './componentSlotInputs';
 import type { ComponentFile, FieldValues } from './components/componentFormat';
 import type { InstanceAnchor } from './components/anchor';
 import { withContainer, type InstanceContainer } from './components/container';
+import type { IconSet } from './components/icons';
+import type { InstanceStyle } from './components/style';
 import {
   fitComponentSize,
   followedAxes,
@@ -115,6 +117,9 @@ interface Container {
   readonly direction: ReadingDirection;
   /** The container's `$container.*` context, when the component reads it (`componentForDrawing`). */
   readonly container: InstanceContainer | undefined;
+  /** The `$style.name` and the icon set the drawing reads (`componentForDrawing`), so the layout measures what is drawn. */
+  readonly style: InstanceStyle | undefined;
+  readonly icons: IconSet | undefined;
   readonly values: FieldValues;
   /** The slots that hold children, in template order (a plain `none` layout is not arranged). */
   readonly slots: readonly ContainerSlot[];
@@ -220,7 +225,13 @@ function containerOf(
   const marking = projectIndex(p).markings.get(markingId);
   if (mc === null || marking === undefined) return null;
   const drawn = {
-    ...componentForDrawing(p, mc.component, marking.containerId, mc.specId),
+    ...componentForDrawing(
+      p,
+      mc.component,
+      marking.containerId,
+      mc.specId,
+      mc.annotation,
+    ),
     anchor: measuringAnchor(p, marking, mc.component),
   };
   const templates = componentSlots(drawn.component);
@@ -242,6 +253,8 @@ function containerOf(
     tokenNamed: drawn.tokenNamed,
     direction: drawn.direction,
     container: drawn.container,
+    style: drawn.style,
+    icons: drawn.icons,
     values,
     slots,
     slotOf: new Map(slots.flatMap((slot) => slot.kids.map((kid) => [kid.id, slot.id]))),
@@ -304,7 +317,7 @@ function kidWeight(
     return { messages: [] };
   const values = drawingValues(p, mc.annotation, mc.type).values;
   const drawn = {
-    ...componentForDrawing(p, mc.component, kid.containerId, mc.specId),
+    ...componentForDrawing(p, mc.component, kid.containerId, mc.specId, mc.annotation),
     anchor,
   };
   const resolved = resolveWeight(mc.component, values, drawn.tokens, drawn);
@@ -775,7 +788,7 @@ function arrangeOnce(
     if (mc === null) return undefined;
     const values = drawingValues(p, mc.annotation, mc.type).values;
     const drawn = {
-      ...componentForDrawing(p, mc.component, kid.containerId, mc.specId),
+      ...componentForDrawing(p, mc.component, kid.containerId, mc.specId, mc.annotation),
       anchor: anchorOf(kid.id),
     };
     return instantiate(drawn.component, values, rects.get(kid.id) as Rect, {
@@ -1136,6 +1149,8 @@ interface FitTarget {
   readonly direction: ReadingDirection;
   /** The container's `$container.*` context, when the component reads it. */
   readonly container: InstanceContainer | undefined;
+  readonly style: InstanceStyle | undefined;
+  readonly icons: IconSet | undefined;
   /** The marking's anchor as the drawing reads it (`$anchor.*`); `undefined` with no anchor. */
   readonly anchor: InstanceAnchor | undefined;
   readonly values: FieldValues;
@@ -1161,7 +1176,13 @@ function fitTargetOf(
   const hasKids = (projectIndex(p).children.get(marking.id)?.length ?? 0) > 0;
   if (hasKids && componentSlots(mc.component).length > 0) return null;
   const values = drawingValues(p, mc.annotation, mc.type).values;
-  const drawn = componentForDrawing(p, mc.component, marking.containerId, mc.specId);
+  const drawn = componentForDrawing(
+    p,
+    mc.component,
+    marking.containerId,
+    mc.specId,
+    mc.annotation,
+  );
   const anchor = measuringAnchor(p, marking, mc.component);
   const followed = followedAxes(
     resolveSizing(mc.component, values, drawn.tokens, {
@@ -1178,6 +1199,8 @@ function fitTargetOf(
     tokenNamed: drawn.tokenNamed,
     direction: drawn.direction,
     container: drawn.container,
+    style: drawn.style,
+    icons: drawn.icons,
     anchor,
     values,
     parent:

@@ -24,7 +24,13 @@ export function sizeFieldsOf(
   const mc = markingComponent(p, catalog, markingId);
   const marking = projectIndex(p).markings.get(markingId);
   if (mc === null || marking === undefined) return {};
-  const drawn = componentForDrawing(p, mc.component, marking.containerId, mc.specId);
+  const drawn = componentForDrawing(
+    p,
+    mc.component,
+    marking.containerId,
+    mc.specId,
+    mc.annotation,
+  );
   const values = drawingValues(p, mc.annotation, mc.type).values;
   const found = resolveSizingFields(drawn.component, values, drawn.tokens, {
     anchor: measuringAnchor(p, marking, mc.component),
@@ -86,7 +92,13 @@ function emptyAxes(
   marking: Marking,
   fields: Partial<Record<SizingAxis, string>>,
 ): Record<string, JsonValue> {
-  const drawn = componentForDrawing(p, mc.component, marking.containerId, mc.specId);
+  const drawn = componentForDrawing(
+    p,
+    mc.component,
+    marking.containerId,
+    mc.specId,
+    mc.annotation,
+  );
   const resolved = resolveSizing(
     drawn.component,
     drawingValues(p, mc.annotation, mc.type).values,
