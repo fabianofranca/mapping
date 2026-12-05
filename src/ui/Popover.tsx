@@ -173,8 +173,10 @@ export function Popover({
   };
 
   useLayoutEffect(() => {
+    // Closed: `anchor()` may read layout (the canvas bar's `lowHidden()`), so it is not called.
+    if (!open) return;
     const at = anchorEl();
-    if (!open || !at || !panel.current) return;
+    if (!at || !panel.current) return;
     place(at, panel.current, align, limit?.());
     // The focused row (a picker's selected one) is in view once the panel has its maximum height.
     const active = document.activeElement;

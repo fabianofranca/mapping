@@ -69,7 +69,11 @@ describe('Tree with the Canvas root', () => {
     // The member containers stay under the Group, with their markings.
     expect(rowOf('Porta')).toBeTruthy();
     const group = rowOf('Group').closest('li');
-    expect(group?.querySelector('.tree-image')).toBeTruthy();
+    const image = document.querySelector('.tree-image')?.closest('li');
+    expect(image).toBeTruthy();
+    expect(Number(image?.getAttribute('aria-level'))).toBe(
+      Number(group?.getAttribute('aria-level')) + 1,
+    );
     // The floating one has no children: no node to open.
     const note = rowOf('Note').closest('.tree-row');
     expect(note?.querySelector('button.tree-toggle')).toBeNull();
@@ -86,7 +90,7 @@ describe('Tree with the Canvas root', () => {
       harness,
       <MarkingTree project={harness.project()} selection={null} onSelect={vi.fn()} />,
     );
-    const top = container.querySelectorAll(':scope > ul > li');
+    const top = container.querySelectorAll('ul.tree > li[aria-level="1"]');
     // Canvas + two containers.
     expect(top).toHaveLength(3);
   });

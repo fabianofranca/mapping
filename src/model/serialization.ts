@@ -16,10 +16,13 @@ import { projectSchema } from './schema';
 import { parseSpecText, type Spec } from './spec';
 import {
   SCHEMA_VERSION,
+  type Annotation,
+  type Arrow,
   type DrawingModeMap,
   type Marking,
   type MarkingAnchor,
   type Project,
+  type ProjectContainer,
   type ProjectFile,
   type ProjectSpecialization,
 } from './types';
@@ -64,13 +67,73 @@ function canonicalMarking(m: Marking): Marking {
   } as Marking;
 }
 
+function canonicalContainer(i: ProjectContainer): ProjectContainer {
+  return {
+    id: i.id,
+    name: i.name,
+    file: i.file,
+    width: i.width,
+    height: i.height,
+    placement: { x: i.placement.x, y: i.placement.y, scale: i.placement.scale },
+    parentId: i.parentId,
+    pageId: i.pageId,
+    markingColor: i.markingColor,
+    locked: i.locked,
+    source: i.source && { system: i.source.system, id: i.source.id, url: i.source.url },
+    background:
+      typeof i.background === 'object' && i.background !== null
+        ? { $token: i.background.$token }
+        : i.background,
+    ...(isEmptyMode(i.drawingMode) ? {} : { drawingMode: { ...i.drawingMode } }),
+    ...(i.direction == null ? {} : { direction: i.direction }),
+    ...(i.density == null ? {} : { density: i.density }),
+    ...(i.classes == null || Object.keys(i.classes).length === 0
+      ? {}
+      : { classes: { ...i.classes } }),
+    ...(i.variantGroup == null ? {} : { variantGroup: i.variantGroup }),
+  };
+}
+
+function canonicalArrow(a: Arrow): Arrow {
+  return {
+    id: a.id,
+    from: a.from,
+    to: a.to,
+    fromSide: a.fromSide,
+    toSide: a.toSide,
+    points: a.points.map((pt) => ({ x: pt.x, y: pt.y })),
+    style: a.style,
+    name: a.name,
+    locked: a.locked,
+  };
+}
+
+function canonicalAnnotation(a: Annotation): Annotation {
+  return {
+    id: a.id,
+    markingId: a.markingId,
+    layerId: a.layerId,
+    name: a.name,
+    parentAnnotationId: a.parentAnnotationId,
+    parentRole: a.parentRole,
+    type: a.type && { specId: a.type.specId, typeId: a.type.typeId },
+    values: a.values,
+    entries: a.entries.map((e) => ({ id: e.id, key: e.key, value: e.value })),
+  };
+}
+
+/** The four arrays that hold almost all of the file: the only ones written from per-item text. */
+type LargeArrays = Pick<
+  ProjectFile,
+  'containers' | 'markings' | 'arrows' | 'annotations'
+>;
+
 /**
- * Produces the text of `mapping.json`: keys always in the same order, 2-space indentation and
- * a line break at the end. Serializing the result of `deserialize` produces exactly the same
- * text (lossless round-trip).
+ * The object `serialize` writes, with its keys always in the same order. The four large arrays come
+ * from `large`, so `serialize` can put its per-item text in their place without building their items.
  */
-export function serialize(p: Project): string {
-  const canonical: ProjectFile = {
+function fileWith(p: Project, large: LargeArrays): ProjectFile {
+  return {
     schemaVersion: p.schemaVersion,
     revision: p.revision,
     app: p.app,
@@ -107,42 +170,9 @@ export function serialize(p: Project): string {
       color: l.color,
       spec: l.spec && { specId: l.spec.specId, layerId: l.spec.layerId },
     })),
-    containers: p.containers.map((i) => ({
-      id: i.id,
-      name: i.name,
-      file: i.file,
-      width: i.width,
-      height: i.height,
-      placement: { x: i.placement.x, y: i.placement.y, scale: i.placement.scale },
-      parentId: i.parentId,
-      pageId: i.pageId,
-      markingColor: i.markingColor,
-      locked: i.locked,
-      source: i.source && { system: i.source.system, id: i.source.id, url: i.source.url },
-      background:
-        typeof i.background === 'object' && i.background !== null
-          ? { $token: i.background.$token }
-          : i.background,
-      ...(isEmptyMode(i.drawingMode) ? {} : { drawingMode: { ...i.drawingMode } }),
-      ...(i.direction == null ? {} : { direction: i.direction }),
-      ...(i.density == null ? {} : { density: i.density }),
-      ...(i.classes == null || Object.keys(i.classes).length === 0
-        ? {}
-        : { classes: { ...i.classes } }),
-      ...(i.variantGroup == null ? {} : { variantGroup: i.variantGroup }),
-    })),
-    markings: p.markings.map(canonicalMarking),
-    arrows: p.arrows.map((a) => ({
-      id: a.id,
-      from: a.from,
-      to: a.to,
-      fromSide: a.fromSide,
-      toSide: a.toSide,
-      points: a.points.map((pt) => ({ x: pt.x, y: pt.y })),
-      style: a.style,
-      name: a.name,
-      locked: a.locked,
-    })),
+    containers: large.containers,
+    markings: large.markings,
+    arrows: large.arrows,
     perspectives: p.perspectives.map((x) => ({
       id: x.id,
       name: x.name,
@@ -165,24 +195,192 @@ export function serialize(p: Project): string {
       from: a.from,
       fromName: a.fromName,
     })),
-    annotations: p.annotations.map((a) => ({
-      id: a.id,
-      markingId: a.markingId,
-      layerId: a.layerId,
-      name: a.name,
-      parentAnnotationId: a.parentAnnotationId,
-      parentRole: a.parentRole,
-      type: a.type && { specId: a.type.specId, typeId: a.type.typeId },
-      values: a.values,
-      entries: a.entries.map((e) => ({ id: e.id, key: e.key, value: e.value })),
-    })),
+    annotations: large.annotations,
   };
-  return `${JSON.stringify(canonical, null, 2)}\n`;
 }
+
+/**
+ * The object that `serialize` stringifies: the project with the keys always in the same order and only the
+ * present optional ones. `serialize(p)` is exactly `JSON.stringify(canonicalFile(p), null, 2)` and a line break;
+ * the identity test (`tests/model/serializeCache.test.ts`) holds it.
+ */
+export function canonicalFile(p: Project): ProjectFile {
+  return fileWith(p, {
+    containers: p.containers.map(canonicalContainer),
+    markings: p.markings.map(canonicalMarking),
+    arrows: p.arrows.map(canonicalArrow),
+    annotations: p.annotations.map(canonicalAnnotation),
+  });
+}
+
+/**
+ * Per-item text of the large arrays, keyed by the item object: the model is immutable, so an item that did not
+ * change keeps its identity across versions and its text is written once. **Precondition:** an item (or a spec, for
+ * `specText`) is never mutated in place after it was serialized; a mutated one would be written with its old text.
+ * A change always goes through a new object. Each entry is the item's
+ * `JSON.stringify(canonical, null, 2)` with every line after the first already indented for its place in the array
+ * (4 spaces, the array being a key of the root object); the first line is indented by the separator of the join.
+ *
+ * Joining thousands of long-lived strings is itself a cost (about 2 µs each), so a save also remembers the array it
+ * wrote, in blocks of `CHUNK` items with their joined text (`last`: the array, weakly held, and its blocks; only the
+ * last version's blocks are kept, since a version an undo history holds must not keep a copy of the text). The next version is compared with it by pointer, item by item: a block whose items are the same objects at the
+ * same positions is reused whole, and only the other blocks are joined again, from the texts of the items that did not move.
+ */
+interface Chunk {
+  /** The text of each item of the block, in order. */
+  readonly parts: readonly string[];
+  /** `parts` joined with the item separator. */
+  readonly text: string;
+}
+
+interface ItemCache<T extends object> {
+  readonly texts: WeakMap<T, string>;
+  last:
+    | { readonly items: WeakRef<readonly T[]>; readonly chunks: readonly Chunk[] }
+    | undefined;
+}
+
+function itemCache<T extends object>(): ItemCache<T> {
+  return { texts: new WeakMap(), last: undefined };
+}
+
+const itemText = {
+  containers: itemCache<ProjectContainer>(),
+  markings: itemCache<Marking>(),
+  arrows: itemCache<Arrow>(),
+  annotations: itemCache<Annotation>(),
+};
+
+const ITEM_INDENT = '    ';
+const ITEM_SEPARATOR = `,\n${ITEM_INDENT}`;
+const CHUNK = 256;
+
+/** The item's text for its place in the array: from the cache, or written now and cached. */
+function textOf<T extends object>(
+  item: T,
+  cache: ItemCache<T>,
+  canonical: (item: T) => unknown,
+): string {
+  let text = cache.texts.get(item);
+  if (text === undefined) {
+    // `replaceAll` returns a flat string; a concatenation would stay a rope that each `join` flattens again.
+    text = JSON.stringify(canonical(item), null, 2).replaceAll('\n', `\n${ITEM_INDENT}`);
+    cache.texts.set(item, text);
+  }
+  return text;
+}
+
+/** The previous version's block for `[start, end)`, when it holds the very same item objects at the same positions. */
+function reusableChunk<T extends object>(
+  items: readonly T[],
+  start: number,
+  end: number,
+  before: readonly T[] | undefined,
+  beforeChunks: readonly Chunk[] | undefined,
+): Chunk | undefined {
+  const previous = beforeChunks?.[start / CHUNK];
+  if (before === undefined || previous === undefined) return undefined;
+  if (previous.parts.length !== end - start) return undefined;
+  for (let i = start; i < end; i++) {
+    if (before[i] !== items[i]) return undefined;
+  }
+  return previous;
+}
+
+/** The block `[start, end)` of `items`: the previous version's when nothing in it changed, or joined again from the item texts. */
+function chunkOf<T extends object>(
+  items: readonly T[],
+  start: number,
+  end: number,
+  before: readonly T[] | undefined,
+  beforeChunks: readonly Chunk[] | undefined,
+  cache: ItemCache<T>,
+  canonical: (item: T) => unknown,
+): Chunk {
+  const reused = reusableChunk(items, start, end, before, beforeChunks);
+  if (reused !== undefined) return reused;
+  const previous = beforeChunks?.[start / CHUNK];
+  const parts: string[] = new Array<string>(end - start);
+  for (let i = start; i < end; i++) {
+    const item = items[i] as T;
+    const kept = before?.[i] === item ? previous?.parts[i - start] : undefined;
+    parts[i - start] = kept ?? textOf(item, cache, canonical);
+  }
+  return { parts, text: parts.join(ITEM_SEPARATOR) };
+}
+
+/** The array's text as `JSON.stringify(array, null, 2)` writes it under a root key: `[]` when empty. */
+function arrayText<T extends object>(
+  items: readonly T[],
+  cache: ItemCache<T>,
+  canonical: (item: T) => unknown,
+): string {
+  if (items.length === 0) return '[]';
+  const before = cache.last?.items.deref();
+  const beforeChunks = before && cache.last?.chunks;
+  const chunks: Chunk[] = [];
+  for (let start = 0; start < items.length; start += CHUNK) {
+    const end = Math.min(start + CHUNK, items.length);
+    chunks.push(chunkOf(items, start, end, before, beforeChunks, cache, canonical));
+  }
+  cache.last = { items: new WeakRef(items), chunks };
+  return `[\n${ITEM_INDENT}${chunks.map((c) => c.text).join(ITEM_SEPARATOR)}\n  ]`;
+}
+
+/** The text of one of the large arrays of `p`, from the per-item cache. */
+function largeArrayText(p: Project, name: keyof LargeArrays): string {
+  switch (name) {
+    case 'containers':
+      return arrayText(p.containers, itemText.containers, canonicalContainer);
+    case 'markings':
+      return arrayText(p.markings, itemText.markings, canonicalMarking);
+    case 'arrows':
+      return arrayText(p.arrows, itemText.arrows, canonicalArrow);
+    case 'annotations':
+      return arrayText(p.annotations, itemText.annotations, canonicalAnnotation);
+  }
+}
+
+/**
+ * The slot of a large array in the skeleton: a string `JSON.stringify` writes as `\u0001mapping-array:<name>`. The pattern
+ * also requires the root key's own line (a line break, 2 spaces, the key): a written string never holds a line break, so
+ * no value of the project can look like a slot.
+ */
+const SLOT = '\u0001mapping-array:';
+const SLOT_PATTERN =
+  /\n {2}"(containers|markings|arrows|annotations)": "\\u0001mapping-array:\1"/g;
+
+/**
+ * Produces the text of `mapping.json`: keys always in the same order, 2-space indentation and
+ * a line break at the end. Serializing the result of `deserialize` produces exactly the same
+ * text (lossless round-trip). The large arrays are written from per-item text (`itemText`), the rest
+ * is stringified every time.
+ */
+export function serialize(p: Project): string {
+  const slots = {
+    containers: `${SLOT}containers`,
+    markings: `${SLOT}markings`,
+    arrows: `${SLOT}arrows`,
+    annotations: `${SLOT}annotations`,
+  };
+  const skeleton = JSON.stringify(fileWith(p, slots as unknown as LargeArrays), null, 2);
+  const text = skeleton.replace(SLOT_PATTERN, (_match, name: keyof typeof slots) => {
+    return `\n  "${name}": ${largeArrayText(p, name)}`;
+  });
+  return `${text}\n`;
+}
+
+/** Text of each specialization, keyed by the spec object: an unchanged library keeps its identity across versions. */
+const specText = new WeakMap<Spec, string>();
 
 /** Text of `specs/<id>.json`: the specialization with 2-space indentation. */
 export function serializeSpec(spec: Spec): string {
-  return `${JSON.stringify(spec, writtenSuggestions, 2)}\n`;
+  let text = specText.get(spec);
+  if (text === undefined) {
+    text = `${JSON.stringify(spec, writtenSuggestions, 2)}\n`;
+    specText.set(spec, text);
+  }
+  return text;
 }
 
 /** The keys of a parsed field or column that keep the written form of an expanded key (`$tokens` items). */

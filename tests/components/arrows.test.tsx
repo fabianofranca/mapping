@@ -298,10 +298,15 @@ describe('Tree with arrows', () => {
       name: t('arrow.treeItem', { name: t('marking.unnamed') }),
     });
     expect(row.textContent).toContain(`→ ${t('marking.unnamed')}`);
-    // Under the Porta (M1): inside the list that follows it.
-    expect(row.closest('li')?.parentElement?.closest('li')?.textContent).toContain(
-      'Porta',
+    // Under the Porta (M1): one level deeper, in the rows that follow it.
+    const arrowRow = row.closest('li');
+    const owner = screen.getByRole('button', { name: /^Porta/ }).closest('li');
+    expect(Number(arrowRow?.getAttribute('aria-level'))).toBe(
+      Number(owner?.getAttribute('aria-level')) + 1,
     );
+    expect(
+      owner!.compareDocumentPosition(arrowRow!) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     await userEvent.click(row);
     expect(onSelect).toHaveBeenCalledWith({
       kind: 'arrow',
