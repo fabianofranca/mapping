@@ -24,4 +24,29 @@ describe('tester-api.yml', () => {
     expect(yml).toContain('--model claude-haiku-5-5 --max-budget-usd');
     expect(yml.match(/if: always\(\)/g)).toHaveLength(2);
   });
+
+  it('comments is_error and the first 300 characters of the result or error output (#4346)', () => {
+    expect(yml).toContain('is_error');
+    expect(yml).toContain('head -c 300');
+    expect(yml).toContain('stderr.txt');
+  });
+});
+
+describe('queue switch testador=actions (#4346)', () => {
+  const flow = readFileSync('docs/FLOW.md', 'utf8');
+  const skill = readFileSync('.agents/skills/implementar-fila/SKILL.md', 'utf8');
+
+  it('turns itself off on credit exhaustion and only the owner turns it on again', () => {
+    expect(flow).toContain('**Credit exhausted**');
+    expect(flow).toContain('**never turns it on again**');
+    expect(flow).toContain('`error_max_budget_usd`');
+    expect(skill).toContain(
+      'turns it off by itself when a run fails for lack of API credit',
+    );
+  });
+
+  it('dispatches with medium effort and the US$ 10 cap, never low', () => {
+    expect(flow).toContain("-f 'inputs[effort]=medium' -f 'inputs[budget_usd]=10'");
+    expect(flow).toContain('never `low`');
+  });
 });
