@@ -15,6 +15,9 @@ import {
 import type { AspectChange } from '../store/session';
 import type { RefObject } from 'preact';
 import { useRef } from 'preact/hooks';
+import { t } from '../i18n';
+import { principalOnly } from '../store/perspectiveGestures';
+import { showToast } from '../store/ui';
 import { useEditor } from '../ui/EditorContext';
 import type { ManagePagesFocus } from '../ui/ManagePagesDialog';
 import type { ManageFocus } from '../ui/ManagePerspectivesDialog';
@@ -104,7 +107,7 @@ export interface EditorDialogs {
 }
 
 export function useEditorDialogs(): EditorDialogs {
-  const { store, actions, ui } = useEditor();
+  const { store, actions, ui, session } = useEditor();
   const dialogs = useDialogSlot<EditorDialog>();
   const exportButton = useRef<HTMLButtonElement>(null);
   const { show } = dialogs;
@@ -119,6 +122,11 @@ export function useEditorDialogs(): EditorDialogs {
       const project = store.project.peek();
       // Locked (or with a locked marking): nothing to confirm, the model would refuse.
       if (!project || !canDeleteImage(project, image.id)) return;
+      // In a perspective, deleting a root is Full only: say so now instead of confirming a refusal.
+      if (principalOnly(project, session.perspective.id.peek(), 'delete', [image.id])) {
+        showToast(ui, t('perspective.principalOnly'));
+        return;
+      }
       show({ kind: 'deleteImage', image });
     },
     requestDeleteMarking: (marking) => {

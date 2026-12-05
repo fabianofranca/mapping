@@ -10,3 +10,7 @@
 ## Alterado
 
 - The `dist/index.html` ceiling rose 16 KiB, from 3211264 to 3227648, by the budget rule; above the limits, `bug` #4148 for the owner to review
+
+## Corrigido
+
+- **Delete on a container in a perspective other than Full (CL1, stage #3229):** the **Delete container?** dialog no longer opens and then ends in silence; the app refuses at once with the "Full only" notice (the same hint as the disabled Details button) and the container stays. Script R87 steps R87.2, R87.8, R87.9 and R87.12 now match the behavior: the library JSON also sets `formatVersion` 4, the "restore HEAD" check compares content (not bytes, since every save rewrites `revision` and `project.updatedAt`), the LFS step no longer expects a "could not be read" line for an image the open project already cites, and `commit-not-found` carries the shallow-clone hint only in a shallow clone.
