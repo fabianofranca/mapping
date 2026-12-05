@@ -15,7 +15,7 @@ For whoever dispatches the agent: **Opus 5.5 at high effort** is the default (th
 
 ## Required reading, in this order
 
-The libraries and examples cited below are **references** the MCP serves with no install: list them with `list_reference_libraries`, read a file with `get_reference_file({ id, path })` (the specialization first, in pages of lines) and open a package's components and documents with `reference: "<id>"` on `list_components`, `get_component` and `get_library_document`. Each citation names the reference id and how to read it. (In the Mapping repository the same files are also in `libraries/` and `examples/`.)
+The libraries and examples cited below are **references** the MCP serves with no install: list them with `list_reference_libraries`, read a file with `get_reference_file({ id, path })` (the specialization first, in pages of lines) and open a package's components and documents with `reference: "<id>"` on `list_components`, `get_component` and `get_library_document`. `get_component` is compact: to read a reference's component file (the JSON of `components/<type>.json`) or its `code`, pass `include: ["component"]` or `include: ["code"]`. Each citation names the reference id and how to read it. (In the Mapping repository the same files are also in `libraries/` and `examples/`.)
 
 1. `docs/MODEL.md`: the core model on one page (component, instance, property, variant, slot, token, mode and layout in generic terms), with where each detail is. Read it before the rest.
 2. `docs/SPEC-FORMAT.md`: the format, the validation rules and the commented example. Read it whole; it is short.

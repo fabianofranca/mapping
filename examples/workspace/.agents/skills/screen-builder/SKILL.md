@@ -40,7 +40,7 @@ Write down, before choosing any component: the sections in reading order, the on
 
 ### 4. Choose the components
 
-For each part of the plan, ask `search_components({ project, query })` with the purpose in words ("a field to type an email"). Each match says why it matched (`why`), when to use it and when not (`when`, `whenNot`, `related`), the `values` that give what you asked and what it takes to instantiate it (`slots`, `required`, `examples`, `hasDoc`). Take the first candidate whose `when` fits and whose `whenNot` does not apply; a `role`, `kind` or `emphasis` marked `inferred` is a guess, so say so in the rationale. Then `get_component` on the ones you picked: the description, the document, the fields, the `values` examples and `appliesIn`. When two or three candidates fit, draw them with the search's `sheet` arguments (`render_catalog`) and choose by looking. A library with no documents still gives the type names, the fields and their options: choose by those, and say in the rationale what the choice rests on.
+For each part of the plan, ask `search_components({ project, query })` with the purpose in words ("a field to type an email"). Each match says why it matched (`why`), when to use it and when not (`when`, `whenNot`, `related`), the `values` that give what you asked and what it takes to instantiate it (`slots`, `required`, `examples`, `hasDoc`). Take the first candidate whose `when` fits and whose `whenNot` does not apply; a `role`, `kind` or `emphasis` marked `inferred` is a guess, so say so in the rationale. Then `get_component` on the ones you picked: the description, the document, the fields, the `values` examples and `appliesIn` (it leaves out the component JSON and the `code`; `include: ["component"]` brings the first, only when you need a `gap`, a `padding` or a size). When two or three candidates fit, draw them with the search's `sheet` arguments (`render_catalog`) and choose by looking. A library with no documents still gives the type names, the fields and their options: choose by those, and say in the rationale what the choice rests on.
 
 - Prefer the type whose document says it is meant for the job.
 - Never style a generic type to look like another.
@@ -191,7 +191,7 @@ The server infers what the library does not declare and `get_design_guidance` gi
 
 1. What the library declares.
 2. Its tokens.
-3. The components themselves: their `gap`, `padding` and sizes, read in `get_component`.
+3. The components themselves: their `gap`, `padding` and sizes, read in `get_component` with `include: ["component"]`.
 4. The neutral default.
 
 Neutral defaults, version 1:
