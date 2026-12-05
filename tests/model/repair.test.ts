@@ -9,6 +9,7 @@ import {
   serialize,
   validateProject,
   type Arrow,
+  type JsonValue,
   type Marking,
   type Project,
   type ProjectIconPack,
@@ -822,7 +823,11 @@ describe('repairProject: type styles and icon packs', () => {
   });
 
   it('style rows without ids (or repeating one) get ids; the others keep theirs', () => {
-    const rows = [{ _id: 'r1', col: 'a' }, { col: 'b' }, { _id: 'r1', col: 'c' }];
+    const rows: JsonValue = [
+      { _id: 'r1', col: 'a' },
+      { col: 'b' },
+      { _id: 'r1', col: 'c' },
+    ];
     const result = repair(styled([style('S1', 'A', { values: { rows } })]));
     expect(result.unrepaired).toEqual([]);
     const fixed = result.project.styles?.[0]?.values.rows as { _id: string }[];
