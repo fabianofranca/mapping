@@ -194,6 +194,7 @@ describe('review mark legend: the views line (stage #4076)', () => {
     ['en-US', 'Marks show only in Both; Before and After show the project without them.'],
     [
       'pt-BR',
+      // pt-BR kept: locale test of the legend's pt-BR views line (src/i18n/review.ts)
       'As marcas aparecem só em Ambos; Antes e Depois mostram o projeto sem elas.',
     ],
   ] as const)('%s: names the toggle labels', async (lang, line) => {
