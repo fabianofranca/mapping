@@ -1011,14 +1011,6 @@
   border-color: var(--cv-review-out);
 }
 
-.legend-swatch-tint::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: var(--cv-review-in);
-  opacity: var(--opacity-dimmed);
-}
-
 /* ---------- ImageCompare ---------- */
 .image-compare {
   display: flex;

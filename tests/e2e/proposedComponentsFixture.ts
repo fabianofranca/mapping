@@ -96,7 +96,7 @@ export function catalogOf(spec: Spec, texts: Map<string, string>): ComponentCata
 }
 
 /** The base project files: `mapping.json`, `specs/` and the Material 3 package. */
-function baseFiles(base: Project): Map<string, string | Buffer> {
+export function baseFiles(base: Project): Map<string, string | Buffer> {
   const files = new Map<string, string | Buffer>([['mapping.json', serialize(base)]]);
   for (const [path, text] of specFiles(base)) files.set(path, text);
   // The whole package (components, docs, examples, fonts): the app's Diagnostics checks it.
@@ -107,7 +107,10 @@ function baseFiles(base: Project): Map<string, string | Buffer> {
   return files;
 }
 
-async function zipOf(files: Map<string, string | Buffer>, date?: Date): Promise<Buffer> {
+export async function zipOf(
+  files: Map<string, string | Buffer>,
+  date?: Date,
+): Promise<Buffer> {
   const zip = new JSZip();
   for (const path of [...files.keys()].sort()) {
     zip.file(path, files.get(path) ?? '', {
@@ -129,7 +132,7 @@ async function zipOf(files: Map<string, string | Buffer>, date?: Date): Promise<
 export const PROPOSAL_ID = 'new-screens';
 
 /** The project "Screens" (Material 3 applied, blank screen 360 × 800). */
-function baseProject(counter: { n: number }): Project {
+export function baseProject(counter: { n: number }): Project {
   let base = projectWithLayer({
     id: '00000000-0000-4000-8000-000000000e2e',
     name: 'Screens',
