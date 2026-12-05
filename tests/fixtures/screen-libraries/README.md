@@ -118,9 +118,9 @@ the library's folder in the workspace (`tests/mcp/screenLibraries.test.ts` shows
 | `screens/ui-team.operations.json`              | The screen **Team** (a title bar, a search field, three members, one main action) and its three states, below. |
 | `screens/ui-team-overflow.operations.json`     | Team with one value changed, so that `plan_changes` gives exactly one `component-overflow`.                    |
 | `screens/ui-team-finding.operations.json`      | The known finding: two `link`s in a `column` with `gap` `none`.                                                |
-| `screens/ui-team-design.operations.json`       | The spacing batch: one finding of each of the four spacing checks of the design audit (below).                 |
+| `screens/ui-team-design.operations.json`       | The design batch: one finding of each of the six geometry checks of the design audit (below).                  |
 | `screens/blocks-team.operations.json`          | The same Team screen in the `blocks` vocabulary, and its three states.                                         |
-| `screens/blocks-team-design.operations.json`   | The spacing batch of `blocks`, the same four findings with the values of its own scale and margin.             |
+| `screens/blocks-team-design.operations.json`   | The design batch of `blocks`, the same six findings with the values of its own scale, margin and actions.      |
 | `screens/blocks-team-overflow.operations.json` | `blocks` Team with one value changed, so that `plan_changes` gives exactly one `component-overflow`.           |
 
 **Team and its states.** The main container has the alias `$team` (`Team`, 360 × 800, background token
@@ -151,25 +151,32 @@ informs, it never blocks. `blocks` declares no accessibility, so it has no findi
 `touchTarget` stops the finding from coming out, change the fixture (a smaller gap or a taller link), never the
 library's `touchTarget`, and say how here.
 
-**The spacing batch (design audit, stage #3587).** `ui-team-design.operations.json` and
-`blocks-team-design.operations.json` are one container, `Team — spacing`, with four plain frames (observation
+**The design batch (design audit, stage #3587).** `ui-team-design.operations.json` and
+`blocks-team-design.operations.json` are one container, `Team — spacing`, with six plain frames (observation
 markings) whose children are placed by `rect`, so every gap is `placed` and decided by the fixture, not by a slot.
-Each frame holds exactly one finding of one check; `tests/mcp/designAuditFixtures.test.ts` pins the four, their
-markings and their `measured` and `expected`. Both libraries allow all four checks (neither turns a rule off).
+Each frame holds exactly one finding of one check; `tests/mcp/designAuditFixtures.test.ts` pins the six, their
+markings and their `measured` and `expected`. Both libraries allow all six checks (neither turns a rule off).
 
-| Frame     | Check                  | `ui` (scale 4, 8, 12, 16, 24, 32; margin 16)            | `blocks` (scale 2, 6, 8; margin 24)               |
-| --------- | ---------------------- | ------------------------------------------------------- | ------------------------------------------------- |
-| `$s_off`  | `spacing-off-scale`    | two buttons 10 apart (between `space-8` and `space-12`) | two actions 4 apart (between 2 and 6)             |
-| `$s_mix`  | `spacing-inconsistent` | three buttons, gaps 12 and 16                           | three actions, gaps 6 and 8                       |
-| `$s_grp`  | `spacing-proximity`    | a `column` with `gap` `medium` (16 inside), then 16 out | a `stack` (6 inside), then 8 outside (ratio 1.33) |
-| `$s_edge` | `edge-crowded`         | one button at x = 8, margin 16                          | one action at x = 8, margin 24                    |
+| Frame      | Check                  | `ui` (scale 4, 8, 12, 16, 24, 32; margin 16)                             | `blocks` (scale 2, 6, 8; margin 24)                                      |
+| ---------- | ---------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------ |
+| `$s_off`   | `spacing-off-scale`    | two buttons 10 apart (between `space-8` and `space-12`)                  | two actions 4 apart (between 2 and 6)                                    |
+| `$s_mix`   | `spacing-inconsistent` | three buttons, gaps 12 and 16                                            | three actions, gaps 6 and 8                                              |
+| `$s_grp`   | `spacing-proximity`    | a `column` with `gap` `medium` (16 inside), then 16 out                  | a `stack` (6 inside), then 8 outside (ratio 1.33)                        |
+| `$s_edge`  | `edge-crowded`         | one button at x = 8, margin 16                                           | one action at x = 8, margin 24                                           |
+| `$s_align` | `alignment-near-miss`  | three buttons, 8 apart, the second starting at x = 18 on the line x = 16 | three actions, 8 apart, the second starting at x = 26 on the line x = 24 |
+| `$s_pa`    | `primary-action-count` | two buttons with `variant` `primary` (`declared`)                        | two actions with `tone` `solid` (`types`, inferred)                      |
+
+The buttons of the other frames are `secondary` in `ui` and `outline` in `blocks`, so only the two buttons of `$s_pa`
+are primary actions (the default `variant` of a `ui` button is `primary`, and the default `tone` of a `blocks`
+action is `solid`). The `ui` container is 1100 units tall to hold the six frames.
 
 Two details to keep when editing them. A gap above the largest step of the scale is never `spacing-off-scale`
 (8 in `blocks`, 32 in `ui`), so the off-scale gap of `blocks` is 4, not 10. And a `column` with the default `gap`
 has 8 inside, so the `ui` group sets `gap` `medium` to leave the ratio below 1.5.
 
-**Team and the spacing checks.** The clean Team of `ui` gives no finding of the four checks, in the `light` and
-the `dark` drawing mode (the checks read geometry, which the mode does not change). The Team of `blocks` is
+**Team and the geometry checks.** The clean Team of `ui` gives no finding of the six checks, in the `light` and
+the `dark` drawing mode (the checks read geometry, which the mode does not change); its one main action is the only
+primary action of the screen. The Team of `blocks` gives no `alignment-near-miss` and no `primary-action-count`. The Team of `blocks` is
 pinned as it comes out and each finding was read and found right: its components carry a literal 8-unit padding
 inside a 1280-unit pane, where the default screen margin is 24, so every part that spans the pane is
 `edge-crowded` on both sides (the `action`, which hugs its caption, on the left only), and the `stack` of entries

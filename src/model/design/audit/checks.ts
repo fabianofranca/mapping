@@ -1,9 +1,16 @@
 import type { Marking, Project } from '../../types';
 import { DESIGN_RULES, type DesignSeverity } from '../rules';
+import { primaryActionCount, primaryActionsSkip } from './actions';
+import { alignmentNearMiss } from './alignment';
 import { edgeCrowded } from './margin';
 import type { ActiveRule, DesignLibrary } from './scope';
 import { spacingInconsistent, spacingOffScale, spacingProximity } from './spacing';
-import { findingKey, type DesignAuditContext, type DesignFinding } from './types';
+import {
+  findingKey,
+  type DesignAuditContext,
+  type DesignFinding,
+  type DesignSkip,
+} from './types';
 
 // The check list (stage #3587, decision 2): one code per check, in a fixed order, each with the rule ids it
 // enforces. A code is append-only, like a rule id. The `audit` lists of `DESIGN_RULES` carry the same codes (a
@@ -53,14 +60,25 @@ export interface CheckInput {
 export type CheckRunner = (input: CheckInput) => readonly DesignFinding[];
 
 /**
- * The registered runners, by check code: the four spacing checks of DA2 (the other new codes follow in DA3 and DA4);
- * the accessibility ones run through the adapter of `accessibility.ts`, not here.
+ * The registered runners, by check code: the four spacing checks of DA2 and the alignment and primary-action checks
+ * of DA3 (the other new codes follow in DA4); the accessibility ones run through the adapter of `accessibility.ts`,
+ * not here.
  */
 export const CHECK_RUNNERS: Map<string, CheckRunner> = new Map([
   ['spacing-off-scale', spacingOffScale],
   ['spacing-inconsistent', spacingInconsistent],
   ['spacing-proximity', spacingProximity],
   ['edge-crowded', edgeCrowded],
+  ['alignment-near-miss', alignmentNearMiss],
+  ['primary-action-count', primaryActionCount],
+]);
+
+/** A check's reading of the library values it needs: the skip when one is `unknown`, `undefined` when it can run. */
+export type InputSkip = (input: CheckInput) => DesignSkip | undefined;
+
+/** The input checks, by check code: a check with none always runs (the audit asks it before the runner). */
+export const INPUT_SKIPS: Map<string, InputSkip> = new Map([
+  ['primary-action-count', primaryActionsSkip],
 ]);
 
 /** The runner of a code, or `undefined` (the check then gives nothing). */

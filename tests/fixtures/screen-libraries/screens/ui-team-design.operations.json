@@ -4,7 +4,7 @@
     "as": "$spacing",
     "name": "Team \u2014 spacing",
     "width": 360,
-    "height": 800,
+    "height": 1100,
     "background": {
       "$token": "surface"
     }
@@ -26,7 +26,8 @@
     "annotation": {
       "type": "ui/button",
       "values": {
-        "label": "First"
+        "label": "First",
+        "variant": "secondary"
       }
     },
     "inside": "$s_off",
@@ -43,7 +44,8 @@
     "annotation": {
       "type": "ui/button",
       "values": {
-        "label": "Second"
+        "label": "Second",
+        "variant": "secondary"
       }
     },
     "inside": "$s_off",
@@ -71,7 +73,8 @@
     "annotation": {
       "type": "ui/button",
       "values": {
-        "label": "One"
+        "label": "One",
+        "variant": "secondary"
       }
     },
     "inside": "$s_mix",
@@ -88,7 +91,8 @@
     "annotation": {
       "type": "ui/button",
       "values": {
-        "label": "Two"
+        "label": "Two",
+        "variant": "secondary"
       }
     },
     "inside": "$s_mix",
@@ -105,7 +109,8 @@
     "annotation": {
       "type": "ui/button",
       "values": {
-        "label": "Three"
+        "label": "Three",
+        "variant": "secondary"
       }
     },
     "inside": "$s_mix",
@@ -150,7 +155,8 @@
     "annotation": {
       "type": "ui/button",
       "values": {
-        "label": "Inner one"
+        "label": "Inner one",
+        "variant": "secondary"
       }
     },
     "inside": "$s_grp_col"
@@ -161,7 +167,8 @@
     "annotation": {
       "type": "ui/button",
       "values": {
-        "label": "Inner two"
+        "label": "Inner two",
+        "variant": "secondary"
       }
     },
     "inside": "$s_grp_col"
@@ -172,7 +179,8 @@
     "annotation": {
       "type": "ui/button",
       "values": {
-        "label": "Outer"
+        "label": "Outer",
+        "variant": "secondary"
       }
     },
     "inside": "$s_grp",
@@ -200,13 +208,126 @@
     "annotation": {
       "type": "ui/button",
       "values": {
-        "label": "Crowded"
+        "label": "Crowded",
+        "variant": "secondary"
       }
     },
     "inside": "$s_edge",
     "rect": {
       "x": 8,
       "y": 600,
+      "width": 8,
+      "height": 8
+    }
+  },
+  {
+    "op": "create_marking",
+    "as": "$s_align",
+    "container": "$spacing",
+    "rect": {
+      "x": 16,
+      "y": 680,
+      "width": 328,
+      "height": 148
+    }
+  },
+  {
+    "op": "create_marking",
+    "as": "$s_align_a",
+    "annotation": {
+      "type": "ui/button",
+      "values": {
+        "label": "Alpha",
+        "variant": "secondary"
+      }
+    },
+    "inside": "$s_align",
+    "rect": {
+      "x": 16,
+      "y": 680,
+      "width": 8,
+      "height": 8
+    }
+  },
+  {
+    "op": "create_marking",
+    "as": "$s_align_b",
+    "annotation": {
+      "type": "ui/button",
+      "values": {
+        "label": "Bravo charlie",
+        "variant": "secondary"
+      }
+    },
+    "inside": "$s_align",
+    "rect": {
+      "x": 18,
+      "y": 732,
+      "width": 8,
+      "height": 8
+    }
+  },
+  {
+    "op": "create_marking",
+    "as": "$s_align_c",
+    "annotation": {
+      "type": "ui/button",
+      "values": {
+        "label": "Delta",
+        "variant": "secondary"
+      }
+    },
+    "inside": "$s_align",
+    "rect": {
+      "x": 16,
+      "y": 784,
+      "width": 8,
+      "height": 8
+    }
+  },
+  {
+    "op": "create_marking",
+    "as": "$s_pa",
+    "container": "$spacing",
+    "rect": {
+      "x": 16,
+      "y": 860,
+      "width": 328,
+      "height": 96
+    }
+  },
+  {
+    "op": "create_marking",
+    "as": "$s_pa_a",
+    "annotation": {
+      "type": "ui/button",
+      "values": {
+        "label": "Save",
+        "variant": "primary"
+      }
+    },
+    "inside": "$s_pa",
+    "rect": {
+      "x": 16,
+      "y": 860,
+      "width": 8,
+      "height": 8
+    }
+  },
+  {
+    "op": "create_marking",
+    "as": "$s_pa_b",
+    "annotation": {
+      "type": "ui/button",
+      "values": {
+        "label": "Publish",
+        "variant": "primary"
+      }
+    },
+    "inside": "$s_pa",
+    "rect": {
+      "x": 16,
+      "y": 912,
       "width": 8,
       "height": 8
     }

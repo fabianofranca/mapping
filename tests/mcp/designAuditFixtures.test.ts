@@ -3,8 +3,8 @@ import { SCREEN_LIBRARIES, type ScreenLibrary } from '../support/screenLibraries
 import { auditFixture, runFixture } from './designAuditSupport';
 
 // The design audit on the fixture screens of the shared libraries (stage #3587, decision 27). The checks that need
-// a runner (contrast, type, alignment) have none yet in this phase, so only the accessibility codes and the four
-// spacing codes can appear.
+// a runner (contrast, type) have none yet in this phase, so only the accessibility codes, the four spacing codes
+// and the alignment and primary-action codes can appear.
 
 const ACCESSIBILITY_CODES = [
   'touch-target-small',
@@ -17,6 +17,11 @@ const SPACING_CODES = [
   'spacing-proximity',
   'edge-crowded',
 ] as const;
+const DESIGN_CODES = [
+  ...SPACING_CODES,
+  'alignment-near-miss',
+  'primary-action-count',
+] as const;
 
 const countByCheck = (findings: readonly { check: string }[]): Record<string, number> => {
   const counts: Record<string, number> = {};
@@ -24,7 +29,7 @@ const countByCheck = (findings: readonly { check: string }[]): Record<string, nu
   return counts;
 };
 
-const KNOWN_CODES = [...ACCESSIBILITY_CODES, ...SPACING_CODES];
+const KNOWN_CODES = [...ACCESSIBILITY_CODES, ...DESIGN_CODES];
 
 describe.each(SCREEN_LIBRARIES)(
   'the design audit on the fixture screens of $id',
@@ -59,16 +64,19 @@ describe('the clean Team of the rich library', () => {
   it.each([
     ['light', { theme: 'light' }],
     ['dark', { theme: 'dark' }],
-  ])('gives no finding of the four spacing checks in %s', async (_name, mode) => {
-    const { containers } = await runFixture(ui, ui.screens.team, undefined, mode);
-    expect(containers).toHaveLength(4);
-    for (const { name, audit } of containers) {
-      expect(
-        audit.findings.filter((f) => KNOWN_CODES.includes(f.check)),
-        name,
-      ).toEqual([]);
-    }
-  });
+  ])(
+    'gives no finding of the spacing, alignment and primary-action checks in %s',
+    async (_name, mode) => {
+      const { containers } = await runFixture(ui, ui.screens.team, undefined, mode);
+      expect(containers).toHaveLength(4);
+      for (const { name, audit } of containers) {
+        expect(
+          audit.findings.filter((f) => KNOWN_CODES.includes(f.check)),
+          name,
+        ).toEqual([]);
+      }
+    },
+  );
 });
 
 // The Team of `blocks` is pinned as observed, each finding read and judged right: the library's components
@@ -100,11 +108,24 @@ describe('the Team of the bare library, as observed', () => {
   });
 });
 
-describe.each(SCREEN_LIBRARIES)('the spacing batch of $id', (lib: ScreenLibrary) => {
+describe('the Team of the bare library and the new checks', () => {
+  it('gives no alignment or primary-action finding, and its actions come from the inference', async () => {
+    const { containers } = await runFixture(blocks, blocks.screens.team, [
+      'alignment-near-miss',
+      'primary-action-count',
+    ]);
+    for (const { name, audit } of containers) {
+      expect(audit.findings, name).toEqual([]);
+      expect(audit.skipped, name).toEqual([]);
+    }
+  });
+});
+
+describe.each(SCREEN_LIBRARIES)('the design batch of $id', (lib: ScreenLibrary) => {
   const file = lib.screens.design;
 
-  it('gives exactly one finding of each of the four checks, on the markings its group holds', async () => {
-    const { containers, project } = await runFixture(lib, file, [...SPACING_CODES]);
+  it('gives exactly one finding of each of the six checks, on the markings its group holds', async () => {
+    const { containers, project } = await runFixture(lib, file, [...DESIGN_CODES]);
     expect(containers).toHaveLength(1);
     const { audit } = containers[0]!;
     expect(audit.library.spec).toBe(lib.id);
@@ -114,6 +135,8 @@ describe.each(SCREEN_LIBRARIES)('the spacing batch of $id', (lib: ScreenLibrary)
       'spacing-inconsistent': 1,
       'spacing-proximity': 1,
       'edge-crowded': 1,
+      'alignment-near-miss': 1,
+      'primary-action-count': 1,
     });
     const labelOf = (id: string): string | undefined => {
       const a = project.annotations.find((x) => x.markingId === id);
@@ -127,11 +150,13 @@ describe.each(SCREEN_LIBRARIES)('the spacing batch of $id', (lib: ScreenLibrary)
     expect(by('spacing-off-scale')).toEqual(['First', 'Second']);
     expect(by('spacing-inconsistent')).toEqual(['Two', 'Three']);
     expect(by('edge-crowded')).toEqual(['Crowded']);
+    expect(by('alignment-near-miss')).toEqual(['Bravo charlie']);
+    expect(by('primary-action-count')).toEqual(['Save', 'Publish']);
     expect(by('spacing-proximity')).toHaveLength(1);
   });
 
-  it('measures each finding against the library: scale, gaps, ratio and margin', async () => {
-    const { containers } = await runFixture(lib, file, [...SPACING_CODES]);
+  it('measures each finding against the library: scale, gaps, ratio, margin, alignment line and primary actions', async () => {
+    const { containers } = await runFixture(lib, file, [...DESIGN_CODES]);
     const find = (check: string) =>
       containers[0]!.audit.findings.find((f) => f.check === check)!;
     const off = find('spacing-off-scale');
@@ -156,6 +181,20 @@ describe.each(SCREEN_LIBRARIES)('the spacing batch of $id', (lib: ScreenLibrary)
     );
     expect(find('edge-crowded').measured).toEqual({ side: 'left', distance: 8 });
     expect(find('edge-crowded').expected).toEqual({ margin: rich ? 16 : 24 });
+    // The second button of a column starts 2 units to the right of the line the other two share.
+    expect(find('alignment-near-miss').measured).toEqual({
+      edge: 'left',
+      offset: 2,
+      at: rich ? 18 : 26,
+    });
+    expect(find('alignment-near-miss').expected).toEqual({
+      at: rich ? 16 : 24,
+      aligned: 2,
+    });
+    // The actions come from what the library declares (`ui`) or from the inference over its types (`blocks`).
+    expect(find('primary-action-count').measured).toEqual({ count: 2 });
+    expect(find('primary-action-count').expected).toEqual({ max: 1 });
+    expect(find('primary-action-count').basis).toBe(rich ? 'declared' : 'types');
   });
 });
 

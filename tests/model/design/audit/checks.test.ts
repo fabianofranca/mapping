@@ -63,12 +63,14 @@ describe('DESIGN_CHECKS', () => {
     expect(designCheck('nope')).toBeUndefined();
   });
 
-  it('registers the runners of the four spacing checks (DA2); the other new codes follow in DA3 and DA4', () => {
+  it('registers the runners of the spacing (DA2), alignment and primary-action (DA3) checks; the other new codes follow in DA4', () => {
     expect([...CHECK_RUNNERS.keys()]).toEqual([
       'spacing-off-scale',
       'spacing-inconsistent',
       'spacing-proximity',
       'edge-crowded',
+      'alignment-near-miss',
+      'primary-action-count',
     ]);
   });
 });
