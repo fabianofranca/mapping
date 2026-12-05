@@ -16,6 +16,6 @@
 
 ## Alterado
 
-- The `dist/index.html` ceiling rose 16 KiB, from 3211264 to 3227648, by the budget rule; above the limits, `bug` #4054 for the owner to review.
+- The `dist/index.html` ceiling rose 32 KiB in two raises, from 3211264 to 3244032 (3227648 first; 3244032 after `main` came in at the closing, 2211 bytes over), by the budget rule; above the limits, `bug` #4054 for the owner to review.
 - The primary actions the server infers (`resolveDesign`, `get_design_guidance`) now read a declared `usage.emphasis` first, and a name is read once over roles and component kinds: an `action-bar` is no longer a button, and a library that declares `usage` (the `ui` fixture) gives the same primary actions without its `design` section.
 - `search_components` fixes (CL1): a field key named like an `Object.prototype` key (`constructor`, `toString`) is kept in `values`; a word repeated in the question is one unit and counts once; `unmatched` reads every type of the library, before the filters; the `table` columns of a type (key, label and options) are searched, with `why.in` `column` and weight 2; the stop word `does` is dropped from a question; and the files of a library (component files and package documents) are read once per call. A `query` of only stop words stays an answer (`matches: []` with the `hint`), as decision 14 lists the argument errors and does not name it.
