@@ -30,6 +30,8 @@ export class AvatarBitmaps {
   private readonly decode: (photo: Blob) => Promise<ImageBitmap>;
   private readonly onChange: () => void;
   private readonly onError: (error: unknown) => void;
+  /** Replaced or removed bitmaps, still open: a pin node may point at one until the next render. */
+  private readonly retired: ImageBitmap[] = [];
   private closed = false;
 
   constructor(options: AvatarBitmapsOptions) {
@@ -61,19 +63,25 @@ export class AvatarBitmaps {
     }
   }
 
+  /** Closes the replaced and removed bitmaps; the canvas calls it once its pin nodes hold the current ones. */
+  flushRetired(): void {
+    for (const bitmap of this.retired.splice(0)) bitmap.close();
+  }
+
   /** Closes every bitmap; photos that finish decoding afterwards are closed as they arrive. */
   close(): void {
     this.closed = true;
     for (const entry of this.entries.values()) entry.bitmap?.close();
     this.entries.clear();
+    this.flushRetired();
   }
 
-  /** Forgets the person's bitmap (closing it); announces the change only when there was one to see. */
+  /** Forgets the person's bitmap (retiring it, closed later); announces the change only when there was one to see. */
   private drop(id: string): void {
     const entry = this.entries.get(id);
     this.entries.delete(id);
     if (!entry?.bitmap) return;
-    entry.bitmap.close();
+    this.retired.push(entry.bitmap);
     this.onChange();
   }
 
@@ -82,8 +90,14 @@ export class AvatarBitmaps {
     this.entries.set(photo.id, entry);
     this.decode(photo.blob).then(
       (bitmap) => this.finish(photo.id, entry, bitmap),
-      (error: unknown) => this.onError(error),
+      (error: unknown) => this.failed(photo.id, entry, error),
     );
+  }
+
+  /** The photo shows no face; the entry goes so that the next sync tries it again. */
+  private failed(id: string, entry: Entry, error: unknown): void {
+    if (this.entries.get(id) === entry) this.entries.delete(id);
+    this.onError(error);
   }
 
   /** The decode is only kept if this photo is still the one wanted for the person. */

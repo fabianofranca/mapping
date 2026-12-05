@@ -333,7 +333,7 @@ describe('CanvasController: conversation pins', () => {
 
     it('decodes once per photo: pan and zoom do not decode, a new photo closes the older bitmap', async () => {
       const { source, photos } = fakePeople([MARINA]);
-      const { controller, ui } = setup([OPEN], source);
+      const { controller, ui, internals } = setup([OPEN], source);
       ui.commentPins.value = true;
       flush();
       await settle();
@@ -346,6 +346,9 @@ describe('CanvasController: conversation pins', () => {
       photos.value = new Map([['p1', new Blob(['changed'])]]);
       await settle();
       expect(decode).toHaveBeenCalledTimes(2);
+      // Closed only after the pin handed the new bitmap to its node (a draw never sees a closed one).
+      const node = internals.pinLayer.node('marking:M1');
+      expect(node?.face.image()).toBe(decoded[1]);
       expect(decoded[0]?.closed).toBe(true);
       expect(decoded[1]?.closed).toBe(false);
       controller.destroy();

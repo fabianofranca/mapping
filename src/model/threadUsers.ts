@@ -14,8 +14,13 @@ export function normalizeEmail(email: string | null | undefined): string {
  */
 export function userKey(author: ThreadAuthor): string {
   return author.kind === 'human'
-    ? `human:${normalizeEmail(author.email)}`
+    ? humanUserKey(author.email)
     : `agent:${author.name.trim()}`;
+}
+
+/** The user key of a person by email (what `userKey` gives a human author with that email). */
+export function humanUserKey(email: string | null | undefined): string {
+  return `human:${normalizeEmail(email)}`;
 }
 
 /** Name to display (without extra spaces). */

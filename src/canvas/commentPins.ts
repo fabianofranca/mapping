@@ -32,9 +32,12 @@ export function pinFaceSize(pin: PinMetrics): number {
   return pin.height - pin.pad / 2;
 }
 
-/** What the opener's face adds to the pin's width (the same gap as the state glyph's). */
+/**
+ * What the opener's face adds to the pin's width, after the glyph's: the label starts where the face
+ * ends plus the gap (`pinFaceX + pinFaceSize + glyphGap`), so the two never overlap.
+ */
 export function pinFaceExtra(pin: PinMetrics): number {
-  return pinFaceSize(pin) + pin.glyphGap;
+  return pinFaceX(pin) + pinFaceSize(pin) + pin.glyphGap - pinGlyphExtra(pin);
 }
 
 /** Where the face starts (screen px from the pin's left): right after the state glyph and its gap. */

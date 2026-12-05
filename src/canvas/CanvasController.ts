@@ -8,6 +8,7 @@ import {
   canEditImagePlacement,
   imageCanvasRect,
   isMarkingGeometryLocked,
+  humanUserKey,
   peopleDirectory,
   type Person,
   type Placement,
@@ -624,7 +625,7 @@ export class CanvasController {
     for (const [email, person] of peopleDirectory(this.people.list.value, NO_THREADS)
       .byEmail) {
       const bitmap = person.photo === null ? null : this.avatars.get(person.id);
-      if (bitmap) faces.set(`human:${email}`, bitmap);
+      if (bitmap) faces.set(humanUserKey(email), bitmap);
     }
     return faces.size === 0 ? NO_FACES : faces;
   });
@@ -1102,11 +1103,12 @@ export class CanvasController {
     this.quickRenderer.destroy();
     this.removedRenderer.destroy();
     this.viewState.quickReviewBox.value = null;
-    this.avatars.close();
     this.arrivalLayer.destroy();
     this.arrows.destroy();
     this.markings.destroy();
     this.stage.destroy();
+    // After the stage: no node can draw a closed bitmap.
+    this.avatars.close();
   }
 
   private newComponentLayer(
@@ -1492,6 +1494,8 @@ export class CanvasController {
       this.pinLayer.render(frame);
       this.dirty.add(this.layers.overlay);
     }
+    // The pin nodes now hold the current bitmaps: the replaced ones can be closed.
+    this.avatars.flushRetired();
     if (redo(ARRIVAL_KEYS) || this.arrivalsStale) {
       this.arrivalsStale = false;
       this.arrivalLayer.render(frame);

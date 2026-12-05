@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   pinFaceExtra,
+  pinFaceSize,
+  pinFaceX,
   pinGlyphExtra,
   pinLabel,
   pinBox,
@@ -288,6 +290,16 @@ describe('pinPlaces: the face of the opener', () => {
     const plain = pinPlaces(p, groups, FULL)[0]!;
     expect(plain.face).toBeNull();
     expect(pinLabel(plain)).toBe('MA 2');
+  });
+
+  it('the label starts where the face ends, plus the gap (nothing overlaps)', () => {
+    expect(pinGlyphExtra(PIN) + pinFaceExtra(PIN)).toBe(
+      pinFaceX(PIN) + pinFaceSize(PIN) + PIN.glyphGap,
+    );
+    const big = { ...PIN, height: 30, glyph: 10, glyphGap: 1 };
+    expect(pinGlyphExtra(big) + pinFaceExtra(big)).toBe(
+      pinFaceX(big) + pinFaceSize(big) + big.glyphGap,
+    );
   });
 
   it('the face widens the pin by the face and its gap; the box and the click follow', () => {

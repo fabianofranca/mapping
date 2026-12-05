@@ -1,11 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { pinGroups, type PinGroup, type Thread } from '../../src/model';
+import {
+  humanUserKey,
+  pinGroups,
+  userKey,
+  type PinGroup,
+  type Thread,
+} from '../../src/model';
 import { AGENT, HUMAN, T0, T1, T3, message, sampleThread } from './threadFixtures';
 import { viewProject } from './threadViewFixtures';
 
 const p = viewProject();
 const BY = { name: 'Marina Alves', email: 'marina@exemplo.com' };
 const none = () => false;
+const BY_HUMAN = { kind: 'human' as const, ...BY };
 
 function on(id: string, anchor: Thread['anchor'], extra: Partial<Thread> = {}): Thread {
   return sampleThread({ id, anchor, ...extra });
@@ -95,6 +102,8 @@ describe('pinGroups', () => {
       on('c1', { kind: 'marking', id: 'a2' }, { messages: waitsHuman }),
     ]);
     expect(one?.authorKey).toBe('human:marina@exemplo.com');
+    expect(humanUserKey(' Marina@Exemplo.com ')).toBe(one?.authorKey);
+    expect(userKey(BY_HUMAN)).toBe(humanUserKey(BY_HUMAN.email));
     const agentOpened = [message('m1', T0, AGENT, 'a')];
     const [agent] = groups([
       on('c2', { kind: 'marking', id: 'a2' }, { messages: agentOpened }),

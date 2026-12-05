@@ -67,6 +67,9 @@ describe('AvatarBitmaps', () => {
     bitmaps.sync([photo('p1', 'blob:b')]);
     await settle();
     expect(decode).toHaveBeenCalledTimes(2);
+    // Still open: a pin node may point at it until the next render hands it the new one.
+    expect(decoded[0]?.closed).toBe(false);
+    bitmaps.flushRetired();
     expect(decoded[0]?.closed).toBe(true);
     expect(decoded[1]?.closed).toBe(false);
     expect(bitmaps.get('p1')).toBe(decoded[1]);
@@ -78,6 +81,8 @@ describe('AvatarBitmaps', () => {
     await settle();
     onChange.mockClear();
     bitmaps.sync([photo('p2', 'blob:b')]);
+    expect(decoded[0]?.closed).toBe(false);
+    bitmaps.flushRetired();
     expect(decoded[0]?.closed).toBe(true);
     expect(bitmaps.get('p1')).toBeNull();
     expect(bitmaps.get('p2')).not.toBeNull();
@@ -113,6 +118,27 @@ describe('AvatarBitmaps', () => {
     await Promise.resolve();
     expect(again.get('p1')).toBeNull();
     expect(onError).toHaveBeenCalledTimes(1);
+  });
+
+  it('a photo that failed to decode is tried again at the next sync', async () => {
+    const decode = vi
+      .fn<(blob: Blob) => Promise<ImageBitmap>>()
+      .mockRejectedValueOnce(new Error('transient'))
+      .mockResolvedValue({ width: 1, height: 1, close: () => undefined } as ImageBitmap);
+    const bitmaps = new AvatarBitmaps({
+      decode,
+      onChange: () => undefined,
+      onError: () => undefined,
+    });
+    bitmaps.sync([photo('p1', 'blob:a')]);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(bitmaps.get('p1')).toBeNull();
+    bitmaps.sync([photo('p1', 'blob:a')]);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(decode).toHaveBeenCalledTimes(2);
+    expect(bitmaps.get('p1')).not.toBeNull();
   });
 
   it('close() releases every bitmap and ignores what comes later', async () => {
