@@ -1,7 +1,7 @@
 import { cleanup, render, screen, within } from '@testing-library/preact';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { SpecAnnotationType, SpecLayerGroup } from '../../src/model';
+import type { SpecAnnotationType, SpecLayerGroup, Style } from '../../src/model';
 import { locale } from '../../src/store/settings';
 import { TypePicker } from '../../src/ui/TypePicker';
 import { noticeSpec } from './noticeFixtures';
@@ -113,5 +113,38 @@ describe('TypePicker', () => {
       .getByText('Plain', { selector: 'strong' })
       .closest('button') as HTMLElement;
     expect(within(option).queryByRole('img')).toBeNull();
+  });
+});
+
+describe('TypePicker — styles of a type (stage #4147, TS7, decision 30)', () => {
+  const styleOf = (id: string, name: string, typeId: string): Style => ({
+    id,
+    name,
+    type: { specId: 's', typeId },
+    values: {},
+  });
+  const all = [styleOf('S1', 'Event', 'track'), styleOf('S2', 'Click', 'track')];
+  const stylesOf = (t: SpecAnnotationType) => all.filter((s) => s.type.typeId === t.id);
+
+  it('lists "Type · Style" under the type and chooses with the style', async () => {
+    const onChoose = vi.fn();
+    render(<TypePicker types={types} stylesOf={stylesOf} onChoose={onChoose} />);
+    expect(screen.getByText('Track · Event')).toBeTruthy();
+    expect(screen.getByText('Track · Click')).toBeTruthy();
+    await userEvent.click(screen.getByText('Track · Event'));
+    expect(onChoose).toHaveBeenCalledWith(types[1], all[0]);
+  });
+
+  it('choosing the type itself passes no style', async () => {
+    const onChoose = vi.fn();
+    render(<TypePicker types={types} stylesOf={stylesOf} onChoose={onChoose} />);
+    await userEvent.click(screen.getByText('Track'));
+    expect(onChoose).toHaveBeenCalledWith(types[1]);
+  });
+
+  it('a search keeps the styles of the types that match', async () => {
+    render(<TypePicker types={types} stylesOf={stylesOf} onChoose={vi.fn()} />);
+    await userEvent.type(screen.getByRole('searchbox'), 'misc');
+    expect(screen.queryByText('Track · Event')).toBeNull();
   });
 });

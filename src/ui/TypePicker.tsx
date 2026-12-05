@@ -1,9 +1,11 @@
+import { Fragment } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { t } from '../i18n';
 import {
   chooseTypes,
   type SpecAnnotationType,
   type SpecLayerGroup,
+  type Style,
   type TypeChoiceSection,
 } from '../model';
 import { Button, TextField } from './controls';
@@ -14,25 +16,39 @@ interface TypePickerProps {
   readonly types: readonly SpecAnnotationType[];
   /** Declared groups of the layer: they become headers (docs/SPEC-FORMAT.md). */
   readonly groups?: readonly SpecLayerGroup[];
-  readonly onChoose: (type: SpecAnnotationType) => void;
+  /** Chooses the type, or "Type · Style" (stage #4147, decision 30) with the style as the second argument. */
+  readonly onChoose: (type: SpecAnnotationType, style?: Style) => void;
+  /** The styles of a type: each is listed under it as "Type · Style". Without it, only the types. */
+  readonly stylesOf?: (type: SpecAnnotationType) => readonly Style[];
   /** Text of the empty list; without it, the generic notice `typed.noTypes`. */
   readonly emptyMessage?: string;
 }
 
 function TypeOption({
   type,
+  style,
   onChoose,
 }: {
   readonly type: SpecAnnotationType;
-  readonly onChoose: (type: SpecAnnotationType) => void;
+  readonly style?: Style;
+  readonly onChoose: (type: SpecAnnotationType, style?: Style) => void;
 }) {
   return (
-    <Button class="type-option" onClick={() => onChoose(type)}>
+    <Button
+      class="type-option"
+      onClick={() => (style === undefined ? onChoose(type) : onChoose(type, style))}
+    >
       <span class="type-option-head">
-        <strong>{type.name}</strong>
-        <TypeNoticeBadge type={type} />
+        <strong>
+          {style === undefined
+            ? type.name
+            : t('typed.typeStyle', { type: type.name, style: style.name })}
+        </strong>
+        {style === undefined && <TypeNoticeBadge type={type} />}
       </span>
-      {type.description && <small class="muted">{type.description}</small>}
+      {style === undefined && type.description && (
+        <small class="muted">{type.description}</small>
+      )}
     </Button>
   );
 }
@@ -44,18 +60,25 @@ function sectionTitle(section: TypeChoiceSection): string {
 function TypeSection({
   section,
   headers,
+  stylesOf,
   onChoose,
 }: {
   readonly section: TypeChoiceSection;
   readonly headers: boolean;
-  readonly onChoose: (type: SpecAnnotationType) => void;
+  readonly stylesOf?: (type: SpecAnnotationType) => readonly Style[];
+  readonly onChoose: (type: SpecAnnotationType, style?: Style) => void;
 }) {
   return (
     <section class="type-section">
       {headers && <h3 class="type-group-title">{sectionTitle(section)}</h3>}
       <div class="dialog-stack">
         {section.types.map((type) => (
-          <TypeOption key={type.id} type={type} onChoose={onChoose} />
+          <Fragment key={type.id}>
+            <TypeOption type={type} onChoose={onChoose} />
+            {stylesOf?.(type).map((style) => (
+              <TypeOption key={style.id} type={type} style={style} onChoose={onChoose} />
+            ))}
+          </Fragment>
         ))}
       </div>
     </section>
@@ -63,7 +86,13 @@ function TypeSection({
 }
 
 /** Types of the layer, with search, groups and the description of each. */
-export function TypePicker({ types, groups, onChoose, emptyMessage }: TypePickerProps) {
+export function TypePicker({
+  types,
+  groups,
+  onChoose,
+  stylesOf,
+  emptyMessage,
+}: TypePickerProps) {
   const [query, setQuery] = useState('');
   const field = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -98,6 +127,7 @@ export function TypePicker({ types, groups, onChoose, emptyMessage }: TypePicker
             key={section.key}
             section={section}
             headers={choice.headers}
+            stylesOf={stylesOf}
             onChoose={onChoose}
           />
         ))
