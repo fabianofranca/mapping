@@ -1,4 +1,5 @@
 import { signal, type ReadonlySignal } from '@preact/signals';
+import { isValidEmail } from '../model/people';
 import { readSetting, writeSetting } from '../utils/safeStorage';
 
 // The person's identity on this device (Comments stage, decision 10): name and email, through
@@ -15,10 +16,8 @@ export interface Identity {
 
 const IDENTITY_KEY = 'mapping.identity';
 
-/** `something@something`, without spaces or a second `@`. */
-export function isValidEmail(email: string): boolean {
-  return /^[^\s@]+@[^\s@]+$/.test(email);
-}
+// `isValidEmail` lives in the model (the person format uses it); the identity form keeps importing it from here.
+export { isValidEmail };
 
 function parseIdentity(raw: string | null): Identity | null {
   if (raw === null) return null;
