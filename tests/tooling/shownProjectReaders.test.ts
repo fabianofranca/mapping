@@ -108,6 +108,8 @@ const ALLOWLIST = [
   // The reference preview shows the real project (PG3): the item lives on a page the open one cuts away.
   'src/ui/RefPreviewWindow.tsx',
   'src/ui/review/ReviewPanel.tsx',
+  // The shared review item (TW5): the other side of the item and the extension's current project are the committed one.
+  'src/ui/review/reviewItem.tsx',
   // `revealReviewItem` (stage #2802, PP4): in the Current view the open perspective is judged on the committed
   // project, which the clipped shown project cannot answer for an item the perspective hides.
   'src/ui/review/canvasSelection.ts',
