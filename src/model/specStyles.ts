@@ -59,6 +59,18 @@ export function styleableFields<F extends AppearanceField>(type: {
   return type.fields.filter((field) => field.type !== 'ref' && field.type !== 'codeRef');
 }
 
+/** Whether two values of the field are the same: JSON equality, except a `color` ignores the case of its hex digits. */
+export function sameFieldValue(
+  field: { readonly type: string },
+  a: unknown,
+  b: unknown,
+): boolean {
+  if (field.type === 'color' && typeof a === 'string' && typeof b === 'string') {
+    return a.toUpperCase() === b.toUpperCase();
+  }
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
 /** One example style of a type (as written). */
 export interface SpecStyle {
   name: string;

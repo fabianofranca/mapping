@@ -4,6 +4,7 @@ import { annotationWithLinked, checkRole } from './links';
 import { findById, moveItem, normalizeOptionalName, updateById } from './project';
 import { annotationOf, projectIndex } from './projectIndex';
 import { applyNatureChanges, type NatureOptions } from './structure';
+import { sameFieldValue } from './specStyles';
 import {
   DEFAULT_LABEL_TEXTS,
   isRecord,
@@ -317,9 +318,7 @@ function followStyle(
   const field = fieldOf(type, key);
   if (style === undefined || !field) return value;
   const given = styleLinkedValue(style, field);
-  return given !== undefined && JSON.stringify(given) === JSON.stringify(value)
-    ? null
-    : value;
+  return given !== undefined && sameFieldValue(field, given, value) ? null : value;
 }
 
 /**

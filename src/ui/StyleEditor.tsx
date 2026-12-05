@@ -70,10 +70,11 @@ export function StyleEditor({
   const { invalidValues } = styleState(project, style);
   const write = (key: string, next: JsonValue | null): ActionResult =>
     actions.setStyleValues(style.id, nextValues(style, invalidValues, key, next));
-  const strays = invalidValues.filter((key) => !type.fields.some((f) => f.key === key));
+  const fields = styleableFields(type);
+  const strays = invalidValues.filter((key) => !fields.some((f) => f.key === key));
   return (
     <div class="style-fields">
-      {styleableFields(type).map((field) => (
+      {fields.map((field) => (
         <StyleFieldRow
           key={field.key}
           field={field}

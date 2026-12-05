@@ -7,7 +7,7 @@ import {
   editNote as editProposalNote,
   isTextPackageFile,
   packageWithinLimits,
-  withIconPacks,
+  setIconPacks,
   proposalIndex,
   quickReviewOf,
   removeNote as removeProposalNote,
@@ -391,7 +391,7 @@ function withPackContent(project: Project, sources: readonly PackSource[]): Proj
   const packs = project.iconPacks ?? [];
   const filled = packs.map(fill);
   return filled.some((pack, i) => pack !== packs[i])
-    ? withIconPacks(project, filled)
+    ? setIconPacks(project, filled)
     : project;
 }
 

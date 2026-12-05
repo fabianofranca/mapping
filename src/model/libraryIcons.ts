@@ -52,9 +52,6 @@ export function nameFields(expr: unknown): string[] {
   return nested.flatMap(nameFields);
 }
 
-/** The name of a project icon pack's icon: `<pack>:<name>`. */
-const PACK_ICON_NAME = /^[a-z0-9][a-z0-9-]*:[a-z0-9][a-z0-9-_]*$/;
-
 /**
  * Level 2: every literal name of an `icon` node exists in the set. Without `icons` declared in the
  * specialization the name cannot be checked and the node would only draw a placeholder: an error too.
@@ -69,7 +66,7 @@ export function iconLiteralIssues(
   for (const node of nodes) {
     for (const literal of nameLiterals(node.name, node.path)) {
       // `<pack>:<name>` is an icon of a project's icon pack: the library cannot know it (stage #4147, decision 22).
-      if (PACK_ICON_NAME.test(literal.value)) continue;
+      if (!isLibraryIconName(literal.value)) continue;
       if (set !== undefined && Object.hasOwn(set.icons, literal.value)) continue;
       // Declared set but unreadable: the file's error was already given at level 1.
       if (iconsPath !== undefined && set === undefined) continue;
@@ -88,6 +85,12 @@ export function iconLiteralIssues(
   return out;
 }
 
+/** Whether `value` is a library icon name (no pack prefix) that the set does not have. */
+const outsideSet = (set: IconSet, value: unknown): value is string =>
+  typeof value === 'string' &&
+  isLibraryIconName(value) &&
+  !Object.hasOwn(set.icons, value);
+
 /** Level 3: an `enum` option read by the `name` of the `icon` node that is not in the icon set. */
 export function iconOptionIssues(
   specPath: string,
@@ -102,7 +105,8 @@ export function iconOptionIssues(
   type.fields.forEach((field, fi) => {
     if (field.type !== 'enum' || !read.has(field.key)) return;
     (field.options ?? []).forEach((option, oi) => {
-      if (Object.hasOwn(set.icons, option)) return;
+      // A `<pack>:<name>` option belongs to a project pack, like a literal name.
+      if (!outsideSet(set, option)) return;
       out.push(
         libraryIssue(
           'warning',
@@ -116,12 +120,6 @@ export function iconOptionIssues(
   });
   return out;
 }
-
-/** Whether `value` is a library icon name (no pack prefix) that the set does not have. */
-const outsideSet = (set: IconSet, value: unknown): value is string =>
-  typeof value === 'string' &&
-  isLibraryIconName(value) &&
-  !Object.hasOwn(set.icons, value);
 
 interface IconFieldLike {
   readonly key: string;

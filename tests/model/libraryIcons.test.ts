@@ -341,3 +341,17 @@ describe('icons file formatVersion 4 in the package', () => {
     expect(group?.clipPath).toMatchObject({ d: 'M0 0h10v5H0z', fillRule: 'evenodd' });
   });
 });
+
+describe('TS6: pack icon names are recognized by one rule', () => {
+  it('a literal <pack>:<name> is never checked against the library set, whatever its characters', () => {
+    const comp = edit('components/badge.json', NAME, 'mypack:Cloud');
+    const report = validateLibrary({ files: pack({ 'components/badge.json': comp }) });
+    expect(brief(report.errors)).toEqual([]);
+  });
+
+  it('an enum option read in name that is a <pack>:<name> value does not warn', () => {
+    const spec = edit(SPEC, OPTIONS, ['check', 'mypack:cloud']);
+    const report = validateLibrary({ files: pack({ [SPEC]: spec }) });
+    expect(brief(report.warnings)).toEqual([]);
+  });
+});

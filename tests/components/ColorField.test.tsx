@@ -1,6 +1,7 @@
 import { cleanup, render, screen } from '@testing-library/preact';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { t } from '../../src/i18n';
 import { locale } from '../../src/store/settings';
 import { ColorField } from '../../src/ui/ColorField';
 
@@ -77,5 +78,21 @@ describe('ColorField', () => {
       />,
     );
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
+
+describe('ColorField placeholder and native picker (CL1 TS3-e)', () => {
+  it('the placeholder comes from the locale, not from a literal', () => {
+    setup(null);
+    expect(screen.getByLabelText('tint').getAttribute('placeholder')).toBe(
+      t('typed.colorPlaceholder'),
+    );
+    expect(t('typed.colorPlaceholder')).not.toBe('typed.colorPlaceholder');
+  });
+
+  it('the native picker follows a valid value and is not marked empty', () => {
+    setup('#12abef');
+    const native = screen.getByLabelText('Pick a color for tint') as HTMLInputElement;
+    expect(native.value).toBe('#12abef');
   });
 });

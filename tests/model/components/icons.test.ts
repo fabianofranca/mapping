@@ -1,5 +1,5 @@
 // Format 4, phase CF7: the library icon set (`mapping-icons`) and the `icon` node.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { COMPONENT_FORMAT } from '../../../src/model/components/componentFormat';
 import type { ComponentFile } from '../../../src/model/components/componentFormat';
 import {
@@ -665,6 +665,15 @@ describe('withIconPacks and the <pack>:<name> lookup (TS4, #4147)', () => {
     expect(withIconPacks(base, [])).toBe(base);
     expect(withIconPacks(base, [{ id: 'gone', icons: null }])).toBe(base);
     expect(withIconPacks(undefined, [])).toBeUndefined();
+  });
+
+  it('the same packs list and base are not scanned again (cached by the list)', () => {
+    const base = setOf(FILE);
+    const packs = [pack('brand', ['logo'])];
+    const first = withIconPacks(base, packs);
+    const filter = vi.spyOn(packs, 'filter');
+    expect(withIconPacks(base, packs)).toBe(first);
+    expect(filter).not.toHaveBeenCalled();
   });
 
   it('a literal <pack>:<name> in an icon node is valid in a template', () => {

@@ -5,6 +5,7 @@ import { annotationOf, projectIndex } from './projectIndex';
 import { isRecord } from './refs';
 import type { SpecAnnotationType, SpecField } from './spec';
 import { fieldOf, findSpecType, type ResolvedType } from './specLookup';
+import { sameFieldValue } from './specStyles';
 import {
   emptyOf,
   isEmptyStored,
@@ -160,9 +161,6 @@ export interface StylePatch {
   readonly values?: TypedValues;
 }
 
-const sameJson = (a: JsonValue | undefined, b: JsonValue | undefined): boolean =>
-  JSON.stringify(a) === JSON.stringify(b);
-
 /** The linked fields `next` sets that `before` did not (a new key, or one that was invalid or empty). */
 function gainedLinkedFields(
   type: SpecAnnotationType,
@@ -185,7 +183,10 @@ function clearUnchosen(a: Annotation, fields: readonly SpecField[]): Annotation 
   const values: Record<string, JsonValue> = { ...a.values };
   for (const field of fields) {
     const stored = values[field.key];
-    if (isEmptyStored(stored) || sameJson(stored, defaultFieldValue(field))) {
+    if (
+      isEmptyStored(stored) ||
+      sameFieldValue(field, stored, defaultFieldValue(field))
+    ) {
       values[field.key] = emptyOf(field);
     }
   }
@@ -330,10 +331,18 @@ function withCleared(p: Project, annotationId: string, keys: readonly string[]):
   };
 }
 
+/** The annotation, which must use a style that exists (`unknown-style` when it uses none or a missing one). */
+function styledAnnotation(p: Project, annotationId: string): Annotation {
+  const a = annotationOf(p, annotationId);
+  if (a.style === undefined || !projectIndex(p).styles.has(a.style)) {
+    fail('unknown-style', annotationId);
+  }
+  return a;
+}
+
 /** Reset of one field (decision 18): clears the annotation's own value of an overridden linked field. */
 export function resetStyleField(p: Project, annotationId: string, key: string): Project {
-  const a = annotationOf(p, annotationId);
-  if (a.style === undefined) fail('unknown-style', annotationId);
+  const a = styledAnnotation(p, annotationId);
   const type = a.type === null ? null : findSpecType(p, a.type);
   if (type === null) return p;
   if (!fieldOf(type.type, key)) fail('unknown-field', key);
@@ -346,7 +355,6 @@ export function resetStyleField(p: Project, annotationId: string, key: string): 
 
 /** Reset of the style (decision 18): clears every override, so the annotation follows its style in everything it sets. */
 export function resetStyle(p: Project, annotationId: string): Project {
-  const a = annotationOf(p, annotationId);
-  if (a.style === undefined) fail('unknown-style', annotationId);
+  const a = styledAnnotation(p, annotationId);
   return withCleared(p, annotationId, styleOverrides(p, a));
 }

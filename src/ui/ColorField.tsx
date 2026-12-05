@@ -80,7 +80,7 @@ export function ColorField({
         title={title}
         aria-label={label}
         aria-required={required}
-        placeholder="#RRGGBB"
+        placeholder={t('typed.colorPlaceholder')}
         disabled={readOnly}
         value={value ?? ''}
         onCommit={commitText}

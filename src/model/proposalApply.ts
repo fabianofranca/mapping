@@ -27,7 +27,7 @@ import {
   withoutNullStyle,
   type ProposalIconPackFile,
 } from './proposalStyles';
-import { withIconPacks } from './iconPacks';
+import { setIconPacks } from './iconPacks';
 import { withStyles } from './styles';
 import { anchorsOfChanges, placeCreatedMarkings } from './proposalOrder';
 import { validateProject, type InvariantCode } from './invariants';
@@ -667,7 +667,7 @@ function withStyleEntities(
     next = withStyles(next, [...maps.style.values()] as Style[]);
   }
   if (changes.some((c) => c.entity === 'iconPack')) {
-    next = withIconPacks(next, [...maps.iconPack.values()] as ProjectIconPack[]);
+    next = setIconPacks(next, [...maps.iconPack.values()] as ProjectIconPack[]);
   }
   return next;
 }

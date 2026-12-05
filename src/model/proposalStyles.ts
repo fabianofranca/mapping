@@ -344,6 +344,22 @@ export function styleChanges(base: Project, after: Project): Draft[] {
   );
 }
 
+/**
+ * The icons of a set that a pack with no content starts from, one update per icon: an update carries no header, so a
+ * `viewBox` other than the default travels in each icon (an icon's own wins) and the apply rebuilds the same drawing.
+ */
+function withSetViewBox(set: IconSet | null): Readonly<Record<string, IconDef>> {
+  if (set === null) return {};
+  const [w, h] = DEFAULT_ICON_VIEWBOX;
+  if (set.viewBox[0] === w && set.viewBox[1] === h) return set.icons;
+  return Object.fromEntries(
+    Object.entries(set.icons).map(([name, def]) => [
+      name,
+      { ...def, viewBox: def.viewBox ?? set.viewBox },
+    ]),
+  );
+}
+
 /** The icon pack changes between `base` and `after`: creations, `name` and `icons.<name>` updates, removals. */
 export function iconPackChanges(base: Project, after: Project): Draft[] {
   return listDrafts(
@@ -359,7 +375,7 @@ export function iconPackChanges(base: Project, after: Project): Draft[] {
           header,
           PACK_ICONS_PREFIX,
           was.icons?.icons ?? {},
-          next.icons?.icons ?? {},
+          was.icons === null ? withSetViewBox(next.icons) : (next.icons?.icons ?? {}),
         ),
       ];
     },
