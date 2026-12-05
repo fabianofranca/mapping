@@ -177,26 +177,20 @@
                       "default": ""
                     },
                     {
-                      "$concat": [
-                        "",
-                        {
-                          "$if": {
-                            "$field": "inner"
-                          },
-                          "then": "inner ",
-                          "else": ""
-                        },
-                        {
-                          "$switch": "modality",
-                          "cases": {
-                            "final": "class",
-                            "open": "open class",
-                            "abstract": "abstract class"
-                          },
-                          "default": "class"
-                        },
-                        ""
-                      ]
+                      "$if": {
+                        "$field": "inner"
+                      },
+                      "then": "inner ",
+                      "else": ""
+                    },
+                    {
+                      "$switch": "modality",
+                      "cases": {
+                        "final": "class",
+                        "open": "open class",
+                        "abstract": "abstract class"
+                      },
+                      "default": "class"
                     }
                   ]
                 },
