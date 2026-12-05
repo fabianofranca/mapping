@@ -134,12 +134,35 @@ function needsDrawing(
 ): boolean {
   const { container, target } = plan;
   if (container === null || container.file === null) return true;
+  const { markings } = projectIndex(project);
   for (const d of drawings.values()) {
     if (d.containerId !== container.id || d.hidden) continue;
+    // A floating marking is never drawn into the export, so it cannot stop the exact crop.
+    if (markings.get(d.markingId)?.floating) continue;
     const rect = drawingRect(project, d);
     if (rect && intersects(rect, target.rect)) return true;
   }
   return false;
+}
+
+/**
+ * The drawings the export may draw: a canvas export keeps only those of its page (every canvas marking has a
+ * `null` container, whatever page it is on), a container export keeps them all (the renderer filters by space).
+ */
+function pageDrawings(
+  project: Project,
+  plan: ExportPlan,
+  drawings: ReadonlyMap<string, LayerDrawing>,
+): ReadonlyMap<string, LayerDrawing> {
+  const { space } = plan.target;
+  if (space.kind !== 'canvas') return drawings;
+  const { pageOf } = projectIndex(project);
+  const kept = new Map<string, LayerDrawing>();
+  for (const [id, d] of drawings) {
+    const page = d.containerId === null ? pageOf.get(d.markingId) : undefined;
+    if (d.containerId !== null || page === space.pageId) kept.set(id, d);
+  }
+  return kept;
 }
 
 /** What is behind the drawings: the container's file, its background color, or nothing (the canvas). */
@@ -182,7 +205,7 @@ async function renderPng(
   onLeftOut: () => void,
 ): Promise<Blob> {
   const { container, target } = plan;
-  const drawings = editor.derived.drawingsOf(project);
+  const drawings = pageDrawings(project, plan, editor.derived.drawingsOf(project));
   if (!needsDrawing(project, plan, drawings)) {
     const file = container?.file;
     return cropToPng(await readContainerFile(editor, file ?? ''), target.rect, null);

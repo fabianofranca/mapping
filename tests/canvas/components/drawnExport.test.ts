@@ -413,6 +413,53 @@ describe('renderDrawnExport: embedded and absent resolvers (review findings)', (
     clearEmbeddedImages();
   });
 
+  it('an embedded image that fails to decode ends the wait at once, without `leftOut`', async () => {
+    vi.useFakeTimers();
+    clearEmbeddedImages();
+    fakeRead();
+    const element = loadEmbeddedImage(src, { onLoad: () => undefined })!;
+    const pending = renderDrawnExport(request({ drawings: map(embedded('e')) }));
+    await vi.advanceTimersByTimeAsync(1_000);
+    element.onerror?.(new Event('error'));
+    const result = await pending;
+    expect(result.leftOut).toBe(false);
+    expect(vi.getTimerCount()).toBe(0);
+    clearEmbeddedImages();
+  });
+
+  it('waits for an embedded image used as the fill of an ellipse', async () => {
+    vi.useFakeTimers();
+    clearEmbeddedImages();
+    const read = fakeRead();
+    const element = loadEmbeddedImage(src, { onLoad: () => undefined })!;
+    Object.defineProperty(element, 'naturalWidth', { value: 4 });
+    Object.defineProperty(element, 'naturalHeight', { value: 4 });
+    const base = embedded('e');
+    const circle = {
+      ...baseNode({
+        id: 'e',
+        name: 'e',
+        width: 40,
+        height: 20,
+        transform: translate(0, 10),
+      }),
+      type: 'ellipse' as const,
+      fills: [{ type: 'image', src, fit: 'fill' } as never],
+    };
+    const done = vi.fn();
+    const pending = renderDrawnExport(
+      request({ drawings: map({ ...base, root: circle as never }) }),
+    );
+    void pending.then(done);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(done).not.toHaveBeenCalled();
+    element.onload?.(new Event('load'));
+    const result = await pending;
+    expect(result.leftOut).toBe(false);
+    expect(read.seen().mounted).toContain('e');
+    clearEmbeddedImages();
+  });
+
   it('without the resolvers the images are final placeholders: no wait and nothing left out', async () => {
     vi.useFakeTimers();
     fakeRead();

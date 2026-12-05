@@ -271,6 +271,43 @@ describe('the drawn export', () => {
     expect(share.saveBlobWithPicker.mock.calls[0]?.[0]).toBe('Page-1-cv.png');
   });
 
+  it('a floating drawing over the region does not stop the byte-for-byte crop', async () => {
+    const base = sampleProject();
+    const harness = createHarness({
+      ...base,
+      markings: base.markings.map((m) => (m.id === 'M2' ? { ...m, floating: true } : m)),
+    });
+    vi.spyOn(harness.context.session, 'readImage').mockResolvedValue(source);
+    vi.spyOn(harness.context.derived, 'drawingsOf').mockReturnValue(
+      new Map([['M2', { markingId: 'M2', containerId: 'I1' }]]) as never,
+    );
+    await exportContainerImage(harness.context, 'I1');
+    expect(drawn.renderDrawnExport).not.toHaveBeenCalled();
+    expect(crop.cropToPng).toHaveBeenCalled();
+  });
+
+  it('a canvas export draws only the components of the exported page', async () => {
+    const base = withComponents();
+    const project = {
+      ...base,
+      markings: [
+        ...base.markings,
+        raw('CV2', r(3010, 3010, 80, 40), { container: null, pageId: 'PG2' }),
+      ],
+    };
+    const harness = createHarness(project);
+    const drawing = (markingId: string) => ({ markingId, containerId: null });
+    vi.spyOn(harness.context.derived, 'drawingsOf').mockReturnValue(
+      new Map([
+        ['CV', drawing('CV')],
+        ['CV2', drawing('CV2')],
+      ]) as never,
+    );
+    await exportMarkingsImage(harness.context, ['CV']);
+    const request = drawn.renderDrawnExport.mock.calls[0]?.[0];
+    expect([...request.drawings.keys()]).toEqual(['CV']);
+  });
+
   it('adds the remote-images sentence to the outcome toast', async () => {
     const harness = createHarness(withComponents());
     drawn.renderDrawnExport.mockResolvedValue({ blob: png, leftOut: true });

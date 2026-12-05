@@ -81,7 +81,7 @@ export async function renderDrawnExport(
     bitmap = await addBackground(below, request);
     const above = new Konva.Layer({ listening: false, ...offset });
     stage.add(above);
-    const tracker = trackImages(request, () => embeddedPending(above));
+    const tracker = trackImages(request);
     layer = new ComponentLayerRenderer(above, {
       pixelSafe: true,
       ...(request.palette === undefined ? {} : { placeholder: request.palette }),
@@ -90,6 +90,7 @@ export async function renderDrawnExport(
       ...(request.packageImage ? { packageImage: tracker.package } : {}),
       // An embedded `data:` image finished decoding: its node is already updated, the wait can look again.
       onImageLoaded: () => tracker.wake(),
+      embeddedLoad: tracker.embedded,
     });
     const floating = request.floating;
     const placements: ReadonlyMap<string, Placement> =
@@ -150,20 +151,21 @@ interface ImageTracker {
   pending(): boolean;
   /** An image is still pending or is `opaque`: it is drawn as the placeholder (or not yet drawn). */
   leftOut(): boolean;
-  /** Set by the wait: called when an embedded image finishes decoding. */
+  /** Counts the embedded `data:` images in flight (`renderScene` calls it around each load, loaded or failed). */
+  readonly embedded: { readonly begin: () => void; readonly end: () => void };
+  /** Set by the wait: called when an embedded image finishes decoding or fails. */
   wake: () => void;
 }
 
 /**
  * Wraps the resolvers the caller gave: the drawing calls them for every image of the drawings it mounts (the ones in
  * the region, no others), so the last state seen per image is exactly what the wait and `leftOut` need.
- * `embeddedPending` tells whether an embedded `data:` image has no pixels yet (`renderScene` decodes it on its own).
+ * Embedded `data:` images are counted by `embedded` (`renderScene` decodes them on its own): one that fails to
+ * decode stops being pending and is not "left out" (it is not a remote image; the warning is its notice).
  */
-function trackImages(
-  request: DrawnExportRequest,
-  embeddedPending: () => boolean,
-): ImageTracker {
+function trackImages(request: DrawnExportRequest): ImageTracker {
   const states = new Map<string, string>();
+  let inFlight = 0;
   const remote = (url: string): RemoteImageResult => {
     const result = request.remoteImage!(url);
     states.set(`remote\u0000${url}`, typeof result === 'string' ? result : result.state);
@@ -174,20 +176,24 @@ function trackImages(
     states.set(`package\u0000${specId}\u0000${asset}`, result.state);
     return result;
   };
-  const pending = (): boolean =>
-    embeddedPending() || [...states.values()].includes('loading');
-  return {
+  const pending = (): boolean => inFlight > 0 || [...states.values()].includes('loading');
+  const tracker: ImageTracker = {
     remote,
     package: packaged,
     pending,
     leftOut: () => pending() || [...states.values()].includes('opaque'),
+    embedded: {
+      begin: () => {
+        inFlight += 1;
+      },
+      end: () => {
+        inFlight -= 1;
+        tracker.wake();
+      },
+    },
     wake: () => undefined,
   };
-}
-
-/** An embedded image whose `Konva.Image` has no pixels yet. */
-function embeddedPending(layer: Konva.Layer): boolean {
-  return (layer.find('Image') as KonvaImage[]).some((node) => !node.image());
+  return tracker;
 }
 
 /**

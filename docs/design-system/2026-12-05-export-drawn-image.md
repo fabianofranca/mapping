@@ -6,8 +6,8 @@
 
 ## Sincronização
 
-None yet.
+Gravado no artefato **Mapping** em 2026-12-05: versão 141. Guia do `Menu` (`components/Menu/README.md`): "Exportar imagem…" também em container (menu de contexto do canvas e ⋯ da Árvore) e a dica do desabilitado `export.image.notDrawn` numa marcação do canvas que não é componente; prévia do `Menu` sem mudança (não desenha esse item); sem mudança de cor ou token.
 
 ## Ficou sem gravar
 
-None yet.
+Nothing.
