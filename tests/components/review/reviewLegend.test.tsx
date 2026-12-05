@@ -148,16 +148,16 @@ describe('review mark legend', () => {
 describe('review mark legend: what comes and what leaves (stage #3206)', () => {
   const rowOf = (text: string) => screen.getByText(text).closest('li') as HTMLElement;
 
-  it('created: solid in outline with a tint; moved: new in, old out; removed: dashed out', async () => {
+  it('created: solid in outline with no fill; moved: new in, old out; removed: dashed out', async () => {
     await mount();
     await openLegend();
     const created = rowOf(t('review.legend.created'));
-    expect(created.querySelector('.legend-swatch-in.legend-swatch-tint')).not.toBeNull();
+    expect(created.querySelector('.legend-swatch-in')).not.toBeNull();
     expect(created.querySelector('.legend-swatch-out')).toBeNull();
     const moved = rowOf(t('review.legend.moved'));
-    expect(
-      moved.querySelector('.legend-swatch-in:not(.legend-swatch-tint)'),
-    ).not.toBeNull();
+    expect(moved.querySelector('.legend-swatch-in')).not.toBeNull();
+    // No swatch is filled, anywhere in the legend (stage #4076).
+    expect(document.querySelector('.legend-swatch-tint')).toBeNull();
     expect(moved.querySelector('.legend-swatch-out')).not.toBeNull();
     const removed = rowOf(t('review.legend.removed'));
     expect(removed.querySelector('.legend-swatch-out')).not.toBeNull();
@@ -169,8 +169,8 @@ describe('review mark legend: what comes and what leaves (stage #3206)', () => {
   });
 
   it.each([
-    ['en-US', /^Created: solid outline with a tint and \+ badge$/],
-    ['pt-BR', /^Criada: contorno s.lido com tom e selo \+$/],
+    ['en-US', /^Created: solid outline and \+ badge$/],
+    ['pt-BR', /^Criada: contorno s.lido e selo \+$/],
   ] as const)(
     '%s texts: no hatch, no dotted ghost for what leaves or moves',
     async (lang, created) => {
@@ -186,4 +186,23 @@ describe('review mark legend: what comes and what leaves (stage #3206)', () => {
       expect(t('review.legend.removed')).toMatch(/−/);
     },
   );
+});
+
+// Stage #4076: the legend says where the marks show.
+describe('review mark legend: the views line (stage #4076)', () => {
+  it.each([
+    ['en-US', 'Marks show only in Both; Before and After show the project without them.'],
+    [
+      'pt-BR',
+      // pt-BR kept: locale test of the legend's pt-BR views line (src/i18n/review.ts)
+      'As marcas aparecem só em Ambos; Antes e Depois mostram o projeto sem elas.',
+    ],
+  ] as const)('%s: names the toggle labels', async (lang, line) => {
+    locale.value = lang;
+    await mount();
+    await openLegend();
+    const panel = document.querySelector('.review-legend') as HTMLElement;
+    const notes = [...panel.querySelectorAll('p.muted')].map((p) => p.textContent);
+    expect(notes).toEqual([line, t('review.legend.note')]);
+  });
 });

@@ -37,7 +37,7 @@ export const needsReparent = (m: Marking, parentId: string | null): boolean =>
 export const NO_STRUCTURE: Structure = { followers: new Map(), invalid: [] };
 
 /** Can `parent` be the stored parent of `m`: another marking of the same space and page, a solid one. */
-function validEdge(m: Marking, parent: Marking | undefined): parent is Marking {
+export function validEdge(m: Marking, parent: Marking | undefined): parent is Marking {
   return (
     parent !== undefined &&
     parent.id !== m.id &&
@@ -85,9 +85,24 @@ export function storedStructure(
   materialized: ReadonlySet<string>,
   byId: ReadonlyMap<string, Marking> | null = null,
 ): Structure {
-  if (materialized.size === 0) return NO_STRUCTURE;
+  return buildStructure(list, materialized, byId).structure;
+}
+
+/** A built structure, and whether a stored parent closes a cycle (the derivation starts only from one without). */
+export interface BuiltStructure {
+  readonly structure: Structure;
+  readonly cyclic: boolean;
+}
+
+/** `storedStructure`, with whether a cycle was found: the full build the derived structure is tested against. */
+export function buildStructure(
+  list: readonly Marking[],
+  materialized: ReadonlySet<string>,
+  byId: ReadonlyMap<string, Marking> | null = null,
+): BuiltStructure {
+  if (materialized.size === 0) return { structure: NO_STRUCTURE, cyclic: false };
   const withParent = parentedMembers(list, materialized, byId);
-  if (withParent.length === 0) return NO_STRUCTURE;
+  if (withParent.length === 0) return { structure: NO_STRUCTURE, cyclic: false };
   const edges = validEdges(
     withParent.map((w) => w.m),
     byId ?? firstById(list),
@@ -103,7 +118,10 @@ export function storedStructure(
       invalid.push(at >= 0 ? at : list.indexOf(m));
     else followers.set(m.id, parent);
   }
-  return { followers, invalid: invalid.sort((a, b) => a - b) };
+  return {
+    structure: { followers, invalid: invalid.sort((a, b) => a - b) },
+    cyclic: cyclic.size > 0,
+  };
 }
 
 /** Child → parent of the markings whose stored parent is a valid one. */

@@ -1097,6 +1097,7 @@ describe('resources and instructions', () => {
       'get_marking_image',
       'get_perspective',
       'get_project',
+      'get_project_at',
       'get_proposal',
       'get_proposal_review',
       'get_reference_file',

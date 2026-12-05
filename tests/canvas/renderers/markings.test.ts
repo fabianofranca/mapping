@@ -199,7 +199,7 @@ describe('MarkingRenderer', () => {
         filter: { ...ALL, outline: false },
         review: {
           view: 'both',
-          markings: new Map([['M2', { line: 'created', dim: false, badges: [] }]]),
+          markings: new Map([['M2', { line: 'created', badges: [] }]]),
           images: new Map(),
           ghosts: [],
           removed: [],
@@ -595,7 +595,7 @@ describe('level of detail by zoom', () => {
     const { renderer, render } = setup();
     const review = {
       view: 'both' as const,
-      markings: new Map([['M1', { line: 'changed' as const, dim: false, badges: [] }]]),
+      markings: new Map([['M1', { line: 'changed' as const, badges: [] }]]),
       images: new Map(),
       ghosts: [],
       removed: [],
@@ -616,7 +616,7 @@ describe('level of detail by zoom', () => {
     );
     const review = {
       view: 'both' as const,
-      markings: new Map([['M1', { line: 'changed' as const, dim: false, badges: [] }]]),
+      markings: new Map([['M1', { line: 'changed' as const, badges: [] }]]),
       images: new Map(),
       ghosts: [],
       removed: [],

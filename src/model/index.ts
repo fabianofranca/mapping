@@ -130,6 +130,7 @@ export * from './projectMerge';
 export * from './proposalOrder';
 export * from './membership';
 export * from './proposalCompare';
+export * from './restoreProposal';
 export * from './proposalView';
 export * from './proposalRevise';
 export * from './quickReview';
