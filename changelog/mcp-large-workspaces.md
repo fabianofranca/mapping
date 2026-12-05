@@ -3,3 +3,4 @@
 ## Adicionado
 
 - Stage #4074 in progress: details are filled in as the phases land.
+- `npm run perf:mcp`: times the MCP server over stdio on a 14 MB project and the material3-compose package (`--runs <k>`, `--write <dir>`).

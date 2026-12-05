@@ -743,6 +743,24 @@ Applies to every image that enters through the app (file, camera, paste, drag an
 
   The Tree keeps 42 to 54 rows in the DOM against 2,840, and the DOM goes from 57,661 nodes to 1,238 at open (2,616 in a review). The three targets are met, so the closing opens no `roadmap` issue for them. What is left on top of the open (293 ms longest, 1.4 s blocked) and of entering the review (357 ms longest) is the component layout and `deserialize` + validation that the stage left out; no CPU profile was taken after the change, and the closing decides whether they deserve an issue. Script R92 holds the gain in the cloud: its caps are twice these medians, rounded up to the next 100 ms.
 
+- **Large workspace in the MCP** (stage #4074; `npm run perf:mcp`, `scripts/perf/mcp.mjs`; outside CI, like `perf:app`; needs `npm run build:mcp`): starts `dist-mcp/mapping-mcp.js` over stdio (`--no-http`) on a temporary root with `big` (`perfAppProject`, 14 MB, no conversation) and `m3c` (a copy of `libraries/material3-compose`, a package folder), and times each call from the client (10 min timeout) with the response size in bytes (`tools/list`: `JSON.stringify` of the result), then the schema bytes of the eight largest tools. The package flow is `plan_changes` ×2, `render_container` ×2 and `propose_changes` of `[apply_specialization m3c, add_container on PG1, create_marking of a button]`. `get_component` also runs with `include` of all three parts once the server's schema has it. Options: `--runs <k>` (the median of k runs, a new server per run) and `--write <folder>` (only writes `big` and `m3c`, for script R99). Before (`origin/epic/mcp-large-workspaces` at `af64fca`, cloud container, median of `--runs 3`; the "After" column is filled by the last phase):
+
+  | Call                      | Before (ms)   | Before (bytes) | After |
+  | ------------------------- | ------------- | -------------- | ----- |
+  | tools/list                | 62            | 775,232        |       |
+  | list_projects #1 / #2     | 495 / 459     | 463            |       |
+  | list_threads big #1 / #2  | 397 / 402     | 84             |       |
+  | get_project big #1 / #2   | 1,988 / 551   | 7,531          |       |
+  | get_container I0 #1 / #2  | 299 / 284     | 11,278         |       |
+  | get_component chip        | 52            | 120,461        |       |
+  | get_component date-picker | 50            | 117,441        |       |
+  | get_component top-app-bar | 36            | 71,711         |       |
+  | plan_changes #1 / #2      | 5,821 / 5,166 | 6,854          |       |
+  | render_container #1 / #2  | 4,600 / 4,296 | 523            |       |
+  | propose_changes           | 5,487         | 22,546         |       |
+
+  The eight largest tool schemas before: `render_container` 147,270 bytes, `render_marking` 73,824, `audit_container` 73,109, `propose_changes` 72,500, `get_tree` 72,044, `get_perspective` 72,017, `revise_proposal` 71,729, `plan_changes` 71,218.
+
 ## Where everything lives
 
 ### `src/model/`
