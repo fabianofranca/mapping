@@ -110,5 +110,7 @@ export interface DesignAuditContext {
 /** The key of decision 6: two findings with the same key are the same finding. */
 export function findingKey(finding: DesignFinding): string {
   const ids = [...finding.markings].sort();
-  return [finding.check, finding.rule, ids.join(','), finding.discriminator ?? ''].join('|');
+  return [finding.check, finding.rule, ids.join(','), finding.discriminator ?? ''].join(
+    '|',
+  );
 }
