@@ -1,8 +1,22 @@
 import { signal } from '@preact/signals';
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { CanvasController } from '../../src/canvas/CanvasController';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+import { CanvasController, type PinPeople } from '../../src/canvas/CanvasController';
 import type { CommentPinRenderer } from '../../src/canvas/renderers/commentPins';
-import { approximateMeasurer, type Thread } from '../../src/model';
+import {
+  approximateMeasurer,
+  createPerson,
+  type Person,
+  type Thread,
+} from '../../src/model';
 import { createDisplayImages } from '../../src/store/displayImages';
 import { createEditorDerived } from '../../src/store/derived';
 import { THREAD_STATE_GLYPHS } from '../../src/utils/threadStateGlyph';
@@ -45,7 +59,7 @@ describe('CanvasController: conversation pins', () => {
     messages: [message('a', T0, HUMAN, 'oi'), message('b', T1, AGENT, 'ok')],
   });
 
-  function setup(threads: readonly Thread[] = [OPEN]) {
+  function setup(threads: readonly Thread[] = [OPEN], people: PinPeople | null = null) {
     const base = editorFor(canvasProject());
     const derived = createEditorDerived(base.store, base.ui, undefined, undefined, {
       threads: signal(threads),
@@ -61,6 +75,7 @@ describe('CanvasController: conversation pins', () => {
       display: createDisplayImages<ImageBitmap>(() => new Promise(() => undefined)),
       ...base,
       derived,
+      ...(people ? { people } : {}),
     });
     flush();
     const internals = controller as unknown as {
@@ -201,5 +216,154 @@ describe('CanvasController: conversation pins', () => {
     expect(states).toContain('awaitingAgent');
     expect(internals.pinLayer.states).toEqual(states);
     controller.destroy();
+  });
+
+  // The opener's face (stage #4146, PE7, decision 18).
+  describe('the face of the opener', () => {
+    const MARINA: Person = createPerson({
+      id: 'p1',
+      name: 'Marina Alves',
+      email: 'marina@exemplo.com',
+      at: T0,
+      photo: 'p1.webp',
+    });
+    const NO_PHOTO: Person = { ...MARINA, photo: null };
+
+    interface Decoded extends ImageBitmap {
+      closed: boolean;
+    }
+    const decoded: Decoded[] = [];
+    const decode = vi.fn(async (): Promise<ImageBitmap> => {
+      const bitmap = {
+        width: 256,
+        height: 256,
+        closed: false,
+        close() {
+          this.closed = true;
+        },
+      } as Decoded;
+      decoded.push(bitmap);
+      return bitmap;
+    });
+    const settle = async () => {
+      for (let i = 0; i < 4; i++) await Promise.resolve();
+      flush();
+    };
+
+    function fakePeople(list: readonly Person[]) {
+      const people = signal(list);
+      const photos = signal<ReadonlyMap<string, Blob>>(
+        new Map(list.filter((p) => p.photo).map((p) => [p.id, new Blob([p.id])])),
+      );
+      // Like the people store: the URL is new when the bytes are.
+      const urls = new WeakMap<Blob, string>();
+      let made = 0;
+      const urlOf = (blob: Blob) => {
+        if (!urls.has(blob)) urls.set(blob, `blob:photo-${++made}`);
+        return urls.get(blob) ?? null;
+      };
+      const source: PinPeople = {
+        list: people,
+        photoUrl: (id) => {
+          const blob = photos.value.get(id);
+          return blob ? urlOf(blob) : null;
+        },
+        photoBlob: (id) => photos.value.get(id) ?? null,
+      };
+      return { source, people, photos };
+    }
+
+    beforeEach(() => {
+      decoded.length = 0;
+      decode.mockClear();
+      vi.stubGlobal('createImageBitmap', decode);
+    });
+
+    it('a pin whose opener has a photo draws it, with the count; the state color stays', async () => {
+      const { source } = fakePeople([MARINA]);
+      const { controller, ui, internals, container } = setup([OPEN], source);
+      ui.commentPins.value = true;
+      flush();
+      await settle();
+      const node = internals.pinLayer.node('marking:M1');
+      expect(node?.face.visible()).toBe(true);
+      expect(node?.face.image()).toBe(decoded[0]);
+      expect(node?.label.text()).toBe('2');
+      expect(node?.box.fill()).toBe('#ffb020');
+      expect(container.dataset.pinFaces).toBe('1');
+      expect(container.dataset.pinStates).toBe('awaitingHuman');
+      controller.destroy();
+    });
+
+    it('without a photo, or without a profile, the initials stay and data-pin-faces is 0', async () => {
+      const { source } = fakePeople([NO_PHOTO]);
+      const { controller, ui, internals, container } = setup([OPEN], source);
+      ui.commentPins.value = true;
+      flush();
+      await settle();
+      const node = internals.pinLayer.node('marking:M1');
+      expect(node?.face.visible()).toBe(false);
+      expect(node?.label.text()).toBe('MA 2');
+      expect(container.dataset.pinFaces).toBe('0');
+      controller.destroy();
+      const bare = setup([OPEN]);
+      bare.ui.commentPins.value = true;
+      flush();
+      expect(bare.container.dataset.pinFaces).toBe('0');
+      bare.controller.destroy();
+    });
+
+    it('a group of several conversations keeps the count and no face', async () => {
+      const second = sampleThread({
+        id: 't2',
+        anchor: { kind: 'marking', id: 'M1' },
+        messages: [message('c', T0, HUMAN, 'oi')],
+      });
+      const { source } = fakePeople([MARINA]);
+      const { controller, ui, internals, container } = setup([OPEN, second], source);
+      ui.commentPins.value = true;
+      flush();
+      await settle();
+      const node = internals.pinLayer.node('marking:M1');
+      expect(node?.face.visible()).toBe(false);
+      expect(node?.label.text()).toBe('2');
+      expect(container.dataset.pinFaces).toBe('0');
+      controller.destroy();
+    });
+
+    it('decodes once per photo: pan and zoom do not decode, a new photo closes the older bitmap', async () => {
+      const { source, photos } = fakePeople([MARINA]);
+      const { controller, ui } = setup([OPEN], source);
+      ui.commentPins.value = true;
+      flush();
+      await settle();
+      expect(decode).toHaveBeenCalledTimes(1);
+      controller.zoomBy(2);
+      flush();
+      controller.zoomBy(0.5);
+      flush();
+      expect(decode).toHaveBeenCalledTimes(1);
+      photos.value = new Map([['p1', new Blob(['changed'])]]);
+      await settle();
+      expect(decode).toHaveBeenCalledTimes(2);
+      expect(decoded[0]?.closed).toBe(true);
+      expect(decoded[1]?.closed).toBe(false);
+      controller.destroy();
+      expect(decoded[1]?.closed).toBe(true);
+    });
+
+    it('a photo that arrives later widens the pin in one more frame', async () => {
+      const { source, people, photos } = fakePeople([NO_PHOTO]);
+      const { controller, ui, internals, container } = setup([OPEN], source);
+      ui.commentPins.value = true;
+      flush();
+      expect(internals.pinLayer.node('marking:M1')?.face.visible()).toBe(false);
+      photos.value = new Map([['p1', new Blob(['p1'])]]);
+      people.value = [MARINA];
+      await settle();
+      expect(internals.pinLayer.node('marking:M1')?.face.visible()).toBe(true);
+      expect(container.dataset.pinFaces).toBe('1');
+      controller.destroy();
+    });
   });
 });

@@ -427,6 +427,20 @@ describe('people store: the photo', () => {
     expect(store.photoUrl('A')).toBeNull();
   });
 
+  it('hands the canvas the photo bytes, or null without a photo and after dispose', async () => {
+    const root = new MemoryDirectory('p');
+    put(root, person('A', 'a@example.com', 'A.webp'));
+    put(root, person('B', 'b@example.com'));
+    root.put('people/A.webp', 'first');
+    const { store } = await machine(root);
+    expect(store.photoBlob('A')).toBeInstanceOf(Blob);
+    expect(store.photoBlob('B')).toBeNull();
+    await store.setPhoto('A', { data: photoBlob('second'), extension: 'webp' });
+    expect(await store.photoBlob('A')?.text()).toBe('second');
+    store.dispose();
+    expect(store.photoBlob('A')).toBeNull();
+  });
+
   it('revokes the URL of a photo removed or changed from outside, found by the scan', async () => {
     const root = new MemoryDirectory('p');
     put(root, person('A', 'a@example.com', 'A.webp'));

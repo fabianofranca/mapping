@@ -102,6 +102,11 @@ export interface PeopleStore {
    * reads a signal: a component that calls it redraws when the photo appears or changes.
    */
   photoUrl(id: string): string | null;
+  /**
+   * The bytes of the person's photo, `null` without one (or before it is read); like `photoUrl` it
+   * reads a signal, so the canvas that decodes it for the pins redoes it when the photo changes.
+   */
+  photoBlob(id: string): Blob | null;
   /** Writes a new profile. Refuses an id that exists and an email another profile has. */
   create(input: NewPerson): Promise<PersonOutcome>;
   /** Changes a profile (rereads the file, adopts the disk version, redoes the patch). */
@@ -634,6 +639,7 @@ export function createPeopleStore(options: PeopleStoreOptions): PeopleStore {
     problems,
     get: (id) => known.get(id)?.person ?? null,
     photoUrl: (id) => photoUrls.value.get(id) ?? null,
+    photoBlob: (id) => (photoUrls.value.has(id) ? (photos.get(id)?.blob ?? null) : null),
     create: (input) => enqueue(() => createNow(input)),
     update: (id, patch) => enqueue(() => updateNow(id, patch)),
     setPhoto: (id, photo) => enqueue(() => setPhotoNow(id, photo)),

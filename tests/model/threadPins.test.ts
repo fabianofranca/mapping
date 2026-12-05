@@ -90,6 +90,25 @@ describe('pinGroups', () => {
     expect(h).toMatchObject({ label: 'MA 3', initials: 'MA', messages: 3 });
   });
 
+  it('with one thread, authorKey is the userKey of who opened it; with several, or none, null', () => {
+    const [one] = groups([
+      on('c1', { kind: 'marking', id: 'a2' }, { messages: waitsHuman }),
+    ]);
+    expect(one?.authorKey).toBe('human:marina@exemplo.com');
+    const agentOpened = [message('m1', T0, AGENT, 'a')];
+    const [agent] = groups([
+      on('c2', { kind: 'marking', id: 'a2' }, { messages: agentOpened }),
+    ]);
+    expect(agent?.authorKey).toBe('agent:Claude Code');
+    const [several] = groups([
+      on('c3', { kind: 'marking', id: 'a2' }, { messages: waitsAgent }),
+      on('c4', { kind: 'marking', id: 'a2' }, { messages: waitsAgent }),
+    ]);
+    expect(several?.authorKey).toBeNull();
+    const [empty] = groups([on('c5', { kind: 'marking', id: 'a2' }, { messages: [] })]);
+    expect(empty?.authorKey).toBeNull();
+  });
+
   it('with several, the label is the count', () => {
     const [g] = groups([
       on('a', { kind: 'marking', id: 'a1' }),
