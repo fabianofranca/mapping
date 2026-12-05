@@ -37,9 +37,18 @@ export function exportTargetIn(
   project: Project | null,
   markingIds: readonly string[],
 ): ImageExportTarget {
-  return project
-    ? imageExportTarget(project, markingIds)
-    : { ok: false, reason: 'not-in-project' };
+  if (!project) return { ok: false, reason: 'not-in-project' };
+  const target = imageExportTarget(project, markingIds);
+  if (!target.ok) return target;
+  // Until the drawn export (DI3) only a container with a file can be cropped.
+  const { space } = target;
+  const container =
+    space.kind === 'container'
+      ? project.containers.find((c) => c.id === space.containerId)
+      : undefined;
+  return container && container.file !== null
+    ? target
+    : { ok: false, reason: 'not-drawn' };
 }
 
 /** The i18n key of the tooltip that says why the item is disabled. */
@@ -47,7 +56,7 @@ export function exportRefusalKey(
   reason: ImageExportRefusal,
 ): 'export.image.differentImages' | 'export.image.noImage' | 'export.image.notInProject' {
   if (reason === 'different-images') return 'export.image.differentImages';
-  return reason === 'no-image' ? 'export.image.noImage' : 'export.image.notInProject';
+  return reason === 'not-drawn' ? 'export.image.noImage' : 'export.image.notInProject';
 }
 
 interface ExportPlan {
@@ -57,9 +66,10 @@ interface ExportPlan {
 }
 
 function planExport(project: Project, markingIds: readonly string[]): ExportPlan | null {
-  const target = imageExportTarget(project, markingIds);
-  if (!target.ok) return null;
-  const container = project.containers.find((c) => c.id === target.containerId);
+  const target = exportTargetIn(project, markingIds);
+  if (!target.ok || target.space.kind !== 'container') return null;
+  const { containerId } = target.space;
+  const container = project.containers.find((c) => c.id === containerId);
   const first = markingIds[0];
   if (!container || container.file === null || first === undefined) return null;
   const subject =
