@@ -1,4 +1,4 @@
-# Queue panel: `painel.py push` renders the store README whenever it pushes state — [Não lançado] (épico `epic/painel-push-readme`, MCP unchanged, schema v29 unchanged)
+# Queue panel: `painel.py push` renders the store README whenever it pushes state — 2026-12-04 (épico `epic/painel-push-readme`, PR #4113, MCP unchanged, schema v29 unchanged)
 
 ## Alterado
 
