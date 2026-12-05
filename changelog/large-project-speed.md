@@ -5,4 +5,6 @@ Stage #4083.
 ## Alterado
 
 - The save of a large project is faster: `serialize` reuses the text of the markings, containers, arrows and annotations that did not change (and `serializeSpec` the text of an unchanged library), so a save after a small edit costs a fraction of a full serialization. The bytes of `mapping.json` on disk do not change. Budget in `npm run test:perf`: the re-serialization after one rename stays under 25% of a cold one.
+- **Tree on large pages:** the Marking tree draws only the rows near the viewport (a window of rows between two spacers) instead of every row, so opening or editing a page with thousands of markings no longer renders them all; keyboard focus, Locate and scrolling to the selection keep working on rows outside the window.
+- **Canvas bar's panel:** the filter popover no longer reads computed styles while it is closed, so each render of the bar stops forcing a layout.
 - MCP 0.101.3 (patch): `src/model/serialization.ts` enters the bundle, with no change in behavior.

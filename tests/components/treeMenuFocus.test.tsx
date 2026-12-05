@@ -38,8 +38,9 @@ describe('focus after Wrap from the ⋯ of the Tree', () => {
     const menu = screen.getByRole('menu');
     await userEvent.click(within(menu).getByRole('menuitem', { name: t('multi.wrap') }));
     await Promise.resolve();
-    const section = document.querySelector('[data-window="tree"]');
-    expect(document.activeElement).toBe(section);
+    // The flat rows keep the row's identity when Wrap changes its depth: the origin control keeps focus
+    // (nested, the row was rebuilt under its new parent and focus fell back to the window).
+    expect(document.activeElement).toBe(screen.getByRole('button', { name }));
   });
 });
 
