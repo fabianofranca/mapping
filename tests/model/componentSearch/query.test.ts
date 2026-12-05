@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_QUERY_CHARS, MAX_QUERY_UNITS, questionUnits } from '../../../src/model';
+import {
+  MAX_QUERY_CHARS,
+  MAX_QUERY_UNITS,
+  STOP_WORDS,
+  questionUnits,
+} from '../../../src/model';
 
 // The question in units (stage #3588, FC3, decision 10).
 
@@ -10,6 +15,25 @@ const shape = (query: string) =>
   }));
 
 describe('questionUnits', () => {
+  it('drops every stop word, "does" included (the plural form nameWords gives is "doe")', () => {
+    expect(shape('does this action')).toEqual([
+      { words: 'thi', reads: [] },
+      { words: 'action', reads: ['role:button'] },
+    ]);
+    expect(shape('does')).toEqual([]);
+    expect(questionUnits(STOP_WORDS.join(' '))).toEqual([]);
+  });
+
+  it('a word repeated in the question is one unit', () => {
+    expect(shape('action action screen action')).toEqual([
+      { words: 'action', reads: ['role:button'] },
+      { words: 'screen', reads: ['component:screen'] },
+    ]);
+    expect(shape('call to action, call to action')).toEqual([
+      { words: 'call to action', reads: ['role:button'] },
+    ]);
+  });
+
   it('reads "the main action of the screen" as main, action and screen', () => {
     expect(shape('the main action of the screen')).toEqual([
       { words: 'main', reads: ['emphasis:high'] },

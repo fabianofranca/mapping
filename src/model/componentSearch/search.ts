@@ -97,6 +97,8 @@ interface Candidate {
   readonly fileOrder: number;
   readonly why: readonly MatchWhy[];
   readonly score: number;
+  /** Whether the entry passes the filters; `unmatched` reads every entry, the answer only these. */
+  readonly passes: boolean;
 }
 
 function hasEmphasis(profile: TypeProfile, level: EmphasisLevel): boolean {
@@ -175,19 +177,20 @@ function valuesOf(
   units: readonly QueryUnit[],
   level: EmphasisLevel | undefined,
 ): Record<string, string> {
-  const values: Record<string, string> = {};
+  // A map, not a plain object: a field key such as `constructor` is not an `Object.prototype` key here.
+  const values = new Map<string, string>();
   const { emphasis } = entry.profile;
   if (level !== undefined && emphasis !== undefined && !('level' in emphasis)) {
     const first = emphasis[level][0];
-    if (first !== undefined) values[emphasis.field] = first;
+    if (first !== undefined) values.set(emphasis.field, first);
   }
   for (const unit of units) {
     const option = entry.options.find((o) => textMatches(unit.words, o.words));
-    if (option !== undefined && !(option.field in values)) {
-      values[option.field] = option.option;
+    if (option !== undefined && !values.has(option.field)) {
+      values.set(option.field, option.option);
     }
   }
-  return values;
+  return Object.fromEntries(values);
 }
 
 function usageParts(type: SpecAnnotationType) {
@@ -261,10 +264,10 @@ function candidatesOf(
   const out: Candidate[] = [];
   libraries.forEach((library, libraryIndex) => {
     libraryEntries(library).forEach((entry, fileOrder) => {
-      if (!passesFilters(entry, request)) return;
       const why = whyOf(entry, units);
       const score = why.reduce((sum, w) => sum + w.weight, 0);
-      out.push({ entry, libraryIndex, fileOrder, why, score });
+      const passes = passesFilters(entry, request);
+      out.push({ entry, libraryIndex, fileOrder, why, score, passes });
     });
   });
   return out;
@@ -283,8 +286,9 @@ function keptOf(
   request: SearchRequest,
   asking: boolean,
 ): Candidate[] {
-  if (asking) return candidates.filter((c) => c.score > 0).sort(byOrder);
-  return hasFilters(request) ? [...candidates] : [];
+  const passing = candidates.filter((c) => c.passes);
+  if (asking) return passing.filter((c) => c.score > 0).sort(byOrder);
+  return hasFilters(request) ? passing : [];
 }
 
 /**

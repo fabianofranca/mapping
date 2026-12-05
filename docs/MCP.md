@@ -260,6 +260,7 @@ The tool answers "which type do I use for this" in one call, so an agent does no
 | `option`           | 3      | The options of the enum fields                                   |
 | `slot`             | 3      | The slots of the type and of its component                       |
 | `fieldDescription` | 2      | The fields' descriptions                                         |
+| `column`           | 2      | The keys, labels and options of the columns of a `table` field   |
 | `doc`              | 2      | The headings and the first paragraph of the package `.md`        |
 | `example`          | 2      | The examples' names, descriptions and string values              |
 
@@ -285,7 +286,7 @@ The order is the score, then the units that matched, then the applied order of t
   "libraries": [{ "spec": "ui", "name": "…", "components": 27, "usage": { "declared": 27, "of": 27, "missing": [] } }] }
 ```
 
-`values` is what to set to get what was asked (the option of the emphasis field first, then the options a unit named); `slots`, `required`, `examples` and `hasDoc` say what it takes to instantiate the type (read `get_component` for the whole component); `when`, `whenNot`, `related` and `appliesIn` come from the type as written; `more` counts the matches the `limit` left out; `unmatched` lists the words nothing matched. `libraries[].usage` says how many of the library's types declare `usage` (`declared` of `of`, `missing` the first 20 without it) and a library with types without it carries a `hint` on what to declare. No match is `matches: []`, `unmatched` and a `hint`, not an error. An unknown `layer` is an empty answer, not an error.
+`values` is what to set to get what was asked (the option of the emphasis field first, then the options a unit named); `slots`, `required`, `examples` and `hasDoc` say what it takes to instantiate the type (read `get_component` for the whole component); `when`, `whenNot`, `related` and `appliesIn` come from the type as written; `more` counts the matches the `limit` left out; `unmatched` lists the words that match no type of the library (read before the filters, so a filter never changes it). `libraries[].usage` says how many of the library's types declare `usage` (`declared` of `of`, `missing` the first 20 without it) and a library with types without it carries a `hint` on what to declare. No match is `matches: []`, `unmatched` and a `hint`, not an error; so is a `query` of only stop words with no filter (no units, `matches: []` and the `hint`). A word repeated in the question is one unit. An unknown `layer` is an empty answer, not an error.
 
 **The sheet.** Each entry of `libraries` whose matches are not empty carries `sheet`: the arguments of the `render_catalog` call that draws that library's matches in rank order, `{ "path": … }` or `{ "project": …, "specId": … }` and `"types": [{ "type": "button", "values": { "variant": "primary" } }, …]` (the type id without the library, and the match's `values` when it has them). Pass it to `render_catalog` unchanged: the agent searches, then looks, in two calls.
 

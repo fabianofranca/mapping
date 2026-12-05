@@ -43,6 +43,17 @@ describe('the score', () => {
   });
 });
 
+describe('a repeated word', () => {
+  it('counts once in the score, the units and the why', () => {
+    const l = lib([{ id: 'alpha', name: 'Alpha', description: 'a sturdy beam' }]);
+    const once = searchComponents([l], { query: 'alpha' });
+    const repeated = searchComponents([l], { query: 'alpha alpha Alpha' });
+    expect(repeated.matches[0]!.score).toBe(once.matches[0]!.score);
+    expect(repeated.matches[0]!.why).toEqual(once.matches[0]!.why);
+    expect(repeated.interpreted).toEqual(once.interpreted);
+  });
+});
+
 describe('the order', () => {
   it('sorts by score, descending', () => {
     const l = lib([
@@ -354,9 +365,87 @@ describe('a match', () => {
     expect(values('outline action')).toEqual({ tone: 'outline' });
   });
 
+  it('values: a field named like an Object.prototype key is an own key of the answer', () => {
+    const named = lib([
+      {
+        id: 'odd',
+        name: 'Odd',
+        fields: [
+          { key: 'constructor', type: 'enum', options: ['gizmo', 'widget'] },
+          { key: 'toString', type: 'enum', options: ['sprocket'] },
+        ],
+      },
+    ]);
+    const [match] = searchComponents([named], { query: 'gizmo sprocket' }).matches;
+    expect(Object.keys(match!.values!)).toEqual(['constructor', 'toString']);
+    expect(Object.entries(match!.values!)).toEqual([
+      ['constructor', 'gizmo'],
+      ['toString', 'sprocket'],
+    ]);
+  });
+
   it('values: no key when nothing in the question names an option', () => {
     const [match] = searchComponents([l], { query: 'action' }).matches;
     expect(match).not.toHaveProperty('values');
+  });
+});
+
+describe('unmatched', () => {
+  const layers = [
+    {
+      id: 'one',
+      name: 'One',
+      color: '#336699',
+      annotationTypes: [
+        { id: 'alpha', name: 'Alpha', component: 'c.json', fields: [] },
+        { id: 'plain', name: 'Plain', component: 'c.json', fields: [] },
+      ],
+    },
+    {
+      id: 'two',
+      name: 'Two',
+      color: '#993366',
+      annotationTypes: [
+        {
+          id: 'beta',
+          name: 'Beta',
+          component: 'c.json',
+          fields: [],
+          description: 'a lantern',
+        },
+      ],
+    },
+  ];
+  const l: SearchLibrary = { spec: makeSpec([], {}, layers) };
+
+  it('reads the library, not what the filters kept: a unit that matches a type left out by a filter is matched', () => {
+    const result = searchComponents([l], { query: 'alpha lantern', layer: 'one' });
+    expect(result.matches.map((m) => m.type)).toEqual(['lib/alpha']);
+    expect(result.unmatched).toEqual([]);
+  });
+
+  it('still lists a unit that matches no type of the library', () => {
+    const result = searchComponents([l], { query: 'alpha zzzqqq', layer: 'two' });
+    expect(result.unmatched).toEqual(['zzzqqq']);
+    expect(result.matches).toEqual([]);
+  });
+});
+
+describe('a query of stop words only (decision 14 of #3588: not an argument error)', () => {
+  const l = lib([{ id: 'card', name: 'Card' }]);
+
+  it('answers no match with the hint, and no units', () => {
+    const result = searchComponents([l], { query: 'the of how is' });
+    expect(result.interpreted).toEqual([]);
+    expect(result.unmatched).toEqual([]);
+    expect(result.matches).toEqual([]);
+    expect(result.hint).toBe(NO_MATCH_HINT);
+  });
+
+  it('with a filter answers the filter, with no hint', () => {
+    const result = searchComponents([l], { query: 'the of how is', kind: 'card' });
+    expect(result.matches.map((m) => m.type)).toEqual(['lib/card']);
+    expect(result.hint).toBeUndefined();
   });
 });
 

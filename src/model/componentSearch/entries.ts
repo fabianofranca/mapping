@@ -21,6 +21,7 @@ export type MatchIn =
   | 'option'
   | 'slot'
   | 'fieldDescription'
+  | 'column'
   | 'doc'
   | 'example';
 
@@ -37,6 +38,7 @@ export const MATCH_WEIGHTS: Readonly<Record<MatchIn, number>> = {
   option: 3,
   slot: 3,
   fieldDescription: 2,
+  column: 2,
   doc: 2,
   example: 2,
 };
@@ -97,6 +99,19 @@ function fieldTexts(type: SpecAnnotationType) {
     fieldDescription.push(...words(f.description));
   }
   return { field, fieldDescription };
+}
+
+/** The key, the label and the options of the columns of the `table` fields: read below the field itself. */
+function columnTexts(type: SpecAnnotationType): string[][] {
+  return type.fields.flatMap((f) =>
+    f.type === 'table'
+      ? f.columns.flatMap((c) => [
+          nameWords(c.key),
+          ...words(c.label),
+          ...(c.type === 'enum' ? c.options : []).map((o) => nameWords(o)),
+        ])
+      : [],
+  );
 }
 
 function optionEntries(type: SpecAnnotationType): OptionEntry[] {
@@ -192,6 +207,7 @@ function buildEntry(
       when: words(usage?.when),
       description: words(type.description),
       ...fieldTexts(type),
+      column: columnTexts(type),
       option: optionEntries(type).map((o) => [...o.words]),
       slot: slotTexts(type, slotIds),
       doc: (document === undefined ? [] : documentReadings(document)).map((t) =>

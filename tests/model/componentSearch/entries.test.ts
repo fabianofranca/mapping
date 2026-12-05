@@ -209,3 +209,40 @@ describe('the entries of a library', () => {
     expect(other).not.toBe(first);
   });
 });
+
+describe('the columns of a table field (decisions 10 and 11)', () => {
+  const table = {
+    fields: [
+      {
+        key: 'lines',
+        type: 'table',
+        columns: [
+          { key: 'sku', type: 'string', label: 'Article code' },
+          { key: 'unit', type: 'enum', options: ['kilogram', 'litre'] },
+        ],
+      },
+    ],
+  };
+
+  it('reads a column key, a column label and an option of a column, below the field itself', () => {
+    expect(why(table, 'sku')).toEqual([{ in: 'column', weight: 2 }]);
+    // Two units of the label, one `why` each.
+    expect(why(table, 'article code')).toEqual([
+      { in: 'column', weight: 2 },
+      { in: 'column', weight: 2 },
+    ]);
+    expect(why(table, 'kilogram')).toEqual([{ in: 'column', weight: 2 }]);
+  });
+
+  it('the field of the table itself keeps its own weight, above the columns', () => {
+    expect(why(table, 'lines')).toEqual([{ in: 'field', weight: 3 }]);
+  });
+
+  it('a column does not become an option of the question values', () => {
+    const [match] = searchComponents(
+      [{ spec: makeSpec([{ id: 'thing', name: 'Thing', ...table }]) }],
+      { query: 'kilogram' },
+    ).matches;
+    expect(match).not.toHaveProperty('values');
+  });
+});

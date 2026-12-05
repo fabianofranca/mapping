@@ -28,7 +28,8 @@ interface Term extends UnitRead {
 }
 
 const READ_KINDS: readonly string[] = ['role', 'component', 'emphasis'];
-const STOP = new Set(STOP_WORDS);
+// `nameWords` singularizes, so the list is read the way a question is (`does` is `doe`, as in the design search).
+const STOP = new Set(STOP_WORDS.map(singular));
 
 function termsOfVocabulary(): Term[] {
   const out: Term[] = [];
@@ -139,13 +140,17 @@ export function questionUnits(query: string): QueryUnit[] {
   const words = nameWords(query);
   const spans = termSpans(words);
   const units: QueryUnit[] = [];
+  const add = (next: QueryUnit) => {
+    // The same unit text counts once, whatever the times the question repeats it.
+    if (!units.some((u) => u.text === next.text)) units.push(next);
+  };
   for (let i = 0; i < words.length; i++) {
     const span = spans.get(i);
     if (span !== undefined) {
-      units.push(unit(words.slice(i, i + span.length), span.reads));
+      add(unit(words.slice(i, i + span.length), span.reads));
       i += span.length - 1;
     } else if (!STOP.has(words[i]!)) {
-      units.push(unit([words[i]!], singleReads(words[i]!)));
+      add(unit([words[i]!], singleReads(words[i]!)));
     }
   }
   return units;
