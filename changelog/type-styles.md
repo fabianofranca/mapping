@@ -16,3 +16,4 @@
 - The `dist/index.html` ceiling went up 32 KiB, from 3,260,416 to 3,293,184 bytes, by the budget rule; above the limits, `bug` #4315 for the owner to review.
 - The `dist/index.html` ceiling went up 16 KiB, from 3,293,184 to 3,309,568 bytes, by the budget rule (phase TS2); above the limits, `bug` #4327 for the owner to review.
 - The `dist/index.html` ceiling went up 16 KiB, from 3,309,568 to 3,325,952 bytes, by the budget rule (phase TS5); above the limits, `bug` #4336 for the owner to review.
+- The `dist/index.html` ceiling went up 64 KiB, from 3,325,952 to 3,391,488 bytes, by the budget rule (phase TS8); above the limits, `bug` #4345 for the owner to review.
