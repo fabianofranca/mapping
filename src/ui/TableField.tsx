@@ -35,6 +35,8 @@ import { RefCell } from './RefCell';
 import type { ActionResult } from '../store/history';
 import { issueMessage, refButtonName } from './typedText';
 import { useIssuesOf } from './useIssues';
+import { useIconSetOf } from './IconPickerField';
+import type { IconSet } from '../model/components/icons';
 
 // DS 2.0 DataGrid for `table` fields: numbered # column, drag handle (P6),
 // in-cell editing and a ⋯ menu per row.
@@ -49,6 +51,7 @@ export function TableField({
   const { actions } = useEditor();
   const citeItems = useCiteMenuItems();
   const { project, annotation, readOnly } = ctx;
+  const iconSet = useIconSetOf(annotation.type?.specId);
   const rows = tableRows(annotation.values?.[field.key]);
   const backlinks = getBacklinks(project, annotation.id);
   const issues = useIssuesOf(annotation.id).filter(
@@ -90,6 +93,7 @@ export function TableField({
         );
       }}
       annotationId={annotation.id}
+      iconSet={iconSet}
       rowMenuItems={(row) => {
         const target = {
           kind: 'row',
@@ -170,6 +174,8 @@ export interface TableEditorProps {
   readonly rowNote?: (row: TableRow) => ComponentChildren;
   /** Annotation of the Details: connects the review extension point (absent outside them). */
   readonly annotationId?: string;
+  /** The library's icon set, for the cells of an `icon` column. */
+  readonly iconSet?: IconSet;
   /**
    * Draws the cell of a `ref` column (needs the project, which the editor does not have). Without it
    * (the creation form), the cell shows the unavailable selector.
@@ -206,6 +212,7 @@ export function TableEditor({
   cellIssue,
   rowNote,
   annotationId,
+  iconSet,
   renderRefCell,
   linkedCell,
   rowMenuItems,
@@ -469,6 +476,7 @@ export function TableEditor({
                           invalid={issue !== undefined}
                           title={issue}
                           linked={linkedCell?.(row, column)}
+                          iconSet={iconSet}
                           onSet={(next) => onSetCell(row._id, column.key, next)}
                         />
                       )}

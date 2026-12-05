@@ -1010,6 +1010,13 @@ export const enUS = {
   'typed.required': 'required',
   'typed.enumNone': '(none)',
   'typed.invalidNumber': 'Type a number (use a dot or comma for decimals).',
+  'typed.invalidColor': 'Type a color as #RRGGBB (for example #12ABEF).',
+  'typed.invalidIcon': 'Type an icon name (letters, digits, - or _) or <pack>:<name>.',
+  'typed.colorPick': 'Pick a color for {name}',
+  'typed.iconNone': 'None',
+  'typed.iconSearch': 'Search icons',
+  'typed.iconList': 'Icons',
+  'typed.iconEmpty': 'No icon matches the search.',
   'typed.invalidValue': 'Invalid value for this field.',
   'suggestions.listLabel': 'Suggestions',
   'typed.unknownType':
