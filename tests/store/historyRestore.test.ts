@@ -342,6 +342,15 @@ describe('restoreHistoryVersion: what it refuses', () => {
     expect(h.session.proposals.list.value).toEqual([]);
   });
 
+  it('write-failed: a storage read that throws while preparing is an answer, not a rejection', async () => {
+    const s = await seed();
+    const h = await openLater(s);
+    vi.spyOn(h.storage, 'listProposals').mockRejectedValue(new Error('gone'));
+    await expect(
+      restoreHistoryVersion(h.session, s.repo, s.source, null),
+    ).resolves.toEqual({ ok: false, error: 'write-failed' });
+  });
+
   it('unreadable: the commit project cannot be read', async () => {
     const s = await seed();
     const h = await openLater(s);

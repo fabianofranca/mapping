@@ -783,6 +783,45 @@ export function createProposalActions(deps: ProposalActionsDeps): ProposalAction
     return { ...rest, ok: false, error };
   };
 
+  const restoreFrom = async ({
+    project,
+    files,
+    commit,
+    author,
+  }: RestoreVersionRequest): Promise<RestoreVersionResult> => {
+    const current = store.committed.peek();
+    if (!current) return { ok: false, error: 'read-only' };
+    const images = await readCommitImages(files, project, current);
+    const taken = await deps.takenImageFiles();
+    const used = new Set<string>([
+      ...proposals.list.peek().map((p) => p.id),
+      ...proposals.problems.peek().map((p) => p.id),
+      ...(await storage.listProposals()),
+    ]);
+    const built = buildRestoreProposal({
+      current,
+      snapshot: project,
+      commit,
+      catalog: deps.catalog(),
+      taken,
+      unreadable: images.unreadable,
+      specFiles: await files.listFiles('specs'),
+      id: freeRestoreId(commit.hash, used),
+      author,
+      now: now(),
+      ...restoreTexts(commit),
+    });
+    if (built.kind === 'empty') return { ok: false, error: 'nothing-to-restore' };
+    const copies = await readRestoreCopies(files, built.copies, images.blobs);
+    if (copies === null) return { ok: false, error: 'write-failed' };
+    const created = await proposals.create(built.proposal, copies);
+    if (created.ok) return { ok: true, proposalId: created.proposal.id };
+    return {
+      ok: false,
+      error: created.error === 'exists' ? 'exists' : 'write-failed',
+    };
+  };
+
   return {
     decide: (id, target, state) => decideMany(id, [target], state),
     decideMany,
@@ -854,40 +893,16 @@ export function createProposalActions(deps: ProposalActionsDeps): ProposalAction
       return { ok: true, proposal: result.proposal, status: result.value };
     },
 
-    async restoreVersion({ project, files, commit, author }) {
+    async restoreVersion(request) {
       if (store.readOnly.peek()) return { ok: false, error: 'read-only' };
       if (!(await deps.flush()).ok) return { ok: false, error: 'save-failed' };
-      const current = store.committed.peek();
-      if (!current) return { ok: false, error: 'read-only' };
-      const images = await readCommitImages(files, project, current);
-      const taken = await deps.takenImageFiles();
-      const used = new Set<string>([
-        ...proposals.list.peek().map((p) => p.id),
-        ...proposals.problems.peek().map((p) => p.id),
-        ...(await storage.listProposals()),
-      ]);
-      const built = buildRestoreProposal({
-        current,
-        snapshot: project,
-        commit,
-        catalog: deps.catalog(),
-        taken,
-        unreadable: images.unreadable,
-        specFiles: await files.listFiles('specs'),
-        id: freeRestoreId(commit.hash, used),
-        author,
-        now: now(),
-        ...restoreTexts(commit),
-      });
-      if (built.kind === 'empty') return { ok: false, error: 'nothing-to-restore' };
-      const copies = await readRestoreCopies(files, built.copies, images.blobs);
-      if (copies === null) return { ok: false, error: 'write-failed' };
-      const created = await proposals.create(built.proposal, copies);
-      if (created.ok) return { ok: true, proposalId: created.proposal.id };
-      return {
-        ok: false,
-        error: created.error === 'exists' ? 'exists' : 'write-failed',
-      };
+      try {
+        return await restoreFrom(request);
+      } catch (e) {
+        // A storage or git read that throws is an answer, not a rejection the caller never sees.
+        reportError('restore.version', e);
+        return { ok: false, error: 'write-failed' };
+      }
     },
 
     async removeProposal(id) {
