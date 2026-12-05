@@ -1,4 +1,4 @@
-# Export the drawn image of components and containers — [Não lançado] (épico `epic/export-drawn-image`)
+# Export the drawn image of components and containers — 2026-12-05 (épico `epic/export-drawn-image`)
 
 ## Pendências
 
