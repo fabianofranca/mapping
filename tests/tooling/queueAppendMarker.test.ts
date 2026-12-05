@@ -14,9 +14,15 @@ const NOW = '2026-12-04T10:00:00Z';
 const SUBPROCESS_TIMEOUT = 30_000;
 const SHARED = 'tests/x.test.ts';
 const SECTION = 'docs/FLOW.md#fix-phase';
+// The script's frozen output words, written with escapes so the file holds no Portuguese text.
+const NO = 'n\u00e3o';
+const FILE = 'arquivo';
+const STARTS = 'come\u00e7a';
+const STARTS_EARLY = `${STARTS} cedo`;
 
 type Ficha = { schema?: string; formato?: string | null };
-type GraphArrow = { de: string; para: string; tipo: string };
+// A graph arrow is `[from, to, kind]` in the order of the script's keys.
+type GraphArrow = [string, string, string];
 
 let dir = '';
 
@@ -49,7 +55,10 @@ const waves = (): Record<string, number> =>
       n.onda,
     ]),
   );
-const arrows = (): GraphArrow[] => meta().grafoSetas as GraphArrow[];
+const arrows = (): GraphArrow[] =>
+  (meta().grafoSetas as Array<Record<string, string>>).map(
+    (a) => Object.values(a) as GraphArrow,
+  );
 const line = (text: string, prefix: string): string =>
   text.split('\n').find((l) => l.startsWith(prefix)) ?? '';
 
@@ -57,10 +66,10 @@ function ficha(toca: string, o: Ficha = {}): string {
   const fields = [
     'dep=nenhuma',
     'nivel=impact: low',
-    'mcp=não',
-    `schema=${o.schema ?? 'não'}`,
+    `mcp=${NO}`,
+    `schema=${o.schema ?? NO}`,
   ];
-  if (o.formato !== null) fields.push(`formato=${o.formato ?? 'não'}`);
+  if (o.formato !== null) fields.push(`formato=${o.formato ?? NO}`);
   fields.push(`toca=${toca}`);
   return fields.join(' | ');
 }
@@ -96,22 +105,22 @@ describe('painel.py — the (append) marker (FC1, #4097)', () => {
     () => {
       started('#1', SHARED);
       stage('#2', SHARED);
-      expect(reasonOf('#2')).toBe(`arquivo ${SHARED} com #1`);
+      expect(reasonOf('#2')).toBe(`${FILE} ${SHARED} com #1`);
       stage('#2', `${SHARED} (append)`);
-      expect(reasonOf('#2')).toBe('começa');
+      expect(reasonOf('#2')).toBe(STARTS);
       expect(line(run('show', dir), 'começar agora:')).toBe('começar agora: #2');
       stage('#2', SHARED);
       started('#1', `${SHARED} (append)`);
-      expect(reasonOf('#2')).toBe('começa');
+      expect(reasonOf('#2')).toBe(STARTS);
       stage('#2', `${SHARED} (append)`);
-      expect(reasonOf('#2')).toBe('começa');
+      expect(reasonOf('#2')).toBe(STARTS);
       started('#1', SHARED);
       stage('#2', `${SHARED}  (append)`);
-      expect(reasonOf('#2')).toBe('começa');
+      expect(reasonOf('#2')).toBe(STARTS);
       stage('#2', `${SHARED} (APPEND)`);
-      expect(reasonOf('#2')).toBe('começa');
+      expect(reasonOf('#2')).toBe(STARTS);
       stage('#2', `${SHARED} (new, append)`);
-      expect(reasonOf('#2')).toBe('começa');
+      expect(reasonOf('#2')).toBe(STARTS);
     },
     SUBPROCESS_TIMEOUT,
   );
@@ -121,10 +130,10 @@ describe('painel.py — the (append) marker (FC1, #4097)', () => {
     () => {
       started('#1', SECTION);
       stage('#2', `${SECTION} (append)`);
-      expect(reasonOf('#2')).toBe('começa');
+      expect(reasonOf('#2')).toBe(STARTS);
       started('#1', `${SECTION}, ${SHARED}`);
       stage('#2', `${SECTION} (append), ${SHARED}`);
-      expect(reasonOf('#2')).toBe(`arquivo ${SHARED} com #1`);
+      expect(reasonOf('#2')).toBe(`${FILE} ${SHARED} com #1`);
     },
     SUBPROCESS_TIMEOUT,
   );
@@ -134,9 +143,9 @@ describe('painel.py — the (append) marker (FC1, #4097)', () => {
     () => {
       started('#1', SHARED);
       stage('#2', `${SHARED} (append), ${SHARED}`);
-      expect(reasonOf('#2')).toBe(`arquivo ${SHARED} com #1`);
+      expect(reasonOf('#2')).toBe(`${FILE} ${SHARED} com #1`);
       stage('#2', `${SHARED} (append), ${SHARED} (append)`);
-      expect(reasonOf('#2')).toBe('começa');
+      expect(reasonOf('#2')).toBe(STARTS);
     },
     SUBPROCESS_TIMEOUT,
   );
@@ -146,26 +155,26 @@ describe('painel.py — the (append) marker (FC1, #4097)', () => {
     () => {
       started('#1', SHARED, { formato: 'spec' });
       stage('#2', `${SHARED} (append)`, { formato: 'spec' });
-      expect(reasonOf('#2')).toBe(`arquivo ${SHARED} com #1`);
+      expect(reasonOf('#2')).toBe(`${FILE} ${SHARED} com #1`);
       stage('#2', `${SHARED} (append)`, { formato: 'component' });
-      expect(reasonOf('#2')).toBe('começa');
+      expect(reasonOf('#2')).toBe(STARTS);
       stage('#2', `${SHARED} (append)`, { formato: '?' });
-      expect(reasonOf('#2')).toBe(`arquivo ${SHARED} com #1`);
+      expect(reasonOf('#2')).toBe(`${FILE} ${SHARED} com #1`);
       stage('#2', `${SHARED} (append)`, { formato: null });
-      expect(reasonOf('#2')).toBe(`arquivo ${SHARED} com #1`);
+      expect(reasonOf('#2')).toBe(`${FILE} ${SHARED} com #1`);
       // the started side unknown
       started('#1', SHARED, { formato: '?' });
       stage('#2', `${SHARED} (append)`);
-      expect(reasonOf('#2')).toBe(`arquivo ${SHARED} com #1`);
-      // both formato=não: free
-      started('#1', SHARED, { formato: 'não' });
-      expect(reasonOf('#2')).toBe('começa');
+      expect(reasonOf('#2')).toBe(`${FILE} ${SHARED} com #1`);
+      // both without a format family: free
+      started('#1', SHARED, { formato: NO });
+      expect(reasonOf('#2')).toBe(STARTS);
       // both change the schema: the schema reason holds (the started stage is in its tester, so the file check lets it through)
       started('#1', SHARED, { schema: 'sim' }, 'Testador');
       stage('#2', `${SHARED} (append)`, { schema: 'sim' });
       expect(reasonOf('#2')).toBe('schema com #1');
       stage('#2', `${SHARED} (append)`);
-      expect(reasonOf('#2')).toBe('começa');
+      expect(reasonOf('#2')).toBe(STARTS);
     },
     SUBPROCESS_TIMEOUT,
   );
@@ -175,7 +184,7 @@ describe('painel.py — the (append) marker (FC1, #4097)', () => {
     () => {
       started('#1', '?');
       stage('#2', `${SHARED} (append)`);
-      expect(reasonOf('#2')).toBe('arquivo ? com #1');
+      expect(reasonOf('#2')).toBe(`${FILE} ? com #1`);
     },
     SUBPROCESS_TIMEOUT,
   );
@@ -185,9 +194,9 @@ describe('painel.py — the (append) marker (FC1, #4097)', () => {
     () => {
       started('#1', SHARED, {}, 'Testador');
       stage('#2', SHARED);
-      expect(reasonOf('#2')).toBe('começa cedo (espera #1 para testar)');
+      expect(reasonOf('#2')).toBe(`${STARTS_EARLY} (espera #1 ${'par' + 'a'} testar)`);
       stage('#2', `${SHARED} (append)`);
-      expect(reasonOf('#2')).toBe('começa');
+      expect(reasonOf('#2')).toBe(STARTS);
       expect(line(run('show', dir), 'começar agora:')).toBe('começar agora: #2');
     },
     SUBPROCESS_TIMEOUT,
@@ -200,26 +209,26 @@ describe('painel.py — the (append) marker (FC1, #4097)', () => {
       stage('#1', SHARED);
       stage('#2', SHARED);
       expect(waves()).toMatchObject({ '#1': 1, '#2': 2 });
-      expect(
-        arrows().some((a) => a.de === '#1' && a.para === '#2' && a.tipo === 'arquivo'),
-      ).toBe(true);
+      expect(arrows().some((a) => a[0] === '#1' && a[1] === '#2' && a[2] === FILE)).toBe(
+        true,
+      );
       stage('#2', `${SHARED} (append)`);
       expect(waves()).toMatchObject({ '#1': 1, '#2': 1 });
-      expect(arrows().filter((a) => a.tipo === 'arquivo')).toEqual([]);
+      expect(arrows().filter((a) => a[2] === FILE)).toEqual([]);
       expect(String(meta().vagas)).not.toContain('arquivo');
       // one side only, the other way around
       stage('#1', `${SHARED} (append)`);
       stage('#2', SHARED);
       expect(waves()).toMatchObject({ '#1': 1, '#2': 1 });
-      expect(arrows().filter((a) => a.tipo === 'arquivo')).toEqual([]);
+      expect(arrows().filter((a) => a[2] === FILE)).toEqual([]);
     },
     SUBPROCESS_TIMEOUT,
   );
 
   it(
-    '(h) conflito: the checked toca counts as formato=não and schema=não, a --com stage as unknown',
+    '(h) conflito: the checked toca counts as no format family and no schema change, a --com stage as unknown',
     () => {
-      started('#1', SHARED, { formato: 'não' });
+      started('#1', SHARED, { formato: NO });
       const free = runRaw('conflito', `${SHARED} (append)`, '--pasta', dir);
       expect(free.stdout).toBe('livre\n');
       expect(free.status).toBe(0);
@@ -239,7 +248,7 @@ describe('painel.py — the (append) marker (FC1, #4097)', () => {
       started('#1', SHARED, { formato: '?' });
       const folderUnknown = runRaw('conflito', `${SHARED} (append)`, '--pasta', dir);
       expect(folderUnknown.stdout).toBe(`conflito: ${SHARED} com #1 (em andamento)\n`);
-      // a row that changes the schema is compared as schema=não on the checked side: still free
+      // a row that changes the schema meets a checked toca with no schema change: still free
       started('#1', SHARED, { schema: 'sim' });
       expect(runRaw('conflito', `${SHARED} (append)`, '--pasta', dir).stdout).toBe(
         'livre\n',

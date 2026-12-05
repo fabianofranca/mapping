@@ -6427,8 +6427,10 @@ def first_conflict(mine, other, between_phases=False, skip=None):
     return None
 
 
+@functools.lru_cache(maxsize=None)
 def plan_side(plan):
-    """What the stage comparison reads from a ficha: `(citations, additions, format families, changes the schema)` (decisions 3 to 5 of #4097)."""
+    """What the stage comparison reads from a ficha: `(citations, additions, format families, changes the schema)` (decisions 3 to 5 of #4097).
+    Memoized by the ficha text (every `slots_plan` pass reads each started row again); callers never change the lists and sets it returns."""
     return toca_list(plan), append_cites(plan_field(plan, "toca")), format_families(plan), changes_schema(plan)
 
 
