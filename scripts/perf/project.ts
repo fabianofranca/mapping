@@ -1,7 +1,13 @@
 // Project for `npm run perf:canvas`: the same recipe as the "whole project in view" scenario of the tests
 // (tests/model/scenarioProject.ts), with background containers without a file, so the app opens the folder without
 // images. Bundled by esbuild into `scripts/perf/canvas.mjs`.
-import { serialize, type Project } from '../../src/model';
+import {
+  createArrow,
+  createPage,
+  moveRootsToPage,
+  serialize,
+  type Project,
+} from '../../src/model';
 import { material3Files, scenarioProject } from '../../tests/model/scenarioProject';
 
 export interface PerfOptions {
@@ -26,4 +32,50 @@ export function perfLibraryFiles(): { path: string; base64: string }[] {
     path: f.path,
     base64: Buffer.from(f.bytes).toString('base64'),
   }));
+}
+
+/** Pages of `perfAppProject` and containers per page (100 containers on 5 pages). */
+const APP_PAGES = 5;
+const APP_ARROWS_PER_CONTAINER = 20;
+
+/**
+ * Project for `npm run perf:app` (stage #4083): the 14 MB case of the measurement. 10,000 recipe markings in 100
+ * containers (backgrounds, no files), the Material 3 screen in each, 5 pages of 20 containers and 20 arrows inside each
+ * container (2,000 in all, none crossing containers, so none crossing pages).
+ */
+export function perfAppProject(): Project {
+  let project = scenarioProject({
+    size: 10000,
+    backgrounds: true,
+    components: true,
+    arrows: 0,
+  });
+  const containerIds = project.containers.map((c) => c.id);
+  const perPage = Math.ceil(containerIds.length / APP_PAGES);
+  for (let page = 1; page < APP_PAGES; page++) {
+    project = createPage(project, { id: `PG${page + 1}`, name: `Page ${page + 1}` });
+    project = moveRootsToPage(
+      project,
+      containerIds.slice(page * perPage, (page + 1) * perPage),
+      `PG${page + 1}`,
+    );
+  }
+  for (const [i, container] of containerIds.entries()) {
+    const roots = project.markings.filter(
+      (m) => m.containerId === container && m.parentId === null && m.id.startsWith('M'),
+    );
+    for (let a = 0; a < APP_ARROWS_PER_CONTAINER && roots.length > 3; a++) {
+      const from = roots[a % roots.length];
+      const to = roots[(a + 3) % roots.length];
+      if (from && to) {
+        project = createArrow(project, { id: `AR${i}-${a}`, from: from.id, to: to.id });
+      }
+    }
+  }
+  return project;
+}
+
+/** `perfAppProject`'s `mapping.json`, with the revision 1 of an already saved file. */
+export function perfAppMappingJson(): string {
+  return serialize({ ...perfAppProject(), revision: 1 });
 }
