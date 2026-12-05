@@ -50,11 +50,14 @@ import {
   type MarkingComponent,
 } from './componentCatalog';
 import { drawingValues } from './componentValues';
+import { styleOf } from './styleResolve';
 import {
   withContainer,
   sameContainer,
   type InstanceContainer,
 } from './components/container';
+import { withIconPacks, type IconPackSource, type IconSet } from './components/icons';
+import type { InstanceStyle } from './components/style';
 import type { ModelMessage } from './modelMessage';
 import { DEFAULT_LABEL_TEXTS } from './refs';
 import { effectiveDensity, unitSpaceOf, type UnitSpace } from './density';
@@ -272,6 +275,11 @@ interface Entry {
    * them, so a change in the container never redraws the others.
    */
   readonly container: InstanceContainer | undefined;
+  /**
+   * The icon set the drawing reads: the library's with the project's icon packs merged in (stage #4147, decision 22;
+   * `withIconPacks` memoizes it, so it compares by identity). `undefined` when the component has none.
+   */
+  readonly icons: IconSet | undefined;
   /**
    * The marking's anchor (side and target rectangle); `undefined` without an anchor (decision
    * 15).
@@ -688,6 +696,10 @@ function instantiateOptions(
   anchor: InstantiateOptions['anchor'],
   container: InstanceContainer | undefined,
   tokenNamed: NamedTokenLookup,
+  extra: {
+    readonly style: InstanceStyle | undefined;
+    readonly icons: IconSet | undefined;
+  },
 ): InstantiateOptions {
   return {
     measure,
@@ -698,6 +710,8 @@ function instantiateOptions(
     ...(direction === 'rtl' ? { direction } : {}),
     ...(anchor === undefined ? {} : { anchor }),
     ...(container === undefined ? {} : { container }),
+    ...(extra.style === undefined ? {} : { style: extra.style }),
+    ...(extra.icons === undefined ? {} : { icons: extra.icons }),
   };
 }
 
@@ -1007,6 +1021,8 @@ interface DrawInput {
   readonly density: number;
   readonly direction: ReadingDirection;
   readonly container: InstanceContainer | undefined;
+  readonly style: InstanceStyle | undefined;
+  readonly icons: IconSet | undefined;
   readonly anchor: DrawingAnchor | undefined;
 }
 
@@ -1152,6 +1168,7 @@ function draw(input: DrawInput): Drawn {
       instanceAnchor(anchor, rect, mc.component, space.density),
       container,
       input.tokenNamed,
+      { style: input.style, icons: input.icons },
     ),
   );
   const { messages, provides } = instantiated;
@@ -1280,6 +1297,8 @@ export function createDrawingCache(): DrawingCache {
 
     const { children, markings: markingsById } = projectIndex(p);
     const allSpecTokens = p.specializations.map((s) => s.spec?.tokens);
+    // The project's icon packs, merged into the icon set of each instance (`<pack>:<name>`).
+    const packSources: readonly IconPackSource[] = p.iconPacks ?? [];
     const next = new Map<string, Entry>();
     const drawings = new Map<string, ComponentDrawing>();
     const components = new Map<string, MarkingComponent | null>();
@@ -1348,6 +1367,9 @@ export function createDrawingCache(): DrawingCache {
       const direction = effectiveDirection(p, marking.containerId);
       const anchor = anchorOfMarking(marking, markingsById);
       const container = readContainerOf(p, mc.component, marking.containerId, mc.specId);
+      const styleName = styleOf(p, mc.annotation)?.name;
+      const style = styleName === undefined ? undefined : { name: styleName };
+      const icons = withIconPacks(mc.component.resolvedIcons, packSources);
       const specTokens = readsTokenNamed(mc.component) ? allSpecTokens : NO_SPEC_TOKENS;
       const before = entries.get(marking.id);
       if (
@@ -1364,6 +1386,7 @@ export function createDrawingCache(): DrawingCache {
         before.density === density &&
         before.direction === direction &&
         sameContainer(before.container, container) &&
+        before.icons === icons &&
         sameAnchor(before.anchor, anchor) &&
         shallowEqual(before.values, values) &&
         before.valueWarnings.length === valueWarnings.length &&
@@ -1410,6 +1433,8 @@ export function createDrawingCache(): DrawingCache {
         density,
         direction,
         container,
+        style,
+        icons,
         anchor,
       });
       const stableClips = stableSlotClips(before?.slotClips, slotClips);
@@ -1438,6 +1463,7 @@ export function createDrawingCache(): DrawingCache {
         density,
         direction,
         container,
+        icons,
         anchor,
         kids,
         slotDefs,

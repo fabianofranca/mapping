@@ -483,6 +483,61 @@ export function resolveIcon(
   return { def, viewBox: def.viewBox ?? set.viewBox };
 }
 
+/** What the engine needs of a project icon pack: its id and its set (`null` when the file is missing or invalid). */
+export interface IconPackSource {
+  readonly id: string;
+  readonly icons: IconSet | null;
+}
+
+interface MergedSet {
+  readonly base: IconSet | undefined;
+  readonly sets: readonly IconSet[];
+  readonly packIds: readonly string[];
+  readonly merged: IconSet;
+}
+
+/** The merges made, found by the first pack's set (the same base, packs and ids give the same object). */
+const merges = new WeakMap<IconSet, MergedSet[]>();
+
+function sameList<T>(a: readonly T[], b: readonly T[]): boolean {
+  return a.length === b.length && a.every((item, i) => item === b[i]);
+}
+
+/**
+ * The icon set of an instance with the project's icon packs merged in (stage #4147, decision 22): an icon of a pack is
+ * stored as `<packId>:<name>` (with the pack's `viewBox` when it has none of its own), a plain name stays the library's.
+ * A pack with no icons is skipped; with none to merge the base itself comes back. Memoized by the sets, so a drawing
+ * cache can compare the result by identity.
+ */
+export function withIconPacks(
+  base: IconSet | undefined,
+  packs: readonly IconPackSource[],
+): IconSet | undefined {
+  const usable = packs.filter(
+    (pack): pack is IconPackSource & { icons: IconSet } => pack.icons !== null,
+  );
+  const first = usable[0];
+  if (first === undefined) return base;
+  const sets = usable.map((pack) => pack.icons);
+  const packIds = usable.map((pack) => pack.id);
+  const known = merges.get(first.icons) ?? [];
+  const hit = known.find(
+    (m) => m.base === base && sameList(m.sets, sets) && sameList(m.packIds, packIds),
+  );
+  if (hit !== undefined) return hit.merged;
+  const origin = base ?? { viewBox: DEFAULT_ICON_VIEWBOX, icons: {} };
+  const icons: Record<string, IconDef> = { ...origin.icons };
+  for (const pack of usable)
+    for (const [name, def] of Object.entries(pack.icons.icons))
+      icons[`${pack.id}:${name}`] = {
+        ...def,
+        viewBox: def.viewBox ?? pack.icons.viewBox,
+      };
+  const merged: IconSet = { viewBox: origin.viewBox, icons };
+  merges.set(first.icons, [...known, { base, sets, packIds, merged }]);
+  return merged;
+}
+
 /** An `icon` node of the component file: where it is and the `name` as written (literal or expression). */
 export interface IconNodeRef {
   readonly path: string;

@@ -2,13 +2,18 @@
 import { describe, expect, it } from 'vitest';
 import { COMPONENT_FORMAT } from '../../../src/model/components/componentFormat';
 import type { ComponentFile } from '../../../src/model/components/componentFormat';
-import { parseIconsFile } from '../../../src/model/components/icons';
+import {
+  parseIconsFile,
+  resolveIcon,
+  withIconPacks,
+} from '../../../src/model/components/icons';
 import type { IconSet } from '../../../src/model/components/icons';
 import {
   approximateMeasurer,
   instantiate,
   measureComponent,
 } from '../../../src/model/components/instantiate';
+import { iconLiteralIssues } from '../../../src/model/libraryIcons';
 import { validateComponent } from '../../../src/model/components/parseComponent';
 import type { PathNode, SceneNode } from '../../../src/model/components/scene';
 import { walk } from '../../../src/model/components/scene';
@@ -613,5 +618,67 @@ describe('icons in the specialization', () => {
     expect(parseSpecText(spec(15)).ok).toBe(true);
     const bad = parseSpecText(spec(15).replace('icons/set.json', '../set.json'));
     expect(bad.ok).toBe(false);
+  });
+});
+
+describe('withIconPacks and the <pack>:<name> lookup (TS4, #4147)', () => {
+  const pack = (id: string, names: string[], viewBox: [number, number] = [16, 16]) => ({
+    id,
+    icons: setOf({
+      format: 'mapping-icons',
+      formatVersion: 4,
+      viewBox,
+      icons: Object.fromEntries(names.map((n) => [n, FILE.icons.check])),
+    }),
+  });
+
+  it('resolves <pack>:<name> in that pack, with the pack viewBox', () => {
+    const merged = withIconPacks(setOf(FILE), [pack('brand', ['logo'])]);
+    expect(resolveIcon(merged, 'brand:logo')?.viewBox).toEqual([16, 16]);
+  });
+
+  it('a plain name still resolves in the library set', () => {
+    const merged = withIconPacks(setOf(FILE), [pack('brand', ['check'])]);
+    expect(resolveIcon(merged, 'check')?.viewBox).toEqual([24, 24]);
+  });
+
+  it('a name the pack does not have, or a pack that does not exist, is unknown', () => {
+    const merged = withIconPacks(setOf(FILE), [pack('brand', ['logo'])]);
+    expect(resolveIcon(merged, 'brand:nope')).toBeUndefined();
+    expect(resolveIcon(merged, 'ghost:logo')).toBeUndefined();
+  });
+
+  it('the library check does not look a literal <pack>:<name> up in the library set', () => {
+    const nodes = [{ path: 'template.name', name: 'brand:logo' }];
+    expect(iconLiteralIssues('c.json', nodes, setOf(FILE), 'icons.json')).toEqual([]);
+    expect(iconLiteralIssues('c.json', nodes, undefined, undefined)).toEqual([]);
+  });
+
+  it('works without a library set', () => {
+    const merged = withIconPacks(undefined, [pack('brand', ['logo'])]);
+    expect(resolveIcon(merged, 'brand:logo')).toBeDefined();
+    expect(resolveIcon(merged, 'logo')).toBeUndefined();
+  });
+
+  it('a pack with no icons (null) is skipped, and no packs gives back the same set', () => {
+    const base = setOf(FILE);
+    expect(withIconPacks(base, [])).toBe(base);
+    expect(withIconPacks(base, [{ id: 'gone', icons: null }])).toBe(base);
+    expect(withIconPacks(undefined, [])).toBeUndefined();
+  });
+
+  it('a literal <pack>:<name> in an icon node is valid in a template', () => {
+    const file = {
+      format: COMPONENT_FORMAT,
+      formatVersion: 4,
+      id: 'c',
+      name: 'C',
+      size: { width: 24, height: 24 },
+      template: {
+        type: 'frame',
+        children: [{ type: 'icon', name: 'brand:logo', width: 24, height: 24 }],
+      },
+    };
+    expect(validateComponent(file)).toEqual([]);
   });
 });
