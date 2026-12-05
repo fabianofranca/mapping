@@ -16,6 +16,7 @@ import './theme/dialogs.css';
 import './theme/review.css';
 import './theme/refPreview.css';
 import './theme/catalog.css';
+import './theme/people.css';
 import { App } from './app/App';
 import { ErrorBoundary } from './app/ErrorBoundary';
 import { initApp } from './app/controller';

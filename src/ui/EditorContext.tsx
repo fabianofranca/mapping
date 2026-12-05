@@ -18,7 +18,6 @@ import type { DisplayImages } from '../store/displayImages';
 import type { ProjectStore } from '../store/history';
 import { selectFirstChangedItem } from '../store/historyFirstItem';
 import type { ProjectActions } from '../store/project';
-import { identity } from '../store/identity';
 import { createOpenPerspective } from '../store/perspectiveShown';
 import { createQuickReview, type QuickReviewState } from '../store/quickReview';
 import { createReviewState, type ReviewState } from '../store/review';
@@ -154,7 +153,7 @@ export function createEditorContextValue(
       {
         threads: session.threads.list,
         copyId: session.storage.copyId ?? null,
-        identity,
+        identity: session.who.effective,
         proposals: session.proposals.list,
         // The anchors resolve on every page: a conversation on another page is not an orphan.
         project: review.derived.shownAcrossPages,

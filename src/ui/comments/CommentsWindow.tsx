@@ -12,7 +12,6 @@ import {
   type ThreadStatusFilter,
   type ThreadUser,
 } from '../../model';
-import { identity } from '../../store/identity';
 import type { ThreadEntry } from '../../store/threadDerived';
 import { showAndFocusToolWindow } from '../toolWindowLayout';
 import {
@@ -59,13 +58,13 @@ function isStatus(value: string): value is ThreadStatusFilter {
 
 /** What the window can do now: read always, write only outside review and read-only. */
 function useAccess() {
-  const { store } = useEditor();
+  const { store, session } = useEditor();
   const readOnly = store.readOnly.value;
   const reviewing = store.reviewing.value;
   return {
     readOnly,
     reviewing,
-    hasIdentity: identity.value !== null,
+    hasIdentity: session.who.effective.value !== null,
     canWrite: !readOnly && !reviewing,
   };
 }
