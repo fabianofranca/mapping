@@ -25,7 +25,7 @@ You are the **tester of the Mapping app**. You run the scripts of `docs/TESTING.
 
 GitHub is reached **only through `gh api`** (REST): read with `gh api repos/fabianofranca/mapping/issues/<n>` (and `gh api repos/fabianofranca/mapping/issues/<n>/comments`, `.../sub_issues`). Posting the report and the captures (`evidencias` branch) through `gh api` is part of your job, authorized by this document.
 
-The canary of #4324 can also run the tester on a GitHub Actions runner billed to the `ANTHROPIC_API_KEY` secret: dispatch `.github/workflows/tester-api.yml` with the commit (`ref`), the `branch` name, the same `message` as above, the `effort` (`low` or `medium`) and a `budget_usd`. The run is Haiku 5.5 with no coordinator, so it sends no notice; the report goes to the issue named in `Relato na issue #<n>`, followed by a comment with the run's cost (`total_cost_usd`, tokens). The coordinator does not use it: testers stay on the subscription until the owner decides otherwise.
+API-key canary: `tester-api.yml`.
 
 ## First 10 minutes
 

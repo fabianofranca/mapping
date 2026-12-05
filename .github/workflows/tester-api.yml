@@ -3,6 +3,13 @@ name: 'Tester API canary'
 # Runs the cloud tester (docs/TESTING-NUVEM.md) on a runner with Claude Code billed to the
 # ANTHROPIC_API_KEY secret, to measure cost and quality against the subscription tester (#4324).
 # Only `workflow_dispatch` (it needs write access). Inputs reach the shell only through `env:`.
+#
+# Usage: dispatch it with the commit (`ref`), the `branch` name, the same `message` as in "How the
+# session is created" of docs/TESTING-NUVEM.md, the `effort` (low or medium) and a `budget_usd`.
+# The run is Haiku 5.5 with no coordinator, so it sends no notice; the report goes to the issue
+# named in `Relato na issue #<n>`, followed by a comment with the run's cost (total_cost_usd,
+# tokens). The coordinator does not use it: testers stay on the subscription until the owner
+# decides otherwise.
 on:
   workflow_dispatch:
     inputs:
