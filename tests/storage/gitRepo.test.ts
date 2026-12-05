@@ -618,3 +618,246 @@ describe('readGitFile', () => {
     expect(await reader.readGitFile([])).toBeNull();
   });
 });
+
+describe('readSmallBlob', () => {
+  /** Incompressible bytes (a fixed linear generator), so a stored object is as big as its content. */
+  function noise(length: number): Uint8Array {
+    const out = new Uint8Array(length);
+    let state = 12345;
+    for (let i = 0; i < length; i++) {
+      state = (state * 1103515245 + 12345) & 0x7fffffff;
+      out[i] = (state >> 16) & 255;
+    }
+    return out;
+  }
+
+  /** `open` with an inflater that counts its calls: a large blob must not reach it. */
+  async function openCounting(dir: MemoryDirectory): Promise<{
+    reader: GitRepo;
+    inflates: () => number;
+  }> {
+    let calls = 0;
+    const counting = async (bytes: Uint8Array) => {
+      calls++;
+      return inflate(bytes);
+    };
+    const result = await openGitRepo(dir, { inflate: counting });
+    if (result.status !== 'ok') throw new Error('not ok');
+    return { reader: result.repo, inflates: () => calls };
+  }
+
+  function blobHash(repo: GitFixture, path: string): string {
+    return repo.git('rev-parse', `HEAD:${path}`).trim();
+  }
+
+  const SMALL = new TextEncoder().encode('small blob\n');
+
+  function seedBlobs(repo: GitFixture): void {
+    repo.commit('blobs', { 'small.txt': SMALL, 'large.bin': noise(5000) });
+  }
+
+  it('a loose small blob gives its bytes and a loose large one gives large without inflating', async () => {
+    const repo = newRepo();
+    seedBlobs(repo);
+    const { reader, inflates } = await openCounting(await repo.toMemory());
+    const large = await reader.readSmallBlob(blobHash(repo, 'large.bin'), 1024);
+    expect(large).toBe('large');
+    expect(inflates()).toBe(0);
+    expect(reader.stats.objectReads).toBe(0);
+    expect(reader.stats.cacheBytes).toBe(0);
+
+    const small = await reader.readSmallBlob(blobHash(repo, 'small.txt'), 1024);
+    expect(small).toEqual(SMALL);
+    expect(reader.stats.objectReads).toBe(1);
+  });
+
+  it('a packed plain large blob gives large with no inflate, a packed small one gives its bytes', async () => {
+    const repo = newRepo();
+    seedBlobs(repo);
+    repo.gc();
+    const { reader, inflates } = await openCounting(await repo.toMemory());
+    expect(await reader.readSmallBlob(blobHash(repo, 'large.bin'), 1024)).toBe('large');
+    expect(inflates()).toBe(0);
+    expect(reader.stats.objectReads).toBe(0);
+    expect(reader.stats.cacheBytes).toBe(0);
+
+    expect(await reader.readSmallBlob(blobHash(repo, 'small.txt'), 1024)).toEqual(SMALL);
+    expect(reader.stats.objectReads).toBe(1);
+  });
+
+  it('decides by the size alone: a blob of exactly maxBytes is small, one byte more is large', async () => {
+    const repo = newRepo();
+    repo.commit('sizes', { 'exact.bin': noise(100), 'over.bin': noise(101) });
+    repo.gc();
+    const reader = await open(await repo.toMemory());
+    expect(await reader.readSmallBlob(blobHash(repo, 'exact.bin'), 100)).toEqual(
+      noise(100),
+    );
+    expect(await reader.readSmallBlob(blobHash(repo, 'over.bin'), 100)).toBe('large');
+  });
+
+  it('a loose blob a little over maxBytes is still read and judged by its length', async () => {
+    const repo = newRepo();
+    repo.commit('sizes', { 'near.bin': noise(110) });
+    const { reader } = await openCounting(await repo.toMemory());
+    // The stored size is within `maxBytes + 64`, so it is inflated and measured exactly.
+    expect(await reader.readSmallBlob(blobHash(repo, 'near.bin'), 100)).toBe('large');
+    expect(reader.stats.objectReads).toBe(1);
+  });
+
+  it('a cached blob is answered by its length', async () => {
+    const repo = newRepo();
+    seedBlobs(repo);
+    const reader = await open(await repo.toMemory());
+    const hash = blobHash(repo, 'small.txt');
+    await reader.readBlob(hash);
+    const reads = reader.stats.objectReads;
+    expect(await reader.readSmallBlob(hash, 1024)).toEqual(SMALL);
+    expect(await reader.readSmallBlob(hash, 4)).toBe('large');
+    expect(reader.stats.objectReads).toBe(reads);
+    expect(reader.stats.cacheHits).toBe(2);
+  });
+
+  it('gives null for a missing hash and for one that is not a hash', async () => {
+    const repo = newRepo();
+    seedBlobs(repo);
+    repo.gc();
+    const reader = await open(await repo.toMemory());
+    expect(await reader.readSmallBlob('cd'.repeat(20), 1024)).toBeNull();
+    expect(await reader.readSmallBlob('not-a-hash', 1024)).toBeNull();
+  });
+
+  const BASE = 'aa'.repeat(20);
+  const DELTA = 'bb'.repeat(20);
+
+  /** A pack of a "hello" blob and an OFS_DELTA on it that repeats it `repeat` times. */
+  async function deltaPack(repeat: number): Promise<{
+    reader: GitRepo;
+    inflates: () => number;
+  }> {
+    const blobEntry = Uint8Array.from([
+      0x35,
+      ...new Uint8Array(deflateSync(Buffer.from('hello'))),
+    ]);
+    const rawDelta = buildDelta(
+      5,
+      5 * repeat,
+      ...Array.from({ length: repeat }, () => copyOp(0, 5)),
+    );
+    const payload = new Uint8Array(deflateSync(Buffer.from(rawDelta)));
+    // The size of the delta as a pack entry header: type 6 (ofs-delta), then 7-bit groups.
+    const sizeBytes: number[] = [];
+    let rest = rawDelta.length >> 4;
+    sizeBytes.push(0x60 | (rawDelta.length & 15) | (rest > 0 ? 0x80 : 0));
+    while (rest > 0) {
+      sizeBytes.push((rest & 0x7f) | (rest >> 7 > 0 ? 0x80 : 0));
+      rest >>= 7;
+    }
+    expect(blobEntry.length).toBeLessThan(128);
+    const deltaEntry = Uint8Array.from([...sizeBytes, blobEntry.length, ...payload]);
+    const head = Uint8Array.from([0x50, 0x41, 0x43, 0x4b, 0, 0, 0, 2, 0, 0, 0, 2]);
+    const pack = new Uint8Array([
+      ...head,
+      ...blobEntry,
+      ...deltaEntry,
+      ...new Array<number>(20).fill(0),
+    ]);
+    const index = buildPackIndex([
+      { hash: BASE, offset: head.length },
+      { hash: DELTA, offset: head.length + blobEntry.length },
+    ]);
+    const dir = new MemoryDirectory('r');
+    dir.put('.git/HEAD', 'ref: refs/heads/main\n');
+    const objects = (await (
+      await dir.getDirectoryHandle('.git', { create: true })
+    ).getDirectoryHandle('objects', { create: true })) as MemoryDirectory;
+    const packs = (await objects.getDirectoryHandle('pack', {
+      create: true,
+    })) as MemoryDirectory;
+    packs.files.set('pack-x.pack', new Blob([pack]));
+    packs.files.set('pack-x.idx', new Blob([index.slice()]));
+    return openCounting(dir);
+  }
+
+  it('a delta whose result is small is read and returned', async () => {
+    const { reader } = await deltaPack(1);
+    const content = await reader.readSmallBlob(DELTA, 1024);
+    expect(new TextDecoder().decode(content as Uint8Array)).toBe('hello');
+    expect(reader.stats.objectReads).toBe(1);
+  });
+
+  it('a delta whose result is large gives large: only the delta is inflated, no object is read', async () => {
+    const { reader, inflates } = await deltaPack(400); // result 2000 bytes, delta well under 64 KiB
+    expect(await reader.readSmallBlob(DELTA, 1024)).toBe('large');
+    expect(inflates()).toBe(1);
+    expect(reader.stats.objectReads).toBe(0);
+    expect(reader.stats.cacheBytes).toBe(0);
+  });
+});
+
+describe('stamp', () => {
+  async function opened() {
+    const repo = newRepo();
+    seed(repo);
+    const memory = await repo.toMemory();
+    return { repo, memory, reader: await open(memory) };
+  }
+
+  it('is the same while nothing changes, and reading objects does not change it', async () => {
+    const { repo, reader } = await opened();
+    const before = await reader.stamp();
+    expect(await reader.stamp()).toBe(before);
+    const { hash } = await reader.readHead();
+    await reader.readCommit(hash as string);
+    await reader.readObject(hash as string);
+    expect(await reader.stamp()).toBe(before);
+    expect(repo.git('status', '--short')).toBe('');
+  });
+
+  it('changes after a new commit', async () => {
+    const { repo, memory, reader } = await opened();
+    const before = await reader.stamp();
+    repo.commit('One more', { 'projeto/mapping.json': '{"schemaVersion":1,"y":2}\n' });
+    await repo.syncInto(memory);
+    expect(await reader.stamp()).not.toBe(before);
+  });
+
+  it('changes after a branch switch', async () => {
+    const { repo, memory, reader } = await opened();
+    repo.git('branch', 'other', 'HEAD~2');
+    await repo.syncInto(memory);
+    const before = await reader.stamp();
+    repo.git('checkout', '-q', 'other');
+    await repo.syncInto(memory);
+    expect(await reader.stamp()).not.toBe(before);
+  });
+
+  it('changes after git gc, which packs the objects and the refs', async () => {
+    const { repo, memory, reader } = await opened();
+    const before = await reader.stamp();
+    repo.gc();
+    await repo.syncInto(memory);
+    expect(await reader.stamp()).not.toBe(before);
+  });
+
+  it('changes after git pack-refs even though HEAD resolves to the same commit', async () => {
+    const { repo, memory, reader } = await opened();
+    const before = await reader.stamp();
+    repo.git('pack-refs', '--all', '--prune');
+    await repo.syncInto(memory);
+    expect(await reader.stamp()).not.toBe(before);
+  });
+
+  it('reads the hash HEAD resolves to fresh, not from the memoized packed-refs', async () => {
+    const repo = newRepo();
+    seed(repo);
+    repo.git('pack-refs', '--all', '--prune');
+    const memory = await repo.toMemory();
+    const reader = await open(memory);
+    await reader.readHead(); // memoizes packed-refs
+    const before = await reader.stamp();
+    repo.commit('After pack', { 'projeto/mapping.json': '{"schemaVersion":1,"z":3}\n' });
+    await repo.syncInto(memory);
+    expect(await reader.stamp()).not.toBe(before);
+  });
+});

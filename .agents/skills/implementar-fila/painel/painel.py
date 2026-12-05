@@ -3067,6 +3067,47 @@ def cmd_pull(a):
     return 0
 
 
+def render_readme_for_push(repo_dir, raw_paths):
+    """Renders README.md from state (as `render-md --out` does) when the push carries `state`; returns the paths to stage.
+
+    The text is built in memory first, so a render error stops the push before anything is written.
+    """
+    norm = [os.path.normpath(p) for p in raw_paths]
+    state_dir = os.path.join(repo_dir, "state")
+    if "README.md" in norm or not os.path.isdir(state_dir) or not any(p == "state" or p.startswith("state" + os.sep) for p in norm):
+        return raw_paths
+    q_rows, meta, log_entries = load_render_state(state_dir)
+    cfg = load_render_config(state_dir, None)
+    q_errors = validate_queue_config(cfg, partial=True) if cfg else []
+    if q_errors:
+        raise Erro("invalid config/queue.json: " + "; ".join(f"{key} — {reason}" for key, reason in q_errors))
+    write_render_output(os.path.join(repo_dir, "README.md"), "README.md", render_queue_markdown(q_rows, meta, log_entries, cfg, resolve_render_repo(None, cfg), tower=False))
+    return [*raw_paths, "README.md"]
+
+
+def rebase_for_push(repo_dir, remote, branch, readme_rendered):
+    """`git pull --rebase`; with a rendered README, it is rendered again from the merged state (a conflict only in it is solved that way)."""
+    rebased = run_git(repo_dir, "pull", "--rebase", "--autostash", "--quiet", remote, branch)
+    try:
+        while rebased.returncode != 0 and readme_rendered:
+            if run_git(repo_dir, "diff", "--name-only", "--diff-filter=U").stdout.split() != ["README.md"]:
+                break
+            render_readme_for_push(repo_dir, ["state"])
+            run_git(repo_dir, "add", "--", "README.md")
+            rebased = run_git(repo_dir, "-c", "core.editor=true", "rebase", "--continue")
+        if rebased.returncode == 0 and readme_rendered:
+            render_readme_for_push(repo_dir, ["state"])
+            run_git(repo_dir, "add", "--", "README.md")
+            if run_git(repo_dir, "diff", "--cached", "--name-only").stdout.strip():
+                run_git(repo_dir, "commit", "--quiet", "-m", "chore: render README.md", "--", "README.md")
+    except Erro:
+        run_git(repo_dir, "rebase", "--abort")
+        return False
+    if rebased.returncode != 0:
+        run_git(repo_dir, "rebase", "--abort")
+    return rebased.returncode == 0
+
+
 def cmd_push(a):
     repo_dir = a.dir
     remote = validate_git_ref_arg("--remote", a.remote)
@@ -3082,6 +3123,9 @@ def cmd_push(a):
         raise Erro("--paths must specify at least one path")
     ensure_git_repo(repo_dir)
     ensure_on_store_branch(repo_dir, remote, branch, raw_paths)
+    rendered_paths = render_readme_for_push(repo_dir, raw_paths)
+    readme_rendered = rendered_paths is not raw_paths
+    raw_paths = rendered_paths
 
     stage_paths = []
     for rel in raw_paths:
@@ -3127,9 +3171,7 @@ def cmd_push(a):
         if attempt == retries:
             print(f"push conflict after {attempt} attempts", file=sys.stderr)
             return 1
-        rebased = run_git(repo_dir, "pull", "--rebase", "--autostash", "--quiet", remote, branch)
-        if rebased.returncode != 0:
-            run_git(repo_dir, "rebase", "--abort")
+        if not rebase_for_push(repo_dir, remote, branch, readme_rendered):
             print(f"push conflict after {attempt} attempts", file=sys.stderr)
             return 1
     print(f"push conflict after {retries} attempts", file=sys.stderr)

@@ -107,9 +107,53 @@ test('dragging a type from the Palette to the canvas creates the instance where 
   const box = await canvas.boundingBox();
   if (!box) throw new Error('canvas has no size');
 
+  // Record the drag image the Palette sets (the browser draws it outside the page).
+  await page.evaluate(() => {
+    const w = window as unknown as { __dragImages: unknown[] };
+    w.__dragImages = [];
+    const original = DataTransfer.prototype.setDragImage;
+    DataTransfer.prototype.setDragImage = function (el: Element, x: number, y: number) {
+      const r = el.getBoundingClientRect();
+      w.__dragImages.push({
+        cls: el.className,
+        text: el.textContent,
+        connected: el.isConnected,
+        width: r.width,
+        height: r.height,
+        x,
+        y,
+      });
+      return original.call(this, el, x, y);
+    };
+  });
+  const rowWidth = (await item.boundingBox())?.width ?? 0;
+
   // Over the container (the center of the view, fitted): the instance is born in it.
   await item.dragTo(canvas, { targetPosition: { x: box.width / 2, y: box.height / 2 } });
   await expect(host).toHaveAttribute('data-components', /^[1-9]/);
+  const images = await page.evaluate(
+    () => (window as unknown as { __dragImages: Record<string, unknown>[] }).__dragImages,
+  );
+  expect(images).toHaveLength(1);
+  const image = images[0] as {
+    cls: string;
+    text: string;
+    connected: boolean;
+    width: number;
+    height: number;
+    x: number;
+    y: number;
+  };
+  expect(image).toMatchObject({
+    cls: 'palette-drag-ghost',
+    text: 'Button',
+    connected: true,
+  });
+  expect(image.width).toBeGreaterThan(0);
+  expect(image.width).toBeLessThan(rowWidth);
+  expect(image.x).toBeCloseTo(image.width / 2, 0);
+  expect(image.y).toBeCloseTo(image.height / 2, 0);
+  await expect(page.locator('.palette-drag-ghost')).toHaveCount(0);
 
   // In the empty space, to the left of the container (far from the snap): canvas marking.
   await item.dragTo(canvas, {
