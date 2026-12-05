@@ -1,0 +1,5 @@
+# MCP on large workspaces — [Não lançado] (épico `epic/mcp-large-workspaces`, PR #0, MCP 0.105.0 (minor, provisional), schema v29 unchanged)
+
+## Adicionado
+
+- Stage #4074 in progress: details are filled in as the phases land.
