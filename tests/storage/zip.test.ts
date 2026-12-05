@@ -47,6 +47,50 @@ describe('project zip', () => {
     expect(read.files.specs).toEqual(specs);
   });
 
+  it('round-trip: the icon pack files go in icons/ and come back', async () => {
+    const iconPacks = new Map([
+      ['icons/brand.json', '{"format":"mapping-icons"}\n'],
+      ['icons/other.json', '{"x":1}\n'],
+    ]);
+    const zip = await writeProjectZip({
+      mapping: '{"x":1}',
+      images: new Map(),
+      specs: new Map(),
+      iconPacks,
+      proposals: new Map(),
+      proposalImages: new Map(),
+    });
+    const read = await readProjectZip(zip);
+    if (!read.ok) throw new Error(read.error);
+    expect(read.files.iconPacks).toEqual(iconPacks);
+  });
+
+  it('reads the icon packs inside a folder and ignores what is not icons/<name>.json', async () => {
+    const zip = new JSZip();
+    zip.file('my-project/mapping.json', '{}');
+    zip.file('my-project/icons/brand.json', '{"a":1}');
+    zip.file('my-project/icons/sub/deep.json', '{}');
+    zip.file('my-project/icons/notes.txt', 'ignore');
+    const read = await readProjectZip(
+      new Blob([await zip.generateAsync({ type: 'arraybuffer' })]),
+    );
+    if (!read.ok) throw new Error(read.error);
+    expect([...(read.files.iconPacks ?? [])]).toEqual([['icons/brand.json', '{"a":1}']]);
+  });
+
+  it('has no iconPacks key when the zip has no icon packs', async () => {
+    const zip = await writeProjectZip({
+      mapping: '{"x":1}',
+      images: new Map(),
+      specs: new Map(),
+      proposals: new Map(),
+      proposalImages: new Map(),
+    });
+    const read = await readProjectZip(zip);
+    if (!read.ok) throw new Error(read.error);
+    expect('iconPacks' in read.files).toBe(false);
+  });
+
   it('round-trip v16: SDUI v5 (with repo) and Data model v1 together, with platformRepos', async () => {
     const project = codeProject();
     const mapping = serialize(project);

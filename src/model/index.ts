@@ -104,6 +104,7 @@ export * from './specVersions';
 export * from './libraryMigrations';
 export * from './typed';
 export * from './styles';
+export * from './iconPacks';
 export * from './styleResolve';
 export * from './styleInvariants';
 export * from './refs';

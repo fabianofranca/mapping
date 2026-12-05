@@ -48,6 +48,7 @@ async function seed(): Promise<Seed> {
     'projeto/images/frente.jpg': PNG_B,
     'projeto/specs/pkg/pkg.spec.json': '{"id":"pkg"}\n',
     'projeto/specs/pkg/fonts/a.ttf': 'font',
+    'projeto/icons/x.json': '{"format":"mapping-icons"}\n',
     'projeto/proposals/old/proposal.json': '{"stored":"in A"}\n',
     'projeto/comments/t1.json': '{"thread":1}\n',
     'README.md': 'readme\n',
@@ -103,6 +104,10 @@ describe('one commit', () => {
     ]);
     expect(await snapshot.readSpec('specs/pkg/pkg.spec.json')).toBe('{"id":"pkg"}\n');
     expect(await snapshot.readSpec('specs/missing.json')).toBeNull();
+    expect(await snapshot.readIconPack('icons/x.json')).toBe(
+      '{"format":"mapping-icons"}\n',
+    );
+    expect(await snapshot.readIconPack('icons/missing.json')).toBeNull();
     expect(await snapshot.listSpecDir('specs/pkg')).toEqual([
       'specs/pkg/fonts/a.ttf',
       'specs/pkg/pkg.spec.json',
@@ -263,6 +268,8 @@ describe('every write is refused', () => {
       writeSpec: () => snapshot.writeSpec('specs/a.json', '{}'),
       removeSpec: () => snapshot.removeSpec('specs/a.json'),
       writeSpecFile: () => snapshot.writeSpecFile('specs/pkg/a.md', 'x'),
+      writeIconPack: () => snapshot.writeIconPack('icons/a.json', '{}'),
+      removeIconPack: () => snapshot.removeIconPack('icons/x.json'),
       removeSpecFile: () => snapshot.removeSpecFile('specs/pkg/a.md'),
       removeSpecDir: () => snapshot.removeSpecDir('specs/pkg'),
       writeProposal: () => snapshot.writeProposal('history-a-b', '{}'),

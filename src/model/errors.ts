@@ -104,7 +104,14 @@ export type ModelErrorCode =
   | 'style-name-empty'
   | 'style-name-taken'
   | 'style-type-mismatch'
-  | 'style-ref-field';
+  | 'style-ref-field'
+  // Icon packs (v30): an unknown pack or icon, a pack name that is empty or already used, content that is not a valid
+  // `mapping-icons` file (or an id that does not fit the pattern)
+  | 'unknown-icon-pack'
+  | 'unknown-pack-icon'
+  | 'icon-pack-name-empty'
+  | 'icon-pack-name-taken'
+  | 'invalid-icon-pack';
 
 /**
  * Structured facts that some errors carry (a plain, serializable object). The model keeps

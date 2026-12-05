@@ -8,6 +8,7 @@ import {
   packageSpecNameOf,
   readRevision,
   serialize,
+  iconPackFiles,
   specFiles,
   toLibraryFiles,
   uniqueImageFile,
@@ -442,6 +443,26 @@ function sameAsDisk(project: Project, text: string | null | undefined): boolean 
   );
 }
 
+/** The `icons/` files that `p` cites, with or without content. */
+const citedPackFiles = (p: Project): Set<string> =>
+  new Set((p.iconPacks ?? []).map((pack) => pack.file));
+
+/**
+ * The icon pack files the session tracks for `p` (file → text it wrote or knows; `null` = cited but not ours to
+ * rewrite: the file was missing or invalid). The files of `previous` that `p` no longer cites stay as `null`, so
+ * the next save removes them.
+ */
+function trackedPacks(
+  p: Project,
+  previous: Iterable<string> = [],
+): Map<string, string | null> {
+  const tracked = new Map<string, string | null>();
+  for (const file of previous) tracked.set(file, null);
+  for (const pack of p.iconPacks ?? []) tracked.set(pack.file, null);
+  for (const [file, text] of iconPackFiles(p)) tracked.set(file, text);
+  return tracked;
+}
+
 /** What the session knows about the `mapping.json` on disk (see `openSession`). */
 interface DiskState {
   readonly revision: number;
@@ -575,6 +596,9 @@ export function openSession(options: SessionOptions): ProjectSession {
   // Copies of `specs/` written (path → text). The content lives in the project, so
   // undoing apply/remove specialization only needs to rewrite or delete.
   const writtenSpecs = specFiles(options.project);
+  // Icon pack files (`icons/<id>.json`): file → text written or known; `null` = cited but not ours to rewrite
+  // (missing or invalid file: the project has no content for it). The content lives in the project, like a spec's.
+  const writtenPacks = trackedPacks(options.project);
   // Library packages (`specs/<id>/`): the written folder (folder → version) and, by
   // `id@version`, the in-memory content (without the specialization file, which lives in the project),
   // so that undo/redo of apply, update and remove can rewrite what `cleanUp` deleted.
@@ -1028,6 +1052,15 @@ export function openSession(options: SessionOptions): ProjectSession {
         writtenSpecs.set(file, text);
       });
 
+  /** One write per new or changed icon pack file; records the text after it is written. */
+  const planPackWrites = (packs: ReadonlyMap<string, string>): Job[] =>
+    [...packs]
+      .filter(([file, text]) => writtenPacks.get(file) !== text)
+      .map(([file, text]) => async () => {
+        await storage.writeIconPack(file, text);
+        writtenPacks.set(file, text);
+      });
+
   /**
    * Writes the project: restores images that came back (undo) and writes the new or changed
    * `specs/` copies, writes the `mapping.json` and only then removes the
@@ -1072,7 +1105,12 @@ export function openSession(options: SessionOptions): ProjectSession {
     // All the files (the package's and the `specs/` copies) are written before the `mapping.json`, in
     // parallel with a limit; each one only records what it wrote after it is written, and the failure of
     // any one aborts the save here.
-    const jobs = [...(await planPackageWrites(p)), ...planSpecWrites(specs)];
+    const packs = iconPackFiles(p);
+    const jobs = [
+      ...(await planPackageWrites(p)),
+      ...planSpecWrites(specs),
+      ...planPackWrites(packs),
+    ];
     await mapLimit(jobs, FOLDER_CONCURRENCY, (job) => job());
     if (jobs.length > 0 || wrotePackage) wrote = true;
     // The writes above take time: checks again before overwriting the file.
@@ -1086,7 +1124,7 @@ export function openSession(options: SessionOptions): ProjectSession {
     // save (not cited by `p`) stays pending until the save that cites it.
     for (const file of referenced) pendingFiles.delete(file);
     if (p !== exported) options.onChanged?.();
-    await cleanUp(referenced, specs).catch(reportCleanupFailure);
+    await cleanUp(referenced, specs, citedPackFiles(p)).catch(reportCleanupFailure);
     if (packagesTouched) {
       packagesTouched = false;
       await refreshLibraryIssues(p);
@@ -1100,7 +1138,7 @@ export function openSession(options: SessionOptions): ProjectSession {
    */
   const onDisk = (p: Project): boolean => {
     if (p === written) return true;
-    if (written === null || disk.text === null) return false;
+    if (written === null || disk.text === null || !packsWritten(p)) return false;
     return (
       serialize({
         ...fileOf(p),
@@ -1109,6 +1147,10 @@ export function openSession(options: SessionOptions): ProjectSession {
       }) === disk.text
     );
   };
+
+  /** Does the disk have the text of every icon pack of `p`? (`mapping.json` does not carry their icons.) */
+  const packsWritten = (p: Project): boolean =>
+    [...iconPackFiles(p)].every(([file, text]) => writtenPacks.get(file) === text);
 
   /** The autosave's write (the queue's `save()`): nothing to do if the disk already has the committed one. */
   const persist = async () => {
@@ -1129,6 +1171,7 @@ export function openSession(options: SessionOptions): ProjectSession {
   const cleanUp = async (
     referenced: ReadonlySet<string>,
     specs: ReadonlyMap<string, string>,
+    packFiles: ReadonlySet<string>,
   ) => {
     const inHistory = store.referencedImageFiles();
     for (const file of [...stored]) {
@@ -1172,7 +1215,17 @@ export function openSession(options: SessionOptions): ProjectSession {
       await storage.removeSpec(file);
       writtenSpecs.delete(file);
     }
+    await removeOrphanPacks(packFiles);
     await sweepPackages();
+  };
+
+  /** Removes the icon pack files that the written `mapping.json` no longer cites (after it was written). */
+  const removeOrphanPacks = async (cited: ReadonlySet<string>) => {
+    for (const file of [...writtenPacks.keys()]) {
+      if (cited.has(file)) continue;
+      await storage.removeIconPack(file);
+      writtenPacks.delete(file);
+    }
   };
 
   /**
@@ -1197,6 +1250,23 @@ export function openSession(options: SessionOptions): ProjectSession {
       }
       staleDirs.delete(dir);
     }
+  };
+
+  /**
+   * The pack files for the zip: the project's content; a cited pack the app does not read (`icons: null`) goes as it
+   * is in storage (raw text, unchanged) and one that does not exist there stays out.
+   */
+  const collectIconPacks = async (p: Project): Promise<Map<string, string>> => {
+    const files = iconPackFiles(p);
+    for (const pack of p.iconPacks ?? []) {
+      if (pack.icons !== null || files.has(pack.file)) continue;
+      const raw = await storage.readIconPack(pack.file).catch((e: unknown) => {
+        reportError('session.readIconPack', e);
+        return null;
+      });
+      if (raw !== null) files.set(pack.file, raw);
+    }
+    return files;
   };
 
   const saver = createAutoSaver(persist, options.autosaveDelay);
@@ -1365,6 +1435,10 @@ export function openSession(options: SessionOptions): ProjectSession {
     trash.clear();
     writtenSpecs.clear();
     for (const [file, text] of specFiles(project)) writtenSpecs.set(file, text);
+    // The packs the loaded project no longer cites stay tracked (as not ours to rewrite): the next save removes them.
+    const reloadedPacks = trackedPacks(project, writtenPacks.keys());
+    writtenPacks.clear();
+    for (const [file, text] of reloadedPacks) writtenPacks.set(file, text);
     packageCache.clear();
     libraryDirty.clear();
     staleDirs.clear();
@@ -1725,6 +1799,7 @@ export function openSession(options: SessionOptions): ProjectSession {
         });
         if (raw !== null) specs.set(s.file, raw);
       }
+      const iconPacks = await collectIconPacks(p);
       const withProposals = await proposals.collect();
       const withThreads = await threads.collect();
       return {
@@ -1732,6 +1807,7 @@ export function openSession(options: SessionOptions): ProjectSession {
         images,
         specs,
         ...(specAssets.size > 0 ? { specAssets } : {}),
+        ...(iconPacks.size > 0 ? { iconPacks } : {}),
         proposals: withProposals.proposals,
         proposalImages: withProposals.images,
         threads: withThreads,

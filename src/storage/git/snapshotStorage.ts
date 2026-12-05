@@ -207,6 +207,8 @@ export function createSnapshotStorage(options: SnapshotOptions): SnapshotStorage
     | 'removeImage'
     | 'writeSpec'
     | 'removeSpec'
+    | 'writeIconPack'
+    | 'removeIconPack'
     | 'writeSpecFile'
     | 'removeSpecFile'
     | 'removeSpecDir'
@@ -221,6 +223,8 @@ export function createSnapshotStorage(options: SnapshotOptions): SnapshotStorage
     removeImage: () => refuse('removeImage'),
     writeSpec: () => refuse('writeSpec'),
     removeSpec: () => refuse('removeSpec'),
+    writeIconPack: () => refuse('writeIconPack'),
+    removeIconPack: () => refuse('removeIconPack'),
     writeSpecFile: () => refuse('writeSpecFile'),
     removeSpecFile: () => refuse('removeSpecFile'),
     removeSpecDir: () => refuse('removeSpecDir'),
@@ -240,6 +244,7 @@ export function createSnapshotStorage(options: SnapshotOptions): SnapshotStorage
     readImage: read,
     listImages: () => a.files.listFiles(IMAGES_DIR),
     readSpec: text,
+    readIconPack: text,
     listSpecDir: (dir) => a.files.listFiles(dir),
     readSpecFile: read,
     listProposals: async () => (synthetic ? [synthetic.id] : []),
