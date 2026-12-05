@@ -545,8 +545,8 @@ export interface LoadOptions {
 interface Parsed {
   readonly result: DeserializeResult;
   readonly contentHash: string;
-  /** The `specs/` copies read, by file: with `mapping.json`'s text, what a cache hit compares. */
-  readonly specs: ReadonlyMap<string, string>;
+  /** The `specs/` copies read, by file (`null`: not there), with `mapping.json`'s text what a cache hit compares. */
+  readonly specs: ReadonlyMap<string, string | null>;
 }
 
 /**
@@ -555,6 +555,7 @@ interface Parsed {
  */
 async function parseMapping(reader: ProjectReader, text: string): Promise<Parsed> {
   const specs = new Map<string, string>();
+  const read = new Map<string, string | null>();
   let raw: unknown;
   try {
     raw = JSON.parse(text);
@@ -562,18 +563,19 @@ async function parseMapping(reader: ProjectReader, text: string): Promise<Parsed
     return {
       result: { ok: false, error: { code: 'invalid-json' } },
       contentHash: '',
-      specs,
+      specs: read,
     };
   }
   for (const file of referencedSpecFilesOf(raw)) {
     const specText = await reader.text(file);
+    read.set(file, specText);
     if (specText !== null) specs.set(file, specText);
   }
   const contentHash = [
     sha1(text),
     ...[...specs].map(([file, t]) => `${file}:${sha1(t)}`),
   ].join(',');
-  return { result: deserializeParsed(raw, undefined, specs), contentHash, specs };
+  return { result: deserializeParsed(raw, undefined, specs), contentHash, specs: read };
 }
 
 /** What `readParsed` returns and the parse cache keeps: a project that loaded, with the texts it came from. */
@@ -581,7 +583,7 @@ interface ParsedProject {
   readonly result: Extract<DeserializeResult, { ok: true }>;
   readonly contentHash: string;
   readonly text: string;
-  readonly specs: ReadonlyMap<string, string>;
+  readonly specs: ReadonlyMap<string, string | null>;
 }
 
 /** Projects the parse cache holds (stage #4074, decision 8): the least recently used leaves first. */
@@ -594,7 +596,7 @@ const parsesInFlight = new Map<
   { text: string; promise: Promise<ParsedProject> }
 >();
 
-/** Every `specs/` copy of `entry` read again and equal to the cached text (`===`): the hit is the text, not a stamp. */
+/** Every `specs/` copy `entry` named read again and equal to the cached text (`===`; a missing one still missing): the hit is the text, not a stamp. */
 async function specsUnchanged(
   reader: ProjectReader,
   entry: ParsedProject,
@@ -652,7 +654,9 @@ async function parseCached(
   if (flying?.text === text) {
     const shared = await flying.promise;
     if (await specsUnchanged(reader, shared)) return shared;
-    return parseProject(reader, location, text);
+    const reparsed = await parseProject(reader, location, text);
+    remember(dir, reparsed);
+    return reparsed;
   }
   const promise = parseProject(reader, location, text);
   const entry = { text, promise };

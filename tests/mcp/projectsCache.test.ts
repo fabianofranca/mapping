@@ -3,6 +3,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  rmSync,
   statSync,
   utimesSync,
   writeFileSync,
@@ -292,6 +293,24 @@ describe('the project parse cache (decisions 6 to 8, 13)', () => {
     );
     const count = await parsesDuring(() => loadProject(roots, location));
     expect(count).toBe(1);
+  });
+
+  it('a specs/ copy that was missing and appears gives a new parse', async () => {
+    const { lib, roots } = workspace();
+    const location = await findProject(roots, 'telas');
+    const file = join(lib, 'lib.spec.json');
+    const text = readFileSync(file, 'utf8');
+    rmSync(file);
+    const first = await loadProject(roots, location);
+    expect(first.specWarnings.map((w) => w.problem)).toContain('missing');
+    writeFileSync(file, text);
+    let second: Awaited<ReturnType<typeof loadProject>> | undefined;
+    expect(
+      await parsesDuring(async () => {
+        second = await loadProject(roots, location);
+      }),
+    ).toBe(1);
+    expect(second!.specWarnings).toEqual([]);
   });
 
   it('three concurrent loads give 1 parse', async () => {
