@@ -90,6 +90,7 @@ Mapping is a web app to mark rectangular areas on images, organize them into lay
 | 78 | R86 — Pinned drawing mode | `REPO/tests/fixtures/pinned-mode/` (the shell copies it and makes five edited copies with `jq`), the shell, ImageMagick, the MCP over stdio (section 6), Playwright over CDP and the app; no visual pass | 25 min |
 | 79 | R88 — Bringing a design system in: equivalents, DTCG and the core model | `REPO/tests/fixtures/screen-libraries/` (`ui`, `blocks`) and `REPO/tests/fixtures/dtcg/` (the shell copies them and makes edited copies with `jq`), the shell, `jq`, the MCP over stdio and `node`; no section 6, no app, no visual pass | 25 min |
 | 80 | R89 — Copy, paste and duplicate | `REPO/examples/full-example` (a folder copy with its `specs/` materialized), the shell, `python3`, Playwright over CDP with the clipboard permissions and the app; no MCP and no section 6; with its own visual pass | 20 min |
+| 81 | R81 — Finding a component: the search and the catalog sheet | `REPO/tests/fixtures/screen-libraries/` (`ui`, `blocks`; the shell copies them and makes five edited copies with `jq`), `npm run build:mcp`, the shell, `jq`, the MCP over stdio (no section 6), Playwright over CDP and the app for R81.8 and R81.14; the drawings of R81.9 to R81.12 are opened and looked at; no visual pass | 30 min |
 | on demand | RP — Installed app (PWA), in the **on-demand scripts (manual)** | main version or preview (`https:`) and the installable app; only when the owner asks | 15 min |
 | on demand | RF — `index.html` over `file://` (formerly R0.5), in the **on-demand scripts (manual)** | shell with access to GitHub Pages and the computer's Chrome; only when the owner asks | 10 min |
 | on demand | RA — Close the tab in the middle of a save (formerly R6.2), in the **on-demand scripts (manual)** | the `principal` folder and a `tela2.png`; only when the owner asks | 10 min |
@@ -689,6 +690,12 @@ Also counted as a finding: noticeable slowness (more than a second to respond), 
 <!-- roteiros: R89 -->
 
 - R89 uses a project of its own, `W89/full` (a folder copy of `REPO/examples/full-example` with its `specs/` materialized, as in R37.28), the shell, `python3`, Playwright over CDP with `clipboard-read` and `clipboard-write` and the app; no MCP and no section 6; the steps follow in sequence and depend on no other script.
+
+<!-- /roteiros -->
+
+<!-- roteiros: R81 -->
+
+- R81 uses a workspace of its own (`ws` in `W81`), the `tests/fixtures/screen-libraries/` libraries (the shell copies them and makes edited copies), the shell, `jq` and the MCP client over stdio; R81.8 and R81.14 also use Playwright over CDP and the app. The steps follow in sequence (R81.8 applies the libraries that R81.8 reads and R81.14 uses a project of its own) and depend on no other script nor section 6. Without the MCP, mark all but R81.8 and R81.14's app part "not executed (no MCP)".
 
 <!-- /roteiros -->
 <!-- roteiros: R62 -->
@@ -5965,6 +5972,228 @@ ls_img() { ls "$W89/full/images"; }
 | R89.16 | **Visual pass.** At `1280×720` and at `900×720`, in the light and the dark theme, capture the item menu of a marking, the one of a container, the Tree row ⋯ and the empty-place menu (with **Paste** enabled and disabled). | **Screen:** **Copy**, **Paste** and **Duplicate** aligned with the other items, hints right-aligned, the disabled **Paste** dimmed, nothing clipped at 900×720. |
 
 R89 leaves `W89` and its copy of the example; no other script uses them.
+
+### R81 — Finding a component: the search and the catalog sheet
+
+**What it covers:** the component search stage (#3588, FC1 to FC5; MCP minor): `usage` on a type (`formatVersion` 30: when to use it, when not, aliases, emphasis by field and related types), `search_components` (a purpose in words or filters, over a library read by `path` or over the libraries of a project), `render_catalog` (the labeled sheet of the candidates, of a whole library in pages, of the options of a field and in a drawing mode of the library) and the `usage` key that the app keeps in the applied copy. It runs on the two shared test libraries, `ui` (declares `usage` on its 27 types) and `blocks` (declares none), so it shows the same questions answered with and without what a library says.
+
+**Setup.** The shell and the MCP client over stdio (appendix A: `WS=<workspace> node scripts/testing/mcp-stdio-client.mjs calls.json`); section 6 is not needed. R81.8 and R81.14 also use Playwright over CDP and the app. `REPO` is the Mapping clone (recipe 1 of appendix A) with `npm run build:mcp` done; `W81` is the working folder and its `ws` folder is the server's workspace, with the roots `projects` and `specializations`. The libraries come from `REPO/tests/fixtures/screen-libraries/` (`ui/`, `blocks/`); the shell copies them, because the steps also edit copies. A `path` of a library is the name of its folder inside the `specializations` root (`ui`, not `specializations/ui`). The expected values are the ones `tests/model/componentSearch/fixtures.test.ts`, `tests/mcp/searchComponents.test.ts` and `tests/mcp/renderCatalog.test.ts` pin. Each drawing is saved in `img/` and the tester **opens the PNG** (R81.9 to R81.12): a file that exists is not enough.
+
+```bash
+export W81=<work folder>/r81 && mkdir -p "$W81/ws/projects" "$W81/ws/specializations" "$W81/ws/scratch" "$W81/img" && cd "$REPO"
+npm run build:mcp
+export FX="$REPO/tests/fixtures/screen-libraries"
+export MAPPING_MCP_ARGS="[\"$REPO/dist-mcp/mapping-mcp.js\",\"--root\",\"projects\",\"--root\",\"specializations\",\"--scratch\",\"scratch\"]"
+cp -r "$FX/ui" "$W81/ws/specializations/ui" && cp -r "$FX/blocks" "$W81/ws/specializations/blocks"
+# Runs a calls file inside the workspace; the images go to $W81/img.
+mcp() { local c="$PWD/$1" o="$PWD/$2"; (cd "$W81/ws" && WS="$W81/ws" IMGDIR="$W81/img" node "$REPO/scripts/testing/mcp-stdio-client.mjs" "$c" > "$o" 2> "$o.err"); }
+# Prints each response: the short keys in full and the long ones as a length; a search shows its matches as `type:score`.
+cat > "$W81/brief.mjs" <<'JS'
+import fs from 'node:fs';
+const text = fs.readFileSync(process.argv[2], 'utf8');
+for (const part of text.split(/^=== /m).slice(2)) {
+  const nl = part.indexOf('\n'); const name = part.slice(0, nl);
+  for (const item of JSON.parse(part.slice(nl + 1).trim())) {
+    if (typeof item !== 'string') { console.log('==', name, JSON.stringify(item).slice(0, 160)); continue; }
+    let o; try { o = JSON.parse(item); } catch { console.log('==', name, item.slice(0, 160)); continue; }
+    if (typeof o !== 'object' || o === null) { console.log('==', name, String(item).slice(0, 160)); continue; }
+    if (o.matches) {
+      console.log('==', name, JSON.stringify({ unmatched: o.unmatched, hint: o.hint, more: o.more,
+        matches: o.matches.map((m) => `${m.type}:${m.score}:${m.role?.id ?? m.kind?.id ?? '-'}:${m.emphasis?.source ?? '-'}:${JSON.stringify(m.values ?? {})}:${m.why.length}`),
+        libraries: o.libraries.map((l) => [l.spec, l.usage?.declared, l.usage?.of, l.usage?.missing.length, Boolean(l.hint)]) }));
+      continue;
+    }
+    const keep = {};
+    for (const [k, v] of Object.entries(o)) { const s = JSON.stringify(v); keep[k] = s.length > 300 ? `<${k}: ${s.length} chars>` : v; }
+    console.log('==', name, JSON.stringify(keep));
+  }
+}
+JS
+```
+
+R81.1 validates the two libraries:
+
+```bash
+cd "$W81" && cat > c1.json <<'EOF2'
+[{"name":"validate_library","args":{"path":"ui"}},
+ {"name":"validate_library","args":{"path":"blocks"}}]
+EOF2
+mcp c1.json out1.txt; node brief.mjs out1.txt | cut -c1-330
+```
+
+R81.2 reads `button` of `ui` and `action` of `blocks`:
+
+```bash
+cd "$W81" && cat > c2.json <<'EOF2'
+[{"name":"get_component","args":{"path":"ui","type":"button"}},
+ {"name":"get_component","args":{"path":"blocks","type":"action"}}]
+EOF2
+mcp c2.json out2.txt
+node -e "const t=require('fs').readFileSync('out2.txt','utf8').split(/^=== /m).slice(2).map(p=>JSON.parse(JSON.parse(p.slice(p.indexOf('\n')+1))[0])); console.log(JSON.stringify(t[0].usage)); console.log('usage' in t[1])"
+```
+
+R81.3 and R81.4 ask the same question of each library:
+
+```bash
+cd "$W81" && cat > c3.json <<'EOF2'
+[{"name":"search_components","args":{"path":"ui","query":"the main action of the screen"}},
+ {"name":"search_components","args":{"path":"blocks","query":"the main action of the screen"}}]
+EOF2
+mcp c3.json out3.txt; node brief.mjs out3.txt
+```
+
+R81.5 asks for the same thing in other words, in both libraries:
+
+```bash
+cd "$W81" && cat > c5.json <<'EOF2'
+[{"name":"search_components","args":{"path":"ui","query":"a toggle for a setting"}},
+ {"name":"search_components","args":{"path":"blocks","query":"a toggle for a setting"}},
+ {"name":"search_components","args":{"path":"ui","query":"tag"}},
+ {"name":"search_components","args":{"path":"blocks","query":"tag"}},
+ {"name":"search_components","args":{"path":"ui","query":"loading indicator"}},
+ {"name":"search_components","args":{"path":"blocks","query":"loading indicator"}}]
+EOF2
+mcp c5.json out5.txt; node brief.mjs out5.txt | cut -c1-260
+```
+
+R81.6 filters:
+
+```bash
+cd "$W81" && cat > c6.json <<'EOF2'
+[{"name":"search_components","args":{"path":"ui","role":"textbox"}},
+ {"name":"search_components","args":{"path":"ui","query":"navigation"}},
+ {"name":"search_components","args":{"path":"ui","query":"navigation","containerClasses":{"window":"expanded"}}},
+ {"name":"search_components","args":{"path":"blocks","kind":"divider"}}]
+EOF2
+mcp c6.json out6.txt; node brief.mjs out6.txt | cut -c1-260
+```
+
+R81.7 asks what matches nothing and makes three mistakes:
+
+```bash
+cd "$W81" && cat > c7.json <<'EOF2'
+[{"name":"search_components","args":{"path":"blocks","query":"a row with an avatar and two lines"}},
+ {"name":"search_components","args":{"path":"ui"}},
+ {"name":"search_components","args":{"path":"ui","query":"button","role":"nope"}},
+ {"name":"search_components","args":{"path":"ui","query":"button","limit":50}}]
+EOF2
+mcp c7.json out7.txt; node brief.mjs out7.txt | cut -c1-420
+```
+
+R81.8 builds a project with both libraries (the app applies them) and searches it:
+
+```bash
+cd "$W81" && mkdir -p ws/projects/both
+# after the app steps (Saved):
+cat > c8.json <<'EOF2'
+[{"name":"search_components","args":{"project":"both","query":"the main action of the screen"}},
+ {"name":"search_components","args":{"project":"both","specId":"blocks","query":"the main action of the screen"}}]
+EOF2
+mcp c8.json out8.txt; node brief.mjs out8.txt | cut -c1-700
+```
+
+R81.9 draws the candidates of R81.3, with the `sheet` arguments as they came:
+
+```bash
+cd "$W81" && cat > c9.json <<'EOF2'
+[{"name":"render_catalog","args":{"path":"ui","types":[{"type":"floating-action"},{"type":"list-item"},{"type":"button","values":{"variant":"primary"}},{"type":"icon-button"},{"type":"app-bar"}]},"save":"sheet-search.png"}]
+EOF2
+mcp c9.json out9.txt; node brief.mjs out9.txt | cut -c1-300
+node -e "const p=require('fs').readFileSync('out9.txt','utf8').split(/^=== /m)[2]; const o=JSON.parse(JSON.parse(p.slice(p.indexOf('\n')+1))[0]); console.log(o.cells.map(c=>c.n+':'+c.type+':'+('box' in c)).join(' '))"
+```
+
+R81.10 draws the whole library:
+
+```bash
+cd "$W81" && cat > c10.json <<'EOF2'
+[{"name":"render_catalog","args":{"path":"ui"},"save":"ui-page1.png"}]
+EOF2
+mcp c10.json out10.txt; node brief.mjs out10.txt | cut -c1-300
+node -e "const p=require('fs').readFileSync('out10.txt','utf8').split(/^=== /m)[2]; const o=JSON.parse(JSON.parse(p.slice(p.indexOf('\n')+1))[0]); const t=o.cells.map(c=>c.type); console.log(o.pages, t.length, new Set(t).size, o.notDrawn.length, o.width, o.height)"
+# If `pages` is above 1, add a call with "page": 2, 3, ... and "save": "ui-page2.png"... and count the types over all the pages.
+```
+
+R81.11 draws the options of a field:
+
+```bash
+cd "$W81" && cat > c11.json <<'EOF2'
+[{"name":"render_catalog","args":{"path":"ui","types":["button"],"vary":"variant"},"save":"ui-variant.png"},
+ {"name":"render_catalog","args":{"path":"blocks","types":["action"],"vary":"tone"},"save":"blocks-tone.png"}]
+EOF2
+mcp c11.json out11.txt
+node -e "for (const p of require('fs').readFileSync('out11.txt','utf8').split(/^=== /m).slice(2)) { const o=JSON.parse(JSON.parse(p.slice(p.indexOf('\n')+1))[0]); console.log(o.cells.map(c=>c.n+':'+c.option).join(' ')) }"
+```
+
+R81.12 draws in a drawing mode:
+
+```bash
+cd "$W81" && cat > c12.json <<'EOF2'
+[{"name":"render_catalog","args":{"path":"ui","types":["card","button"]},"save":"ui-light.png"},
+ {"name":"render_catalog","args":{"path":"ui","types":["card","button"],"drawingMode":"dark"},"save":"ui-dark.png"},
+ {"name":"render_catalog","args":{"path":"blocks","types":["action"],"drawingMode":"dark"}}]
+EOF2
+mcp c12.json out12.txt; node brief.mjs out12.txt | cut -c1-260
+```
+
+R81.13 makes five copies of `ui` with `jq`, one for each mistake, and validates them:
+
+```bash
+cd "$W81/ws/specializations" && for n in old related emph alias nousage; do cp -r ui ui-$n; done
+btn='(.layers[].annotationTypes[]|select(.id=="button")|.usage)'
+jq '.formatVersion=29' ui/ui.spec.json > ui-old/ui.spec.json
+jq "($btn.related) += [\"nope\"]" ui/ui.spec.json > ui-related/ui.spec.json
+jq "($btn.emphasis.high) += [\"tertiary\"]" ui/ui.spec.json > ui-emph/ui.spec.json
+jq "($btn.aliases) += [\"Action\"]" ui/ui.spec.json > ui-alias/ui.spec.json
+jq 'del(.layers[].annotationTypes[]|select(.id=="button" or .id=="chip" or .id=="switch")|.usage)' ui/ui.spec.json > ui-nousage/ui.spec.json
+cd "$W81" && cat > c13.json <<'EOF2'
+[{"name":"validate_specialization","args":{"path":"ui-old/ui.spec.json"}},
+ {"name":"validate_specialization","args":{"path":"ui-related/ui.spec.json"}},
+ {"name":"validate_specialization","args":{"path":"ui-emph/ui.spec.json"}},
+ {"name":"validate_specialization","args":{"path":"ui-alias/ui.spec.json"}},
+ {"name":"validate_library","args":{"path":"ui-nousage"}},
+ {"name":"search_components","args":{"path":"ui-nousage","query":"the main action of the screen"}}]
+EOF2
+mcp c13.json out13.txt
+node -e "const ps=require('fs').readFileSync('out13.txt','utf8').split(/^=== /m).slice(2); const r=ps.map(p=>JSON.parse(JSON.parse(p.slice(p.indexOf('\n')+1))[0])); for (const o of r.slice(0,4)) console.log(o.valid, o.errors[0]); console.log(r[4].valid, r[4].errors.length, r[4].warnings.length, r[4].spec.usage); console.log(JSON.stringify(r[5].libraries[0].usage))"
+```
+
+R81.14 applies `ui` through the app, then reads the project with the MCP and from the disk:
+
+```bash
+cd "$W81" && mkdir -p ws/projects/appui
+# after the app steps (Saved):
+P=ws/projects/appui
+ls $P/specs/ui
+jq -c '[.layers[].annotationTypes[]|select(.usage)|.id]|length' $P/specs/ui/ui.spec.json
+jq -c '[.layers[].annotationTypes[].usage]' $P/specs/ui/ui.spec.json > applied.json
+jq -c '[.layers[].annotationTypes[].usage]' "$FX/ui/ui.spec.json" > source.json
+cmp applied.json source.json; echo "cmp=$?"
+grep -c -e '"usage"' $P/mapping.json
+cat > c14.json <<'EOF2'
+[{"name":"render_catalog","args":{"project":"appui","specId":"ui"},"save":"appui-page1.png"}]
+EOF2
+mcp c14.json out14.txt
+node -e "const a=s=>{const p=require('fs').readFileSync(s,'utf8').split(/^=== /m)[2]; return JSON.parse(JSON.parse(p.slice(p.indexOf('\n')+1))[0]).cells.map(c=>c.n+':'+c.type).join(' ')}; console.log(a('out14.txt')===a('out10.txt'))"
+```
+
+| Step | Action | Expected |
+| --- | --- | --- |
+| R81.1 | **The two libraries.** Run the R81.1 shell (`validate_library` of `ui` and of `blocks`). | **Response:** both `valid` `true`, `errors` and `warnings` empty; the `spec` block of `ui` shows `formatVersion` `30` and `usage` `27`, that of `blocks` shows `usage` `0`. |
+| R81.2 | **`usage` in the reads.** Run the R81.2 shell (`get_component` of `button` in `ui` and of `action` in `blocks`). | **Response:** the `usage` of `button` is `{"when":"Do the main thing of a view with one primary button, …","whenNot":"Do not put two primary buttons in one view …","aliases":["action","call to action"],"emphasis":{"field":"variant","high":["primary"],"medium":["secondary"],"low":["ghost"]},"related":["floating-action","icon-button","link"]}`; the second line prints `false`: `action` of `blocks` has no `usage` key and the call gave no error. |
+| R81.3 | **A purpose, with the metadata.** Run the R81.3 shell and read the first line (`query` "the main action of the screen" in `ui`). | **Response:** `ui/floating-action` first, `ui/list-item` second and `ui/button` third (`floating-action` and `button` have role `button`); `ui/button` has `values` `{"variant":"primary"}` and an emphasis with source `declared`; every match has a `why` (the last number of each entry is above `0`); `more` `6`; `libraries` is `[["ui",27,27,0,false]]`: coverage `27` of `27`, nothing `missing` and no hint. |
+| R81.4 | **The same purpose, with nothing declared.** The second line of R81.3 (the same call with `path` `blocks`). | **Response:** the first match is `blocks/action` with role `button`, emphasis source `inferred` and `values` `{"tone":"solid"}`, then `blocks/entry`; `unmatched` `["screen"]`; `libraries` is `[["blocks",0,14,14,true]]`: `0` of `14` with a hint that says the library can declare `usage` (when, aliases, emphasis); no error and no warning. |
+| R81.5 | **Other words for the same thing.** Run the R81.5 shell. | **Response:** "a toggle for a setting": `ui/switch` first in `ui` and `blocks/toggle` first in `blocks` (`unmatched` `["setting"]` there). "tag": the only match is `ui/chip` in `ui` and `blocks/tag` in `blocks`. "loading indicator": the only match is `ui/progress` in `ui` and `blocks/loader` in `blocks`. |
+| R81.6 | **Filters.** Run the R81.6 shell. | **Response:** `role` `textbox` with no `query`: one match, `ui/text-field` (score `0`), and no type of another role. "navigation": `ui/nav-bar` first and `ui/screen`; with `containerClasses` `{"window":"expanded"}` only `ui/screen` is left (`ui/nav-bar` is meant for `compact`). `kind` `divider` in `blocks`: one match, `blocks/rule`. |
+| R81.7 | **No match and the mistakes.** Run the R81.7 shell. | **Response:** "a row with an avatar and two lines" in `blocks`: `matches` empty, `unmatched` `["row","avatar","two","line"]` and the hint "no type matched; list_components shows every component of the library". The other three are `invalid-arguments`: a call with no `query` and no filter ("give a `query` or at least one filter …"), `role` `nope` ("unknown role: nope", with `available` listing the roles `button`, `link`, … `progressbar`) and `limit` `50` ("`limit` is a whole number from 1 to 20"). |
+| R81.8 | **A project with both libraries.** **Shell:** `mkdir -p "$W81/ws/projects/both"`. In the app, **Open folder** `ws/projects/both` (`select_folder`; confirm **Create** if it asks), choose **Edit** (`edit(page)`), **Specializations** › **Apply folder…** with `select_folder` `ws/specializations/ui`, **Apply**; wait for **Saved**; again with `ws/specializations/blocks`. Run the R81.8 shell. | **Screen:** both libraries are applied with no error and **Saved** shows. **Response:** the first call finds matches of both libraries: each `type` is `<specId>/<typeId>` (`ui/…` and `blocks/…`) and `libraries` lists `ui` and `blocks` (the `notes` library every new project carries may be listed as well). The second call (`specId` `blocks`) has only `blocks/` matches and one entry in `libraries`. |
+| R81.9 | **The sheet of the candidates.** Run the R81.9 shell (`render_catalog` with the `sheet` arguments of R81.3, unchanged; `save` `sheet-search.png`), then **open `img/sheet-search.png`**. | **Response:** `cells` `1:floating-action:true 2:list-item:true 3:button:true 4:icon-button:true 5:app-bar:true` (one cell per match, in the rank order, each with a `box`). **Image:** five cells in two rows, each with its number and type id above it (`1 floating-action`, `2 list-item`, `3 button`, `4 icon-button`, `5 app-bar`); the `button` cell is the filled blue `primary` one; no cell overlaps another and the labels can be read. |
+| R81.10 | **A whole library, in pages.** Run the R81.10 shell (`render_catalog` of `ui` with no `types`; `save` `ui-page1.png`), then **open `img/ui-page1.png`**. | **Response:** the `node` line prints `1 27 27 0 1560 1295`: `pages` `1`, 27 cells with 27 different types (each type in exactly one page), `notDrawn` empty, and no side above 1568 pixels. **Image:** a grid of 4 columns; every cell has its number and type id above it; the labels can be read and no cell overlaps another. |
+| R81.11 | **The options of a field.** Run the R81.11 shell (`types` `["button"]` with `vary` `variant`; `["action"]` with `vary` `tone`), then **open `img/ui-variant.png` and `img/blocks-tone.png`**. | **Response:** the first line prints `1:primary 2:secondary 3:ghost` and the second `1:solid 2:outline 3:plain`. **Image:** three cells in a row in each; `ui-variant.png` shows the `primary` button filled, the `secondary` outlined and the `ghost` as text only; `blocks-tone.png` shows `solid`, `outline` and `plain` as visibly different. |
+| R81.12 | **The drawing mode.** Run the R81.12 shell (`card` and `button` of `ui` without and with `drawingMode` `dark`; the same option on `blocks`), then **open `img/ui-light.png` and `img/ui-dark.png`**. | **Response:** both calls of `ui` give 2 cells (`card`, `button`) and the second has `drawingMode` `dark`; the call on `blocks` is `invalid-arguments` ("drawing mode not declared by the library blocks: dark") with `drawingAxes` `{}`. **Image:** `ui-light.png` has a light background; `ui-dark.png` has the dark surface (near black), a darker-gray card and a light-blue button, and the labels `1 card` and `2 button` in light text, readable. |
+| R81.13 | **The format's mistakes.** Run the R81.13 shell (the five copies, the four `validate_specialization` and the `validate_library` and the search of the fifth). | **Response:** `ui-old` is `false` with `layers[0].annotationTypes[0].usage: only allowed with formatVersion 30` first; `ui-related`: `…usage.related[3]: type "nope" does not exist in the specialization`; `ui-emph`: `…usage.emphasis.high[1]: the field "variant" has no option "tertiary"`; `ui-alias`: `…usage.aliases[2]: alias "Action" repeated`. `ui-nousage` is `true` with `0` errors and `0` warnings and `spec.usage` `24`; its search says `{"declared":24,"of":27,"missing":["button","switch","chip"]}`. |
+| R81.14 | **The app keeps the key.** **Shell:** `mkdir -p "$W81/ws/projects/appui"`. In the app, **Open folder** `ws/projects/appui` (`select_folder`; confirm **Create** if it asks), choose **Edit**, **Specializations** › **Apply folder…** `ws/specializations/ui`, read the **Package** window, **Apply**; wait for **Saved**. **New container** › **Preset size** **Phone · 360 × 800**, Name `Home`, **Create container**; wait for **Saved**; read the console errors, then open the **Catalog** window. Run the R81.14 shell. | **Screen:** the **Package** window says "0 error(s) and 0 warning(s)."; the library is applied with no error and no library warning; the container `Home` is created and **Saved** shows; the console has no error; the Catalog opens the library and lists its types as before. **Disk:** `ls` lists `ui.spec.json` among the files of `specs/ui/`; the count is `27` and `cmp=0` (the applied copy keeps every `usage` as written); the `grep -c` prints `0` (`mapping.json` stores nothing of it). **Response:** the last line prints `true`: `render_catalog` with `project` and `specId` `ui` gives the same legend (numbers and types) as R81.10's page. |
+
+R81 leaves `ws` (with the projects `both` and `appui` and the copies of the libraries), `img/` and the files in `W81`; no other script uses them.
 
 ### On-demand scripts (manual)
 
