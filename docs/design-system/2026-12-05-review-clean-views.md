@@ -1,4 +1,4 @@
-# Proposal review: Before and After show the project clean, and created items lose the green tint — [Não lançado] (épico `epic/review-clean-views`)
+# Proposal review: Before and After show the project clean, and created items lose the green tint — 2026-12-05 (épico `epic/review-clean-views`)
 
 ## Pendências
 
@@ -7,8 +7,12 @@
 
 ## Sincronização
 
-None yet.
+Gravado no artefato **Mapping** on 2026-12-05: version 142 (`1796452037-4165`, before it `1796449371-d208`), in one publish with the index last (`lastChange` filled in). `Canvas.md` (review section: marks only in Both, created with no fill, rejected-creation ghost only in Both, legend text and views line, quick ghost with no flat fill) and `Revisao.md` (views, new legend section, creation table by view, Ours / Theirs legend labels in a merge) were updated; `Contraste.md` and the usage notes of `cv-review-in` and `cv-review-out` in `tokens.json` (values untouched) follow the no-fill rule; the guides of `CanvasMarking`, `Container`, `ReviewViewToggle`, `ReviewBar`, `ChangeMark`, `ReviewHeader`, `OtherChanges` and `ComponentDrawing` lost the "every view" wording; the previews of `CanvasMarking` and `Container` draw the created item solid with no fill and the `Minimap` preview legend shows the Created, Moved and Removed rows with the views line (card height 1312 → 1378, measured in headless Chrome). No token, icon or component was added or removed; nothing was deleted.
 
 ## Ficou sem gravar
 
-None yet.
+- The `CanvasMarking` preview cells "Removida" and "Movida" still show the old hatch and the old dotted ghost. Motivo: they predate this delivery and are outside what it changed.
+- `project/README.md` and `Layouts.md` still say "Atual | Proposto" and "hachurada". Motivo: stale since earlier epics, not touched by this delivery.
+- `.legend-swatch`, `.legend-swatch-in` and `.legend-swatch-out` are not in the DS `bundle.css` (the `Minimap` preview carries them in its own `<style>`, as other previews do). Motivo: the `bundle.css` is generated from the app's CSS and rewriting it is out of the delivery's scope; the item "Classes missing from `bundle.css`" of `docs/DESIGN-SYSTEM.md` can take them.
+- The legend swatch pair reads `cv-review-in` 1.74:1 and `cv-review-out` 2.43:1 on `color-surface` in the light theme (9.38 and 6.73 in dark). Recorded in `Contraste.md` as the code's own pair, kept as is. Motivo: a possible defect of the app, not a DS change; it goes to the owner as an issue (see the closing comment on #4076).
+- The "fits whole" width of the `Minimap` preview legend (440 px) is a headless-Chrome measurement, not the app's. Motivo: no real app measurement was available to the closing session.
