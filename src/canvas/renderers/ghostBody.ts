@@ -15,7 +15,6 @@ import { MARKING_STROKE, REVIEW_DASH, REVIEW_DOUBLE_STROKE } from './markings';
 
 interface BodyNodes {
   readonly group: Konva.Group;
-  readonly fill: KonvaRect;
   readonly halo: KonvaRect;
   readonly border: KonvaRect;
   readonly inner: KonvaRect;
@@ -33,12 +32,11 @@ export interface GhostBodyFrame {
 function createBody(id: string): BodyNodes {
   const nodes: BodyNodes = {
     group: new Konva.Group({ listening: false }),
-    fill: new KonvaRect({ listening: false, name: `ghost-fill-${id}` }),
     halo: new KonvaRect({ listening: false, name: `ghost-halo-${id}` }),
     border: new KonvaRect({ listening: false, name: `ghost-body-${id}` }),
     inner: new KonvaRect({ listening: false, name: `ghost-body-inner-${id}` }),
   };
-  nodes.group.add(nodes.fill, nodes.halo, nodes.border, nodes.inner);
+  nodes.group.add(nodes.halo, nodes.border, nodes.inner);
   return nodes;
 }
 
@@ -52,7 +50,6 @@ function drawBody(
   const changed = line === 'changed';
   const stroke = (changed ? REVIEW_DOUBLE_STROKE : MARKING_STROKE) / zoom;
   const dash = changed ? [] : REVIEW_DASH.map((d) => d / zoom);
-  nodes.fill.setAttrs({ ...rect, fill: tokens.line, opacity: tokens.opacity.dimmed });
   nodes.halo.setAttrs({
     ...rect,
     stroke: tokens.halo,

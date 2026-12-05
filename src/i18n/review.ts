@@ -345,7 +345,7 @@ export const reviewEnUS = {
   'review.legend.open': 'Mark legend',
   'review.legend.close': 'Close legend',
   'review.legend.title': 'Mark legend',
-  'review.legend.created': 'Created: solid outline with a tint and + badge',
+  'review.legend.created': 'Created: solid outline and + badge',
   'review.legend.moved':
     'Moved: solid outline at the new place, dashed outline at the old one and ⇄ badge',
   'review.legend.removed':
@@ -356,6 +356,8 @@ export const reviewEnUS = {
   'review.legend.rejected': 'Rejected: dotted and faded, ✕ badge',
   'review.legend.invalid': 'Invalid: red dashed line and ⚠ (blocks Apply)',
   'review.legend.locked': 'Locked: the lock stays on after applying',
+  'review.legend.views':
+    'Marks show only in {both}; {before} and {after} show the project without them.',
   'review.legend.note':
     'Dashed with ⚠ and no type badge is "to review" (a rescaled marking), not a creation.',
   'review.compare.open': 'Compare before and after',
@@ -1014,7 +1016,7 @@ export const reviewPtBR: Record<keyof typeof reviewEnUS, string> = {
   'review.legend.open': 'Legenda das marcas',
   'review.legend.close': 'Fechar legenda',
   'review.legend.title': 'Legenda das marcas',
-  'review.legend.created': 'Criada: contorno sólido com tom e selo +',
+  'review.legend.created': 'Criada: contorno sólido e selo +',
   'review.legend.moved':
     'Movida: contorno sólido no lugar novo, tracejado no antigo e selo ⇄',
   'review.legend.removed':
@@ -1025,6 +1027,8 @@ export const reviewPtBR: Record<keyof typeof reviewEnUS, string> = {
   'review.legend.rejected': 'Rejeitada: pontilhada e esmaecida, selo ✕',
   'review.legend.invalid': 'Inválida: tracejada vermelha e ⚠ (bloqueia Aplicar)',
   'review.legend.locked': 'Trancada: o cadeado continua depois de aplicar',
+  'review.legend.views':
+    'As marcas aparecem só em {both}; {before} e {after} mostram o projeto sem elas.',
   'review.legend.note':
     'Tracejada sem selo de tipo e com ⚠ é "a revisar" (marcação reescalada), não uma criação.',
   'review.compare.open': 'Comparar antes e depois',

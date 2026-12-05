@@ -2637,6 +2637,12 @@ export const ANNOTATED_FILES: readonly PathException[] = [
       'shared fixture data (sampleProject) asserted by tests/model, tests/components',
   },
   {
+    path: 'tests/components/review/reviewLegend.test.tsx',
+    annotated: true,
+    reason:
+      'locale test: the pt-BR views line of the review legend (src/i18n/review.ts) is the text under test',
+  },
+  {
     path: 'tests/canvas/renderers/overlay.test.ts',
     annotated: true,
     reason:
