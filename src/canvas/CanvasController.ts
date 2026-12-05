@@ -490,7 +490,7 @@ export class CanvasController {
     const pair = this.selectedPair(review);
     const drawn = this.drawnProject.value;
     if (!pair || !drawn) return base;
-    const partner = partnerOutline({ pair, view: base.view, drawn }, base.removed);
+    const partner = partnerOutline({ pair, drawn }, base.removed);
     return partner ? { ...base, partner } : base;
   });
 
