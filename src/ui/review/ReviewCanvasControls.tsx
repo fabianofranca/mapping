@@ -190,22 +190,16 @@ export function ReviewLegend() {
 }
 
 /**
- * A sample of the outline: solid `cv-review-in` for what comes (with the tint of a created one) or
- * dashed `cv-review-out` for what leaves. Decoration: the row's text says the same.
+ * A sample of the outline: solid `cv-review-in` for what comes or dashed `cv-review-out` for what
+ * leaves, never filled. Decoration: the row's text says the same.
  */
-function LegendSwatch({
-  side,
-  tint = false,
-}: {
-  readonly side: 'in' | 'out';
-  readonly tint?: boolean;
-}) {
-  const classes = `legend-swatch legend-swatch-${side}${tint ? ' legend-swatch-tint' : ''}`;
-  return <span class={classes} aria-hidden="true" />;
+function LegendSwatch({ side }: { readonly side: 'in' | 'out' }) {
+  return <span class={`legend-swatch legend-swatch-${side}`} aria-hidden="true" />;
 }
 
 function LegendPanel() {
   const { ui } = useEditor();
+  const merge = useMergeReview();
   const panel = legendPanel;
   useLegendPlacement(panel);
   // Closing (X or Esc) gives focus back to the button that opens it, never to body (stage #515,
@@ -224,7 +218,7 @@ function LegendPanel() {
     [
       <>
         <ChangeKind type="created" size="sm" decorative />
-        <LegendSwatch side="in" tint />
+        <LegendSwatch side="in" />
       </>,
       t('review.legend.created'),
     ],
@@ -294,6 +288,13 @@ function LegendPanel() {
           </li>
         ))}
       </ul>
+      <p class="muted">
+        {t('review.legend.views', {
+          both: t('review.view.both'),
+          before: t(reviewKey(merge, 'view.before')),
+          after: t(reviewKey(merge, 'view.after')),
+        })}
+      </p>
       <p class="muted">{t('review.legend.note')}</p>
     </section>
   );

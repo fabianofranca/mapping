@@ -2,6 +2,7 @@ import { cpSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createdRects, rectOfOp } from './createdRects';
 import { acceptAllAndApply, ok, propose } from './proposalSupport';
 import { connect, type Connection } from './workspace';
 
@@ -49,11 +50,16 @@ const plan = async (project: string, operations: unknown[]) =>
 const withoutRectNote = (warnings: Planned['warnings']) =>
   warnings?.filter((w) => !w.message.startsWith('the `rect` gave only the position'));
 
-/** The rectangle of the marking a summary line creates: `x`, `y`, width, height. */
-function rectOf(line: string | undefined): number[] {
-  const match = /\(x (-?\d+), y (-?\d+), (\d+)×(\d+)/.exec(line ?? '');
-  if (match === null) throw new Error(`no rectangle in ${line}`);
-  return match.slice(1).map(Number);
+/**
+ * The rectangle (`x`, `y`, width, height) of the marking operation `index` creates, from the batch's laid-out project: the
+ * summary line of a child of a slot cites only its size (stage #3596, decision 5).
+ */
+async function rectOf(
+  project: string,
+  operations: unknown[],
+  index: number,
+): Promise<number[]> {
+  return rectOfOp(await createdRects(join(base, 'root'), project, operations), index);
 }
 
 beforeAll(async () => {
@@ -123,10 +129,13 @@ describe('R9.24 to R9.26: children in the slot of a Column', () => {
   ];
 
   it('R9.24: three buttons stacked, 91×40, +0 +48 +96', async () => {
-    const reply = await plan('telas', column(160));
+    const operations = column(160);
+    const reply = await plan('telas', operations);
     expect(reply.valid, JSON.stringify(reply)).toBe(true);
     expect(withoutRectNote(reply.warnings)).toEqual([]);
-    expect(reply.summary.slice(1).map(rectOf)).toEqual([
+    expect(
+      await Promise.all([1, 2, 3].map((i) => rectOf('telas', operations, i))),
+    ).toEqual([
       [20, 20, 91, 40],
       [20, 68, 91, 40],
       [20, 116, 91, 40],
@@ -151,10 +160,13 @@ describe('R9.24 to R9.26: children in the slot of a Column', () => {
   ];
 
   it('R9.26a: in a fixed-height Column (LazyColumn) the three buttons that fit stack the same way', async () => {
-    const reply = await plan('telas', lazy(20, 20, 3));
+    const operations = lazy(20, 20, 3);
+    const reply = await plan('telas', operations);
     expect(reply.valid, JSON.stringify(reply)).toBe(true);
     expect(withoutRectNote(reply.warnings)).toEqual([]);
-    expect(reply.summary.slice(1).map(rectOf)).toEqual([
+    expect(
+      await Promise.all([1, 2, 3].map((i) => rectOf('telas', operations, i))),
+    ).toEqual([
       [20, 20, 91, 40],
       [20, 68, 91, 40],
       [20, 116, 91, 40],
@@ -165,7 +177,7 @@ describe('R9.24 to R9.26: children in the slot of a Column', () => {
 describe('R9.26b: no free spot in the slot (CL1-F13)', () => {
   it('the second button is still created, over the first, and the warning says it did not fit', async () => {
     // A LazyColumn at (200, 160) has a 100 × 40 slot (the rest of the 300 × 200 Card): one Button fills it.
-    const reply = await plan('telas', [
+    const operations = [
       {
         op: 'create_marking',
         container: 'Card',
@@ -178,7 +190,8 @@ describe('R9.26b: no free spot in the slot (CL1-F13)', () => {
         inside: '$col',
         annotation: BUTTON,
       })),
-    ]);
+    ];
+    const reply = await plan('telas', operations);
     expect(reply.valid, JSON.stringify(reply)).toBe(true);
     // The second button sits over the first, so their touch areas meet: one overlap finding per annotation of the
     // pair (stage #1998).
@@ -190,7 +203,10 @@ describe('R9.26b: no free spot in the slot (CL1-F13)', () => {
     expect(withoutRectNote(reply.warnings)?.[0]?.message).toMatch(
       /did not fit in the slot/,
     );
-    const [first, second] = [rectOf(reply.summary[1]), rectOf(reply.summary[2])];
+    const [first, second] = [
+      await rectOf('telas', operations, 1),
+      await rectOf('telas', operations, 2),
+    ];
     // Overlap: the slot has no free spot, so the marking is created where the slot put it.
     expect(
       second[1]! < first[1]! + first[3]! && first[1]! < second[1]! + second[3]!,

@@ -1247,7 +1247,10 @@ export const enUS = {
   'export.image.action': 'Export image…',
   'export.image.differentImages':
     'The selected markings are on different images. Select markings on the same image.',
-  'export.image.noImage': 'This marking has no image file to export.',
+  'export.image.notDrawn':
+    'Only components can be exported from the canvas. Notes are not exported.',
+  'export.image.remoteLeftOut':
+    'Some remote images could not be included; they show as a placeholder.',
   'export.image.notInProject':
     'This marking is not in the project yet. Apply the proposal first.',
   'export.image.selectionWord': 'selection',

@@ -33,6 +33,8 @@ import {
   type RowAliases,
   createBatchMarking,
   laidOutRect,
+  slotChildWarnings,
+  type SlotChildFit,
   externalSourceLabel as sourceLabel,
   quotedLabel as quoted,
   toExternalSource as toSource,
@@ -181,7 +183,7 @@ import {
   type FontReader,
 } from './previewFonts';
 import { prepareImage } from './imagePrepare';
-import { isBlindOperation } from './batchLayoutFlush';
+import { isBlindOperation, isPlainCreation } from './batchLayoutFlush';
 import { Refs } from './items';
 import { containersNamed } from './markingList';
 import { describeModelError, modelErrorMessage } from './modelErrors';
@@ -370,6 +372,21 @@ interface LoadedSpec {
   };
 }
 
+/**
+ * A child of a component's slot a step created (stage #3596): the batch quotes its size and decides its "did not fit"
+ * warning at its end, from the laid-out project, so a creation inside a slot never lays out the tree of its target.
+ */
+interface SlotChildStep {
+  readonly markingId: string;
+  readonly fit: SlotChildFit;
+  /** The node of a `create_tree` (its warning carries it). */
+  readonly node?: string;
+  /** The step's line for the size the marking ends with; only a `create_marking`'s (a tree's line cites no rectangle). */
+  readonly line?: (size: Size) => string;
+  /** The size the marking was born with: the line's when the marking is gone by the end. */
+  readonly born: Size;
+}
+
 interface Step {
   readonly project: Project;
   /** Role that the owner change cleared without the step asking for it. */
@@ -388,6 +405,8 @@ interface Step {
     alias?: string;
     node?: string;
   }[];
+  /** The children of a slot the step created: their line and their fit warning are written at the end of the batch. */
+  readonly slotChildren?: readonly SlotChildStep[];
   /** Warnings of a tree's nodes: they go to the response's `warnings` with the node. */
   readonly treeNotes?: readonly { node: string; message: string }[];
   readonly rowAliases?: readonly [string, RowAliasTarget][];
@@ -527,6 +546,8 @@ class Batch {
    * operations of the blind list, whose trees wait for the next flush (`layOutPending`).
    */
   private laidOut: Project;
+  /** Whether a marking of the project is anchored; `undefined` after an operation that may have changed it (`hasNoAnchoredMarking`). */
+  private anchored: boolean | undefined;
   /**
    * The catalog `laidOut` was laid out with (stage #3883, decision 5): the one loaded at the start, and `catalog` whenever a
    * flush sets `laidOut`. A flush passes it to the layout, so an `update_specialization` lays out only the trees of the
@@ -562,6 +583,8 @@ class Batch {
   private readonly rolesCleared: RoleCleared[] = [];
   private readonly errors: OperationError[] = [];
   private steps: { index: number; description: string }[] = [];
+  /** The children of a slot the batch created, with the index of their operation (`settleSlotChildren`). */
+  private readonly slotChildren: (SlotChildStep & { index: number; op: string })[] = [];
   private created: CreatedItem[] = [];
   /**
    * The batch's component catalog: it starts from what was read when loading the project and follows the
@@ -622,10 +645,17 @@ class Batch {
           throw new ToolError('duplicate-alias', `alias repeated in the batch: ${alias}`);
         }
         // An operation that may read the geometry of a materialized tree finds the pending trees laid out.
-        if (!isBlindOperation(op, (ref) => this.isObservationMarking(ref)))
+        if (
+          !isBlindOperation(
+            op,
+            (ref) => this.isUnanchoredTarget(ref),
+            () => this.hasNoAnchoredMarking(),
+          )
+        )
           await this.layOutPending();
         const projectBefore = this.p;
         const step = await this.apply(op);
+        if (!isPlainCreation(op)) this.anchored = undefined;
         this.checkRowAliases(step, [alias, secondAlias]);
         this.p = step.project;
         this.steps.push({ index, description: step.description });
@@ -662,6 +692,9 @@ class Batch {
         }
         if (step.roleCleared) this.rolesCleared.push({ index, ...step.roleCleared });
         this.takeImport(index, op.op, step);
+        for (const child of step.slotChildren ?? []) {
+          this.slotChildren.push({ ...child, index, op: op.op });
+        }
         for (const note of step.notes ?? []) {
           this.deprecations.push({
             index,
@@ -708,6 +741,7 @@ class Batch {
       }
     }
     await this.layOutPending();
+    this.settleSlotChildren();
     this.dropEmptiedLayers();
     const invariantIssues = validateProject(this.p).map(
       (issue) => `${issue.code}: ${issue.id}`,
@@ -732,20 +766,31 @@ class Batch {
     };
   }
 
-  /** Whether `ref` (an alias, id or reference) points to an existing, unanchored observation marking; anything else, so a failing reference, is not. */
-  private isObservationMarking(ref: string): boolean {
+  /**
+   * Whether `ref` (an alias, id or reference) points to an existing marking with no `anchor`, of either nature; anything
+   * else, so a failing reference, is not. A creation `inside` such a target is blind (stage #3596, decision 1). An anchored
+   * target is snapped again by the layout, so its rectangle may be pending: that creation still flushes first.
+   */
+  private isUnanchoredTarget(ref: string): boolean {
     try {
       const id = this.item(ref, 'm');
       const marking = projectIndex(this.p).markings.get(id);
-      // An anchored marking is snapped again by the layout, so its rectangle may be pending too.
-      return (
-        marking !== undefined &&
-        marking.anchor == null &&
-        natureOf(this.p, id) === 'observation'
-      );
+      return marking !== undefined && marking.anchor == null;
     } catch {
       return false;
     }
+  }
+
+  /**
+   * Whether no marking of the project is anchored. The layout moves an anchored marking along with its anchor, so only
+   * without one is the rectangle a plain creation settles against already final (stage #3596, CS3).
+   */
+  private hasNoAnchoredMarking(): boolean {
+    // One scan after an operation that may have anchored a marking, not one per creation: a plain creation anchors none,
+    // so a run of them reads the answer of the scan before it. The scan is a pass over the list, not the index, which a
+    // version of the project does not build for it.
+    this.anchored ??= this.p.markings.some((m) => m.anchor != null);
+    return !this.anchored;
   }
 
   /**
@@ -794,6 +839,52 @@ class Batch {
     this.laidOut = this.p;
     this.laidOutCatalog = this.catalog;
     this.laidOutMeasurer = this.measurer;
+  }
+
+  /**
+   * The end of the batch for the children of a slot (stage #3596, decisions 2 and 3), once the final flush laid out
+   * their trees: their step lines cite the size they have in the final project (the one they were born with when a
+   * later operation deleted them), and the "did not fit" warning of those that ended outside their slot is written on
+   * their creation's operation, in the operations' order. The same in both layout modes: it reads the final project.
+   */
+  private settleSlotChildren(): void {
+    if (this.slotChildren.length === 0) return;
+    const { markings } = projectIndex(this.p);
+    const lines = new Map<number, string>();
+    for (const child of this.slotChildren) {
+      if (child.line === undefined) continue;
+      const rect = markings.get(child.markingId)?.rect ?? child.born;
+      lines.set(child.index, child.line({ width: rect.width, height: rect.height }));
+    }
+    if (lines.size > 0) {
+      this.steps = this.steps.map((step) => {
+        const description = lines.get(step.index);
+        return description === undefined ? step : { ...step, description };
+      });
+    }
+    const warnings = slotChildWarnings(
+      this.markingContext([]),
+      this.p,
+      this.slotChildren,
+    );
+    for (const child of this.slotChildren) {
+      const message = warnings.get(child.markingId);
+      if (message === undefined) continue;
+      this.insertDeprecation({
+        index: child.index,
+        op: child.op,
+        ...(child.node === undefined ? {} : { node: child.node }),
+        message,
+        code: 'ignored-argument',
+      });
+    }
+  }
+
+  /** Adds a deprecation after the ones of its operation, so the list stays in the operations' order. */
+  private insertDeprecation(entry: (typeof this.deprecations)[number]): void {
+    let at = this.deprecations.length;
+    while (at > 0 && this.deprecations[at - 1]!.index > entry.index) at--;
+    this.deprecations.splice(at, 0, entry);
   }
 
   /**
@@ -2427,9 +2518,22 @@ class Batch {
     ];
     const label = this.treeRootLabel(project, root);
     const levels = levelsOf(created.map((made) => made.node));
+    const slotChildren = created.flatMap((made) =>
+      made.slotChild === undefined
+        ? []
+        : [
+            {
+              markingId: made.markingId,
+              fit: made.slotChild,
+              node: made.node,
+              born: made.marking.rect,
+            },
+          ],
+    );
     return {
       project,
       ...(treeNotes.length > 0 ? { treeNotes } : {}),
+      ...(slotChildren.length > 0 ? { slotChildren } : {}),
       description: `Create the tree "${label}" (${created.length} instance${created.length === 1 ? '' : 's'}, ${levels} level${levels === 1 ? '' : 's'})`,
       created: created.flatMap((made) => [
         {
@@ -2608,19 +2712,39 @@ class Batch {
       createBatchMarking(this.markingContext(rowAliases), p, op),
     );
     const { project, marking: created, typeRef, notes } = made;
+    const label = this.createdMarkingLabel(p, project, created, made.componentName);
+    const tail = `${op.rect === undefined ? ', initial size of the component' : ''}${
+      op.source ? `, ${sourceLabel(toSource(op.source))}` : ''
+    })${typeRef ? ` with the annotation ${typeRef.specId}/${typeRef.typeId}` : ''}`;
+    // A child of a slot cites only its size, read once the batch is laid out (stage #3596, decision 2): its position
+    // depends on the siblings the layout has not placed yet, and reading it here would lay out the target's whole tree.
+    const slotLine = (size: Size) =>
+      `Create the marking "${label}" (${size.width}×${size.height}, placed by the slot's layout${tail}`;
     // The summary quotes the size the layout gives, like the ignored-size note (a fixed-height leaf is not born at it).
     const rect =
-      laidOutRect(this.markingContext(rowAliases), project, made.markingId) ??
-      created.rect;
-    const label = this.createdMarkingLabel(p, project, created, made.componentName);
+      made.slotChild !== null
+        ? created.rect
+        : (laidOutRect(this.markingContext(rowAliases), project, made.markingId) ??
+          created.rect);
     return {
       project,
       ...(notes.length > 0 ? { notes: [...notes] } : {}),
-      description: `Create the marking "${label}" (x ${rect.x}, y ${rect.y}, ${rect.width}×${rect.height}${
-        op.rect === undefined ? ', initial size of the component' : ''
-      }${op.source ? `, ${sourceLabel(toSource(op.source))}` : ''})${
-        typeRef ? ` with the annotation ${typeRef.specId}/${typeRef.typeId}` : ''
-      }`,
+      description:
+        made.slotChild !== null
+          ? slotLine(rect)
+          : `Create the marking "${label}" (x ${rect.x}, y ${rect.y}, ${rect.width}×${rect.height}${tail}`,
+      ...(made.slotChild === null
+        ? {}
+        : {
+            slotChildren: [
+              {
+                markingId: made.markingId,
+                fit: made.slotChild,
+                line: slotLine,
+                born: { width: rect.width, height: rect.height },
+              },
+            ],
+          }),
       created: [
         { kind: 'm', id: made.markingId },
         ...(made.annotationId ? [{ kind: 'a' as const, id: made.annotationId }] : []),
