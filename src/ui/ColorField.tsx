@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { t } from '../i18n';
 import { isColorValue } from '../model/specStyles';
 import type { ActionResult } from '../store/history';
@@ -39,6 +39,8 @@ export function ColorField({
   onSet,
 }: ColorFieldProps) {
   const [error, setError] = useState<string | null>(null);
+  // A value that changes from outside (undo, redo, a proposal, a reload) ends the old error.
+  useEffect(() => setError(null), [value]);
   const save = (next: string | null): boolean => {
     const result = onSet(next);
     setError(result.ok ? null : t('typed.invalidValue'));

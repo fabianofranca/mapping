@@ -52,4 +52,30 @@ describe('ColorField', () => {
     await user.keyboard('{Enter}');
     expect(onSet).toHaveBeenCalledWith(null);
   });
+
+  it('clears the error when the stored value changes from outside', async () => {
+    const onSet = vi.fn(() => ({ ok: true as const, value: undefined }));
+    const view = render(
+      <ColorField
+        label="tint"
+        value={null}
+        required={false}
+        readOnly={false}
+        onSet={onSet}
+      />,
+    );
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText('tint'), 'blue{Enter}');
+    expect(screen.getByRole('alert')).toBeTruthy();
+    view.rerender(
+      <ColorField
+        label="tint"
+        value="#12ABEF"
+        required={false}
+        readOnly={false}
+        onSet={onSet}
+      />,
+    );
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
 });

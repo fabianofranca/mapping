@@ -98,7 +98,8 @@ interface FieldShape {
  * An inherited value (text or a number from the in-drawing scope) as the inner field's value, or `undefined`
  * when it does not fit the field's type (decision 7 of #2405): `number` takes a number or a numeric text
  * (as a number); `enum` takes one of its options, or a number whose text is one; `string` and `date` take a
- * text, and a number becomes its text. A `table` or `ref` field never inherits.
+ * text, and a number becomes its text; `color` and `icon` take only a text that is a `#RRGGBB` or an icon
+ * name (`fitStyled`), and a number is dropped. A `table` or `ref` field never inherits.
  */
 export function fitInherited(
   field: FieldShape,

@@ -198,7 +198,7 @@ export const templatePtBR: {
   'model.spec.keyReserved': 'chave não pode começar com "_" (reservado)',
   'model.spec.platformIdInvalid': 'id de plataforma inválido; use [a-z0-9-]+',
   'model.spec.fieldTypeInvalid':
-    '"{value}" inválido; use "string", "number", "date", "enum", "table" ou "ref"',
+    '"{value}" inválido; use "string", "number", "date", "enum", "color", "icon", "table" ou "ref"',
   'model.spec.dateInvalid': 'data inválida; use AAAA-MM-DD',
   'model.spec.dateNonexistent': 'data inexistente',
   'model.spec.packagePathInvalid':
@@ -247,7 +247,7 @@ export const templatePtBR: {
   'model.spec.completionInsertZeroMany': '$0 mais de uma vez',
   'model.spec.completionInsertBreak': 'insert não pode ter quebra de linha',
   'model.spec.columnTypeNotAllowed':
-    '"{type}" não é permitido dentro de table; use "string", "number", "date", "enum" ou "ref"',
+    '"{type}" não é permitido dentro de table; use "string", "number", "date", "enum", "color", "icon" ou "ref"',
   'model.spec.optionsRequired': 'obrigatório e não vazio em enum',
   'model.spec.optionsBlank': 'opções não podem ser vazias',
   'model.spec.optionsRepeated': 'opções repetidas',

@@ -114,17 +114,18 @@ function IconGrid({ set, value, required, onPick }: GridProps) {
     if (step === undefined) return;
     const target = e.target instanceof HTMLElement ? e.target : null;
     const inGrid = target?.getAttribute('role') === 'option';
-    if (!inGrid && step < 0) return;
+    // In the search box only Down enters the grid: Left, Right and Up edit the text.
+    if (!inGrid && e.key !== 'ArrowDown') return;
     e.preventDefault();
     move(inGrid ? target : null, step);
   };
   return (
     <div class="icon-picker" onKeyDown={onKeyDown}>
-      <input
-        ref={search}
+      <TextField
+        inputRef={search}
         type="search"
         role="searchbox"
-        class="input input-sm"
+        size="sm"
         aria-label={t('typed.iconSearch')}
         placeholder={t('typed.iconSearch')}
         value={query}
@@ -137,9 +138,10 @@ function IconGrid({ set, value, required, onPick }: GridProps) {
         ref={grid}
       >
         {options.map((name) => (
-          <button
+          <Button
             key={name}
-            type="button"
+            variant="ghost"
+            size="sm"
             role="option"
             class="icon-picker-option"
             aria-label={name === NONE ? t('typed.iconNone') : name}
@@ -152,7 +154,7 @@ function IconGrid({ set, value, required, onPick }: GridProps) {
             ) : (
               <IconGlyph set={set} name={name} />
             )}
-          </button>
+          </Button>
         ))}
         {options.length === (required ? 0 : 1) && (
           <p class="muted icon-picker-empty">{t('typed.iconEmpty')}</p>

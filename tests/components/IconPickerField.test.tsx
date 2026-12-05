@@ -88,6 +88,14 @@ describe('IconPickerField', () => {
     expect(onSet).toHaveBeenCalledTimes(1);
   });
 
+  it('keyboard: Left and Right edit the search text instead of leaving the box', async () => {
+    const { user } = setup();
+    await user.click(screen.getByRole('button', { name: /glyph/ }));
+    const search = screen.getByRole('searchbox');
+    await user.type(search, 'chev{ArrowLeft}{ArrowRight}');
+    expect(document.activeElement).toBe(search);
+  });
+
   it('a `<pack>:<name>` value shows as text', () => {
     setup('brand:bolt');
     expect(screen.getByRole('button', { name: /glyph/ }).textContent).toContain(

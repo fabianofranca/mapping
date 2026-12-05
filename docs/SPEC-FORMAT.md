@@ -2407,7 +2407,7 @@ The packages `libraries/material3-compose/` and `examples/libraries/sdui-backend
 
 ## Validation rules
 
-Error messages carry the path, e.g.: `layers[1].annotationTypes[0].fields[2].type: "numero" is invalid; use "string", "number", "date", "enum", "table" or "ref"`.
+Error messages carry the path, e.g.: `layers[1].annotationTypes[0].fields[2].type: "numero" is invalid; use "string", "number", "date", "enum", "color", "icon", "table" or "ref"`.
 
 - `format`, `formatVersion` (1 to 31), `id`, `name`, and `version` are required; `version` is an integer ≥ 1;
 - layer ids are unique; type ids are unique across the whole specialization; `key` is unique in the type and in the columns; no `key` starting with `_`;

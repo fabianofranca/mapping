@@ -27,7 +27,7 @@ export const specMessages = {
   'spec.keyReserved': 'a key cannot start with "_" (reserved)',
   'spec.platformIdInvalid': 'invalid platform id; use [a-z0-9-]+',
   'spec.fieldTypeInvalid':
-    '"{value}" is invalid; use "string", "number", "date", "enum", "table" or "ref"',
+    '"{value}" is invalid; use "string", "number", "date", "enum", "color", "icon", "table" or "ref"',
   'spec.dateInvalid': 'invalid date; use YYYY-MM-DD',
   'spec.dateNonexistent': 'nonexistent date',
   'spec.packagePathInvalid':
@@ -77,7 +77,7 @@ export const specMessages = {
   'spec.completionInsertBreak': 'insert cannot have a line break',
   // Fields and columns
   'spec.columnTypeNotAllowed':
-    '"{type}" is not allowed inside a table; use "string", "number", "date", "enum" or "ref"',
+    '"{type}" is not allowed inside a table; use "string", "number", "date", "enum", "color", "icon" or "ref"',
   'spec.optionsRequired': 'required and not empty in an enum',
   'spec.optionsBlank': 'options cannot be empty',
   'spec.optionsRepeated': 'repeated options',

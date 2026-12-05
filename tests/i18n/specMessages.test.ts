@@ -1581,7 +1581,7 @@ describe('specialization message code without false matches', () => {
     ).toEqual({ code: 'spec.noticeKindInvalid', params: { value: 'x' } });
     expect(
       specCodeForText(
-        '"x" is invalid; use "string", "number", "date", "enum", "table" or "ref"',
+        '"x" is invalid; use "string", "number", "date", "enum", "color", "icon", "table" or "ref"',
       ),
     ).toEqual({ code: 'spec.fieldTypeInvalid', params: { value: 'x' } });
   });
