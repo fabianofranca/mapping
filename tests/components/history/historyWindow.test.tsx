@@ -300,7 +300,12 @@ describe('the connection notices (decisions 1, 2 and 14)', () => {
 describe('the row menu restore', () => {
   const repo = {};
   const base = (readOnly = false) =>
-    ({ session: { store: { readOnly: signal(readOnly) } } }) as never;
+    ({
+      session: {
+        store: { readOnly: signal(readOnly) },
+        who: { effective: signal(null) },
+      },
+    }) as never;
 
   function restorable(options: { readOnly?: boolean; unreadable?: boolean } = {}) {
     const history = readyHistory();
