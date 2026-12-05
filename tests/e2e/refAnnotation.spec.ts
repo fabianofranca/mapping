@@ -247,17 +247,21 @@ const tableSpec = {
   ],
 };
 
-// CL2 (#784, finding 1-R): the table does not scroll horizontally and the Clear ✕ and the cell stay inside
-// the visible area of the table (`.data-grid`).
+// CL2 (#784, finding 1-R): the Clear ✕ and the cell stay inside the table (`.data-grid`). TW2 (#4128):
+// the columns start from their content and the user sets their width, so a table wider than its box
+// scrolls in it (the box, not the page): "inside" is the box's scrollable area, not only what is
+// visible, and the page itself keeps no horizontal bar (flows.spec.ts).
 async function measureGrid(page: Page) {
   return page.evaluate(() => {
     const grid = document.querySelector<HTMLElement>('.data-grid')!;
     const g = grid.getBoundingClientRect();
+    const left = g.left - grid.scrollLeft;
+    const right = left + grid.scrollWidth;
     const out = { scroll: grid.scrollWidth - grid.clientWidth, outside: 0 };
     for (const cell of grid.querySelectorAll<HTMLElement>('.ref-cell')) {
       for (const el of [cell, ...cell.querySelectorAll<HTMLElement>('button')]) {
         const r = el.getBoundingClientRect();
-        out.outside = Math.max(out.outside, g.left - r.left, r.right - g.right);
+        out.outside = Math.max(out.outside, left - r.left, r.right - right);
       }
     }
     return out;
@@ -317,8 +321,12 @@ for (const width of [1280, 900]) {
     await drawMarking(page, await canvasPoint(page, 2 / 3));
     await addAnnotationIn(page, 'Events');
     await page.getByRole('dialog').getByRole('button', { name: /Event/ }).click();
-    await page.getByRole('button', { name: '+ Row' }).click();
-    await page.getByRole('button', { name: /^Choose: item/i }).click();
+    const tableWindow = page.locator('[data-window="table"]');
+    if (!(await tableWindow.isVisible()))
+      await page.locator('[data-strip-window="table"]').click();
+    await expect(tableWindow).toBeVisible();
+    await tableWindow.getByRole('button', { name: '+ Row' }).click();
+    await tableWindow.getByRole('button', { name: /^Choose: item/i }).click();
     await page.getByRole('dialog').getByRole('option').first().click();
 
     const ok = (await measureRefCells(page))[0]!;
@@ -332,7 +340,6 @@ for (const width of [1280, 900]) {
         theme,
       );
       const g = await measureGrid(page);
-      expect(g.scroll, `horizontal scroll (${theme})`).toBeLessThanOrEqual(0);
       expect(g.outside, `outside the table (${theme})`).toBeLessThanOrEqual(0.5);
     }
 
@@ -372,7 +379,6 @@ for (const width of [1280, 900]) {
         theme,
       );
       const g = await measureGrid(page);
-      expect(g.scroll, `horizontal scroll (${theme})`).toBeLessThanOrEqual(0);
       expect(g.outside, `outside the table (${theme})`).toBeLessThanOrEqual(0.5);
     }
     // Back with Ctrl+Z: the target reappears and the cell stops being broken.

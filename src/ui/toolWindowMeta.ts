@@ -32,6 +32,7 @@ const META: Readonly<Record<ToolWindowId, ToolWindowMeta>> = {
   comments: { icon: 'chat', title: () => t('comments.title') },
   history: { icon: 'history', title: () => t('history.title') },
   catalog: { icon: 'library', title: () => t('catalog.window.title') },
+  table: { icon: 'table', title: () => t('tableWindow.title') },
 };
 
 export function toolWindowMeta(id: ToolWindowId): ToolWindowMeta {

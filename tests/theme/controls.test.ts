@@ -81,6 +81,26 @@ describe('stage 6.4: tooltips, table and Diagnostics', () => {
       /\.data-grid \.grid-row\s*\{[^}]*grid-template-columns:\s*subgrid/,
     );
   });
+
+  // TW2 (#4128): the columns' template comes from the widths (TableGrid writes it), not from `1fr`.
+  it('table: the grid has no template of its own (the widths set it), only the scroll', () => {
+    const rule = /\.data-grid\s*\{([^}]*)\}/.exec(css['details.css'] ?? '')?.[1] ?? '';
+    expect(rule).not.toMatch(/grid-template-columns/);
+    expect(rule).not.toMatch(/--cols/);
+    expect(rule).toMatch(/overflow-x:\s*auto/);
+  });
+
+  it('table: the header is sticky and the column separator has its hit area and no touch gestures', () => {
+    expect(css['details.css']).toMatch(
+      /\.data-grid > \.grid-head\s*\{[^}]*position:\s*sticky[^}]*top:\s*0/,
+    );
+    const separator = /\.column-resizer\s*\{([^}]*)\}/.exec(
+      css['details.css'] ?? '',
+    )?.[1];
+    expect(separator).toMatch(/width:\s*var\(--size-table-col-hit\)/);
+    expect(separator).toMatch(/touch-action:\s*none/);
+    expect(separator).toMatch(/cursor:\s*col-resize/);
+  });
 });
 
 describe('text field in Details', () => {

@@ -10,6 +10,8 @@ import {
   isToolWindowOpen,
   resetToolWindowSize,
   showToolWindow,
+  toggleTableMaximized,
+  tableMaximized,
 } from '../../src/store/toolWindows';
 import { EditorWindows } from '../../src/app/EditorWindows';
 import { Breadcrumbs } from '../../src/ui/Breadcrumbs';
@@ -269,5 +271,49 @@ describe('Conversation window (CV1)', () => {
     expect(button.getAttribute('aria-pressed')).toBe('false');
     expect(button.getAttribute('aria-keyshortcuts')).toBeNull();
     expect(button.textContent ?? '').not.toContain('Ctrl+Shift');
+  });
+});
+
+describe('Table window (TW3)', () => {
+  function renderEditor() {
+    const harness = createHarness(sampleProject());
+    const panel = {
+      busy: false,
+      dialogs: { show: vi.fn() },
+      onReplace: vi.fn(),
+      onGoToAnnotation: vi.fn(),
+    } as unknown as Parameters<typeof EditorWindows>[0]['panel'];
+    return withContext(
+      harness,
+      <EditorWindows panel={panel} onSelect={vi.fn()} canvas={<p>canvas</p>} />,
+    );
+  }
+
+  afterEach(() => {
+    if (tableMaximized.value) toggleTableMaximized();
+    hideToolWindow('table');
+  });
+
+  it('renders the Table window when opened', () => {
+    showToolWindow('table');
+    const { container } = renderEditor();
+    expect(container.querySelector('[data-window="table"]')).toBeTruthy();
+  });
+
+  it('the editor center is maximized only while the flag is on and Table is visible', () => {
+    showToolWindow('list');
+    toggleTableMaximized();
+    const first = renderEditor();
+    expect(
+      first.container.querySelector('.editor-center.is-bottom-maximized'),
+    ).toBeNull();
+    first.unmount();
+    showToolWindow('table');
+    const second = renderEditor();
+    expect(
+      second.container.querySelector('.editor-center.is-bottom-maximized'),
+    ).toBeTruthy();
+    const section = second.container.querySelector<HTMLElement>('[data-window="table"]')!;
+    expect(section.style.height).toBe('');
   });
 });

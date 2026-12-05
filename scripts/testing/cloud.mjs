@@ -1551,6 +1551,7 @@ export const TOOL_WINDOW_IDS = [
   'comments',
   'history',
   'catalog',
+  'table',
 ];
 
 async function setWindowOpen(page, id, wanted) {

@@ -700,15 +700,13 @@ button.layer-group-label:hover {
 }
 
 /*
- * The rows share the table's columns (subgrid): the column of a control that does not
- * shrink (segmented "yes | no") keeps its minimum width in all the rows and
- * the others share the rest, with no overlap. Fields and lists shrink (width 100%).
+ * The rows share the table's columns (subgrid). The template comes from `TableGrid`, which writes
+ * `grid-template-columns` from the columns' widths (saved, or fitted to the content): the handle,
+ * # and actions columns keep their tokens and the value columns are in px, so a select or a
+ * segmented control no longer sets a column's minimum. A table wider than its box scrolls in it.
  */
 .data-grid {
   display: grid;
-  grid-template-columns:
-    var(--size-target-min) var(--size-target-min) repeat(var(--cols), 1fr)
-    var(--control-height);
   overflow-x: auto;
 }
 
@@ -718,33 +716,23 @@ button.layer-group-label:hover {
 }
 
 .data-grid .grid-cell-value {
-  min-width: auto;
+  min-width: 0;
 }
 
 /*
- * The controls shrink (width 100%), so the minimum of the value columns comes from them, and
- * not from the cell (the segmented control keeps sizing its own column). A wide table scrolls
- * in its own box; the rows take the whole scrolled width.
+ * The controls shrink (width 100%) inside the column's width, which the user sets (down to the
+ * `--size-table-col-min` token): there is no floor of their own. What does not fit ends in an
+ * ellipsis; the field's hint (`title`) carries the whole value.
  */
 .data-grid .grid-cell-value .input {
-  min-width: calc(var(--size-grid-col-min) * 0.5);
   text-overflow: ellipsis;
 }
 
-.data-grid .grid-cell-value .select {
-  min-width: var(--size-grid-col-min);
-}
-
 /*
- * `ref` cell: the column shares the table like the others (with no minimum width of its own, which
- * made the table scroll horizontally). The Clear ✕ sits beside the control and, when the
- * column is too narrow, drops to the line below instead of covering the label or hiding
- * the text; the label and "(broken reference)" wrap onto lines instead of being cut.
+ * `ref` cell: the Clear ✕ sits beside the control and, when the column is too narrow, drops to
+ * the line below instead of covering the label or hiding the text; the label and "(broken
+ * reference)" wrap onto lines instead of being cut.
  */
-.data-grid .grid-cell-value:has(> .ref-cell) {
-  min-width: calc(var(--size-grid-col-min) * 0.85);
-}
-
 .data-grid .grid-cell-value .ref-cell {
   flex-wrap: wrap;
   min-width: 0;
@@ -806,11 +794,72 @@ button.layer-group-label:hover {
   padding: var(--space-0-5);
 }
 
+/* The header stays at the top of the scrolling box (first child of the grid: DOM order matters). */
+.data-grid > .grid-head {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-canvas-overlay);
+}
+
 .grid-head .grid-cell {
   padding: 0 var(--space-1-5);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* A value column's header holds the text and the resize handle on its right border. */
+.grid-head .grid-head-cell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  overflow: visible;
+}
+
+.grid-head-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/*
+ * The handle: a hit area on the header's right border, inside the cell (the next header would paint
+ * over the part that sticks out); the line shows on hover and focus.
+ */
+.column-resizer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: var(--size-table-col-hit);
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.column-resizer::after {
+  position: absolute;
+  top: var(--space-1);
+  right: 0;
+  bottom: var(--space-1);
+  width: var(--space-px);
+  content: '';
+  background: var(--color-border);
+}
+
+@media (hover: hover) {
+  .column-resizer:hover::after {
+    background: var(--color-focus);
+  }
+}
+
+.column-resizer:focus-visible {
+  outline: 1px solid var(--color-focus);
+  outline-offset: -1px;
+}
+
+.column-resizer:focus-visible::after {
+  background: var(--color-focus);
 }
 
 .grid-cell-grip,
@@ -946,6 +995,51 @@ button.layer-group-label:hover {
   flex: 1;
   font: var(--t-text-small);
   color: var(--color-text-muted);
+}
+
+/* Table field summary (Details): the count, the row names and "Edit table"; the window edits */
+.table-summary {
+  padding: var(--space-1-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.table-summary.is-shown {
+  border-color: var(--color-accent);
+}
+
+.table-summary-rows {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.table-summary-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.table-summary-row {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.table-summary-warning {
+  display: inline-flex;
+  color: var(--color-warning);
+}
+
+.table-summary-warning .icon {
+  width: var(--space-3);
+  height: var(--space-3);
 }
 
 /* Row ⋯ menu */
