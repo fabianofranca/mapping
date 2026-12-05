@@ -1,4 +1,4 @@
-# Restore a version from git as a proposal, and read a project at a commit in the MCP — [Não lançado] (épico `epic/git-restore`)
+# Restore a version from git as a proposal, and read a project at a commit in the MCP — 2026-12-05 (épico `epic/git-restore`)
 
 ## Pendências
 
