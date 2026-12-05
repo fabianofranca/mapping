@@ -17,6 +17,7 @@ import {
   ViewEditToggle,
 } from './EditorTools';
 import { SHORTCUT_LABELS } from './shortcuts';
+import { PersonMenu } from '../ui/people/PersonMenu';
 import { Flag } from '../ui/review/Flag';
 import type { EditorDialogs } from './useEditorDialogs';
 import type { ProjectCommands } from './useProjectCommands';
@@ -119,6 +120,7 @@ export function EditorMainBar({ busy, onAdd, dialogs, commands }: EditorMainBarP
           buttonRef={dialogs.exportButton}
           onClick={() => void commands.exportProject()}
         />
+        <PersonMenu onOpen={dialogs.show} />
         <IconButton
           icon="help"
           label={t('help.open')}

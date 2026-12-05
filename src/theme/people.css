@@ -282,3 +282,79 @@
   margin: 0 0 var(--space-1);
   font: var(--t-text-small);
 }
+
+/* Main bar person button and menu (PE5). */
+.person-button {
+  padding: 0 var(--space-1);
+}
+
+.person-menu-header {
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-1) var(--space-3) var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+  margin-bottom: var(--space-1);
+}
+
+.person-menu-name {
+  font: var(--t-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.person-menu-detail {
+  font: var(--t-text-small);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* People dialog (PE5). */
+.people-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.people-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--control-height);
+  padding: var(--space-2) var(--space-1);
+}
+
+.people-row-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.people-row-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.people-row-detail,
+.people-row-email {
+  overflow: hidden;
+  font: var(--t-text-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.people-row-note {
+  font: var(--t-text-small);
+  color: var(--color-warning);
+}
+
+/* A dialog that only holds the profile form (its own buttons) has no footer. */
+.dialog-actions:empty {
+  display: none;
+}

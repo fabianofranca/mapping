@@ -130,3 +130,44 @@ test('"I\'m new here…" creates a profile with a photo from a PNG and signs as 
   expect(person.photo).toMatch(/\.(webp|jpg)$/);
   expect(Object.keys(files)).toContain(person.photo);
 });
+
+test('the main bar keeps one line at 900×720 with the person button', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 900, height: 720 });
+  await openFolder(page, true);
+  await page.keyboard.press('Escape');
+  const bar = page.getByRole('banner', { name: /./ }).first();
+  const person = page.getByRole('button', { name: 'Who are you?' });
+  await expect(person).toBeVisible();
+  const barBox = (await bar.boundingBox())!;
+  const personBox = (await person.boundingBox())!;
+  expect(barBox.height).toBeLessThanOrEqual(48);
+  expect(personBox.y).toBeGreaterThanOrEqual(barBox.y);
+  expect(personBox.y + personBox.height).toBeLessThanOrEqual(barBox.y + barBox.height);
+});
+
+test('the person menu opens the People dialog, edits a profile and removes it', async ({
+  page,
+}) => {
+  await openFolder(page, true);
+  await dialog(page)
+    .getByRole('button', { name: /Ana Souza/ })
+    .click();
+  await page.getByRole('button', { name: 'Signing as Ana Souza' }).click();
+  await page.getByRole('menuitem', { name: 'People of the project…' }).click();
+  const people = page.getByRole('dialog', { name: 'People of the project' });
+  await expect(people.getByText('Ana Souza')).toBeVisible();
+  await people.getByRole('button', { name: 'Actions for Ana Souza' }).click();
+  await page.getByRole('menuitem', { name: 'Edit…' }).click();
+  await page.getByLabel('Name', { exact: true }).fill('Ana Costa');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(people.getByText('Ana Costa')).toBeVisible();
+  await people.getByRole('button', { name: 'Actions for Ana Costa' }).click();
+  await page.getByRole('menuitem', { name: 'Remove from project…' }).click();
+  await expect(
+    page.getByText('Their messages stay, signed with the name they had.'),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Remove', exact: true }).click();
+  await expect(people.getByText('No profiles yet', { exact: false })).toBeVisible();
+});
