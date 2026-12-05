@@ -69,6 +69,7 @@ export function PersonMenu({ onOpen }: PersonMenuProps) {
         me === null ? (
           <IconButton
             icon="person"
+            size="sm"
             label={t('person.who')}
             aria-haspopup="menu"
             aria-expanded={open}
@@ -77,6 +78,7 @@ export function PersonMenu({ onOpen }: PersonMenuProps) {
         ) : (
           <Button
             variant="ghost"
+            size="sm"
             class="person-button"
             aria-label={t('person.signedAs', { name: me.name })}
             aria-haspopup="menu"

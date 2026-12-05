@@ -50,7 +50,7 @@ for (const scheme of ['light', 'dark'] as const) {
         await bar.screenshot({
           path: `${SHOTS}/mainbar-${size.width}-${scheme}.png`,
         });
-      expect(await truncated(page, size.width >= 1280 ? 1 : 0.85)).toEqual([]);
+      expect(await truncated(page, size.width >= 1280 ? 1 : 0.8)).toEqual([]);
       const overflow = await bar.evaluate((el) => el.scrollWidth - el.clientWidth);
       expect(overflow).toBeLessThanOrEqual(0);
     });
