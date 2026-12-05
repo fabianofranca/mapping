@@ -15,7 +15,8 @@ import {
   isEmptyValue,
   type ConvertOptions,
 } from './typed';
-import type { Annotation, JsonValue, Project, TypedValues } from './types';
+import { withStyles } from './styles';
+import type { Annotation, JsonValue, Project, Style, TypedValues } from './types';
 
 // Execution of the `migrations` declared by a new version of the library (Library stage, B4).
 // See docs/SPEC-FORMAT.md ("Version contract"). Pure and free of browser APIs (reused by the
@@ -751,7 +752,7 @@ function runRoleStep(p: Project, specId: string, step: RoleStep): StepResult {
   }
 }
 
-function runStep(
+function runAnnotationStep(
   p: Project,
   next: Spec,
   step: SpecMigrationStep,
@@ -777,6 +778,71 @@ function runStep(
       // The field enters, or comes back: no value moves (an earlier `remove-field` already cleared the old ones).
       return { project: p, counts: NO_COUNTS };
   }
+}
+
+/** The styles of the specialization as annotations of no marking, so a field step reads and writes their values. */
+function stylesAsAnnotations(styles: readonly Style[]): Annotation[] {
+  return styles.map((style) => ({
+    id: style.id,
+    markingId: '',
+    layerId: '',
+    name: null,
+    parentAnnotationId: null,
+    parentRole: null,
+    type: style.type,
+    values: style.values,
+    entries: [],
+  }));
+}
+
+/**
+ * The step over the type styles of the specialization (decision 21): `rename-type` moves a style to the new type id,
+ * `remove-type` removes it, and the field steps (`rename-field`, `copy-field`, `remove-field`, `add-field`,
+ * `map-values`) rewrite the style values like an annotation's. `fill-field` and the role steps do not touch a style:
+ * it holds only what it sets.
+ */
+function runStyleStep(
+  p: Project,
+  next: Spec,
+  step: SpecMigrationStep,
+  options: ConvertOptions,
+): Project {
+  const own = (p.styles ?? []).filter((s) => s.type.specId === next.id);
+  if (own.length === 0 || step.op === 'fill-field' || isRoleStep(step)) return p;
+  if (step.op === 'rename-type' || step.op === 'remove-type') {
+    const from = step.op === 'rename-type' ? step.from : step.type;
+    const styles = (p.styles ?? []).flatMap((s): Style[] => {
+      if (s.type.specId !== next.id || s.type.typeId !== from) return [s];
+      return step.op === 'remove-type'
+        ? []
+        : [{ ...s, type: { ...s.type, typeId: step.to } }];
+    });
+    return withStyles(p, styles);
+  }
+  const probe: Project = { ...p, annotations: stylesAsAnnotations(own) };
+  const moved = new Map(
+    runAnnotationStep(probe, next, step, options).project.annotations.map((a) => [
+      a.id,
+      a,
+    ]),
+  );
+  return withStyles(
+    p,
+    (p.styles ?? []).map((s) => {
+      const values = moved.get(s.id)?.values;
+      return values && s.type.specId === next.id ? { ...s, values } : s;
+    }),
+  );
+}
+
+function runStep(
+  p: Project,
+  next: Spec,
+  step: SpecMigrationStep,
+  options: ConvertOptions,
+): StepResult {
+  const result = runAnnotationStep(p, next, step, options);
+  return { ...result, project: runStyleStep(result.project, next, step, options) };
 }
 
 /**

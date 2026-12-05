@@ -114,6 +114,11 @@ export const MODEL_ERROR_MESSAGES: Readonly<Record<ModelErrorCode, string>> = {
   'invalid-arguments': 'the arguments are not valid for this operation',
   'spec-missing':
     'the copy uses a specialization type that the project no longer applies',
+  'unknown-style': 'the project has no style with that id',
+  'style-name-empty': 'the style name is empty',
+  'style-name-taken': 'a style of that type already has that name (case-insensitive)',
+  'style-type-mismatch': 'the style belongs to another annotation type',
+  'style-ref-field': 'a style never sets a `ref` field',
 };
 
 /** Hint about the next step for the model errors that have one. */

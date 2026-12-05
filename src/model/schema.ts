@@ -230,6 +230,9 @@ export const jsonValue: z.ZodType<JsonValue> = z.lazy(() =>
   ]),
 );
 
+/** The citation of an annotation type: the applied specialization and the type in it. */
+const annotationTypeRefSchema = z.object({ specId: id, typeId: id });
+
 export const annotationSchema = z
   .object({
     id,
@@ -239,9 +242,14 @@ export const annotationSchema = z
     parentAnnotationId: id.nullable(),
     // Empty text passes here and is rejected by the `empty-role` invariant (with the message).
     parentRole: z.string().nullable(),
-    type: z.object({ specId: id, typeId: id }).nullable(),
+    type: annotationTypeRefSchema.nullable(),
     values: z.record(z.string(), jsonValue).nullable(),
     entries: z.array(entrySchema),
+    /** The style the annotation uses (v30); absent when none. A stored `null` reads as absent. */
+    style: id
+      .nullable()
+      .optional()
+      .transform((style) => style ?? undefined),
   })
   .superRefine((a, ctx) => {
     // Free: `type` and `values` null. Typed: both filled in and no entries.
@@ -266,6 +274,28 @@ const specializationSchema = z.object({
   version: z.number().int().min(1),
   file: z.string().min(1),
 });
+
+/** Pattern of an icon pack id (v30); the pack's file is `icons/<id>.json`. */
+export const ICON_PACK_ID_PATTERN = /^[a-z0-9][a-z0-9-]*$/;
+
+/** A type style (v30): the check of `values` against the type's fields is `invariants.ts` and `styles.ts`. */
+export const styleSchema = z.object({
+  id,
+  name: z.string(),
+  type: annotationTypeRefSchema,
+  values: z.record(z.string(), jsonValue),
+});
+
+/** An icon pack as written (v30); the content of `file` lives in `icons/`. */
+export const iconPackSchema = z.object({
+  id: z.string().regex(ICON_PACK_ID_PATTERN),
+  name: z.string(),
+  file: z.string().min(1),
+});
+
+/** A list that is not written when empty: an empty one reads as absent. */
+const absentWhenEmpty = <T>(list: readonly T[] | undefined): readonly T[] | undefined =>
+  list === undefined || list.length === 0 ? undefined : list;
 
 /** Local override of a platform (v11); an unknown key is discarded on read. */
 export const platformRepoSchema = z.object({
@@ -316,6 +346,10 @@ export const projectSchema: z.ZodType<ProjectFile> = z.object({
     ),
   /** Project reading direction (v20); absent = `ltr`. */
   direction: readingDirection.optional(),
+  /** Type styles (v30); absent or empty reads as no styles. */
+  styles: z.array(styleSchema).optional().transform(absentWhenEmpty),
+  /** Icon packs (v30); absent or empty reads as no packs. */
+  iconPacks: z.array(iconPackSchema).optional().transform(absentWhenEmpty),
   /** Pages in display order (v21); absent or empty is the `pages-empty` invariant, repaired by "Repair and open". */
   pages: z.array(pageSchema).default([]),
   layers: z.array(layerSchema),
