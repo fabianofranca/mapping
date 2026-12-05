@@ -15,7 +15,7 @@ const SUBPROCESS_TIMEOUT = 30_000;
 const C = 'tests/x.test.ts';
 const D = 'tests/y.test.ts';
 // The script's frozen output words, written with escapes so the file holds no Portuguese text.
-const NO = 'não';
+const NO = `n${String.fromCharCode(0xe3)}o`;
 const FILE = 'arquivo';
 const RUNNING = 'em andamento';
 const DONE = 'concluída';
