@@ -41,7 +41,8 @@ import { describe, expect, it } from 'vitest';
 // SM1 of #3588 (merge of main into the epic of #3588) raised the ceiling by 4,000 (277,000 -> 281,000): R77 (from main) took block 3 to its limit, so R81 (from the epic) did not fit there; no block of 277,000 holds R81, and block 5, the roomiest, measures 280,104 with it.
 // SM2 of #3742 (second merge of main into the epic of #3742, at the closing) keeps the 277,000 of main: it covers the 268,000 that HR3 needed; block 6 with R37.34 to R37.37 from main and R84.20 to R84.22 from the epic is checked by the table test below.
 // SM2 of #3596 (second merge of main into the epic of #3596, at the closing) raised the ceiling by 4,000 (281,000 -> 285,000): block 5 holds R75 (from the epic, which grew it by 3 steps) and R81 (from main) and measures 284,133; no other block of 281,000 holds either.
-const MAX_BLOCK_GUIDE_CHARS = 285_000;
+// PE8 of #4146 raised the ceiling by 11,000 (285,000 -> 296,000): the new script R95 (17 steps, about 11 thousand characters) went to block 5, as the stage's decision 20 says, and the block measures 295,151 with it; no other block of 285,000 holds it either.
+const MAX_BLOCK_GUIDE_CHARS = 296_000;
 
 /**
  * Stage #1533 (TE1, decisions 3 and 5): the limit above measures what the tester reads, the block's guide without the
