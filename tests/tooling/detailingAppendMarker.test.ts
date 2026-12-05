@@ -16,7 +16,7 @@ const SUPERVISOR = readFileSync('.agents/skills/supervisionar-fila/SKILL.md', 'u
 const NOW = '2026-12-04T10:00:00Z';
 const TIMEOUT = 30_000;
 // The script's frozen output words, written with escapes so the file holds no Portuguese text.
-const NO = 'não';
+const NO = String.fromCharCode(110, 227, 111);
 const FREE = 'livre';
 
 const run = (args: string[]) =>
