@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BREAKPOINTS } from '../../src/theme/breakpoints';
 import { tokenValue } from '../../src/theme/tokens';
 import { windowsOfSide } from '../../src/ui/toolWindowMeta';
@@ -29,6 +29,9 @@ import {
   toolWindowByNumber,
   toolWindowSizes,
   TOOL_WINDOWS,
+  isBottomMaximized,
+  tableMaximized,
+  toggleTableMaximized,
 } from '../../src/store/toolWindows';
 
 // State of the tool windows (R4, B1 and B2). The signals are module-level (as in
@@ -448,5 +451,68 @@ describe('the History window (stage #3219, decision 14)', () => {
     expect(openWindowsOf('bottom')).toEqual(['history']);
     showToolWindow('list');
     expect(openWindowsOf('bottom')).toEqual(['list']);
+  });
+});
+
+describe('Table window (TW3)', () => {
+  afterEach(() => {
+    if (tableMaximized.value) toggleTableMaximized();
+    hideToolWindow('table');
+  });
+
+  it('is the last window, at the bottom, without a shortcut number', () => {
+    expect(TOOL_WINDOWS[TOOL_WINDOWS.length - 1]).toBe('table');
+    expect(WINDOW_SIDE.table).toBe('bottom');
+    expect(WINDOW_NUMBER.table).toBeNull();
+    for (let n = 0; n <= 9; n++) expect(toolWindowByNumber(n)).not.toBe('table');
+  });
+
+  it('tableMaximized defaults to false, toggles, persists and is read back', async () => {
+    expect(tableMaximized.value).toBe(false);
+    toggleTableMaximized();
+    expect(tableMaximized.value).toBe(true);
+    const stored = JSON.parse(localStorage.getItem('mapping.toolWindows') ?? '{}');
+    expect(stored.tableMaximized).toBe(true);
+    vi.resetModules();
+    try {
+      const fresh = await import('../../src/store/toolWindows');
+      expect(fresh.tableMaximized.value).toBe(true);
+    } finally {
+      vi.resetModules();
+    }
+  });
+
+  it('a non-boolean stored value reads as false', async () => {
+    localStorage.setItem(
+      'mapping.toolWindows',
+      JSON.stringify({ tableMaximized: 'yes' }),
+    );
+    vi.resetModules();
+    try {
+      const fresh = await import('../../src/store/toolWindows');
+      expect(fresh.tableMaximized.value).toBe(false);
+    } finally {
+      localStorage.removeItem('mapping.toolWindows');
+      vi.resetModules();
+    }
+  });
+
+  it('isBottomMaximized needs the flag and Table as the visible bottom window', () => {
+    toggleTableMaximized();
+    showToolWindow('list');
+    expect(isBottomMaximized()).toBe(false);
+    showToolWindow('table');
+    expect(isBottomMaximized()).toBe(true);
+    hideToolWindow('table');
+    expect(isBottomMaximized()).toBe(false);
+  });
+
+  it('resizing or resetting the bottom window clears the flag', () => {
+    toggleTableMaximized();
+    resizeToolWindow('bottom', 300, SPACE);
+    expect(tableMaximized.value).toBe(false);
+    toggleTableMaximized();
+    resetToolWindowSize('bottom', SPACE);
+    expect(tableMaximized.value).toBe(false);
   });
 });

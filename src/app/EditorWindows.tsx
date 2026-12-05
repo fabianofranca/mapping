@@ -1,6 +1,7 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
 import {
+  isBottomMaximized,
   openWindowOf,
   openWindowsOf,
   setPaneWidth,
@@ -36,6 +37,7 @@ import { FitButton, FitSelectionButton, OverflowMenu, PinsButton } from './Edito
 import { CanvasFilterPanel } from '../ui/CanvasFilterPanel';
 import { EditorPanel, type EditorPanelProps } from './EditorPanel';
 import { HistoryHeaderActions, HistoryPane } from './HistoryPane';
+import { TableWindow } from '../ui/table/TableWindow';
 
 // Desktop editor structure (R4): strips, tool windows, breadcrumbs and the
 // canvas in the middle. The main bar and the status bar stay outside, in `Editor.tsx`.
@@ -118,7 +120,7 @@ function MoreWindow({
   id,
   panel,
 }: {
-  readonly id: 'notices' | 'diagnostics' | 'proposals' | 'comments' | 'history';
+  readonly id: 'notices' | 'diagnostics' | 'proposals' | 'comments' | 'history' | 'table';
   readonly panel: EditorPanelProps;
 }) {
   switch (id) {
@@ -148,6 +150,8 @@ function MoreWindow({
           <HistoryPane />
         </ToolWindow>
       );
+    case 'table':
+      return <TableWindow panel={panel} />;
     case 'proposals':
       return (
         <ToolWindow id={id} actions={<ProposalsHeaderActions />}>
@@ -199,7 +203,7 @@ export function EditorWindows({ panel, onSelect, canvas }: EditorWindowsProps) {
             {left.map((id, i) => toolWindow(id, i > 0))}
           </div>
         )}
-        <div class="editor-center">
+        <div class={`editor-center${isBottomMaximized() ? ' is-bottom-maximized' : ''}`}>
           <div class="canvas-bar">
             <Breadcrumbs onSelect={onSelect} />
             <div class="canvas-bar-end">
