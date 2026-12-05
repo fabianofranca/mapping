@@ -29,6 +29,8 @@ export interface ProjectFiles {
    * when writing, `specs` prevails. Absent = none.
    */
   readonly specAssets?: ReadonlyMap<string, Blob>;
+  /** Icon pack files (v30): `icons/<id>.json` → text (as is, not validated). Absent = none. */
+  readonly iconPacks?: ReadonlyMap<string, string>;
   /** Change proposals: `proposals/<id>/proposal.json` → text (as is, not validated). */
   readonly proposals: ReadonlyMap<string, string>;
   /**

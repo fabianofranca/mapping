@@ -16,6 +16,7 @@ import {
   BACKUPS_DIR,
   IMAGES_DIR,
   MAPPING_FILE,
+  assertIconPackPath,
   assertSpecPath,
   assertThreadId,
   isImageFileName,
@@ -520,6 +521,18 @@ export function createFolderStorage(
     },
     async removeSpec(path) {
       assertSpecPath(path, 'file');
+      await removeFile(cache, path);
+    },
+    async readIconPack(path) {
+      assertIconPackPath(path);
+      return readText(path);
+    },
+    async writeIconPack(path, text) {
+      assertIconPackPath(path);
+      await write(path, text);
+    },
+    async removeIconPack(path) {
+      assertIconPackPath(path);
       await removeFile(cache, path);
     },
     async listSpecDir(dir) {

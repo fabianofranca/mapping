@@ -119,6 +119,12 @@ export const MODEL_ERROR_MESSAGES: Readonly<Record<ModelErrorCode, string>> = {
   'style-name-taken': 'a style of that type already has that name (case-insensitive)',
   'style-type-mismatch': 'the style belongs to another annotation type',
   'style-ref-field': 'a style never sets a `ref` field',
+  'unknown-icon-pack': 'the project has no icon pack with that id',
+  'unknown-pack-icon': 'the icon pack has no icon with that name',
+  'icon-pack-name-empty': 'the icon pack name is empty',
+  'icon-pack-name-taken': 'another icon pack already has that name (case-insensitive)',
+  'invalid-icon-pack':
+    'the icon pack id or content is not valid (id [a-z0-9][a-z0-9-]*; a `mapping-icons` file with at least one icon)',
 };
 
 /** Hint about the next step for the model errors that have one. */

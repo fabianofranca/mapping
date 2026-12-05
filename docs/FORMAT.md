@@ -16,6 +16,7 @@ my-project/
 │   └── material3/    # library package (formatVersion 4): the specialization's folder
 │       ├── material3.spec.json
 │       ├── components/ docs/ examples/ fonts/
+├── icons/            # icon packs of the project (v30): one `mapping-icons` file per pack, `icons/<id>.json`
 ├── proposals/        # change proposals (see PROPOSAL-FORMAT.md)
 │   └── 8c1f…/
 │       ├── proposal.json
@@ -1373,7 +1374,7 @@ Each perspective loses `hiddenLayers`, and every layer with `spec: null` that no
 v30 adds two optional root lists and one optional annotation field. Each is absent when empty and never written empty; an older app opens a v30 project read-only.
 
 - **`styles`**: `[{ id, name, type: { specId, typeId }, values }]`. A style is a named set of values for one annotation type. `values` has the same shape as a typed annotation's, holds only fields of the type and never a `ref` field; `table` rows carry `_id`.
-- **`iconPacks`**: `[{ id, name, file }]`, with `file` exactly `icons/<id>.json`. The content is a `mapping-icons` file (formatVersion 1 to 4) that lives in memory (`ProjectIconPack.icons: IconSet | null`), not in `mapping.json`; a missing or invalid file loads as a pack with no icons. Loading the files is a later phase.
+- **`iconPacks`**: `[{ id, name, file }]`, with `file` exactly `icons/<id>.json`. The content is a `mapping-icons` file (formatVersion 1 to 4) that lives in memory (`ProjectIconPack.icons: IconSet | null`), not in `mapping.json`; a missing or invalid file loads as a pack with no icons and an `open.readIconPack` entry in Diagnostics. The session writes `icons/<id>.json` before `mapping.json` and removes a file no longer cited after it; the zip carries the `icons/` folder.
 - **`annotations[].style`**: a style id of the annotation's own type; absent when none.
 
 **Resolution order, per field** (`resolvedValues` in `src/model/styleResolve.ts`, memoized by project version): the stored non-empty value of the annotation; else, with a style of the type, a linked field and a valid non-empty style value, the style's; else the stored empty value.

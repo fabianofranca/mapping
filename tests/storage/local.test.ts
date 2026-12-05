@@ -211,6 +211,45 @@ describe('LocalLibrary (IndexedDB)', () => {
     expect(await storage.readSpec('specs/sdui.json')).toBeNull();
   });
 
+  it('writes, reads and removes the icon packs in icons/', async () => {
+    await library.create('p', {
+      mapping: serialize(emptyProject()),
+      images: noImages,
+      specs: noSpecs,
+      proposals: noSpecs,
+      proposalImages: noImages,
+    });
+    const storage = library.open('p');
+    expect(await storage.readIconPack('icons/brand.json')).toBeNull();
+    await storage.writeIconPack('icons/brand.json', '{"a":1}\n');
+    expect(await storage.readIconPack('icons/brand.json')).toBe('{"a":1}\n');
+    await storage.removeIconPack('icons/brand.json');
+    expect(await storage.readIconPack('icons/brand.json')).toBeNull();
+    await storage.removeIconPack('icons/brand.json'); // already gone: does not fail
+    for (const path of [
+      'specs/x.json',
+      'icons/a/b.json',
+      'icons/../mapping.json',
+      'icons/x.png',
+    ]) {
+      await expect(storage.writeIconPack(path, 'x'), path).rejects.toThrow();
+      await expect(storage.readIconPack(path), path).rejects.toThrow();
+      await expect(storage.removeIconPack(path), path).rejects.toThrow();
+    }
+  });
+
+  it('create stores the icon packs of the files and the zip brings them back', async () => {
+    await library.create('p', {
+      mapping: serialize(emptyProject()),
+      images: noImages,
+      specs: noSpecs,
+      iconPacks: new Map([['icons/brand.json', '{"a":1}\n']]),
+      proposals: noSpecs,
+      proposalImages: noImages,
+    });
+    expect(await library.open('p').readIconPack('icons/brand.json')).toBe('{"a":1}\n');
+  });
+
   it('lists, reads, writes and removes the files of a package folder (and marks not exported)', async () => {
     await library.create(
       'p',

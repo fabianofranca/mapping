@@ -14,3 +14,7 @@ Both also serve as the cell editor of a `color` or `icon` column of a `table`. E
 ### Phase TS2 (schema 30, style model)
 
 No design-system impact: the phase is model and format only (no component, token or screen).
+
+### Phase TS3 (icon pack files)
+
+No design-system impact: the phase is storage, session and model only (no component, token or screen).
