@@ -60,15 +60,15 @@ describe('resolvedValues', () => {
 
   it('a table with appearance: true is linked as a whole', () => {
     const r = resolve(styled());
-    expect(r.frame.from).toBe('style');
-    expect(r.frame.value).toMatchObject([{ width: 2 }]);
+    expect(r.frame?.from).toBe('style');
+    expect(r.frame?.value).toMatchObject([{ width: 2 }]);
   });
 
   it('a copied field (string, table) is written at creation, so it reads as marking', () => {
     const r = resolve(styled());
     expect(r.label).toEqual({ value: 'from style', from: 'marking' });
-    expect(r.rows.from).toBe('marking');
-    expect(r.rows.value).toMatchObject([{ text: 'row' }]);
+    expect(r.rows?.from).toBe('marking');
+    expect(r.rows?.value).toMatchObject([{ text: 'row' }]);
   });
 
   it('a copied field never resolves from the style, even when the annotation stores it empty', () => {
@@ -130,7 +130,7 @@ describe('resolvedValues', () => {
   it('an unknown style id is ignored', () => {
     const p = addChip(chipProject(), 'A1');
     const a = { ...ann(p, 'A1'), style: 'NOPE' };
-    expect(resolvedValues(p, a, chipType(p)).size.from).toBe('marking');
+    expect(resolvedValues(p, a, chipType(p)).size?.from).toBe('marking');
   });
 
   it('is memoized by project and annotation', () => {
