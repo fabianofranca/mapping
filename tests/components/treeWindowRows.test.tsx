@@ -2,7 +2,7 @@ import { act, cleanup, render, waitFor } from '@testing-library/preact';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { locale } from '../../src/store/settings';
 import { showToolWindow } from '../../src/store/toolWindows';
-import { selectItems } from '../../src/store/ui';
+import { selectItems, toggleTreeNode } from '../../src/store/ui';
 import { EditorContext } from '../../src/ui/EditorContext';
 import { TreeWindow } from '../../src/ui/TreeWindow';
 import { sampleProject } from '../model/fixtures';
@@ -127,6 +127,26 @@ describe('Tree window: the rows in view', () => {
     layout.scrollTo(ROW * 1000 + 10);
     expect(list.innerHTML).toBe(html);
     expect(list.querySelector('li[data-key]')).toBe(first);
+  });
+
+  it('keeps drawing rows when the tree shrinks under a scroll position far down', async () => {
+    const harness = createHarness(bigProject());
+    const { list, scroller } = mount(harness);
+    // A node near the top that holds many rows: collapsing it later shrinks the list.
+    const node = list
+      .querySelector<HTMLElement>('[aria-expanded="true"]')!
+      .closest('li')!;
+    const nodeKey = node.dataset.key!;
+    const layout = stubLayout(scroller);
+    layout.scrollTo(ROW * rowsOf(list));
+    await waitFor(() =>
+      expect(list.querySelectorAll('li.tree-spacer').length).toBeGreaterThan(0),
+    );
+    const before = rowsOf(list);
+    act(() => toggleTreeNode(harness.ui, nodeKey));
+    await waitFor(() => expect(rowsOf(list)).toBeLessThan(before));
+    expect(rowsOf(list)).toBeGreaterThan(300);
+    expect(keysIn(list).length).toBeGreaterThan(0);
   });
 
   it('every drawn row carries its level and its position', () => {

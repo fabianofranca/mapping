@@ -109,6 +109,19 @@ function seenIn(layout: TreeLayout, offsets: readonly number[]): TreeView {
   return { first, last, viewHeight: layout.viewHeight, rowHeight: layout.rowHeight };
 }
 
+/**
+ * A view measured before the rows shrank can point past the end: clamp it so some row is always drawn
+ * (a drawn row is what the next measurement reads the row height from).
+ */
+function clampView(view: TreeView, count: number): TreeView {
+  const lastRow = Math.max(0, count - 1);
+  return {
+    ...view,
+    first: Math.min(view.first, lastRow),
+    last: Math.min(view.last, lastRow),
+  };
+}
+
 function sameView(a: TreeView, b: TreeView): boolean {
   return (
     a.first === b.first &&
@@ -134,9 +147,11 @@ function useFocusedRow(
       setFocused(null);
       return;
     }
+    const rowOf = (node: Element | null) => node?.closest<HTMLElement>('li[data-key]');
+    const current = document.activeElement;
+    if (current && el.contains(current)) setFocused(rowOf(current)?.dataset.key ?? null);
     const onIn = (e: FocusEvent) => {
-      const row = (e.target as HTMLElement | null)?.closest<HTMLElement>('li[data-key]');
-      setFocused(row?.dataset.key ?? null);
+      setFocused(rowOf(e.target as Element | null)?.dataset.key ?? null);
       // The browser scrolled the focused row into view: the window follows now, not a frame later.
       measure();
     };
@@ -194,13 +209,15 @@ export function useTreeWindow(
     };
   }, [list, windowed, measureNow]);
 
-  const focusedKey = useFocusedRow(list, windowed, measureNow);
+  const focusedRaw = useFocusedRow(list, windowed, measureNow);
+  // A removed row sends no focusout: a key that is no longer in the list is not kept.
+  const focusedKey = focusedRaw !== null && keys.includes(focusedRaw) ? focusedRaw : null;
 
   const measured = windowed && view.rowHeight > 0 && view.viewHeight > 0;
   let range = { start: 0, end: count };
   if (windowed) {
     range = measured
-      ? drawnRange(count, view, TREE_OVERSCAN)
+      ? drawnRange(count, clampView(view, count), TREE_OVERSCAN)
       : { start: 0, end: Math.min(count, TREE_UNMEASURED_ROWS) };
   }
   const rowHeight = measured ? view.rowHeight : 0;
