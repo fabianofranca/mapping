@@ -4,7 +4,7 @@ Stage #4056.
 
 ## Adicionado
 
-- None yet.
+- Test script R91 (`docs/TESTING.md`): export of the drawn image of containers, components and canvas components, run alone in the cloud with its own visual pass; R46.5 now checks that a note in a container without a file exports.
 
 ## Alterado
 
