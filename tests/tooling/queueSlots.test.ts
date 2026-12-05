@@ -604,6 +604,32 @@ describe('painel.py — append-only citations in the toca comparison (AO1, #2314
     expect(reason('src/i18n/pt-BR.ts', 'src/i18n/pt-BR.ts')).toBe('#2 começa');
   }, 60_000);
 
+  it('the registries every stage appends to and the MCP version mentions are append-only (#3764)', () => {
+    const registries = [
+      'docs/TESTING-NUVEM.md#inicio',
+      'docs/TESTING-NUVEM.md#what-to-run',
+      'tests/tooling/testingGuide.test.ts',
+      'tests/examples/featureCoverage.test.ts',
+      'tests/examples/featureCoverage.ts',
+      'src/i18n/modelMessagesTemplatesPtBR.ts',
+      'docs/TESTING.md#appendix-a-for-the-tester-agent',
+      'docs/MCP.md#installation',
+      'docs/MCP.md#publishing-a-version-maintainers',
+    ];
+    expect(appendOnlyList()).toEqual(expect.arrayContaining(registries));
+    for (const cite of registries) {
+      expect(reason(cite, cite), cite).toBe('#2 começa');
+      expect(reason(`${cite}, src/a.ts`, `src/a.ts, ${cite}`), cite).toBe(
+        '#2 arquivo src/a.ts com #1',
+      );
+    }
+    // another section of the same document still counts: only the listed one leaves the comparison
+    expect(reason('docs/MCP.md#roots', 'docs/MCP.md#roots')).toBe(
+      '#2 arquivo docs/MCP.md#roots com #1',
+    );
+    expect(reason('docs/MCP.md#installation', 'docs/MCP.md#roots')).toBe('#2 começa');
+  }, 120_000);
+
   it(
     'sharing an append-only citation and a real file: the real file holds, the append-only one never shows',
     () => {

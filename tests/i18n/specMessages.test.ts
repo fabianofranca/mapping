@@ -1462,6 +1462,21 @@ describe('specialization messages (up to layerShape)', () => {
     }
   });
 
+  it('LC1: a v15 `ignore` outside `origins` carries its code and reads in pt-BR', () => {
+    const issues = issuesOf(
+      (s) => (
+        (s.formatVersion = 15),
+        (type(s).sources = [{ system: 'figma', name: 'n', ignore: ['a'] }])
+      ),
+    );
+    const issue = issues.find((i) => i.message.includes('only allowed'));
+    expect(issue?.code).toBe('spec.sourceOnlyOrigins');
+    locale.value = 'pt-BR';
+    expect(shown(issue as SpecIssue)).toBe(
+      'só é permitido em sistema declarado em origins',
+    );
+  });
+
   it('en-US: the text shown is the English `message` itself', () => {
     locale.value = 'en-US';
     for (const [, mutate] of CASES) {

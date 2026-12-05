@@ -134,6 +134,25 @@ describe('specializations help: version and structure', () => {
   );
 
   it.each(['pt-BR', 'en-US'] as const)(
+    '%s: the ignore term says where it is valid and that validate_library checks the names; the warning term lists it',
+    (locale) => {
+      const terms = specHelpSections(locale)
+        .flatMap((section) => section.blocks)
+        .flatMap((block) => (block.kind === 'terms' ? block.items : []));
+      const ignore = terms.find((t) => t.term === 'ignore')?.text ?? '';
+      expect(ignore).toMatch(/signature/);
+      expect(ignore).toMatch(/formatVersion 16/);
+      expect(ignore).toMatch(/variants/);
+      expect(ignore).toMatch(/validate_library/);
+      const check = specHelpSections(locale).find((s) => s.id === 'librarycheck');
+      const warning = check?.blocks
+        .flatMap((block) => (block.kind === 'terms' ? block.items : []))
+        .find((t) => t.term === 'warning');
+      expect(warning?.text).toMatch(/ignore/);
+    },
+  );
+
+  it.each(['pt-BR', 'en-US'] as const)(
     '%s: the root and the rules cite the current range',
     (locale) => {
       const format = sectionText(locale, 'format');

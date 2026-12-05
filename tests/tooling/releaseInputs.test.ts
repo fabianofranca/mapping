@@ -9,6 +9,10 @@ import { harfbuzzSourceFilter, patchHarfBuzzSource } from '../../mcp/harfbuzzFil
 import { describe, expect, it } from 'vitest';
 import { fontFiles } from '../../mcp/fontFiles.mjs';
 import {
+  REFERENCE_LIBRARIES,
+  referenceSourceFiles,
+} from '../../mcp/referenceLibraryFiles.mjs';
+import {
   RELEASE_INPUTS,
   isReleaseInput,
   releaseInputsIn,
@@ -44,6 +48,10 @@ async function bundleInputs(): Promise<string[]> {
             namespace: 'raw',
           }));
           b.onResolve({ filter: /^wasm:/ }, (a) => ({ path: a.path, namespace: 'stub' }));
+          b.onResolve({ filter: /^reference:archive$/ }, (a) => ({
+            path: a.path,
+            namespace: 'stub',
+          }));
           b.onResolve({ filter: /^font:/ }, (a) => ({
             path: resolve(ROOT, 'mcp', fontFiles[a.path as keyof typeof fontFiles]),
             namespace: 'font',
@@ -114,6 +122,36 @@ describe('MCP release inputs', () => {
   it('the list covers the sources of the workspace files', () => {
     expect(WORKSPACE_SOURCES.length).toBe(6);
     for (const path of WORKSPACE_SOURCES) expect(isReleaseInput(path), path).toBe(true);
+  });
+
+  it('the sources of the reference libraries are release inputs, each file of them, with no copied list', async () => {
+    const { readFileSync } = await import('node:fs');
+    // The archive plugin reads these files outside esbuild's graph (they never show in the `metafile`): only the list
+    // makes a change to one of them raise the MCP version.
+    const files = referenceSourceFiles(ROOT).map((file) => relative(ROOT, file));
+    expect(files.length).toBeGreaterThan(300);
+    for (const file of files) expect(isReleaseInput(file), file).toBe(true);
+    for (const { source } of REFERENCE_LIBRARIES) {
+      expect(
+        releaseInputsIn([source, `${source}/x.json`]).length,
+        source,
+      ).toBeGreaterThan(0);
+    }
+    for (const path of [
+      'libraries/kotlin/kotlin.spec.json',
+      'libraries/material3-compose/fonts/Roboto-Regular.woff2',
+      'examples/libraries/analytics/analytics.spec.json',
+      'examples/specs/sdui.json',
+    ]) {
+      expect(isReleaseInput(path), path).toBe(true);
+    }
+    // Only the sources the server serves: the other single-file specializations stay out (decision 7).
+    expect(isReleaseInput('examples/specs/data-model.json')).toBe(false);
+    expect(isReleaseInput('examples/specs/roles-migration.json')).toBe(false);
+    const source = readFileSync('scripts/release/releaseInputs.mjs', 'utf8');
+    for (const { source: folder } of REFERENCE_LIBRARIES) {
+      expect(source, folder).not.toContain(`'${folder}`);
+    }
   });
 
   it('the workspace sources come from WORKSPACE_SOURCES, with no duplicated list in the file', async () => {
