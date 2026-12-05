@@ -222,8 +222,8 @@ export function canonicalFile(p: Project): ProjectFile {
  * (4 spaces, the array being a key of the root object); the first line is indented by the separator of the join.
  *
  * Joining thousands of long-lived strings is itself a cost (about 2 µs each), so a save also remembers the array it
- * wrote, in blocks of `CHUNK` items with their joined text (`written`, keyed by the array object; `last`, weakly
- * held). The next version is compared with it by pointer, item by item: a block whose items are the same objects at the
+ * wrote, in blocks of `CHUNK` items with their joined text (`last`: the array, weakly held, and its blocks; only the
+ * last version's blocks are kept, since a version an undo history holds must not keep a copy of the text). The next version is compared with it by pointer, item by item: a block whose items are the same objects at the
  * same positions is reused whole, and only the other blocks are joined again, from the texts of the items that did not move.
  */
 interface Chunk {
@@ -235,12 +235,13 @@ interface Chunk {
 
 interface ItemCache<T extends object> {
   readonly texts: WeakMap<T, string>;
-  readonly written: WeakMap<readonly T[], readonly Chunk[]>;
-  last: WeakRef<readonly T[]> | undefined;
+  last:
+    | { readonly items: WeakRef<readonly T[]>; readonly chunks: readonly Chunk[] }
+    | undefined;
 }
 
 function itemCache<T extends object>(): ItemCache<T> {
-  return { texts: new WeakMap(), written: new WeakMap(), last: undefined };
+  return { texts: new WeakMap(), last: undefined };
 }
 
 const itemText = {
@@ -315,15 +316,14 @@ function arrayText<T extends object>(
   canonical: (item: T) => unknown,
 ): string {
   if (items.length === 0) return '[]';
-  const before = cache.last?.deref();
-  const beforeChunks = before && cache.written.get(before);
+  const before = cache.last?.items.deref();
+  const beforeChunks = before && cache.last?.chunks;
   const chunks: Chunk[] = [];
   for (let start = 0; start < items.length; start += CHUNK) {
     const end = Math.min(start + CHUNK, items.length);
     chunks.push(chunkOf(items, start, end, before, beforeChunks, cache, canonical));
   }
-  cache.written.set(items, chunks);
-  cache.last = new WeakRef(items);
+  cache.last = { items: new WeakRef(items), chunks };
   return `[\n${ITEM_INDENT}${chunks.map((c) => c.text).join(ITEM_SEPARATOR)}\n  ]`;
 }
 

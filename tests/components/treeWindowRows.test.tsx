@@ -182,6 +182,34 @@ describe('Tree window: the focused row', () => {
   });
 });
 
+describe('Tree window: a focused row that is removed', () => {
+  it('does not come back as focused when its ancestor opens again', async () => {
+    const harness = createHarness(bigProject());
+    const { list, scroller } = mount(harness);
+    const layout = stubLayout(scroller);
+    layout.scrollTo(0);
+    const node = list
+      .querySelector<HTMLElement>('[aria-expanded="true"]')!
+      .closest('li')!;
+    const nodeKey = node.dataset.key!;
+    const child = node.nextElementSibling as HTMLElement;
+    const childKey = child.dataset.key!;
+    act(() => child.querySelector<HTMLElement>('.tree-item')!.focus());
+    const before = rowsOf(list);
+    // The collapse removes the focused row from the DOM, which sends no focusout.
+    act(() => toggleTreeNode(harness.ui, nodeKey));
+    await waitFor(() => expect(rowsOf(list)).toBeLessThan(before));
+    layout.scrollTo(ROW * 2000);
+    await waitFor(() =>
+      expect(list.querySelectorAll('li.tree-spacer').length).toBeGreaterThan(1),
+    );
+    act(() => toggleTreeNode(harness.ui, nodeKey));
+    await waitFor(() => expect(rowsOf(list)).toBe(before));
+    expect(keysIn(list)).not.toContain(childKey);
+    expect(drawn(list)).toBeLessThanOrEqual(81);
+  });
+});
+
 describe('Tree window: scroll to the selection', () => {
   it('a selection made from outside brings its row, not drawn before, into view as current', async () => {
     const harness = createHarness(bigProject());

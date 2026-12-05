@@ -64,7 +64,10 @@ const testEnv = { PERF_BUDGETS: perfBudgets };
  * the whole suite. The same paths are excluded from `model` and `app` (`exclude`); `npm run test:perf`
  * runs them by file name.
  */
-const perfModelFiles = ['tests/model/performance.test.ts'];
+const perfModelFiles = [
+  'tests/model/performance.test.ts',
+  'tests/model/serializeBudget.test.ts',
+];
 const perfAppFiles = [
   'tests/canvas/renderPerformance.test.ts',
   'tests/store/reviewPerf.test.ts',

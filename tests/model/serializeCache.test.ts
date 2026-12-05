@@ -12,7 +12,6 @@ import {
 } from '../../src/model';
 import { canonicalFile, serializeSpec, specFiles } from '../../src/model/serialization';
 import { parseSpecText, type Spec } from '../../src/model/spec';
-import { collectGarbage, expectBelow } from '../support/perfReport';
 import { emptyProject, sampleProject } from './fixtures';
 import { scenarioProject } from './scenarioProject';
 
@@ -192,50 +191,4 @@ describe('serializeSpec caches by spec object', () => {
     expect(specFiles(p).get('specs/m3.json')).toBe(serializeSpec(spec));
     expect(specFiles({ ...p }).get('specs/m3.json')).toBe(serializeSpec(spec));
   });
-});
-
-// Budget (stage #4083, LP1): after a small edit the save writes only the text of what changed. A time
-// measurement on a shared runner, so a retry separates noise from regression (as `performance.test.ts`).
-const budgetIt = it.skipIf(process.env.PERF_BUDGETS === 'off');
-
-function median(values: number[]): number {
-  const sorted = [...values].sort((a, b) => a - b);
-  return sorted[Math.floor(sorted.length / 2)] ?? 0;
-}
-
-function timeOf(run: () => void): number {
-  collectGarbage();
-  const start = performance.now();
-  run();
-  return performance.now() - start;
-}
-
-describe('re-serialization of a large project', () => {
-  budgetIt(
-    'after renaming one marking costs under 25% of a cold serialization',
-    { retry: 1, timeout: 120_000 },
-    () => {
-      const base = scenarioProject({ size: 10000, backgrounds: true });
-      const ids = base.markings.map((m) => m.id);
-      // Warm-up: the cache holds every item of `base`, and the JIT has seen both paths.
-      serialize(base);
-      for (let i = 0; i < 5; i++) serialize(renameMarking(base, ids[i] ?? '', `w${i}`));
-      for (let i = 0; i < 2; i++) serialize(coldCopy(base));
-
-      const cold = Array.from({ length: 7 }, () => {
-        const fresh = coldCopy(base);
-        return timeOf(() => serialize(fresh));
-      });
-      // Each run edits another marking: the edited one is the only item not in the cache.
-      const warm = Array.from({ length: 15 }, (_, i) => {
-        const edited = renameMarking(base, ids[100 + i * 7] ?? '', `renamed ${i}`);
-        return timeOf(() => serialize(edited));
-      });
-      expectBelow(
-        median(warm),
-        median(cold) * 0.25,
-        'warm re-serialization vs 25% of cold',
-      );
-    },
-  );
 });

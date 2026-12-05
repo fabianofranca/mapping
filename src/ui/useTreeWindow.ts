@@ -139,8 +139,9 @@ function useFocusedRow(
   list: RefObject<HTMLUListElement | null>,
   active: boolean,
   measure: () => void,
-): string | null {
+): { readonly focused: string | null; readonly clear: () => void } {
   const [focused, setFocused] = useState<string | null>(null);
+  const clear = useRef(() => setFocused(null)).current;
   useLayoutEffect(() => {
     const el = list.current;
     if (!active || !el) {
@@ -165,7 +166,7 @@ function useFocusedRow(
       el.removeEventListener('focusout', onOut);
     };
   }, [list, active, measure]);
-  return focused;
+  return { focused, clear };
 }
 
 /**
@@ -209,9 +210,17 @@ export function useTreeWindow(
     };
   }, [list, windowed, measureNow]);
 
-  const focusedRaw = useFocusedRow(list, windowed, measureNow);
-  // A removed row sends no focusout: a key that is no longer in the list is not kept.
+  const { focused: focusedRaw, clear: clearFocused } = useFocusedRow(
+    list,
+    windowed,
+    measureNow,
+  );
+  // A removed row sends no focusout: a key that is no longer in the list is dropped, so it does not come back
+  // as focused when its ancestor opens again.
   const focusedKey = focusedRaw !== null && keys.includes(focusedRaw) ? focusedRaw : null;
+  useLayoutEffect(() => {
+    if (focusedRaw !== null && focusedKey === null) clearFocused();
+  }, [focusedRaw, focusedKey, clearFocused]);
 
   const measured = windowed && view.rowHeight > 0 && view.viewHeight > 0;
   let range = { start: 0, end: count };
