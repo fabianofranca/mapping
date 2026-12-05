@@ -17,6 +17,12 @@ a merge**: its numbers go into the notice and the merge request.
   expects no state.
 - **Process metrics**, reported and not scored: planned before proposing, drew before proposing, rounds (`plan_changes`
   calls), library reads, tool errors, proposals, duration and cost (when the client reports it).
+- **Design audit counts**, reported and never scored (`design` in `collect.json` and in the result): `collect` calls
+  `audit_container` with `proposal` on each container the proposal created and records `{ must, should, checks }`
+  summed over the containers of the pair; `report` sums them per library next to the process metrics and `compare`
+  shows the two measurements side by side, with "—" for one that predates the metric. A failed audit call counts
+  nothing and never stops `collect`; a pair with no proposal has `design: null`. The criteria, points, cases and
+  reviewer do not change.
 - **Wrong-component share** on the references drawn in the same library as the target: the share of regions whose type
   the build did not use. Above 20% it is flagged (the revisit criterion of the roadmap's image similarity search).
 
@@ -88,7 +94,7 @@ written with `--dry-run` carries `dryRun: true`.
 ## Where the results go
 
 - `results/run-<nn>-<label>.json` is committed: date, commit, MCP version, the two commands, per library and criterion
-  the score and the maximum, the scores per case, the process metrics, the wrong-component share and the cost. Logs,
+  the score and the maximum, the scores per case, the process metrics, the design audit counts per library, the wrong-component share and the cost. Logs,
   transcripts and images are not committed.
 - The table goes as a **comment on the stage issue being measured**. The drawings go to the `evidencias` branch at
   `<phase sub-issue>/<case>-<library>.png`, in one commit (`docs/FLOW.md`, "Bug evidence"), and the comment links them.

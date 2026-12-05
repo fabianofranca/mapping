@@ -545,6 +545,7 @@ describe('scripts/testing/ listed in the repository', () => {
     const files = readdirSync('scripts/testing').sort();
     expect(files).toEqual(
       [
+        'applied-project.mjs',
         'assinatura.mjs',
         'atspi-allow.py',
         'cloud-up.sh',

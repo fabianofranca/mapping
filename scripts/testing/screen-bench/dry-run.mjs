@@ -113,6 +113,18 @@ function standInTool(name, args) {
           { type: 'image', mimeType: 'image/png', data: STAND_IN_PNG },
         ],
       };
+    case 'audit_container':
+      return textResult({
+        ref: args.ref,
+        findings: [],
+        more: 0,
+        counts: {
+          must: 1,
+          should: 2,
+          checks: { 'contrast-low': 1, 'spacing-off-scale': 2 },
+        },
+        skipped: [],
+      });
     case 'list_components':
       return textResult({
         spec: { id: args.path ?? args.specId },

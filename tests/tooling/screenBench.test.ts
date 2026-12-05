@@ -480,6 +480,62 @@ describe('scores, totals and compare', () => {
     expect(drop.moved).toHaveLength(0);
   });
 
+  it('designTotals sums the audit counts of the containers, and is null with no answer', async () => {
+    const m = await metricsPromise;
+    expect(m.designTotals([])).toBeNull();
+    expect(m.designTotals([null, undefined])).toBeNull();
+    expect(
+      m.designTotals([
+        { must: 1, should: 2, checks: { 'contrast-low': 1, 'spacing-off-scale': 2 } },
+        null,
+        { must: 0, should: 1, checks: { 'spacing-off-scale': 1 } },
+      ]),
+    ).toEqual({
+      must: 1,
+      should: 3,
+      checks: { 'contrast-low': 1, 'spacing-off-scale': 3 },
+    });
+  });
+
+  it('designPerLibrary sums the cases of a library and skips the pairs with no audit', async () => {
+    const m = await metricsPromise;
+    const rows: Array<{
+      library: string;
+      design: { must: number; should: number; checks: Record<string, number> } | null;
+    }> = [
+      { library: 'ui', design: { must: 1, should: 1, checks: { a: 2 } } },
+      { library: 'ui', design: { must: 0, should: 2, checks: { a: 1, b: 1 } } },
+      { library: 'ui', design: null },
+      { library: 'blocks', design: null },
+    ];
+    expect(m.designPerLibrary(rows)).toEqual({
+      ui: { must: 1, should: 3, checks: { a: 3, b: 1 }, pairs: 2 },
+    });
+  });
+
+  it('compare carries the audit counts side by side, with — for a result that predates the metric', async () => {
+    const m = await metricsPromise;
+    const old = result(10, 10);
+    const next = {
+      ...result(10, 10),
+      design: { ui: { must: 2, should: 3, checks: {}, pairs: 5 } },
+    };
+    const c = m.compare(old, next);
+    expect(c.design).toEqual([
+      {
+        library: 'ui',
+        before: null,
+        after: { must: 2, should: 3, checks: {}, pairs: 5 },
+      },
+      { library: 'blocks', before: null, after: null },
+    ]);
+    const text = m.renderComparison(c);
+    expect(text).toContain('Design audit (findings summed over the proposals)');
+    expect(text).toContain('| ui | — | must 2, should 3 |');
+    expect(text).toContain('| blocks | — | — |');
+    expect(m.renderDesign(next.design, ['ui', 'blocks'])).toContain('| ui | 2 | 3 |');
+  });
+
   it('renders the table and the comparison as Markdown', async () => {
     const m = await metricsPromise;
     const table = m.renderTable(result(10, 12), rubric);
@@ -743,6 +799,7 @@ describe('bench.mjs --dry-run (the whole pipeline, no model and no built server)
     const collected = readJson(path.join(runDir(proposed), 'collect.json'));
     expect(collected.drawings.length).toBeGreaterThan(0);
     expect(collected.proposal.operations.length).toBeGreaterThan(0);
+    expect(collected.design).toMatchObject({ must: expect.any(Number) });
     expect(existsSync(path.join(runDir(proposed), collected.drawings[0].file))).toBe(
       true,
     );
@@ -763,13 +820,19 @@ describe('bench.mjs --dry-run (the whole pipeline, no model and no built server)
     const first = bench(['report'], ['--label', 'baseline']);
     expect(first.status, first.stderr).toBe(0);
     expect(first.stdout).toContain('| Criterion | ui | blocks |');
+    expect(first.stdout).toContain('Design audit');
+    expect(first.stdout).toContain('| Library | must | should |');
     const file = path.join(results, 'run-01-baseline.json');
     const result = readJson(file);
     expect(result.cases).toHaveLength(20);
     expect(result.dryRun).toBe(true);
     expect(Object.keys(result.libraries).sort()).toEqual(['blocks', 'ui']);
     expect(result.cost.totalUsd).toBeGreaterThan(0);
+    expect(result.design.ui.pairs).toBeGreaterThan(0);
+    expect(result.design.ui.must).toBeGreaterThan(0);
     for (const row of result.cases) {
+      if (row.outcome === 'proposed') expect(row.design).not.toBeNull();
+      else expect(row.design ?? null).toBeNull();
       expect(row.outcome).toMatch(/^(proposed|no-proposal|builder-error)$/);
       expect(row.process).toBeDefined();
     }
@@ -782,6 +845,7 @@ describe('bench.mjs --dry-run (the whole pipeline, no model and no built server)
     expect(compared.status, compared.stderr).toBe(0);
     expect(compared.stdout).toContain('Moved (+3 or more)');
     expect(compared.stdout).toContain('Dropped');
+    expect(compared.stdout).toContain('Design audit');
   });
 
   it('report refuses to write when a pair has no review', () => {

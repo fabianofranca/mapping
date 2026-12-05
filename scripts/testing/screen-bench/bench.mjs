@@ -544,6 +544,28 @@ async function drawProposal(ctx, pair, proposal) {
   return drawings;
 }
 
+/** The design audit of each container the proposal created (`audit_container` with `proposal`), summed. */
+async function auditProposal(ctx, pair, proposal) {
+  if (!proposal.ref || proposal.containers.length === 0) return null;
+  const counts = [];
+  await withServer(ctx, async (client) => {
+    for (const container of proposal.containers) {
+      try {
+        const answer = await client.call('audit_container', {
+          project: pair.project,
+          ref: container.ref,
+          proposal: proposal.ref,
+        });
+        const c = answer.data?.counts;
+        counts.push(answer.isError || !c ? null : c);
+      } catch {
+        counts.push(null);
+      }
+    }
+  });
+  return metrics.designTotals(counts);
+}
+
 async function collectPair(ctx, pair) {
   const file = path.join(pair.dir, 'collect.json');
   if (existsSync(file)) return;
@@ -554,6 +576,7 @@ async function collectPair(ctx, pair) {
   const proposal = metrics.lastProposal(calls);
   const operations = proposal ? operationsOf(ctx, proposal) : [];
   const drawings = proposal ? await drawProposal(ctx, pair, proposal) : [];
+  const design = proposal ? await auditProposal(ctx, pair, proposal) : null;
   writeJson(file, {
     case: pair.case.id,
     library: pair.library.id,
@@ -565,6 +588,7 @@ async function collectPair(ctx, pair) {
     builtTypes: metrics.typesOf(operations),
     overflow: metrics.overflowCount(proposal),
     drawings,
+    design,
     process: metrics.processMetrics(calls, {
       costUsd: run.costUsd,
       durationMs: run.durationMs,
@@ -810,6 +834,9 @@ async function report(ctx) {
       rubric,
     ),
     wrongComponent: metrics.wrongComponentShare(sameLibraryRefs),
+    design: metrics.designPerLibrary(
+      rows.map((r) => ({ library: r.pair.library.id, design: r.collected.design })),
+    ),
     cases: rows.map(({ pair, collected, reviewed, scores }) => ({
       case: pair.case.id,
       library: pair.library.id,
@@ -817,6 +844,7 @@ async function report(ctx) {
       scores,
       reasons: reviewed.reasons,
       overflow: collected.overflow,
+      design: collected.design ?? null,
       process: collected.process,
       proposal: collected.proposal && {
         title: collected.proposal.title,
@@ -837,6 +865,9 @@ async function report(ctx) {
   writeJson(file, result);
   console.log(`wrote ${path.relative(process.cwd(), file)}\n`);
   console.log(metrics.renderTable(result, rubric));
+  console.log(
+    `\nDesign audit (audit_container on each created container; sums, no score):\n\n${metrics.renderDesign(result.design, Object.keys(result.libraries))}`,
+  );
   console.log(
     `\nWrong-component share (references in the same library): ${JSON.stringify(result.wrongComponent)}`,
   );
