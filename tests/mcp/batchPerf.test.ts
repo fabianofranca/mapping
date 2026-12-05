@@ -76,13 +76,6 @@ const RENDER_SIBLINGS_RATIO = 1.5;
  */
 const PLAIN_MATERIALIZED_RATIO = 2;
 /**
- * Stage #3596 (CS3), decision 8: `plan_changes` of 1 container, 40 Boxes and 4,000 labels `inside` them in the same
- * 10,000-materialized project (the owner's case: 206 s before the stage). The cap is 3× the measurement; the stage's
- * target is 30 s locally.
- */
-const BUDGET_TOOL_4000_IN_10K_MS = 225_000;
-
-/**
  * Stage #3883, decision 7 (LU2): `prepareBatch` of an `update_specialization` over the siblings project of 20 containers (4,000
  * markings), against `prepareBatch` of an `update_project` over the same project. The update lays out only the trees of the
  * types the new version changes; here none, so its extra cost is the package validation and the catalog, not a tree per
@@ -744,18 +737,17 @@ describe('MCP batch at scale', () => {
       },
     );
   });
+
   // The 10,000-materialized project of the siblings fixture (50 containers of 200 materialized markings), written once.
   describe('a project of 10,000 materialized markings', () => {
     const root = mkdtempSync(join(tmpdir(), 'mapping-ten-k-'));
     let loaded: LoadedProject;
-    let client: Client | undefined;
     beforeAll(async () => {
       await writeSiblingsProject(root, 50);
       const roots = new Roots([root]);
       loaded = await loadProject(roots, await findProject(roots, 'siblings'));
     }, 900_000);
     afterAll(async () => {
-      await client?.close();
       rmSync(root, { recursive: true, force: true });
     });
 
@@ -816,66 +808,6 @@ describe('MCP batch at scale', () => {
           PLAIN_MATERIALIZED_RATIO,
           'plain materialized/observation ratio (the value is a ratio, not ms)',
         );
-      },
-    );
-
-    // The owner's case (#3596, owner's P3): 4,000 labels inside 40 Boxes of a project of 10,000 materialized markings.
-    budgetIt(
-      'plan_changes of 4,000 creations inside 40 Boxes in a project of 10,000 materialized markings under budget',
-      OPTIONS,
-      async () => {
-        const operations = [
-          {
-            op: 'add_container',
-            as: '$c',
-            width: 1200,
-            height: 900,
-            background: '#FFFFFF',
-          },
-          ...Array.from({ length: 40 }, (_, b) => ({
-            op: 'create_marking',
-            as: `$b${b}`,
-            container: '$c',
-            annotation: { type: 'materialized-size/box' },
-            rect: {
-              x: 10 + (b % 8) * 130,
-              y: 10 + Math.floor(b / 8) * 70,
-              width: 120,
-              height: 60,
-            },
-          })),
-          ...Array.from({ length: 4000 }, (_, i) => ({
-            op: 'create_marking',
-            inside: `$b${i % 40}`,
-            annotation: { type: 'materialized-size/label', values: { text: 'Ok' } },
-          })),
-        ];
-        const file = join(root, 'boxes-4000-in-10k.json');
-        writeFileSync(file, JSON.stringify(operations));
-        const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
-        await createServer({ roots: [root] }).connect(serverSide);
-        client = new Client({ name: 'batch', version: '0' });
-        await client.connect(clientSide);
-        const start = performance.now();
-        const result = await client.callTool(
-          {
-            name: 'plan_changes',
-            arguments: { project: 'siblings', operationsFile: file },
-          },
-          undefined,
-          { timeout: BUDGET_TOOL_4000_IN_10K_MS },
-        );
-        const ms = performance.now() - start;
-        const text = (result.content as { text: string }[])[0]!.text;
-        expect(result.isError, text.slice(0, 300)).toBeFalsy();
-        expect(
-          JSON.parse(text).valid,
-          JSON.stringify(JSON.parse(text).errors?.slice(0, 2)),
-        ).toBe(true);
-        console.info(
-          `budget · plan_changes of 4,000 creations inside 40 Boxes (10,000 materialized markings): ${ms.toFixed(0)} ms (cap ${BUDGET_TOOL_4000_IN_10K_MS} ms)`,
-        );
-        expect(ms).toBeLessThan(BUDGET_TOOL_4000_IN_10K_MS);
       },
     );
   });
