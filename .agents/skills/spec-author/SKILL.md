@@ -71,6 +71,43 @@ One layer per nature, not per code module. `id` in `[a-z0-9-]+` and unique; `nam
 - **`color` and `icon`** (`formatVersion` 31): use `color` for a value that is a color (`#RRGGBB`, a `$field` wherever the component expects a color) and `icon` for the choice of one icon of the library's set (a library with an `icons` file; the `icon` node reads it in `name`); never an `enum` that repeats the icon names or a `string` that holds a hex. An `icon` `default` is a name of the set.
 - **`appearance`** (`formatVersion` 31, top-level fields only): leave it out unless the origin says that a field is or is not part of the type's look. Without it `enum`, `number`, `color` and `icon` are linked in a style, and `string`, `date` and `table` are copied; `appearance: true` links a field, `false` copies it; a `ref` field and a `table` column refuse it.
 - **Example `styles`** (`formatVersion` 31, on a type): `[{ name, description?, values }]` taken from the origin's own named looks (a design system's button variants, a theme's presets), never invented; `values` holds only fields of the type (no `ref`), each valid for its field. Write the same looks in a "Styles" section of the type's `doc` (one line per style: its name and when to use it); this is a convention, not a format key.
+- **Worked example: a `Tag` with a look** (the complete package is `examples/libraries/type-styles/`; read it with `get_reference_file`). The origin names two looks of a status tag, a filled green one with a check and an outlined amber one with a bell. The type declares the look as fields and says what is linked and what is copied, then offers the looks as example styles:
+
+  ```json
+  {
+    "id": "tag",
+    "name": "Tag",
+    "component": "components/tag.json",
+    "doc": "docs/tag.md",
+    "fields": [
+      { "key": "label", "type": "string", "default": "Tag" },
+      {
+        "key": "variant",
+        "type": "enum",
+        "options": ["solid", "outline"],
+        "default": "solid"
+      },
+      { "key": "color", "type": "color", "default": "#2563EB" },
+      { "key": "icon", "type": "icon", "default": "dot" },
+      { "key": "notes", "type": "string", "appearance": true, "codeOnly": true }
+    ],
+    "styles": [
+      {
+        "name": "Success",
+        "description": "A finished or healthy state.",
+        "values": { "variant": "solid", "color": "#15803D", "icon": "check" }
+      },
+      {
+        "name": "Warning",
+        "description": "Needs attention.",
+        "values": { "variant": "outline", "color": "#B45309", "icon": "bell" }
+      }
+    ]
+  }
+  ```
+
+  `variant`, `color` and `icon` are linked with no key (the field type decides); `label` is a `string`, so it is copied and each tag keeps its own text; `notes` is a `string` that `appearance: true` links. The component reads `color`, `icon` and `variant` (and, if the look should show it, `{ "$field": "$style.name" }`), and the type's document gets a "Styles" section with one line per style. Bump the specialization to `formatVersion` 31, and run `validate_library`: it must give no error and no warning.
+
 - `default` must be valid for the type and, in `enum`, be in `options`. It does not exist for `table` or `ref`.
 - `table`: columns `string`, `number`, `date`, `enum` and, from 7 on, `ref` (with `accepts`); `table` inside `table` does not exist. With `tags`, each row becomes a reference target and `rowLabel` (a `string` column) is required.
 - `options` of `enum`: unique strings, in the domain's values (the code's values go in `code.values`; those of the external origin, in `sources[].values`).

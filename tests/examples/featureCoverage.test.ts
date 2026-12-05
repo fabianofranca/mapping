@@ -82,15 +82,6 @@ const MISSING_TODAY: string[] = [
   // this stage (#3634 makes them adopt it and removes this entry). Covered by tests/fixtures/screen-libraries/ui/,
   // tests/model/specUsage.test.ts and script R81.
   'spec:layers[].annotationTypes[].usage',
-  // `color` and `icon` fields and columns, `appearance` on a field and `styles` on a type (formatVersion 31, stage
-  // #4147, TS1; decision 9): no distributed library or example adopts them in this stage (TS9 makes them adopt them
-  // and removes these entries). Covered by tests/model/specStyles.test.ts and tests/fixtures/ (TS1).
-  'spec:layers[].annotationTypes[].fields[].appearance',
-  'spec:layers[].annotationTypes[].fields[].columns[].type=color',
-  'spec:layers[].annotationTypes[].fields[].columns[].type=icon',
-  'spec:layers[].annotationTypes[].fields[].type=color',
-  'spec:layers[].annotationTypes[].fields[].type=icon',
-  'spec:layers[].annotationTypes[].styles',
   // `drawingMode` on a `component` node (component formatVersion 4, stage #3438, PM1; decision 14): no example package
   // adopts it in this stage (each one needs its `examples/README.md` section, held by #1905). Covered by
   // tests/model/components/drawingMode*.test.ts, tests/model/libraryDrawingModePin.test.ts, from PM2 by

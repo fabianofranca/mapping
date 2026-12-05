@@ -51,3 +51,7 @@ New pieces, built only from `src/ui/controls/` and the tokens (`src/theme/styleW
 - **Icons tab** (`IconPacksPane`): "New pack name" with the import button (needs a name), the converter's errors per file in a `notice-error` list, and one card per pack: name `TextField`, id, "Add SVG files…", Delete pack, and the pack's icons as `<pack>:<name>` rows each with a Remove `IconButton` (disabled for the last icon).
 
 Each needs a guide entry (anatomy, states) and a preview.
+
+### Phase TS9 (the guide, the example and the script)
+
+No design-system impact: the phase is docs, an example library and a test script only (no component, token or screen).
