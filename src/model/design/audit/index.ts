@@ -38,7 +38,7 @@ export * from './scope';
 export * from './accessibility';
 
 /** The accessibility checks run through the adapter, not through a runner. */
-const ACCESSIBILITY_CHECKS: ReadonlySet<string> = new Set([
+export const ACCESSIBILITY_CHECKS: ReadonlySet<string> = new Set([
   'touch-target-small',
   'touch-target-overlap',
   'accessible-label-missing',

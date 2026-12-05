@@ -141,3 +141,48 @@ describe('audit views: touch-target-small with the WCAG 2.5.8 spacing (stage #19
     );
   });
 });
+
+describe('audit views: rule and severity on the touch warnings (stage #3587, decision 22)', () => {
+  const refs = {
+    ref: (kind: string, id: string) => `mapping://p/${kind}/${id}`,
+    markingName: (id: string) => id,
+  } as unknown as Refs;
+  const overlapFinding = {
+    code: 'touch-target-overlap',
+    annotationId: 'a1',
+    markingId: 'm1',
+    other: { annotationId: 'a2', markingId: 'm2' },
+    overlap: { width: 4, height: 48 },
+    overlapPx: { width: 4, height: 48 },
+    density: 1,
+  } as unknown as AuditFinding;
+
+  it.each([
+    ['touch-target-small', finding(36)],
+    ['touch-target-overlap', overlapFinding],
+  ])('the %s warning carries the rule and the severity of the touch rule', (code, f) => {
+    const warning = auditWarning(refs, f);
+    expect(warning.code).toBe(code);
+    expect(warning.rule).toBe('layout.touch-target');
+    expect(warning.severity).toBe('must');
+  });
+
+  it('no other key changes: the warning is the audit entry plus the marking, the message, the rule and the severity', () => {
+    for (const f of [finding(36), overlapFinding]) {
+      const [view] = auditView(refs, [f]);
+      const { rule, severity, marking, message, ...rest } = auditWarning(refs, f);
+      expect(rest).toEqual(view);
+      expect([rule, severity]).toEqual(['layout.touch-target', 'must']);
+      expect(marking).toBe('mapping://p/m/m1');
+      expect(typeof message).toBe('string');
+    }
+  });
+
+  it('the audit of get_marking and get_annotation does not carry them', () => {
+    for (const f of [finding(36), overlapFinding]) {
+      const [view] = auditView(refs, [f]);
+      expect(view).not.toHaveProperty('rule');
+      expect(view).not.toHaveProperty('severity');
+    }
+  });
+});

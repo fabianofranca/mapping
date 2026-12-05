@@ -520,6 +520,16 @@ Applies to every image that enters through the app (file, camera, paste, drag an
   pending #3596 and #4018) measures 6.7 to 7.0× (~1.4 s and ~9.1 to 9.7 s): half of the node's time is the free-spot search among the siblings
   inside the parent's slot (`componentRect`, `nearestFreeSpotIn`) and half the structure settle of the Box's tree
   (`addComponentMarking`), both in `src/model/` and the same core as #3596.
+- **The design audit in a batch** (stage #3587, DA6): `plan_changes`, `propose_changes` and `revise_proposal` audit, after the
+  batch, only the containers that hold a marking it created, changed or deleted and those it changed itself
+  (`changedContainers`, `mcp/drawingProof.ts`), with the nine design checks in the effective drawing mode, on the drawings
+  that `batchAudits` already built for the accessibility audit and the drawing proof (the batch draws each project once and
+  computes the changed markings once). The project before the batch is audited only for a container whose audit after has a
+  finding, so a batch that touches no component instance audits nothing. Each audit is memoized per project object and
+  container, and `checkpoint(signal)` runs between containers. Every check is linear or `n log n` in the markings of its
+  container (sibling sets from `projectIndex`, sorted once; no pairwise comparison). The existing budgets pass with their caps
+  unchanged; `tests/mcp/batchPerf.test.ts` adds the growth of the plan of a batch that fills one container (250 → 1,000
+  instances, ratio below 6) and a cap for `audit_container` on 1,000 instances (the time measured in the cloud × 3).
 - **Index and derived state** (`model/projectIndex.ts`, `store/derived.ts`): `projectIndex(p)` is memoized in a
   `WeakMap<Project, ProjectIndex>` (it works in Node), so `issues`, `refs`, `hierarchy` and the listing use maps by id instead of
   `find`/`filter` in loops. The index also keeps the root of each container, marking and annotation by position (`containerRoots`, `markingRoots`, `annotationRoots`), and `perspectiveView` reads those arrays instead of hashing each id and reading each annotation (stage #2674). `derived.ts` separates what depends on the **project and the UI** from what depends on the **viewport**: pan and zoom only

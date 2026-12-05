@@ -3,6 +3,7 @@ import {
   type DesignFinding,
   type DesignSkip,
 } from '../src/model/design/audit';
+import { MUST_SHOULD_SENTENCE } from '../src/model/design/guideText';
 import type { DrawingModeMap } from '../src/model';
 import type { Refs } from './items';
 
@@ -95,3 +96,56 @@ export function countsView(findings: readonly DesignFinding[]): Json {
     checks,
   };
 }
+
+/** A finding of the plan's `design` key, with the container it is about and that container's effective drawing mode. */
+export interface NewFinding {
+  readonly containerId: string;
+  readonly effective: Readonly<Record<string, string>>;
+  readonly finding: DesignFinding;
+}
+
+/** The items the plan's `design` key lists (stage #3587, decision 20). */
+export const DESIGN_ITEMS = 5;
+
+/** What the plan's `design` key counts besides the new findings themselves. */
+export interface DesignTotals {
+  /** The findings the audited containers already had before the batch (not listed). */
+  readonly existing: number;
+  /** The references of the containers with a new finding. */
+  readonly containers: readonly string[];
+  /** The skip entries of the audited containers (a container with no instance has none to count). */
+  readonly skipped: number;
+}
+
+/**
+ * The `design` key of `plan_changes`, `propose_changes` and `revise_proposal` (stage #3587, decision 20): the counts of
+ * the new findings (`must`, `should` and per check), the first `DESIGN_ITEMS` in the order they come in (the shape of
+ * `audit_container`), what was left out, the findings the containers already had, the containers with a new one, the
+ * skips and the hint. `fresh` is already in the order of decision 6.
+ */
+export function designView(
+  refs: Refs,
+  fresh: readonly NewFinding[],
+  totals: DesignTotals,
+): Json {
+  const counts = countsView(fresh.map((n) => n.finding));
+  const items = fresh.slice(0, DESIGN_ITEMS);
+  return {
+    must: counts.must,
+    should: counts.should,
+    checks: counts.checks,
+    items: items.map((n) => findingView(refs, undefined, n.effective, n.finding)),
+    more: fresh.length - items.length,
+    existing: totals.existing,
+    containers: totals.containers,
+    skipped: totals.skipped,
+    hint: `${MUST_SHOULD_SENTENCE} \`audit_container\` gives the full list and what was skipped.`,
+  };
+}
+
+/**
+ * What the descriptions of `plan_changes`, `propose_changes` and `revise_proposal` say about the `design` key (stage
+ * #3587, decision 20): one text, so the three cannot differ.
+ */
+export const DESIGN_KEY_TEXT =
+  'The top-level `design` key lists the NEW design findings of the containers the batch changed (`must`, `should` and `checks` count them; `items` shows the first 5, `must` first, in the shape of audit_container; `more` counts the rest; `existing` counts the findings those containers already had, which are not repeated even when the batch made one worse (same markings, same rule) or the proposal being revised brought it; `containers` names where the new ones are): it never blocks, it is absent when the batch brings none, and audit_container gives the full list and what was skipped. `warnings` carries the same entries as before, and the two touch codes (`touch-target-small`, `touch-target-overlap`) also say their `rule` and `severity`.';
