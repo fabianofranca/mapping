@@ -43,6 +43,8 @@ const OPTIONS = { ...GROWTH_OPTIONS, timeout: 300_000 };
  * machine; BL1's CI took 364 ms), so the cap keeps its headroom.
  */
 const BUDGET_1000_MS = 1000;
+/** Stage #4074 (MP2), decision 13: 3× the phase's measurement of a warm `list_projects` on 10,000 markings (~60 ms; see the test). */
+const WARM_LIST_PROJECTS_MS = 180;
 const BUDGET_TOOL_1000_MS = 2000;
 /**
  * `plan_changes` of 5,000 creations by `operationsFile` (AR3, decision 12): BL1's CI took 2.3 s. Back at 5,000 ms (PC1 of
@@ -1079,6 +1081,50 @@ describe('MCP batch at scale', () => {
           `growth · library update vs plain batch: update ${median(updateTimes).toFixed(0)} ms · plain ${median(plainTimes).toFixed(0)} ms · ratio ${ratio.toFixed(2)}× (cap ${UPDATE_VS_PLAIN_RATIO}×)`,
         );
         expect(ratio, 'ratio update / plain').toBeLessThan(UPDATE_VS_PLAIN_RATIO);
+      },
+    );
+  });
+
+  describe('the parse cache', () => {
+    const roots: string[] = [];
+    afterAll(() => {
+      for (const root of roots) rmSync(root, { recursive: true, force: true });
+    });
+
+    // Stage #4074, decision 13 (MP2): a warm `list_projects` over the 10,000-marking `buildLargeProject` written to disk. The
+    // parse, the validation and the hash are cached by text, so the call only reads the file and compares it. MP2's
+    // measurement (median of 7 calls, 3 runs): 37 to 65 ms warm (~60 ms) against 350 to 500 ms for the first call; cap = 3× the
+    // measurement = 180 ms.
+    budgetIt(
+      'a warm list_projects on 10,000 markings stays under the cap',
+      OPTIONS,
+      async () => {
+        const root = mkdtempSync(join(tmpdir(), 'mapping-warm-'));
+        roots.push(root);
+        mkdirSync(join(root, 'grande'));
+        writeFileSync(
+          join(root, 'grande', 'mapping.json'),
+          serialize(buildLargeProject({ images: 400 })),
+        );
+        const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+        await createServer({ roots: [root] }).connect(serverSide);
+        const client = new Client({ name: 'test', version: '0' });
+        await client.connect(clientSide);
+        const call = async (): Promise<number> => {
+          const start = performance.now();
+          const reply = await client.callTool({ name: 'list_projects', arguments: {} });
+          const ms = performance.now() - start;
+          expect(reply.isError).not.toBe(true);
+          return ms;
+        };
+        const cold = await call();
+        const times: number[] = [];
+        for (let i = 0; i < 7; i++) times.push(await call());
+        console.info(
+          `budget · warm list_projects on 10,000 markings: ${median(times).toFixed(0)} ms, cold ${cold.toFixed(0)} ms (cap ${WARM_LIST_PROJECTS_MS} ms)`,
+        );
+        expect(median(times)).toBeLessThan(WARM_LIST_PROJECTS_MS);
+        await client.close();
       },
     );
   });

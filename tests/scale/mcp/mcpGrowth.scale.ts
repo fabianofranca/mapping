@@ -18,7 +18,9 @@ import { GROWTH_OPTIONS, expectLinearGrowthAsync } from '../../support/growth';
 
 // MCP read tools in process (createServer + InMemoryTransport) over the scale project written
 // to a temporary folder (#881): the same call with 1,250 and 5,000 markings, ratio < 6×. The server reads the
-// project from disk on every call; that is the cost of a call on a large project.
+// project's files from disk on every call, but parses and validates them only when their text changed (stage #4074, MP2: the
+// parse cache is keyed by equal text), so these calls measure the warm path: the read, the text comparison and the call's own work
+// are what grow with the project.
 const PROJECT = 'scale';
 const roots: string[] = [];
 const clients: Client[] = [];
