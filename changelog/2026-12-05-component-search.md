@@ -1,4 +1,4 @@
-# Component search and catalog sheet — [Não lançado] (épico `epic/component-search`, PR #4049, MCP 0.102.0, schema v29 unchanged, specialization `formatVersion` 30, component `formatVersion` 4 unchanged)
+# Component search and catalog sheet — 2026-12-05 (épico `epic/component-search`, PR #4049, MCP 0.102.0, schema v29 unchanged, specialization `formatVersion` 30, component `formatVersion` 4 unchanged)
 
 ## Adicionado
 
