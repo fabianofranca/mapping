@@ -240,3 +240,127 @@ test('a plain tap keeps the page, zoom and selection; a commit without them fall
   await page.getByRole('button', { name: 'Back to the project' }).click();
   await expect(page.locator('[data-history-view]')).toHaveCount(0);
 });
+
+// Stage #3229, GR3: "Restore this version" from the History view. One click writes the restore
+// proposal and opens its review at Both; applying every change brings the project back to the commit.
+test('restores an older commit: the review opens at Both, accept all and apply bring the disk back', async ({
+  page,
+}) => {
+  await openHistory(page);
+  const before = JSON.parse(await diskMapping(page)) as { revision: number };
+  await row(page, 'First version').locator('[data-history-key]').click();
+  await expect(view(page)).toHaveAttribute('data-history-view', 'snapshot');
+  const bar = page.locator('[data-history-bar]');
+  await expect(bar).toHaveAttribute('data-history-restore', 'idle');
+  await bar.getByRole('button', { name: 'Restore this version' }).click();
+
+  // The History view closes and the open project's review opens on the new proposal, at Both.
+  await expect(page.locator('[data-history-view]')).toHaveCount(0);
+  await expect(page.locator('[data-review-view]')).toHaveAttribute(
+    'data-review-view',
+    'both',
+  );
+  await expect(page.locator('.review-bar-title').first()).toContainText('Restore');
+  // Nothing was written to the project before the person applies.
+  expect(await diskMapping(page)).toContain('Gate 2');
+
+  await page
+    .getByRole('button', { name: /^Accept all changes/ })
+    .first()
+    .click();
+  await page
+    .getByRole('button', { name: /^Apply accepted/ })
+    .first()
+    .click();
+  await expect(page.getByText(/change\(s\) applied/).first()).toBeVisible();
+
+  // The disk holds the commit's content, in one write.
+  await expect
+    .poll(async () => {
+      const disk = await diskMapping(page);
+      return (
+        disk.includes('"Door"') &&
+        disk.includes('"Handle"') &&
+        !disk.includes('Banner') &&
+        !disk.includes('Gate')
+      );
+    })
+    .toBe(true);
+  const after = JSON.parse(await diskMapping(page)) as { revision: number };
+  expect(after.revision).toBeGreaterThan(before.revision);
+});
+
+test('restoring a comparison takes its Before side; Uncommitted changes restores HEAD', async ({
+  page,
+}) => {
+  await openHistory(page);
+  await page.locator('[data-history-key="working"]').click();
+  await expect(view(page)).toHaveAttribute('data-history-view', 'compare');
+  // The comparison is HEAD → Uncommitted changes: the button names HEAD's hash.
+  const restore = page.locator('[data-history-bar]').getByRole('button', {
+    name: /^Restore [0-9a-f]{7}$/,
+  });
+  await expect(restore).toBeVisible();
+  await restore.click();
+  await expect(page.locator('[data-history-view]')).toHaveCount(0);
+  await expect(page.locator('[data-review-view]')).toHaveAttribute(
+    'data-review-view',
+    'both',
+  );
+  // Discarding the uncommitted rename goes through the review: "Gate 2" is one of its changes.
+  await expect(page.getByText('Gate 2').first()).toBeVisible();
+});
+
+test('the row menu restores a commit, and Uncommitted changes has no restore', async ({
+  page,
+}) => {
+  await openHistory(page);
+  await expect(
+    page.locator('[data-history-key="working"]').locator('xpath=ancestor::li'),
+  ).not.toContainText('Restore');
+  await row(page, 'First version')
+    .getByRole('button', { name: /^Actions for/ })
+    .click();
+  await page.getByRole('menuitem', { name: 'Restore this version' }).click();
+  await expect(page.locator('[data-review-view]')).toHaveAttribute(
+    'data-review-view',
+    'both',
+  );
+  await expect(page.locator('.review-bar-title').first()).toContainText('Restore');
+});
+
+test('restoring HEAD from a clean project says it is the same, with no review', async ({
+  page,
+}) => {
+  await openHistory(page);
+  // The project has an uncommitted rename, so restore the newest commit and apply it; restoring
+  // the same commit again then finds nothing to change.
+  await row(page, 'Add banner').locator('[data-history-key]').click();
+  await page
+    .locator('[data-history-bar]')
+    .getByRole('button', { name: 'Restore this version' })
+    .click();
+  await page
+    .getByRole('button', { name: /^Accept all changes/ })
+    .first()
+    .click();
+  await page
+    .getByRole('button', { name: /^Apply accepted/ })
+    .first()
+    .click();
+  await expect(page.getByText(/change\(s\) applied/).first()).toBeVisible();
+  await page
+    .getByRole('button', { name: /^Exit review/ })
+    .first()
+    .click();
+
+  await page.locator('[data-strip-window="history"]').click();
+  await row(page, 'Add banner').locator('[data-history-key]').click();
+  const bar = page.locator('[data-history-bar]');
+  await bar.getByRole('button', { name: 'Restore this version' }).click();
+  await expect(bar).toHaveAttribute('data-history-restore', 'same');
+  await expect(bar.getByRole('status')).toHaveText(
+    'This version is the same as the project.',
+  );
+  await expect(page.locator('[data-review-view]')).toHaveCount(0);
+});

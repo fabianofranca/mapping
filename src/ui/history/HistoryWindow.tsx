@@ -1,9 +1,19 @@
 import { useEffect } from 'preact/hooks';
+import { openProject } from '../../app/controller';
+import {
+  historyView,
+  restoreBlockedBy,
+  restoreFromHistory,
+  restoreSourceOfEntry,
+  restoreStatus,
+} from '../../app/historyView';
 import { t } from '../../i18n';
 import type { GitHistory, HistorySelection } from '../../store/gitHistory';
+import type { HistoryEntry } from '../../storage/git/history';
 import { Button } from '../controls';
-import { CommitRow, UncommittedRow } from './CommitRow';
+import { CommitRow, UncommittedRow, type RowRestore } from './CommitRow';
 import { ConnectRepository } from './ConnectRepository';
+import { RestoreStatusLine } from './HistoryBar';
 import { commitSummary } from './commitSummary';
 
 // The History window (stage #3219, GH4, decisions 4, 10, 11 and 14): the commits that changed the
@@ -20,7 +30,26 @@ function isSelected(selection: HistorySelection, key: string): boolean {
   return selection.kind === 'changes' && selection.key === key;
 }
 
+/**
+ * The row menu's restore, for the open project (not a History view's own read-only session): `null`
+ * for a row with nothing to restore. A restore while no History view is open says how it went in
+ * this window, since the History bar is not there.
+ */
+function rowRestoreOf(
+  history: GitHistory,
+): (entry: HistoryEntry) => RowRestore | undefined {
+  const base = openProject.value;
+  const repo = history.repo();
+  const blockedBy = base ? restoreBlockedBy(base) : 'read-only';
+  return (entry) => {
+    const source = restoreSourceOfEntry(entry);
+    if (!base || !repo || !source) return undefined;
+    return { blockedBy, onRestore: () => void restoreFromHistory(base, repo, source) };
+  };
+}
+
 function HistoryRows({ history }: { readonly history: GitHistory }) {
+  const restoreOf = rowRestoreOf(history);
   const rows = history.rows.value;
   const summaries = history.summaries.value;
   const selection = history.selection.value;
@@ -50,6 +79,7 @@ function HistoryRows({ history }: { readonly history: GitHistory }) {
             selected={isSelected(selection, entry.hash)}
             onSelect={(additive) => history.select(entry.hash, additive)}
             onChanges={() => history.selectChanges(entry.hash)}
+            restore={restoreOf(entry)}
           />
         ))}
       </ul>
@@ -79,6 +109,11 @@ export function HistoryWindow({ history }: { readonly history: GitHistory }) {
       class="history-window"
       data-history-commits={ready ? history.rows.value.length : 0}
     >
+      {ready && historyView.value === null && restoreStatus.value.status !== 'idle' && (
+        <p class="history-note">
+          <RestoreStatusLine status={restoreStatus.value} attr />
+        </p>
+      )}
       {ready ? (
         <HistoryRows history={history} />
       ) : (
