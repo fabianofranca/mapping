@@ -292,7 +292,7 @@ const SCALES: Readonly<Record<string, TokenValue>> = {
   /** Side of the square stage of the photo crop in the profile form. */
   'size-photo-crop': '176px',
   /** Height the profile dialog uses besides the crop stage: in a short window the stage shrinks so Save and Cancel stay inside (stage #4146, CL1). */
-  'size-photo-crop-reserve': '584px',
+  'size-photo-crop-reserve': '604px',
   /** Thread pin on the canvas (screen px): height, side padding, state glyph and gap between the glyph and the label. The width is estimated: `size-cv-pin-char` per label letter. */
   'size-cv-pin-height': '20px',
   'size-cv-pin-pad': '8px',

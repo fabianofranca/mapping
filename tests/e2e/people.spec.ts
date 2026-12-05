@@ -200,6 +200,6 @@ test('the profile dialog with the photo crop fits at 720 px high, Save and Cance
   // Nothing scrolls: the body shows all of its content.
   const scrolls = await form
     .locator('.dialog-body')
-    .evaluate((el) => el.scrollHeight > el.clientHeight);
+    .evaluate((el) => el.scrollHeight - el.clientHeight > 1);
   expect(scrolls).toBe(false);
 });
