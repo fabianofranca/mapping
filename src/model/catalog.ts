@@ -14,7 +14,13 @@ import { type FrameNode, baseNode, translate } from './components/scene';
 import { renderOrder } from './components/screen';
 import { addSampleBlocks, structureContent } from './catalogStructure';
 import { fitComponentSize, followedAxes, resolveSizing } from './components/sizing';
-import { createTokenTables, tokenAxes, tokenKind, MODE_AXIS } from './components/tokens';
+import {
+  createTokenTables,
+  tokenAxes,
+  tokenKind,
+  MODE_AXIS,
+  type TokenSelection,
+} from './components/tokens';
 import type { Size } from './geometry';
 import { type LibraryFile, type LibraryReport, validateLibrary } from './library';
 import {
@@ -619,7 +625,7 @@ export function hugAxes(component: ComponentFile, values: FieldValues = {}): Axe
 export function entryHugAxes(
   entry: CatalogEntry,
   values: FieldValues,
-  mode?: string,
+  mode?: CatalogMode,
 ): Axes {
   if (entry.component === null) return { width: false, height: false };
   return hugAxes(componentInMode(entry.component, mode), {
@@ -642,7 +648,7 @@ export function fittedSize(
     readonly base?: Size;
     readonly auto?: Partial<Axes>;
     /** The library's drawing mode (absent = its default); the tokens can change the content's size. */
-    readonly mode?: string;
+    readonly mode?: CatalogMode;
   } = {},
 ): Size {
   if (entry.component === null) return { width: 1, height: 1 };
@@ -692,7 +698,7 @@ const surfaceTables = new WeakMap<Catalog, ReturnType<typeof createTokenTables>>
  */
 export function catalogSurface(
   catalog: Catalog,
-  mode: string | undefined,
+  mode: CatalogMode | undefined,
 ): string | undefined {
   const tokens = catalog.library?.tokens;
   if (tokens === undefined) return undefined;
@@ -701,7 +707,7 @@ export function catalogSurface(
     tables = createTokenTables(tokens, {});
     surfaceTables.set(catalog, tables);
   }
-  const table = tables.get(mode === undefined ? undefined : { [MODE_AXIS]: mode });
+  const table = tables.get(selectionOfMode(mode));
   for (const name of ['surface', 'background']) {
     const value = table[name];
     if (typeof value !== 'string') continue;
@@ -712,24 +718,45 @@ export function catalogSurface(
   return undefined;
 }
 
+/**
+ * The drawing mode the Catalog's functions take: an entry of the `mode` axis (a string, as the app passes it) or
+ * a selection `{ <axis>: <entry> }` over any token axis of the library (decision 19 of stage #3588).
+ */
+export type CatalogMode = string | TokenSelection;
+
+/** The token selection a drawing mode stands for; `undefined` = the default entry of every axis. */
+function selectionOfMode(mode: CatalogMode | undefined): TokenSelection | undefined {
+  return typeof mode === 'string' ? { [MODE_AXIS]: mode } : mode;
+}
+
+/** A key of a selection, the same whatever the order of its axes. */
+function selectionKeyOf(selection: TokenSelection): string {
+  return Object.entries(selection)
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([axis, entry]) => `${axis}\0${entry}`)
+    .join('\n');
+}
+
 const modeComponents = new WeakMap<ComponentFile, Map<string, ComponentFile>>();
 
-/** The component with the tokens of `mode`; the same object while the mode is the same. */
+/** The component with the tokens of `mode`; the same object while the selection is the same. */
 function componentInMode(
   component: ComponentFile,
-  mode: string | undefined,
+  mode: CatalogMode | undefined,
 ): ComponentFile {
   const tables = component.tokenTables;
-  if (mode === undefined || tables === undefined) return component;
+  const selection = selectionOfMode(mode);
+  if (selection === undefined || tables === undefined) return component;
   let byMode = modeComponents.get(component);
   if (byMode === undefined) {
     byMode = new Map();
     modeComponents.set(component, byMode);
   }
-  let themed = byMode.get(mode);
+  const key = selectionKeyOf(selection);
+  let themed = byMode.get(key);
   if (themed === undefined) {
-    themed = { ...component, resolvedTokens: tables.get({ [MODE_AXIS]: mode }) };
-    byMode.set(mode, themed);
+    themed = { ...component, resolvedTokens: tables.get(selection) };
+    byMode.set(key, themed);
   }
   return themed;
 }
@@ -745,7 +772,7 @@ export function drawEntry(
   values: FieldValues,
   measure: TextMeasurer,
   size?: Size,
-  mode?: string,
+  mode?: CatalogMode,
   options: { readonly structure?: boolean } = {},
 ): CatalogDrawing | null {
   if (entry.component === null) return null;
@@ -779,7 +806,7 @@ export function exampleDrawing(
   example: CatalogExample | undefined,
   measure: TextMeasurer,
   size?: Size,
-  mode?: string,
+  mode?: CatalogMode,
 ): CatalogDrawing | null {
   try {
     if (example === undefined) {
@@ -812,7 +839,7 @@ function systemDrawing(
   catalog: Catalog,
   example: CatalogExample,
   measure: TextMeasurer,
-  mode?: string,
+  mode?: CatalogMode,
 ): CatalogDrawing | null {
   const origin = catalog.library?.origins.find((o) => o.system === example.system);
   if (catalog.library === null || origin === undefined || example.json === undefined) {

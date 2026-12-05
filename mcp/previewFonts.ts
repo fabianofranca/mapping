@@ -76,7 +76,7 @@ interface ReadFont {
 }
 
 async function readFont(
-  spec: ProjectSpecialization,
+  spec: FontLibrary,
   entry: NonNullable<NonNullable<ProjectSpecialization['spec']>['fonts']>[number],
   read: FontReader,
   warnings: string[],
@@ -116,9 +116,24 @@ export async function buildPreviewFonts(
   read: FontReader,
   brought: readonly ProjectSpecialization[] = [],
 ): Promise<PreviewFonts> {
+  return buildLibraryFonts(project.specializations, read, brought);
+}
+
+/** The library a font book is read for: where its file is (the base of its `fonts` paths) and its specialization. */
+export type FontLibrary = Pick<ProjectSpecialization, 'id' | 'file' | 'spec'>;
+
+/**
+ * `buildPreviewFonts` over any list of libraries, not only a project's: `render_catalog` reads the fonts of one
+ * package folder (`file` is the specialization's path inside it) with no project at all.
+ */
+export async function buildLibraryFonts(
+  libraries: readonly FontLibrary[],
+  read: FontReader,
+  brought: readonly FontLibrary[] = [],
+): Promise<PreviewFonts> {
   const warnings: string[] = [];
   const files: ReadFont[] = [];
-  for (const spec of project.specializations) {
+  for (const spec of libraries) {
     const warn = brought.some((b) => b.id === spec.id);
     for (const entry of spec.spec?.fonts ?? []) {
       const got = await readFont(spec, entry, read, warnings, warn);

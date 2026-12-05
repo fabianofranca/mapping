@@ -131,7 +131,7 @@ The full round (R0 to R90) runs in **simultaneous sessions, one per block of the
 | 2     | R0, section 6, R25, R52, R68 and R79                                                                 | 176   |
 | 3     | R0, section 6, R12, R15, R31, R40, R44, R45, R55, R78 and R77                                        | 198   |
 | 4     | R0, section 6, R4, R6.8a to R6.11, R9, R10, R13, R16, R22, R24, R43, R49, R54 and visual pass        | 195   |
-| 5     | R0, section 6, R17, R21, R23, R29, R46, R51, R53, R75 and R87                                        | 182   |
+| 5     | R0, section 6, R17, R21, R23, R29, R46, R51, R53, R75, R81 and R87                                   | 182   |
 | 6     | R0, section 6, R11, R18, R32, R37, R38, R39, R42, R48, R50, R57, R60 and R84                         | 210   |
 | 7     | R0, section 6, R19, R20, R28, R30, R41, R47, R65, R88 and R90                                        | 196   |
 | 8     | R0, section 6, R58, R66, R64, R69, R70, R71, R72, R62, R59, R73, R63, R67, R76, R86 and R89          | 201   |
@@ -173,9 +173,9 @@ The body (chains, group mode and retests together): `node scripts/testing/cloud.
 
 **Grouped ✅.** In the steps table, consecutive steps of the same script that passed **without a note** become a one-line **range** (`R11.1 to R11.10 | | ✅ |`). ❌, "not executed" and steps with a note get their own line; the range restarts after them. In the directed round by findings, the range only joins steps of the same originating finding. The **Summary** keeps counting by step: ten steps in a range are ten ✅.
 
-**Real time.** Mark the start and end of each script and of the visual pass (`visual`) with `mark(apoioDir, '<script>', 'start' | 'end')` (also `cloud.mjs mark`); `cloud-up.sh` already marks `ambiente`, and section 6 is `secao6`. The **Time per script** comes from `apoio/tempos.log`: `node scripts/testing/cloud.mjs tempos <apoio>` (duration per name, total of `run` and of checks): **copy the output and the warnings** (a name without a pair is "time not measured") into the header. Without the file, write "time not measured" — **never estimate**.
+**Real time.** The context hook records each batch: it writes `start`/`end` to `apoio/tempos.log` around each batch subagent, under the script's name (`R<n>`, `secao6`, `visual`), from the `Batch:` and `Working folder:` lines of the briefing. The main session does not mark by hand; `cloud-up.sh` still marks `ambiente`. The **Time per script** comes from `apoio/tempos.log`: `node scripts/testing/cloud.mjs tempos <apoio>` (duration per name, total of `run` and of checks): **copy the output and the warnings** (a name without a pair is "time not measured") into the header. Without the file, write "time not measured" — **never estimate**.
 
-**Assembly without reading.** Append each `apoio/relato-<batch>.md` to `relato.md` with `cat >>`, without opening it, after each script; the totals and the findings (with the final code) come from the subagent's return line. The `mark` of each script is yours: before its first batch and after the last. For the ❌ attachments, read only the finding, through the excerpt that the return line points to.
+**Assembly without reading.** Append each `apoio/relato-<batch>.md` to `relato.md` with `cat >>`, without opening it, after each script; the totals and the findings (with the final code) come from the subagent's return line. For the ❌ attachments, read only the finding, through the excerpt that the return line points to.
 
 **Delivery, at the end of the round:**
 
@@ -198,6 +198,6 @@ You do not create a branch, commit or open a PR, and do not edit anything in the
 - Use the **preview** or the Deploy.
 - Edit anything in the repository, open a PR, commit or push (a `git fetch` that a step asks for is allowed: it only adds objects to `.git`): the report goes only as an issue comment (except the commit and push of the captures to the `evidencias` branch).
 - Use folders outside `~/mapping-testes/`, besides the clone.
-- Delete projects or site data in the browser, or clear the site data; open an incognito window.
+- Delete projects or site data in the browser, or clear the site data; open an incognito window. This also covers a copy the round created (for example a second `Local`): clean it up with **Remove from list** or leave it, never **Delete**.
 - Treat as tested what you did not observe: a step that cannot be run stays "not executed (reason)".
 - Send files out of the environment, except the report and the ❌ captures (conversation, sub-issue and `evidencias` branch).
