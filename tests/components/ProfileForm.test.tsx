@@ -155,4 +155,26 @@ describe('ProfileForm', () => {
     expect(name().value).toBe('Ana');
     expect(email().value).toBe('ana@example.com');
   });
+
+  it('an unreadable photo shows an alert, drops the choice and the profile saves without it', async () => {
+    vi.stubGlobal(
+      'createImageBitmap',
+      vi.fn(() => Promise.reject(new Error('undecodable'))),
+    );
+    URL.createObjectURL = vi.fn(() => 'blob:bad');
+    URL.revokeObjectURL = vi.fn();
+    const user = userEvent.setup();
+    const { people, onSaved } = mount();
+    await user.type(name(), 'Marina Alves');
+    await user.type(email(), 'marina@example.com');
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    await user.upload(input, new File(['x'], 'bad.png', { type: 'image/png' }));
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      t('profile.error.photoUnreadable'),
+    );
+    expect(screen.queryByRole('button', { name: t('profile.removePhoto') })).toBeNull();
+    await user.click(submit());
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(people.list.value[0]?.photo).toBeNull();
+  });
 });

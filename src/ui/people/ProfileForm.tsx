@@ -208,6 +208,10 @@ function useProfileState(props: ProfileFormProps) {
     pick: setPicked,
     photo,
     setPhoto,
+    photoUnreadable: () => {
+      setPhoto(NO_PHOTO_CHOICE);
+      setFailure('profile.error.photoUnreadable');
+    },
     saving,
     submit,
     failure,
@@ -330,6 +334,7 @@ function PhotoField({ form }: { readonly form: FormState }) {
           onChange={(square) =>
             form.setPhoto({ file: form.photo.file, square, removed: false })
           }
+          onError={form.photoUnreadable}
         />
       )}
     </div>

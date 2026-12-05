@@ -231,4 +231,26 @@ describe('the effective identity of the open project (decision 12)', () => {
     list.value = [ANA];
     expect(who.effective.value).toEqual({ name: 'Ana Souza', email: 'ana@example.com' });
   });
+
+  it('an author without a profile who was remembered signs again after a reload', async () => {
+    const first = await make([ANA]);
+    first.who.chooseAuthor({ name: 'Carlos', email: 'Carlos@Example.com' }, true);
+    const again = await make([ANA]);
+    expect(again.who.effective.value).toEqual({
+      name: 'Carlos',
+      email: 'Carlos@Example.com',
+    });
+    expect(again.who.needsChoice.value).toBe(false);
+  });
+
+  it('keeps signing as the chosen profile when its email is edited', async () => {
+    const { who, list } = await make([ANA, BIA]);
+    who.choosePerson(ANA, false);
+    list.value = [{ ...ANA, email: 'ana.souza@example.com' }, BIA];
+    expect(who.effective.value).toEqual({
+      name: 'Ana Souza',
+      email: 'ana.souza@example.com',
+    });
+    expect(who.needsChoice.value).toBe(false);
+  });
 });

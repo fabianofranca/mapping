@@ -1601,6 +1601,8 @@ export const enUS = {
   'profile.error.emailInvalid': 'Use the format name@example.com.',
   'profile.error.emailTaken': 'Another profile already uses this email.',
   'profile.error.roleTooLong': 'Use at most 60 characters.',
+  'profile.error.photoUnreadable':
+    'This file could not be read as a picture. Choose another photo.',
   'profile.error.saveFailed': 'Could not save the profile. Try again.',
   'profile.error.readOnly': 'This project is read-only: the profile was not saved.',
   'crop.zoom': 'Zoom level',

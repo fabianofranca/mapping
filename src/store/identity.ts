@@ -1,6 +1,5 @@
 import { computed, signal, type ReadonlySignal } from '@preact/signals';
 import { isValidEmail, peopleDirectory, personFor, type Person } from '../model';
-import { normalizeEmail } from '../model/threadUsers';
 import { readSetting, writeSetting } from '../utils/safeStorage';
 
 // The person's identity on this device (Comments stage, decision 10): name and email, through
@@ -83,6 +82,17 @@ const ME_MAX_PROJECTS = 200;
 interface RememberedChoice {
   readonly projectId: string;
   readonly email: string;
+  /** The name of an author without a profile (a profile's name comes from the profile). */
+  readonly name: string | null;
+}
+
+function toRemembered(item: unknown): RememberedChoice | null {
+  if (typeof item !== 'object' || item === null) return null;
+  const projectId: unknown = Reflect.get(item, 'projectId');
+  const email: unknown = Reflect.get(item, 'email');
+  const name: unknown = Reflect.get(item, 'name');
+  if (typeof projectId !== 'string' || typeof email !== 'string') return null;
+  return { projectId, email, name: typeof name === 'string' ? name : null };
 }
 
 function readRemembered(): RememberedChoice[] {
@@ -95,27 +105,29 @@ function readRemembered(): RememberedChoice[] {
     return [];
   }
   if (!Array.isArray(data)) return [];
-  const out: RememberedChoice[] = [];
-  for (const item of data as unknown[]) {
-    if (typeof item !== 'object' || item === null) continue;
-    const projectId: unknown = Reflect.get(item, 'projectId');
-    const email: unknown = Reflect.get(item, 'email');
-    if (typeof projectId === 'string' && typeof email === 'string') {
-      out.push({ projectId, email });
-    }
-  }
-  return out;
+  return (data as unknown[]).flatMap((item) => toRemembered(item) ?? []);
 }
 
 /** The email this device chose for the project, or `null`. */
 export function rememberedEmail(projectId: string): string | null {
-  return readRemembered().find((r) => r.projectId === projectId)?.email ?? null;
+  return rememberedChoice(projectId)?.email ?? null;
 }
 
-/** Stores the choice for the project (the most recent last; the oldest beyond 200 go). */
-export function rememberMe(projectId: string, email: string): void {
+function rememberedChoice(projectId: string): RememberedChoice | null {
+  return readRemembered().find((r) => r.projectId === projectId) ?? null;
+}
+
+/**
+ * Stores the choice for the project (the most recent last; the oldest beyond 200 go). `name` only
+ * for an author without a profile, who has nothing else to be found by.
+ */
+export function rememberMe(
+  projectId: string,
+  email: string,
+  name: string | null = null,
+): void {
   const others = readRemembered().filter((r) => r.projectId !== projectId);
-  const next = [...others, { projectId, email }].slice(-ME_MAX_PROJECTS);
+  const next = [...others, { projectId, email, name }].slice(-ME_MAX_PROJECTS);
   writeSetting(ME_KEY, JSON.stringify(next));
 }
 
@@ -130,7 +142,14 @@ export function forgetMe(projectId: string): void {
 type Chosen =
   | { readonly kind: 'none' }
   | { readonly kind: 'declined' }
-  | { readonly kind: 'email'; readonly email: string; readonly name: string | null };
+  | {
+      readonly kind: 'email';
+      readonly email: string;
+      /** An author without a profile: signs with this name. */
+      readonly name: string | null;
+      /** The chosen profile: it is found again by id when its email is edited. */
+      readonly personId: string | null;
+    };
 
 export interface ProjectIdentityOptions {
   readonly projectId: string;
@@ -161,14 +180,19 @@ export interface ProjectIdentity {
 /** The project's identity: see the block comment above. One per open project (`session.who`). */
 export function createProjectIdentity(options: ProjectIdentityOptions): ProjectIdentity {
   const { projectId, remember, people, device } = options;
-  const stored = remember ? rememberedEmail(projectId) : null;
+  const stored = remember ? rememberedChoice(projectId) : null;
   const chosen = signal<Chosen>(
-    stored === null ? { kind: 'none' } : { kind: 'email', email: stored, name: null },
+    stored === null
+      ? { kind: 'none' }
+      : { kind: 'email', email: stored.email, name: stored.name, personId: null },
   );
   const directory = computed(() => peopleDirectory(people.value, []));
   const profile = computed(() => {
     const c = chosen.value;
-    return c.kind === 'email' ? personFor(directory.value, c.email) : null;
+    if (c.kind !== 'email') return null;
+    const byId =
+      c.personId === null ? undefined : people.value.find((p) => p.id === c.personId);
+    return byId ?? personFor(directory.value, c.email);
   });
   const hasPeople = computed(() => people.value.length > 0);
 
@@ -189,22 +213,28 @@ export function createProjectIdentity(options: ProjectIdentityOptions): ProjectI
 
   const asked = signal(0);
 
-  const keep = (email: string, keepIt: boolean) => {
+  const keep = (email: string, keepIt: boolean, name: string | null = null) => {
     if (!remember) return;
-    if (keepIt) rememberMe(projectId, email);
+    if (keepIt) rememberMe(projectId, email, name);
     else forgetMe(projectId);
   };
   return {
     effective,
     needsChoice,
     choosePerson(person, keepIt) {
-      chosen.value = { kind: 'email', email: person.email, name: null };
+      chosen.value = {
+        kind: 'email',
+        email: person.email,
+        name: null,
+        personId: person.id,
+      };
       keep(person.email, keepIt);
     },
     chooseAuthor(author, keepIt) {
       const email = author.email.trim();
-      chosen.value = { kind: 'email', email, name: author.name.trim() };
-      keep(normalizeEmail(email), keepIt);
+      const name = author.name.trim();
+      chosen.value = { kind: 'email', email, name, personId: null };
+      keep(email, keepIt, name);
     },
     readOnlyForNow() {
       chosen.value = { kind: 'declined' };

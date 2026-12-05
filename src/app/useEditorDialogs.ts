@@ -117,17 +117,25 @@ export function useWhoAreYouOpener(
 ): void {
   const { session, store } = useEditor();
   const { current, show } = dialogs;
-  const asked = session.who.asked.value;
-  const lastAsked = useRef(asked);
-  const due = session.who.needsChoice.value && session.remember && !store.readOnly.value;
+  const who = session.who;
+  const asked = who.asked.value;
+  // What the opener already did for this project's identity: the editor is not remounted when
+  // another project opens, so the counter and the "already shown" flag belong to `who`.
+  const seen = useRef({ who, asked, shown: false });
+  const due = who.needsChoice.value && session.remember && !store.readOnly.value;
   const free = current === null;
   useEffect(() => {
-    const requested = asked !== lastAsked.current;
-    lastAsked.current = asked;
-    if (requested || (due && free)) show({ kind: 'whoAreYou' });
-    // `show` is stable per render of the host; the triggers are the three values.
+    if (seen.current.who !== who) seen.current = { who, asked, shown: false };
+    const requested = asked !== seen.current.asked;
+    seen.current.asked = asked;
+    if (!due) seen.current.shown = false;
+    // On its own it shows once per time the choice is due: closing another dialog does not bring it back.
+    const automatic = due && free && !seen.current.shown;
+    if (automatic) seen.current.shown = true;
+    if (requested || automatic) show({ kind: 'whoAreYou' });
+    // `show` is stable per render of the host; the triggers are the values below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [due, free, asked]);
+  }, [who, due, free, asked]);
 }
 
 export function useEditorDialogs(): EditorDialogs {

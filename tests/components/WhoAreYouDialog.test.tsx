@@ -266,4 +266,46 @@ describe('who opens the dialog (decision 13)', () => {
     who(harness).ask();
     await waitFor(() => expect(isOpen()).toBe(true));
   });
+
+  it('a request counted in the previous project does not open it in the next one', async () => {
+    const a = createHarness(sampleProject());
+    const [ana] = await withPeople(a, ['Ana Souza']);
+    who(a).choosePerson(ana!, false);
+    const b = createHarness(sampleProject());
+    const view = (h: Harness) => (
+      <EditorContext.Provider value={h.context}>
+        <Host />
+      </EditorContext.Provider>
+    );
+    const { rerender } = render(view(a));
+    who(a).ask();
+    await waitFor(() => expect(isOpen()).toBe(true));
+    cleanup();
+    const second = render(view(a));
+    second.rerender(view(b));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(isOpen()).toBe(false);
+    void rerender;
+  });
+
+  it('closing another dialog does not bring it back once it was shown', async () => {
+    const harness = createHarness(sampleProject());
+    await withPeople(harness, ['Ana Souza']);
+    let dialogs: ReturnType<typeof useEditorDialogs> | null = null;
+    function Capture() {
+      dialogs = useEditorDialogs();
+      return <EditorDialogs dialogs={dialogs} />;
+    }
+    render(
+      <EditorContext.Provider value={harness.context}>
+        <Capture />
+      </EditorContext.Provider>,
+    );
+    await waitFor(() => expect(isOpen()).toBe(true));
+    dialogs!.show({ kind: 'help' });
+    await waitFor(() => expect(isOpen()).toBe(false));
+    dialogs!.close();
+    await new Promise((r) => setTimeout(r, 30));
+    expect(isOpen()).toBe(false);
+  });
 });

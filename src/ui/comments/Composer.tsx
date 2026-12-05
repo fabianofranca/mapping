@@ -9,7 +9,7 @@ import {
   selectThread,
   setDraft,
 } from '../../store/threadUi';
-import { personColorFor, nameInitials } from '../../model';
+import { nameInitials, peopleDirectory, personColorFor, personFor } from '../../model';
 import { Button } from '../controls';
 import { Avatar, PersonAvatar } from '../people/Avatar';
 import { useEditor } from '../EditorContext';
@@ -61,8 +61,9 @@ function NoIdentityNotice({
 /** The "Reply as" line of a project with people: the signer's Avatar next to the visible name. */
 function SigningAs({ me, label }: { readonly me: Identity; readonly label: string }) {
   const { session } = useEditor();
-  const profile = session.people.list.value.find(
-    (p) => p.email.trim().toLowerCase() === me.email.trim().toLowerCase(),
+  const profile = personFor(
+    peopleDirectory(session.people.list.value, session.threads.list.value),
+    me.email,
   );
   return (
     <p class="thread-composer-as muted">

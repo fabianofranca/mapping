@@ -22,6 +22,8 @@ interface PhotoCropProps {
   readonly photo: Blob;
   /** The square to keep, in pixels of the decoded image: called once decoded and on every change. */
   readonly onChange: (square: PhotoSquare) => void;
+  /** The browser could not decode the file: the host drops the choice and says so. */
+  readonly onError?: () => void;
 }
 
 interface Loaded {
@@ -46,10 +48,16 @@ const ZOOM_KEYS: Readonly<Record<string, number>> = {
 };
 
 /** Decodes the file to read its size and makes the `blob:` URL that shows it; both released on change. */
-function useDecoded(photo: Blob, onChange: (s: PhotoSquare) => void) {
+function useDecoded(
+  photo: Blob,
+  onChange: (s: PhotoSquare) => void,
+  onError: (() => void) | undefined,
+) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const report = useRef(onChange);
   report.current = onChange;
+  const fail = useRef(onError);
+  fail.current = onError;
   useEffect(() => {
     let live = true;
     const url = photoObjectUrl(photo);
@@ -63,7 +71,9 @@ function useDecoded(photo: Blob, onChange: (s: PhotoSquare) => void) {
         setLoaded({ url, image, square });
         report.current(square);
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (live) fail.current?.();
+      });
     return () => {
       live = false;
       revokePhotoUrl(url);
@@ -81,8 +91,8 @@ function percent(value: number, total: number): string {
  * arrow keys, and zooms with the slider or `+`/`-`. The frame is always inside the picture; at 1×
  * it is the shorter side.
  */
-export function PhotoCrop({ photo, onChange }: PhotoCropProps) {
-  const [loaded, setLoaded] = useDecoded(photo, onChange);
+export function PhotoCrop({ photo, onChange, onError }: PhotoCropProps) {
+  const [loaded, setLoaded] = useDecoded(photo, onChange, onError);
   const box = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; y: number } | null>(null);
   const hintId = useId();

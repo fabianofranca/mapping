@@ -1596,6 +1596,8 @@ export const ptBR: Dictionary = {
   'profile.error.emailInvalid': 'Use o formato nome@exemplo.com.',
   'profile.error.emailTaken': 'Outro perfil já usa este e-mail.',
   'profile.error.roleTooLong': 'Use no máximo 60 caracteres.',
+  'profile.error.photoUnreadable':
+    'Não foi possível ler este arquivo como imagem. Escolha outra foto.',
   'profile.error.saveFailed': 'Não foi possível salvar o perfil. Tente de novo.',
   'profile.error.readOnly': 'O projeto está somente leitura: o perfil não foi salvo.',
   'crop.zoom': 'Nível de zoom',

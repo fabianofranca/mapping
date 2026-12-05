@@ -68,4 +68,22 @@ describe('PhotoCrop', () => {
     view.unmount();
     expect(revoked).toEqual(created);
   });
+
+  it('tells the host when the file cannot be decoded', async () => {
+    vi.stubGlobal(
+      'createImageBitmap',
+      vi.fn(() => Promise.reject(new Error('undecodable'))),
+    );
+    const onChange = vi.fn();
+    const onError = vi.fn();
+    render(
+      <PhotoCrop
+        photo={new Blob(['x'], { type: 'image/png' })}
+        onChange={onChange}
+        onError={onError}
+      />,
+    );
+    await waitFor(() => expect(onError).toHaveBeenCalledTimes(1));
+    expect(onChange).not.toHaveBeenCalled();
+  });
 });
