@@ -18,6 +18,8 @@ import {
   addBatchBackgroundContainer,
   applyContainerSettings,
   createBatchMarking,
+  slotChildWarnings,
+  type SlotChildFit,
   updateBatchMarking,
   type ContainerSettingsArgs,
   type CreateMarkingArgs,
@@ -144,6 +146,8 @@ class ResultApplier {
   private readonly created: AppliedItem[] = [];
   private readonly touched: AppliedItem[] = [];
   private readonly notes: string[] = [];
+  /** The children of a slot the result created: their "did not fit" warnings are read from the project it ends with. */
+  private readonly slotChildren: { markingId: string; fit: SlotChildFit }[] = [];
   private readonly rolesCleared: FormatRoleCleared[] = [];
   private componentTypesCache: {
     specs: Project['specializations'];
@@ -178,6 +182,7 @@ class ResultApplier {
         return { ok: false, error: this.describe(i, op.op, error) };
       }
     }
+    this.noteSlotChildren();
     return {
       ok: true,
       project: this.p,
@@ -187,6 +192,20 @@ class ResultApplier {
       warnings: result.warnings ?? [],
       rolesCleared: this.rolesCleared,
     };
+  }
+
+  /** The "did not fit" warnings of the slot children the result created, from the project it ends with. */
+  private noteSlotChildren(): void {
+    if (this.slotChildren.length === 0) return;
+    const warnings = slotChildWarnings(
+      this.markingContext([]),
+      this.p,
+      this.slotChildren,
+    );
+    for (const { markingId } of this.slotChildren) {
+      const warning = warnings.get(markingId);
+      if (warning !== undefined) this.notes.push(warning);
+    }
   }
 
   /**
@@ -449,6 +468,9 @@ class ResultApplier {
     const made = createBatchMarking(this.markingContext(rowAliases), this.p, op);
     this.p = made.project;
     this.notes.push(...made.notes);
+    if (made.slotChild !== null) {
+      this.slotChildren.push({ markingId: made.markingId, fit: made.slotChild });
+    }
     const created: AppliedItem[] = [
       { kind: 'm', id: made.markingId },
       ...(made.annotationId ? [{ kind: 'a' as const, id: made.annotationId }] : []),

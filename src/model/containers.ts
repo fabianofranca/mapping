@@ -277,16 +277,40 @@ export function nearestFreeSpotIn(
     obstacles.map((o) => [o.y, bottom(o)] as const),
     area === null ? null : [area.y, bottom(area)],
   );
+  return nearestOf(obstacles, width, height, wanted, xs, ys);
+}
+
+/**
+ * The nearest free candidate of `xs` × `ys` to `wanted` (the smallest distance wins; the first of `xs` then `ys` breaks
+ * ties). The columns go from the nearest to `wanted.x` outward and the search stops at the first one farther than the best
+ * spot found (no spot of a farther column is nearer), so the columns that cannot win never pay for `forbiddenYs`: a slot
+ * with many siblings costs about what a slot with few does. A column at exactly the best distance still counts, and the
+ * tie goes to the one that comes first in `xs`, so the result is the one of trying every column in order.
+ */
+function nearestOf(
+  obstacles: readonly Rect[],
+  width: number,
+  height: number,
+  wanted: { readonly x: number; readonly y: number },
+  xs: readonly number[],
+  ys: readonly number[],
+): { x: number; y: number } | null {
+  const columns = xs
+    .map((x, order) => ({ x, order, away: Math.abs(x - wanted.x) }))
+    .sort((a, b) => a.away - b.away || a.order - b.order);
   let best: { x: number; y: number } | null = null;
   let bestDistance = Infinity;
-  for (const x of xs) {
+  let bestOrder = Infinity;
+  for (const { x, order, away } of columns) {
+    if (away > bestDistance) break;
     const blocked = forbiddenYs(obstacles, x, width, height);
     for (const y of ys) {
       if (isBlocked(blocked, y)) continue;
       const distance = Math.hypot(x - wanted.x, y - wanted.y);
-      if (distance < bestDistance) {
+      if (distance < bestDistance || (distance === bestDistance && order < bestOrder)) {
         best = { x, y };
         bestDistance = distance;
+        bestOrder = order;
       }
     }
   }

@@ -1,9 +1,10 @@
 // Proposal review marks on the canvas (HANDOFF-PROPOSALS 4, stage #3206): kind badges (over
 // `cv-badge`; the `−` of a removed one at the bottom-end corner, every other at the top-end
 // corner), the old rectangle of a moved one and the removed ones as a dashed `cv-review-out`
-// outline (the removed with a struck-through name; no hatch), the dotted ghosts of the rejected ones, and
-// the solid `cv-review-in` frame, with a tint, of the created image. The markings' line (solid in,
-// double, dotted, invalid) stays in `MarkingRenderer`. The names of the created markings (outside
+// outline (the removed with a struck-through name; no hatch), the dotted ghosts of the rejected creations, and
+// the solid `cv-review-in` frame, with no fill, of the created image. All of it only in Both (stage #4076:
+// Before and After get no review mark). The markings' line (solid in, double, invalid) stays in
+// `MarkingRenderer`. The names of the created markings (outside
 // their top-start edge) and the struck names of the removed ones are placed by `reviewLabels`, so
 // they never overlap a name header or a badge (stage #3206, RV3). All in screen px, at the inverse
 // of the zoom scale; colors and fonts only from the tokens.
@@ -255,10 +256,9 @@ function placeBadges(
   return taken;
 }
 
-/** The frame of a created image: the tint under the solid line. */
+/** The frame of a created image: the solid line, with no fill. */
 interface FrameNode {
   readonly group: Konva.Group;
-  readonly tint: KonvaRect;
   readonly line: KonvaRect;
 }
 
@@ -543,24 +543,18 @@ export class ReviewRenderer {
     return nodes;
   }
 
-  /** Frame of the image created by the proposal: a solid `cv-review-in` line over a tint. */
+  /** Frame of the image created by the proposal: a solid `cv-review-in` line, with no fill. */
   private drawFrame(id: string, rect: Rect, zoom: number, tokens: CanvasTokens): void {
     let node = this.frames.get(id);
     if (!node) {
       node = {
         group: new Konva.Group({ listening: false }),
-        tint: new KonvaRect({ listening: false }),
         line: new KonvaRect({ listening: false }),
       };
-      node.group.add(node.tint, node.line);
+      node.group.add(node.line);
       this.layer.add(node.group);
       this.frames.set(id, node);
     }
-    node.tint.setAttrs({
-      ...rect,
-      fill: tokens.reviewIn,
-      opacity: tokens.opacity.dimmed,
-    });
     node.line.setAttrs({
       ...rect,
       stroke: tokens.reviewIn,
@@ -618,8 +612,7 @@ export class ReviewRenderer {
 
   /**
    * The names of this frame (stage #3206, RV3). Fixed ones stay where they always were (above the
-   * box): the rejected one's and, in Before, the removed one's; the quick review keeps all of
-   * them. In the review, the created markings' names go outside their top-start edge and the
+   * box): the rejected one's; the quick review keeps all of them. In the review, the created markings' names go outside their top-start edge and the
    * removed ones' (Both) to the first free place; `placeReviewLabels` keeps them off the name
    * headers, the badges and each other.
    */

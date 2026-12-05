@@ -169,6 +169,17 @@ describe('CanvasController: quick review', () => {
     expect(t.ghost().findOne('.ghost-body-inner-M9')?.visible()).toBe(false);
   });
 
+  it('the ghost lays no flat fill over the drawings: no ghost-fill node, the body and inner stay', () => {
+    const t = setup();
+    expect(t.ghost().find((n: Konva.Node) => n.name().startsWith('ghost-fill-'))).toEqual(
+      [],
+    );
+    expect(t.ghost().findOne('.ghost-body-M9')).toBeDefined();
+    expect(t.ghost().findOne('.ghost-body-inner-M9')).toBeDefined();
+    expect(t.ghost().findOne('.ghost-body-M2')).toBeDefined();
+    expect(t.ghost().findOne('.ghost-body-inner-M2')).toBeDefined();
+  });
+
   it('a changed marking gets the double line (thick stroke and an inner thread)', () => {
     const t = setup();
     const body = t.ghost().findOne('.ghost-body-M2') as KonvaRect | undefined;

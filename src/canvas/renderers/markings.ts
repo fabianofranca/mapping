@@ -60,8 +60,6 @@ const CANVAS_DASH: readonly [number, number] = [10, 6];
 export interface MarkingNode {
   readonly group: Konva.Group;
   readonly border: KonvaRect;
-  /** Tint of the created marking in review (`cv-review-in` at `opacity.dimmed`), under the line. */
-  tint?: KonvaRect;
   halo?: KonvaRect;
   /** Middle line of the "double line" (changed, in proposal review). */
   inner?: KonvaRect;
@@ -150,7 +148,6 @@ function selectedMarkingIds(frame: MarkingFrame): ReadonlySet<string> {
 /** Parts of the node in draw order. */
 function partsOf(node: MarkingNode): readonly (Konva.Group | Konva.Shape | undefined)[] {
   return [
-    node.tint,
     node.halo,
     node.border,
     node.inner,
@@ -548,11 +545,9 @@ function updateMarkingNode(
   detail: LevelOfDetail = 'full',
 ): void {
   const rect = markingCanvasRect(placement, marking.rect);
-  // In review, the rejected one (Current view) is faded.
-  node.group.opacity(review?.dim ? tokens.opacity.ancestor : 1);
   const line = review?.line ?? null;
-  // What comes in review: the created marking (solid in with a tint) and the moved or resized one
-  // (solid in without it); the double line of a changed one keeps `cv-line` and only its middle
+  // What comes in review (Both only): the created marking and the moved or resized one, solid in
+  // with no fill; the double line of a changed one keeps `cv-line` and only its middle
   // thread says "in". The invalid line stays dashed in `cv-invalid`.
   const created = line === 'created';
   const comingIn =
@@ -567,18 +562,16 @@ function updateMarkingNode(
           ? REVIEW_IN_STROKE
           : MARKING_STROKE;
   const stroke = base / zoom;
-  // Dashed: "to review" (rescaled) and, in review, the invalid one; dotted: rejected;
+  // Dashed: "to review" (rescaled) and, in review, the invalid one;
   // long dash: the canvas marking (no container). What comes in review is solid.
   const dash =
-    line === 'rejected'
-      ? [1.5 / zoom, 2.5 / zoom]
-      : marking.needsReview || line === 'invalid'
-        ? REVIEW_DASH.map((d) => d / zoom)
-        : comingIn
-          ? []
-          : canvasMarking
-            ? CANVAS_DASH.map((d) => d / zoom)
-            : [];
+    marking.needsReview || line === 'invalid'
+      ? REVIEW_DASH.map((d) => d / zoom)
+      : comingIn
+        ? []
+        : canvasMarking
+          ? CANVAS_DASH.map((d) => d / zoom)
+          : [];
   // Halo outside and inside the line (a wider stroke underneath), on every marking:
   // the line shows over light and dark photos.
   // From afar (`border`): only the border, no halo, double line, badge or ⚠.
@@ -605,15 +598,6 @@ function updateMarkingNode(
     strokeWidth: stroke,
     dash,
   });
-  // The tint of the created marking: `cv-review-in` at `opacity.dimmed`, under the halo and the line.
-  if (created && showBorder && full) {
-    ensureTint(node).setAttrs({
-      ...rect,
-      visible: true,
-      fill: tokens.reviewIn,
-      opacity: tokens.opacity.dimmed,
-    });
-  } else node.tint?.visible(false);
   // Changed: double line (the 3px stroke with a thread of the halo in the middle; in `cv-review-in`
   // when its rectangle changes too).
   if (line === 'changed' && showBorder && full) {
@@ -634,10 +618,6 @@ function updateMarkingNode(
 /** Parts born on demand (decision 5): created the first time they become visible. */
 function ensureHalo(node: MarkingNode): KonvaRect {
   return (node.halo ??= new KonvaRect());
-}
-
-function ensureTint(node: MarkingNode): KonvaRect {
-  return (node.tint ??= new KonvaRect({ listening: false }));
 }
 
 function ensureInner(node: MarkingNode): KonvaRect {
