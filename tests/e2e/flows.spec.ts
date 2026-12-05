@@ -492,7 +492,9 @@ test('`attributes` table without overlapping columns at the default width of Det
   await details.getByRole('button', { name: '+ Row' }).click();
   await details.getByLabel('example (Row 1)').fill('ana@example.com');
   await details.getByLabel('example (Row 1)').press('Enter');
-  const required = details.getByRole('group', { name: 'required (Row 1)' });
+  // TW2 (#4128): an `enum` cell in a table grid is a select, never the segmented control.
+  const required = details.getByRole('combobox', { name: 'required (Row 1)' });
+  await expect(details.getByRole('group', { name: 'required (Row 1)' })).toHaveCount(0);
   const [seg, example] = await Promise.all([
     required.boundingBox(),
     details.getByLabel('example (Row 1)').boundingBox(),

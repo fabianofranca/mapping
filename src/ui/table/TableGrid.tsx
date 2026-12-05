@@ -1,0 +1,663 @@
+import type { ComponentChildren, RefObject } from 'preact';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { t } from '../../i18n';
+import {
+  fieldLabel,
+  type JsonValue,
+  type SpecColumn,
+  type SpecField,
+  type SpecRefColumn,
+  type SpecSimpleColumn,
+  type TableRow,
+} from '../../model';
+import type { ActionResult } from '../../store/history';
+import {
+  clampColumnWidth,
+  columnWidth,
+  columnWidthKey,
+  COLUMN_MIN,
+  setColumnWidth,
+  type TableWidthScope,
+} from '../../store/tableColumns';
+import { ActionMenu, type ActionMenuItem } from '../ActionMenu';
+import { Button } from '../controls';
+import {
+  useDetailsExtension,
+  type DetailsExtension,
+  type TableRowsExtra,
+} from '../DetailsExtension';
+import { Dialog } from '../Dialog';
+import { SimpleEditor, type SimpleEditorProps } from '../FieldEditors';
+import { useFocusRequest } from '../focus';
+import { Icon } from '../icons';
+import { gripAt, isGrip } from '../KeyValueGrid';
+import { moveKeyDelta, useRowDrag } from '../rowDrag';
+import { refButtonName } from '../typedText';
+import {
+  canvasMeasure,
+  columnTexts,
+  fitWidth,
+  SELECT_ARROW,
+  type TextMeasure,
+} from './columnFit';
+import { ColumnResizer } from './ColumnResizer';
+
+// The grid of a `table` field: the numbered # column, the drag handle, in-cell editing, the ⋯ menu
+// per row and the columns' widths (resizable, from their content). It is the body of `TableEditor`
+// (`src/ui/TableField.tsx`) and the base of the Table window.
+
+type TableFieldDef = Extract<SpecField, { type: 'table' }>;
+
+/** What the table hands over to draw a cell of a `ref` column (only in the Details). */
+export interface RefCellContext {
+  readonly row: TableRow;
+  readonly column: SpecRefColumn;
+  /** Accessible name: the column and the row. */
+  readonly label: string;
+  readonly invalid: boolean;
+  readonly title: string | undefined;
+}
+
+/** A column of cells that open a table of the row, drawn after the value columns ("N rows ›"). */
+export interface SubTableCell {
+  readonly key: string;
+  readonly label: string;
+  readonly count: (row: TableRow) => number;
+  readonly open: (row: TableRow) => void;
+}
+
+export interface TableGridProps {
+  readonly field: TableFieldDef;
+  readonly rows: readonly TableRow[];
+  readonly readOnly: boolean;
+  /**
+   * Where the column widths are saved (type and sub-table path); the field and the column come
+   * from the grid. Without it the widths hold only while the grid is open.
+   */
+  readonly widthKey?: TableWidthScope | undefined;
+  /** Width of a text in the grid's font, for the fit (default: an offscreen 2D context). */
+  readonly measure?: TextMeasure;
+  /** The text a cell shows, for the fit (a `ref` column's label); `undefined` = the default. */
+  readonly cellText?: (row: TableRow, column: SpecColumn) => string | undefined;
+  /** Cells that open a sub-table, after the value columns. */
+  readonly subTables?: readonly SubTableCell[];
+  readonly onSetCell: (rowId: string, column: string, value: JsonValue) => ActionResult;
+  readonly onMoveRow: (rowId: string, toIndex: number) => unknown;
+  readonly onRemoveRow: (rowId: string) => unknown;
+  /** How many references break when the row is removed (> 0 asks for confirmation). */
+  readonly brokenByRemoving?: (row: TableRow) => number;
+  /** Reason for a cell's pending item (the cell becomes invalid). */
+  readonly cellIssue?: (row: TableRow, column: string) => string | undefined;
+  /** Note below the row (received references). */
+  readonly rowNote?: (row: TableRow) => ComponentChildren;
+  /** Annotation of the Details: connects the review extension point (absent outside them). */
+  readonly annotationId?: string;
+  /**
+   * Draws the cell of a `ref` column (needs the project, which the editor does not have). Without it
+   * (the creation form), the cell shows the unavailable selector.
+   */
+  readonly renderRefCell?: (cell: RefCellContext) => ComponentChildren;
+  /**
+   * `linkedRef` of a `string` column (needs the project): returns the targets and the joint
+   * write of the cell. Without it (the creation form), only the fixed suggestions apply.
+   */
+  readonly linkedCell?: (
+    row: TableRow,
+    column: SpecSimpleColumn,
+  ) => SimpleEditorProps['linked'];
+  /**
+   * Extra items in the row's ⋯ menu (Copy reference, Cite, Comment), only in the Details. With
+   * them the menu also opens in read-only mode (move and remove stay disabled).
+   */
+  readonly rowMenuItems?: (row: TableRow) => readonly ActionMenuItem[];
+  /** The grid element, for the owner's focus requests (the new row's first cell). */
+  readonly gridRef?: RefObject<HTMLDivElement | null>;
+  /** Where focus goes when the confirmation closes and no row is left (the "+ Row" button). */
+  readonly emptyFocus?: RefObject<HTMLElement | null>;
+}
+
+/** The row's name: its `rowLabel` value, or "Row n". */
+function rowNameOf(field: TableFieldDef, row: TableRow, index: number): string {
+  const name = field.rowLabel ? row[field.rowLabel] : null;
+  return typeof name === 'string' && name !== ''
+    ? name
+    : t('typed.row', { n: index + 1 });
+}
+
+/** The columns' widths: a dragged one, the saved ones and, otherwise, the fitted ones. */
+function useColumnWidths(props: TableGridProps, grid: RefObject<HTMLDivElement | null>) {
+  const { field, rows, widthKey, measure, cellText } = props;
+  const [live, setLive] = useState<{ column: string; width: number } | null>(null);
+  // Widths set in this grid (a drag, a key or a fit): they hold even without a `widthKey`.
+  const [local, setLocal] = useState<Readonly<Record<string, number>>>({});
+  const [fitted, setFitted] = useState<Readonly<Record<string, number>>>({});
+
+  const keyOf = (column: string) =>
+    widthKey === undefined
+      ? null
+      : columnWidthKey({ ...widthKey, fieldKey: field.key, column });
+
+  const fitColumn = (column: SpecColumn, measureText: TextMeasure): number =>
+    fitWidth(measureText, {
+      label: fieldLabel(column),
+      required: column.required === true,
+      requiredMark: t('typed.requiredMark'),
+      cells: columnTexts(rows, column, cellText),
+      extra: column.type === 'enum' ? SELECT_ARROW : 0,
+    });
+
+  // Measured when the grid shows a table (it mounts, another field or the first row), not on every
+  // edit: a column does not jump while typing.
+  const fitKey = [
+    widthKey?.specId,
+    widthKey?.typeId,
+    widthKey?.path?.join('.'),
+    field.key,
+    rows.length > 0,
+  ].join('|');
+  // The fit runs only when `fitKey` changes: the rest it reads is the render's own.
+  useLayoutEffect(() => {
+    const measureText = measure ?? canvasMeasure(grid.current);
+    setFitted(
+      Object.fromEntries(field.columns.map((c) => [c.key, fitColumn(c, measureText)])),
+    );
+    setLocal({});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fitKey]);
+
+  const widthOf = (column: string): number => {
+    if (live?.column === column) return live.width;
+    const own = local[column];
+    if (own !== undefined) return own;
+    const key = keyOf(column);
+    const saved = key === null ? null : columnWidth(key);
+    return saved ?? fitted[column] ?? COLUMN_MIN;
+  };
+
+  const commit = (column: string, width: number) => {
+    const next = clampColumnWidth(width);
+    const key = keyOf(column);
+    if (key !== null) setColumnWidth(key, next);
+    setLocal((current) => ({ ...current, [column]: next }));
+    setLive(null);
+  };
+  const fit = (column: SpecColumn) =>
+    commit(column.key, fitColumn(column, measure ?? canvasMeasure(grid.current)));
+
+  return {
+    widthOf,
+    resize: (column: string, width: number) => setLive({ column, width }),
+    commit,
+    fit,
+  };
+}
+
+/** What the rows and the dialog share: the extension, the drag, the menu buttons and the actions. */
+interface GridContext {
+  readonly props: TableGridProps;
+  readonly ext: DetailsExtension | null;
+  readonly extra: TableRowsExtra | null;
+  readonly drag: ReturnType<typeof useRowDrag>;
+  readonly menuButtons: { readonly current: Map<string, HTMLButtonElement> };
+  readonly move: (from: number, to: number, focus: boolean) => void;
+  readonly remove: (row: TableRow) => void;
+}
+
+export function TableGrid(props: TableGridProps) {
+  const { field, rows, gridRef, emptyFocus, onRemoveRow, brokenByRemoving } = props;
+  const inherited = useDetailsExtension();
+  const ext = props.annotationId !== undefined ? inherited : null;
+  const ownRef = useRef<HTMLDivElement>(null);
+  const grid = gridRef ?? ownRef;
+  const extra =
+    ext && props.annotationId !== undefined
+      ? ext.tableRows(props.annotationId, field.key)
+      : null;
+  // The rows of the last render and the actions buttons: the focus return of "References
+  // will break" is read on close, already with the new table.
+  const rowsNow = useRef(rows);
+  rowsNow.current = rows;
+  const menuButtons = useRef(new Map<string, HTMLButtonElement>());
+  const requestFocus = useFocusRequest();
+  const [confirm, setConfirm] = useState<Confirm | null>(null);
+  const widths = useColumnWidths(props, grid);
+
+  /**
+   * Focus on closing "References will break" (the row menu closes before the dialog
+   * opens): the row's actions button; if the row left, that of the row that took its place (or of the
+   * previous one, for the last); with no rows, the table's "+ Row" (stage 7, finding A1).
+   */
+  const focusAfterConfirm = (row: TableRow, index: number) => () => {
+    const current = rowsNow.current;
+    const target =
+      current.find((r) => r._id === row._id) ??
+      current[Math.max(0, Math.min(index, current.length - 1))];
+    return (target && menuButtons.current.get(target._id)) ?? emptyFocus?.current ?? null;
+  };
+
+  const move = (from: number, to: number, focus: boolean) => {
+    const row = rows[from];
+    if (!row || from === to) return;
+    props.onMoveRow(row._id, to);
+    if (focus) requestFocus(() => gripAt(grid.current, to));
+  };
+  const drag = useRowDrag(grid, (from, to) => move(from, to, false));
+  const remove = (row: TableRow) => {
+    const count = brokenByRemoving?.(row) ?? 0;
+    if (count > 0) setConfirm({ row, index: rows.indexOf(row), count });
+    else onRemoveRow(row._id);
+  };
+  const ctx: GridContext = { props, ext, extra, drag, menuButtons, move, remove };
+
+  return (
+    <>
+      {rows.length === 0 ? (
+        <p class="muted">{t('typed.noRows')}</p>
+      ) : (
+        <div
+          class="grid data-grid"
+          role="table"
+          aria-label={fieldLabel(field)}
+          style={{ gridTemplateColumns: templateOf(props, widths.widthOf) }}
+          ref={grid}
+        >
+          <GridHead ctx={ctx} widths={widths} />
+          {rows.map((row, index) => (
+            <GridRow key={row._id} ctx={ctx} row={row} index={index} />
+          ))}
+        </div>
+      )}
+      {confirm && (
+        <ConfirmRemove
+          rows={rows}
+          field={field}
+          confirm={confirm}
+          returnFocus={focusAfterConfirm}
+          onClose={() => setConfirm(null)}
+          onRemove={onRemoveRow}
+        />
+      )}
+    </>
+  );
+}
+
+/** The grid-template-columns: fixed handle, # and actions; the value columns in px. */
+function templateOf(
+  { field, subTables }: TableGridProps,
+  widthOf: (column: string) => number,
+): string {
+  return [
+    'var(--size-target-min)',
+    'var(--size-target-min)',
+    ...field.columns.map((c) => `${widthOf(c.key)}px`),
+    ...(subTables ?? []).map(() => 'max-content'),
+    'var(--control-height)',
+    // Room left over: the rows keep their hover and selection backgrounds to the grid's edge.
+    'minmax(0, 1fr)',
+  ].join(' ');
+}
+
+interface Confirm {
+  readonly row: TableRow;
+  readonly index: number;
+  readonly count: number;
+}
+
+function GridHead({
+  ctx,
+  widths,
+}: {
+  readonly ctx: GridContext;
+  readonly widths: ReturnType<typeof useColumnWidths>;
+}) {
+  const { field, subTables } = ctx.props;
+  return (
+    <div class="grid-row grid-head" role="row">
+      <span role="columnheader" aria-hidden="true" />
+      <span class="grid-cell grid-cell-num" role="columnheader">
+        {t('typed.rowNumber')}
+      </span>
+      {field.columns.map((c) => (
+        <span
+          key={c.key}
+          class="grid-cell grid-head-cell"
+          role="columnheader"
+          aria-label={`${fieldLabel(c)}${c.required ? t('typed.requiredMark') : ''}`}
+          title={fieldLabel(c)}
+        >
+          <span class="grid-head-label">
+            {fieldLabel(c)}
+            {c.required ? t('typed.requiredMark') : ''}
+          </span>
+          <ColumnResizer
+            name={fieldLabel(c)}
+            width={widths.widthOf(c.key)}
+            onResize={(w) => widths.resize(c.key, w)}
+            onCommit={(w) => widths.commit(c.key, w)}
+            onFit={() => widths.fit(c)}
+          />
+        </span>
+      ))}
+      {subTables?.map((s) => (
+        <span
+          key={s.key}
+          class="grid-cell grid-head-cell"
+          role="columnheader"
+          title={s.label}
+        >
+          <span class="grid-head-label">{s.label}</span>
+        </span>
+      ))}
+      {ctx.ext ? (
+        <span role="columnheader" class="visually-hidden">
+          {ctx.ext.markColumn}
+        </span>
+      ) : (
+        <span role="columnheader" aria-hidden="true" />
+      )}
+    </div>
+  );
+}
+
+function rowClass(dragging: boolean, added: boolean): string {
+  if (dragging) return 'grid-row is-dragging';
+  return added ? 'grid-row is-added' : 'grid-row';
+}
+
+function GridRow({
+  ctx,
+  row,
+  index,
+}: {
+  readonly ctx: GridContext;
+  readonly row: TableRow;
+  readonly index: number;
+}) {
+  const { field, rows, readOnly, rowNote, subTables } = ctx.props;
+  const { drag, extra, move } = ctx;
+  const name = rowNameOf(field, row, index);
+  const note = rowNote?.(row);
+  const added = extra?.added.has(row._id) === true;
+  return (
+    <div
+      class={rowClass(drag.state?.from === index, added)}
+      role="row"
+      data-drag-row=""
+      data-row-id={row._id}
+      data-drop={drag.drop(index, rows.length)}
+      onKeyDown={(e) => {
+        if (readOnly) return;
+        const delta = moveKeyDelta(e, isGrip(e.target));
+        if (delta === 0) return;
+        e.preventDefault();
+        const to = index + delta;
+        if (to >= 0 && to < rows.length) move(index, to, true);
+      }}
+    >
+      <span class="grid-cell grid-cell-grip" role="cell">
+        {!readOnly && <RowGrip ctx={ctx} index={index} name={name} />}
+      </span>
+      <RowNumber ctx={ctx} index={index} name={name} added={added} />
+      {field.columns.map((column) => (
+        <ValueCell key={column.key} ctx={ctx} row={row} column={column} name={name} />
+      ))}
+      {subTables?.map((s) => (
+        <SubTableButton key={s.key} cell={s} row={row} />
+      ))}
+      <span class="grid-cell grid-cell-menu" role="cell">
+        {/* With the extension (review), the actions column is left empty: the marker belongs to the field. */}
+        {!ctx.ext && <RowMenu ctx={ctx} row={row} index={index} name={name} />}
+      </span>
+      {note && <div class="grid-row-note">{note}</div>}
+    </div>
+  );
+}
+
+function RowGrip({
+  ctx,
+  index,
+  name,
+}: {
+  readonly ctx: GridContext;
+  readonly index: number;
+  readonly name: string;
+}) {
+  return (
+    /* Exception to Button: row drag handle (docs/DESIGN-SYSTEM.md, "Loose buttons") */
+    <button
+      type="button"
+      class="grid-grip"
+      data-grip=""
+      aria-label={t('typed.dragRow', { row: name })}
+      title={t('annotation.dragHint')}
+      {...ctx.drag.handle(index)}
+    >
+      <Icon name="grip" />
+    </button>
+  );
+}
+
+function RowNumber({
+  ctx,
+  index,
+  name,
+  added,
+}: {
+  readonly ctx: GridContext;
+  readonly index: number;
+  readonly name: string;
+  readonly added: boolean;
+}) {
+  return (
+    <span class="grid-cell grid-cell-num" role="cell">
+      {added && (
+        <span
+          class="grid-row-added"
+          role="img"
+          aria-label={ctx.extra?.addedLabel}
+          title={ctx.extra?.addedLabel}
+        >
+          <Icon name="plus" />
+        </span>
+      )}
+      <span class="grid-row-index">{index + 1}</span>
+      <strong class="grid-row-title">{name}</strong>
+    </span>
+  );
+}
+
+function SubTableButton({
+  cell,
+  row,
+}: {
+  readonly cell: SubTableCell;
+  readonly row: TableRow;
+}) {
+  const count = cell.count(row);
+  return (
+    <span class="grid-cell grid-cell-sub" role="cell">
+      <Button size="sm" class="button-link" onClick={() => cell.open(row)}>
+        {count === 1 ? t('typed.rowsOne') : t('typed.rowsMany', { count })}
+        <Icon name="chevronRight" />
+      </Button>
+    </span>
+  );
+}
+
+function ValueCell({
+  ctx,
+  row,
+  column,
+  name,
+}: {
+  readonly ctx: GridContext;
+  readonly row: TableRow;
+  readonly column: SpecColumn;
+  readonly name: string;
+}) {
+  const { field, readOnly, cellIssue, linkedCell, onSetCell } = ctx.props;
+  const issue = cellIssue?.(row, column.key);
+  const label = `${fieldLabel(column)} (${name})`;
+  return (
+    <span
+      class="grid-cell grid-cell-value"
+      data-cell-value=""
+      role="cell"
+      data-focus={`${field.key}:${row._id}:${column.key}`}
+    >
+      <span class="grid-cell-label" aria-hidden="true">
+        {fieldLabel(column)}
+        {column.required ? t('typed.requiredMark') : ''}
+      </span>
+      {column.type === 'ref' ? (
+        <RefValue ctx={ctx} row={row} column={column} label={label} issue={issue} />
+      ) : (
+        <SimpleEditor
+          field={column}
+          value={row[column.key]}
+          label={label}
+          readOnly={readOnly}
+          invalid={issue !== undefined}
+          title={issue}
+          enumControl="select"
+          linked={linkedCell?.(row, column)}
+          onSet={(next) => onSetCell(row._id, column.key, next)}
+        />
+      )}
+    </span>
+  );
+}
+
+function RefValue({
+  ctx,
+  row,
+  column,
+  label,
+  issue,
+}: {
+  readonly ctx: GridContext;
+  readonly row: TableRow;
+  readonly column: SpecRefColumn;
+  readonly label: string;
+  readonly issue: string | undefined;
+}) {
+  const { renderRefCell } = ctx.props;
+  if (renderRefCell) {
+    return (
+      <>
+        {renderRefCell({
+          row,
+          column,
+          label,
+          invalid: issue !== undefined,
+          title: issue,
+        })}
+      </>
+    );
+  }
+  return (
+    /* Exception to Button: reference field (select look), disabled (docs/DESIGN-SYSTEM.md, "Loose buttons") */
+    <button
+      type="button"
+      class="ref-control is-empty"
+      disabled
+      title={t('typedForm.refUnavailable')}
+      aria-label={refButtonName(label, { kind: 'empty' })}
+    >
+      <Icon name="search" />
+      <span class="ref-control-text">{t('ref.choosePlaceholder')}</span>
+    </button>
+  );
+}
+
+function RowMenu({
+  ctx,
+  row,
+  index,
+  name,
+}: {
+  readonly ctx: GridContext;
+  readonly row: TableRow;
+  readonly index: number;
+  readonly name: string;
+}) {
+  const { rows, readOnly, rowMenuItems } = ctx.props;
+  const { menuButtons, move, remove } = ctx;
+  return (
+    <ActionMenu
+      label={t('typed.rowActions', { row: name })}
+      triggerRef={(el) => {
+        if (el) menuButtons.current.set(row._id, el);
+        else menuButtons.current.delete(row._id);
+      }}
+      disabled={readOnly && rowMenuItems === undefined}
+      items={[
+        {
+          label: t('typed.moveRowUp'),
+          disabled: readOnly || index === 0,
+          onSelect: () => move(index, index - 1, true),
+        },
+        {
+          label: t('typed.moveRowDown'),
+          disabled: readOnly || index === rows.length - 1,
+          onSelect: () => move(index, index + 1, true),
+        },
+        {
+          label: t('typed.removeRow'),
+          danger: true,
+          disabled: readOnly,
+          onSelect: () => remove(row),
+        },
+        ...(rowMenuItems?.(row) ?? []),
+      ]}
+    />
+  );
+}
+
+function ConfirmRemove({
+  rows,
+  field,
+  confirm,
+  returnFocus,
+  onClose,
+  onRemove,
+}: {
+  readonly rows: readonly TableRow[];
+  readonly field: TableFieldDef;
+  readonly confirm: Confirm;
+  readonly returnFocus: (row: TableRow, index: number) => () => HTMLElement | null;
+  readonly onClose: () => void;
+  readonly onRemove: (rowId: string) => unknown;
+}) {
+  // The confirmation row, found by `_id` among the current rows (an external reload swaps the
+  // object); if it left, the one from when the dialog opened applies.
+  const found = rows.findIndex((r) => r._id === confirm.row._id);
+  const index = found >= 0 ? found : confirm.index;
+  const row = (found >= 0 ? rows[found] : confirm.row) ?? confirm.row;
+  return (
+    <Dialog
+      title={t('ref.deleteTitle')}
+      alert
+      onCancel={onClose}
+      returnFocus={returnFocus(confirm.row, index)}
+      actions={
+        <>
+          <Button onClick={onClose}>{t('common.cancel')}</Button>
+          <Button
+            variant="danger"
+            onClick={() => {
+              onRemove(confirm.row._id);
+              onClose();
+            }}
+          >
+            {t('common.delete')}
+          </Button>
+        </>
+      }
+    >
+      <p>
+        {t('ref.deleteRow', { name: rowNameOf(field, row, index), count: confirm.count })}
+      </p>
+    </Dialog>
+  );
+}

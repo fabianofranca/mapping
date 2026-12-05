@@ -1030,6 +1030,9 @@ export const enUS = {
   'typed.noRows': 'No rows.',
   'typed.rowsOne': '1 row',
   'typed.rowsMany': '{count} rows',
+  'typed.columnWidth': 'Width of column {name}',
+  'typed.columnWidthHint':
+    'Drag to resize. Double-click fits the content. Left and right arrows with focus; Shift for a larger step.',
   'typed.empty': '(empty)',
   'ref.choose': 'Choose',
   'ref.clear': 'Clear',

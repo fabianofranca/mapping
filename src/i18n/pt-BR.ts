@@ -1032,6 +1032,9 @@ export const ptBR: Dictionary = {
   'typed.noRows': 'Nenhuma linha.',
   'typed.rowsOne': '1 linha',
   'typed.rowsMany': '{count} linhas',
+  'typed.columnWidth': 'Largura da coluna {name}',
+  'typed.columnWidthHint':
+    'Arraste para redimensionar. Duplo clique ajusta ao conteúdo. Setas esquerda e direita com foco; Shift para um passo maior.',
   'typed.empty': '—',
   'ref.choose': 'Escolher',
   'ref.clear': 'Limpar',
