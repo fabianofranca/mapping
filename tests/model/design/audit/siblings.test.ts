@@ -563,7 +563,8 @@ describe('siblingSets', () => {
 function withoutSlotLayouts(catalog: ComponentCatalog, remove = false): ComponentCatalog {
   const strip = (node: TemplateNode): TemplateNode => {
     if (node.type === 'slot') {
-      const { layout: _layout, ...rest } = node;
+      const { layout, ...rest } = node;
+      void layout;
       return remove ? rest : { ...rest, layout: { type: 'none' } };
     }
     if (node.type !== 'frame' || node.children === undefined) return node;
