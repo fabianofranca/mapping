@@ -154,7 +154,10 @@ describe('get_project_at: the project at a commit', () => {
         author: 'Ana Souza',
       },
     });
-    expect(data.commit?.date).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d$/);
+    // Strict ISO 8601: `Z` or an offset, whichever the installed git writes for UTC.
+    expect(data.commit?.date).toMatch(
+      /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(Z|[+-]\d\d:\d\d)$/,
+    );
     // The extra container is there at that commit and gone from the working folder.
     expect(data.containers).toHaveLength(2);
     const now = await call(client, { project: 'cadastro', commit: 'HEAD' });

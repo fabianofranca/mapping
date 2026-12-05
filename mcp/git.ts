@@ -36,7 +36,7 @@ export interface CommitInfo {
   readonly short: string;
   readonly subject: string;
   readonly author: string;
-  /** Author date, ISO 8601 with the offset the author wrote it in. */
+  /** Author date, strict ISO 8601 (`Z` or the offset, as the installed git writes it). */
   readonly date: string;
 }
 
