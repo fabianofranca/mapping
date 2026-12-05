@@ -80,8 +80,8 @@ describe('scripts/testing/library-update-project.mjs', () => {
     }
   }, 120_000);
 
-  it('refuses a count outside 1 to 40', () => {
-    for (const n of ['0', '41', 'x']) {
+  it('refuses a count outside 1 to 50', () => {
+    for (const n of ['0', '51', 'x']) {
       expect(() =>
         execFileSync('node', [SCRIPT, '--containers', n, '--root', '/tmp/x'], {
           stdio: 'pipe',
@@ -89,6 +89,30 @@ describe('scripts/testing/library-update-project.mjs', () => {
       ).toThrow();
     }
   });
+
+  it('writes only <root>/<name> with --name, and refuses a folder that exists', () => {
+    const root = mkdtempSync(join(tmpdir(), 'library-update-project-name-'));
+    try {
+      const run = () =>
+        execFileSync(
+          'node',
+          [SCRIPT, '--containers', '1', '--name', 'grande', '--root', root],
+          { encoding: 'utf8' },
+        )
+          .trim()
+          .split('\n');
+      expect(run()).toEqual([join(root, 'grande')]);
+      expect(readdirSync(root)).toEqual(['grande']);
+      expect(readdirSync(join(root, 'grande')).sort()).toEqual(['mapping.json', 'specs']);
+      const project = JSON.parse(readText(join(root, 'grande', 'mapping.json'))) as {
+        markings: unknown[];
+      };
+      expect(project.markings).toHaveLength(200);
+      expect(() => run()).toThrow();
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }, 120_000);
 
   it('prints the usage, and writes nothing, when --root is missing', () => {
     const cwd = mkdtempSync(join(tmpdir(), 'library-update-project-cwd-'));
