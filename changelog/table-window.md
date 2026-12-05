@@ -2,7 +2,7 @@
 
 ## Adicionado
 
-- Table fields are edited in a docked bottom Table window with resizable columns, and the Details show a summary of the table (#4118).
+- Table fields are edited in a docked bottom Table window that follows the selected item, with two-level navigation, a Maximize/Restore action, resizable columns, and a summary of the table in the Details (#4118).
 
 ## Alterado
 

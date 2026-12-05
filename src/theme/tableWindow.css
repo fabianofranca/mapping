@@ -18,3 +18,9 @@
   height: auto;
   min-height: 0;
 }
+
+.table-window-empty {
+  margin: 0;
+  padding: var(--space-3);
+  color: var(--color-text-muted);
+}
