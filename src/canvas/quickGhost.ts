@@ -163,7 +163,7 @@ function sameReview(a: ReviewCanvas, b: ReviewCanvas): boolean {
   }
   for (const [id, mark] of a.markings) {
     const other = b.markings.get(id);
-    if (!other || other.line !== mark.line || other.dim !== mark.dim) return false;
+    if (!other || other.line !== mark.line) return false;
     if (!sameBadges(mark.badges, other.badges)) return false;
   }
   return a.ghosts.every((g, i) => {
