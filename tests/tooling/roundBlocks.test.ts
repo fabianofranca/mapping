@@ -30,6 +30,7 @@ import { describe, expect, it } from 'vitest';
 // SM4 of #3585 (merge of main into the epic of #3585) raised it by 4,000 (258,000 -> 262,000): R78 (from the epic) and R79 (from main) did not fit with R85 in block 7 or together in block 3; R79 moved to block 2, the roomiest, which measures about 260 thousand with it.
 // SM2 of #3088 (merge of main into the epic of #3088): R88 (from the epic, about 36 thousand characters) did not fit in blocks 2, 3, 4, 5 or 8 after main grew them; it went to block 7 and R85 moved to block 5, the roomiest.
 // PF4 of #2966 raised the ceiling by 3,000 (262,000 -> 265,000): R37.31 to R37.33 (3 steps, the fit with the package's fonts and the package images of a batch and of a proposal) took block 6 to 264,848.
+// FC5 of #3588 raised the ceiling by 12,000 (265,000 -> 277,000): the new script R81 (14 steps, about 21 thousand characters) did not fit any block (block 3, the one with the most room, with R81 measures 276,818).
 // PE2 of #3283 raised the ceiling by 7,000 (265,000 -> 272,000): R37.34 to R37.37 (4 steps, the reserve of a replaced container read from the disk, `ambiguous-path` and the preview's `project-mismatch`) took block 6 to 270,740; R37 (about 39 thousand characters) fits no other block (the roomiest, block 3, measures 255,790).
 // HR3 of #3742 raised it by 3,000 (265,000 -> 268,000): R84.20 to R84.22 (3 steps, about 3 thousand characters) took block 6 to 267,282; with R84 (about 19 thousand characters) no block fits under 265,000 (block 6 without it measures 247,868 and the others 256 to 260 thousand), so block 6, the roomiest, keeps R84.
 // RL5 of #2861 raised the ceiling by 9,000 (265,000 -> 274,000): R90 (12 steps, about 17.7 thousand characters) did not fit any of the 8 blocks of 265,000 (block 7 and block 3, the roomiest, measured 273,405 and 273,500 with it); R90 went to block 7.
@@ -37,8 +38,9 @@ import { describe, expect, it } from 'vitest';
 // Closing of #3590 reconciled the two: the epic needs the larger one (275,000), which also fits what RL5 needs.
 // PD1 of #4072 added R12.12b (1 step) to block 3, which measured 275,869 and fits under the 277,000 ceiling that main raised (SM1 of #3283); the ceiling stays at main's.
 // SM1 of #3283 (merge of main into the epic of #3283) raised the ceiling by 2,000 (275,000 -> 277,000): R90 (from main) joined block 7 with the epic's growth of R88 and took it to 276,443; block 7 now has 196 steps.
+// SM1 of #3588 (merge of main into the epic of #3588) raised the ceiling by 4,000 (277,000 -> 281,000): R77 (from main) took block 3 to its limit, so R81 (from the epic) did not fit there; no block of 277,000 holds R81, and block 5, the roomiest, measures 280,104 with it.
 // SM2 of #3742 (second merge of main into the epic of #3742, at the closing) keeps the 277,000 of main: it covers the 268,000 that HR3 needed; block 6 with R37.34 to R37.37 from main and R84.20 to R84.22 from the epic is checked by the table test below.
-const MAX_BLOCK_GUIDE_CHARS = 277_000;
+const MAX_BLOCK_GUIDE_CHARS = 281_000;
 
 /**
  * Stage #1533 (TE1, decisions 3 and 5): the limit above measures what the tester reads, the block's guide without the
@@ -164,6 +166,7 @@ describe('split of the full round into blocks (stages #424, #841, #2024 and #262
     expect(steps.filter((s) => s.startsWith('R77.'))).toHaveLength(10);
     expect(steps.filter((s) => s.startsWith('R79.'))).toHaveLength(9);
     expect(steps.filter((s) => s.startsWith('R84.'))).toHaveLength(22);
+    expect(steps.filter((s) => s.startsWith('R81.'))).toHaveLength(14);
     expect(steps.filter((s) => s.startsWith('R85.'))).toHaveLength(6);
   });
 

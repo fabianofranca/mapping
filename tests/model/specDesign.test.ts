@@ -130,9 +130,9 @@ const design = (edit: (d: Json) => void) => (spec: Json) => edit(spec.design);
 const rules = (...entries: Json[]) => design((d) => (d.rules = entries));
 
 describe('the version', () => {
-  it('is 29, the last of the accepted list', () => {
-    expect(SPEC_FORMAT_VERSION).toBe(29);
-    expect(SPEC_FORMAT_VERSIONS[SPEC_FORMAT_VERSIONS.length - 1]).toBe(29);
+  it('is 30, the last of the accepted list', () => {
+    expect(SPEC_FORMAT_VERSION).toBe(30);
+    expect(SPEC_FORMAT_VERSIONS[SPEC_FORMAT_VERSIONS.length - 1]).toBe(30);
   });
 
   it('accepts the complete section at version 29', () => {
