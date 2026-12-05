@@ -700,7 +700,7 @@ def stamp_early_start(s, pairs, row):
         return
     q, meta = s.get("queue"), s.get("meta")[0]
     _, starting, _, reasons, _ = slots_plan(q, meta, exclude_busy=RECONCILE_EXCLUDE_BUSY)
-    if "freed" not in pairs:
+    if "freed" not in pairs and "plan" not in pairs:  # a ficha written in the same call has no verdicts yet (`drop_stale_pairs` runs after this)
         marks = freed_marks(row, taking_of(q, starting, row), meta)
         if marks:
             pairs["freed"] = " ".join(marks)
@@ -7066,6 +7066,8 @@ def freed_marks(r, taking, meta):
     out = []
     for o in sorted(taking, key=lambda x: x["order"]):
         other = plan_side(o.get("plan", ""))
+        if "?" in mine[0] or "?" in other[0]:  # a `?` still holds: no marker or verdict freed anything against it
+            continue
         raw = shared_citations(mine, other)
         free = released.get(pair_key(r["issue"], o["issue"]), ())
         held = {x for x, _ in shared_citations(mine, other, pair_skip(mine, other, free))}

@@ -4,7 +4,7 @@
 // one it cannot free and never again a pair already judged `real` (or still being checked); and the `freed` field of a row that started
 // because of a marker or a release.
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -72,16 +72,16 @@ const pair = (a: string, b: string, ...rest: string[]) => run('pair', dir, a, b,
 
 const meta = (): { conflictPairs?: Record<string, Entry> } =>
   (
-    JSON.parse(
-      spawnSync('cat', [path.join(dir, 'meta.json')], { encoding: 'utf8' }).stdout,
-    ) as Array<{ conflictPairs?: Record<string, Entry> }>
+    JSON.parse(readFileSync(path.join(dir, 'meta.json'), 'utf8')) as Array<{
+      conflictPairs?: Record<string, Entry>;
+    }>
   )[0] ?? {};
 
 const queueRow = (issue: string): Record<string, string> =>
   (
-    JSON.parse(
-      spawnSync('cat', [path.join(dir, 'queue.json')], { encoding: 'utf8' }).stdout,
-    ) as Array<Record<string, string>>
+    JSON.parse(readFileSync(path.join(dir, 'queue.json'), 'utf8')) as Array<
+      Record<string, string>
+    >
   ).find((r) => r.issue === issue) ?? {};
 
 beforeEach(() => {
@@ -322,6 +322,29 @@ describe('painel.py — the freed field (FC3, #4097, decision 12)', () => {
       run('row', dir, '#40', `status=${REFUSED}`);
       run('reentra', dir, '#40', 'kind=etapa', `plan=${ficha(D)}`);
       expect(queueRow('#40').freed ?? '').toBe('');
+    },
+    SUBPROCESS_TIMEOUT,
+  );
+  it(
+    '(f) no freed from a started stage with toca=? (it still holds), and none when the plan is rewritten in the same write',
+    () => {
+      started('#10', '?');
+      stage('#20', `${C} (append)`);
+      run('row', dir, '#20', `status=${RUNNING}`, `started=${NOW}`, 'stage=Fases');
+      expect(queueRow('#20').freed ?? '').toBe('');
+
+      started('#11', `${D} (append)`);
+      stage('#21', D);
+      run(
+        'row',
+        dir,
+        '#21',
+        `plan=${ficha(`${D},${E}`)}`,
+        `status=${RUNNING}`,
+        `started=${NOW}`,
+        'stage=Fases',
+      );
+      expect(queueRow('#21').freed ?? '').toBe('');
     },
     SUBPROCESS_TIMEOUT,
   );
