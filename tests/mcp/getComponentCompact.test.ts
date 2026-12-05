@@ -181,7 +181,7 @@ describe('get_component through the tool, with a library on disk', () => {
     ];
     writeFileSync(
       join(lib, 'examples/accents.json'),
-      JSON.stringify({ text: 'ação é útil' }),
+      JSON.stringify({ text: '日本語のテキスト' }),
     );
     // A type with no component, with a 20-option list shared by a field and a table column.
     const options = Array.from({ length: 20 }, (_, i) => `option-${i}`);
@@ -248,7 +248,7 @@ describe('get_component through the tool, with a library on disk', () => {
       JSON.parse(readFileSync(join(base, 'lib/examples/settings.sdui.json'), 'utf8')),
     );
     const part = compact.omitted!.find((o) => o.part === 'examples')!;
-    // Bytes, not UTF-16 units: the `accents.json` example has non-ASCII text.
+    // Bytes, not UTF-16 units: the `accents.json` example has non-Latin text.
     expect(part.bytes).toBe(size(withExamples.examples) - size(compact.examples));
     expect(compact.omitted!.map((o) => o.part)).toEqual(['component', 'examples']);
   });
