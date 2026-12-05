@@ -28,6 +28,8 @@ export type EditorDialog =
   /** `section`: id of the section where Help opens (e.g. the shortcuts, from Settings). */
   | { readonly kind: 'help'; readonly section?: string }
   | { readonly kind: 'specs' }
+  /** The style and icon configuration window of one specialization (stage #4147, TS8); `typeId` opens it on that type. */
+  | { readonly kind: 'specConfig'; readonly specId: string; readonly typeId?: string }
   /** New container (Library stage, B3). */
   | { readonly kind: 'container' }
   | { readonly kind: 'settings' }

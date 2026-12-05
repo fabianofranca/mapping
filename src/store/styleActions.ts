@@ -1,15 +1,22 @@
 import {
   annotationOf,
   applyStyle,
+  createStyle,
+  deleteStyle,
   detachStyle,
+  fail,
   findSpecType,
   requireStyle,
   resetStyle,
   resetStyleField,
+  updateStyle,
   valuesWithStyle,
   type Annotation,
+  type AnnotationTypeRef,
   type Project,
+  type TypedValues,
 } from '../model';
+import { fold } from '../model/fold';
 import type { ActionResult, ProjectStore } from './history';
 
 // Style actions (stage #4147, TS7, decisions 16 to 18 and 29): apply, detach and reset a style on a typed annotation.
@@ -24,6 +31,22 @@ export interface StyleActions {
   resetStyleField(annotationId: string, key: string): ActionResult;
   /** Clears every override, so the annotation follows its style in everything it sets (decision 18). */
   resetStyle(annotationId: string): ActionResult;
+  /** Creates a style of a type (stage #4147, TS8, decision 31); returns its id. */
+  createStyle(
+    type: AnnotationTypeRef,
+    name: string,
+    values?: TypedValues,
+  ): ActionResult<string>;
+  /** Renames a style (decision 31); the users keep following it. */
+  renameStyle(styleId: string, name: string): ActionResult;
+  /** Replaces the values a style sets, for every user (decision 19). */
+  setStyleValues(styleId: string, values: TypedValues): ActionResult;
+  /** Copies a style under `name` (the window picks a free one); returns the copy's id. */
+  duplicateStyle(styleId: string, name: string): ActionResult<string>;
+  /** Deletes a style after detaching every user, so no look changes (decision 20). */
+  deleteStyle(styleId: string): ActionResult;
+  /** Adds the example style `name` the library declares on `type` (decision 31); returns its id. */
+  addStyleFromLibrary(type: AnnotationTypeRef, name: string): ActionResult<string>;
 }
 
 export interface StyleActionDeps {
@@ -40,7 +63,52 @@ export function createStyleActions({ store, newId }: StyleActionDeps): StyleActi
     resetStyleField: (annotationId, key) =>
       store.apply((p) => resetStyleField(p, annotationId, key)),
     resetStyle: (annotationId) => store.apply((p) => resetStyle(p, annotationId)),
+    createStyle: (type, name, values = {}) =>
+      withNewId(newId, (id) => (p) =>
+        createStyle(p, { id, type, name, values }, { newId }),
+      ),
+    renameStyle: (styleId, name) =>
+      store.apply((p) => updateStyle(p, styleId, { name }, { newId })),
+    setStyleValues: (styleId, values) =>
+      store.apply((p) => updateStyle(p, styleId, { values }, { newId })),
+    duplicateStyle: (styleId, name) =>
+      withNewId(newId, (id) => (p) => {
+        const source = requireStyle(p, styleId);
+        return createStyle(
+          p,
+          { id, type: source.type, name, values: source.values },
+          { newId },
+        );
+      }),
+    deleteStyle: (styleId) => store.apply((p) => deleteStyle(p, styleId, { newId })),
+    addStyleFromLibrary: (type, name) =>
+      withNewId(newId, (id) => (p) => {
+        const example = exampleStyle(p, type, name);
+        return createStyle(
+          p,
+          { id, type, name: example.name, values: example.values as TypedValues },
+          { newId },
+        );
+      }),
   };
+
+  /** Runs `op` as one history entry with a fresh id and returns the id. */
+  function withNewId(
+    makeId: () => string,
+    op: (id: string) => (p: Project) => Project,
+  ): ActionResult<string> {
+    const id = makeId();
+    const result = store.apply(op(id));
+    return result.ok ? { ok: true, value: id } : result;
+  }
+}
+
+/** The example style `name` of the type (compared ignoring case); fails with `unknown-style` without it. */
+function exampleStyle(p: Project, type: AnnotationTypeRef, name: string) {
+  const resolved = findSpecType(p, type) ?? fail('unknown-type', type.typeId);
+  const key = fold(name.trim());
+  const found = (resolved.type.styles ?? []).find((s) => fold(s.name.trim()) === key);
+  return found ?? fail('unknown-style', name);
 }
 
 /**

@@ -27,6 +27,7 @@ import * as paste from '../model/pasteItems';
 import type { ActionResult, Operation, ProjectStore, StoreErrorCode } from './history';
 import * as view from './perspectiveGestures';
 import { openPerspectiveIn, type ArrivalInfo } from './perspectives';
+import { createIconPackActions } from './iconPackActions';
 import { createdFromStyle, createStyleActions } from './styleActions';
 import { textMeasurer } from './textMeasure';
 
@@ -1445,6 +1446,8 @@ export function createProjectActions(projectStore: ProjectStore, deps: ActionDep
 
     // Type styles (stage #4147, TS7): apply, detach and reset, each one history entry.
     ...createStyleActions({ store: projectStore, newId }),
+    // Icon packs (stage #4147, TS8): create, rename, add and remove icons, delete, each one history entry.
+    ...createIconPackActions({ store: projectStore }),
 
     // Platform repositories (stage 3b): each call is one history entry.
     setPlatformRepo: (platformId: string, repo: PlatformRepoInput) =>
