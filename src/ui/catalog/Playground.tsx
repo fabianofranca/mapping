@@ -170,6 +170,7 @@ export function Playground({
         <TypedForm
           fields={entry.type.fields}
           fieldGroups={entry.type.fieldGroups}
+          widthKey={{ specId, typeId: entry.type.id }}
           values={values}
           onChange={(key: string, value: JsonValue) =>
             setValues((current) => ({ ...current, [key]: value }))

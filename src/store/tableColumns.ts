@@ -29,6 +29,9 @@ export interface ColumnWidthTarget {
   readonly column: string;
 }
 
+/** What a grid knows of its columns' keys: the type and the sub-table path (the field and the column vary). */
+export type TableWidthScope = Pick<ColumnWidthTarget, 'specId' | 'typeId' | 'path'>;
+
 /** `<specId>/<typeId>/<field key>[.<sub-column>…]/<column key>`. */
 export function columnWidthKey(target: ColumnWidthTarget): string {
   const field = [target.fieldKey, ...(target.path ?? [])].join('.');
