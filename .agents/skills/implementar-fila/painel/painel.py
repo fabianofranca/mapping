@@ -3068,13 +3068,15 @@ def cmd_pull(a):
 
 
 def render_readme_for_push(repo_dir, raw_paths):
-    """Renders README.md from state (as `render-md --out` does) when the push carries `state`; returns the paths to stage.
+    """Renders README.md from state (as `render-md --out` does) when the push carries `state`, listed or not; returns the paths to stage.
+
+    A new list comes back when it rendered (with README.md added unless listed), the same list when it did not.
 
     The text is built in memory first, so a render error stops the push before anything is written.
     """
     norm = [os.path.normpath(p) for p in raw_paths]
     state_dir = os.path.join(repo_dir, "state")
-    if "README.md" in norm or not os.path.isdir(state_dir) or not any(p == "state" or p.startswith("state" + os.sep) for p in norm):
+    if not os.path.isdir(state_dir) or not any(p == "state" or p.startswith("state" + os.sep) for p in norm):
         return raw_paths
     q_rows, meta, log_entries = load_render_state(state_dir)
     cfg = load_render_config(state_dir, None)
@@ -3082,7 +3084,7 @@ def render_readme_for_push(repo_dir, raw_paths):
     if q_errors:
         raise Erro("invalid config/queue.json: " + "; ".join(f"{key} — {reason}" for key, reason in q_errors))
     write_render_output(os.path.join(repo_dir, "README.md"), "README.md", render_queue_markdown(q_rows, meta, log_entries, cfg, resolve_render_repo(None, cfg), tower=False))
-    return [*raw_paths, "README.md"]
+    return [*raw_paths] if "README.md" in norm else [*raw_paths, "README.md"]
 
 
 def rebase_for_push(repo_dir, remote, branch, readme_rendered):
