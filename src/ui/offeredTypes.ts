@@ -2,9 +2,20 @@ import {
   projectIndex,
   specLayerOf,
   typeAppliesTo,
+  typeKey,
   type Project,
   type SpecAnnotationType,
+  type Style,
 } from '../model';
+
+/** The styles of one type, in project order (stage #4147, decision 30): what the Palette and the type picker list under it. */
+export function stylesOfType(
+  project: Project,
+  specId: string,
+  typeId: string,
+): readonly Style[] {
+  return projectIndex(project).stylesByType.get(typeKey(specId, typeId)) ?? [];
+}
 
 /** Who receives the annotation: a marking or an arrow (both keep annotations per layer). */
 export type AnnotationOwnerKind = 'marking' | 'arrow';

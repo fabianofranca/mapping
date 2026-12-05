@@ -270,6 +270,31 @@
   color: var(--color-text);
 }
 
+/* Type styles (stage #4147, TS7): the Style row's summary and the mark under a field that reads its style */
+.style-summary,
+.style-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+  font: var(--t-text-small);
+}
+
+.style-mark {
+  padding: 0 var(--space-1);
+  color: var(--color-accent);
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-full);
+}
+
+.style-dot {
+  width: var(--space-1-5);
+  height: var(--space-1-5);
+  background: var(--color-accent);
+  border-radius: var(--radius-full);
+}
+
 .props-text {
   padding-top: var(--space-1);
   overflow-wrap: anywhere;

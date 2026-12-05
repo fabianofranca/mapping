@@ -19,6 +19,7 @@ import { MULTILINE_MIN_LENGTH } from '../../src/ui/FieldEditors';
 import { TypedField } from '../../src/ui/TypedFields';
 // pt-BR kept: shared fixture data (cadastroProject: estilo, tipo, dado, texto, Cadastrar) asserted by tests/model, tests/mcp and tests/examples
 import { cadastroProject } from '../model/specFixtures';
+import { addChip, addStyle, chipProject } from '../model/styleFixtures';
 import { annotationOf, createHarness, renderLive } from './harness';
 
 beforeEach(() => {
@@ -701,5 +702,59 @@ describe('TypedFields: color and icon fields', () => {
     await user.type(screen.getByLabelText(/^mark/), 'star{Enter}');
     const rows = valueOf(harness, 'AC', 'rows') as { mark?: string }[];
     expect(rows[0]?.mark).toBe('star');
+  });
+});
+
+describe('TypedFields — fields that read a style (stage #4147, TS7)', () => {
+  function styleSetup(key: string, override?: string) {
+    let p = chipProject();
+    p = addStyle(p, 'S1', { tint: '#FF0000', size: 'l' }, 'Alert');
+    p = addChip(p, 'A1', { style: 'S1' });
+    if (override !== undefined) p = setFieldValue(p, 'A1', key, override);
+    const harness = createHarness(p);
+    const onGoToAnnotation = vi.fn();
+    renderLive(harness, (live) => {
+      const annotation = annotationOf(live, 'A1');
+      const field = typeOfAnnotation(live, annotation)?.type.fields.find(
+        (f) => f.key === key,
+      );
+      if (!field) throw new Error(`field ${key} does not exist`);
+      return (
+        <TypedField
+          field={field}
+          project={live}
+          annotation={annotation}
+          readOnly={false}
+          onGoToAnnotation={onGoToAnnotation}
+        />
+      );
+    });
+    return { harness, user: userEvent.setup() };
+  }
+
+  it('a linked field that follows the style shows the "from style" mark and no reset', () => {
+    styleSetup('size');
+    expect(screen.getByText('From style')).toBeTruthy();
+    expect(screen.queryByText('Differs from the style')).toBeNull();
+    expect(screen.getByRole('button', { name: 'l' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+  });
+
+  it('an override shows the dot note and a reset that restores the style, in one undo entry', async () => {
+    const { harness, user } = styleSetup('size', 's');
+    expect(screen.queryByText('From style')).toBeNull();
+    expect(screen.getByText('Differs from the style')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: /Reset size to the style/ }));
+    expect(annotationOf(harness.project(), 'A1').values?.size).toBeNull();
+    expect(screen.getByText('From style')).toBeTruthy();
+    harness.store.undo();
+    expect(annotationOf(harness.project(), 'A1').values?.size).toBe('s');
+  });
+
+  it('a field the style does not set has no mark', () => {
+    styleSetup('weight');
+    expect(screen.queryByText('From style')).toBeNull();
+    expect(screen.queryByText('Differs from the style')).toBeNull();
   });
 });

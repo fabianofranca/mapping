@@ -5,6 +5,7 @@ import {
   type Backlink,
   type JsonValue,
   type Project,
+  type ProjectIconPack,
   type SpecSimpleColumn,
   projectIndex,
   refPathText,
@@ -302,6 +303,8 @@ export interface SimpleEditorProps {
   readonly onSet: (value: JsonValue) => ActionResult;
   /** The library's icon set, for an `icon` field or column (without it the icon is typed). */
   readonly iconSet?: IconSet;
+  /** The project's icon packs, offered next to the library's set (decision 32 of #4147). */
+  readonly iconPacks?: readonly ProjectIconPack[];
   /**
    * `linkedRef` (`string` field): the targets of the sibling `ref` enter the list before the fixed
    * suggestions; when confirming with one of them chosen, `onSetLinked` saves the text and the
@@ -325,6 +328,7 @@ export function SimpleEditor({
   onSet,
   linked,
   iconSet,
+  iconPacks,
 }: SimpleEditorProps) {
   const [error, setError] = useState<string | null>(null);
   const report = (result: ActionResult) => {
@@ -431,6 +435,7 @@ export function SimpleEditor({
           label={label}
           value={text === '' ? null : text}
           iconSet={iconSet}
+          iconPacks={iconPacks}
           required={required}
           readOnly={readOnly}
           invalid={bad}

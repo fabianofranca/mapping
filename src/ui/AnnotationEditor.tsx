@@ -6,6 +6,7 @@ import {
   rawValueLines,
   refsBrokenBy,
   removeEntry,
+  styleableFields,
   typeOfAnnotation,
   validAnnotationOwners,
   type Annotation,
@@ -36,6 +37,7 @@ import { FieldDisplayItems, HiddenFieldsLine } from './FieldGroups';
 import { KeyValueGrid } from './KeyValueGrid';
 import { annotationLabel } from './labels';
 import { Property, PropertyGrid } from './PropertyGrid';
+import { StyleField } from './StyleField';
 import { TypedField } from './TypedFields';
 import {
   annotationDisplayName,
@@ -154,6 +156,9 @@ function TypedBody({
   return (
     <>
       <PropertyGrid>
+        {styleableFields(type).length > 0 && (
+          <StyleField project={project} annotation={annotation} readOnly={readOnly} />
+        )}
         <FieldDisplayItems
           items={display.items}
           isCollapsed={(id) => isSectionCollapsed(ui, groupSection(id))}

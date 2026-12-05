@@ -9,6 +9,7 @@ import {
   removeTableRow,
   tableRows,
   type JsonValue,
+  type ProjectIconPack,
   type SpecField,
   type SpecRefColumn,
   type SpecSimpleColumn,
@@ -94,6 +95,7 @@ export function TableField({
       }}
       annotationId={annotation.id}
       iconSet={iconSet}
+      iconPacks={project.iconPacks}
       rowMenuItems={(row) => {
         const target = {
           kind: 'row',
@@ -176,6 +178,8 @@ export interface TableEditorProps {
   readonly annotationId?: string;
   /** The library's icon set, for the cells of an `icon` column. */
   readonly iconSet?: IconSet;
+  /** The project's icon packs, for the cells of an `icon` column. */
+  readonly iconPacks?: readonly ProjectIconPack[];
   /**
    * Draws the cell of a `ref` column (needs the project, which the editor does not have). Without it
    * (the creation form), the cell shows the unavailable selector.
@@ -213,6 +217,7 @@ export function TableEditor({
   rowNote,
   annotationId,
   iconSet,
+  iconPacks,
   renderRefCell,
   linkedCell,
   rowMenuItems,
@@ -477,6 +482,7 @@ export function TableEditor({
                           title={issue}
                           linked={linkedCell?.(row, column)}
                           iconSet={iconSet}
+                          iconPacks={iconPacks}
                           onSet={(next) => onSetCell(row._id, column.key, next)}
                         />
                       )}
