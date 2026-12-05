@@ -215,6 +215,8 @@ describe('dictionaries', () => {
       // "{type} · {style}" and "{label}: {name} · {style}": only parameters and separators, the same in both languages (Type · Style entries, #4147 TS7).
       'typed.typeStyle',
       'library.styleAdd',
+      // "{file}: {message}": two parameters and a colon, the same in both languages (icon import errors, #4147 TS8).
+      'iconWin.errorLine',
       // The product name is "Mapping" in both languages.
       'app.title',
       'editor.appName',
