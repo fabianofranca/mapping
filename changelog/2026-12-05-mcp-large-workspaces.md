@@ -1,4 +1,4 @@
-# MCP on large workspaces — [Não lançado] (épico `epic/mcp-large-workspaces`, PR #4302, MCP 0.105.0 (minor, provisional), schema v29 unchanged)
+# MCP on large workspaces — 2026-12-05 (épico `epic/mcp-large-workspaces`, PR #4302, MCP 0.105.0 (minor), schema v29 unchanged)
 
 ## Adicionado
 
