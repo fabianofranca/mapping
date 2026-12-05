@@ -14,6 +14,7 @@ import {
   findInPackIndex,
   isPackIndexV2,
   nextEntryOffset,
+  parseDelta,
   parsePackEntryHeader,
   parsePackIndex,
   type PackEntryHeader,
@@ -28,6 +29,12 @@ import {
 export const DEFAULT_CACHE_LIMIT_BYTES = 32 * 1024 * 1024;
 const MAX_DELTA_CHAIN = 10_000;
 const MAX_REF_HOPS = 8;
+/** `readSmallBlob`: a pack entry's header (type, size, base) is well under this many bytes. */
+const SMALL_HEADER_BYTES = 32;
+/** `readSmallBlob`: a delta bigger than this cannot produce a small result worth inflating. */
+const MAX_SMALL_DELTA_BYTES = 64 * 1024;
+/** `readSmallBlob`: what a loose object's zlib framing and header add to a small content. */
+const LOOSE_FRAMING_BYTES = 64;
 const HASH_RE = /^[0-9a-f]{40}$/;
 const SHA256_RE = /^[0-9a-f]{64}$/;
 const decoder = new TextDecoder();
@@ -70,6 +77,22 @@ export interface GitRepo {
   readCommit(hash: string): Promise<GitCommit | null>;
   readTree(hash: string): Promise<GitTreeEntry[] | null>;
   readBlob(hash: string): Promise<Uint8Array | null>;
+  /**
+   * A blob's content when it is at most `maxBytes`, `'large'` when it is bigger and `null` when it
+   * is missing. A large blob is never inflated (the size comes from the stored size, the pack entry
+   * header or the delta's result size) and never cached: it costs the repository no object read.
+   * Two limits: a loose blob is judged by its stored (compressed) size, so a very compressible large
+   * one is inflated once and then answered `'large'`; and the object's type is checked only when it
+   * is read (a large non-blob answers `'large'`), so call it with the hash of a tree entry of type blob.
+   */
+  readSmallBlob(hash: string, maxBytes: number): Promise<Uint8Array | 'large' | null>;
+  /**
+   * A string that changes when the repository this reader opened is no longer the one on disk: it
+   * joins `HEAD`, the hash `HEAD` resolves to (read fresh, not from the memoized `packed-refs`),
+   * the sorted `.idx` names of `objects/pack`, `packed-refs` and `shallow`. It reads only those
+   * small files and one directory listing, never an object. A read that throws is the caller's.
+   */
+  stamp(): Promise<string>;
   /**
    * A file under `.git` by its path segments (`lfs`, `objects`, `aa`, `bb`, `<oid>`); `null` if it
    * is not there or the path has an empty, `.` or `..` segment. Nothing in `.git` is ever written.
@@ -243,6 +266,13 @@ interface PackLocation {
 
 const PLAIN_KINDS: readonly string[] = ['commit', 'tree', 'blob', 'tag'];
 
+/** What the size of an object says before it is inflated. */
+type SizeVerdict = 'small' | 'large' | 'missing';
+
+function smallOrLarge(content: Uint8Array, maxBytes: number): Uint8Array | 'large' {
+  return content.length > maxBytes ? 'large' : content;
+}
+
 // ------------------------------------------------------------------------------------------- repo
 
 class Repo implements GitRepo {
@@ -283,11 +313,32 @@ class Repo implements GitRepo {
   }
 
   async resolveRef(name: string): Promise<string | null> {
+    return this.resolveWith(name, () => this.loadPackedRefs());
+  }
+
+  async stamp(): Promise<string> {
+    const head = ((await readText(this.git, 'HEAD')) ?? '').trim();
+    const packedText = (await readText(this.git, 'packed-refs')) ?? '';
+    const packed = parsePackedRefs(packedText);
+    const hash = head.startsWith('ref: ')
+      ? await this.resolveWith(head.slice(5).trim(), () => Promise.resolve(packed))
+      : HASH_RE.test(head)
+        ? head
+        : null;
+    const packs = await listPackNames(await tryDir(this.git, 'objects', 'pack'));
+    const shallow = (await readText(this.git, 'shallow')) ?? '';
+    return JSON.stringify([head, hash, packs, packedText, shallow]);
+  }
+
+  private async resolveWith(
+    name: string,
+    packedRefs: () => Promise<Map<string, string>>,
+  ): Promise<string | null> {
     let current = name;
     for (let hop = 0; hop < MAX_REF_HOPS; hop++) {
       if (!isSafeRefName(current)) return null;
       const text = (await readText(this.git, ...current.split('/')))?.trim();
-      if (text === undefined) return (await this.loadPackedRefs()).get(current) ?? null;
+      if (text === undefined) return (await packedRefs()).get(current) ?? null;
       if (!text.startsWith('ref: ')) return HASH_RE.test(text) ? text : null;
       current = text.slice(5).trim();
     }
@@ -333,6 +384,46 @@ class Repo implements GitRepo {
     return (await this.readExpected(hash, 'blob'))?.content ?? null;
   }
 
+  async readSmallBlob(
+    hash: string,
+    maxBytes: number,
+  ): Promise<Uint8Array | 'large' | null> {
+    const cached = this.cache.get(hash);
+    if (cached) {
+      this.cacheHits++;
+      return smallOrLarge(this.expectType(cached, hash, 'blob').content, maxBytes);
+    }
+    if (!HASH_RE.test(hash)) return null;
+    const verdict = await this.sizeVerdict(hash, maxBytes);
+    if (verdict === 'missing') return null;
+    if (verdict === 'large') return 'large';
+    const object = await this.readExpected(hash, 'blob');
+    return object ? smallOrLarge(object.content, maxBytes) : null;
+  }
+
+  /** Decides "large" from the stored size, an entry header or a delta's result size: no inflate of the object. */
+  private async sizeVerdict(hash: string, maxBytes: number): Promise<SizeVerdict> {
+    const loose = await tryFile(this.git, 'objects', hash.slice(0, 2), hash.slice(2));
+    if (loose) return loose.size > maxBytes + LOOSE_FRAMING_BYTES ? 'large' : 'small';
+    const location = await this.locate(hash);
+    return location ? this.packedVerdict(location, maxBytes) : 'missing';
+  }
+
+  private async packedVerdict(
+    location: PackLocation,
+    maxBytes: number,
+  ): Promise<'small' | 'large'> {
+    const { offset } = location;
+    const file = await location.pack.file();
+    const head = await readBytes(file.slice(offset, offset + SMALL_HEADER_BYTES));
+    const header = parsePackEntryHeader(head);
+    if (PLAIN_KINDS.includes(header.kind))
+      return header.size > maxBytes ? 'large' : 'small';
+    if (header.size > MAX_SMALL_DELTA_BYTES) return 'large';
+    const { data } = await this.readEntry(location);
+    return parseDelta(data).resultSize > maxBytes ? 'large' : 'small';
+  }
+
   async readGitFile(path: readonly string[]): Promise<Blob | null> {
     if (path.length === 0 || path.some((part) => ['', '.', '..'].includes(part))) {
       return null;
@@ -345,7 +436,11 @@ class Repo implements GitRepo {
     type: GitObjectType,
   ): Promise<GitObject | null> {
     const object = await this.readObject(hash);
-    if (object && object.type !== type) {
+    return object ? this.expectType(object, hash, type) : null;
+  }
+
+  private expectType(object: GitObject, hash: string, type: GitObjectType): GitObject {
+    if (object.type !== type) {
       throw new GitFormatError(`Object ${hash} is a ${object.type}, not a ${type}`);
     }
     return object;
