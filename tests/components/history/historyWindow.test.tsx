@@ -347,6 +347,52 @@ describe('refreshing (stage #3742, decisions 4 to 6)', () => {
   });
 });
 
+describe('the focus never falls on body (stage #3742, CL1, F2)', () => {
+  it('goes to Try again when the error notice replaces the rows while body has it', async () => {
+    const history = readyHistory();
+    render(<HistoryWindow history={history} />);
+    rowButton(HASHES[0]).focus();
+    // Refresh (outside this window) had the focus and left the DOM: it is on body.
+    (document.activeElement as HTMLElement).blur();
+    expect(document.activeElement).toBe(document.body);
+    act(() => history.set.connection({ status: 'error' }));
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: t('history.retry') }),
+    );
+  });
+
+  it('leaves a focus the user put elsewhere alone', () => {
+    const outside = document.createElement('button');
+    document.body.append(outside);
+    const history = readyHistory();
+    render(<HistoryWindow history={history} />);
+    outside.focus();
+    act(() => history.set.connection({ status: 'error' }));
+    expect(document.activeElement).toBe(outside);
+    outside.remove();
+  });
+
+  it('goes to the first row when the rows return after Try again', () => {
+    const history = fakeHistory({ connection: { status: 'error' } });
+    history.set.rows(rows());
+    render(<HistoryWindow history={history} />);
+    const retry = screen.getByRole('button', { name: t('history.retry') });
+    expect(document.activeElement).toBe(retry);
+    // Try again is clicked, the notice goes away with the focus (body), and the rows return.
+    act(() => history.set.connection({ status: 'connecting' }));
+    expect(document.activeElement).toBe(document.body);
+    act(() => history.set.connection({ status: 'ready' }));
+    expect(document.activeElement).toBe(rowButton(HASHES[0]));
+  });
+
+  it('goes to the window itself when the rows return with none to focus', () => {
+    const history = fakeHistory({ connection: { status: 'error' } });
+    render(<HistoryWindow history={history} />);
+    act(() => history.set.connection({ status: 'ready' }));
+    expect(document.activeElement).toBe(document.querySelector('.history-window'));
+  });
+});
+
 describe('the Refresh header action (decision 5)', () => {
   it('shows only when ready, forces a refresh, and is disabled while one runs', () => {
     const history = readyHistory();

@@ -1,10 +1,11 @@
-import { useEffect } from 'preact/hooks';
+import { useEffect, useRef } from 'preact/hooks';
 import { t } from '../../i18n';
 import type { GitHistory, HistorySelection } from '../../store/gitHistory';
 import { Button, IconButton } from '../controls';
 import { CommitRow, UncommittedRow } from './CommitRow';
 import { ConnectRepository } from './ConnectRepository';
 import { commitSummary } from './commitSummary';
+import { focusLost } from './focusLost';
 
 // The History window (stage #3219, GH4, decisions 4, 10, 11 and 14): the commits that changed the
 // project folder, Uncommitted changes on top, "Load more", the shallow notice and the connection
@@ -112,8 +113,21 @@ export function HistoryWindow({ history }: { readonly history: GitHistory }) {
     };
   }, [history]);
   const ready = state.status === 'ready';
+  const root = useRef<HTMLDivElement>(null);
+  const wasReady = useRef(ready);
+  // The rows return after the error notice (Try again, or Refresh that failed): whoever had the
+  // focus on the notice lost it, so it goes to the first row (the window itself with no rows).
+  useEffect(() => {
+    const returned = ready && !wasReady.current;
+    wasReady.current = ready;
+    if (!returned || !focusLost()) return;
+    const first = root.current?.querySelector<HTMLElement>('button[data-history-key]');
+    (first ?? root.current)?.focus();
+  }, [ready]);
   return (
     <div
+      ref={root}
+      tabIndex={-1}
       class="history-window"
       data-history-commits={ready ? history.rows.value.length : 0}
     >

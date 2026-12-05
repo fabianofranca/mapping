@@ -273,3 +273,83 @@ test('Refresh lists a new commit after a repack and keeps the open snapshot', as
   await expect(view(page)).toHaveAttribute('data-history-view', 'snapshot');
   expect(await diskMapping(page)).toBe(before);
 });
+
+// Stage #3742, CL1: the History window's header and the keyboard focus around Refresh.
+const historyHead = (page: Page) =>
+  page.locator('[data-window="history"] .tool-window-head');
+
+async function headHeight(page: Page): Promise<number> {
+  const box = await historyHead(page).boundingBox();
+  return box ? Math.round(box.height) : -1;
+}
+
+test('the header stays on one line at 900×720 (Details open, wider tab font), as at 1280×720', async ({
+  page,
+}) => {
+  // 900 px with Tree, Layers and Details open: the window is the narrowest (360 px). The tabs
+  // plus Refresh and Close fit with 8 px to spare, so a wider font on another machine (emulated
+  // by a wide font) used to push Close to a second line.
+  await page.setViewportSize({ width: 900, height: 720 });
+  await openHistory(page);
+  await page.locator('[data-strip-window="details"]').click();
+  await expect(page.locator('[data-history-refresh]')).toBeVisible();
+  const widen = () =>
+    page.evaluate(() => {
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync(
+        '.tool-window-tabs .tab { font-family: "DejaVu Sans", Verdana, sans-serif !important; letter-spacing: 0.4px !important; }',
+      );
+      document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+    });
+  await widen();
+  const narrowBox = await historyHead(page).boundingBox();
+  expect(Math.round(narrowBox!.width)).toBe(360);
+  const narrow = await headHeight(page);
+  const close = page.locator('[data-window="history"] .tool-window-head button').last();
+  const closeBox = await close.boundingBox();
+  expect(closeBox!.y + closeBox!.height).toBeLessThanOrEqual(
+    narrowBox!.y + narrowBox!.height,
+  );
+  await page.setViewportSize({ width: 1280, height: 720 });
+  expect(narrow).toBe(await headHeight(page));
+});
+
+/** Breaks the repository on disk so the next reload fails (its pack file is gone). */
+async function breakRepository(page: Page): Promise<void> {
+  await page.evaluate(async (repo) => {
+    const root = await navigator.storage.getDirectory();
+    const top = await root.getDirectoryHandle(repo);
+    const git = await top.getDirectoryHandle('.git');
+    const objects = await git.getDirectoryHandle('objects');
+    const pack = await objects.getDirectoryHandle('pack');
+    for await (const [name] of (
+      pack as unknown as { entries(): AsyncIterable<[string, unknown]> }
+    ).entries())
+      if (name.endsWith('.pack')) await pack.removeEntry(name);
+  }, REPO_FOLDER);
+}
+
+test('focus is never on the body after Refresh fails, nor after Try again brings the rows back', async ({
+  page,
+}) => {
+  await openHistory(page);
+  const active = () => page.evaluate(() => document.activeElement?.tagName);
+  await breakRepository(page);
+  await page.locator('[data-history-refresh]').click();
+  const retry = page.getByRole('button', { name: 'Try again' });
+  await expect(retry).toBeVisible();
+  expect(await active()).not.toBe('BODY');
+  await expect(retry).toBeFocused();
+
+  // Repaired: the rows return and the focus stays inside the History window.
+  await replaceGitFolder(page, fixture);
+  await retry.click();
+  await expect(page.locator('[data-history-row]').first()).toBeVisible();
+  expect(await active()).not.toBe('BODY');
+  await expect(page.locator('[data-window="history"]')).toContainText('Add banner');
+  expect(
+    await page.evaluate(() =>
+      document.querySelector('[data-window="history"]')?.contains(document.activeElement),
+    ),
+  ).toBe(true);
+});

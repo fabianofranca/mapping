@@ -1,6 +1,8 @@
+import { useEffect, useRef } from 'preact/hooks';
 import { t } from '../../i18n';
 import type { GitHistory, HistoryConnection } from '../../store/gitHistory';
 import { Button } from '../controls';
+import { focusLost } from './focusLost';
 
 // What the History window says when the repository is not (yet) readable (stage #3219, GH4,
 // decisions 1, 2 and 14): looking for it, no repository (Connect repository…), the permission to
@@ -31,6 +33,11 @@ function noticeKey(state: HistoryConnection): Parameters<typeof t>[0] {
 export function ConnectRepository({ history }: { readonly history: GitHistory }) {
   const state = history.connection.value;
   const waiting = state.status === 'idle' || state.status === 'connecting';
+  const retry = useRef<HTMLButtonElement>(null);
+  // Refresh (or the rows) left the DOM for this notice: the focus goes to Try again, never to `body`.
+  useEffect(() => {
+    if (state.status === 'error' && focusLost()) retry.current?.focus();
+  }, [state.status]);
   return (
     <div class="history-notice" data-history-state={state.status}>
       <p role={waiting ? 'status' : undefined}>{t(noticeKey(state))}</p>
@@ -40,7 +47,11 @@ export function ConnectRepository({ history }: { readonly history: GitHistory })
         </Button>
       )}
       {state.status === 'error' && (
-        <Button variant="primary" onClick={() => void history.refresh({ force: true })}>
+        <Button
+          variant="primary"
+          buttonRef={retry}
+          onClick={() => void history.refresh({ force: true })}
+        >
           {t('history.retry')}
         </Button>
       )}
