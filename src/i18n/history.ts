@@ -30,6 +30,8 @@ export const historyEnUS = {
   'history.connecting': 'Looking for the repository…',
   'history.noFolder': 'This project is not in a git repository the app can read.',
   'history.connect': 'Connect repository…',
+  'history.refresh': 'Refresh',
+  'history.retry': 'Try again',
   'history.allow': 'Allow reading the repository',
   'history.allowBody':
     'The app needs your permission to read the repository folder again.',
@@ -108,6 +110,8 @@ export const historyPtBR: Record<keyof typeof historyEnUS, string> = {
   'history.noFolder':
     'Este projeto não está em um repositório git que o app consiga ler.',
   'history.connect': 'Conectar repositório…',
+  'history.refresh': 'Atualizar',
+  'history.retry': 'Tentar de novo',
   'history.allow': 'Permitir a leitura do repositório',
   'history.allowBody':
     'O app precisa da sua permissão para ler a pasta do repositório de novo.',

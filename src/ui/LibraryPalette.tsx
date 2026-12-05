@@ -10,6 +10,7 @@ import {
 import { ContainerMark } from './ContainerMark';
 import { useEditor } from './EditorContext';
 import { Button } from './controls';
+import { clearPaletteDragGhost, setPaletteDragImage } from './PaletteDragGhost';
 import { useAddComponent } from './useAddComponent';
 import { TypeNoticeBadge } from './NoticeBadge';
 
@@ -124,9 +125,11 @@ export function LibraryPalette({ onOpenSpecs }: LibraryPaletteProps) {
                           );
                           e.dataTransfer.effectAllowed = 'copy';
                           setDraggedComponent(dragged);
+                          setPaletteDragImage(e.dataTransfer, type);
                         }}
                         onDragEnd={() => {
                           setDraggedComponent(null);
+                          clearPaletteDragGhost();
                           canvas.current?.setDropTarget(null);
                         }}
                       >

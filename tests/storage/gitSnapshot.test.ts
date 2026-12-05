@@ -360,6 +360,84 @@ describe('Git LFS', () => {
     expect(await withObject.snapshot.lfsReport()).toEqual({ pointers: 2, missing: 1 });
   });
 
+  /** Three 200 KB images (incompressible, so a loose object is as big as its content) and one pointer. */
+  async function bigImagesSeed(): Promise<{
+    fixture: GitFixture;
+    repo: GitRepo;
+    tree: string;
+  }> {
+    const noise = (seedValue: number): Uint8Array => {
+      const out = new Uint8Array(200 * 1024);
+      let state = seedValue;
+      for (let i = 0; i < out.length; i++) {
+        state = (state * 1103515245 + 12345) & 0x7fffffff;
+        out[i] = (state >> 16) & 255;
+      }
+      return out;
+    };
+    const fixture = new GitFixture();
+    fixtures.push(fixture);
+    fixture.commit('Images', {
+      'projeto/mapping.json': serialize({ ...sampleProject(), revision: 1 }),
+      'projeto/images/a.png': noise(1),
+      'projeto/images/b.png': noise(2),
+      'projeto/images/c.png': noise(3),
+      'projeto/images/pointer.png': POINTER,
+    });
+    fixture.commit('Same pointer again', {
+      'projeto/images/pointer-copy.png': POINTER,
+    });
+    const result = await openGitRepo(await fixture.toMemory(), { inflate });
+    if (result.status !== 'ok') throw new Error('not ok');
+    const tree = fixture.git('rev-parse', 'HEAD~1:projeto').trim();
+    return { fixture, repo: result.repo, tree };
+  }
+
+  it('reads no image blob for the notice: only the trees and the small blob grow objectReads', async () => {
+    const { repo, tree } = await bigImagesSeed();
+    const snapshot = createGitSnapshot(repo, { a: { id: 'big', tree } });
+    const before = repo.stats.objectReads;
+    expect(await snapshot.lfsReport()).toEqual({ pointers: 1, missing: 1 });
+    // projeto/, images/ (two trees) and the pointer blob; none of the three 200 KB images.
+    expect(repo.stats.objectReads - before).toBeLessThanOrEqual(3);
+    expect(repo.stats.cacheBytes).toBeLessThan(10 * 1024);
+  });
+
+  it('two sides that share the pointer count it once', async () => {
+    const { fixture, repo, tree } = await bigImagesSeed();
+    const second = fixture.git('rev-parse', 'HEAD:projeto').trim();
+    const snapshot = createGitSnapshot(repo, {
+      a: { id: 'a', tree },
+      b: { id: 'b', tree: second },
+    });
+    expect(await snapshot.lfsReport()).toEqual({ pointers: 1, missing: 1 });
+  });
+
+  it('a side with working files is skipped', async () => {
+    const { repo, tree } = await bigImagesSeed();
+    const listed: string[] = [];
+    const snapshot = createGitSnapshot(repo, {
+      a: { id: 'a', tree },
+      b: {
+        id: 'working',
+        tree: null,
+        files: {
+          readFile: async (path) => {
+            listed.push(`read ${path}`);
+            return new Blob([POINTER.replace('a'.repeat(64), 'c'.repeat(64))]);
+          },
+          listFiles: async (dir) => {
+            listed.push(`list ${dir}`);
+            return ['images/work.png'];
+          },
+        },
+      },
+    });
+    // The working side holds another pointer, but it is not counted and none of its files is read.
+    expect(await snapshot.lfsReport()).toEqual({ pointers: 1, missing: 1 });
+    expect(listed).toEqual([]);
+  });
+
   it('a snapshot without pointers reports zero', async () => {
     const s = await seed();
     const snapshot = createGitSnapshot(s.repo, { a: { id: 'c2', tree: s.tree(s.c2) } });

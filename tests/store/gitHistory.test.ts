@@ -509,6 +509,183 @@ describe('the selection (decision 10)', () => {
   });
 });
 
+describe('refresh (stage #3742, decisions 2 and 3)', () => {
+  /** The next commit of the project: a rename on top of `s.next`. */
+  const renamed = (s: Seed): Project => ({
+    ...renameMarking(s.next, 'Promo', 'Promo2'),
+    revision: 5,
+  });
+
+  const commitRenamed = (s: Seed): string =>
+    s.fixture.commit('Rename Promo', { 'projeto/mapping.json': serialize(renamed(s)) });
+
+  it('does nothing while the stamp is unchanged: the same repository, no reload', async () => {
+    const s = await seed();
+    const { history } = await ready(s);
+    const repo = history.repo();
+    await history.refresh();
+    expect(history.repo()).toBe(repo);
+    expect(history.refreshing.value).toBe(false);
+  });
+
+  it('a new commit appears on top and Uncommitted changes diffs against it', async () => {
+    const s = await seed();
+    const open = signal<Project | null>(renamed(s));
+    const { history } = await ready(s, open);
+    expect(history.uncommitted.value.status).toBe('changes');
+    const repo = history.repo();
+    const c4 = commitRenamed(s);
+    await s.fixture.syncInto(s.memory);
+    await history.refresh();
+    await history.idle();
+    expect(history.repo()).not.toBe(repo);
+    expect(history.rows.value.map((r) => r.hash)).toEqual([c4, s.c3, s.c1]);
+    expect(history.uncommitted.value.status).toBe('none');
+    expect(history.connection.value.status).toBe('ready');
+  });
+
+  it('a git gc keeps the summaries of the listed rows and reads them as before', async () => {
+    const s = await seed();
+    const { history } = await ready(s);
+    const before = history.summaries.value;
+    s.fixture.gc();
+    await s.fixture.syncInto(s.memory);
+    await history.refresh();
+    await history.idle();
+    for (const row of history.rows.value) {
+      const summary = history.summaries.value.get(row.hash);
+      expect(summary?.status).toBe('ready');
+      expect(summary).toBe(before.get(row.hash));
+    }
+    // The new repository reads the packs: a click opens the commit.
+    expect(history.select(s.c1)).toBe(true);
+  });
+
+  it('turns a row made unreadable by a repack back into a summary', async () => {
+    const s = await seed();
+    // The blob of the first commit's mapping.json is gone from disk, as a repack leaves a stale reader.
+    const blob = s.fixture.git('rev-parse', `${s.c1}:projeto/mapping.json`).trim();
+    const objects = (await (
+      (await s.memory.getDirectoryHandle('.git')) as MemoryDirectory
+    ).getDirectoryHandle('objects')) as MemoryDirectory;
+    const fan = (await objects.getDirectoryHandle(blob.slice(0, 2))) as MemoryDirectory;
+    fan.files.delete(blob.slice(2));
+    const { history } = await ready(s);
+    expect(history.summaries.value.get(s.c1)?.status).toBe('unreadable');
+    s.fixture.gc();
+    await s.fixture.syncInto(s.memory);
+    await history.refresh();
+    await history.idle();
+    expect(history.summaries.value.get(s.c1)?.status).toBe('ready');
+    expect(history.summaries.value.get(s.c3)?.status).toBe('ready');
+  });
+
+  it('keeps the selected keys that are still listed and drops the ones that are gone', async () => {
+    const s = await seed();
+    const { history } = await ready(s);
+    history.select(s.c3);
+    history.select(s.c1, true);
+    const c4 = commitRenamed(s);
+    await s.fixture.syncInto(s.memory);
+    await history.refresh();
+    expect(history.rows.value[0]?.hash).toBe(c4);
+    expect(history.selection.value).toEqual({ kind: 'rows', keys: [s.c3, s.c1] });
+    // The branch goes back: c4 and c3 are no longer listed.
+    history.select(c4);
+    s.fixture.git('reset', '-q', '--hard', s.c1);
+    await s.fixture.syncInto(s.memory);
+    await history.refresh();
+    expect(history.rows.value.map((r) => r.hash)).toEqual([s.c1]);
+    expect(history.selection.value).toEqual({ kind: 'none' });
+  });
+
+  it('keeps Uncommitted changes selected while HEAD stays, and drops it when HEAD moves', async () => {
+    const s = await seed();
+    const open = signal<Project | null>(renamed(s));
+    const { history } = await ready(s, open);
+    expect(history.select('working')).toBe(true);
+    await history.refresh({ force: true });
+    expect(history.selection.value).toEqual({ kind: 'rows', keys: ['working'] });
+    commitRenamed(s);
+    await s.fixture.syncInto(s.memory);
+    await history.refresh();
+    expect(history.selection.value).toEqual({ kind: 'none' });
+    expect(history.target.value).toBeNull();
+  });
+
+  it('with force reloads even when the stamp is equal', async () => {
+    const s = await seed();
+    const { history } = await ready(s);
+    const repo = history.repo();
+    await history.refresh({ force: true });
+    expect(history.repo()).not.toBe(repo);
+    expect(history.rows.value.map((r) => r.hash)).toEqual([s.c3, s.c1]);
+  });
+
+  it('two calls share one reload and refreshing is true while it runs', async () => {
+    const s = await seed();
+    const { history } = await ready(s);
+    const first = history.refresh({ force: true });
+    const second = history.refresh({ force: true });
+    expect(second).toBe(first);
+    expect(history.refreshing.value).toBe(true);
+    await first;
+    expect(history.refreshing.value).toBe(false);
+  });
+
+  it('a failed reload ends in error with the selection cleared', async () => {
+    const s = await seed();
+    let broken = false;
+    const folders: GitRepoFolders = {
+      supported: () => true,
+      locate: async () => {
+        if (broken) throw new Error('boom');
+        return { status: 'ok', root: s.memory, path: ['projeto'] };
+      },
+      pick: async () => ({ status: 'cancelled' }) as never,
+      request: async () => true,
+    };
+    const history = connected(s, signal(s.next), { folders });
+    await history.connect();
+    await history.idle();
+    history.select(s.c3);
+    broken = true;
+    await history.refresh({ force: true });
+    expect(history.connection.value.status).toBe('error');
+    expect(history.selection.value).toEqual({ kind: 'none' });
+    expect(history.refreshing.value).toBe(false);
+    // Try again: the same call reconnects once the repository reads again.
+    broken = false;
+    await history.refresh({ force: true });
+    expect(history.connection.value.status).toBe('ready');
+    expect(history.rows.value.length).toBe(2);
+  });
+
+  it('a refresh outside the ready state connects, and one while connecting is that attach', async () => {
+    const s = await seed();
+    const history = connected(s, signal(s.next));
+    await history.refresh();
+    expect(history.connection.value.status).toBe('ready');
+    const other = connected(s, signal(s.next));
+    const attach = other.connect();
+    await other.refresh();
+    await attach;
+    expect(other.connection.value.status).toBe('ready');
+  });
+
+  it('dispose() during a reload leaves nothing behind', async () => {
+    const s = await seed();
+    const { history } = await ready(s);
+    const pending = history.refresh({ force: true });
+    history.dispose();
+    await pending;
+    expect(history.repo()).toBeNull();
+    expect(history.rows.value).toEqual([]);
+    expect(history.connection.value.status).toBe('idle');
+    expect(history.refreshing.value).toBe(false);
+  });
+});
+
 describe('the synthetic proposal', () => {
   it('has the id history-<a7>-<b7>, and working for the working copy', () => {
     expect(historyProposalId('aaaaaaa1111', 'bbbbbbb2222')).toBe(
