@@ -442,7 +442,7 @@ describe('suggestions on the editing surfaces', () => {
     await user.type(screen.getByLabelText('type'), 'in');
     expect(options()).toEqual(['Int', 'String']);
     await user.keyboard('{Escape}');
-    await user.click(screen.getByLabelText(/^name/i));
+    await user.click(screen.getByRole('combobox', { name: /^name/i }));
     expect(options()).toEqual(['Alpha']);
   });
 });
