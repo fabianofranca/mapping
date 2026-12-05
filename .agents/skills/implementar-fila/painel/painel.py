@@ -3086,14 +3086,23 @@ def render_readme_for_push(repo_dir, raw_paths):
 
 
 def rebase_for_push(repo_dir, remote, branch, readme_rendered):
-    """`git pull --rebase`; a conflict only in the rendered README.md is solved by rendering it again from the merged state."""
+    """`git pull --rebase`; with a rendered README, it is rendered again from the merged state (a conflict only in it is solved that way)."""
     rebased = run_git(repo_dir, "pull", "--rebase", "--autostash", "--quiet", remote, branch)
-    while rebased.returncode != 0 and readme_rendered:
-        if run_git(repo_dir, "diff", "--name-only", "--diff-filter=U").stdout.split() != ["README.md"]:
-            break
-        render_readme_for_push(repo_dir, ["state"])
-        run_git(repo_dir, "add", "--", "README.md")
-        rebased = run_git(repo_dir, "-c", "core.editor=true", "rebase", "--continue")
+    try:
+        while rebased.returncode != 0 and readme_rendered:
+            if run_git(repo_dir, "diff", "--name-only", "--diff-filter=U").stdout.split() != ["README.md"]:
+                break
+            render_readme_for_push(repo_dir, ["state"])
+            run_git(repo_dir, "add", "--", "README.md")
+            rebased = run_git(repo_dir, "-c", "core.editor=true", "rebase", "--continue")
+        if rebased.returncode == 0 and readme_rendered:
+            render_readme_for_push(repo_dir, ["state"])
+            run_git(repo_dir, "add", "--", "README.md")
+            if run_git(repo_dir, "diff", "--cached", "--name-only").stdout.strip():
+                run_git(repo_dir, "commit", "--quiet", "-m", "chore: render README.md", "--", "README.md")
+    except Erro:
+        run_git(repo_dir, "rebase", "--abort")
+        return False
     if rebased.returncode != 0:
         run_git(repo_dir, "rebase", "--abort")
     return rebased.returncode == 0
