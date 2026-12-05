@@ -103,6 +103,41 @@ Two files with the same email (a git merge of two creations) are **both read**: 
 
 `personFor(directory, email)` finds the profile that answers an email (case and spaces ignored). `faceOf(directory, author)` gives what to draw: the profile's **current** name, initials, color and photo path when the author's email has a profile (the name stored in a message does not win), and the stored name with the color derived from the email otherwise.
 
+## Who writes what
+
+- **Only the app session** writes `people/` (`session.people`, the store in `src/store/people.ts`), as it does `comments/`. No component writes to storage: the interface calls the store.
+- **The MCP server neither reads nor writes `people/`** in this stage.
+- **By hand or by git:** whoever edits a person file outside the app must keep the format valid (see "Validity rules"). The app reads what it can and never overwrites a file it cannot read.
+
+## `revision` and writing
+
+Every write **rereads the person file** before writing:
+
+1. If the text differs from what the session last read or wrote (another machine, an editor, git), it adopts the disk version.
+2. **It redoes the operation on it** (`updatePerson` is a pure function of the person) and writes `revision + 1`.
+3. A file that became unreadable is **not overwritten**: the operation answers `unreadable`, and the file becomes a problem listed apart from the profiles, reported in Diagnostics as `people.invalid`.
+
+The operations follow the same rules as the conversations:
+
+- **`create`** refuses an id that already exists (`exists`) and an email that another readable profile has (`person-email-taken`).
+- **`setPhoto`** writes the photo file first, then the person file that names it. The person file is always written, with `revision + 1`, even when only the photo bytes change and the file name stays the same. An older photo with another name is deleted only after that.
+- **`removePhoto`** writes the person file with `photo: null` and then deletes the photo file.
+- **`remove`** deletes the person file and then its photo.
+- **`scan`** (run by `session.sync`, folder only, by stamp, reading only what changed) reports the profiles added, changed or removed from outside. It never writes.
+
+## Zip, local project and read-only
+
+- **Exported zip:** carries `people/`: the person files as they are on disk, the photos as bytes, the exact text of invalid files, and a photo that sits next to an invalid file. Nothing is lost for not being understood.
+- **Local project** (IndexedDB): writes the same paths and marks the project as "not exported".
+- **Read-only:** in a project opened for reading, or with a storage that has no people methods, every write is refused with `read-only`.
+- **History snapshot storage:** the History view's storage (`SnapshotStorage`) has no people methods, so the snapshot shows no people writes and nothing is written there.
+
+## The git limit
+
+- **Two edits of the same profile on two machines** give a textual git conflict in the person file. Solve it by hand, as with a conversation: keep the valid content, keep the greater `revision`, and make the file valid JSON again.
+- **Two people creating profiles at the same time never conflict**, because each person has its own file.
+- **Two files with the same email** (a merge of two creations) are both read. See "The email as key".
+
 ## API in `src/model/`
 
 - `people.ts`: `PERSON_FORMAT`, `PERSON_FORMAT_VERSION`, `PEOPLE_DIR`, `PERSON_ID_RE`, `PERSON_NAME_MAX`, `PERSON_ROLE_MAX`, `PERSON_COLORS`, `personColorFor`, `isValidEmail`, `personFilePath`, `personPhotoPath`, `personSchema`, `parsePerson`, `parsePersonText`, `serializePerson`, `createPerson`, `updatePerson` and `PersonError`.

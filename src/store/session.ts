@@ -37,6 +37,7 @@ import {
   type LibraryIssues,
 } from '../storage/specPackage';
 import type { LoadedProposals } from '../storage/loadProposals';
+import type { LoadedPeople } from '../storage/loadPeople';
 import type { LoadedThreads } from '../storage/loadThreads';
 import { backupFileName, imageMimeType, type ProjectStorage } from '../storage/types';
 import type { ProjectFiles } from '../storage/zip';
@@ -78,6 +79,7 @@ import { createProposalActions, type ProposalActions } from './proposalActions';
 import { createProposalStore, type ProposalStore } from './proposals';
 import { identity } from './identity';
 import { createThreadActions, type ThreadActions } from './threadActions';
+import { createPeopleStore, type PeopleStore } from './people';
 import { createThreadStore, type ThreadStore } from './threads';
 
 // The session is the only writer of the `mapping.json` of an open project and the only place that reads it
@@ -148,6 +150,8 @@ export interface SessionOptions {
    * opens reading only `comments/` passes `false`: the resolved ones come on request (`threads.loadResolved`).
    */
   readonly threadsResolvedLoaded?: boolean;
+  /** The people read from storage on open (see `loadPeople`). */
+  readonly people?: LoadedPeople;
   /**
    * The "Only me" perspectives (stage #659): `store` is this browser's IndexedDB (`null` without it:
    * the option is unavailable) and `initial` is what it had for this `project.id`. They go into the
@@ -286,6 +290,11 @@ export interface ProjectSession {
    * `comments/`. They live outside the `mapping.json`: they do not enter undo.
    */
   readonly threads: ThreadStore;
+  /**
+   * The project's people (`people/`, stage #4146): the only one that writes them. It reads and
+   * writes nothing without the storage's people methods, and refuses writes when read-only.
+   */
+  readonly people: PeopleStore;
   /** Open, append, resolve, reopen and delete: the only actions that change a conversation. */
   readonly threadActions: ThreadActions;
   /**
@@ -557,6 +566,14 @@ export function openSession(options: SessionOptions): ProjectSession {
     storage,
     ...(options.threads === undefined ? {} : { initial: options.threads }),
     resolvedLoaded: options.threadsResolvedLoaded ?? options.threads !== undefined,
+    onChanged: () => options.onChanged?.(),
+  });
+  const people = createPeopleStore({
+    storage,
+    ...(options.people === undefined ? {} : { initial: options.people }),
+    readOnly: () => store.readOnly.peek(),
+    now,
+    ...(options.newId === undefined ? {} : { newId: options.newId }),
     onChanged: () => options.onChanged?.(),
   });
 
@@ -1506,6 +1523,11 @@ export function openSession(options: SessionOptions): ProjectSession {
         !closed && storage.statThread
           ? threads.scan().catch((e: unknown) => reportError('threads.scan', e))
           : undefined,
+        // The people too, by stamp, only in a folder (the other storages change only through
+        // the session itself).
+        !closed && storage.stampPeople
+          ? people.scan().catch((e: unknown) => reportError('people.scan', e))
+          : undefined,
       ]);
       return result;
     });
@@ -1571,6 +1593,7 @@ export function openSession(options: SessionOptions): ProjectSession {
     proposals,
     proposalActions,
     threads,
+    people,
     threadActions,
     perspective,
     page,
@@ -1727,6 +1750,7 @@ export function openSession(options: SessionOptions): ProjectSession {
       }
       const withProposals = await proposals.collect();
       const withThreads = await threads.collect();
+      const withPeople = await people.collect();
       return {
         mapping: serialize({ ...fileOf(p), revision: disk.revision }),
         images,
@@ -1735,6 +1759,7 @@ export function openSession(options: SessionOptions): ProjectSession {
         proposals: withProposals.proposals,
         proposalImages: withProposals.images,
         threads: withThreads,
+        people: withPeople,
         missingImages,
         saved,
         snapshot: p,
@@ -1750,6 +1775,8 @@ export function openSession(options: SessionOptions): ProjectSession {
       stopWatching();
       await proposals.settled();
       await threads.settled();
+      await people.settled();
+      people.dispose();
       // In the queue: waits for the check or reload in progress and writes the pending change.
       await saver.flush();
       saver.dispose();

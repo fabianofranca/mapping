@@ -3,9 +3,12 @@ import { readFileSync } from 'node:fs';
 import JSZip from 'jszip';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  createPerson,
   deserialize,
+  parsePersonText,
   parseProposalText,
   serialize,
+  serializePerson,
   serializeProposal,
   serializeThread,
   specFiles,
@@ -917,6 +920,80 @@ describe('anchored conversations (stage Comments)', () => {
     if (!exported.ok) throw new Error(exported.error);
     const zip = await JSZip.loadAsync(await exported.value.file.arrayBuffer());
     expect(Object.keys(zip.files).some((p) => p.startsWith('comments'))).toBe(false);
+  });
+});
+
+describe('project people (stage #4146)', () => {
+  const ana = createPerson({
+    id: 'A',
+    name: 'Ana',
+    email: 'ana@example.com',
+    photo: 'A.webp',
+    at: '2026-12-04T12:00:00.000Z',
+  });
+
+  it('a folder project opens with its people, writes them where the file is and marks not exported', async () => {
+    const root = folderWith({ 'mapping.json': serialize(sampleProject()) });
+    root.put('people/A.json', serializePerson(ana));
+    root.put('people/A.webp', 'photo bytes');
+    pickDirectory.mockResolvedValue(root);
+    expect(await app.openFolder()).toEqual({ ok: true, value: { kind: 'opened' } });
+    const current = await openedOf(app);
+    expect(current.session.people.list.value.map((p) => p.id)).toEqual(['A']);
+    expect(current.unexported.value).toBe(false);
+
+    const out = await current.session.people.update('A', { role: 'Designer' });
+    expect(out.ok).toBe(true);
+    expect(current.unexported.value).toBe(true);
+    expect(parsePersonText((await root.read('people/A.json')) ?? '')).toMatchObject({
+      ok: true,
+      person: { role: 'Designer', revision: 1 },
+    });
+  });
+
+  it('a project without people opens with none and exports without people/', async () => {
+    await app.createLocalProject('New');
+    const current = await openedOf(app);
+    expect(current.session.people.list.value).toEqual([]);
+    const exported = await app.buildExport();
+    if (!exported.ok) throw new Error(exported.error);
+    const zip = await JSZip.loadAsync(await exported.value.file.arrayBuffer());
+    expect(Object.keys(zip.files).some((p) => p.startsWith('people'))).toBe(false);
+  });
+
+  it('the zip carries people/ there and back: the photo bytes and the invalid text, identical', async () => {
+    const zip = new JSZip();
+    zip.file('mapping.json', serialize(sampleProject()));
+    zip.file('people/A.json', serializePerson(ana));
+    zip.file('people/A.webp', new Uint8Array([0, 1, 2, 253, 254, 255]));
+    zip.file('people/broken.json', '{ not json');
+    const file = new Blob([await zip.generateAsync({ type: 'arraybuffer' })]);
+    expect((await app.importZip(file)).ok).toBe(true);
+    const first = await openedOf(app);
+    expect(first.session.people.list.value.map((p) => p.id)).toEqual(['A']);
+    expect(first.session.people.problems.value.map((p) => p.id)).toEqual(['broken']);
+
+    const exported = await app.buildExport();
+    if (!exported.ok) throw new Error(exported.error);
+    const out = await JSZip.loadAsync(await exported.value.file.arrayBuffer());
+    const paths = Object.keys(out.files).filter(
+      (p) => p.startsWith('people/') && !out.files[p]?.dir,
+    );
+    expect(paths.sort()).toEqual([
+      'people/A.json',
+      'people/A.webp',
+      'people/broken.json',
+    ]);
+    expect(await out.file('people/broken.json')?.async('string')).toBe('{ not json');
+    expect([...((await out.file('people/A.webp')?.async('uint8array')) ?? [])]).toEqual([
+      0, 1, 2, 253, 254, 255,
+    ]);
+
+    await app.closeProject();
+    expect((await app.importZip(exported.value.file)).ok).toBe(true);
+    const second = await openedOf(app);
+    expect(second.session.people.get('A')?.name).toBe('Ana');
+    expect(second.session.people.problems.value.map((p) => p.id)).toEqual(['broken']);
   });
 });
 
