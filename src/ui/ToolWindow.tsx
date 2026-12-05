@@ -102,6 +102,7 @@ export function ToolWindow({ id, actions, stacked = false, children }: ToolWindo
       </header>
       <div
         class="tool-window-body"
+        data-window-body=""
         role={side === 'bottom' ? 'tabpanel' : undefined}
         aria-label={side === 'bottom' ? title : undefined}
       >

@@ -1,9 +1,17 @@
 import { useEffect, useState } from 'preact/hooks';
-import { closeHistoryView, projectHistory } from '../../app/historyView';
-import { openProject } from '../../app/controller';
-import { t } from '../../i18n';
+import {
+  closeHistoryView,
+  projectHistory,
+  restoreBlockedBy,
+  restoreSideFromHistory,
+  restoreSideOf,
+  restoreStatus,
+  type RestoreStatus,
+} from '../../app/historyView';
+import { openProject, type OpenProject } from '../../app/controller';
+import { t, type TranslationKey } from '../../i18n';
 import { shortHash, commitSubject } from '../../storage/git/history';
-import type { HistorySource, HistoryTarget } from '../../store/gitHistory';
+import type { GitHistory, HistorySource, HistoryTarget } from '../../store/gitHistory';
 import { Button } from '../controls';
 import { useEditor } from '../EditorContext';
 import { Icon } from '../icons';
@@ -13,12 +21,22 @@ import { reviewBarRef } from '../review/reviewBarRef';
 // sits. "Viewing <a7> · <subject>" or "Comparing <a7> → <b7>" (or "→ Uncommitted changes"), the
 // Git LFS notice and "Back to the project", the only way out of the view.
 
+/** The restore action of the bar: what its status line says and whether the button can run. */
+export interface BarRestore {
+  readonly status: RestoreStatus;
+  /** Why the button is off, or `null` when it can run. */
+  readonly blockedBy: 'running' | 'read-only' | null;
+  readonly onRestore: () => void;
+}
+
 interface HistoryBarViewProps {
   readonly target: HistoryTarget;
   /** The subject of a commit by its 7-character hash; `null` when it is not in the list. */
   readonly subjectOf: (id: string) => string | null;
   /** Images the snapshot keeps in Git LFS that this clone does not have. */
   readonly lfsMissing: number;
+  /** Absent when this target has nothing to restore (Uncommitted changes, an empty Before). */
+  readonly restore?: BarRestore;
   readonly onBack: () => void;
 }
 
@@ -52,10 +70,78 @@ function lfsText(missing: number): string {
     : t('history.bar.lfsMany', { count: missing });
 }
 
+/** The text of a restore's status line; `null` while idle. */
+export function restoreStatusText(status: RestoreStatus): string | null {
+  if (status.status === 'idle') return null;
+  if (status.status === 'running') return t('history.restore.status.running');
+  if (status.status === 'same') return t('history.restore.status.same');
+  if (status.error === 'unreadable') return t('history.unreadable');
+  return t(`history.restore.error.${status.error}` satisfies TranslationKey);
+}
+
+/** The restore's status line: a status, or an alert for an error. Nothing while idle. */
+export function RestoreStatusLine({
+  status,
+  attr,
+}: {
+  readonly status: RestoreStatus;
+  /** Marks the line with `data-history-restore` (the History window does; the bar marks itself). */
+  readonly attr?: boolean;
+}) {
+  const text = restoreStatusText(status);
+  if (text === null) return null;
+  return (
+    <span
+      class="history-bar-status"
+      role={status.status === 'failed' ? 'alert' : 'status'}
+      title={text}
+      data-history-restore={attr ? status.status : undefined}
+    >
+      {text}
+    </span>
+  );
+}
+
+/** The bar's restore button: "Restore this version" (snapshot) or "Restore <hash>" (comparison). */
+function RestoreButton({
+  target,
+  restore,
+}: {
+  readonly target: HistoryTarget;
+  readonly restore: BarRestore;
+}) {
+  const label =
+    target.kind === 'snapshot'
+      ? t('history.restore.action')
+      : t('history.restore.actionHash', {
+          hash: sideName(target.before),
+        });
+  const { blockedBy } = restore;
+  return (
+    <Button
+      onClick={restore.onRestore}
+      disabled={blockedBy !== null}
+      title={
+        blockedBy === null
+          ? undefined
+          : t(
+              blockedBy === 'running'
+                ? 'history.restore.tip.running'
+                : 'history.restore.tip.readOnly',
+            )
+      }
+    >
+      <Icon name="undo" />
+      {label}
+    </Button>
+  );
+}
+
 export function HistoryBarView({
   target,
   subjectOf,
   lfsMissing,
+  restore,
   onBack,
 }: HistoryBarViewProps) {
   return (
@@ -64,6 +150,7 @@ export function HistoryBarView({
       ref={reviewBarRef}
       aria-label={t('history.bar.label')}
       data-history-bar
+      data-history-restore={restore?.status.status}
     >
       <Icon name="history" />
       <span class="history-bar-text">{barText(target, subjectOf)}</span>
@@ -73,9 +160,27 @@ export function HistoryBarView({
           {lfsText(lfsMissing)}
         </span>
       )}
+      {restore && <RestoreStatusLine status={restore.status} />}
+      {restore && <RestoreButton target={target} restore={restore} />}
       <Button onClick={onBack}>{t('history.bar.back')}</Button>
     </section>
   );
+}
+
+/** The restore of the bar for a target; `undefined` when it has nothing to restore or no repository. */
+function barRestoreOf(
+  base: OpenProject | null,
+  history: GitHistory | null,
+  target: HistoryTarget,
+): BarRestore | undefined {
+  const repo = history?.repo() ?? null;
+  const side = restoreSideOf(target);
+  if (!base || !history || !repo || !side) return undefined;
+  return {
+    status: restoreStatus.value,
+    blockedBy: restoreBlockedBy(base),
+    onRestore: () => void restoreSideFromHistory(base, repo, side, history.rows.peek()),
+  };
 }
 
 /** The bar of the History view in the editor: its target, its LFS count and the way back. */
@@ -97,6 +202,7 @@ export function HistoryBar() {
     };
   }, [info]);
   if (!info) return null;
+  const restore = barRestoreOf(base, history, info.target);
   const rows = history?.rows.value ?? [];
   const subjectOf = (id: string): string | null => {
     const row = rows.find((entry) => shortHash(entry.hash) === id);
@@ -107,6 +213,7 @@ export function HistoryBar() {
       target={info.target}
       subjectOf={subjectOf}
       lfsMissing={lfsMissing}
+      restore={restore}
       onBack={() => {
         // The selection ends and the controller closes the view; without a History state, close it.
         if (history) history.clearSelection();

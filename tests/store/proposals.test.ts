@@ -1027,3 +1027,139 @@ describe('apply: storage failures in before (items 39 and 40)', () => {
     expect(await h.root.read('images/b.webp')).toBe('B');
   });
 });
+
+describe('ProposalStore.create: a proposal the app builds itself (stage #3229, decision 6)', () => {
+  const IMAGE = 'proposals/R1/images/nova.webp';
+  const PACKAGE_FILE = 'proposals/R1/specs/lib/lib.spec.json';
+  const files = () =>
+    new Map([
+      [IMAGE, new Blob(['IMG'], { type: 'image/webp' })],
+      [PACKAGE_FILE, new Blob(['{}'])],
+    ]);
+
+  const open = async () => {
+    const h = await openHarness();
+    const changed = vi.fn();
+    const store = createProposalStore({
+      storage: h.storage,
+      now: () => REVIEW_AT,
+      onChanged: changed,
+    });
+    return { ...h, store, changed, proposal: richScenario('R1').proposal };
+  };
+
+  it('writes the files first and proposal.json last, then lists it with no `added` notice', async () => {
+    const { root, storage, store, changed, proposal } = await open();
+    const order: string[] = [];
+    const writeImage = storage.writeImage.bind(storage);
+    const writeProposal = storage.writeProposal.bind(storage);
+    vi.spyOn(storage, 'writeImage').mockImplementation(async (path, data) => {
+      order.push(path);
+      await writeImage(path, data);
+    });
+    vi.spyOn(storage, 'writeProposal').mockImplementation(async (id, text) => {
+      order.push(`proposal:${id}`);
+      await writeProposal(id, text);
+    });
+
+    const result = await store.create(proposal, files());
+
+    expect(result).toEqual({ ok: true, proposal });
+    expect(order.slice(0, 2).sort()).toEqual([IMAGE, PACKAGE_FILE].sort());
+    expect(order.at(-1)).toBe('proposal:R1');
+    expect(order).toHaveLength(3);
+    expect(await root.read(IMAGE)).toBe('IMG');
+    expect(await root.read(PACKAGE_FILE)).toBe('{}');
+    expect(await root.read(proposalFilePath('R1'))).toBe(serializeProposal(proposal));
+    expect(store.list.value).toEqual([proposal]);
+    expect(store.get('R1')).toBe(proposal);
+    expect(store.notices.value).toEqual([]);
+    expect(changed).toHaveBeenCalledTimes(1);
+    // The next check finds it as it is: nothing new and nothing changed.
+    expect(await store.scan()).toEqual({ added: [], changed: [], removed: [] });
+  });
+
+  it('refuses `exists` when the id is in the list, a problem, or a folder written meanwhile; nothing is written', async () => {
+    const { root, storage, store, proposal } = await open();
+    await store.create(proposal, new Map());
+    const writeImage = vi.spyOn(storage, 'writeImage');
+    expect(await store.create(proposal, files())).toEqual({
+      ok: false,
+      error: 'exists',
+    });
+    // A folder that the MCP made after the last check.
+    writeOutside(root, { ...proposal, id: 'R2' });
+    expect(await store.create({ ...proposal, id: 'R2' }, new Map())).toEqual({
+      ok: false,
+      error: 'exists',
+    });
+    expect(writeImage).not.toHaveBeenCalled();
+  });
+
+  it('refuses a path outside proposals/<id>/ (another proposal, the root, `..`, the proposal file) and writes nothing', async () => {
+    const { storage, store, proposal } = await open();
+    const writeImage = vi.spyOn(storage, 'writeImage');
+    const writeProposal = vi.spyOn(storage, 'writeProposal');
+    for (const path of [
+      'images/nova.webp',
+      'proposals/R2/images/nova.webp',
+      'proposals/R1/images/../../x.webp',
+      'proposals/R1/proposal.json',
+      'proposals/R1/notes.txt',
+      'proposals/R1/specs/lib.json',
+      'mapping.json',
+    ]) {
+      expect(await store.create(proposal, new Map([[path, new Blob(['x'])]]))).toEqual({
+        ok: false,
+        error: 'invalid-path',
+      });
+    }
+    expect(writeImage).not.toHaveBeenCalled();
+    expect(writeProposal).not.toHaveBeenCalled();
+    expect(await storage.listProposals()).toEqual([]);
+    expect(store.list.value).toEqual([]);
+  });
+
+  it('a write that fails removes proposals/<id>/ entirely and answers `write-failed`', async () => {
+    for (const failing of ['writeProposal', 'writeImage'] as const) {
+      const { root, storage, store, changed, proposal } = await open();
+      vi.spyOn(storage, failing).mockRejectedValueOnce(new Error('quota'));
+
+      const result = await store.create(proposal, files());
+
+      expect(result).toEqual({ ok: false, error: 'write-failed' });
+      expect(await storage.listProposals()).toEqual([]);
+      expect(await storage.listProposalFiles('R1')).toEqual([]);
+      expect(await root.read(IMAGE)).toBeNull();
+      expect(await root.read(PACKAGE_FILE)).toBeNull();
+      expect(store.list.value).toEqual([]);
+      expect(changed).not.toHaveBeenCalled();
+      expect(reportedErrors.value.length).toBeGreaterThan(0);
+      clearReportedErrors();
+    }
+  });
+
+  it('a failing cleanup is reported and the answer stays `write-failed`', async () => {
+    const { storage, store, proposal } = await open();
+    vi.spyOn(storage, 'writeProposal').mockRejectedValueOnce(new Error('quota'));
+    vi.spyOn(storage, 'removeProposal').mockRejectedValueOnce(new Error('busy'));
+    expect(await store.create(proposal, files())).toEqual({
+      ok: false,
+      error: 'write-failed',
+    });
+  });
+
+  it('runs in the same queue as the other writes: a decision made right after is written on top of it', async () => {
+    const { root, store, proposal } = await open();
+    const ids = richScenario('R1').ids;
+    const created = store.create(proposal, new Map());
+    const decided = store.mutate('R1', (p) => ({
+      ok: true,
+      proposal: accept(p, ids.name),
+      value: null,
+    }));
+    expect((await created).ok).toBe(true);
+    expect((await decided).ok).toBe(true);
+    expect((await diskProposal(root, 'R1')).revision).toBe(1);
+  });
+});

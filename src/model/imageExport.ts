@@ -1,15 +1,24 @@
 import { boundingBox } from './geometry';
+import { materializedIds } from './nature';
 import { projectIndex } from './projectIndex';
 import type { Marking, Project, ProjectContainer, Rect } from './types';
 
 /** Why a set of markings cannot be exported as one image. */
-export type ImageExportRefusal = 'different-images' | 'no-image' | 'not-in-project';
+export type ImageExportRefusal = 'different-images' | 'not-drawn' | 'not-in-project';
+
+/** The space an export reads: a container (its pixels) or the canvas of a page (canvas units). */
+export type ImageExportSpace =
+  | { readonly kind: 'container'; readonly containerId: string }
+  | { readonly kind: 'canvas'; readonly pageId: string };
 
 export type ImageExportTarget =
   | {
       readonly ok: true;
-      readonly containerId: string;
-      /** Union of the markings' rects, clipped to the container (pixels of the original image). */
+      readonly space: ImageExportSpace;
+      /**
+       * Union of the markings' rects (the whole container for `containerExportTarget`), clipped to the
+       * container; on the canvas there is no clip. Pixels of the original image, or canvas units.
+       */
       readonly rect: Rect;
       readonly markingIds: readonly string[];
     }
@@ -23,26 +32,41 @@ function clipRect(r: Rect, width: number, height: number): Rect {
   return { x: x0, y: y0, width: Math.max(0, x1 - x0), height: Math.max(0, y1 - y0) };
 }
 
-/** The containers' file check of an export: one container with a file, or why not. */
-function exportContainer(
+function spaceKey(space: ImageExportSpace): string {
+  return space.kind === 'container' ? `i:${space.containerId}` : `c:${space.pageId}`;
+}
+
+/** The space of a marking: its container, or the page of the canvas it lives on (`null` when it has none). */
+function spaceOf(p: Project, m: Marking): ImageExportSpace | null {
+  if (m.containerId !== null) return { kind: 'container', containerId: m.containerId };
+  const pageId = m.pageId ?? projectIndex(p).pageOf.get(m.id) ?? null;
+  return pageId === null ? null : { kind: 'canvas', pageId };
+}
+
+/** The one space the markings share, or why they cannot be exported together. */
+function sharedSpace(
   p: Project,
   markings: readonly Marking[],
-): ProjectContainer | ImageExportRefusal {
-  const index = projectIndex(p);
-  const ids = new Set(markings.map((m) => m.containerId));
-  const only = markings[0]?.containerId ?? null;
-  if (only === null || markings.some((m) => m.floating || m.containerId === null)) {
-    return 'no-image';
+): ImageExportSpace | ImageExportRefusal {
+  if (markings.some((m) => m.floating)) return 'not-drawn';
+  const spaces = markings.map((m) => spaceOf(p, m));
+  const first = spaces[0];
+  if (!first) return 'not-drawn';
+  if (spaces.some((s) => s === null || spaceKey(s) !== spaceKey(first))) {
+    return 'different-images';
   }
-  if (ids.size > 1) return 'different-images';
-  const container = index.containers.get(only);
-  return container && container.file !== null ? container : 'no-image';
+  if (first.kind === 'canvas') {
+    const drawn = materializedIds(p);
+    if (markings.some((m) => !drawn.has(m.id))) return 'not-drawn';
+  }
+  return first;
 }
 
 /**
- * What to crop to export the image of `markingIds`: the markings must all live in the same
- * container, which must have a file. The rect is the union of their rects clipped to the
- * container's pixels. Pure: the crop itself happens in `src/storage/`.
+ * What to export for `markingIds`: the markings must all live in one space, a container (with
+ * or without a file) or the canvas of one page, where each one must be materialized (a drawing).
+ * The rect is the union of their rects, clipped to the container; on the canvas it is not clipped.
+ * Pure: the drawing and the crop happen in `src/canvas/` and `src/storage/`.
  */
 export function imageExportTarget(
   p: Project,
@@ -54,19 +78,40 @@ export function imageExportTarget(
   if (!box || markings.length !== markingIds.length) {
     return { ok: false, reason: 'not-in-project' };
   }
-  const container = exportContainer(p, markings);
-  if (typeof container === 'string') return { ok: false, reason: container };
+  const space = sharedSpace(p, markings);
+  if (typeof space === 'string') return { ok: false, reason: space };
+  const container =
+    space.kind === 'container' ? index.containers.get(space.containerId) : undefined;
+  if (space.kind === 'container' && !container) {
+    return { ok: false, reason: 'not-in-project' };
+  }
   return {
     ok: true,
-    containerId: container.id,
-    rect: clipRect(box, container.width, container.height),
+    space,
+    rect: container ? clipRect(box, container.width, container.height) : box,
     markingIds: [...markingIds],
+  };
+}
+
+/** What to export for a whole container: all of it, with no markings; `not-in-project` for an unknown id. */
+export function containerExportTarget(
+  p: Project,
+  containerId: string,
+): ImageExportTarget {
+  const container = projectIndex(p).containers.get(containerId);
+  if (!container) return { ok: false, reason: 'not-in-project' };
+  return {
+    ok: true,
+    space: { kind: 'container', containerId },
+    rect: { x: 0, y: 0, width: container.width, height: container.height },
+    markingIds: [],
   };
 }
 
 export type ImageExportSubject =
   | { readonly kind: 'one'; readonly code: string }
-  | { readonly kind: 'many'; readonly count: number };
+  | { readonly kind: 'many'; readonly count: number }
+  | { readonly kind: 'container' };
 
 const FORBIDDEN = /[\\/:*?"<>|\s\p{Cc}]+/gu;
 
@@ -83,8 +128,9 @@ function baseName(file: string): string {
 
 /**
  * Suggested file name of the exported PNG: `<image name>-<marking code>.png` for one marking,
- * `<image name>-<selection word>-<n>.png` for several. The image name is the container's `name`
- * or, with none, its file's base name; forbidden characters and runs of spaces become `-`.
+ * `<image name>-<selection word>-<n>.png` for several, `<image name>.png` for a whole container.
+ * The image name is the container's `name` or, with none, its file's base name (for a canvas
+ * export the caller passes the page's `name`); forbidden characters and runs of spaces become `-`.
  */
 export function exportImageName(
   container: Pick<ProjectContainer, 'name' | 'file'>,
@@ -93,6 +139,7 @@ export function exportImageName(
 ): string {
   const label = container.name ?? (container.file ? baseName(container.file) : '');
   const image = sanitize(label);
+  if (subject.kind === 'container') return `${image}.png`;
   const tail =
     subject.kind === 'one'
       ? sanitize(subject.code)

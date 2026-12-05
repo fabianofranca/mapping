@@ -185,6 +185,27 @@ export function mergeView(p: Proposal): Json {
 export const isRevisable = (p: Proposal): boolean =>
   p.status === 'open' && p.merge === undefined && Object.keys(p.applied).length === 0;
 
+/**
+ * A change as the agent reads it, without the review's state: kind, readable target and the values before and
+ * after. `get_proposal` adds the state, conflict and revision mark (`changeView`); `get_project_at` with
+ * `compare` has no proposal, so it gives these rows as they are.
+ */
+export function changeRow(c: Change, labels: ProposalLabels): Json {
+  const perspective = labels.perspectiveOf(c);
+  const root = labels.rootRef(c);
+  return {
+    id: c.id,
+    kind: c.kind,
+    entity: c.entity,
+    target: labels.target(c),
+    ...(perspective ? { perspective } : {}),
+    ...(c.field !== null ? { field: c.field } : {}),
+    ...(root === null ? {} : { ref: root }),
+    ...(c.kind !== 'create' ? { from: slim(c, c.from) } : {}),
+    ...(c.kind !== 'remove' ? { to: slim(c, c.to) } : {}),
+  };
+}
+
 /** A change: state, target and values before and after (and conflict/lock, if any). */
 export function changeView(
   p: Proposal,
@@ -195,19 +216,11 @@ export function changeView(
   const conflict = conflictView(status);
   // The mark only applies without a decision (the same rule as `visibleRevisedChanges`).
   const revised = p.decisions[c.id] === undefined ? revisedView(p, c) : null;
-  const perspective = labels.perspectiveOf(c);
-  const root = labels.rootRef(c);
+  const { id, ...row } = changeRow(c, labels);
   return {
-    id: c.id,
+    id,
     state: stateOf(p, c.id),
-    kind: c.kind,
-    entity: c.entity,
-    target: labels.target(c),
-    ...(perspective ? { perspective } : {}),
-    ...(c.field !== null ? { field: c.field } : {}),
-    ...(root === null ? {} : { ref: root }),
-    ...(c.kind !== 'create' ? { from: slim(c, c.from) } : {}),
-    ...(c.kind !== 'remove' ? { to: slim(c, c.to) } : {}),
+    ...row,
     ...(conflict ? { conflict } : {}),
     ...(status.locked ? { locked: true } : {}),
     ...(revised ? { revised } : {}),
@@ -304,9 +317,14 @@ export function levelsView(p: Proposal, tree: ReviewTree, labels: ProposalLabels
 
 /** Counts by kind of change, for the summary of a new proposal. */
 export function kindCounts(p: Proposal): Json {
+  return kindCountsOf(p.changes);
+}
+
+/** Counts by kind of a list of changes (`get_project_at`'s `compare` has no proposal). */
+export function kindCountsOf(changes: readonly Change[]): Json {
   const counts = { create: 0, update: 0, remove: 0 };
-  for (const c of p.changes) counts[c.kind]++;
-  return { total: p.changes.length, ...counts };
+  for (const c of changes) counts[c.kind]++;
+  return { total: changes.length, ...counts };
 }
 
 /** Note with the readable target (reference of the container or item; id of the change). */

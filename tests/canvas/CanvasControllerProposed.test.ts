@@ -193,6 +193,7 @@ describe('CanvasController: Proposed view with components', () => {
     });
     const internals = controller as unknown as {
       stage: Konva.Stage;
+      reviewLayer: { layer: Konva.Group };
       reviewCanvas: { readonly value: ReviewCanvas | null };
     };
     const drawing = (id: string) =>
@@ -221,6 +222,13 @@ describe('CanvasController: Proposed view with components', () => {
       flush();
     };
     const marks = () => internals.reviewCanvas.value;
+    /** The review layer's visible drawn nodes (outlines, ghosts, badges, labels). */
+    const reviewNodes = () =>
+      internals.reviewLayer.layer
+        .find((n: Konva.Node) =>
+          ['Rect', 'Path', 'Line', 'Text'].includes(n.getClassName()),
+        )
+        .filter((n: Konva.Node) => n.isVisible());
     flush();
     return {
       session,
@@ -237,6 +245,7 @@ describe('CanvasController: Proposed view with components', () => {
       texts,
       show,
       marks,
+      reviewNodes,
       whenLoaded: async () => {
         await session.components.whenIdle();
         await review.components.whenIdle();
@@ -263,7 +272,6 @@ describe('CanvasController: Proposed view with components', () => {
     expect(t.texts('N1')).toContain('New');
     expect(t.marks()?.markings.get('N1')).toEqual({
       line: 'created',
-      dim: false,
       badges: ['created'],
     });
     t.controller.destroy();
@@ -331,7 +339,24 @@ describe('CanvasController: Proposed view with components', () => {
     t.controller.destroy();
   });
 
-  it('rejected creation: no component drawing and with the ghost in both views', async () => {
+  it('Before and After: the review layer has no outline, ghost, badge or label; Both is unchanged', async () => {
+    const { base, catalog, proposal } = scenario();
+    const t = await setup(base, catalog, proposal);
+    t.show('both');
+    expect(t.reviewNodes().length).toBeGreaterThan(0);
+    for (const view of ['before', 'after'] as const) {
+      t.show(view);
+      expect(t.reviewNodes(), view).toEqual([]);
+      expect(t.container.dataset.reviewRemoved, view).toBe('0');
+      expect(t.marks()?.view, view).toBe(view);
+      expect(t.marks()?.markings.size, view).toBe(0);
+    }
+    t.show('both');
+    expect(t.reviewNodes().length).toBeGreaterThan(0);
+    t.controller.destroy();
+  });
+
+  it('rejected creation: no component drawing, and the ghost only in Both', async () => {
     const { base, catalog, proposal } = scenario();
     const changeId = changeOf(proposal, 'marking', 'N1').id;
     // The ghost name is the component type name, as the Tree shows the unnamed instance.
@@ -340,19 +365,19 @@ describe('CanvasController: Proposed view with components', () => {
     const t = await setup(base, catalog, proposal, async (review) => {
       await review.decide({ level: 'change', id: changeId }, 'rejected');
     });
-    for (const view of ['both', 'before'] as const) {
+    for (const view of ['both', 'before', 'after'] as const) {
       t.show(view);
       expect(t.drawing('N1')).toBeUndefined();
       expect(t.container.dataset.components).toBe('1');
       expect(t.marks()?.markings.has('N1')).toBe(false);
-      expect(t.marks()?.ghosts.map((g) => [g.key, g.name, g.badges])).toEqual([
-        ['rejected:N1', typeName, ['rejected']],
-      ]);
+      expect(t.marks()?.ghosts.map((g) => [g.key, g.name, g.badges])).toEqual(
+        view === 'both' ? [['rejected:N1', typeName, ['rejected']]] : [],
+      );
     }
     t.controller.destroy();
   });
 
-  it('rejected removal of the selected one: the strikethrough of the name label disappears in the same frame', async () => {
+  it('Before: the selected one that the proposal removes has its name tag as in any view, never struck', async () => {
     const plain = baseProject();
     const { catalog } = plain;
     const base: Project = {
@@ -368,9 +393,10 @@ describe('CanvasController: Proposed view with components', () => {
     t.show('before');
     const strike = () => t.overlay.nameTag.findOne('.name-tag-strike');
     expect(t.overlay.nameTag.visible()).toBe(true);
-    expect(strike()?.visible()).toBe(true);
+    expect(strike()?.visible()).toBe(false);
     await t.review.decide({ level: 'change', id: changeId }, 'rejected');
     flush();
+    expect(t.overlay.nameTag.visible()).toBe(true);
     expect(strike()?.visible()).toBe(false);
     t.controller.destroy();
   });
@@ -408,7 +434,7 @@ describe('CanvasController: Proposed view with components', () => {
       expect(t.drawing('T1')).toBeDefined();
       expect(t.faded(t.drawing('T1'))).toBe(false);
       expect(t.container.dataset.reviewRemoved).toBe('0');
-      expect(t.marks()?.removed.map((r) => r.key)).toEqual(['marking:T1']);
+      expect(t.marks()?.removed).toEqual([]);
       t.show('after');
       expect(t.drawing('T1')).toBeUndefined();
       expect(t.container.dataset.reviewRemoved).toBe('0');
@@ -482,7 +508,7 @@ describe('CanvasController: Proposed view with components', () => {
       t.controller.destroy();
     });
 
-    it('a removed container is drawn faded in Both (its markings are not) and outlined in Before', async () => {
+    it('a removed container is drawn faded in Both (its markings are not) and is not outlined in Before', async () => {
       const { base, catalog } = baseProject();
       const proposal = propose(base, removeContainer(base, 'B1'));
       const t = await setup(base, catalog, proposal);

@@ -1,11 +1,18 @@
 import { effect, signal } from '@preact/signals';
 import { packageDirOf, type Project } from '../model';
+import { commitSubject, shortHash, type HistoryEntry } from '../storage/git/history';
 import { canInflate } from '../storage/git/inflate';
 import type { GitRepo } from '../storage/git/repo';
 import type { SnapshotFiles } from '../storage/git/snapshotStorage';
 import { gitRepoFolders } from '../storage/gitRepoFolders';
 import type { ProjectStorage } from '../storage/types';
-import { createGitHistory, type GitHistory } from '../store/gitHistory';
+import { createGitHistory, sourceOfEntry, type GitHistory } from '../store/gitHistory';
+import {
+  restoreHistoryVersion,
+  type RestoreHistoryResult,
+  type RestoreSource,
+} from '../store/historyRestore';
+import { identity } from '../store/identity';
 import {
   openHistorySession,
   type HistorySource,
@@ -214,6 +221,8 @@ export function openHistoryView(
       return ok({});
     }
     const previous = historyView.peek();
+    // Another selection: what the last restore said (no change, an error) is about the old one.
+    clearRestoreStatus();
     // The view's state is read right before it is replaced, so the person's last change counts.
     const wanted = wantedFor(base, previous);
     const shown: OpenProject =
@@ -231,7 +240,163 @@ export async function closeHistoryView(): Promise<void> {
   const view = historyView.peek();
   if (!view) return;
   historyView.value = null;
+  clearRestoreStatus();
   const base = baseOfView.get(view);
   if (base) wantedStates.delete(base);
   await release(view);
+}
+
+// Restoring a version (stage #3229, GR3, decisions 8 and 9): the History view's three entry points
+// call `restoreFromHistory`; the proposal is written by `restoreHistoryVersion` (GR1), and on success
+// the view closes and the open project's review opens on it.
+
+/** What the last restore says: nothing, running, "the same as the project", or why it failed. */
+export type RestoreStatus =
+  | { readonly status: 'idle' }
+  | { readonly status: 'running' }
+  | { readonly status: 'same' }
+  | { readonly status: 'failed'; readonly error: RestoreFailure };
+
+/** Why a restore failed: the errors of `restoreHistoryVersion` and the two the app adds. */
+export type RestoreFailure =
+  | Exclude<Extract<RestoreHistoryResult, { ok: false }>['error'], 'nothing-to-restore'>
+  /** The commit could not be found in the repository. */
+  | 'not-found'
+  /** Something threw. */
+  | 'unexpected';
+
+const IDLE: RestoreStatus = { status: 'idle' };
+
+/** The restore's status line (History bar, or History window when no view is open). */
+export const restoreStatus = signal<RestoreStatus>(IDLE);
+
+/**
+ * The proposal a restore just created, until the open project's editor opens its review (the
+ * one-shot signal `RestoredReview` consumes).
+ */
+export const restoredProposal = signal<string | null>(null);
+
+/** Forgets the last result; a restore still running keeps saying so. */
+function clearRestoreStatus(): void {
+  if (restoreStatus.peek().status !== 'running') restoreStatus.value = IDLE;
+}
+
+/** The side a restore takes: the snapshot, or the comparison's Before; `null` when it has none. */
+export function restoreSideOf(target: HistoryTarget): HistorySource | null {
+  const side = target.kind === 'snapshot' ? target.source : target.before;
+  // The working copy has no commit, and a root commit's Before is the empty project.
+  return side === 'empty' || side.tree === null ? null : side;
+}
+
+/** Why the restore is off: one is running, or the open project is read-only; `null` when it can run. */
+export function restoreBlockedBy(base: OpenProject): 'running' | 'read-only' | null {
+  if (restoreStatus.value.status === 'running') return 'running';
+  return base.session.store.readOnly.value ? 'read-only' : null;
+}
+
+/** A row of the list as a side that can be restored; `null` for one whose folder is not in the commit. */
+export function restoreSourceOfEntry(entry: HistoryEntry): RestoreSource | null {
+  const source = sourceOfEntry(entry);
+  if (source.tree === null) return null;
+  return { ...source, hash: entry.hash, subject: commitSubject(entry.commit.message) };
+}
+
+/** The full hash of a 7-character one: from the listed rows, their parents, or `HEAD`. */
+async function fullHashOf(
+  repo: GitRepo,
+  id: string,
+  rows: readonly HistoryEntry[],
+): Promise<string | null> {
+  for (const row of rows) {
+    const hit = [row.hash, ...row.commit.parents].find((h) => shortHash(h) === id);
+    if (hit !== undefined) return hit;
+  }
+  const { hash } = await repo.readHead();
+  return hash !== null && shortHash(hash) === id ? hash : null;
+}
+
+/**
+ * A side of the History bar (a snapshot, or a comparison's Before, which can be a parent or
+ * `HEAD` that is not a listed row) with its full hash and subject; `null` when the commit is not found.
+ */
+export async function restoreSourceOfSide(
+  repo: GitRepo,
+  side: HistorySource,
+  rows: readonly HistoryEntry[],
+): Promise<RestoreSource | null> {
+  const hash = await fullHashOf(repo, side.id, rows);
+  const commit = hash === null ? null : await repo.readCommit(hash);
+  if (hash === null || commit === null) return null;
+  return { ...side, hash, subject: commitSubject(commit.message) };
+}
+
+/** What a failed or empty result says in the status line. */
+function statusOf(result: RestoreHistoryResult): RestoreStatus {
+  if (result.ok) return IDLE;
+  if (result.error === 'nothing-to-restore') return { status: 'same' };
+  return { status: 'failed', error: result.error };
+}
+
+/** "Back to the project": the selection ends and the controller closes the view. */
+export function leaveHistoryView(base: OpenProject): void {
+  const history = projectHistory(base);
+  if (history) history.clearSelection();
+  else void closeHistoryView();
+}
+
+/**
+ * Restores `source` (decision 8): writes the restore proposal in the open project and, on success,
+ * closes the History view and hands the proposal to the editor's review (decision 9). Anything
+ * else is the status line's: nothing is written to the project, and no dialog opens.
+ */
+export async function restoreFromHistory(
+  base: OpenProject,
+  repo: GitRepo,
+  source: RestoreSource,
+): Promise<void> {
+  if (restoreBlockedBy(base) !== null) return;
+  restoreStatus.value = { status: 'running' };
+  let result: RestoreHistoryResult | null = null;
+  try {
+    result = await restoreHistoryVersion(
+      base.session,
+      repo,
+      source,
+      identity.peek()?.name ?? null,
+    );
+  } catch (error) {
+    reportError('history.restore', error);
+  }
+  if (result === null) {
+    restoreStatus.value = { status: 'failed', error: 'unexpected' };
+    return;
+  }
+  restoreStatus.value = statusOf(result);
+  if (!result.ok) return;
+  restoredProposal.value = result.proposalId;
+  leaveHistoryView(base);
+}
+
+/** Like `restoreFromHistory`, for a side of the History bar that is not a listed row. */
+export async function restoreSideFromHistory(
+  base: OpenProject,
+  repo: GitRepo,
+  side: HistorySource,
+  rows: readonly HistoryEntry[],
+): Promise<void> {
+  if (restoreBlockedBy(base) !== null) return;
+  restoreStatus.value = { status: 'running' };
+  let source: RestoreSource | null = null;
+  try {
+    source = await restoreSourceOfSide(repo, side, rows);
+  } catch (error) {
+    reportError('history.restore', error);
+  }
+  if (source === null) {
+    restoreStatus.value = { status: 'failed', error: 'not-found' };
+    return;
+  }
+  // `restoreFromHistory` refuses while it is running: hand it back first.
+  restoreStatus.value = IDLE;
+  await restoreFromHistory(base, repo, source);
 }

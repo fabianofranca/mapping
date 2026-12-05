@@ -40,8 +40,8 @@ import { describe, expect, it } from 'vitest';
 // SM1 of #3283 (merge of main into the epic of #3283) raised the ceiling by 2,000 (275,000 -> 277,000): R90 (from main) joined block 7 with the epic's growth of R88 and took it to 276,443; block 7 now has 196 steps.
 // SM1 of #3588 (merge of main into the epic of #3588) raised the ceiling by 4,000 (277,000 -> 281,000): R77 (from main) took block 3 to its limit, so R81 (from the epic) did not fit there; no block of 277,000 holds R81, and block 5, the roomiest, measures 280,104 with it.
 // SM2 of #3742 (second merge of main into the epic of #3742, at the closing) keeps the 277,000 of main: it covers the 268,000 that HR3 needed; block 6 with R37.34 to R37.37 from main and R84.20 to R84.22 from the epic is checked by the table test below.
-// DA7 of #3587 raised the ceiling by 2,000 (281,000 -> 283,000): the new script R80 (13 steps, about 25 thousand characters) did not fit any block of 281,000; block 4, the roomiest, measures 282,419 with it.
-const MAX_BLOCK_GUIDE_CHARS = 283_000;
+// SM2 of #3587/#3596 (merge of main into the epic of #3587) (second merge of main into the epic of #3596, at the closing) raised the ceiling by 4,000 (281,000 -> 285,000): block 5 holds R75 (from the epic, which grew it by 3 steps) and R81 (from main) and measures 284,133; no other block of 281,000 holds either. R80 (from the epic of #3587) joined block 8 (block 2 with it passed the base ceiling), which measures 286,384, so the ceiling went up by 2,000 in all (287,000).
+const MAX_BLOCK_GUIDE_CHARS = 287_000;
 
 /**
  * Stage #1533 (TE1, decisions 3 and 5): the limit above measures what the tester reads, the block's guide without the
@@ -51,14 +51,15 @@ const MAX_BLOCK_GUIDE_CHARS = 283_000;
 // VE5 of #3201 raised the base ceiling by 1,000 (45,000 -> 46,000): the View | Edit convention, the section 5 map and the `data-editing` line of appendix A took block 2's base from 44,955 to 45,633.
 // GH5 of #3219 raised the base ceiling by 1,000 (46,000 -> 47,000): the History window and History bar in the section 5 map and the `data-history-*` line of appendix A took block 2's base from 45,901 to 46,354.
 // SM4 of #3585 raised the base ceiling by 1,000 (47,000 -> 48,000): R79 in block 2 (its guide items belong to the base) took the base to 47,058.
-const MAX_BLOCK_BASE_CHARS = 48_000;
+// SM2 of #3587 raised the base ceiling by 1,000 (48,000 -> 49,000): R80 (from the epic) in block 8 (its guide items belong to the base) took the base to 48,050.
+const MAX_BLOCK_BASE_CHARS = 49_000;
 
 const GUIDE = readFileSync('docs/TESTING.md', 'utf8');
 const CLOUD = readFileSync('docs/TESTING-NUVEM.md', 'utf8');
 
 const STEP_RE = /^\|\s*(?:\*\*)?(R\d+\.\d+[a-z]?)(?:\*\*)?[^|]*\|/;
 
-/** The steps of the main test scripts (R0 to R90), in the order of the guide, outside the on-demand test scripts. */
+/** The steps of the main test scripts (R0 to R92), in the order of the guide, outside the on-demand test scripts. */
 function guideSteps(): string[] {
   const lines = GUIDE.split('\n');
   const start = lines.findIndex((l) => /^## 8\. Test scripts/.test(l));
@@ -150,7 +151,7 @@ const blockOf = (step: string): number[] =>
   blocks.filter((b) => b.steps.includes(step)).map((b) => b.n);
 
 describe('split of the full round into blocks (stages #424, #841, #2024 and #2625)', () => {
-  it('the guide has the steps from R0 to R90 and the table has 8 blocks numbered 1 to 8', () => {
+  it('the guide has the steps from R0 to R92 and the table has 8 blocks numbered 1 to 8', () => {
     expect(steps.length).toBeGreaterThan(200);
     expect(steps.some((s) => s.startsWith('R17.'))).toBe(true);
     expect(steps.some((s) => s.startsWith('R26.'))).toBe(true);
@@ -163,7 +164,7 @@ describe('split of the full round into blocks (stages #424, #841, #2024 and #262
     expect(steps.filter((s) => s.startsWith('R60.'))).toHaveLength(9);
     expect(steps.filter((s) => s.startsWith('R59.'))).toHaveLength(13);
     expect(steps.filter((s) => s.startsWith('R74.'))).toHaveLength(12);
-    expect(steps.filter((s) => s.startsWith('R75.'))).toHaveLength(10);
+    expect(steps.filter((s) => s.startsWith('R75.'))).toHaveLength(13);
     expect(steps.filter((s) => s.startsWith('R77.'))).toHaveLength(10);
     expect(steps.filter((s) => s.startsWith('R79.'))).toHaveLength(9);
     expect(steps.filter((s) => s.startsWith('R80.'))).toHaveLength(13);
@@ -172,7 +173,7 @@ describe('split of the full round into blocks (stages #424, #841, #2024 and #262
     expect(steps.filter((s) => s.startsWith('R85.'))).toHaveLength(6);
   });
 
-  it('every step from R0 to R90 is in exactly one block, and R0 in all of them', () => {
+  it('every step from R0 to R92 is in exactly one block, and R0 in all of them', () => {
     for (const s of steps) {
       const where = blockOf(s);
       if (scriptOf(s) === 'R0') expect(where, s).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);

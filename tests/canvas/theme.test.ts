@@ -33,7 +33,6 @@ describe('canvasTokensFrom', () => {
     expect(t.badge).toBe('rgba(10, 12, 16, 0.9)');
     expect(t.card).toBe('rgba(255, 255, 255, 0.92)');
     expect(t.opacity).toEqual({
-      dimmed: 0.35,
       ghost: 0.38,
       ancestor: 0.75,
       inherited: 0.7,

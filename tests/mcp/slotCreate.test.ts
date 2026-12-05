@@ -1,5 +1,6 @@
 import { rmSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createdRects } from './createdRects';
 import { SCREEN, slotsWorkspace, type Workspace } from './slotsWorkspace';
 
 // `create_marking` with `slot` (stage #1080, SL5, decision 13): together with `inside` it puts the child in
@@ -29,11 +30,14 @@ async function plan(operation: Record<string, unknown>): Promise<Reply> {
   return call('plan_changes', { project: 'slots', operations: [operation] });
 }
 
-/** The `x` of the marking the first step creates, read from the summary line. */
-function createdX(reply: Reply): number {
-  const match = /\(x (-?\d+), y (-?\d+)/.exec(reply.summary[0] ?? '');
-  if (match === null) throw new Error(`no position in ${reply.summary[0]}`);
-  return Number(match[1]);
+/**
+ * The `x` of the marking the first operation creates, from the batch's laid-out project: the summary line of a child of a
+ * slot cites only its size (stage #3596, decision 5).
+ */
+async function createdX(operation: Record<string, unknown>): Promise<number> {
+  const rect = (await createdRects(ws.base, 'slots', [operation])).get(0);
+  if (rect === undefined) throw new Error('the operation created no marking');
+  return rect.x;
 }
 
 beforeAll(async () => {
@@ -59,19 +63,21 @@ describe('create_marking with inside + slot', () => {
   const pin = { type: 'slots/pin' };
 
   it('puts the child in the slot asked for; without slot, in the first one that takes the type', async () => {
-    const first = await plan({ op: 'create_marking', inside: barRef, annotation: pin });
+    const toFirst = { op: 'create_marking', inside: barRef, annotation: pin };
+    const first = await plan(toFirst);
     expect(first.errors).toBeUndefined();
-    const left = createdX(first);
-    const actions = await plan({
+    const left = await createdX(toFirst);
+    const toActions = {
       op: 'create_marking',
       inside: barRef,
       slot: 'actions',
       annotation: pin,
-    });
+    };
+    const actions = await plan(toActions);
     expect(actions.errors).toBeUndefined();
     // `navigationIcon` is on the left of the bar and `actions` on the right.
     expect(left).toBeLessThan(200);
-    expect(createdX(actions)).toBeGreaterThan(300);
+    expect(await createdX(toActions)).toBeGreaterThan(300);
   });
 
   it('slot without inside is invalid-arguments, with a message that says so', async () => {
