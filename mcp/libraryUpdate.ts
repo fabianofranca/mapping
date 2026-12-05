@@ -14,11 +14,7 @@ import {
   type SpecChange,
   type SpecUpdateImpact,
 } from '../src/model';
-import {
-  validateLibrary,
-  type LibraryIssue,
-  type LibraryReport,
-} from '../src/model/library';
+import type { LibraryIssue, LibraryReport } from '../src/model/library';
 import { LocalFileChecker } from './codeFiles';
 import { externalDocWarnings, projectDocChecker } from './docFiles';
 import { ToolError } from './errors';
@@ -31,6 +27,7 @@ import {
   builtinSpecInput,
   checkBuiltinArgument,
   ignoredPathsIssues,
+  packageReport,
   readSpecInput,
   type ReadPackage,
   type SpecInput,
@@ -102,11 +99,7 @@ function textsOf(pkg: ReadPackage): Map<string, string> {
  * of the errors is left to `validatePackage`, once the previous version is known.
  */
 export function parsePackage(pkg: ReadPackage): ParsedPackage {
-  const report = validateLibrary({
-    files: pkg.files,
-    ...(pkg.specPath === undefined ? {} : { specPath: pkg.specPath }),
-    level: 1,
-  });
+  const report = packageReport(pkg, 1);
   if (report.spec === undefined) throw invalidLibrary(report);
   return {
     spec: report.spec,
@@ -116,11 +109,7 @@ export function parsePackage(pkg: ReadPackage): ParsedPackage {
 
 /** The three validator levels, with `previous` (the applied copy) wiring up the version contract. */
 export function validatePackage(pkg: ReadPackage, previous?: Spec): LibraryReport {
-  const report = validateLibrary({
-    files: pkg.files,
-    ...(pkg.specPath === undefined ? {} : { specPath: pkg.specPath }),
-    ...(previous === undefined ? {} : { previous }),
-  });
+  const report = packageReport(pkg, undefined, previous);
   const ignored = ignoredPathsIssues(pkg.ignoredPaths);
   return ignored.length === 0
     ? report
@@ -447,11 +436,7 @@ export async function planLibraryUpdate(
     } catch (error) {
       if (!(error instanceof ToolError) || error.code !== 'invalid-library') throw error;
       // No readable specialization: returns the validation instead of an error.
-      const report = validateLibrary({
-        files: input.pkg.files,
-        ...(input.pkg.specPath === undefined ? {} : { specPath: input.pkg.specPath }),
-        level: 1,
-      });
+      const report = packageReport(input.pkg, 1);
       const errors = issuesView(report.errors);
       return {
         ...base,
