@@ -22,3 +22,7 @@ No design-system impact: the phase is storage, session and model only (no compon
 ### Phase TS4 (resolved values everywhere)
 
 No design-system impact: the phase is model, engine and docs only (no component, token or screen).
+
+### Phase TS5 (proposals, review and git merge)
+
+No design-system impact: the review's Project group shows style and icon pack rows with the existing row; no new component or token.

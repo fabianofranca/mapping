@@ -129,10 +129,9 @@ function mutated(
 }
 
 describe('format version of a proposal with perspectives', () => {
-  it('17 is the newest readable version, listed, and goes first', () => {
+  it('17 is a readable version, listed, and goes first among the perspective ones', () => {
     expect(PROPOSAL_PERSPECTIVES_FORMAT_VERSION).toBe(17);
     expect(PROPOSAL_FORMAT_VERSIONS).toContain(17);
-    expect(PROPOSAL_FORMAT_VERSIONS.at(-1)).toBe(17);
     expect(PROPOSAL_MERGE_FORMAT_VERSION).toBe(16);
   });
 

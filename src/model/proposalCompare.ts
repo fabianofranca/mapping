@@ -40,7 +40,7 @@ function backgroundText(value: JsonValue | undefined): string {
  * The creations of a proposal seen through the readable path, which does not depend on the
  * ids generated at each `propose_changes`: image by name (or file); marking by image (or
  * Canvas) › parent › name; arrow by its endpoints (origin → destination) and name;
- * annotation by marking › layer › type › name; layer by name; perspective by name. Entities that already exist
+ * annotation by marking › layer › type › name; layer by name; perspective by name; style by type › name; icon pack by name. Entities that already exist
  * in the project enter by id (it is the same in both proposals).
  */
 class Created {
@@ -126,6 +126,14 @@ class Created {
       path = `page(${text(to.name)})`;
     } else if (kind === 'perspective') {
       path = `perspective(${text(to.name)})`;
+    } else if (kind === 'style') {
+      // A style by its type and name (the generated ids differ between proposals).
+      const type = isRecord(to.type)
+        ? `${text(to.type.specId)}/${text(to.type.typeId)}`
+        : '-';
+      path = `style(${type} › ${text(to.name)})`;
+    } else if (kind === 'iconPack') {
+      path = `iconPack(${text(to.name)})`;
     } else {
       path = `#${key}`;
     }

@@ -86,6 +86,22 @@ export class ProposalLabels {
     return id;
   }
 
+  private styleName(id: string): string {
+    for (const refs of [this.proposed, this.current]) {
+      const style = refs.project.styles?.find((x) => x.id === id);
+      if (style) return style.name;
+    }
+    return id;
+  }
+
+  private iconPackName(id: string): string {
+    for (const refs of [this.proposed, this.current]) {
+      const pack = refs.project.iconPacks?.find((x) => x.id === id);
+      if (pack) return pack.name;
+    }
+    return id;
+  }
+
   private pageName(id: string): string {
     for (const refs of [this.proposed, this.current]) {
       const page = refs.project.pages.find((g) => g.id === id);
@@ -132,6 +148,10 @@ export class ProposalLabels {
         return 'project drawing mode and direction';
       case 'perspective':
         return `perspective "${this.perspectiveName(c.entityId)}"`;
+      case 'style':
+        return `style "${this.styleName(c.entityId)}"`;
+      case 'iconPack':
+        return `icon pack "${this.iconPackName(c.entityId)}"`;
     }
   }
 }

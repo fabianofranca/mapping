@@ -7,6 +7,7 @@ import {
   editNote as editProposalNote,
   isTextPackageFile,
   packageWithinLimits,
+  withIconPacks,
   proposalIndex,
   quickReviewOf,
   removeNote as removeProposalNote,
@@ -15,7 +16,9 @@ import {
   serializeSpec,
   type ComponentCatalog,
   type Project,
+  type ProjectIconPack,
   type Proposal,
+  type ProposalIconPackFile,
   type ProposalPackage,
   type ProposalDecisions,
   type ProposalIssue,
@@ -27,6 +30,7 @@ import {
   unseenRevisedIds,
   withDroppedNote,
 } from '../model';
+import { parseIconsFile, type IconSet } from '../model/components/icons';
 import type { FlushResult } from '../storage/autosave';
 import type { FolderOp } from '../storage/folderCalls';
 import { FOLDER_CONCURRENCY } from '../storage/folderConcurrency';
@@ -335,6 +339,76 @@ interface MovedImage {
   readonly blob: Blob;
 }
 
+/** The file of a created icon pack, read from the proposal folder: where it waited, what it held, and its icons. */
+interface PackSource {
+  readonly packId: string;
+  readonly from: string;
+  readonly blob: Blob;
+  /** The `mapping-icons` set the file holds; `null` if it is not a valid one. */
+  readonly icons: IconSet | null;
+}
+
+/**
+ * Reads, in memory, the files of the icon packs a proposal creates (`proposals/<id>/icons/<pack>.json`). A missing
+ * file is no error (the creation's own `icons` carry the content); an invalid one holds no icons.
+ */
+async function readPackSources(
+  storage: ProjectStorage,
+  packs: readonly ProposalIconPackFile[],
+): Promise<PackSource[]> {
+  const read = await mapLimit(packs, FOLDER_CONCURRENCY, async (pack) => {
+    const blob = await storage.readImage(pack.from);
+    if (!blob) return null;
+    return {
+      packId: pack.id,
+      from: pack.from,
+      blob,
+      icons: parseIconSet(await blob.text()),
+    };
+  });
+  // A file that holds no valid icons is left where it is: it gives the pack nothing, so it must not be removed
+  // at the end of the apply (it would be the only copy).
+  return read.filter((source): source is PackSource => source?.icons != null);
+}
+
+function parseIconSet(text: string): IconSet | null {
+  try {
+    const parsed = parseIconsFile(JSON.parse(text));
+    return parsed.ok ? parsed.set : null;
+  } catch {
+    // Not JSON: the file holds no icons (the pack stays as the change made it).
+    return null;
+  }
+}
+
+/** The project where a pack created with `icons: null` takes the icons of its file; every other pack stays as it is. */
+function withPackContent(project: Project, sources: readonly PackSource[]): Project {
+  const byPack = new Map(sources.map((source) => [source.packId, source.icons]));
+  const fill = (pack: ProjectIconPack): ProjectIconPack => {
+    const icons = byPack.get(pack.id) ?? null;
+    return pack.icons === null && icons !== null ? { ...pack, icons } : pack;
+  };
+  const packs = project.iconPacks ?? [];
+  const filled = packs.map(fill);
+  return filled.some((pack, i) => pack !== packs[i])
+    ? withIconPacks(project, filled)
+    : project;
+}
+
+async function writeSources(
+  storage: ProjectStorage,
+  sources: readonly { readonly from: string; readonly blob: Blob }[],
+): Promise<void> {
+  for (const source of sources) await storage.writeImage(source.from, source.blob);
+}
+
+async function removeSources(
+  storage: ProjectStorage,
+  sources: readonly { readonly from: string }[],
+): Promise<void> {
+  for (const source of sources) await storage.removeImage(source.from);
+}
+
 /** Why a proposal's package could not be read. */
 type PackageReadError = 'package-missing' | 'package-invalid';
 
@@ -559,6 +633,9 @@ export function createProposalActions(deps: ProposalActionsDeps): ProposalAction
             return { ok: false, error: 'blocked' };
           }
           const moved: MovedImage[] = [];
+          // The icon pack files that waited in the proposal folder (moved like the images) and the project to apply.
+          const packSources: PackSource[] = [];
+          let nextProject = applying.project;
           const appliedIds = applying.applied.map((c) => c.id);
           const appliedAt = Object.fromEntries(
             appliedIds.map((changeId) => [changeId, applying.proposal.applied[changeId]]),
@@ -595,6 +672,7 @@ export function createProposalActions(deps: ProposalActionsDeps): ProposalAction
                     },
                     before: async () => {
                       for (const m of moved) await storage.writeImage(m.from, m.blob);
+                      await writeSources(storage, packSources);
                       return null;
                     },
                   };
@@ -630,6 +708,7 @@ export function createProposalActions(deps: ProposalActionsDeps): ProposalAction
                     },
                     after: async () => {
                       for (const m of moved) await storage.removeImage(m.from);
+                      await removeSources(storage, packSources);
                     },
                   };
                 })
@@ -659,6 +738,10 @@ export function createProposalActions(deps: ProposalActionsDeps): ProposalAction
               }
               deps.stagePackage({ id: pkg.specId, version: pkg.version }, read);
             }
+            // 0b. The icon pack files waiting in the proposal: the session writes `icons/<id>.json` from the pack in
+            // the project, so what the file holds only matters for a pack created without content.
+            packSources.push(...(await readPackSources(storage, applying.iconPacks)));
+            nextProject = withPackContent(applying.project, packSources);
             // 1. The images go to their final place (copied; the source is removed only at the end).
             const taken = new Set<string>();
             for (const file of await deps.takenImageFiles()) taken.add(fileNameKey(file));
@@ -690,7 +773,7 @@ export function createProposalActions(deps: ProposalActionsDeps): ProposalAction
               return 'stale';
             }
             if (applying.applied.length > 0) {
-              const result = store.apply(() => applying.project, { link });
+              const result = store.apply(() => nextProject, { link });
               if (!result.ok) {
                 await rollback();
                 return result.error === 'read-only' ? 'read-only' : 'failed';
@@ -756,6 +839,9 @@ export function createProposalActions(deps: ProposalActionsDeps): ProposalAction
                   .removeImage(m.from)
                   .catch((e: unknown) => reportError('proposals.removeSource', e));
               }
+              await removeSources(storage, packSources).catch((e: unknown) =>
+                reportError('proposals.removeSource', e),
+              );
             },
           };
         },
