@@ -1,9 +1,11 @@
 import {
+  ACCESSIBILITY_CHECKS,
   DESIGN_CHECKS,
   auditContainer,
   declaredDrawingAxes,
   designRule,
   draftDesign,
+  findingKey,
   effectiveContainerClasses,
   effectiveDensity,
   libraryOf,
@@ -12,6 +14,7 @@ import {
   setContainerDrawingMode,
   unitsOf,
   type DesignAudit,
+  type DesignFinding,
   type DesignValueKey,
   type DrawingModeMap,
   type ModeDrawings,
@@ -27,7 +30,15 @@ import {
 import { projectDrawings } from './drawings';
 import { ToolError } from './errors';
 import type { Refs } from './items';
-import { countsView, findingView, skipView, type MarkingNames } from './designAuditViews';
+import {
+  countsView,
+  designView,
+  findingView,
+  skipView,
+  type MarkingNames,
+  type NewFinding,
+} from './designAuditViews';
+import { changedContainers, type BatchAudits } from './drawingProof';
 import { drawingKeyOfLoaded, type LoadedProject } from './projects';
 import {
   hasPreview,
@@ -325,4 +336,112 @@ export async function auditContainerTool(
     ...previewFields(preview, target, 'i'),
     ...(preview.warning === undefined ? {} : { warning: preview.warning }),
   };
+}
+
+// The design audit of a batch (stage #3587, DA6, decisions 20, 21 and 24): `plan_changes`, `propose_changes` and
+// `revise_proposal` show the new findings of the containers the batch changed under the top-level key `design`. The
+// audit reads the drawings the batch already built (`BatchAudits`), in the effective mode only, and runs the nine checks of
+// the stage: the accessibility ones stay in their own places (decision 17). It never blocks anything.
+
+/** The checks of the plan: every one but the three accessibility codes. */
+const PLAN_CHECKS: readonly string[] = DESIGN_CHECKS.map((c) => c.code).filter(
+  (code) => !ACCESSIBILITY_CHECKS.has(code),
+);
+
+const CHECK_RANK: ReadonlyMap<string, number> = new Map(
+  DESIGN_CHECKS.map((c, i) => [c.code, i] as const),
+);
+
+/** The audits of one project state, by container (decision 24): the before-audit of a container runs once per batch. */
+const planMemo = new WeakMap<Project, Map<string, DesignAudit>>();
+
+/** The audit of `containerId` in `project`, over the drawings the batch built for it; memoized per project object. */
+function planAudit(
+  project: Project,
+  containerId: string,
+  drawings: ModeDrawings['drawings'],
+  loaded: LoadedProject,
+): DesignAudit {
+  let byContainer = planMemo.get(project);
+  if (byContainer === undefined) {
+    byContainer = new Map();
+    planMemo.set(project, byContainer);
+  }
+  const hit = byContainer.get(containerId);
+  if (hit !== undefined) return hit;
+  const audit = auditContainer(project, containerId, {
+    drawings,
+    catalog: loaded.catalog,
+    checks: PLAN_CHECKS,
+  });
+  byContainer.set(containerId, audit);
+  return audit;
+}
+
+/** `must` before `should`, then the order of the checks; stable, so the container's own order stays inside a check. */
+function inPlanOrder(found: readonly NewFinding[]): NewFinding[] {
+  const rank = (n: NewFinding): number =>
+    (n.finding.severity === 'must' ? 0 : 1) * 1000 +
+    (CHECK_RANK.get(n.finding.check) ?? DESIGN_CHECKS.length);
+  return found
+    .map((n, i) => [n, i] as const)
+    .sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1])
+    .map(([n]) => n);
+}
+
+interface ContainerNews {
+  readonly fresh: readonly DesignFinding[];
+  readonly existing: number;
+  readonly skipped: number;
+}
+
+/** The new findings of one container: those of the audit after the batch whose key the audit before did not have. */
+function newsOf(
+  refs: Refs,
+  before: Project,
+  audits: BatchAudits,
+  containerId: string,
+): ContainerNews {
+  const after = planAudit(refs.project, containerId, audits.drawingsAfter, refs.loaded);
+  const skipped = after.skipped.filter((s) => s.reason !== 'no-instances').length;
+  if (after.findings.length === 0) return { fresh: [], existing: 0, skipped };
+  const had = projectIndex(before).containers.has(containerId)
+    ? new Set(
+        planAudit(before, containerId, audits.drawingsBefore, refs.loaded).findings.map(
+          findingKey,
+        ),
+      )
+    : new Set<string>();
+  const fresh = after.findings.filter((f) => !had.has(findingKey(f)));
+  return { fresh, existing: after.findings.length - fresh.length, skipped };
+}
+
+/**
+ * The plan's `design` key (decision 20), or `undefined` when the batch introduced no finding: each container the batch
+ * changed is audited after it, and only for a container with a finding the project before the batch is audited too. A
+ * finding whose key the container already had counts in `existing` and is not listed. A batch that touches no
+ * component instance audits nothing. `checkpoint(signal)` runs between containers (decision 24).
+ */
+export async function batchDesign(
+  refs: Refs,
+  before: Project,
+  audits: BatchAudits,
+  signal?: AbortSignal,
+): Promise<Json | undefined> {
+  const fresh: NewFinding[] = [];
+  const containers: string[] = [];
+  let existing = 0;
+  let skipped = 0;
+  for (const containerId of changedContainers(before, refs.project, audits.changed)) {
+    await checkpoint(signal);
+    const news = newsOf(refs, before, audits, containerId);
+    existing += news.existing;
+    skipped += news.skipped;
+    if (news.fresh.length === 0) continue;
+    containers.push(refs.ref('i', containerId));
+    const effective = effectiveModeMap(refs.project, containerId);
+    for (const finding of news.fresh) fresh.push({ containerId, effective, finding });
+  }
+  if (fresh.length === 0) return undefined;
+  return designView(refs, inPlanOrder(fresh), { existing, containers, skipped });
 }

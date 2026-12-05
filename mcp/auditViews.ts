@@ -1,6 +1,7 @@
 import {
   actualUnitsOf,
   densityText,
+  designRule,
   type AuditFinding,
   type TouchTargetOverlapFinding,
   type TouchTargetSmallFinding,
@@ -93,7 +94,13 @@ function overlapMessage(refs: Refs, f: TouchTargetOverlapFinding): string {
 const warningMessage = (refs: Refs, f: AuditFinding): string =>
   f.code === 'touch-target-overlap' ? overlapMessage(refs, f) : smallMessage(refs, f);
 
-/** A finding as an entry of the plan's `warnings`: the audit's fields plus the marking and a message. */
+/** The rule both touch codes enforce (stage #3587, decision 22). */
+const TOUCH_RULE = 'layout.touch-target';
+
+/**
+ * A finding as an entry of the plan's `warnings`: the audit's fields plus the marking, a message, and the rule and
+ * severity of the touch rule (stage #3587, decision 22; the `audit` of `get_marking` and `get_annotation` has neither).
+ */
 export function auditWarning(refs: Refs, finding: AuditFinding): Json {
   const [view] = auditView(refs, [finding]);
   const { code, annotation, ...rest } = view!;
@@ -103,5 +110,7 @@ export function auditWarning(refs: Refs, finding: AuditFinding): Json {
     marking: refs.ref('m', finding.markingId),
     ...rest,
     message: warningMessage(refs, finding),
+    rule: TOUCH_RULE,
+    severity: designRule(TOUCH_RULE)?.severity ?? 'must',
   };
 }

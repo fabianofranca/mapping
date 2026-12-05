@@ -380,14 +380,15 @@ async function operationsMs(
 const BOXES_PER_CONTAINER = 20;
 const LABELS_PER_BOX = 9;
 
-async function writeSiblingsProject(root: string, count: number): Promise<string[]> {
+/** A folder project `name` in `root` with the `materialized-size` library applied and nothing else, loaded as the server reads it. */
+async function writeLibraryProject(root: string, name: string): Promise<LoadedProject> {
   const parsed = parseSpecText(
     readFileSync(join(MATERIALIZED_LIBRARY, 'materialized-size.spec.json'), 'utf8'),
   );
   if (!parsed.ok) throw new Error('invalid materialized-size');
   const base = applySpecialization(
     projectWithLayer({
-      name: 'Siblings',
+      name,
       now: NOW,
       firstLayer: {
         id: 'cccccccc-0000-4000-8000-000000000001',
@@ -398,14 +399,19 @@ async function writeSiblingsProject(root: string, count: number): Promise<string
     parsed.spec,
     { packageSpecName: 'materialized-size.spec.json' },
   );
-  const dir = join(root, 'siblings');
+  const dir = join(root, name);
   mkdirSync(join(dir, 'specs'), { recursive: true });
   cpSync(MATERIALIZED_LIBRARY, join(dir, 'specs', 'materialized-size'), {
     recursive: true,
   });
   writeFileSync(join(dir, 'mapping.json'), serialize(base));
   const roots = new Roots([root]);
-  const loaded = await loadProject(roots, await findProject(roots, 'siblings'));
+  return loadProject(roots, await findProject(roots, name));
+}
+
+async function writeSiblingsProject(root: string, count: number): Promise<string[]> {
+  const loaded = await writeLibraryProject(root, 'siblings');
+  const dir = join(root, 'siblings');
   const operations = Array.from({ length: count }, (_, c) => [
     {
       op: 'add_container',
@@ -785,6 +791,158 @@ describe('MCP batch at scale', () => {
           `growth · render_container: 1 container ${median(one).toFixed(0)} ms · 8 containers ${median(eight).toFixed(0)} ms · ratio ${ratio.toFixed(2)}× (cap ${RENDER_SIBLINGS_RATIO}×)`,
         );
         expect(ratio, 'ratio 8 containers / 1').toBeLessThan(RENDER_SIBLINGS_RATIO);
+      },
+    );
+  });
+
+  describe('the design audit in the plan', () => {
+    const roots: string[] = [];
+    const clients: Client[] = [];
+    afterAll(async () => {
+      for (const c of clients) await c.close();
+      for (const root of roots) rmSync(root, { recursive: true, force: true });
+    });
+
+    /** Stage #3587, decision 24 (DA6): `audit_container` on a container of 1,000 instances (measured in the cloud at ~MEASURED ms; cap = 3×, see the PR). */
+    const AUDIT_1000_MS = 3000;
+    const FILL_COLUMNS = 30;
+
+    /** A project with the library applied and one empty container, served over an in-memory server: its container reference, the folder and the client. */
+    async function openFill(): Promise<{ client: Client; ref: string; root: string }> {
+      const root = mkdtempSync(join(tmpdir(), 'mapping-fill-'));
+      roots.push(root);
+      const loaded = await writeLibraryProject(root, 'fill');
+      const built = await runBatch(
+        loaded,
+        [
+          {
+            op: 'add_container',
+            as: '$fill',
+            name: 'Fill',
+            width: 1200,
+            height: 1500,
+            background: '#FFFFFF',
+          },
+        ] as never,
+        BATCH_IO as never,
+      );
+      expect(built.errors).toEqual([]);
+      writeFileSync(join(root, 'fill', 'mapping.json'), serialize(built.project));
+      const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+      await createServer({ roots: [root] }).connect(serverSide);
+      const client = new Client({ name: 'fill', version: '0' });
+      await client.connect(clientSide);
+      clients.push(client);
+      const id = (built.aliases.get('$fill') as { id: string }).id;
+      return { client, ref: `mapping://fill/i/${id}`, root };
+    }
+
+    /** `count` labels in a grid of one container: one sibling set of `count` instances (no parent, no slot). */
+    const fillOperations = (ref: string, count: number) =>
+      Array.from({ length: count }, (_, i) => ({
+        op: 'create_marking',
+        container: ref,
+        annotation: { type: 'materialized-size/label', values: { text: 'Ok' } },
+        rect: {
+          x: (i % FILL_COLUMNS) * 40 + 8,
+          y: Math.floor(i / FILL_COLUMNS) * 40 + 8,
+          width: 24,
+          height: 24,
+        },
+      }));
+
+    async function planFillMs(
+      client: Client,
+      file: string,
+    ): Promise<{ ms: number; design: unknown }> {
+      const start = performance.now();
+      const result = await client.callTool(
+        { name: 'plan_changes', arguments: { project: 'fill', operationsFile: file } },
+        undefined,
+        { timeout: 300_000 },
+      );
+      const ms = performance.now() - start;
+      const text = (result.content as { text: string }[])[0]!.text;
+      expect(result.isError, text.slice(0, 300)).toBeFalsy();
+      const plan = JSON.parse(text) as {
+        valid: boolean;
+        errors?: unknown[];
+        design?: unknown;
+      };
+      expect(plan.valid, JSON.stringify(plan.errors?.slice(0, 2))).toBe(true);
+      return { ms, design: plan.design };
+    }
+
+    // Stage #3587, decision 24 (DA6): the plan of a batch that fills one container with 250 and with 1,000 instances. The
+    // design audit adds its checks over the one sibling set, each linear or n log n, so the time of the whole plan grows
+    // like the batch itself (4×), under the stage's ratio.
+    budgetIt(
+      'the plan of a batch that fills one container grows less than 6× from 250 to 1,000 instances',
+      OPTIONS,
+      async () => {
+        const { client, ref, root } = await openFill();
+        const files = [250, 1000].map((count) => {
+          const file = join(root, `fill-${count}.json`);
+          writeFileSync(file, JSON.stringify(fillOperations(ref, count)));
+          return file;
+        });
+        await planFillMs(client, files[0]!);
+        await planFillMs(client, files[1]!);
+        // Interleaved rounds, so both sizes see the same heap and cache state.
+        const small: number[] = [];
+        const large: number[] = [];
+        for (let i = 0; i < 5; i++) {
+          small.push((await planFillMs(client, files[0]!)).ms);
+          large.push((await planFillMs(client, files[1]!)).ms);
+        }
+        const ratio = median(large) / median(small);
+        console.info(
+          `growth · plan_changes filling one container: 250 instances ${median(small).toFixed(0)} ms · 1,000 instances ${median(large).toFixed(0)} ms · ratio ${ratio.toFixed(2)}× (cap ${GROWTH_LIMIT}×)`,
+        );
+        expect(ratio, 'ratio 1,000 / 250 instances').toBeLessThan(GROWTH_LIMIT);
+      },
+    );
+
+    // The same batch, applied: the container of 1,000 instances that `audit_container` reads from disk.
+    budgetIt(
+      'audit_container of a container of 1,000 instances stays under its cap',
+      OPTIONS,
+      async () => {
+        const { client, ref, root } = await openFill();
+        const loaded = await loadProject(
+          new Roots([root]),
+          await findProject(new Roots([root]), 'fill'),
+        );
+        const built = await runBatch(
+          loaded,
+          fillOperations(ref, 1000) as never,
+          BATCH_IO as never,
+        );
+        expect(built.errors).toEqual([]);
+        // Each call reads a new revision, so neither the drawings nor the audit come from the memo: a cold audit.
+        let revision = built.project.revision;
+        const call = async (): Promise<number> => {
+          writeFileSync(
+            join(root, 'fill', 'mapping.json'),
+            serialize({ ...built.project, revision: ++revision }),
+          );
+          const start = performance.now();
+          const result = await client.callTool({
+            name: 'audit_container',
+            arguments: { project: 'fill', ref },
+          });
+          const ms = performance.now() - start;
+          const text = (result.content as { text: string }[])[0]!.text;
+          expect(result.isError, text.slice(0, 300)).toBeFalsy();
+          return ms;
+        };
+        await call();
+        const times: number[] = [];
+        for (let i = 0; i < 3; i++) times.push(await call());
+        console.info(
+          `budget · audit_container of 1,000 instances: ${median(times).toFixed(0)} ms (cap ${AUDIT_1000_MS} ms)`,
+        );
+        expect(median(times)).toBeLessThan(AUDIT_1000_MS);
       },
     );
   });
