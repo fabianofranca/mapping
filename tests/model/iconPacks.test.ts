@@ -19,11 +19,14 @@ import {
   validateProject,
   withIconPacks,
   withPackIcons,
-  type IconSet,
   type Project,
   type ProjectIconPack,
 } from '../../src/model';
-import { ICONS_FORMAT, ICONS_FORMAT_VERSION } from '../../src/model/components/icons';
+import {
+  ICONS_FORMAT,
+  ICONS_FORMAT_VERSION,
+  type IconSet,
+} from '../../src/model/components/icons';
 import { emptyProject } from './fixtures';
 
 function expectCode(fn: () => unknown, code: string): void {

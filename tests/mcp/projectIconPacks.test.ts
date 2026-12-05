@@ -6,9 +6,9 @@ import {
   createIconPack,
   serialize,
   serializeIconPack,
-  type IconSet,
   type Project,
 } from '../../src/model';
+import type { IconSet } from '../../src/model/components/icons';
 import { Roots } from '../../mcp/paths';
 import { findProject, folderReader, loadProject } from '../../mcp/projects';
 import { NOW } from '../model/fixtures';

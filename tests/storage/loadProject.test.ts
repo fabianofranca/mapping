@@ -1,11 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import {
-  createIconPack,
-  serialize,
-  serializeIconPack,
-  type IconSet,
-} from '../../src/model';
+import { createIconPack, serialize, serializeIconPack } from '../../src/model';
+import type { IconSet } from '../../src/model/components/icons';
 import { createFolderStorage } from '../../src/storage/folder';
 import { loadProject } from '../../src/storage/loadProject';
 import { clearReportedErrors, reportedErrors } from '../../src/utils/report';
