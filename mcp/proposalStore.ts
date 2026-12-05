@@ -173,58 +173,58 @@ export function reservedImages(p: Proposal, status: ProposalStatus = p.status): 
 }
 
 /**
+ * What an open proposal reserves of one creation: the plain stand-in of the container it creates
+ * (whole, not split), and the ids of the containers the **same proposal** deletes and has not
+ * applied (`deletes`). The pieces are not computed here: the batch carves the stand-in against the
+ * project it starts from (`withReserved`), so a deleted container that moved on disk carves its
+ * current spot, and one that is gone carves nothing (stage #3283, decision 6).
+ */
+export interface ReservedCreation {
+  readonly standIn: ProjectContainer;
+  readonly deletes: readonly string[];
+}
+
+/**
  * The containers that the proposal still reserves in the canvas: those its `image` creations bring
  * that can still be applied (the same rule as `reservedImages`). A new proposal counts them as
  * occupied space, so that its own containers do not land on the same place (they would block the
  * apply of the second). They are drawn as plain background containers: only the place matters.
  * What a creation holds leaves out the containers that **the same proposal** deletes and has not
- * applied (`deletedSpace`): the old container stays on disk, and in the batch's project, until the
+ * applied (`deletes`): the old container stays on disk, and in the batch's project, until the
  * proposal is applied, so its own space is already taken by it (stage #2924).
  */
 export function reservedContainers(
   p: Proposal,
   status: ProposalStatus = p.status,
-): ProjectContainer[] {
+): ReservedCreation[] {
   if (status !== 'open' && status !== 'superseded') return [];
-  const deleted = deletedSpace(p);
+  const deletes = deletedIds(p);
   return p.changes.flatMap((c) => {
-    const held =
-      c.entity === 'image' && c.kind === 'create' && stillApplicable(p, c, status);
-    return held ? placeHolder(c.to, deleted) : [];
+    if (c.entity !== 'image' || c.kind !== 'create' || !stillApplicable(p, c, status)) {
+      return [];
+    }
+    const standIn = plainStandIn(c.to);
+    return standIn === null ? [] : [{ standIn, deletes }];
   });
-}
-
-/** The canvas space of a container that a proposal deletes, and the page it is on. */
-interface DeletedSpace {
-  readonly pageId: string;
-  readonly rect: Rect;
 }
 
 /**
- * The containers that the proposal deletes and has not applied, whatever their decision (a
- * rejected or pending delete leaves the container on disk, so its space stays taken by the
- * container itself). An old proposal without pages has `''` as the page of both sides.
+ * The ids of the containers that the proposal deletes and has not applied, whatever their decision
+ * (a rejected or pending delete leaves the container on disk, so its space stays taken by the
+ * container itself).
  */
-function deletedSpace(p: Proposal): DeletedSpace[] {
-  return p.changes.flatMap((c) => {
-    if (c.entity !== 'image' || c.kind !== 'remove' || Object.hasOwn(p.applied, c.id)) {
-      return [];
-    }
-    const from = c.from as Partial<ProjectContainer> | null;
-    if (from?.placement === undefined) return [];
-    return [
-      {
-        pageId: from.pageId ?? '',
-        rect: imageCanvasRect(from as ProjectContainer, from.placement),
-      },
-    ];
-  });
+function deletedIds(p: Proposal): string[] {
+  return p.changes.flatMap((c) =>
+    c.entity === 'image' && c.kind === 'remove' && !Object.hasOwn(p.applied, c.id)
+      ? [c.entityId]
+      : [],
+  );
 }
 
 /** What a new proposal keeps free: the `images/` names and the canvas space of the others. */
 export interface ProposalReserve {
   readonly reservedImages: Set<string>;
-  readonly reservedContainers: ProjectContainer[];
+  readonly reservedContainers: ReservedCreation[];
 }
 
 /**
@@ -240,7 +240,7 @@ export function newProposalReserve(
   supersededId: string | null,
 ): ProposalReserve {
   const reservedImagesSet = new Set<string>();
-  const reservedSpace: ProjectContainer[] = [];
+  const reservedSpace: ReservedCreation[] = [];
   for (const item of stored) {
     const becomesSuperseded = item.id === supersededId && item.proposal.status === 'open';
     const status = becomesSuperseded ? 'superseded' : item.proposal.status;
@@ -270,19 +270,15 @@ function stillApplicable(p: Proposal, c: Change, status: ProposalStatus): boolea
 }
 
 /**
- * The created container as plain background containers (only its place matters): one, as it is,
- * when it does not overlap what the proposal deletes on its page, otherwise one per piece of what
- * is left (none when the deleted ones cover it all). The first piece keeps the creation's id (so
- * the id check of `withReserved` works as before) and the others get `<id>~<n>`, from 2.
+ * The created container as a plain background container (only its place matters), whole. Without a
+ * `placement` there is no place to hold.
  */
-function placeHolder(to: unknown, deleted: readonly DeletedSpace[]): ProjectContainer[] {
+function plainStandIn(to: unknown): ProjectContainer | null {
   const c = to as Partial<ProjectContainer> | null;
-  if (c?.placement === undefined) return [];
-  // Without a `pageId` the container is on the first page (the batch fills it in).
-  const pageId = c.pageId ?? '';
-  const plain: ProjectContainer = {
+  if (c?.placement === undefined) return null;
+  return {
     ...(c as ProjectContainer),
-    pageId,
+    pageId: c.pageId ?? '',
     name: null,
     parentId: null,
     markingColor: null,
@@ -291,21 +287,50 @@ function placeHolder(to: unknown, deleted: readonly DeletedSpace[]): ProjectCont
     file: null,
     background: '#FFFFFF',
   };
-  const rect = imageCanvasRect(plain, plain.placement);
-  const cuts = deleted.filter((d) => d.pageId === pageId && rectsOverlap(rect, d.rect));
-  if (cuts.length === 0) return [plain];
-  return cuts
+}
+
+/** The canvas space of a container that the proposal deletes, read from the project it starts from. */
+export interface DeletedSpace {
+  readonly pageId: string;
+  readonly rect: Rect;
+}
+
+/**
+ * The stand-in as plain background containers: one, as it is, when it does not overlap what the
+ * proposal deletes on its page (`cuts`, the rectangles read from the project the batch starts
+ * from), otherwise one per piece of what is left (none when the deleted ones cover it all). The
+ * first piece keeps the creation's id and the others get `<id>~<n>`, from 2 (`standInOwner` gives
+ * the creation's id back).
+ */
+export function placeHolder(
+  standIn: ProjectContainer,
+  cuts: readonly DeletedSpace[],
+): ProjectContainer[] {
+  const rect = imageCanvasRect(standIn, standIn.placement);
+  const here = cuts.filter(
+    (d) => d.pageId === standIn.pageId && rectsOverlap(rect, d.rect),
+  );
+  if (here.length === 0) return [standIn];
+  return here
     .reduce<Rect[]>(
       (pieces, cut) => pieces.flatMap((r) => subtractRect(r, cut.rect)),
       [rect],
     )
     .map((piece, index) => ({
-      ...plain,
-      id: index === 0 ? plain.id : `${plain.id}~${index + 1}`,
+      ...standIn,
+      id: index === 0 ? standIn.id : `${standIn.id}~${index + 1}`,
       width: piece.width,
       height: piece.height,
       placement: { x: piece.x, y: piece.y, scale: 1 },
     }));
+}
+
+/**
+ * The id of the creation that a stand-in piece stands for: `<id>~<n>` is `<id>`, any other id is
+ * itself. A message never names a piece (it exists in no project or proposal), only its creation.
+ */
+export function standInOwner(id: string): string {
+  return id.replace(/~\d+$/, '');
 }
 
 /** `piece` minus `cut`: up to four disjoint rectangles (pieces that only touch do not overlap). */

@@ -35,7 +35,7 @@ import { ReviewCanvasControls } from '../ui/review/ReviewCanvasControls';
 import { FitButton, FitSelectionButton, OverflowMenu, PinsButton } from './EditorTools';
 import { CanvasFilterPanel } from '../ui/CanvasFilterPanel';
 import { EditorPanel, type EditorPanelProps } from './EditorPanel';
-import { HistoryPane } from './HistoryPane';
+import { HistoryHeaderActions, HistoryPane } from './HistoryPane';
 
 // Desktop editor structure (R4): strips, tool windows, breadcrumbs and the
 // canvas in the middle. The main bar and the status bar stay outside, in `Editor.tsx`.
@@ -144,7 +144,7 @@ function MoreWindow({
       );
     case 'history':
       return (
-        <ToolWindow id={id}>
+        <ToolWindow id={id} actions={<HistoryHeaderActions />}>
           <HistoryPane />
         </ToolWindow>
       );

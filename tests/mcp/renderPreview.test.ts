@@ -605,6 +605,56 @@ describe('refusals', () => {
     }
   });
 
+  it('a ref and a proposal of different projects, with no `project`, blames `ref` and names both projects', async () => {
+    const other = join(base, 'outros');
+    mkdirSync(other, { recursive: true });
+    writeFileSync(join(other, 'mapping.json'), readFileSync(mappingPath(), 'utf8'));
+    try {
+      const { ref: proposal } = await propose(BATCH);
+      const mismatch = errorOf(
+        await call('render_container', {
+          ref: 'mapping://outros/i/bbbbbbbb',
+          proposal,
+        }),
+      );
+      expect(mismatch.code).toBe('project-mismatch');
+      expect(mismatch.message).toBe(
+        'the proposal is from project "telas", but `ref` is from project "outros"',
+      );
+      expect(mismatch.message).not.toContain('`project`');
+      // With `project` given, the messages that name it stay.
+      const given = errorOf(
+        await call('render_container', {
+          project: 'outros',
+          ref: 'mapping://outros/i/bbbbbbbb',
+          proposal,
+        }),
+      );
+      expect(given.code).toBe('project-mismatch');
+      expect(given.message).toContain('`project`');
+    } finally {
+      rmSync(other, { recursive: true, force: true });
+    }
+  });
+
+  it('a proposal code with no project is searched only in the project of `ref`', async () => {
+    const other = join(base, 'outros');
+    const { id } = await propose(BATCH);
+    cpSync(dir, other, { recursive: true });
+    try {
+      // The same proposal exists in `outros`: a code read in every project would be ambiguous.
+      const reply = ok(
+        await call('render_container', {
+          ref: 'mapping://telas/i/bbbbbbbb',
+          proposal: id,
+        }),
+      );
+      expect(reply.image).toBeDefined();
+    } finally {
+      rmSync(other, { recursive: true, force: true });
+    }
+  });
+
   it('both operations and operationsFile is invalid-arguments', async () => {
     const reply = await call('render_container', {
       project: 'telas',
