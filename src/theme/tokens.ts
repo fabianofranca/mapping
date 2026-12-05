@@ -107,7 +107,7 @@ const COLORS: Readonly<Record<string, TokenValue>> = {
   /**
    * Review marks (stage #3206, RV2), canvas tokens that are the same in both themes (like
    * `cv-invalid`), each at least 3:1 over `cv-halo` on a light or a dark photo: `cv-review-in` is what
-   * comes (a solid outline, tinted when created) and `cv-review-out` what leaves (a dashed outline).
+   * comes (a solid outline, with no fill) and `cv-review-out` what leaves (a dashed outline).
    * Color is never the only cue: in is solid with `+` or the kind badge, out is dashed with `−`.
    */
   'cv-review-in': '#4ade80',

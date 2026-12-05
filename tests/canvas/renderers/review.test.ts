@@ -47,6 +47,11 @@ function shape(
   };
 }
 
+/** The rects of a group filled in `cv-review-in` (the removed tint: none may be left). */
+function filledWithReviewIn(group: Konva.Group | undefined) {
+  return (group?.find('Rect') ?? []).filter((r) => r.getAttr('fill') === TOKENS.reviewIn);
+}
+
 function setup() {
   const editor = editorFor();
   const frame = (r: ReviewCanvas | null, overrides: Partial<Frame> = {}) =>
@@ -55,16 +60,15 @@ function setup() {
 }
 
 describe('marking line in the review', () => {
-  it('created solid in with a tint, changed double in cv-line, rejected dotted and dimmed, invalid', () => {
+  it('created solid in with no fill, changed double in cv-line, invalid', () => {
     const { frame } = setup();
     const renderer = new MarkingRenderer(new Konva.Layer());
     renderer.render(
       frame(
         review({
           markings: new Map([
-            ['M1', { line: 'changed', dim: false, badges: ['changed'] }],
-            ['M2', { line: 'created', dim: false, badges: ['created'] }],
-            ['M3', { line: 'rejected', dim: true, badges: ['rejected'] }],
+            ['M1', { line: 'changed', badges: ['changed'] }],
+            ['M2', { line: 'created', badges: ['created'] }],
           ]),
         }),
       ),
@@ -75,47 +79,26 @@ describe('marking line in the review', () => {
     expect(m1?.border.stroke()).not.toBe(TOKENS.reviewIn);
     expect(m1?.inner?.visible()).toBe(true);
     expect(m1?.inner?.stroke()).toBe(TOKENS.halo);
-    // Created: a solid `cv-review-in` outline and a tint of the same color at `opacity.dimmed`.
+    // Created: a solid `cv-review-in` outline and no fill: no rect of the group is filled in `cv-review-in`.
     const m2 = renderer.node('M2');
     expect(m2?.border.stroke()).toBe(TOKENS.reviewIn);
     expect(m2?.border.dash()).toEqual([]);
     expect(m2?.border.strokeWidth()).toBe(2);
-    expect(m2?.tint?.visible()).toBe(true);
-    expect(m2?.tint?.fill()).toBe(TOKENS.reviewIn);
-    expect(m2?.tint?.opacity()).toBe(TOKENS.opacity.dimmed);
+    expect(filledWithReviewIn(m2?.group)).toEqual([]);
     expect(m2?.inner?.visible() ?? false).toBe(false);
-    expect(renderer.node('M1')?.tint?.visible() ?? false).toBe(false);
-    expect(renderer.node('M3')?.border.dash()).toEqual([1.5, 2.5]);
-    expect(renderer.node('M3')?.tint?.visible() ?? false).toBe(false);
-
-    // Rejected (Before view): dimmed (M1 has an annotation, so it is not dimmed because of that).
-    renderer.render(
-      frame(
-        review({
-          view: 'before',
-          markings: new Map([
-            ['M1', { line: 'rejected', dim: true, badges: ['rejected'] }],
-          ]),
-        }),
-      ),
-      PLACEMENTS,
-    );
-    expect(renderer.node('M1')?.group.opacity()).toBe(TOKENS.opacity.ancestor);
+    expect(m2?.group.opacity()).toBe(1);
 
     renderer.render(
       frame(
         review({
-          markings: new Map([
-            ['M1', { line: 'invalid', dim: false, badges: ['invalid'] }],
-          ]),
+          markings: new Map([['M1', { line: 'invalid', badges: ['invalid'] }]]),
         }),
       ),
       PLACEMENTS,
     );
     expect(renderer.node('M1')?.border.stroke()).toBe(TOKENS.invalid);
     expect(renderer.node('M1')?.border.dash()).toEqual([6, 4]);
-    // An invalid creation is not tinted in.
-    expect(renderer.node('M1')?.tint?.visible() ?? false).toBe(false);
+    expect(filledWithReviewIn(renderer.node('M1')?.group)).toEqual([]);
   });
 
   it('a moved marking that is invalid or to review keeps its dashed cue; the invalid one stays in cv-invalid', () => {
@@ -129,7 +112,6 @@ describe('marking line in the review', () => {
               'M1',
               {
                 line: 'invalid',
-                dim: false,
                 badges: ['invalid', 'moved'],
                 outlineIn: true,
               },
@@ -145,15 +127,15 @@ describe('marking line in the review', () => {
     expect(invalid?.border.strokeWidth()).toBe(2);
   });
 
-  it('a moved or resized marking: solid in, no tint; with fields changed the thread is in', () => {
+  it('a moved or resized marking: solid in, no fill; with fields changed the thread is in', () => {
     const { frame } = setup();
     const renderer = new MarkingRenderer(new Konva.Layer());
     renderer.render(
       frame(
         review({
           markings: new Map([
-            ['M1', { line: null, dim: false, badges: ['moved'], outlineIn: true }],
-            ['M2', { line: 'changed', dim: false, badges: ['changed'], outlineIn: true }],
+            ['M1', { line: null, badges: ['moved'], outlineIn: true }],
+            ['M2', { line: 'changed', badges: ['changed'], outlineIn: true }],
           ]),
         }),
       ),
@@ -162,7 +144,7 @@ describe('marking line in the review', () => {
     const moved = renderer.node('M1');
     expect(moved?.border.stroke()).toBe(TOKENS.reviewIn);
     expect(moved?.border.dash()).toEqual([]);
-    expect(moved?.tint?.visible() ?? false).toBe(false);
+    expect(filledWithReviewIn(moved?.group)).toEqual([]);
     // The double line of a changed one keeps `cv-line`; the new rectangle shows in its middle thread.
     const changed = renderer.node('M2');
     expect(changed?.border.stroke()).not.toBe(TOKENS.reviewIn);
@@ -192,7 +174,7 @@ describe('ReviewRenderer', () => {
       frame(
         review({
           markings: new Map([
-            ['M1', { line: 'changed', dim: false, badges: ['conflict', 'changed'] }],
+            ['M1', { line: 'changed', badges: ['conflict', 'changed'] }],
           ]),
           ghosts: [
             shape({
@@ -253,8 +235,8 @@ describe('ReviewRenderer', () => {
       frame(
         review({
           markings: new Map([
-            ['M1', { line: null, dim: false, badges: ['created'] }],
-            ['M2', { line: null, dim: false, badges: ['moved'], outlineIn: true }],
+            ['M1', { line: null, badges: ['created'] }],
+            ['M2', { line: null, badges: ['moved'], outlineIn: true }],
           ]),
           removed: [
             shape({
@@ -325,13 +307,13 @@ describe('ReviewRenderer', () => {
     ];
     renderer.render(frame(review({ view: 'both', removed })), PLACEMENTS);
     expect(renderer.removedShown).toBe(1);
-    renderer.render(frame(review({ view: 'before', removed })), PLACEMENTS);
+    renderer.render(frame(review({ view: 'before' })), PLACEMENTS);
     expect(renderer.removedShown).toBe(0);
     renderer.render(frame(null), PLACEMENTS);
     expect(renderer.removedShown).toBe(0);
   });
 
-  it('the created image: a solid `cv-review-in` frame with a tint', () => {
+  it('the created image: a solid `cv-review-in` frame with no fill', () => {
     const { editor, frame } = setup();
     const id = editor.store.project.peek()?.containers[0]?.id ?? 'I1';
     const layer = new Konva.Layer();
@@ -348,12 +330,9 @@ describe('ReviewRenderer', () => {
       .find('Rect')
       .find((r) => r.getAttr('stroke') === TOKENS.reviewIn);
     expect(frameRect?.getAttr('dash') ?? []).toEqual([]);
-    const tint = layer
-      .find('Rect')
-      .find(
-        (r) => r.getAttr('fill') === TOKENS.reviewIn && r.getAttr('stroke') === undefined,
-      );
-    expect(tint?.opacity()).toBe(TOKENS.opacity.dimmed);
+    expect(
+      layer.find('Rect').filter((r) => r.getAttr('fill') === TOKENS.reviewIn),
+    ).toEqual([]);
   });
 
   it.each([0.56, 1.1])(
@@ -487,7 +466,7 @@ describe('review labels', () => {
   }
 
   const CREATED = new Map([
-    ['M1', { line: 'created' as const, dim: false, badges: ['created' as const] }],
+    ['M1', { line: 'created' as const, badges: ['created' as const] }],
   ]);
   // M1 of the fixture: (100, 100) 600 × 500 on I1, named "Porta".
   const M2: Rect = { x: 100, y: 100, width: 600, height: 500 };
@@ -519,7 +498,7 @@ describe('review labels', () => {
     run(
       review({
         markings: new Map([
-          ['M1', { line: 'changed' as const, dim: false, badges: ['changed' as const] }],
+          ['M1', { line: 'changed' as const, badges: ['changed' as const] }],
         ]),
       }),
     );
@@ -577,28 +556,14 @@ describe('review labels', () => {
     expect(banner?.y()).toBe(NAME_Y(rect));
   });
 
-  it('in Before the removed name is struck in its normal place, even over a header', () => {
+  it('Before draws no removed label', () => {
     const { frame } = setup();
     const layer = new Konva.Layer();
     const renderer = new ReviewRenderer(layer);
-    const rect = { x: 300, y: 300, width: 200, height: 100 };
-    const labels: ReviewLabelSource = {
-      createdNames: [],
-      headerRects: () => [{ x: 300, y: NAME_Y(rect), width: 80, height: LINE }],
-    };
-    renderer.render(
-      frame(
-        review({
-          view: 'before',
-          removed: [shape({ key: 'marking:M9', kind: 'removed', name: 'Banner', rect })],
-        }),
-      ),
-      PLACEMENTS,
-      labels,
-    );
-    const banner = visibleTexts(layer).find((t) => t.getAttr('text') === 'Banner');
-    expect(banner?.x()).toBe(300);
-    expect(banner?.y()).toBe(NAME_Y(rect));
+    const labels: ReviewLabelSource = { createdNames: [], headerRects: () => [] };
+    renderer.render(frame(review({ view: 'before' })), PLACEMENTS, labels);
+    expect(visibleTexts(layer)).toEqual([]);
+    expect(layer.find('Rect').filter((r) => r.visible())).toEqual([]);
   });
 
   it('a name header on top-start moves the removed label to the next free place (Both)', () => {
@@ -642,10 +607,7 @@ describe('review labels', () => {
       frame(
         review({
           markings: new Map([
-            [
-              'M1',
-              { line: 'created' as const, dim: false, badges: ['created' as const] },
-            ],
+            ['M1', { line: 'created' as const, badges: ['created' as const] }],
           ]),
           removed: [shape({ key: 'marking:M9', kind: 'removed', name: 'Banner', rect })],
         }),

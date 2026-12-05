@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { runBatch } from '../../mcp/batch';
 import { prepareBatch } from '../../mcp/changes';
 import { Roots } from '../../mcp/paths';
@@ -52,28 +52,16 @@ const BUDGET_TOOL_5000_MS = 5000;
 /** Stage #3560: the deferred layout against the per-operation one on 250 renames in one Box (measured in the cloud at ~15×; cap = a third). */
 const RENAME_SPEEDUP_FLOOR = 5;
 /**
- * Stage #3560, decision 9 (BL2): 1,000 creations `inside` 40 boxes in a project of 10,000 markings. Measured in the
- * cloud at ~13 s (BL1's code: ~175 s, 175 ms per creation); cap = 3× the measurement. The 5 s ceiling of the stage is
- * not met: what is left is the layout of the Box's tree after every creation (a creation inside a component is not
- * blind, bug #3596), which grows with the tree.
+ * Stage #3560, decision 9 (BL2), back at its target by stage #3596 (CS3): 1,000 creations `inside` 40 boxes in a project of
+ * 10,000 markings. A creation inside a slot is blind and reads its slot's siblings once, so it costs what a plain one
+ * costs plus its own placement: ~6.3 s measured locally (~13 s on BL2's code in the cloud); cap = 3× the measurement.
  */
-const BUDGET_1000_BOXES_MS = 40_000;
+const BUDGET_1000_BOXES_MS = 20_000;
 /**
- * Stage #3560, decision 9 (BL2): `plan_changes` of 4,000 creations `inside` 80 boxes in a project of 2,500 markings.
- * Measured in the cloud at ~75 s; cap = 3× the measurement (the 15 s ceiling of the stage is not met, same cause as
- * above: ~50 children per Box at the end).
+ * Stage #3560, decision 9 (BL2), back at its target by stage #3596 (CS3): `plan_changes` of 4,000 creations `inside` 80
+ * boxes in a project of 2,500 markings, ~27 s measured locally (~75 s on BL2's code in the cloud); cap = 3× the measurement.
  */
-const BUDGET_TOOL_4000_BOXES_MS = 225_000;
-/**
- * Growth of the creations `inside` Boxes while the per-operation layout of a creation inside a component stays
- * (decision A of #3596 pending): the batch's cost is still above linear because each creation lays out its Box's whole
- * tree. These ceilings are the measured ratios with ~3× headroom, not the target (6×, decision 8): when #3596 is
- * decided (blind creation or an incremental layout) they go back to `GROWTH_LIMIT`.
- */
-const PENDING_GROWTH_40_BOXES = 20;
-const PENDING_GROWTH_ONE_BOX = 40;
-/** `create_tree` 250 → 1,000 nodes: measured 6.7 to 7.0× (target 6×, ceiling pending #3596 and #4018: the free-spot search and the structure settle of the Box's tree). */
-const PENDING_GROWTH_TREE = 8;
+const BUDGET_TOOL_4000_BOXES_MS = 80_000;
 /**
  * Stage #3560, decision 10 (BL3): `render_container` of the same container with 1 and with 8 equal sibling containers (about
  * 200 materialized markings each). The render builds only the drawings of its container, so its time does not grow with the
@@ -81,6 +69,12 @@ const PENDING_GROWTH_TREE = 8;
  */
 const RENDER_SIBLINGS_RATIO = 1.5;
 
+/**
+ * Stage #3596 (CS3), decision 8: 1,000 plain `create_marking` in a project of 10,000 materialized markings cost at most
+ * this many times the same batch in a project of 10,000 observation markings (medians, interleaved). Before CS1 a plain
+ * creation walked every materialized marking (about 7 ms each at 10,000).
+ */
+const PLAIN_MATERIALIZED_RATIO = 2;
 /**
  * Stage #3883, decision 7 (LU2): `prepareBatch` of an `update_specialization` over the siblings project of 20 containers (4,000
  * markings), against `prepareBatch` of an `update_project` over the same project. The update lays out only the trees of the
@@ -91,8 +85,8 @@ const RENDER_SIBLINGS_RATIO = 1.5;
 const UPDATE_VS_PLAIN_RATIO = 2.5;
 /** Stage #3590, decision 14: a `create_tree` of 1,000 nodes takes at most this many times its list of `create_marking` operations. */
 const TREE_VS_LIST_RATIO = 2;
-/** The size of that comparison: the list lays out the Box's whole tree after every creation (bug #3596), so 1,000 of them take ~4 minutes, more than the CI job's time (300 take ~20 s). */
-const TREE_VS_LIST_NODES = 300;
+/** The size of that comparison (stage #3596, CS3): the list is blind inside a slot, so 1,000 of them cost what the tree's 1,000 nodes do. */
+const TREE_VS_LIST_NODES = 1000;
 
 /** The i-th new marking of `I0`: on a grid below the fixture groups. */
 const newRect = (i: number) => ({
@@ -508,7 +502,7 @@ describe('MCP batch at scale', () => {
     // Stage #3560, decisions 8 and 9: a creation `inside` a Box costs the same in a small or a large project, and the
     // batch's cost grows with the number of creations, not with the project or with the square of the tree.
     budgetIt(
-      'creations inside one Box in a project of 10,000 markings: 100 → 400, ratio under the measured ceiling (6× pending #3596)',
+      'creations inside one Box in a project of 10,000 markings: 250 → 1,000, ratio < 6×',
       OPTIONS,
       async () => {
         const root = mkdtempSync(join(tmpdir(), 'mapping-boxgrow-'));
@@ -517,18 +511,18 @@ describe('MCP batch at scale', () => {
           await loadMaterializedLarge(root, 400),
           1,
         );
-        const small = await medianInsideBatchMs(loaded, boxes, 100);
-        const large = await medianInsideBatchMs(loaded, boxes, 400);
+        const small = await medianInsideBatchMs(loaded, boxes, 250);
+        const large = await medianInsideBatchMs(loaded, boxes, 1000);
         const ratio = large / small;
         console.info(
-          `growth · creations inside one Box: 100 ${small.toFixed(0)} ms · 400 ${large.toFixed(0)} ms · ratio ${ratio.toFixed(2)}× (ceiling ${PENDING_GROWTH_ONE_BOX}×, target ${GROWTH_LIMIT}× pending #3596)`,
+          `growth · creations inside one Box: 250 ${small.toFixed(0)} ms · 1000 ${large.toFixed(0)} ms · ratio ${ratio.toFixed(2)}× (cap ${GROWTH_LIMIT}×)`,
         );
-        expect(ratio, 'ratio 400/100').toBeLessThan(PENDING_GROWTH_ONE_BOX);
+        expect(ratio, 'ratio 1000/250').toBeLessThan(GROWTH_LIMIT);
       },
     );
 
     budgetIt(
-      'creations inside 40 Boxes in a project of 10,000 markings: 250 → 1,000, ratio under the measured ceiling (6× pending #3596)',
+      'creations inside 40 Boxes in a project of 10,000 markings: 250 → 1,000, ratio < 6×',
       OPTIONS,
       async () => {
         const root = mkdtempSync(join(tmpdir(), 'mapping-boxgrow-'));
@@ -541,9 +535,9 @@ describe('MCP batch at scale', () => {
         const large = await medianInsideBatchMs(loaded, boxes, 1000);
         const ratio = large / small;
         console.info(
-          `growth · creations inside 40 Boxes: 250 ${small.toFixed(0)} ms · 1000 ${large.toFixed(0)} ms · ratio ${ratio.toFixed(2)}× (ceiling ${PENDING_GROWTH_40_BOXES}×, target ${GROWTH_LIMIT}× pending #3596)`,
+          `growth · creations inside 40 Boxes: 250 ${small.toFixed(0)} ms · 1000 ${large.toFixed(0)} ms · ratio ${ratio.toFixed(2)}× (cap ${GROWTH_LIMIT}×)`,
         );
-        expect(ratio, 'ratio 1000/250').toBeLessThan(PENDING_GROWTH_40_BOXES);
+        expect(ratio, 'ratio 1000/250').toBeLessThan(GROWTH_LIMIT);
       },
     );
 
@@ -567,7 +561,7 @@ describe('MCP batch at scale', () => {
 
     // Stage #3590, decision 14: a tree costs what its nodes cost, not more per node when it is larger.
     budgetIt(
-      'a create_tree in a project of 10,000 markings: 250 → 1,000 nodes, ratio under the measured ceiling (6× pending #3596 and #4018)',
+      'a create_tree in a project of 10,000 markings: 250 → 1,000 nodes, ratio < 6×',
       OPTIONS,
       async () => {
         const root = mkdtempSync(join(tmpdir(), 'mapping-treegrow-'));
@@ -586,15 +580,15 @@ describe('MCP batch at scale', () => {
         const [s250, s1000] = [median(smallTimes), median(largeTimes)];
         const ratio = s1000 / s250;
         console.info(
-          `growth · create_tree: 250 nodes ${s250.toFixed(0)} ms · 1000 nodes ${s1000.toFixed(0)} ms · ratio ${ratio.toFixed(2)}× (ceiling ${PENDING_GROWTH_TREE}×, target ${GROWTH_LIMIT}× pending #3596/#4018)`,
+          `growth · create_tree: 250 nodes ${s250.toFixed(0)} ms · 1000 nodes ${s1000.toFixed(0)} ms · ratio ${ratio.toFixed(2)}× (cap ${GROWTH_LIMIT}×)`,
         );
-        expect(ratio, 'ratio 1000/250').toBeLessThan(PENDING_GROWTH_TREE);
+        expect(ratio, 'ratio 1000/250').toBeLessThan(GROWTH_LIMIT);
       },
     );
 
     // Stage #3590, decision 14: the tree is not slower than the list of creations it replaces (it is meant to be faster).
     budgetIt(
-      'a create_tree of 300 nodes takes at most 2× its list of 300 create_marking operations',
+      'a create_tree of 1,000 nodes takes at most 2× its list of 1,000 create_marking operations',
       OPTIONS,
       async () => {
         const root = mkdtempSync(join(tmpdir(), 'mapping-treelist-'));
@@ -743,6 +737,91 @@ describe('MCP batch at scale', () => {
       },
     );
   });
+
+  // The 10,000-materialized project of the siblings fixture (50 containers of 200 materialized markings), written once.
+  describe.skipIf(process.env.PERF_BUDGETS === 'off')(
+    'a project of 10,000 materialized markings',
+    () => {
+      let root = '';
+      let loaded: LoadedProject;
+      beforeAll(async () => {
+        root = mkdtempSync(join(tmpdir(), 'mapping-ten-k-'));
+        await writeSiblingsProject(root, 50);
+        const roots = new Roots([root]);
+        loaded = await loadProject(roots, await findProject(roots, 'siblings'));
+      }, 900_000);
+      afterAll(async () => {
+        if (root !== '') rmSync(root, { recursive: true, force: true });
+      });
+
+      /**
+       * `count` plain creations in a container the batch adds (empty in both projects), 8 × 8 on a 10 px pitch: the same
+       * batch runs on either project, so only what the project holds differs.
+       */
+      const plainCreations = (count: number) => [
+        {
+          op: 'add_container',
+          as: '$c',
+          width: 1200,
+          height: 900,
+          background: '#FFFFFF',
+        },
+        ...Array.from({ length: count }, (_, i) => ({
+          op: 'create_marking',
+          container: '$c',
+          rect: {
+            x: (i % 100) * 10 + 5,
+            y: 5 + Math.floor(i / 100) * 10,
+            width: 8,
+            height: 8,
+          },
+        })),
+      ];
+
+      async function plainMs(project: LoadedProject): Promise<number> {
+        const start = performance.now();
+        const result = await runBatch(
+          project,
+          plainCreations(1000) as never,
+          BATCH_IO as never,
+        );
+        const ms = performance.now() - start;
+        expect(result.errors).toEqual([]);
+        expect(result.created.filter((c) => c.kind === 'm')).toHaveLength(1000);
+        return ms;
+      }
+
+      budgetIt(
+        '1,000 plain creations cost at most 2× the same batch in a project of 10,000 observation markings',
+        OPTIONS,
+        async () => {
+          const observation = {
+            project: buildLargeProject({ images: 400 }),
+            location: { name: 'grande' },
+          } as never as LoadedProject;
+          await plainMs(observation); // warm-up
+          await plainMs(loaded);
+          const materialized: number[] = [];
+          const plain: number[] = [];
+          for (let i = 0; i < 3; i++) {
+            plain.push(await plainMs(observation));
+            materialized.push(await plainMs(loaded));
+          }
+          const [m, o] = [median(materialized), median(plain)];
+          const ratio = m / o;
+          console.info(
+            `budget · 1,000 plain creations: 10,000 materialized ${m.toFixed(0)} ms · 10,000 observation ${o.toFixed(0)} ms · ratio ${ratio.toFixed(2)}× (cap ${PLAIN_MATERIALIZED_RATIO}×)`,
+          );
+          expectBelow(
+            ratio,
+            PLAIN_MATERIALIZED_RATIO,
+            'plain materialized/observation ratio (the value is a ratio, not ms)',
+          );
+        },
+      );
+    },
+  );
+
   describe('render_container', () => {
     const roots: string[] = [];
     const clients: Client[] = [];

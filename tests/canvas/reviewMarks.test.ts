@@ -61,19 +61,16 @@ describe('reviewMarks', () => {
     const m = marks(proposal, base, 'both');
     expect(m.markings.get('M5')).toEqual({
       line: 'created',
-      dim: false,
       badges: ['created'],
     });
     expect(m.images.get('I3')).toEqual({ line: 'created', badges: ['created'] });
     expect(m.markings.get('M4')).toEqual({
       line: null,
-      dim: false,
       badges: ['moved'],
       outlineIn: true,
     });
     expect(m.markings.get('M1')).toEqual({
       line: 'changed',
-      dim: false,
       badges: ['changed'],
     });
     expect(m.ghosts).toEqual([
@@ -85,40 +82,61 @@ describe('reviewMarks', () => {
     ]);
   });
 
-  it('Before: the created one does not appear; the moved one is outlined out at its current place', () => {
+  it('Before and After draw no review mark', () => {
     const { base, proposal } = richScenario();
-    const m = marks(proposal, base, 'before');
-    expect(m.markings.has('M5')).toBe(false);
-    expect(m.images.has('I3')).toBe(false);
-    expect(m.ghosts.map((g) => [g.key, g.kind, g.rect])).toEqual([
-      ['moved:M4', 'moved', { x: 0, y: 0, width: 100, height: 100 }],
-    ]);
-    // The moved marking itself is not outlined in (the new place is not drawn in Before).
-    expect(m.markings.get('M4')?.outlineIn).toBeUndefined();
-  });
-
-  it('After: what comes is outlined as in Both and nothing that leaves is drawn', () => {
-    const { base, proposal } = richScenario();
-    const both = marks(proposal, base, 'both');
-    const after = marks(proposal, base, 'after');
-    expect(after.markings).toEqual(both.markings);
-    expect(after.images).toEqual(both.images);
-    expect(after.ghosts).toEqual([]);
-    expect(after.removed).toEqual([]);
+    const all = proposal.changes.map((c) => c.id);
+    const rejectedUpdate = decided(
+      proposal,
+      base,
+      { level: 'item', id: 'M1' },
+      'rejected',
+    );
+    const added = propose(
+      base,
+      createMarking(base, {
+        id: 'M9',
+        containerId: 'I1',
+        rect: { x: 10, y: 10, width: 50, height: 50 },
+        name: 'New',
+      }),
+    );
+    const rejectedCreation = decided(
+      added,
+      base,
+      { level: 'item', id: 'M9' },
+      'rejected',
+    );
     const removal = propose(sampleProject(), removeMarking(sampleProject(), 'M3'));
-    expect(marks(removal, sampleProject(), 'after').removed).toEqual([]);
+    // Both has marks in the same scenario, so the empty results below are not an accident of it.
+    const both = marks(proposal, base, 'both', { conflicts: all });
+    expect(both.markings.size).toBeGreaterThan(0);
+    expect(both.images.size).toBeGreaterThan(0);
+    expect(both.ghosts.length).toBeGreaterThan(0);
+    for (const view of ['before', 'after'] as const) {
+      const cases = [
+        marks(proposal, base, view, { invalid: all }),
+        marks(proposal, base, view, { conflicts: all }),
+        marks(rejectedUpdate, base, view),
+        marks(rejectedCreation, base, view),
+        marks(removal, sampleProject(), view),
+      ];
+      for (const m of cases) {
+        expect(m.view).toBe(view);
+        expect(m.markings.size, view).toBe(0);
+        expect(m.images.size, view).toBe(0);
+        expect(m.ghosts, view).toEqual([]);
+        expect(m.removed, view).toEqual([]);
+      }
+      // Shared constants: the controller's computed does not churn.
+      expect(cases[0]!.markings).toBe(cases[1]!.markings);
+      expect(cases[0]!.ghosts).toBe(cases[1]!.ghosts);
+    }
   });
 
-  it('rejected: dotted and dimmed with ✕ only in the Current view', () => {
+  it('rejected: a rejected update has no canvas mark; the rejected creation is a ghost in Both', () => {
     const { base, proposal } = richScenario();
     const rejected = decided(proposal, base, { level: 'item', id: 'M1' }, 'rejected');
     expect(marks(rejected, base, 'both').markings.has('M1')).toBe(false);
-    expect(marks(rejected, base, 'before').markings.get('M1')).toEqual({
-      line: 'rejected',
-      dim: true,
-      badges: ['rejected'],
-    });
-    // The rejected creation on an image that exists becomes a ghost with ✕ in both views.
     const added = propose(
       base,
       createMarking(base, {
@@ -129,9 +147,6 @@ describe('reviewMarks', () => {
       }),
     );
     const noItem = decided(added, base, { level: 'item', id: 'M9' }, 'rejected');
-    expect(marks(noItem, base, 'before').ghosts.map((g) => [g.key, g.badges])).toEqual([
-      ['rejected:M9', ['rejected']],
-    ]);
     expect(marks(noItem, base, 'both').ghosts.map((g) => [g.key, g.badges])).toEqual([
       ['rejected:M9', ['rejected']],
     ]);
@@ -154,7 +169,7 @@ describe('reviewMarks', () => {
         .filter((g) => g.key.startsWith('rejected:'))
         .map((g) => [g.key, g.name, g.badges]);
     const rejectedGhost = [['rejected:M9', 'New', ['rejected']]];
-    const createdMark = { line: 'created', dim: false, badges: ['created'] };
+    const createdMark = { line: 'created', badges: ['created'] };
     const cases = [
       ['pending', created, undefined, createdMark, []],
       ['accepted', decided(created, base, item, 'accepted'), undefined, createdMark, []],
@@ -169,7 +184,7 @@ describe('reviewMarks', () => {
         'invalid',
         created,
         [created.changes[0]!.id],
-        { line: 'invalid', dim: false, badges: ['invalid', 'created'] },
+        { line: 'invalid', badges: ['invalid', 'created'] },
         [],
       ],
     ] as const satisfies readonly (readonly [
@@ -185,31 +200,27 @@ describe('reviewMarks', () => {
       });
       expect(proposed.markings.get('M9'), `${state}, Proposed`).toEqual(mark);
       expect(ghostsOf(proposed), `${state}, Proposed`).toEqual(ghosts);
-      const current = marks(proposal, base, 'before', {
-        invalid: invalid ? [...invalid] : [],
-      });
-      expect(current.markings.has('M9'), `${state}, Current`).toBe(false);
-      expect(ghostsOf(current), `${state}, Current`).toEqual(ghosts);
+      for (const view of ['before', 'after'] as const) {
+        const clean = marks(proposal, base, view, {
+          invalid: invalid ? [...invalid] : [],
+        });
+        expect(clean.markings.has('M9'), `${state}, ${view}`).toBe(false);
+        expect(ghostsOf(clean), `${state}, ${view}`).toEqual([]);
+      }
     }
 
-    // Existing changed: the rejected ghost only exists in the Current (the rejected change
-    // stays out of the "how it would look"); pending and accepted never have it.
+    // Existing changed: a rejected change has no ghost (it stays out of the "how it would look"),
+    // nor does a pending or accepted one.
     const moved = propose(base, moveMarking(base, 'M4', 10, 10));
     const rejectedMove = decided(moved, base, { level: 'item', id: 'M4' }, 'rejected');
     for (const [state, proposal] of [
       ['pending', moved],
       ['accepted', decided(moved, base, { level: 'item', id: 'M4' }, 'accepted')],
     ] as const) {
-      for (const view of ['both', 'before'] as const)
-        expect(ghostsOf(marks(proposal, base, view)), `${state}, ${view}`).toEqual([]);
+      expect(ghostsOf(marks(proposal, base, 'both')), state).toEqual([]);
     }
     expect(ghostsOf(marks(rejectedMove, base, 'both'))).toEqual([]);
     expect(marks(rejectedMove, base, 'both').markings.has('M4')).toBe(false);
-    expect(marks(rejectedMove, base, 'before').markings.get('M4')).toEqual({
-      line: 'rejected',
-      dim: true,
-      badges: ['rejected'],
-    });
   });
 
   it('rejected creation of a component (no name): the ghost carries the type name', () => {
@@ -250,43 +261,38 @@ describe('reviewMarks', () => {
       { level: 'item', id: 'N1' },
       'rejected',
     );
-    for (const view of ['both', 'before'] as const) {
-      expect(
-        marks(proposal, base, view).ghosts.map((g) => [g.key, g.name, g.badges]),
-      ).toEqual([['rejected:N1', typeName, ['rejected']]]);
-    }
+    expect(
+      marks(proposal, base, 'both').ghosts.map((g) => [g.key, g.name, g.badges]),
+    ).toEqual([['rejected:N1', typeName, ['rejected']]]);
   });
 
-  it('removed: the shape with the name (struck through) in Both and Before, none in After', () => {
+  it('removed: the shape with the name (struck through) in Both only', () => {
     const base = sampleProject();
     const p = propose(base, removeMarking(base, 'M3'));
-    for (const view of ['both', 'before'] as const) {
-      const m = marks(p, base, view);
-      expect(m.removed).toEqual([
-        expect.objectContaining({
-          key: 'marking:M3',
-          kind: 'removed',
-          entity: 'marking',
-          id: 'M3',
-          // pt-BR kept: shared fixture data (sampleProject) asserted by tests/model, tests/components
-          name: 'Fechadura',
-          badges: ['removed'],
-          rect: { x: 1300, y: 1250, width: 50, height: 50 },
-        }),
-      ]);
-    }
+    const m = marks(p, base, 'both');
+    expect(m.removed).toEqual([
+      expect.objectContaining({
+        key: 'marking:M3',
+        kind: 'removed',
+        entity: 'marking',
+        id: 'M3',
+        // pt-BR kept: shared fixture data (sampleProject) asserted by tests/model, tests/components
+        name: 'Fechadura',
+        badges: ['removed'],
+        rect: { x: 1300, y: 1250, width: 50, height: 50 },
+      }),
+    ]);
   });
 
   it('conflict and invalid set add the alert badge to the type', () => {
     const { base, proposal, ids } = richScenario();
     expect(
       marks(proposal, base, 'both', { conflicts: [ids.rect] }).markings.get('M4'),
-    ).toEqual({ line: null, dim: false, badges: ['conflict', 'moved'], outlineIn: true });
+    ).toEqual({ line: null, badges: ['conflict', 'moved'], outlineIn: true });
     expect(
       marks(proposal, base, 'both', { invalid: [ids.rect] }).markings.get('M4'),
     ).toEqual({
       line: 'invalid',
-      dim: false,
       badges: ['invalid', 'moved'],
       outlineIn: true,
     });
@@ -300,15 +306,11 @@ describe('reviewMarks', () => {
       base,
       'both',
     ).markings.get('M5');
-    expect(pending).toEqual({ line: 'created', dim: false, badges: ['created'] });
+    expect(pending).toEqual({ line: 'created', badges: ['created'] });
     expect(accepted).toEqual(pending);
     expect(
       marks(proposal, base, 'both', { invalid: [ids.marking] }).markings.get('M5'),
-    ).toEqual({ line: 'invalid', dim: false, badges: ['invalid', 'created'] });
-    // In the Current view the created one has no mark, invalid or not.
-    expect(
-      marks(proposal, base, 'before', { invalid: [ids.marking] }).markings.has('M5'),
-    ).toBe(false);
+    ).toEqual({ line: 'invalid', badges: ['invalid', 'created'] });
   });
 
   it('the "how it would look" draws the new image of the file waiting in proposals/', () => {
@@ -341,7 +343,7 @@ describe('reviewMarks: canvas markings', () => {
     });
   }
 
-  it('created on the canvas and rejected: ghost with the identity position in the Current view', () => {
+  it('created on the canvas and rejected: ghost with the identity position in Both', () => {
     const base = sampleProject();
     const after = createMarking(base, {
       id: 'C9',
@@ -351,7 +353,7 @@ describe('reviewMarks: canvas markings', () => {
     });
     const p = propose(base, after);
     const rejected = decided(p, base, { level: 'item', id: 'C9' }, 'rejected');
-    const ghosts = marks(rejected, base, 'before').ghosts;
+    const ghosts = marks(rejected, base, 'both').ghosts;
     expect(ghosts).toEqual([
       expect.objectContaining({
         key: 'rejected:C9',
@@ -361,21 +363,19 @@ describe('reviewMarks: canvas markings', () => {
         badges: ['rejected'],
       }),
     ]);
-    // Accepted, it appears as created in the Proposed view.
+    // Accepted, it appears as created in Both.
     expect(marks(p, base, 'both').markings.get('C9')).toEqual({
       line: 'created',
-      dim: false,
       badges: ['created'],
     });
   });
 
-  it('moved on the canvas: the old rectangle is in the identity space, in Both and Before; none in After', () => {
+  it('moved on the canvas: the old rectangle is in the identity space, in Both only', () => {
     const base = withCanvasMarking();
     const p = propose(base, moveMarking(base, 'C1', 100, 50));
     const proposed = marks(p, base, 'both');
     expect(proposed.markings.get('C1')).toEqual({
       line: null,
-      dim: false,
       badges: ['moved'],
       outlineIn: true,
     });
@@ -386,17 +386,9 @@ describe('reviewMarks: canvas markings', () => {
         rect: { x: -3000, y: -3000, width: 400, height: 300 },
       }),
     ]);
-    expect(marks(p, base, 'before').ghosts).toEqual([
-      expect.objectContaining({
-        key: 'moved:C1',
-        placement: IDENTITY_PLACEMENT,
-        rect: { x: -3000, y: -3000, width: 400, height: 300 },
-      }),
-    ]);
-    expect(marks(p, base, 'after').ghosts).toEqual([]);
   });
 
-  it('space change (from a container to the canvas): the old rectangle is in the origin space, in Both and Before', () => {
+  it('space change (from a container to the canvas): the old rectangle is in the origin space, in Both', () => {
     const base = sampleProject();
     // M4 (0,0,100×100 in I2, which is at (1050, 0) at scale 1) leaves by 5000 pixels to the left.
     const after = moveMarking(base, 'M4', -5000, 0);
@@ -412,23 +404,19 @@ describe('reviewMarks: canvas markings', () => {
         rect: { x: 0, y: 0, width: 100, height: 100 },
       }),
     ]);
-    expect(marks(p, base, 'before').ghosts).toEqual(proposed.ghosts);
-    expect(marks(p, base, 'after').ghosts).toEqual([]);
   });
 
   it('removed on the canvas: the outline uses the identity position', () => {
     const base = withCanvasMarking();
     const p = propose(base, removeMarking(base, 'C1'));
-    for (const view of ['both', 'before'] as const) {
-      expect(marks(p, base, view).removed).toEqual([
-        expect.objectContaining({
-          key: 'marking:C1',
-          name: 'Group',
-          placement: IDENTITY_PLACEMENT,
-          rect: { x: -3000, y: -3000, width: 400, height: 300 },
-        }),
-      ]);
-    }
+    expect(marks(p, base, 'both').removed).toEqual([
+      expect.objectContaining({
+        key: 'marking:C1',
+        name: 'Group',
+        placement: IDENTITY_PLACEMENT,
+        rect: { x: -3000, y: -3000, width: 400, height: 300 },
+      }),
+    ]);
   });
 });
 
@@ -452,7 +440,7 @@ describe('reviewMarks: what comes and what leaves per view (stage #3206, decisio
     const moved = propose(base, moveMarking(base, 'M4', 10, 10));
     const rejected = decided(moved, base, { level: 'item', id: 'M4' }, 'rejected');
     expect(marks(rejected, base, 'both').ghosts).toEqual([]);
-    expect(marks(rejected, base, 'before').markings.get('M4')?.outlineIn).toBeUndefined();
+    expect(marks(rejected, base, 'both').markings.get('M4')?.outlineIn).toBeUndefined();
   });
 
   it('the changed double line without a rect change is not outlined in', () => {
@@ -460,21 +448,18 @@ describe('reviewMarks: what comes and what leaves per view (stage #3206, decisio
     expect(marks(proposal, base, 'both').markings.get('M1')?.outlineIn).toBeUndefined();
   });
 
-  it('a removed container leaves in Both and Before (the badge says removed), not in After', () => {
+  it('a removed container leaves in Both only (the badge says removed)', () => {
     const base = sampleProject();
     const p = propose(base, {
       ...base,
       containers: base.containers.filter((c) => c.id !== 'I2'),
       markings: base.markings.filter((m) => m.containerId !== 'I2'),
     });
-    for (const view of ['both', 'before'] as const) {
-      const shape = marks(p, base, view).removed.find((s) => s.key === 'image:I2');
-      expect(shape, view).toEqual(
-        expect.objectContaining({ kind: 'removed', entity: 'image', id: 'I2' }),
-      );
-      expect(shape?.badges).toContain('removed');
-    }
-    expect(marks(p, base, 'after').removed).toEqual([]);
+    const shape = marks(p, base, 'both').removed.find((s) => s.key === 'image:I2');
+    expect(shape).toEqual(
+      expect.objectContaining({ kind: 'removed', entity: 'image', id: 'I2' }),
+    );
+    expect(shape?.badges).toContain('removed');
   });
 
   it('a removed marking with a conflict keeps both badges, the alert first', () => {
@@ -530,7 +515,7 @@ describe('reviewMarks: composite space (CL1, pending defect PG4-b)', () => {
     return { base, after, moved: after.markings.find((m) => m.id === 'M4') };
   }
 
-  it('accepted: the old rectangle is in the origin space, in Both and Before', () => {
+  it('accepted: the old rectangle is in the origin space, in Both', () => {
     const { base, after, moved } = crossContainer();
     expect(moved?.containerId).not.toBe('I2');
     const p = propose(base, after);
@@ -542,23 +527,15 @@ describe('reviewMarks: composite space (CL1, pending defect PG4-b)', () => {
         rect: { x: 0, y: 0, width: 100, height: 100 },
       }),
     ]);
-    expect(marks(p, base, 'before').ghosts).toEqual(marks(p, base, 'both').ghosts);
   });
 
-  it('rejected: the Current view draws the ghost of the rejected destination, in its space', () => {
+  it('rejected move: no ghost in any view (it stays out of the how-it-would-look)', () => {
     const { base, after, moved } = crossContainer();
     const p = propose(base, after);
     const rejected = decided(p, base, { level: 'item', id: 'M4' }, 'rejected');
-    const destination = base.containers.find((i) => i.id === moved?.containerId);
-    expect(marks(rejected, base, 'before').ghosts).toEqual([
-      expect.objectContaining({
-        key: 'rejected:M4',
-        placement: destination?.placement,
-        rect: moved?.rect,
-        badges: ['rejected'],
-      }),
-    ]);
-    expect(marks(rejected, base, 'both').ghosts).toEqual([]);
+    expect(moved).toBeDefined();
+    for (const view of ['both', 'before', 'after'] as const)
+      expect(marks(rejected, base, view).ghosts, view).toEqual([]);
   });
 
   it('rejected creation inside a created container: the ghost has the container placement', () => {
@@ -578,7 +555,7 @@ describe('reviewMarks: composite space (CL1, pending defect PG4-b)', () => {
     const p = propose(base, after);
     const rejected = decided(p, base, { level: 'item', id: 'CN' }, 'rejected');
     const created = after.containers.find((i) => i.id === 'IN');
-    expect(marks(rejected, base, 'before').ghosts).toEqual([
+    expect(marks(rejected, base, 'both').ghosts).toEqual([
       expect.objectContaining({
         key: 'rejected:CN',
         placement: created?.placement,
@@ -622,7 +599,7 @@ describe('reviewMarks: the partner of a replacement pair (stage #3206, RV7)', ()
     });
     return {
       partner: partnerOutline(
-        { pair: { selected, removed: 'Hero', created: 'Promo' }, view, drawn },
+        { pair: { selected, removed: 'Hero', created: 'Promo' }, drawn },
         review.removed,
       ),
     };
@@ -654,6 +631,6 @@ describe('reviewMarks: the partner of a replacement pair (stage #3206, RV7)', ()
     expect(withPair('Other', 'both').partner).toBeNull();
     const { base, p } = pairScenario();
     const drawn = proposedDisplay(previewProject(base, p).project, p);
-    expect(partnerOutline({ pair: null, view: 'both', drawn }, [])).toBeNull();
+    expect(partnerOutline({ pair: null, drawn }, [])).toBeNull();
   });
 });

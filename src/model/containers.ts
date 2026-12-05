@@ -277,20 +277,70 @@ export function nearestFreeSpotIn(
     obstacles.map((o) => [o.y, bottom(o)] as const),
     area === null ? null : [area.y, bottom(area)],
   );
+  return nearestOf(obstacles, width, height, wanted, xs, ys);
+}
+
+/**
+ * The nearest free candidate of `xs` × `ys` to `wanted` (the smallest distance wins; the first of `xs` then `ys` breaks
+ * ties). The columns go from the nearest to `wanted.x` outward and the search stops at the first one farther than the best
+ * spot found (no spot of a farther column is nearer), so the columns that cannot win never pay for `forbiddenYs`: a slot
+ * with many siblings costs about what a slot with few does. A column at exactly the best distance still counts, and the
+ * tie goes to the one that comes first in `xs`, so the result is the one of trying every column in order.
+ */
+function nearestOf(
+  obstacles: readonly Rect[],
+  width: number,
+  height: number,
+  wanted: { readonly x: number; readonly y: number },
+  xs: readonly number[],
+  ys: readonly number[],
+): { x: number; y: number } | null {
+  const columns = xs
+    .map((x, order) => ({ x, order, away: Math.abs(x - wanted.x) }))
+    .sort((a, b) => a.away - b.away || a.order - b.order);
   let best: { x: number; y: number } | null = null;
   let bestDistance = Infinity;
-  for (const x of xs) {
+  let bestOrder = Infinity;
+  for (const { x, order, away } of columns) {
+    if (away > bestDistance) break;
     const blocked = forbiddenYs(obstacles, x, width, height);
     for (const y of ys) {
       if (isBlocked(blocked, y)) continue;
       const distance = Math.hypot(x - wanted.x, y - wanted.y);
-      if (distance < bestDistance) {
+      if (distance < bestDistance || (distance === bestDistance && order < bestOrder)) {
         best = { x, y };
         bestDistance = distance;
+        bestOrder = order;
       }
     }
   }
   return best;
+}
+
+/**
+ * The rectangles of the non-floating canvas markings of the page (all pages when `pageId` is
+ * `undefined`) that a new container of `width` × `height` would take in by containment: the
+ * obstacles of an image's placement. A marking at least as large as the container is not one (the
+ * container may be dropped inside it, as a child), and neither is any when `avoid` is false (a
+ * background container may wrap canvas markings on purpose).
+ */
+function canvasMarkingRects(
+  p: Project,
+  pageId: string | undefined,
+  width: number,
+  height: number,
+  avoid: boolean,
+): Rect[] {
+  if (!avoid) return [];
+  return p.markings
+    .filter(
+      (m) =>
+        m.containerId === null &&
+        !m.floating &&
+        (pageId === undefined || m.pageId === pageId) &&
+        !(m.rect.width >= width && m.rect.height >= height),
+    )
+    .map((m) => m.rect);
 }
 
 /**
@@ -305,13 +355,17 @@ export function placementNear(
   center: { readonly x: number; readonly y: number },
   excludeId?: string,
   pageId?: string,
+  avoidCanvasMarkings = false,
 ): Placement {
   const w = size.width * scale;
   const h = size.height * scale;
   const wanted = { x: center.x - w / 2, y: center.y - h / 2 };
-  const others = containersOfPage(p, pageId)
-    .filter((i) => i.id !== excludeId)
-    .map((i) => imageCanvasRect(i, i.placement));
+  const others = [
+    ...containersOfPage(p, pageId)
+      .filter((i) => i.id !== excludeId)
+      .map((i) => imageCanvasRect(i, i.placement)),
+    ...canvasMarkingRects(p, pageId, w, h, avoidCanvasMarkings),
+  ];
   return snapPlacement({ ...nearestFreeSpot(others, w, h, wanted), scale });
 }
 
@@ -398,15 +452,23 @@ function placementBeside(
   p: Project,
   size: { readonly width: number; readonly height: number },
   besideId: string,
+  avoidCanvasMarkings: boolean,
 ): Placement {
   const reference = p.containers.find((c) => c.id === besideId);
   if (!reference) fail('not-found', besideId);
   const { scale } = reference.placement;
   const referenceRect = imageCanvasRect(reference, reference.placement);
   const wanted = { x: right(referenceRect) + IMAGE_GAP, y: referenceRect.y };
-  const obstacles = containersOfPage(p, reference.pageId).map((c) =>
-    imageCanvasRect(c, c.placement),
-  );
+  const obstacles = [
+    ...containersOfPage(p, reference.pageId).map((c) => imageCanvasRect(c, c.placement)),
+    ...canvasMarkingRects(
+      p,
+      reference.pageId,
+      size.width * scale,
+      size.height * scale,
+      avoidCanvasMarkings,
+    ),
+  ];
   return snapPlacement({
     ...nearestFreeSpot(obstacles, size.width * scale, size.height * scale, wanted),
     scale,
@@ -441,11 +503,14 @@ function newContainerPlacement(
     readonly beside?: string;
   },
   pageId: string,
+  avoidCanvasMarkings: boolean,
 ): Placement {
-  if (args.beside !== undefined) return placementBeside(p, size, args.beside);
+  if (args.beside !== undefined) {
+    return placementBeside(p, size, args.beside, avoidCanvasMarkings);
+  }
   const scale = INITIAL_IMAGE_SIZE / Math.max(size.width, size.height);
   return args.center
-    ? placementNear(p, size, scale, args.center, undefined, pageId)
+    ? placementNear(p, size, scale, args.center, undefined, pageId, avoidCanvasMarkings)
     : placementAtRight(p, scale, undefined, pageId);
 }
 
@@ -490,7 +555,7 @@ export function addContainer(
     background: null,
     width: args.width,
     height: args.height,
-    placement: newContainerPlacement(p, args, args, pageId),
+    placement: newContainerPlacement(p, args, args, pageId, true),
     ...(classes === undefined ? {} : { classes }),
     ...(args.variantGroup == null
       ? {}
@@ -543,7 +608,7 @@ export function addBackgroundContainer(
     background,
     width: args.width,
     height: args.height,
-    placement: newContainerPlacement(p, args, args, pageId),
+    placement: newContainerPlacement(p, args, args, pageId, false),
     ...(classes === undefined ? {} : { classes }),
     ...(args.variantGroup == null
       ? {}
