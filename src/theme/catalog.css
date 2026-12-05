@@ -572,3 +572,30 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
 }
+
+/* The drag image of a Palette type: a chip with the name, kept off the screen (the browser takes
+   its snapshot at dragstart) and removed right after (src/ui/PaletteDragGhost.tsx). */
+.palette-drag-ghost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  transform: translate(-100%, -100%);
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: var(--control-height);
+  padding: 0 var(--space-2);
+  font: var(--t-text-small);
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--control-radius);
+  box-shadow: var(--shadow-popup);
+  white-space: nowrap;
+}
+
+.palette-drag-ghost .icon {
+  width: var(--control-icon);
+  height: var(--control-icon);
+}

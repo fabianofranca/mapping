@@ -459,6 +459,21 @@
  * wider CI font.
  */
 @container bottom-window (max-width: 470px) {
+  /*
+   * History header (it carries Refresh besides Close): tabs plus both buttons fit in 360px with
+   * 8px to spare, so a wider font on another machine wrapped Close to a second line. Here the
+   * header stays on one line and the strip shrinks and scrolls (`.tabs` is already
+   * `overflow-x: auto`) instead of pushing the actions down; the other bottom windows keep the wrap.
+   */
+  .tool-window-bottom[data-window='history'] .tool-window-head {
+    flex-wrap: nowrap;
+  }
+
+  .tool-window-bottom[data-window='history'] .tool-window-tabs {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
   .tool-window-bottom .tool-window-tabs .tab-icon {
     display: inline-flex;
     vertical-align: middle;

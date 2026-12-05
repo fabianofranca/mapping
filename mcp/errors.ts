@@ -12,6 +12,7 @@ export const MCP_ERROR_CODES = [
   'already-exists',
   'ambiguous-image',
   'ambiguous-layer',
+  'ambiguous-path',
   'ambiguous-project',
   'ambiguous-ref',
   'ambiguous-type',
