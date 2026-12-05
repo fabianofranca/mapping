@@ -546,6 +546,7 @@ describe('validate_library', () => {
         id: 'material3',
         formatVersion: 6,
         components: 17,
+        usage: 0,
         fonts: 2,
         origins: 1,
         migrations: 0,
@@ -677,6 +678,8 @@ describe('list_components and get_component', () => {
     expect(got.fields.map((f) => f.key)).toContain('label');
     expect(got.examples.length).toBeGreaterThan(0);
     expect(got.examples[0]?.values).toBeDefined();
+    // A type that does not declare `usage` has no such key (stage #3588, decision 5).
+    expect('usage' in got).toBe(false);
   });
 
   it('get_component of tabs: each example brings the items rows as they are in the file (EX5)', async () => {

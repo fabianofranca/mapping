@@ -356,14 +356,24 @@ const REVISE_HINT =
 const SUPERSEDE_HINT =
   'correct only what was rejected (and the conflicts) by reading the current project, and send with propose_changes and supersedes pointing to this proposal';
 
+/** The path as a shell word: as is when it is plain, else in single quotes (a folder with spaces still works when pasted). */
+function shellQuoted(path: string): string {
+  return /^[\w@%+=:,./-]+$/.test(path) ? path : `'${path.replaceAll("'", "'\\''")}'`;
+}
+
+/** What finishes a git merge: one `git add` of the project folder (its absolute real path works from any folder of the repository). */
+export function mergeAddText(folder: string): string {
+  return `git add ${shellQuoted(folder)} (the merged mapping.json, the proposal folder and the files the merge copied) and a commit`;
+}
+
 /**
  * Hint of a merge proposal: the person reviews it; the agent never revises or supersedes it. A closed one
  * (rejected, withdrawn, superseded) has nothing left to wait for; an applied or finished one only needs the commit.
  */
-function mergeHint(p: Proposal, progress: { complete: boolean }): string {
-  const finish = 'finish the merge with git add mapping.json and a commit';
+function mergeHint(p: Proposal, progress: { complete: boolean }, folder: string): string {
+  const finish = `finish the merge with ${mergeAddText(folder)}`;
   if (p.status === 'open' && !progress.complete) {
-    return 'a merge proposal is reviewed by the person; it is not revised: tell them and wait for the review to finish, then git add mapping.json and commit';
+    return `a merge proposal is reviewed by the person; it is not revised: tell them and wait for the review to finish, then ${mergeAddText(folder)}`;
   }
   if (p.status === 'withdrawn' || p.status === 'superseded') {
     return `the merge proposal is closed (${p.status}): there is nothing to revise or send again; ${finish} if the person asks`;
@@ -376,8 +386,9 @@ export function reviewHint(
   p: Proposal,
   progress: { complete: boolean; undecided: number; acceptedPending: number },
   toFix: number,
+  folder: string,
 ): string {
-  if (p.merge !== undefined) return mergeHint(p, progress);
+  if (p.merge !== undefined) return mergeHint(p, progress, folder);
   if (p.status === 'rejected')
     return 'the user rejected every change and concluded the review: to propose again, send a new proposal (propose_changes with supersedes) that takes the notes into account';
   const revisable = isRevisable(p);
