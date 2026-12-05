@@ -40,7 +40,8 @@ import { describe, expect, it } from 'vitest';
 // SM1 of #3283 (merge of main into the epic of #3283) raised the ceiling by 2,000 (275,000 -> 277,000): R90 (from main) joined block 7 with the epic's growth of R88 and took it to 276,443; block 7 now has 196 steps.
 // SM1 of #3588 (merge of main into the epic of #3588) raised the ceiling by 4,000 (277,000 -> 281,000): R77 (from main) took block 3 to its limit, so R81 (from the epic) did not fit there; no block of 277,000 holds R81, and block 5, the roomiest, measures 280,104 with it.
 // SM2 of #3742 (second merge of main into the epic of #3742, at the closing) keeps the 277,000 of main: it covers the 268,000 that HR3 needed; block 6 with R37.34 to R37.37 from main and R84.20 to R84.22 from the epic is checked by the table test below.
-const MAX_BLOCK_GUIDE_CHARS = 281_000;
+// SM2 of #3596 (second merge of main into the epic of #3596, at the closing) raised the ceiling by 4,000 (281,000 -> 285,000): block 5 holds R75 (from the epic, which grew it by 3 steps) and R81 (from main) and measures 284,133; no other block of 281,000 holds either.
+const MAX_BLOCK_GUIDE_CHARS = 285_000;
 
 /**
  * Stage #1533 (TE1, decisions 3 and 5): the limit above measures what the tester reads, the block's guide without the
@@ -162,7 +163,7 @@ describe('split of the full round into blocks (stages #424, #841, #2024 and #262
     expect(steps.filter((s) => s.startsWith('R60.'))).toHaveLength(9);
     expect(steps.filter((s) => s.startsWith('R59.'))).toHaveLength(13);
     expect(steps.filter((s) => s.startsWith('R74.'))).toHaveLength(12);
-    expect(steps.filter((s) => s.startsWith('R75.'))).toHaveLength(10);
+    expect(steps.filter((s) => s.startsWith('R75.'))).toHaveLength(13);
     expect(steps.filter((s) => s.startsWith('R77.'))).toHaveLength(10);
     expect(steps.filter((s) => s.startsWith('R79.'))).toHaveLength(9);
     expect(steps.filter((s) => s.startsWith('R84.'))).toHaveLength(22);
