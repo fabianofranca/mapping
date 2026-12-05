@@ -10,7 +10,7 @@
 
 ## Alterado
 
-- The ceiling of `dist/index.html` rose 32 KiB, from 3260416 to 3293184, by the budget rule; above the limits, `bug` for the owner to review
+- The ceiling of `dist/index.html` rose 32 KiB, from 3260416 to 3293184, by the budget rule; above the limits, `bug` #4272 for the owner to review
 - Settings › Identity now signs only in projects without people and fills in a new profile; the conversations read the effective identity of the open project (PE4, stage #4146).
 - The ceiling of `dist/index.html` rose 16 KiB, from 3211264 to 3227648, by the budget rule; above the limits, `bug` #4235 for the owner to review
 - The ceiling of `dist/index.html` rose 16 KiB, from 3244032 to 3260416, by the budget rule (the sync with `main` joined the growth of both); above the limits, `bug` #4267 for the owner to review
