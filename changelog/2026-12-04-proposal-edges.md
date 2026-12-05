@@ -1,4 +1,4 @@
-# Merge proposals, reserve and ambiguous paths (MCP) — [Não lançado] (épico `epic/proposal-edges`, PR #4063, MCP 0.99.5, schema v29 unchanged)
+# Merge proposals, reserve and ambiguous paths (MCP) — 2026-12-04 (épico `epic/proposal-edges`, PR #4063, MCP 0.101.1, schema v29 unchanged)
 
 ## Adicionado
 

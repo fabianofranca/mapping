@@ -342,9 +342,8 @@ async function loadedAt(
  * container of the base holds nothing (its own id would repeat, and its pieces would overlap it). A
  * creation that replaces containers holds its rectangle minus the **current** canvas rectangle,
  * on its page, of each deleted container that is still on the base; one that is gone carves nothing
- * (stage #3283, decision 6).
+ * (stage #3283, decision 6). Exported for the tests of the reserve (`tests/mcp/changesReserve.test.ts`).
  */
-/** Exported for the tests of the reserve (`tests/mcp/changesReserve.test.ts`). */
 export function withReserved(
   base: Project,
   reserved: readonly ReservedCreation[],
@@ -383,8 +382,8 @@ function deletedSpaceIn(base: Project, ids: readonly string[]): DeletedSpace[] {
  * The batch result without the containers that only held space (`PrepareOptions.reservedContainers`).
  * What the result says about them names the creation they stand for, never a piece `<id>~<n>`
  * (`standInOwner`): the invariant issues (`<code>: <id>`, each once) and the text of the errors.
+ * Exported for the tests of the reserve (`tests/mcp/changesReserve.test.ts`).
  */
-/** Exported for the tests of the reserve (`tests/mcp/changesReserve.test.ts`). */
 export function withoutContainers(
   result: BatchResult,
   held: readonly ProjectContainer[],
