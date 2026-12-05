@@ -7,7 +7,7 @@ export const HIERARCHY_GUIDE: TopicGuide = {
     'hierarchy.one-primary-action': {
       why: 'When two actions look equally important, the person has to stop and decide which one the screen wants, and may pick the wrong one. On a form this can mean sending an invitation when they only wanted to cancel. One clear main action makes the next step obvious.',
       check:
-        'Count the buttons with `variant` primary that are visible in the view (the container, with its slots). The count must be 1 at most, with no other control drawn as loud as that button. Read which action is the primary one with `get_design_guidance` (`actions.primary`) and look at its `source`. When the source is `unknown`, do not guess: ask which action is primary, or count only the primary buttons that are on the screen. When the source is the neutral `default`, say that the answer is a default. The library could declare its primary action.',
+        'Count the buttons with `variant` primary that are visible in the view (the container, with its slots). The count must be 1 at most, with no other control drawn as loud as that button. Read which action is the primary one with `get_design_guidance` (`actions.primary`) and look at its `source`. When the source is `unknown`, do not guess: ask which action is primary, or count only the primary buttons that are on the screen. When the source is the neutral `default`, say that the answer is a default. The library could declare its primary action. The server checks this: `audit_container` reports it as `primary-action-count`.',
       good: [
         'ui/column (gap medium)',
         '  ui/text-field "Name"',

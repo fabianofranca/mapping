@@ -1,7 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/preact';
+import { signal } from '@preact/signals';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { openProject } from '../../../src/app/controller';
+import { historyView, restoreStatus } from '../../../src/app/historyView';
 import { t } from '../../../src/i18n';
+import { restoreHistoryVersion } from '../../../src/store/historyRestore';
 import { locale } from '../../../src/store/settings';
 import {
   HistoryRefreshButton,
@@ -15,6 +19,8 @@ import { HASHES, entry, fakeHistory, readySummary } from './historyFake';
 
 // The History window (stage #3219, GH4, decisions 4, 10, 11 and 14): rows, selection, keyboard,
 // Uncommitted changes, "Load more" and the notices. It reads a `GitHistory`; here a fake of signals.
+
+vi.mock('../../../src/store/historyRestore', () => ({ restoreHistoryVersion: vi.fn() }));
 
 beforeEach(() => {
   localStorage.clear();
@@ -287,6 +293,94 @@ describe('the connection notices (decisions 1, 2 and 14)', () => {
     render(<HistoryWindow history={history} />);
     expect(document.querySelector('[data-history-key]')).toBeNull();
     expect(screen.getByText(t('history.connecting'))).toBeTruthy();
+  });
+});
+
+// Restoring from a row (stage #3229, GR3, decision 8): the row menu's "Restore this version".
+describe('the row menu restore', () => {
+  const repo = {};
+  const base = (readOnly = false) =>
+    ({ session: { store: { readOnly: signal(readOnly) } } }) as never;
+
+  function restorable(options: { readOnly?: boolean; unreadable?: boolean } = {}) {
+    const history = readyHistory();
+    history.repo = () => repo as never;
+    if (options.unreadable) {
+      history.set.summaries(
+        new Map([[HASHES[0], { status: 'unreadable', reason: 'nope' }]]),
+      );
+    }
+    openProject.value = base(options.readOnly);
+    return history;
+  }
+  const menu = (hash: string) =>
+    screen.getByRole('button', {
+      name: t('history.row.menu', { name: hash.slice(0, 7) }),
+    });
+
+  afterEach(() => {
+    openProject.value = null;
+    historyView.value = null;
+    restoreStatus.value = { status: 'idle' };
+    vi.mocked(restoreHistoryVersion).mockReset();
+  });
+
+  it('"Restore this version" restores that commit, with its full hash and subject', () => {
+    vi.mocked(restoreHistoryVersion).mockResolvedValue({
+      ok: false,
+      error: 'nothing-to-restore',
+    });
+    render(<HistoryWindow history={restorable()} />);
+    fireEvent.click(menu(HASHES[0]));
+    fireEvent.click(screen.getByRole('menuitem', { name: t('history.restore.action') }));
+    expect(restoreHistoryVersion).toHaveBeenCalledWith(
+      openProject.value?.session,
+      repo,
+      expect.objectContaining({ hash: HASHES[0], subject: 'Add banner' }),
+      null,
+    );
+  });
+
+  it('is off on a read-only project, with the reason as a tooltip', () => {
+    render(<HistoryWindow history={restorable({ readOnly: true })} />);
+    fireEvent.click(menu(HASHES[0]));
+    const item = screen.getByRole('menuitem', { name: t('history.restore.action') });
+    expect(
+      item.hasAttribute('disabled') || item.getAttribute('aria-disabled') === 'true',
+    ).toBe(true);
+    expect(item.getAttribute('title')).toBe(t('history.restore.tip.readOnly'));
+  });
+
+  it('is off while a restore runs', () => {
+    restoreStatus.value = { status: 'running' };
+    render(<HistoryWindow history={restorable()} />);
+    fireEvent.click(menu(HASHES[0]));
+    const item = screen.getByRole('menuitem', { name: t('history.restore.action') });
+    expect(item.getAttribute('title')).toBe(t('history.restore.tip.running'));
+  });
+
+  it('is not in the menu of an unreadable row, and Uncommitted changes has no menu', () => {
+    const history = restorable({ unreadable: true });
+    history.set.uncommitted({ status: 'changes', counts: {} as never, total: 1 });
+    render(<HistoryWindow history={history} />);
+    expect((menu(HASHES[0]) as HTMLButtonElement).disabled).toBe(true);
+    expect(
+      screen.queryByRole('menuitem', { name: t('history.restore.action') }),
+    ).toBeNull();
+    const working = document.querySelector('[data-history-key="working"]');
+    expect(working?.closest('li')?.querySelector('[aria-haspopup]')).toBeNull();
+  });
+
+  it('says how it went in the window when no History view is open, and leaves it to the bar otherwise', () => {
+    restoreStatus.value = { status: 'same' };
+    render(<HistoryWindow history={restorable()} />);
+    const line = screen.getByRole('status');
+    expect(line.textContent).toBe(t('history.restore.status.same'));
+    expect(line.getAttribute('data-history-restore')).toBe('same');
+    cleanup();
+    historyView.value = {} as never;
+    render(<HistoryWindow history={restorable()} />);
+    expect(screen.queryByRole('status')).toBeNull();
   });
 });
 

@@ -1,4 +1,4 @@
-# Project people — [Não lançado] (épico `epic/project-people`)
+# Project people — 2026-12-05 (épico `epic/project-people`)
 
 ## Pendências
 

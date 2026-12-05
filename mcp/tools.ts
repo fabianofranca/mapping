@@ -42,11 +42,14 @@ import { Proposals } from './proposals';
 import { Threads, resolveExtended } from './threads';
 import { registerCatalogSheetTool } from './catalogSheet';
 import { registerComponentSearchTools } from './componentSearch';
+import { registerDesignAuditTools } from './designAuditTools';
+import { DESIGN_KEY_TEXT } from './designAuditViews';
 import { registerDesignTools } from './designTools';
 import { registerThreadTools } from './threadTools';
 import { findBySourceResult, findTypesBySourceResult } from './sourceTools';
 import { getComponent, getLibraryDocument, listComponents } from './componentTools';
 import { measureComponent } from './measureComponent';
+import { MAX_COMPARE_LIMIT, getProjectAt } from './projectAt';
 import { importIcons } from './iconImport';
 import { listPackageFiles, validateLibraryTool } from './library';
 import { exportFormat } from './formatTools';
@@ -362,6 +365,52 @@ export function registerTools(
         const loaded = await loadProject(roots, await findProject(roots, project));
         return projectDetail(new Refs(loaded), page);
       }),
+  );
+
+  server.registerTool(
+    'get_project_at',
+    {
+      description:
+        'A project as it was at a git commit: the same summary get_project gives (containers, layers, specializations, counts, pages, pending items…), read from the commit with every schema migration, plus `commit` (`hash`, `short`, `subject`, `author`, `date`), `readOnly` (the file at the commit is from a newer schema than this server) and `migratedFrom` (the schema version it was written in, when below the current one). `commit` is any revision git accepts (a hash, a branch, a tag, `HEAD~3`); one that starts with `-` or holds a line break is `invalid-arguments`, one git does not know is `commit-not-found` (in a shallow clone the commit may only be missing: `git fetch --unshallow`). The project must be inside a git work tree (`not-a-repository`) and have a `mapping.json` at that commit (`project-not-in-commit`); one that does not load there is `invalid-project`; a file above 64 MiB is `file-too-large`; no `git` on the server\'s machine (or one that fails or takes more than 10 s) is `git-unavailable`. Every reference in the answer (`mapping://<project>/<m|i|a|l>/<code>`) denotes the item as it is at that commit: the code is the item id\'s first characters, so it names the same item in the working folder when it still exists. With `compare` (`"current"`, the saved project in the working folder, or another revision) the answer also has `compare`: `to` (`"current"` or the commit), `counts` (`total`, `create`, `update`, `remove`), and the `changes` that take the project at `commit` to that one, in the shape get_proposal gives them (`id`, `kind`, `entity`, `target`, `field`, `from`, `to`, `ref`) without a review state, paged by `limit` (default 200, at most 1000) and `offset` (`total`, `returned`, and `truncated` with `nextOffset` when more remain). Libraries are not migrated for the comparison: a library whose version differs shows as it is. The fonts of the libraries are not loaded and an item\'s detail, an image or a package file at a commit are not served: use `git show <commit>:<path>` for those. Nothing is written, to the project or to git.',
+      inputSchema: {
+        project: projectArg,
+        commit: z
+          .string()
+          .min(1)
+          .describe(
+            'The commit to read the project at: a hash, a branch, a tag or any revision git resolves to a commit (`HEAD~1`).',
+          ),
+        page: z
+          .string()
+          .min(1)
+          .optional()
+          .describe(
+            'Only the containers of this page (id or name; see `pages`), as in get_project.',
+          ),
+        compare: z
+          .string()
+          .min(1)
+          .optional()
+          .describe(
+            '`"current"` (the saved project in the working folder) or another revision: lists the changes from the project at `commit` to it.',
+          ),
+        limit: z
+          .number()
+          .int()
+          .min(1)
+          .max(MAX_COMPARE_LIMIT)
+          .optional()
+          .describe('Changes per page of `compare` (default 200).'),
+        offset: z
+          .number()
+          .int()
+          .min(0)
+          .optional()
+          .describe('How many changes of `compare` to skip.'),
+      },
+      annotations: READ_ONLY,
+    },
+    (args, extra) => respond(() => getProjectAt(roots, args, extra.signal)),
   );
 
   const previewArgs = {
@@ -964,6 +1013,20 @@ export function registerTools(
       }),
   );
 
+  registerDesignAuditTools(server, {
+    roots,
+    respond,
+    refArg,
+    optionalProjectArg,
+    previewArgs,
+    drawingModeArg,
+    previewNote: PREVIEW_NOTE,
+    onDisk: async (ref, project) => {
+      const { item } = await containerOf(ref, project);
+      return { refs: item.refs, id: item.id };
+    },
+  });
+
   server.registerTool(
     'get_image_file',
     {
@@ -992,7 +1055,8 @@ export function registerTools(
     {
       description:
         'Preview of a batch of changes: validates against the Mapping rules and returns whether it is valid, the errors per operation, a readable summary, the counts, the new pending items (`issues`), the new specialization notices (`notices.new`: one entry per notice that the created or changed annotations come to have, `{ type, kind, message, key?, column?, annotations }`, with `annotations` the number of annotations of the batch it affects; a notice blocks nothing), the references of the items that will be created and how many changes the user would have to review. It does NOT write anything (not even a proposal). ' +
-        'The operations are applied in order; a created item can be cited in the following ones by its `as` alias (e.g. "$door"). Locked items cannot be moved, resized or deleted. The size of a materialized marking (an instance of a type with a component) is always the one its materialization gives, laid out after every operation, so there is nothing to fit or arrange after a value, a child or a parent changes: the `rect` of `create_marking` and `update_marking` gives only the position (the warning `ignored-argument` names the size it ignored), and to resize an axis write the number field its `sizing` reads (`get_marking.sizeFields` says which). `fit_marking` only corrects a marking whose size differs from its materialization (the pending item `size-differs`; a project that came from outside), `arrange_marking` is accepted and does nothing (it warns). A marking with `anchor` (`create_marking`/`update_marking`) is only linked to the target: to snap it against the target (after anchoring it or changing its size) include `snap_to_anchor`; moving the target already carries the anchored ones along. `op` (in `created` and `warnings`), `index` (in `errors`) and the numbers of `summary` are the 0-based position of the operation in the batch. Each created marking or container comes in `created` with its final place (`parent`, and `container` for a marking), and `membership` is always present (`[]` when nothing that existed changes place). The "For everyone" perspectives are changed in the same batch (`add_perspective`, `rename_perspective`, `delete_perspective`, `send_to_perspective`, `remove_from_perspective`, `move_in_perspective`); a root the batch creates enters no perspective unless it is sent, and `changes.perspectives` counts the perspectives created, changed and deleted. A free layer lives only while it has annotations: the batch checks it once, at its end, so `create_layer` goes with its first `create_annotation` in the same batch (a layer created and left with no annotation is not created, with the warning `layer-without-annotation`; one whose last annotation the batch deletes is removed with it), and `move_layer` is accepted and changes nothing (the order follows the creation order). A whole screen (or any tree of instances) is one `create_tree` operation: the `tree` (inline, or a `file` in the roots or the scratch folder) gives each node its `type`, `values`, `slot`, `name` and `children`, and the server places and lays it out as the same `create_marking` operations in pre-order would (up to 1,000 nodes and 32 levels per tree, 5,000 nodes per batch here and 1,000 in propose_changes). Every problem of the tree comes at once in `errors`, each with its `node` path (`tree.children[2]`) and nothing is created; `created`, `issues.new` and `warnings` carry the `node` of each item, a full or refusing slot is a pending item, never a problem, and a later operation cites a node by its `as` alias (a failed tree defines none: `alias-unavailable`). See docs/TREE-FORMAT.md. To send the change to the user, use propose_changes (the agent never writes the project directly).',
+        'The operations are applied in order; a created item can be cited in the following ones by its `as` alias (e.g. "$door"). Locked items cannot be moved, resized or deleted. The size of a materialized marking (an instance of a type with a component) is always the one its materialization gives, laid out after every operation, so there is nothing to fit or arrange after a value, a child or a parent changes: the `rect` of `create_marking` and `update_marking` gives only the position (the warning `ignored-argument` names the size it ignored), and to resize an axis write the number field its `sizing` reads (`get_marking.sizeFields` says which). `fit_marking` only corrects a marking whose size differs from its materialization (the pending item `size-differs`; a project that came from outside), `arrange_marking` is accepted and does nothing (it warns). A marking with `anchor` (`create_marking`/`update_marking`) is only linked to the target: to snap it against the target (after anchoring it or changing its size) include `snap_to_anchor`; moving the target already carries the anchored ones along. `op` (in `created` and `warnings`), `index` (in `errors`) and the numbers of `summary` are the 0-based position of the operation in the batch. Each created marking or container comes in `created` with its final place (`parent`, and `container` for a marking), and `membership` is always present (`[]` when nothing that existed changes place). The "For everyone" perspectives are changed in the same batch (`add_perspective`, `rename_perspective`, `delete_perspective`, `send_to_perspective`, `remove_from_perspective`, `move_in_perspective`); a root the batch creates enters no perspective unless it is sent, and `changes.perspectives` counts the perspectives created, changed and deleted. A free layer lives only while it has annotations: the batch checks it once, at its end, so `create_layer` goes with its first `create_annotation` in the same batch (a layer created and left with no annotation is not created, with the warning `layer-without-annotation`; one whose last annotation the batch deletes is removed with it), and `move_layer` is accepted and changes nothing (the order follows the creation order). A whole screen (or any tree of instances) is one `create_tree` operation: the `tree` (inline, or a `file` in the roots or the scratch folder) gives each node its `type`, `values`, `slot`, `name` and `children`, and the server places and lays it out as the same `create_marking` operations in pre-order would (up to 1,000 nodes and 32 levels per tree, 5,000 nodes per batch here and 1,000 in propose_changes). Every problem of the tree comes at once in `errors`, each with its `node` path (`tree.children[2]`) and nothing is created; `created`, `issues.new` and `warnings` carry the `node` of each item, a full or refusing slot is a pending item, never a problem, and a later operation cites a node by its `as` alias (a failed tree defines none: `alias-unavailable`). See docs/TREE-FORMAT.md. To send the change to the user, use propose_changes (the agent never writes the project directly). ' +
+        DESIGN_KEY_TEXT,
       inputSchema: {
         project: projectArg,
         ...batchOperationsArgs,
@@ -1029,7 +1093,9 @@ export function registerTools(
     {
       description:
         'Sends a change to the user as a PROPOSAL for review: validates the batch like plan_changes, computes the changes (creations, field-by-field alterations, removals) and writes `proposals/<id>/proposal.json` (new images in `proposals/<id>/images/`). The `mapping.json` is NOT changed: the user reviews in the app, accepts or rejects at any level (proposal, container, item, change), leaves notes and applies what they accepted. ' +
-        'Returns the reference `mapping://<project>/p/<code>`, a summary per level and the final references of the created items, with the new pending items (`issues`) and the new specialization notices (`notices.new`, grouped per notice with `annotations`, as in plan_changes; a notice does not block the proposal). Then, tell the user and wait for the review to finish (get_proposal: nothing pending or accepted without being applied); read the result with get_proposal_review and, to correct it, use revise_proposal on the same proposal (while nothing has been applied) or, afterwards, send another proposal with `supersedes` containing only the corrections. The proposal carries the rectangles the layout gave (the size of a materialized marking is never the one asked in `rect`). A `create_tree` operation travels whole: the proposal keeps the tree, the batch takes at most 1,000 nodes in all (plan_changes accepts 5,000; split the trees into several proposals above 1,000). Re-exports: use `source` on containers and markings and find_by_source to propose only what changed.',
+        'Returns the reference `mapping://<project>/p/<code>`, a summary per level and the final references of the created items, with the new pending items (`issues`) and the new specialization notices (`notices.new`, grouped per notice with `annotations`, as in plan_changes; a notice does not block the proposal). Then, tell the user and wait for the review to finish (get_proposal: nothing pending or accepted without being applied); read the result with get_proposal_review and, to correct it, use revise_proposal on the same proposal (while nothing has been applied) or, afterwards, send another proposal with `supersedes` containing only the corrections. The proposal carries the rectangles the layout gave (the size of a materialized marking is never the one asked in `rect`). A `create_tree` operation travels whole: the proposal keeps the tree, the batch takes at most 1,000 nodes in all (plan_changes accepts 5,000; split the trees into several proposals above 1,000). Re-exports: use `source` on containers and markings and find_by_source to propose only what changed. ' +
+        DESIGN_KEY_TEXT +
+        ' A proposal with a `must` finding is written all the same: fix it, or say in the description why you kept it.',
       inputSchema: {
         project: projectArg,
         title: z
@@ -1089,7 +1155,9 @@ export function registerTools(
       description:
         'Corrects an OPEN proposal in place (same reference), without the user losing what they have already decided. Use it when they rejected changes (and left notes) or when you want to add or remove changes and NOTHING in the proposal has been applied yet (`revisable: true` in get_proposal_review). If any change has already been applied, the proposal was superseded or withdrawn, or the batch carries a library package, use propose_changes with `supersedes`. A merge proposal (`merge` in get_proposal) is never revised: the person reviews it (`merge-proposal`). ' +
         '`drop`: change ids (`c3`, as get_proposal shows) to remove, along with what depends on them (removing the creation of an item removes its annotations and children). `operations` (inline, or `operationsFile`: the path of a `.json` file with the same array, in a root or a scratch folder): the propose_changes vocabulary, applied to the WHOLE PROPOSED STATE (the current project with all the proposal\'s changes, even the rejected ones, after the `drop`); an item the proposal creates is cited by its final reference and can be edited. Each change ends up: untouched (identical, with the decision and notes), replaced (same id, new value, goes back to undecided and gets the "Revised" mark), new (new id, undecided) or removed (it leaves; its note moves up to the proposal). ' +
-        'FROZEN: a change the user accepted is neither replaced nor removed; if the batch would hit it, nothing is written (`change-frozen`). `dryRun: true` returns the result without writing. The mapping.json is never changed. Then tell the user and wait for the review to finish.',
+        'FROZEN: a change the user accepted is neither replaced nor removed; if the batch would hit it, nothing is written (`change-frozen`). `dryRun: true` returns the result without writing. The mapping.json is never changed. Then tell the user and wait for the review to finish. ' +
+        DESIGN_KEY_TEXT +
+        ' Here it is next to `warnings`, against the project the revision starts from.',
       inputSchema: {
         ref: proposalRefArg,
         project: optionalProjectArg,

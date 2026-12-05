@@ -436,6 +436,19 @@ export default tseslint.config(
       ],
     },
   },
+  // src/model/design/audit/ (design audit, stage #3587): two folders below the model root, so `../../x` is still the
+  // model; only `../../../x` (outside `src/model/`) is refused. The guard is the same, one level deeper.
+  {
+    files: ['src/model/*/*/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [modelPackageGroup, modelRelativeGroup('../../../*')],
+        },
+      ],
+    },
+  },
   // MCP server: pure Node. From the app it may only import `src/model/`.
   {
     files: ['mcp/**/*.{ts,mjs}'],

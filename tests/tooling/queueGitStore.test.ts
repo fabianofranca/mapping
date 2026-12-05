@@ -515,6 +515,8 @@ describe('painel.py on a session branch', () => {
 describe('painel.py push', () => {
   it('exits 0 with nothing to push when clean and pushes staged changes in 1 attempt', () => {
     const { cloneA, cloneB } = createBareAndSimpleClones();
+    // The seed has no README.md: the first push renders and commits it.
+    expect(runPainel('push', cloneA, '--message', 'chore: render').status).toBe(0);
     const headBefore = git(cloneA, 'rev-parse', 'HEAD');
 
     const clean = runPainel('push', cloneA, '--message', 'chore: noop');
@@ -633,6 +635,33 @@ describe('painel.py push', () => {
     const bad = push('state');
     expect(bad.status).toBe(2);
     expect(git(cloneA, 'rev-parse', 'HEAD')).toBe(head);
+  });
+  it('renders README.md with the default --paths and when README.md is listed next to state', () => {
+    const { cloneA } = createBareAndSimpleClones();
+    const readme = path.join(cloneA, 'README.md');
+    writeFileSync(readme, 'stale\n');
+    writeFileSync(path.join(cloneA, 'state', 'queue.json'), '[{"issue":"#42"}]\n');
+    const defaults = runPainel('push', cloneA, '--message', 'chore: default paths');
+    expect(defaults.status, defaults.stderr).toBe(0);
+    const rendered = runPainel('render-md', path.join(cloneA, 'state')).stdout;
+    expect(readFileSync(readme, 'utf8')).toBe(rendered);
+    expect(git(cloneA, 'show', '--name-only', '--format=', 'HEAD').split('\n')).toContain(
+      'README.md',
+    );
+    writeFileSync(readme, 'stale again\n');
+    writeFileSync(path.join(cloneA, 'state', 'queue.json'), '[{"issue":"#43"}]\n');
+    const listed = runPainel(
+      'push',
+      cloneA,
+      '--message',
+      'chore: listed',
+      '--paths',
+      'state,README.md',
+    );
+    expect(listed.status, listed.stderr).toBe(0);
+    const again = runPainel('render-md', path.join(cloneA, 'state')).stdout;
+    expect(readFileSync(readme, 'utf8')).toBe(again);
+    expect(git(cloneA, 'status', '--porcelain')).toBe('');
   });
 });
 

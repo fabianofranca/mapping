@@ -1,4 +1,4 @@
-# Project people — [Não lançado] (épico `epic/project-people`, PR #4209, MCP 0.101.2 (provisional), schema v29, unchanged)
+# Project people — 2026-12-05 (épico `epic/project-people`, PR #4209, MCP 0.104.1 (patch), schema v29, unchanged)
 
 ## Adicionado
 

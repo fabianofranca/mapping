@@ -1,6 +1,7 @@
 import {
   addNote as addProposalNote,
   applyAccepted,
+  buildRestoreProposal,
   concludeProposal as concludeProposalOf,
   decide,
   editNote as editProposalNote,
@@ -19,6 +20,7 @@ import {
   type ProposalDecisions,
   type ProposalIssue,
   type ProposalStatus,
+  type RestoreCommit,
   type ReviewTarget,
   droppedEntryOf,
   fileNameKey,
@@ -28,6 +30,7 @@ import {
 import type { FlushResult } from '../storage/autosave';
 import type { FolderOp } from '../storage/folderCalls';
 import { FOLDER_CONCURRENCY } from '../storage/folderConcurrency';
+import type { SnapshotFiles } from '../storage/git/snapshotStorage';
 import { imageMimeType, type ProjectStorage } from '../storage/types';
 import { mapLimit } from '../utils/mapLimit';
 import { reportError } from '../utils/report';
@@ -35,6 +38,12 @@ import type { HistoryLink, LinkResult, ProjectStore } from './history';
 import { packageImageBytes, validatePackage } from './packageValidation';
 import type { SpecPackageFiles } from './project';
 import type { ProposalErrorCode, ProposalStore, RemoveProposalError } from './proposals';
+import {
+  freeRestoreId,
+  readCommitImages,
+  readRestoreCopies,
+  restoreTexts,
+} from './restoreFiles';
 
 // Review actions on proposals (stage 4): decide, annotate and apply the accepted ones.
 // They are the only ones that change a proposal; writing is done by `ProposalStore.mutate`. Each
@@ -158,6 +167,34 @@ export type RemoveResult =
   | { readonly ok: true; readonly proposal: Proposal }
   | { readonly ok: false; readonly error: RemoveError };
 
+/** Why `restoreVersion` created nothing. */
+export type RestoreVersionError =
+  /** A read-only project (or a past version in the History view) restores nothing. */
+  | 'read-only'
+  /** The pending `mapping.json` could not be saved first: the base would not be what the person sees. */
+  | 'save-failed'
+  /** The commit equals the open project. */
+  | 'nothing-to-restore'
+  /** The proposal or one of its files could not be written (nothing is left in `proposals/`). */
+  | 'write-failed'
+  /** Another proposal took the id meanwhile. */
+  | 'exists';
+
+/** What `restoreVersion` takes: the project at the commit, its files, and who asks. */
+export interface RestoreVersionRequest {
+  /** The project at the commit (`readHistoryProject`, with every schema migration). */
+  readonly project: Project;
+  /** The commit's project folder: its images and library packages. */
+  readonly files: SnapshotFiles;
+  readonly commit: RestoreCommit;
+  /** The identity name of this device, or `null`. */
+  readonly author: string | null;
+}
+
+export type RestoreVersionResult =
+  | { readonly ok: true; readonly proposalId: string }
+  | { readonly ok: false; readonly error: RestoreVersionError };
+
 /** All the reasons the review actions refuse (for the message to the user). */
 export type ProposalActionError =
   DecisionError | NoteError | RestoreError | ApplyError | RemoveError | ConcludeError;
@@ -227,6 +264,15 @@ export interface ProposalActions {
    * `images/` belong to the project and follow the session's normal cleanup.
    */
   removeProposal(proposalId: string): Promise<RemoveResult>;
+  /**
+   * "Restore this version" (stage #3229, decisions 4 to 7): turns a commit into an ordinary
+   * proposal `restore-<7-hex>` whose changes take the open project back to it, with the commit's
+   * images and library packages that the project lacks waiting in `proposals/<id>/`. It saves what
+   * is pending first, takes the committed project as the base and writes nothing else: the project
+   * changes only when the person applies what they accept. A library older at the commit is
+   * migrated to the current version, never rolled back.
+   */
+  restoreVersion(request: RestoreVersionRequest): Promise<RestoreVersionResult>;
 }
 
 export interface ProposalActionsDeps {
@@ -737,6 +783,45 @@ export function createProposalActions(deps: ProposalActionsDeps): ProposalAction
     return { ...rest, ok: false, error };
   };
 
+  const restoreFrom = async ({
+    project,
+    files,
+    commit,
+    author,
+  }: RestoreVersionRequest): Promise<RestoreVersionResult> => {
+    const current = store.committed.peek();
+    if (!current) return { ok: false, error: 'read-only' };
+    const images = await readCommitImages(files, project, current);
+    const taken = await deps.takenImageFiles();
+    const used = new Set<string>([
+      ...proposals.list.peek().map((p) => p.id),
+      ...proposals.problems.peek().map((p) => p.id),
+      ...(await storage.listProposals()),
+    ]);
+    const built = buildRestoreProposal({
+      current,
+      snapshot: project,
+      commit,
+      catalog: deps.catalog(),
+      taken,
+      unreadable: images.unreadable,
+      specFiles: await files.listFiles('specs'),
+      id: freeRestoreId(commit.hash, used),
+      author,
+      now: now(),
+      ...restoreTexts(commit),
+    });
+    if (built.kind === 'empty') return { ok: false, error: 'nothing-to-restore' };
+    const copies = await readRestoreCopies(files, built.copies, images.blobs);
+    if (copies === null) return { ok: false, error: 'write-failed' };
+    const created = await proposals.create(built.proposal, copies);
+    if (created.ok) return { ok: true, proposalId: created.proposal.id };
+    return {
+      ok: false,
+      error: created.error === 'exists' ? 'exists' : 'write-failed',
+    };
+  };
+
   return {
     decide: (id, target, state) => decideMany(id, [target], state),
     decideMany,
@@ -806,6 +891,18 @@ export function createProposalActions(deps: ProposalActionsDeps): ProposalAction
       );
       if (!result.ok) return result;
       return { ok: true, proposal: result.proposal, status: result.value };
+    },
+
+    async restoreVersion(request) {
+      if (store.readOnly.peek()) return { ok: false, error: 'read-only' };
+      if (!(await deps.flush()).ok) return { ok: false, error: 'save-failed' };
+      try {
+        return await restoreFrom(request);
+      } catch (e) {
+        // A storage or git read that throws is an answer, not a rejection the caller never sees.
+        reportError('restore.version', e);
+        return { ok: false, error: 'write-failed' };
+      }
     },
 
     async removeProposal(id) {

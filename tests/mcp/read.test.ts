@@ -1077,6 +1077,7 @@ describe('resources and instructions', () => {
   it('announces the read, image and write tools and the instructions point to the guide', async () => {
     const { tools } = await mcp.client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual([
+      'audit_container',
       'create_project',
       'export_format',
       'export_tokens',
@@ -1096,6 +1097,7 @@ describe('resources and instructions', () => {
       'get_marking_image',
       'get_perspective',
       'get_project',
+      'get_project_at',
       'get_proposal',
       'get_proposal_review',
       'get_reference_file',
@@ -1162,6 +1164,7 @@ describe('resources and instructions', () => {
         'get_proposal',
         'get_proposal_review',
         'get_design_guidance',
+        'audit_container',
         'search_components',
         'render_catalog',
         'list_reference_libraries',
@@ -1176,6 +1179,10 @@ describe('resources and instructions', () => {
     // Stage #3585, DG5 (decision 21): read the design guidance before building or reviewing a screen.
     expect(mcp.client.getInstructions()).toContain(
       'Before building or reviewing a screen, read get_design_guidance',
+    );
+    // Stage #3587, DA5 (decision 18): read the audit after building or changing a screen.
+    expect(mcp.client.getInstructions()).toContain(
+      'After building or changing a screen, read audit_container on it',
     );
     // Stage #3588, FC3 (decision 14): choosing a component for a job points to search_components.
     expect(mcp.client.getInstructions()).toContain(

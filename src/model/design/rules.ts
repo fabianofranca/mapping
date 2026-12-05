@@ -54,7 +54,7 @@ export const DESIGN_RULES: readonly DesignRule[] = [
     'Every gap, padding and margin is a value of the spacing scale.',
     {},
     ['spacing.scale'],
-    [],
+    ['spacing-off-scale'],
   ),
   /* @__PURE__ */ rule(
     'spacing.proximity',
@@ -62,15 +62,15 @@ export const DESIGN_RULES: readonly DesignRule[] = [
     'The space inside a group is smaller than the space between groups, by a ratio of at least 1.5.',
     { minRatio: 1.5 },
     [],
-    [],
+    ['spacing-proximity'],
   ),
   /* @__PURE__ */ rule(
     'spacing.consistent',
     'should',
     'Siblings of the same group are the same distance apart.',
-    {},
+    { maxDifference: 4 },
     [],
-    [],
+    ['spacing-inconsistent'],
   ),
   /* @__PURE__ */ rule(
     'spacing.screen-margin',
@@ -78,7 +78,7 @@ export const DESIGN_RULES: readonly DesignRule[] = [
     'Content keeps the screen margin of its container class, the same on both sides.',
     {},
     ['spacing.screenMargin'],
-    [],
+    ['edge-crowded'],
   ),
   /* @__PURE__ */ rule(
     'spacing.padding-contains',
@@ -116,9 +116,9 @@ export const DESIGN_RULES: readonly DesignRule[] = [
     'alignment.near-miss',
     'should',
     'Edges that are 1 to 3 units apart are made equal.',
-    { maxOffset: 3 },
+    { maxOffset: 3, minOffset: 1 },
     [],
-    [],
+    ['alignment-near-miss'],
   ),
   /* @__PURE__ */ rule(
     'alignment.center-short-only',
@@ -142,7 +142,7 @@ export const DESIGN_RULES: readonly DesignRule[] = [
     'A view has one primary action.',
     { max: 1 },
     ['actions.primary'],
-    [],
+    ['primary-action-count'],
   ),
   /* @__PURE__ */ rule(
     'hierarchy.emphasis-order',
@@ -182,7 +182,7 @@ export const DESIGN_RULES: readonly DesignRule[] = [
     'Text uses only the type roles of the library.',
     {},
     ['typography.roles'],
-    [],
+    ['type-scale'],
   ),
   /* @__PURE__ */ rule(
     'typography.max-sizes',
@@ -190,7 +190,7 @@ export const DESIGN_RULES: readonly DesignRule[] = [
     'A screen uses at most four text sizes.',
     { max: 4 },
     ['typography.roles'],
-    [],
+    ['type-scale'],
   ),
   /* @__PURE__ */ rule(
     'typography.line-length',
@@ -206,7 +206,7 @@ export const DESIGN_RULES: readonly DesignRule[] = [
     'Text that people read is at least 12 units.',
     { min: 12 },
     [],
-    [],
+    ['text-too-small'],
   ),
   /* @__PURE__ */ rule(
     'typography.no-long-caps',
@@ -222,7 +222,7 @@ export const DESIGN_RULES: readonly DesignRule[] = [
     'Text has a contrast of at least 4.5:1 against its background; large text, at least 3:1.',
     { min: 4.5, minLarge: 3, largeSize: 24, largeBoldSize: 18.66 },
     [],
-    [],
+    ['contrast-low'],
   ),
   /* @__PURE__ */ rule(
     'color.non-text-contrast',

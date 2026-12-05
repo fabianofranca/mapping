@@ -248,3 +248,156 @@ describe('openHistoryView carries the wanted state', () => {
     expect(h.wanted()).toEqual(state());
   });
 });
+
+// Restoring a version from the History view (stage #3229, GR3, decisions 8 and 9).
+describe('restoring a version', () => {
+  const side = (id: string, tree: string | null = 't') => ({
+    id,
+    tree,
+    author: 'Ana',
+    at: '2026-01-01T00:00:00.000Z',
+  });
+  const full = 'a'.repeat(40);
+  const source = { ...side('aaaaaaa'), hash: full, subject: 'Old format' };
+
+  async function setup(restore: (...args: unknown[]) => unknown, readOnly = false) {
+    vi.resetModules();
+    vi.doMock('../../src/store/historyRestore', () => ({
+      restoreHistoryVersion: vi.fn(restore),
+    }));
+    const { signal } = await import('@preact/signals');
+    const view = await import('../../src/app/historyView');
+    const base = {
+      kind: 'folder',
+      session: { store: { readOnly: signal(readOnly) } },
+    } as unknown as OpenProject;
+    return { ...view, base, repo: {} as never };
+  }
+
+  it('a snapshot restores its commit, a comparison its Before; the working copy and an empty Before restore nothing', async () => {
+    const { restoreSideOf } = await setup(async () => ({ ok: true, proposalId: 'p' }));
+    expect(restoreSideOf({ kind: 'snapshot', source: side('aaaaaaa') })?.id).toBe(
+      'aaaaaaa',
+    );
+    expect(
+      restoreSideOf({
+        kind: 'compare',
+        before: side('aaaaaaa'),
+        after: side('working', null),
+      })?.id,
+    ).toBe('aaaaaaa');
+    expect(restoreSideOf({ kind: 'snapshot', source: side('working', null) })).toBeNull();
+    expect(
+      restoreSideOf({ kind: 'compare', before: 'empty', after: side('bbbbbbb') }),
+    ).toBeNull();
+  });
+
+  it('hands the new proposal to the editor and leaves the status idle on success', async () => {
+    const h = await setup(async () => ({ ok: true, proposalId: 'restore-aaaaaaa' }));
+    await h.restoreFromHistory(h.base, h.repo, source);
+    expect(h.restoredProposal.value).toBe('restore-aaaaaaa');
+    expect(h.restoreStatus.value).toEqual({ status: 'idle' });
+  });
+
+  it('closes the History view on success, as "Back to the project"', async () => {
+    const h = await setup(async () => ({ ok: true, proposalId: 'restore-aaaaaaa' }));
+    const close = vi.fn(async () => undefined);
+    h.historyView.value = {
+      display: { dispose: vi.fn() },
+      session: { close },
+    } as unknown as OpenProject;
+    await h.restoreFromHistory(h.base, h.repo, source);
+    expect(h.historyView.value).toBeNull();
+    expect(close).toHaveBeenCalled();
+  });
+
+  it('leaves the History view open when the restore does not succeed', async () => {
+    const h = await setup(async () => ({ ok: false, error: 'write-failed' }));
+    const view = {
+      display: { dispose: vi.fn() },
+      session: { close: vi.fn() },
+    } as unknown as OpenProject;
+    h.historyView.value = view;
+    await h.restoreFromHistory(h.base, h.repo, source);
+    expect(h.historyView.value).toBe(view);
+  });
+
+  it('says "same" when there is nothing to restore, and writes no signal for the review', async () => {
+    const h = await setup(async () => ({ ok: false, error: 'nothing-to-restore' }));
+    await h.restoreFromHistory(h.base, h.repo, source);
+    expect(h.restoreStatus.value).toEqual({ status: 'same' });
+    expect(h.restoredProposal.value).toBeNull();
+  });
+
+  it('keeps each error for the status line', async () => {
+    for (const error of [
+      'write-failed',
+      'save-failed',
+      'exists',
+      'unreadable',
+    ] as const) {
+      const h = await setup(async () => ({ ok: false, error }));
+      await h.restoreFromHistory(h.base, h.repo, source);
+      expect(h.restoreStatus.value).toEqual({ status: 'failed', error });
+      expect(h.restoredProposal.value).toBeNull();
+    }
+  });
+
+  it('answers a throwing restore as a failure', async () => {
+    const h = await setup(async () => {
+      throw new Error('disk gone');
+    });
+    await h.restoreFromHistory(h.base, h.repo, source);
+    expect(h.restoreStatus.value).toEqual({ status: 'failed', error: 'unexpected' });
+  });
+
+  it('refuses a second restore while one runs, and on a read-only project', async () => {
+    let finish: (value: unknown) => void = () => undefined;
+    const h = await setup(() => new Promise((resolve) => (finish = resolve)));
+    const first = h.restoreFromHistory(h.base, h.repo, source);
+    expect(h.restoreStatus.value.status).toBe('running');
+    expect(h.restoreBlockedBy(h.base)).toBe('running');
+    await h.restoreFromHistory(h.base, h.repo, source);
+    finish({ ok: false, error: 'nothing-to-restore' });
+    await first;
+    expect(h.restoreStatus.value.status).toBe('same');
+
+    const ro = await setup(async () => ({ ok: true, proposalId: 'p' }), true);
+    expect(ro.restoreBlockedBy(ro.base)).toBe('read-only');
+    await ro.restoreFromHistory(ro.base, ro.repo, source);
+    expect(ro.restoreStatus.value).toEqual({ status: 'idle' });
+  });
+
+  describe('the full hash of a side', () => {
+    const head = 'b'.repeat(40);
+    const parent = 'c'.repeat(40);
+    const entry = (hash: string, parents: string[]) =>
+      ({ hash, commit: { parents, message: 'x' } }) as never;
+
+    function repo(commits: Record<string, string>) {
+      return {
+        readHead: async () => ({ hash: head }),
+        readCommit: async (hash: string) =>
+          hash in commits ? { message: `${commits[hash]}\n\nbody` } : null,
+      } as never;
+    }
+
+    it('finds a listed row, a row’s parent and HEAD', async () => {
+      const h = await setup(async () => ({ ok: true, proposalId: 'p' }));
+      const r = repo({ [full]: 'Listed', [parent]: 'Parent', [head]: 'Head' });
+      const rows = [entry(full, [parent])];
+      expect((await h.restoreSourceOfSide(r, side('aaaaaaa'), rows))?.subject).toBe(
+        'Listed',
+      );
+      expect((await h.restoreSourceOfSide(r, side('ccccccc'), rows))?.hash).toBe(parent);
+      expect((await h.restoreSourceOfSide(r, side('bbbbbbb'), []))?.subject).toBe('Head');
+      expect(await h.restoreSourceOfSide(r, side('ddddddd'), rows)).toBeNull();
+    });
+
+    it('says "commit not found" in the status line when the side cannot be resolved', async () => {
+      const h = await setup(async () => ({ ok: true, proposalId: 'p' }));
+      await h.restoreSideFromHistory(h.base, repo({}), side('ddddddd'), []);
+      expect(h.restoreStatus.value).toEqual({ status: 'failed', error: 'not-found' });
+    });
+  });
+});
